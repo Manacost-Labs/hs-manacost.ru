@@ -1,0 +1,258 @@
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+
+const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];
+const base = 'http://127.0.0.1:' + port;
+const url = base + '/matchups/';
+const out = '.artifacts/matchups/';
+const browser = await launchFixtureBrowser({ args: ['--disable-background-networking'] });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+const local = route => new URL(route.request().url()).origin === base ? route.continue() : route.abort();
+await context.route('**/*', local);
+// The integration site has no uploads. Use the same local stand-in as the site-header suite.
+await context.route(base + '/wp-content/uploads/2026/01/unnamed.png', route =>
+    route.fulfill({ path: 'public/pwa-icons/icon-192.png', contentType: 'image/png' }));
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+const nav = key => '[data-hs-swap-nav="' + key + '"]';
+const rows = page.locator('#hs-matchups tbody tr');
+const cd = await context.newCDPSession(page);
+const throttle = rate => cd.send('Emulation.setCPUThrottlingRate', { rate });
+const snapshot = async name => {
+    await page.locator('#hs-matchups').evaluate(el => el.scrollIntoView());
+    await page.waitForTimeout(300);
+    await page.screenshot({path: out + name + '.png'});
+};
+async function swap(selector) {
+    const n = await page.evaluate(sel => {
+        const count = performance.getEntriesByName('hs-soft-nav:end').length;
+        document.querySelector(sel).click();
+        return count;
+    }, selector);
+    await page.waitForFunction(count => performance.getEntriesByName('hs-soft-nav:end').length > count, n, {timeout: 6000});
+    assert.equal(await page.evaluate(() => window.marker), 1);
+}
+async function observeFrames() {
+    assert(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')));
+    await page.evaluate(() => {
+        window.framesSeen = [];
+        new PerformanceObserver(list => {
+            for (const f of list.getEntries()) {
+                const scripts = f.scripts.filter(s => /\/(?:hs-soft-nav\/soft-nav|hs-matchups\/matchups)\.js/.test(s.sourceURL));
+                framesSeen.push({
+                    start: f.startTime, end: f.startTime + f.duration, blocking: f.blockingDuration,
+                    script: scripts.reduce((sum, s) => sum + s.duration, 0),
+                    forced: scripts.reduce((sum, s) => sum + s.forcedStyleAndLayoutDuration, 0),
+                    jobs: scripts.map(s => s.sourceFunctionName),
+                    sources: f.scripts.map(s => [s.sourceURL.split('/').pop(), s.duration, s.forcedStyleAndLayoutDuration]),
+                    render: f.renderStart, layout: f.styleAndLayoutStart,
+                });
+            }
+        }).observe({ type: 'long-animation-frame' });
+    });
+}
+
+async function readFrames(prefix) {
+    await page.waitForTimeout(400);
+    return page.evaluate(key => {
+        const start = performance.getEntriesByName(key + ':start').at(-1).startTime;
+        const end = performance.getEntriesByName(key + ':end').at(-1).startTime;
+        return framesSeen.filter(f => f.end >= start && (f.jobs.length || f.start <= end + 50)).map(f => ({...f, delta: f.start - start, elapsed: end - start}));
+    }, prefix);
+}
+
+async function hoverSweep(control = false) {
+    await page.locator('.mu-scroll').evaluate(box => box.scrollIntoView({block: 'center'}));
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(350);
+    const points = await rows.evaluateAll(trs => Array.from({length: 10}, (_, i) => {
+        const rect = trs[i % 5].cells[i + 1].getBoundingClientRect();
+        return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+    }));
+    await page.evaluate(slow => {
+        if (slow) window.slowHighlight = true;
+        performance.mark('hover:start');
+    }, control);
+    for (const [x, y] of points) {
+        await page.mouse.move(x, y);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    }
+    await page.evaluate(() => performance.mark('hover:end'));
+    assert.equal(await rows.nth(4).locator('td:hover').count(), 1);
+    assert(await rows.nth(4).evaluate(tr => tr.classList.contains('mu-lit')));
+    assert.equal(await page.locator('#hs-matchups col:nth-child(11).mu-lit').count(), 1);
+    return readFrames('hover');
+}
+
+async function performanceGate() {
+    // Delay the real highlight callback for one load, retaining the served script's source URL.
+    await page.route(base + '/wp-content/mu-plugins/hs-matchups/matchups.js*', async route => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace('pending = requestAnimationFrame(() => {', `$&
+            if (window.slowHighlight) {
+                window.slowHighlight = false;
+                const end = performance.now() + 120;
+                while (performance.now() < end) { /* deliberate */ }
+            }`);
+        await route.fulfill({response, body});
+    }, {times: 1});
+    await page.goto(url);
+    await throttle(4);
+    await observeFrames();
+    const control = await hoverSweep(true);
+    assert(control.some(f => f.blocking > 10 && f.script > 50 &&
+        f.sources.some(([source, duration]) => source.startsWith('matchups.js') && duration > 50)),
+        'LoAF must attribute the delayed highlight to matchups.js');
+    console.log('Control', control);
+    await throttle(1);
+    await page.mouse.move(0, 0);
+    await page.goto(url);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { window.marker = 1; });
+    await throttle(4);
+    await observeFrames();
+    await swap(nav('rank') + ' a:not([aria-current])'); // Warm up the shared navigator.
+    await page.waitForTimeout(400);
+    const bad = [];
+    const results = [];
+    for (const key of ['rank', 'group', 'rank', 'format', 'group', 'row_group', 'format', 'rank', 'hover']) {
+        if (key !== 'hover') await swap(nav(key) + ' a:not([aria-current])');
+        const frames = key === 'hover' ? await hoverSweep() : await readFrames('hs-soft-nav');
+        const count = await rows.count();
+        assert.equal(count, 20);
+        if (key === 'row_group') {
+            assert.match(page.url(), /group=2&row_group=2/);
+            assert.equal(await rows.first().locator('a').textContent(), 'Контроль Воин 2');
+            assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
+        }
+        results.push({key, url: page.url(), rows: count, frames});
+        console.log(key, count, 'rows, max script/forced/blocking (ms)', ...['script', 'forced', 'blocking'].map(metric => Math.max(0, ...frames.map(f => f[metric])).toFixed(1)));
+        bad.push(...frames.filter(f => f.script > 50 || f.forced > 15 || f.blocking > 10));
+    }
+    await throttle(1);
+    writeFileSync(out + 'frames.json', JSON.stringify({control, results}, null, 2));
+    assert.deepEqual(bad, []);
+}
+
+async function checkContrast() {
+    const minimum = await page.evaluate(() => {
+        const numbers = value => value.match(/[\d.]+/g).map(Number);
+        const luminance = rgb => rgb.slice(0, 3).reduce((sum, channel, i) => {
+            const v = channel / 255;
+            return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        }, 0);
+        const paper = numbers(getComputedStyle(document.querySelector('.mu-scroll')).backgroundColor);
+        return Math.min(...Array.from({ length: 7 }, (_, i) => {
+            const style = getComputedStyle(document.querySelector('td.mu-t' + i));
+            const bg = numbers(style.backgroundColor);
+            const opacity = bg[3] ?? 1;
+            const a = luminance(numbers(style.color));
+            const b = luminance(paper.map((channel, k) => channel * (1 - opacity) + bg[k] * opacity));
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        }));
+    });
+    console.log('Minimum contrast', minimum);
+    assert(minimum >= 4.5);
+}
+
+async function functional() {
+    assert.equal(await page.locator('h1').count(), 1);
+    assert(await page.locator('.hs-hdr a[href="' + url + '"]').count() > 0);
+    assert.equal(await page.locator('#hs-matchups a[href*="format="]').count(), 0);
+    assert.equal(await page.locator('#hs-matchups thead img').count(), 9);
+    assert.equal(await page.locator('#hs-matchups tbody img').count(), 19);
+    assert.equal(await page.locator('#hs-matchups small[aria-label]').count(), 0);
+    assert.equal(await page.locator('#hs-matchups thead th').nth(1).locator('small').textContent(), 'Популярность 18,0%');
+    assert.equal(await rows.first().locator('small').textContent(), '18,0% · 51,0%');
+    assert.equal(await page.locator('.mu-own small').textContent(), 'Популярность 18,0% · Винрейт 51,0%');
+    assert.equal(await page.locator('.mu-mobile ol').getAttribute('aria-label'), 'Винрейт по матчапам, 59 соперников');
+    assert(await page.locator('thead .hs-arch-crest--none').evaluate(el =>
+        el.offsetWidth === 32 && el.offsetHeight === 32 && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'));
+    assert.equal(await page.locator('tbody .hs-arch-crest--none').evaluate(el => getComputedStyle(el).position), 'absolute');
+    assert.equal(await rows.first().locator('a').textContent(), 'Фрост Маг');
+    assert.equal(await rows.first().locator('a').getAttribute('href'), '/archetypes/frost-mage/');
+    assert(await rows.first().locator('th').evaluate(th => {
+        const img = th.querySelector('img');
+        return img.naturalWidth > 0 && img.getBoundingClientRect().right <= th.querySelector('a').getBoundingClientRect().left;
+    }), 'Crest must not cover the name');
+    await checkContrast();
+    const cell = rows.first().locator('td').nth(1);
+    await cell.hover();
+    await page.waitForSelector('col.mu-lit', {state:'attached'});
+    assert(await rows.first().evaluate(row => row.classList.contains('mu-lit')));
+    await cell.click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForSelector('#hs-matchups thead th:nth-child(4).mu-lit');
+    assert(await rows.nth(1).locator('td').nth(2).evaluate(td => td === document.activeElement));
+    assert(await page.locator('.mu-scroll').evaluate(box => {
+        box.scrollTop = 200;
+        const top = box.querySelector('thead th').getBoundingClientRect().top - box.getBoundingClientRect().top;
+        return box.scrollTop === 200 && top >= 0 && top < 5;
+    }));
+    await page.locator('.mu-scroll').evaluate(box => { box.scrollTop = 0; });
+    for (const width of [1440, 1100, 1024, 1023, 768, 720, 600, 390, 350, 320]) {
+        await page.setViewportSize({width, height: 900});
+        assert.equal(await page.locator('.mu-wide').isVisible(), width >= 1024);
+        assert.equal(await page.locator('.mu-mobile').isVisible(), width < 1024);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow at ' + width);
+    }
+    await page.locator('.mu-mobile summary').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.mu-mobile details a').nth(1).click();
+    await page.waitForURL(/deck=shadow-priest/);
+    await page.waitForSelector('.mu-own a[href="/archetypes/shadow-priest/"]');
+    assert.equal(await page.locator('.mu-mobile li').count(), 59);
+    await page.goBack();
+    await page.waitForSelector('.mu-own a[href="/archetypes/frost-mage/"]');
+    assert.equal(await page.evaluate(() => window.marker), 1);
+    await page.evaluate(() => localStorage.setItem('hs-color-scheme', 'dark'));
+    await page.reload();
+    await page.waitForSelector('html[data-hs-theme="dark"]');
+    await snapshot('mobile-dark');
+    await page.setViewportSize({width: 1440, height: 900});
+    await snapshot('desktop-dark');
+    await checkContrast();
+    const plain = await browser.newContext({javaScriptEnabled: false, isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}});
+    await plain.route('**/*', local);
+    const noJS = await plain.newPage();
+    await noJS.goto(url, {waitUntil:'domcontentloaded'});
+    await noJS.locator(nav('rank') + ' a').nth(1).click();
+    assert.match(noJS.url(), /rank=diamond/);
+    assert.equal(await noJS.locator('.mu-own small').textContent(), 'Популярность 18,0% · Винрейт 53,0%');
+    await noJS.locator('.mu-mobile summary').tap();
+    await noJS.locator('.mu-mobile details a').nth(2).tap();
+    assert.equal(await noJS.locator('.mu-own a').textContent(), 'Квест Разбойник');
+    await plain.close();
+}
+
+try {
+    for (const [file, path] of [['standard', ''], ['wild', 'wild/'], ['filtered', '?rank=diamond']]) {
+        const response = await context.request.get(url + path);
+        assert.equal(response.status(), 200);
+        const html = await response.text();
+        writeFileSync(out + file + '.html', html);
+        assert(!html.includes('hearthpulse.net'));
+        assert(!html.includes('https://hs-manacost.ru/wp-content/'));
+    }
+    const filtered = await context.request.get(url + '?period=day&min_games=1000');
+    const markup = (await filtered.text()).split('<main id="hs-matchups">')[1].split('</main>')[0];
+    assert.equal((markup.match(/scope="row"/g) || []).length, 20);
+    assert.doesNotMatch(markup, /min_games|period|Минимум игр|Игры архетипа|6 000/);
+    assert.equal((await context.request.get(url + 'extra/', {maxRedirects: 0})).status(), 404);
+    await page.goto(url);
+    await page.evaluate(() => { window.marker = 1; });
+    await snapshot('desktop');
+    assert.equal(await rows.count(), 20);
+    await functional();
+    await page.goto(url);
+    await page.waitForTimeout(500);
+    await page.screenshot({path: out + 'header.png'});
+    await page.evaluate(() => { window.marker = 1; });
+    await performanceGate();
+    assert.deepEqual(errors, []);
+} finally {
+    await browser.close();
+}

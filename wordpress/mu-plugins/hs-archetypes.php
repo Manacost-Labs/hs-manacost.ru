@@ -10,11 +10,17 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// The shared card tile is a hard dependency, loaded first (hs-card-tile.php registers its style).
+require_once __DIR__ . '/hs-card-tile/tile.php';
 require_once __DIR__ . '/hs-archetypes/values.php';
 require_once __DIR__ . '/hs-archetypes/parse.php';
 require_once __DIR__ . '/hs-archetypes/data.php';
+require_once __DIR__ . '/hs-archetypes/names.php';
+require_once __DIR__ . '/hs-archetypes/matchups.php';
+require_once __DIR__ . '/hs-archetypes/assets.php';
 require_once __DIR__ . '/hs-archetypes/sync.php';
 require_once __DIR__ . '/hs-archetypes/render-parts.php';
+require_once __DIR__ . '/hs-archetypes/render-sections.php';
 require_once __DIR__ . '/hs-archetypes/render-detail.php';
 require_once __DIR__ . '/hs-archetypes/render.php';
 require_once __DIR__ . '/hs-archetypes/page.php';

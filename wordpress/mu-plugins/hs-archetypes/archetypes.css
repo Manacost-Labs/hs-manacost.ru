@@ -71,6 +71,11 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	list-style: none;
 }
 
+/* Newspaper indents every list item; the lists here are grids and rows. */
+#hs-archetypes li {
+	margin: 0;
+}
+
 #hs-archetypes a {
 	color: var(--arch-link);
 }
@@ -160,7 +165,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	border-bottom: 1px solid var(--arch-line);
 }
 
-#hs-archetypes .hs-arch-formats :is(a, span) {
+#hs-archetypes .hs-arch-formats li > :is(a, span) {
 	display: inline-block;
 	padding: 8px 0 9px;
 	border-bottom: 3px solid transparent;
@@ -178,97 +183,182 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	border-bottom-color: var(--arch-gold);
 }
 
+/* Rank and period: two compact segmented groups; their names are read by screen readers only. */
 #hs-archetypes .hs-arch-switch {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px 32px;
-	margin: 6px 0 18px;
+	gap: 10px 14px;
+	margin: 12px 0 16px;
 }
 
 #hs-archetypes .hs-arch-switch__group {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 14px;
-	align-items: baseline;
+	display: inline-flex;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-surface);
 }
 
-#hs-archetypes .hs-arch-switch__label {
+#hs-archetypes .hs-arch-switch__group ul {
+	gap: 0;
+}
+
+#hs-archetypes .hs-arch-switch li + li {
+	border-left: 1px solid var(--arch-line);
+}
+
+#hs-archetypes .hs-arch-switch li > :is(a, span) {
+	display: block;
+	padding: 8px 14px 9px;
 	color: var(--arch-muted);
-	font-size: 13.5px;
-	font-weight: 700;
+	white-space: nowrap;
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
 }
 
-#hs-archetypes .hs-arch-switch :is(a, span) {
-	display: inline-block;
-	padding: 6px 0;
-	white-space: nowrap;
-	font-size: 14.5px;
-	text-underline-offset: 4px;
+#hs-archetypes .hs-arch-switch a:hover {
+	color: var(--arch-ink);
+	background: var(--arch-subtle);
 }
 
 #hs-archetypes .hs-arch-switch [aria-current] {
 	color: var(--arch-ink);
 	font-weight: 700;
-	text-decoration: underline 3px var(--arch-gold);
-	text-underline-offset: 6px;
+	box-shadow: inset 0 -3px 0 var(--arch-gold);
 }
 
-/* ---------- Class strip ---------- */
+/* ---------- Class filter: crests ---------- */
 
 #hs-archetypes .hs-arch-classes ul {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
-	gap: 6px;
-	margin: 0 0 20px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin: 0 0 14px;
+	border-bottom: 1px solid var(--arch-line);
 }
 
 #hs-archetypes .hs-arch-classes a {
-	display: grid;
-	grid-template-columns: 32px 1fr;
-	grid-template-rows: auto auto;
-	column-gap: 8px;
+	display: flex;
+	flex-direction: column;
 	align-items: center;
-	min-height: 48px;
-	padding: 6px 8px;
-	border: 1px solid var(--arch-line);
-	border-radius: 4px;
-	background: var(--arch-surface);
-	color: var(--arch-ink);
+	gap: 2px;
+	width: 58px;
+	padding: 6px 2px 5px;
+	border-bottom: 3px solid transparent;
+	border-radius: 4px 4px 0 0;
+	color: var(--arch-muted);
 	text-decoration: none;
 }
 
 #hs-archetypes .hs-arch-classes a:hover {
-	border-color: var(--arch-bar);
+	background: var(--arch-subtle);
+	color: var(--arch-ink);
 }
 
 #hs-archetypes .hs-arch-classes a[aria-current] {
-	border-color: var(--arch-gold);
-	box-shadow: inset 0 -3px 0 var(--arch-gold);
+	border-bottom-color: var(--arch-gold);
+	color: var(--arch-ink);
 }
 
 #hs-archetypes .hs-arch-classes img {
-	grid-row: 1 / 3;
-	width: 32px;
-	height: 32px;
+	display: block;
+	width: 40px;
+	height: 40px;
 }
 
-#hs-archetypes .hs-arch-classes li:first-child a {
-	grid-template-columns: 1fr;
-}
-
-#hs-archetypes .hs-arch-classes__name {
-	min-width: 0;
-	overflow-wrap: break-word;
-	hyphens: none;
-	font-size: 13px;
+#hs-archetypes .hs-arch-classes__all {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border: 2px solid var(--arch-line);
+	border-radius: 50%;
+	color: var(--arch-ink);
+	font-size: 12.5px;
 	font-weight: 700;
-	line-height: 1.2;
 }
 
 #hs-archetypes .hs-arch-classes__share {
-	color: var(--arch-muted);
-	font-size: 12.5px;
+	font-size: 12px;
+	font-weight: 600;
 	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Search ---------- */
+
+#hs-archetypes .hs-arch-search {
+	display: flex;
+	gap: 8px;
+	max-width: 420px;
+	margin: 0 0 12px;
+}
+
+#hs-archetypes .hs-arch-search input {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 40px;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-surface);
+	color: var(--arch-ink);
+	font: inherit;
+}
+
+#hs-archetypes .hs-arch-search input:focus {
+	border-color: var(--arch-focus) !important;
+}
+
+#hs-archetypes .hs-arch-search__go {
+	min-height: 40px;
+	padding: 0 16px;
+	border: 0;
+	border-radius: 4px;
+	background: var(--arch-navy);
+	color: #fff;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#hs-archetypes.is-enhanced .hs-arch-search__go {
+	display: none;
+}
+
+#hs-archetypes .hs-arch-table tr.is-unmatched {
+	display: none;
+}
+
+/* ---------- Archetype art ---------- */
+
+#hs-archetypes .hs-arch-thumb {
+	position: relative;
+	flex: none;
+	width: 44px;
+	height: 44px;
+}
+
+#hs-archetypes .hs-arch-thumb picture,
+#hs-archetypes .hs-arch-thumb picture img {
+	display: block;
+	width: 44px;
+	height: 44px;
+	border-radius: 4px;
+	object-fit: cover;
+	background: var(--arch-subtle);
+}
+
+#hs-archetypes .hs-arch-thumb__crest {
+	position: absolute;
+	right: -5px;
+	bottom: -5px;
+	width: 22px;
+	height: 22px;
+}
+
+#hs-archetypes .hs-arch-thumb--crest {
+	display: grid;
+	place-items: center;
 }
 
 /* ---------- Tables ---------- */
@@ -416,13 +506,13 @@ html[data-hs-theme="dark"] #hs-archetypes {
 
 /* ---------- Glossary and links ---------- */
 
-#hs-archetypes .hs-arch-links ul {
+#hs-archetypes .hs-arch-also ul {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px 22px;
 }
 
-#hs-archetypes .hs-arch-links a {
+#hs-archetypes .hs-arch-also a {
 	font-weight: 700;
 	text-underline-offset: 3px;
 }
@@ -463,32 +553,6 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	font-variant-numeric: tabular-nums;
 }
 
-#hs-archetypes .hs-arch-decks {
-	display: grid;
-	gap: 16px;
-}
-
-#hs-archetypes .hs-arch-deck__head {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 2px 14px;
-	align-items: baseline;
-	justify-content: space-between;
-}
-
-#hs-archetypes .hs-arch-deck__meta {
-	color: var(--arch-muted);
-	font-size: 14px;
-}
-
-#hs-archetypes .hs-arch-deck__actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px 16px;
-	align-items: center;
-	margin: 10px 0 12px;
-}
-
 #hs-archetypes .hs-arch-btn {
 	min-height: 40px;
 	padding: 8px 16px;
@@ -511,82 +575,6 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	text-underline-offset: 3px;
 }
 
-#hs-archetypes .hs-arch-copied {
-	color: var(--arch-up);
-	font-size: 13.5px;
-}
-
-#hs-archetypes .hs-arch-code {
-	width: 100%;
-	margin-top: 10px;
-	padding: 6px 8px;
-	border: 1px solid var(--arch-line);
-	border-radius: 4px;
-	background: var(--arch-subtle);
-	color: var(--arch-ink);
-	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	font-size: 12.5px;
-}
-
-#hs-archetypes .hs-arch-deck__cards summary {
-	color: var(--arch-link);
-	font-weight: 700;
-	cursor: pointer;
-}
-
-#hs-archetypes .hs-arch-deck__cards[open] summary {
-	margin-bottom: 10px;
-}
-
-#hs-archetypes .hs-arch-cards {
-	columns: 2 260px;
-	column-gap: 18px;
-}
-
-#hs-archetypes .hs-arch-cards__item {
-	display: flex;
-	gap: 8px;
-	align-items: center;
-	min-height: 30px;
-	padding: 3px 0;
-	border-bottom: 1px solid var(--arch-line);
-	break-inside: avoid;
-}
-
-#hs-archetypes .hs-arch-cards__name {
-	flex: 1 1 auto;
-	min-width: 0;
-	font-size: 14.5px;
-}
-
-#hs-archetypes .is-legendary .hs-arch-cards__name {
-	font-weight: 700;
-}
-
-#hs-archetypes .hs-arch-cards__n {
-	color: var(--arch-muted);
-	font-size: 13.5px;
-	font-variant-numeric: tabular-nums;
-}
-
-#hs-archetypes .hs-arch-cost {
-	display: inline-grid;
-	flex: 0 0 24px;
-	place-items: center;
-	width: 24px;
-	height: 24px;
-	border-radius: 4px;
-	background: var(--arch-navy);
-	color: #fff;
-	font-size: 13px;
-	font-weight: 700;
-	font-variant-numeric: tabular-nums;
-}
-
-html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
-	background: #2d4f63;
-}
-
 #hs-archetypes .hs-arch-keep {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -596,75 +584,6 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 
 #hs-archetypes .hs-arch-keep h3 {
 	margin-bottom: 8px;
-}
-
-#hs-archetypes .hs-arch-keep .hs-arch-cards {
-	columns: 1;
-}
-
-#hs-archetypes .hs-arch-matchups {
-	display: grid;
-	gap: 2px;
-	max-width: 760px;
-}
-
-#hs-archetypes .hs-arch-matchups li {
-	display: grid;
-	grid-template-columns: 28px minmax(110px, 170px) 1fr 64px;
-	grid-template-areas: "crest name bar wr" "crest games bar wr";
-	column-gap: 12px;
-	align-items: center;
-	padding: 6px 0;
-	border-bottom: 1px solid var(--arch-line);
-}
-
-#hs-archetypes .hs-arch-matchups .hs-arch-crest {
-	grid-area: crest;
-}
-
-#hs-archetypes .hs-arch-matchups__name {
-	grid-area: name;
-	font-weight: 700;
-	line-height: 1.2;
-}
-
-#hs-archetypes .hs-arch-matchups__games {
-	grid-area: games;
-	color: var(--arch-muted);
-	font-size: 12.5px;
-}
-
-#hs-archetypes .hs-arch-matchups__wr {
-	grid-area: wr;
-	font-weight: 700;
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-}
-
-#hs-archetypes .hs-arch-matchups__bar {
-	position: relative;
-	grid-area: bar;
-	height: 10px;
-	border-radius: 2px;
-	background: var(--arch-subtle);
-}
-
-#hs-archetypes .hs-arch-matchups__bar::after {
-	content: "";
-	position: absolute;
-	top: -3px;
-	bottom: -3px;
-	left: 50%;
-	width: 1px;
-	background: var(--arch-muted);
-}
-
-#hs-archetypes .hs-arch-matchups__bar span {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	border-radius: 2px;
-	background: currentcolor;
 }
 
 #hs-archetypes .hs-arch-charts {
@@ -732,6 +651,375 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 	font-size: 12px;
 }
 
+/* ---------- Card tiles: the shared hs-card-tile style; only their placement here ---------- */
+
+/* Mulligan lists: the tile, then the winrate change outside it. */
+#hs-archetypes ul.hs-arch-mull li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 4.2em;
+	gap: 10px;
+	align-items: center;
+}
+
+#hs-archetypes .hs-arch-mull__n {
+	font-size: 14px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+#hs-archetypes .hs-arch-code-field {
+	display: grid;
+	gap: 4px;
+	margin: 0 0 10px;
+	font-size: 13px;
+}
+
+#hs-archetypes .hs-arch-code {
+	min-width: 0;
+	padding: 6px 8px;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-subtle);
+	color: var(--arch-ink);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12.5px;
+}
+
+#hs-archetypes .hs-arch-table--cards th.hs-arch-table__card {
+	min-width: 220px;
+	padding-block: 4px;
+}
+
+/* ---------- Matchups ---------- */
+
+#hs-archetypes .hs-arch-h3 {
+	margin: 18px 0 8px;
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+#hs-archetypes .hs-arch-h2 + .hs-arch-h3 {
+	margin-top: 0;
+}
+
+#hs-archetypes .hs-arch-muted {
+	color: var(--arch-muted);
+}
+
+/* Sort and view buttons: flat, the pressed one navy. Shown once the script can use them. */
+#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) {
+	display: inline-flex;
+	margin: 0 0 10px;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: var(--arch-surface);
+}
+
+#hs-archetypes:not(.is-enhanced) :is(.hs-arch-order, .hs-arch-view-toggle, .hs-arch-unfold) {
+	visibility: hidden;
+}
+
+#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button {
+	min-height: 36px;
+	padding: 6px 12px;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: var(--arch-muted);
+	font: inherit;
+	font-size: 13.5px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button + button {
+	border-left: 1px solid var(--arch-line);
+}
+
+#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button:hover {
+	background: var(--arch-subtle);
+	color: var(--arch-ink);
+}
+
+#hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button[aria-pressed="true"] {
+	background: var(--arch-navy);
+	color: #fff;
+}
+
+html[data-hs-theme="dark"] #hs-archetypes :is(.hs-arch-order, .hs-arch-view-toggle) button[aria-pressed="true"] {
+	background: #2d4f63;
+}
+
+/* Heat grid: the colour grows with the distance from 50 %; the games count stays quiet. */
+#hs-archetypes .hs-arch-heat {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 6px;
+}
+
+#hs-archetypes .hs-arch-heat__cell {
+	--hs-tone: var(--arch-line);
+	display: grid;
+	grid-template-columns: 32px minmax(0, 1fr);
+	grid-template-areas: "crest name" "crest wr" "games games";
+	gap: 0 8px;
+	align-items: center;
+	padding: 8px 10px;
+	border: 1px solid var(--arch-line);
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--hs-tone) calc(var(--hs-heat, 0) * 22%), var(--arch-surface));
+	color: var(--arch-ink);
+}
+
+#hs-archetypes .hs-arch-heat__cell.is-up,
+#hs-archetypes .hs-arch-rate.is-up {
+	--hs-tone: var(--arch-up);
+}
+
+#hs-archetypes .hs-arch-heat__cell.is-down,
+#hs-archetypes .hs-arch-rate.is-down {
+	--hs-tone: var(--arch-down);
+}
+
+#hs-archetypes .hs-arch-heat__cell .hs-arch-crest {
+	grid-area: crest;
+	width: 32px;
+	height: 32px;
+}
+
+#hs-archetypes .hs-arch-heat__name {
+	grid-area: name;
+	overflow: hidden;
+	font-size: 13.5px;
+	font-weight: 700;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#hs-archetypes .hs-arch-heat__wr {
+	grid-area: wr;
+	color: var(--arch-ink);
+	font-size: 17px;
+	font-weight: 800;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-heat__cell.is-up .hs-arch-heat__wr {
+	color: var(--arch-up);
+}
+
+#hs-archetypes .hs-arch-heat__cell.is-down .hs-arch-heat__wr {
+	color: var(--arch-down);
+}
+
+#hs-archetypes .hs-arch-heat__games {
+	grid-area: games;
+	margin-top: 2px;
+	color: var(--arch-muted);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-tally {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	margin: 0 0 10px;
+}
+
+#hs-archetypes .hs-arch-tally div {
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+}
+
+#hs-archetypes .hs-arch-tally dt {
+	color: var(--arch-muted);
+	font-size: 13px;
+}
+
+#hs-archetypes .hs-arch-tally dd {
+	font-size: 18px;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-table--versus {
+	min-width: 0;
+}
+
+#hs-archetypes .hs-arch-table--versus .hs-arch-name {
+	width: auto;
+	font-weight: 600;
+}
+
+#hs-archetypes .hs-arch-rate {
+	--hs-tone: var(--arch-line);
+	display: inline-block;
+	min-width: 58px;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--hs-tone) calc(var(--hs-heat, 0) * 24%), transparent);
+	color: var(--arch-ink);
+	font-weight: 700;
+	text-align: right;
+}
+
+#hs-archetypes.is-enhanced table[data-hs-arch-folded]:not(.is-open) tr.is-folded {
+	display: none;
+}
+
+#hs-archetypes .hs-arch-unfold {
+	margin-top: 10px;
+}
+
+#hs-archetypes .hs-arch-unfold button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--arch-link);
+	font: inherit;
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+/* ---------- Builds: feed rows or full card images ---------- */
+
+#hs-archetypes .hs-arch-section__head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 16px;
+	align-items: flex-end;
+	justify-content: space-between;
+	margin: 0 0 14px;
+	padding-bottom: 8px;
+	background: linear-gradient(90deg, var(--arch-gold) 0 56px, var(--arch-rule) 56px) left bottom / 100% 3px no-repeat;
+}
+
+#hs-archetypes .hs-arch-section__head .hs-arch-h2 {
+	margin: 0;
+	padding: 0;
+	background: none;
+}
+
+#hs-archetypes .hs-arch-section__head .hs-arch-view-toggle {
+	margin: 0;
+}
+
+#hs-archetypes .hs-arch-builds .hs-decks-grid,
+#hs-archetypes .hs-arch-site-decks .hs-decks-grid {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+}
+
+/* «Картинки»: feed cards side by side, as in the feed; «Список»: one row each. */
+#hs-archetypes .hs-decks-container-server:not(.hs-view-list) .hs-decks-grid {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+	align-items: start;
+	gap: 16px;
+}
+
+/* A view switch lays out only the deck cards on screen; the others when scrolled to. */
+#hs-archetypes .hs-decks-container-server[data-hs-decks-embed] .deck-card {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 1080px;
+}
+
+#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card {
+	contain-intrinsic-size: auto 170px;
+}
+
+/* A view switch shows the cards one per frame (archetypes.js): a card waiting for its turn is not styled
+   or laid out. It holds the height of a card of the view it is switching to (a feed card, a feed row), not
+   the remembered height of the view it leaves, so the page below does not jump twice. */
+#hs-archetypes .hs-decks-container-server[data-hs-decks-embed] .deck-card.is-staged {
+	content-visibility: hidden;
+	contain-intrinsic-size: none 1080px;
+}
+
+#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card.is-staged {
+	contain-intrinsic-size: none 160px;
+}
+
+@media (max-width: 768px) {
+	#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card.is-staged {
+		contain-intrinsic-size: none 260px;
+	}
+}
+
+#hs-archetypes .hs-arch-view-toggle .hs-view-btn {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+}
+
+/* ---------- Related: archetype rows and site decks ---------- */
+
+#hs-archetypes .hs-arch-rows {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 24px;
+}
+
+#hs-archetypes .hs-arch-rows li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto 56px;
+	gap: 12px;
+	align-items: center;
+	min-height: 58px;
+	padding: 6px 4px;
+	border-bottom: 1px solid var(--arch-line);
+	font-variant-numeric: tabular-nums;
+}
+
+#hs-archetypes .hs-arch-rows .hs-arch-name {
+	width: auto;
+	min-width: 0;
+}
+
+#hs-archetypes .hs-arch-rows .hs-arch-name > span:last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#hs-archetypes .hs-arch-rows__wr {
+	font-weight: 800;
+}
+
+#hs-archetypes .hs-arch-rows__pop {
+	color: var(--arch-muted);
+	font-size: 13.5px;
+	text-align: right;
+}
+
+#hs-archetypes .hs-arch-all {
+	margin-top: 14px;
+}
+
+#hs-archetypes .hs-arch-also {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 20px;
+	margin: 12px 0 0;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+#hs-archetypes .hs-arch-also a {
+	text-underline-offset: 3px;
+}
+
+#hs-archetypes a.hs-arch-btn {
+	display: inline-flex;
+	align-items: center;
+	text-decoration: none;
+}
+
 /* ---------- Narrow screens ---------- */
 
 /* ---------- Script: filters update in place ---------- */
@@ -746,7 +1034,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 }
 
 #hs-archetypes.is-enhanced .hs-arch-switch [aria-current] {
-	text-decoration: none;
+	box-shadow: none;
 }
 
 /* span.hs-arch-ind outranks the option rules (:is(a, span)) that pad the options. */
@@ -800,51 +1088,73 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 		font-size: 22px;
 	}
 
-	/* Compact class strip: three columns, crest above the name; the share stays in the table. */
+	/* Crests in six columns; rank and period options wrap inside their groups. */
 	#hs-archetypes .hs-arch-classes ul {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 4px;
-		margin-bottom: 16px;
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 	}
 
 	#hs-archetypes .hs-arch-classes a {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: auto;
-		row-gap: 2px;
-		align-content: center;
-		justify-items: center;
-		min-height: 44px;
-		padding: 4px 3px;
-		text-align: center;
+		width: auto;
 	}
 
-	#hs-archetypes .hs-arch-classes img {
-		grid-row: auto;
-		width: 20px;
-		height: 20px;
-	}
-
-	#hs-archetypes .hs-arch-classes__name {
-		font-size: 11.5px;
+	#hs-archetypes .hs-arch-classes :is(img, .hs-arch-classes__all) {
+		width: 34px;
+		height: 34px;
 	}
 
 	#hs-archetypes .hs-arch-classes__share {
 		display: none;
 	}
 
-	/* Rank and period options wrap onto a second line: nothing hides past the screen edge. */
-	#hs-archetypes .hs-arch-switch {
-		gap: 2px 24px;
+	#hs-archetypes .hs-arch-switch__group {
+		display: flex;
+		width: 100%;
 	}
 
 	#hs-archetypes .hs-arch-switch__group ul {
-		gap: 0 14px;
+		display: grid;
+		flex: 1 1 auto;
+		grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
 	}
 
-	#hs-archetypes .hs-arch-matchups li {
-		grid-template-columns: 28px minmax(0, 1fr) 64px;
-		grid-template-areas: "crest name wr" "crest games wr" "bar bar bar";
-		row-gap: 4px;
+	#hs-archetypes .hs-arch-switch li + li {
+		border-left: 0;
+	}
+
+	#hs-archetypes .hs-arch-switch li > :is(a, span) {
+		padding: 9px 6px;
+		white-space: normal;
+		text-align: center;
+		font-size: 13.5px;
+		line-height: 1.25;
+	}
+
+	#hs-archetypes .hs-arch-search {
+		max-width: none;
+	}
+
+	#hs-archetypes .hs-arch-heat {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	#hs-archetypes .hs-arch-heat__cell {
+		grid-template-columns: 24px minmax(0, 1fr);
+		grid-template-areas: "crest wr" "name name" "games games";
+		padding: 7px 8px;
+	}
+
+	#hs-archetypes .hs-arch-heat__cell .hs-arch-crest {
+		width: 24px;
+		height: 24px;
+	}
+
+	#hs-archetypes .hs-arch-heat__wr {
+		text-align: right;
+	}
+
+	#hs-archetypes .hs-arch-rows {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	/* The archetype column stays in view while the numbers scroll. */
@@ -862,28 +1172,6 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-cost {
 
 	#hs-archetypes .hs-arch-table .hs-arch-table__n {
 		display: none;
-	}
-}
-
-@media (max-width: 359px) {
-	#hs-archetypes .hs-arch-classes ul {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	#hs-archetypes .hs-arch-classes a {
-		grid-template-columns: 18px minmax(0, 1fr);
-		column-gap: 4px;
-		justify-items: start;
-		text-align: left;
-	}
-
-	#hs-archetypes .hs-arch-classes img {
-		width: 18px;
-		height: 18px;
-	}
-
-	#hs-archetypes .hs-arch-classes__name {
-		font-size: 11px;
 	}
 }
 

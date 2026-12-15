@@ -3,7 +3,7 @@
  * - filters (format, rank, period, class) update the page in place: a class filter on a table that already
  *   holds every class runs locally; other filters read the same server-rendered address (same origin only),
  *   swap the masthead and the list view, and push the real URL into the history;
- * - tables sort in place, deck codes are copied, the table of contents scrolls smoothly.
+ * - tables sort in place, the table of contents scrolls smoothly.
  * Markup only comes from this site's own pages through DOMParser and adoptNode: no string HTML injection.
  * Without the script every link works as a normal page load.
  */
@@ -60,7 +60,7 @@
 		var position = 0;
 		toArray(body.rows).forEach(function (row) {
 			var number = row.querySelector('.hs-arch-table__n');
-			if (!row.hidden) {
+			if (!row.hidden && !row.classList.contains('is-unmatched')) {
 				position += 1;
 			}
 			if (number) {
@@ -105,9 +105,13 @@
 	}
 
 	// Keep every filter link in step with a choice made in place (sort or class).
+	// The search goes with every filter and sort link, never with the «show all» reset of an empty search.
 	function retarget(name, value) {
-		var selector = name === 'class' ? '.hs-arch-switch a, [data-hs-arch-sort]' : FILTERS;
+		var selector = name === 'class' ? '.hs-arch-switch a, [data-hs-arch-sort]' : (name === 'q' ? FILTERS + ', [data-hs-arch-sort]' : FILTERS);
 		toArray(root.querySelectorAll(selector)).forEach(function (link) {
+			if (name === 'q' && link.closest('[data-hs-arch-nomatch]')) {
+				return;
+			}
 			if (link.tagName === 'A' && !(name === 'sort' && link.hasAttribute('data-hs-arch-sort'))) {
 				link.setAttribute('href', setParam(link.getAttribute('href'), name, value));
 			}
@@ -286,7 +290,8 @@
 			rows.forEach(function (row) {
 				row.hidden = chosen !== '' && row.getAttribute('data-class') !== chosen;
 			});
-			renumber(table.tBodies[0]);
+			// Renumbers the rows and shows the «nothing found» note when class and search leave none.
+			markFound();
 			frame.classList.remove('is-filtering');
 			if (typeof y === 'number') {
 				window.scrollTo(0, y);
@@ -531,6 +536,17 @@
 		return job;
 	}
 
+	// The search field the reader was typing in when a swap replaced it, read right before each replace: its
+	// text and focus move to the new field.
+	var typedField = null;
+
+	function noteTyping(old) {
+		var active = document.activeElement;
+		if (active && active.hasAttribute && active.hasAttribute('data-hs-arch-search') && old.contains(active)) {
+			typedField = active;
+		}
+	}
+
 	// Jobs that bring the view in line with next: one per changed child, each fading in.
 	function viewJobs(next) {
 		var view = root.querySelector('.hs-arch-view');
@@ -544,6 +560,7 @@
 		if (have.length !== want.length || have.some(function (child, index) { return child.tagName !== want[index].tagName; })) {
 			return [named('view', function () {
 				var fresh = document.adoptNode(next);
+				noteTyping(view);
 				view.replaceWith(fresh);
 				fade(fresh);
 			})];
@@ -553,6 +570,7 @@
 			if (!child.isEqualNode(want[index])) {
 				jobs.push(named('view:' + (want[index].className || want[index].tagName).split(' ')[0], function () {
 					var fresh = document.adoptNode(want[index]);
+					noteTyping(child);
 					child.replaceWith(fresh);
 					fade(fresh);
 				}));
@@ -645,6 +663,8 @@
 				var caption = current.querySelector('caption');
 				var note = current.querySelector('.hs-arch-note');
 				live.textContent = caption ? caption.textContent : (note ? note.textContent : '');
+				syncSearch(typedField);
+				typedField = null;
 				if (mine === ticket) {
 					restoreFocus(key);
 					if (typeof y === 'number') {
@@ -719,6 +739,210 @@
 		});
 	}
 
+	// --- Search, order, unfold, deck view, card lightbox ----------------------------------------------------
+
+	// The search text survives a swap of the list view; rows that do not match are only marked.
+	var searchField = root.querySelector('[data-hs-arch-search]');
+	var query = searchField ? String(searchField.value || '').trim().toLowerCase().slice(0, 60) : '';
+	var searching = 0;
+
+	function applySearch() {
+		searching = 0;
+		mark();
+		var href = setParam(window.location.href, 'q', query);
+		if (href !== window.location.pathname + window.location.search) {
+			// The address keeps the search, so it can be shared. The server only marks rows, so a wider
+			// search later still finds every row in place.
+			window.history.replaceState(window.history.state, '', href + window.location.hash);
+			shown = window.location.href;
+		}
+		// Every filter link carries the search, also links a swap has just put in.
+		retarget('q', query);
+		markFound();
+	}
+
+	function markFound() {
+		var table = root.querySelector('.hs-arch-view table[data-hs-arch-sortable]');
+		if (!table || !table.tBodies[0]) {
+			return;
+		}
+		var found = 0;
+		toArray(table.tBodies[0].rows).forEach(function (row) {
+			var text = row.getAttribute('data-search') || '';
+			var miss = query !== '' && text.indexOf(query) === -1;
+			row.classList.toggle('is-unmatched', miss);
+			found += miss || row.hidden ? 0 : 1;
+		});
+		renumber(table.tBodies[0]);
+		var none = root.querySelector('.hs-arch-view [data-hs-arch-nomatch]');
+		if (none) {
+			none.hidden = found > 0;
+		}
+	}
+
+	// After a swap (also back and forward) the address is the source of the search text, unless the reader
+	// was typing in the field (typed: that field): then the text and focus move to the new field and the
+	// address follows them.
+	function syncSearch(typed) {
+		var field = root.querySelector('[data-hs-arch-search]');
+		// A field the swap left in place, focused: the reader is typing in it.
+		typed = typed || (field && document.activeElement === field ? field : null);
+		if (field && typed) {
+			if (field !== typed) {
+				field.value = typed.value;
+				field.focus({ preventScroll: true });
+				field.setSelectionRange(field.value.length, field.value.length);
+			}
+			query = String(field.value || '').trim().toLowerCase().slice(0, 60);
+		} else {
+			query = (new URL(window.location.href).searchParams.get('q') || '').trim().toLowerCase().slice(0, 60);
+			if (field && field.value.trim().toLowerCase() !== query) {
+				field.value = query;
+			}
+		}
+		applySearch();
+	}
+
+	function reorder(button) {
+		var list = document.getElementById(button.getAttribute('aria-controls') || '');
+		var key = button.getAttribute('data-hs-arch-order');
+		if (!list) {
+			return;
+		}
+		mark();
+		var items = toArray(list.children);
+		items.sort(function (a, b) {
+			if (key === 'name') {
+				return (a.getAttribute('data-name') || '').localeCompare(b.getAttribute('data-name') || '', 'ru');
+			}
+			return parseFloat(b.getAttribute('data-' + key)) - parseFloat(a.getAttribute('data-' + key));
+		});
+		items.forEach(function (item) {
+			list.appendChild(item);
+		});
+		toArray(button.parentNode.querySelectorAll('[data-hs-arch-order]')).forEach(function (other) {
+			other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+		});
+		if (animated() && list.animate) {
+			list.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+		}
+	}
+
+	function unfold(button) {
+		var section = button.closest('section') || root;
+		var table = section.querySelector('table[data-hs-arch-folded]');
+		if (!table) {
+			return;
+		}
+		var open = !table.classList.contains('is-open');
+		table.classList.toggle('is-open', open);
+		button.setAttribute('aria-expanded', open ? 'true' : 'false');
+		if (!button.hasAttribute('data-hs-arch-label')) {
+			button.setAttribute('data-hs-arch-label', button.textContent);
+		}
+		button.textContent = open ? 'Свернуть' : button.getAttribute('data-hs-arch-label');
+	}
+
+	// The deck blocks use the deck feed's two views and its remembered choice.
+	var VIEW_KEY = 'hs-decks-view';
+
+	// One class per deck block and no reads; no fade of the whole block, which would make the browser repaint
+	// it as one layer. The cards switch one per frame from the next one: until its turn a card is
+	// is-staged (content-visibility: hidden), so the browser neither styles nor lays it out, and no frame of
+	// a switch lays out more than one card.
+	var staging = 0;
+	var staged = [];
+
+	function revealNext() {
+		staging = 0;
+		mark();
+		var card = staged.shift();
+		if (card) {
+			card.classList.remove('is-staged');
+		}
+		if (staged.length) {
+			staging = window.requestAnimationFrame(revealNext);
+		}
+	}
+
+	function deckView(button) {
+		var list = button.getAttribute('data-hs-arch-view') === 'list';
+		mark();
+		if (staging) {
+			window.cancelAnimationFrame(staging);
+			staging = 0;
+		}
+		staged.forEach(function (card) {
+			card.classList.remove('is-staged');
+		});
+		staged = [];
+		toArray(root.querySelectorAll('.hs-decks-container-server[data-hs-decks-embed]')).forEach(function (box) {
+			if (box.classList.contains('hs-view-list') === list) {
+				return;
+			}
+			toArray(box.querySelectorAll('.hs-decks-grid > .deck-card')).forEach(function (card) {
+				card.classList.add('is-staged');
+				staged.push(card);
+			});
+			box.classList.toggle('hs-view-list', list);
+		});
+		if (staged.length) {
+			// A frame callback asked for now runs before this frame's layout: ask again from there, so the
+			// first card waits for the next frame and the click's frame lays out only the class change.
+			staging = window.requestAnimationFrame(function () {
+				staging = window.requestAnimationFrame(revealNext);
+			});
+		}
+		markViews(list);
+		try {
+			window.localStorage.setItem(VIEW_KEY, list ? 'list' : 'cards');
+		} catch (error) {
+			// Without storage the choice lasts until the next load.
+		}
+	}
+
+	function markViews(list) {
+		toArray(root.querySelectorAll('[data-hs-arch-view]')).forEach(function (other) {
+			other.setAttribute('aria-pressed', (other.getAttribute('data-hs-arch-view') === 'list') === list ? 'true' : 'false');
+		});
+	}
+
+	// Card tile art comes from the card CDN: where it does not load the tile keeps its colour, never a broken
+	// image. The image stays in the link: the site lightbox opens links by their image.
+	function dropArt(img) {
+		if (img && img.classList && img.classList.contains('hs-alg-tile__art')) {
+			img.style.visibility = 'hidden';
+		}
+	}
+
+	document.addEventListener('error', function (event) {
+		dropArt(event.target);
+	}, true);
+	toArray(root.querySelectorAll('img.hs-alg-tile__art')).forEach(function (img) {
+		if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
+			dropArt(img);
+		}
+	});
+	var firstBox = root.querySelector('.hs-decks-container-server[data-hs-decks-embed]');
+	if (firstBox) {
+		markViews(firstBox.classList.contains('hs-view-list'));
+	}
+
+	root.addEventListener('input', function (event) {
+		if (event.target.hasAttribute && event.target.hasAttribute('data-hs-arch-search')) {
+			query = String(event.target.value || '').trim().toLowerCase().slice(0, 60);
+			if (!searching) {
+				searching = window.requestAnimationFrame(applySearch);
+			}
+		}
+	});
+	root.addEventListener('submit', function (event) {
+		if (event.target.classList && event.target.classList.contains('hs-arch-search')) {
+			event.preventDefault();
+			applySearch();
+		}
+	});
+
 	function filterLink(target) {
 		var link = target.closest ? target.closest(FILTERS) : null;
 		if (!link || !root.contains(link)) {
@@ -731,6 +955,17 @@
 	// --- Events ----------------------------------------------------------------------------------------------
 
 	root.addEventListener('click', function (event) {
+		var tool = event.target.closest('[data-hs-arch-order], [data-hs-arch-unfold], [data-hs-arch-view]');
+		if (tool && root.contains(tool)) {
+			if (tool.hasAttribute('data-hs-arch-order')) {
+				reorder(tool);
+			} else if (tool.hasAttribute('data-hs-arch-unfold')) {
+				unfold(tool);
+			} else {
+				deckView(tool);
+			}
+			return;
+		}
 		var control = event.target.closest('[data-hs-arch-sort]');
 		if (control && root.contains(control)) {
 			var table = control.closest('table[data-hs-arch-sortable]');
@@ -774,38 +1009,6 @@
 				bar(group).style.transform = under(group, filter.link);
 			}
 			go(filter.url, true);
-			return;
-		}
-		var copy = event.target.closest('[data-hs-arch-copy]');
-		if (!copy || !root.contains(copy)) {
-			return;
-		}
-		var code = copy.getAttribute('data-hs-arch-copy') || '';
-		var deck = copy.closest('.hs-arch-deck');
-		var status = deck ? deck.querySelector('.hs-arch-copied') : null;
-		var field = deck ? deck.querySelector('.hs-arch-code') : null;
-		function done(text) {
-			if (status) {
-				status.textContent = text;
-				window.setTimeout(function () {
-					status.textContent = '';
-				}, 2500);
-			}
-		}
-		function fallback() {
-			if (field) {
-				field.hidden = false;
-				field.focus();
-				field.select();
-				done('Код выделен — нажмите Ctrl+C');
-			}
-		}
-		if (navigator.clipboard && navigator.clipboard.writeText) {
-			navigator.clipboard.writeText(code).then(function () {
-				done('Код скопирован');
-			}, fallback);
-		} else {
-			fallback();
 		}
 	});
 
@@ -869,10 +1072,6 @@
 		});
 	}
 
-	// Without the script the code fields stay visible for manual copying; with it the button copies.
-	toArray(root.querySelectorAll('.hs-arch-code')).forEach(function (field) {
-		field.hidden = true;
-	});
 	root.classList.add('is-enhanced');
 	placeBars(null);
 })();

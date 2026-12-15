@@ -450,6 +450,11 @@ body.hs-modal-open { overflow: hidden; }
     border-radius: 0;
     box-shadow: none;
 }
+/* A deck without a rendered image (embedded builds) lists its cards in the image's place. */
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image--cards {
+    padding: 12px var(--mc-card-pad);
+    background: transparent;
+}
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image img {
     display: block;
     width: 100%;
@@ -458,8 +463,12 @@ body.hs-modal-open { overflow: hidden; }
     transform: none;
     transition: none;
 }
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image img.deck-img-clickable {
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image img.deck-img-clickable,
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image-link {
     cursor: zoom-in;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image-link {
+    display: block;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card):hover .deck-image img {
     transform: none;
@@ -886,6 +895,21 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     max-width: none;
     margin: 0;
 }
+/* The archetype's own art on the site's archetype page link. */
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-art {
+    display: block;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    max-width: none;
+    margin: 0;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #202426;
+}
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link--site:hover .deck-archetype-link-arrow {
+    transform: translateX(2px);
+}
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-text {
     display: grid;
     flex: 1 1 auto;
@@ -940,6 +964,7 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-title a:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-img-clickable:focus-visible,
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image-link:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .copy-code-btn:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .proof-btn:focus-visible,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link:focus-visible {

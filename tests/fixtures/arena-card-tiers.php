@@ -261,6 +261,9 @@ $GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'aren
 $stored = HS_Arena_Card_Tiers_Sync::stored();
 $state = HS_Arena_Card_Tiers_Render::state([], 'all');
 $html = HS_Arena_Card_Tiers_Render::page('all', $stored, $state);
+// The card links carry no rel: rel="nofollow" on the hundreds of tiles of a class page made the swap
+// between pages force a long layout in Chrome far more often (arena-card-tiers perf gate, after #572).
+check(substr_count($html, 'class="hs-ctl-tile') > 0 && 0 === preg_match('/<a class="hs-ctl-tile[^>]*\srel=/', $html), 'Tier list card links carry no rel attribute');
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<span>Тир-лист карт Арены Hearthstone</span></h1>'), 'One heading');
 check(str_contains($html, '<main id="hs-arena-card-tiers"') && strpos($html, 'hs-ctl-headwrap') < strpos($html, 'td-main-content-wrap'), 'Band above the Newspaper content frame');
 check(substr_count($html, '<tr data-t=') === count($all) && !str_contains($html, ' hidden><td'), 'Overview rows, all shown');

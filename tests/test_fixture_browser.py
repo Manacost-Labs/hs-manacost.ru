@@ -20,8 +20,9 @@ class FixtureBrowserTest(unittest.TestCase):
                     continue
                 source = path.read_text()
                 with self.subTest(path=path.relative_to(ROOT)):
-                    self.assertIsNone(re.search(r"\.\s*(?:launch|launchPersistentContext|connect|connectOverCDP)\s*\(", source))
+                    self.assertIsNone(re.search(r"\.\s*(?:launch|launchServer|launchPersistentContext|connect|connectOverCDP)\s*\(", source))
                     self.assertIsNone(re.search(r"\bproxy\s*:", source))
+                    self.assertNotIn("--proxy-server", source)
                     if path != ROOT / "tests/article-cards/staging.mjs":
                         self.assertFalse("launchStagingBrowser" in source)
                     if path.parent == ROOT / "tests/visual" and path.name.endswith(".spec.ts"):
