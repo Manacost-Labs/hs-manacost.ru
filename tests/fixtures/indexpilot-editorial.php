@@ -5,7 +5,9 @@ class WP_Post {
 	public $post_status = 'publish';
 	public $post_password = '';
 }
-function get_option( $key, $default ) { return $default; }
+function get_option( $key, $default ) { return $GLOBALS['dictionary'] ?? $default; }
+function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
+function esc_html( $value ) { return htmlspecialchars( $value ); }
 function is_admin() { return false; }
 function add_action( $hook, $callback ) { $GLOBALS['hooks'][ $hook ] = $callback; }
 function get_post( $id ) { return 12 === $id ? $GLOBALS['article'] : null; }
@@ -74,4 +76,23 @@ $exact = array( 'tags' => array( 42 ), 'topic' => 'Сборка' ) + $rule;
 check( 'Сборка' === HS_IndexPilot_Topics::match_rules( array( $rule, $exact ), array( 7 ), array( 42 ) )['topic'], 'most specific' );
 check( 'Класс' === HS_IndexPilot_Topics::match_rules( array( $exact, $rule ), array( 7 ), array() )['topic'], 'tag removed' );
 check( ! empty( HS_IndexPilot_Topics::match_rules( array( $rule, array( 'topic' => 'Другая' ) + $rule ), array( 7 ), array() )['conflict'] ), 'conflict' );
+
+$high = array( 'priority' => 10000, 'topic' => 'Главная' ) + $rule;
+$other = array( 'categories' => array( 8 ) ) + $rule;
+$third = array( 'categories' => array( 9 ) ) + $rule;
+foreach ( array( array( $third, $other, $high ), array( $high, $third, $other ) ) as $ordered ) {
+	check( 'Главная' === ( HS_IndexPilot_Topics::match_rules( $ordered, array( 7, 8, 9 ), array() )['topic'] ?? '' ), 'priority after tie' );
+}
+check( 'Сборка' === HS_IndexPilot_Topics::match_rules( array( $high, $exact ), array( 7 ), array( 42 ) )['topic'], 'specificity before priority' );
+check( ! empty( HS_IndexPilot_Topics::match_rules( array( $high, array( 'priority' => 10000 ) + $other ), array( 7, 8 ), array() )['conflict'] ), 'equal priorities' );
+$generic = $high + array( 'format' => 'Стандарт', 'queries' => array(), 'questions' => array(), 'intent' => 'Выбор' );
+$dictionary = array( 'current' => array( 'version' => 1, 'owner' => 1, 'date' => 'today', 'json' => json_encode( array( $generic ) ) ) );
+$cats = array( (object) array( 'slug' => 'top-decks-article', 'term_id' => 7 ) );
+$selected = HS_IndexPilot_Topics::selection( $cats, array() );
+check( 'Главная' === $selected['topic'] && ! isset( $selected['priority'] ), 'private priority' );
+check( 'zhrec' === ( HS_IndexPilot_Topics::selection( $cats, array(), array( 'Прист' ) )['group'] ?? '' ), 'pending class refines generic decks' );
+check( 'Главная' === HS_IndexPilot_Topics::selection( $cats, array(), array( 'Обзор' ) )['topic'], 'unrelated pending tag' );
+$dictionary['current']['json'] = json_encode( array( $generic, $exact + $generic ) );
+$selected = HS_IndexPilot_Topics::selection( $cats, array( (object) array( 'slug' => 'special', 'term_id' => 42, 'name' => 'Тест' ) ), array( 'Прист' ) );
+check( 'Сборка' === $selected['topic'], 'updated dictionary and explicit tag win' );
 echo "PASS\n";

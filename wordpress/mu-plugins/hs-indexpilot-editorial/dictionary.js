@@ -53,6 +53,8 @@
   }
   for (const [key, title] of Object.entries({topic: 'Тема', format: 'Формат игры', intent: 'Что читатель хочет узнать',
     hub: 'Путь к разделу, например /hearthstone-top-decks/'})) field(key, title).required = true;
+  const priority = field('priority', 'Приоритет при равном числе ID (0–10000, по умолчанию 0)');
+  Object.assign(priority, {type: 'number', min: '0', max: '10000', step: '1'});
   const lists = {queries: 'Запросы, основной первым', questions: 'Вопросы читателя', synonyms: 'Синонимы'};
   for (const [key, label] of Object.entries(lists)) {
     field(key, label + ' — по одному на строку', 'textarea').required = key !== 'synonyms';
@@ -76,7 +78,14 @@
     }
     for (const key of ['topic', 'format', 'intent', 'hub']) row[key] = fields[key].value.trim();
     for (const key of Object.keys(lists)) row[key] = fields[key].value.split('\n').map(s => s.trim()).filter(Boolean);
-    json.value = JSON.stringify([...rows, row]);
+    if (priority.value) row.priority = priority.valueAsNumber;
+    const candidate = JSON.stringify([...rows, row]);
+    if (rows.length >= 256 || new TextEncoder().encode(candidate).length > 524288) {
+      status.textContent = 'Словарь вмещает до 256 правил и 512 КиБ. Сократите полный словарь.';
+      json.focus();
+      return;
+    }
+    json.value = candidate;
     json.form.requestSubmit();
   };
 })();

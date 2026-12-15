@@ -10,10 +10,12 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Replace a complete dictionary after review. Keep one previous snapshot.
  *
- * @phpstan-type Row array{categories:list<int>,tags:list<int>,topic:string,hub:string,queries:list<string>,questions:list<string>,intent:string,synonyms:list<string>,format:string}
+ * @phpstan-type Row array{categories:list<int>,tags:list<int>,topic:string,hub:string,queries:list<string>,questions:list<string>,intent:string,synonyms:list<string>,format:string,priority?:int}
  * @phpstan-type Snapshot array{version:int,owner:int,date:string,rows:array<string,Row>}
  */
 final class HS_IndexPilot_Dictionary {
+	private const MAX_BYTES = 524288;
+
 	private const LABELS = array(
 		'categories' => 'ID рубрик',
 		'tags'       => 'ID меток',
@@ -24,6 +26,7 @@ final class HS_IndexPilot_Dictionary {
 		'intent'     => 'Намерение',
 		'synonyms'   => 'Синонимы',
 		'format'     => 'Формат',
+		'priority'   => 'Приоритет',
 	);
 	private const OPTION = 'hs_indexpilot_dictionary';
 	private const FLAGS  = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
@@ -60,10 +63,16 @@ final class HS_IndexPilot_Dictionary {
 		if ( ! is_array( $item ) || ! is_int( $item['version'] ?? null ) || ! is_int( $item['owner'] ?? null ) || ! is_string( $item['date'] ?? null ) || ! is_string( $item['json'] ?? null ) ) {
 			return $empty;
 		}
-		try {
-			$rows = self::parse( $item['json'], false );
-		} catch ( InvalidArgumentException ) {
-			return $empty;
+		// Topic and hub can be requested separately. Reuse only identical stored JSON.
+		static $last_json = null;
+		static $rows      = array();
+		if ( $last_json !== $item['json'] ) {
+			try {
+				$rows = self::parse( $item['json'], false );
+			} catch ( InvalidArgumentException ) {
+				return $empty;
+			}
+			$last_json = $item['json'];
 		}
 		return array(
 			'version' => $item['version'],
@@ -137,6 +146,20 @@ final class HS_IndexPilot_Dictionary {
 	}
 
 	/**
+	 * Treat a missing priority as zero, but reject explicit nulls and numeric strings.
+	 *
+	 * @param stdClass $item JSON object.
+	 * @throws InvalidArgumentException Invalid priority.
+	 */
+	private static function priority( stdClass $item ): int {
+		$priority = property_exists( $item, 'priority' ) ? $item->priority : 0;
+		if ( ! is_int( $priority ) || $priority < 0 || $priority > 10000 ) {
+			throw new InvalidArgumentException( 'Приоритет должен быть целым числом от 0 до 10000.' );
+		}
+		return $priority;
+	}
+
+	/**
 	 * Validate one exact schema.
 	 *
 	 * @param mixed $item   JSON object.
@@ -145,8 +168,8 @@ final class HS_IndexPilot_Dictionary {
 	 * @throws InvalidArgumentException При ошибке проверки или записи.
 	 */
 	private static function row( mixed $item, bool $verify ): array {
-		if ( ! $item instanceof stdClass || count( self::LABELS ) !== count( (array) $item ) ) {
-			throw new InvalidArgumentException( 'Используйте все девять полей из примера.' );
+		if ( ! $item instanceof stdClass || array_diff_key( (array) $item, self::LABELS ) ) {
+			throw new InvalidArgumentException( 'Используйте только поля из примера.' );
 		}
 		$categories = self::ids( $item->categories ?? null, 'category', $verify );
 		$tags       = self::ids( $item->tags ?? null, 'post_tag', $verify );
@@ -157,7 +180,7 @@ final class HS_IndexPilot_Dictionary {
 		if ( ! preg_match( '~^/(?:[\p{L}\p{N}_-]+/)*[\p{L}\p{N}_-]+/?$~uD', $hub ) ) {
 			throw new InvalidArgumentException( 'Укажите локальный путь к разделу, например /hearthstone-top-decks/.' );
 		}
-		return array(
+		$row      = array(
 			'categories' => $categories,
 			'tags'       => $tags,
 			'topic'      => self::phrase( $item->topic ?? null, 'topic' ),
@@ -168,6 +191,11 @@ final class HS_IndexPilot_Dictionary {
 			'synonyms'   => self::phrases( $item->synonyms ?? null, 'synonyms' ),
 			'format'     => self::phrase( $item->format ?? null, 'format' ),
 		);
+		$priority = self::priority( $item );
+		if ( $priority ) {
+			$row['priority'] = $priority;
+		}
+		return $row;
 	}
 
 	/**
@@ -179,9 +207,9 @@ final class HS_IndexPilot_Dictionary {
 	 * @throws InvalidArgumentException При ошибке проверки или записи.
 	 */
 	private static function parse( string $json, bool $verify ): array {
-		$items = strlen( $json ) <= 131072 ? json_decode( $json, false, 6 ) : null;
-		if ( ! is_array( $items ) || count( $items ) > 50 ) {
-			throw new InvalidArgumentException( 'Нужен массив JSON до 50 правил и 128 КиБ.' );
+		$items = strlen( $json ) <= self::MAX_BYTES ? json_decode( $json, false, 6 ) : null;
+		if ( ! is_array( $items ) || count( $items ) > 256 ) {
+			throw new InvalidArgumentException( 'Нужен массив JSON до 256 правил и 512 КиБ.' );
 		}
 		$rows = array();
 		foreach ( $items as $index => $item ) {
@@ -248,8 +276,8 @@ final class HS_IndexPilot_Dictionary {
 		if ( ! self::allowed() || ! wp_verify_nonce( $nonce, self::purpose( $action, $version, $raw ) ) ) {
 			throw new InvalidArgumentException( 'Подтверждение устарело. Сверьте текущий словарь и повторите просмотр.' );
 		}
-		if ( strlen( $raw ) > 131072 ) {
-			throw new InvalidArgumentException( 'Уменьшите файл до 128 КиБ.' );
+		if ( strlen( $raw ) > self::MAX_BYTES ) {
+			throw new InvalidArgumentException( 'Уменьшите файл до 512 КиБ.' );
 		}
 		$input = 'undo' === $action ? self::encode( self::snapshot( 'previous' )['rows'] ) : $raw;
 		$rows  = self::parse( $input, true );
@@ -344,7 +372,7 @@ final class HS_IndexPilot_Dictionary {
 		if ( 'preview' === $action ) {
 			echo '<p><label for="hs-dict">Полный словарь в формате JSON</label></p>';
 			echo '<textarea class="large-text code" id="hs-dict" name="hs_dict_json" rows="16" required aria-describedby="hs-dict-help">' . esc_textarea( $json ) . '</textarea>';
-			echo '<p id="hs-dict-help">Укажите числовые ID рубрик и меток. Проверьте формат игры, намерение, запросы, вопросы, синонимы и путь. Пропущенные правила будут удалены. Для очистки укажите [].</p>';
+			echo '<p id="hs-dict-help">До 256 правил и 512 КиБ. Укажите числовые ID рубрик и меток. Необязательный приоритет от 0 до 10000 учитывается при равном числе ID. Проверьте формат игры, намерение, запросы, вопросы, синонимы и путь. Пропущенные правила будут удалены. Для очистки укажите [].</p>';
 		} elseif ( 'apply' === $action ) {
 			echo '<textarea hidden name="hs_dict_json">' . esc_textarea( $json ) . '</textarea>';
 		}
@@ -376,9 +404,9 @@ final class HS_IndexPilot_Dictionary {
 		} else {
 			echo '<p>Словарь пуст. Замените ID в примере на действующие ID сайта.</p>';
 		}
-		echo '<details><summary>Пример правила</summary><p><code>[{"categories":[11],"tags":[21],"topic":"Колоды Жреца","hub":"/hearthstone-top-decks/zhrec/","queries":["колода жреца"],"questions":["Как выбрать колоду?"],"intent":"Выбор колоды","synonyms":["Прист"],"format":"Стандарт"}]</code></p></details>';
+		echo '<details><summary>Пример правила</summary><p><code>[{"categories":[11],"tags":[21],"topic":"Колоды Жреца","hub":"/hearthstone-top-decks/zhrec/","queries":["колода жреца"],"questions":["Как выбрать колоду?"],"intent":"Выбор колоды","synonyms":["Прист"],"format":"Стандарт","priority":0}]</code></p></details>';
 		$json = (string) wp_json_encode( array_values( $current['rows'] ), self::FLAGS | JSON_PRETTY_PRINT );
-		if ( strlen( $json ) > 131072 ) {
+		if ( strlen( $json ) > self::MAX_BYTES ) {
 			$json = self::encode( $current['rows'] );
 		}
 		self::form( 'preview', $version, '' === $input ? $json : $input, 'Посмотреть изменения' );

@@ -10,6 +10,12 @@ function expect($condition, $why) {
 function current_user_can($cap) { return $cap !== $GLOBALS['denied']; }
 function get_taxonomy($name) { return (object) ['cap' => (object) ['manage_terms' => "manage_$name"]]; }
 function get_term($id, $taxonomy) {
+    if ($taxonomy === 'post_tag' && $id === 22) {
+        $service = new WP_Term();
+        $service->slug = 'home';
+        return $service;
+    }
+    if ($taxonomy === 'category' && $id >= 100 && $id <= 355) return new WP_Term();
     return in_array($id, $taxonomy === 'category' ? [11, 12] : [21], true) ? new WP_Term() : null;
 }
 class WP_Term { public $slug = 'test'; }
@@ -62,7 +68,8 @@ foreach (['https://example.org/', '//evil/', '/\\evil/', '/%2fhost', '/../x/', '
     $bad = json_encode([array_replace($row, ['hub' => $path])]);
     expect(!str_contains(page('preview', $bad, $preview), 'value="apply"'), $path);
 }
-foreach ([[$row, $row], [$row, ['bad']], [array_replace($row, ['tags' => [11]])],
+foreach ([[$row + ['extra' => 1]], [$rule + ['priority' => 10]], [array_replace($row, ['tags' => [22]])],
+          [$row, $row], [$row, ['bad']], [array_replace($row, ['tags' => [11]])],
           [array_replace($row, ['categories' => ['11']])], [array_replace($row, ['questions' => [false]])]] as $bad) {
     expect(!str_contains(page('preview', json_encode($bad), $preview), 'value="apply"'), 'invalid batch');
 }
@@ -102,4 +109,34 @@ $undo = page('undo', '', nonce($html, 'undo'));
 expect($writes === 2 && str_contains($undo, 'Жрец'), 'preview undo');
 page('apply', $json, nonce($undo, 'apply'));
 expect($writes === 3 && HS_IndexPilot_Dictionary::rules() === [$rule], 'restore');
+
+foreach ([-1, 10001, '3', 1.5, true, null, []] as $bad) {
+    expect(!str_contains(page('preview', json_encode([$row + ['priority' => $bad]]), $preview), 'value="apply"'), 'invalid priority');
+}
+expect(str_contains(page('preview', json_encode([$row + ['priority' => 0]]), $preview), 'Изменений нет'), 'implicit zero');
+$priority = json_encode([$row + ['priority' => 10000]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$change = page('preview', $priority, $preview);
+expect(str_contains($change, 'Приоритет') && str_contains($change, '<ins>10000</ins>'), 'priority diff');
+$html = page('apply', $priority, nonce($change, 'apply'));
+expect(HS_IndexPilot_Dictionary::rules()[0]['priority'] === 10000, 'priority saved');
+$undo = page('undo', '', nonce($html, 'undo'));
+expect(str_contains($undo, '<del>10000</del>'), 'priority undo preview');
+page('apply', $json, nonce($undo, 'apply'));
+expect(HS_IndexPilot_Dictionary::rules() === [$rule], 'legacy rule restored');
+
+$many = [];
+foreach (range(100, 355) as $id) {
+    $many[] = ['categories' => [$id], 'queries' => [str_repeat('я', 220)]] + $row;
+}
+$batch = json_encode($many, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+expect(strlen($batch) > 131072, 'large fixture');
+$limit = str_pad($batch, 524288);
+expect(!str_contains(page('preview', $limit . ' ', $preview), 'value="apply"'), 'byte overflow');
+$overflow = json_encode([...$many, $row], JSON_UNESCAPED_UNICODE);
+expect(!str_contains(page('preview', $overflow, $preview), 'value="apply"'), 'rule overflow');
+$change = page('preview', $limit, $preview);
+expect(str_contains($change, 'value="apply"'), '256 rules and 512 KiB');
+expect(preg_match('~<textarea hidden name="hs_dict_json">(.*?)</textarea>~s', $change, $match), 'large confirmation');
+page('apply', html_entity_decode($match[1]), nonce($change, 'apply'));
+expect(count(HS_IndexPilot_Dictionary::rules()) === 256, 'large round trip');
 echo "PASS\n";
