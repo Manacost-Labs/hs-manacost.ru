@@ -97,11 +97,10 @@ final class HS_Assets {
 		}
 	}
 
-	/** Scoped styles and optional client-side search. */
+	/** Scoped styles. */
 	public static function enqueue(): void {
 		$base = plugin_dir_url( __FILE__ ) . 'hs-assets/';
-		wp_enqueue_style( 'hs-assets', $base . 'catalog.css', array(), '1.1.0' );
-		wp_enqueue_script( 'hs-assets', $base . 'catalog.js', array(), '1.1.0', true );
+		wp_enqueue_style( 'hs-assets', $base . 'catalog.css', array(), '1.2.0' );
 	}
 }
 
