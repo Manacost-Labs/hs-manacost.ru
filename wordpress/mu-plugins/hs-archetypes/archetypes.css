@@ -1175,6 +1175,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	padding: 0;
 	border: 0;
 	background: var(--arch-gold);
+	clip-path: inset(0 round 12% / 25%);
 	pointer-events: none;
 	transform-origin: 0 0;
 	transition: transform 145ms cubic-bezier(0.2, 0.7, 0.2, 1);

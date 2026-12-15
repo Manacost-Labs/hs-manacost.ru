@@ -1243,6 +1243,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	left: 0;
 	height: 1px;
 	background: var(--hscl-gold);
+	clip-path: inset(0 round 12% / 25%);
 	pointer-events: none;
 	width: 1px;
 	transform-origin: 0 0;
