@@ -292,6 +292,7 @@
 	// Lists of the new part beyond the first screen, { list, items } waiting to be appended; null while a
 	// swap needs the whole list at once (Back and Forward restore a scroll position).
 	var FIRST = 8;
+	var TAB_FIRST = 4;
 	var BATCH = 8;
 	var filling = null;
 	// While the controls are patched, the results box waits here for the next task: [old, next] pairs.
@@ -312,17 +313,16 @@
 		}
 		var lists = node.querySelectorAll('.hscl-grid, .hscl-table tbody');
 		var deferred = false;
-		// All tier groups share a first-frame budget, even when each one has only a few cards.
-		var remaining = FIRST;
+		// Share the first paint across separate overview sections as well as tier groups.
 		lists.forEach(function (list) {
-			var shownItems = Math.min(remaining, list.children.length);
-			remaining -= shownItems;
+			var shownItems = Math.min(filling.remaining, list.children.length);
+			filling.remaining -= shownItems;
 			if (list.children.length > shownItems) {
 				var items = Array.prototype.slice.call(list.children, shownItems);
 				items.forEach(function (item) {
 					item.remove();
 				});
-				filling.push({ list: list, items: items });
+				filling.queue.push({ list: list, items: items });
 				deferred = true;
 			}
 		});
@@ -338,7 +338,7 @@
 				el.nextSibling.remove();
 			}
 		}
-		filling.push({ part: node, tail: tail });
+		filling.queue.push({ part: node, tail: tail });
 	}
 
 	// One batch per task. A list stays whole even when a newer navigation starts meanwhile (that one may be
@@ -579,7 +579,8 @@
 	// browser lays out the new controls and cards. History restores scroll before paint.
 	function apply(parsed, part, url, how, done) {
 		var next = parsed.next;
-		var queue = typeof how.y === 'number' ? null : [];
+		var queue = [];
+		var batch = typeof how.y === 'number' ? null : { queue: queue, remaining: how.tab ? TAB_FIRST : FIRST };
 		if (!next) {
 			location.assign(url.href);
 			return;
@@ -606,7 +607,7 @@
 		// Two tasks: the controls (form, tabs, heading, links) first, then the results with their first items.
 		// Once the first has run the swap is committed: the second always follows.
 		var results = [];
-		filling = queue;
+		filling = batch;
 		resultsLater = results;
 		patch(root, next, keep, changed);
 		resultsLater = null;
@@ -617,7 +618,7 @@
 		// A tab replaces both the shell and the results. Give the shell a paint before filling it.
 		var scheduleResults = how.tab && results.length ? afterFrame : soon;
 		scheduleResults(function () {
-			filling = queue;
+			filling = batch;
 			results.forEach(function (pair) {
 				patch(pair[0], pair[1], keep, changed);
 			});
@@ -698,7 +699,7 @@
 				}
 				// Let the browser finish the history update before laying out another batch.
 				afterFrame(function () {
-					appendRest(queue || [], function () {
+					appendRest(queue, function () {
 						// A swap a newer one has replaced leaves the newer one's height hold alone.
 						if (token !== mine) {
 							done();
