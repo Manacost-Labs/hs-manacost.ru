@@ -6,6 +6,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from ops.ci.quality_plan import SUITES
+
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
@@ -339,10 +341,28 @@ class PipelineCapacityTests(unittest.TestCase):
             workflow = (WORKFLOWS / name).read_text(encoding="utf-8")
             self.assertNotIn("hs-manacost-admin-perf", workflow)
 
+    def test_workflow_and_planner_have_identical_suite_names(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        conditions = set(re.findall(r"matrix\.suite\s*==\s*'([^']+)'", quality))
+        self.assertCountEqual(SUITES, conditions)
+
+    def test_dependency_audit_runs_even_when_reusing_pr_quality(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
+        self.assertNotIn("if:", job.split("    steps:", 1)[0])
+        audit = workflow_step(job, "Audit locked PHP dependencies")
+        self.assertIn("run: make quality-audit", audit)
+        self.assertNotIn("if:", audit)
+        self.assertNotIn("continue-on-error", job)
+        for name in ("Install locked PHP quality tools", "Check first-party WordPress code quality",
+                     "Build WordPress change impact report"):
+            self.assertIn("if: needs.plan.outputs.reuse != 'true'", workflow_step(job, name))
+
     def test_every_integration_suite_runs_in_its_own_parallel_job(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
-        suites = re.search(r"suite: \[(.+)\]", job).group(1).split(", ")
+        self.assertIn("suite: ${{ fromJSON(needs.plan.outputs.suites) }}", job)
+        suites = SUITES
         self.assertIn("fail-fast: false", job)
         commands = {
             "behaviour": "Run isolated WordPress behaviour tests",
@@ -354,6 +374,10 @@ class PipelineCapacityTests(unittest.TestCase):
             "card-changes": "ops/integration/card-changes.sh",
             "bg-games": "ops/integration/bg-games.sh",
             "bg-video": "ops/integration/bg-video.sh",
+            "assemble": "ops/integration/assemble.sh",
+            "bg-strategies": "ops/integration/bg-strategies.sh",
+            "ad-slots": "ops/integration/ad-slots.sh",
+            "editor-toolbar": "ops/integration/editor-toolbar.sh",
             "bg-timewarp": "ops/integration/bg-timewarp.sh",
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "card-library": "ops/integration/card-library.sh",
@@ -379,7 +403,7 @@ class PipelineCapacityTests(unittest.TestCase):
             owners = [step for step in steps if command in step]
             self.assertEqual(1, len(owners), command)
             condition = (
-                "if: startsWith(matrix.suite, 'visual-')"
+                "if: matrix.suite == 'visual-1' || matrix.suite == 'visual-2'"
                 if suite.startswith("visual-")
                 else f"if: matrix.suite == '{suite}'"
             )
@@ -391,6 +415,8 @@ class PipelineCapacityTests(unittest.TestCase):
         behaviour = workflow_step(quality, "Run isolated WordPress behaviour tests")
         visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
         self.assertIn("RUN_PERFORMANCE: '1'", behaviour)
+        self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", behaviour)
+        self.assertIn("--env HS_ADMIN_PERF_SAMPLES", (ROOT / "ops/integration/run.sh").read_text())
         self.assertNotIn("RUN_VISUAL", behaviour)
         self.assertIn("RUN_VISUAL: '1'", visual)
         self.assertIn("HS_INTEGRATION_FIXTURES_ONLY: '1'", visual)
@@ -405,7 +431,7 @@ class PipelineCapacityTests(unittest.TestCase):
 
     def test_visual_suite_is_split_across_two_machines(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
-        self.assertIn("visual-1, visual-2", quality)
+        self.assertTrue({"visual-1", "visual-2"}.issubset(SUITES))
         visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
         self.assertIn("VISUAL_SHARD: ${{ matrix.suite == 'visual-1' && '1/2' || '2/2' }}", visual)
         runner = (ROOT / "ops/integration/run.sh").read_text(encoding="utf-8")
@@ -623,10 +649,11 @@ class PipelineCapacityTests(unittest.TestCase):
         step = workflow_step(job, "Install pinned WP-CLI")
         self.assertIn(
             "WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c",
-            step,
+            quality,
         )
-        self.assertIn("sha256sum -c", step)
-        self.assertIn("for attempt in", step)
+        self.assertIn("actions/cache/restore@", job)
+        self.assertIn("wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}", job)
+        self.assertIn("bash ops/ci/prepare-wp-cli.sh", step)
         self.assertNotIn("tools: wp-cli", job)
         self.assertLess(job.index("Install pinned WP-CLI"), job.index("ops/integration/run.sh"))
 

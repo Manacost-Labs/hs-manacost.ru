@@ -63,7 +63,7 @@ jobs:
       - name: Install frontend build dependencies
         run: npm ci --ignore-scripts
       # A workflow_run deployment only starts after Quality passed `make check`
-      # for this exact SHA. The manual fallback has no such proof, so it checks.
+      # for this exact tree. The manual fallback has no such proof, so it checks.
       - name: Build locked Reader dependencies without lifecycle scripts
         run: npm ci --prefix services/reader --omit=dev --ignore-scripts --no-bin-links
       - name: Run quality gate

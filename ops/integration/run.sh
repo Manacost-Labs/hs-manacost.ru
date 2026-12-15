@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+# shellcheck source=ops/integration/scope.sh
+source "$ROOT_DIR/ops/integration/scope.sh"
 trap '"$ROOT_DIR/ops/integration/stop.sh"' EXIT
 
 "$ROOT_DIR/ops/integration/start.sh"
@@ -36,8 +38,8 @@ if [[ "${RUN_VISUAL:-0}" == "1" || "${RUN_PERFORMANCE:-0}" == "1" ]]; then
         report_directory="$ROOT_DIR/.artifacts/admin-performance/reports"
         rm -rf "$raw_directory" "$report_directory"
         mkdir -p "$raw_directory" "$report_directory"
-        "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
-            --env CI \
+        "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256 \
+            --env CI --env HS_ADMIN_PERF_SAMPLES \
             --env-file "$ROOT_DIR/.artifacts/integration/runtime.env" \
             -v "$ROOT_DIR:/work" -w /work \
             "$playwright_image" node ops/performance/collect-admin-performance.mjs \

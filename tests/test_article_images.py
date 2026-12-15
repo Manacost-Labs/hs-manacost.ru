@@ -4,6 +4,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from ops.ci.quality_plan import SUITES
+
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/hs-article-images"
 PHP = ROOT / "wordpress/mu-plugins/hs-article-images.php"
@@ -159,7 +161,7 @@ echo "PASS\n";
     def test_integration_suite_is_wired(self):
         self.assertIn("bash ops/integration/article-images.sh", (ROOT / "Makefile").read_text(encoding="utf-8"))
         workflow = (ROOT / ".github/workflows/quality.yml").read_text(encoding="utf-8")
-        self.assertIn("article-images", re.search(r"suite: \[(.+)\]", workflow).group(1).split(", "))
+        self.assertIn("article-images", SUITES)
         self.assertIn("if: matrix.suite == 'article-images'", workflow)
         self.assertIn(".artifacts/article-images/screenshots/", workflow)
 

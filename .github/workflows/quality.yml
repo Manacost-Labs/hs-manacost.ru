@@ -14,27 +14,76 @@ on:
 permissions:
   contents: read
 
+env:
+  WP_CLI_VERSION: '2.12.0'
+  WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
+
 jobs:
+  plan:
+    name: plan (${{ github.event.pull_request.base.sha || github.sha }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      suites: ${{ steps.plan.outputs.suites }}
+      reuse: ${{ steps.plan.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: |
+            ops/ci
+            config
+      - name: Select suites and check prior coverage
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 ops/ci/quality_plan.py
+      - name: Confirm exact PR tree
+        if: github.event_name == 'pull_request' && steps.plan.outputs.exact == 'true'
+        run: echo "The tested PR merge tree equals its head tree."
+      # Populate once before fan-out. Every consumer verifies the PHAR again.
+      - uses: actions/cache@v4
+        if: steps.plan.outputs.reuse != 'true'
+        with:
+          path: ${{ runner.temp }}/wp-cli.phar
+          key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
+      - name: Prepare verified WP-CLI
+        if: steps.plan.outputs.reuse != 'true'
+        run: bash ops/ci/prepare-wp-cli.sh
+
   # Runs beside `check`; neither depends on the other's output.
   code-quality:
+    needs: plan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          # On reuse only the root Makefile and Composer manifests are needed.
+          fetch-depth: ${{ needs.plan.outputs.reuse == 'true' && 1 || 0 }}
+          sparse-checkout: ${{ needs.plan.outputs.reuse == 'true' && 'ops/ci' || '' }}
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
           tools: composer
       - name: Install locked PHP quality tools
+        if: needs.plan.outputs.reuse != 'true'
         run: composer install --no-interaction --prefer-dist
       - name: Check first-party WordPress code quality
+        if: needs.plan.outputs.reuse != 'true'
         env:
           CODE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: make code-quality
+      # Advisory data changes independently of the tested tree. Audit every run.
       - name: Audit locked PHP dependencies
         run: make quality-audit
       - name: Build WordPress change impact report
+        if: needs.plan.outputs.reuse != 'true'
         env:
           CHANGE_IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -43,6 +92,8 @@ jobs:
           cat .artifacts/change-impact/report.md >> "$GITHUB_STEP_SUMMARY"
 
   check:
+    needs: plan
+    if: needs.plan.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -84,6 +135,8 @@ jobs:
       - run: make quality-mutation
 
   wordpress-integration:
+    needs: plan
+    if: needs.plan.outputs.reuse != 'true'
     name: wordpress-integration (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -92,31 +145,22 @@ jobs:
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
-        suite: [behaviour, visual-1, visual-2, reader-shell, api-gallery, article-cards, card-changes, bg-games, bg-video, bg-timewarp, bg-heroes, card-library, archetypes, meta, matchups, arena-legendaries, arena-class-tiers, arena-card-tiers, expansions, nav-menu, site-header, page-promos, article-images, hs-roles, hearthpulse-users, image-frame, shortcodes-gallery]
+        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-      # Each of the parallel suites installs WP-CLI, and setup-php gives up on
-      # the first failed download. Retry, verify the pinned checksum, fail loudly.
+      - uses: actions/cache/restore@v4
+        if: matrix.suite != 'reader-shell'
+        with:
+          path: ${{ runner.temp }}/wp-cli.phar
+          key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
       - name: Install pinned WP-CLI
-        env:
-          WP_CLI_URL: https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
-          WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
+        if: matrix.suite != 'reader-shell'
         run: |
-          for attempt in 1 2 3 4 5; do
-            if curl -fsSL --retry 3 -o "$RUNNER_TEMP/wp" "$WP_CLI_URL" \
-              && echo "$WP_CLI_SHA256  $RUNNER_TEMP/wp" | sha256sum -c --quiet -; then
-              break
-            fi
-            if [ "$attempt" = 5 ]; then
-              echo 'WP-CLI download failed after 5 attempts.' >&2
-              exit 1
-            fi
-            sleep $((attempt * 5))
-          done
-          sudo install -m 0755 "$RUNNER_TEMP/wp" /usr/local/bin/wp
+          bash ops/ci/prepare-wp-cli.sh
+          sudo install -m 0755 "$RUNNER_TEMP/wp-cli.phar" /usr/local/bin/wp
           wp --version
       - uses: actions/setup-node@v4
         with:
@@ -139,10 +183,11 @@ jobs:
         if: matrix.suite == 'behaviour'
         env:
           RUN_PERFORMANCE: '1'
+          HS_ADMIN_PERF_SAMPLES: '7'
         run: ops/integration/run.sh
       # Visual pages need only the fixtures from the first behaviour stage.
       - name: Run isolated WordPress visual regression tests
-        if: startsWith(matrix.suite, 'visual-')
+        if: matrix.suite == 'visual-1' || matrix.suite == 'visual-2'
         env:
           HS_INTEGRATION_FIXTURES_ONLY: '1'
           RUN_VISUAL: '1'
@@ -160,6 +205,18 @@ jobs:
       - name: Check Battlegrounds games feed, game page and minion layers
         if: matrix.suite == 'bg-games'
         run: bash ops/integration/bg-games.sh
+      - name: Check Battlegrounds strategy pages and embeds
+        if: matrix.suite == 'bg-strategies'
+        run: bash ops/integration/bg-strategies.sh
+      - name: Check advertising slots and partner visibility
+        if: matrix.suite == 'ad-slots'
+        run: bash ops/integration/ad-slots.sh
+      - name: Check the editor toolbar and timewarp card tools
+        if: matrix.suite == 'editor-toolbar'
+        run: bash ops/integration/editor-toolbar.sh
+      - name: Check Assemble and its expansion banner
+        if: matrix.suite == 'assemble'
+        run: bash ops/integration/assemble.sh
       - name: Check Battlegrounds videos page, covers and click-to-play player
         if: matrix.suite == 'bg-video'
         run: bash ops/integration/bg-video.sh
@@ -243,6 +300,11 @@ jobs:
             .artifacts/card-changes/browser-report.json
             .artifacts/card-changes/integrity.json
             .artifacts/card-changes/screenshots/
+            .artifacts/ad-slots/screenshots/
+            .artifacts/ad-slots/browser-report.json
+            .artifacts/assemble/ui-*.png
+            .artifacts/editor-toolbar/report.json
+            .artifacts/editor-toolbar/screenshots/
             .artifacts/bg-games/report.json
             .artifacts/bg-games/screenshots/
             .artifacts/bg-video/report.json
@@ -252,13 +314,13 @@ jobs:
             .artifacts/bg-heroes/report.json
             .artifacts/bg-heroes/screenshots/
             .artifacts/card-library/report.json
-            .artifacts/card-library/perf.json
+            .artifacts/card-library/perf*.json
             .artifacts/card-library/screenshots/
             .artifacts/card-library/audit/
             .artifacts/meta/report.json
             .artifacts/meta/*.png
             .artifacts/matchups/*.png
-            .artifacts/matchups/frames.json
+            .artifacts/matchups/frames*.json
             .artifacts/archetypes/report.json
             .artifacts/archetypes/screenshots/
             .artifacts/archetypes/html/
@@ -268,6 +330,7 @@ jobs:
             .artifacts/arena-class-tiers/report.json
             .artifacts/arena-class-tiers/screenshots/
             .artifacts/arena-card-tiers/report.json
+            .artifacts/arena-card-tiers/perf*.json
             .artifacts/arena-card-tiers/screenshots/
             .artifacts/expansions/report.json
             .artifacts/expansions/screenshots/

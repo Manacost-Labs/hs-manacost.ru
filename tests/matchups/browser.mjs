@@ -1,3 +1,4 @@
+import { frameBudget } from '../support/frame-budget.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
@@ -106,34 +107,36 @@ async function performanceGate() {
         f.sources.some(([source, duration]) => source.startsWith('matchups.js') && duration > 50)),
         'LoAF must attribute the delayed highlight to matchups.js');
     console.log('Control', control);
-    await throttle(1);
-    await page.mouse.move(0, 0);
-    await page.goto(url);
-    await page.waitForTimeout(500);
-    await page.evaluate(() => { window.marker = 1; });
-    await throttle(4);
-    await observeFrames();
-    await swap(nav('rank') + ' a:not([aria-current])'); // Warm up the shared navigator.
-    await page.waitForTimeout(400);
-    const bad = [];
-    const results = [];
-    for (const key of ['rank', 'group', 'rank', 'format', 'group', 'row_group', 'format', 'rank', 'hover']) {
-        if (key !== 'hover') await swap(nav(key) + ' a:not([aria-current])');
-        const frames = key === 'hover' ? await hoverSweep() : await readFrames('hs-soft-nav');
-        const count = await rows.count();
-        assert.equal(count, 20);
-        if (key === 'row_group') {
-            assert.match(page.url(), /group=2&row_group=2/);
-            assert.equal(await rows.first().locator('a').textContent(), 'Контроль Воин 2');
-            assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
+    await frameBudget(async index => {
+        await throttle(1);
+        await page.mouse.move(0, 0);
+        await page.goto(url);
+        await page.waitForTimeout(500);
+        await page.evaluate(() => { window.marker = 1; });
+        await throttle(4);
+        await observeFrames();
+        await swap(nav('rank') + ' a:not([aria-current])'); // Warm up the shared navigator.
+        await page.waitForTimeout(400);
+        const results = [];
+        for (const key of ['rank', 'group', 'rank', 'format', 'group', 'row_group', 'format', 'rank', 'hover']) {
+            if (key !== 'hover') await swap(nav(key) + ' a:not([aria-current])');
+            const frames = key === 'hover' ? await hoverSweep() : await readFrames('hs-soft-nav');
+            const count = await rows.count();
+            assert.equal(count, 20);
+            if (key === 'row_group') {
+                assert.match(page.url(), /group=2&row_group=2/);
+                assert.equal(await rows.first().locator('a').textContent(), 'Контроль Воин 2');
+                assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
+            }
+            results.push({key, url: page.url(), rows: count, frames});
+            console.log(key, count, 'rows, max script/forced/blocking (ms)', ...['script', 'forced', 'blocking'].map(metric => Math.max(0, ...frames.map(f => f[metric])).toFixed(1)));
         }
-        results.push({key, url: page.url(), rows: count, frames});
-        console.log(key, count, 'rows, max script/forced/blocking (ms)', ...['script', 'forced', 'blocking'].map(metric => Math.max(0, ...frames.map(f => f[metric])).toFixed(1)));
-        bad.push(...frames.filter(f => f.script > 50 || f.forced > 15 || f.blocking > 10));
-    }
-    await throttle(1);
-    writeFileSync(out + 'frames.json', JSON.stringify({control, results}, null, 2));
-    assert.deepEqual(bad, []);
+        await throttle(1);
+        writeFileSync(out + (index === 1 ? 'frames.json' : 'frames-' + index + '.json'), JSON.stringify({control, results}, null, 2));
+        const frames = results.flatMap(result => result.frames);
+        return Object.fromEntries(['script', 'forced', 'blocking'].map(metric =>
+            [metric, Math.max(0, ...frames.map(frame => frame[metric]))]));
+    }, { script: 50, forced: 15, blocking: 10 });
 }
 
 async function checkContrast() {

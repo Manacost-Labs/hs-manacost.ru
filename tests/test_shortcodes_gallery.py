@@ -12,6 +12,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from ops.ci.quality_plan import SUITES
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/plugins/manacost-shortcodes"
@@ -270,7 +272,7 @@ class PublicDataOnlyTests(unittest.TestCase):
 class IntegrationSuiteTests(unittest.TestCase):
     def test_suite_runs_in_ci_and_make_integration(self) -> None:
         workflow = read(ROOT / ".github/workflows/quality.yml")
-        self.assertIn("shortcodes-gallery", re.search(r"suite: \[(.+)\]", workflow).group(1).split(", "))
+        self.assertIn("shortcodes-gallery", SUITES)
         self.assertIn("if: matrix.suite == 'shortcodes-gallery'\n        run: bash ops/integration/shortcodes-gallery.sh", workflow)
         self.assertIn(".artifacts/shortcodes-gallery/report.json", workflow)
         self.assertIn("@bash ops/integration/shortcodes-gallery.sh", read(ROOT / "Makefile"))
