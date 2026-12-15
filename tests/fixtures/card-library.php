@@ -163,6 +163,9 @@ function check(bool $condition, string $message): void {
 }
 
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
+require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/data.php';
+require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/card.php';
+require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/render.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/data.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/store.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/snapshot.php';
@@ -268,7 +271,9 @@ HS_Card_Library_Sync::schedule();
 check('hourly' === ($recurrence[HS_Card_Library_Sync::HOOK] ?? ''), 'Hourly import is booked');
 $fail = ['constructed-cards?format=wild&collectible=1&per_page=100&page=4'];
 $first = HS_Card_Library_Sync::run();
-check(6 === $first['stats'], 'Four rank datasets and two Battlegrounds statistics are imported: ' . json_encode($first));
+$warpRequest = ['/v1/battlegrounds/timewarped', ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS']];
+check(in_array($warpRequest, $requests, true), 'Library explicitly requests the weekly top-50% timewarp sample');
+check(7 === $first['stats'], 'Four rank datasets and three Battlegrounds statistics are imported: ' . json_encode($first));
 check(3 === $first['pages'] && 1 === $first['failed'] && !$first['completed'], 'A failed page stops the rebuild: ' . json_encode($first));
 check(isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'An unfinished rebuild continues soon');
 check([] === HS_Card_Library_Snapshot::cards(), 'Nothing is published before the rebuild is complete');
@@ -297,6 +302,20 @@ check(isset($options[HS_Card_Library_Snapshot::stats_part('wild:legend', HS_Card
 check(!isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'A finished rebuild books no continuation');
 check(str_contains(HS_Card_Library_Snapshot::texts(122871)['text'], 'драконы'), 'Texts are stored in chunks');
 check(count(HS_Card_Library_Snapshot::bg_cards('minion')) > 20 && count(HS_Card_Library_Snapshot::bg_cards('trinket')) > 5, 'Battlegrounds kinds are stored');
+$timewarped = HS_Card_Library_Snapshot::bg_cards('timewarped');
+$minionCount = count(array_filter(card_library_timewarped_cards(), static fn($c) => 'minion' === $c['card_type']['slug']));
+check(count($timewarped) === $minionCount && isset($timewarped[900123]), 'Every timewarped minion across pages, no spells, even without stats or tier');
+check(str_contains($timewarped[136135]['text'], '2 кровавых самоцвета') && !str_contains($timewarped[136135]['text'], '|4('), 'Russian tooltip resolves game plurals around bold tags');
+check('BG37_Giant_523' === $timewarped[136270]['id'] && 'aberration' === $timewarped[136270]['tribe'] && str_ends_with($timewarped[136270]['img'], '/ruRU/256x/BG37_Giant_523.png'), 'Resolve opaque Blizzard images through the validated statistics DBF map');
+check('BG37_Giant_400' === $timewarped[136405]['id'] && 'dragon' === $timewarped[136405]['tribe'], 'Resolve Blizzard render ID and normalize minion type');
+$bad = ['card_id' => 'blizzard:123', 'dbf' => 123, 'card_type' => ['slug' => 'minion'], 'name' => ['ru' => 'Карта'], 'tavern_tier' => 3, 'images' => ['card' => 'https://invalid.example/BG_123.png']];
+check(null === HS_Card_Library_Parse_Bg::timewarped($bad), 'A foreign image cannot supply a Blizzard render ID');
+$sample = card_library_timewarp();
+$sample['meta']['stale'] = true;
+check(null === HS_Card_Library_Parse_Bg::timewarped_stats($sample), 'A stale timewarp sample is rejected');
+$sample['meta']['stale'] = false;
+array_pop($sample['data']);
+check(null === HS_Card_Library_Parse_Bg::timewarped_stats($sample), 'A truncated timewarp sample is rejected');
 check(null !== HS_Card_Library_Snapshot::bg_stats('minion') && null !== HS_Card_Library_Snapshot::bg_stats('trinket'), 'Battlegrounds statistics are stored');
 check([] !== $purged && ['https://hs-manacost.ru/library/', 'https://hs-manacost.com/library/'] === end($purged), 'The library folder is purged on both hosts');
 check(isset($actions['hs_card_library_sync_result']), 'Import result is observable');
@@ -506,13 +525,54 @@ $options[HS_Card_Library_Sync::BUILD_OPTION]['catalog_done'] = time();
 // Statistics older than the stored ones are ignored.
 $stats = array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY);
 $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
-$fail = ['hsreplay_cards', '/v1/bg/minions', '/api/bg/trinkets'];
+$fail = ['hsreplay_cards', '/v1/bg/minions', '/api/bg/trinkets', '/v1/battlegrounds/timewarped'];
 $too_large = 'hsreplay_cards_wild_diamond_7d';
 $failed = HS_Card_Library_Sync::run();
 $fail = [];
 HS_Card_Library_Snapshot::forget();
-check(6 === $failed['failed'] && $stats === array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY), 'Provider errors keep the stored statistics');
+check(7 === $failed['failed'] && $stats === array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY), 'Provider errors keep the stored statistics');
 check(str_contains(implode(' ', $failed['errors']), 'statistics standard:legend: koloda_unavailable') && str_contains(implode(' ', $failed['errors']), 'statistics wild:diamond: koloda_too_large'), 'Statistics failures name the dataset and reason, including an exceeded size limit');
+
+// A missing weekly sample must not remove cards with opaque Blizzard image paths.
+$warpBackup = HS_BG_Timewarp_Data::parse(card_library_timewarp(), $warpRequest[1]);
+$options[HS_BG_Timewarp_Data::OPTION] = ['version' => 1, 'updated' => time(), 'cards' => $warpBackup['cards'], 'slices' => []];
+HS_BG_Timewarp_Data::forget();
+unset($options[HS_Card_Library_Snapshot::BG_STATS_OPTION]['timewarped']);
+HS_Card_Library_Snapshot::forget();
+rebuild_due();
+check(HS_Card_Library_Sync::run()['completed'], 'Rebuild without the library timewarp statistics completes');
+$opaquePath = HS_Card_Library_Page::bg_card_path($timewarped[136270]);
+check(null === HS_Card_Library_Snapshot::bg_stats('timewarped') && null !== request($opaquePath) && 200 === $status, 'Saved timewarp dictionary keeps the original card URL live without weekly statistics');
+check(str_contains(HS_Card_Library_Sitemap::sitemap_xml(), $opaquePath . '</loc>'), 'Fallback card remains in the sitemap');
+
+// Simulate reaching the BG phase after the datasets have consumed the pass budget.
+rebuild_due();
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 1;
+$requests = [];
+$initial = ['stats' => 0, 'pages' => 0, 'failed' => 0, 'completed' => false, 'skipped' => '', 'errors' => [], 'memory' => 0];
+$expired = (new ReflectionMethod(HS_Card_Library_Sync::class, 'pass'))->invoke(null, $initial, time() - 60);
+$datasetCalls = static fn(array $calls): array => array_filter(array_column($calls, 0), static fn($path) => str_starts_with($path, '/datasets/'));
+check(4 === count($datasetCalls($requests)) && 4 === count($requests), 'Only the four constructed datasets were requested before deferring BG');
+check(str_contains(implode(' ', $expired['errors']), 'statistics timewarped: time budget exhausted'), 'Deferred statistics report the exhausted budget');
+check(0 === $expired['pages'] && isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'Exhausted budget leaves the catalog for a continuation');
+$deferred = $options[HS_Card_Library_Sync::BUILD_OPTION];
+unset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]);
+$requests = [];
+$resumed = HS_Card_Library_Sync::run();
+check([] === $datasetCalls($requests), 'A continuation must not download the four datasets again');
+check($resumed['pages'] > 0 && $resumed['completed'], 'A continuation has time to import catalog pages');
+check($deferred['stats_checked'] > 1 && ['minion', 'trinket', 'timewarped'] === $deferred['stats_pending'], 'Full statistics pass records its check time and defers only skipped BG sources');
+check(in_array($warpRequest, $requests, true) && null !== HS_Card_Library_Snapshot::bg_stats('timewarped') && empty($options[HS_Card_Library_Sync::BUILD_OPTION]['stats_pending']), 'Continuation finishes pending BG statistics and clears the queue');
+
+// With no catalog job, the next cron run must also limit itself to the remaining kind.
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = time() - 600;
+$options[HS_Card_Library_Sync::BUILD_OPTION]['stats_pending'] = ['timewarped'];
+$checked = $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'];
+$requests = [];
+HS_Card_Library_Sync::run();
+check([$warpRequest] === $requests && $checked === $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'], 'Retry only the outstanding kind without moving the next full refresh');
+HS_Card_Library_Sync::run();
+check([$warpRequest] === $requests, 'Finished retries do not restart statistics on every cron run');
 
 // ---------- Routing ----------
 $std = HS_Card_Library_Snapshot::card(122871);
@@ -536,7 +596,11 @@ check(null === request('/library/battlegrounds/spells/x-' . $minion['dbf'] . '/'
 
 // ---------- Pages ----------
 $forbidden = '/hearth\s*pulse|hsreplay|kolodahearthstone\.ru|источник|по данным|подписк|войти|firestone|hsguru/iu';
+$warpPath = '/library/battlegrounds/timewarped-minions/';
+$warpCard = $warpPath . 'timewarped-mount-136405/';
 $pages = [
+    $warpPath => null,
+    $warpCard => null,
     '/library/' => 'Все карты Hearthstone Стандарта со статистикой | Манакост',
     '/library/wild/' => 'Карты Вольного формата Hearthstone со статистикой | Манакост',
     '/library/battlegrounds/' => 'Библиотека карт Полей сражений Hearthstone | Манакост',
@@ -639,6 +703,18 @@ $html = (string) request(HS_Card_Library_Page::card_path($vanilla));
 check(!str_contains($html, 'Статистика в колодах') && !HS_Card_Library_Meta::indexable(), 'No empty statistics section; thin page is noindex');
 $bg = (string) request('/library/battlegrounds/');
 check(str_contains($bg, 'Существа, которые сильнее всего улучшают место') || str_contains($bg, 'hscl-overview'), 'Battlegrounds overview');
+check(!str_contains($bg, 'best-trinkets') && str_contains($bg, 'Все хрономальные существа</a>'), 'Timewarped picks replace the trinket section');
+check(preg_match('/id="best-timewarped".*?class="hscl-card__name">Хрономальный компаньон<.*?Тир <b>D<.*?Место <b>4,22<.*?Выбирают <b>64,9%/su', $bg) === 1, 'Top pick, tier, placement and pick rate');
+$warps = (string) request($warpPath);
+check(str_contains($warps, 'hscl-icons--tribe') && str_contains($warps, 'tribe-dragon.webp') && !str_contains($warps, '<select name="tribe"') && str_contains($warps, 'hscl-icons--tier') && str_contains($warps, 'Уровень таверны') && str_contains($warps, 'page=2'), 'Timewarped tribe icons, tier and pagination');
+check(str_contains($warps, 'class="hscl-density"') && str_contains($warps, 'class="hscl-kinds"') && 1 === preg_match('#class="hscl-kinds".*?aria-current="page"[^>]*>Хрономальные существа<#su', $warps), 'Timewarped list keeps the density slider and its own kind tab');
+check(str_contains($warps, 'data-hs-lightbox') && str_contains($warps, '/bgs/latest/ruRU/512x/BG37_Giant_400.png') && str_contains($warps, $warpCard), 'Full BG render and separate card page link');
+$filtered = (string) request($warpPath . '?tier=5&tribe=dragon&q=' . rawurlencode('компаньон'));
+check(1 === substr_count($filtered, 'class="hscl-card"') && str_contains($filtered, $warpCard) && !HS_Card_Library_Meta::indexable() && 'https://hs-manacost.ru' . $warpPath === HS_Card_Library_Seo::canonical(''), 'Combined search and filters with clean canonical');
+check(!str_contains((string) request($warpPath . '?tier=3'), $warpCard) && !str_contains((string) request($warpPath . '?tribe=mech'), $warpCard), 'Both filters exclude mismatched minions');
+$detail = (string) request($warpCard);
+check(str_contains($detail, 'Частота выбора') && str_contains($detail, 'Дракон') && str_contains($detail, '4 / 6') && str_contains($detail, 'Бурю') && str_contains($detail, 'data-hs-lightbox'), 'Minion facts, stats and art on the detail page');
+check(str_contains($detail, 'class="hscl-neighbours"') && str_contains($detail, 'class="hscl-density"'), 'Timewarped detail page keeps neighbours and the density slider');
 $minions = (string) request('/library/battlegrounds/minions/');
 check(str_contains($minions, 'tribe-beast.webp') && !str_contains($minions, '<select name="tribe"') && str_contains($minions, '/tier1.webp'), 'Local tribe and tier pictures');
 check(str_contains((string) request('/library/battlegrounds/minions/?tribe=beast'), '<input type="hidden" name="tribe" value="beast">'), 'Tribe survives form submission');
@@ -681,6 +757,7 @@ HS_Card_Library_Snapshot::forget();
 $_SERVER['REQUEST_URI'] = '/';
 $xml = HS_Card_Library_Sitemap::sitemap_xml();
 check(str_contains($xml, '<loc>https://hs-manacost.ru/library/ebyssian-122871/</loc>') && str_contains($xml, '<loc>https://hs-manacost.ru/library/battlegrounds/minions/</loc>'), 'Sitemap lists landings and cards');
+check(str_contains($xml, $warpPath . '</loc>') && str_contains($xml, $warpCard . '</loc>'), 'Timewarped library and card in sitemap');
 check(!str_contains($xml, HS_Card_Library_Page::card_path($vanilla) . '<'), 'Sitemap leaves out thin pages');
 check(0 === preg_match('#<loc>[^<]*\?#', $xml), 'Sitemap has no filter addresses');
 check(substr_count($xml, '<loc>') === count(HS_Card_Library_Sitemap::sitemap_urls()) && substr_count($xml, '<loc>') > 1000, 'Sitemap lists every indexable page');

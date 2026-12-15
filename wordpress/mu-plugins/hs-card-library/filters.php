@@ -24,12 +24,12 @@ final class HS_Card_Library_Filters {
 
 	/** Sort orders of Battlegrounds lists: key => [label, kinds where it applies]. */
 	public const BG_SORTS = array(
-		'tier'   => array( 'Уровень', array( 'minion', 'spell', 'darkmoon_prize' ) ),
-		'place'  => array( 'Среднее место', array( 'minion', 'trinket' ) ),
+		'tier'   => array( 'Уровень', array( 'minion', 'timewarped', 'spell', 'darkmoon_prize' ) ),
+		'place'  => array( 'Среднее место', array( 'minion', 'timewarped', 'trinket' ) ),
 		'impact' => array( 'Влияние на место', array( 'minion' ) ),
 		'pop'    => array( 'Популярность', array( 'minion' ) ),
-		'pick'   => array( 'Частота выбора', array( 'trinket' ) ),
-		'name'   => array( 'Название', array( 'minion', 'spell', 'trinket', 'anomaly', 'quest', 'reward', 'darkmoon_prize' ) ),
+		'pick'   => array( 'Частота выбора', array( 'timewarped', 'trinket' ) ),
+		'name'   => array( 'Название', array( 'minion', 'timewarped', 'spell', 'trinket', 'anomaly', 'quest', 'reward', 'darkmoon_prize' ) ),
 	);
 
 	/** Mana filter values; 7 means seven and more. */
@@ -99,10 +99,10 @@ final class HS_Card_Library_Filters {
 	 */
 	private static function kind_selection( string $kind, callable $get ): array {
 		$sorts = array_keys( array_filter( self::BG_SORTS, static fn( array $info ): bool => in_array( $kind, $info[1], true ) ) );
-		$tiers = in_array( $kind, array( 'minion', 'spell', 'darkmoon_prize' ), true ) ? array( '1', '2', '3', '4', '5', '6', '7' ) : array();
+		$tiers = in_array( $kind, array( 'minion', 'timewarped', 'spell', 'darkmoon_prize' ), true ) ? array( '1', '2', '3', '4', '5', '6', '7' ) : array();
 		return array(
 			'tier'         => self::pick( $get( 'tier' ), $tiers ),
-			'tribe'        => 'minion' === $kind ? self::pick( $get( 'tribe' ), array_map( 'strval', array_keys( HS_Card_Library_Data::TRIBES ) ) ) : '',
+			'tribe'        => in_array( $kind, array( 'minion', 'timewarped' ), true ) ? self::pick( $get( 'tribe' ), array_map( 'strval', array_keys( HS_Card_Library_Data::TRIBES ) ) ) : '',
 			'group'        => 'trinket' === $kind ? self::pick( $get( 'group' ), array( 'lesser', 'greater' ) ) : '',
 			'pool'         => self::pick( $get( 'pool' ), array( 'archive' ) ),
 			'sort'         => self::pick( $get( 'sort' ), $sorts, self::default_bg_sort( $kind ) ),
@@ -116,7 +116,7 @@ final class HS_Card_Library_Filters {
 	 * @param string $kind Kind key.
 	 */
 	public static function default_bg_sort( string $kind ): string {
-		if ( 'trinket' === $kind ) {
+		if ( in_array( $kind, array( 'trinket', 'timewarped' ), true ) ) {
 			return 'pick';
 		}
 		return in_array( $kind, array( 'minion', 'spell', 'darkmoon_prize' ), true ) ? 'tier' : 'name';

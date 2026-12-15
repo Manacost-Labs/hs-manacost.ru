@@ -186,7 +186,7 @@ final class HS_Card_Library_Meta {
 	private static function bg_card_meta( array $card ): array {
 		$info  = HS_Card_Library_Data::BG_KINDS[ HS_Card_Library_Data::bg_kind_slug( (string) $card['kind'] ) ];
 		$stats = $card['pool'] ? ( HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] )['rows'][ $card['dbf'] ] ?? null ) : null;
-		$tier  = in_array( $card['kind'], array( 'minion', 'spell' ), true ) && null !== $card['tier'] ? ', таверна ' . $card['tier'] : '';
+		$tier  = in_array( $card['kind'], array( 'minion', 'timewarped', 'spell' ), true ) && null !== $card['tier'] ? ', таверна ' . $card['tier'] : '';
 		$lead  = $card['name'] . ' — ' . mb_strtolower( $info[2] ) . ' Полей сражений Hearthstone' . $tier . '.';
 		$tail  = is_array( $stats ) && null !== ( $stats['place'] ?? null ) ? ' Среднее место ' . HS_Card_Library_Render::decimal( $stats['place'] ) . '.' : '';
 		$desc  = $lead . ( '' === $card['text'] ? '' : ' ' . $card['text'] ) . $tail;
@@ -214,10 +214,11 @@ final class HS_Card_Library_Meta {
 		$cards   = HS_Card_Library_Snapshot::bg_cards( $info[0] );
 		$pool    = count( array_filter( $cards, static fn( array $card ): bool => $card['pool'] ) );
 		$details = array(
-			'minion'  => ' по уровню таверны и типу, среднее место и влияние на итог партии.',
-			'trinket' => ' по виду аксессуара, частота выбора и архив прошлых сезонов.',
+			'minion'     => ' по уровню таверны и типу, среднее место и влияние на итог партии.',
+			'timewarped' => ' по типу и уровню таверны, частота выбора и среднее место.',
+			'trinket'    => ' по виду аксессуара, частота выбора и архив прошлых сезонов.',
 		);
-		$desc    = $info[3] . ' Hearthstone: ' . ( $pool > 0 ? $pool . ' ' . HS_Card_Library_Render::plural( $pool, 'карта', 'карты', 'карт' ) . ' в текущем пуле' : 'архив карт' ) . ', поиск, фильтры' . ( $details[ $info[0] ] ?? ' и архив прошлых сезонов.' );
+		$desc    = $info[3] . ' Hearthstone: ' . ( $pool > 0 ? $pool . ' ' . HS_Card_Library_Render::plural( $pool, 'карта', 'карты', 'карт' ) . ( 'timewarped' === $info[0] ? ' в библиотеке' : ' в текущем пуле' ) : 'архив карт' ) . ', поиск, фильтры' . ( $details[ $info[0] ] ?? ' и архив прошлых сезонов.' );
 		return array(
 			'title'       => self::fit( array( $info[3] . ' Hearthstone — список карт', $info[3] . ' — список карт', $info[3] ) ),
 			'description' => self::clip( $desc ),
@@ -237,7 +238,7 @@ final class HS_Card_Library_Meta {
 		$bg = HS_Card_Library_Snapshot::bg();
 		return array(
 			'title'       => self::fit( array( 'Библиотека карт Полей сражений Hearthstone' ) ),
-			'description' => 'Справочник Полей сражений Hearthstone: существа и заклинания таверны, аксессуары, аномалии, задания, награды и призы Ярмарки со статистикой и архивом.',
+			'description' => 'Библиотека Полей сражений Hearthstone: обычные и хрономальные существа, заклинания таверны, аксессуары, аномалии, задания, награды и призы Ярмарки.',
 			'path'        => HS_Card_Library_Page::BG_PATH,
 			'image'       => self::bg_image(),
 			'data'        => array() !== $bg['counts'],

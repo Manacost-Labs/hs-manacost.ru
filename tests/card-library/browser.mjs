@@ -523,6 +523,40 @@ check((await page.locator('#hs-card-library').textContent()).includes('Сред�
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('512x')), 'Minion art with a 2x source');
 await save(page, 'battlegrounds-card');
 
+// Timewarped minions: tab, filters and search keep the same document. Save clean pages for the SEO audit.
+const warpPath = '/library/battlegrounds/timewarped-minions/';
+const warpCard = warpPath + 'timewarped-mount-136405/';
+await page.goto(base + '/library/battlegrounds/minions/');
+await page.evaluate(() => { window.hsclMarker = 1; });
+await page.locator('.hscl-kinds a', { hasText: 'Хрономальные существа' }).click();
+await page.waitForURL(base + warpPath);
+await settled();
+check(await marked() && await page.locator('.hscl-card__name').first().textContent() === 'Хрономальный компаньон', 'Timewarped tab opens with the top pick first without a reload');
+await pick(page, 'tribe', 'dragon').click();
+await page.waitForURL(/tribe=dragon/);
+await settled();
+await pick(page, 'tier', '5').click();
+await page.waitForURL(/tier=5/);
+await settled();
+await search.fill('компаньон');
+await page.waitForURL(/q=/);
+await settled();
+check(await marked() && page.url().includes('tribe=dragon') && page.url().includes('tier=5') && await page.locator('.hscl-card').count() === 1, 'Timewarped tribe, tier and search combine in place');
+await page.goto(base + warpPath);
+await save(page, 'battlegrounds-timewarped');
+const warpZoom = page.locator('.hscl-card__zoom').first();
+check(null === await warpZoom.getAttribute('title') && (await warpZoom.getAttribute('data-caption')).length > 0, 'Timewarped cards rely on the art tooltip without a native title');
+await warpZoom.click();
+await page.waitForSelector('dialog.hs-lightbox[open]');
+check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/512x/BG37_Giant_400.png'), 'The timewarped lightbox uses full BG art');
+await page.keyboard.press('Escape');
+await page.locator('.hscl-card__link').first().click();
+await page.waitForURL(base + warpCard);
+await settled();
+check((await page.locator('h1').textContent()).trim() === 'Хрономальный компаньон', 'Timewarped name leads to the card page');
+await page.goto(base + warpCard);
+await save(page, 'battlegrounds-timewarped-card');
+
 // The preceding scenarios accumulate many history entries. Release their renderer before the width matrix.
 await context.close();
 const sizes = await browser.newContext();
@@ -530,7 +564,7 @@ await stubArt(sizes, base);
 const viewport = await sizes.newPage();
 viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
-for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/minions/', fixture.minion.path, '/library/?view=table']) {
+for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
 	for (const width of [320, 390, 768, 1024, 1440]) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);

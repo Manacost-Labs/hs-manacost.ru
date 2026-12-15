@@ -12,6 +12,12 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Card_Library_Parse_Bg {
 
+	/** Request and validate the same weekly slice as the timewarp tier list. */
+	public const TIMEWARP_QUERY = array(
+		'mmr'    => 'TOP_50_PERCENT',
+		'period' => 'LAST_7_DAYS',
+	);
+
 	/**
 	 * Battlegrounds text without the provider's appended mechanics and English lines.
 	 *
@@ -26,10 +32,10 @@ final class HS_Card_Library_Parse_Bg {
 	}
 
 	/**
-	 * One Battlegrounds minion or spell from /api/v1/cards.
+	 * One Battlegrounds minion, timewarped minion or spell.
 	 *
 	 * @param mixed  $row  Provider row.
-	 * @param string $kind minion or spell.
+	 * @param string $kind Kind key.
 	 * @return array<string, mixed>|null
 	 */
 	public static function bg_card( $row, string $kind ): ?array {
@@ -39,12 +45,12 @@ final class HS_Card_Library_Parse_Bg {
 		$identity = HS_Card_Library_Parse::identity( $row );
 		$tier     = HS_Card_Library_Parse::int( $row['tavern_tier'] ?? null, 1, 7 );
 		$name     = HS_Card_Library_Parse::plain( $row['name']['ru'] ?? null, 120 );
-		if ( null === $identity || null === $tier || '' === $name ) {
+		if ( null === $identity || ( null === $tier && 'timewarped' !== $kind ) || '' === $name ) {
 			return null;
 		}
 		list( $id, $dbf ) = $identity;
 		$tribe            = strtolower( (string) ( $row['creature_type']['slug'] ?? '' ) );
-		if ( 'minion' !== $kind ) {
+		if ( 'spell' === $kind ) {
 			$tribe = '';
 		} elseif ( ! isset( HS_Card_Library_Data::TRIBES[ $tribe ] ) ) {
 			$tribe = 'none';
@@ -65,6 +71,85 @@ final class HS_Card_Library_Parse_Bg {
 			'pool'  => true === ( $row['in_pool'] ?? null ),
 			'duos'  => true === ( $row['duos_only'] ?? null ),
 			'img'   => 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/' . $id . '.png',
+		);
+	}
+
+	/**
+	 * Normalize a minion from /api/v1/timewarped-cards. Some entries have only a Blizzard
+	 * identifier. Use the Russian render path or the weekly dictionary for opaque CDN paths.
+	 *
+	 * @param mixed                            $row   Provider row.
+	 * @param array<int, array<string, mixed>> $stats Validated minions keyed by DBF.
+	 * @return array<string, mixed>|null
+	 */
+	public static function timewarped( $row, array $stats = array() ): ?array {
+		if ( ! is_array( $row ) || 'minion' !== ( $row['card_type']['slug'] ?? null ) ) {
+			return null;
+		}
+		$row['card_id']       = self::timewarped_id( $row, $stats );
+		$tribe                = is_string( $row['minion_type'] ?? null ) ? strtolower( $row['minion_type'] ) : '';
+		$row['creature_type'] = array( 'slug' => 'mechanical' === $tribe ? 'mech' : $tribe );
+		$row['text_ru']       = $row['text']['ru'] ?? '';
+		$row['in_pool']       = false !== ( $row['in_pool'] ?? null );
+		$card                 = self::bg_card( $row, 'timewarped' );
+		if ( null !== $card ) {
+			$card['cost'] = HS_Card_Library_Parse::int( $row['cost'] ?? null, 0, 20 );
+			// A plural token may be wrapped in bold tags. Resolve it after bg_card strips them.
+			if ( class_exists( 'HS_BG_Timewarp_Card' ) ) {
+				$card['text'] = HS_BG_Timewarp_Card::text( $card['text'] );
+			}
+		}
+		return $card;
+	}
+
+	/**
+	 * Resolve a Blizzard alias using trusted render paths or the minion dictionary keyed by DBF.
+	 *
+	 * @param array<string, mixed>             $row   Catalog row.
+	 * @param array<int, array<string, mixed>> $stats Library sample with saved timewarp cards as fallback.
+	 * @return mixed Candidate ID validated by bg_card().
+	 */
+	private static function timewarped_id( array $row, array $stats ) {
+		$dbf = $row['dbf'] ?? null;
+		if ( ! is_int( $dbf ) || ( $row['card_id'] ?? null ) !== 'blizzard:' . $dbf ) {
+			return $row['card_id'] ?? null;
+		}
+		$image = $row['images']['card'] ?? null;
+		if ( is_string( $image ) && preg_match( '#^https://art\.hearthstonejson\.com/v1/bgs/latest/ruRU/(?:256|512)x/([A-Za-z0-9_]+)\.png$#D', $image, $match ) ) {
+			return $match[1];
+		}
+		return $stats[ $dbf ]['id'] ?? null;
+	}
+
+	/**
+	 * Use the same validated weekly sample as the timewarp tier list, keyed by DBF.
+	 *
+	 * @param mixed $payload Provider document of /v1/battlegrounds/timewarped.
+	 * @return array{fetched: int, label: string, rows: array<int, array<string, mixed>>}|null
+	 */
+	public static function timewarped_stats( $payload ): ?array {
+		$slice = HS_BG_Timewarp_Data::parse( $payload, self::TIMEWARP_QUERY );
+		if ( null === $slice || $slice['stale'] ) {
+			return null;
+		}
+		$rows = array();
+		foreach ( $slice['rows'] as $row ) {
+			$dbf = $row['dbf'];
+			if ( 'minion' !== $slice['cards'][ $dbf ]['type'] ) {
+				continue;
+			}
+			$rows[ $dbf ] = array(
+				'id'    => $slice['cards'][ $dbf ]['id'],
+				'place' => $row['avg'],
+				'pick'  => $row['pick'],
+				'tier'  => $row['tier'],
+				'games' => $row['games'],
+			);
+		}
+		return array() === $rows ? null : array(
+			'fetched' => $slice['fetched'],
+			'label'   => 'топ-50% рейтинга, 7 дней',
+			'rows'    => $rows,
 		);
 	}
 

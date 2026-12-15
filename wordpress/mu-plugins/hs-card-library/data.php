@@ -163,13 +163,14 @@ final class HS_Card_Library_Data {
 
 	/** Battlegrounds kinds: public slug => [kind key, plural title, singular label, page heading]. */
 	public const BG_KINDS = array(
-		'minions'         => array( 'minion', 'Существа', 'Существо', 'Существа Полей сражений' ),
-		'spells'          => array( 'spell', 'Заклинания таверны', 'Заклинание таверны', 'Заклинания таверны' ),
-		'trinkets'        => array( 'trinket', 'Аксессуары', 'Аксессуар', 'Аксессуары Полей сражений' ),
-		'anomalies'       => array( 'anomaly', 'Аномалии', 'Аномалия', 'Аномалии Полей сражений' ),
-		'quests'          => array( 'quest', 'Задания', 'Задание', 'Задания Полей сражений' ),
-		'rewards'         => array( 'reward', 'Награды', 'Награда', 'Награды за задания' ),
-		'darkmoon-prizes' => array( 'darkmoon_prize', 'Призы Ярмарки', 'Приз Ярмарки Новолуния', 'Призы Ярмарки Новолуния' ),
+		'minions'            => array( 'minion', 'Существа', 'Существо', 'Существа Полей сражений' ),
+		'timewarped-minions' => array( 'timewarped', 'Хрономальные существа', 'Хрономальное существо', 'Хрономальные существа Полей сражений' ),
+		'spells'             => array( 'spell', 'Заклинания таверны', 'Заклинание таверны', 'Заклинания таверны' ),
+		'trinkets'           => array( 'trinket', 'Аксессуары', 'Аксессуар', 'Аксессуары Полей сражений' ),
+		'anomalies'          => array( 'anomaly', 'Аномалии', 'Аномалия', 'Аномалии Полей сражений' ),
+		'quests'             => array( 'quest', 'Задания', 'Задание', 'Задания Полей сражений' ),
+		'rewards'            => array( 'reward', 'Награды', 'Награда', 'Награды за задания' ),
+		'darkmoon-prizes'    => array( 'darkmoon_prize', 'Призы Ярмарки', 'Приз Ярмарки Новолуния', 'Призы Ярмарки Новолуния' ),
 	);
 
 	/** Battlegrounds minion types: provider slug => [Russian plural, Russian singular]. */
