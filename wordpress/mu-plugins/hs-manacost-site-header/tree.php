@@ -153,12 +153,12 @@ return array(
 						array(
 							'label' => 'Мета-отчёт недели',
 							'url'   => '/category/meta-game/',
-							'icon'  => 'chart',
+							'icon'  => 'report',
 						),
 						array(
 							'label' => 'VS Радар',
 							'url'   => '/vs-radar/',
-							'icon'  => 'route',
+							'icon'  => 'radar',
 						),
 						...(
 							class_exists( 'HS_Meta_Page' ) && ! HS_Meta_Page::disabled()
@@ -166,7 +166,7 @@ return array(
 								array(
 									'label' => 'Мета Hearthstone',
 									'url'   => '/meta/',
-									'icon'  => 'chart',
+									'icon'  => 'trend',
 								),
 							)
 							: array()
@@ -177,7 +177,7 @@ return array(
 								array(
 									'label' => 'Архетипы',
 									'url'   => '/archetypes/',
-									'icon'  => 'chart',
+									'icon'  => 'category',
 								),
 							)
 							: array()
@@ -188,7 +188,7 @@ return array(
 								array(
 									'label' => 'Матчапы',
 									'url'   => '/matchups/',
-									'icon'  => 'chart',
+									'icon'  => 'compare',
 								),
 							)
 							: array()
@@ -200,7 +200,7 @@ return array(
 								array(
 									'label' => 'Сборка',
 									'url'   => '/standard/assemble/',
-									'icon'  => 'cards',
+									'icon'  => 'build',
 								),
 							)
 						),
@@ -225,7 +225,7 @@ return array(
 						array(
 							'label' => 'Сборки БГ',
 							'url'   => '/battleground/games/',
-							'icon'  => 'cards',
+							'icon'  => 'layers',
 							'art'   => 'games',
 						),
 						array(
@@ -243,7 +243,7 @@ return array(
 						array(
 							'label' => 'История сезонов',
 							'url'   => '/battleground/seasons/',
-							'icon'  => 'star',
+							'icon'  => 'calendar',
 							'art'   => 'seasons',
 							// Release date of the mark: set it to the day the header goes live.
 							'new'   => array(
@@ -261,7 +261,7 @@ return array(
 						array(
 							'label' => 'Тир-лист стратегий',
 							'url'   => '/battleground/strategies/',
-							'icon'  => 'chart',
+							'icon'  => 'strategy',
 							'new'   => array(
 								'id'      => 'bg-strategies',
 								'version' => 1,
@@ -275,7 +275,7 @@ return array(
 								array(
 									'label' => 'Библиотека карт',
 									'url'   => '/library/battlegrounds/',
-									'icon'  => 'book',
+									'icon'  => 'library',
 								),
 							)
 						),
@@ -287,7 +287,7 @@ return array(
 						array(
 							'label' => 'Гайды по героям',
 							'url'   => '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/',
-							'icon'  => 'crown',
+							'icon'  => 'hero',
 						),
 						array(
 							'label' => 'Видеоразборы',
@@ -297,7 +297,7 @@ return array(
 						array(
 							'label' => 'Другие гайды',
 							'url'   => '/category/polya-srazhenij/gajdy-polja-srazhenij/',
-							'icon'  => 'book',
+							'icon'  => 'school',
 						),
 						array(
 							'label'   => 'Мета БГ · VIP',
@@ -352,7 +352,7 @@ return array(
 						array(
 							'label' => 'Тир-лист классов',
 							'url'   => '/arena/class-tier-list/',
-							'icon'  => 'star',
+							'icon'  => 'medal',
 						),
 						...(
 							class_exists( 'HS_Arena_Card_Tiers_Page' ) && HS_Arena_Card_Tiers_Page::disabled()
@@ -361,14 +361,14 @@ return array(
 								array(
 									'label' => 'Тир-лист карт',
 									'url'   => '/arena/card-tier-list/',
-									'icon'  => 'cards',
+									'icon'  => 'rated',
 								),
 							)
 						),
 						array(
 							'label' => 'Легендарные группы',
 							'url'   => '/arena/legendary-groups/',
-							'icon'  => 'chart',
+							'icon'  => 'groups',
 						),
 					),
 				),
@@ -379,12 +379,12 @@ return array(
 						array(
 							'label' => 'Колоды для Арены',
 							'url'   => '/arena-decks/',
-							'icon'  => 'cards',
+							'icon'  => 'deck',
 						),
 						array(
 							'label' => 'Гайды по Арене',
 							'url'   => '/category/gajdy-hearthstone/arena-hearthstone/',
-							'icon'  => 'book',
+							'icon'  => 'map',
 						),
 					),
 				),
@@ -432,7 +432,7 @@ return array(
 						array(
 							'label' => 'Классический режим',
 							'url'   => '/category/gajdy-hearthstone/klassicheskij-rezhim/',
-							'icon'  => 'hourglass',
+							'icon'  => 'history',
 						),
 						array(
 							'label' => 'Наёмники',
@@ -531,10 +531,12 @@ return array(
 		array(
 			'label' => 'Потасовки',
 			'url'   => '/category/pot/',
+			'icon'  => 'mug',
 		),
 		array(
 			'label' => 'Как начать играть',
 			'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
+			'icon'  => 'sprout',
 		),
 		...(
 			class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled()
@@ -542,6 +544,7 @@ return array(
 				array(
 					'label' => 'Архетипы',
 					'url'   => '/archetypes/',
+					'icon'  => 'category',
 				),
 			)
 			: array()
@@ -553,6 +556,7 @@ return array(
 				array(
 					'label' => 'Библиотека карт',
 					'url'   => '/library/',
+					'icon'  => 'book',
 				),
 			)
 		),

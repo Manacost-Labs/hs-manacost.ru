@@ -5,7 +5,9 @@ define( 'ABSPATH', '/' );
 define( 'DAY_IN_SECONDS', 86400 );
 function is_admin() { return false; }
 // The data pages the menu links only while they are on.
+class HS_Meta_Page { public static function disabled() { return false; } }
 class HS_Archetypes_Page { public static function disabled() { return false; } }
+class HS_Matchups_Page { public static function disabled() { return false; } }
 class HS_Card_Library_Page { public static $off = false; public static function disabled() { return self::$off; } }
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = $callback; }
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ] = $callback; }
@@ -240,6 +242,23 @@ foreach ( $xp->query( '//*[contains(concat(" ", @class, " "), " hs-hdr__i ")]' )
 }
 foreach ( HS_Manacost_Site_Header_Render::ICONS as $name ) {
 	check( str_contains( $css, '.hs-hdr .hs-hdr__i--' . $name . ' { --hh-i: url("data:image/svg+xml,' ), 'Stylesheet draws icon ' . $name );
+}
+
+// Compare the actual masks across all columns of each dropdown and its phone level.
+// Picture tiles and class crests use their own artwork. Ignore trailing navigation arrows.
+preg_match_all( '/\.hs-hdr__i--([a-z]+) \{ --hh-i: url\("([^"]+)"\)/', $css, $rules );
+$masks = array_combine( $rules[1], $rules[2] );
+foreach ( $xp->query( '//div[@class="hs-hdr__dd" or @data-hs-level] | //ul[@class="hs-hdr__secondary"]' ) as $menu ) {
+	$seen = array();
+	foreach ( $xp->query( './/ul[@class="hs-hdr__list" or @class="hs-hdr__plist"]/li/* | self::ul/li/a', $menu ) as $link ) {
+		$label = trim( $link->textContent );
+		$icon  = $link->firstElementChild;
+		check( $icon && preg_match( '/\bhs-hdr__i--([a-z]+)\b/', $icon->getAttribute( 'class' ), $match ), 'Missing icon for ' . $label );
+		check( isset( $masks[ $match[1] ] ), 'Missing mask for ' . $label );
+		$mask = $masks[ $match[1] ];
+		check( ! isset( $seen[ $mask ] ), 'Duplicate icon for ' . ( $seen[ $mask ] ?? '' ) . ' and ' . $label );
+		$seen[ $mask ] = $label;
+	}
 }
 
 // «НОВОЕ»: due from the release day (Moscow) for seven days; the key carries the version.
