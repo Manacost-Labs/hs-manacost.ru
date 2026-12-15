@@ -19,4 +19,5 @@ foreach ( array( '/assets', '/assets/?test=1', '/assets/', '/assets/other/', '/?
         throw new RuntimeException( $uri );
     }
 }
+parse_str( $argv[1] ?? '', $_GET );
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-assets/template.php';

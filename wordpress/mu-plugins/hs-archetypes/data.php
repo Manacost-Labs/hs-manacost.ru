@@ -121,6 +121,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			$stored = $snapshot['slices'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] ?? null;
 			if ( is_array( $stored ) ) {
 				self::put( $name, $stored );
+				// Keep the stored slice for the importer, but do not offer a previous patch in the filters.
+				if ( self::previous_patch( $slice['period'], $stored, $index['formats'], $slice['format'] ) ) {
+					continue;
+				}
 				// Rows with a page, so the list switches skip empty slices without reading them.
 				$index['shown'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] = count( array_intersect_key( (array) ( $stored['rows'] ?? array() ), (array) ( $index['formats'][ $slice['format'] ]['items'] ?? array() ) ) );
 			} else {
@@ -220,6 +224,18 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * A failed patch refresh can leave the slice behind the catalogue.
+	 *
+	 * @param string       $period  Selected period.
+	 * @param array<mixed> $stored  Stored statistics.
+	 * @param array<mixed> $formats Catalogue by format.
+	 * @param string       $format Selected format.
+	 */
+	private static function previous_patch( string $period, array $stored, array $formats, string $format ): bool {
+		return self::DEFAULT_PERIOD === $period && ( $stored['period'] ?? '' ) !== ( $formats[ $format ]['patch'] ?? '' );
+	}
+
+	/**
 	 * One stored slice.
 	 *
 	 * @param string $format Public format value.
@@ -233,7 +249,12 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			$slice                = get_option( self::slice_option( $format, $rank, $period ) );
 			self::$slices[ $key ] = is_array( $slice ) && is_array( $slice['rows'] ?? null ) && array() !== $slice['rows'] ? $slice : null;
 		}
-		return self::$slices[ $key ];
+		// If the catalogue advanced before the patch statistics, use its default numbers.
+		$stored = self::$slices[ $key ];
+		if ( null !== $stored && self::previous_patch( $period, $stored, self::index()['formats'], $format ) ) {
+			return null;
+		}
+		return $stored;
 	}
 
 	/**
@@ -334,6 +355,67 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			}
 		);
 		return $rows;
+	}
+
+	/**
+	 * All-rank patch leaders for the deck feed and overview. Ties favour larger samples.
+	 *
+	 * @param string $format Public format value.
+	 * @return array{top: list<array<string, mixed>>, by_class: array<string, array<string, mixed>>}
+	 */
+	public static function leaders( string $format = self::DEFAULT_FORMAT ): array {
+		$result = array(
+			'top'      => array(),
+			'by_class' => array(),
+		);
+		if ( ! isset( self::FORMATS[ $format ] ) || HS_Archetypes_Page::disabled() ) {
+			return $result;
+		}
+		$rows = self::rows( $format, self::DEFAULT_RANK, self::DEFAULT_PERIOD );
+		foreach ( self::sort( $rows, 'winrate' ) as $row ) {
+			if ( null === $row['wr'] || ! self::indexable( $row ) ) {
+				continue;
+			}
+			$class = (string) $row['class'];
+			if ( count( $result['top'] ) >= 5 && isset( $result['by_class'][ $class ] ) ) {
+				continue;
+			}
+			$row['url'] = HS_Archetypes_Page::detail_url( $format, (string) $row['slug'] );
+			if ( count( $result['top'] ) < 5 ) {
+				$result['top'][] = $row;
+			}
+			if ( isset( self::CLASSES[ $class ] ) ) {
+				$result['by_class'][ $class ] ??= $row;
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Difference between daily snapshots, never a comparison of overlapping day/week aggregates.
+	 *
+	 * @param list<array{t: int, games: int, wr: float|null, pop: float|null}> $history Validated daily points.
+	 * @return array{t?: int, wr?: float, pop?: float}
+	 */
+	public static function weekly_change( array $history ): array {
+		$last = array_pop( $history );
+		if ( null === $last || $last['games'] < self::MIN_GAMES ) {
+			return array();
+		}
+		$target = gmdate( 'Y-m-d', $last['t'] - 7 * DAY_IN_SECONDS );
+		foreach ( $history as $point ) {
+			if ( gmdate( 'Y-m-d', $point['t'] ) !== $target || $point['games'] < self::MIN_GAMES ) {
+				continue;
+			}
+			$change = array( 't' => $last['t'] );
+			foreach ( array( 'wr', 'pop' ) as $field ) {
+				if ( isset( $last[ $field ], $point[ $field ] ) ) {
+					$change[ $field ] = round( $last[ $field ] - $point[ $field ], 1 );
+				}
+			}
+			return $change;
+		}
+		return array();
 	}
 
 	/**

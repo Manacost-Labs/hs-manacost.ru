@@ -3,7 +3,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchFixtureBrowser } from '../../tests/support/fixture-browser.cjs';
 import { uploadFixture } from './media-upload-fixture.mjs';
 
 // This harness deliberately has no production/staging URL or storage-state
@@ -21,7 +22,7 @@ assert.equal(process.env.HS_MEDIA_TEST_DISPOSABLE, '1', 'Run through the isolate
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const report = { environment: 'disposable-integration', uploads: [] };
 const fixturePath = path.join(await mkdtemp(path.join(tmpdir(), 'hs-media-http-')), 'hs-http-upload.png');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   await context.route('**/*', route => new URL(route.request().url()).origin === baseURL

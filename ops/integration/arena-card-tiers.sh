@@ -46,11 +46,12 @@ audit_status=0
 # The audit holds a page to the production origin: the test host is mapped to it, as home_url() is there.
 audit() {
     local name=$1 path=$2
+    echo "audit $name"
     shift 2
     curl --fail --silent --show-error "http://127.0.0.1:$port$path" \
-        | sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" > ".artifacts/arena-card-tiers/audit-$name.html"
-    python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py \
-        --file ".artifacts/arena-card-tiers/audit-$name.html" --host primary "$@" || audit_status=1
+        | sed "s#http://127.0.0.1:$port#https://hs-manacost.ru#g" \
+        | python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py \
+        --file /dev/stdin --host primary "$@" || audit_status=1
 }
 audit overview /arena/card-tier-list/ --expect-canonical https://hs-manacost.ru/arena/card-tier-list/
 audit mage /arena/card-tier-list/mage/ --expect-canonical https://hs-manacost.ru/arena/card-tier-list/mage/

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { parseAsyncUpload } from './media-upload-response.mjs';
 
 const root = new URL('../..', import.meta.url).pathname;
@@ -62,7 +63,7 @@ const buffer = paddedPng(source, 50 * 1024 * 1024);
 const sourceHash = createHash('sha256').update(buffer).digest('hex');
 const uploadPath = join(root, '.artifacts/media-editor-' + label + '.png');
 await writeFile(uploadPath, buffer);
-const browser = await chromium.launch({headless: true});
+const browser = await launchFixtureBrowser({headless: true});
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage();
 const errors = [];

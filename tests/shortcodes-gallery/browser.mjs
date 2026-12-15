@@ -3,7 +3,7 @@
 // hidden data in the gallery or any preview, search/filters in the URL, copy, replay, a writer
 // without manage_options, a subscriber refused, phone width, and the preview endpoint closed to
 // guests and caches.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -16,7 +16,7 @@ const shots = '.artifacts/shortcodes-gallery/screenshots';
 mkdirSync(shots, { recursive: true });
 const report = { checks: [], consoleErrors: [], external: [], previews: {} };
 const check = name => report.checks.push(name);
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 // Requests that fail only because the disposable stack has no internet (players, maps, fonts).
 // The meta charts read the public Data API from the browser; it allows only the site's own origins.
@@ -29,6 +29,11 @@ const thirdParty = url => /^https?:/.test(url) && !url.startsWith(base);
 // and the suite proves that nothing is written while the gallery runs.
 async function login(user, password, width = 1440, height = 1000, landing = gallery) {
   const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU' });
+  // The [video] preview loads MediaElement. Its script loader rejects without an
+  // error when YouTube is offline. The gallery checks markup, not video playback.
+  await context.route('https://www.youtube.com/player_api', route => route.fulfill({
+    contentType: 'application/javascript', body: '/* Offline YouTube player */',
+  }));
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   context.setDefaultTimeout(90000);
   const page = await context.newPage();

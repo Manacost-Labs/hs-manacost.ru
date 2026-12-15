@@ -7,6 +7,7 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+require_once WP_PLUGIN_DIR . '/hs-tooltip/hs-smart-tooltip.php';
 require_once ABSPATH . '.integration/card-library-sample.php';
 add_filter(
 	'pre_http_request',

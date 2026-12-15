@@ -184,3 +184,13 @@
 	#hs-site-feed .hs-sf-pager a, #hs-site-feed .hs-sf-pager span { min-width: 32px; height: 32px; padding: 0 4px; }
 	#hs-site-feed .hs-sf-pager .hs-sf-pager__gap { min-width: 14px; }
 }
+
+/* Release summary above the latest stories. */
+#hs-site-feed .hs-sf-patches { margin: 0 0 28px; color: var(--hs-sf-ink); overflow-wrap: anywhere; }
+#hs-site-feed .hs-sf-patches h1 { margin: 0 0 14px; color: inherit; font: 700 clamp(24px, 3vw, 32px)/1.18 Roboto, sans-serif; }
+#hs-site-feed .hs-sf-patches h2 { margin: 0 0 6px; color: inherit; font: 500 19px/1.35 Roboto, sans-serif; }
+#hs-site-feed .hs-sf-patches p { margin: 0 0 8px; max-width: 82ch; font-size: 15px; line-height: 1.55; }
+#hs-site-feed .hs-sf-patches nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; line-height: 28px; }
+#hs-site-feed .hs-sf-patches a { color: inherit; text-decoration: underline; text-decoration-color: var(--hs-sf-accent); text-underline-offset: 4px; }
+#hs-site-feed .hs-sf-patches a:hover { text-decoration-thickness: 2px; }
+#hs-site-feed .hs-sf-patches a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

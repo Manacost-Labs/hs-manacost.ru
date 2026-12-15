@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync } from 'node:fs';
 
 const origin = 'http://127.0.0.1:' + (process.env.WP_TEST_PORT || '8888');
 const path = '/battleground/strategies/';
 const { rows } = JSON.parse(readFileSync('wordpress/mu-plugins/hs-bg-strategies/catalog.json', 'utf8'));
-const browser = await chromium.launch();
+const browser = await launchFixtureBrowser();
 const page = await browser.newPage({ reducedMotion: 'reduce', hasTouch: true });
 page.setDefaultTimeout(7000);
 const errors = [];

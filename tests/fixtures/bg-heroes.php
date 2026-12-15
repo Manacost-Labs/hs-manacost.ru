@@ -67,7 +67,7 @@ function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htm
 function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-heroes/'; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
@@ -323,7 +323,7 @@ check(str_contains($html, '<span class="hs-bgh-card__armor" title="Броня: 1
 check(strlen($html) < 340000, 'The page stays light: ' . strlen($html));
 preg_match_all('/data-hs-bgh-tier="([A-Z])"/', $html, $order);
 check('S' === $order[1][0] && array_values(array_unique($order[1])) === array_values(array_intersect(['S', 'A', 'B', 'C', 'D', 'F'], $order[1])), 'Tiers run from S down');
-check(str_contains($html, '<div class="hs-bgh-tier__label"><img class="hs-bgh-tier__letter" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/assets/tier-s.webp" alt="" width="80" height="80" decoding="async" data-no-lazy="1"></div>'), 'Tier column shows only the tier letter image');
+check(str_contains($html, '<div class="hs-bgh-tier__label"><img class="hs-bgh-tier__letter" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-heroes/assets/tier-s.webp" alt="" width="80" height="80" decoding="async" data-no-lazy="1"></div>'), 'Tier column shows only the tier letter image');
 check(substr_count($html, 'loading="eager"') === 17 && substr_count($html, 'width="256" height="256" loading="eager"') === 16, 'Only the banner and the first rows load eagerly');
 // WP Rocket's own lazy-load pass, in the mode the page asks for.
 require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php';
@@ -352,7 +352,7 @@ check(!str_contains(mb_strtolower($html), 'hsreplay') && !str_contains($html, '�
 check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50%</span>'), 'The chosen slice is marked');
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/heroes/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG36_HERO_000.webp" alt="" width="256" height="256"'), 'Tiles show light WebP portraits');
-check(str_contains($html, '<img class="hs-cat-head__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-heroes/assets/banner-820.webp"') && str_contains($html, 'banner-1240.webp 1240w') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the hero art in three sizes');
+check(str_contains($html, '<img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-heroes/assets/banner-820.webp"') && str_contains($html, 'banner-1240.webp 1240w') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the hero art in three sizes');
 check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'href="https://hs-manacost.ru/">Главная</a>') && str_contains($html, 'href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a>') && str_contains($html, '<span aria-current="page">Герои</span>'), 'Breadcrumbs lead home and to the Battlegrounds category');
 check(str_contains($html, '<ul class="hs-cat-head__stats"><li>Топ-50%, 7 дней</li><li>' . $total . ' героев</li><li>обновлено '), 'Banner states the sample and its size in one line');

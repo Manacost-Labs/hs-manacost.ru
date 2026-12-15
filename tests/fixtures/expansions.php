@@ -29,7 +29,7 @@ function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false); }
 function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8', false) : ''; }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://hs-manacost.ru/wp-content/mu-plugins', dirname($file)) . '/'; }
+function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
@@ -219,7 +219,7 @@ check(!str_contains($html, 'temnaya-imperiya'), 'A tag without posts is not link
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-exp-band__title">Дополнения Hearthstone</h1>'), 'One page heading');
 check(substr_count($html, '<section class="hs-exp-year"') === 12 && substr_count($html, '<h2 class="hs-exp-year__title"') === 12, 'Twelve year sections');
 check(substr_count($html, '<h3 class="hs-exp-card__name">') === 40, 'Every set is a heading');
-check(str_contains($html, '<h3 class="hs-exp-card__name"><span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/icons/caverns-of-time.svg" alt="" width="64" height="64" decoding="async" loading="lazy"><span class="hs-exp-card__title">Пещеры Времени</span></span></h3>'), 'Caverns of Time: the set icon and its name as the heading');
+check(str_contains($html, '<h3 class="hs-exp-card__name"><span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/icons/caverns-of-time.svg" alt="" width="64" height="64" decoding="async" loading="lazy"><span class="hs-exp-card__title">Пещеры Времени</span></span></h3>'), 'Caverns of Time: the set icon and its name as the heading');
 check(str_contains($html, '<span class="hs-exp-card__kind">Вольный набор</span> <time class="hs-exp-card__date" datetime="2023-08-31">31 августа 2023</time>'), 'Wild set kind and day');
 check(str_contains($html, 'id="god-2026"') && str_contains($html, '<a href="#god-2026">2026</a>') && str_contains($html, '<a href="#god-2015">2014–2015</a>'), 'Year links lead to the sections');
 check(str_contains($html, 'Год Скарабея <span class="hs-exp-year__span">2026</span>'), 'Year title');
@@ -230,8 +230,8 @@ check(str_contains($html, '<b>34</b> дополнения') && str_contains($htm
 check(substr_count($html, 'class="hs-exp-mini"') === 18 && substr_count($html, '<li class="hs-exp-card has-extra">') === 18, 'A mini-card under each card with an extra set');
 check(substr_count($html, '<a class="hs-exp-mini" href="https://hs-manacost.ru/tag/exo-beskonechnosti/">') === 1 && substr_count($html, '<div class="hs-exp-mini">') === 17, 'A mini-card links to its own tag when that tag has posts');
 check(!str_contains($html, 'tron-prilivov'), 'A mini-set tag without posts is not linked');
-check(str_contains($html, '<img class="hs-exp-mini__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/mini/across-the-timeways.webp" alt="" width="800" height="308" decoding="async" loading="lazy">'), 'Mini-set art from the plugin folder, decorative');
-check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://hs-manacost\.ru/wp-content/mu-plugins/hs-expansions/mini-logos/across-the-timeways\.webp" alt="Мини-набор" width="414" height="301" decoding="async" loading="lazy"></span> #u', $html), "The mini-set's own logo; its ribbon names the kind, so the kind is its text alternative");
+check(str_contains($html, '<img class="hs-exp-mini__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/mini/across-the-timeways.webp" alt="" width="800" height="308" decoding="async" loading="lazy">'), 'Mini-set art from the plugin folder, decorative');
+check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://fixture\.invalid/wp-content/mu-plugins/hs-expansions/mini-logos/across-the-timeways\.webp" alt="Мини-набор" width="414" height="301" decoding="async" loading="lazy"></span> #u', $html), "The mini-set's own logo; its ribbon names the kind, so the kind is its text alternative");
 check(str_contains($html, " <span class=\"hs-exp-mini__text\"><span class=\"hs-exp-mini__name\">«\u{2060}Эхо Бесконечности\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set name and day as text');
 check(str_contains($html, 'alt="Классовые наборы" width="480" height="345"') && str_contains($html, "<span class=\"hs-exp-mini__name\">«\u{2060}В розыске\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class sets logo, name and day');
 check(substr_count($html, '</span> <time class="hs-exp-card__date"') === 40 && substr_count($html, '</span> <time class="hs-exp-mini__date"') === 18, 'A space keeps the kind or name apart from the day in every link name');
@@ -241,7 +241,7 @@ check(1 === preg_match('#<li class="hs-exp-card has-extra"><a class="hs-exp-card
 $eagerMini = preg_match_all('#<img class="hs-exp-mini__(?:art|logo)"[^>]*loading="eager"#', $html);
 check($eagerMini === 4, 'Mini-cards of the first row load with it: ' . $eagerMini);
 check(1 === preg_match('#<li class="hs-exp-card"><div class="hs-exp-card__in">(?:(?!</li>).)*?alt="Власть Темной Империи"(?:(?!</li>).)*?</div></li>#u', $html), 'A card without an extra set has no strip');
-check(str_contains($html, 'src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/art/cataclysm.webp" alt="" width="520" height="320"'), 'Art from the plugin folder, decorative, with its size');
+check(str_contains($html, 'src="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/art/cataclysm.webp" alt="" width="520" height="320"'), 'Art from the plugin folder, decorative, with its size');
 preg_match_all('/<img [^>]*>/', $html, $images);
 check(count($images[0]) === 1 + 80 + 36, 'The header art, then art and logo (or set icon) for every set and every mini-card');
 $eager = array_filter($images[0], static fn($img) => str_contains($img, 'loading="eager" data-no-lazy="1"'));
@@ -249,10 +249,10 @@ $lazy = array_filter($images[0], static fn($img) => str_contains($img, 'loading=
 check(count($eager) === 11 && count($lazy) === 106, 'The first row and its mini-cards load at once, the rest lazily: ' . count($eager));
 check(array_keys($eager) === range(0, 10), 'The eager images are the header art, the first three cards and their two mini-cards');
 check(!preg_match('/<img(?![^>]*\bwidth="\d+")/', $html) && !preg_match('/<img(?![^>]*\bheight="\d+")/', $html), 'Every image has its width and its height');
-check(!str_contains($html, 'http://') && !preg_match('#https://(?!hs-manacost\.ru/)#', $html), 'Nothing from another host');
+check(!str_contains($html, 'http://') && !preg_match('#https://(?!hs-manacost\.ru/(?!wp-content/)|fixture\.invalid/wp-content/mu-plugins/)#', $html), 'Only site links and offline plugin assets');
 check(str_starts_with($html, '<main id="hs-expansions" class="hs-exp">') && str_ends_with($html, '</main>'), 'One scoped page block');
-check(HS_Expansions_Render::band_art('sets') === ['src' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp', 'srcset' => 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp 1400w', 'sizes' => '(max-width: 640px) 100vw, 820px', 'width' => 1400, 'height' => 467, 'focus' => 50], 'The newest set\'s band is the header art of the expansions page');
-check(str_contains($html, '<header class="hs-exp-band"><img class="hs-exp-band__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp" srcset="') && str_contains($html, 'fetchpriority="high" decoding="async" loading="eager" data-no-lazy="1">'), 'The header shows its art at once');
+check(HS_Expansions_Render::band_art('sets') === ['src' => 'https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp', 'srcset' => 'https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp 700w, https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp 1400w', 'sizes' => '(max-width: 640px) 100vw, 820px', 'width' => 1400, 'height' => 467, 'focus' => 50], 'The newest set\'s band is the header art of the expansions page');
+check(str_contains($html, '<header class="hs-exp-band"><img class="hs-exp-band__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp" srcset="') && str_contains($html, 'fetchpriority="high" decoding="async" loading="eager" data-no-lazy="1">'), 'The header shows its art at once');
 $plain = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => '<b>Катаклизм</b>', 'kind' => 'unknown', 'date' => 'x', 'art' => [1, 1], 'logo' => [1, 1]], 'javascript:alert(1)', false);
 $risky = HS_Expansions_Render::card(['slug' => 'cataclysm', 'name' => 'x', 'kind' => 'expansion', 'date' => '2026-03-17', 'art' => [1, 1], 'logo' => [1, 1], 'extra' => ['name' => '<script>x</script>', 'kind' => 'mini', 'date' => '2026-05-05" onclick="x', 'tag' => 'p', 'logo' => [1, 1]]], '', false, 'javascript:alert(1)');
 check(str_contains($risky, '&lt;script&gt;x&lt;/script&gt;') && str_contains($risky, 'datetime="2026-05-05&quot; onclick=&quot;x"') && str_contains($risky, '<a class="hs-exp-mini" href="">') && !str_contains($risky, '<script>'), 'Mini-card name, day and link are escaped');
@@ -289,7 +289,7 @@ $rocketHead = '<link rel="preload" data-rocket-preload as="image" href="/x.webp"
 check(HS_Expansions_Page::drop_rocket_preloads($rocketHead) === '<link rel="preload" as="font" href="/f.woff2" data-rocket-preload>', "Only WP Rocket's image preloads are dropped");
 ob_start();
 HS_Expansions_Page::head();
-check(trim((string) ob_get_clean()) === '<link rel="preload" as="image" href="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp" imagesrcset="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp 700w, https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp 1400w" imagesizes="(max-width: 640px) 100vw, 820px" fetchpriority="high">', 'The header art is preloaded');
+check(trim((string) ob_get_clean()) === '<link rel="preload" as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp" imagesrcset="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp 700w, https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp 1400w" imagesizes="(max-width: 640px) 100vw, 820px" fetchpriority="high">', 'The header art is preloaded');
 check(in_array('/wp-content/mu-plugins/hs-expansions/expansions.css', HS_Expansions_Page::exclude_style([]), true), 'Styles stay whole under used-CSS optimizers');
 
 // ---------- Cache purge ----------
@@ -344,12 +344,12 @@ check(mb_strlen($description) <= 156 && str_contains($description, 'Hearthstone'
 check(HS_Expansions_Seo::indexpilot_description('x', null) === $description, 'IndexPilot description');
 check(HS_Expansions_Seo::canonical('https://hs-manacost.ru/') === 'https://hs-manacost.ru/expansions/' && HS_Expansions_Seo::indexpilot_canonical('https://hs-manacost.ru/', null) === 'https://hs-manacost.ru/expansions/', 'Self canonical');
 $social = HS_Expansions_Seo::social(['og:title' => 'Манакост']);
-check($social['og:image'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/share.jpg' && $social['og:image:width'] === '1200' && $social['twitter:card'] === 'summary_large_image', 'Own social picture');
+check($social['og:image'] === 'https://fixture.invalid/wp-content/mu-plugins/hs-expansions/share.jpg' && $social['og:image:width'] === '1200' && $social['twitter:card'] === 'summary_large_image', 'Own social picture');
 $share = getimagesize($base . 'share.jpg');
 check($share[0] === 1200 && $share[1] === 630 && $share['mime'] === 'image/jpeg', 'The social picture is a 1200×630 JPEG');
 $head = '<meta property="og:title" content="Манакост"><meta property="og:image" content="https://hs-manacost.ru/logo.png"><meta name="twitter:title" content="Манакост">';
 $printed = HS_Expansions_Seo::social_head($head);
-check(str_contains($printed, 'property="og:title" content="Все дополнения Hearthstone по годам — даты выхода | Манакост"') && str_contains($printed, 'content="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/share.jpg">' . "\n" . '<meta property="og:image:alt" content="Дополнения Hearthstone">'), 'Social tags of the printed head point at this page');
+check(str_contains($printed, 'property="og:title" content="Все дополнения Hearthstone по годам — даты выхода | Манакост"') && str_contains($printed, 'content="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/share.jpg">' . "\n" . '<meta property="og:image:alt" content="Дополнения Hearthstone">'), 'Social tags of the printed head point at this page');
 final class Fixture_Graph {
     public array $added = [];
     public function __construct(public array $list) {}
@@ -391,7 +391,7 @@ check(substr_count($seasonsHtml, '<li class="hs-exp-card') === 16 && substr_coun
 check(str_contains($seasonsHtml, '<h1 class="hs-exp-band__title">Сезоны Полей сражений</h1>') && str_contains($seasonsHtml, '<a href="https://hs-manacost.ru/category/polya-srazhenij/">Поля сражений</a><span class="hs-exp-band__sep" aria-hidden="true">›</span><span aria-current="page">Сезоны</span>'), 'Heading and crumbs through the Battlegrounds rubric');
 check(str_contains($seasonsHtml, '<b>15</b> сезонов') && str_contains($seasonsHtml, 'band/season-15-700.webp'), 'Season count and the newest season as the header art');
 check(str_contains($seasonsHtml, '<a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/15-sezon-polej-srazhenij/">') && substr_count($seasonsHtml, '<a class="hs-exp-card__in"') === 1, 'A season links to its tag');
-check(str_contains($seasonsHtml, '<span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/icons/battlegrounds.webp" alt="" width="480" height="248" decoding="async" loading="eager" data-no-lazy="1"><span class="hs-exp-card__title">15-й сезон</span></span>'), 'Battlegrounds logo and the season as the heading');
+check(str_contains($seasonsHtml, '<span class="hs-exp-card__logo hs-exp-card__wordmark"><img class="hs-exp-card__icon" src="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/icons/battlegrounds.webp" alt="" width="480" height="248" decoding="async" loading="eager" data-no-lazy="1"><span class="hs-exp-card__title">15-й сезон</span></span>'), 'Battlegrounds logo and the season as the heading');
 check(str_contains($seasonsHtml, '<span class="hs-exp-card__kind">Начало сезона</span> <time class="hs-exp-card__date" datetime="2026-12-01">1 декабря 2026</time>'), 'First day of a season');
 check(str_contains($seasonsHtml, '<span class="hs-exp-card__title">До сезонов</span>') && str_contains($seasonsHtml, '<span class="hs-exp-card__kind">Запуск режима</span> <time class="hs-exp-card__date" datetime="2019-11-05">5 ноября 2019</time>'), 'The time before seasons starts at the mode launch');
 check(str_contains($seasonsHtml, '<a href="#god-2019">2019</a>') && str_contains($seasonsHtml, '<h2 class="hs-exp-year__title" id="god-2026-title">2026</h2>'), 'Plain calendar years');
@@ -406,7 +406,7 @@ check(HS_Expansions_Page::current_page() === 'seasons' && substr_count(HS_Expans
 check(HS_Expansions_Page::body_class([]) === ['hs-expansions-page', 'hs-expansions-page--seasons'], 'Body class of the seasons page');
 check(HS_Expansions_Seo::title('x') === 'Все сезоны Полей сражений Hearthstone — даты начала | Манакост' && mb_strlen(HS_Expansions_Seo::description('x')) <= 156, 'Seasons title and description');
 check(HS_Expansions_Seo::canonical('c') === 'https://hs-manacost.ru/battleground/seasons/', 'Seasons canonical');
-check(HS_Expansions_Seo::social([])['og:image'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/share-seasons.jpg', 'Seasons social picture');
+check(HS_Expansions_Seo::social([])['og:image'] === 'https://fixture.invalid/wp-content/mu-plugins/hs-expansions/share-seasons.jpg', 'Seasons social picture');
 $shareSeasons = getimagesize($base . 'share-seasons.jpg');
 check([$shareSeasons[0], $shareSeasons[1], $shareSeasons['mime']] === [1200, 630, 'image/jpeg'], 'Seasons picture is a 1200×630 JPEG');
 $crumbsSeasons = HS_Expansions_Seo::breadcrumbs('#b', 'seasons');
@@ -422,7 +422,7 @@ HS_Expansions_Seo::schema_graph($graphSeasons);
 [$seasonCrumbs, $seasonList, $seasonImage, $seasonNode] = $graphSeasons->added;
 check($seasonCrumbs['@id'] === 'https://hs-manacost.ru/battleground/seasons/#breadcrumb' && count($seasonCrumbs['itemListElement']) === 3, 'Seasons crumbs node');
 check($seasonList['@id'] === 'https://hs-manacost.ru/battleground/seasons/#seasons' && $seasonList['numberOfItems'] === 16, 'Seasons list node');
-check($seasonImage['url'] === 'https://hs-manacost.ru/wp-content/mu-plugins/hs-expansions/share-seasons.jpg', 'Seasons picture node');
+check($seasonImage['url'] === 'https://fixture.invalid/wp-content/mu-plugins/hs-expansions/share-seasons.jpg', 'Seasons picture node');
 check($seasonNode['url'] === 'https://hs-manacost.ru/battleground/seasons/' && $seasonNode['name'] === 'Все сезоны Полей сражений Hearthstone' && $seasonNode['mainEntity'] === ['@id' => $seasonList['@id']], 'The page node describes the seasons page');
 $wp_query->vars['hs_expansions'] = 'sets';
 HS_Expansions_Page::forget();

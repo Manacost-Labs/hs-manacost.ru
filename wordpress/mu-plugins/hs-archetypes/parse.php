@@ -170,16 +170,21 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 	/**
 	 * Validate the daily history of an archetype, oldest first, one point per day.
 	 *
-	 * @param mixed $payload Provider body.
+	 * @param mixed  $payload Provider body.
+	 * @param string $format Requested format.
+	 * @param string $name    Requested archetype.
 	 * @return list<array{t: int, games: int, wr: float|null, pop: float|null}>|null
 	 */
-	public static function parse_history( $payload ): ?array {
+	public static function parse_history( $payload, string $format, string $name ): ?array {
 		if ( ! is_array( $payload ) || ! is_array( $payload['data'] ?? null ) ) {
 			return null;
 		}
 		$days = array();
 		foreach ( array_slice( $payload['data'], 0, 400 ) as $row ) {
 			if ( ! is_array( $row ) || 'all' !== ( $row['rank'] ?? 'all' ) ) {
+				continue;
+			}
+			if ( ( $row['format'] ?? $format ) !== $format || ( $row['archetype'] ?? $name ) !== $name ) {
 				continue;
 			}
 			$time  = self::time_at( $row, 'recorded_at' );

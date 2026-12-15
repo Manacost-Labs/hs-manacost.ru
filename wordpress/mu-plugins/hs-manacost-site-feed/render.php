@@ -69,25 +69,43 @@ final class HS_Site_Feed_Render {
 	}
 
 	/**
-	 * Link the first numbered release in the already loaded posts, without a second query.
+	 * Show one public release per version, newest first. Teasers stay in the regular feed.
 	 *
-	 * @param WP_Post[] $posts Latest cards followed by the first page of rows.
+	 * @param WP_Post[] $posts News ordered by publication date.
 	 */
 	public static function updates( array $posts ): string {
-		$release = '';
+		$links   = array();
+		$summary = '';
 		foreach ( $posts as $post ) {
 			if ( '' !== $post->post_password || ! preg_match( '/^Обновление (\d+\.\d+(?:\.\d+)?)(?=[:\s]|$)/iu', $post->post_title, $match )
-				|| self::is_vip( $post ) || ! has_category( 'novosti', $post ) ) {
+				|| isset( $links[ $match[1] ] ) || self::is_vip( $post ) || ! has_category( 'novosti', $post ) ) {
 				continue;
 			}
 			$url = get_permalink( $post );
-			if ( $url ) {
-				$release = '<a href="' . esc_url( $url ) . '">Обновление Hearthstone ' . esc_html( $match[1] ) . '</a> · ';
+			if ( ! $url ) {
+				continue;
+			}
+			$label = 'Патч ' . $match[1];
+			if ( ! $links ) {
+				$summary = wp_trim_words( self::plain( self::excerpt( $post ) ), 32, '…' );
+				$label   = get_the_title( $post );
+			}
+			$links[ $match[1] ] = '<a href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+			if ( 5 === count( $links ) ) {
 				break;
 			}
 		}
 
-		return '<p>' . $release . '<a href="' . esc_url( home_url( '/category/novosti/' ) ) . '">Все новости и патчи</a> · <a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Свежие колоды Hearthstone</a></p>';
+		$html = '<section class="hs-sf-patches" id="hs-patches"><h1>Новости и обновления Hearthstone</h1>';
+		if ( $links ) {
+			$html .= '<h2>' . array_shift( $links ) . '</h2>';
+			if ( '' !== $summary ) {
+				$html .= '<p>' . esc_html( $summary ) . '</p>';
+			}
+		}
+		$links[] = '<a href="' . esc_url( home_url( '/category/novosti/' ) ) . '">Все новости и патчи</a>';
+		$links[] = '<a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Свежие колоды Hearthstone</a>';
+		return $html . '<nav aria-label="Предыдущие патчи и разделы">' . implode( '', $links ) . '</nav></section>';
 	}
 
 	/**
@@ -98,10 +116,9 @@ final class HS_Site_Feed_Render {
 	 * @param string[]                                                       $classes Class keys with guides.
 	 * @param string                                                         $base Page URL.
 	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories for the «Все рубрики» list.
-	 * @param WP_Post[]                                                      $latest Latest posts above the list.
 	 */
-	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array(), array $latest = array() ): string {
-		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h1><span>Лента сайта</span></h1>'
+	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array() ): string {
+		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h2><span>Лента сайта</span></h2>'
 			. '<div class="hs-sf-bt__tools">' . self::rubrics( $request, $rubrics, $base )
 			. '<div class="hs-sf-views" data-feed-views hidden>'
 			. '<button type="button" data-view="full" aria-pressed="true" title="С описанием" aria-label="С описанием">' . self::ICONS['full'] . '</button>'
@@ -113,7 +130,6 @@ final class HS_Site_Feed_Render {
 			if ( class_exists( 'HS_Manacost_SEO_Feed_Sitemap' ) ) {
 				HS_Manacost_SEO_Feed_Sitemap::news( $feed['posts'] );
 			}
-			$list .= self::updates( array_merge( $latest, $feed['posts'] ) );
 		}
 		$list .= '<div class="hs-sf-rows" data-feed-rows>' . self::rows( $feed['posts'] ) . '</div>';
 		if ( ! $feed['posts'] ) {

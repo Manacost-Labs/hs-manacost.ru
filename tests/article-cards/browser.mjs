@@ -1,7 +1,7 @@
 import { insertInlineImage, verifyInlineImage, insertBlockInlineImage } from './inline-image.mjs';
 import { insertComponents, verifyComponents, verifyResizeFocus } from './components.mjs';
 import { verifyNativeLinks } from './preview.mjs';
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
@@ -9,7 +9,7 @@ import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.
 const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
 const fixture = JSON.parse(readFileSync('.artifacts/article-cards/fixture.json', 'utf8'));
 const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const report = { errors: [], widths: [], checks: [] };
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();

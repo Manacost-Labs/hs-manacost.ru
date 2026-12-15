@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { chromium } from '@playwright/test';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const root = new URL('../../', import.meta.url);
 const theme = readFileSync(new URL('wordpress/themes/Newspaper_new/functions.php', root)).toString('latin1');
@@ -24,7 +24,7 @@ assert.match(liveinternet, /id="manacost-liveinternet-delay"/);
 const page = `<!doctype html><html><body><span class="td-nr-views-42">0</span>${viewsScript}${liveinternet.slice(liveinternet.indexOf('<body>') + 6, liveinternet.indexOf('</body>'))}</body></html>`;
 const server = createServer((request, response) => { response.setHeader('Content-Type', 'text/html'); response.end(page); });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const browser = await chromium.launch({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
+const browser = await launchFixtureBrowser({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
 try {
 	for (const prerendered of [true, false]) {
 		const context = await browser.newContext();

@@ -233,6 +233,14 @@ if ('library' === $argv[1]) {
 	}
 } elseif ('feed' === $argv[1]) {
 	function wp_get_environment_type() { return 'local'; }
+	class HS_Archetypes_Data {
+		const CLASSES = ['mage'=>'Маг'];
+		public static function extra($format, $slug) { return ['decks'=>[['wr'=>55.5, 'games'=>333, 'url'=>'/deck/mage/']]]; }
+		public static function leaders($format = 'standard') {
+			$row = ['url'=>home_url('/archetypes/mage/'), 'class'=>'mage', 'name'=>'Маг <тест>', 'wr'=>54.2, 'games'=>1478, 'slug'=>'mage'];
+			return ['top'=>[$row], 'by_class'=>['mage'=>$row]];
+		}
+	}
 	$post->post_name = 'hearthstone-top-decks';
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/';
 	$render = static function ($filters, $atts = []) {
@@ -255,6 +263,9 @@ if ('library' === $argv[1]) {
 	check(!class_exists('HS_Manacost_SEO_Ladder'), 'ladder picks pilot class removed');
 	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
+	check(str_contains($html, '/deck/mage/') && str_contains($html, '55,5%') && str_contains($html, '333'), 'concrete build stats separate from archetype');
+	check(str_contains($html, 'hs_dust_max=4000') && str_contains($html, '54,2%') && str_contains($html, '1 478'), 'budget link, win rate and sample');
+	check(substr_count($html, '/archetypes/mage/') === 2 && !str_contains($html, '<тест>'), 'top and class links with escaped names');
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
 	check(!str_contains($html, 'hs-decks-picks') && !str_contains($html, 'Лучшие колоды текущего патча'), 'picks card is not rendered on the deck feed');
 	check(str_contains($html, '<h2 class="hs-decks-feed-heading">Свежие колоды игроков и стримеров</h2>'), 'feed heading kept');
@@ -265,7 +276,7 @@ if ('library' === $argv[1]) {
 	check(substr_count($method, '/lenta-sajta-hearthstone/') === 1, 'patches from decks');
 	check(substr_count($method, '/archetypes/') === 1 && substr_count($method, '/category/meta-game/') === 1, 'one link to each meta resource');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
-	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head"></div>'), 'empty class-header hook stays in the content after the banner');
+	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head"><div class="hs-decks-leaders hs-decks-context">'), 'leaders use the existing AJAX filter context below the banner');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
 	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';
 	check(HS_Manacost_SEO_Feed::lift($page) === '<div class="td-header-wrap">H</div>' . $top . '<aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p><div class="hs-decks-class-header hs-decks-head"></div></div>', 'the banner goes above the partner ad');
@@ -352,6 +363,11 @@ if ('library' === $argv[1]) {
 			check($body === $filter($body), 'archive guard ' . $guard);
 			unset($GLOBALS[$guard]);
 		}
+	}
+	foreach (['3-novyx-strategij-na-polyax-srazhenij-v-patche-34-6','elemental-cherez-pogloshhenie-char-absolyutno-novaya-strategiya-13-sezona-polej-srazhenij'] as $old) {
+		$post->post_name = $old;
+		$linked = $filter($body);
+		check(substr_count($linked, '/battleground/strategies/') === 1 && !str_contains($linked, '14-му сезону'), 'correct context for earlier guides');
 	}
 	$post->post_name = 'other';
 	check($body === $filter($body), 'unrelated article');

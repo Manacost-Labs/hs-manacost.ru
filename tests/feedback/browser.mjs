@@ -1,5 +1,5 @@
 // Feedback page in a real browser: kind switch, attachments (picker, paste), checks, hostile uploads, admin card and file delivery.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -22,7 +22,7 @@ const form = (fields, files = []) => {
   return data;
 };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const visitor = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await visitor.newPage();
 page.on('pageerror', e => report.errors.push(`${new URL(page.url()).pathname}: ${e.message}`));

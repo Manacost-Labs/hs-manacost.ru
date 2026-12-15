@@ -1,6 +1,6 @@
 // Card library in a real browser: modes, redirects, the old-attachment trap, SEO head, filters, search, table,
 // card pages, Battlegrounds kinds, keyboard, widths 320–1440, dark theme. Saves page HTML for the port audit.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { art, stubArt } from './support.mjs';
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ const save = async (page, name) => {
 };
 
 check(fixture.cards >= 1000 && fixture.standard >= 300 && fixture.minions >= 20, 'The import stored a whole catalog');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
 const page = await context.newPage();
@@ -395,7 +395,7 @@ await page.locator('a[rel="next"]').first().click();
 await page.waitForURL(/page=2/);
 await settled();
 check(await marked() && await page.locator('.hscl-card__name').first().textContent() !== firstPage, 'Next page swaps the cards without a reload');
-check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
+check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top - 84) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
 check(await page.waitForFunction(() => /страница 2$/.test(document.getElementById('hscl-live')?.textContent || ''), null, { timeout: 2000 }).then(() => true, () => false), 'Screen readers hear the page number of an unfiltered list: ' + await page.locator('#hscl-live').textContent());
 // The focus was in the page links: it lands on the current page in the new ones.
 await page.goto(`${base}/library/`);
@@ -495,7 +495,9 @@ check(await page.locator('.hscl-overview li').count() >= 5, 'Overview of every k
 await save(page, 'battlegrounds');
 await page.screenshot({ path: `${shots}/battlegrounds-desktop.png`, animations: 'disabled' });
 await Promise.all([page.waitForURL(`${base}/library/battlegrounds/minions/`), page.locator('.hscl-overview a').first().click()]);
+await settled();
 check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads to minions');
+check((await head(page)).canonical.join() === page.url(), 'The canonical follows the overview link');
 check(await page.locator('h3.hscl-h3', { hasText: 'Таверна 1' }).count() === 1, 'Minions grouped by tavern tier');
 await save(page, 'battlegrounds-minions');
 await page.evaluate(() => { window.hsclMarker = 1; });
@@ -503,6 +505,7 @@ await page.locator('select[name="sort"]').selectOption('impact');
 await page.waitForURL(/sort=impact/);
 await settled();
 check(await marked() && await page.locator('.hscl-card').count() > 0, 'Battlegrounds sort applies without a reload');
+check((await head(page)).robots.includes('noindex'), 'The sorted list updates robots in place');
 await page.locator('.hscl-kinds a', { hasText: 'Заклинания таверны' }).click();
 await page.waitForURL(/\/battlegrounds\/spells\//);
 await settled();
@@ -529,10 +532,10 @@ await page.locator('.hscl-kinds a', { hasText: 'Хрономальные сущ�
 await page.waitForURL(base + warpPath);
 await settled();
 check(await marked() && await page.locator('.hscl-card__name').first().textContent() === 'Хрономальный компаньон', 'Timewarped tab opens with the top pick first without a reload');
-await page.locator('select[name="tribe"]').selectOption('dragon');
+await pick(page, 'tribe', 'dragon').click();
 await page.waitForURL(/tribe=dragon/);
 await settled();
-await page.locator('.hscl-filters ~ * a[href*="tier=5"]').first().click();
+await pick(page, 'tier', '5').click();
 await page.waitForURL(/tier=5/);
 await settled();
 await search.fill('компаньон');
@@ -554,14 +557,21 @@ check((await page.locator('h1').textContent()).trim() === 'Хрономальн�
 await page.goto(base + warpCard);
 await save(page, 'battlegrounds-timewarped-card');
 
+// The preceding scenarios accumulate many history entries. Release their renderer before the width matrix.
+await context.close();
+const sizes = await browser.newContext();
+await stubArt(sizes, base);
+const viewport = await sizes.newPage();
+viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
 for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
 	for (const width of [320, 390, 768, 1024, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto(`${base}${path}`);
-		check(await overflow(page) <= 0, `No horizontal scroll at ${width}px on ${path}`);
+		await viewport.setViewportSize({ width, height: 900 });
+		await viewport.goto(`${base}${path}`);
+		check(await overflow(viewport) <= 0, `No horizontal scroll at ${width}px on ${path}`);
 	}
 }
+await sizes.close();
 
 // Phone.
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

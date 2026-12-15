@@ -15,4 +15,4 @@ class AssembleTest(unittest.TestCase):
 
     def test_navigation(self):
         html = subprocess.check_output(["php", "tests/fixtures/site_header.php", "--render", "/"], cwd=ROOT, text=True)
-        self.assertGreaterEqual(html.count('href="https://hs-manacost.ru/standard/assemble/"'), 2)
+        self.assertGreaterEqual(html.count('href="https://fixture.invalid/standard/assemble/"'), 2)

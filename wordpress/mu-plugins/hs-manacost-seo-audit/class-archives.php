@@ -13,6 +13,10 @@ final class HS_Manacost_SEO_Archives {
 	private const STRATEGIES = '5-absolyutno-novyh-silnyh-strategij-polej-srazhenij';
 	private const HEROES     = 'luchshie-i-xudshie-geroi-polej-srazhenij';
 	private const PREVIEW    = '10-strategij-iz-rannego-dostupa-15-go-sezona-polej-srazhenij';
+	private const EARLIER    = array(
+		'3-novyx-strategij-na-polyax-srazhenij-v-patche-34-6',
+		'elemental-cherez-pogloshhenie-char-absolyutno-novaya-strategiya-13-sezona-polej-srazhenij',
+	);
 	private const MARKER     = '<aside class="hs-season-note"';
 
 	/** Both desktop and mobile templates already supply the title for these articles. */
@@ -41,7 +45,7 @@ final class HS_Manacost_SEO_Archives {
 	 * @param WP_Post $post Current public article.
 	 */
 	private static function has_notice( WP_Post $post ): bool {
-		return in_array( $post->post_name, array( self::STRATEGIES, self::HEROES, self::PREVIEW ), true )
+		return in_array( $post->post_name, array( self::STRATEGIES, self::HEROES, self::PREVIEW, ...self::EARLIER ), true )
 			&& apply_filters( 'hs_bg_archive_notice_enabled', true, $post->ID );
 	}
 
@@ -183,6 +187,9 @@ final class HS_Manacost_SEO_Archives {
 			return '<strong>Здесь сохранён рейтинг героев за март 2026 года.</strong> Перед выбором героя сверьтесь с ' . $heroes . 'текущим тир-листом</a>. Посмотреть, чем заканчиваются партии, можно в ' . $games . 'примерах финальных столов</a>.';
 		}
 		$builds = '<a data-tool="strategies" href="' . esc_url( home_url( '/battleground/strategies/' ) ) . '">';
+		if ( in_array( $slug, self::EARLIER, true ) ) {
+			return '<strong>Архивный разбор.</strong> Смотрите ' . $builds . 'сборки текущего сезона</a> и ' . $games . 'примеры финальных столов</a>.';
+		}
 		if ( self::PREVIEW === $slug ) {
 			return '<strong>Эти стратегии мы разобрали на примере партий раннего доступа.</strong> Сравните их с ' . $builds . 'тир-листом сборок Полей сражений</a>, посмотрите ' . $games . 'финальные столы</a> и ' . $heroes . 'рейтинг героев</a>.';
 		}

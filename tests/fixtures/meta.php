@@ -8,10 +8,12 @@ $options = $hooks = $purges = [];
 function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][$priority][] = $callback; }
 function add_action(...$args) { add_filter(...$args); }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function wp_upload_dir() { return ['baseurl' => '/wp-content/uploads']; }
+function set_url_scheme($url) { return $url; }
 function wp_unslash($value) { return $value; }
 function wp_parse_url(...$args) { return parse_url(...$args); }
-function home_url($path = '') { return 'http://localhost:9000' . $path; }
-function plugin_dir_url($file) { return '/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function home_url($path = '') { return 'https://fixture.invalid' . $path; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function esc_attr($text) { return esc_html($text); }
 function esc_url($text) { return esc_html($text); }
@@ -101,11 +103,17 @@ foreach (['asc', 'desc'] as $order) {
 check_redirect('/standard/meta/wild/ramp-druid/', '/archetypes/wild/ramp-druid/');
 check_redirect('/standard/meta/standard/ramp-druid/', '/meta/');
 check_redirect('/standard/meta/wild/not-in-catalogue/', '/meta/wild/');
+$options[HS_Archetypes_Assets::ART_OPTION] = [
+    'sig' => ['wild:fire-mage' => 'EX1_001'],
+    'files' => ['EX1_001' => ['at' => 42, 'avif' => true]],
+];
 $html = HS_Meta_Render::page($view);
+check(str_contains($html, '<details>') && str_contains($html, '<summary>Фильтры'), 'native filters disclosure');
 check(str_contains($html, '/archetypes/wild/ramp-druid/') && str_contains($html, 'Рамп &lt;Друид&gt;'), 'link and escaping');
 check(str_contains($html, 'data-hs-swap="meta"') && str_contains($html, 'data-hs-swap-nav'), 'soft navigation');
 check(!preg_match('/hs_tooltip_img|hearthpulse|hsguru|[?&]format=|https:\/\/hs-manacost\.ru\/wp-content/i', $html), 'clean render');
-check(str_contains($html, 'card-mage.webp') && str_contains($html, 'crests/mage.webp'), 'bundled art');
+check(str_contains($html, '/uploads/hs-archetypes/art/EX1_001-128.webp?ver=42') && str_contains($html, 'crests/mage.webp'), 'signature art and class crest');
+check(str_contains($html, 'hs-arch-thumb--crest') && str_contains($html, 'crests/druid.webp'), 'crest fallback without art');
 foreach (['class' => 'mage', 'min' => '1000'] as $key => $value) {
     $filtered = HS_Meta_Data::view('wild', HS_Meta_Data::selection([$key => $value] + $args));
     check(array_column($filtered['rows'], 'class') === [$key === 'class' ? 'mage' : 'druid'], "filter $key");
@@ -130,6 +138,21 @@ foreach (['wild', 'standard'] as $format) {
     $expected = $format === 'wild' ? [home_url('/meta/wild/')] : [home_url('/meta/'), home_url('/meta/wild/')];
     check(meta_sitemap() === $expected, "sitemap after $format sync");
 }
+// A high raw win rate from a tiny sample must not lead the default table.
+$key = HS_Archetypes_Data::slice_option('standard', 'diamond', 'patch');
+$options[$key]['rows']['fire-mage']['pop'] = 0.0;
+$options[$key]['rows']['ramp-druid']['pop'] = 0.5;
+HS_Archetypes_Data::forget();
+$default = HS_Meta_Data::view('standard', HS_Meta_Data::selection([]));
+check(array_column($default['rows'], 'class') === ['druid'], 'only 0.5% and above by default');
+check(str_contains(HS_Meta_Render::page($default), 'min=100"'), '100 games is an explicit choice');
+$manual = HS_Meta_Data::selection(['min' => '100']);
+check(HS_Meta_Page::url('standard', $manual) === '/meta/?min=100', 'explicit minimum stays in URL');
+check(array_column(HS_Meta_Data::view('standard', $manual)['rows'], 'class') === ['mage', 'druid'], 'manual minimum overrides popularity');
+$options[$key]['rows']['ramp-druid']['pop'] = 0.49;
+HS_Archetypes_Data::forget();
+check(!HS_Meta_Data::view('standard', HS_Meta_Data::DEFAULTS)['rows'], 'never fall back to a tiny sample');
+check(meta_sitemap() === [home_url('/meta/wild/')], 'no indexable page when every sample is tiny');
 $options['hs_meta_disabled'] = true;
 check(!meta_sitemap(), 'disabled lists excluded from sitemap');
 unset($options['hs_meta_disabled']);

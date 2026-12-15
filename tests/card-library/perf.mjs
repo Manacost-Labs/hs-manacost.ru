@@ -3,7 +3,7 @@
 // the quota and stop the page's main thread for up to 100 ms at random, inside whatever task runs then, so a
 // per-frame budget there measures the quota, not the page. The slow phone is modelled by CPU throttling (4×;
 // HS_PERF_CPU sets another rate, e.g. 6 for headroom on a fast machine).
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { stubArt } from './support.mjs';
@@ -16,7 +16,7 @@ const RATE = Number(process.env.HS_PERF_CPU || 4);
 const report = { rate: RATE, errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
 const page = await context.newPage();
@@ -50,7 +50,7 @@ await page.evaluate(() => {
 				blocking: Math.round(entry.blockingDuration),
 				render: Math.round(entry.duration - (entry.renderStart ? entry.renderStart - entry.startTime : entry.duration)),
 				scripts: entry.scripts.map(script => ({
-					ours: (script.sourceURL || '').includes('/hs-card-library/library.js'),
+					ours: ['/hs-card-library/library.js', '/hs-soft-nav/soft-nav.js'].some(path => (script.sourceURL || '').includes(path)),
 					duration: Math.round(script.duration),
 					forced: Math.round(script.forcedStyleAndLayoutDuration),
 					invoker: script.invoker,
@@ -89,6 +89,75 @@ check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length)
 check(Math.max(...report.frames.script) <= 50, 'A swap runs at most 50 ms of library script at ' + RATE + '× CPU slowdown: ' + JSON.stringify(report.frames));
 check(Math.max(...report.frames.forced) <= 15, 'A swap forces at most 15 ms of style and layout at ' + RATE + '× CPU slowdown: ' + JSON.stringify(report.frames));
 check(Math.max(...report.frames.blocking) <= 10, 'No frame of a swap blocks for more than 10 ms past the long-frame threshold at ' + RATE + '× CPU slowdown: ' + JSON.stringify(report.frames));
+// Test real transitions and column changes in the same document, including the frame that handles the click.
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+await page.evaluate(() => {
+	window.hsclAnimations = [];
+	document.addEventListener('transitionrun', event => {
+		if (event.target.matches('.hscl-tabbar, .hscl-results, .hscl-overview, .hscl-section')) {
+			window.hsclAnimations.push(event.propertyName);
+		}
+	});
+});
+report.tabs = [];
+for (const [selector, path] of [
+	['.hscl-modes', '/library/battlegrounds/'],
+	['.hscl-overview', '/library/battlegrounds/minions/'],
+	['.hscl-kinds', '/library/battlegrounds/spells/'],
+	['.hscl-modes', '/library/wild/'],
+]) {
+	const link = page.locator(selector + ' a[href="' + base + path + '"]');
+	await link.hover();
+	await page.waitForTimeout(200);
+	await link.evaluate(a => {
+		window.hsclClick = performance.now();
+		window.hsclFrames = [];
+		window.hsclAnimations = [];
+		a.click();
+	});
+	await page.waitForURL(base + path);
+	await settled();
+	await page.waitForTimeout(300);
+	const { frames, transitions } = await page.evaluate(() => ({ frames: window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclClick)), transitions: window.hsclAnimations }));
+	report.tabs.push({ path, frames, transitions });
+	if (selector !== '.hscl-overview') {
+		check(transitions.includes('transform') && transitions.includes('opacity'), 'Underline and content transition on ' + path);
+	}
+	for (const frame of frames) {
+		const ours = frame.scripts.filter(script => script.ours);
+		const details = path + ' ' + JSON.stringify(frame);
+		check(ours.reduce((sum, item) => sum + item.duration, 0) <= 50, 'Tab script budget ' + details);
+		check(ours.reduce((sum, item) => sum + item.forced, 0) <= 15, 'Tab layout budget ' + details);
+		check(frame.blocking <= 10, 'Tab blocking budget ' + details);
+	}
+}
+const density = page.getByRole('slider', { name: 'Карт в ряду' });
+await density.hover();
+await page.waitForTimeout(250);
+const counts = await density.evaluate(async input => {
+	const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+	const grid = document.querySelector('.hscl-grid');
+	const actual = [];
+	await frame();
+	window.hsclStart = performance.now();
+	window.hsclFrames = [];
+	await frame();
+	for (const count of [3, 4, 5, 6]) {
+		input.value = count;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await frame();
+		await frame();
+		actual.push(getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+	}
+	window.hsclEnd = performance.now();
+	return actual;
+});
+await page.waitForTimeout(150);
+report.slider = await page.evaluate(() => window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclStart) && frame.start < window.hsclEnd));
+check(counts.join() === '3,4,5,6', 'All four column settings change the visible grid');
+check(!report.slider.length, 'Changing columns must not cause a long frame: ' + JSON.stringify(report.slider));
+console.log('card-library tab frames: ' + report.tabs.map(tab => tab.frames.length).join(', ') + ', slider frames over 50 ms: ' + report.slider.length);
+
 // Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
 // library's script, so the gate above cannot pass for want of data.
 await page.evaluate(() => { window.hsclFrames = []; });

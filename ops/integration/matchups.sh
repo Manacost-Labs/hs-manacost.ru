@@ -28,6 +28,7 @@ if [[ "${1:-}" == --reuse ]]; then
     trap 'rm -f "$head_fixture"' EXIT
 fi
 cp -a wordpress/mu-plugins/hs-matchups{,.php} "$site/wp-content/mu-plugins/"
+cp wordpress/mu-plugins/hs-soft-nav/soft-nav.js "$site/wp-content/mu-plugins/hs-soft-nav/"
 cp wordpress/mu-plugins/manacost-koloda-api.php "$site/wp-content/mu-plugins/"
 cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$site/wp-content/mu-plugins/hs-manacost-site-header/"
 cp wordpress/mu-plugins/manacost-color-scheme/toggle.js "$site/wp-content/mu-plugins/manacost-color-scheme/"

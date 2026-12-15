@@ -76,7 +76,7 @@ function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8') : ''; }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return ($GLOBALS['test_home'] ?? 'https://hs-manacost.ru') . $path; }
-function plugin_dir_url($file) { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/'; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
@@ -398,7 +398,7 @@ check(str_contains($html, "data-meta=\"Существо · Аберрация ·
 check(strlen($html) < 340000, 'The page stays light: ' . strlen($html));
 preg_match_all('/data-hs-bgt-tier="([A-Z])"/', $html, $order);
 check(['S', 'A', 'B', 'C', 'D', 'F'] === array_values(array_unique($order[1])) && 'S' === $order[1][0], 'Tiers run from S to F');
-check(str_contains($html, '<div class="hs-bgt-tier__label"><img class="hs-bgt-tier__letter" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/tier-s.webp" alt="" width="80" height="80" decoding="async" data-no-lazy="1"></div>') && str_contains($html, 'assets/tier-f.webp') && !str_contains($html, 'hs-bgt-tier__range'), 'Tier column shows only the tier letter image');
+check(str_contains($html, '<div class="hs-bgt-tier__label"><img class="hs-bgt-tier__letter" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/tier-s.webp" alt="" width="80" height="80" decoding="async" data-no-lazy="1"></div>') && str_contains($html, 'assets/tier-f.webp') && !str_contains($html, 'hs-bgt-tier__range'), 'Tier column shows only the tier letter image');
 check(substr_count($html, 'loading="eager"') === 17 && substr_count($html, 'width="256" height="256" loading="eager"') === 16, 'Only the banner and the first rows load eagerly');
 // WP Rocket's own lazy-load pass, in the mode the page asks for: the banner and the first rows
 // load at once, the other card art keeps the browser's lazy loading, nothing waits for a script.
@@ -421,8 +421,8 @@ preg_match_all('/<img [^>]*>/', $html, $images);
 check([] === array_filter($images[0], static fn(string $image): bool => !str_contains($image, ' data-no-lazy="1"') && !str_contains($image, 'loading="lazy"')), 'Every image is either immediate or natively lazy');
 check(str_contains($html, 'data-hs-bgt-tools>') && !str_contains($html, 'data-hs-bgt-tools hidden'), 'Filters keep their place before the script');
 check(str_contains($html, 'data-hs-bgt-warp="minor" aria-pressed="true"'), 'Minor timewarps are chosen first');
-check(str_contains($html, 'data-hs-bgt-tribe="MECHANICAL" aria-pressed="false" title="Механизмы"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/tribe-mech.webp" alt=""'), 'Minion types are in-game icons with names');
-check(str_contains($html, 'data-hs-bgt-cost="3" aria-pressed="false" title="3' . "\u{00A0}" . 'хронума"><img src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-3.webp"'), 'Prices are in-game chronum icons');
+check(str_contains($html, 'data-hs-bgt-tribe="MECHANICAL" aria-pressed="false" title="Механизмы"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/tribe-mech.webp" alt=""'), 'Minion types are in-game icons with names');
+check(str_contains($html, 'data-hs-bgt-cost="3" aria-pressed="false" title="3' . "\u{00A0}" . 'хронума"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/chronum-3.webp"'), 'Prices are in-game chronum icons');
 check(str_contains($html, '<select data-hs-bgt-type><option value="">Все карты</option><option value="minion">Существа (') && str_contains($html, '<option value="spell">Заклинания ('), 'Card type list');
 check(str_contains($html, '<select data-hs-bgt-mech><option value="">Все механики</option>') && str_contains($html, '<option value="DEATHRATTLE">Предсмертный хрип ('), 'Mechanic list from the cards');
 check(!str_contains(mb_strtolower($html), 'hsreplay') && !str_contains($html, 'hs-bgt-about') && !str_contains($html, 'Как читать'), 'No provider name and no reading guide');
@@ -430,7 +430,7 @@ check(str_contains($html, '<span class="is-active" aria-current="true">Топ-50
 check(str_contains($html, 'href="https://hs-manacost.ru/battleground/timewarp/?mmr=top20" rel="nofollow"') && str_contains($html, '>Топ-5%</a>'), 'Other slices are linked');
 check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/512x/BG37_Giant_526.png" data-hs-lightbox'), 'Tiles open the full card');
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
-check(str_contains($html, '<img class="hs-cat-head__art" src="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the Battlegrounds art with category image sizes');
+check(str_contains($html, '<img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the Battlegrounds art with category image sizes');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'https://hs-manacost.ru/category/polya-srazhenij/') && str_contains($html, '<span aria-current="page">Хрономальные карты</span>'), 'Visible breadcrumbs match the schema trail');
 check(str_contains($html, '<nav class="hs-bgt-related"') && str_contains($html, 'https://hs-manacost.ru/battleground/games/') && str_contains($html, 'https://hs-manacost.ru/battleground/video/'), 'Related Battlegrounds sections are linked');
 check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
@@ -489,7 +489,7 @@ check(str_starts_with($desc, 'Тир-лист хрономальных карт'
 $head = HS_BG_Timewarp_Seo::social_head('<meta property="og:title" content="Манакост"><meta property="og:image" content="https://hs-manacost.ru/logo.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta name="twitter:description" content="Главная"><meta name="twitter:image" content="https://hs-manacost.ru/logo.png">');
 check(str_contains($head, 'content="Хрономальные карты на Полях сражений') && !str_contains($head, 'Главная') && str_contains($head, 'banner-1640.webp') && str_contains($head, 'property="og:image:width" content="1640"') && str_contains($head, 'property="og:image:height" content="630"') && str_contains($head, 'property="og:image:alt"'), 'Social tags replace site logo with banner and alt');
 $headAdded = HS_BG_Timewarp_Seo::social_head('<meta property="og:title" content="Манакост"><!-- /IndexPilot -->');
-check(str_contains($headAdded, '<meta property="og:image" content="https://hs-manacost.ru/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-1640.webp">') && str_contains($headAdded, '<meta name="twitter:image"'), 'Social image tags are inserted when absent');
+check(str_contains($headAdded, '<meta property="og:image" content="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-1640.webp">') && str_contains($headAdded, '<meta name="twitter:image"'), 'Social image tags are inserted when absent');
 
 // Schema graph: breadcrumbs, banner image, dateModified and S-tier ItemList.
 $graph = new class {

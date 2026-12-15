@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
-const { chromium } = require('@playwright/test');
+const { launchFixtureBrowser } = require('./support/fixture-browser.cjs');
 
 const origin = 'https://hs-manacost.ru';
 const tracker = origin + '/mcv/script.js';
@@ -19,10 +19,9 @@ async function main() {
     ].join('; '),
     path.join(__dirname, 'test_umami_views.py'),
   ], { encoding: 'utf8' });
-  const scriptBody = process.env.UMAMI_VIEWS_TEST_SCRIPT
-    ? await readFile(process.env.UMAMI_VIEWS_TEST_SCRIPT, 'utf8')
-    : await loadTracker();
-  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined });
+  assert.ok(process.env.UMAMI_VIEWS_TEST_SCRIPT, 'Provide a local tracker fixture via UMAMI_VIEWS_TEST_SCRIPT');
+  const scriptBody = await readFile(process.env.UMAMI_VIEWS_TEST_SCRIPT, 'utf8');
+  const browser = await launchFixtureBrowser({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined });
   try {
     for (const prerendered of [false, true]) {
       await checkPageview(browser, html, scriptBody, prerendered);
@@ -79,12 +78,6 @@ async function checkPageview(browser, html, scriptBody, prerendered) {
   } finally {
     await page.close();
   }
-}
-
-async function loadTracker() {
-  const script = await fetch(tracker, { signal: AbortSignal.timeout(10000), redirect: 'error' });
-  assert.equal(script.status, 200);
-  return script.text();
 }
 
 main().catch(error => {

@@ -3,7 +3,7 @@
 // browser's compositor, GPU and network threads use up the quota and the page's main thread stops for up to 100 ms at
 // random, inside whatever task runs then; a per-frame budget there measures the quota, not the page. The slow phone is
 // modelled by CPU throttling (4×, HS_PERF_CPU for another rate).
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -27,7 +27,7 @@ const stubArt = async context => {
 };
 
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context);
 await context.addInitScript(() => {

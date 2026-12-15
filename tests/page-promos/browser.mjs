@@ -1,6 +1,6 @@
 // Section promo blocks in a real browser: an author inserts a banner and a plaque, saves and publishes,
 // then the published article is checked at desktop and phone widths, in the light and dark themes.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
@@ -15,7 +15,7 @@ const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const password = process.env.WP_PROMO_AUTHOR_PASSWORD;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 
 async function login(page, user) {
 	await page.goto(`${base}/wp-login.php`);

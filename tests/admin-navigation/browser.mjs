@@ -2,7 +2,7 @@
 // never wait for the worker, while public pages keep the offline fallback. With HS_SW_BASELINE it
 // also measures another worker version, the worker stopped before each switch as after idling.
 // 2) Safe admin screens are prefetched on hover; editor, new-article and action links never are.
-import { chromium } from 'playwright';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -14,7 +14,7 @@ const variants = [['current', 'public/service-worker.js']];
 if (process.env.HS_SW_BASELINE) variants.unshift(['baseline', process.env.HS_SW_BASELINE]);
 const samples = Number(process.env.HS_SW_SAMPLES || 8);
 const report = { samples, variants: {}, errors: [] };
-const browser = await chromium.launch({ headless: true });
+const browser = await launchFixtureBrowser({ headless: true });
 const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 for (const [name, file] of variants) {
