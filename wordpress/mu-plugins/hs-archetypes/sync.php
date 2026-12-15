@@ -10,9 +10,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * WP-Cron job. Every response is validated before it replaces stored data; a failed, empty or older
  * response keeps the previous data. Details and card names are fetched in bounded batches: while some are
- * missing or old, a follow-up run is booked a few minutes later.
+ * missing or old, a follow-up run is booked a few minutes later. Matchups and signature art come after the
+ * core data, with their own time budget, so they neither take time from it nor starve when it is long.
  *
- * @phpstan-type Stats array{updated: int, unchanged: int, failed: int, details: int, cards: int, backlog: bool, skipped: string}
+ * @phpstan-type Stats array{updated: int, unchanged: int, failed: int, details: int, cards: int, backlog: bool, art: int, art_left: bool, elapsed: int, skipped: string}
  */
 final class HS_Archetypes_Sync {
 
@@ -26,6 +27,7 @@ final class HS_Archetypes_Sync {
 	public const CARD_PATH     = '/api/v1/constructed-cards/by-dbf/';
 
 	private const BUDGET       = 40;
+	private const ASSET_BUDGET = 20; // Matchups and art, counted from the end of the core import.
 	private const LOCK         = 'hs_archetypes_sync_lock';
 	private const LOCK_TTL     = 300;
 	private const KEEP         = 300;
@@ -77,6 +79,9 @@ final class HS_Archetypes_Sync {
 			'details'   => 0,
 			'cards'     => 0,
 			'backlog'   => false,
+			'art'       => 0,
+			'art_left'  => false,
+			'elapsed'   => 0,
 			'skipped'   => '',
 		);
 		if ( HS_Archetypes_Page::disabled() ) {
@@ -111,8 +116,9 @@ final class HS_Archetypes_Sync {
 				$snapshot['updated'] = time();
 				HS_Archetypes_Data::save( $snapshot );
 				$snapshot = HS_Archetypes_Data::snapshot();
-				HS_Archetypes_Links::save( $snapshot );
 			}
+			// Every run: an unchanged map writes nothing, and a new deploy gets its map without new data.
+			HS_Archetypes_Links::save( $snapshot );
 			if ( $stats['updated'] > 0 ) {
 				$purge = array_merge( $purge, self::all_paths( $snapshot ) );
 			}
@@ -120,7 +126,15 @@ final class HS_Archetypes_Sync {
 				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
 			}
 			$stats['backlog'] = null !== self::next_detail( $snapshot ) || $left;
-			if ( $stats['backlog'] && false === wp_next_scheduled( self::MORE_HOOK ) ) {
+			// Matchups and art: a step of their own after the core data is saved and purged, on their own clock.
+			$assets            = HS_Archetypes_Assets::sync( $snapshot, time() + self::ASSET_BUDGET );
+			$stats['art']      = $assets['downloaded'];
+			$stats['art_left'] = $assets['left'];
+			if ( array() !== $assets['paths'] ) {
+				HS_Archetypes_Page::purge( array_values( array_diff( $assets['paths'], $purge ) ) );
+			}
+			$stats['elapsed'] = time() - $started;
+			if ( ( $stats['backlog'] || $stats['art_left'] ) && false === wp_next_scheduled( self::MORE_HOOK ) ) {
 				wp_schedule_single_event( time() + self::MORE_DELAY, self::MORE_HOOK );
 			}
 		} finally {
@@ -199,10 +213,19 @@ final class HS_Archetypes_Sync {
 	 * @return bool Whether cards are left for a follow-up run.
 	 */
 	private static function import_cards( array $snapshot, array &$stats, int $started ): bool {
-		$misses  = get_transient( self::MISSES );
-		$misses  = is_array( $misses ) ? $misses : array();
-		$missing = array_values( array_diff( self::missing_cards( $snapshot ), array_keys( $misses ) ) );
-		$cards   = HS_Archetypes_Data::cards();
+		$misses = get_transient( self::MISSES );
+		$misses = is_array( $misses ) ? $misses : array();
+		$wanted = self::missing_cards( $snapshot, true );
+		$cards  = HS_Archetypes_Data::cards();
+		// Russian names of the site dictionary first: no request, and English-only names get replaced.
+		$named = HS_Archetypes_Names::russian_names( $cards, $wanted );
+		if ( $named !== $cards ) {
+			foreach ( $named as $dbf => $card ) {
+				$stats['cards'] += ( $cards[ $dbf ] ?? null ) !== $card ? 1 : 0;
+			}
+			$cards = $named;
+		}
+		$missing = array_values( array_diff( $wanted, array_keys( $cards ), array_keys( $misses ) ) );
 		$tried   = 0;
 		foreach ( $missing as $dbf ) {
 			if ( time() - $started > self::BUDGET || $tried >= self::CARD_BATCH ) {
@@ -409,9 +432,10 @@ final class HS_Archetypes_Sync {
 	 * Cards of the shown decks and mulligan tables still missing from the dictionary, most popular archetypes first.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot.
+	 * @param bool                 $all      Also the cards already known.
 	 * @return list<int>
 	 */
-	private static function missing_cards( array $snapshot ): array {
+	private static function missing_cards( array $snapshot, bool $all = false ): array {
 		$known = HS_Archetypes_Data::cards();
 		$queue = array();
 		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
@@ -431,7 +455,7 @@ final class HS_Archetypes_Sync {
 				}
 			}
 		}
-		$queue = array_diff_key( $queue, $known );
+		$queue = $all ? $queue : array_diff_key( $queue, $known );
 		arsort( $queue );
 		return array_keys( $queue );
 	}
