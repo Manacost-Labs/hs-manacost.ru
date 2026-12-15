@@ -121,6 +121,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			$stored = $snapshot['slices'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] ?? null;
 			if ( is_array( $stored ) ) {
 				self::put( $name, $stored );
+				// Keep the stored slice for the importer, but do not offer a previous patch in the filters.
+				if ( self::DEFAULT_PERIOD === $slice['period'] && ( $stored['period'] ?? '' ) !== ( $index['formats'][ $slice['format'] ]['patch'] ?? '' ) ) {
+					continue;
+				}
 				// Rows with a page, so the list switches skip empty slices without reading them.
 				$index['shown'][ self::key( $slice['format'], $slice['rank'], $slice['period'] ) ] = count( array_intersect_key( (array) ( $stored['rows'] ?? array() ), (array) ( $index['formats'][ $slice['format'] ]['items'] ?? array() ) ) );
 			} else {
@@ -233,7 +237,12 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			$slice                = get_option( self::slice_option( $format, $rank, $period ) );
 			self::$slices[ $key ] = is_array( $slice ) && is_array( $slice['rows'] ?? null ) && array() !== $slice['rows'] ? $slice : null;
 		}
-		return self::$slices[ $key ];
+		// If the catalogue advanced before the patch statistics, use its default numbers.
+		$stored = self::$slices[ $key ];
+		if ( null !== $stored && self::DEFAULT_PERIOD === $period && ( $stored['period'] ?? '' ) !== self::format_meta( $format )['patch'] ) {
+			return null;
+		}
+		return $stored;
 	}
 
 	/**

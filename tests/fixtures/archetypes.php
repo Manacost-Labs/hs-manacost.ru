@@ -418,6 +418,19 @@ HS_Archetypes_Data::save($modified);
 check(!str_contains(page('/archetypes/'), 'п. п.'), 'History lagging behind the slice cannot supply current movement');
 HS_Archetypes_Data::save($snapshot);
 
+// A new catalogue can arrive while the statistics request still fails.
+$rollover = $snapshot;
+$rollover['formats']['standard']['patch'] = 'patch_38.0';
+$rollover['slices']['standard:all:patch']['rows']['chef-druid']['wr'] = 99.9;
+HS_Archetypes_Data::save($rollover);
+check(!in_array(99.9, array_column(HS_Archetypes_Data::leaders()['top'], 'wr'), true), 'Deck leaders ignore the previous patch');
+check(!str_contains(page('/archetypes/'), '99,9'), 'The overview and table ignore the previous patch');
+check(!str_contains(page('/archetypes/'), '?rank=top') && str_contains(page('/archetypes/'), '?period=day'), 'Hide obsolete patch ranks but keep daily filters');
+$rollover['slices']['standard:all:patch']['period'] = 'patch_38.0';
+HS_Archetypes_Data::save($rollover);
+check(99.9 === HS_Archetypes_Data::leaders()['top'][0]['wr'] && str_contains(page('/archetypes/'), '99,9'), 'A matching refresh restores the new statistics');
+HS_Archetypes_Data::save($snapshot);
+
 // --- Lists --------------------------------------------------------------------------------
 $html = page('/archetypes/');
 check(str_contains($html, 'Лидеры по винрейту') && str_contains($html, '+17,1 п. п.') && str_contains($html, '+1,5 п. п.'), 'The list has ranking and weekly movement');
