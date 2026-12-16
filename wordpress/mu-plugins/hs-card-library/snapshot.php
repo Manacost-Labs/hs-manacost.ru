@@ -86,6 +86,17 @@ final class HS_Card_Library_Snapshot {
 	}
 
 	/**
+	 * Read the published variant label.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 */
+	public static function variant( array $card ): string {
+		$data = self::read( isset( $card['kind'] ) ? self::BG_OPTION : self::CARDS_OPTION );
+		$key  = ( $card['kind'] ?? 'card' ) . ':' . $card['dbf'];
+		return (string) ( $data['variants'][ $key ] ?? '' );
+	}
+
+	/**
 	 * Valid manifest of the constructed catalog or of the Battlegrounds cards.
 	 *
 	 * @param string $name Manifest option.
@@ -118,10 +129,21 @@ final class HS_Card_Library_Snapshot {
 	 * @return array<int, array<string, mixed>>
 	 */
 	private static function rows( string $manifest, callable $wanted ): array {
-		$rows = array();
+		$names = array();
 		foreach ( self::manifest( $manifest )['chunks'] as $chunk ) {
 			if ( $wanted( $chunk[1] ) ) {
-				foreach ( self::peek( $chunk[0] ) as $dbf => $row ) {
+				$names[] = $chunk[0];
+			}
+		}
+
+		// Prime only the selected partitions. Bound the size of each cold-cache query.
+		$rows = array();
+		foreach ( array_chunk( $names, 4 ) as $batch ) {
+			if ( count( $batch ) > 1 && function_exists( 'wp_prime_option_caches' ) ) {
+				wp_prime_option_caches( $batch );
+			}
+			foreach ( $batch as $name ) {
+				foreach ( self::peek( $name ) as $dbf => $row ) {
 					if ( is_int( $dbf ) && is_array( $row ) ) {
 						$rows[ $dbf ] = $row;
 					}

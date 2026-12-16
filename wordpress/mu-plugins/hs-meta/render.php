@@ -40,7 +40,7 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,string> $filters Active filters.
 	 */
 	private static function controls( string $format, array $filters ): string {
-		$minimums = array( 'auto' => self::pct( HS_Meta_Data::MIN_SHARE ) ) + array_combine( HS_Meta_Data::MINIMUMS, array_map( array( self::class, 'number' ), HS_Meta_Data::MINIMUMS ) );
+		$minimums = array( 'auto' => 'Доля от ' . self::pct( HS_Meta_Data::MIN_SHARE ) ) + array_combine( HS_Meta_Data::MINIMUMS, array_map( static fn( int $games ): string => 'Игр от ' . self::number( $games ), HS_Meta_Data::MINIMUMS ) );
 		$groups   = array(
 			'format' => array( 'Формат', array_column( HS_Archetypes_Data::FORMATS, 1, 0 ) ),
 			'rank'   => array( 'Ранг', array_map( static fn( array $rank ): string => $rank[1], HS_Archetypes_Data::RANKS ) ),
@@ -62,8 +62,8 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 			}
 			$nav[ $key ] = $html . '</ul></nav>';
 		}
-		$sample = $minimums[ $filters['min'] ] . ( 'auto' === $filters['min'] ? '' : ' игр' );
-		$detail = HS_Archetypes_Data::PERIODS[ $filters['period'] ][1] . ' · ≥ ' . $sample;
+		$sample = $minimums[ $filters['min'] ];
+		$detail = HS_Archetypes_Data::PERIODS[ $filters['period'] ][1] . ' · ' . $sample;
 		return '<div class="hm-controls">' . $nav['format'] . $nav['rank']
 			. '<details><summary>Фильтры <span>' . esc_html( $detail ) . '</span></summary>'
 			. $nav['period'] . $nav['min'] . '</details>'
@@ -80,7 +80,9 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 		if ( ! $view['rows'] ) {
 			return '<div class="hm-empty" role="status">Нет данных для этой выборки</div>';
 		}
-		$html = '<table><caption>Статистика архетипов</caption><thead><tr>';
+		$links = '';
+		$title = '';
+		$html  = '<table><caption>Статистика архетипов</caption><thead><tr>';
 		foreach ( HS_Meta_Data::COLUMNS as $key => list( , $label ) ) {
 			$filters = $view['filters'];
 			$current = $filters['sort'] === $key;
@@ -92,14 +94,18 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 					'order' => $asc ? 'asc' : 'desc',
 				) + $filters
 			);
-			$sort    = $current ? ' aria-sort="' . ( $asc ? 'descending' : 'ascending' ) . '"' : '';
-			$html   .= '<th scope="col"' . $sort . '><a data-hs-soft href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></th>';
+			if ( $current ) {
+				$title = $label . ( $asc ? ' ↓' : ' ↑' );
+			}
+			$links .= '<a data-hs-soft href="' . esc_url( $url ) . '">' . esc_html( $label . ( $asc ? ' ↑' : ' ↓' ) ) . '</a>';
+			$sort   = $current ? ' aria-sort="' . ( $asc ? 'descending' : 'ascending' ) . '"' : '';
+			$html  .= '<th scope="col"' . $sort . '><a data-hs-soft href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></th>';
 		}
 		$html .= '</tr></thead><tbody>';
 		foreach ( $view['rows'] as $index => $row ) {
 			$html .= self::row( $view['format'], $row, $index + 1 );
 		}
-		return $html . '</tbody></table>';
+		return '<details class="hm-sort"><summary>Сортировка · ' . esc_html( $title ) . '</summary>' . $links . '</details>' . $html . '</tbody></table>';
 	}
 
 	/**

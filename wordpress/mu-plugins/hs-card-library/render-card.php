@@ -31,7 +31,7 @@ final class HS_Card_Library_Render_Card {
 			HS_Card_Library_Data::TYPES[ HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, (string) $card['type'] ) ][1] ?? '',
 			$set[0],
 		);
-		$header = HS_Card_Library_Render::banner( (string) $card['name'], HS_Card_Library_Meta::trail(), HS_Card_Library_Render::band( $set[1] ), $facts );
+		$header = HS_Card_Library_Render::banner( HS_Card_Library_Meta::card_heading( $card ), HS_Card_Library_Meta::trail(), HS_Card_Library_Render::band( $set[1] ), $facts );
 		$html   = HS_Card_Library_Render::modes( $card['std'] ? 'standard' : 'wild' );
 		$big    = 1 === preg_match( '/^[A-Za-z0-9_]{2,40}$/D', (string) $card['id'] ) ? HS_Card_Library_Art::big( (string) $card['id'] ) : '';
 		$html  .= HS_Card_Library_Controls::neighbours( $card );

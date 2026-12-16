@@ -266,6 +266,104 @@ final class HS_Card_Library_Build {
 	}
 
 	/**
+	 * Only the import reads all names. Keep a suffix only for ambiguous names, keyed by
+	 * kind and dbf because a regular and a timewarped minion can share a number.
+	 *
+	 * @param array<int, array<int, mixed>> $chunks Published chunks, including retained kinds.
+	 * @param bool                          $bg     Battlegrounds also disambiguates against the constructed catalog.
+	 * @return array<string, string>|null
+	 */
+	private static function variants( array $chunks, bool $bg ): ?array {
+		$groups = array();
+		$types  = array();
+		if ( $bg ) {
+			$cards = get_option( HS_Card_Library_Snapshot::CARDS_OPTION, array() );
+			foreach ( $cards['chunks'] ?? array() as $chunk ) {
+				$rows = get_option( $chunk[0], array() );
+				if ( ! is_array( $rows ) || count( $rows ) !== $chunk[2] ) {
+					HS_Card_Library_Store::release();
+					return null;
+				}
+				foreach ( $rows as $row ) {
+					$groups[ $row['name'] ]['constructed'] = '';
+				}
+				HS_Card_Library_Store::release();
+			}
+			foreach ( HS_Card_Library_Data::BG_KINDS as $info ) {
+				$groups[ $info[3] ]['category'] = '';
+			}
+		}
+		foreach ( $chunks as $chunk ) {
+			$rows = get_option( $chunk[0], array() );
+			if ( ! is_array( $rows ) || count( $rows ) !== $chunk[2] ) {
+				HS_Card_Library_Store::release();
+				return null;
+			}
+			foreach ( $rows as $row ) {
+				$kind = $row['kind'] ?? 'card';
+				$key  = $kind . ':' . $row['dbf'];
+				if ( ! $bg && ! empty( $row['set'] ) ) {
+					$types[ $key ] = $row['type'];
+				}
+				$groups[ $row['name'] ][ $key ] = self::variant_label( $row );
+			}
+			HS_Card_Library_Store::release();
+		}
+		return self::distinct_labels( $groups, $types );
+	}
+
+	/**
+	 * Disambiguate only names shared by several entries.
+	 *
+	 * @param array<string, array<string, string>> $groups Labels by name and key.
+	 * @param array<string, string>                $types  Card types by key.
+	 * @return array<string, string>
+	 */
+	private static function distinct_labels( array $groups, array $types ): array {
+		$variants = array();
+		foreach ( $groups as $group ) {
+			if ( count( $group ) < 2 ) {
+				continue;
+			}
+			unset( $group['constructed'], $group['category'] );
+			$counts = array_count_values( $group );
+			foreach ( $group as $key => $label ) {
+				if ( $counts[ $label ] > 1 && isset( $types[ $key ] ) ) {
+					$type          = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, $types[ $key ] );
+					$group[ $key ] = $label . ', ' . ( HS_Card_Library_Data::TYPES[ $type ][1] ?? 'Карта' );
+				}
+			}
+			$counts = array_count_values( $group );
+			foreach ( $group as $key => $label ) {
+				$variants[ $key ] = $label . ( $counts[ $label ] > 1 ? ' №' . explode( ':', $key )[1] : '' );
+			}
+		}
+		return $variants;
+	}
+
+	/**
+	 * Describe the set or Battlegrounds tier.
+	 *
+	 * @param array<string, mixed> $row Card row.
+	 */
+	private static function variant_label( array $row ): string {
+		if ( ! isset( $row['kind'] ) ) {
+			$type = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, $row['type'] );
+			$set  = HS_Card_Library_Data::set_name( $row['set'] );
+			return $set ? $set : ( HS_Card_Library_Data::TYPES[ $type ][1] ?? 'Карта' );
+		}
+		$slug  = HS_Card_Library_Data::bg_kind_slug( $row['kind'] );
+		$label = HS_Card_Library_Data::BG_KINDS[ $slug ][2];
+		if ( 'trinket' === $row['kind'] ) {
+			return array(
+				'lesser'  => 'Малый аксессуар',
+				'greater' => 'Большой аксессуар',
+			)[ $row['group'] ] ?? $label;
+		}
+		return $label . ( isset( $row['tier'] ) ? ', ур. ' . $row['tier'] : '' );
+	}
+
+	/**
 	 * Publish the constructed cards when the rebuild is complete and no smaller than expected.
 	 *
 	 * @param array<string, mixed> $job          Finished rebuild.
@@ -289,9 +387,9 @@ final class HS_Card_Library_Build {
 			HS_Card_Library_Store::drop( $fresh );
 			return array( false, array() );
 		}
-		$index    = 'hs_card_library_ci' . $job['id'];
-		$ids      = 'hs_card_library_cd' . $job['id'];
-		$manifest = array(
+		$index                = 'hs_card_library_ci' . $job['id'];
+		$ids                  = 'hs_card_library_cd' . $job['id'];
+		$manifest             = array(
 			'version' => 2,
 			'fetched' => time(),
 			'count'   => $count,
@@ -300,7 +398,8 @@ final class HS_Card_Library_Build {
 			'ids'     => $ids,
 			'chunks'  => $job['cards']['chunks'],
 		);
-		if ( ! HS_Card_Library_Store::put( $index, $job['cards']['index'] ) || ! HS_Card_Library_Store::put( $ids, $job['ids'] ) || ! HS_Card_Library_Store::put( HS_Card_Library_Snapshot::CARDS_OPTION, $manifest ) ) {
+		$manifest['variants'] = self::variants( $manifest['chunks'], false );
+		if ( null === $manifest['variants'] || ! HS_Card_Library_Store::put( $index, $job['cards']['index'] ) || ! HS_Card_Library_Store::put( $ids, $job['ids'] ) || ! HS_Card_Library_Store::put( HS_Card_Library_Snapshot::CARDS_OPTION, $manifest ) ) {
 			HS_Card_Library_Store::drop( array_merge( $fresh, array( $index, $ids ) ) );
 			return array( false, array() );
 		}
@@ -351,7 +450,8 @@ final class HS_Card_Library_Build {
 			HS_Card_Library_Store::drop( $fresh );
 			return array( false, array() );
 		}
-		if ( ! HS_Card_Library_Store::put( $manifest['index'], $index ) || ! HS_Card_Library_Store::put( HS_Card_Library_Snapshot::BG_OPTION, $manifest ) ) {
+		$manifest['variants'] = self::variants( $manifest['chunks'], true );
+		if ( null === $manifest['variants'] || ! HS_Card_Library_Store::put( $manifest['index'], $index ) || ! HS_Card_Library_Store::put( HS_Card_Library_Snapshot::BG_OPTION, $manifest ) ) {
 			HS_Card_Library_Store::drop( array_merge( $fresh, array( $manifest['index'] ) ) );
 			return array( false, array() );
 		}

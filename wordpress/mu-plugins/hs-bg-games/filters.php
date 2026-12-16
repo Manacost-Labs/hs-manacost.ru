@@ -116,14 +116,18 @@ final class HS_BG_Games_Filters {
 			}
 		}
 
-		$summary = self::active( $filter )
-			? '<p class="hs-bgg-filters__summary">' . esc_html( self::found( $found ) ) . ' · <a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Сбросить фильтры</a></p>'
-			: '';
-		$hero    = '' === $filter['hero'] ? array( 'Все герои', '', array_sum( $heroes ) ) : array( HS_BG_Games_Render::hero_name( array( 'hero' => $filter['hero'] ) ), $filter['hero'], $heroes[ $filter['hero'] ] ?? 0 );
+		$summary = '<p class="hs-bgg-filters__summary">' . esc_html( self::found( $found ) . ' из ' . count( $games ) );
+		if ( self::active( $filter ) ) {
+			$summary .= ' · <a href="' . esc_url( HS_BG_Games_Page::url() ) . '">Сбросить фильтры</a>';
+		}
+		$summary  .= '</p>';
+		$type_name = HS_BG_Games_Render::TRIBES[ $filter['type'] ][0] ?? 'Все типы';
+		$hero      = '' === $filter['hero'] ? array( 'Все герои', '', array_sum( $heroes ) ) : array( HS_BG_Games_Render::hero_name( array( 'hero' => $filter['hero'] ) ), $filter['hero'], $heroes[ $filter['hero'] ] ?? 0 );
 		return '<nav class="hs-bgg-filters" aria-label="Фильтры партий" data-found="' . $found . '">'
 			. self::dropdown( $hero, $hero_options )
-			. self::group( 'type', 'Тип существ', $type_options, '' )
-			. self::group( 'rating', 'Рейтинг', $rating_options, '' )
+			. '<details class="hs-bgg-types"><summary>Тип существ · ' . esc_html( $type_name ) . '</summary>'
+			. self::group( 'type', 'Тип существ', $type_options, '' ) . '</details>'
+			. self::group( 'rating', 'Рейтинг', $rating_options, 'hs-bgg-rating' )
 			. $summary . '</nav>';
 	}
 

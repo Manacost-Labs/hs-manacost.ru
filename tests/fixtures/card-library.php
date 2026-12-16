@@ -57,7 +57,9 @@ final class Manacost_Koloda_API {
     }
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
-function get_option($key, $default = false) { $GLOBALS['reads'][] = $key; return $GLOBALS['options'][$key] ?? $default; }
+function get_option($key, $default = false) { $GLOBALS['reads'][] = $key;
+    if (isset($GLOBALS['fail_read'][$key]) && --$GLOBALS['fail_read'][$key] === 0) { return $default; }
+    return $GLOBALS['options'][$key] ?? $default; }
 // Like core: false when the value is unchanged; a matching «write_fail» pattern is a refused database write.
 function update_option($key, $value, $autoload = null) {
     foreach ($GLOBALS['write_fail'] ?? [] as $pattern) {
@@ -787,6 +789,58 @@ check(str_contains($bgcard, 'Среднее место, когда сущест�
 check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard, '<meter ') && !str_contains($bgcard, '<table'), "Minion statistics have visible scales, no table");
 check(str_contains($bgcard, '/bgs/latest/ruRU/256x/BG_ICC_026t.png') && str_contains($bgcard, 'Золотая'), 'BG tokens and golden variant survive sync');
 check(str_contains($bgcard, 'Призывает двух драконов.') && str_contains($bgcard, '6 / 8') && !str_contains($bgcard, 'Summon two dragons.'), 'Localized golden minion stats and ability');
+check(1 === preg_match('~<figure class="hscl-detail__card"><a [^>]+512x/[^>]+data-hs-lightbox[^>]*><img [^>]*srcset=~', $bgcard), 'Regular BG detail links to the larger picture');
+foreach ([$bgpath, '/library/ebyssian-122871/'] as $detailPath) {
+    request($detailPath);
+    $meta = HS_Card_Library_Meta::current();
+    check(!str_contains($meta['title'], '№') && !str_contains($meta['description'], '№'), 'No numbers on unique names');
+    $tag = '<meta name="description" content="' . esc_attr($meta['description']) . '">';
+    check(str_contains(HS_Card_Library_Seo::social_head(''), $tag), 'Missing description supplied');
+    check(substr_count(HS_Card_Library_Seo::social_head($tag), 'name="description"') === 1, 'No duplicate description');
+}
+$keys = 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/BG27_Anomaly_753.png';
+$picture = HS_Card_Library_Render::image($keys, 'Ключи к победе', 256, 388, true, str_replace('256x', '512x', $keys));
+check(str_contains($picture, 'normal_256.webp') && str_contains($picture, 'normal_512.webp') && str_contains($picture, ' 2x"'), 'Both densities of the missing anomaly');
+check(str_contains((string) request('/library/?class=mage&cost=0'), 'Фильтры (2)'), 'Count includes zero mana');
+// A single published variant map covers retained BG kinds and only ambiguous names.
+$previous = $options;
+unset($options[HS_Card_Library_Snapshot::BG_OPTION]);
+HS_Card_Library_Snapshot::forget();
+$variants = [];
+foreach ([1, 1, 1, 1, 1, 1, 1, 2] as $idx => $level) {
+    $variants[] = array_replace($minion, ['name' => 'Щупальце Озумата', 'tier' => $level, 'dbf' => 86227 + $idx]);
+}
+$job = HS_Card_Library_Build::add_bg(HS_Card_Library_Build::start(), 'minion', $variants);
+check(HS_Card_Library_Build::commit_bg($job)[0], 'Variant snapshot published');
+HS_Card_Library_Snapshot::forget();
+$reads = [];
+$headings = array_map([HS_Card_Library_Meta::class, 'card_heading'], $variants);
+check(count(array_unique($headings)) === 8 && str_contains($headings[0], '№86227') && !str_contains($headings[7], '№'), 'Use level before number');
+check(array_unique($reads) === [HS_Card_Library_Snapshot::BG_OPTION], 'Heading reads the manifest only');
+$variantMeta = array_map(static fn($v) => HS_Card_Library_Meta::meta(['view' => 'bgcard', 'kind' => 'minions', 'dbf' => $v['dbf']]), $variants);
+foreach (['title', 'description'] as $field) {
+    check(count(array_unique(array_column($variantMeta, $field))) === 8, 'Different Ozumat variants have different ' . $field);
+}
+unset($options[HS_Card_Library_Snapshot::CARDS_OPTION]);
+HS_Card_Library_Snapshot::forget();
+$examples = [];
+foreach (['CORE', 'LEGACY', 'LEGACY'] as $i => $code) {
+    $examples[] = ['card' => ['dbf' => $i + 1, 'name' => 'Пример', 'id' => 'DEMO_' . $i, 'set' => $code,
+        'type' => $i < 2 ? 'MINION' : 'SPELL', 'std' => true, 'class' => 'MAGE'], 'texts' => []];
+}
+$job = HS_Card_Library_Build::add_cards(HS_Card_Library_Build::start(), $examples);
+check(HS_Card_Library_Build::commit_cards($job, 3, 3)[0], 'Publish constructed variants');
+$published_manifest = $options[HS_Card_Library_Snapshot::CARDS_OPTION];
+$retry = HS_Card_Library_Build::add_cards(HS_Card_Library_Build::start(), $examples);
+$fail_read = [$retry['cards']['chunks'][0][0] => 2];
+check([false, []] === HS_Card_Library_Build::commit_cards($retry, 3, 3), 'Reject failed variant read after settle');
+check($published_manifest === $options[HS_Card_Library_Snapshot::CARDS_OPTION], 'Previous variants remain published');
+unset($fail_read);
+HS_Card_Library_Snapshot::forget();
+$labels = array_map([HS_Card_Library_Meta::class, 'card_heading'], array_column($examples, 'card'));
+check(count(array_unique($labels)) === 3 && !str_contains(implode('', $labels), '№'), 'Set and type distinguish variants without numbers');
+$options = $previous;
+HS_Card_Library_Snapshot::forget();
 // Disabled switch.
 $options[HS_Card_Library_Page::DISABLE_OPTION] = 1;
 check(null === request('/library/'), 'Disabled library is not claimed');

@@ -84,6 +84,7 @@ final class HS_Assets {
 			exit;
 		}
 		status_header( 200 );
+		add_action( 'indexpilot_schema_graph', array( self::class, 'schema' ), 20 );
 		add_filter( 'template_include', static fn(): string => __DIR__ . '/hs-assets/template.php', 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		foreach ( array( 'pre_get_document_title', 'aioseo_title', 'indexpilot_title' ) as $hook ) {
@@ -94,6 +95,22 @@ final class HS_Assets {
 		}
 		foreach ( array( 'aioseo_canonical_url', 'indexpilot_canonical' ) as $hook ) {
 			add_filter( $hook, static fn(): string => 'https://hs-manacost.ru/assets/', 20 );
+		}
+	}
+
+	/**
+	 * Use the same canonical as the catalogue head on all filter views.
+	 *
+	 * @param mixed $graph IndexPilot graph.
+	 */
+	public static function schema( $graph ): void {
+		if ( ! is_object( $graph ) || ! method_exists( $graph, 'node' ) || ! method_exists( $graph, 'add' ) ) {
+			return;
+		}
+		$page = $graph->node( home_url( '/' ) . '#webpage' );
+		if ( is_array( $page ) ) {
+			$page['url'] = 'https://hs-manacost.ru/assets/';
+			$graph->add( $page );
 		}
 	}
 

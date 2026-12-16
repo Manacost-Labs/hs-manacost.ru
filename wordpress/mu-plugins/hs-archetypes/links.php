@@ -292,7 +292,7 @@ final class HS_Archetypes_Links {
 				$items[ $slug ]['name'] = wp_strip_all_tags( $russian );
 			}
 		}
-		return $items;
+		return HS_Archetypes_Data::distinct_names( $items );
 	}
 
 	/**

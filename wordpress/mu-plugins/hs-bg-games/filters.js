@@ -146,9 +146,9 @@
 		// address can also sit in the closed hero list (hidden, not focusable): prefer the selected option.
 		const group = body.querySelectorAll('.hs-bgg-filter')[focus.group];
 		const same = [...(group || body).querySelectorAll('a')]
-			.filter((link) => link.href === focus.href && !link.closest('details:not([open])'))
+			.filter((link) => link.href === focus.href && link.getClientRects().length > 0)
 			.sort((left, right) => Number(right.hasAttribute('aria-current')) - Number(left.hasAttribute('aria-current')))[0];
-		(same || body.querySelector('.hs-bgg-filters__summary a, .hs-bgg-drop__toggle'))?.focus({ preventScroll: true });
+		(same || group?.closest('details')?.querySelector('summary') || body.querySelector('.hs-bgg-filters__summary a, .hs-bgg-drop__toggle'))?.focus({ preventScroll: true });
 	}
 
 	root.addEventListener('click', (event) => {

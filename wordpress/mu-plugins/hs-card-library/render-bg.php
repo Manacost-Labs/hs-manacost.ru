@@ -203,8 +203,20 @@ final class HS_Card_Library_Render_BG {
 	 * @param bool                             $archive   Archive has cards.
 	 */
 	private static function form( string $path, string $kind, array $selection, array $rows, bool $archive ): string {
-		$html = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт"><div class="hscl-filters__row">'
+		$html  = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт"><div class="hscl-filters__row">'
 			. HS_Card_Library_Render::search_field( (string) $selection['q'], 'Название или текст' );
+		$sorts = array();
+		foreach ( HS_Card_Library_Filters::BG_SORTS as $key => $info ) {
+			$needs = in_array( $key, array( 'place', 'impact', 'pop', 'pick' ), true );
+			// A statistic the provider sends empty for every card is no order at all.
+			$filled = array() !== array_filter( array_column( $rows, $key ), static fn( $value ): bool => null !== $value );
+			if ( in_array( $kind, $info[1], true ) && ( ! $needs || ( $filled && '' === $selection['pool'] ) ) ) {
+				$sorts[ $key ] = $info[0];
+			}
+		}
+		if ( $archive || 'trinket' === $kind || count( $sorts ) > 1 || in_array( $kind, array( 'minion', 'timewarped', 'spell', 'darkmoon_prize' ), true ) ) {
+			$html .= HS_Card_Library_Controls::filter_toggle( $selection );
+		}
 		if ( 'trinket' === $kind ) {
 			$html .= HS_Card_Library_Render::select(
 				'group',
@@ -216,15 +228,6 @@ final class HS_Card_Library_Render_BG {
 				),
 				(string) $selection['group']
 			);
-		}
-		$sorts = array();
-		foreach ( HS_Card_Library_Filters::BG_SORTS as $key => $info ) {
-			$needs = in_array( $key, array( 'place', 'impact', 'pop', 'pick' ), true );
-			// A statistic the provider sends empty for every card is no order at all.
-			$filled = array() !== array_filter( array_column( $rows, $key ), static fn( $value ): bool => null !== $value );
-			if ( in_array( $kind, $info[1], true ) && ( ! $needs || ( $filled && '' === $selection['pool'] ) ) ) {
-				$sorts[ $key ] = $info[0];
-			}
 		}
 		if ( count( $sorts ) > 1 ) {
 			$html .= HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], (string) $selection['default_sort'] );
@@ -351,12 +354,12 @@ final class HS_Card_Library_Render_BG {
 			return '';
 		}
 		$facts  = 'timewarped' === $card['kind'] ? array( $info[2] ) : array( $info[2], $card['pool'] ? 'в пуле' : 'в архиве' );
-		$header = HS_Card_Library_Render::banner( (string) $card['name'], HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
+		$header = HS_Card_Library_Render::banner( HS_Card_Library_Meta::card_heading( $card ), HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
 		$big    = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
 		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug ) . HS_Card_Library_Controls::neighbours( $card, true ) . HS_Card_Library_Controls::density();
 		$image  = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big );
 		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card">'
-			. ( 'timewarped' === $card['kind'] ? self::zoom( $card, $image ) : $image )
+			. ( $big !== $card['img'] ? self::zoom( $card, $image ) : $image )
 			. '</figure><div class="hscl-detail__info">';
 		if ( '' !== $card['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . esc_html( $card['text'] ) . '</p>';

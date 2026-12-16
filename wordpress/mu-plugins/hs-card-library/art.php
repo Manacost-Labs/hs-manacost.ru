@@ -164,6 +164,14 @@ final class HS_Card_Library_Art {
 	 * @return array{0: string, 1: string}
 	 */
 	public static function url( string $url, bool $fallback = true ): array {
+		// The BG atlas omits this anomaly. Keep the replacement out of the server download allowlist.
+		foreach ( array( 256, 512 ) as $size ) {
+			if ( 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/' . $size . 'x/BG27_Anomaly_753.png' === $url ) {
+				$local = self::local( 'u' . md5( $url ) );
+				$webp  = 'https://api.hs-manacost.ru/v1/renders/BG27_Anomaly_753/normal_' . $size . '.webp?v=8b9e68bfdb4d';
+				return array( '' !== $local ? $local : $webp, '' );
+			}
+		}
 		if ( '' === $url || ! self::allowed( $url ) ) {
 			return array( $url, '' );
 		}

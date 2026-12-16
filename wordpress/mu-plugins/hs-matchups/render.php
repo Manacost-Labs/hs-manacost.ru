@@ -157,7 +157,7 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 		$html              = '<div class="mu-wide">' . self::ranges( $format, $args, $count );
 		$html             .= '<div class="mu-scroll" role="region" aria-label="Матрица матчапов" tabindex="0"><table><caption>Винрейт архетипа в строке против соперника в столбце</caption>'
 			. '<colgroup><col class="mu-axis">' . str_repeat( '<col>', count( $columns ) ) . '</colgroup>'
-			. '<thead><tr><th scope="col">Архетип<small>Популярность · винрейт</small></th>';
+			. '<thead><tr><th scope="col">Ваш архетип<small>Популярность · винрейт</small><small>Прочерк означает отсутствие данных</small></th>';
 		foreach ( $columns as $slug => $item ) {
 			$html .= '<th scope="col">' . self::link( $format, $item ) . '<small><span class="mu-sr">Популярность </span>' . esc_html( self::pct( $view['pop'][ $slug ] ) ) . '</small></th>';
 		}
@@ -189,7 +189,7 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 			$args['deck'] = $slug;
 			$html        .= '<a data-hs-soft href="' . esc_url( HS_Matchups_Page::url( $format, $args ) ) . '"' . ( $slug === $selected ? ' aria-current="true"' : '' ) . '>' . esc_html( $choice['name'] ) . '</a>';
 		}
-		$html .= '</div></details><div class="mu-own">' . self::link( $format, $item ) . '<small>' . esc_html( 'Популярность ' . self::pct( $view['pop'][ $selected ] ) . ' · Винрейт ' . self::pct( $view['totals'][ $selected ] ) ) . '</small></div>';
+		$html .= '</div></details><div class="mu-own">' . self::link( $format, $item ) . '<small>' . esc_html( 'Популярность ' . self::pct( $view['pop'][ $selected ] ) . ' · Винрейт ' . self::pct( $view['totals'][ $selected ] ) ) . '</small><strong>Ваш винрейт против соперника</strong></div>';
 		$rates = $view['rows'][ $selected ];
 		arsort( $rates, SORT_NUMERIC );
 		if ( ! $rates ) {

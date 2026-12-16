@@ -163,7 +163,22 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 */
 	public static function items( string $format ): array {
 		$items = self::index()['formats'][ $format ]['items'] ?? array();
-		return is_array( $items ) ? $items : array();
+		return is_array( $items ) ? self::distinct_names( $items ) : array();
+	}
+
+	/**
+	 * Correct the legacy translation on both cached lists and new imports before linking terms.
+	 * Keep the original English identity, measurements and URLs.
+	 *
+	 * @param array<string, array<string, mixed>> $items Catalogue by slug.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function distinct_names( array $items ): array {
+		if ( 'Summoner Mage' === ( $items['summoner-mage']['en'] ?? '' )
+			&& 'Манашторм Маг' === ( $items['summoner-mage']['name'] ?? '' ) ) {
+			$items['summoner-mage']['name'] = 'Маг-призыватель';
+		}
+		return $items;
 	}
 
 	/**
@@ -339,9 +354,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 *
 	 * @param list<array<string, mixed>> $rows Rows.
 	 * @param string                     $sort winrate, popularity, games or name.
+	 * @param string                     $direction Optional asc or desc override.
 	 * @return list<array<string, mixed>>
 	 */
-	public static function sort( array $rows, string $sort ): array {
+	public static function sort( array $rows, string $sort, string $direction = '' ): array {
 		$field = array(
 			'winrate'    => 'wr',
 			'popularity' => 'pop',
@@ -357,6 +373,9 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				return 0 !== $order ? $order : $b['games'] <=> $a['games'];
 			}
 		);
+		if ( ( 'name' === $sort && 'desc' === $direction ) || ( 'name' !== $sort && 'asc' === $direction ) ) {
+			return array_reverse( $rows );
+		}
 		return $rows;
 	}
 

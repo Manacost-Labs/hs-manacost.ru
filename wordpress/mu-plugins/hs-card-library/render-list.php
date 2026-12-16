@@ -119,6 +119,7 @@ final class HS_Card_Library_Render_List {
 		}
 		$html  = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт">';
 		$html .= '<div class="hscl-filters__row">' . HS_Card_Library_Render::search_field( (string) $selection['q'], 'Название или текст карты' )
+			. HS_Card_Library_Controls::filter_toggle( $selection )
 			. HS_Card_Library_Render::select( 'type', 'Тип', $types, (string) $selection['type'] )
 			. HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], 'popular' )
 			. ( count( $ranks ) > 1 ? HS_Card_Library_Render::select( 'rank', 'Статистика', $ranks, (string) $selection['rank'], HS_Card_Library_Data::DEFAULT_RANK ) : '' )

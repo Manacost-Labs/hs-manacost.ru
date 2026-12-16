@@ -164,6 +164,7 @@ await page.evaluate(() => {
     window.hsBggFilters = [];
     document.addEventListener('hs-bgg:content', e => { if (e.detail) window.hsBggFilters.push(e.detail); });
 });
+if (!await page.locator('.hs-bgg-types').evaluate(el => el.open)) await page.locator('.hs-bgg-types summary').click();
 await page.locator('.hs-bgg-filter').nth(1).getByRole('link', { name: /Пираты/ }).click();
 await page.waitForURL(/\?type=pirate$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates && (await page.locator('.hs-bgg-card__name').first().textContent()).includes("Кит'икс"), 'Type filter narrows the feed');
@@ -289,7 +290,14 @@ check(touch.url().endsWith('/battleground/games/'), 'Tapping a minion opens its 
 await touch.locator('dialog[open] .hs-lightbox__close').tap();
 await touch.waitForFunction(() => !document.querySelector('dialog[open]'));
 check(true, 'The lightbox closes');
-check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-filter__options').first().evaluate(el => el.scrollWidth >= el.clientWidth), 'Filters scroll inside their rows on a phone');
+check(await overflow(touch) <= 0, 'Phone feed fits the viewport');
+check(await touch.locator('.hs-bgg-rating .hs-bgg-opt').evaluateAll(options => options.length > 0 && options.every(el => {
+	const rect = el.getBoundingClientRect();
+	return rect.width > 0 && rect.left >= 0 && rect.right <= document.documentElement.clientWidth;
+})), 'Every rating is visible without scrolling sideways');
+await touch.locator('.hs-bgg-types summary').tap();
+check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-types a').first().isVisible(), 'Type links fit after opening');
+await touch.locator('.hs-bgg-types summary').tap();
 await touch.locator('details.hs-bgg-drop summary').tap();
 check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-drop__list').evaluate(el => el.getBoundingClientRect().right <= document.documentElement.clientWidth), 'The open hero list fits a phone');
 await touch.locator('details.hs-bgg-drop summary').tap();

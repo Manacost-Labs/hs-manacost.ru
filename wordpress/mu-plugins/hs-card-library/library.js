@@ -344,7 +344,7 @@
 	// swap needs the whole list at once (Back and Forward restore a scroll position).
 	var FIRST = 8;
 	var TAB_FIRST = 4;
-	var BATCH = 8;
+	var BATCH = 6;
 	var filling = null;
 	// While the controls are patched, the results box waits here for the next task: [old, next] pairs.
 	var resultsLater = null;
@@ -660,6 +660,10 @@
 		var results = [];
 		filling = batch;
 		resultsLater = results;
+		var toggle = next.querySelector('.hscl-filter-toggle');
+		if (toggle && !how.tab && root.querySelector('.hscl-filter-toggle[aria-expanded="true"]')) {
+			toggle.setAttribute('aria-expanded', 'true');
+		}
 		patch(root, next, keep, changed);
 		resultsLater = null;
 		filling = null;
@@ -1067,6 +1071,11 @@
 		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
 			return;
 		}
+		var toggle = event.target.closest('.hscl-filter-toggle');
+		if (toggle) {
+			toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+			return;
+		}
 		var link = event.target.closest(SOFT);
 		var url = link && !link.target && !link.hasAttribute('download') ? libraryUrl(link.href) : null;
 		if (!url) {
@@ -1155,7 +1164,7 @@
 		var count = Math.min(cap, Number(columns));
 		// Never invalidate inherited properties on the entire site during a drag.
 		root.querySelectorAll('.hscl-grid').forEach(function (grid) {
-			grid.style.setProperty('--hscl-columns', count);
+			grid.style.gridTemplateColumns = 'repeat(' + count + ', minmax(0, 1fr))';
 		});
 		var slider = root.querySelector('.hscl-density input');
 		if (slider && cap > 3) {

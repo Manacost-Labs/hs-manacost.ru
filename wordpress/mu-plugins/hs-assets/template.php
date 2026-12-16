@@ -68,12 +68,15 @@ get_header();
 						<button type="submit">Найти</button>
 					</form>
 				</div>
-				<nav aria-label="Разделы каталога">
-					<a href="/assets/" <?php echo '' === $hs_assets_filter && '' === $hs_assets_search ? 'aria-current="true"' : ''; ?>>Все</a>
-					<?php foreach ( $hs_assets_groups as $hs_assets_key => $hs_assets_group ) : ?>
-						<a href="/assets/?asset_group=<?php echo esc_attr( $hs_assets_key ); ?>#hs-assets-results" <?php echo $hs_assets_filter === $hs_assets_key ? 'aria-current="true"' : ''; ?>><?php echo esc_html( $hs_assets_group['title'] ); ?></a>
-					<?php endforeach; ?>
-				</nav>
+				<details class="hs-assets-categories">
+					<summary>Категория · <?php echo esc_html( $hs_assets_groups[ $hs_assets_filter ]['title'] ?? 'Все' ); ?> (<?php echo (int) $hs_assets_total; ?>)</summary>
+					<nav aria-label="Разделы каталога">
+						<a href="/assets/" <?php echo '' === $hs_assets_filter && '' === $hs_assets_search ? 'aria-current="true"' : ''; ?>>Все</a>
+						<?php foreach ( $hs_assets_groups as $hs_assets_key => $hs_assets_group ) : ?>
+							<a href="/assets/?asset_group=<?php echo esc_attr( $hs_assets_key ); ?>#hs-assets-results" <?php echo $hs_assets_filter === $hs_assets_key ? 'aria-current="true"' : ''; ?>><?php echo esc_html( $hs_assets_group['title'] ); ?></a>
+						<?php endforeach; ?>
+					</nav>
+				</details>
 				<div id="hs-assets-results" tabindex="-1">
 					<?php if ( $hs_assets_total ) : ?>
 						<p><?php echo esc_html( ( $hs_assets_offset + 1 ) . '–' . min( $hs_assets_offset + $hs_assets_limit, $hs_assets_total ) . ' из ' . $hs_assets_total ); ?></p>
