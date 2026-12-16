@@ -269,8 +269,8 @@ html[data-hs-theme="dark"] #hs-meta {
 		width: 100%;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 4px;
-		padding: 4px;
+		gap: 0 4px;
+		padding: 0 4px;
 		border: 1px solid var(--hm-line);
 		border-radius: 5px;
 	}

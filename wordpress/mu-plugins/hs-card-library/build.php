@@ -269,8 +269,9 @@ final class HS_Card_Library_Build {
 	 * Only the import reads all names. Keep a suffix only for ambiguous names, keyed by
 	 * kind and dbf because a regular and a timewarped minion can share a number.
 	 *
-	 * @param array $chunks Published chunks, including retained kinds.
-	 * @param bool  $bg     Battlegrounds also disambiguates against the constructed catalog.
+	 * @param array<int, array<int, mixed>> $chunks Published chunks, including retained kinds.
+	 * @param bool                          $bg     Battlegrounds also disambiguates against the constructed catalog.
+	 * @return array<string, string>|null
 	 */
 	private static function variants( array $chunks, bool $bg ): ?array {
 		$groups = array();
