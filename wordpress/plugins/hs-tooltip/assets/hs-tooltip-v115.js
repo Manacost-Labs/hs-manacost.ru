@@ -335,6 +335,35 @@
     }, 50);
   }
 
+  // Archive-only aliases. Never treat them as global API redirects.
+  function restoreArchiveTooltips() {
+    var aliases = {
+      DMW_002: ['DMF_002', 'нзотбогглубин', 'нзотабогаглубин'],
+      ICC_250: ['ICC_850', 'теневойклинок', 'теневомуклинку', 'теневогоклинка'],
+      ICC_267: ['ICC_257', 'воскресительмертвых'],
+      LOOT_549: ['LOOT_539', 'злаяпризывательница', 'злуюпризывательницу', 'злойпризывательнице', 'злойпризывательницы', 'злойпризывательницей', 'злыхпризывательниц'],
+      WE1_014: ['OG_027', 'эволюция', 'эволюцию', 'эволюции'],
+      WE1_022: ['CFM_308', 'кунзабытыйкороль', 'куновзабытыхкоролей', 'куназабытогокороля', 'куномзабытымкоролем'],
+      WE1_023: ['BRM_002', 'поджигатель', 'поджигателя'],
+      WE1_029: ['KAR_069', 'пират-пройдоха', 'пиратом-пройдохой', 'пирата-пройдоху'],
+      WE1_030: ['GVG_008', 'световаябомба'],
+      WE1_035: ['OG_133', 'нзот', 'нзотом', 'нзота'],
+      WE1_039: ['BRM_028', 'императортауриссан', 'императоромтауриссаном'],
+      YOP_006_2: ['YOP_006', 'истерия', 'истерии', 'истерию'],
+    };
+    document.querySelectorAll('span.hover-tooltip[data-image*="koloda.tcg-game.ru/cards/ruru/"]').forEach(function (span) {
+      var match = /^https?:\/\/koloda\.tcg-game\.ru\/cards\/ruru\/([A-Z0-9_]+)\.png$/.exec(span.dataset.image);
+      var entry = match && aliases[match[1]];
+      if (!entry || span.childElementCount) return;
+      var label = span.textContent.toLowerCase().replace(/[\s’',]/g, '');
+      if (entry.indexOf(label) < 1) return;
+      var image = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/' + entry[0] + '.png';
+      span.dataset.imageRaw = image;
+      span.dataset.image = '/?hs_tooltip_img=' + encodeURIComponent(image);
+      span.classList.add('hs-card-tooltip');
+    });
+  }
+
   function attachListeners() {
     if (typeof window !== 'undefined' && window.HS_TOOLTIP_LISTENERS_ATTACHED) {
       return true;
@@ -346,6 +375,7 @@
     if (typeof window !== 'undefined') {
       window.HS_TOOLTIP_LISTENERS_ATTACHED = true;
     }
+    restoreArchiveTooltips();
     debugLog('[hs-tooltip] attach listeners');
     document.body.addEventListener('mouseover', function (event) {
       var el = event.target;

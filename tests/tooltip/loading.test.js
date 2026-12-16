@@ -40,7 +40,7 @@ function loadScript(filename, hasObserver = true, options = {}) {
       body: { addEventListener(type, callback) { listeners[type] = callback; } },
       documentElement: { appendChild() {} },
       createElement,
-      querySelectorAll: selector => selector.startsWith('.hs-tooltip-box') ? [] : targets,
+      querySelectorAll: selector => selector.startsWith('span.hover-tooltip') ? (options.legacy || []) : selector.startsWith('.hs-tooltip-box') ? [] : targets,
     },
     Image: class {
       constructor() { images.push(this); }
@@ -211,3 +211,30 @@ for (const filename of ['hs-tooltip.js', 'hs-tooltip-v115.js']) {
     assert.equal(img.src, 'https://art.hearthstonejson.com/v1/256x/EX1_116.webp');
   });
 }
+
+test('legacy images require an exact host, known ID and matching label', () => {
+  const legacy = ['Злую призывательницу', 'Другая карта', 'Злая призывательница', 'Злая призывательница'].map((textContent, i) => ({
+    textContent,
+    dataset: { image: 'http://' + (i === 2 ? 'other.invalid' : 'koloda.tcg-game.ru') + '/cards/ruru/' + (i === 3 ? 'LOOT_999' : 'LOOT_549') + '.png' },
+    classList: { add(name) { this.added = name; } },
+  }));
+  const { requests } = loadScript('hs-tooltip-v115.js', true, { legacy });
+  assert.equal(legacy[0].classList.added, 'hs-card-tooltip');
+  assert.match(legacy[0].dataset.imageRaw, /\/LOOT_539\.png$/);
+  assert.equal(legacy[0].textContent, 'Злую призывательницу');
+  for (const other of legacy.slice(1)) assert.equal(other.classList.added, undefined);
+  assert.equal(requests.length, 0);
+});
+
+test('all archive aliases match their dictionary names but not each other', () => {
+  const { by_id } = JSON.parse(readFileSync(resolve(assets, '../hs_dictionary.json'), 'utf8'));
+  const old = 'DMW_002 ICC_250 ICC_267 LOOT_549 WE1_014 WE1_022 WE1_023 WE1_029 WE1_030 WE1_035 WE1_039 YOP_006_2'.split(' ');
+  const ids = 'DMF_002 ICC_850 ICC_257 LOOT_539 OG_027 CFM_308 BRM_002 KAR_069 GVG_008 OG_133 BRM_028 YOP_006'.split(' ');
+  const legacy = old.flatMap((id, i) => ids.map((key, j) => ({
+    dataset: { image: 'http://koloda.tcg-game.ru/cards/ruru/' + id + '.png' },
+    textContent: by_id[key].name, classList: { add() {} },
+    expected: i === j ? by_id[key].img : undefined,
+  })));
+  loadScript('hs-tooltip-v115.js', true, { legacy });
+  for (const span of legacy) assert.equal(span.dataset.imageRaw, span.expected);
+});
