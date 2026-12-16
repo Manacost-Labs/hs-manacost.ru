@@ -111,9 +111,9 @@ try {
 <ul class="hs-decks-context"><li>Счётчики</li></ul></section>
 <aside class="site-partnership">Реклама</aside>
 <main class="td-main-content"><div class="td-page-content">
-  <div class="hs-decks-class-header hs-decks-head"><div class="hs-decks-leaders hs-decks-context">Лидеры Стандарта</div></div>
   <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
   <div id="decks-grid" data-server-feed="1"></div>
+  <div class="hs-decks-class-header hs-decks-head"><div class="hs-decks-leaders hs-decks-context">Лидеры Стандарта</div></div>
   <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
 </div></main></html>`;
     await page.unroute('**/*');

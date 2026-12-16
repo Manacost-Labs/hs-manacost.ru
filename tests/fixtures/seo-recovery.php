@@ -263,20 +263,20 @@ if ('library' === $argv[1]) {
 	check(!class_exists('HS_Manacost_SEO_Ladder'), 'ladder picks pilot class removed');
 	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
-	check(str_contains($html, '/deck/mage/') && str_contains($html, '55,5%') && str_contains($html, '333'), 'concrete build stats separate from archetype');
-	check(str_contains($html, 'hs_dust_max=4000') && str_contains($html, '54,2%') && str_contains($html, '1 478'), 'budget link, win rate and sample');
-	check(substr_count($html, '/archetypes/mage/') === 2 && !str_contains($html, '<тест>'), 'top and class links with escaped names');
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
 	check(!str_contains($html, 'hs-decks-picks') && !str_contains($html, 'Лучшие колоды текущего патча'), 'picks card is not rendered on the deck feed');
-	check(str_contains($html, '<h2 class="hs-decks-feed-heading">Свежие колоды игроков и стримеров</h2>'), 'feed heading kept');
+	check(str_ends_with($html, '</section>') && !str_contains($html, 'hs-decks-leaders') && !str_contains($html, 'hs-decks-feed-heading'), 'no insert above search');
 	ob_start();
 	HS_Manacost_SEO_Feed::finish(['page'=>1]);
 	HS_Manacost_SEO_Feed::finish(['page'=>1]);
 	$method = ob_get_clean();
 	check(substr_count($method, '/lenta-sajta-hearthstone/') === 1, 'patches from decks');
-	check(substr_count($method, '/archetypes/') === 1 && substr_count($method, '/category/meta-game/') === 1, 'one link to each meta resource');
+	check(substr_count($method, '/archetypes/"') === 1 && substr_count($method, '/category/meta-game/') === 1, 'one link to each meta resource');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
-	check(str_contains($html, '</section><div class="hs-decks-class-header hs-decks-head"><div class="hs-decks-leaders hs-decks-context">'), 'leaders use the existing AJAX filter context below the banner');
+	check(str_contains($method, '/deck/mage/') && str_contains($method, '55,5%') && str_contains($method, '333'), 'concrete build stats separate from archetype');
+	check(str_contains($method, 'hs_dust_max=4000') && str_contains($method, '54,2%') && str_contains($method, '1 478'), 'budget link, win rate and sample');
+	check(substr_count($method, '/archetypes/mage/') === 2 && !str_contains($method, '<тест>'), 'top and class links with escaped names');
+	check(str_contains($method, 'hs-decks-class-header hs-decks-head') && str_contains($method, 'hs-decks-leaders hs-decks-context') && str_contains($method, '#hs-patches'), 'related links below grid');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
 	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';
 	check(HS_Manacost_SEO_Feed::lift($page) === '<div class="td-header-wrap">H</div>' . $top . '<aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p><div class="hs-decks-class-header hs-decks-head"></div></div>', 'the banner goes above the partner ad');
@@ -297,6 +297,13 @@ if ('library' === $argv[1]) {
 		$html = $render(['class' => $slug]);
 		check(substr_count($html, '<h1') === 1 && str_contains($html, $info[1]) && str_contains($html, 'Все классы'), $slug);
 	}
+	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/?hs_class=';
+	$reset = $render(['class' => '']);
+	ob_start();
+	HS_Manacost_SEO_Feed::finish(['class' => '']);
+	$reset .= ob_get_clean();
+	check(substr_count($reset, 'hs-decks-class-header') === 1 && str_contains($reset, 'hs-decks-top'), 'Class reset retains AJAX hook');
+	check(str_contains($reset, 'hs_dust_max=4000') && str_contains($reset, '#hs-patches'), 'Class reset retains navigation');
 } elseif (in_array($argv[1], ['composer', 'composer-class', 'composer-title'], true)) {
 	class td_global {
 		public static function is_page_builder_content() { return true; }

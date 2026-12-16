@@ -76,6 +76,7 @@ require_once __DIR__ . '/../../wordpress/plugins/wp-rocket/inc/Dependencies/Rock
 $view['items']['frost-mage'] += ['name' => 'Фрост Маг', 'class' => 'mage'];
 $view['items']['shadow-priest'] += ['name' => 'Жрец Тьмы', 'class' => ''];
 $html = HS_Matchups_Render::page('standard', $defaults, $view);
+check(!str_contains($html, '<ul class="hs-cat-head__stats"></ul>'), 'No empty stats in banner');
 $control = '<span style="background-image:url(/control.webp)"></span>';
 $input = $html . $control;
 $optimized = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadBackgroundImages($input, $input);

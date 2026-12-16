@@ -132,7 +132,7 @@ final class HS_Card_Library_Meta {
 		}
 		$cut = mb_substr( $text, 0, 164 );
 		$end = mb_strrpos( $cut, ' ' );
-		return rtrim( false === $end ? $cut : mb_substr( $cut, 0, $end ), ' ,.;:—-' ) . '…';
+		return preg_replace( '/[ ,.;:—-]+$/u', '', false === $end ? $cut : mb_substr( $cut, 0, $end ) ) . '…';
 	}
 
 	/**

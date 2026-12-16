@@ -431,10 +431,7 @@ final class HS_Card_Library_Render {
 	 * @return list<array{0: string, 1: string}>
 	 */
 	public static function constructed_related(): array {
-		$links = array(
-			array( '/hearthstone-top-decks/', 'Лента колод' ),
-			array( '/category/meta-game/', 'Мета-отчёт недели' ),
-		);
+		$links = array();
 		if ( class_exists( 'HS_Assemble_Page' ) && ! HS_Assemble_Page::disabled() ) {
 			$links[] = array( '/standard/assemble/', 'Сборка: что выбрать' );
 		}

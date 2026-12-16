@@ -399,8 +399,6 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	private static function list_links( string $format ): string {
 		$links = array(
 			array( 'wild' === $format ? HS_Archetypes_Page::list_path( 'standard' ) : HS_Archetypes_Page::list_path( 'wild' ), 'wild' === $format ? 'Архетипы Стандарта' : 'Архетипы Вольного формата' ),
-			array( '/hearthstone-top-decks/', 'Лента колод' ),
-			array( '/category/meta-game/', 'Мета-отчёт недели' ),
 			array( '/vs-radar/', 'VS Радар' ),
 		);
 		if ( ! class_exists( 'HS_Assemble_Page' ) || ! HS_Assemble_Page::disabled() ) {

@@ -65,7 +65,7 @@ final class HS_Card_Library_Render_List {
 		$html   = HS_Card_Library_Render::modes( $format );
 		if ( 0 === $total ) {
 			$html .= '<p class="hscl-empty">Библиотека карт обновляется. Загляните через несколько минут.</p>';
-			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по колодам', HS_Card_Library_Render::constructed_related() ) );
+			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Другие разделы', HS_Card_Library_Render::constructed_related() ) );
 		}
 		$list  = self::found( $format, $selection );
 		$page  = HS_Card_Library_Filters::paginate( $list, (int) $selection['page'] );
@@ -79,7 +79,7 @@ final class HS_Card_Library_Render_List {
 			$found .= self::grid( $page['items'], $selection['sort'] );
 		}
 		$html .= HS_Card_Library_Render::results( $found . HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] ) );
-		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по колодам', HS_Card_Library_Render::constructed_related() ) );
+		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Другие разделы', HS_Card_Library_Render::constructed_related() ) );
 	}
 
 	/**
