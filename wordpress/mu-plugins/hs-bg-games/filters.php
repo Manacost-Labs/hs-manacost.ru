@@ -122,7 +122,7 @@ final class HS_BG_Games_Filters {
 		}
 		$summary  .= '</p>';
 		$type_name = HS_BG_Games_Render::TRIBES[ $filter['type'] ][0] ?? 'Все типы';
-		$hero    = '' === $filter['hero'] ? array( 'Все герои', '', array_sum( $heroes ) ) : array( HS_BG_Games_Render::hero_name( array( 'hero' => $filter['hero'] ) ), $filter['hero'], $heroes[ $filter['hero'] ] ?? 0 );
+		$hero      = '' === $filter['hero'] ? array( 'Все герои', '', array_sum( $heroes ) ) : array( HS_BG_Games_Render::hero_name( array( 'hero' => $filter['hero'] ) ), $filter['hero'], $heroes[ $filter['hero'] ] ?? 0 );
 		return '<nav class="hs-bgg-filters" aria-label="Фильтры партий" data-found="' . $found . '">'
 			. self::dropdown( $hero, $hero_options )
 			. '<details class="hs-bgg-types"><summary>Тип существ · ' . esc_html( $type_name ) . '</summary>'

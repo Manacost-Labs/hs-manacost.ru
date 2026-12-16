@@ -80,13 +80,22 @@ final class HS_Card_Library_Meta {
 		return mb_substr( (string) end( $candidates ), 0, 65 - mb_strlen( HS_Card_Library_Seo::BRAND ) - 1 ) . '…' . HS_Card_Library_Seo::BRAND;
 	}
 
-	/** @param array<string, mixed> $card Card row. */
+	/**
+	 * Build a distinct heading.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 */
 	public static function card_heading( array $card ): string {
 		$variant = HS_Card_Library_Snapshot::variant( $card );
 		return $card['name'] . ( '' === $variant ? '' : ' — ' . $variant );
 	}
 
-	/** @param array<string, mixed> $card Card row. */
+	/**
+	 * Build a search title for this mode.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 * @param string               $mode Game mode.
+	 */
 	private static function card_title( array $card, string $mode ): string {
 		$name    = $card['name'];
 		$variant = HS_Card_Library_Snapshot::variant( $card );
@@ -101,8 +110,8 @@ final class HS_Card_Library_Meta {
 		$limit   = 65 - mb_strlen( HS_Card_Library_Seo::BRAND );
 		$heading = self::card_heading( $card );
 		if ( mb_strlen( $heading ) > $limit ) {
-			$room    = min( mb_strlen( $variant ), $limit - 14 );
-			$suffix  = mb_strlen( $variant ) > $room ? '…' . mb_substr( $variant, 1 - $room ) : $variant;
+			$room   = min( mb_strlen( $variant ), $limit - 14 );
+			$suffix = mb_strlen( $variant ) > $room ? '…' . mb_substr( $variant, 1 - $room ) : $variant;
 			// Long names may share their entire prefix, e.g. two timewarped spawns.
 			$length  = $limit - mb_strlen( $suffix ) - 4;
 			$end     = intdiv( $length, 2 );
@@ -223,8 +232,8 @@ final class HS_Card_Library_Meta {
 		if ( '' !== HS_Card_Library_Snapshot::variant( $card ) ) {
 			$lead = self::card_heading( $card ) . '. Поля сражений Hearthstone.';
 		}
-		$tail  = is_array( $stats ) && null !== ( $stats['place'] ?? null ) ? ' Среднее место ' . HS_Card_Library_Render::decimal( $stats['place'] ) . '.' : '';
-		$desc  = $lead . ( '' === $card['text'] ? '' : ' ' . $card['text'] ) . $tail;
+		$tail = is_array( $stats ) && null !== ( $stats['place'] ?? null ) ? ' Среднее место ' . HS_Card_Library_Render::decimal( $stats['place'] ) . '.' : '';
+		$desc = $lead . ( '' === $card['text'] ? '' : ' ' . $card['text'] ) . $tail;
 		if ( mb_strlen( $desc ) < 80 ) {
 			$desc .= ' Эффект, статистика и похожие карты.';
 		}

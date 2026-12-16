@@ -687,6 +687,7 @@ await handset.addInitScript(() => {
 });
 await handset.goto(`${base}/library/`);
 await handset.waitForLoadState('load');
+console.log("Phone layout", await handset.evaluate(() => [innerWidth, innerHeight, ...[".hs-cat-head","#hs-card-library",".hscl-filters",".hscl-grid",".hscl-card__name"].map(s=>{const r=document.querySelector(s)?.getBoundingClientRect();return [s,r?.top,r?.bottom]})]));
 check(await handset.locator('.hscl-card__name').first().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'First card caption fits on the phone');
 await handset.locator('.hscl-filter-toggle').tap();
 await pick(handset, 'class', 'mage').tap();

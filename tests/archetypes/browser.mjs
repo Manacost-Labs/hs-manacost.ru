@@ -687,8 +687,13 @@ for (const width of [320, 390]) {
 	check(hidden === 0, `Every rank and period option is in view at ${width}px`);
 }
 await page.setViewportSize({ width: 390, height: 900 });
-const sticky = await rows(page).first().locator('th').evaluate(cell => getComputedStyle(cell).position);
-check(sticky === 'sticky', 'Archetype names stay in view while the table scrolls');
+const mobileRow = rows(page).first();
+const metrics = mobileRow.locator('.hs-arch-metrics');
+check(await mobileRow.locator('th').isVisible() && await mobileRow.locator('td.hs-arch-table__num:visible').count() === 1, 'Show the name and active metric together');
+await metrics.click();
+check(await metrics.getAttribute('aria-expanded') === 'true' && await mobileRow.locator('td.hs-arch-table__num:visible').count() > 1, 'Expand additional metrics');
+check(await mobileRow.evaluate(row => row.getBoundingClientRect().right <= document.documentElement.clientWidth), 'Expanded row fits the viewport');
+await metrics.click();
 
 // Search filters the rows in place: no request, no reload; the address keeps the query for sharing.
 await page.setViewportSize({ width: 1440, height: 1000 });

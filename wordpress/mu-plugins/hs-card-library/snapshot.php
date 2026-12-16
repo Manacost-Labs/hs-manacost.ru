@@ -85,7 +85,11 @@ final class HS_Card_Library_Snapshot {
 		return is_array( $value ) ? $value : array();
 	}
 
-	/** @param array<string, mixed> $card Card row. */
+	/**
+	 * Read the published variant label.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 */
 	public static function variant( array $card ): string {
 		$data = self::read( isset( $card['kind'] ) ? self::BG_OPTION : self::CARDS_OPTION );
 		$key  = ( $card['kind'] ?? 'card' ) . ':' . $card['dbf'];

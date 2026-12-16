@@ -203,7 +203,7 @@ final class HS_Card_Library_Render_BG {
 	 * @param bool                             $archive   Archive has cards.
 	 */
 	private static function form( string $path, string $kind, array $selection, array $rows, bool $archive ): string {
-		$html = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт"><div class="hscl-filters__row">'
+		$html  = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт"><div class="hscl-filters__row">'
 			. HS_Card_Library_Render::search_field( (string) $selection['q'], 'Название или текст' );
 		$sorts = array();
 		foreach ( HS_Card_Library_Filters::BG_SORTS as $key => $info ) {

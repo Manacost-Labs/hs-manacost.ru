@@ -329,16 +329,24 @@ final class HS_Card_Library_Build {
 		return $variants;
 	}
 
-	/** @param array<string, mixed> $row Card row. */
+	/**
+	 * Describe the set or Battlegrounds tier.
+	 *
+	 * @param array<string, mixed> $row Card row.
+	 */
 	private static function variant_label( array $row ): string {
 		if ( ! isset( $row['kind'] ) ) {
 			$type = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, $row['type'] );
-			return HS_Card_Library_Data::set_name( $row['set'] ) ?: ( HS_Card_Library_Data::TYPES[ $type ][1] ?? 'Карта' );
+			$set  = HS_Card_Library_Data::set_name( $row['set'] );
+			return $set ? $set : ( HS_Card_Library_Data::TYPES[ $type ][1] ?? 'Карта' );
 		}
 		$slug  = HS_Card_Library_Data::bg_kind_slug( $row['kind'] );
 		$label = HS_Card_Library_Data::BG_KINDS[ $slug ][2];
 		if ( 'trinket' === $row['kind'] ) {
-			return array( 'lesser' => 'Малый аксессуар', 'greater' => 'Большой аксессуар' )[ $row['group'] ] ?? $label;
+			return array(
+				'lesser'  => 'Малый аксессуар',
+				'greater' => 'Большой аксессуар',
+			)[ $row['group'] ] ?? $label;
 		}
 		return $label . ( isset( $row['tier'] ) ? ', ур. ' . $row['tier'] : '' );
 	}
@@ -367,9 +375,9 @@ final class HS_Card_Library_Build {
 			HS_Card_Library_Store::drop( $fresh );
 			return array( false, array() );
 		}
-		$index    = 'hs_card_library_ci' . $job['id'];
-		$ids      = 'hs_card_library_cd' . $job['id'];
-		$manifest = array(
+		$index                = 'hs_card_library_ci' . $job['id'];
+		$ids                  = 'hs_card_library_cd' . $job['id'];
+		$manifest             = array(
 			'version' => 2,
 			'fetched' => time(),
 			'count'   => $count,

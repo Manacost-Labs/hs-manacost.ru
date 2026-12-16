@@ -51,7 +51,7 @@ assert.equal(await rows.count(), fixture.standard);
 assert(await page.locator('a[href="' + base + '/meta/"]').count() >= 2, 'menu on desktop and phone');
 assert.equal(await page.locator('#hs-meta thead a').count(), 7);
 assert.equal(await page.locator('#hs-meta [aria-current]').count(), 5);
-assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] [aria-current]').textContent(), '0,5%');
+assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] [aria-current]').textContent(), 'Доля от 0,5%');
 assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] a').count(), 7);
 assert.equal(await page.locator('#hs-meta tbody a[href^="/archetypes/"]').count(), fixture.standard);
 assert.equal(await page.locator('#hs-meta .hm-rate i').count(), fixture.standard * 2);

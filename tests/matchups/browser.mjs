@@ -69,7 +69,7 @@ async function hoverSweep(control = false) {
     await page.mouse.move(0, 0);
     await page.waitForTimeout(350);
     const points = await rows.evaluateAll(trs => Array.from({length: 10}, (_, i) => {
-        const rect = trs[i % 5].cells[i + 1].getBoundingClientRect();
+        const rect = trs[i % 5].cells[(i % 7) + 1].getBoundingClientRect();
         return [rect.x + rect.width / 2, rect.y + rect.height / 2];
     }));
     await page.evaluate(slow => {
@@ -83,7 +83,7 @@ async function hoverSweep(control = false) {
     await page.evaluate(() => performance.mark('hover:end'));
     assert.equal(await rows.nth(4).locator('td:hover').count(), 1);
     assert(await rows.nth(4).evaluate(tr => tr.classList.contains('mu-lit')));
-    assert.equal(await page.locator('#hs-matchups col:nth-child(11).mu-lit').count(), 1);
+    assert.equal(await page.locator('#hs-matchups col:nth-child(4).mu-lit').count(), 1);
     return readFrames('hover');
 }
 

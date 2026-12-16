@@ -98,8 +98,8 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 				$title = $label . ( $asc ? ' ↓' : ' ↑' );
 			}
 			$links .= '<a data-hs-soft href="' . esc_url( $url ) . '">' . esc_html( $label . ( $asc ? ' ↑' : ' ↓' ) ) . '</a>';
-			$sort    = $current ? ' aria-sort="' . ( $asc ? 'descending' : 'ascending' ) . '"' : '';
-			$html   .= '<th scope="col"' . $sort . '><a data-hs-soft href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></th>';
+			$sort   = $current ? ' aria-sort="' . ( $asc ? 'descending' : 'ascending' ) . '"' : '';
+			$html  .= '<th scope="col"' . $sort . '><a data-hs-soft href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></th>';
 		}
 		$html .= '</tr></thead><tbody>';
 		foreach ( $view['rows'] as $index => $row ) {

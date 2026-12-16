@@ -164,6 +164,7 @@ await page.evaluate(() => {
     window.hsBggFilters = [];
     document.addEventListener('hs-bgg:content', e => { if (e.detail) window.hsBggFilters.push(e.detail); });
 });
+if (!await page.locator('.hs-bgg-types').evaluate(el => el.open)) await page.locator('.hs-bgg-types summary').click();
 await page.locator('.hs-bgg-filter').nth(1).getByRole('link', { name: /Пираты/ }).click();
 await page.waitForURL(/\?type=pirate$/);
 check(await page.locator('.hs-bgg-card').count() === fixture.pirates && (await page.locator('.hs-bgg-card__name').first().textContent()).includes("Кит'икс"), 'Type filter narrows the feed');
