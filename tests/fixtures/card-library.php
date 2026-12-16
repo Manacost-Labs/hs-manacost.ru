@@ -790,6 +790,11 @@ check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard
 check(str_contains($bgcard, '/bgs/latest/ruRU/256x/BG_ICC_026t.png') && str_contains($bgcard, 'Золотая'), 'BG tokens and golden variant survive sync');
 check(str_contains($bgcard, 'Призывает двух драконов.') && str_contains($bgcard, '6 / 8') && !str_contains($bgcard, 'Summon two dragons.'), 'Localized golden minion stats and ability');
 check(1 === preg_match('~<figure class="hscl-detail__card"><a [^>]+512x/[^>]+data-hs-lightbox[^>]*><img [^>]*srcset=~', $bgcard), 'Regular BG detail links to the larger picture');
+$clip = new ReflectionMethod(HS_Card_Library_Meta::class, 'clip');
+foreach (['повтор', 'аксессуар', 'маг'] as $word) {
+    $prefix = str_repeat('а', 153) . ' ' . $word;
+    check($clip->invoke(null, $prefix . ' продолжение') === $prefix . '…', 'UTF-8 description ending: ' . $word);
+}
 foreach ([$bgpath, '/library/ebyssian-122871/'] as $detailPath) {
     request($detailPath);
     $meta = HS_Card_Library_Meta::current();
@@ -878,7 +883,7 @@ $mirror = false;
 
 // ---------- Related sections as picture tiles ----------
 $html = (string) request('/library/');
-check(str_contains($html, '<li><a href="https://hs-manacost.ru/hearthstone-top-decks/"><span class="hscl-related__art"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/leeroy-700.webp" width="480" height="240" alt=""'), 'Related sections are picture tiles');
+check(str_contains($html, '<li><a href="https://hs-manacost.ru/library/battlegrounds/"><span class="hscl-related__art"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/battlegrounds-820.webp" width="480" height="240" alt=""'), 'Related sections are picture tiles');
 $card = (string) request('/library/ebyssian-122871/');
 check(str_contains($card, 'href="https://hs-manacost.ru/hearthstone-top-decks/oxotnik/"><span class="hscl-related__art"><img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/card-hunter.webp"'), 'Class decks show the class picture');
 check(1 === preg_match('/<ul class="hs-alg-tiles hscl-tiles"><li data-hscl-art="[^"]+"><a class="hs-alg-tile[^"]*" href="https:\/\/hs-manacost\.ru\/library\/[a-z0-9-]+\/" data-card="[A-Z0-9_]+"><span class="hs-alg-tile__cost">\d+<\/span>/', $card), 'Similar cards are deck-list tiles leading to their pages');

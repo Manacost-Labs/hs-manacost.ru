@@ -251,8 +251,30 @@ await page.keyboard.press('Escape');
 check(!(await page.locator('.hscl-setpick[open]').count()) && await page.evaluate(() => document.activeElement?.tagName === 'SUMMARY'), 'Escape closes the set list and keeps the focus on it');
 // The header's second row (archetypes and the library) is checked in tests/fixtures/site_header.php: this stack
 // does not switch the new header on.
-// Related sections are picture tiles.
-check(await page.locator('.hscl-related .hscl-related__art img').count() >= 5, 'Related sections show their art');
+// The integration stack enables all three optional sections. The two feed links live in the footer only.
+const expectedTiles = [
+	['/standard/assemble/', 'Сборка: что выбрать', 'arcane-intellect-700.webp'],
+	['/expansions/', 'Все дополнения', 'deathwing-700.webp'],
+	['/archetypes/', 'Архетипы', 'kelthuzad-700.webp'],
+	['/library/battlegrounds/', 'Библиотека Полей сражений', 'battlegrounds-820.webp'],
+];
+const relatedTiles = page.locator('.hscl-related li');
+check(await relatedTiles.count() === expectedTiles.length, 'Exactly the four related sections');
+for (const [path, label, file] of expectedTiles) {
+	const tile = relatedTiles.locator(`a[href="${base}${path}"]`);
+	check(await tile.count() === 1 && await tile.locator('.hscl-related__name').innerText() === label, 'Unique section: ' + path);
+	const image = tile.locator('.hscl-related__art img');
+	check(await image.count() === 1, 'One picture per section: ' + path);
+	await image.scrollIntoViewIfNeeded();
+	check(await image.evaluate(async (img, src) => {
+		await img.decode();
+		return img.currentSrc === src && img.naturalWidth > 0 && img.naturalHeight > 0;
+	}, `${base}/wp-content/mu-plugins/hs-manacost-category-archive/art/${file}`), 'Section picture loads: ' + file);
+}
+for (const path of ['/hearthstone-top-decks/', '/category/meta-game/']) {
+	check(await page.locator(`.hs-footer a[href="${base}${path}"]`).count() === 1 &&
+		await page.locator(`.hscl-related a[href="${base}${path}"]`).count() === 0, 'Feed link stays in the footer: ' + path);
+}
 // Both icons still point at the old list until the first response arrives.
 await page.evaluate(() => {
 	document.querySelector('.hscl-icons--class a[href*="class=mage"]').click();

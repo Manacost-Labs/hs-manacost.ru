@@ -111,6 +111,7 @@ $options[HS_Archetypes_Assets::ART_OPTION] = [
     'files' => ['EX1_001' => ['at' => 42, 'avif' => true]],
 ];
 $html = HS_Meta_Render::page($view);
+check(!str_contains($html, '<ul class="hs-cat-head__stats"></ul>'), 'No empty stats in banner');
 check(str_contains($html, '<details>') && str_contains($html, '<summary>Фильтры'), 'native filters disclosure');
 check(str_contains($html, '/archetypes/wild/ramp-druid/') && str_contains($html, 'Рамп &lt;Друид&gt;'), 'link and escaping');
 check(str_contains($html, 'data-hs-swap="meta"') && str_contains($html, 'data-hs-swap-nav'), 'soft navigation');

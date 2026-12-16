@@ -55,11 +55,15 @@ abstract class HS_Archetypes_Render_Parts {
 		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
 			. '<div class="hs-cat-head__titlerow">' . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
 			. '<h1 class="hs-cat-head__title">' . esc_html( $title ) . '</h1></div>'
-			. '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p><ul class="hs-cat-head__stats">';
-		foreach ( $facts as $fact ) {
-			$html .= '<li>' . esc_html( $fact ) . '</li>';
+			. '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p>';
+		if ( $facts ) {
+			$html .= '<ul class="hs-cat-head__stats">';
+			foreach ( $facts as $fact ) {
+				$html .= '<li>' . esc_html( $fact ) . '</li>';
+			}
+			$html .= '</ul>';
 		}
-		return $html . '</ul></div></div></section></div>';
+		return $html . '</div></div></section></div>';
 	}
 
 	/**

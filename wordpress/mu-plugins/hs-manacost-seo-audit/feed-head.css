@@ -172,11 +172,6 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__d
 	color: #fff;
 }
 
-.hs-decks-feed-heading {
-	margin: 8px 0 14px;
-	font: 700 22px/28px Roboto, Arial, sans-serif;
-}
-
 @media (max-width: 767px) {
 	.hs-decks-feed .td-main-content-wrap {
 		padding-top: 12px;
@@ -245,4 +240,19 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__d
 }
 .hs-decks-leaders dd {
 	margin: 0;
+}
+
+/* Keep both select labels legible without shrinking the touch targets. */
+@media (max-width: 480px) {
+	.hs-decks-feed .hs-decks-filters-server .hs-filters-bar select {
+		padding-inline: 6px 21px;
+		background-position: right 5px center;
+		font-size: 13px;
+	}
+}
+
+@media (max-width: 389px) {
+	.hs-decks-feed .hs-decks-filters-server .hs-filters-bar {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
