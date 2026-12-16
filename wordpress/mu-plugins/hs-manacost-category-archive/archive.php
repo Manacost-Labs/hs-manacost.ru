@@ -49,6 +49,8 @@ final class HS_Category_Archive {
 		}
 		// After tdc_template_include (99), which hands category.php and tag.php to the Standard Pack.
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
+		// Our template has no Newspaper featured grid. Keep its posts in the main loop.
+		add_filter( 'tdb_category_template_query_overwrite', static fn( $handled ) => $handled || self::is_request() );
 		add_action( 'pre_get_posts', array( self::class, 'order' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
 		// After IndexPilot (999), which replaces the whole directive set.
