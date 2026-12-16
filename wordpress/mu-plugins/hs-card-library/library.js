@@ -289,7 +289,7 @@
 	}
 
 	function insertable(node) {
-		later(node);
+		later(node, filling);
 		return entering(document.adoptNode(node));
 	}
 
@@ -344,7 +344,7 @@
 	// swap needs the whole list at once (Back and Forward restore a scroll position).
 	var FIRST = 8;
 	var TAB_FIRST = 4;
-	var BATCH = 6;
+	var BATCH = 4;
 	var filling = null;
 	// While the controls are patched, the results box waits here for the next task: [old, next] pairs.
 	var resultsLater = null;
@@ -358,22 +358,22 @@
 		window.setTimeout(callback, 0);
 	}
 
-	function later(node) {
-		if (!filling) {
+	function later(node, batch) {
+		if (!batch || (batch.prepared && node.contains(batch.prepared))) {
 			return;
 		}
 		var lists = node.querySelectorAll('.hscl-grid, .hscl-table tbody');
 		var deferred = false;
 		// Share the first paint across separate overview sections as well as tier groups.
 		lists.forEach(function (list) {
-			var shownItems = Math.min(filling.remaining, list.children.length);
-			filling.remaining -= shownItems;
+			var shownItems = Math.min(batch.remaining, list.children.length);
+			batch.remaining -= shownItems;
 			if (list.children.length > shownItems) {
 				var items = Array.prototype.slice.call(list.children, shownItems);
 				items.forEach(function (item) {
 					item.remove();
 				});
-				filling.queue.push({ list: list, items: items });
+				batch.queue.push({ list: list, items: items });
 				deferred = true;
 			}
 		});
@@ -389,7 +389,7 @@
 				el.nextSibling.remove();
 			}
 		}
-		filling.queue.push({ part: node, tail: tail });
+		batch.queue.push({ part: node, tail: tail });
 	}
 
 	// One batch per task. A list stays whole even when a newer navigation starts meanwhile (that one may be
@@ -426,7 +426,7 @@
 		} else {
 			var fragment = document.createDocumentFragment();
 			next.items.splice(0, BATCH).forEach(function (item) {
-				fragment.appendChild(document.adoptNode(item));
+				fragment.appendChild(item);
 			});
 			next.list.appendChild(fragment);
 			if (!next.items.length) {
@@ -630,8 +630,8 @@
 	// browser lays out the new controls and cards. History restores scroll before paint.
 	function apply(parsed, part, url, how, done) {
 		var next = parsed.next;
-		var queue = [];
-		var batch = typeof how.y === 'number' ? null : { queue: queue, remaining: how.tab ? TAB_FIRST : FIRST };
+		var batch = parsed.batch;
+		var queue = batch ? batch.queue : [];
 		if (!next) {
 			location.assign(url.href);
 			return;
@@ -639,7 +639,7 @@
 		var mine = token;
 		var leaving = shown;
 		pendingAddress = null;
-		var text = message(next);
+		var text = parsed.text;
 		var active = document.activeElement;
 		var keep = field(active) && root.contains(active) ? active : null;
 		// When the focus was in the page links, they are replaced by new ones, which arrive after the last items.
@@ -893,6 +893,17 @@
 					return;
 				}
 				var parsed = parse(part);
+				// Trim the incoming grid while it is still detached. Keep the queue local
+				// to this response so a superseded request cannot feed the next swap.
+				parsed.text = parsed.next ? message(parsed.next) : '';
+				if (typeof how.y !== 'number') {
+					parsed.batch = { queue: [], remaining: how.tab ? TAB_FIRST : FIRST };
+					var grid = how.tab && parsed.next && parsed.next.querySelector('#hscl-results');
+					if (grid) {
+						later(grid, parsed.batch);
+						parsed.batch.prepared = grid;
+					}
+				}
 				parsed.shown = measure();
 				// A task boundary alone can still put parsing, controls and cards in one frame.
 				var schedule = typeof how.y === 'number' ? soon : afterFrame;
