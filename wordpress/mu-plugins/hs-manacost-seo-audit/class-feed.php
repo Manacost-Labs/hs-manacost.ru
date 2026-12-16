@@ -29,7 +29,11 @@ final class HS_Manacost_SEO_Feed {
 	 */
 	private static bool $primary = false;
 
-	/** The rendered banner, independent of the route after a class reset. */
+	/**
+	 * The rendered banner, independent of the route after a class reset.
+	 *
+	 * @var bool
+	 */
 	private static bool $banner = false;
 
 	/**
@@ -300,7 +304,7 @@ final class HS_Manacost_SEO_Feed {
 	 * @param array<string, mixed> $filters Feed filters.
 	 */
 	public static function finish( array $filters ): void {
-		$show          = self::$primary && self::$banner && empty( $filters['class'] ) && 1 === ( $filters['page'] ?? 1 );
+		$show = self::$primary && self::$banner && empty( $filters['class'] ) && 1 === ( $filters['page'] ?? 1 );
 		if ( self::$banner ) {
 			// The feed script finds the banner via this sibling, including on filtered pages.
 			echo '<div class="hs-decks-class-header hs-decks-head">';
