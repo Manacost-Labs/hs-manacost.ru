@@ -83,7 +83,6 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	assert.equal(await nav('period', 'period=week').isVisible(), width >= 768);
 	assert.equal(await page.locator('#hs-meta a[href="/meta/?min=100"]').isVisible(), width >= 768);
 	if (width <= 390) {
-		console.log("Meta controls",width,await page.locator(".hm-controls > *").evaluateAll(els=>els.map(e=>[e.tagName,e.offsetHeight,e.offsetWidth])));
 		assert((await page.locator('#hs-meta .hm-controls').boundingBox()).height < 300, 'compact mobile controls');
 		assert((await rows.first().boundingBox()).y < 900, 'first archetype on screen');
 	}
