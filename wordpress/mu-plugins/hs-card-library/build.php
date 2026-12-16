@@ -308,6 +308,17 @@ final class HS_Card_Library_Build {
 			}
 			HS_Card_Library_Store::release();
 		}
+		return self::distinct_labels( $groups, $types );
+	}
+
+	/**
+	 * Disambiguate only names shared by several entries.
+	 *
+	 * @param array<string, array<string, string>> $groups Labels by name and key.
+	 * @param array<string, string>                $types  Card types by key.
+	 * @return array<string, string>
+	 */
+	private static function distinct_labels( array $groups, array $types ): array {
 		$variants = array();
 		foreach ( $groups as $group ) {
 			if ( count( $group ) < 2 ) {

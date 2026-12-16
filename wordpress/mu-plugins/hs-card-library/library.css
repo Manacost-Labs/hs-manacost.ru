@@ -1148,6 +1148,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		display: none;
 	}
 
+	#hs-card-library .hscl-summary { margin-top: 6px; padding-top: 4px; }
 	#hs-card-library .hscl-filters { margin-top: 8px; }
 	#hs-card-library .hscl-filters__row { row-gap: 6px; }
 	#hs-card-library .hscl-results .hscl-grid { margin-top: 8px; }

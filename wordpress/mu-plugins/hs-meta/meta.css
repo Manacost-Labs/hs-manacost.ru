@@ -249,7 +249,7 @@ html[data-hs-theme="dark"] #hs-meta {
 	#hs-meta .hm-controls { margin-bottom: 12px; }
 }
 @media (max-width: 480px) {
-	#hs-meta .hm-controls > nav:not(:first-child) strong { display: none; }
+	#hs-meta .hm-controls > nav strong { display: none; }
 	#hs-meta [data-hs-swap-nav="class"] ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; }
 	#hs-meta nav a { padding-inline: 6px; }
 	#hs-meta tbody tr:not(.hs-swap-spacer) { column-gap: 4px; }
@@ -264,6 +264,7 @@ html[data-hs-theme="dark"] #hs-meta {
 
 @media (max-width: 540px) {
 	#hs-meta .hm-controls nav[data-hs-swap-nav="rank"] { width: 100%; }
+	#hs-meta .hm-controls nav a { min-height: 44px; padding-block: 0; }
 	#hs-meta .hm-controls nav[data-hs-swap-nav="rank"] ul:has(li:nth-child(4)) {
 		width: 100%;
 		display: grid;

@@ -290,7 +290,14 @@ check(touch.url().endsWith('/battleground/games/'), 'Tapping a minion opens its 
 await touch.locator('dialog[open] .hs-lightbox__close').tap();
 await touch.waitForFunction(() => !document.querySelector('dialog[open]'));
 check(true, 'The lightbox closes');
-check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-filter__options').first().evaluate(el => el.scrollWidth >= el.clientWidth), 'Filters scroll inside their rows on a phone');
+check(await overflow(touch) <= 0, 'Phone feed fits the viewport');
+check(await touch.locator('.hs-bgg-rating .hs-bgg-opt').evaluateAll(options => options.length > 0 && options.every(el => {
+	const rect = el.getBoundingClientRect();
+	return rect.width > 0 && rect.left >= 0 && rect.right <= document.documentElement.clientWidth;
+})), 'Every rating is visible without scrolling sideways');
+await touch.locator('.hs-bgg-types summary').tap();
+check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-types a').first().isVisible(), 'Type links fit after opening');
+await touch.locator('.hs-bgg-types summary').tap();
 await touch.locator('details.hs-bgg-drop summary').tap();
 check(await overflow(touch) <= 0 && await touch.locator('.hs-bgg-drop__list').evaluate(el => el.getBoundingClientRect().right <= document.documentElement.clientWidth), 'The open hero list fits a phone');
 await touch.locator('details.hs-bgg-drop summary').tap();
