@@ -119,7 +119,7 @@ final class HS_Archetypes_Page {
 	 * with the filters, so a filter link never drops it.
 	 *
 	 * @param string                $format Public format value.
-	 * @param array<string, string> $args   rank, period, class, sort, q.
+	 * @param array<string, string> $args   rank, period, class, sort, order, q.
 	 */
 	public static function list_url( string $format, array $args = array() ): string {
 		$defaults = array(
@@ -127,6 +127,7 @@ final class HS_Archetypes_Page {
 			'period' => HS_Archetypes_Data::DEFAULT_PERIOD,
 			'class'  => '',
 			'sort'   => 'popularity',
+			'order'  => 'name' === ( $args['sort'] ?? '' ) ? 'asc' : 'desc',
 		);
 		$query    = array();
 		foreach ( $defaults as $name => $default ) {
@@ -284,7 +285,7 @@ final class HS_Archetypes_Page {
 	 * List filters chosen by the query string; unknown values fall back to the defaults.
 	 *
 	 * @param array<string, mixed> $query Query arguments.
-	 * @return array{rank: string, period: string, class: string, sort: string}
+	 * @return array{rank: string, period: string, class: string, sort: string, order: string}
 	 */
 	public static function selection( array $query ): array {
 		$pick = static fn( string $name ): string => is_string( $query[ $name ] ?? null ) ? $query[ $name ] : '';
@@ -292,6 +293,7 @@ final class HS_Archetypes_Page {
 			'rank'   => isset( HS_Archetypes_Data::RANKS[ $pick( 'rank' ) ] ) ? $pick( 'rank' ) : HS_Archetypes_Data::DEFAULT_RANK,
 			'period' => isset( HS_Archetypes_Data::PERIODS[ $pick( 'period' ) ] ) ? $pick( 'period' ) : HS_Archetypes_Data::DEFAULT_PERIOD,
 			'class'  => isset( HS_Archetypes_Data::CLASSES[ $pick( 'class' ) ] ) ? $pick( 'class' ) : '',
+			'order'  => in_array( $pick( 'order' ), array( 'asc', 'desc' ), true ) ? $pick( 'order' ) : ( 'name' === $pick( 'sort' ) ? 'asc' : 'desc' ),
 			'sort'   => isset( self::SORTS[ $pick( 'sort' ) ] ) ? $pick( 'sort' ) : 'popularity',
 		);
 	}
@@ -299,7 +301,7 @@ final class HS_Archetypes_Page {
 	/**
 	 * Filters of the current request.
 	 *
-	 * @return array{rank: string, period: string, class: string, sort: string}
+	 * @return array{rank: string, period: string, class: string, sort: string, order: string}
 	 */
 	public static function current_selection(): array {
 		return self::selection( self::current() ? wp_unslash( $_GET ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only listing arguments, validated against allowlists.
@@ -309,7 +311,7 @@ final class HS_Archetypes_Page {
 	public static function is_default(): bool {
 		$selection = self::current_selection();
 		return HS_Archetypes_Data::DEFAULT_RANK === $selection['rank'] && HS_Archetypes_Data::DEFAULT_PERIOD === $selection['period']
-			&& '' === $selection['class'] && 'popularity' === $selection['sort']
+			&& '' === $selection['class'] && 'popularity' === $selection['sort'] && 'desc' === $selection['order']
 			&& ! ( isset( $_GET['q'] ) && is_string( $_GET['q'] ) && '' !== trim( wp_unslash( $_GET['q'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only tested for being blank: a search address is not the default list.
 	}
 

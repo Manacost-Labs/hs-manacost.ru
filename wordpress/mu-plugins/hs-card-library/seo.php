@@ -187,6 +187,13 @@ final class HS_Card_Library_Seo {
 		if ( ! is_array( $tags ) || ! isset( $tags['og:title'] ) ) {
 			return $html;
 		}
+		// Some head providers omit the description entirely. Preserve other metadata.
+		$description = '<meta name="description" content="' . esc_attr( $tags['og:description'] ) . '">';
+		$pattern     = '~<meta\s+[^>]*?\bname\s*=\s*["\']description["\'][^>]*>~i';
+		$html        = (string) preg_replace_callback( $pattern, static fn(): string => $description, $html, 1, $matches );
+		if ( ! $matches ) {
+			$html .= $description . "\n";
+		}
 		$html = (string) preg_replace_callback(
 			self::SOCIAL,
 			static fn( array $tag ): string => isset( $tags[ strtolower( $tag[2] ) ] ) ? $tag[1] . esc_attr( (string) $tags[ strtolower( $tag[2] ) ] ) . $tag[3] : $tag[0],

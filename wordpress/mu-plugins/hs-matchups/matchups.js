@@ -27,8 +27,9 @@
 			if (link.getAttribute('href') !== incoming.getAttribute('href')) link.setAttribute('href', incoming.getAttribute('href'));
 			if (link.lastChild.data !== incoming.lastChild.data) link.lastChild.data = incoming.lastChild.data;
 		}
-		const stats = current.lastElementChild;
-		if (!stats.isEqualNode(next.lastElementChild)) stats.replaceWith(next.lastElementChild);
+		const stats = current.querySelector('small');
+		const incomingStats = next.querySelector('small');
+		if (!stats.isEqualNode(incomingStats)) stats.replaceWith(incomingStats);
 	}
 
 	// A full window has at most 20 × 10 values. Retain the sticky layers, links and unchanged cells.

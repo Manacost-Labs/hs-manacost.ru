@@ -508,6 +508,13 @@ foreach (['hearthpulse', 'hsguru', 'hsreplay', 'источник', 'kolodahearth
 }
 $wild = page('/archetypes/wild/');
 check(8 === substr_count($wild, 'class="hs-arch-name"') && str_contains($wild, 'Архетипы Вольного формата') && !str_contains($wild, 'period=day"'), 'Wild list without the empty day slice');
+$ascending = page('/archetypes/?sort=games&order=asc');
+$descending = page('/archetypes/?sort=games');
+check(str_contains($ascending, 'aria-sort="ascending"') && str_contains($ascending, '?sort=games" rel="nofollow" data-hs-arch-sort="num">Игры'), 'Ascending games links back to descending without JS');
+check(str_contains($descending, 'aria-sort="descending"') && str_contains(html_entity_decode($descending), '?sort=games&order=asc'), 'Games can be reversed on the server');
+check(str_contains($ascending, 'name="order" value="asc"'), 'Search preserves direction');
+check('desc' === HS_Archetypes_Page::selection(['order' => 'invalid'])['order'], 'Reject invalid order');
+check('asc' === HS_Archetypes_Page::selection(['sort' => 'name'])['order'], 'Names default to ascending');
 $druids = page('/archetypes/?class=druid&sort=winrate');
 check(substr_count($druids, 'class="hs-arch-name"') < 14 && substr_count($druids, 'class="hs-arch-name"') >= 1 && str_contains($druids, 'aria-sort="descending"'), 'Class filter and sort');
 $top = page('/archetypes/?rank=top');

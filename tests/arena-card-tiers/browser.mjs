@@ -557,6 +557,33 @@ for (const [route, name] of [[path, 'overview'], [`${path}mage/`, 'mage']]) {
 }
 // The figures scroll inside the table at 390px; tier and card stay pinned.
 await page.setViewportSize({ width: 390, height: 900 });
+for (const width of [320, 390]) {
+	await page.setViewportSize({ width, height: 900 });
+	await page.locator('thead [data-sort="name"]').focus();
+	for (let column = 0; column < 8; column += 1) {
+		await page.keyboard.press('Tab');
+		check(await page.evaluate(() => {
+			const link = document.activeElement;
+			const scroll = link.closest('.hs-ctl-scroll');
+			if (!scroll || !link.matches('thead [data-sort]')) return false;
+			const rect = link.getBoundingClientRect();
+			const pinnedEdge = scroll.querySelector('thead th:nth-child(2)').getBoundingClientRect().right;
+			return rect.left >= pinnedEdge - 1 && rect.right <= scroll.getBoundingClientRect().right + 1;
+		}), 'Focused metric visible at ' + width + 'px, column ' + column);
+	}
+	for (const key of ['games', 'offer', 'wr']) {
+		await page.locator('select[name="sort"]').selectOption(key);
+		const visible = await page.locator('thead th[aria-sort]').evaluate((cell, sort) => {
+			const scroll = cell.closest('.hs-ctl-scroll');
+			const pinnedEdge = cell.parentElement.cells[1].getBoundingClientRect().right;
+			const rightEdge = scroll.getBoundingClientRect().left + scroll.clientLeft + scroll.clientWidth;
+			const rect = cell.getBoundingClientRect();
+			return cell.querySelector('[data-sort]').dataset.sort === sort
+				&& rect.left >= pinnedEdge - 1 && rect.right <= rightEdge + 1;
+		}, key);
+		check(visible, 'Selected metric fully visible at ' + width + 'px: ' + key);
+	}
+}
 const pinned = await page.evaluate(() => {
 	const scroll = document.querySelector('.hs-ctl-scroll');
 	const card = document.querySelector('[data-rows] tr th');

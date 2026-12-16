@@ -203,6 +203,10 @@ final class HS_Card_Library_Render {
 			// Both densities come from the same place: a stored 1x never pairs with an unreachable 2x.
 			$pair   = HS_Card_Library_Art::url( $big );
 			$srcset = ( '' === $fallback ) === ( '' === $pair[1] ) ? $url . ' 1x, ' . $pair[0] . ' 2x' : '';
+			if ( '' !== $srcset && '' === $fallback ) {
+				// If a high-density file fails, retry the base size without srcset.
+				$fallback = $url;
+			}
 		}
 		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
 			. ' width="' . $width . '" height="' . $height . '" alt="' . esc_attr( $alt ) . '"'

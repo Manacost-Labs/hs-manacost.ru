@@ -70,7 +70,7 @@ html[data-hs-theme="dark"] #hs-matchups {
 	background: var(--paper);
 }
 #hs-matchups table {
-	min-width: 940px;
+	min-width: 100%;
 	width: 100%;
 	table-layout: fixed;
 	border-collapse: separate;
@@ -81,6 +81,7 @@ html[data-hs-theme="dark"] #hs-matchups {
 }
 #hs-matchups caption, #hs-matchups .mu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #hs-matchups .mu-axis { width: 206px; }
+#hs-matchups col:not(.mu-axis) { width: 110px; }
 #hs-matchups :is(th, td) {
 	padding: 5px 1px;
 	border: 1px solid var(--paper);
@@ -129,7 +130,9 @@ html[data-hs-theme="dark"] #hs-matchups {
 	#hs-matchups details div { max-height: 40vh; overflow-y: auto; }
 	#hs-matchups details a { display: block; padding: 12px; border-bottom: 1px solid var(--line); }
 	#hs-matchups details [aria-current] { border-left: 3px solid var(--gold); font-weight: 700; }
-	#hs-matchups .mu-own { font-size: 18px; font-weight: 700; padding: 16px 0 12px; border-bottom: 3px solid var(--gold); }
+	#hs-matchups .mu-own { position: sticky; top: 0; z-index: 2; background: var(--paper); font-size: 18px; font-weight: 700; padding: 16px 0 12px; border-bottom: 3px solid var(--gold); }
+	#hs-matchups .mu-own strong { display: block; margin-top: 6px; font-size: 14px; }
+	#hs-matchups .mu-mobile li a { scroll-margin-top: 165px; }
 	#hs-matchups .mu-own small { margin-left: 42px; }
 	#hs-matchups .mu-mobile li {
 		content-visibility: auto;
@@ -142,4 +145,18 @@ html[data-hs-theme="dark"] #hs-matchups {
 	#hs-matchups .mu-mobile :is(li, .mu-own) a { display: flex; align-items: center; min-height: 44px; gap: 10px; overflow-wrap: anywhere; }
 	#hs-matchups .mu-mobile .hs-arch-crest { flex: 0 0 32px; }
 	#hs-matchups .mu-mobile li > span { flex: 0 0 72px; text-align: center; padding: 12px 0; font-weight: 700; margin-left: auto; }
+}
+
+#hs-matchups .mu-ranges { align-items: center; }
+#hs-matchups .mu-scroll { border: 1px solid var(--line); border-radius: 6px; }
+
+@media (max-width: 1023px) {
+	#hs-matchups .mu-mobile summary {
+		min-height: 44px;
+		border-radius: 4px;
+		box-shadow: inset 3px 0 var(--gold);
+	}
+	#hs-matchups .mu-own { padding-block: 8px; }
+	#hs-matchups .mu-own strong { color: var(--sub); margin-top: 4px; }
+	#hs-matchups .mu-mobile li > span { font-size: 15px; }
 }

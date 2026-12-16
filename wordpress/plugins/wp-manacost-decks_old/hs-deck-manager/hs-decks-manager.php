@@ -843,7 +843,7 @@ class HS_Decks_Manager {
         $fallback = !empty($card['art_image']) && $card['art_image'] !== $art ? (string) $card['art_image'] : '';
         $label .= $art !== ''
             ? '<img src="' . esc_url($art) . '"' . ($fallback !== '' ? ' data-fallback="' . esc_url($fallback) . '"' : '')
-                . ' alt="' . esc_attr($name) . '" width="40" height="40" loading="lazy" decoding="async">'
+                . ' alt="' . esc_attr($name) . '" width="40" height="40" loading="lazy" decoding="async" data-no-lazy="1">'
             : '<span class="screen-reader-text">' . esc_html($name) . '</span>';
         $label .= '</span>' . $badge;
 

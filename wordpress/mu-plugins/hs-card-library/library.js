@@ -660,6 +660,10 @@
 		var results = [];
 		filling = batch;
 		resultsLater = results;
+		var toggle = next.querySelector('.hscl-filter-toggle');
+		if (toggle && !how.tab && root.querySelector('.hscl-filter-toggle[aria-expanded="true"]')) {
+			toggle.setAttribute('aria-expanded', 'true');
+		}
 		patch(root, next, keep, changed);
 		resultsLater = null;
 		filling = null;
@@ -1065,6 +1069,11 @@
 
 	root.addEventListener('click', function (event) {
 		if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+			return;
+		}
+		var toggle = event.target.closest('.hscl-filter-toggle');
+		if (toggle) {
+			toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 			return;
 		}
 		var link = event.target.closest(SOFT);

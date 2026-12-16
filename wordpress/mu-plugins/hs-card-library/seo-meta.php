@@ -80,6 +80,37 @@ final class HS_Card_Library_Meta {
 		return mb_substr( (string) end( $candidates ), 0, 65 - mb_strlen( HS_Card_Library_Seo::BRAND ) - 1 ) . '…' . HS_Card_Library_Seo::BRAND;
 	}
 
+	/** @param array<string, mixed> $card Card row. */
+	public static function card_heading( array $card ): string {
+		$variant = HS_Card_Library_Snapshot::variant( $card );
+		return $card['name'] . ( '' === $variant ? '' : ' — ' . $variant );
+	}
+
+	/** @param array<string, mixed> $card Card row. */
+	private static function card_title( array $card, string $mode ): string {
+		$name    = $card['name'];
+		$variant = HS_Card_Library_Snapshot::variant( $card );
+		if ( '' === $variant ) {
+			if ( isset( $card['kind'] ) ) {
+				$slug = HS_Card_Library_Data::bg_kind_slug( $card['kind'] );
+				$kind = mb_strtolower( HS_Card_Library_Data::BG_KINDS[ $slug ][2] );
+				return self::fit( array( $name . ' — ' . $kind . ' Полей сражений', $name . ' — Поля сражений Hearthstone', $name . ' — Поля сражений', $name ) );
+			}
+			return self::fit( array( $name . ' — карта Hearthstone: текст и статистика', $name . ' — карта Hearthstone', $name ) );
+		}
+		$limit   = 65 - mb_strlen( HS_Card_Library_Seo::BRAND );
+		$heading = self::card_heading( $card );
+		if ( mb_strlen( $heading ) > $limit ) {
+			$room    = min( mb_strlen( $variant ), $limit - 14 );
+			$suffix  = mb_strlen( $variant ) > $room ? '…' . mb_substr( $variant, 1 - $room ) : $variant;
+			// Long names may share their entire prefix, e.g. two timewarped spawns.
+			$length  = $limit - mb_strlen( $suffix ) - 4;
+			$end     = intdiv( $length, 2 );
+			$heading = mb_substr( $name, 0, $length - $end ) . '…' . mb_substr( $name, -$end ) . ' — ' . $suffix;
+		}
+		return self::fit( array( $heading . ' · ' . $mode, $heading ) );
+	}
+
 	/**
 	 * Cut a description at a word boundary within 165 characters.
 	 *
@@ -157,7 +188,8 @@ final class HS_Card_Library_Meta {
 		$class = HS_Card_Library_Data::class_slug( (string) $card['class'] );
 		$stats = self::card_stats( $card );
 		$what  = mb_strtolower( '' === $type ? 'Карта' : HS_Card_Library_Data::TYPES[ $type ][1] ) . ( 'neutral' === $class ? ', нейтральная' : ' ' . HS_Card_Library_Data::CLASSES[ $class ][2] );
-		$text  = $card['name'] . ': ' . $what . ( null === $card['cost'] ? '' : ', ' . $card['cost'] . ' маны' ) . ( '' === $set[0] ? '' : ', набор «' . $set[0] . '»' ) . '.';
+		$name  = str_contains( HS_Card_Library_Snapshot::variant( $card ), '№' ) ? self::card_heading( $card ) : $card['name'];
+		$text  = $name . ': ' . $what . ( null === $card['cost'] ? '' : ', ' . $card['cost'] . ' маны' ) . ( '' === $set[0] ? '' : ', набор «' . $set[0] . '»' ) . '.';
 		$plain = wp_strip_all_tags( HS_Card_Library_Snapshot::texts( (int) $card['dbf'] )['text'] );
 		$tail  = '';
 		if ( null !== $stats ) {
@@ -168,7 +200,7 @@ final class HS_Card_Library_Meta {
 			$desc .= ' Текст карты, статистика в колодах и похожие карты.';
 		}
 		return array(
-			'title'       => self::fit( array( $card['name'] . ' — карта Hearthstone: текст и статистика', $card['name'] . ' — карта Hearthstone', (string) $card['name'] ) ),
+			'title'       => self::card_title( $card, 'карта Hearthstone' ),
 			'description' => self::clip( $desc ),
 			'path'        => HS_Card_Library_Page::card_path( $card ),
 			'image'       => self::band_image( HS_Card_Library_Render::band( $set[1] ), 'Набор «' . $set[0] . '»' ),
@@ -188,13 +220,16 @@ final class HS_Card_Library_Meta {
 		$stats = $card['pool'] ? ( HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] )['rows'][ $card['dbf'] ] ?? null ) : null;
 		$tier  = in_array( $card['kind'], array( 'minion', 'timewarped', 'spell' ), true ) && null !== $card['tier'] ? ', таверна ' . $card['tier'] : '';
 		$lead  = $card['name'] . ' — ' . mb_strtolower( $info[2] ) . ' Полей сражений Hearthstone' . $tier . '.';
+		if ( '' !== HS_Card_Library_Snapshot::variant( $card ) ) {
+			$lead = self::card_heading( $card ) . '. Поля сражений Hearthstone.';
+		}
 		$tail  = is_array( $stats ) && null !== ( $stats['place'] ?? null ) ? ' Среднее место ' . HS_Card_Library_Render::decimal( $stats['place'] ) . '.' : '';
 		$desc  = $lead . ( '' === $card['text'] ? '' : ' ' . $card['text'] ) . $tail;
 		if ( mb_strlen( $desc ) < 80 ) {
 			$desc .= ' Эффект, статистика и похожие карты.';
 		}
 		return array(
-			'title'       => self::fit( array( $card['name'] . ' — ' . mb_strtolower( $info[2] ) . ' Полей сражений', $card['name'] . ' — Поля сражений Hearthstone', $card['name'] . ' — Поля сражений', (string) $card['name'] ) ),
+			'title'       => self::card_title( $card, 'Поля сражений' ),
 			'description' => self::clip( $desc ),
 			'path'        => HS_Card_Library_Page::bg_card_path( $card ),
 			'image'       => self::bg_image(),

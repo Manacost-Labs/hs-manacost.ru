@@ -228,10 +228,11 @@ const row = await page.evaluate(() => {
 		const image = c.querySelector('.hscl-card__zoom img').getBoundingClientRect();
 		// The hero frame sits lower inside the transparent canvas (Reno vs minions).
 		const bottom = image.bottom + (c.dataset.type === 'HERO' ? image.height * 0.045 : 0);
-		return [bottom, c.querySelector('.hscl-card__name').getBoundingClientRect().top];
+		return [bottom, c.querySelector('.hscl-card__name').getBoundingClientRect().top, ...Array.from(c.querySelectorAll('.hscl-card__stats span'), el => el.getBoundingClientRect().top)];
 	});
 });
 check(row.length >= 5 && row.every(([bottom, name]) => Math.abs(bottom - row[0][0]) < 1 && Math.abs(name - row[0][1]) < 1), 'Cards and names of a row line up: ' + JSON.stringify(row));
+check(row.every(coords => coords.slice(2).every((top, k) => Math.abs(top - row[0][k + 2]) < 1)), 'First row metrics align');
 // A card picture opens in the site lightbox; the name still leads to the card page.
 const zoom = page.locator('.hscl-card__zoom').first();
 const full = await zoom.getAttribute('href');
@@ -596,6 +597,9 @@ check((await page.locator('#hs-card-library').textContent()).includes('Сред�
 check(await page.locator('.hscl-metrics dd').count() >= 3 && await page.locator('.hscl-metrics meter').count() > 0 && await page.locator('#hs-card-library table').count() === 0 && await overflow(page) <= 0, 'Minion statistics fit without a table');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('512x')), 'Minion art with a 2x source');
 check(await page.locator('.hscl-gallery a[data-hs-lightbox][href*="BG_ICC_026t"]').count() === 1, 'Related card opens at full size');
+await page.locator('.hscl-detail__card a[data-hs-lightbox]').press('Enter');
+await page.waitForSelector('dialog.hs-lightbox[open]');
+await page.keyboard.press('Escape');
 await save(page, 'battlegrounds-card');
 
 // Timewarped minions: tab, filters and search keep the same document. Save clean pages for the SEO audit.
@@ -646,6 +650,12 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 		if (path === '/library/battlegrounds/' && width <= 390) {
 			check(await viewport.locator('.hscl-overview a').first().evaluate(link => link.offsetHeight <= 90), 'Compact category links at ' + width);
 		}
+		if (width < 768 && await viewport.locator('.hscl-filter-toggle').count()) {
+			const disclosure = viewport.locator('.hscl-filter-toggle');
+			check(await disclosure.getAttribute('aria-expanded') === 'false' && await viewport.locator('.hscl-field select:visible, .hscl-links:visible').count() === 0, 'Extra filters collapsed at ' + width);
+			await disclosure.press('Enter');
+			check(await disclosure.getAttribute('aria-expanded') === 'true', 'Keyboard opens filters at ' + width);
+		}
 		if (path === warpPath && width === 320) {
 			check(await viewport.locator('.hscl-field select[name="sort"]').evaluate(el => el.clientWidth >= 170), 'Room for the selected Battlegrounds sort');
 		}
@@ -677,6 +687,13 @@ await handset.addInitScript(() => {
 });
 await handset.goto(`${base}/library/`);
 await handset.waitForLoadState('load');
+check(await handset.locator('.hscl-card__name').first().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'First card caption fits on the phone');
+await handset.locator('.hscl-filter-toggle').tap();
+await pick(handset, 'class', 'mage').tap();
+await handset.waitForURL(/class=mage/);
+await handset.locator('.hscl-filter-toggle').tap();
+check(await handset.locator('.hscl-clear').first().isVisible() && await handset.locator('.hscl-filter-toggle').textContent() === 'Фильтры (1)', 'Selected filter stays visible');
+await handset.goto(`${base}/library/`);
 const columns = await handset.locator('.hscl-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 check(columns >= 3, 'Phones show at least three cards in a row: ' + columns);
 check(await handset.evaluate(() => window.hsclShift) < 0.05, 'Nothing moves while the list loads: ' + await handset.evaluate(() => window.hsclShift));

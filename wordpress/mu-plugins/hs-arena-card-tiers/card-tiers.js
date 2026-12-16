@@ -161,6 +161,26 @@
 			return !current.q || row.search.includes(fold(current.q));
 		}
 
+		// Scroll only the figures, never the outer page or the pinned card name.
+		function revealSort(key) {
+			const scroller = body.closest('.hs-ctl-scroll');
+			if (!scroller || scroller.scrollWidth <= scroller.clientWidth) {
+				return;
+			}
+			const link = headers.find((item) => item.dataset.sort === key);
+			if (!link || key === 'name') {
+				scroller.scrollLeft = 0;
+				return;
+			}
+			const cell = link.closest('th');
+			const pinned = cell.parentElement.cells[1].getBoundingClientRect().right;
+			const edge = scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth;
+			const rect = cell.getBoundingClientRect();
+			if (rect.left < pinned || rect.right > edge) {
+				scroller.scrollLeft += rect.left - pinned;
+			}
+		}
+
 		function order(current) {
 			const key = current.sort;
 			const direction = current.order === 'asc' ? 1 : -1;
@@ -224,6 +244,7 @@
 			const sortKey = `${current.sort}:${current.order}`;
 			if (sortKey !== sortedAs) {
 				order(current);
+				revealSort(current.sort);
 				sortedAs = sortKey;
 			}
 			if (count) {
@@ -251,7 +272,18 @@
 		// The initial order of the server is already the state's order.
 		sortedAs = `${state().sort}:${state().order}`;
 
+		window.requestAnimationFrame(() => {
+			if (!signal.aborted) {
+				revealSort(state().sort);
+			}
+		});
+
+		// A class swap can finish after the user has already started typing.
+		if (search && search.value !== search.defaultValue) {
+			apply(false);
+		}
 		let timer = 0;
+		signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true });
 		form.addEventListener('input', (event) => {
 			window.clearTimeout(timer);
 			timer = window.setTimeout(apply, event.target === search ? 120 : 0);
@@ -268,6 +300,13 @@
 			window.clearTimeout(timer);
 			apply();
 		});
+
+		// Native focus scrolling does not account for the two sticky columns.
+		headers.forEach((link) => link.addEventListener('focusin', () => {
+			if (link.matches(':focus-visible')) {
+				revealSort(link.dataset.sort);
+			}
+		}, { signal }));
 
 		headers.forEach((link) => link.addEventListener('click', (event) => {
 			event.preventDefault();
