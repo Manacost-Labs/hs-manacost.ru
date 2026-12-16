@@ -37,6 +37,11 @@ final class Manacost_Plausible_Analytics {
 			return;
 		}
 
+		// Optional PostHog bridge; off unless configured. It must run before any window.plausible stub.
+		if ( class_exists( 'Manacost_PostHog' ) ) {
+			Manacost_PostHog::render();
+		}
+
 		$props = self::content_props();
 		$attrs = array(
 			'defer'       => true,
