@@ -755,13 +755,22 @@
 						address('replaceState', { hscl: 1, y: y }, part.url);
 					}
 				};
-				// Written now unless a newer request is still pending; one that was already cancelled leaves
-				// nothing to wait for.
-				if (token === mine || !current) {
-					writeAddress();
+				// Let focus, scrolling and the tab indicator paint before changing the URL.
+				// A new request may take over during that frame. Cancellation flushes the
+				// pending address itself, and history navigation must never push a new entry.
+				var pending = pendingAddress;
+				if (how.tab && how.push) {
+					afterFrame(commitAddress);
+				} else {
+					commitAddress();
 				}
-				// Let the browser finish the history update before laying out another batch.
-				afterFrame(function () {
+				function commitAddress() {
+					if (pendingAddress === pending && (token === mine || !current)) {
+						writeAddress();
+					}
+					afterFrame(fillList);
+				}
+				function fillList() {
 					appendRest(queue, function () {
 						// A swap a newer one has replaced leaves the newer one's height hold alone.
 						if (token !== mine) {
@@ -779,7 +788,7 @@
 							}
 						});
 					});
-				});
+				}
 			});
 		}
 	}
@@ -1342,7 +1351,7 @@
 		saveScroll = window.setTimeout(function () {
 			// Only into the entry of the list on screen; while its own entry is still held back, the address
 			// shows an earlier list whose position stays.
-			if (history.state && history.state.hscl && strip(location.href) === shown) {
+			if (history.state && history.state.hscl && history.state.y !== window.scrollY && strip(location.href) === shown) {
 				address('replaceState', Object.assign({}, history.state, { y: window.scrollY }), location.href);
 			}
 		}, 150);
