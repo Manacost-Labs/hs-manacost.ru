@@ -384,6 +384,33 @@ final class HS_Card_Library_Parse {
 	}
 
 	/**
+	 * Use the verified Manacost wording only for the exact unresolved Koloda text.
+	 * Some templates have lost the number itself, so inferring the form is unsafe.
+	 *
+	 * @param string $id Game ID.
+	 * @param int    $dbf Card number.
+	 * @param mixed  $value Provider text.
+	 */
+	private static function constructed_text( string $id, int $dbf, $value ): string {
+		$text = self::rich( $value );
+		if ( substr_count( $text, ',' ) < 2 ) {
+			return $text;
+		}
+		static $forms = null;
+		if ( null === $forms ) {
+			$file = __DIR__ . '/plural-forms.json';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local JSON only.
+			$forms = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
+		}
+		$row = $forms[ $id ] ?? null;
+		if ( ( $row[0] ?? null ) !== $dbf || self::rich( $row[1] ?? null ) !== $text ) {
+			return $text;
+		}
+		$replacement = self::rich( $row[2] ?? null );
+		return '' === $replacement ? $text : $replacement;
+	}
+
+	/**
 	 * One collectible constructed card, or null when anything essential is missing or malformed.
 	 *
 	 * @param mixed $row Provider row of /api/v1/constructed-cards.
@@ -405,7 +432,7 @@ final class HS_Card_Library_Parse {
 		$set                    = strtoupper( (string) ( $row['card_set'] ?? '' ) );
 		$image                  = self::image( $row['images']['card'] ?? null );
 		$en                     = self::plain( $row['name']['en'] ?? null, 120 );
-		$text                   = self::rich( $row['text']['ru'] ?? null );
+		$text                   = self::constructed_text( $id, $dbf, $row['text']['ru'] ?? null );
 		return array(
 			'card'  => array(
 				'id'      => $id,
