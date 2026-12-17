@@ -114,7 +114,7 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 		$format = HS_Archetypes_Page::format();
 		if ( null !== $item ) {
 			$text = $item['name'] . ': ' . ( null !== $item['wr'] ? 'винрейт ' . HS_Archetypes_Render::pct( $item['wr'] ) . ', ' : '' )
-				. HS_Archetypes_Render::number( (int) $item['games'] ) . ' ' . HS_Archetypes_Render::plural( (int) $item['games'], 'игра', 'игры', 'игр' ) . ' за патч. '
+				. HS_Archetypes_Render::number( (int) $item['games'] ) . ' ' . HS_Archetypes_Render::plural( (int) $item['games'], 'игра', 'игры', 'игр' ) . ' за период. '
 				. ( 'wild' === $format ? 'Лучшие колоды Вольного формата с кодами, статистика по рангам и динамика.' : 'Лучшие колоды с кодами, муллиган и матчапы против классов.' );
 			return mb_strlen( $text ) > 170 ? rtrim( mb_substr( $text, 0, 169 ) ) . '…' : $text;
 		}

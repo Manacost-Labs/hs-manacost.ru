@@ -13,6 +13,15 @@ defined( 'ABSPATH' ) || exit;
 abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 
 	/**
+	 * Exclude rolling windows and unrelated events.
+	 *
+	 * @param string $period Provider key.
+	 */
+	private static function balance_period( string $period ): string {
+		return 1 === preg_match( '/^(?:patch_[0-9][0-9.]{0,15}|[a-z][a-z0-9_]{0,46}_(?:nerf|buff|hotfix|balance))$/D', $period ) ? $period : '';
+	}
+
+	/**
 	 * Validate one catalogue page: archetypes with their numbers and best decks.
 	 *
 	 * @param mixed  $payload Provider body.
@@ -42,7 +51,7 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 		$total = self::count( $payload['meta']['count'] ?? null );
 		return array(
 			'fetched' => $fetched,
-			'patch'   => 1 === preg_match( '/^(?:patch_[0-9][0-9.]{0,15}|[a-z][a-z0-9_]{0,46}_(?:nerf|buff|hotfix|balance))$/D', $period ) ? $period : '',
+			'patch'   => self::balance_period( $period ),
 			'total'   => null === $total ? count( $payload['data'] ) : $total,
 			'items'   => $items,
 		);
@@ -122,11 +131,11 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 				$rows[ self::slug( $parsed['en'] ) ] = $parsed;
 			}
 		}
-		$current = self::text_at( $meta, 'current_patch_period' );
+		$current = self::balance_period( self::text_at( $meta, 'current_period' ) );
 		return array(
 			'fetched' => $fetched,
 			'period'  => self::text_at( $data, 'period' ),
-			'current' => '' !== $current ? $current : self::text_at( $meta, 'current_period' ),
+			'current' => '' !== $current ? $current : self::balance_period( self::text_at( $meta, 'current_patch_period' ) ),
 			'rows'    => $rows,
 		);
 	}

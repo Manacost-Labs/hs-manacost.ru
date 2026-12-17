@@ -309,12 +309,11 @@ final class HS_Archetypes_Sync {
 			$result = Manacost_Koloda_API::get(
 				self::CATALOG_PATH,
 				array(
-					'format'    => HS_Archetypes_Data::FORMATS[ $format ][0],
-					'has_decks' => 'true',
-					'limit'     => (string) self::PAGE,
-					'offset'    => (string) ( $page * self::PAGE ),
-					'order'     => 'desc',
-					'sort'      => 'games',
+					'format' => HS_Archetypes_Data::FORMATS[ $format ][0],
+					'limit'  => (string) self::PAGE,
+					'offset' => (string) ( $page * self::PAGE ),
+					'order'  => 'desc',
+					'sort'   => 'games',
 				),
 				self::KEEP
 			);
