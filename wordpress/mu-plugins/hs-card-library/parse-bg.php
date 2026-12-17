@@ -217,12 +217,12 @@ final class HS_Card_Library_Parse_Bg {
 		$seen   = array();
 		foreach ( $data as $row ) {
 			$dbf = $row['dbf_id'] ?? null;
-			if ( ! is_int( $dbf ) || $dbf < 1 || isset( $seen[ $dbf ] ) || ! is_array( $row['normal'] ?? null ) || ! is_array( $row['golden'] ?? null ) ) {
+			if ( ! is_int( $dbf ) || $dbf < 1 || isset( $seen[ $dbf ] ) || ! is_array( $row['normal'] ?? array() ) || ! is_array( $row['golden'] ?? array() ) ) {
 				return null;
 			}
 			$seen[ $dbf ] = true;
-			$base         = self::minion_row( $row['normal'] );
-			$premium      = self::minion_row( $row['golden'] );
+			$base         = self::minion_row( $row['normal'] ?? array() );
+			$premium      = self::minion_row( $row['golden'] ?? array() );
 			if ( null !== $base ) {
 				$rows[ $dbf ] = $base;
 			}

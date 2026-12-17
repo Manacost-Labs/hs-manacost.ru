@@ -989,7 +989,13 @@ $probe['data'][0]['golden'] = array_replace(
 		'popularity'     => 0.1,
 	)
 );
-$probe['data'][0]['normal'] = array( 'games_with_minion' => 0 );
+$probe['data'][0]['normal'] = null;
+$probe['data'][1]['golden'] = null;
+$nullable = HS_Card_Library_Parse_Bg::minion_stats( $probe );
+check( isset( $nullable['rows'][ $probe['data'][1]['dbf_id'] ], $nullable['golden'][96758] ) && ! isset( $nullable['rows'][96758] ), 'A null finish keeps the opposite finish' );
+$badFinish = $probe;
+$badFinish['data'][1]['golden'] = 'bad';
+check( null === HS_Card_Library_Parse_Bg::minion_stats( $badFinish ), 'Reject a malformed finish' );
 $savedBg                    = $options[ HS_Card_Library_Snapshot::BG_STATS_OPTION ];
 $options[ HS_Card_Library_Snapshot::BG_STATS_OPTION ]['minion'] = HS_Card_Library_Parse_Bg::minion_stats( $probe );
 HS_Card_Library_Snapshot::forget();
