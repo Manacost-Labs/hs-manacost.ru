@@ -524,6 +524,37 @@ await page.route(metadata, route => route.fulfill({
 	headers: { 'Access-Control-Allow-Origin': '*' },
 	json: { data: { id: fixture.card.id, token_ids: [child, child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
+let renders = 0;
+await page.route('https://api.blizzcore.ru/render**', route => {
+	renders++;
+	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
+		success: true, image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
+	} });
+});
+await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"/>'
+}));
+// A standalone article shortcode below the fold has no switch or feed wrapper.
+const articlePath = `${base}/deckview-article-test/`;
+await page.route(articlePath, async route => {
+	const source = await route.fetch({ url: base + fixture.card.path });
+	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
+		'<div class="hs-single-deck-container" style="margin-top:300vh">' +
+		'<div class="deck-card deck-single"><div class="deck-image">Fallback</div>' +
+		'<input class="deck-code-input" value="AAECAwQFBgcI"><div class="deck-list-row">List</div></div></div>');
+	await route.fulfill({ response: source, body: html });
+});
+await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
+await page.goto(articlePath);
+const single = page.locator('.hs-single-deck-container .deck-single').first();
+await single.locator('.hs-deckview img').waitFor();
+check(await page.evaluate(() => scrollY === 0) && !await single.locator('.deck-image').isVisible(), 'Article Deckview starts before scrolling without a switch');
+await page.evaluate(() => localStorage.setItem('hs-decks-view', 'list'));
+renders = 0;
+await page.reload();
+await single.locator('.deck-list-row').waitFor();
+check(await single.locator('.deck-list-row').isVisible() && renders === 0, 'Article respects the saved list view');
+await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
 response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
 await versions.first().waitFor();
@@ -633,6 +664,7 @@ await page.keyboard.press('Escape');
 await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden' });
 tags = await head(page);
 check(local(tags.canonical[0]) === fixture.card.path && !tags.robots.includes('noindex') && tags.description.length >= 70, 'Card page is indexable with its own canonical');
+check(renders === 0, 'Saved pictures view skips Deckview');
 const deck = page.locator('.hscl-decks[data-hs-decks-embed]');
 check(await deck.locator('.deck-image--cards .hs-alg-tile').first().isVisible(), 'The card page embeds feed cards with tiles');
 await page.locator('.hscl-builds [data-view="list"]').press('Enter');
@@ -645,16 +677,6 @@ check(await deck.locator('.deck-list-card-art img').first().evaluate(img => {
 	return art.left < frame.left && art.right > frame.right && art.bottom > frame.bottom && art.top < frame.top;
 }), 'Portrait covers all circle edges even under theme size limits');
 check(await deck.locator('.hs-arch-tiles li[data-image] a[href*="/library/"]').count() > 0, 'Deck tiles link to cards and expose a preview');
-let renders = 0;
-await page.route('https://api.blizzcore.ru/render**', route => {
-	renders++;
-	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
-		success: true, image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
-	} });
-});
-await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
-	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"/>'
-}));
 await deck.locator('.deck-code-input').evaluate(node => node.remove());
 await deck.locator('.deck-image').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
