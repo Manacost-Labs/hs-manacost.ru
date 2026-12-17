@@ -9,7 +9,7 @@
 	const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_]{2,40}$/.test(value);
 	const labels = { normal: 'Обычная', golden: 'Золотая', diamond: 'Алмазная', signature: 'Сигнатурная' };
 	const link = figure.querySelector('a');
-	const image = link?.querySelector('img');
+	let image = link?.querySelector('img');
 	if (!image) return;
 	const name = image.alt;
 
@@ -46,14 +46,24 @@
 			if (item.probe) return;
 			const probe = new Image();
 			item.probe = probe;
+			probe.referrerPolicy = 'no-referrer';
+			function fail() {
+				item.probe = null;
+				if (pending !== item) return;
+				pending = null;
+				status.textContent = 'Не удалось загрузить версию';
+			}
+			probe.onerror = fail;
 			probe.onload = async () => {
-				try { await probe.decode(); } catch { /* A loaded WebP remains usable without decode. */ }
+				probe.onerror = probe.onload = null;
+				try {
+					if (probe.decode) await probe.decode();
+				} catch {
+					fail();
+					return;
+				}
 				item.ready = true;
 				if (pending === item) apply(item);
-			};
-			probe.onerror = () => {
-				item.probe = null;
-				if (pending === item) status.textContent = 'Не удалось загрузить версию';
 			};
 			probe.src = item.src;
 		}
@@ -66,18 +76,24 @@
 			link.href = item.full || item.src;
 			link.dataset.zoomMedium = item.src;
 			if (!link.dataset.zoomLegacy) link.dataset.zoomLegacy = image.dataset.fallback || image.src;
+			// Mount the decoded node itself. Assigning src can start another slow request.
+			if (!image.srcset.includes(item.src)) {
+				const next = item.probe;
+				for (const attr of image.attributes) {
+					if (!['src', 'srcset', 'sizes'].includes(attr.name)) next.setAttribute(attr.name, attr.value);
+				}
+				next.classList.remove('is-broken');
+				image.replaceWith(next);
+				image = next;
+			}
 			link.dataset.caption = image.alt = name + ' · ' + labels[item.kind];
-			if (image.srcset.includes(item.src)) return;
-			image.removeAttribute('srcset');
-			image.classList.remove('is-broken');
-			image.src = item.src;
 		}
 
 		function select(item) {
 			status.textContent = '';
 			pending = null;
 			if (item === current) return;
-			if (item.ready || image.srcset.includes(item.src)) return apply(item);
+			if (item.ready) return apply(item);
 			pending = item;
 			warm(item);
 		}
