@@ -221,9 +221,10 @@ final class HS_BG_Timewarp_Render {
 			$line[] = 'топ-1 ' . self::percent( (float) $card['top1'] );
 		}
 		$line[] = 'выбирают ' . self::percent( (float) $card['pick'] );
+		$medium = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
 		$low    = (int) $card['games'] < self::LOW_SAMPLE;
 		return '<li class="hs-bgt-card' . ( $low ? ' is-low' : '' ) . '" ' . self::attributes( $card, $tier, $rank ) . '>'
-			. '<a class="hs-bgt-card__link" href="' . esc_url( self::card_image( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $name . ' · ' . implode( ' · ', $line ) ) . '">'
+			. '<a class="hs-bgt-card__link" href="' . ( $medium ? esc_url( $medium ) . '" data-zoom-legacy="' : '' ) . esc_url( self::card_image( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $name . ' · ' . implode( ' · ', $line ) ) . '">'
 			. '<span class="hs-bgt-card__art"><img src="' . esc_url( self::art( $id, 256 ) ) . '" alt="" width="256" height="256" ' . ( $eager ? 'loading="eager" decoding="async" data-no-lazy="1"' : 'loading="lazy" decoding="async"' ) . '></span>'
 			. self::cost( $card['cost'] ) . '<span class="hs-bgt-card__name">' . esc_html( $name ) . '</span></a>'
 			. '<p class="hs-bgt-card__stats">'
@@ -255,6 +256,7 @@ final class HS_BG_Timewarp_Render {
 	private static function attributes( array $card, string $tier, int $rank ): string {
 		$values = array(
 			'card'   => (string) $card['id'],
+			'hq'     => class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $card['id'] ) : '',
 			'en'     => (string) $card['en'],
 			'type'   => (string) $card['type'],
 			'cost'   => null === $card['cost'] ? '' : (string) $card['cost'],

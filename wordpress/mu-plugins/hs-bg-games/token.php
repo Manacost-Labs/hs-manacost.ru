@@ -98,9 +98,9 @@ final class HS_BG_Games_Token {
 	 * @param string $styles Button class.
 	 */
 	public static function hit( string $card, string $label, string $styles ): string {
-		$preview = HS_BG_Games_Catalog::preview_id( $card );
-		return '<a class="' . esc_attr( $styles ) . '" href="' . esc_url( HS_BG_Games_Render::card_image( $preview, 512 ) ) . '" data-hs-lightbox data-card="' . esc_attr( $preview ) . '" data-caption="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '">'
-			. '<img class="hs-bgg-lb" src="' . esc_url( HS_BG_Games_Render::card_image( $preview, 256 ) ) . '" alt="' . esc_attr( $label ) . '" width="256" height="388" loading="lazy" decoding="async"></a>';
+		$preview = HS_BG_Games_Render::preview( $card );
+		return '<a class="' . esc_attr( $styles ) . '" ' . HS_BG_Games_Render::source( $preview, 512 ) . ' data-hs-lightbox data-card="' . esc_attr( $preview ) . '"' . HS_BG_Games_Render::hq( $preview ) . ' data-caption="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '">'
+			. '<img class="hs-bgg-lb" ' . HS_BG_Games_Render::source( $preview, 256 ) . ' alt="' . esc_attr( $label ) . '" width="256" height="388" loading="lazy" decoding="async"></a>';
 	}
 
 	/**

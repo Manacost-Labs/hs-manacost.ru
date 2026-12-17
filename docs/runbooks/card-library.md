@@ -234,7 +234,11 @@ Refresh the bundled ID → normal render hash index after new sets or art change
 `python3 -m unittest tests.test_card_library`. The generator validates both 256 and 512 URLs.
 The library, tooltip and editor share this local index. No per-card requests on listing pages.
 Cards outside the index retain the previous source until refresh. Unframed illustrations,
-table strips and Battlegrounds keep their own sources.
+table strips and board portraits keep their own sources. Review bg-renders.json too.
+Numeric keys map DBF IDs to card IDs. The g prefix on a digest selects the separate golden
+image, including TB_BaconUps. All indexed URLs must share a version across 256, 512 and full.
+Detail pages resolve published token_ids in groups of three and reuse existing related cards.
+A missing relationship leaves the imported gallery intact.
 
 Readers in Russia often cannot reach `art.hearthstonejson.com`, and the site's image proxy
 (`/?hs_tooltip_img=`) is rate limited (nginx answers 429 to a page of 48 pictures). The library therefore

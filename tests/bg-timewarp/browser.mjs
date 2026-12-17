@@ -42,6 +42,9 @@ const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(recordShifts);
 const page = await context.newPage();
+await page.route('https://api.hs-manacost.ru/v1/renders/**', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
+}));
 page.on('pageerror', e => report.errors.push(e.message));
 
 // Page, heading and SEO head printed by an IndexPilot-like plugin.
@@ -163,7 +166,7 @@ const tip = page.locator('#hs-bgt-tip');
 await tip.waitFor({ state: 'visible' });
 const firstId = await firstCard.getAttribute('data-card');
 check((await tip.textContent()).includes('Среднее место') && (await tip.textContent()).includes(`Место в рейтинге1 из ${fixture.minor}`) && await tip.locator('svg rect').count() === 8, 'Hover shows statistics, rank and places');
-check((await tip.locator('img.hs-bgt-tip__card').getAttribute('src')).endsWith(`/bgs/latest/ruRU/256x/${firstId}.png`) && (await tip.locator('.hs-bgt-tip__text').textContent()).length > 10, 'Hover shows the full card and its text');
+check((await tip.locator('img.hs-bgt-tip__card').getAttribute('src')).includes('/' + firstId + (await tip.locator('img.hs-bgt-tip__card').getAttribute('src').then(url => url.includes('/renders/')) ? '/normal_256.webp?' : '.png')) && (await tip.locator('.hs-bgt-tip__text').textContent()).length > 10, 'Hover shows the full card and its text');
 const tipBox = await tip.boundingBox();
 check(tipBox.x >= 0 && tipBox.x + tipBox.width <= 1440, 'Details fit the viewport');
 const onTop = await page.evaluate(() => {
@@ -200,11 +203,11 @@ await page.mouse.move(5, 5);
 await page.locator('[data-hs-bgt-cost="2"]').click();
 const shown = await visibleCards(page).count();
 await visibleCards(page).first().locator('.hs-bgt-card__link').click();
-await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
+await page.waitForFunction(() => /(?:\/512x\/[A-Za-z0-9_]+\.png$|\/normal_512\.webp\?v=)/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
 check(page.url().startsWith(url) && (await page.locator('dialog[open] .hs-lightbox__counter').textContent()).trim() === `1 из ${shown}`, 'A tile opens the lightbox over the visible cards only');
 const secondId = await visibleCards(page).nth(1).getAttribute('data-card');
 await page.keyboard.press('ArrowRight');
-await page.waitForFunction(id => (document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '').endsWith(`/512x/${id}.png`), secondId, { timeout: 15000 });
+await page.waitForFunction(id => (document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '').includes('/' + id + (document.querySelector('dialog[open] .hs-lightbox__image')?.src.includes('/renders/') ? '/normal_512.webp?' : '.png')), secondId, { timeout: 15000 });
 check(true, 'Arrow right in the lightbox shows the next visible card');
 await closeLightbox(page);
 await page.locator('[data-hs-bgt-cost="2"]').click();
@@ -227,7 +230,7 @@ await page.locator('[data-hs-bgt-type]').selectOption('');
 const rowArt = table.locator('tbody tr').first().locator('.hs-bgt-table__art img');
 check(await rowArt.evaluate(image => image.src.startsWith('https://art.hearthstonejson.com/v1/256x/') && image.getAttribute('width') === '256'), 'Table rows show card art the lightbox accepts');
 await table.locator('tbody tr').first().locator('a').click();
-await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
+await page.waitForFunction(() => /(?:\/512x\/[A-Za-z0-9_]+\.png$|\/normal_512\.webp\?v=)/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
 check(page.url().startsWith(url), 'A table row opens the lightbox instead of the image file');
 await closeLightbox(page);
 await page.screenshot({ path: `${shots}/table-1440.png` });

@@ -1912,6 +1912,11 @@ function hs_smart_tooltip_render_bgs_span(string $label_html, array $entry, stri
     $img = $needs_proxy
         ? esc_url(hs_smart_tooltip_image_proxy_url($entry['img']))
         : $raw_img;
+    $hq = (string) apply_filters('hs_tooltip_card_render', '', HS_TOOLTIP_BGS_ART_BASE . $card_id . '.png');
+    if ($hq !== '') {
+        $raw_img = $img;
+        $img = esc_url($hq);
+    }
     $tier_html = '';
     $tier = isset($entry['tech']) ? (int) $entry['tech'] : 0;
     $type = isset($entry['type']) ? (string) $entry['type'] : '';

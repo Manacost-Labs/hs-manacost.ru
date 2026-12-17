@@ -375,7 +375,7 @@ final class HS_Card_Library_Render_Card {
 		} elseif ( $pair[0] !== $url ) {
 			$pair[1] = $url;
 		}
-		$hq = ! $bg && class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id ) : '';
+		$hq = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id ) : '';
 		if ( '' !== $hq ) {
 			$pair = array( $hq, $backup ? $backup : $pair[0] );
 		}
@@ -383,7 +383,7 @@ final class HS_Card_Library_Render_Card {
 		$full  = $hq ? HS_Card_Renders::url( $id, 0 ) : HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ), false )[0];
 		$zoom  = $hq ? HS_Card_Library_Render::zoom_backups( $id, $pair[1] ) : '';
 		$link  = '<a' . $zoom . ' href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span>' . esc_html( $label ) . '</span></a>';
-		return '<div class="hscl-token">' . $link . '</div>';
+		return '<div class="hscl-token" data-token-id="' . esc_attr( $id ) . '">' . $link . '</div>';
 	}
 
 	/**

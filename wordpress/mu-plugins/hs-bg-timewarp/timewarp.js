@@ -103,6 +103,7 @@
 		function stats(card) {
 			return {
 				name: ((card.querySelector('.hs-bgt-card__name') || {}).textContent || '').trim(),
+				hq: card.dataset.hq,
 				id: card.getAttribute('data-card') || '',
 				meta: card.getAttribute('data-meta') || '',
 				text: card.getAttribute('data-text') || '',
@@ -443,7 +444,8 @@
 			head.scope = 'row';
 			var link = element('a');
 			if (CARD_ID.test(data.id) && ART_BASE.test(cardBase)) {
-				link.href = cardBase + '512x/' + data.id + '.png';
+				link.dataset.zoomLegacy = cardBase + '512x/' + data.id + '.png';
+				link.href = data.hq ? data.hq.replace('_256.webp', '_512.webp') : link.dataset.zoomLegacy;
 				link.setAttribute('data-hs-lightbox', '');
 				link.setAttribute('data-caption', data.name + ' · ' + data.meta);
 			}
@@ -642,7 +644,9 @@
 			if (CARD_ID.test(data.id) && ART_BASE.test(cardBase)) {
 				// The full card with its text loads only when its details are asked for.
 				var image = element('img', 'hs-bgt-tip__card');
-				image.src = cardBase + '256x/' + data.id + '.png';
+				var legacy = cardBase + '256x/' + data.id + '.png';
+				if (data.hq) image.onerror = function () { image.onerror = null; image.src = legacy; };
+				image.src = data.hq || legacy;
 				image.alt = '';
 				image.width = 256;
 				image.height = 388;

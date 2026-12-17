@@ -467,7 +467,7 @@ final class HS_BG_Games_Meta {
 		foreach ( $minions as $card ) {
 			$name = HS_BG_Games_Catalog::name( $card );
 			if ( '' !== $name ) {
-				$items .= '<li data-card="' . esc_attr( $card ) . '" tabindex="0">' . HS_BG_Games_Render::crop( $card, 'hs-bgg-builds__art' ) . '<span>' . esc_html( $name ) . '</span></li>';
+				$items .= '<li data-card="' . esc_attr( $card ) . '"' . HS_BG_Games_Render::hq( $card ) . ' tabindex="0">' . HS_BG_Games_Render::crop( $card, 'hs-bgg-builds__art' ) . '<span>' . esc_html( $name ) . '</span></li>';
 			}
 		}
 		if ( '' === $items ) {
@@ -500,7 +500,7 @@ final class HS_BG_Games_Meta {
 			$name   = 'hero' === $kind ? HS_BG_Games_Render::hero_name( array( 'hero' => $card ) ) : HS_BG_Games_Render::chrono_name( $card );
 			$text   = '<span>' . esc_html( $name ) . '</span><span class="hs-bgg-builds__count">' . (int) $count . '</span>';
 			$link   = 'hero' === $kind ? ( $hero_links[ $card ] ?? '' ) : '';
-			$items .= '<li data-card="' . esc_attr( $card ) . '"' . ( '' === $link ? ' tabindex="0"' : '' ) . '>' . HS_BG_Games_Render::crop( $card, 'hs-bgg-builds__art' )
+			$items .= '<li data-card="' . esc_attr( $card ) . '"' . HS_BG_Games_Render::hq( $card ) . ( '' === $link ? ' tabindex="0"' : '' ) . '>' . HS_BG_Games_Render::crop( $card, 'hs-bgg-builds__art' )
 				. ( '' === $link ? $text : '<a href="' . esc_url( $link ) . '">' . $text . '</a>' ) . '</li>';
 		}
 		return '' === $items ? '' : '<div class="hs-bgg-builds__block"><h3 class="hs-bgg-label">' . esc_html( $label ) . '</h3><ol class="hs-bgg-builds__list">' . $items . '</ol></div>';

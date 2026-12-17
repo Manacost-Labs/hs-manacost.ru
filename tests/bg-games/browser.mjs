@@ -21,6 +21,9 @@ check(fixture.games === 12, 'Fixture has twelve games');
 const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
+await page.route('https://api.hs-manacost.ru/v1/renders/**', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
+}));
 page.on('pageerror', e => report.errors.push(e.message));
 
 // Feed.
@@ -105,16 +108,16 @@ check(layers.taunt.includes('taunt-golden.webp') && layers.frame.includes('frame
 check(layers.radius === '50%' && layers.attack === '1k' && layers.color === 'rgb(56, 244, 36)', 'Oval portrait and buffed attack');
 check(layers.table === 'nonergba(0, 0, 0, 0)', 'Board has a transparent background');
 
-// Hover shows the rendered card; golden minions show their normal card.
+// Hover shows the rendered card; golden minions retain the replay ID when HQ exists.
 const preview = page.locator('.hs-bgg-preview');
 check(await preview.count() === 1 && await preview.isHidden(), 'Preview waits for a hover');
 await card.locator('.hs-bgg-m__hit').first().hover();
 await page.waitForFunction(() => document.querySelector('.hs-bgg-preview.is-ready:not([hidden])'), null, { timeout: 15000 });
-check((await preview.locator('img').getAttribute('src')).endsWith('/bgs/latest/ruRU/256x/BG27_556.png'), 'Hovered golden minion shows its card');
+check((await preview.locator('img').getAttribute('src')).match(/\/(?:bgs\/latest\/ruRU\/256x\/BG27_556\.png$|BG27_556_G\/golden_256\.webp\?v=)/), 'Hovered golden minion shows its card');
 const previewBox = await preview.boundingBox();
 check(previewBox.width > 150 && previewBox.y >= 0 && previewBox.x >= 0, 'Preview fits the viewport');
 await card.locator('.hs-bgg-tile').first().hover();
-await page.waitForFunction(() => (document.querySelector('.hs-bgg-preview img')?.getAttribute('src') || '').endsWith('/BG37_Giant_805.png'));
+await page.waitForFunction(() => (document.querySelector('.hs-bgg-preview img')?.getAttribute('src') || '').match(/\/(?:BG37_Giant_805\.png$|BG37_Giant_805\/normal_256\.webp\?v=)/));
 check(true, 'Hovered chronomal card shows its card');
 await page.mouse.move(5, 5);
 await page.waitForFunction(() => document.querySelector('.hs-bgg-preview').hidden);
@@ -137,7 +140,7 @@ for (const width of [320, 390, 768, 1024]) {
 // A click opens the full card in the site lightbox; Escape closes it.
 await page.setViewportSize({ width: 1440, height: 1000 });
 await card.locator('.hs-bgg-m__hit').first().click();
-await page.waitForFunction(() => (document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '').endsWith('/512x/BG27_556.png'), null, { timeout: 15000 });
+await page.waitForFunction(() => (document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '').match(/\/(?:512x\/BG27_556\.png$|BG27_556_G\/golden_512\.webp\?v=)/), null, { timeout: 15000 });
 check(page.url().endsWith('/battleground/games/'), 'Clicking a minion opens its full card in the lightbox');
 await page.keyboard.press('Escape');
 await page.waitForFunction(() => !document.querySelector('dialog[open]'));
@@ -219,6 +222,18 @@ check((await page.locator('.hs-bgg-figures').textContent()).includes('Тройк
 const compact = await page.locator('.hs-bgg-group--chrono .hs-bgg-tile').evaluateAll(tiles => tiles.map(tile => tile.getBoundingClientRect().width));
 check(compact.length > 0 && compact.every(width => width <= 290), 'Chronomal tiles in the path are compact: ' + compact.join(','));
 
+// A separate golden ID must retain the base card as its 256px preview backup.
+const damageCard = page.locator('.hs-bgg-hbars li[data-card="BG21_025_G"]').first();
+const goldenUrl = await damageCard.getAttribute('data-hq');
+check(goldenUrl?.includes('/BG21_025_G/golden_256.webp'), 'Damage chart keeps the golden ID');
+await page.route(goldenUrl, route => route.fulfill({ status: 404, body: '' }));
+await page.route('**/256x/BG21_025.png', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
+}));
+await damageCard.hover();
+await page.waitForFunction(() => document.querySelector('.hs-bgg-preview.is-ready img')?.src.endsWith('/256x/BG21_025.png'));
+await page.unroute(goldenUrl);
+
 // Game page.
 check((await page.title()).startsWith('Грибомант Флургл: путь к итоговому столу'), 'Game page title');
 check((await page.locator('h1').textContent()).trim() === 'Грибомант Флургл: путь к итоговому столу', 'Game page heading');
@@ -238,7 +253,7 @@ check(await page.locator('.hs-bgg-chart').first().locator('.hs-bgg-plot__cross')
 await page.screenshot({ path: `${shots}/view-stats-1440.png` });
 await page.mouse.move(5, 5);
 await page.locator('.hs-bgg-cards__item a').first().click();
-await page.waitForFunction(() => (document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '').endsWith('/512x/BG37_Giant_805.png'), null, { timeout: 15000 });
+await page.waitForFunction(() => (document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || '').match(/\/(?:512x\/BG37_Giant_805\.png$|BG37_Giant_805\/normal_512\.webp\?v=)/), null, { timeout: 15000 });
 check(await page.locator('dialog[open] .hs-lightbox__counter').textContent() === '1 из 3', 'Chronomal cards open as a gallery of three');
 await page.keyboard.press('Escape');
 await page.waitForFunction(() => !document.querySelector('dialog[open]'));

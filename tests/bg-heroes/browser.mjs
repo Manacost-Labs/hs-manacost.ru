@@ -114,6 +114,9 @@ const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(recordShifts);
 const page = await context.newPage();
+await page.route('https://api.hs-manacost.ru/v1/renders/**', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
+}));
 page.on('pageerror', e => report.errors.push(e.message));
 
 // Page, heading and SEO head printed by an IndexPilot-like plugin.
@@ -274,7 +277,7 @@ check(await portrait.locator('img').evaluate(image => image.complete && image.na
 const powerId = await firstCard.getAttribute('data-power');
 const powerCard = windowBox.locator('.hs-bgh-power__card');
 await powerCard.evaluate(image => image.decode().catch(() => null));
-check(await powerCard.evaluate((image, id) => image.src.endsWith(`/bgs/latest/ruRU/256x/${id}.png`) && image.naturalWidth > 0, powerId) && (await windowBox.locator('.hs-bgh-power__text').textContent()).includes(await firstCard.getAttribute('data-power-name')), 'The window shows the hero power card and its text');
+check(await powerCard.evaluate((image, id) => (image.src.endsWith(`/bgs/latest/ruRU/256x/${id}.png`) || image.src.includes(`/renders/${id}/normal_256.webp?v=`)) && image.naturalWidth > 0, powerId) && (await windowBox.locator('.hs-bgh-power__text').textContent()).includes(await firstCard.getAttribute('data-power-name')), 'The window shows the hero power card and its text');
 check(await windowBox.locator('.hs-bgh-minion').count() === 3 && (await windowBox.locator('.hs-bgh-plan').textContent()).includes('Лучшая сборка'), 'The window shows the best build and three key minions');
 check(await windowBox.locator('.hs-bgh-build__icon').first().evaluate(icon => getComputedStyle(icon).borderRadius === '50%' && icon.naturalWidth > 0), 'The best build icon is the round in-game type icon');
 check(await whiteEdges(portrait) < 0.5, 'No white stripes on the window portrait');
@@ -445,6 +448,8 @@ assert.deepEqual(await related.locator('a').evaluateAll(links => links.map(link 
 	'/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/',
 ]);
 await related.getByRole('link', { name: 'Тир-лист стратегий' }).click();
+await page.waitForURL(base + '/battleground/strategies/');
+await page.locator('#hs-bg-strategies .item:visible').first().waitFor();
 check(await page.locator('#hs-bg-strategies .item:visible').count() > 0, 'Strategies open even when the heroes slice has no data');
 
 // Routing edges.

@@ -9,6 +9,7 @@ from pathlib import Path
 target = Path(__file__).resolve().parents[2] / "wordpress/mu-plugins/hs-card-library/renders.json"
 base = "https://api.hs-manacost.ru/v1"
 index = {}
+bg = {}
 page = 1
 while True:
     url = f"{base}/cards?has_render=normal&per_page=100&include=renders&page={page}"
@@ -18,6 +19,22 @@ while True:
     for card in payload["data"]:
         key = card["id"]
         if card.get("battlegrounds") or key.startswith("BG"):
+            if str(card.get("dbf", "")).isdigit():
+                bg[str(card["dbf"])] = key
+            for kind in ("normal", "golden"):
+                variant = card["renders"].get(kind)
+                if not variant:
+                    continue
+                rid, filename = variant["256"]["url"].split("/")[-2:]
+                if kind == "golden" and rid == key:
+                    continue
+                digest = filename.split("?v=")[-1]
+                if not re.fullmatch(r"[a-zA-Z0-9_]{2,40}", rid) or not re.fullmatch("[a-f0-9]{12}", digest):
+                    raise ValueError(rid)
+                for size, suffix in (("256", "_256"), ("512", "_512"), ("full", "")):
+                    if variant[size]["url"] != f"{base}/renders/{rid}/{kind}{suffix}.webp?v={digest}":
+                        raise ValueError(rid)
+                bg[rid] = ("g" if kind == "golden" else "") + digest
             continue
         normal = card["renders"]["normal"]
         version = normal["256"]["url"].split("?v=")[-1]
@@ -36,4 +53,7 @@ while True:
         time.sleep(0.3)
 if "CS2_029" not in index or "VAC_446" not in index:
     raise ValueError("Incomplete index")
+if "BG21_025_G" not in bg:
+    raise ValueError("Incomplete BG index")
+target.with_name("bg-renders.json").write_text(json.dumps(bg, sort_keys=True, indent=2) + "\n")
 target.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n")

@@ -789,7 +789,7 @@ check(str_contains($bgcard, 'Среднее место, когда сущест�
 check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard, '<meter ') && !str_contains($bgcard, '<table'), "Minion statistics have visible scales, no table");
 check(str_contains($bgcard, '/bgs/latest/ruRU/256x/BG_ICC_026t.png') && str_contains($bgcard, 'Золотая'), 'BG tokens and golden variant survive sync');
 check(str_contains($bgcard, 'Призывает двух драконов.') && str_contains($bgcard, '6 / 8') && !str_contains($bgcard, 'Summon two dragons.'), 'Localized golden minion stats and ability');
-check(1 === preg_match('~<figure class="hscl-detail__card"><a [^>]+512x/[^>]+data-hs-lightbox[^>]*><img [^>]*srcset=~', $bgcard), 'Regular BG detail links to the larger picture');
+check(1 === preg_match('~<figure class="hscl-detail__card"[^>]*><a [^>]+512x/[^>]+data-hs-lightbox[^>]*><img [^>]*srcset=~', $bgcard), 'Regular BG detail links to the larger picture');
 $clip = new ReflectionMethod(HS_Card_Library_Meta::class, 'clip');
 foreach (['повтор', 'аксессуар', 'маг'] as $word) {
     $prefix = str_repeat('а', 153) . ' ' . $word;
@@ -959,7 +959,7 @@ $hq = ['id' => 'VAC_446', 'img' => 'https://api.kolodahearthstone.com/uploads/te
 check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/VAC_446/normal_256.webp[?]v=[a-f0-9]+$~D', $src) && $backup === $hq['img'], 'HQ with provider backup');
 check(str_replace('_256.', '.', $src) === HS_Card_Library_Art::full($hq), 'Lightbox uses indexed full');
 check(str_contains(HS_Card_Library_Render::preview($hq), 'data-image-raw="' . $backup . '"'), 'Table and related preview retain raw source');
-check('' === HS_Card_Renders::url('BG21_025') && '' === HS_Card_Renders::url('../VAC_446'), 'No BG or invalid ID');
+check(str_contains(HS_Card_Renders::url('BG21_025'), '/BG21_025/normal_256.webp?v=') && str_contains(HS_Card_Renders::url('BG21_025_G', 512), '/BG21_025_G/golden_512.webp?v=') && '' === HS_Card_Renders::url('../VAC_446'), 'BG normal, golden and invalid ID');
 check(HS_Card_Library_Art::card(['id'=>'ZZZ_NOT_RENDERED','img'=>$hq['img']])[0] === $hq['img'], 'Unknown card keeps provider');
 check(HS_Card_Renders::from_image(HS_Card_Library_Art::RENDER . 'VAC_446.png') === $src, 'Tooltip lookup');
 check(HS_Card_Renders::from_image('https://api.kolodahearthstone.com/uploads/constructed-related/VAC_446.png?v=2026-10-11%2016%3A26%3A40') === $src, 'Synced tooltip lookup');

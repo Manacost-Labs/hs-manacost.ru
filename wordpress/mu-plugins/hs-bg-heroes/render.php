@@ -278,6 +278,7 @@ final class HS_BG_Heroes_Render {
 		}
 		return array(
 			'power'      => (string) $power['id'],
+			'power-hq'   => class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $power['id'] ) : '',
 			'power-name' => (string) $power['name'],
 			'power-text' => (string) $power['text'],
 			'power-cost' => null === $power['cost'] ? '' : (string) $power['cost'],

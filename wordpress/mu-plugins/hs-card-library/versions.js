@@ -6,27 +6,29 @@
 	const id = figure.dataset.renderId;
 	if (!/^[a-zA-Z0-9_]{2,40}$/.test(id)) return;
 	const api = 'https://api.hs-manacost.ru/v1/';
-	const base = api + 'renders/' + id + '/';
+	const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_]{2,40}$/.test(value);
 	const labels = { normal: 'Обычная', golden: 'Золотая', diamond: 'Алмазная', signature: 'Сигнатурная' };
 	const link = figure.querySelector('a');
 	const image = link.querySelector('img');
 	const name = image.alt;
 
-	function media(url, kind, extension) {
+	function media(url, kind, extension, owner = id) {
+		const base = api + 'renders/' + owner + '/';
 		if (typeof url !== 'string' || !url.startsWith(base + kind)) return '';
 		const tail = url.slice(base.length + kind.length);
 		return extension.test(tail) ? url : '';
 	}
 
-	function gallery(renders) {
+	function gallery(renders, goldenId) {
 		if (!figure.isConnected || !renders) return;
 		const variants = [];
 		Object.keys(labels).forEach(kind => {
 			const data = renders[kind];
-			const src = media(data?.[512]?.url, kind, /^_512\.webp\?v=[a-f0-9]+$/);
+			const owner = kind === 'golden' && validId(goldenId) && data?.[512]?.url?.startsWith(api + 'renders/' + goldenId + '/') ? goldenId : id;
+			const src = media(data?.[512]?.url, kind, /^_512\.webp\?v=[a-f0-9]+$/, owner);
 			if (!src) return;
-			const full = media(data.full?.url, kind, /^\.webp\?v=[a-f0-9]+$/);
-			const animation = media(data.animation?.url, kind, /^(-[a-f0-9]+)?\.webm\?v=[a-f0-9]+$/);
+			const full = media(data.full?.url, kind, /^\.webp\?v=[a-f0-9]+$/, owner);
+			const animation = media(data.animation?.url, kind, /^(-[a-f0-9]+)?\.webm\?v=[a-f0-9]+$/, owner);
 			variants.push({ kind, src, full, animation });
 		});
 		if (!variants.length) return;
@@ -120,22 +122,88 @@
 		select(variants[0], false);
 	}
 
-	const key = 'hscl:versions:' + id;
-	const ttl = 15 * 60 * 1000;
-	try {
-		const cached = JSON.parse(sessionStorage.getItem(key));
-		if (cached?.renders && cached.expires > Date.now()) return gallery(cached.renders);
-	} catch { /* Storage can be disabled. */ }
+	// Resolve only published relationships. Keep existing labels and backups until a usable picture exists.
+	async function token(tokenId) {
+		const info = await metadata(tokenId);
+		if (!figure.isConnected || info?.collectible !== false) return;
+		const data = info.renders?.normal;
+		const thumb = media(data?.[256]?.url, 'normal', /^_256\.webp\?v=[a-f0-9]+$/, tokenId);
+		const medium = media(data?.[512]?.url, 'normal', /^_512\.webp\?v=[a-f0-9]+$/, tokenId);
+		const label = info.name?.ru || info.name?.en;
+		if (!thumb || !medium || typeof label !== 'string' || !label) return;
+		const article = figure.closest('article');
+		const existing = document.querySelector('[data-token-id="' + tokenId + '"]');
+		const box = existing || document.createElement('div');
+		const anchor = box.querySelector('a') || document.createElement('a');
+		const img = box.querySelector('img') || new Image(256, 388);
+		const caption = box.querySelector('span') || document.createElement('span');
+		const legacy = anchor.dataset.zoomLegacy || anchor.getAttribute('href');
+		const fallback = img.dataset.fallback || anchor.dataset.imageRaw || legacy || img.getAttribute('src');
+		box.className = 'hscl-token';
+		box.dataset.tokenId = tokenId;
+		anchor.href = media(data.full?.url, 'normal', /^\.webp\?v=[a-f0-9]+$/, tokenId) || medium;
+		anchor.dataset.hsLightbox = '';
+		anchor.dataset.zoomMedium = medium;
+		anchor.dataset.caption = caption.textContent = img.alt = label;
+		anchor.classList.add('hs-card-tooltip');
+		anchor.dataset.image = thumb;
+		if (legacy) anchor.dataset.zoomLegacy = legacy;
+		const retries = [...new Set([medium, fallback, img.getAttribute('src')])].filter(url => url && url !== thumb);
+		anchor.dataset.imageRaw = medium;
+		img.onerror = () => {
+			const next = retries.shift();
+			if (next) {
+				anchor.dataset.image = img.src = next;
+				if (retries.length) anchor.dataset.imageRaw = retries[0];
+				else delete anchor.dataset.imageRaw;
+				return;
+			}
+			const section = box.closest('.hscl-created, .hscl-media');
+			box.remove();
+			if (section && !section.querySelector('.hscl-gallery > *')) section.remove();
+		};
+		img.classList.remove('is-broken');
+		img.loading = 'lazy';
+		img.decoding = 'async';
+		img.src = thumb;
+		if (existing) return;
+		anchor.append(img, caption);
+		box.append(anchor);
+		let list = document.querySelector('.hscl-created .hscl-gallery');
+		if (!list) {
+			const section = document.createElement('section');
+			section.className = 'hscl-section hscl-created';
+			const heading = document.createElement('h2');
+			heading.textContent = 'Создаёт';
+			list = document.createElement('div');
+			list.className = 'hscl-gallery';
+			section.append(heading, list);
+			article.after(section);
+		}
+		list.append(box);
+	}
 
-	fetch(api + 'cards/' + id, { credentials: 'omit', referrerPolicy: 'no-referrer' })
-		.then(response => response.ok ? response.json() : null)
-		.then(body => {
-			if (body?.data?.id !== id || !body.data.renders) return;
-			const renders = body.data.renders;
-			try {
-				sessionStorage.setItem(key, JSON.stringify({ renders, expires: Date.now() + ttl }));
-			} catch { /* Quota or privacy mode. */ }
-			gallery(renders);
-		})
-		.catch(() => {}); // The original, zoomable picture remains usable offline.
+	async function metadata(cardId) {
+		const key = 'hscl:metadata:' + cardId;
+		const ttl = 15 * 60 * 1000;
+		try {
+			const cached = JSON.parse(sessionStorage.getItem(key));
+			if (cached?.data?.id === cardId && cached.expires > Date.now()) return cached.data;
+		} catch { /* Storage can be disabled. */ }
+		const response = await fetch(api + 'cards/' + cardId, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+		if (!response.ok) return;
+		const { data } = await response.json();
+		if (data?.id !== cardId) return;
+		try {
+			sessionStorage.setItem(key, JSON.stringify({ data, expires: Date.now() + ttl }));
+		} catch { /* Quota or privacy mode. */ }
+		return data;
+	}
+
+	metadata(id).then(async data => {
+		gallery(data?.renders, data?.battlegrounds?.golden_card_id);
+		if (!Array.isArray(data?.token_ids)) return;
+		const ids = [...new Set(data.token_ids.filter(validId))].filter(key => key !== id);
+		while (ids.length && figure.isConnected) await Promise.allSettled(ids.splice(0, 3).map(token));
+	}).catch(() => {}); // The original, zoomable picture remains usable offline.
 }());

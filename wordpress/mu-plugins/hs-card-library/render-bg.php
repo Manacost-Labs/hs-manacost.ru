@@ -100,7 +100,7 @@ final class HS_Card_Library_Render_BG {
 			$info   = HS_Card_Library_Data::BG_KINDS[ $slug ];
 			$sample = self::top( $info[0], 1 );
 			$html  .= '<li><a href="' . esc_url( home_url( HS_Card_Library_Page::BG_PATH . $slug . '/' ) ) . '">'
-				. ( array() === $sample ? '' : HS_Card_Library_Render::image( (string) $sample[0]['img'], '', 96, 146 ) )
+				. ( array() === $sample ? '' : HS_Card_Library_Render::image( (string) $sample[0]['img'], '', 96, 146, false, '', self::sources( $sample[0] ) ) )
 				. '<span class="hscl-overview__title">' . esc_html( $info[1] ) . '</span>'
 				. '<span class="hscl-overview__count">' . ( $count > 0 ? esc_html( HS_Card_Library_Render::count( $count ) . ( 'timewarped' === $info[0] ? ' в библиотеке' : ' в пуле' ) ) : 'Архив' ) . '</span></a></li>';
 		}
@@ -311,13 +311,29 @@ final class HS_Card_Library_Render_BG {
 					. ( null !== $stats['place'] ? '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>' : '' )
 					. ( null !== $stats['pick'] ? '<span>Выбирают <b>' . esc_html( HS_Card_Library_Render::percent( $stats['pick'] ) ) . '</b></span>' : '' );
 			}
-			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $offset + $index < self::EAGER );
+			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $offset + $index < self::EAGER, '', self::sources( $card ), 0 === $offset + $index );
 			$link  = '<a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '">';
 			$html .= '<li class="hscl-card">' . ( 'timewarped' === $card['kind'] ? self::zoom( $card, $image ) . $link : $link . $image )
 				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</li>';
 		}
 		return $html . '</ul>';
+	}
+
+	/**
+	 * Preserve the old local or remote image if the API file is missing.
+	 *
+	 * @param array<string, mixed> $card BG row.
+	 * @return array{0:string,1:string}
+	 */
+	private static function sources( array $card ): array {
+		$url = (string) $card['img'];
+		$hq  = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $card['id'] ) : '';
+		if ( ! $hq ) {
+			return HS_Card_Library_Art::url( $url );
+		}
+		$local = HS_Card_Library_Art::local( 'u' . md5( $url ) );
+		return array( $hq, $local ? $local : $url );
 	}
 
 	/**
@@ -328,7 +344,9 @@ final class HS_Card_Library_Render_BG {
 	 */
 	private static function zoom( array $card, string $image ): string {
 		$big = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
-		return '<a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::url( $big )[0] ) . '" rel="nofollow" data-hs-lightbox data-card="' . esc_attr( $card['id'] )
+		$id  = (string) $card['id'];
+		$hq  = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 0 ) : '';
+		return '<a class="hscl-card__zoom"' . HS_Card_Library_Render::zoom_backups( $id, $big ) . ' href="' . esc_url( $hq ? $hq : HS_Card_Library_Art::url( $big )[0] ) . '" rel="nofollow" data-hs-lightbox data-card="' . esc_attr( $card['id'] )
 			. '" data-caption="' . esc_attr( $card['name'] ) . '">' . $image . '</a>';
 	}
 
@@ -357,9 +375,10 @@ final class HS_Card_Library_Render_BG {
 		$header = HS_Card_Library_Render::banner( HS_Card_Library_Meta::card_heading( $card ), HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
 		$big    = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
 		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug ) . HS_Card_Library_Controls::neighbours( $card, true ) . HS_Card_Library_Controls::density();
-		$image  = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big );
-		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card">'
-			. ( $big !== $card['img'] ? self::zoom( $card, $image ) : $image )
+		$hq     = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $card['id'], 512 ) : '';
+		$image  = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $hq ? $hq : $big, self::sources( $card ) );
+		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card" data-render-id="' . esc_attr( $card['id'] ) . '">'
+			. ( $hq || $big !== $card['img'] ? self::zoom( $card, $image ) : $image )
 			. '</figure><div class="hscl-detail__info">';
 		if ( '' !== $card['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . esc_html( $card['text'] ) . '</p>';

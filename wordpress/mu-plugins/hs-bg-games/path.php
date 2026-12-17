@@ -94,8 +94,8 @@ final class HS_BG_Games_Path {
 			$name    = HS_BG_Games_Catalog::name( $card );
 			$name    = '' === $name ? 'Карта' : $name;
 			$label   = $name . ( $copies > 1 ? ', ' . $copies . ' шт.' : '' );
-			$preview = HS_BG_Games_Catalog::preview_id( $card );
-			$html   .= '<li><a class="hs-bgg-buy" href="' . esc_url( HS_BG_Games_Render::card_image( $preview, 512 ) ) . '" data-hs-lightbox data-card="' . esc_attr( $preview ) . '" data-caption="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $name ) . '">'
+			$preview = HS_BG_Games_Render::preview( $card );
+			$html   .= '<li><a class="hs-bgg-buy" ' . HS_BG_Games_Render::source( $preview, 512 ) . ' data-hs-lightbox data-card="' . esc_attr( $preview ) . '"' . HS_BG_Games_Render::hq( $preview ) . ' data-caption="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $name ) . '">'
 				. HS_BG_Games_Render::crop( $card, 'hs-bgg-buy__art' )
 				. ( $copies > 1 ? '<span class="hs-bgg-buy__count" aria-hidden="true">×' . $copies . '</span>' : '' )
 				. '</a></li>';

@@ -69,7 +69,13 @@
 		if (!/^[A-Za-z0-9_]{1,64}$/.test(id)) {
 			return;
 		}
-		const source = `${base}${encodeURIComponent(id)}.png`;
+		const legacy = base + encodeURIComponent(id) + '.png';
+		const source = target.dataset.hq || legacy;
+		image.onerror = () => {
+			image.onerror = hide;
+			if (source !== legacy) image.src = target.dataset.previewLegacy || legacy;
+			else hide();
+		};
 		anchor = target;
 		if (image.getAttribute('src') !== source) {
 			preview.classList.remove('is-ready');
@@ -86,7 +92,6 @@
 		preview.classList.add('is-ready');
 		place();
 	});
-	image.addEventListener('error', hide);
 
 	document.addEventListener('pointerover', (event) => {
 		const target = cardOf(event.target);

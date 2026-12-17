@@ -31,6 +31,7 @@ for ( $index = 0; $index < 12; $index++ ) {
 // The first game pressed its hero power, so the game page shows that chart.
 $games[0]['series']['powers'] = array( 0, 1, 1, 0, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2 );
 $games[0]['power']            = 'BG26_HERO_102p';
+$games[0]['series']['damage'][0][0] = 'BG21_025_G';
 update_option(
 	HS_BG_Games_Sync::OPTION,
 	array(

@@ -156,6 +156,7 @@
 				pick: number(card.getAttribute('data-pick')),
 				armor: number(card.getAttribute('data-armor')),
 				power: {
+					hq: card.dataset.powerHq,
 					id: card.getAttribute('data-power') || '',
 					name: card.getAttribute('data-power-name') || '',
 					text: card.getAttribute('data-power-text') || '',
@@ -829,9 +830,10 @@
 				power.appendChild(element('h3', '', 'Сила героя'));
 				var card256 = render(data.power.id);
 				if (card256) {
-					var powerCard = image(card256, 'hs-bgh-power__card', 256, 388);
+					var powerCard = image(data.power.hq || card256, 'hs-bgh-power__card', 256, 388);
 					powerCard.onerror = function () {
-						powerCard.remove();
+						if (powerCard.getAttribute('src') === card256) powerCard.remove();
+						else powerCard.src = card256;
 					};
 					power.appendChild(powerCard);
 				}
