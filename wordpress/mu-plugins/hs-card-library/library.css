@@ -1168,7 +1168,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		padding-inline: 1px;
 	}
 
-	.hscl-root { --hscl-cap: 2; --hscl-columns: 2; }
+	.hscl-root { --hscl-cap: 3; --hscl-columns: 3; }
 
 	.hscl-js #hs-card-library .hscl-density {
 		display: none;
@@ -1179,6 +1179,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	#hs-card-library .hscl-filters__row { row-gap: 6px; }
 	#hs-card-library .hscl-results .hscl-grid { margin-top: 8px; }
 
+	.hscl-js #hs-card-library .hscl-filters__row:has(.hscl-filter-toggle[aria-expanded="false"]) {
+		position: sticky;
+		top: var(--wp-admin--admin-bar--height, 0px);
+		z-index: 8;
+		background: var(--hscl-page);
+	}
 	.hscl-js #hs-card-library .hscl-filters__row:has(.hscl-filter-toggle) {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
@@ -1409,7 +1415,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 
-@media (max-width: 359px) {
+@media (max-width: 520px) {
 	.hscl-root { --hscl-cap: 2; --hscl-columns: 2; }
 }
 

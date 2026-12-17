@@ -183,7 +183,7 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	box-shadow: inset 0 0 0 2px var(--hs-tool-current);
 }
 
-/* Keep the form beside the modes without floating a half-width sticky panel over results. */
+/* Keep the sticky form and modes together on desktop. */
 @media (min-width: 1151px) {
 	#hs-card-library :is(.hscl-icons--class, .hscl-icons--cost) {
 		display: inline-flex;
@@ -197,12 +197,14 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 
 	.hscl-js #hs-card-library .hscl-modes:has(+ .hscl-filters) {
 		float: left;
+		position: sticky;
+		top: calc(var(--wp-admin--admin-bar--height, 0px) + 6px);
+		z-index: 9;
 		margin: 6px 12px 0 0;
 	}
 
 	.hscl-js #hs-card-library .hscl-modes + .hscl-filters {
 		display: flow-root;
-		position: static;
 		margin-top: 0;
 		border: 0;
 	}
