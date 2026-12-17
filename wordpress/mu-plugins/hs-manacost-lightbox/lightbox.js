@@ -157,6 +157,13 @@
   }
 
   function itemFromTarget(target) {
+    const zoom = target instanceof Element && target.closest('#hs-card-library .hscl-card__link + a[data-hs-lightbox]');
+    if (zoom) {
+      const image = zoom.previousElementSibling.querySelector('img');
+      const source = safeUrl(zoom.getAttribute('href'));
+      if (!image || !source || isExcluded(image, zoom)) return null;
+      return { image, source, trigger: zoom, caption: zoom.dataset.caption || '', alt: image.alt || messages.title };
+    }
     const image = findImage(target);
     return itemFromImage(image);
   }
@@ -186,7 +193,8 @@
     const items = [];
     const seen = new Set();
     group.querySelectorAll('img').forEach(image => {
-      const candidate = itemFromImage(image);
+      const adjacent = image.closest('.hscl-card__link')?.nextElementSibling;
+      const candidate = adjacent?.matches('a[data-hs-lightbox]') ? itemFromTarget(adjacent) : itemFromImage(image);
       if (!candidate || seen.has(candidate.trigger)) return;
       seen.add(candidate.trigger);
       enhanceItem(candidate);

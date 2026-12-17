@@ -797,11 +797,15 @@ $impact = (string) request('/library/battlegrounds/minions/?sort=impact');
 check(!str_contains($impact, 'class="hscl-tier"'), 'Impact sort keeps a global ranking');
 check(str_contains($impact, 'data-minion=') && !str_contains($impact, 'hscl-card__stats'), 'Impact ranking has comparisons instead of captions');
 $trinkets = (string) request('/library/battlegrounds/trinkets/');
-check(str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets show pick rate and the group filter');
+check(!str_contains(HS_Card_Library_Meta::current()['description'], 'частота выбора'), 'Trinket listing description reflects the available filters');
+check(!str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets omit pick rate but keep the group filter');
 check(!str_contains($trinkets, '<option value="place"'), 'A statistic empty for every card is not offered as an order');
 $trinket = array_values(array_filter(HS_Card_Library_Snapshot::bg_cards('trinket'), static fn($c) => isset(HS_Card_Library_Snapshot::bg_stats('trinket')['rows'][$c['dbf']])))[0];
+$short = array_replace($trinket, ['name' => 'Приз', 'text' => '', 'pool' => true]);
+$shortMeta = (new ReflectionMethod(HS_Card_Library_Meta::class, 'bg_card_meta'))->invoke(null, $short);
+check(!preg_match('/статистик|среднее место/iu', $shortMeta['description']), 'Short trinket descriptions do not advertise statistics');
 $html = (string) request(HS_Card_Library_Page::bg_card_path($trinket));
-check(str_contains($html, 'Частота выбора') && !str_contains($html, '<td>—</td>'), 'Trinket page shows only the statistics that exist');
+check(!str_contains($html, 'Частота выбора') && !str_contains($html, 'hscl-metrics'), 'Trinkets omit the entire statistics section');
 $bgcard = (string) request($bgpath);
 check(str_contains($bgcard, 'Среднее место, когда существо взяли') && str_contains($bgcard, 'Уровень таверны'), 'Minion page statistics and facts');
 check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard, '<meter ') && !str_contains($bgcard, '<table'), "Minion statistics have visible scales, no table");
@@ -972,6 +976,10 @@ check(['https://example.com/x.png', ''] === HS_Card_Library_Art::url('https://ex
 
 // Enable the shipped HQ index after exercising the legacy path in isolation.
 require WPMU_PLUGIN_DIR . '/hs-card-library/renders.php';
+$withPanel = (string) request('/library/battlegrounds/minions/');
+check(preg_match('/data-minion="([^"]+)"/', $withPanel, $encodedPanel) === 1, 'Minion grid embeds comparison data');
+$comparison = json_decode(html_entity_decode($encodedPanel[1], ENT_QUOTES), true);
+check(isset($comparison['normal']['available'], $comparison['golden']['available'], $comparison['tokens']), 'Each minion exposes independent availability and tokens');
 $hq = ['id' => 'VAC_446', 'img' => 'https://api.kolodahearthstone.com/uploads/test.png'];
 [$src, $backup] = HS_Card_Library_Art::card($hq);
 check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/VAC_446/normal_256.webp[?]v=[a-f0-9]+$~D', $src) && $backup === $hq['img'], 'HQ with provider backup');
