@@ -430,7 +430,7 @@ body.hs-modal-open { overflow: hidden; }
     font: 600 0.68rem/1.2 var(--mc-card-body-font);
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image {
-    margin: 14px calc(var(--mc-card-pad) * -1) 0;
+    margin: 16px calc(var(--mc-card-pad) * -1) 0;
     overflow: hidden;
     background: #202426;
     border: 0;
