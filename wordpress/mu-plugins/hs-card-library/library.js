@@ -1194,7 +1194,14 @@
 				bar.style.transform = geometry(link);
 			}
 		}
-		if (link.matches('.hscl-order') && filters) {
+		if (link.matches('.hscl-order') && filters && new URL(filters.action).pathname === url.pathname) {
+			var sorted = formUrl(filters);
+			sorted.searchParams.delete('page');
+			['sort', 'reverse'].forEach(function (key) {
+				if (url.searchParams.has(key)) sorted.searchParams.set(key, url.searchParams.get(key));
+				else sorted.searchParams.delete(key);
+			});
+			url = sorted;
 			filters.elements.sort.value = url.searchParams.get('sort') || 'popular';
 		}
 		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view, .hscl-order')) {

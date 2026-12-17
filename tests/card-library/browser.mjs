@@ -346,6 +346,15 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Repeated and reverted input while an answer is slow.
 const slowly = async route => { await new Promise(r => setTimeout(r, 900)); await route.continue().catch(() => {}); };
+await page.goto(`${base}/library/?view=table`);
+const mageTable = url => url.searchParams.get('class') === 'mage' && url.searchParams.get('view') === 'table' && !url.searchParams.has('sort');
+await page.route(mageTable, slowly);
+await Promise.all([page.waitForRequest(mageTable), pick(page, 'class', 'mage').evaluate(a => a.click())]);
+await page.locator('.hscl-order[href*="sort=copies"]').evaluate(a => a.click());
+await page.waitForURL(url => url.searchParams.get('sort') === 'copies');
+await settled();
+check(new URL(page.url()).searchParams.get('class') === 'mage' && await page.locator('.hscl-table').count() === 1, 'Heading keeps pending class filter');
+await page.unroute(mageTable);
 await page.goto(`${base}/library/`);
 await page.waitForLoadState('load');
 await page.evaluate(() => { window.hsclMarker = 1; });
