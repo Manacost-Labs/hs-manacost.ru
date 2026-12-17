@@ -351,7 +351,7 @@ final class HS_Card_Library_Sync {
 	 * @param int   $started Start time.
 	 * @param array $pending Pending sources.
 	 * @param array $deferred Deferred sources.
-	 * @phpstan-param list<string> $pending
+	 * @phpstan-param array<mixed> $pending
 	 * @phpstan-param list<string> $deferred
 	 * @phpstan-param-out list<string> $deferred
 	 * @return array{0: int, 1: list<string>, 2: list<string>} Updated, reasons, retired parts.
