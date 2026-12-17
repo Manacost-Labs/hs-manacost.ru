@@ -246,6 +246,16 @@ foreach ($rows as $row) {
 check(null !== $ebyssian && 'ebyssian-122871' === $ebyssian['card']['slug'], 'Slug: English name, then dbf');
 check($ebyssian['card']['std'] && 'HUNTER' === $ebyssian['card']['class'] && 7 === $ebyssian['card']['cost'], 'Card fields');
 check(str_contains($ebyssian['texts']['text'], '<b>Боевой клич:</b>') && !str_contains($ebyssian['texts']['text'], '<i>(Если') === false, 'Bold and italic survive');
+$pluralForms = json_decode(file_get_contents(WPMU_PLUGIN_DIR . '/hs-card-library/plural-forms.json'), true, 512, JSON_THROW_ON_ERROR);
+check(count($pluralForms) === 51, 'Verified plural repairs');
+foreach ($pluralForms as $gameId => [$dbfId, $original, $corrected]) {
+    $sample = ['card_id'=>$gameId, 'dbf'=>$dbfId, 'text'=>['ru'=>$original]] + $rows[0];
+    $readText = static fn(array $r): string => HS_Card_Library_Parse::constructed($r)['texts']['text'];
+    check($readText($sample) === HS_Card_Library_Parse::rich($corrected), 'Repair ' . $gameId);
+    check($readText(['dbf'=>1] + $sample) === HS_Card_Library_Parse::rich($original), 'Skip mismatched dbf');
+    $sample['text']['ru'] .= ' Новый текст.';
+    check($readText($sample) === HS_Card_Library_Parse::rich($sample['text']['ru']), 'Preserve later hotfix');
+}
 $evil = $rows[0];
 $evil['text']['ru'] = '<b onclick="x()">Hi</b><script>alert(1)</script><a href="https://x">link</a>';
 check('<b>Hi</b>alert(1)link' === HS_Card_Library_Parse::constructed($evil)['texts']['text'], 'Only bare b/i tags survive');
