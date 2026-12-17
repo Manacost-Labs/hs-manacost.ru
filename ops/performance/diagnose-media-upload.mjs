@@ -211,8 +211,23 @@ try {
         if (media.author === authorId && media.title?.raw?.startsWith(`${prefix}-`)
           && Number.isSafeInteger(media.id) && media.id > 0) ownedIds.add(media.id);
       }
+      const failedIds = [];
+      let lastCleanupError = null;
       for (const id of ownedIds) {
-        await deleteUploadFixture(rest, id);
+        try {
+          await deleteUploadFixture(rest, id);
+        } catch (cleanupError) {
+          failedIds.push(id);
+          lastCleanupError = cleanupError;
+        }
+      }
+      if (failedIds.length > 0) {
+        report.cleanup_failed_ids = failedIds;
+        if (lastCleanupError) {
+          lastCleanupError.message = `Attachment absence was not confirmed for IDs: ${failedIds.join(', ')}`;
+          throw lastCleanupError;
+        }
+        throw new Error(`Attachment absence was not confirmed for IDs: ${failedIds.join(', ')}`);
       }
       // A timed-out request may still be processing; do not certify its cleanup.
       report.fixtures_cleaned = !uploadPending;
