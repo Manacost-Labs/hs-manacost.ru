@@ -330,6 +330,15 @@ abstract class HS_Archetypes_Render_Parts {
 	 * @param string $patch API period.
 	 */
 	public static function patch( string $patch ): string {
+		if ( 'black_empire_ban' === $patch ) {
+			return 'Запреты Чёрной империи';
+		}
+		if ( 'black_empire' === $patch ) {
+			return 'Чёрная империя';
+		}
+		if ( preg_match( '/^past_([0-9]+)_days$/D', $patch, $matches ) ) {
+			return 'Последние ' . $matches[1] . ' дн.';
+		}
 		if ( 'arcane_seal_nerf' === $patch ) {
 			return 'Нерф Чародейской печати';
 		}

@@ -270,8 +270,14 @@ final class HS_Archetypes_Sync {
 	 */
 	private static function extend_builds( array &$stored, array $items ): string {
 		$expanded = array();
+		$changed  = false;
 		foreach ( $items as $slug => $item ) {
 			$old = $stored['items'][ $slug ]['decks'] ?? array();
+			if ( ! empty( $item['decks'] ) && isset( $stored['items'][ $slug ] ) && ( ! $old || ( $stored['items'][ $slug ]['decks_period'] ?? '' ) !== $item['decks_period'] ) ) {
+				self::copy_builds( $stored['items'][ $slug ], $item );
+				$changed = true;
+				continue;
+			}
 			if ( 3 !== count( $old ) || count( $item['decks'] ) <= 3 ) {
 				continue;
 			}
@@ -280,13 +286,109 @@ final class HS_Archetypes_Sync {
 			}
 		}
 		if ( ! $expanded ) {
-			return 'unchanged';
+			return $changed ? 'updated' : 'unchanged';
 		}
 		foreach ( HS_Archetypes_Links::link( $expanded ) as $slug => $item ) {
 			$decks                             = $stored['items'][ $slug ]['decks'];
 			$stored['items'][ $slug ]['decks'] = array_merge( $decks, array_slice( $item['decks'], 3 ) );
 		}
 		return 'updated';
+	}
+
+	/**
+	 * Read a consistent catalogue. Large build lists need smaller first pages under the 2 MiB limit.
+	 *
+	 * @param string $format Public format.
+	 * @param string $period Empty for the current catalogue.
+	 * @return array<string, mixed>|null
+	 */
+	private static function catalogue( string $format, string $period ): ?array {
+		$items  = array();
+		$offset = 0;
+		$extra  = '' === $period ? array() : array(
+			'period'    => $period,
+			'has_decks' => 'true',
+		);
+		do {
+			$limit  = $offset < 40 ? 20 : self::PAGE;
+			$query  = array(
+				'format' => HS_Archetypes_Data::FORMATS[ $format ][0],
+				'limit'  => (string) $limit,
+				'offset' => (string) $offset,
+				'order'  => 'desc',
+				'sort'   => 'games',
+			);
+			$result = Manacost_Koloda_API::get( self::CATALOG_PATH, $query + $extra, self::KEEP );
+			if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
+				return null;
+			}
+			$body     = $result['data'] ?? null;
+			$page     = HS_Archetypes_Data::parse_catalog( $body, $format );
+			$key      = $body['criteria']['period'] ?? null;
+			$expected = $expected ?? ( '' === $period ? $key : $period );
+			if ( null === $page || $key !== $expected || ( isset( $stamp ) && $stamp !== $page['fetched'] ) ) {
+				return null;
+			}
+			$stamp   = $page['fetched'];
+			$items  += $page['items'];
+			$offset += $limit;
+			if ( $offset >= $page['total'] || ! $page['items'] ) {
+				break;
+			}
+		} while ( $offset < self::MAX_PAGES * self::PAGE );
+		return array(
+			'items'   => $items,
+			'fetched' => $stamp,
+			'period'  => $page['patch'],
+			'windows' => $body['meta']['available_periods'] ?? array(),
+		);
+	}
+
+	/**
+	 * Copy only builds, preserving current statistics.
+	 *
+	 * @param array<string, mixed> $item Current statistics.
+	 * @param array<string, mixed> $source Validated builds.
+	 */
+	private static function copy_builds( array &$item, array $source ): void {
+		$item['decks']        = $source['decks'];
+		$item['ndeck']        = $source['ndeck'];
+		$item['decks_period'] = $source['decks_period'];
+	}
+
+	/**
+	 * Follow the provider's window order, retaining the last known builds on a failed refresh.
+	 *
+	 * @param array<mixed> $items Current rows.
+	 * @param string       $format Requested format.
+	 * @param array<mixed> $current Catalogue metadata.
+	 * @param array<mixed> $stored Previous snapshot.
+	 */
+	private static function fill_builds( array &$items, string $format, array $current, array $stored ): void {
+		$missing = array_filter( $items, static fn( array $row ): bool => empty( $row['decks'] ) );
+		foreach ( array_slice( (array) $current['windows'], 0, 6 ) as $window ) {
+			if ( ! $missing ) {
+				return;
+			}
+			if ( ! is_string( $window ) || $window === $current['period'] || ! preg_match( '/^[a-z][a-z0-9_.]{0,63}$/D', $window ) ) {
+				continue;
+			}
+			$other = self::catalogue( $format, $window );
+			foreach ( $missing as $slug => $row ) {
+				$source = $other['items'][ $slug ] ?? null;
+				if ( ! empty( $source['decks'] ) && $row['en'] === $source['en'] ) {
+					self::copy_builds( $items[ $slug ], $source );
+					unset( $missing[ $slug ] );
+				}
+			}
+		}
+		foreach ( $missing as $slug => $row ) {
+			$old = $stored['items'][ $slug ] ?? null;
+			if ( ! empty( $old['decks'] ) && $row['en'] === $old['en'] ) {
+				$old['decks_period'] ??= $stored['patch'];
+				self::copy_builds( $items[ $slug ], $old );
+			}
+		}
 	}
 
 	/**
@@ -297,43 +399,19 @@ final class HS_Archetypes_Sync {
 	 * @return 'updated'|'unchanged'|'failed'
 	 */
 	private static function import_format( array &$snapshot, string $format ): string {
-		$items   = array();
-		$fetched = 0;
-		$patch   = '';
-		for ( $page = 0; $page < self::MAX_PAGES; $page++ ) {
-			$result = Manacost_Koloda_API::get(
-				self::CATALOG_PATH,
-				array(
-					'format' => HS_Archetypes_Data::FORMATS[ $format ][0],
-					'limit'  => (string) self::PAGE,
-					'offset' => (string) ( $page * self::PAGE ),
-					'order'  => 'desc',
-					'sort'   => 'games',
-				),
-				self::KEEP
-			);
-			if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
-				return 'failed';
-			}
-			$parsed = HS_Archetypes_Data::parse_catalog( $result['data'] ?? null, $format );
-			if ( null === $parsed || ( 0 !== $fetched && $parsed['fetched'] !== $fetched ) ) {
-				// A page from another refresh of the provider would mix two catalogues.
-				return 'failed';
-			}
-			$fetched = $parsed['fetched'];
-			$patch   = $parsed['patch'];
-			$items  += $parsed['items'];
-			$last    = array() === $parsed['items'] || ( $page + 1 ) * self::PAGE >= $parsed['total'];
-			$small   = array_filter( $parsed['items'], static fn( array $item ): bool => $item['games'] < HS_Archetypes_Data::MIN_GAMES );
-			if ( $last || array() !== $small ) {
-				break;
-			}
+		$current = self::catalogue( $format, '' );
+		if ( null === $current ) {
+			return 'failed';
 		}
-		$items = array_filter( $items, static fn( array $item ): bool => $item['games'] >= HS_Archetypes_Data::MIN_GAMES );
+		$items   = $current['items'];
+		$fetched = $current['fetched'];
+		$patch   = $current['period'];
+		$items   = array_filter( $items, static fn( array $item ): bool => $item['games'] >= HS_Archetypes_Data::MIN_GAMES );
 		if ( array() === $items ) {
 			return 'failed';
 		}
 		$stored = $snapshot['formats'][ $format ] ?? null;
+		self::fill_builds( $items, $format, $current, $stored ?? array() );
 		if ( is_array( $stored ) && ( $stored['fetched'] ?? 0 ) === $fetched && ( $stored['patch'] ?? '' ) === $patch ) {
 			return self::extend_builds( $snapshot['formats'][ $format ], $items );
 		}

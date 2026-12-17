@@ -41,6 +41,8 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 		foreach ( $payload['data'] as $row ) {
 			$item = is_array( $row ) ? self::catalog_item( $row, $format ) : null;
 			if ( null !== $item && ! isset( $items[ $item['slug'] ] ) ) {
+				$source                 = self::text_at( $row, 'decks_period' );
+				$item['decks_period']   = '' !== $source ? $source : $period;
 				$items[ $item['slug'] ] = $item;
 			}
 		}
