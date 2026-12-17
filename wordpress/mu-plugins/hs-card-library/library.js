@@ -759,11 +759,16 @@
 				// a cancelled one returns here and writes this one); Back/Forward drops it.
 				pendingAddress = function () {
 					if (push) {
-						// The entry left behind keeps its scroll position. It is rewritten only when it is this
-						// list's predecessor and its position is not saved yet; when an earlier swap never got its
-						// entry, the address still shows an older list, whose own position stays.
+						// Save the departing scroll position separately from the navigation.
+						// Each native history write is synchronous. Keep the second write
+						// cancellable by a newer request or Back, just like the first.
 						if (strip(location.href) === leaving && (!history.state || history.state.y !== y)) {
-							address('replaceState', { hscl: 1, y: y }, location.href);
+							address('replaceState', Object.assign({}, history.state, { hscl: 1, y: y }), location.href);
+							pendingAddress = function () {
+								address('pushState', { hscl: 1, y: 0 }, part.url);
+							};
+							writeAddress();
+							return;
 						}
 						address('pushState', { hscl: 1, y: 0 }, part.url);
 					} else if (how.push) {
