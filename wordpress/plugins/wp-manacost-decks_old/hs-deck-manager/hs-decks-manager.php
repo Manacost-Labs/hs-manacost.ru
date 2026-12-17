@@ -960,7 +960,7 @@ class HS_Decks_Manager {
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the caller's escaped card list.
             . ($cards !== '' ? '<div class="deck-image deck-image--cards">' . $cards . '</div>' : '')
             . '<div class="deck-code-field">'
-            . $copy_button
+            . $copy_button . '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($code) . '"></noscript>'
             . '</div>';
         if ($list['has_stats']) {
             $html .= '<div class="deck-stats deck-stats-modern"><div class="deck-stats-row">'
@@ -6432,9 +6432,9 @@ class HS_Decks_Manager {
             <?php if ($deck_page && $deck_code !== ''): ?>
             <div class="deck-code-field">
                 <?php
-                // The button carries the escaped code for both clipboard and manual copy.
+                $manual = '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($deck_code) . '"></noscript>';
                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-                echo $this->render_copy_code_button($deck_code);
+                echo $this->render_copy_code_button($deck_code) . $manual;
                 ?>
             </div>
             <?php endif; ?>
