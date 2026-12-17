@@ -159,7 +159,7 @@ final class HS_Card_Library_Render_BG {
 		$kind    = $info[0];
 		$path    = HS_Card_Library_Page::BG_PATH . $slug . '/';
 		$cards   = HS_Card_Library_Snapshot::bg_cards( $kind );
-		$stats   = HS_Card_Library_Snapshot::bg_stats( $kind );
+		$stats   = 'trinket' === $kind ? null : HS_Card_Library_Snapshot::bg_stats( $kind );
 		$pool    = count( array_filter( $cards, static fn( array $card ): bool => $card['pool'] ) );
 		$archive = count( $cards ) - $pool;
 		$facts   = array( 'Поля сражений' );
@@ -228,6 +228,19 @@ final class HS_Card_Library_Render_BG {
 				),
 				(string) $selection['group']
 			);
+		}
+		if ( 'timewarped' === $kind ) {
+			$prices = array();
+			foreach ( HS_Card_Library_Snapshot::bg_cards( $kind ) as $entry ) {
+				$price = $entry['chronum_cost'] ?? $entry['cost'] ?? null;
+				if ( null !== $price ) {
+					$prices[ $price ] = (string) $price;
+				}
+			}
+			if ( array() !== $prices ) {
+				ksort( $prices, SORT_NUMERIC );
+				$html .= HS_Card_Library_Render::select( 'chronum', 'Хрономы', array( '' => 'Любая цена' ) + $prices, (string) $selection['chronum'] );
+			}
 		}
 		if ( count( $sorts ) > 1 ) {
 			$html .= HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], (string) $selection['default_sort'] );
@@ -311,11 +324,14 @@ final class HS_Card_Library_Render_BG {
 					. ( null !== $stats['place'] ? '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>' : '' )
 					. ( null !== $stats['pick'] ? '<span>Выбирают <b>' . esc_html( HS_Card_Library_Render::percent( $stats['pick'] ) ) . '</b></span>' : '' );
 			}
+			$price = $card['chronum_cost'] ?? $card['cost'] ?? null;
 			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $offset + $index < self::EAGER, '', self::sources( $card ), 0 === $offset + $index );
 			$link  = '<a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '">';
-			$html .= '<li class="hscl-card">' . ( 'timewarped' === $card['kind'] ? self::zoom( $card, $image ) . $link : $link . $image )
+			$html .= '<li class="hscl-card">' . $link . $image
+				. ( 'timewarped' === $card['kind'] ? '<span class="hscl-open-card">' . ( null !== $price ? 'Хрономы: ' . (int) $price . ' · ' : '' ) . 'Открыть карту</span>' : '' )
 				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span>'
-				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</a></li>';
+				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</a>'
+				. ( 'timewarped' === $card['kind'] ? self::zoom( $card, '<span>Увеличить</span>' ) : '' ) . '</li>';
 		}
 		return $html . '</ul>';
 	}
@@ -377,7 +393,7 @@ final class HS_Card_Library_Render_BG {
 		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug ) . HS_Card_Library_Controls::neighbours( $card, true ) . HS_Card_Library_Controls::density();
 		$hq     = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $card['id'], 512 ) : '';
 		$image  = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $hq ? $hq : $big, self::sources( $card ) );
-		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card" data-render-id="' . esc_attr( $card['id'] ) . '">'
+		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card" data-bg-card data-render-id="' . esc_attr( $card['id'] ) . '">'
 			. ( $hq || $big !== $card['img'] ? self::zoom( $card, $image ) : $image )
 			. '</figure><div class="hscl-detail__info">';
 		if ( '' !== $card['text'] ) {
@@ -389,7 +405,9 @@ final class HS_Card_Library_Render_BG {
 			$html .= '<p class="hscl-golden"><b>Золотая версия</b> ' . esc_html( $media['ability'] ) . '</p>';
 		}
 		$html .= '</div></article>';
-		$html .= self::card_stats( $card );
+		if ( 'trinket' !== $card['kind'] ) {
+			$html .= self::card_stats( $card );
+		}
 		$html .= HS_Card_Library_Render_Card::gallery( $card, $card['media'] ?? '' );
 		$html .= self::similar( $card );
 		$back  = array( array( HS_Card_Library_Page::BG_PATH . $slug . '/', 'Все: ' . mb_strtolower( $info[1] ) ) );
@@ -423,7 +441,8 @@ final class HS_Card_Library_Render_BG {
 			'Тип существа'     => in_array( $card['kind'], array( 'minion', 'timewarped' ), true ) && isset( HS_Card_Library_Data::TRIBES[ $card['tribe'] ] ) ? HS_Card_Library_Data::TRIBES[ $card['tribe'] ][1] : '',
 			'Атака / здоровье' => null !== $card['atk'] && null !== $card['hp'] ? $card['atk'] . ' / ' . $card['hp'] : '',
 			'Вид'              => $groups[ $card['group'] ] ?? '',
-			'Стоимость'        => null === $card['cost'] ? '' : (string) $card['cost'],
+			'Хрономы'          => 'timewarped' === $card['kind'] ? (string) ( $card['chronum_cost'] ?? $card['cost'] ?? '' ) : '',
+			'Стоимость'        => 'timewarped' === $card['kind'] ? '' : (string) ( $card['cost'] ?? '' ),
 			'Статус'           => 'timewarped' === $card['kind'] ? '' : ( $card['pool'] ? 'В текущем пуле' : 'Сейчас не встречается' ),
 			'Режим'            => $card['duos'] ? 'Только в «Дуэтах»' : '',
 		);
@@ -478,7 +497,7 @@ final class HS_Card_Library_Render_BG {
 	 * @param array<string, mixed> $card Card.
 	 */
 	private static function similar( array $card ): string {
-		$stats = HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] );
+		$stats = 'trinket' === $card['kind'] ? null : HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] );
 		$found = array();
 		foreach ( HS_Card_Library_Snapshot::bg_cards( (string) $card['kind'] ) as $other ) {
 			if ( $other['dbf'] === $card['dbf'] || $other['pool'] !== $card['pool'] ) {
