@@ -3,6 +3,7 @@
 // the quota and stop the page's main thread for up to 100 ms at random, inside whatever task runs then, so a
 // per-frame budget there measures the quota, not the page. The slow phone is modelled by CPU throttling (4×;
 // HS_PERF_CPU sets another rate, e.g. 6 for headroom on a fast machine).
+import { frameMetrics, limits } from './frame-metrics.mjs';
 import { frameBudget } from '../support/frame-budget.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -122,13 +123,7 @@ await frameBudget(async index => {
 		if (selector !== '.hscl-overview') {
 			check(transitions.includes('transform') && transitions.includes('opacity'), 'Underline and content transition on ' + path);
 		}
-		for (const frame of frames) {
-			const ours = frame.scripts.filter(script => script.ours);
-			const details = path + ' ' + JSON.stringify(frame);
-			check(ours.reduce((sum, item) => sum + item.duration, 0) <= 50, 'Tab script budget ' + details);
-			check(ours.reduce((sum, item) => sum + item.forced, 0) <= 15, 'Tab layout budget ' + details);
-			check(frame.blocking <= 10, 'Tab blocking budget ' + details);
-		}
+		if (frames.length) console.log('Tab frames', index, path, JSON.stringify(frames));
 	}
 	const density = page.getByRole('slider', { name: 'Карт в ряду' });
 	await density.hover();
@@ -154,8 +149,8 @@ await frameBudget(async index => {
 	await page.waitForTimeout(150);
 	report.slider = await page.evaluate(() => window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclStart) && frame.start < window.hsclEnd));
 	check(counts.join() === '3,4,5,6', 'All four column settings change the visible grid');
-	check(!report.slider.length, 'Changing columns must not cause a long frame: ' + JSON.stringify(report.slider));
-	console.log('card-library tab frames: ' + report.tabs.map(tab => tab.frames.length).join(', ') + ', slider frames over 50 ms: ' + report.slider.length);
+	if (report.slider.length) console.log('Slider frames', index, JSON.stringify(report.slider));
+	report.metrics = frameMetrics(report.tabs, report.slider);
 
 	// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
 	// library's script, so the gate above cannot pass for want of data.
@@ -173,5 +168,5 @@ await frameBudget(async index => {
 	writeFileSync(`${out}/perf${index === 1 ? '' : '-' + index}.json`, JSON.stringify(report, null, 2));
 	await browser.close();
 	console.log(`card-library perf: ${report.checks.length} checks passed`);
-	return { script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
-}, { script: 50, forced: 15, blocking: 10 });
+	return { ...report.metrics, script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
+}, { ...limits, script: 50, forced: 15, blocking: 10 });
