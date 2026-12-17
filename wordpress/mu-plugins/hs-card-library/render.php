@@ -14,6 +14,27 @@ require_once __DIR__ . '/render-controls.php';
  * GET form, so everything works without the script. Sections without data are left out.
  */
 final class HS_Card_Library_Render {
+	/**
+	 * Keep zoom retries independent of the thumbnail's one-shot error handler.
+	 *
+	 * @param string $id     Card ID.
+	 * @param string $legacy Original provider or local image.
+	 */
+	public static function zoom_backups( string $id, string $legacy ): string {
+		$medium = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
+		return '' === $medium ? '' : ' data-zoom-medium="' . esc_url( $medium ) . '" data-zoom-legacy="' . esc_url( $legacy ) . '"';
+	}
+
+	/**
+	 * Preview URLs for compact rows.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 */
+	public static function preview( array $card ): string {
+		list( $src, $raw ) = HS_Card_Library_Art::card( $card, false );
+		return ' data-hscl-art="' . esc_url( $src ) . '"' . ( $raw ? ' data-image-raw="' . esc_url( $raw ) . '"' : '' );
+	}
+
 
 	/** Card images above the fold load eagerly. */
 	public const EAGER = 4;

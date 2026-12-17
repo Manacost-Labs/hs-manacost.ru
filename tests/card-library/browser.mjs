@@ -521,6 +521,39 @@ check(await versions.count() === 2, 'Only available finishes appear');
 await versions.last().press('Enter');
 await page.waitForSelector('.hscl-versions [data-kind="signature"][aria-pressed="true"]');
 check(await page.locator('[data-render-id] a').getAttribute('href') === prefix + 'signature.webp?v=abcd', 'Zoom follows the selected finish');
+// A thumbnail error must not consume the independent lightbox retries.
+const detailZoom = page.locator('[data-render-id] a').first();
+const thumbnail = detailZoom.locator('img');
+const missing = prefix + 'missing_256.webp?v=abcd';
+const failImage = route => route.fulfill({ status: 404, body: '' });
+await page.route(missing, failImage);
+const legacy = await detailZoom.getAttribute('data-zoom-legacy');
+await thumbnail.evaluate((img, args) => {
+	img.removeAttribute('srcset');
+	img.dataset.fallback = args.legacy;
+	img.src = args.missing;
+}, { missing, legacy });
+await page.waitForFunction(url => {
+	const img = document.querySelector('[data-render-id] img');
+	return img.src === url && img.complete && img.naturalWidth > 0;
+}, legacy);
+check(await detailZoom.getAttribute('href') === variant('signature').full.url, '404 thumbnail preserves full zoom');
+const medium = variant('signature')[512].url;
+await page.route(variant('signature').full.url, failImage);
+for (const expected of [medium, legacy]) {
+	if (expected === legacy) await page.route(medium, failImage);
+	await detailZoom.press('Enter');
+	await page.waitForFunction(url => {
+		const img = document.querySelector('dialog[open] .hs-lightbox__image');
+		return img?.src === url && img.complete && img.naturalWidth > 0;
+	}, expected);
+	check(await page.locator('dialog[open] .hs-lightbox__image').getAttribute('src') === expected, '404 zoom retries ' + expected);
+	await page.keyboard.press('Escape');
+	await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden' });
+}
+await page.unroute(medium);
+await page.unroute(variant('signature').full.url);
+await page.unroute(missing);
 await page.unroute(metadata);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');
 check(await page.locator('.hscl-related img').evaluateAll(images => images.length > 1 && new Set(images.map(image => image.src)).size === images.length), 'Detail banners use different artwork');

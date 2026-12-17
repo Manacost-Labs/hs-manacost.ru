@@ -13,7 +13,7 @@ final class HS_Card_Renders {
 	 * Resolve only known public card IDs, never proxy an arbitrary API address.
 	 *
 	 * @param string $id   Card ID.
-	 * @param int    $size WebP width.
+	 * @param int    $size WebP width, zero for full size.
 	 */
 	public static function url( string $id, int $size = 256 ): string {
 		static $index = null;
@@ -26,7 +26,7 @@ final class HS_Card_Renders {
 		if ( ! is_string( $hash ) || ! preg_match( '/^[a-f0-9]{12}$/D', $hash ) || ! preg_match( '/^[a-zA-Z0-9_]{2,40}$/D', $id ) ) {
 			return '';
 		}
-		return 'https://api.hs-manacost.ru/v1/renders/' . $id . '/normal_' . $size . '.webp?v=' . $hash;
+		return 'https://api.hs-manacost.ru/v1/renders/' . $id . ( 0 === $size ? '/normal' : '/normal_' . $size ) . '.webp?v=' . $hash;
 	}
 
 	/**

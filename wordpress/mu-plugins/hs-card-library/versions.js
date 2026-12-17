@@ -86,6 +86,8 @@
 				for (const entry of variants) entry.button.setAttribute('aria-pressed', String(entry === item));
 				play.hidden = !item.animation;
 				link.href = item.full || item.src;
+				link.dataset.zoomMedium = item.src;
+				if (!link.dataset.zoomLegacy) link.dataset.zoomLegacy = image.dataset.fallback || image.src;
 				link.dataset.caption = image.alt = name + ' · ' + labels[item.kind];
 				if (!action && image.srcset.includes(item.src)) return;
 				image.removeAttribute('srcset');
@@ -118,8 +120,22 @@
 		select(variants[0], false);
 	}
 
+	const key = 'hscl:versions:' + id;
+	const ttl = 15 * 60 * 1000;
+	try {
+		const cached = JSON.parse(sessionStorage.getItem(key));
+		if (cached?.renders && cached.expires > Date.now()) return gallery(cached.renders);
+	} catch { /* Storage can be disabled. */ }
+
 	fetch(api + 'cards/' + id, { credentials: 'omit', referrerPolicy: 'no-referrer' })
 		.then(response => response.ok ? response.json() : null)
-		.then(body => { if (body?.data?.id === id) gallery(body.data.renders); })
+		.then(body => {
+			if (body?.data?.id !== id || !body.data.renders) return;
+			const renders = body.data.renders;
+			try {
+				sessionStorage.setItem(key, JSON.stringify({ renders, expires: Date.now() + ttl }));
+			} catch { /* Quota or privacy mode. */ }
+			gallery(renders);
+		})
 		.catch(() => {}); // The original, zoomable picture remains usable offline.
 }());

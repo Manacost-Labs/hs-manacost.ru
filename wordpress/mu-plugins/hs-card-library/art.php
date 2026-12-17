@@ -125,7 +125,7 @@ final class HS_Card_Library_Art {
 	}
 
 	/**
-	 * Full-size picture of a constructed card for the lightbox: the stored 512 px render, else its
+	 * Full-size picture of a constructed card for the lightbox: indexed full or stored legacy render, else its
 	 * source (queued for download). Never the proxy: a page of links to it would be crawled.
 	 *
 	 * @param array<string, mixed> $card Card row.
@@ -135,7 +135,7 @@ final class HS_Card_Library_Art {
 		if ( 1 !== preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
 			return (string) ( $card['img'] ?? '' );
 		}
-		$hq = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
+		$hq = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 0 ) : '';
 		if ( '' !== $hq ) {
 			return $hq;
 		}

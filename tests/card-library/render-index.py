@@ -21,6 +21,8 @@ while True:
             continue
         normal = card["renders"]["normal"]
         version = normal["256"]["url"].split("?v=")[-1]
+        if normal["full"]["url"] != f"{base}/renders/{key}/normal.webp?v={version}":
+            raise ValueError(key)
         if (key in index or not re.fullmatch(r"[a-zA-Z0-9_]{2,40}", key)
                 or not re.fullmatch(r"[0-9a-f]{12}", version)
                 or any(normal[size]["url"] != f"{base}/renders/{key}/normal_{size}.webp?v={version}"
