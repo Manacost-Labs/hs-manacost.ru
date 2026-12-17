@@ -444,7 +444,7 @@
 
 	// New parts start faded before they are inserted, which costs no extra style pass.
 	function entering(node) {
-		if (!reduce.matches && node.nodeType === 1 && node.matches('.hscl-results, .hscl-section, .hscl-detail, .hscl-overview, .hscl-empty')) {
+		if (performance.now() >= slowFramesUntil && !reduce.matches && node.nodeType === 1 && node.matches('.hscl-results, .hscl-section, .hscl-detail, .hscl-overview, .hscl-empty')) {
 			node.classList.add('hscl-fade', 'hscl-enter');
 		}
 		return node;
@@ -503,13 +503,17 @@
 		heldRegion = null;
 	}
 
-	// The task after the next rendered frame, when layout is up to date.
+	// A visible but occluded tab can receive one animation frame per second. Yield
+	// between batches as usual, without waiting a dozen seconds for those frames.
+	var slowFramesUntil = 0;
 	function afterFrame(callback) {
-		if (document.hidden) {
-			window.setTimeout(callback, 0);
+		var start = performance.now();
+		if (document.hidden || start < slowFramesUntil) {
+			soon(callback);
 			return;
 		}
 		requestAnimationFrame(function () {
+			if (performance.now() - start > 200) slowFramesUntil = performance.now() + 2500;
 			soon(callback);
 		});
 	}
@@ -696,7 +700,7 @@
 			finish();
 		});
 		function finish() {
-			var schedule = how.tab ? afterFrame : requestAnimationFrame;
+			var schedule = how.tab || performance.now() < slowFramesUntil ? afterFrame : requestAnimationFrame;
 			schedule(function () {
 				// Read tab geometry before focus, history and the next batch invalidate layout.
 				if (changed.some(function (node) {
