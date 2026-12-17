@@ -8,6 +8,18 @@ from pathlib import Path
 
 target = Path(__file__).resolve().parents[2] / "wordpress/mu-plugins/hs-card-library/renders.json"
 base = "https://api.hs-manacost.ru/v1"
+heights = {}
+
+
+def record_height(variant, digest):
+    image = variant["512"]
+    height = image["height"]
+    if image["width"] != 512 or not isinstance(height, int) or not 1 <= height <= 4096:
+        raise ValueError(image)
+    if heights.setdefault(digest, height) != height:
+        raise ValueError(digest)
+
+
 index = {}
 bg = {}
 page = 1
@@ -34,6 +46,7 @@ while True:
                 for size, suffix in (("256", "_256"), ("512", "_512"), ("full", "")):
                     if variant[size]["url"] != f"{base}/renders/{rid}/{kind}{suffix}.webp?v={digest}":
                         raise ValueError(rid)
+                record_height(variant, digest)
                 bg[rid] = ("g" if kind == "golden" else "") + digest
             continue
         normal = card["renders"]["normal"]
@@ -45,6 +58,7 @@ while True:
                 or any(normal[size]["url"] != f"{base}/renders/{key}/normal_{size}.webp?v={version}"
                        for size in ("256", "512"))):
             raise ValueError(key)
+        record_height(normal, version)
         index[key] = version
     if not payload["pagination"]["has_next"]:
         break
@@ -57,3 +71,4 @@ if "BG21_025_G" not in bg:
     raise ValueError("Incomplete BG index")
 target.with_name("bg-renders.json").write_text(json.dumps(bg, sort_keys=True, indent=2) + "\n")
 target.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n")
+target.with_name("render-heights.json").write_text(json.dumps(heights, sort_keys=True, indent=2) + "\n")

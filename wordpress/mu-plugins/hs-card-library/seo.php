@@ -204,16 +204,14 @@ final class HS_Card_Library_Seo {
 			$close = strpos( $html, '<!-- /IndexPilot' );
 			$html  = false === $close ? $html . $url : substr( $html, 0, $close ) . $url . substr( $html, $close );
 		}
-		if ( 1 === preg_match( '/<meta\s+property="og:image"/i', $html ) ) {
-			$alt = '<meta property="og:image:alt" content="' . esc_attr( (string) $tags['og:image:alt'] ) . '">';
-			return 1 === preg_match( '/property="og:image:alt"/i', $html ) ? $html : (string) preg_replace_callback( '/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i', static fn( array $tag ): string => $tag[0] . "\n" . $alt, $html, 1 );
-		}
 		$added = '';
-		foreach ( array( 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt' ) as $key ) {
-			$added .= '<meta property="' . $key . '" content="' . esc_attr( (string) $tags[ $key ] ) . '">' . "\n";
+		foreach ( array( 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt', 'twitter:image', 'twitter:card' ) as $key ) {
+			$attribute = str_starts_with( $key, 'og:' ) ? 'property' : 'name';
+			if ( ! preg_match( '/<meta\s+(?:property|name)="' . preg_quote( $key, '/' ) . '"/i', $html ) ) {
+				$added .= '<meta ' . $attribute . '="' . $key . '" content="' . esc_attr( (string) $tags[ $key ] ) . '">' . "\n";
+			}
 		}
-		$added .= '<meta name="twitter:image" content="' . esc_attr( (string) $tags['twitter:image'] ) . '">' . "\n";
-		$close  = strpos( $html, '<!-- /IndexPilot' );
+		$close = strpos( $html, '<!-- /IndexPilot' );
 		return false === $close ? $html . $added : substr( $html, 0, $close ) . $added . substr( $html, $close );
 	}
 
@@ -289,7 +287,7 @@ final class HS_Card_Library_Seo {
 		);
 		$main = null;
 		if ( HS_Card_Library_Page::is_clean() ) {
-			$main = self::main_entity( $route, $canonical );
+			$main = self::main_entity( $route, $canonical, $meta['image'][0], $meta['description'] );
 			if ( null !== $main ) {
 				$graph->add( $main );
 			}
@@ -343,26 +341,25 @@ final class HS_Card_Library_Seo {
 	 *
 	 * @param array<string, mixed> $route     Route.
 	 * @param string               $canonical Canonical URL.
+	 * @param string               $image Preview URL.
+	 * @param string               $description Page description.
 	 * @return array<string, mixed>|null
 	 */
-	private static function main_entity( array $route, string $canonical ): ?array {
+	private static function main_entity( array $route, string $canonical, string $image, string $description ): ?array {
 		$view = (string) $route['view'];
 		if ( 'card' === $view || 'bgcard' === $view ) {
 			$card = 'card' === $view ? HS_Card_Library_Snapshot::card( (int) $route['dbf'] ) : HS_Card_Library_Meta::bg_card( $route );
 			if ( null === $card ) {
 				return null;
 			}
-			$entity = array(
-				'@type' => 'Thing',
-				'@id'   => $canonical . '#card',
-				'name'  => (string) $card['name'],
+			return array(
+				'@type'       => 'Thing',
+				'@id'         => $canonical . '#card',
+				'name'        => (string) $card['name'],
+				'url'         => $canonical,
+				'image'       => $image,
+				'description' => $description,
 			);
-			// The image is the art the page shows; constructed art comes from the data host, which
-			// metadata never names, so their entity carries no image.
-			if ( 'bgcard' === $view ) {
-				$entity['image'] = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
-			}
-			return $entity;
 		}
 		$items = array();
 		if ( 'list' === $view ) {

@@ -986,5 +986,17 @@ foreach (['standard','wild'] as $mode) {
     }
 }
 check(str_contains(request('/library/?q=Чародейская'), 'Чародейская печать'), 'Arcane Seal in search');
+request(HS_Card_Library_Page::card_path(HS_Card_Library_Snapshot::card(132663)));
+$tags = HS_Card_Library_Seo::social([]);
+$preview = HS_Card_Renders::url('BE_EVENT_106', 512);
+check($preview !== '' && $tags['og:image'] === $preview && $tags['twitter:image'] === $preview, 'Same indexed render on both networks');
+check($tags['og:image:width'] === '512' && $tags['og:image:height'] === '719' && $tags['og:image:alt'] === 'Чародейская печать — карта Hearthstone на Манакост', 'Actual dimensions and card name');
+$head = HS_Card_Library_Seo::social_head('<meta property="og:image" content="old">');
+check(substr_count($head, $preview) === 2 && str_contains($head, 'property="og:image:height" content="719"'), 'Complete partial head');
+$entity = (new ReflectionMethod(HS_Card_Library_Seo::class, 'main_entity'))->invoke(null, HS_Card_Library_Page::route(), $tags['og:url'], $preview, $tags['og:description']);
+check($entity['@type'] === 'Thing' && $entity['@id'] === $entity['url'].'#card' && $entity['image'] === $preview && $entity['name'] === 'Чародейская печать' && $entity['description'] !== '', 'Stable card schema');
+$picker = new ReflectionMethod(HS_Card_Library_Meta::class, 'card_preview');
+check(null === $picker->invoke(null, ['id'=>'ZZZ_NOT_RENDERED']), 'Unknown card keeps cover');
+check($picker->invoke(null, ['id'=>'BG20_101', 'name'=>'Турбохряк'])[0] === HS_Card_Renders::url('BG20_101', 512), 'BG preview');
 
 echo "PASS\n";
