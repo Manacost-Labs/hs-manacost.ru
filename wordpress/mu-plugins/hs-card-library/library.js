@@ -735,8 +735,9 @@
 				}
 				if (how.toResults) {
 					var results = document.getElementById('hscl-results') || main();
-					if (results && results.getBoundingClientRect().top < 0) {
-						results.scrollIntoView({ block: 'start', behavior: reduce.matches ? 'auto' : 'smooth' });
+					// Do not race a long smooth scroll against appending the remaining cards.
+					if (results) {
+						results.scrollIntoView({ block: 'start', behavior: 'instant' });
 					}
 				}
 				// The address follows in its own task, after the new list has been laid out for its first frame
