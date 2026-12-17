@@ -40,6 +40,7 @@ abstract class HS_Archetypes_Values {
 	public const PERIODS = array(
 		'patch' => array( '', 'Текущий патч' ),
 		'week'  => array( 'past_week', 'Неделя' ),
+		'three' => array( 'past_3_days', '3 дня' ),
 		'day'   => array( 'past_day', 'Сутки' ),
 	);
 

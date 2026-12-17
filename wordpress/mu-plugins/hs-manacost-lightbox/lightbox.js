@@ -546,6 +546,7 @@
       image.removeAttribute('src');
       setCorsMode(image, corsMode);
     }
+    dialogNodes.figure.classList.toggle('is-library-card', Boolean(item.trigger?.closest('#hs-card-library') && item.trigger.dataset.zoomMedium));
     previewCard(item);
     image.src = item.source;
     if (image.complete && image.naturalWidth > 0) image.onload();

@@ -202,6 +202,15 @@ check(await page.locator('.hscl-card__name', { hasText: fixture.card.name }).cou
 check(fetches.length <= 2, 'Typing sends one request after a pause, not one per key: ' + fetches.length);
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'q' && await search.inputValue() === fixture.card.name.slice(0, 5), 'The search field keeps the focus and text');
 check(!/[?&](sort|rank|view|class)=/.test(page.url()), 'Search sends only the query: ' + page.url());
+await page.locator('.hscl-card__name', { hasText: fixture.card.name }).evaluate(name => {
+	window.previousCard = name.closest('.hscl-card');
+	window.previousGrid = window.previousCard.parentElement;
+});
+await search.fill(fixture.card.name);
+await page.waitForURL(url => url.searchParams.get('q') === fixture.card.name);
+await settled();
+check(await page.evaluate(() => window.previousGrid.isConnected &&
+	window.previousCard.isConnected), 'Search preserves the existing grid and matching card nodes');
 await page.goto(`${base}/library/?q=zzzzzzzzzz`);
 check(await page.locator('.hscl-grid').count() === 0 && (await page.locator('#hs-card-library').textContent()).includes('Таких карт нет'), 'Empty result shows a message, not an empty grid');
 await page.goto(`${base}/library/?view=table`);
@@ -265,6 +274,17 @@ check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img
 await page.keyboard.press('Escape');
 await page.waitForSelector('dialog.hs-lightbox[open]', { state: 'detached', timeout: 3000 }).catch(() => {});
 check(!(await page.locator('dialog.hs-lightbox[open]').count()), 'Escape closes the lightbox');
+await page.setViewportSize({ width: 1280, height: 900 });
+await zoom.click();
+const enlarged = page.locator('dialog[open] .hs-lightbox__image.is-ready');
+await enlarged.waitFor();
+await enlarged.click();
+check(await enlarged.isVisible(), 'Clicking card art keeps it open');
+const artBox = await enlarged.boundingBox();
+const frameBox = await page.locator('dialog[open] .hs-lightbox__figure').boundingBox();
+check(artBox.x > frameBox.x + 24, 'A vertical image does not occupy the side margin');
+await page.mouse.click(artBox.x - 20, artBox.y + artBox.height / 2);
+await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden', timeout: 3000 });
 // The picture filters: crests, crystals, gems and set logos.
 check(await page.locator('.hscl-icons--class img').count() === 12 && await page.locator('.hscl-icons--cost img').count() === 8 && await page.locator('.hscl-icons--rarity img').count() === 4, 'Class crests, mana crystals and rarity gems');
 await page.locator('.hscl-setpick summary').click();
@@ -580,12 +600,14 @@ await page.route(metadata, route => route.fulfill({
 	json: { data: { id: fixture.card.id, token_ids: [child, child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
 let renders = 0;
+const stylesRequested = new Set();
 let extraDeckRequests = 0;
 await page.route('https://api.blizzcore.ru/render**', route => {
 	renders++;
+	stylesRequested.add(new URL(route.request().url()).searchParams.get('image_style'));
 	if (route.request().url().includes('AAECAwQFBgcJ')) extraDeckRequests++;
 	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
-		success: true, image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
+		success: true, image_style: 'parchment', image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
 	} });
 });
 await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
@@ -737,11 +759,16 @@ check(await deck.locator('.deck-list-card-art img').first().evaluate(img => {
 	return art.left < frame.left && art.right > frame.right && art.bottom > frame.bottom && art.top < frame.top;
 }), 'Portrait covers all circle edges even under theme size limits');
 check(await deck.locator('.hs-arch-tiles li[data-image] a[href*="/library/"]').count() > 0, 'Deck tiles link to cards and expose a preview');
-await deck.locator('.deck-code-input').evaluate(node => node.remove());
+check(await deck.locator('.deck-code-input, .deck-code-field-label').count() === 0 &&
+	await deck.locator('.deck-code-field .copy-code-btn[data-code]').count() === 1, 'Only the copy button exposes the deck code');
 await deck.locator('.deck-image').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
+check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only request the Deckview parchment template');
+await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
+check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
+	card.querySelector('.deck-header').getBoundingClientRect().bottom >= 12), 'Gap between chips and parchment');
 check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');
 await page.locator('.hscl-builds [data-view="list"]').click();
 // Simulate two decoders that never finish and shorten only their watchdogs.

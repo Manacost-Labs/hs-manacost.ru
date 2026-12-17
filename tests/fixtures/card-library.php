@@ -282,7 +282,9 @@ $fail = ['constructed-cards?format=wild&collectible=1&per_page=50&page=4'];
 $first = HS_Card_Library_Sync::run();
 $warpRequest = ['/v1/battlegrounds/timewarped', ['mmr' => 'TOP_50_PERCENT', 'period' => 'LAST_7_DAYS']];
 check(in_array($warpRequest, $requests, true), 'Library explicitly requests the weekly top-50% timewarp sample');
-check(7 === $first['stats'], 'Four rank datasets and three Battlegrounds statistics are imported: ' . json_encode($first));
+check(19 === $first['stats'], 'Sixteen rank datasets and three Battlegrounds statistics are imported: ' . json_encode($first));
+check(null === HS_Card_Library_Parse::deck_stats(card_library_dataset('hsreplay_cards_legend_3d'), 'standard', 'legend', '1'), 'Reject mismatched windows');
+foreach (['1','3','7','patch'] as $window) { check(null !== HS_Card_Library_Snapshot::stats('standard','legend',$window), 'Stored window ' . $window); }
 check(3 === $first['pages'] && 1 === $first['failed'] && !$first['completed'], 'A failed page stops the rebuild: ' . json_encode($first));
 check(isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'An unfinished rebuild continues soon');
 check([] === HS_Card_Library_Snapshot::cards(), 'Nothing is published before the rebuild is complete');
@@ -540,7 +542,7 @@ $too_large = 'hsreplay_cards_wild_diamond_7d';
 $failed = HS_Card_Library_Sync::run();
 $fail = [];
 HS_Card_Library_Snapshot::forget();
-check(7 === $failed['failed'] && $stats === array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY), 'Provider errors keep the stored statistics');
+check(19 === $failed['failed'] && $stats === array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY), 'Provider errors keep the stored statistics');
 check(str_contains(implode(' ', $failed['errors']), 'statistics standard:legend: koloda_unavailable') && str_contains(implode(' ', $failed['errors']), 'statistics wild:diamond: koloda_too_large'), 'Statistics failures name the dataset and reason, including an exceeded size limit');
 
 // A missing weekly sample must not remove cards with opaque Blizzard image paths.
@@ -562,16 +564,16 @@ $requests = [];
 $initial = ['stats' => 0, 'pages' => 0, 'failed' => 0, 'completed' => false, 'skipped' => '', 'errors' => [], 'memory' => 0];
 $expired = (new ReflectionMethod(HS_Card_Library_Sync::class, 'pass'))->invoke(null, $initial, time() - 60);
 $datasetCalls = static fn(array $calls): array => array_filter(array_column($calls, 0), static fn($path) => str_starts_with($path, '/datasets/'));
-check(4 === count($datasetCalls($requests)) && 4 === count($requests), 'Only the four constructed datasets were requested before deferring BG');
+check([] === $requests, 'An exhausted pass defers constructed datasets too');
 check(str_contains(implode(' ', $expired['errors']), 'statistics timewarped: time budget exhausted'), 'Deferred statistics report the exhausted budget');
 check(0 === $expired['pages'] && isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'Exhausted budget leaves the catalog for a continuation');
 $deferred = $options[HS_Card_Library_Sync::BUILD_OPTION];
 unset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]);
 $requests = [];
 $resumed = HS_Card_Library_Sync::run();
-check([] === $datasetCalls($requests), 'A continuation must not download the four datasets again');
+check(16 === count($datasetCalls($requests)), 'A continuation resumes every deferred dataset');
 check($resumed['pages'] > 0 && $resumed['completed'], 'A continuation has time to import catalog pages');
-check($deferred['stats_checked'] > 1 && ['minion', 'trinket', 'timewarped'] === $deferred['stats_pending'], 'Full statistics pass records its check time and defers only skipped BG sources');
+check($deferred['stats_checked'] > 1 && 19 === count($deferred['stats_pending']), 'Full statistics pass records its check time and defers skipped sources');
 check(in_array($warpRequest, $requests, true) && null !== HS_Card_Library_Snapshot::bg_stats('timewarped') && empty($options[HS_Card_Library_Sync::BUILD_OPTION]['stats_pending']), 'Continuation finishes pending BG statistics and clears the queue');
 
 // With no catalog job, the next cron run must also limit itself to the remaining kind.

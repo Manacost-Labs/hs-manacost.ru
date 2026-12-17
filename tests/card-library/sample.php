@@ -116,10 +116,13 @@ function card_library_dataset( string $dataset ): ?array {
 		'hsreplay_cards_wild_legend_7d'  => 'stats-wild-legend.json',
 		'hsreplay_cards_wild_diamond_7d' => 'stats-wild-diamond.json',
 	);
+	$window = substr( $dataset, strrpos( $dataset, '_' ) + 1 );
+	$dataset = preg_replace( '/_(1d|3d|patch)$/', '_7d', $dataset );
 	if ( ! isset( $map[ $dataset ] ) ) {
 		return null;
 	}
 	$doc  = card_library_fixture( $map[ $dataset ] );
+	$doc['data']['structured']['time_range'] = array( '1d' => 'LAST_1_DAY', '3d' => 'LAST_3_DAYS', '7d' => 'LAST_7_DAYS', 'patch' => 'CURRENT_PATCH' )[ $window ];
 	$wild = str_contains( $dataset, 'wild' );
 	for ( $n = 1; $n <= 200; $n++ ) {
 		$doc['data']['structured']['cards'][] = array(

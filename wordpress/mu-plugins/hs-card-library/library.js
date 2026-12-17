@@ -271,6 +271,7 @@
 		// The parsed node moves into the page instead of being copied; a long list keeps only its first
 		// items for now, the rest follow in later tasks.
 		var fresh = insertable(next);
+		if (old.id === 'hscl-results' && filling && !filling.prepared) reuseCards(old, fresh, filling.queue);
 		old.replaceWith(fresh);
 		changed.push(fresh);
 		return fresh;
@@ -287,6 +288,45 @@
 			if (old.getAttribute(attr.name) !== attr.value) {
 				old.setAttribute(attr.name, attr.value);
 			}
+		});
+	}
+
+	// Keep decoded art and lightbox bindings for cards that survived a filter.
+	// Only the pending batches for this response may receive detached nodes.
+	function reuseCards(old, fresh, queue) {
+		var grid = old.querySelector('.hscl-grid');
+		var next = fresh.querySelector('.hscl-grid');
+		if (!grid || !next || !grid.firstElementChild?.hasAttribute('data-rarity') ||
+			!next.firstElementChild?.hasAttribute('data-rarity')) return;
+		var cards = new Map();
+		Array.from(grid.children).forEach(function (item) {
+			cards.set(item.lastElementChild.getAttribute('href'), item);
+		});
+		function reuse(item) {
+			var key = item.lastElementChild.getAttribute('href');
+			var previous = cards.get(key);
+			if (!previous || previous.firstElementChild.getAttribute('href') !== item.firstElementChild.getAttribute('href')) return item;
+			var image = previous.querySelector('img');
+			var incoming = item.querySelector('img');
+			if (!image || !incoming || image.classList.contains('is-broken') ||
+				image.getAttribute('src') !== incoming.getAttribute('src') ||
+				image.getAttribute('srcset') !== incoming.getAttribute('srcset') ||
+				image.alt !== incoming.alt) return item;
+			cards.delete(key);
+			if (!previous.lastElementChild.isEqualNode(item.lastElementChild)) {
+				previous.lastElementChild.replaceWith(item.lastElementChild);
+			}
+			image.loading = incoming.loading;
+			image.fetchPriority = incoming.fetchPriority;
+			return previous;
+		}
+		var first = Array.from(next.children).map(reuse);
+		grid.replaceChildren(...first);
+		next.replaceWith(grid);
+		queue.forEach(function (entry) {
+			if (entry.list !== next) return;
+			entry.list = grid;
+			entry.items = entry.items.map(reuse);
 		});
 	}
 
