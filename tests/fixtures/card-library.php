@@ -252,6 +252,10 @@ foreach ($pluralForms as $gameId => [$dbfId, $original, $corrected]) {
     $sample = ['card_id'=>$gameId, 'dbf'=>$dbfId, 'text'=>['ru'=>$original]] + $rows[0];
     $readText = static fn(array $r): string => HS_Card_Library_Parse::constructed($r)['texts']['text'];
     check($readText($sample) === HS_Card_Library_Parse::rich($corrected), 'Repair ' . $gameId);
+    check($readText(['card_id'=>'OTHER'] + $sample) === HS_Card_Library_Parse::rich($original), 'Skip mismatched game ID');
+    if ('CATA_190h' === $gameId) {
+        check(str_contains($readText($sample), '1 катаклизм!'), 'Deathwing uses the singular form');
+    }
     check($readText(['dbf'=>1] + $sample) === HS_Card_Library_Parse::rich($original), 'Skip mismatched dbf');
     $sample['text']['ru'] .= ' Новый текст.';
     check($readText($sample) === HS_Card_Library_Parse::rich($sample['text']['ru']), 'Preserve later hotfix');
