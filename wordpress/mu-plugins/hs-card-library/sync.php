@@ -410,7 +410,7 @@ final class HS_Card_Library_Sync {
 		$bg      = get_option( HS_Card_Library_Snapshot::BG_STATS_OPTION, array() );
 		$bg      = is_array( $bg ) ? $bg : array();
 		$sources = array(
-			'minion'  => array( '/v1/bg/minions', array( HS_Card_Library_Parse_Bg::class, 'minion_stats' ), array() ),
+			'minion'  => array( '/v1/battlegrounds/minions/stats', array( HS_Card_Library_Parse_Bg::class, 'minion_stats' ), HS_Card_Library_Parse_Bg::TIMEWARP_QUERY + array( 'limit' => '500' ) ),
 			'trinket' => array( '/api/bg/trinkets', array( HS_Card_Library_Parse_Bg::class, 'trinket_stats' ), array() ),
 		);
 		if ( class_exists( 'HS_BG_Timewarp_Data' ) ) {

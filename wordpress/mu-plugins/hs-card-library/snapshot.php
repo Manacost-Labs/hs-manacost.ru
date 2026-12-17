@@ -481,4 +481,54 @@ final class HS_Card_Library_Snapshot {
 	public static function default_period_label( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK ): string {
 		return 'patch' === self::default_period( $format, $rank ) ? 'текущий патч' : '7 дней';
 	}
+
+	/**
+	 * No network on hover. Guide and evolution references come from CardDefs.
+	 *
+	 * @param array<string,mixed> $card Local Battlegrounds card.
+	 * @return array<string,mixed>
+	 */
+	public static function minion_panel( array $card ): array {
+		static $index = null;
+		if ( null === $index ) {
+			$file = __DIR__ . '/bg-panel.json';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled, local dictionary only.
+			$index = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
+		}
+		$dbf   = (int) ( $card['dbf'] ?? 0 );
+		$entry = $index[ $dbf ] ?? array();
+		$stats = ! empty( $card['pool'] ) ? self::read( self::BG_STATS_OPTION )['minion'] ?? array() : array();
+		$panel = array(
+			'normal' => self::panel_variant( $entry[0] ?? $card['id'] ?? '', $stats['rows'][ $dbf ] ?? array() ),
+			'golden' => self::panel_variant( $entry[1] ?? '', $stats['golden'][ $dbf ] ?? array() ),
+			'tokens' => array(),
+		);
+		foreach ( $entry[2] ?? array() as $id => $name ) {
+			$url = HS_Card_Renders::url( (string) $id, 512 );
+			if ( '' !== $url ) {
+				$panel['tokens'][] = array(
+					'name' => $name,
+					'url'  => $url,
+				);
+			}
+		}
+		return $panel;
+	}
+
+	/**
+	 * Expose a complete sample or an explicit missing flag.
+	 *
+	 * @param string              $id  Version ID.
+	 * @param array<string,mixed> $row Independent version sample.
+	 * @return array<string,mixed>
+	 */
+	private static function panel_variant( string $id, array $row ): array {
+		return array(
+			'url'        => HS_Card_Renders::url( $id, 512 ),
+			'available'  => isset( $row['combat'], $row['impact'], $row['pop'] ),
+			'winrate'    => $row['combat'] ?? null,
+			'impact'     => $row['impact'] ?? null,
+			'popularity' => $row['pop'] ?? null,
+		);
+	}
 }

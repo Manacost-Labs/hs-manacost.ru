@@ -94,6 +94,7 @@ final class HS_Card_Library_Controls {
 			'type'   => $data::TYPES[ $value ][2],
 			'set'    => $data::SETS[ strtoupper( $value ) ][0],
 			'tribe'  => $data::TRIBES[ $value ][0],
+			'chronum' => 'Хрономы: ' . $value,
 			'tier'   => 'Уровень ' . $value,
 			'pool'   => 'Архив',
 			'group'  => $groups[ $value ],

@@ -199,60 +199,82 @@ final class HS_Card_Library_Parse_Bg {
 	/**
 	 * Minion statistics keyed by dbf.
 	 *
-	 * @param mixed $payload Provider document of /v1/bg/minions.
+	 * @param mixed $payload Provider document of /v1/battlegrounds/minions/stats.
 	 * @return array{fetched: int, label: string, rows: array<int, array<string, mixed>>}|null
 	 */
 	public static function minion_stats( $payload ): ?array {
-		$data = is_array( $payload ) ? ( $payload['data'] ?? null ) : null;
-		if ( ! is_array( $data ) ) {
+		$fetched = self::minion_timestamp( $payload );
+		if ( null === $fetched ) {
 			return null;
 		}
-		$rows    = array();
-		$fetched = 0;
+		$data   = $payload['data'];
+		$rows   = array();
+		$golden = array();
+		$seen   = array();
 		foreach ( $data as $row ) {
-			$parsed = self::minion_row( $row );
-			if ( null !== $parsed ) {
-				$rows[ $parsed[0] ] = $parsed[1];
-				$fetched            = max( $fetched, $parsed[2] );
+			$dbf = $row['dbf_id'] ?? null;
+			if ( ! is_int( $dbf ) || $dbf < 1 || isset( $seen[ $dbf ] ) || ! is_array( $row['normal'] ?? array() ) || ! is_array( $row['golden'] ?? array() ) ) {
+				return null;
+			}
+			$seen[ $dbf ] = true;
+			$base         = self::minion_row( $row['normal'] ?? array() );
+			$premium      = self::minion_row( $row['golden'] ?? array() );
+			if ( null !== $base ) {
+				$rows[ $dbf ] = $base;
+			}
+			if ( null !== $premium ) {
+				$golden[ $dbf ] = $premium;
 			}
 		}
-		if ( count( $rows ) < 20 || 0 === $fetched ) {
+		if ( count( $rows ) < 20 ) {
 			return null;
 		}
 		return array(
 			'fetched' => $fetched,
-			'label'   => '',
+			'label'   => 'топ-50% рейтинга, 7 дней',
 			'rows'    => $rows,
+			'golden'  => $golden,
 		);
 	}
 
 	/**
-	 * One minion statistics row: dbf, values and the row's fetch time.
+	 * Reject stale or incomplete pages before replacing a stored snapshot.
 	 *
-	 * @param mixed $row Provider row.
-	 * @return array{0: int, 1: array<string, mixed>, 2: int}|null
+	 * @param mixed $payload Provider response.
 	 */
-	private static function minion_row( $row ): ?array {
-		$dbf   = is_array( $row ) ? ( $row['dbf_id'] ?? null ) : null;
-		$games = is_array( $row ) ? HS_Card_Library_Parse::int( $row['games_with_minion'] ?? null, 0, 2000000000 ) : null;
-		$with  = is_array( $row ) ? HS_Card_Library_Parse::decimal( $row['avg_placement_with'] ?? null, 8 ) : null;
-		if ( ! is_int( $dbf ) || $dbf < 1 || null === $games || null === $with ) {
+	private static function minion_timestamp( $payload ): ?int {
+		$data = $payload['data'] ?? null;
+		$meta = $payload['meta'] ?? null;
+		if ( ! is_array( $data ) || ! is_array( $meta ) || false !== ( $meta['stale'] ?? true ) || ( $meta['count'] ?? null ) !== count( $data ) || 0 !== ( $meta['offset'] ?? null ) || count( $data ) > 500 ) {
 			return null;
 		}
-		$time   = strtotime( (string) ( $row['fetched_at'] ?? '' ) );
+		$fetched = strtotime( (string) ( $meta['fetched_at'] ?? '' ) );
+		if ( ! $fetched ) {
+			return null;
+		}
+		return $fetched;
+	}
+
+	/**
+	 * Keep each finish independent, including golden-only samples.
+	 *
+	 * @param array<string,mixed> $row One finish.
+	 * @return array<string,mixed>|null
+	 */
+	private static function minion_row( array $row ): ?array {
+		$games = HS_Card_Library_Parse::int( $row['games_with_minion'] ?? null, 1, 2000000000 );
+		$with  = HS_Card_Library_Parse::decimal( $row['avg_placement_with'] ?? null, 8 );
+		if ( null === $games || null === $with ) {
+			return null;
+		}
 		$impact = $row['impact'] ?? null;
-		$impact = ( is_int( $impact ) || is_float( $impact ) ) && abs( $impact ) <= 8 ? round( (float) $impact, 2 ) : null;
 		return array(
-			$dbf,
-			array(
-				'place'   => $with,
-				'without' => HS_Card_Library_Parse::decimal( $row['avg_placement_without'] ?? null, 8 ),
-				'impact'  => $impact,
-				'pop'     => HS_Card_Library_Parse::rate( $row['popularity'] ?? null ),
-				'combat'  => HS_Card_Library_Parse::rate( $row['combat_winrate'] ?? null ),
-				'games'   => $games,
-			),
-			false === $time ? 0 : $time,
+			'place'   => $with,
+			'without' => HS_Card_Library_Parse::decimal( $row['avg_placement_without'] ?? null, 8 ),
+			'impact'  => ( is_int( $impact ) || is_float( $impact ) ) && abs( $impact ) <= 8 ? round( (float) $impact, 2 ) : null,
+			'pop'     => HS_Card_Library_Parse::rate( $row['popularity'] ?? null ),
+			'combat'  => HS_Card_Library_Parse::rate( $row['combat_winrate'] ?? null ),
+			'games'   => $games,
 		);
 	}
 

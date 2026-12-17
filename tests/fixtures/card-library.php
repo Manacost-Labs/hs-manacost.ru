@@ -546,7 +546,7 @@ $options[HS_Card_Library_Sync::BUILD_OPTION]['catalog_done'] = time();
 // Statistics older than the stored ones are ignored.
 $stats = array_filter($options, static fn($key) => str_starts_with($key, HS_Card_Library_Snapshot::STATS_OPTION) || HS_Card_Library_Snapshot::BG_STATS_OPTION === $key, ARRAY_FILTER_USE_KEY);
 $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
-$fail = ['hsreplay_cards', '/v1/bg/minions', '/api/bg/trinkets', '/v1/battlegrounds/timewarped'];
+$fail = ['hsreplay_cards', '/v1/battlegrounds/minions/stats', '/api/bg/trinkets', '/v1/battlegrounds/timewarped'];
 $too_large = 'hsreplay_cards_wild_diamond_7d';
 $failed = HS_Card_Library_Sync::run();
 $fail = [];
@@ -800,11 +800,15 @@ $impact = (string) request('/library/battlegrounds/minions/?sort=impact');
 check(!str_contains($impact, 'class="hscl-tier"'), 'Impact sort keeps a global ranking');
 check(str_contains($impact, 'Влияние <b>'), 'Impact order shows impact');
 $trinkets = (string) request('/library/battlegrounds/trinkets/');
-check(str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets show pick rate and the group filter');
+check(!str_contains(HS_Card_Library_Meta::current()['description'], 'частота выбора'), 'Trinket listing description reflects the available filters');
+check(!str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets omit pick rate but keep the group filter');
 check(!str_contains($trinkets, '<option value="place"'), 'A statistic empty for every card is not offered as an order');
 $trinket = array_values(array_filter(HS_Card_Library_Snapshot::bg_cards('trinket'), static fn($c) => isset(HS_Card_Library_Snapshot::bg_stats('trinket')['rows'][$c['dbf']])))[0];
+$short = array_replace($trinket, ['name' => 'Приз', 'text' => '', 'pool' => true]);
+$shortMeta = (new ReflectionMethod(HS_Card_Library_Meta::class, 'bg_card_meta'))->invoke(null, $short);
+check(!preg_match('/статистик|среднее место/iu', $shortMeta['description']), 'Short trinket descriptions do not advertise statistics');
 $html = (string) request(HS_Card_Library_Page::bg_card_path($trinket));
-check(str_contains($html, 'Частота выбора') && !str_contains($html, '<td>—</td>'), 'Trinket page shows only the statistics that exist');
+check(!str_contains($html, 'Частота выбора') && !str_contains($html, 'hscl-metrics'), 'Trinkets omit the entire statistics section');
 $bgcard = (string) request($bgpath);
 check(str_contains($bgcard, 'Среднее место, когда существо взяли') && str_contains($bgcard, 'Уровень таверны'), 'Minion page statistics and facts');
 check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard, '<meter ') && !str_contains($bgcard, '<table'), "Minion statistics have visible scales, no table");
@@ -980,6 +984,38 @@ $hq = ['id' => 'VAC_446', 'img' => 'https://api.kolodahearthstone.com/uploads/te
 check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/VAC_446/normal_256.webp[?]v=[a-f0-9]+$~D', $src) && $backup === $hq['img'], 'HQ with provider backup');
 check(str_replace('_256.', '.', $src) === HS_Card_Library_Art::full($hq), 'Lightbox uses indexed full');
 check(str_contains(HS_Card_Library_Render::preview($hq), 'data-image-raw="' . $backup . '"'), 'Table and related preview retain raw source');
+$probe = card_library_sample( '/v1/battlegrounds/minions/stats', array() );
+++$probe['meta']['count'];
+check( null === HS_Card_Library_Parse_Bg::minion_stats( $probe ), 'Reject a truncated minion list' );
+--$probe['meta']['count'];
+$probe['data'][0]['golden'] = array_replace(
+	$probe['data'][0]['normal'],
+	array(
+		'combat_winrate' => 61.1,
+		'impact'         => 0,
+		'popularity'     => 0.1,
+	)
+);
+$probe['data'][0]['normal'] = null;
+$probe['data'][1]['golden'] = null;
+$nullable = HS_Card_Library_Parse_Bg::minion_stats( $probe );
+check( isset( $nullable['rows'][ $probe['data'][1]['dbf_id'] ], $nullable['golden'][96758] ) && ! isset( $nullable['rows'][96758] ), 'A null finish keeps the opposite finish' );
+$badFinish = $probe;
+$badFinish['data'][1]['golden'] = 'bad';
+check( null === HS_Card_Library_Parse_Bg::minion_stats( $badFinish ), 'Reject a malformed finish' );
+$savedBg                    = $options[ HS_Card_Library_Snapshot::BG_STATS_OPTION ];
+$options[ HS_Card_Library_Snapshot::BG_STATS_OPTION ]['minion'] = HS_Card_Library_Parse_Bg::minion_stats( $probe );
+HS_Card_Library_Snapshot::forget();
+$panel = HS_Card_Library_Snapshot::minion_panel(
+	array(
+		'dbf'  => 96758,
+		'pool' => true,
+	)
+);
+check( ! $panel['normal']['available'] && $panel['normal']['winrate'] === null && $panel['golden']['available'] && $panel['golden']['winrate'] === 61.1, 'Golden-only sample stays golden' );
+check( str_contains( $panel['golden']['url'], 'TB_BaconUps_093/golden_512' ) && $panel['tokens'][0]['name'] === 'Домашняя кошка', 'Resolve nonstandard golden id and cat token' );
+$options[ HS_Card_Library_Snapshot::BG_STATS_OPTION ] = $savedBg;
+HS_Card_Library_Snapshot::forget();
 check(str_contains(HS_Card_Renders::url('BG21_025'), '/BG21_025/normal_256.webp?v=') && str_contains(HS_Card_Renders::url('BG21_025_G', 512), '/BG21_025_G/golden_512.webp?v=') && '' === HS_Card_Renders::url('../VAC_446'), 'BG normal, golden and invalid ID');
 check(HS_Card_Library_Art::card(['id'=>'ZZZ_NOT_RENDERED','img'=>$hq['img']])[0] === $hq['img'], 'Unknown card keeps provider');
 check(HS_Card_Renders::from_image(HS_Card_Library_Art::RENDER . 'VAC_446.png') === $src, 'Tooltip lookup');

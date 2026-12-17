@@ -9,7 +9,9 @@
 	const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_]{2,40}$/.test(value);
 	const labels = { normal: 'Обычная', golden: 'Золотая', diamond: 'Алмазная', signature: 'Сигнатурная' };
 	const link = figure.querySelector('a');
-	const image = link.querySelector('img');
+	const image = link?.querySelector('img');
+	if (!image) return;
+	const bg = figure.hasAttribute('data-bg-card');
 	const name = image.alt;
 
 	function media(url, kind, extension, owner = id) {
@@ -28,7 +30,7 @@
 			const src = media(data?.[512]?.url, kind, /^_512\.webp\?v=[a-f0-9]+$/, owner);
 			if (!src) return;
 			const full = media(data.full?.url, kind, /^\.webp\?v=[a-f0-9]+$/, owner);
-			const animation = media(data.animation?.url, kind, /^(-[a-f0-9]+)?\.webm\?v=[a-f0-9]+$/, owner);
+			const animation = bg ? '' : media(data.animation?.url, kind, /^(-[a-f0-9]+)?\.webm\?v=[a-f0-9]+$/, owner);
 			variants.push({ kind, src, full, animation });
 		});
 		if (!variants.length) return;
@@ -117,7 +119,8 @@
 			if (variants.length > 1) group.append(button);
 		}
 		play.hidden = true;
-		group.append(play, status);
+		if (!bg) group.append(play);
+		group.append(status);
 		figure.append(group);
 		select(variants[0], false);
 	}
