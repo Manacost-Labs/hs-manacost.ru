@@ -1397,7 +1397,8 @@
 			stats(rows, 'Обычная', data.normal);
 			stats(rows, 'Золотая', data.golden);
 			link.setAttribute('aria-describedby', panel.id);
-			if (panel.showPopover) {
+			// WebKit can leave decoded artwork blank in a top-layer mobile sheet.
+			if (!sheet && panel.showPopover) {
 				panel.setAttribute('popover', 'manual');
 				panel.showPopover();
 			}

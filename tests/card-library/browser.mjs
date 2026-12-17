@@ -1340,6 +1340,7 @@ try {
 	await owner.tap();
 	const sheet = view.locator('#hscl-compare');
 	await sheet.waitFor();
+	check(await sheet.getAttribute('popover') === null, 'WebKit 390 uses a fixed sheet outside the popover layer');
 	await sheet.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
 	for (const raised of [false, true]) {
 		const golden = sheet.locator('.hscl-compare__gold');
