@@ -2099,7 +2099,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 407
+        "line": 410
       },
       {
         "name": "@constant:HS_Card_Library_Snapshot::CARDS_OPTION",
@@ -2113,7 +2113,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 359
+        "line": 362
       },
       {
         "name": "@constant:HS_Feedback::NOTIFY_OPTION",
