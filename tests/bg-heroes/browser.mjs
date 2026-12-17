@@ -448,6 +448,8 @@ assert.deepEqual(await related.locator('a').evaluateAll(links => links.map(link 
 	'/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/',
 ]);
 await related.getByRole('link', { name: 'Тир-лист стратегий' }).click();
+await page.waitForURL(base + '/battleground/strategies/');
+await page.locator('#hs-bg-strategies .item:visible').first().waitFor();
 check(await page.locator('#hs-bg-strategies .item:visible').count() > 0, 'Strategies open even when the heroes slice has no data');
 
 // Routing edges.
