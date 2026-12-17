@@ -618,10 +618,15 @@
   });
   retry.addEventListener('click', () => { if (retryPayload) void send(retryPayload); });
   refreshProfile?.addEventListener('click', () => { void publishIdentity(); });
-  // Keep the submit target still when focus moves from the empty field to a button.
+  // Blur happens on pointerdown. Shrinking there moves Reply out from under
+  // the pointer before click, and WebKit may not focus the submit button.
   body.addEventListener('focus', () => form.setAttribute('data-writing', ''));
-  form.addEventListener('focusout', event => {
-    if (!form.contains(event.relatedTarget)) form.removeAttribute('data-writing');
+  function finishWriting(event) {
+    if (!form.contains(event.target)) form.removeAttribute('data-writing');
+  }
+  document.addEventListener('click', finishWriting, true);
+  document.addEventListener('keyup', event => {
+    if (event.key === 'Tab') finishWriting(event);
   });
   body.addEventListener('input', updateCount);
   login.querySelector('a').addEventListener('click', saveDraft);
