@@ -327,9 +327,7 @@ final class HS_Card_Library_Render_List {
 				)
 			);
 			$html   .= '<th scope="col"' . ( $current ? ' aria-sort="' . ( $asc ? 'ascending' : 'descending' ) . '"' : '' ) . '>'
-				. '<a class="hscl-order" rel="nofollow" href="' . esc_url( $url ) . '">' . esc_html( $labels[0] ) . '</a>'
-				. '<button type="button" class="hscl-help" popovertarget="hscl-tip-' . esc_attr( $key ) . '" aria-label="Пояснение: ' . esc_attr( $labels[0] ) . '">?</button>'
-				. '<span popover id="hscl-tip-' . esc_attr( $key ) . '">' . esc_html( $labels[1] ) . '</span></th>';
+				. '<a class="hscl-order" rel="nofollow" href="' . esc_url( $url ) . '" title="' . esc_attr( $labels[1] ) . '" aria-label="' . esc_attr( $labels[0] . '. ' . $labels[1] ) . '">' . esc_html( $labels[0] ) . '</a></th>';
 		}
 		return $html;
 	}

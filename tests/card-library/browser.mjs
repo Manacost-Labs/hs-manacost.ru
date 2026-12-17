@@ -242,12 +242,11 @@ for (const width of [1440, 1280, 1024, 768]) {
 }
 check(await page.locator('.hscl-table tbody th a.hs-alg-tile').count() === 48 && await page.locator('.hscl-table img.hscl-crest').count() === 0, 'Table rows are tiles without class crests');
 check(await page.locator('.hscl-table .hscl-order').count() === 6, 'All six headings sort the filtered catalog');
-await page.locator('.hscl-help').first().click();
-check(await page.locator('#hscl-tip-name').isVisible(), 'A tap shows the column explanation');
-await page.keyboard.press('Escape');
+check(!await page.locator('.hscl-table thead button').count() &&
+	await page.locator('.hscl-order').evaluateAll(nodes => nodes.every(a => a.title && a.getAttribute('aria-label').includes(a.title))), 'Column help is on sortable links');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !/\/v1\/tiles\//.test(img.src))), 'No faded game tile strips');
 const portrait = page.locator('.hscl-table .hs-alg-tile__art[src*="/v1/renders/"]').first();
-check(await portrait.count() === 1 && await portrait.evaluate(img => getComputedStyle(img).objectPosition === '50% 23%'), 'Use the upper portrait region for minion art');
+check(await portrait.count() === 1 && await portrait.evaluate(img => getComputedStyle(img).objectPosition === '50% 25%' && getComputedStyle(img).objectFit === 'cover' && getComputedStyle(img).clipPath.includes('29%')), 'Use the upper portrait region for minion art');
 const tile = await page.locator('.hscl-table a.hs-alg-tile').first().evaluate(a => { const s = getComputedStyle(a); const c = getComputedStyle(a.querySelector('.hs-alg-tile__cost')); return [Math.round(a.getBoundingClientRect().height), s.backgroundColor, c.color, a.hasAttribute('data-hs-lightbox'), new URL(a.href).pathname]; });
 check(tile[0] >= 30 && tile[0] <= 38 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
 await page.goto(`${base}/library/wild/?view=table&class=mage`);
@@ -613,6 +612,32 @@ const variant = kind => ({
 	512: { url: prefix + kind + '_512.webp?v=abcd' },
 	full: { url: prefix + kind + '.webp?v=abcd' },
 });
+// A late API response must not push the details below the fold on phones.
+for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'signature']]) {
+	const delayed = await context.newPage();
+	await delayed.setViewportSize({ width: 390, height: 844 });
+	let release;
+	const gate = new Promise(resolve => { release = resolve; });
+	await delayed.route(metadata, async route => {
+		await gate;
+		const renders = Object.fromEntries(kinds.map(kind => [kind, variant(kind)]));
+		await route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { data: { id: fixture.card.id, renders } } });
+	});
+	await delayed.route(variant('normal')[512].url, route => route.abort());
+	await delayed.goto(base + fixture.card.path);
+	await delayed.evaluate(() => document.fonts.ready.then(() => true));
+	const details = delayed.locator('.hscl-detail__info');
+	const top = await details.evaluate(el => el.getBoundingClientRect().top + scrollY);
+	check(!await delayed.locator('.hscl-versions').count(), 'Metadata is still pending');
+	release();
+	await delayed.locator('.hscl-versions [role="status"]').waitFor({ state: 'visible' });
+	const pressed = await delayed.locator('.hscl-versions [data-kind]').evaluateAll(nodes =>
+		nodes.map(node => node.getAttribute('aria-pressed')));
+	assert.deepEqual(pressed, kinds.map(kind => String(kind === 'normal')));
+	check(Math.abs(await details.evaluate(el => el.getBoundingClientRect().top + scrollY) - top) < 1,
+		'Delayed metadata and failed normal probe keep details stable at 390px for ' + kinds.length + ' finishes');
+	await delayed.close();
+}
 const child = 'CATA_190t14';
 const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
 const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';
@@ -668,8 +693,16 @@ response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
 await versions.first().waitFor();
 check(await versions.count() === 2, 'Only available finishes appear');
+check(!await page.locator('[data-render-id] video, .hscl-versions button:not([data-kind])').count(), 'Finishes have no playback controls');
+await page.waitForFunction(url => performance.getEntriesByName(url).length > 0, variant('signature')[512].url);
 await versions.last().press('Enter');
 await page.waitForSelector('.hscl-versions [data-kind="signature"][aria-pressed="true"]');
+check(await versions.first().evaluate(button => {
+	button.click();
+	const normal = button.getAttribute('aria-pressed') === 'true';
+	button.nextElementSibling.click();
+	return normal && button.nextElementSibling.getAttribute('aria-pressed') === 'true';
+}), 'Warm switches commit synchronously in both directions');
 check(await page.locator('[data-render-id] a').getAttribute('href') === prefix + 'signature.webp?v=abcd', 'Zoom follows the selected finish');
 // A thumbnail error must not consume the independent lightbox retries.
 const detailZoom = page.locator('[data-render-id] a').first();
@@ -1054,7 +1087,7 @@ const viewport = await sizes.newPage();
 viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
 for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
-	for (const width of [320, 390, 768, 1024, 1440]) {
+	for (const width of [320, 390, 768, 1024, 1280, 1440]) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
 		if (path === '/library/battlegrounds/' && width <= 390) {
@@ -1074,7 +1107,17 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				links.length > 0 && links.every(link => link.offsetWidth >= 44 && link.offsetHeight >= 44)
 			), 'Class and mana touch targets at ' + width);
 		}
+		if (path === fixture.card.path) {
+			check(await viewport.locator('.hscl-detail').evaluate(el => {
+				const card = el.querySelector('figure').getBoundingClientRect();
+				const art = el.querySelector('figure img').getBoundingClientRect();
+				return el.querySelector('.hscl-extra').open && Math.abs(art.top - card.top) < 1 &&
+					Math.abs(art.left + art.right - card.left - card.right) < 2;
+			}), 'Top aligned centered card and visible details at ' + width);
+		}
 		if (path === '/library/') {
+			check(await viewport.locator('.hscl-icons ul').evaluateAll(rows => rows.length === 3 && rows.every(row =>
+				[...row.children].every(li => li.getBoundingClientRect().top < row.getBoundingClientRect().top + 10))), 'Single-line filter groups at ' + width);
 			await viewport.locator('.hscl-setpick summary').click();
 			check(await viewport.locator('.hscl-setpick ul').evaluate(menu => {
 				const rect = menu.getBoundingClientRect();

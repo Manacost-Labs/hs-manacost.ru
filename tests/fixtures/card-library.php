@@ -697,7 +697,7 @@ $with_cost = array_filter($rows, static fn($row) => is_int($row['mana_cost'] ?? 
 $wild_table = (string) request('/library/wild/?view=table');
 check(count($with_cost) === count($rows) && !str_contains($table . $wild_table, '<span class="hs-alg-tile__cost"></span>') && 1 === preg_match('#data-card="GDB_142"[^>]*><span class="hs-alg-tile__cost hs-alg-tile__cost--wide">100</span>#', $wild_table), 'No tile of a card with a cost has an empty cost box; 100 fits the wide box');
 check(48 === substr_count($table, '<th scope="row"><a class="hs-alg-tile') && !str_contains($table, '/v1/tiles/') && !str_contains($table, '<th scope="col">Мана</th>'), 'Table rows are deck-list tiles (cost on the tile), never the faded game strips');
-check(!str_contains($table, 'hscl-table__class') && substr_count($table, 'class="hscl-help"') === 6, 'Sortable headings offer help without a class column');
+check(!str_contains($table, 'hscl-table__class') && !str_contains($table, 'hscl-help') && preg_match_all('/class="hscl-order"[^>]+title="[^"]+" aria-label="[^"]+"/', $table) === 6, 'Sortable headings offer help without a class column');
 check(str_contains($table, 'aria-sort="descending"') && str_contains($table, 'reverse=1'), 'Active sort toggles direction');
 $asc_table = (string) request('/library/?sort=copies&reverse=1&view=table');
 check(str_contains($asc_table, 'aria-sort="ascending"') && str_contains($asc_table, 'sort=copies'), 'Copies sort can be reversed');
