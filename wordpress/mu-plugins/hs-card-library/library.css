@@ -1714,8 +1714,15 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	to { opacity: .88; }
 }
 
-#hs-card-library .hscl-grid .hscl-card {
-	container-type: inline-size;
+/* Six cards at 145px plus five 14px gaps need 940px. Above that
+   the compact stats never apply, even at the densest setting. */
+#hs-card-library .hscl-grid {
+	container: hscl-grid / inline-size;
+}
+@container hscl-grid (max-width: 941px) {
+	#hs-card-library .hscl-card {
+		container: hscl-card / inline-size;
+	}
 }
 #hs-card-library .hscl-grid .hscl-card__stats {
 	display: grid;
@@ -1764,7 +1771,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	outline: 2px solid #17708d;
 	outline-offset: -2px;
 }
-@container (max-width: 145px) {
+@container hscl-card (max-width: 145px) {
 	#hs-card-library .hscl-grid .hscl-card__stats { grid-auto-flow: row; }
 	#hs-card-library .hscl-grid .hscl-card__stats span { display: flex; padding-inline: 4px; justify-content: space-between; }
 	#hs-card-library .hscl-grid .hscl-card__stats span + span { border: 0; }
