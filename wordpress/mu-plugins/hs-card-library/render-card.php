@@ -52,7 +52,7 @@ final class HS_Card_Library_Render_Card {
 		if ( $columns ) {
 			$main  = reset( $columns );
 			$label = isset( $columns['standard'] ) ? 'Стандарт' : 'Вольный';
-			$html .= '<dl class="hscl-summary" aria-label="' . esc_attr( $label ) . '">';
+			$html .= '<dl class="hscl-key-stats" aria-label="' . esc_attr( $label ) . '">';
 			foreach ( array(
 				'pop'    => 'В колодах',
 				'deck'   => 'Винрейт',

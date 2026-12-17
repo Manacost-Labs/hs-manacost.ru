@@ -465,9 +465,10 @@
       if (state.view !== view || closing || !dialog.open) return;
       // On opening, the page copy steps aside only now, as the zoom takes its place: no hole before.
       if (mode === 'open') markOriginal(item.image);
-      dialogNodes.figure.querySelector('.hs-lightbox__preview')?.remove();
+      const preview = dialogNodes.figure.querySelector('.hs-lightbox__preview');
+      preview?.remove();
       image.classList.add('is-ready');
-      if (!prefersReducedMotion()) {
+      if (!preview && !prefersReducedMotion()) {
         if (mode === 'open') zoomIn(item.image);
         else slideIn(direction);
       }
