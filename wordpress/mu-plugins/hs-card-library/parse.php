@@ -445,11 +445,15 @@ final class HS_Card_Library_Parse {
 		if ( ! is_array( $structured ) || 'card_stats' !== ( $structured['type'] ?? null ) || ! is_array( $structured['cards'] ?? null ) ) {
 			return null;
 		}
-		if ( ! isset( HS_Card_Library_Snapshot::WINDOWS[ $period ] ) || ( $structured['time_range'] ?? '' ) !== HS_Card_Library_Snapshot::WINDOWS[ $period ] ) {
-			return null;
-		}
-		if ( ( $structured['game_type'] ?? '' ) !== HS_Card_Library_Data::FORMATS[ $format ][1] || ( $structured['rank_range'] ?? '' ) !== HS_Card_Library_Data::RANKS[ $rank ][2] ) {
-			return null;
+		$expected = array(
+			'time_range' => HS_Card_Library_Snapshot::WINDOWS[ $period ] ?? null,
+			'game_type'  => HS_Card_Library_Data::FORMATS[ $format ][1],
+			'rank_range' => HS_Card_Library_Data::RANKS[ $rank ][2],
+		);
+		foreach ( $expected as $field => $value ) {
+			if ( null === $value || ( $structured[ $field ] ?? '' ) !== $value ) {
+				return null;
+			}
 		}
 		$fetched = strtotime( (string) ( $payload['fetched_at'] ?? '' ) );
 		$rows    = array();
