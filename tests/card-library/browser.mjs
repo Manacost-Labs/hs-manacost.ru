@@ -617,6 +617,26 @@ await page.locator('.hscl-builds [data-view="list"]').press('Enter');
 check(await deck.locator('.deck-list-row').isVisible() && !await deck.locator('.deck-image--cards').isVisible(), 'Keyboard switches to feed rows');
 check(await deck.locator('.deck-list-card-art[data-cost="8"] img').isVisible() && await deck.locator('.deck-list-curve').isVisible(), 'The imported list retains card art and the mana curve');
 check(await deck.locator('.deck-list-sideboard img[alt="Хранительница тайн"]').isVisible(), 'The imported list retains sideboard cards outside the curve');
+check(await deck.locator('.deck-list-card-art img').first().evaluate(img => {
+	const frame = img.parentNode.getBoundingClientRect();
+	const art = img.getBoundingClientRect();
+	return art.left < frame.left && art.right > frame.right && art.bottom > frame.bottom && art.top < frame.top;
+}), 'Portrait covers all circle edges even under theme size limits');
+check(await deck.locator('.hs-arch-tiles li[data-image] a[href*="/library/"]').count() > 0, 'Deck tiles link to cards and expose a preview');
+let renders = 0;
+await page.route('https://api.blizzcore.ru/render**', route => {
+	renders++;
+	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
+		success: true, image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
+	} });
+});
+await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"/>'
+}));
+await page.locator('.hscl-builds [data-view="deckview"]').click();
+await deck.locator('.hs-deckview img').first().waitFor();
+check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');
+await page.locator('.hscl-builds [data-view="list"]').click();
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 check(await rankLink.count() === 1, 'The card page offers another rank');
 {
