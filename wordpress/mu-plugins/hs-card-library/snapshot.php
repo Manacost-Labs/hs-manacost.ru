@@ -315,8 +315,9 @@ final class HS_Card_Library_Snapshot {
 	 * @param string $period Public period.
 	 * @return array{fetched: int, count: int, gen: string}|null
 	 */
-	public static function stats_info( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK, string $period = '7' ): ?array {
-		$info = self::read( self::STATS_OPTION )[ self::window_key( $format, $rank, $period ) ] ?? null;
+	public static function stats_info( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK, string $period = '' ): ?array {
+		$period = '' === $period ? self::default_period( $format, $rank ) : $period;
+		$info   = self::read( self::STATS_OPTION )[ self::window_key( $format, $rank, $period ) ] ?? null;
 		if ( ! is_array( $info ) || (int) ( $info['count'] ?? 0 ) < 1 || ! is_string( $info['gen'] ?? null ) ) {
 			return null;
 		}
@@ -335,8 +336,9 @@ final class HS_Card_Library_Snapshot {
 	 * @param string $period Public period.
 	 * @return array{fetched: int, rows: array<int, array<string, mixed>>}|null
 	 */
-	public static function stats( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK, string $period = '7' ): ?array {
-		$key = 'deck:' . self::window_key( $format, $rank, $period );
+	public static function stats( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK, string $period = '' ): ?array {
+		$period = '' === $period ? self::default_period( $format, $rank ) : $period;
+		$key    = 'deck:' . self::window_key( $format, $rank, $period );
 		if ( ! array_key_exists( $key, self::$slices ) ) {
 			$info = self::stats_info( $format, $rank, $period );
 			$rows = array();
@@ -365,8 +367,9 @@ final class HS_Card_Library_Snapshot {
 	 * @param string $period Public period.
 	 * @return array<string, mixed>|null
 	 */
-	public static function stat( string $format, string $rank, int $dbf, string $period = '7' ): ?array {
-		$info = self::stats_info( $format, $rank, $period );
+	public static function stat( string $format, string $rank, int $dbf, string $period = '' ): ?array {
+		$period = '' === $period ? self::default_period( $format, $rank ) : $period;
+		$info   = self::stats_info( $format, $rank, $period );
 		if ( null === $info ) {
 			return null;
 		}
@@ -457,5 +460,25 @@ final class HS_Card_Library_Snapshot {
 			self::$slices[ $key ] = self::slice( self::read( self::BG_STATS_OPTION )[ $kind ] ?? null );
 		}
 		return self::$slices[ $key ];
+	}
+
+	/**
+	 * Use the weekly snapshot until the first patch import for this format and rank.
+	 *
+	 * @param string $format Public format.
+	 * @param string $rank   Rank group.
+	 */
+	public static function default_period( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK ): string {
+		return null !== self::stats_info( $format, $rank, 'patch' ) ? 'patch' : '7';
+	}
+
+	/**
+	 * Describe the same window that supplies the default metrics.
+	 *
+	 * @param string $format Public format.
+	 * @param string $rank   Rank group.
+	 */
+	public static function default_period_label( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK ): string {
+		return 'patch' === self::default_period( $format, $rank ) ? 'текущий патч' : '7 дней';
 	}
 }

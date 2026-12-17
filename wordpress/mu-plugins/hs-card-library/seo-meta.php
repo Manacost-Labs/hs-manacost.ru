@@ -326,7 +326,7 @@ final class HS_Card_Library_Meta {
 		$stats = HS_Card_Library_Snapshot::stats_info( $format );
 		$image = $wild ? self::band_image( HS_Card_Library_Render::band( 'caverns-of-time' ), 'Карты Вольного формата Hearthstone' ) : self::band_image( HS_Card_Library_Render::band( '' ), 'Библиотека карт Hearthstone' );
 		$desc  = ( $count > 0 ? 'Все ' . $count . ' ' . HS_Card_Library_Render::plural( $count, 'карта', 'карты', 'карт' ) : 'Все карты' ) . ( $wild ? ' Вольного формата' : ' Стандарта' ) . ' Hearthstone: поиск, фильтры по классу, мане, редкости, типу и набору'
-			. ( null !== $stats ? ', доля колод и винрейт по рейтинговым играм за 7 дней.' : '.' );
+			. ( null !== $stats ? ', доля колод и винрейт по рейтинговым играм за ' . HS_Card_Library_Snapshot::default_period_label( $format ) . '.' : '.' );
 		return array(
 			'title'       => self::fit( array( $wild ? 'Карты Вольного формата Hearthstone со статистикой' : 'Все карты Hearthstone Стандарта со статистикой' ) ),
 			'description' => self::clip( $desc ),
