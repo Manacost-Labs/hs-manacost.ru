@@ -29,7 +29,8 @@
 			const src = media(data?.[512]?.url, kind, /^_512\.webp\?v=[a-f0-9]+$/, owner);
 			if (!src) return;
 			const full = media(data.full?.url, kind, /^\.webp\?v=[a-f0-9]+$/, owner);
-			variants.push({ kind, src, full });
+			const video = media(data.video?.url || data.mp4?.url, kind, /\.(mp4|webm)(\?v=[a-f0-9]+)?$/, owner);
+			variants.push({ kind, src, full, video });
 		});
 		if (!variants.length) return;
 		const group = document.createElement('div');
@@ -76,14 +77,33 @@
 			link.href = item.full || item.src;
 			link.dataset.zoomMedium = item.src;
 			if (!link.dataset.zoomLegacy) link.dataset.zoomLegacy = image.dataset.fallback || image.src;
+			const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			const activeMedia = link.querySelector('video, img') || image;
+			if (item.video && !reducedMotion) {
+				const video = document.createElement('video');
+				video.src = item.video;
+				video.poster = item.src;
+				video.autoplay = true;
+				video.loop = true;
+				video.muted = true;
+				video.playsInline = true;
+				video.setAttribute('autoplay', '');
+				video.setAttribute('loop', '');
+				video.setAttribute('muted', '');
+				video.setAttribute('playsinline', '');
+				video.setAttribute('aria-label', name + ' · ' + labels[item.kind]);
+				activeMedia.replaceWith(video);
+				link.dataset.caption = name + ' · ' + labels[item.kind];
+				return;
+			}
 			// Mount the decoded node itself. Assigning src can start another slow request.
-			if (!image.srcset.includes(item.src)) {
+			if (activeMedia.tagName !== 'IMG' || !image.srcset.includes(item.src)) {
 				const next = item.probe;
 				for (const attr of image.attributes) {
 					if (!['src', 'srcset', 'sizes'].includes(attr.name)) next.setAttribute(attr.name, attr.value);
 				}
 				next.classList.remove('is-broken');
-				image.replaceWith(next);
+				activeMedia.replaceWith(next);
 				image = next;
 			}
 			link.dataset.caption = image.alt = name + ' · ' + labels[item.kind];

@@ -1114,11 +1114,17 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	margin-top: 22px;
 }
 
-#hs-card-library .hscl-detail__card img {
+#hs-card-library .hscl-detail__card img,
+#hs-card-library .hscl-detail__card video {
 	width: 100%;
 	max-width: 303px;
 	aspect-ratio: 256 / 388;
 	object-fit: contain;
+	display: block;
+}
+
+#hs-card-library .hscl-detail + .hscl-section {
+	margin-top: 16px;
 }
 
 #hs-card-library .hscl-detail__card .hscl-card__zoom {
