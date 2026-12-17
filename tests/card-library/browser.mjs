@@ -1000,8 +1000,8 @@ await minion.evaluate(link => {
 	});
 });
 await minion.press('Space');
-check(await comparison.locator('img').count() === 3 && await comparison.locator('.hscl-compare__values b').first().textContent() === '53,1%' && !await comparison.locator('.is-up').count() &&
-	await comparison.locator('.is-down').textContent() === '-0,02' && (await comparison.textContent()).includes('Недостаточно данных'), 'Keyboard shows separate variants, token and missing data');
+check(await comparison.locator('img').count() === 3 && await comparison.locator('.hscl-compare__stats td').first().textContent() === '53,1%' && !await comparison.locator('.is-up').count() &&
+	await comparison.locator('.is-down').textContent() === '−' && await comparison.locator('td').nth(1).textContent() === '−0,02' && (await comparison.textContent()).includes('Недостаточно данных'), 'Keyboard shows separate variants, token and missing data');
 const goldButton = comparison.locator('.hscl-compare__gold');
 const front = () => goldButton.evaluate(button => Number(getComputedStyle(button).zIndex) > Number(getComputedStyle(button.nextElementSibling).zIndex));
 check(await goldButton.evaluate(button => button === document.activeElement) && await front(), 'Space focuses and raises golden card');
@@ -1025,10 +1025,15 @@ await page.waitForSelector('.hscl-compare__gold.is-hover');
 check(await front(), 'Hover raises the golden card');
 await page.waitForTimeout(230);
 check(await comparison.evaluate(el => {
-	const blocks = el.querySelectorAll('.hscl-compare__block');
+	const blocks = el.querySelectorAll('tbody tr');
+	const cards = [...el.querySelectorAll('img')].map(img => img.getBoundingClientRect()).sort((a, b) => a.x - b.x);
+	const style = getComputedStyle(el.querySelector('td'));
+	if (cards[0].right > cards[1].left || cards[1].right > cards[2].left + 4 || cards.some(r => r.width < 170)) return false;
+	if (el.offsetHeight > 320 || style.fontSize !== '18px' || style.fontWeight !== '600') return false;
+	if (Array.from(el.querySelectorAll('thead th'), th => th.textContent).join('|') !== 'Версия|Доля побед|Влияние|Популярность') return false;
 	return blocks[0].offsetHeight === blocks[1].offsetHeight &&
 		[el, el.querySelector('.hscl-compare__art')].every(node => node.scrollHeight <= node.clientHeight);
-}), 'Equal tiles and no vertical scrolling at 1280 with token and raised golden card');
+}), 'Compact stats and three adjacent cards without vertical scrolling at 1280 with token and raised golden card');
 await comparison.locator('a').hover();
 check(!await front() && (await minion.boundingBox()).y === minionBox.y, 'Leaving the fan restores normal card without moving the grid');
 await page.keyboard.press('Escape');
@@ -1037,8 +1042,8 @@ await minion.evaluate(link => {
 	link.dataset.minion = JSON.stringify({ normal: data.golden, golden: data.normal, tokens: [] });
 });
 await minion.press('Space');
-check((await comparison.locator('.hscl-compare__block').last().textContent()).includes('Золотые') &&
-	await comparison.locator('.hscl-compare__block').last().locator('b').first().textContent() === '53,1%', 'Golden-only statistics are retained');
+check((await comparison.locator('tbody tr').last().textContent()).includes('Золотая') &&
+	await comparison.locator('tbody tr').last().locator('td').first().textContent() === '53,1%', 'Golden-only statistics are retained');
 await page.keyboard.press('Escape');
 await page.evaluate(() => { window.hsclMarker = 1; });
 await page.locator('select[name="sort"]').selectOption('impact');
@@ -1233,6 +1238,17 @@ check(!await mobilePanel.count(), 'Escape dismisses the sheet');
 await handset.locator('[data-minion]').first().tap();
 await handset.touchscreen.tap(2, 2);
 check(!await mobilePanel.count(), 'Outside tap closes comparison');
+await handset.setViewportSize({ width: 390, height: 844 });
+await handset.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+await handset.locator('[data-minion]').first().tap();
+await mobilePanel.waitFor();
+check(await mobilePanel.evaluate(el => {
+	const box = el.getBoundingClientRect();
+	const table = el.querySelector('table').getBoundingClientRect();
+	return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && box.top >= 0 &&
+		table.left >= 0 && table.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+}), 'At 390 the comparison and its stats fit the viewport');
+await closeSheet.tap();
 await handset.goto(base + warpPath);
 await handset.locator('.hscl-card__link img').first().tap();
 await handset.waitForURL(base + warpCard);
