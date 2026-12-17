@@ -512,10 +512,17 @@
 			soon(callback);
 			return;
 		}
-		requestAnimationFrame(function () {
-			if (performance.now() - start > 200) slowFramesUntil = performance.now() + 2500;
+		// Cap the first wait too. Cancel the losing callback so a late frame
+		// cannot apply the same response twice.
+		var frame = requestAnimationFrame(function () {
+			window.clearTimeout(timer);
 			soon(callback);
 		});
+		var timer = window.setTimeout(function () {
+			window.cancelAnimationFrame(frame);
+			slowFramesUntil = performance.now() + 2500;
+			soon(callback);
+		}, 100);
 	}
 
 	// Read after a frame has rendered the complete list, so the measurement forces no layout.

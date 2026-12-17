@@ -87,6 +87,22 @@ page.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('
 const marked = () => page.evaluate(() => window.hsclMarker === 1);
 const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
 const freshTitle = async url => { const other = await context.newPage(); await other.goto(url); const t = await other.title(); await other.close(); return t; };
+// A foreground tab may stop receiving animation frames. Results still have to arrive.
+{
+	const paused = await context.newPage();
+	await paused.goto(`${base}/library/`);
+	await paused.evaluate(() => {
+		window.requestAnimationFrame = () => 0;
+		const select = document.querySelector('select[name="sort"]');
+		select.value = 'winrate';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+	});
+	await paused.waitForFunction(() => location.search.includes('sort=winrate') &&
+		!document.documentElement.hasAttribute('data-hscl-busy'), null, { polling: 50, timeout: 5000 });
+	check(await paused.locator('.hscl-grid .hscl-card').count() === 48, 'A stalled animation frame cannot block the sorted grid');
+	await paused.close();
+	await page.bringToFront();
+}
 await page.addInitScript(() => {
 	window.hsclShift = 0;
 	new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
