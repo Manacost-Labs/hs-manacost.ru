@@ -1091,10 +1091,32 @@ const mobilePanel = handset.locator('#hscl-compare');
 await mobilePanel.waitFor();
 check(await mobilePanel.evaluate(el => {
 	const r = el.getBoundingClientRect();
-	return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
-}), 'Comparison stays inside the phone');
+	return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && Math.abs(r.bottom - innerHeight) < 1;
+}), 'Comparison docks to the bottom of the phone');
+const closeSheet = mobilePanel.getByRole('button', { name: 'Закрыть сравнение' });
+check(await closeSheet.evaluate(button => button === document.activeElement), 'Pinned sheet focuses close');
+await closeSheet.tap();
+check(!await mobilePanel.count() && await handset.locator('[data-minion]').first().evaluate(el => el === document.activeElement), 'Close restores minion focus');
+await handset.keyboard.press('Space');
+await closeSheet.waitFor();
+await handset.keyboard.press('Escape');
+check(!await mobilePanel.count(), 'Escape dismisses the sheet');
+await handset.locator('[data-minion]').first().tap();
 await handset.touchscreen.tap(2, 2);
 check(!await mobilePanel.count(), 'Outside tap closes comparison');
+await handset.goto(base + warpPath);
+await handset.locator('.hscl-card__link img').first().tap();
+await handset.waitForURL(base + warpCard);
+check(!await mobilePanel.count(), 'Timewarped image opens the card on the first tap');
+await handset.goto(base + '/library/battlegrounds/minions/?sort=impact');
+const impactPaths = await handset.locator('#hscl-results [data-minion]').evaluateAll(links => links.map(a => a.pathname));
+await handset.locator('#hscl-results [data-minion]').nth(1).tap();
+await mobilePanel.locator('a').tap();
+await handset.waitForURL(base + impactPaths[1]);
+await handset.waitForFunction(paths => history.state?.hsclOrder?.order.cards.join() === paths.join(), impactPaths);
+for (const [rel, expected] of [['prev', impactPaths[0]], ['next', impactPaths[2]]]) {
+	await handset.waitForFunction(([rel, expected]) => document.querySelector('.hscl-neighbours a[rel="' + rel + '"]')?.pathname === expected, [rel, expected]);
+}
 await handset.setViewportSize({ width: 390, height: 844 });
 await phone.close();
 

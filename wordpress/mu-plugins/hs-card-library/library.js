@@ -1333,10 +1333,16 @@
 			metric('Влияние на игру', row.impact, 0);
 			metric('Популярность', row.popularity);
 		}
+		function dismiss() {
+			// Restore focus before close cancels the focus-triggered preview frame.
+			if (owner && panel.contains(document.activeElement)) owner.focus({ preventScroll: true });
+			close();
+		}
 		function open(link, pin) {
 			clearTimeout(timer);
 			if (owner === link) {
 				pinned = pinned || pin;
+				if (pin) panel.querySelector('button')?.focus({ preventScroll: true });
 				return;
 			}
 			close();
@@ -1349,6 +1355,13 @@
 			panel = element(link.closest('#hs-card-library'), 'aside', 'hscl-compare');
 			panel.id = 'hscl-compare';
 			panel.setAttribute('aria-label', name);
+			var sheet = window.matchMedia('(max-width: 700px)').matches;
+			if (sheet) {
+				var button = element(panel, 'button', 'hscl-compare__close', '×');
+				button.type = 'button';
+				button.setAttribute('aria-label', 'Закрыть сравнение');
+				button.addEventListener('click', dismiss);
+			}
 			var art = element(panel, 'div', 'hscl-compare__art');
 			var fan = element(art, 'div', 'hscl-compare__fan');
 			picture(fan, data.golden?.url, name + ' (золотая)');
@@ -1358,7 +1371,9 @@
 				else element(art, 'span', '', token.name);
 			});
 			var info = element(panel, 'div', 'hscl-compare__info');
-			element(info, 'a', '', name + ' ↗').href = link.href;
+			var title = element(info, 'a', '', name + ' ↗');
+			title.href = link.href;
+			title.addEventListener('click', function () { saveListOrder(link); });
 			if (data.normal?.available || data.golden?.available) {
 				stats(info, 'Обычные', data.normal);
 				stats(info, 'Золотые', data.golden);
@@ -1370,15 +1385,19 @@
 				panel.setAttribute('popover', 'manual');
 				panel.showPopover();
 			}
-			var rect = link.getBoundingClientRect();
 			initialY = window.scrollY;
+			panel.addEventListener('pointerenter', function () { clearTimeout(timer); });
+			panel.addEventListener('pointerleave', leave);
+			if (sheet) {
+				if (pin) button.focus({ preventScroll: true });
+				return;
+			}
+			var rect = link.getBoundingClientRect();
 			var bounds = panel.getBoundingClientRect();
 			var top = rect.top > innerHeight - rect.bottom ? rect.top - bounds.height : rect.bottom;
 			var left = rect.left + (rect.width - bounds.width) / 2;
 			panel.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - bounds.width - 8)) + 'px';
 			panel.style.top = Math.max(8, Math.min(top, innerHeight - bounds.height - 8)) + 'px';
-			panel.addEventListener('pointerenter', function () { clearTimeout(timer); });
-			panel.addEventListener('pointerleave', leave);
 		}
 		function inside(node) {
 			return owner && (owner.contains(node) || panel.contains(node));
@@ -1404,7 +1423,7 @@
 		});
 		root.addEventListener('click', function (event) {
 			var link = event.target.closest('[data-minion]');
-			if (!touch || !link || !event.detail || event.target.closest('.hscl-open-card')) return;
+			if (!touch || !link || !event.detail) return;
 			event.preventDefault();
 			open(link, true);
 		}, true);
@@ -1415,7 +1434,7 @@
 			if (!event.target.matches?.('[data-minion]') && !inside(event.target)) close();
 		});
 		document.addEventListener('keydown', function (event) {
-			if (event.key === 'Escape') close();
+			if (event.key === 'Escape') dismiss();
 			if (event.key === ' ' && event.target.matches?.('[data-minion]')) {
 				event.preventDefault();
 				open(event.target, true);
@@ -1531,11 +1550,14 @@
 		}
 	}
 
-	root.addEventListener('click', function (event) {
-		var link = event.target.closest(cardLinks);
-		if (!link || event.defaultPrevented) return;
+	function saveListOrder(link) {
 		var region = link.closest('#hscl-results, .hscl-section');
 		if (region) rememberOrder(link, listOrder(region));
+	}
+
+	root.addEventListener('click', function (event) {
+		var link = event.target.closest(cardLinks);
+		if (link && !event.defaultPrevented) saveListOrder(link);
 	});
 
 	function neighbours() {

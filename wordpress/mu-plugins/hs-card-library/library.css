@@ -769,7 +769,33 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 #hs-card-library .hscl-compare .is-up { color: #08733d; }
 #hs-card-library .hscl-compare .is-down { color: #ad4600; }
 @media (max-width: 700px) {
-	#hs-card-library .hscl-compare { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 4px; }
+	#hs-card-library .hscl-compare {
+		inset: auto 0 0;
+		width: 100%;
+		box-sizing: border-box;
+		max-height: 90vh;
+		max-height: 90dvh;
+		border-radius: 16px 16px 0 0;
+		grid-template-columns: minmax(0, 1fr);
+		padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px));
+		gap: 4px;
+	}
+	#hs-card-library .hscl-compare__close {
+		justify-self: end;
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border-radius: 50%;
+		border: 1px solid var(--hscl-line);
+		background: var(--hscl-page);
+		color: var(--hscl-ink);
+		font: 26px/1 sans-serif;
+		cursor: pointer;
+	}
+	#hs-card-library .hscl-compare__close:focus-visible { outline: 3px solid var(--hscl-link); }
 	#hs-card-library .hscl-compare__art { width: min(100%, 310px); margin: auto; }
 }
 @media (prefers-reduced-motion: no-preference) {

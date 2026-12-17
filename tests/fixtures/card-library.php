@@ -769,7 +769,8 @@ check(!str_contains($html, 'Статистика в колодах') && !HS_Card
 $bg = (string) request('/library/battlegrounds/');
 check(str_contains($bg, 'Существа, которые сильнее всего улучшают место') || str_contains($bg, 'hscl-overview'), 'Battlegrounds overview');
 check(!str_contains($bg, 'best-trinkets') && str_contains($bg, 'Все хрономальные существа</a>'), 'Timewarped picks replace the trinket section');
-check(preg_match('/id="best-timewarped".*?data-minion="[^"]+".*?class="hscl-card__name">Хрономальный компаньон</su', $bg) === 1, 'Top pick keeps its comparison data');
+check(preg_match('/id="best-timewarped".*?class="hscl-card__name">Хрономальный компаньон<.*?Тир <b>D<.*?Место <b>4,22<.*?Выбирают <b>64,9%/su', $bg) === 1, 'Top pick, tier, placement and pick rate');
+check(!str_contains((string) request($warpPath), 'data-minion='), 'Timewarped cards keep direct navigation');
 $warps = (string) request($warpPath);
 check(str_contains($warps, 'hscl-icons--tribe') && str_contains($warps, 'tribe-dragon.webp') && !str_contains($warps, '<select name="tribe"') && str_contains($warps, 'hscl-icons--tier') && str_contains($warps, 'Уровень таверны') && str_contains($warps, 'page=2'), 'Timewarped tribe icons, tier and pagination');
 check(str_contains($warps, 'class="hscl-density"') && str_contains($warps, 'class="hscl-kinds"') && 1 === preg_match('#class="hscl-kinds".*?aria-current="page"[^>]*>Хрономальные существа<#su', $warps), 'Timewarped list keeps the density slider and its own kind tab');

@@ -327,7 +327,7 @@ final class HS_Card_Library_Render_BG {
 			$stats = $card['stats'] ?? null;
 			$meta  = '';
 			$panel = '';
-			if ( in_array( $card['kind'], array( 'minion', 'timewarped' ), true ) ) {
+			if ( 'minion' === $card['kind'] ) {
 				$data  = class_exists( 'HS_Card_Renders' ) ? HS_Card_Library_Snapshot::minion_panel( $card ) : array();
 				$panel = ' data-minion="' . esc_attr( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '"';
 			} elseif ( is_array( $stats ) && array_key_exists( 'pick', $stats ) ) {
