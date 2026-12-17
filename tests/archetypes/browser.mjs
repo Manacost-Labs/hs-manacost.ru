@@ -497,7 +497,7 @@ check(await builds.first().locator('.deck-image--cards .hs-alg-tiles .hs-alg-til
 check(await page.locator('#hs-archetypes .hs-alg-tile__cost:empty').count() === 0, 'Every card tile shows its mana cost');
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
 check(await builds.first().locator('.deck-meta .deck-mode').textContent() === 'Стандарт' && /%/.test(await builds.first().locator('.deck-stat-winrate-value').textContent()), 'Build cards show the format and winrate');
-check((await page.locator('#hs-arch-decks .hs-view-btn').allTextContents()).join('|') === 'Картинки|Список', 'The view switch has the feed labels');
+check((await page.locator('#hs-arch-decks .hs-view-btn').allTextContents()).join('|') === 'Картинки|Список|Deckview', 'The view switch has the feed labels');
 await page.locator('#hs-arch-decks .deck-code-field .copy-code-btn').first().click();
 await page.locator('#hs-arch-decks .copy-code-btn.copy-success').first().waitFor();
 check((await page.evaluate(() => navigator.clipboard.readText())).startsWith('AAE'), 'Deck code is on the clipboard');

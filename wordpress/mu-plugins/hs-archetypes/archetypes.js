@@ -848,7 +848,8 @@
 	}
 
 	function deckView(button) {
-		var list = button.getAttribute('data-hs-arch-view') === 'list';
+		var view = button.getAttribute('data-hs-arch-view');
+		var list = view === 'list';
 		mark();
 		if (staging) {
 			window.cancelAnimationFrame(staging);
@@ -859,6 +860,8 @@
 		});
 		staged = [];
 		toArray(root.querySelectorAll('.hs-decks-container-server[data-hs-decks-embed]')).forEach(function (box) {
+			box.classList.toggle('hs-view-deckview', view === 'deckview');
+			if (view === 'deckview') box.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
 			if (box.classList.contains('hs-view-list') === list) {
 				return;
 			}
@@ -875,17 +878,17 @@
 				staging = window.requestAnimationFrame(revealNext);
 			});
 		}
-		markViews(list);
+		markViews(view);
 		try {
-			window.localStorage.setItem(VIEW_KEY, list ? 'list' : 'cards');
+			window.localStorage.setItem(VIEW_KEY, view);
 		} catch (error) {
 			// Without storage the choice lasts until the next load.
 		}
 	}
 
-	function markViews(list) {
+	function markViews(view) {
 		toArray(root.querySelectorAll('[data-hs-arch-view]')).forEach(function (other) {
-			other.setAttribute('aria-pressed', (other.getAttribute('data-hs-arch-view') === 'list') === list ? 'true' : 'false');
+			other.setAttribute('aria-pressed', other.getAttribute('data-hs-arch-view') === view ? 'true' : 'false');
 		});
 	}
 
@@ -951,7 +954,13 @@
 
 	var firstBox = root.querySelector('.hs-decks-container-server[data-hs-decks-embed]');
 	if (firstBox) {
-		markViews(firstBox.classList.contains('hs-view-list'));
+		var initial = 'deckview';
+		try { initial = localStorage.getItem(VIEW_KEY) || initial; } catch { /* Session only. */ }
+		root.querySelectorAll('[data-hs-decks-embed]').forEach(function (box) {
+			box.classList.toggle('hs-view-deckview', initial === 'deckview');
+			if (initial === 'deckview') box.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
+		});
+		markViews(initial);
 	}
 
 	root.addEventListener('input', function (event) {
@@ -1006,6 +1015,7 @@
 					var focused = nav.contains(document.activeElement);
 					if (add) window.history.pushState(null, '', url.href);
 					grid.replaceChildren.apply(grid, toArray(next.children));
+					grid.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
 					nav.replaceChildren.apply(nav, toArray(pager.children));
 					nav.dataset.pages = pager.dataset.pages;
 					nav.dataset.page = pager.dataset.page;

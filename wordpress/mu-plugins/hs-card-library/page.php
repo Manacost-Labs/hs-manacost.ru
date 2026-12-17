@@ -45,8 +45,20 @@ final class HS_Card_Library_Page {
 	 */
 	private static $body = null;
 
+	/**
+	 * Link only portraits present in the published catalog.
+	 *
+	 * @param string $path Existing fallback.
+	 * @param int    $dbf  Game database ID.
+	 */
+	public static function deck_card_path( string $path, int $dbf ): string {
+		$row = HS_Card_Library_Snapshot::card( $dbf );
+		return empty( $row['slug'] ) ? $path : self::card_path( $row );
+	}
+
 	/** Hook registration. */
 	public static function register(): void {
+		add_filter( 'hs_deck_card_path', array( self::class, 'deck_card_path' ), 10, 2 );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );

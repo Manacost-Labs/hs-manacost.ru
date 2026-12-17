@@ -2283,7 +2283,7 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     box-shadow: inset 0 0 0 2px var(--deck-list-rarity), inset 0 0 0 3px rgba(0, 0, 0, 0.3);
     pointer-events: none;
 }
-.deck-card .deck-list-card-art img {
+:is(#hs-card-library, #hs-archetypes, body) .deck-card .deck-list-card-art img {
     position: absolute;
     inset: -14%;
     display: block;
@@ -2435,5 +2435,39 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     .hs-decks-filters-server .hs-view-btn[aria-pressed="true"] {
         background: Highlight;
         color: HighlightText;
+    }
+}
+
+/* Keep the ordinary picture available until Deckview has decoded. */
+.deck-card > .hs-deckview,
+.hs-view-deckview .deck-card:has(> .hs-deckview) > .deck-image {
+    display: none;
+}
+.hs-decks-container-server.hs-view-deckview .deck-card > .hs-deckview {
+    display: block;
+    margin: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: zoom-in;
+}
+.hs-deckview img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+.deck-image--cards .hs-arch-tiles > li.hs-card-tooltip {
+    display: block !important;
+    min-width: 0;
+    font-style: normal !important;
+}
+@media (max-width: 480px) {
+    :is(#hs-card-library, #hs-archetypes, body) .hs-decks-view-switch .hs-view-btn,
+    .hs-decks-filters-server .hs-view-toggle .hs-view-btn {
+        min-height: 44px;
+        padding-inline: 8px;
+        font-size: 13px;
+    }
+    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn svg {
+        display: none;
     }
 }

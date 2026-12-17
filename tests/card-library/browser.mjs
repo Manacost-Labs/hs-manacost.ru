@@ -617,6 +617,63 @@ await page.locator('.hscl-builds [data-view="list"]').press('Enter');
 check(await deck.locator('.deck-list-row').isVisible() && !await deck.locator('.deck-image--cards').isVisible(), 'Keyboard switches to feed rows');
 check(await deck.locator('.deck-list-card-art[data-cost="8"] img').isVisible() && await deck.locator('.deck-list-curve').isVisible(), 'The imported list retains card art and the mana curve');
 check(await deck.locator('.deck-list-sideboard img[alt="Хранительница тайн"]').isVisible(), 'The imported list retains sideboard cards outside the curve');
+check(await deck.locator('.deck-list-card-art img').first().evaluate(img => {
+	const frame = img.parentNode.getBoundingClientRect();
+	const art = img.getBoundingClientRect();
+	return art.left < frame.left && art.right > frame.right && art.bottom > frame.bottom && art.top < frame.top;
+}), 'Portrait covers all circle edges even under theme size limits');
+check(await deck.locator('.hs-arch-tiles li[data-image] a[href*="/library/"]').count() > 0, 'Deck tiles link to cards and expose a preview');
+let renders = 0;
+await page.route('https://api.blizzcore.ru/render**', route => {
+	renders++;
+	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
+		success: true, image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
+	} });
+});
+await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"/>'
+}));
+await deck.locator('.deck-code-input').evaluate(node => node.remove());
+await deck.locator('.deck-image').evaluate(node => node.remove());
+await page.locator('.hscl-builds [data-view="deckview"]').click();
+await deck.locator('.hs-deckview img').first().waitFor();
+check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
+check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');
+await page.locator('.hscl-builds [data-view="list"]').click();
+// Simulate two decoders that never finish and shorten only their watchdogs.
+await page.evaluate(() => {
+	const host = document.createElement('div');
+	host.id = 'deck-timeout-test';
+	host.className = 'hs-view-deckview';
+	host.style.cssText = 'position:fixed;top:0;left:0;width:90px;z-index:1000';
+	const decode = HTMLImageElement.prototype.decode;
+	const timeout = window.setTimeout;
+	let stalls = 2;
+	HTMLImageElement.prototype.decode = function () {
+		if (this.src.endsWith('/generated/test.jpg') && stalls-- > 0) return new Promise(() => {});
+		return decode.call(this);
+	};
+	window.setTimeout = (fn, delay, ...args) => timeout(fn, delay === 10000 ? 150 : delay, ...args);
+	window.restoreDeckTest = () => {
+		HTMLImageElement.prototype.decode = decode;
+		window.setTimeout = timeout;
+		host.remove();
+	};
+	const code = document.querySelector('.hscl-builds .copy-code-btn[data-code]').dataset.code;
+	for (let i = 0; i < 3; i++) {
+		const item = document.createElement('div');
+		item.className = 'deck-card';
+		item.style.cssText = 'height:20px;overflow:hidden';
+		item.innerHTML = '<input class="deck-code-input">';
+		item.firstChild.value = code;
+		host.append(item);
+	}
+	document.body.append(host);
+	host.dispatchEvent(new Event('hs:deckview', { bubbles: true }));
+});
+await page.waitForSelector('#deck-timeout-test .deck-card:last-child .hs-deckview', { state: 'attached' });
+check(await page.locator('#deck-timeout-test .hs-deckview').count() === 1, 'Two stalled pictures release both queue slots');
+await page.evaluate(() => window.restoreDeckTest());
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 check(await rankLink.count() === 1, 'The card page offers another rank');
 {

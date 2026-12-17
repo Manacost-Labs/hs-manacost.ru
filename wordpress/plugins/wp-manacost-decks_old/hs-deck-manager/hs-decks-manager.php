@@ -854,8 +854,13 @@ class HS_Decks_Manager {
             ? hs_smart_tooltip_image_proxy_url((string) $card['raw_image'])
             : (string) $card['raw_image'];
 
-        return '<span class="deck-list-card-face hs-card-tooltip hs-rarity-' . esc_attr($rarity) . '" data-image="' . esc_url($tooltip_image)
-            . '" data-image-raw="' . esc_url($card['raw_image']) . '">' . $label . '</span>';
+        $path = apply_filters('hs_deck_card_path', '', (int) ($card['dbf_id'] ?? 0));
+        $attrs = ' class="deck-list-card-face hs-card-tooltip hs-rarity-' . esc_attr($rarity) . '" data-image="' . esc_url($tooltip_image)
+            . '" data-image-raw="' . esc_url($card['raw_image']) . '"';
+        if ($path !== '') {
+            return '<a href="' . esc_url($path) . '"' . $attrs . '>' . $label . '</a>';
+        }
+        return '<span' . $attrs . '>' . $label . '</span>';
     }
 
     /** True while embed_markup renders feed cards for another page. */
@@ -3311,6 +3316,7 @@ class HS_Decks_Manager {
                         <div class="hs-view-toggle" role="group" aria-label="Вид ленты">
                             <button type="button" class="hs-view-btn" data-view="cards" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>
                             <button type="button" class="hs-view-btn" data-view="list" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Список</span></button>
+                            <button type="button" class="hs-view-btn" data-view="deckview" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Deckview</span></button>
                         </div>
                         <div class="hs-filters-actions">
                             <button type="button" class="hs-filter-link" onclick="document.getElementById('help-modal').style.display='flex'">Помощь</button>

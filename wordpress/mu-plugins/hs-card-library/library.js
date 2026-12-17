@@ -13,19 +13,21 @@
 		if (!feed) {
 			return;
 		}
-		var list = view ? view === 'list' : feed.classList.contains('hs-view-list');
+		var selected = view || 'deckview';
 		try {
 			if (view) {
 				localStorage.setItem('hs-decks-view', view);
 			} else {
-				list = localStorage.getItem('hs-decks-view') === 'list';
+				selected = localStorage.getItem('hs-decks-view') || selected;
 			}
 		} catch (error) {
 			// Private browsing can disable persistence.
 		}
-		feed.classList.toggle('hs-view-list', list);
+		feed.classList.toggle('hs-view-list', selected === 'list');
+		feed.classList.toggle('hs-view-deckview', selected === 'deckview');
+		if (selected === 'deckview') feed.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
 		root.querySelectorAll('.hscl-builds [data-hs-arch-view]').forEach(function (button) {
-			button.setAttribute('aria-pressed', String((button.dataset.hsArchView === 'list') === list));
+			button.setAttribute('aria-pressed', String(button.dataset.hsArchView === selected));
 		});
 	}
 
