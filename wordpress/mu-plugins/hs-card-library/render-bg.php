@@ -194,6 +194,26 @@ final class HS_Card_Library_Render_BG {
 	}
 
 	/**
+	 * Prices available in this snapshot, including the previous import format.
+	 *
+	 * @param string $selected Selected price.
+	 */
+	private static function chronums( string $selected ): string {
+		$prices = array();
+		foreach ( HS_Card_Library_Snapshot::bg_cards( 'timewarped' ) as $entry ) {
+			$price = $entry['chronum_cost'] ?? $entry['cost'] ?? null;
+			if ( null !== $price ) {
+				$prices[ $price ] = (string) $price;
+			}
+		}
+		if ( array() === $prices ) {
+			return '';
+		}
+		ksort( $prices, SORT_NUMERIC );
+		return HS_Card_Library_Render::select( 'chronum', 'Хрономы', array( '' => 'Любая цена' ) + $prices, $selected );
+	}
+
+	/**
 	 * Filter form of a kind.
 	 *
 	 * @param string                           $path      Clean path.
@@ -230,17 +250,7 @@ final class HS_Card_Library_Render_BG {
 			);
 		}
 		if ( 'timewarped' === $kind ) {
-			$prices = array();
-			foreach ( HS_Card_Library_Snapshot::bg_cards( $kind ) as $entry ) {
-				$price = $entry['chronum_cost'] ?? $entry['cost'] ?? null;
-				if ( null !== $price ) {
-					$prices[ $price ] = (string) $price;
-				}
-			}
-			if ( array() !== $prices ) {
-				ksort( $prices, SORT_NUMERIC );
-				$html .= HS_Card_Library_Render::select( 'chronum', 'Хрономы', array( '' => 'Любая цена' ) + $prices, (string) $selection['chronum'] );
-			}
+			$html .= self::chronums( (string) $selection['chronum'] );
 		}
 		if ( count( $sorts ) > 1 ) {
 			$html .= HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], (string) $selection['default_sort'] );

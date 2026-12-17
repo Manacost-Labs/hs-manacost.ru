@@ -142,21 +142,21 @@ final class HS_Card_Library_Filters {
 	 */
 	public static function active( array $selection ): array {
 		$defaults = array(
-			'q'      => '',
-			'page'   => 1,
-			'class'  => '',
-			'cost'   => '',
-			'rarity' => '',
-			'type'   => '',
-			'set'    => '',
-			'tier'   => '',
+			'q'       => '',
+			'page'    => 1,
+			'class'   => '',
+			'cost'    => '',
+			'rarity'  => '',
+			'type'    => '',
+			'set'     => '',
+			'tier'    => '',
 			'chronum' => '',
-			'tribe'  => '',
-			'group'  => '',
-			'pool'   => '',
-			'rank'   => HS_Card_Library_Data::DEFAULT_RANK,
-			'sort'   => $selection['default_sort'] ?? 'popular',
-			'view'   => 'grid',
+			'tribe'   => '',
+			'group'   => '',
+			'pool'    => '',
+			'rank'    => HS_Card_Library_Data::DEFAULT_RANK,
+			'sort'    => $selection['default_sort'] ?? 'popular',
+			'view'    => 'grid',
 		);
 		$active   = array();
 		foreach ( $defaults as $key => $default ) {
