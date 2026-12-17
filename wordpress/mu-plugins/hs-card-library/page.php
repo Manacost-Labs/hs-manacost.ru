@@ -436,8 +436,9 @@ final class HS_Card_Library_Page {
 	 * @param string $file File name in the plugin folder.
 	 */
 	private static function version( string $file ): string {
-		$time = filemtime( __DIR__ . '/' . $file );
-		return self::VERSION . '.' . ( false === $time ? '0' : (string) $time );
+		$path = __DIR__ . '/' . $file;
+		$hash = is_readable( $path ) ? hash_file( 'sha256', $path ) : false;
+		return false === $hash ? self::VERSION : substr( $hash, 0, 16 );
 	}
 
 	/**
