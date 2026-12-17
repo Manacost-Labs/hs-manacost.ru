@@ -33,7 +33,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$facts[] = count( $all_rows ) . ' ' . self::plural( count( $all_rows ), 'архетип', 'архетипа', 'архетипов' );
 		}
 		if ( '' !== $meta['patch'] ) {
-			$facts[] = 'патч ' . self::patch( $meta['patch'] );
+			$facts[] = self::patch( $meta['patch'] );
 		}
 		if ( $fetched > 0 ) {
 			$facts[] = 'обновлено ' . self::date( $fetched );

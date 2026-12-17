@@ -325,12 +325,26 @@ abstract class HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * «37.2.2» from «patch_37.2.2».
+	 * Label a numbered patch or a named balance change.
 	 *
 	 * @param string $patch API period.
 	 */
 	public static function patch( string $patch ): string {
-		return (string) preg_replace( '/^patch_/', '', $patch );
+		if ( 'arcane_seal_nerf' === $patch ) {
+			return 'Нерф Чародейской печати';
+		}
+		if ( str_starts_with( $patch, 'patch_' ) && is_numeric( substr( $patch, 6, 1 ) ) ) {
+			return 'патч ' . substr( $patch, 6 );
+		}
+		$parts = explode( '_', $patch );
+		$kind  = array_pop( $parts );
+		$label = match ( $kind ) {
+			'nerf' => 'Ослабление',
+			'buff' => 'Усиление',
+			'hotfix' => 'Срочное исправление',
+			default => 'Изменение баланса',
+		};
+		return $label . ': ' . ucwords( implode( ' ', $parts ) );
 	}
 
 	/**

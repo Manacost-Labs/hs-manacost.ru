@@ -33,7 +33,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		// Format and class are in the subtitle line already.
 		$facts = array();
 		if ( '' !== $meta['patch'] ) {
-			$facts[] = 'патч ' . self::patch( $meta['patch'] );
+			$facts[] = self::patch( $meta['patch'] );
 		}
 		if ( $meta['fetched'] > 0 ) {
 			$facts[] = 'обновлено ' . self::date( $meta['fetched'] );

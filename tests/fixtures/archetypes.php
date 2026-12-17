@@ -54,6 +54,7 @@ final class Manacost_Koloda_API {
     private static function answer(string $path, array $query) {
         $dir = __DIR__ . '/archetypes/';
         if ('/v1/hsguru/archetypes' === $path) {
+            check(!isset($query['has_decks']), 'Current stats must not require published decks');
             $body = self::$files['catalog-' . $query['format']] ??= json_decode((string) file_get_contents($dir . 'catalog-' . $query['format'] . '.json'), true);
             if ((int) $query['offset'] > 0) {
                 $body['data'] = [];
@@ -732,5 +733,22 @@ check([] === HS_Archetypes_Data::sideboard_ids($withExtras), 'Without the feed h
 Unified_HS_Deckstring_Helper::init();
 check([17] === HS_Archetypes_Data::sideboard_ids($withExtras), 'Only the sideboard DBF crosses the feed hook');
 check([] === HS_Archetypes_Data::sideboard_ids('invalid'), 'Malformed deck strings add no sideboard cards');
+
+$hotfix = $snapshot;
+$hotfix['formats']['standard']['patch'] = 'arcane_seal_nerf';
+HS_Archetypes_Data::save($hotfix);
+foreach (['/archetypes/', '/archetypes/chef-druid/'] as $route) {
+    check(str_contains(page($route), 'Нерф Чародейской печати'), 'Live period in ' . $route);
+}
+HS_Archetypes_Data::save($snapshot);
+$balance = json_decode(file_get_contents(__DIR__ . '/archetypes/meta-standard.json'), true);
+$balance['meta']['current_period'] = 'arcane_seal_nerf';
+$balance['meta']['current_patch_period'] = 'patch_37.2.2';
+check('arcane_seal_nerf' === HS_Archetypes_Data::parse_slice($balance, 'standard', 'all')['current'], 'Prefer the live balance window');
+$balance['meta']['current_period'] = 'past_week';
+check('patch_37.2.2' === HS_Archetypes_Data::parse_slice($balance, 'standard', 'all')['current'], 'Reject rolling windows');
+check('патч 37.2.2' === HS_Archetypes_Render::patch('patch_37.2.2'), 'Numbered patch');
+check('Нерф Чародейской печати' === HS_Archetypes_Render::patch('arcane_seal_nerf'), 'Named nerf');
+check('Усиление: New Card' === HS_Archetypes_Render::patch('new_card_buff'), 'Unknown buff');
 
 echo "PASS\n";
