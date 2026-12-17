@@ -1315,22 +1315,21 @@
 			image.src = url;
 		}
 		function stats(parent, label, row) {
-			var block = element(parent, 'div', 'hscl-compare__block');
-			element(block, 'strong', '', label);
+			var tr = element(parent, 'tr');
+			element(tr, 'th', '', label).scope = 'row';
 			if (!row?.available) {
-				element(block, 'div', 'hscl-compare__empty', 'Недостаточно данных');
+				element(tr, 'td', 'hscl-compare__empty', 'Недостаточно данных').colSpan = 3;
 				return;
 			}
-			var values = element(block, 'div', 'hscl-compare__values');
-			function metric(title, value, impact = false) {
-				var cell = element(values, 'div', '', title);
-				var tone = !impact ? '' : value > 0 ? 'is-up' : value < 0 ? 'is-down' : '';
-				var number = value.toFixed(impact ? 2 : 1).replace('.', ',');
-				element(cell, 'b', tone, impact ? (value > 0 ? '+' : '') + number : number + '%');
+			function percent(value) {
+				return value.toFixed(1).replace('.', ',') + '%';
 			}
-			metric('Доля побед', row.winrate);
-			metric('Влияние на игру', row.impact, true);
-			metric('Популярность', row.popularity);
+			element(tr, 'td', '', percent(row.winrate));
+			var impact = element(tr, 'td');
+			var value = row.impact.toFixed(2);
+			if (Number(value)) element(impact, 'span', row.impact > 0 ? 'is-up' : 'is-down', row.impact > 0 ? '+' : '−');
+			impact.append(value.replace('-', '').replace('.', ','));
+			element(tr, 'td', '', percent(row.popularity));
 		}
 		function dismiss() {
 			// Restore focus before close cancels the focus-triggered preview frame.
@@ -1387,8 +1386,15 @@
 			element(title, 'span', '', '↗').setAttribute('aria-hidden', 'true');
 			title.href = link.href;
 			title.addEventListener('click', function () { saveListOrder(link); });
-			stats(info, 'Обычные', data.normal);
-			stats(info, 'Золотые', data.golden);
+			var table = element(info, 'table', 'hscl-compare__stats');
+			table.setAttribute('aria-label', name);
+			var header = element(element(table, 'thead'), 'tr');
+			['Версия', 'Доля побед', 'Влияние', 'Популярность'].forEach(function (label) {
+				element(header, 'th', '', label).scope = 'col';
+			});
+			var rows = element(table, 'tbody');
+			stats(rows, 'Обычная', data.normal);
+			stats(rows, 'Золотая', data.golden);
 			link.setAttribute('aria-describedby', panel.id);
 			if (panel.showPopover) {
 				panel.setAttribute('popover', 'manual');
