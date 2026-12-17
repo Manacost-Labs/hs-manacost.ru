@@ -1,7 +1,6 @@
 // Card library in a real browser: modes, redirects, the old-attachment trap, SEO head, filters, search, table,
 // card pages, Battlegrounds kinds, keyboard, widths 320–1440, dark theme. Saves page HTML for the port audit.
-import { webkit } from 'playwright';
-import { launchFixtureBrowser, fixtureProxy } from '../support/fixture-browser.cjs';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { art, stubArt } from './support.mjs';
 import assert from 'node:assert/strict';
@@ -1325,7 +1324,7 @@ writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 await browser.close();
 
 // WebKit can report decoded images even when the horizontal scroller paints a blank tile.
-const safari = await webkit.launch({ headless: true, proxy: fixtureProxy });
+const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit' });
 try {
 	const mobile = await safari.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 	await stubArt(mobile, base);
