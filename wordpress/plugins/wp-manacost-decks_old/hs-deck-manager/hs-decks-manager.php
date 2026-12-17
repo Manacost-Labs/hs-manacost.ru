@@ -1786,19 +1786,14 @@ class HS_Decks_Manager {
      * зарегистрированные ассеты в wp_head/wp_footer.
      */
     public function enqueue_scripts() {
-        $ver = $this->get_frontend_version(false);
-        $front_css_ver = $ver;
-        $front_css_file = defined('UNIFIED_HS_PLUGINS_DIR') ? UNIFIED_HS_PLUGINS_DIR . 'assets/css/hs-decks-front.css' : '';
-        $front_js_ver = $ver;
-        $front_js_file = defined('UNIFIED_HS_PLUGINS_DIR') ? UNIFIED_HS_PLUGINS_DIR . 'assets/js/hs-decks-front.js' : '';
-
-        if ($front_css_file && file_exists($front_css_file)) {
-            $front_css_ver = ($ver ? $ver : '1') . '-' . filemtime($front_css_file);
-        }
-
-        if ($front_js_file && file_exists($front_js_file)) {
-            $front_js_ver = ($ver ? $ver : '1') . '-' . filemtime($front_js_file);
-        }
+        // A deploy can preserve mtimes. Immutable URLs must follow the actual bytes.
+        $version = function ($file) {
+            $path = defined('UNIFIED_HS_PLUGINS_DIR') ? UNIFIED_HS_PLUGINS_DIR . $file : '';
+            $hash = is_readable($path) ? hash_file('sha256', $path) : false;
+            return $hash === false ? $this->get_frontend_version(false) : substr($hash, 0, 16);
+        };
+        $front_css_ver = $version('assets/css/hs-decks-front.css');
+        $front_js_ver = $version('assets/js/hs-decks-front.js');
 
         wp_register_style(
             'hs-decks-front',
