@@ -36,18 +36,20 @@ function matches(item, selector) {
   return selector === item.tag;
 }
 
-function page({ path = '/', search = '', referrer = '', section = 'home', storage, gpc = false, prerendering = false, plausible } = {}) {
+function page({ path = '/', search = '', referrer = '', section = 'home', storage, gpc = false, prerendering = false, plausible, footer = true, copies = 1 } = {}) {
   const sent = [];
   const listeners = {};
   const store = storage || new Map();
   const byId = {};
+  const footerNode = footer ? { children: [], appendChild(node) { footerNode.children.push(node); byId[node.id] = node; } } : null;
   const document = {
     readyState: 'complete', referrer, prerendering,
     addEventListener(type, callback) { (listeners[type] ||= []).push(callback); },
     removeEventListener() {},
     getElementById: id => (byId[id] && !byId[id].removed ? byId[id] : null),
     createElement: tag => element(tag),
-    body: { appendChild(node) { byId[node.id] = node; } },
+    body: { children: [], appendChild(node) { document.body.children.push(node); byId[node.id] = node; } },
+    querySelector: selector => (selector.includes('.td-sub-footer-copy') ? footerNode : null),
   };
   const window = {
     hsPostHogConfig: { key: KEY, host: 'https://hs-manacost.ru/ph', section },
@@ -62,10 +64,11 @@ function page({ path = '/', search = '', referrer = '', section = 'home', storag
   const location = { href: `https://hs-manacost.ru${path}${search}`, origin: 'https://hs-manacost.ru', hostname: 'hs-manacost.ru', pathname: path, search };
   const fetch = (url, options) => { sent.push({ url, options, body: JSON.parse(options.body) }); return Promise.resolve({}); };
   window.window = window;
-  runInNewContext(source, { window, document, location, navigator: { globalPrivacyControl: gpc }, fetch, URL, URLSearchParams, Uint8Array, Date, JSON, Object, Array, String, Promise });
+  const context = { window, document, location, navigator: { globalPrivacyControl: gpc }, fetch, URL, URLSearchParams, Uint8Array, Date, JSON, Object, Array, String, Promise };
+  for (let i = 0; i < copies; i += 1) runInNewContext(source, context);
   const fire = (type, event) => (listeners[type] || []).forEach(cb => cb(event));
   const click = target => fire('click', { target, preventDefault() {} });
-  return { window, document, sent, store, byId, fire, click };
+  return { window, document, sent, store, byId, fire, click, footerNode };
 }
 
 const consentButton = value => element('button', { attrs: { 'data-hs-analytics-consent': value } });
@@ -222,4 +225,56 @@ test('a missing or broken config does nothing', () => {
   runInNewContext(source, { window, document: {}, location: {}, navigator: {}, fetch: () => sent.push(1) });
   assert.equal(window.plausible, before);
   assert.equal(sent.length, 0);
+});
+
+test('the banner names PostHog EU, the browser ID, the actions and the IP, and links the policy', () => {
+  const p = page();
+  const text = p.byId['hs-analytics-consent'].innerHTML;
+  for (const part of ['PostHog', 'ЕС', 'случайный ID', 'копирование колоды', 'IP-адрес', 'Настройки статистики', 'href="/politika-konfidencialnosti/"']) assert.ok(text.includes(part), part);
+  assert.ok(!/без[^.]*IP/i.test(text), 'no "without IP" claim');
+});
+
+test('a permanent settings control reopens the choice; revoke stops events and deletes the ID', () => {
+  const storage = new Map();
+  const p = page({ storage });
+  const settings = p.byId['hs-analytics-settings'];
+  assert.ok(settings && p.footerNode.children.includes(settings), 'in the footer');
+  assert.equal(settings.getAttribute('data-hs-analytics-consent'), 'ask');
+  p.click(consentButton('granted'));
+  assert.equal(p.sent.length, 1);
+
+  p.click(settings);
+  assert.ok(p.byId['hs-analytics-consent'] && !p.byId['hs-analytics-consent'].removed);
+  assert.ok(p.byId['hs-analytics-consent'].innerHTML.includes('Сейчас: разрешено'));
+  p.click(consentButton('granted'));
+  assert.equal(p.sent.length, 1, 'granting again does not repeat site_visit');
+
+  p.click(settings);
+  p.click(consentButton('denied'));
+  assert.equal(storage.has('hs_ph_id'), false);
+  p.window.plausible = function stub() {};
+  p.window.plausible('deck_copy_success', { props: { position: 'feed' } });
+  p.click(element('a', { href: 'https://boosty.to/kolodahearthstone', parents: ['footer'] }));
+  assert.equal(p.sent.length, 1, 'nothing after revoke');
+
+  const next = page({ storage });
+  assert.ok(next.byId['hs-analytics-settings'], 'control stays after a decision');
+  assert.ok(!next.byId['hs-analytics-consent'], 'no bar after a decision');
+  assert.equal(next.sent.length, 0);
+});
+
+test('without a footer the settings control floats', () => {
+  const p = page({ footer: false });
+  assert.match(p.byId['hs-analytics-settings'].className, /hs-analytics-settings--floating/);
+});
+
+test('a duplicated bridge sends each event once', () => {
+  const storage = new Map([['hs_analytics_consent', 'granted:1']]);
+  const calls = [];
+  const p = page({ storage, copies: 2, plausible: name => calls.push(name) });
+  assert.deepEqual(p.sent.map(s => s.body.event), ['site_visit']);
+  p.window.plausible('deck_copy_success', { props: { position: 'feed' } });
+  p.click(element('a', { href: 'https://boosty.to/kolodahearthstone', parents: ['footer'] }));
+  assert.deepEqual(p.sent.map(s => s.body.event), ['site_visit', 'deck_copy_success', 'boosty_click']);
+  assert.deepEqual(calls, ['deck_copy_success']);
 });

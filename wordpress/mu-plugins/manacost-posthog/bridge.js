@@ -3,11 +3,14 @@
  * Plausible keeps working unchanged. Nothing is stored or sent until the reader allows statistics.
  * Sent: a fixed list of events with a section, a traffic channel and a few allowlisted values.
  * Never sent: URLs, paths, query strings, referrers, titles, names, post IDs, IP-derived location, autocapture or recordings.
+ * Requests go straight to PostHog EU Cloud, so PostHog receives the reader's IP address with each request; the banner says so.
  */
 (() => {
     'use strict';
     const config = window.hsPostHogConfig;
     if (!config || typeof config.key !== 'string' || typeof config.host !== 'string') return;
+    // Printed once per page; a second copy (cache fragments, plugins) must not double events or wrap Plausible twice.
+    if (window.hsAnalytics) return;
 
     const CONSENT_KEY = 'hs_analytics_consent';
     const ID_KEY = 'hs_ph_id';
@@ -123,7 +126,11 @@
         else callback();
     }
 
+    let pageSent = false;
     function pageEvents() {
+        // Once per page view, even if the reader grants again from the settings bar.
+        if (pageSent || !granted() || document.prerendering) return;
+        pageSent = true;
         capture('site_visit');
         if (section === 'bg_strategies') {
             capture('bg_strategy_view', { view: /\.html$/.test(location.pathname) ? 'detail' : 'list' });
@@ -152,7 +159,8 @@
         }
     }, true);
 
-    // Consent: a small bar until the reader decides; any [data-hs-analytics-consent] control can change it later.
+    // Consent: a bar until the reader decides; a permanent "Настройки статистики" control in the footer reopens it,
+    // and any [data-hs-analytics-consent] control elsewhere (the privacy policy) works too.
     function decide(value) {
         if (value !== 'granted' && value !== 'denied') return;
         storage.set(CONSENT_KEY, `${value}:${Date.now()}`);
@@ -161,15 +169,36 @@
         if (value === 'granted') pageEvents();
     }
     function showBar() {
-        if (document.getElementById('hs-analytics-consent')) return;
+        if (document.getElementById('hs-analytics-consent') || privacySignal()) return;
+        const state = consent();
         const bar = document.createElement('div');
         bar.id = 'hs-analytics-consent';
         bar.setAttribute('role', 'region');
         bar.setAttribute('aria-label', 'Статистика посещений');
-        bar.innerHTML = '<p>Разрешите анонимную статистику посещений? Без имени, IP и адресов страниц. Решение можно изменить в <a href="/politika-konfidencialnosti/">политике конфиденциальности</a>.</p>'
+        bar.innerHTML = '<p>Разрешите статистику посещений в PostHog (облако в ЕС)? Мы сохраним в браузере случайный ID и будем отправлять действия на сайте: '
+            + 'просмотр раздела, копирование колоды, фильтры полей сражений, переходы к колодам и на Boosty, дочитывание статьи. '
+            + 'Имя, адреса страниц и поисковые запросы не передаются. При отправке PostHog видит IP-адрес вашего устройства, как любой сайт, к которому обращается браузер. '
+            + 'Решение можно изменить в любой момент кнопкой «Настройки статистики» внизу страницы. Подробнее в <a href="/politika-konfidencialnosti/">политике конфиденциальности</a>.'
+            + (state === 'granted' ? ' Сейчас: разрешено.' : state === 'denied' ? ' Сейчас: запрещено.' : '') + '</p>'
             + '<button type="button" data-hs-analytics-consent="granted">Разрешить</button>'
-            + '<button type="button" data-hs-analytics-consent="denied">Нет</button>';
+            + '<button type="button" data-hs-analytics-consent="denied">Запретить</button>';
         document.body.appendChild(bar);
+    }
+    function mountSettings() {
+        if (document.getElementById('hs-analytics-settings') || privacySignal()) return;
+        const button = document.createElement('button');
+        button.id = 'hs-analytics-settings';
+        button.type = 'button';
+        button.className = 'hs-analytics-settings';
+        button.setAttribute('data-hs-analytics-consent', 'ask');
+        button.textContent = 'Настройки статистики';
+        const footer = ['.td-sub-footer-copy', '.td-sub-footer-container', 'footer'].map(selector => document.querySelector?.(selector)).find(Boolean);
+        if (footer) {
+            footer.appendChild(button);
+        } else {
+            button.className += ' hs-analytics-settings--floating';
+            document.body.appendChild(button);
+        }
     }
     document.addEventListener('click', event => {
         const control = event.target?.closest?.('[data-hs-analytics-consent]');
@@ -183,8 +212,9 @@
     window.hsAnalytics = Object.freeze({ consent: () => consent() || 'unset', grant: () => decide('granted'), revoke: () => decide('denied'), ask: showBar });
 
     const start = () => onReady(() => {
+        mountSettings();
         if (granted()) pageEvents();
-        else if (!consent() && !privacySignal()) showBar();
+        else if (!consent()) showBar();
     });
     if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
     else start();

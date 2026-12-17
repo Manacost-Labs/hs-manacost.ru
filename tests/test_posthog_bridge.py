@@ -25,8 +25,9 @@ class PostHogBridgeTest(unittest.TestCase):
         front: bool = False,
         with_plausible: bool = False,
     ) -> str:
+        defines = {"MANACOST_POSTHOG_CONFIG_FILE": "/nonexistent/posthog.json", **(defines or {})}
         constants = "".join(
-            f"define({json.dumps(name)}, {json.dumps(value)});" for name, value in (defines or {}).items()
+            f"define({json.dumps(name)}, {json.dumps(value)});" for name, value in defines.items()
         )
         call = (
             "Manacost_Plausible_Analytics::render_tracker();"
@@ -89,6 +90,21 @@ class PostHogBridgeTest(unittest.TestCase):
         self.assertEqual(self.render(defines=self.enabled(MANACOST_POSTHOG_KEY="phx_personal_api_key_000000000000")), "")
         self.assertEqual(self.render(defines=self.enabled(MANACOST_POSTHOG_HOST="http://eu.i.posthog.com")), "")
         self.assertEqual(self.render(defines=self.enabled(MANACOST_POSTHOG_HOST="https://x.test/\"><script>")), "")
+
+    def test_server_file_config_defaults_to_eu_cloud(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "production.json"
+            file.write_text(json.dumps({"enabled": True, "key": KEY}))
+            config = self.config_of(self.render(defines={"MANACOST_POSTHOG_CONFIG_FILE": str(file)}, front=True))
+            self.assertEqual(config, {"key": KEY, "host": "https://eu.i.posthog.com", "section": "home"})
+            # Constants win over the file, so wp-config can switch it off.
+            self.assertEqual(self.render(defines={"MANACOST_POSTHOG_CONFIG_FILE": str(file), "MANACOST_POSTHOG_ENABLED": False}), "")
+            for broken in ({"enabled": False, "key": KEY}, {"enabled": "true", "key": KEY}, {"enabled": True, "key": "phx_personal_000000000000000000"}, "not json"):
+                with self.subTest(broken=broken):
+                    file.write_text(broken if isinstance(broken, str) else json.dumps(broken))
+                    self.assertEqual(self.render(defines={"MANACOST_POSTHOG_CONFIG_FILE": str(file)}), "")
 
     def test_disabled_plausible_output_is_unchanged(self) -> None:
         html = self.render(with_plausible=True, front=True)
