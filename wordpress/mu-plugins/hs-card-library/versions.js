@@ -29,7 +29,9 @@
 			const src = media(data?.[512]?.url, kind, /^_512\.webp\?v=[a-f0-9]+$/, owner);
 			if (!src) return;
 			const full = media(data.full?.url, kind, /^\.webp\?v=[a-f0-9]+$/, owner);
-			const video = media(data.video?.url || data.mp4?.url, kind, /\.(mp4|webm)(\?v=[a-f0-9]+)?$/, owner);
+			const video = (kind === 'diamond' || kind === 'signature')
+				? media(data.animation?.url, kind, /^-[a-f0-9]+\.(webm|mp4)\?v=[a-f0-9]+$/, owner)
+				: '';
 			variants.push({ kind, src, full, video });
 		});
 		if (!variants.length) return;
