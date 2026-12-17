@@ -113,16 +113,14 @@ final class HS_Card_Library_Render_List {
 		}
 		$ranks = array();
 		foreach ( HS_Card_Library_Data::RANKS as $key => $info ) {
-			if ( null !== HS_Card_Library_Snapshot::stats_info( $format, $key, $selection['period'] ) ) {
-				$ranks[ $key ] = $info[0];
-			}
+			$ranks[ $key ] = $info[0];
 		}
 		$html  = '<form class="hscl-filters hscl-constructed" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт">';
 		$html .= '<div class="hscl-filters__row">' . HS_Card_Library_Render::search_field( (string) $selection['q'], 'Название или текст карты' )
 			. HS_Card_Library_Controls::filter_toggle( $selection )
 			. HS_Card_Library_Render::select( 'type', 'Тип', $types, (string) $selection['type'] )
 			. HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], 'popular' )
-			. ( count( $ranks ) > 1 ? HS_Card_Library_Render::select( 'rank', 'Статистика', $ranks, (string) $selection['rank'], HS_Card_Library_Data::DEFAULT_RANK ) : '' )
+			. HS_Card_Library_Render::select( 'rank', 'Статистика', $ranks, (string) $selection['rank'], HS_Card_Library_Data::DEFAULT_RANK )
 			. HS_Card_Library_Render::select( 'period', 'Период', HS_Card_Library_Filters::PERIODS, (string) $selection['period'], (string) $selection['window'] )
 			. HS_Card_Library_Render::hidden(
 				array(

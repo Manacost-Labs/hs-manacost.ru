@@ -86,16 +86,17 @@ final class HS_Card_Library_Filters {
 	 * @return array<string, mixed>
 	 */
 	private static function list_selection( callable $get, string $format ): array {
-		$rank   = self::pick( $get( 'rank' ), array_keys( HS_Card_Library_Data::RANKS ), HS_Card_Library_Data::DEFAULT_RANK );
-		$period = HS_Card_Library_Snapshot::default_period( $format, $rank );
+		$rank     = self::pick( $get( 'rank' ), array_keys( HS_Card_Library_Data::RANKS ), HS_Card_Library_Data::DEFAULT_RANK );
+		$explicit = self::pick( $get( 'period' ), array( 'patch', '1', '3', '7' ) );
+		$window   = '' === $explicit ? HS_Card_Library_Snapshot::default_period( $format, $rank ) : '';
 		return array(
 			'class'        => self::pick( $get( 'class' ), array_keys( HS_Card_Library_Data::CLASSES ) ),
 			'cost'         => self::pick( $get( 'cost' ), self::COSTS ),
 			'rarity'       => self::pick( $get( 'rarity' ), array_keys( HS_Card_Library_Data::RARITIES ) ),
 			'type'         => self::pick( $get( 'type' ), array_keys( HS_Card_Library_Data::TYPES ) ),
 			'set'          => strtolower( self::pick( strtoupper( $get( 'set' ) ), array_keys( HS_Card_Library_Data::SETS ) ) ),
-			'period'       => self::pick( $get( 'period' ), array( 'patch', '1', '3', '7' ), $period ),
-			'window'       => $period,
+			'period'       => '' === $explicit ? $window : $explicit,
+			'window'       => $window,
 			'rank'         => $rank,
 			'sort'         => self::pick( $get( 'sort' ), array_keys( self::SORTS ), 'popular' ),
 			'view'         => self::pick( $get( 'view' ), array( 'table' ), 'grid' ),

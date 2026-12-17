@@ -351,6 +351,12 @@ await broken.close();
 await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Repeated and reverted input while an answer is slow.
+await page.goto(`${base}/library/?rank=diamond&period=7`);
+check(await period.inputValue() === '7' && await period.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
+await page.locator('select[name="rank"]').selectOption('legend');
+await page.waitForURL(url => !url.searchParams.has('rank') && url.searchParams.get('period') === '7');
+await settled();
+check(await period.inputValue() === '7', 'Explicit week survives a rank change');
 const slowly = async route => { await new Promise(r => setTimeout(r, 900)); await route.continue().catch(() => {}); };
 await page.goto(`${base}/library/`);
 await page.waitForLoadState('load');
