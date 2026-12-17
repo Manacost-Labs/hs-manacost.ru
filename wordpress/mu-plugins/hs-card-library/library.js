@@ -1373,7 +1373,6 @@
 				});
 				gold.addEventListener('pointerleave', function () { gold.classList.remove('is-hover'); });
 				gold.addEventListener('click', function () {
-					if (!touch) return;
 					gold.setAttribute('aria-pressed', String(gold.getAttribute('aria-pressed') !== 'true'));
 				});
 				picture(gold, data.golden.url, name + ' (золотая)');
