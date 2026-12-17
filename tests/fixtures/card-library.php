@@ -692,12 +692,15 @@ check(str_contains($filtered, '<details class="hscl-setpick"><summary>') && str_
 $nothing = (string) request('/library/?q=zzzzzzzzz');
 check(str_contains($nothing, 'Таких карт нет') && !str_contains($nothing, 'class="hscl-grid"'), 'Empty results show a reset, not an empty grid');
 $table = (string) request('/library/?view=table');
-check(str_contains($table, '<table class="hscl-table hscl-table--cards">') && str_contains($table, '<th scope="col">Винрейт колод</th>') && str_contains($table, '<caption>'), 'Table view');
+check(str_contains($table, '<table class="hscl-table hscl-table--cards">') && str_contains($table, '>Винрейт колод</a>') && str_contains($table, '<caption>'), 'Table view');
 $with_cost = array_filter($rows, static fn($row) => is_int($row['mana_cost'] ?? null));
 $wild_table = (string) request('/library/wild/?view=table');
 check(count($with_cost) === count($rows) && !str_contains($table . $wild_table, '<span class="hs-alg-tile__cost"></span>') && 1 === preg_match('#data-card="GDB_142"[^>]*><span class="hs-alg-tile__cost hs-alg-tile__cost--wide">100</span>#', $wild_table), 'No tile of a card with a cost has an empty cost box; 100 fits the wide box');
 check(48 === substr_count($table, '<th scope="row"><a class="hs-alg-tile') && !str_contains($table, '/v1/tiles/') && !str_contains($table, '<th scope="col">Мана</th>'), 'Table rows are deck-list tiles (cost on the tile), never the faded game strips');
-check(1 === preg_match('/<img class="hscl-crest" src="https:\/\/fixture\.invalid\/wp-content\/mu-plugins\/hs-(arena-legendaries\/classes\/[a-z]+|arena-card-tiers\/neutral)\.webp" width="28" height="28" alt="[^"]+" title="[^"]+"/u', $table), 'Class column shows a crest with the class name as text');
+check(!str_contains($table, 'hscl-table__class') && substr_count($table, 'class="hscl-help"') === 6, 'Sortable headings offer help without a class column');
+check(str_contains($table, 'aria-sort="descending"') && str_contains($table, 'reverse=1'), 'Active sort toggles direction');
+$asc_table = (string) request('/library/?sort=copies&reverse=1&view=table');
+check(str_contains($asc_table, 'aria-sort="ascending"') && str_contains($asc_table, 'sort=copies'), 'Copies sort can be reversed');
 $one_class = (string) request('/library/?view=table&class=mage');
 check(!str_contains($one_class, 'hscl-table__class') && !str_contains($one_class, 'hscl-crest'), 'With a class filter the class column is dropped');
 $search = (string) request('/library/?q=' . rawurlencode('абисс'));
