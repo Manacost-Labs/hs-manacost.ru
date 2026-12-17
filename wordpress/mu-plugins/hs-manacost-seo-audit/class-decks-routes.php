@@ -69,6 +69,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 	public const EXACT_REDIRECTS = array(
 		'arena-tir-list'                            => '/arena/class-tier-list/',
 		'shaman-decks'                              => '/hearthstone-top-decks/shaman/',
+		'battlegrounds'                             => '/battleground-meta/',
 		'strategii-bg'                              => '/battleground/strategies/',
 		'archetypes'                                => '/hearthstone-top-decks/',
 		'top-kolody/top-kolody-rycarya-smerti'      => '/hearthstone-top-decks/death-knight/',
