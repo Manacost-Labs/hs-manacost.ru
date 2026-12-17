@@ -29,7 +29,7 @@ final class HS_Card_Library_Render_List {
 	public static function found( string $format, array $selection ): array {
 		$key = $format . '|' . (string) wp_json_encode( $selection );
 		if ( ! isset( self::$found[ $key ] ) ) {
-			$stats               = HS_Card_Library_Snapshot::stats( $format, (string) $selection['rank'] );
+			$stats               = HS_Card_Library_Snapshot::stats( $format, (string) $selection['rank'], $selection['period'] );
 			self::$found[ $key ] = HS_Card_Library_Filters::constructed( HS_Card_Library_Snapshot::cards( $format ), $format, $selection, null === $stats ? null : $stats['rows'] );
 		}
 		return self::$found[ $key ];
@@ -50,14 +50,14 @@ final class HS_Card_Library_Render_List {
 		$path = 'wild' === $format ? HS_Card_Library_Page::WILD_PATH : HS_Card_Library_Page::PATH;
 		// The snapshot is already partitioned by format. Only the displayed list needs sorting.
 		$all   = HS_Card_Library_Snapshot::cards( $format );
-		$stats = HS_Card_Library_Snapshot::stats( $format, $selection['rank'] );
+		$stats = HS_Card_Library_Snapshot::stats( $format, $selection['rank'], $selection['period'] );
 		$total = count( $all );
 		$facts = array( HS_Card_Library_Data::FORMATS[ $format ][0] );
 		if ( $total > 0 ) {
 			$facts[] = HS_Card_Library_Render::count( $total ) . ' ' . HS_Card_Library_Render::plural( $total, 'карта', 'карты', 'карт' );
 		}
 		if ( null !== $stats ) {
-			$facts[] = 'статистика: ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $selection['rank'] ][0] ) . ', ' . HS_Card_Library_Snapshot::default_period_label( $format, $selection['rank'] );
+			$facts[] = 'статистика: ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $selection['rank'] ][0] ) . ', ' . mb_strtolower( HS_Card_Library_Filters::PERIODS[ $selection['period'] ] );
 			$facts[] = 'обновлено ' . HS_Card_Library_Render::date( (int) $stats['fetched'] );
 		}
 		$title  = 'wild' === $format ? 'Карты Вольного формата' : 'Библиотека карт Hearthstone';
@@ -113,16 +113,15 @@ final class HS_Card_Library_Render_List {
 		}
 		$ranks = array();
 		foreach ( HS_Card_Library_Data::RANKS as $key => $info ) {
-			if ( null !== HS_Card_Library_Snapshot::stats_info( $format, $key ) ) {
-				$ranks[ $key ] = $info[0];
-			}
+			$ranks[ $key ] = $info[0];
 		}
-		$html  = '<form class="hscl-filters" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт">';
+		$html  = '<form class="hscl-filters hscl-constructed" method="get" action="' . esc_url( home_url( $path ) ) . '" role="search" aria-label="Фильтры карт">';
 		$html .= '<div class="hscl-filters__row">' . HS_Card_Library_Render::search_field( (string) $selection['q'], 'Название или текст карты' )
 			. HS_Card_Library_Controls::filter_toggle( $selection )
 			. HS_Card_Library_Render::select( 'type', 'Тип', $types, (string) $selection['type'] )
 			. HS_Card_Library_Render::select( 'sort', 'Сортировка', $sorts, (string) $selection['sort'], 'popular' )
-			. ( count( $ranks ) > 1 ? HS_Card_Library_Render::select( 'rank', 'Статистика', $ranks, (string) $selection['rank'], HS_Card_Library_Data::DEFAULT_RANK ) : '' )
+			. HS_Card_Library_Render::select( 'rank', 'Статистика', $ranks, (string) $selection['rank'], HS_Card_Library_Data::DEFAULT_RANK )
+			. HS_Card_Library_Render::select( 'period', 'Период', HS_Card_Library_Filters::PERIODS, (string) $selection['period'], (string) $selection['window'] )
 			. HS_Card_Library_Render::hidden(
 				array(
 					'class'  => (string) $selection['class'],
