@@ -785,8 +785,8 @@ $reload();
 $row = &$state['formats']['standard']['items']['c-thun-druid'];
 check(12345 === $row['games'] && $first['decks'] === $row['decks'], 'Keep current games and recover previous builds');
 HS_Archetypes_Data::save($state + ['slices'=>[], 'details'=>[]]);
-$html = page('/archetypes/c-thun-druid/');
-check(str_contains($html, 'id="hs-arch-decks"') && str_contains($html, 'Чёрной империи') && str_contains($html, 'Нерф Чародейской печати'), 'Show both windows');
+$buildPage = page('/archetypes/c-thun-druid/');
+check(str_contains($buildPage, 'id="hs-arch-decks"') && str_contains($buildPage, 'Чёрной империи') && str_contains($buildPage, 'Нерф Чародейской печати'), 'Show both windows');
 $row['decks'] = [];
 Manacost_Koloda_API::$files['fallback-standard-black_empire_ban']['criteria']['period'] = 'wrong';
 check('unchanged' === $reload() && !$row['decks'], 'Reject mismatched catalogue periods');
@@ -797,6 +797,7 @@ $row['decks'] = [];
 check('updated' === $reload() && !empty($row['decks']), 'Repair empty builds at equal fetched_at');
 Manacost_Koloda_API::$files['catalog-standard']['data'][0]['decks'] = $catalog['data'][0]['decks'];
 check('updated' === $reload() && 'arcane_seal_nerf' === $row['decks_period'], 'Prefer current builds as soon as available');
+HS_Archetypes_Data::save($snapshot);
 
 if (!class_exists('HS_Card_Library_Snapshot')) {
     final class HS_Card_Library_Snapshot {
