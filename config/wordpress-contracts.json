@@ -2099,7 +2099,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 386
+        "line": 393
       },
       {
         "name": "@constant:HS_Card_Library_Snapshot::CARDS_OPTION",
@@ -2113,7 +2113,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 346
+        "line": 353
       },
       {
         "name": "@constant:HS_Feedback::NOTIFY_OPTION",
@@ -3247,7 +3247,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 257
+        "line": 264
       },
       {
         "name": "hs_card_library_disabled",
@@ -6160,14 +6160,14 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 117
+        "line": 119
       },
       {
         "name": "hs_card_library_sync_continue",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-card-library/sync.php",
-        "line": 299
+        "line": 306
       },
       {
         "name": "hs_editor_ai_expire",

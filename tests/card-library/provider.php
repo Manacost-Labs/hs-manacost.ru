@@ -12,6 +12,12 @@ require_once ABSPATH . '.integration/card-library-sample.php';
 add_filter(
 	'pre_http_request',
 	static function ( $pre, $args, $url ) {
+		if ( str_starts_with( (string) $url, 'https://api.hs-manacost.ru/v1/cards?' ) ) {
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => '{"data":[{"collectible":false}],"pagination":{"page":1,"total":1,"per_page":200,"total_pages":1}}',
+			);
+		}
 		if ( ! str_starts_with( (string) $url, 'https://api.kolodahearthstone.com/' ) ) {
 			return $pre;
 		}
