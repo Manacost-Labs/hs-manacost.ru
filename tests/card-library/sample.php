@@ -234,8 +234,25 @@ function card_library_sample( string $path, array $query ) {
 	if ( str_starts_with( $path, '/api/v1/libraries/' ) ) {
 		return $paged( card_library_fixture( 'bg-libraries.json' )[ substr( $path, 18 ) ] ?? array() );
 	}
-	if ( '/v1/bg/minions' === $path ) {
-		return card_library_fixture( 'bg-minion-stats.json' );
+	if ( '/v1/battlegrounds/minions/stats' === $path ) {
+		$rows = card_library_fixture( 'bg-minion-stats.json' )['data'];
+		$data = array();
+		foreach ( $rows as $row ) {
+			$data[] = array(
+				'dbf_id' => $row['dbf_id'],
+				'normal' => $row,
+				'golden' => array( 'games_with_minion' => 0 ),
+			);
+		}
+		return array(
+			'meta' => array(
+				'count'      => count( $data ),
+				'offset'     => 0,
+				'fetched_at' => $rows[0]['fetched_at'],
+				'stale'      => false,
+			),
+			'data' => $data,
+		);
 	}
 	if ( '/api/bg/trinkets' === $path ) {
 		return card_library_fixture( 'bg-trinket-stats.json' );
