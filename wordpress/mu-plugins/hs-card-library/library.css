@@ -1887,7 +1887,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	}
 }
 
-#hs-card-library .hscl-table--cards tbody tr:nth-child(even) > * { background: var(--hscl-subtle); }
+#hs-card-library .hscl-table--cards tbody tr:nth-child(even) > * { background: color-mix(in srgb, var(--hscl-ink) 5%, var(--hscl-page)); }
 #hs-card-library .hscl-table--cards tbody tr:hover > * { background: color-mix(in srgb, var(--hscl-focus) 12%, var(--hscl-page)); }
 #hs-card-library .hscl-table--cards :is(td, thead th:not(:first-child)) { text-align: center; }
 #hs-card-library .hscl-table--cards td.hscl-up { color: #14733c; }

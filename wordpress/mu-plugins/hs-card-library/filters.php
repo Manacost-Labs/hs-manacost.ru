@@ -241,9 +241,9 @@ final class HS_Card_Library_Filters {
 	/**
 	 * Order the full result set before pagination.
 	 *
-	 * @param array<int, array<string, mixed>> $rows      Matching cards.
-	 * @param array<string, string>            $selection Selected filters.
-	 * @return array<int, array<string, mixed>>
+	 * @param list<array<string, mixed>> $rows      Matching cards.
+	 * @param array<string, string>      $selection Selected filters.
+	 * @return list<array<string, mixed>>
 	 */
 	private static function ordered( array $rows, array $selection ): array {
 		$flip = '1' === ( $selection['reverse'] ?? '' );
