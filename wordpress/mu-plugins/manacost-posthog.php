@@ -17,7 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Configuration, off unless one of these is present:
  *   1. A JSON file outside the repository, /etc/hs-manacost-posthog/<environment>.json (root:koloda 640):
  *      {"enabled": true, "key": "phc_...", "host": "https://eu.i.posthog.com"}
- *      Removing the file or setting "enabled": false switches PostHog off without a deploy.
+ *      Removing the file or setting "enabled": false switches PostHog off without a deploy;
+ *      purge the page cache and the CDN afterwards, cached pages keep the old markup until then.
  *   2. Or constants in wp-config.php, which take priority over the file:
  *      define( 'MANACOST_POSTHOG_ENABLED', true );
  *      define( 'MANACOST_POSTHOG_KEY', 'phc_...' );   // Public project token, not a personal API key.
@@ -37,6 +38,9 @@ final class Manacost_PostHog {
 		'#^/viprazdel/#'                                  => 'vip',
 		'#^/(?:lenta-sajta-hearthstone|category)/#'       => 'feed',
 	);
+
+	/** Text present in both inline scripts; page optimizers must leave them as printed. */
+	private const MARKER = 'hsPostHogConfig';
 
 	/** PostHog EU Cloud ingestion host. */
 	public const DEFAULT_HOST = 'https://eu.i.posthog.com';
@@ -138,6 +142,23 @@ final class Manacost_PostHog {
 		return 'other';
 	}
 
+	/** Keeps the inline config and bridge out of WP Rocket and Perfmatters delay, defer and minify. */
+	public static function boot(): void {
+		foreach ( array( 'rocket_delay_js_exclusions', 'rocket_excluded_inline_js_content', 'rocket_exclude_defer_js', 'perfmatters_delay_js_exclusions', 'perfmatters_defer_js_exclusions', 'perfmatters_minify_js_exclusions' ) as $hook ) {
+			add_filter( $hook, array( __CLASS__, 'exclude_from_optimizers' ) );
+		}
+	}
+
+	/**
+	 * Adds the marker to an optimizer exclusion list.
+	 *
+	 * @param mixed $exclusions Existing exclusions.
+	 */
+	public static function exclude_from_optimizers( $exclusions ): array {
+		$exclusions = is_array( $exclusions ) ? $exclusions : array();
+		return array_values( array_unique( array_merge( $exclusions, array( self::MARKER ) ) ) );
+	}
+
 	/** Prints the configuration and the bridge before the Plausible tracker. */
 	public static function render(): void {
 		$config = self::config();
@@ -165,3 +186,5 @@ final class Manacost_PostHog {
 		echo '<script>' . file_get_contents( $bridge ) . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- static file from this repository.
 	}
 }
+
+Manacost_PostHog::boot();

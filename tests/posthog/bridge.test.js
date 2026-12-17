@@ -122,10 +122,11 @@ test('the anonymous ID is stable across pages for D1/D7/D30 and is deleted on re
   assert.notEqual(storage.get('hs_ph_id'), first);
 });
 
-test('Global Privacy Control means no bar and no events', () => {
-  const storage = new Map([['hs_analytics_consent', 'granted:1']]);
+test('Global Privacy Control means no bar and no events, and clears an earlier ID', () => {
+  const storage = new Map([['hs_analytics_consent', 'granted:1'], ['hs_ph_id', '00000000-0000-4000-8000-000000000001']]);
   const p = page({ storage, gpc: true });
   assert.equal(p.sent.length, 0);
+  assert.equal(storage.has('hs_ph_id'), false);
   assert.ok(!p.byId['hs-analytics-consent']);
 });
 
@@ -277,4 +278,14 @@ test('a duplicated bridge sends each event once', () => {
   p.click(element('a', { href: 'https://boosty.to/kolodahearthstone', parents: ['footer'] }));
   assert.deepEqual(p.sent.map(s => s.body.event), ['site_visit', 'deck_copy_success', 'boosty_click']);
   assert.deepEqual(calls, ['deck_copy_success']);
+});
+
+test('a stub that already queued calls keeps its queue for the tracker', () => {
+  const storage = new Map([['hs_analytics_consent', 'granted:1']]);
+  const stub = function () { (stub.q = stub.q || []).push(arguments); };
+  stub('Article Read', { props: { depth_bucket: '50' } });
+  const p = page({ storage, plausible: stub });
+  p.window.plausible('vip_cta_click', { props: { position: '1' } });
+  assert.equal(p.window.plausible.q.length, 2);
+  assert.equal(p.window.plausible.q, stub.q);
 });

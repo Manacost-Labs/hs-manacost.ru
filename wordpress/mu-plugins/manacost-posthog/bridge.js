@@ -109,6 +109,8 @@
     }
     try {
         inner = window.plausible;
+        // A stub that already queued calls keeps one shared queue, so the tracker still replays them.
+        if (typeof inner === 'function' && inner.q) plausibleProxy.q = inner.q;
         Object.defineProperty(window, 'plausible', {
             configurable: true,
             get: () => typeof inner === 'function' ? plausibleProxy : inner,
@@ -210,6 +212,9 @@
     });
 
     window.hsAnalytics = Object.freeze({ consent: () => consent() || 'unset', grant: () => decide('granted'), revoke: () => decide('denied'), ask: showBar });
+
+    // A browser privacy signal also clears an ID kept from an earlier consent.
+    if (privacySignal()) storage.remove(ID_KEY);
 
     const start = () => onReady(() => {
         mountSettings();

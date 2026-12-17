@@ -122,6 +122,8 @@ class PostHogBridgeTest(unittest.TestCase):
         self.assertNotIn("secret", html)
         self.assertLess(html.index("hsPostHogConfig"), html.index('src="https://hs-manacost.ru/mca/script.js"'))
         self.assertIn("Object.defineProperty(window, 'plausible'", html)
+        # Optimizer exclusions match this marker, which must be inside both inline scripts.
+        self.assertEqual(html.count("hsPostHogConfig"), 2)
         # No PostHog SDK: no autocapture, session recording, surveys or remote config can be switched on.
         self.assertNotIn("posthog.init", html)
         self.assertNotIn("array.js", html)
