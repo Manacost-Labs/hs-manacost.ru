@@ -755,27 +755,33 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 #hs-card-library .hscl-compare__fan > img:only-child { left: 14%; }
 #hs-card-library .hscl-compare__gold {
 	position: absolute;
-	inset: 0 5% 0 auto;
+	inset: 0 0 0 auto;
 	z-index: 0;
-	width: 72%;
+	width: 77%;
 	height: 100%;
 	padding: 0;
 	border: 0;
 	background: transparent;
 	color: inherit;
 	cursor: pointer;
+}
+#hs-card-library .hscl-compare__gold img {
+	pointer-events: none;
+	width: 93.5%;
 	transform: translateX(-3%) rotate(6deg);
 }
 #hs-card-library .hscl-compare__gold:focus-visible { outline: 2px solid var(--cp-gold); }
 #hs-card-library .hscl-compare__gold:is(.is-hover, :focus-visible, [aria-pressed="true"]) {
 	z-index: 2;
+}
+#hs-card-library .hscl-compare__gold:is(.is-hover, :focus-visible, [aria-pressed="true"]) img {
 	transform: translateX(0) rotate(0) scale(1.04);
 }
 #hs-card-library .hscl-compare__gold:is(.is-hover, :focus-visible, [aria-pressed="true"]) + img {
 	transform: rotate(-5deg) scale(.96);
 }
 @media (prefers-reduced-motion: no-preference) {
-	#hs-card-library .hscl-compare__gold, #hs-card-library .hscl-compare__fan > img {
+	#hs-card-library .hscl-compare__gold img, #hs-card-library .hscl-compare__fan > img {
 		transition: transform 200ms ease-out;
 	}
 }
