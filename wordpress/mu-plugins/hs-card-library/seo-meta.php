@@ -150,7 +150,9 @@ final class HS_Card_Library_Meta {
 			$card = self::bg_card( $route );
 		}
 		if ( null !== $card ) {
-			return 'card' === $view ? self::card_meta( $card ) : self::bg_card_meta( $card );
+			$meta          = 'card' === $view ? self::card_meta( $card ) : self::bg_card_meta( $card );
+			$meta['image'] = self::card_preview( $card ) ?? $meta['image'];
+			return $meta;
 		}
 		if ( 'kind' === $view ) {
 			return self::kind_meta( (string) $route['kind'] );
@@ -159,6 +161,28 @@ final class HS_Card_Library_Meta {
 			return self::bg_meta();
 		}
 		return self::list_meta( 'wild' === ( $route['format'] ?? '' ) ? 'wild' : 'standard' );
+	}
+
+	/**
+	 * Shared preview for social tags and schema. Keep the existing cover without a known size.
+	 *
+	 * @param array<string, mixed> $card Library card.
+	 * @return array{string, int, int, string}|null
+	 */
+	private static function card_preview( array $card ): ?array {
+		$id  = (string) ( $card['id'] ?? '' );
+		$url = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
+		if ( '' === $url ) {
+			return null;
+		}
+		static $heights = null;
+		if ( null === $heights ) {
+			$file = __DIR__ . '/render-heights.json';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled offline API metadata.
+			$heights = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
+		}
+		$height = $heights[ substr( $url, -12 ) ] ?? null;
+		return is_int( $height ) && $height > 0 ? array( $url, 512, $height, $card['name'] . ' — карта Hearthstone на Манакост' ) : null;
 	}
 
 	/**

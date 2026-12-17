@@ -128,6 +128,9 @@ async function performanceGate() {
                 assert.equal(await rows.first().locator('a').textContent(), 'Контроль Воин 2');
                 assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
             }
+            for (const frame of frames.filter(f => f.blocking > 10)) {
+                console.log('Over budget', index, key, JSON.stringify(frame));
+            }
             results.push({key, url: page.url(), rows: count, frames});
             console.log(key, count, 'rows, max script/forced/blocking (ms)', ...['script', 'forced', 'blocking'].map(metric => Math.max(0, ...frames.map(f => f[metric])).toFixed(1)));
         }
@@ -136,7 +139,7 @@ async function performanceGate() {
         const frames = results.flatMap(result => result.frames);
         return Object.fromEntries(['script', 'forced', 'blocking'].map(metric =>
             [metric, Math.max(0, ...frames.map(frame => frame[metric]))]));
-    }, { script: 50, forced: 15, blocking: 10 });
+    }, { script: 50, forced: 15, blocking: 10 }, 11);
 }
 
 async function checkContrast() {

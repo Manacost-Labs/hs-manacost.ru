@@ -150,9 +150,7 @@ luminance .45 and `#e2ac40` sits just above it.
 - Own title (≤ 65 characters with « | Манакост») and description (≤ 165) per page; social tags
   rewritten in the buffered head; `og:url` added when the SEO plugin leaves it out.
 - IndexPilot graph (`indexpilot_schema_graph`): `BreadcrumbList` matching the visible crumbs,
-  `ImageObject`, an `ItemList` of the first ten cards (lists) or a `Thing` (card pages; Battlegrounds
-  cards carry the art the page shows, constructed cards no image because their art host is never named
-  in metadata), web page url/name/description/`dateModified`.
+  `ImageObject`, an `ItemList` of the first ten cards (lists) or a `Thing` (card URL, name, description and the same preview as Open Graph and Twitter; refresh `render-heights.json` with both render indexes via `tests/card-library/render-index.py`, or the existing cover is used for unknown versions), web page url/name/description/`dateModified`.
 - `/sitemap-library.xml` lists every indexable address (no query strings) and is added to
   `robots.txt` at priority 10010 on the public primary host only; the `.com` mirror and staging do
   not advertise it.
