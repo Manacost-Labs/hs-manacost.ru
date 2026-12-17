@@ -52,7 +52,7 @@ check(await page.locator('h1').count() === 1, 'One heading');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 check(await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Стандарт', 'Standard mode is current');
 check(await page.locator('.hscl-grid .hscl-card').count() === 48, '48 cards on a page');
-check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth === 404 && img.getAttribute('fetchpriority') === 'high'), 'First art loads eagerly with priority');
+check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.getAttribute('fetchpriority') === 'high'), 'First art loads eagerly with priority');
 check(await page.locator('.hscl-grid img').nth(10).getAttribute('loading') === 'lazy', 'Later art is lazy');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !img.src.includes('/wp-json/') && !img.src.includes('image-proxy'))), 'Art never goes through the image proxy');
 check(await page.locator('a[rel="next"]').count() > 0, 'Pagination links onwards');
