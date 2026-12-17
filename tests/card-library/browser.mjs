@@ -633,6 +633,7 @@ await page.route('https://api.blizzcore.ru/render**', route => {
 await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
 	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"/>'
 }));
+await deck.locator('.deck-code-input').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');

@@ -854,11 +854,11 @@ class HS_Decks_Manager {
             ? hs_smart_tooltip_image_proxy_url((string) $card['raw_image'])
             : (string) $card['raw_image'];
 
-        $row = class_exists('HS_Card_Library_Snapshot') ? HS_Card_Library_Snapshot::card((int) ($card['dbf_id'] ?? 0)) : null;
+        $path = apply_filters('hs_deck_card_path', '', (int) ($card['dbf_id'] ?? 0));
         $attrs = ' class="deck-list-card-face hs-card-tooltip hs-rarity-' . esc_attr($rarity) . '" data-image="' . esc_url($tooltip_image)
             . '" data-image-raw="' . esc_url($card['raw_image']) . '"';
-        if (!empty($row['slug'])) {
-            return '<a href="' . esc_url(HS_Card_Library_Page::card_path($row)) . '"' . $attrs . '>' . $label . '</a>';
+        if ($path !== '') {
+            return '<a href="' . esc_url($path) . '"' . $attrs . '>' . $label . '</a>';
         }
         return '<span' . $attrs . '>' . $label . '</span>';
     }

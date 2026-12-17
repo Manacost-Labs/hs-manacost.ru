@@ -25,7 +25,7 @@ jQuery(document).ready(function($) {
             visible.delete(card);
             observer.unobserve(card);
             if (!card.isConnected || !card.closest('.hs-view-deckview') || Date.now() < resumeAt) continue;
-            const code = card.querySelector('.deck-code-input')?.value.trim();
+            const code = card.querySelector('.copy-code-btn[data-code]')?.dataset.code.trim() || card.querySelector('.deck-code-input')?.value.trim();
             if (!code || !/^AA[A-Za-z0-9+/=]{8,2046}$/.test(code) || card.dataset.deckviewBusy) continue;
             card.dataset.deckviewBusy = '1';
             running++;
@@ -54,9 +54,9 @@ jQuery(document).ready(function($) {
                 const url = new URL(value, 'https://api.blizzcore.ru');
                 return url.origin === 'https://api.blizzcore.ru' && url.pathname.startsWith('/static/generated/') ? url.href : '';
             };
-            const full = imageUrl(data.image_url || data.image_path);
+            const full = imageUrl(data.image_path) || imageUrl(data.image_url);
             if (!data.success || !full) throw new Error('Missing deck image');
-            return { full, preview: imageUrl(data.preview_image_url || data.preview_image_path) || full };
+            return { full, preview: imageUrl(data.preview_image_path) || imageUrl(data.preview_image_url) || full };
         } finally {
             clearTimeout(timer);
         }
