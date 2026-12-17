@@ -62,6 +62,24 @@ jQuery(document).ready(function($) {
         }
     }
 
+    async function loadPicture(image, url) {
+        let timer;
+        try {
+            image.src = url;
+            await Promise.race([
+                image.decode(),
+                new Promise((_, reject) => {
+                    timer = setTimeout(() => {
+                        image.removeAttribute('src');
+                        reject(new Error('Deck picture timed out'));
+                    }, 10000);
+                })
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     async function showDeck(card, code) {
         if (!pending.has(code)) {
             if (pending.size >= 64) pending.delete(pending.keys().next().value);
@@ -73,20 +91,21 @@ jQuery(document).ready(function($) {
         image.alt = 'Состав колоды ' + (card.querySelector('.deck-title')?.textContent.trim() || '');
         image.referrerPolicy = 'no-referrer';
         image.decoding = 'async';
-        image.src = preview;
         try {
-            await image.decode();
+            await loadPicture(image, preview);
         } catch (error) {
             if (preview === full) throw error;
-            image.src = full;
-            await image.decode();
+            await loadPicture(image, full);
         }
+        if (!card.isConnected || !card.closest('.hs-view-deckview')) return;
         const link = document.createElement('a');
         link.className = 'hs-deckview';
         link.href = full;
         link.dataset.hsLightbox = '';
         link.append(image);
-        card.querySelector('.deck-image')?.after(link);
+        const anchor = card.querySelector(':scope > .deck-image') || card.querySelector(':scope > .deck-header');
+        if (anchor) anchor.after(link);
+        else card.prepend(link);
     }
 
     function watchDecks(scope) {
