@@ -66,7 +66,20 @@ request() {
   fi
 
   local status
-  status="$(curl "${curl_args[@]}" "https://$domain$path")"
+  # One retry only for transport timeouts (curl 28: connect/TLS/read timeout).
+  # The status and host policy checks below stay strict.
+  local curl_exit=0
+  status="$(curl "${curl_args[@]}" "https://$domain$path")" || curl_exit=$?
+  if [[ "$curl_exit" == 28 ]]; then
+    echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 5 s" >&2
+    sleep 5
+    curl_exit=0
+    status="$(curl "${curl_args[@]}" "https://$domain$path")" || curl_exit=$?
+  fi
+  if [[ "$curl_exit" != 0 ]]; then
+    echo "FAIL: $domain via $ip$path curl exit $curl_exit" >&2
+    return "$curl_exit"
+  fi
   if [[ "$status" != "$expected_status" ]]; then
     echo "FAIL: $domain via $ip$path returned $status, expected $expected_status" >&2
     return 1
