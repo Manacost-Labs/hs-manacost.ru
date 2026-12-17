@@ -67,7 +67,7 @@ final class HS_Card_Library_Controls {
 		}
 		$html = '<p role="status">Найдено ' . esc_html( HS_Card_Library_Render::count( $count ) ) . ' ' . HS_Card_Library_Render::plural( $count, 'карта', 'карты', 'карт' ) . '</p>';
 		foreach ( $active as $key => $value ) {
-			$label = self::label( $key, (string) $value );
+			$label = 'reverse' === $key ? 'Обратный порядок' : self::label( $key, (string) $value );
 			$url   = HS_Card_Library_Filters::url( $path, $selection, array( $key => '' ) );
 			$html .= '<a class="hscl-clear" rel="nofollow" href="' . esc_url( $url ) . '" aria-label="Убрать: ' . esc_attr( $label ) . '">' . esc_html( $label ) . ' <span aria-hidden="true">×</span></a>';
 		}

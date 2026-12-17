@@ -1902,7 +1902,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 #hs-card-library [aria-sort="descending"] .hscl-order::after { content: ' ↓'; }
 #hs-card-library .hscl-help {
 	border: 1px solid currentColor;
-	border-radius: 50%;
+	border-radius: 4px;
 	background: var(--hscl-field);
 	color: var(--hscl-ink);
 	font-size: 14px;
@@ -1917,7 +1917,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	max-width: min(300px, 85vw);
 	padding: 16px;
 	border: 1px solid var(--hscl-line);
-	border-radius: 8px;
+	border-radius: 4px;
 	background: var(--hscl-page);
 	color: var(--hscl-ink);
 	white-space: normal;

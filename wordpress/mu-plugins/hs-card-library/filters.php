@@ -180,6 +180,9 @@ final class HS_Card_Library_Filters {
 		if ( ! array_key_exists( 'page', $changes ) ) {
 			$changes['page'] = 1;
 		}
+		if ( isset( $changes['sort'] ) && ! isset( $changes['reverse'] ) ) {
+			$changes['reverse'] = '';
+		}
 		$next  = array_merge( $selection, $changes );
 		$args  = self::active( $next );
 		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'pool', 'rank', 'sort', 'reverse', 'view', 'page' );
