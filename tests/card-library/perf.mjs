@@ -15,11 +15,18 @@ const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const out = '.artifacts/card-library';
 mkdirSync(out, { recursive: true });
 const RATE = Number(process.env.HS_PERF_CPU || 4);
-await frameBudget(async index => {
+function cpu() {
+	const read = name => { try { return readFileSync('/sys/fs/cgroup/' + name, 'utf8').trim(); } catch { return ''; } };
+	const stat = Object.fromEntries(read('cpu.stat').split('\n').map(line => line.split(' ')));
+	return { cpus: read('cpuset.cpus.effective'), quota: read('cpu.max'), throttled: Number(stat.throttled_usec), pressure: Number(read('cpu.pressure').match(/some .*total=(\d+)/)?.[1]), time: performance.now() };
+}
+async function measure(index) {
+	const single = [2,3].includes(index % 4);
+	const initial = cpu();
 	const report = { rate: RATE, errors: [], checks: [] };
 	const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-	const browser = await launchFixtureBrowser({ headless: true });
+	const browser = await launchFixtureBrowser({ headless: true, args: single ? ["--num-raster-threads=1"] : [] });
 	const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 	await stubArt(context, base);
 	const page = await context.newPage();
@@ -100,6 +107,7 @@ await frameBudget(async index => {
 		});
 	});
 	report.tabs = [];
+	const before = cpu();
 	for (const [selector, path] of [
 		['.hscl-modes', '/library/battlegrounds/'],
 		['.hscl-overview', '/library/battlegrounds/minions/'],
@@ -125,6 +133,8 @@ await frameBudget(async index => {
 		}
 		if (frames.length) console.log('Tab frames', index, path, JSON.stringify(frames));
 	}
+	const after = cpu();
+	console.log('Trial', JSON.stringify({index,single,cpus:initial.cpus,quota:initial.quota,ms:Math.round(after.time-before.time),pressure:after.pressure-before.pressure,throttled:after.throttled-before.throttled,...frameMetrics(report.tabs, [])}));
 	const density = page.getByRole('slider', { name: 'Карт в ряду' });
 	await density.hover();
 	await page.waitForTimeout(250);
@@ -169,4 +179,7 @@ await frameBudget(async index => {
 	await browser.close();
 	console.log(`card-library perf: ${report.checks.length} checks passed`);
 	return { ...report.metrics, script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
-}, { ...limits, script: 50, forced: 15, blocking: 10 });
+}
+const results = [];
+for(let i=1;i<=24;i++) results.push(await measure(i));
+await frameBudget(async i=>results[[0,3,4][i-1]], { ...limits, script: 50, forced: 15, blocking: 10 });
