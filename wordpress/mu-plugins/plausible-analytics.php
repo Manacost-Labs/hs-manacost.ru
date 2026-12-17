@@ -385,4 +385,6 @@ final class Manacost_Plausible_Analytics {
 	}
 }
 
+require_once __DIR__ . '/plausible-analytics/covers.php';
+Manacost_Cover_Events::boot();
 Manacost_Plausible_Analytics::bootstrap();
