@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/supplement.php';
+
 /**
  * WP-Cron import through Manacost_Koloda_API. Statistics are refreshed every few hours, one dataset
  * at a time; the card catalogs (paginated provider data) are rebuilt once a day in bounded
@@ -182,6 +184,11 @@ final class HS_Card_Library_Sync {
 		);
 		foreach ( array( 'trinket', 'anomaly', 'quest', 'reward', 'darkmoon_prize', 'timewarped' ) as $kind ) {
 			$sources[] = array( $kind, 'timewarped' === $kind ? '/api/v1/timewarped-cards' : '/api/v1/libraries/' . $kind, array(), $kind );
+		}
+		if ( ! defined( 'HS_CARD_LIBRARY_DISABLE_SUPPLEMENT' ) || ! HS_CARD_LIBRARY_DISABLE_SUPPLEMENT ) {
+			foreach ( array( 'standard', 'wild' ) as $mode ) {
+				$sources[] = array( 'supplement', '', array(), $mode );
+			}
 		}
 		return $sources;
 	}
@@ -496,7 +503,7 @@ final class HS_Card_Library_Sync {
 			if ( $wiki ) {
 				$query['include'] = 'wiki';
 			}
-			$response = Manacost_Koloda_API::get( $path, $query, self::KEEP );
+			$response = 'supplement' === $key ? HS_Card_Library_Supplement::fetch( $kind, $job['page'] ) : Manacost_Koloda_API::get( $path, $query, self::KEEP );
 			if ( is_wp_error( $response ) || ! empty( $response['stale'] ) || ! is_array( $response['data']['data'] ?? null ) ) {
 				++$out['failed'];
 				$out['errors'][] = 'catalog ' . $key . ' page ' . $job['page'] . ': ' . ( is_wp_error( $response ) ? $response->get_error_code() : 'stale or invalid' );
@@ -509,8 +516,9 @@ final class HS_Card_Library_Sync {
 				$out['errors'][] = 'Unexpected catalog page count for ' . $key;
 				break;
 			}
-			$job = self::add_page( $job, $key, $kind, $response['data']['data'] );
-			unset( $response );
+			$rows = $response['data']['data'];
+			$job  = 'supplement' === $key ? HS_Card_Library_Supplement::append( $job, $rows, $kind ) : self::add_page( $job, $key, $kind, $rows );
+			unset( $response, $rows );
 			self::release();
 			if ( ! empty( $job['failed'] ) ) {
 				// A chunk could not be written: drop the rebuild, keep the published library.
@@ -537,6 +545,7 @@ final class HS_Card_Library_Sync {
 		$out['completed']      = $constructed[0] || $bg[0];
 		$build['media_ready']  = $constructed[0] && $bg[0] ? 2 : 0;
 		$out['retired']        = array_merge( $constructed[1], $bg[1] );
+		HS_Card_Library_Supplement::report( $constructed[0], $job );
 		return array( 'build' => $build ) + $out;
 	}
 

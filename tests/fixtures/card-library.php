@@ -137,6 +137,12 @@ function wp_delete_file($file) { @unlink($file); }
 function hs_smart_tooltip_image_proxy_url($url) { return 'https://hs-manacost.ru/?hs_tooltip_img=' . rawurlencode($url); }
 // Art downloads: every fetched address is recorded; «art_status» maps an address part to a status.
 function wp_safe_remote_get($url, $args = []) {
+    if (str_starts_with($url, 'https://api.hs-manacost.ru/v1/cards?')) {
+        $rows = $GLOBALS['extraRows'] ?? [['collectible'=>false]];
+        return $GLOBALS['extraResponse'] ?? ['response'=>['code'=>200], 'body'=>json_encode([
+            'data'=>$rows, 'pagination'=>['page'=>1, 'total'=>count($rows), 'per_page'=>200, 'total_pages'=>1],
+        ])];
+    }
     $GLOBALS['art_fetched'][] = $url;
     foreach ($GLOBALS['art_status'] ?? [] as $part => $status) {
         if (str_contains($url, $part)) {
@@ -269,6 +275,7 @@ foreach (array_slice(array_keys($extreme['data']['structured']['cards']), 0, 12)
 check(null === HS_Card_Library_Parse::deck_stats($extreme, 'standard', 'legend'), 'Implausible popularity cascades are rejected');
 
 // ---------- Import ----------
+require __DIR__ . '/../card-library/supplement.php';
 HS_Card_Library_Sync::schedule();
 check('hourly' === ($recurrence[HS_Card_Library_Sync::HOOK] ?? ''), 'Hourly import is booked');
 $fail = ['constructed-cards?format=wild&collectible=1&per_page=50&page=4'];
@@ -964,5 +971,20 @@ check(HS_Card_Library_Art::card(['id'=>'ZZZ_NOT_RENDERED','img'=>$hq['img']])[0]
 check(HS_Card_Renders::from_image(HS_Card_Library_Art::RENDER . 'VAC_446.png') === $src, 'Tooltip lookup');
 check(HS_Card_Renders::from_image('https://api.kolodahearthstone.com/uploads/constructed-related/VAC_446.png?v=2026-10-11%2016%3A26%3A40') === $src, 'Synced tooltip lookup');
 check('' === HS_Card_Renders::from_image('https://invalid.example/VAC_446.png'), 'Only known paths');
+
+rebuild_due();
+$extraRows = $events;
+$extraResponse = ['response'=>['code'=>503]];
+$attempt = HS_Card_Library_Sync::run();
+check(!$attempt['completed'] && $attempt['failed'] && !HS_Card_Library_Snapshot::card(132663), 'Keep old catalog during outage');
+unset($extraResponse);
+check(HS_Card_Library_Sync::run()['completed'], 'Retry completes');
+foreach (['standard','wild'] as $mode) {
+    $resultIds = array_column(HS_Card_Library_Snapshot::cards($mode), 'id');
+    foreach ($events as $event) {
+        check(in_array($event['id'], $resultIds, true), 'Missing EVENT in ' . $mode);
+    }
+}
+check(str_contains(request('/library/?q=Чародейская'), 'Чародейская печать'), 'Arcane Seal in search');
 
 echo "PASS\n";
