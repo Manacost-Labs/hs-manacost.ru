@@ -779,7 +779,8 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
             source /dev/stdin staging
         '''
         probes = (
-            ("ops/smoke-check.sh", 'request hs-manacost.ru "$1" /_proxy_health 200', 1),
+            # smoke-check retries a curl 28 timeout exactly once, then still fails.
+            ("ops/smoke-check.sh", 'request hs-manacost.ru "$1" /_proxy_health 200', 2),
             ("ops/monitoring/hs-manacost-healthcheck.sh", 'check_proxy_edge "$1"', 9),
         )
         moscow = "194.67.92.242"

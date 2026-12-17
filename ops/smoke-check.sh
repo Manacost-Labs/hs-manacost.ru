@@ -71,8 +71,8 @@ request() {
   local curl_exit=0
   status="$(curl "${curl_args[@]}" "https://$domain$path")" || curl_exit=$?
   if [[ "$curl_exit" == 28 ]]; then
-    echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 5 s" >&2
-    sleep 5
+    echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 2 s" >&2
+    sleep 2
     curl_exit=0
     status="$(curl "${curl_args[@]}" "https://$domain$path")" || curl_exit=$?
   fi
