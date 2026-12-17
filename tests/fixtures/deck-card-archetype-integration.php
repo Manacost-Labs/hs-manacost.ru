@@ -240,9 +240,11 @@ hs_integration_assert(
     'deck page panel repeats the title, image or date printed by the theme'
 );
 hs_integration_assert(
-    (bool) preg_match('#<input id="deck-code-\d+" class="deck-code-input" type="text" value="AAECAZ8FBLSBB\+XBB53dBwAA" readonly#', $card_page_html)
+    strpos($card_page_html, 'class="copy-code-btn" data-code="AAECAZ8FBLSBB+XBB53dBwAA"') !== false
+        && strpos($card_page_html, '<noscript><input aria-label="Код колоды"') !== false
+        && strpos(preg_replace('#<noscript>.*?</noscript>#s', '', $card_page_html), 'deck-code-input') === false
         && substr_count($card_page_html, 'class="copy-code-btn"') === 1,
-    'deck page panel must show the code once with a single copy button'
+    'deck page uses one copy button and reserves the manual field for disabled JavaScript'
 );
 hs_integration_assert(strpos($card_page_html, '27 840 пыли') !== false, 'deck page panel must show the dust cost');
 hs_integration_assert(strpos($card_page_html, '<span class="deck-meta-label">Стример</span> Dmoney') !== false, 'deck page panel must label the streamer');

@@ -574,12 +574,14 @@ await page.route(metadata, route => route.fulfill({
 	json: { data: { id: fixture.card.id, token_ids: [child, child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
 let renders = 0;
+const stylesRequested = new Set();
 let extraDeckRequests = 0;
 await page.route('https://api.blizzcore.ru/render**', route => {
 	renders++;
+	stylesRequested.add(new URL(route.request().url()).searchParams.get('image_style'));
 	if (route.request().url().includes('AAECAwQFBgcJ')) extraDeckRequests++;
 	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
-		success: true, image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
+		success: true, image_style: 'parchment', image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
 	} });
 });
 await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
@@ -731,11 +733,16 @@ check(await deck.locator('.deck-list-card-art img').first().evaluate(img => {
 	return art.left < frame.left && art.right > frame.right && art.bottom > frame.bottom && art.top < frame.top;
 }), 'Portrait covers all circle edges even under theme size limits');
 check(await deck.locator('.hs-arch-tiles li[data-image] a[href*="/library/"]').count() > 0, 'Deck tiles link to cards and expose a preview');
-await deck.locator('.deck-code-input').evaluate(node => node.remove());
+check(await deck.locator('.deck-code-input, .deck-code-field-label').count() === 0 &&
+	await deck.locator('.deck-code-field .copy-code-btn[data-code]').count() === 1, 'Only the copy button exposes the deck code');
 await deck.locator('.deck-image').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
+check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only request the Deckview parchment template');
+await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
+check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
+	card.querySelector('.deck-header').getBoundingClientRect().bottom >= 12), 'Gap between chips and parchment');
 check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');
 await page.locator('.hscl-builds [data-view="list"]').click();
 // Simulate two decoders that never finish and shorten only their watchdogs.
