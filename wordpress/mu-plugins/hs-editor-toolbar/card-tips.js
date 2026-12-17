@@ -91,11 +91,25 @@
 		}
 
 		// ---------- Battlegrounds catalogue (loaded once, on the first search) ----------
+		var bgIndex = {};
+		function bgRender(id) {
+			var key = /^\d+$/.test(id) ? bgIndex[id] : id;
+			var hash = bgIndex[key];
+			if (!/^[\w]{2,40}$/.test(key) || !/^g?[a-f0-9]{12}$/.test(hash)) return '';
+			return 'https://api.hs-manacost.ru/v1/renders/' + key + '/' +
+				(hash.length === 13 ? 'golden' : 'normal') + '_256.webp?v=' + hash.slice(-12);
+		}
 		var catalog = null;
 		var catalogPromise = null;
 		function bgCatalog() {
 			if (catalog) return Promise.resolve(catalog);
 			if (!catalogPromise) {
+				if (config.bgIndex) {
+					window.fetch(config.bgIndex, { credentials: 'same-origin' })
+						.then(function (response) { return response.ok ? response.json() : {}; })
+						.then(function (data) { bgIndex = data || {}; })
+						.catch(function () {});
+				}
 				catalogPromise = window.fetch(admin().bgsCatalogUrl, { credentials: 'same-origin', cache: 'force-cache' })
 					.then(function (response) {
 						if (!response.ok) throw new Error('catalog ' + response.status);
@@ -127,7 +141,7 @@
 				var found = window.HSTooltipSearch.search(scope, term, 8);
 				if (!found.length && term.trim()) found = window.HSTooltipSearch.search(scope, stems(term), 8);
 				return found.map(function (card) {
-					return { id: String(card.id), name: card.name, type: card.type, tech: card.tech, img: card.img || '' };
+					return { id: String(card.id), name: card.name, type: card.type, tech: card.tech, render: bgRender(card.id), img: card.img || '' };
 				});
 			});
 		}
@@ -333,7 +347,7 @@
 						legacy = item.img;
 					}
 				}
-				if (/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/[\w]+\/normal_256\.webp\?v=[a-f0-9]{12}$/.test(item.render)) {
+				if (/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/[\w]+\/(?:normal|golden)_256\.webp\?v=[a-f0-9]{12}$/.test(item.render)) {
 					art.dataset.backup = legacy;
 					art.src = item.render;
 				} else {

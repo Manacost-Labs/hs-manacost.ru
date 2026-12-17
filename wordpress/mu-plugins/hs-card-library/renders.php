@@ -1,6 +1,6 @@
 <?php
 /**
- * Versioned constructed renders. No network or database reads on the request path.
+ * Versioned renders. No network or database reads on the request path.
  *
  * @package HSManacost
  */
@@ -23,10 +23,27 @@ final class HS_Card_Renders {
 			$index = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
 		}
 		$hash = $index[ $id ] ?? '';
+		if ( '' === $hash ) {
+			static $bg = null;
+			if ( null === $bg ) {
+				$file = __DIR__ . '/bg-renders.json';
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local JSON only.
+				$bg = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
+			}
+			if ( ctype_digit( $id ) && isset( $bg[ $id ] ) && is_string( $bg[ $id ] ) ) {
+				$id = $bg[ $id ];
+			}
+			$hash = $bg[ $id ] ?? '';
+		}
+		$kind = 'normal';
+		if ( is_string( $hash ) && str_starts_with( $hash, 'g' ) ) {
+			$kind = 'golden';
+			$hash = substr( $hash, 1 );
+		}
 		if ( ! is_string( $hash ) || ! preg_match( '/^[a-f0-9]{12}$/D', $hash ) || ! preg_match( '/^[a-zA-Z0-9_]{2,40}$/D', $id ) ) {
 			return '';
 		}
-		return 'https://api.hs-manacost.ru/v1/renders/' . $id . ( 0 === $size ? '/normal' : '/normal_' . $size ) . '.webp?v=' . $hash;
+		return 'https://api.hs-manacost.ru/v1/renders/' . $id . '/' . $kind . ( 0 === $size ? '' : '_' . $size ) . '.webp?v=' . $hash;
 	}
 
 	/**
@@ -38,7 +55,7 @@ final class HS_Card_Renders {
 		if ( preg_match( '~^https://api\.kolodahearthstone\.com/uploads/constructed-related/([A-Za-z0-9_]+)\.png(?:\?v=[A-Za-z0-9%._-]{1,40})?$~D', $image, $parts ) ) {
 			return self::url( $parts[1] );
 		}
-		return preg_match( '~^https://art\.hearthstonejson\.com/v1/render/latest/ruRU/(256|512)x/([A-Za-z0-9_]+)\.png$~D', $image, $parts )
+		return preg_match( '~^https://art\.hearthstonejson\.com/v1/(?:render|bgs)/latest/ruRU/(256|512)x/([A-Za-z0-9_]+)\.png$~D', $image, $parts )
 			? self::url( $parts[2], (int) $parts[1] ) : '';
 	}
 }

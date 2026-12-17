@@ -75,7 +75,7 @@ final class HS_BG_Games_Figures {
 			$base   = HS_BG_Games_Filters::hero_of( array( 'hero' => $offer ) );
 			$name   = HS_BG_Games_Render::hero_name( array( 'hero' => $offer ) );
 			$picked = $base === $chosen;
-			$items .= '<li class="hs-bgg-offer' . ( $picked ? ' is-chosen' : '' ) . '" data-card="' . esc_attr( $base ) . '" tabindex="0"><span class="hs-bgg-crop hs-bgg-offer__art"><img src="' . esc_url( HS_BG_Games_Render::art( $base ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>'
+			$items .= '<li class="hs-bgg-offer' . ( $picked ? ' is-chosen' : '' ) . '" data-card="' . esc_attr( $base ) . '"' . HS_BG_Games_Render::hq( $base ) . ' tabindex="0"><span class="hs-bgg-crop hs-bgg-offer__art"><img src="' . esc_url( HS_BG_Games_Render::art( $base ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>'
 				. '<span class="hs-bgg-offer__name">' . esc_html( $name ) . '</span>' . ( $picked ? '<span class="hs-bgg-offer__mark">выбран</span>' : '' ) . '</li>';
 		}
 		return '<div class="hs-bgg-offered"><h3 class="hs-bgg-label">Выбор героя в начале партии</h3><ul>' . $items . '</ul></div>';

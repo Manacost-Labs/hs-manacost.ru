@@ -64,13 +64,20 @@
 		pinned = null;
 	}
 
+	function picture(img, button, zoomed) {
+		const { hq, full } = button.dataset;
+		img.decoding = 'async';
+		img.onerror = hq ? () => { img.onerror = null; img.src = full; } : null;
+		img.src = hq ? (zoomed ? hq.replace('_256.webp', '_512.webp') : hq) : full;
+	}
+
 	function show(button) {
 		const box = button.getBoundingClientRect();
 		const name = button.getAttribute('aria-label');
 		tip.classList.toggle('hasCard', Boolean(button.dataset.full));
 		if (button.dataset.full) {
-			const img = new Image();
-			img.src = button.dataset.full;
+			const img = new Image(256, 388);
+			picture(img, button, false);
 			img.alt = name;
 			tip.replaceChildren(img);
 		} else {
@@ -98,7 +105,7 @@
 			if (button.classList.contains('cardBtn')) {
 				hide();
 				const img = zoom.querySelector('img');
-				img.src = button.dataset.full;
+				picture(img, button, true);
 				img.alt = button.getAttribute('aria-label');
 				zoom.showModal();
 			} else if (pinned === button) {

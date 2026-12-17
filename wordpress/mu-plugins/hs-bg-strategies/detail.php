@@ -53,7 +53,7 @@ function detail(): void {
 								foreach ( $info[ $kind ] as $card_id ) :
 									$card = $data['cards'][ $card_id ];
 									?>
-									<button class="cardBtn unit" data-full="<?php echo esc_url( asset( $card['full'] ) ); ?>" aria-label="<?php echo esc_attr( $card['name'] ); ?>">
+									<button class="cardBtn unit" data-hq="<?php echo esc_url( class_exists( 'HS_Card_Renders' ) ? \HS_Card_Renders::url( $card_id ) : '' ); ?>" data-full="<?php echo esc_url( asset( $card['full'] ) ); ?>" aria-label="<?php echo esc_attr( $card['name'] ); ?>">
 										<span class="miniIcon"><span class="crop"><img loading="lazy" alt="" src="<?php echo esc_url( asset( $card['art'] ) ); ?>"></span><img class="miniTier" alt="" loading="lazy" src="<?php echo esc_url( asset( $data['tiers'][ $card['tier'] ] ) ); ?>"></span>
 										<span><b><?php echo esc_html( $card['name'] ); ?></b><small><?php echo esc_html( $card['text'] ); ?></small></span>
 									</button>

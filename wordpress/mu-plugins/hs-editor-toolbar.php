@@ -443,7 +443,7 @@ final class HS_Editor_Toolbar {
 	 * markers HS Smart Tooltip draws before Battlegrounds names, the chronum icons and the price of
 	 * every timewarp card. Without HS Smart Tooltip the buttons stay off (card-tips.js checks it).
 	 *
-	 * @return array{cardIcon: string, bgIcon: string, markers: array<string, string>, chronum: array<int, string>, timewarp: array<string, int>}
+	 * @return array{cardIcon: string, bgIcon: string, bgIndex: string, markers: array<string, string>, chronum: array<int, string>, timewarp: array<string, int>}
 	 */
 	public static function card_tips(): array {
 		$icon    = static function ( string $id ): string {
@@ -467,6 +467,7 @@ final class HS_Editor_Toolbar {
 		return array(
 			'cardIcon' => $icon( 'stat-mana' ),
 			'bgIcon'   => $icon( 'tavern-1' ),
+			'bgIndex'  => plugins_url( 'hs-card-library/bg-renders.json', __FILE__ ),
 			'markers'  => $markers,
 			'chronum'  => $chronum,
 			'timewarp' => $timewarp,

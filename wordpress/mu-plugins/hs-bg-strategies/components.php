@@ -161,7 +161,7 @@ function unit( string $key, array $member = array() ): void {
 	$stats = $member['stats'] ?? array( $card['atk'], $card['hp'] );
 	$label = $member['desc'] ?? $card['name'] . ', уровень ' . $card['tier'];
 	?>
-	<button class="unit <?php echo esc_attr( $member['cls'] ?? '' ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" data-text="<?php echo esc_attr( $card['text'] ); ?>" data-full="<?php echo $member ? '' : esc_url( asset( $card['full'] ) ); ?>">
+	<button class="unit <?php echo esc_attr( $member['cls'] ?? '' ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" data-text="<?php echo esc_attr( $card['text'] ); ?>" data-hq="<?php echo esc_url( class_exists( 'HS_Card_Renders' ) ? \HS_Card_Renders::url( $key ) : '' ); ?>" data-full="<?php echo $member ? '' : esc_url( asset( $card['full'] ) ); ?>">
 		<span class="piece">
 			<span class="oval"><img loading="lazy" class="face" alt="" src="<?php echo esc_url( asset( $card['art'] ) ); ?>"></span><span class="rim"></span>
 			<?php if ( ! $member ) : ?>

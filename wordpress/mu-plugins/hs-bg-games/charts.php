@@ -170,7 +170,7 @@ final class HS_BG_Games_Charts {
 		if ( '' !== $power ) {
 			$name = HS_BG_Games_Catalog::name( $power );
 			$name = '' === $name ? 'Сила героя' : $name;
-			$card = '<p class="hs-bgg-power" data-card="' . esc_attr( $power ) . '" tabindex="0"><span class="hs-bgg-crop hs-bgg-power__art"><img src="' . esc_url( HS_BG_Games_Render::art( $power ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>'
+			$card = '<p class="hs-bgg-power" data-card="' . esc_attr( $power ) . '"' . HS_BG_Games_Render::hq( $power ) . ' tabindex="0"><span class="hs-bgg-crop hs-bgg-power__art"><img src="' . esc_url( HS_BG_Games_Render::art( $power ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>'
 				. '<span class="hs-bgg-power__name">' . esc_html( $name ) . '</span></p>';
 		}
 		return self::columns(
@@ -255,7 +255,7 @@ final class HS_BG_Games_Charts {
 		foreach ( array_slice( $rows, 0, 6 ) as list( $card, $value ) ) {
 			$name    = HS_BG_Games_Catalog::name( $card );
 			$name    = '' === $name ? 'Существо' : $name;
-			$items  .= '<li data-card="' . esc_attr( HS_BG_Games_Catalog::preview_id( $card ) ) . '"><span class="hs-bgg-crop hs-bgg-hbar__art"><img src="' . esc_url( HS_BG_Games_Render::art( $card ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>'
+			$items  .= '<li data-card="' . esc_attr( HS_BG_Games_Render::preview( $card ) ) . '"' . HS_BG_Games_Render::hq( HS_BG_Games_Render::preview( $card ) ) . '><span class="hs-bgg-crop hs-bgg-hbar__art"><img src="' . esc_url( HS_BG_Games_Render::art( $card ) ) . '" alt="" width="256" height="256" loading="lazy" decoding="async"></span>'
 				. '<span class="hs-bgg-hbar__name">' . esc_html( $name ) . '</span>'
 				. '<span class="hs-bgg-hbar__track"><span class="hs-bgg-hbar__bar hs-bgg-s1" style="width:' . self::pct( max( 1.5, $value / $top * 100 ) ) . '%"></span><span class="hs-bgg-hbar__value">' . esc_html( self::number( $value ) ) . '</span></span></li>';
 			$table[] = array( $name, self::number( $value ) );

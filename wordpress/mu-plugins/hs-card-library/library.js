@@ -1212,6 +1212,21 @@
 	var touch = false;
 	var cardSelector = '[data-hscl-art]';
 
+	// Warm only the intended medium picture. Never download full-size neighbours.
+	var warmTimer;
+	document.addEventListener('pointerover', function (event) {
+		if (event.pointerType !== 'mouse' || navigator.connection?.saveData) return;
+		clearTimeout(warmTimer);
+		var link = event.target.closest('#hs-card-library a[data-zoom-medium]');
+		if (!link) return;
+		warmTimer = setTimeout(function () {
+			if (!link.matches(':hover')) return;
+			var probe = new Image();
+			probe.fetchPriority = 'low';
+			probe.src = link.dataset.zoomMedium;
+		}, 160);
+	});
+
 	function dismissPreview() {
 		if (!preview) return;
 		preview.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));

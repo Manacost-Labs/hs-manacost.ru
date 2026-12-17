@@ -5209,7 +5209,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1985
+        "line": 1990
       },
       {
         "name": "hs_bg_game",
@@ -5526,7 +5526,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 2020
+        "line": 2025
       },
       {
         "name": "wp_ajax_khs_poll_cancel_vote",
@@ -6862,7 +6862,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1993
+        "line": 1998
       },
       {
         "name": "edit_pages",
@@ -7261,7 +7261,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 1993
+        "line": 1998
       },
       {
         "name": "edit_posts",
@@ -7646,7 +7646,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php",
-        "line": 2189
+        "line": 2194
       },
       {
         "name": "manage_options",

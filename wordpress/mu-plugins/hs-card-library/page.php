@@ -176,6 +176,7 @@ final class HS_Card_Library_Page {
 			'view' => 'bgcard',
 			'kind' => $parts[0],
 			'dbf'  => (int) $found['dbf'],
+			'id'   => (string) $found['id'],
 			'path' => self::bg_card_path( $found ),
 		);
 	}
@@ -201,6 +202,7 @@ final class HS_Card_Library_Page {
 		return array(
 			'view' => $alias ? 'alias' : 'card',
 			'dbf'  => (int) $card['dbf'],
+			'id'   => (string) $card['id'],
 			'path' => self::card_path( $card ),
 		);
 	}
@@ -361,6 +363,13 @@ final class HS_Card_Library_Page {
 	/** Set the grid before the first paint, even if the footer script is deferred. */
 	public static function density(): void {
 		if ( self::current() ) {
+			$id = (string) ( self::$route['id'] ?? '' );
+			if ( $id && class_exists( 'HS_Card_Renders' ) ) {
+				$small = HS_Card_Renders::url( $id );
+				if ( $small ) {
+					echo '<link rel="preload" as="image" fetchpriority="high" referrerpolicy="no-referrer" href="' . esc_url( $small ) . '" imagesrcset="' . esc_url( $small ) . ' 1x, ' . esc_url( HS_Card_Renders::url( $id, 512 ) ) . ' 2x">';
+				}
+			}
 			wp_print_inline_script_tag( "try{const hsclSize=localStorage.getItem('hscl-columns');if(/^[3-6]$/.test(hsclSize))for(let n=4;n<=6;n++)document.documentElement.style.setProperty('--hscl-initial-'+n,Math.min(n,hsclSize))}catch(e){}" );
 		}
 	}
@@ -377,7 +386,7 @@ final class HS_Card_Library_Page {
 			$deps[] = HS_Card_Tile::HANDLE;
 		}
 		wp_enqueue_style( 'hs-card-library', plugin_dir_url( __FILE__ ) . 'library.css', $deps, self::version( 'library.css' ) );
-		if ( 'card' === ( self::$route['view'] ?? '' ) ) {
+		if ( in_array( self::$route['view'] ?? '', array( 'card', 'bgcard' ), true ) ) {
 			wp_enqueue_script( 'hs-card-versions', plugin_dir_url( __FILE__ ) . 'versions.js', array(), self::version( 'versions.js' ), true );
 		}
 		$scripts = class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::dependency() : array();
@@ -442,7 +451,7 @@ final class HS_Card_Library_Page {
 	 */
 	public static function resource_hints( $urls, string $relation ) {
 		if ( 'preconnect' === $relation && is_array( $urls ) && self::current() ) {
-			$urls[] = str_starts_with( (string) self::$route['view'], 'bg' ) || 'kind' === self::$route['view'] ? 'https://art.hearthstonejson.com' : 'https://api.hs-manacost.ru';
+			$urls[] = 'https://api.hs-manacost.ru';
 		}
 		return $urls;
 	}

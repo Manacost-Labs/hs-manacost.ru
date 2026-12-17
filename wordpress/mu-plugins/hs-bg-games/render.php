@@ -13,6 +13,40 @@ defined( 'ABSPATH' ) || exit;
  * tap (games.js); minion tokens live in HS_BG_Games_Token.
  */
 final class HS_BG_Games_Render {
+	/**
+	 * Preserve the replay ID without changing stats grouping.
+	 *
+	 * @param string $id Replay ID.
+	 */
+	public static function preview( string $id ): string {
+		return class_exists( 'HS_Card_Renders' ) && HS_Card_Renders::url( $id ) ? $id : HS_BG_Games_Catalog::preview_id( $id );
+	}
+
+	/**
+	 * Optional hover picture.
+	 *
+	 * @param string $id Preview ID.
+	 */
+	public static function hq( string $id ): string {
+		$url = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id ) : '';
+		return $url ? ' data-hq="' . esc_url( $url ) . '"' : '';
+	}
+
+	/**
+	 * Zoom and thumbnail with independent backups.
+	 *
+	 * @param string $id   Preview ID.
+	 * @param int    $size Target width.
+	 */
+	public static function source( string $id, int $size ): string {
+		$legacy = self::card_image( HS_BG_Games_Catalog::preview_id( $id ), $size );
+		$url    = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, $size ) : '';
+		if ( 512 === $size ) {
+			return $url ? 'href="' . esc_url( $url ) . '" data-zoom-legacy="' . esc_url( $legacy ) . '"' : 'href="' . esc_url( $legacy ) . '"';
+		}
+		return $url ? 'src="' . esc_url( $url ) . '"' . HS_Card_Library_Art::attributes( $legacy ) : 'src="' . esc_url( $legacy ) . '"';
+	}
+
 
 	private const ART_BASE      = 'https://art.hearthstonejson.com/v1/256x/';
 	private const HERO_ART      = 'https://art.hearthstonejson.com/v1/512x/';
@@ -313,8 +347,8 @@ final class HS_BG_Games_Render {
 		$html = '<ul class="hs-bgg-tiles gallery" data-group="' . esc_attr( $group ) . '">';
 		foreach ( $picks as $pick ) {
 			$name    = self::chrono_name( $pick['id'] );
-			$preview = HS_BG_Games_Catalog::preview_id( $pick['id'] );
-			$html   .= '<li><a class="hs-bgg-tile" href="' . esc_url( self::card_image( $preview, 512 ) ) . '" data-hs-lightbox data-card="' . esc_attr( $preview ) . '" data-caption="' . esc_attr( $name . ' · таверна ' . $pick['tier'] ) . '">'
+			$preview = self::preview( $pick['id'] );
+			$html   .= '<li><a class="hs-bgg-tile" ' . self::source( $preview, 512 ) . ' data-hs-lightbox data-card="' . esc_attr( $preview ) . '"' . self::hq( $preview ) . ' data-caption="' . esc_attr( $name . ' · таверна ' . $pick['tier'] ) . '">'
 				. self::crop( $pick['id'], 'hs-bgg-tile__art' )
 				. '<span class="hs-bgg-tile__name">' . esc_html( $name ) . '</span></a></li>';
 		}
@@ -330,9 +364,9 @@ final class HS_BG_Games_Render {
 		$html = '<ul class="hs-bgg-cards gallery">';
 		foreach ( $picks as $pick ) {
 			$name    = self::chrono_name( $pick['id'] );
-			$preview = HS_BG_Games_Catalog::preview_id( $pick['id'] );
-			$html   .= '<li class="hs-bgg-cards__item"><a href="' . esc_url( self::card_image( $preview, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $name . ' · таверна ' . $pick['tier'] ) . '">'
-				. '<img src="' . esc_url( self::card_image( $preview, 256 ) ) . '" alt="' . esc_attr( $name ) . '" width="256" height="388" loading="lazy" decoding="async"></a>'
+			$preview = self::preview( $pick['id'] );
+			$html   .= '<li class="hs-bgg-cards__item"><a ' . self::source( $preview, 512 ) . ' data-hs-lightbox data-caption="' . esc_attr( $name . ' · таверна ' . $pick['tier'] ) . '">'
+				. '<img ' . self::source( $preview, 256 ) . ' alt="' . esc_attr( $name ) . '" width="256" height="388" loading="lazy" decoding="async"></a>'
 				. '<span class="hs-bgg-cards__tier">' . self::tier_icon( $pick['tier'], 20 ) . 'Таверна ' . $pick['tier'] . '</span></li>';
 		}
 		return $html . '</ul>';

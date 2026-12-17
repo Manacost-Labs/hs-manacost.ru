@@ -317,7 +317,7 @@
       const item = activeItems[(activeIndex + offset + activeItems.length) % activeItems.length];
       const mode = corsModeOf(item?.image);
       const key = `${mode}|${item?.source}`;
-      if (!item?.source || preloadedSources.has(key)) return;
+      if (item?.trigger?.dataset.zoomMedium || !item?.source || preloadedSources.has(key)) return;
       preloadedSources.add(key);
       const preload = new Image();
       setCorsMode(preload, mode);

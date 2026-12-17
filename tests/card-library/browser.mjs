@@ -510,9 +510,18 @@ const variant = kind => ({
 	512: { url: prefix + kind + '_512.webp?v=abcd' },
 	full: { url: prefix + kind + '.webp?v=abcd' },
 });
+const child = 'CATA_190t14';
+const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
+const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';
+await page.route(childUrl, route => route.fulfill({
+	headers: { 'Access-Control-Allow-Origin': '*' },
+	json: { data: { id: child, collectible: false, name: { ru: 'Отпрыск Смертокрыла' }, renders: {
+		normal: { 256: { url: childBase + '_256.webp?v=abcd' }, 512: { url: childBase + '_512.webp?v=abcd' } }
+	} } },
+}));
 await page.route(metadata, route => route.fulfill({
 	headers: { 'Access-Control-Allow-Origin': '*' },
-	json: { data: { id: fixture.card.id, renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
+	json: { data: { id: fixture.card.id, token_ids: [child, child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
 response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
@@ -559,13 +568,17 @@ for (const expected of [medium, legacy]) {
 await page.unroute(missingMedium);
 await page.unroute(variant('signature').full.url);
 await page.unroute(missing);
+const created = page.locator('.hscl-created .hs-card-tooltip');
+await created.waitFor();
+check(await created.count() === 1 && await created.getAttribute('data-image') === childBase + '_256.webp?v=abcd', 'One published token with tooltip');
+await page.unroute(childUrl);
 await page.unroute(metadata);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');
 check(await page.locator('.hscl-related img').evaluateAll(images => images.length > 1 && new Set(images.map(image => image.src)).size === images.length), 'Detail banners use different artwork');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Card art loads');
 check((await page.locator('#hs-card-library').textContent()).includes('Статистика в колодах'), 'Card statistics');
-check(await page.locator('.hscl-gallery').count() === 1 && await page.locator('.hscl-gallery .hscl-token').count() === 2, 'Illustrations and tokens share one gallery');
-check(await page.locator('.hscl-gallery').evaluate(gallery => {
+check(await page.locator('.hscl-media .hscl-gallery').count() === 1 && await page.locator('.hscl-media .hscl-gallery .hscl-token').count() === 2, 'Illustrations and tokens share one gallery');
+check(await page.locator('.hscl-media .hscl-gallery').evaluate(gallery => {
 	const [art, token] = [gallery.querySelector('figure'), gallery.querySelector('.hscl-token')];
 	return Math.abs(art.getBoundingClientRect().top - token.getBoundingClientRect().top) < 2 && !gallery.textContent.includes('EX1_');
 }), 'The token starts beside the art with no technical codes');
@@ -672,7 +685,7 @@ response = await page.goto(`${base}${fixture.minion.path}`);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.minion.name, 'Battlegrounds card page');
 check((await page.locator('#hs-card-library').textContent()).includes('Среднее место'), 'Minion statistics');
 check(await page.locator('.hscl-metrics dd').count() >= 3 && await page.locator('.hscl-metrics meter').count() > 0 && await page.locator('#hs-card-library table').count() === 0 && await overflow(page) <= 0, 'Minion statistics fit without a table');
-check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('512x')), 'Minion art with a 2x source');
+check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('_512.webp')), 'Minion art with a 2x source');
 check(await page.locator('.hscl-gallery a[data-hs-lightbox][href*="BG_ICC_026t"]').count() === 1, 'Related card opens at full size');
 await page.locator('.hscl-detail__card a[data-hs-lightbox]').press('Enter');
 await page.waitForSelector('dialog.hs-lightbox[open]');
@@ -704,7 +717,7 @@ const warpZoom = page.locator('.hscl-card__zoom').first();
 check(null === await warpZoom.getAttribute('title') && (await warpZoom.getAttribute('data-caption')).length > 0, 'Timewarped cards keep the lightbox caption without a native title');
 await warpZoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
-check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/512x/BG37_Giant_400.png'), 'The timewarped lightbox uses full BG art');
+check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/BG37_Giant_400/normal.webp?v='), 'The timewarped lightbox uses full BG art');
 await page.keyboard.press('Escape');
 await page.locator('.hscl-card__link').first().click();
 await page.waitForURL(base + warpCard);
