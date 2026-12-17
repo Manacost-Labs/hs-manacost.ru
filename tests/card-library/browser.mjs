@@ -612,6 +612,32 @@ const variant = kind => ({
 	512: { url: prefix + kind + '_512.webp?v=abcd' },
 	full: { url: prefix + kind + '.webp?v=abcd' },
 });
+// A late API response must not push the details below the fold on phones.
+for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'signature']]) {
+	const delayed = await context.newPage();
+	await delayed.setViewportSize({ width: 390, height: 844 });
+	let release;
+	const gate = new Promise(resolve => { release = resolve; });
+	await delayed.route(metadata, async route => {
+		await gate;
+		const renders = Object.fromEntries(kinds.map(kind => [kind, variant(kind)]));
+		await route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { data: { id: fixture.card.id, renders } } });
+	});
+	await delayed.route(variant('normal')[512].url, route => route.abort());
+	await delayed.goto(base + fixture.card.path);
+	await delayed.evaluate(() => document.fonts.ready.then(() => true));
+	const details = delayed.locator('.hscl-detail__info');
+	const top = await details.evaluate(el => el.getBoundingClientRect().top + scrollY);
+	check(!await delayed.locator('.hscl-versions').count(), 'Metadata is still pending');
+	release();
+	await delayed.locator('.hscl-versions [role="status"]').waitFor({ state: 'visible' });
+	const pressed = await delayed.locator('.hscl-versions [data-kind]').evaluateAll(nodes =>
+		nodes.map(node => node.getAttribute('aria-pressed')));
+	assert.deepEqual(pressed, kinds.map(kind => String(kind === 'normal')));
+	check(Math.abs(await details.evaluate(el => el.getBoundingClientRect().top + scrollY) - top) < 1,
+		'Delayed metadata and failed normal probe keep details stable at 390px for ' + kinds.length + ' finishes');
+	await delayed.close();
+}
 const child = 'CATA_190t14';
 const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
 const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';

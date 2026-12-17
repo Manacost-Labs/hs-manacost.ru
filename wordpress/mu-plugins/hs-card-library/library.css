@@ -1959,13 +1959,26 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 #hs-card-library .hscl-detail__info .hscl-facts div { padding: 8px 0; }
 #hs-card-library .hscl-detail__info .hscl-facts div:last-child { border: 0; }
 
-#hs-card-library .hscl-versions {
+/* Reserve the switch before metadata arrives, including on a failed request. */
+#hs-card-library .hscl-detail__card[data-render-id] {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
-	gap: 6px;
-	max-width: 303px;
-	margin: 10px auto 0;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto 44px;
+	row-gap: 10px;
+	position: relative;
 }
+#hs-card-library [data-render-id]:where(:not([data-bg-card])) .hscl-card__zoom {
+	width: 100%;
+}
+#hs-card-library .hscl-versions {
+	display: flex;
+	gap: 4px;
+	width: min(100%, 303px);
+	margin-inline: auto;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+#hs-card-library .hscl-versions::-webkit-scrollbar { display: none; }
 
 #hs-card-library .hscl-versions button {
 	min-height: 44px;
@@ -1986,7 +1999,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 
 #hs-card-library .hscl-versions button:focus-visible {
 	outline: 2px solid var(--hscl-focus);
-	outline-offset: 2px;
+	outline-offset: -3px;
 }
 
 #hs-card-library .hscl-versions [aria-pressed="true"] {
@@ -1996,7 +2009,10 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 }
 
 #hs-card-library .hscl-versions [role="status"] {
-	grid-column: 1 / -1;
+	position: absolute;
+	inset-inline: 0;
+	bottom: 54px;
+	background: var(--hscl-page);
 	text-align: center;
 }
 
@@ -2024,13 +2040,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 }
-#hs-card-library .hscl-versions:has([data-kind]:nth-child(3)):not(:has([data-kind]:nth-child(4))) {
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 #hs-card-library .hscl-versions [data-kind] {
+	flex: 1 0 max-content;
 	padding: 4px 2px;
 	font-size: 13px;
-	overflow-wrap: anywhere;
+	white-space: nowrap;
 }
 #hs-card-library .hscl-gallery:has(.hscl-illustration):has(.hscl-token ~ .hscl-token ~ .hscl-token)::after {
 	content: "";

@@ -87,6 +87,8 @@
 			button.type = 'button';
 			button.textContent = labels[item.kind];
 			button.dataset.kind = item.kind;
+			// The server shows normal until a successful apply, even if its 512 probe fails.
+			button.setAttribute('aria-pressed', String(item.kind === 'normal'));
 			button.onclick = () => select(item);
 			item.button = button;
 			if (variants.length > 1) group.append(button);
