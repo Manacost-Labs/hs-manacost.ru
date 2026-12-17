@@ -174,7 +174,7 @@ final class Manacost_Koloda_API {
 		$routes  = array(
 			'#^/api/v1/(?:' . $library . ')(?:/(?:by-dbf/)?[A-Za-z0-9_-]+(?:/wiki)?)?$#D',
 			'#^/api/v1/(?:meta|libraries/(?:anomaly|quest|darkmoon_prize|reward|trinket))$#D',
-			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|battlegrounds/timewarped(?:/slices)?|battlegrounds/heroes/stats(?:/slices)?|arena/classes|hsguru/(?:meta|archetypes(?:/(?:history|analysis))?))$#D',
+			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|battlegrounds/minions/stats|battlegrounds/timewarped(?:/slices)?|battlegrounds/heroes/stats(?:/slices)?|arena/classes|hsguru/(?:meta|archetypes(?:/(?:history|analysis))?))$#D',
 			'#^/v1/hsreplay/assemble(?:/cards)?$#D',
 			'#^/v1/battlegrounds/matches(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$#D',
 			'#^/v1/battlegrounds/firestone/(?:compositions|composition-strategies)$#D',
@@ -208,6 +208,9 @@ final class Manacost_Koloda_API {
 		}
 		if ( str_starts_with( $path, '/v1/hsreplay/assemble' ) ) {
 			return self::assemble_query( $path, $query );
+		}
+		if ( '/v1/battlegrounds/minions/stats' === $path ) {
+			return 3 === count( $query ) && 500 === ( $query['limit'] ?? null ) && 'TOP_50_PERCENT' === ( $query['mmr'] ?? null ) && 'LAST_7_DAYS' === ( $query['period'] ?? null );
 		}
 		$allowed = explode( ' ', 'page per_page limit offset q search format format_name rank rank_range period coin min_games has_decks sort order class class_name source_id min_win_rate game_type mode mmr timeRange time_range tavern_tier card_type include card_set rarity creature_type minion_type spell_school mana_cost collectible in_pool duos_only variant active_only trinket_tier archetype card_name status region display_only include_cards hl match_state include_content complete' );
 		if ( count( $query ) > 20 ) {
