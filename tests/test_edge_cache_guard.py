@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
@@ -73,6 +74,34 @@ class EdgeCacheGuardTest(unittest.TestCase):
     def test_registers_on_send_headers(self) -> None:
         hooks = self.decide()["hooks"]
         self.assertEqual([["HS_Edge_Cache_Guard::send_header", 10]], hooks["send_headers"])
+
+    def test_library_rotation_invalidates_each_hook(self) -> None:
+        hooks = ["after_rocket_clean_files", "after_rocket_clean_home", "after_rocket_clean_domain", "save_post"]
+        with tempfile.TemporaryDirectory() as directory:
+            script = """
+                define("ABSPATH", "/fixture/");
+                define("WP_CONTENT_DIR", $argv[1]);
+                function wp_mkdir_p($path) { return is_dir($path) || mkdir($path, 0755, true); }
+                function add_action($name, $callable, $priority = 10, $args = 1) {
+                    $GLOBALS["callbacks"][$name] = $callable;
+                }
+                require $argv[2];
+                foreach (array_slice($argv, 3) as $hook) {
+                    call_user_func($GLOBALS["callbacks"][$hook]);
+                    echo readlink(WP_CONTENT_DIR . "/cache/hs-relay/current"), PHP_EOL;
+                }
+            """
+            result = subprocess.run(
+                [PHP_BINARY, "-r", script, directory, str(PLUGIN), *hooks],
+                text=True, capture_output=True, check=True,
+            )
+            self.assertEqual("", result.stderr)
+            generations = result.stdout.splitlines()
+            self.assertEqual(len(hooks), len(set(generations)))
+            for value in generations:
+                self.assertRegex(value, r"^g-[a-f0-9]{32}$")
+            base = Path(directory) / "cache/hs-relay"
+            self.assertEqual([base / generations[-1]], list(base.glob("g-*")))
 
     def test_ordinary_guest_html_stays_shared(self) -> None:
         self.assertIsNone(self.decide(cookies={"_ga": "1", "hs_reader_theme": "dark"})["header"])
