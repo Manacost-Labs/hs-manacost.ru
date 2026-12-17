@@ -75,8 +75,10 @@
   // Guests write first; the draft survives the sign-in round trip in this tab.
   function saveDraft() {
     const text = body.value;
-    if (!text) return;
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ postId, body: text, parentId, at: Date.now() })); } catch { /* Login still works without a saved draft. */ }
+    try {
+      if (text) sessionStorage.setItem(draftKey, JSON.stringify({ postId, body: text, parentId, at: Date.now() }));
+      else if (JSON.parse(sessionStorage.getItem(draftKey))?.postId === postId) sessionStorage.removeItem(draftKey);
+    } catch { /* Login still works without a saved draft. */ }
   }
   function showSignIn() {
     login.hidden = false;
@@ -90,7 +92,6 @@
   async function signIn(button) {
     const returnTo = social?.dataset.returnTo || '';
     if (socialRequest || !social || !/^\/[^/\\]/.test(returnTo)) return;
-    saveDraft();
     const controller = new AbortController(); socialRequest = controller;
     social.inert = true; if (socialError) socialError.hidden = true;
     const timer = setTimeout(() => controller.abort(), 10000);
@@ -114,6 +115,7 @@
         input.type = 'hidden'; input.name = name; input.value = value; post.append(input);
       }
       document.body.append(post);
+      saveDraft();
       post.submit();
     } catch {
       if (socialRequest !== controller) return;
