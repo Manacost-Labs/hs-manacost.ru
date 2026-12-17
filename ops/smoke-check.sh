@@ -54,8 +54,9 @@ request() {
   )
 
   local probe_socket=/run/manacost-moscow-probe/https.sock
+  local -a route=()
   if [[ "$ip" == '194.67.92.242' && -S "$probe_socket" && -w "$probe_socket" ]]; then
-    curl_args+=(--unix-socket "$probe_socket")
+    route=(--unix-socket "$probe_socket")
     if [[ "$path" == '/_proxy_health' ]]; then
       echo "Probing $domain on ru-moscow from ru-novosibirsk"
     fi
@@ -65,16 +66,23 @@ request() {
     curl_args+=(--insecure)
   fi
 
-  local status
-  # One retry only for transport timeouts (curl 28: connect/TLS/read timeout).
-  # The status and host policy checks below stay strict.
-  local curl_exit=0
-  status="$(curl "${curl_args[@]}" "https://$domain$path")" || curl_exit=$?
-  if [[ "$curl_exit" == 28 ]]; then
+  local status curl_exit=0
+  status="$(curl "${curl_args[@]}" "${route[@]}" "https://$domain$path")" || curl_exit=$?
+  # Keep the same TLS host and pinned Moscow IP. Never retry a certificate or HTTP failure.
+  if [[ "$domain" == test.hs-manacost.ru && ${#route[@]} -gt 0 && ( "$curl_exit" == 7 || "$curl_exit" == 28 ) ]]; then
+    echo "RETRY: $domain via $ip$path tunnel curl $curl_exit, retrying directly once" >&2
+    route=()
+  elif [[ "$curl_exit" == 28 ]]; then
     echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 2 s" >&2
     sleep 2
+  elif [[ "$curl_exit" != 0 ]]; then
+    return "$curl_exit"
+  fi
+  if [[ "$curl_exit" != 0 ]]; then
+    : > "$headers_file"
+    : > "$body_file"
     curl_exit=0
-    status="$(curl "${curl_args[@]}" "https://$domain$path")" || curl_exit=$?
+    status="$(curl "${curl_args[@]}" "${route[@]}" "https://$domain$path")" || curl_exit=$?
   fi
   if [[ "$curl_exit" != 0 ]]; then
     echo "FAIL: $domain via $ip$path curl exit $curl_exit" >&2
