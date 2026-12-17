@@ -99,7 +99,7 @@ final class HS_Card_Library_Controls {
 			'pool'   => 'Архив',
 			'group'  => $groups[ $value ],
 			'rank'   => $data::RANKS[ $value ][0],
-			'sort'   => HS_Card_Library_Filters::SORTS[ $value ][0] ?? HS_Card_Library_Filters::BG_SORTS[ $value ][0],
+			'sort'   => ( HS_Card_Library_Filters::SORTS + HS_Card_Library_Filters::BG_SORTS )[ $value ][0],
 			default  => '«' . $value . '»',
 		};
 	}

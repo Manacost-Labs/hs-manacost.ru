@@ -157,6 +157,13 @@
   }
 
   function itemFromTarget(target) {
+    const zoom = target instanceof Element && target.closest('#hs-card-library .hscl-card__link + a[data-hs-lightbox]');
+    if (zoom) {
+      const image = zoom.previousElementSibling.querySelector('img');
+      const source = safeUrl(zoom.getAttribute('href'));
+      if (!image || !source || isExcluded(image, zoom)) return null;
+      return { image, source, trigger: zoom, caption: zoom.dataset.caption || '', alt: image.alt || messages.title };
+    }
     const image = findImage(target);
     return itemFromImage(image);
   }

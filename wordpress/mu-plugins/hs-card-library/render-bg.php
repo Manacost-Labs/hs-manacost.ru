@@ -451,12 +451,25 @@ final class HS_Card_Library_Render_BG {
 			'Тип существа'     => in_array( $card['kind'], array( 'minion', 'timewarped' ), true ) && isset( HS_Card_Library_Data::TRIBES[ $card['tribe'] ] ) ? HS_Card_Library_Data::TRIBES[ $card['tribe'] ][1] : '',
 			'Атака / здоровье' => null !== $card['atk'] && null !== $card['hp'] ? $card['atk'] . ' / ' . $card['hp'] : '',
 			'Вид'              => $groups[ $card['group'] ] ?? '',
-			'Хрономы'          => 'timewarped' === $card['kind'] ? (string) ( $card['chronum_cost'] ?? $card['cost'] ?? '' ) : '',
-			'Стоимость'        => 'timewarped' === $card['kind'] ? '' : (string) ( $card['cost'] ?? '' ),
-			'Статус'           => 'timewarped' === $card['kind'] ? '' : ( $card['pool'] ? 'В текущем пуле' : 'Сейчас не встречается' ),
 			'Режим'            => $card['duos'] ? 'Только в «Дуэтах»' : '',
 		);
-		return HS_Card_Library_Render_Card::facts_list( $rows );
+		return HS_Card_Library_Render_Card::facts_list( $rows + self::cost_facts( $card ) );
+	}
+
+	/**
+	 * Show only the currency used for this card.
+	 *
+	 * @param array<string, mixed> $card Card.
+	 * @return array<string, string>
+	 */
+	private static function cost_facts( array $card ): array {
+		if ( 'timewarped' === $card['kind'] ) {
+			return array( 'Хрономы' => (string) ( $card['chronum_cost'] ?? $card['cost'] ?? '' ) );
+		}
+		return array(
+			'Стоимость' => (string) ( $card['cost'] ?? '' ),
+			'Статус'    => $card['pool'] ? 'В текущем пуле' : 'Сейчас не встречается',
+		);
 	}
 
 	/**
