@@ -112,8 +112,8 @@ jQuery(document).ready(function($) {
         const cards = scope.querySelectorAll('.hs-view-deckview .deck-card:not(.hs-decks-ad-card)');
         cards.forEach((card, index) => {
             if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview')) return;
-            if (index && observer) {
-                observer.observe(card);
+            if (index) {
+                observer?.observe(card);
                 return;
             }
             visible.add(card);

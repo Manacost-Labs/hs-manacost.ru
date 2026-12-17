@@ -525,8 +525,10 @@ await page.route(metadata, route => route.fulfill({
 	json: { data: { id: fixture.card.id, token_ids: [child, child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
 let renders = 0;
+let extraDeckRequests = 0;
 await page.route('https://api.blizzcore.ru/render**', route => {
 	renders++;
+	if (route.request().url().includes('AAECAwQFBgcJ')) extraDeckRequests++;
 	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
 		success: true, image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
 	} });
@@ -539,15 +541,18 @@ const articlePath = `${base}/deckview-article-test/`;
 await page.route(articlePath, async route => {
 	const source = await route.fetch({ url: base + fixture.card.path });
 	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
+		'<script>delete window.IntersectionObserver;</script>' +
 		'<div class="hs-single-deck-container" style="margin-top:300vh">' +
 		'<div class="deck-card deck-single"><div class="deck-image">Fallback</div>' +
-		'<input class="deck-code-input" value="AAECAwQFBgcI"><div class="deck-list-row">List</div></div></div>');
+		'<input class="deck-code-input" value="AAECAwQFBgcI"><div class="deck-list-row">List</div></div></div>' +
+		'<div class="hs-single-deck-container"><div class="deck-card deck-single"><input class="deck-code-input" value="AAECAwQFBgcJ"></div></div>');
 	await route.fulfill({ response: source, body: html });
 });
 await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
 await page.goto(articlePath);
 const single = page.locator('.hs-single-deck-container .deck-single').first();
 await single.locator('.hs-deckview img').waitFor();
+check(extraDeckRequests === 0, 'Without IntersectionObserver only the first deck is requested');
 check(await page.evaluate(() => scrollY === 0) && !await single.locator('.deck-image').isVisible(), 'Article Deckview starts before scrolling without a switch');
 await page.evaluate(() => localStorage.setItem('hs-decks-view', 'list'));
 renders = 0;
