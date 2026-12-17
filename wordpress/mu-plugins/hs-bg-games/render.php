@@ -29,7 +29,7 @@ final class HS_BG_Games_Render {
 	 */
 	public static function hq( string $id ): string {
 		$url = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id ) : '';
-		return $url ? ' data-hq="' . esc_url( $url ) . '"' : '';
+		return $url ? ' data-hq="' . esc_url( $url ) . '" data-preview-legacy="' . esc_url( self::card_image( HS_BG_Games_Catalog::preview_id( $id ), 256 ) ) . '"' : '';
 	}
 
 	/**

@@ -222,6 +222,18 @@ check((await page.locator('.hs-bgg-figures').textContent()).includes('Тройк
 const compact = await page.locator('.hs-bgg-group--chrono .hs-bgg-tile').evaluateAll(tiles => tiles.map(tile => tile.getBoundingClientRect().width));
 check(compact.length > 0 && compact.every(width => width <= 290), 'Chronomal tiles in the path are compact: ' + compact.join(','));
 
+// A separate golden ID must retain the base card as its 256px preview backup.
+const damageCard = page.locator('.hs-bgg-hbars li[data-card="BG21_025_G"]').first();
+const goldenUrl = await damageCard.getAttribute('data-hq');
+check(goldenUrl?.includes('/BG21_025_G/golden_256.webp'), 'Damage chart keeps the golden ID');
+await page.route(goldenUrl, route => route.fulfill({ status: 404, body: '' }));
+await page.route('**/256x/BG21_025.png', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
+}));
+await damageCard.hover();
+await page.waitForFunction(() => document.querySelector('.hs-bgg-preview.is-ready img')?.src.endsWith('/256x/BG21_025.png'));
+await page.unroute(goldenUrl);
+
 // Game page.
 check((await page.title()).startsWith('Грибомант Флургл: путь к итоговому столу'), 'Game page title');
 check((await page.locator('h1').textContent()).trim() === 'Грибомант Флургл: путь к итоговому столу', 'Game page heading');

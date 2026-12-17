@@ -571,6 +571,27 @@ await page.unroute(missing);
 const created = page.locator('.hscl-created .hs-card-tooltip');
 await created.waitFor();
 check(await created.count() === 1 && await created.getAttribute('data-image') === childBase + '_256.webp?v=abcd', 'One published token with tooltip');
+const childThumb = childBase + '_256.webp?v=abcd';
+const childMedium = childBase + '_512.webp?v=abcd';
+await page.route(childThumb, failImage);
+await page.reload();
+await created.locator('img').scrollIntoViewIfNeeded();
+await page.waitForFunction(url => {
+	const img = document.querySelector('.hscl-created img');
+	return img?.src === url && img.naturalWidth > 0;
+}, childMedium);
+let releaseMedium;
+const holdMedium = new Promise(resolve => { releaseMedium = resolve; });
+await page.route(childMedium, async route => {
+	await holdMedium;
+	await failImage(route);
+});
+await page.reload({ waitUntil: 'domcontentloaded' });
+await created.locator('img').scrollIntoViewIfNeeded();
+releaseMedium();
+await page.locator('.hscl-created').waitFor({ state: 'detached' });
+await page.unroute(childThumb);
+await page.unroute(childMedium);
 await page.unroute(childUrl);
 await page.unroute(metadata);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');

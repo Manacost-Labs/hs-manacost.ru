@@ -73,7 +73,7 @@
 		const source = target.dataset.hq || legacy;
 		image.onerror = () => {
 			image.onerror = hide;
-			if (source !== legacy) image.src = target.dataset.zoomLegacy || legacy;
+			if (source !== legacy) image.src = target.dataset.previewLegacy || legacy;
 			else hide();
 		};
 		anchor = target;

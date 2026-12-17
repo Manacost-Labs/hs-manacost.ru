@@ -137,7 +137,8 @@
 		const anchor = box.querySelector('a') || document.createElement('a');
 		const img = box.querySelector('img') || new Image(256, 388);
 		const caption = box.querySelector('span') || document.createElement('span');
-		const fallback = img.getAttribute('src');
+		const legacy = anchor.dataset.zoomLegacy || anchor.getAttribute('href');
+		const fallback = img.dataset.fallback || anchor.dataset.imageRaw || legacy || img.getAttribute('src');
 		box.className = 'hscl-token';
 		box.dataset.tokenId = tokenId;
 		anchor.href = media(data.full?.url, 'normal', /^\.webp\?v=[a-f0-9]+$/, tokenId) || medium;
@@ -146,10 +147,21 @@
 		anchor.dataset.caption = caption.textContent = img.alt = label;
 		anchor.classList.add('hs-card-tooltip');
 		anchor.dataset.image = thumb;
-		if (fallback && fallback !== thumb) {
-			anchor.dataset.imageRaw = anchor.dataset.zoomLegacy = fallback;
-			img.onerror = () => { img.onerror = null; img.src = fallback; };
-		}
+		if (legacy) anchor.dataset.zoomLegacy = legacy;
+		const retries = [...new Set([medium, fallback, img.getAttribute('src')])].filter(url => url && url !== thumb);
+		anchor.dataset.imageRaw = medium;
+		img.onerror = () => {
+			const next = retries.shift();
+			if (next) {
+				anchor.dataset.image = img.src = next;
+				if (retries.length) anchor.dataset.imageRaw = retries[0];
+				else delete anchor.dataset.imageRaw;
+				return;
+			}
+			const section = box.closest('.hscl-created, .hscl-media');
+			box.remove();
+			if (section && !section.querySelector('.hscl-gallery > *')) section.remove();
+		};
 		img.classList.remove('is-broken');
 		img.loading = 'lazy';
 		img.decoding = 'async';
