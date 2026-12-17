@@ -1320,7 +1320,6 @@ await plain.close();
 
 check(art.requests > 0, 'Card art was requested from the art hosts');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
-writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 await browser.close();
 
 // WebKit can report decoded images even when the horizontal scroller paints a blank tile.
@@ -1343,7 +1342,9 @@ try {
 	await sheet.waitFor();
 	await sheet.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
 	for (const raised of [false, true]) {
-		if (raised) await sheet.locator('.hscl-compare__gold').tap();
+		const golden = sheet.locator('.hscl-compare__gold');
+		if (raised) await golden.tap();
+		check(await golden.getAttribute('aria-pressed') === String(raised), 'WebKit 390 golden selection, raised=' + raised);
 		const shot = await view.screenshot({ path: shots + '/webkit-390-' + (raised ? 'gold' : 'normal') + '.png', animations: 'disabled' });
 		const visible = await sheet.evaluate(async (el, png) => {
 			const image = new Image();
@@ -1354,20 +1355,21 @@ try {
 			canvas.height = innerHeight;
 			const ctx = canvas.getContext('2d');
 			ctx.drawImage(image, 0, 0, innerWidth, innerHeight);
-			return ['.hscl-compare__fan > img', '.hscl-compare__art > img'].every(selector => {
+			return ['.hscl-compare__fan > img', '.hscl-compare__gold img', '.hscl-compare__art > img'].every(selector => {
 				const card = el.querySelector(selector);
 				const r = card.getBoundingClientRect();
 				const x = r.left + r.width / 2, y = r.top + r.height / 2;
 				// The flat artwork in support.mjs has a known fill, unlike the dark sheet.
 				const [red, green, blue] = ctx.getImageData(x, y, 1, 1).data;
 				return card.naturalWidth > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
-					document.elementFromPoint(x, y) === card && red > green && green > blue;
+					document.elementFromPoint(x, y) === (card.closest('button') || card) && red > green && green > blue;
 			});
 		}, shot.toString('base64'));
-		check(visible, 'WebKit 390 paints normal and token without overlap, raised=' + raised);
+		check(visible, 'WebKit 390 paints normal, golden and token without overlap, raised=' + raised);
 	}
 } finally {
 	await safari.close();
 }
 
+writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 console.log(`card-library browser: ${report.checks.length} checks passed`);
