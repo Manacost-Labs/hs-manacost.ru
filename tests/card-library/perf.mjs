@@ -15,6 +15,22 @@ const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const out = '.artifacts/card-library';
 mkdirSync(out, { recursive: true });
 const RATE = Number(process.env.HS_PERF_CPU || 4);
+// Diagnostic only. Do not discard slow runs or adjust the thresholds for CPU pressure.
+function cpu() {
+	const read = name => {
+		try { return readFileSync('/sys/fs/cgroup/' + name, 'utf8').trim(); }
+		catch { return ''; } // cgroup v2 is optional outside Actions.
+	};
+	return {
+		cpus: read('cpuset.cpus.effective'), quota: read('cpu.max'),
+		throttled: Number(read('cpu.stat').match(/^throttled_usec (\d+)/m)?.[1]),
+		pressure: Number(read('cpu.pressure').match(/^some .*total=(\d+)/m)?.[1]),
+		time: performance.now(),
+	};
+}
+
+// Fixed before sampling: no retries until green. A majority requires six full runs.
+const samples = 11;
 await frameBudget(async index => {
 	const report = { rate: RATE, errors: [], checks: [] };
 	const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
@@ -100,6 +116,7 @@ await frameBudget(async index => {
 		});
 	});
 	report.tabs = [];
+	const before = cpu();
 	for (const [selector, path] of [
 		['.hscl-modes', '/library/battlegrounds/'],
 		['.hscl-overview', '/library/battlegrounds/minions/'],
@@ -125,6 +142,11 @@ await frameBudget(async index => {
 		}
 		if (frames.length) console.log('Tab frames', index, path, JSON.stringify(frames));
 	}
+	const after = cpu();
+	report.cpu = {
+		cpus: after.cpus, quota: after.quota, elapsedMs: Math.round(after.time - before.time),
+		pressureUs: after.pressure - before.pressure, throttledUs: after.throttled - before.throttled,
+	};
 	const density = page.getByRole('slider', { name: 'Карт в ряду' });
 	await density.hover();
 	await page.waitForTimeout(250);
@@ -151,6 +173,7 @@ await frameBudget(async index => {
 	check(counts.join() === '3,4,5,6', 'All four column settings change the visible grid');
 	if (report.slider.length) console.log('Slider frames', index, JSON.stringify(report.slider));
 	report.metrics = frameMetrics(report.tabs, report.slider);
+	console.log('Tab sample', JSON.stringify({ index, ...report.cpu, ...report.metrics }));
 
 	// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
 	// library's script, so the gate above cannot pass for want of data.
@@ -169,4 +192,4 @@ await frameBudget(async index => {
 	await browser.close();
 	console.log(`card-library perf: ${report.checks.length} checks passed`);
 	return { ...report.metrics, script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
-}, { ...limits, script: 50, forced: 15, blocking: 10 });
+}, { ...limits, script: 50, forced: 15, blocking: 10 }, samples);

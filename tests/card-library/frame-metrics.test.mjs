@@ -23,3 +23,11 @@ test('one slow sample is reported, repeated violations fail even with no JS', as
 	}
 	await assert.rejects(run(idle, tab(NaN), idle), /Invalid tabBlocking/);
 });
+
+test('eleven full runs keep the worst frame, including blocking without JS', async () => {
+	const measure = failures => async index => tab(index <= failures ? 11 : 10);
+	await frameBudget(measure(5), limits, 11);
+	await assert.rejects(frameBudget(measure(6), limits, 11), /tabBlocking median 11/);
+	await assert.rejects(frameBudget(measure(0), limits, 10), /odd sample count/);
+	await assert.rejects(frameBudget(async index => index === 11 ? tab(NaN) : idle, limits, 11), /Invalid tabBlocking/);
+});
