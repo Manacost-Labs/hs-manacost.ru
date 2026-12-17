@@ -283,4 +283,4 @@ await frameBudget(async index => {
 	await browser.close();
 	console.log(`arena-card-tiers perf: ${report.checks.length} checks passed`);
 	return { script: Math.max(...perSwap.map(item => item.script)), forced };
-}, { script: 50, forced: 15 });
+}, { script: 50, forced: 15 }, 11);
