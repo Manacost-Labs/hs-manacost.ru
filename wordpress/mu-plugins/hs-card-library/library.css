@@ -824,6 +824,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	object-position: 50% 34%;
 	aspect-ratio: 3 / 1;
 }
+/* Frame the face around y=110 on the 256×388 minion render, clear of the cost and name. */
+#hs-card-library .hscl-table--cards .hs-alg-tile__art[src*="/v1/renders/"] {
+	object-position: 50% 23%;
+	transform: scale(1.7);
+	clip-path: inset(0 21%);
+}
 #hs-card-library .hscl-order { color: inherit; display: inline-block; padding-block: 10px; }
 #hs-card-library .hscl-order::after { content: ' ↕'; }
 #hs-card-library [aria-sort="ascending"] .hscl-order::after { content: ' ↑'; }

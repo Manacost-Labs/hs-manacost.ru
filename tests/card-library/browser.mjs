@@ -225,6 +225,8 @@ await page.locator('.hscl-help').first().click();
 check(await page.locator('#hscl-tip-name').isVisible(), 'A tap shows the column explanation');
 await page.keyboard.press('Escape');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !/\/v1\/tiles\//.test(img.src))), 'No faded game tile strips');
+const portrait = page.locator('.hscl-table .hs-alg-tile__art[src*="/v1/renders/"]').first();
+check(await portrait.count() === 1 && await portrait.evaluate(img => getComputedStyle(img).objectPosition === '50% 23%'), 'Use the upper portrait region for minion art');
 const tile = await page.locator('.hscl-table a.hs-alg-tile').first().evaluate(a => { const s = getComputedStyle(a); const c = getComputedStyle(a.querySelector('.hs-alg-tile__cost')); return [Math.round(a.getBoundingClientRect().height), s.backgroundColor, c.color, a.hasAttribute('data-hs-lightbox'), new URL(a.href).pathname]; });
 check(tile[0] >= 30 && tile[0] <= 38 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
 await page.goto(`${base}/library/wild/?view=table&class=mage`);
