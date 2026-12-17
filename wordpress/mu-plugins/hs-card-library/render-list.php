@@ -74,7 +74,7 @@ final class HS_Card_Library_Render_List {
 		if ( array() === $list ) {
 			$found .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
 		} elseif ( 'table' === $selection['view'] ) {
-			$found .= self::table( $page['items'], $format, null !== $stats, '' !== (string) $selection['class'] );
+			$found .= self::table( $page['items'], $format, null !== $stats, $path, $selection );
 		} else {
 			$found .= self::grid( $page['items'], $selection['sort'] );
 		}
@@ -124,11 +124,12 @@ final class HS_Card_Library_Render_List {
 			. HS_Card_Library_Render::select( 'period', 'Период', HS_Card_Library_Filters::PERIODS, (string) $selection['period'], (string) $selection['window'] )
 			. HS_Card_Library_Render::hidden(
 				array(
-					'class'  => (string) $selection['class'],
-					'cost'   => (string) $selection['cost'],
-					'rarity' => (string) $selection['rarity'],
-					'set'    => (string) $selection['set'],
-					'view'   => 'table' === $selection['view'] ? 'table' : '',
+					'class'   => (string) $selection['class'],
+					'cost'    => (string) $selection['cost'],
+					'rarity'  => (string) $selection['rarity'],
+					'set'     => (string) $selection['set'],
+					'reverse' => (string) $selection['reverse'],
+					'view'    => 'table' === $selection['view'] ? 'table' : '',
 				)
 			)
 			. '<button type="submit" class="hscl-button">Показать</button></div>';
@@ -234,21 +235,27 @@ final class HS_Card_Library_Render_List {
 	}
 
 	/**
-	 * Dense statistics table: the card as a deck-list tile (cost, name, art; opens the card full size),
-	 * its class crest and the statistics. Short headers on two lines keep it inside the page on every
-	 * desktop width; a phone scrolls it with the card column held in place.
+	 * Sort the entire filtered list before pagination, including with JS off.
 	 *
-	 * @param list<array<string, mixed>> $cards     Cards of the page.
-	 * @param string                     $format    Public format.
+	 * @param list<array<string, mixed>> $cards     Cards on the page.
+	 * @param string                     $format    Format slug.
 	 * @param bool                       $has_stats Whether statistics exist.
-	 * @param bool                       $one_class A class filter is set (the class column says nothing).
+	 * @param string                     $path      Format URL path.
+	 * @param array<string, mixed>       $selection Current filters.
 	 */
-	private static function table( array $cards, string $format, bool $has_stats, bool $one_class = false ): string {
-		$html = '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Таблица карт"><table class="hscl-table hscl-table--cards"><caption>Карты формата «' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '»</caption><thead><tr>'
-			. '<th scope="col">Карта</th>' . ( $one_class ? '' : '<th scope="col" class="hscl-table__class">Класс</th>' );
+	private static function table( array $cards, string $format, bool $has_stats, string $path, array $selection ): string {
+		$columns = array( 'name' => array( 'Карта', 'Название карты по алфавиту.' ) );
 		if ( $has_stats ) {
-			$html .= '<th scope="col">В&nbsp;колодах</th><th scope="col">Копий</th><th scope="col">Винрейт колод</th><th scope="col">Сыграна</th><th scope="col">Винрейт розыгрыша</th>';
+			$columns += array(
+				'popular' => array( 'В колодах', 'Доля колод с этой картой.' ),
+				'copies'  => array( 'Копий', 'Среднее число копий в колодах с этой картой.' ),
+				'winrate' => array( 'Винрейт колод', 'Доля побед колод с этой картой.' ),
+				'played'  => array( 'Сыграна', 'Сколько раз карту разыграли.' ),
+				'play'    => array( 'Винрейт розыгрыша', 'Доля побед в партиях, где карту разыграли.' ),
+			);
 		}
+		$html  = '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Таблица карт"><table class="hscl-table hscl-table--cards"><caption>Карты формата «' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '»</caption><thead><tr>';
+		$html .= self::headings( $columns, $path, $selection );
 		$html .= '</tr></thead><tbody>';
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
@@ -262,20 +269,83 @@ final class HS_Card_Library_Render_List {
 				array(
 					'href'     => home_url( HS_Card_Library_Page::card_path( $card ) ),
 					'lightbox' => false,
-					'art'      => HS_Card_Library_Art::tile( (string) $card['id'] )[0],
+					...self::row_art( $card ),
 					'eager'    => $index < HS_Card_Library_Render::EAGER,
 				)
-			) . '</th>' . ( $one_class ? '' : '<td class="hscl-table__class">' . self::crest( (string) $card['class'] ) . '</td>' );
+			) . '</th>';
 			if ( $has_stats ) {
 				$html .= '<td>' . esc_html( is_array( $stats ) ? HS_Card_Library_Render::percent( $stats['pop'] ) : '—' ) . '</td>'
 					. '<td>' . esc_html( is_array( $stats ) ? HS_Card_Library_Render::decimal( $stats['copies'], 1 ) : '—' ) . '</td>'
-					. '<td>' . esc_html( is_array( $stats ) ? HS_Card_Library_Render::percent( $stats['deck'] ) : '—' ) . '</td>'
+					. self::win_cell( $stats['deck'] ?? null )
 					. '<td>' . esc_html( is_array( $stats ) ? HS_Card_Library_Render::count( (int) $stats['played'] ) : '—' ) . '</td>'
-					. '<td>' . esc_html( is_array( $stats ) ? HS_Card_Library_Render::percent( $stats['play'] ) : '—' ) . '</td>';
+					. self::win_cell( $stats['play'] ?? null );
 			}
 			$html .= '</tr>';
 		}
 		return $html . '</tbody></table></div>';
+	}
+
+	/**
+	 * Use the portrait visible in the card preview instead of an already trimmed strip.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 * @return array<string, string>
+	 */
+	private static function row_art( array $card ): array {
+		$strip = HS_Card_Library_Art::tile( (string) $card['id'] )[0];
+		if ( 'MINION' === $card['type'] && class_exists( 'HS_Card_Renders' ) ) {
+			$portrait = HS_Card_Renders::url( (string) $card['id'] );
+			if ( '' !== $portrait ) {
+				return array(
+					'art'      => $portrait,
+					'fallback' => $strip,
+				);
+			}
+		}
+		return array( 'art' => $strip );
+	}
+
+	/**
+	 * Accessible sort controls for the current result set.
+	 *
+	 * @param array<string, string[]> $columns   Titles and hints.
+	 * @param string                  $path      List path.
+	 * @param array<string, string>   $selection Selected filters.
+	 */
+	private static function headings( array $columns, string $path, array $selection ): string {
+		$html = '';
+		foreach ( $columns as $key => $labels ) {
+			$current = $selection['sort'] === $key;
+			$reverse = '1' === $selection['reverse'];
+			$asc     = ( 'name' === $key ) !== $reverse;
+			$url     = HS_Card_Library_Filters::url(
+				$path,
+				$selection,
+				array(
+					'sort'    => $key,
+					'reverse' => $current && ! $reverse ? '1' : '',
+				)
+			);
+			$html   .= '<th scope="col"' . ( $current ? ' aria-sort="' . ( $asc ? 'ascending' : 'descending' ) . '"' : '' ) . '>'
+				. '<a class="hscl-order" rel="nofollow" href="' . esc_url( $url ) . '">' . esc_html( $labels[0] ) . '</a>'
+				. '<button type="button" class="hscl-help" popovertarget="hscl-tip-' . esc_attr( $key ) . '" aria-label="Пояснение: ' . esc_attr( $labels[0] ) . '">?</button>'
+				. '<span popover id="hscl-tip-' . esc_attr( $key ) . '">' . esc_html( $labels[1] ) . '</span></th>';
+		}
+		return $html;
+	}
+
+	/**
+	 * Color the rounded value shown to the reader.
+	 *
+	 * @param float|null $rate Win percentage.
+	 */
+	private static function win_cell( ?float $rate ): string {
+		if ( null === $rate ) {
+			return '<td>—</td>';
+		}
+		$rate  = round( $rate, 1 );
+		$class = $rate > 50 ? 'hscl-up' : ( $rate < 50 ? 'hscl-down' : '' );
+		return '<td class="' . esc_attr( $class ) . '">' . esc_html( HS_Card_Library_Render::percent( $rate ) ) . '</td>';
 	}
 
 	/**

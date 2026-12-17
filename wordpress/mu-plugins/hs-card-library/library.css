@@ -814,6 +814,53 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	text-align: center;
 }
 
+#hs-card-library .hscl-table--cards tbody tr:nth-child(even) > * { background: color-mix(in srgb, var(--hscl-ink) 5%, var(--hscl-page)); }
+#hs-card-library .hscl-table--cards tbody tr:hover > * { background: color-mix(in srgb, var(--hscl-focus) 12%, var(--hscl-page)); }
+#hs-card-library .hscl-table--cards td,
+#hs-card-library .hscl-table--cards thead th:not(:first-child) { text-align: center; }
+#hs-card-library .hscl-table--cards td.hscl-up { color: #14733c; }
+#hs-card-library .hscl-table--cards td.hscl-down { color: #a34115; }
+#hs-card-library .hscl-table--cards .hs-alg-tile__art {
+	object-position: 50% 34%;
+	aspect-ratio: 3 / 1;
+}
+/* Frame the face around y=110 on the 256×388 minion render, clear of the cost and name. */
+#hs-card-library .hscl-table--cards .hs-alg-tile__art[src*="/v1/renders/"] {
+	object-position: 50% 23%;
+	transform: scale(1.7);
+	clip-path: inset(0 21%);
+}
+#hs-card-library .hscl-order { color: inherit; display: inline-block; padding-block: 10px; }
+#hs-card-library .hscl-order::after { content: ' ↕'; }
+#hs-card-library [aria-sort="ascending"] .hscl-order::after { content: ' ↑'; }
+#hs-card-library [aria-sort="descending"] .hscl-order::after { content: ' ↓'; }
+#hs-card-library .hscl-help {
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	background: var(--hscl-field);
+	color: var(--hscl-ink);
+	font-size: 14px;
+	font-weight: 700;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	margin-inline-start: 4px;
+	cursor: help;
+}
+#hs-card-library .hscl-table [popover] {
+	max-width: min(300px, 85vw);
+	padding: 16px;
+	border: 1px solid var(--hscl-line);
+	border-radius: 4px;
+	background: var(--hscl-page);
+	color: var(--hscl-ink);
+	white-space: normal;
+	font-size: 15px;
+	line-height: 1.4;
+}
+html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-up { color: #86e3a9; }
+html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { color: #ffb389; }
+
 #hs-card-library .hscl-crest {
 	display: inline-block;
 	width: 28px;
