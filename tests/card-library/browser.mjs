@@ -581,6 +581,27 @@ await page.waitForFunction(url => {
 	const img = document.querySelector('.hscl-created img');
 	return img?.src === url && img.naturalWidth > 0;
 }, childMedium);
+// A server-generated token also appears in token_ids, with a newer version.
+await page.evaluate(id => sessionStorage.removeItem('hscl:metadata:' + id), child);
+await page.route(childUrl, async route => {
+	await page.locator('.hscl-media .hscl-token').first().evaluate((box, { child, childBase }) => {
+		box.dataset.tokenId = child;
+		const img = box.querySelector('img');
+		img.sizes = '256px';
+		img.srcset = childBase + '_256.webp?v=dead 256w, ' + childBase + '_512.webp?v=dead 512w';
+	}, { child, childBase });
+	await route.fallback();
+}, { times: 1 });
+const retry404 = page.waitForResponse(res => res.url() === childThumb && res.status() === 404);
+await page.reload();
+const reused = page.locator(`[data-token-id="${child}"] img`);
+await reused.scrollIntoViewIfNeeded();
+await retry404;
+await page.waitForFunction(({ child, childMedium }) => {
+	const img = document.querySelector(`[data-token-id="${child}"] img`);
+	return img?.currentSrc === childMedium && img.complete && img.naturalWidth > 0;
+}, { child, childMedium });
+check(await reused.count() === 1 && !await reused.evaluate(img => img.hasAttribute('sizes') || img.hasAttribute('srcset')), 'Existing token uses fresh 512 after 256 fails');
 let releaseMedium;
 const holdMedium = new Promise(resolve => { releaseMedium = resolve; });
 await page.route(childMedium, async route => {

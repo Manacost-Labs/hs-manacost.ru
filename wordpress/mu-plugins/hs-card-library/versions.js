@@ -165,6 +165,9 @@
 		img.classList.remove('is-broken');
 		img.loading = 'lazy';
 		img.decoding = 'async';
+		// The API retry chain owns source selection, including server-generated tokens.
+		img.removeAttribute('srcset');
+		img.removeAttribute('sizes');
 		img.src = thumb;
 		if (existing) return;
 		anchor.append(img, caption);
