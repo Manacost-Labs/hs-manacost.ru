@@ -1173,6 +1173,16 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				return el.querySelector('.hscl-extra').open && Math.abs(art.top - card.top) < 1 &&
 					Math.abs(art.left + art.right - card.left - card.right) < 2;
 			}), 'Top aligned centered card and visible details at ' + width);
+			check(await viewport.locator('.hscl-detail--card').evaluate((el, w) => {
+				const facts = el.querySelector('.hscl-facts');
+				const cols = getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length;
+				if (w >= 1024) {
+					const card = el.querySelector('.hscl-detail__card').getBoundingClientRect();
+					const info = el.querySelector('.hscl-detail__info').getBoundingClientRect();
+					return cols === 2 && Math.abs(card.bottom - info.bottom) <= 40;
+				}
+				return cols === 1;
+			}, width), 'Card facts grid columns and height balance at ' + width);
 		}
 		if (path === '/library/') {
 			check(await viewport.locator('.hscl-icons ul').evaluateAll(rows => rows.length === 3 && rows.every(row =>
