@@ -15,18 +15,27 @@ const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
 const out = '.artifacts/card-library';
 mkdirSync(out, { recursive: true });
 const RATE = Number(process.env.HS_PERF_CPU || 4);
+// Diagnostic only. Do not discard slow runs or adjust the thresholds for CPU pressure.
 function cpu() {
-	const read = name => { try { return readFileSync('/sys/fs/cgroup/' + name, 'utf8').trim(); } catch { return ''; } };
-	const stat = Object.fromEntries(read('cpu.stat').split('\n').map(line => line.split(' ')));
-	return { cpus: read('cpuset.cpus.effective'), quota: read('cpu.max'), throttled: Number(stat.throttled_usec), pressure: Number(read('cpu.pressure').match(/some .*total=(\d+)/)?.[1]), time: performance.now() };
+	const read = name => {
+		try { return readFileSync('/sys/fs/cgroup/' + name, 'utf8').trim(); }
+		catch { return ''; } // cgroup v2 is optional outside Actions.
+	};
+	return {
+		cpus: read('cpuset.cpus.effective'), quota: read('cpu.max'),
+		throttled: Number(read('cpu.stat').match(/^throttled_usec (\d+)/m)?.[1]),
+		pressure: Number(read('cpu.pressure').match(/^some .*total=(\d+)/m)?.[1]),
+		time: performance.now(),
+	};
 }
-async function measure(index) {
-	const single = [2,3].includes(index % 4);
-	const initial = cpu();
+
+// Fixed before sampling: no retries until green. A majority requires six full runs.
+const samples = 11;
+await frameBudget(async index => {
 	const report = { rate: RATE, errors: [], checks: [] };
 	const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-	const browser = await launchFixtureBrowser({ headless: true, args: single ? ["--num-raster-threads=1"] : [] });
+	const browser = await launchFixtureBrowser({ headless: true });
 	const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 	await stubArt(context, base);
 	const page = await context.newPage();
@@ -134,7 +143,10 @@ async function measure(index) {
 		if (frames.length) console.log('Tab frames', index, path, JSON.stringify(frames));
 	}
 	const after = cpu();
-	console.log('Trial', JSON.stringify({index,single,cpus:initial.cpus,quota:initial.quota,ms:Math.round(after.time-before.time),pressure:after.pressure-before.pressure,throttled:after.throttled-before.throttled,...frameMetrics(report.tabs, [])}));
+	report.cpu = {
+		cpus: after.cpus, quota: after.quota, elapsedMs: Math.round(after.time - before.time),
+		pressureUs: after.pressure - before.pressure, throttledUs: after.throttled - before.throttled,
+	};
 	const density = page.getByRole('slider', { name: 'Карт в ряду' });
 	await density.hover();
 	await page.waitForTimeout(250);
@@ -161,6 +173,7 @@ async function measure(index) {
 	check(counts.join() === '3,4,5,6', 'All four column settings change the visible grid');
 	if (report.slider.length) console.log('Slider frames', index, JSON.stringify(report.slider));
 	report.metrics = frameMetrics(report.tabs, report.slider);
+	console.log('Tab sample', JSON.stringify({ index, ...report.cpu, ...report.metrics }));
 
 	// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
 	// library's script, so the gate above cannot pass for want of data.
@@ -179,7 +192,4 @@ async function measure(index) {
 	await browser.close();
 	console.log(`card-library perf: ${report.checks.length} checks passed`);
 	return { ...report.metrics, script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
-}
-const results = [];
-for(let i=1;i<=24;i++) results.push(await measure(i));
-await frameBudget(async i=>results[[0,3,4][i-1]], { ...limits, script: 50, forced: 15, blocking: 10 });
+}, { ...limits, script: 50, forced: 15, blocking: 10 }, samples);
