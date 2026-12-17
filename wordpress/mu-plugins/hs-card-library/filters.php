@@ -13,6 +13,14 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Card_Library_Filters {
 
+	/** HSReplay time ranges for constructed lists. */
+	public const PERIODS = array(
+		'patch' => 'Текущий патч',
+		'1'     => 'Последний день',
+		'3'     => '3 дня',
+		'7'     => '7 дней',
+	);
+
 	/** Sort orders of constructed lists: key => [label, needs statistics]. */
 	public const SORTS = array(
 		'popular' => array( 'Популярность', true ),
@@ -83,6 +91,7 @@ final class HS_Card_Library_Filters {
 			'rarity'       => self::pick( $get( 'rarity' ), array_keys( HS_Card_Library_Data::RARITIES ) ),
 			'type'         => self::pick( $get( 'type' ), array_keys( HS_Card_Library_Data::TYPES ) ),
 			'set'          => strtolower( self::pick( strtoupper( $get( 'set' ) ), array_keys( HS_Card_Library_Data::SETS ) ) ),
+			'period'       => self::pick( $get( 'period' ), array( 'patch', '1', '3', '7' ), 'patch' ),
 			'rank'         => self::pick( $get( 'rank' ), array_keys( HS_Card_Library_Data::RANKS ), HS_Card_Library_Data::DEFAULT_RANK ),
 			'sort'         => self::pick( $get( 'sort' ), array_keys( self::SORTS ), 'popular' ),
 			'view'         => self::pick( $get( 'view' ), array( 'table' ), 'grid' ),
@@ -152,6 +161,7 @@ final class HS_Card_Library_Filters {
 			'tribe'  => '',
 			'group'  => '',
 			'pool'   => '',
+			'period' => 'patch',
 			'rank'   => HS_Card_Library_Data::DEFAULT_RANK,
 			'sort'   => $selection['default_sort'] ?? 'popular',
 			'view'   => 'grid',
@@ -178,7 +188,7 @@ final class HS_Card_Library_Filters {
 		}
 		$next  = array_merge( $selection, $changes );
 		$args  = self::active( $next );
-		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'pool', 'rank', 'sort', 'view', 'page' );
+		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'pool', 'rank', 'period', 'sort', 'view', 'page' );
 		$query = array();
 		foreach ( $order as $key ) {
 			if ( isset( $args[ $key ] ) && '' !== (string) $args[ $key ] ) {

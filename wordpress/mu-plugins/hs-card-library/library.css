@@ -1886,3 +1886,62 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
+
+/* Keep format navigation independent of field labels and the sticky search row. */
+@media (min-width: 1020px) and (min-height: 501px) {
+	.hscl-js #hs-card-library .hscl-modes:has(+ .hscl-filters.hscl-constructed) {
+		position: static;
+		float: none;
+		width: fit-content;
+		margin: 0 0 8px;
+	}
+	.hscl-js #hs-card-library .hscl-modes + .hscl-filters.hscl-constructed .hscl-filters__row {
+		grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) repeat(3, minmax(0, 1.2fr));
+		gap: 12px;
+		align-items: end;
+	}
+	.hscl-js #hs-card-library .hscl-constructed .hscl-field--search { grid-column: auto; }
+	#hs-card-library .hscl-constructed ~ .hscl-links .hscl-links__label { min-width: 76px; }
+	#hs-card-library .hscl-constructed ~ .hscl-links { align-items: center; }
+	#hs-card-library .hscl-constructed ~ .hscl-filters__pair { gap: 8px 12px; }
+}
+#hs-card-library .hscl-constructed .hscl-field :is(input, select),
+#hs-card-library .hscl-constructed ~ .hscl-links summary,
+#hs-card-library .hscl-constructed ~ .hscl-icons li > a,
+#hs-card-library .hscl-constructed ~ .hscl-filters__pair .hscl-icons li > a {
+	min-height: 44px;
+	box-sizing: border-box;
+}
+
+#hs-card-library .hscl-constructed ~ .hscl-links li > a.hscl-icons__all {
+	display: inline-grid;
+	place-items: center;
+}
+@media (min-width: 1151px) {
+	#hs-card-library .hscl-constructed ~ :is(.hscl-icons--class, .hscl-icons--cost) {
+		display: inline-grid;
+		grid-template-columns: 64px minmax(0, 1fr);
+		gap: 8px;
+		width: 40%;
+		margin-inline: 0;
+	}
+	#hs-card-library .hscl-constructed ~ .hscl-icons--class { width: 60%; }
+	#hs-card-library .hscl-constructed ~ .hscl-filters__pair {
+		display: grid;
+		grid-template-columns: 60% 40%;
+		gap: 0;
+	}
+	#hs-card-library .hscl-constructed ~ .hscl-filters__pair > .hscl-icons,
+	#hs-card-library .hscl-constructed ~ .hscl-filters__pair .hscl-setpick summary {
+		display: grid;
+		grid-template-columns: 64px minmax(0, 1fr);
+		gap: 8px;
+		align-items: center;
+	}
+	#hs-card-library .hscl-constructed ~ .hscl-links .hscl-links__label { min-width: 0; }
+}
+@media (min-width: 500px) and (max-width: 1019px) {
+	.hscl-js #hs-card-library .hscl-constructed .hscl-filters__row:has(select[name="period"]) .hscl-field:not(.hscl-field--search) {
+		width: calc(50% - 6px);
+	}
+}

@@ -278,11 +278,11 @@ final class HS_Card_Library_Render {
 	/**
 	 * A select of the filter form.
 	 *
-	 * @param string                $name    Field name.
-	 * @param string                $label   Visible label.
-	 * @param array<string, string> $options Value => label; '' is «all».
-	 * @param string                $value   Selected value.
-	 * @param string                $fallback Value left out of the address.
+	 * @param string                    $name    Field name.
+	 * @param string                    $label   Visible label.
+	 * @param array<int|string, string> $options Value => label; '' is «all».
+	 * @param string                    $value   Selected value.
+	 * @param string                    $fallback Value left out of the address.
 	 */
 	public static function select( string $name, string $label, array $options, string $value, string $fallback = '' ): string {
 		$html = '<label class="hscl-field"><span>' . esc_html( $label ) . '</span><select name="' . esc_attr( $name ) . '" data-default="' . esc_attr( $fallback ) . '">';

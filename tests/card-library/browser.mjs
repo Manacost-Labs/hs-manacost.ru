@@ -193,6 +193,18 @@ await settled();
 await page.waitForTimeout(300);
 check(deepPhone > 2000 && Math.abs(await page.evaluate(() => window.scrollY) - deepPhone) < 40 && await marked(), 'Back restores a list scrolled far down at 375 px: ' + deepPhone + ' → ' + await page.evaluate(() => Math.round(window.scrollY)));
 await page.setViewportSize({ width: 1440, height: 1000 });
+const period = page.locator('select[name="period"]');
+check(await page.locator('.hscl-constructed .hscl-field :is(input, select)').evaluateAll(fields => {
+	const boxes = fields.map(field => field.getBoundingClientRect());
+	return boxes.length === 5 && boxes.every(box => Math.abs(box.bottom - boxes[0].bottom) < 1 && box.height === boxes[0].height);
+}), 'Constructed filter fields align');
+check(await period.inputValue() === 'patch', 'Start on the current patch');
+for (const value of ['1', '3', '7', 'patch']) {
+	await period.selectOption(value);
+	await page.waitForURL(url => (url.searchParams.get('period') || 'patch') === value);
+	await settled();
+	check(await marked() && await period.inputValue() === value, 'Change period without a reload: ' + value);
+}
 const search = page.locator('input[name="q"]');
 fetches.length = 0;
 await search.pressSequentially(fixture.card.name.slice(0, 5), { delay: 40 });
