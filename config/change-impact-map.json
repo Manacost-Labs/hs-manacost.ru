@@ -798,7 +798,7 @@
       "checks": ["make integration", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/plausible-analytics.php", "wordpress/mu-plugins/umami-views.php", "wordpress/mu-plugins/manacost-web-vitals.php", "wordpress/mu-plugins/manacost-ad-polish.php", "wordpress/mu-plugins/manacost-rsya-inline.php", "wordpress/mu-plugins/manacost-rsya-inline/**", "wordpress/mu-plugins/manacost-partner-placements.php", "wordpress/mu-plugins/manacost-partner-placements/**", "tests/test_rsya_inline_banner.py", "tests/test_partner_placements.py", "tests/test_umami_views.py", "tests/umami-pageview-smoke.cjs"],
+      "patterns": ["wordpress/mu-plugins/plausible-analytics.php", "wordpress/mu-plugins/umami-views.php", "wordpress/mu-plugins/manacost-web-vitals.php", "wordpress/mu-plugins/manacost-ad-polish.php", "wordpress/mu-plugins/manacost-rsya-inline.php", "wordpress/mu-plugins/manacost-rsya-inline/**", "wordpress/mu-plugins/manacost-partner-placements.php", "wordpress/mu-plugins/manacost-partner-placements/**", "tests/test_rsya_inline_banner.py", "tests/test_partner_placements.py", "tests/test_umami_views.py", "tests/umami-pageview-smoke.cjs", "wordpress/mu-plugins/manacost-posthog.php", "wordpress/mu-plugins/manacost-posthog/**", "tests/test_posthog_bridge.py", "tests/posthog/**"],
       "owner": "ads-analytics",
       "classified": true,
       "risk": "high",
