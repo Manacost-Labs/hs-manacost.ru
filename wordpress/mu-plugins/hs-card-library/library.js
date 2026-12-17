@@ -1305,7 +1305,8 @@
 			if (!url) return;
 			var image = element(parent, 'img');
 			image.alt = name;
-			image.decoding = 'async';
+			// The sheet is created on demand. Paint its visible cards together.
+			image.decoding = 'sync';
 			image.referrerPolicy = 'no-referrer';
 			image.onerror = function () {
 				image.onerror = null;

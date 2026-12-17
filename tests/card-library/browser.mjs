@@ -1,6 +1,7 @@
 // Card library in a real browser: modes, redirects, the old-attachment trap, SEO head, filters, search, table,
 // card pages, Battlegrounds kinds, keyboard, widths 320–1440, dark theme. Saves page HTML for the port audit.
-import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { webkit } from 'playwright';
+import { launchFixtureBrowser, fixtureProxy } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { art, stubArt } from './support.mjs';
 import assert from 'node:assert/strict';
@@ -1322,4 +1323,52 @@ check(art.requests > 0, 'Card art was requested from the art hosts');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 await browser.close();
+
+// WebKit can report decoded images even when the horizontal scroller paints a blank tile.
+const safari = await webkit.launch({ headless: true, proxy: fixtureProxy });
+try {
+	const mobile = await safari.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+	await stubArt(mobile, base);
+	const view = await mobile.newPage();
+	await view.goto(base + '/library/battlegrounds/minions/');
+	const owner = view.locator('[data-minion]').first();
+	await owner.evaluate(link => {
+		const url = 'https://api.hs-manacost.ru/v1/renders/fixture/';
+		link.dataset.minion = JSON.stringify({
+			normal: { url: url + 'normal_512.webp' }, golden: { url: url + 'golden_512.webp' },
+			tokens: [{ url: url + 'token_512.webp', name: 'Жетон' }]
+		});
+	});
+	await owner.tap();
+	const sheet = view.locator('#hscl-compare');
+	await sheet.waitFor();
+	await sheet.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+	for (const raised of [false, true]) {
+		if (raised) await sheet.locator('.hscl-compare__gold').tap();
+		const shot = await view.screenshot({ path: shots + '/webkit-390-' + (raised ? 'gold' : 'normal') + '.png', animations: 'disabled' });
+		const visible = await sheet.evaluate(async (el, png) => {
+			const image = new Image();
+			image.src = 'data:image/png;base64,' + png;
+			await image.decode();
+			const canvas = document.createElement('canvas');
+			canvas.width = innerWidth;
+			canvas.height = innerHeight;
+			const ctx = canvas.getContext('2d');
+			ctx.drawImage(image, 0, 0, innerWidth, innerHeight);
+			return ['.hscl-compare__fan > img', '.hscl-compare__art > img'].every(selector => {
+				const card = el.querySelector(selector);
+				const r = card.getBoundingClientRect();
+				const x = r.left + r.width / 2, y = r.top + r.height / 2;
+				// The flat artwork in support.mjs has a known fill, unlike the dark sheet.
+				const [red, green, blue] = ctx.getImageData(x, y, 1, 1).data;
+				return card.naturalWidth > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+					document.elementFromPoint(x, y) === card && red > green && green > blue;
+			});
+		}, shot.toString('base64'));
+		check(visible, 'WebKit 390 paints normal and token without overlap, raised=' + raised);
+	}
+} finally {
+	await safari.close();
+}
+
 console.log(`card-library browser: ${report.checks.length} checks passed`);
