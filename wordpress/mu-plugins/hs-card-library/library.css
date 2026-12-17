@@ -775,7 +775,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		box-sizing: border-box;
 		max-height: 90vh;
 		max-height: 90dvh;
-		border-radius: 16px 16px 0 0;
+		border-radius: 4px 4px 0 0;
 		grid-template-columns: minmax(0, 1fr);
 		padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px));
 		gap: 4px;
@@ -788,7 +788,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		width: 44px;
 		height: 44px;
 		padding: 0;
-		border-radius: 50%;
+		border-radius: 4px;
 		border: 1px solid var(--hscl-line);
 		background: var(--hscl-page);
 		color: var(--hscl-ink);
