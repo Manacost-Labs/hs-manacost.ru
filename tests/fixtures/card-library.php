@@ -766,7 +766,7 @@ check(!str_contains($html, 'Статистика в колодах') && !HS_Card
 $bg = (string) request('/library/battlegrounds/');
 check(str_contains($bg, 'Существа, которые сильнее всего улучшают место') || str_contains($bg, 'hscl-overview'), 'Battlegrounds overview');
 check(!str_contains($bg, 'best-trinkets') && str_contains($bg, 'Все хрономальные существа</a>'), 'Timewarped picks replace the trinket section');
-check(preg_match('/id="best-timewarped".*?class="hscl-card__name">Хрономальный компаньон<.*?Тир <b>D<.*?Место <b>4,22<.*?Выбирают <b>64,9%/su', $bg) === 1, 'Top pick, tier, placement and pick rate');
+check(preg_match('/id="best-timewarped".*?data-minion="[^"]+".*?class="hscl-card__name">Хрономальный компаньон</su', $bg) === 1, 'Top pick keeps its comparison data');
 $warps = (string) request($warpPath);
 check(str_contains($warps, 'hscl-icons--tribe') && str_contains($warps, 'tribe-dragon.webp') && !str_contains($warps, '<select name="tribe"') && str_contains($warps, 'hscl-icons--tier') && str_contains($warps, 'Уровень таверны') && str_contains($warps, 'page=2'), 'Timewarped tribe icons, tier and pagination');
 check(str_contains($warps, 'class="hscl-density"') && str_contains($warps, 'class="hscl-kinds"') && 1 === preg_match('#class="hscl-kinds".*?aria-current="page"[^>]*>Хрономальные существа<#su', $warps), 'Timewarped list keeps the density slider and its own kind tab');
@@ -795,7 +795,7 @@ $archive = (string) request('/library/battlegrounds/minions/?pool=archive');
 check(str_contains($archive, 'aria-current="true">Архив<') && !HS_Card_Library_Meta::indexable(), 'Archive is a noindex filter');
 $impact = (string) request('/library/battlegrounds/minions/?sort=impact');
 check(!str_contains($impact, 'class="hscl-tier"'), 'Impact sort keeps a global ranking');
-check(str_contains($impact, 'Влияние <b>'), 'Impact order shows impact');
+check(str_contains($impact, 'data-minion=') && !str_contains($impact, 'hscl-card__stats'), 'Impact ranking has comparisons instead of captions');
 $trinkets = (string) request('/library/battlegrounds/trinkets/');
 check(str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets show pick rate and the group filter');
 check(!str_contains($trinkets, '<option value="place"'), 'A statistic empty for every card is not offered as an order');

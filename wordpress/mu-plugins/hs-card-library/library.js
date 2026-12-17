@@ -1271,6 +1271,153 @@
 
 	// The article plugin delegates mouse events on body. Mark only the active card so its
 	// proximity preloader never requests a table of renders. Reuse its popup for focus and taps.
+	// Keep one comparison outside the results. Only the active card requests images.
+	(function () {
+		var owner, panel, timer, pinned, initialY, focusFrame;
+		function close() {
+			clearTimeout(timer);
+			cancelAnimationFrame(focusFrame);
+			if (!owner) return;
+			owner.removeAttribute('aria-describedby');
+			panel.remove();
+			panel = owner = null;
+			pinned = false;
+		}
+		function element(parent, tag, className, text) {
+			var node = document.createElement(tag);
+			if (className) node.className = className;
+			if (text) node.textContent = text;
+			parent.appendChild(node);
+			return node;
+		}
+		function picture(parent, url, name, fallback) {
+			if (!url) return;
+			var image = element(parent, 'img');
+			image.alt = name;
+			image.decoding = 'async';
+			image.referrerPolicy = 'no-referrer';
+			image.onerror = function () {
+				image.onerror = null;
+				if (fallback) image.src = fallback;
+				else image.replaceWith(document.createTextNode(name));
+			};
+			image.src = url;
+		}
+		function stats(parent, label, row) {
+			var block = element(parent, 'div', 'hscl-compare__block');
+			element(block, 'strong', '', label);
+			if (!row?.available) {
+				element(block, 'div', '', 'Недостаточно данных');
+				return;
+			}
+			var values = element(block, 'div', 'hscl-compare__values');
+			function metric(title, value, threshold) {
+				var cell = element(values, 'div', '', title);
+				var impact = threshold === 0;
+				var tone = threshold === undefined ? '' : value > threshold ? 'is-up' : value < threshold ? 'is-down' : '';
+				var number = value.toFixed(impact ? 2 : 1).replace('.', ',');
+				element(cell, 'b', tone, impact ? (value > 0 ? '+' : '') + number : number + '%');
+			}
+			metric('Доля побед', row.winrate, 50);
+			metric('Влияние на игру', row.impact, 0);
+			metric('Популярность', row.popularity);
+		}
+		function open(link, pin) {
+			clearTimeout(timer);
+			if (owner === link) {
+				pinned = pinned || pin;
+				return;
+			}
+			close();
+			var data = JSON.parse(link.dataset.minion);
+			var name = link.querySelector('.hscl-card__name').textContent;
+			var gridImage = link.closest('.hscl-card').querySelector('img');
+			var small = gridImage.currentSrc || gridImage.src;
+			owner = link;
+			pinned = pin;
+			panel = element(link.closest('#hs-card-library'), 'aside', 'hscl-compare');
+			panel.id = 'hscl-compare';
+			panel.setAttribute('aria-label', name);
+			var art = element(panel, 'div', 'hscl-compare__art');
+			var fan = element(art, 'div', 'hscl-compare__fan');
+			picture(fan, data.golden?.url, name + ' (золотая)');
+			picture(fan, data.normal?.url || small, name, small);
+			(data.tokens || []).forEach(function (token) {
+				if (token.url) picture(art, token.url, token.name);
+				else element(art, 'span', '', token.name);
+			});
+			var info = element(panel, 'div', 'hscl-compare__info');
+			element(info, 'a', '', name + ' ↗').href = link.href;
+			if (data.normal?.available || data.golden?.available) {
+				stats(info, 'Обычные', data.normal);
+				stats(info, 'Золотые', data.golden);
+			} else {
+				element(info, 'div', 'hscl-compare__block', 'Недостаточно данных');
+			}
+			link.setAttribute('aria-describedby', panel.id);
+			if (panel.showPopover) {
+				panel.setAttribute('popover', 'manual');
+				panel.showPopover();
+			}
+			var rect = link.getBoundingClientRect();
+			initialY = window.scrollY;
+			var bounds = panel.getBoundingClientRect();
+			var top = rect.top > innerHeight - rect.bottom ? rect.top - bounds.height : rect.bottom;
+			var left = rect.left + (rect.width - bounds.width) / 2;
+			panel.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - bounds.width - 8)) + 'px';
+			panel.style.top = Math.max(8, Math.min(top, innerHeight - bounds.height - 8)) + 'px';
+			panel.addEventListener('pointerenter', function () { clearTimeout(timer); });
+			panel.addEventListener('pointerleave', leave);
+		}
+		function inside(node) {
+			return owner && (owner.contains(node) || panel.contains(node));
+		}
+		function leave(event) {
+			clearTimeout(timer);
+			if (owner && !pinned && !inside(event.relatedTarget)) timer = setTimeout(close, 130);
+		}
+		root.addEventListener('pointerover', function (event) {
+			var link = event.target.closest('[data-minion]');
+			if (link && event.pointerType === 'mouse' && !pinned) open(link, false);
+		});
+		root.addEventListener('pointerout', function (event) {
+			if (owner?.contains(event.target)) leave(event);
+		});
+		root.addEventListener('focusin', function (event) {
+			if (event.target.matches('[data-minion]:focus-visible')) {
+				var target = event.target;
+				focusFrame = requestAnimationFrame(function () {
+					if (target.matches(':focus-visible')) open(target, false);
+				});
+			}
+		});
+		root.addEventListener('click', function (event) {
+			var link = event.target.closest('[data-minion]');
+			if (!touch || !link || !event.detail || event.target.closest('.hscl-open-card')) return;
+			event.preventDefault();
+			open(link, true);
+		}, true);
+		document.addEventListener('pointerdown', function (event) {
+			if (!inside(event.target)) close();
+		}, true);
+		document.addEventListener('focusin', function (event) {
+			if (!event.target.matches?.('[data-minion]') && !inside(event.target)) close();
+		});
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape') close();
+			if (event.key === ' ' && event.target.matches?.('[data-minion]')) {
+				event.preventDefault();
+				open(event.target, true);
+			}
+		});
+		window.addEventListener('resize', close);
+		window.addEventListener('scroll', function () {
+			if (owner && initialY !== window.scrollY) close();
+		}, { passive: true });
+		window.addEventListener('pagehide', close);
+		document.addEventListener('hscl:navigated', close);
+	}());
+
 	var preview = null;
 	var touch = false;
 	var cardSelector = '[data-hscl-art]';
