@@ -948,7 +948,7 @@ class HS_Decks_Manager {
         $mode = isset($row['mode']) && $row['mode'] === 'wild' ? array('volnyj', 'Вольный') : array('standart', 'Стандарт');
         $title = $list['title'] !== '' ? $list['title'] : 'Колода';
         $code = (string) $list['deck_code'];
-        $field = 'deck-code-' . substr(md5($code), 0, 10);
+        $copy_button = $this->render_copy_code_button($code);
         $cards = isset($row['cards_html']) ? (string) $row['cards_html'] : '';
         $html = '<div class="deck-card deck-card--embed">'
             . '<div class="deck-header"><h3 class="deck-title">'
@@ -959,9 +959,9 @@ class HS_Decks_Manager {
             . '</div></div>'
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the caller's escaped card list.
             . ($cards !== '' ? '<div class="deck-image deck-image--cards">' . $cards . '</div>' : '')
-            . '<div class="deck-code-field"><label class="deck-code-field-label" for="' . esc_attr($field) . '">Код колоды</label><div class="deck-code-field-row">'
-            . '<input id="' . esc_attr($field) . '" class="deck-code-input" type="text" value="' . esc_attr($code) . '" readonly spellcheck="false" autocomplete="off">'
-            . $this->render_copy_code_button($code) . '</div></div>';
+            . '<div class="deck-code-field">'
+            . $copy_button
+            . '</div>';
         if ($list['has_stats']) {
             $html .= '<div class="deck-stats deck-stats-modern"><div class="deck-stats-row">'
                 . '<div class="deck-stat-item deck-stat-games"><span class="deck-stat-value">' . esc_html($list['games']) . '</span><span class="deck-stat-label">ИГР</span></div>'
@@ -6431,11 +6431,11 @@ class HS_Decks_Manager {
             
             <?php if ($deck_page && $deck_code !== ''): ?>
             <div class="deck-code-field">
-                <label class="deck-code-field-label" for="deck-code-<?php echo (int) $post_id; ?>">Код колоды</label>
-                <div class="deck-code-field-row">
-                    <input id="deck-code-<?php echo (int) $post_id; ?>" class="deck-code-input" type="text" value="<?php echo esc_attr($deck_code); ?>" readonly spellcheck="false" autocomplete="off">
-                    <?php echo $this->render_copy_code_button($deck_code); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-                </div>
+                <?php
+                // The button carries the escaped code for both clipboard and manual copy.
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+                echo $this->render_copy_code_button($deck_code);
+                ?>
             </div>
             <?php endif; ?>
             <?php if (!$deck_page || ($show_proof && $rank_proof)): ?>

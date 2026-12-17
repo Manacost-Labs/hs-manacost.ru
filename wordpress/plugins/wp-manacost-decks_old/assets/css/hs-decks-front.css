@@ -639,47 +639,9 @@ body.hs-modal-open { overflow: hidden; }
     font-weight: 600;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field { margin-top: 16px; }
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field-label {
-    display: block;
-    margin: 0 0 7px;
-    color: var(--mc-card-muted);
-    font: 700 0.66rem/1.2 var(--mc-card-body-font);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field-row {
-    display: flex;
-    gap: 8px;
-}
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-input {
-    flex: 1 1 auto;
-    box-sizing: border-box;
-    width: auto;
-    min-width: 0;
-    height: 44px;
-    margin: 0;
-    padding: 0 12px;
-    background: var(--mc-card-wash);
-    border: 1px solid var(--mc-card-line);
-    border-radius: 4px;
-    box-shadow: none;
-    color: var(--mc-card-ink);
-    font: 500 0.8rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    text-overflow: ellipsis;
-}
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-input:focus {
-    background: #ffffff;
-    border-color: var(--mc-card-blue);
-    outline: 3px solid rgba(11, 111, 135, 0.25);
-    outline-offset: 0;
-}
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field .copy-code-btn {
-    flex: 0 0 auto;
-    white-space: nowrap;
-}
-@media (max-width: 480px) {
-    .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field-row { flex-direction: column; }
-    .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-input { width: 100%; }
+    width: 100%;
+    min-height: 44px;
 }
 
 /* Картинка колоды (её выводит тема) и панель плагина — одна карточка. */
@@ -2445,7 +2407,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 }
 :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview {
     display: block;
-    margin: 0;
+    margin: 14px 0 0;
     border-radius: 6px;
     overflow: hidden;
     cursor: zoom-in;
