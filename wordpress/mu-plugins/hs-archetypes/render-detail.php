@@ -110,7 +110,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		$facts = array(
 			array( 'Винрейт', self::pct( $item['wr'] ), self::tone( $item['wr'] ), null !== $item['wr'] ),
 			array( 'Популярность', self::pct( $item['pop'] ), '', null !== $item['pop'] ),
-			array( 'Игр за патч', self::number( (int) $item['games'] ), '', true ),
+			array( 'Игр за период', self::number( (int) $item['games'] ), '', true ),
 			array( 'Ходов в партии', self::decimal( $item['turns'] ), '', null !== $item['turns'] ),
 			array( 'Длительность', self::decimal( $item['mins'] ) . ' мин', '', null !== $item['mins'] ),
 			array( 'Подъём по рангам', self::decimal( $item['climb'] ) . ' зв./ч', '', null !== $item['climb'] && $item['climb'] > 0 ),

@@ -32,7 +32,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		if ( array() !== $all_rows ) {
 			$facts[] = count( $all_rows ) . ' ' . self::plural( count( $all_rows ), 'архетип', 'архетипа', 'архетипов' );
 		}
-		if ( '' !== $meta['patch'] ) {
+		if ( 'patch' === $selection['period'] && '' !== $meta['patch'] ) {
 			$facts[] = self::patch( $meta['patch'] );
 		}
 		if ( $fetched > 0 ) {
@@ -53,7 +53,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			return $head . self::frame( $nav . self::view( '<p class="hs-arch-note">Статистика архетипов загружается. Загляните через несколько минут.</p>' . self::list_links( $format ) ) );
 		}
 		if ( array() === $all_rows ) {
-			$html .= '<p class="hs-arch-note">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">Показать все ранги за текущий патч</a></p>';
+			$html .= '<p class="hs-arch-note">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '">Показать все ранги за текущий период</a></p>';
 			return $head . self::frame( $nav . self::view( $html . self::list_links( $format ) ) );
 		}
 		$html .= self::class_strip( $format, $links, $all_rows );
@@ -102,7 +102,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		}
 		$wild = 'wild' === $format;
 		$url  = home_url( $wild ? '/volnyj/?f=meta' : '/category/meta-game/' );
-		return '<section class="hs-arch-overview"><div class="hs-arch-note"><h2 class="hs-arch-h2">Мета патча · все классы</h2>'
+		return '<section class="hs-arch-overview"><div class="hs-arch-note"><h2 class="hs-arch-h2">Мета за период · все классы</h2>'
 			. $html . '<a href="' . esc_url( $url ) . '">' . ( $wild ? 'Мета-отчёты Вольного формата' : 'Мета-отчёты недели' ) . '</a></div></section>';
 	}
 

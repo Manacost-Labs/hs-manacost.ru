@@ -735,8 +735,17 @@ check([17] === HS_Archetypes_Data::sideboard_ids($withExtras), 'Only the sideboa
 check([] === HS_Archetypes_Data::sideboard_ids('invalid'), 'Malformed deck strings add no sideboard cards');
 
 $hotfix = $snapshot;
+$hotfix['formats']['standard']['items']['chef-druid']['decks'] = [];
+$hotfix['formats']['standard']['items']['chef-druid']['ndeck'] = 0;
+$hotfix['slices']['standard:all:week']['rows']['chef-druid']['wr'] = 88.8;
+$hotfix['slices']['standard:all:patch']['period'] = 'arcane_seal_nerf';
+$hotfix['slices']['standard:all:patch']['rows']['chef-druid']['wr'] = 77.7;
 $hotfix['formats']['standard']['patch'] = 'arcane_seal_nerf';
 HS_Archetypes_Data::save($hotfix);
+$weekPage = page('/archetypes/?period=week');
+check(!str_contains($weekPage, 'Нерф Чародейской печати') && str_contains($weekPage, '88,8'), 'Weekly statistics have their own label');
+check(str_contains(page('/archetypes/'), '77,7'), 'Overview uses the balance window');
+check(!str_contains(page('/archetypes/chef-druid/'), 'id="hs-arch-decks"'), 'No empty deck section');
 foreach (['/archetypes/', '/archetypes/chef-druid/'] as $route) {
     check(str_contains(page($route), 'Нерф Чародейской печати'), 'Live period in ' . $route);
 }
