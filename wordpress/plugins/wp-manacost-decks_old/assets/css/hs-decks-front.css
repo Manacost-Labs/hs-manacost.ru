@@ -2107,7 +2107,7 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
 }
-.hs-decks-container-server.hs-view-list .deck-card:not(.hs-decks-ad-card) {
+:is(.hs-decks-container-server, .hs-single-deck-container).hs-view-list .deck-card:not(.hs-decks-ad-card) {
     padding: 0;
 }
 /* Промо-карточка портретная (900×1031): в «Списке» она остаётся размером с карточку
@@ -2116,10 +2116,10 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     justify-self: center;
     width: min(100%, 360px);
 }
-.hs-decks-container-server.hs-view-list .deck-card:not(.hs-decks-ad-card) > :not(.deck-list-row) {
+:is(.hs-decks-container-server, .hs-single-deck-container).hs-view-list .deck-card:not(.hs-decks-ad-card) > :not(.deck-list-row) {
     display: none !important;
 }
-.hs-decks-container-server.hs-view-list .deck-card .deck-list-row {
+:is(.hs-decks-container-server, .hs-single-deck-container).hs-view-list .deck-card .deck-list-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "main main" "cards curve";
@@ -2395,7 +2395,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     .hs-decks-filters-server .hs-view-toggle {
         order: 3;
     }
-    .hs-decks-container-server.hs-view-list .deck-card .deck-list-row {
+    :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-list .deck-card .deck-list-row {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "main" "cards" "curve";
         padding: 12px 14px 14px;
@@ -2443,7 +2443,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 .hs-view-deckview .deck-card:has(> .hs-deckview) > .deck-image {
     display: none;
 }
-.hs-decks-container-server.hs-view-deckview .deck-card > .hs-deckview {
+:is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview {
     display: block;
     margin: 0;
     border-radius: 6px;
