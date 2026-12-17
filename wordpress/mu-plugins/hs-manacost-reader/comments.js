@@ -11,7 +11,7 @@
   const related = [...document.querySelectorAll('.td_block_related_posts')].find(node => node.parentElement?.contains(root) && node.compareDocumentPosition(root) & 4);
   if (related) { related.before(root); if (location.hash === '#reader-comments') root.scrollIntoView(); }
   const $ = selector => root.querySelector(selector);
-  const total = $('[data-comments-total]'), starters = $('[data-comments-starters]'), draftKey = 'hs-reader-comment-draft';
+  const total = $('[data-comments-total]'), draftKey = 'hs-reader-comment-draft';
   const classes = new Set('death-knight demon-hunter druid hunter mage paladin priest rogue shaman warlock warrior'.split(' '));
   const status = $('[data-comments-status]'), list = $('[data-comments-list]');
   const form = $('[data-comments-form]'), body = $('[data-comments-body]');
@@ -71,18 +71,16 @@
     offerLogin: () => offerLogin('поставить реакцию'),
   });
   function offerLogin(goal) { login.hidden = false; say(`Войдите, чтобы ${goal}.`); login.querySelector('button, a')?.focus(); }
-  function guestMode(on) { root.toggleAttribute('data-guest', on); submit.textContent = on ? 'Войти и опубликовать' : 'Опубликовать'; }
+  function guestMode(on) { root.toggleAttribute('data-guest', on); form.noValidate = on; login.hidden = true; }
   // Guests write first; the draft survives the sign-in round trip in this tab.
   function saveDraft() {
-    const text = body.value.trim();
-    if (Array.from(text).length < 2) return false;
+    const text = body.value;
+    if (!text) return;
     try { sessionStorage.setItem(draftKey, JSON.stringify({ postId, body: text, parentId, at: Date.now() })); } catch { /* Login still works without a saved draft. */ }
-    return true;
   }
-  function stashDraft() {
-    if (!saveDraft()) { say('Напишите хотя бы пару слов.'); body.focus(); return; }
+  function showSignIn() {
     login.hidden = false;
-    say('Выберите, как войти, — текст комментария сохранится.');
+    say('Войдите, чтобы опубликовать комментарий.');
     login.querySelector('button, a')?.focus();
   }
   // One click: the Reader service issues per-visitor OAuth state, then the
@@ -169,7 +167,7 @@
     if (!count) return;
     const length = Array.from(body.value).length;
     count.textContent = `${length} / 1000`;
-    if (starters) starters.hidden = length > 0 || body.disabled;
+    if (!me && length) login.hidden = false;
     count.dataset.state = length >= 1000 ? 'limit' : length >= 900 ? 'warn' : length ? 'typing' : 'empty';
   }
   function revokeAttachmentPreview() {
@@ -200,7 +198,7 @@
   function resetPrivate() {
     me = null; csrf = ''; busy = false; attachmentUploading = false; commentingBlocked = false; community?.reset(); clearDraft();
     composerIdentity?.replaceChildren();
-    form.hidden = login.hidden = false; guestMode(true);
+    form.hidden = false; guestMode(true);
     rows = rows.filter(item => item.status !== 'pending'); render();
   }
   function invalidate() {
@@ -210,7 +208,7 @@
     requests.clear();
   }
   function expired() {
-    invalidate(); resetPrivate(); say('Сессия завершена. Войдите снова.');
+    invalidate(); resetPrivate(); login.hidden = false; say('Сессия завершена. Войдите снова.');
     if (visible) void loadComments();
   }
 
@@ -268,7 +266,7 @@
     return valid(item) && item.status !== 'deleted' && (item.status !== 'pending' || (me && item.author.id === me.id));
   }
   function showThreadStatus() {
-    say(commentingBlocked ? blockedText : rows.some(visibleRow) ? '' : 'Здесь пока тихо. Начните обсуждение первым — вопросы по статье тоже сюда.');
+    say(commentingBlocked ? blockedText : rows.some(visibleRow) ? '' : 'Пока нет комментариев.');
   }
   function avatar(author) {
     if (typeof author.avatarVersion === 'string' && /^[A-Za-z0-9_-]{32}$/.test(author.avatarVersion)
@@ -413,7 +411,7 @@
     while (anchor) { const extra = anchor; anchor = anchor.nextElementSibling; extra.remove(); }
     more.hidden = !cursor; controls(); animateRows = threadLoaded;
     const published = next.filter(item => item.status === 'published').length;
-    if (total) { total.hidden = !published; total.textContent = published + (cursor ? '+' : ''); }
+    if (total) { total.hidden = false; total.textContent = '· ' + published + (cursor ? '+' : ''); }
     community?.render();
     if (!activeRow || active.isConnected) return;
     (focusTarget(rendered.get(fallbackId)?.node, key) || (!form.hidden && !body.disabled ? body : login.querySelector('button, a')))?.focus({ preventScroll: true });
@@ -609,7 +607,7 @@
     }
   }
   form.addEventListener('submit', event => {
-    event.preventDefault(); if (!me) { stashDraft(); return; }
+    event.preventDefault(); if (!me) { showSignIn(); return; }
     if (busy || retryPayload) return;
     if (commentingBlocked) { say(blockedText); return; }
     const payload = { body: body.value.trim(), parentId, operationId: crypto.randomUUID(), profileVersion: me.version, attachmentId: stagedAttachment?.id ?? null };
@@ -620,12 +618,13 @@
   });
   retry.addEventListener('click', () => { if (retryPayload) void send(retryPayload); });
   refreshProfile?.addEventListener('click', () => { void publishIdentity(); });
-  body.addEventListener('input', updateCount);
-  starters?.addEventListener('click', event => {
-    const starter = event.target.closest('[data-comments-starter]');
-    if (!starter || body.value || body.disabled) return;
-    body.value = starter.dataset.commentsStarter; body.focus(); body.setSelectionRange(body.value.length, body.value.length); updateCount();
+  // Keep the submit target still when focus moves from the empty field to a button.
+  body.addEventListener('focus', () => form.setAttribute('data-writing', ''));
+  form.addEventListener('focusout', event => {
+    if (!form.contains(event.relatedTarget)) form.removeAttribute('data-writing');
   });
+  body.addEventListener('input', updateCount);
+  login.querySelector('a').addEventListener('click', saveDraft);
   body.addEventListener('paste', event => {
     const item = [...(event.clipboardData?.items || [])].find(candidate => attachmentTypes.has(candidate.type));
     const file = item?.getAsFile();

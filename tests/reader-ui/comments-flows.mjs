@@ -171,6 +171,36 @@ try {
   const loadComments = async () => { await page.goto(`${origin}/`); await page.getByLabel('Комментарий', { exact: true }).waitFor(); };
   const submit = async body => { await page.getByLabel('Комментарий', { exact: true }).fill(body); await page.getByRole('button', { name: 'Опубликовать' }).click(); };
 
+  // Check an empty guest thread without changing the authenticated flow below.
+  for (const width of [1280, 390]) {
+    const guest = await browser.newPage({ viewport: { width, height: 844 } });
+    await guest.route('**/reader-api/v1/bootstrap*', route => route.fulfill({ status: 401, json: {} }));
+    await guest.route('**/reader-api/v1/threads/7/comments*', route => route.fulfill({ json: { items: [], nextCursor: null } }));
+    await guest.goto(origin);
+    const field = guest.locator('[data-comments-body]');
+    const login = guest.locator('[data-comments-login]');
+    await field.waitFor();
+    await guest.getByText('Пока нет комментариев.', { exact: true }).waitFor();
+    const box = await guest.locator('[data-mc-comments]').boundingBox();
+    assert.ok(box.height <= 200, 'Guest composer fits 200px at ' + width + ': ' + box.height);
+    const initial = await field.boundingBox();
+    await field.focus();
+    assert.ok((await field.boundingBox()).height > initial.height && await login.isHidden());
+    if (width === 390) {
+      await guest.locator('[data-comments-submit]').click();
+      await expect(guest.getByRole('button', { name: 'Telegram' })).toBeFocused();
+    } else {
+      await field.fill('А');
+      await guest.keyboard.press('Tab');
+      await expect(guest.getByRole('button', { name: 'Telegram' })).toBeFocused();
+    }
+    const rects = await login.locator('button, a').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+    assert.equal(rects.length, 5);
+    assert.ok(rects.every(r => r.height >= 44 && r.width >= 44 && r.top === rects[0].top && r.right <= width));
+    assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await guest.close();
+  }
+
   // Reading starts alongside identity verification, but private pending rows wait for identity.
   hold.me = hold.comments = true;
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
@@ -200,7 +230,7 @@ try {
   release('comments', 200, { items: [
     row({ status: 'pending', body: 'Мой ожидающий после профиля', author: author({ profileUrl: null, avatarUrl: null, avatarVersion: null, paidSubscriber: false }) }),
   ], nextCursor: null });
-  await page.getByText('Здесь пока тихо. Начните обсуждение первым — вопросы по статье тоже сюда.', { exact: true }).waitFor();
+  await page.getByText('Пока нет комментариев.', { exact: true }).waitFor();
   assert.equal(await page.getByText('Мой ожидающий после профиля').count(), 0);
   release('me', 200, me());
   await page.getByText('Мой ожидающий после профиля').waitFor();
