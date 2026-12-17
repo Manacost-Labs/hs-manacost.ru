@@ -2463,14 +2463,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 520
+        "line": 521
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 537
+        "line": 538
       },
       {
         "name": "blog_public",
@@ -3429,7 +3429,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 817
+        "line": 818
       },
       {
         "name": "hs_decks_per_page",
