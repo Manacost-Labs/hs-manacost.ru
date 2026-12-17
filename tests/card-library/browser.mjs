@@ -257,6 +257,8 @@ check(await overflow(page) <= 0 && await page.locator('.hscl-table tbody th').fi
 check(await page.locator('.hscl-table-wrap').evaluate(el => el.getAttribute('tabindex') === '0'), 'On a phone the scrolling table box takes the keyboard focus');
 await page.locator('.hscl-table-wrap').evaluate(el => { el.scrollLeft = 200; });
 check(await page.locator('.hscl-table tbody th').first().evaluate(th => Math.round(th.getBoundingClientRect().left) === Math.round(th.closest('.hscl-table-wrap').getBoundingClientRect().left)), 'The card column stays in place while the statistics scroll');
+await page.locator('.hscl-table-wrap .hscl-order').nth(1).focus();
+check(await page.locator('.hscl-table-wrap .hscl-order').nth(1).evaluate(el => el.getBoundingClientRect().left >= el.closest('.hscl-table-wrap').querySelector('thead th:first-child').getBoundingClientRect().right - 1), 'Focused sort link scrolls clear of the sticky card column');
 await page.locator('.hscl-table-wrap').evaluate(el => { el.scrollLeft = 0; });
 await page.screenshot({ path: `${shots}/table-375.png`, animations: 'disabled' });
 // Cards of one row stand on one line: the same picture box, the card at its bottom, the names level.

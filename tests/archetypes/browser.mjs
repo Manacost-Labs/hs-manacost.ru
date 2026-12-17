@@ -675,6 +675,22 @@ for (const width of [320, 390]) {
 	check(await rows(page).first().locator('th + td').evaluate(cell =>
 		cell.getBoundingClientRect().right <= cell.closest('.hs-arch-scroll').getBoundingClientRect().right
 	), `Win rate is visible before scrolling at ${width}px`);
+	if (width === 390 && fixture.detail) {
+		await page.goto(`${base}${fixture.detail}`);
+		await page.waitForTimeout(150);
+		const cardsTable = page.locator('#hs-archetypes .hs-arch-table--cards');
+		if (await cardsTable.count()) {
+			check(await cardsTable.locator('tbody tr').first().locator('th + td').evaluate(cell =>
+				cell.getBoundingClientRect().right <= cell.closest('.hs-arch-scroll').getBoundingClientRect().right
+			), 'Mulligan first metric is visible before scrolling at 390px');
+			check(await cardsTable.locator('thead button').evaluateAll(btns => btns.every(b => b.getBoundingClientRect().height >= 44)), 'Mulligan sort buttons are at least 44px tall at 390px');
+			await cardsTable.evaluate(t => { t.closest('.hs-arch-scroll').scrollLeft = 200; });
+			await cardsTable.locator('thead button').nth(2).focus();
+			check(await cardsTable.locator('thead button').nth(2).evaluate(b => b.getBoundingClientRect().left >= b.closest('.hs-arch-scroll').querySelector('thead th.hs-arch-table__text').getBoundingClientRect().right - 1), 'Focused mulligan sort button scrolls clear of sticky header at 390px');
+		}
+		await page.goto(`${base}/archetypes/`);
+		await page.waitForTimeout(150);
+	}
 	check(await page.locator('.hs-arch-switch__group').first().locator('li').evaluateAll(items =>
 		items.length !== 4 || items[2].offsetTop === items[3].offsetTop
 	), `The last rank is not alone at ${width}px`);

@@ -673,6 +673,30 @@
 		});
 	}
 
+	// Keep focused sort links clear of the sticky card column during Tab and Shift+Tab.
+	root.addEventListener('focusin', function (event) {
+		var link = event.target.closest('.hscl-order');
+		if (!link || !root.contains(link)) {
+			return;
+		}
+		var wrap = link.closest('.hscl-table-wrap');
+		if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 1) {
+			return;
+		}
+		var sticky = wrap.querySelector('thead th:first-child');
+		if (!sticky || sticky.contains(link) || window.getComputedStyle(sticky).position !== 'sticky') {
+			return;
+		}
+		var stickyRight = sticky.getBoundingClientRect().right;
+		var wrapRect = wrap.getBoundingClientRect();
+		var rect = link.getBoundingClientRect();
+		if (rect.left < stickyRight) {
+			wrap.scrollLeft -= (stickyRight - rect.left + 8);
+		} else if (rect.right > wrapRect.right) {
+			wrap.scrollLeft += (rect.right - wrapRect.right + 8);
+		}
+	});
+
 	/* ---------- Navigation ---------- */
 
 	function parse(part) {
