@@ -202,7 +202,7 @@ final class HS_Card_Library_Render {
 		if ( '' !== $big && $big !== $src ) {
 			// Both densities come from the same place: a stored 1x never pairs with an unreachable 2x.
 			$pair   = HS_Card_Library_Art::url( $big );
-			$srcset = ( '' === $fallback ) === ( '' === $pair[1] ) ? $url . ' 1x, ' . $pair[0] . ' 2x' : '';
+			$srcset = str_starts_with( $big, 'https://api.hs-manacost.ru/v1/renders/' ) || ( '' === $fallback ) === ( '' === $pair[1] ) ? $url . ' 1x, ' . $pair[0] . ' 2x' : '';
 			if ( '' !== $srcset && '' === $fallback ) {
 				// If a high-density file fails, retry the base size without srcset.
 				$fallback = $url;

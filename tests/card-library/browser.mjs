@@ -67,7 +67,7 @@ for (const width of [1280, 1024, 768, 375]) {
 	await page.screenshot({ path: `${shots}/grid-${width}.png`, animations: 'disabled' });
 }
 await page.setViewportSize({ width: 1440, height: 1000 });
-check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.[^?]+\.png\?v=[0-9a-f]{10}$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
+check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.(?:hs-manacost\.ru\/v1\/renders\/\w+\/normal_256\.webp\?v=[0-9a-f]{12}|[^?]+\.png\?v=[0-9a-f]{10})$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
 await save(page, 'library');
 
 // Trap: /library/wild/ resolves to an old attachment in WordPress; the library answers instead.

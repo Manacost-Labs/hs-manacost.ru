@@ -18,9 +18,10 @@ $html = HS_Manacost_Footer::menu( null, (object) array( 'theme_location' => 'foo
 check( 5 === substr_count( $html, '<h2 class="hs-footer-h">' ), 'Five columns' );
 check( str_contains( $html, 'href="https://example.test/feedback/?type=bug">Сообщить об ошибке</a>' ) && str_contains( $html, '/feedback/?type=idea' ), 'Feedback links' );
 check( 1 === substr_count( $html, 'href="https://example.test/assets/">Ассеты</a>' ), 'One assets link' );
+check( 1 === substr_count( $html, 'href="https://api.hs-manacost.ru/docs">API для разработчиков</a>' ), 'Developer docs' );
 preg_match_all( '/href="([^"]+)"/', $html, $m );
 foreach ( $m[1] as $url ) {
-	check( str_starts_with( $url, 'https://example.test/' ), 'Only site links: ' . $url );
+	check( 'https://api.hs-manacost.ru/docs' === $url || str_starts_with( $url, 'https://example.test/' ), 'Only site links: ' . $url );
 }
 check( count( $m[1] ) === count( array_unique( $m[1] ) ), 'No duplicate links' );
 check( str_contains( $html, 'href="' . home_url( '/vs-radar/' ) . '"' ) || str_contains( $html, '/vs-radar/">VS Радар</a>' ), 'VS radar in the guides column' );

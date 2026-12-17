@@ -1678,3 +1678,66 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library .hscl-related__name { overflow-wrap: anywhere; }
+
+#hs-card-library [data-render-id] .hscl-card__zoom {
+	position: relative;
+	margin-inline: auto;
+}
+
+#hs-card-library [data-render-id] video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	background: var(--hscl-page);
+	pointer-events: none;
+}
+
+#hs-card-library .hscl-versions {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+	gap: 6px;
+	max-width: 303px;
+	margin: 10px auto 0;
+}
+
+#hs-card-library .hscl-versions button {
+	min-height: 44px;
+	padding: 6px;
+	border: 1px solid var(--hscl-line);
+	border-radius: 4px;
+	background: var(--hscl-field);
+	color: var(--hscl-ink);
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+#hs-card-library .hscl-versions button:hover {
+	border-color: var(--hscl-focus);
+}
+
+#hs-card-library .hscl-versions button:focus-visible {
+	outline: 2px solid var(--hscl-focus);
+	outline-offset: 2px;
+}
+
+#hs-card-library .hscl-versions [aria-pressed="true"] {
+	background: #0b3a52;
+	color: #fff;
+	border-bottom: 3px solid var(--hscl-gold);
+}
+
+#hs-card-library .hscl-versions button:last-of-type,
+#hs-card-library .hscl-versions [data-kind]:nth-last-of-type(2):nth-child(odd),
+#hs-card-library .hscl-versions [role="status"] {
+	grid-column: 1 / -1;
+	text-align: center;
+}
+
+#hs-card-library .hscl-versions [role="status"]:empty,
+#hs-card-library .hscl-versions [hidden] {
+	display: none;
+}

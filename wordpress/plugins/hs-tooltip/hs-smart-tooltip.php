@@ -486,6 +486,12 @@ function hs_smart_tooltip_image_proxy_url(string $image_url): string
     if ($image_url === '') {
         return '';
     }
+    if (class_exists('HS_Card_Renders')) {
+        $hq = HS_Card_Renders::from_image($image_url);
+        if ($hq !== '') {
+            return $hq;
+        }
+    }
     $base = home_url('/');
     $separator = str_contains($base, '?') ? '&' : '?';
     $encoded = rawurlencode($image_url);
@@ -1530,6 +1536,7 @@ function hs_smart_tooltip_ajax_search(): void
             'id' => (string) ($entry['id'] ?? ''),
             'name' => (string) ($entry['name'] ?? ''),
             'img' => (string) ($entry['img'] ?? ''),
+            'render' => class_exists('HS_Card_Renders') ? HS_Card_Renders::from_image((string) ($entry['img'] ?? '')) : '',
             'rarity' => (string) ($entry['rarity'] ?? 'common'),
         ];
     }

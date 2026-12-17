@@ -317,10 +317,18 @@
 				art.alt = '';
 				art.loading = 'lazy';
 				art.addEventListener('error', function () {
+					if (art.dataset.backup) {
+						art.src = art.dataset.backup;
+						delete art.dataset.backup;
+						return;
+					}
 					art.removeAttribute('src');
 					art.classList.add('is-missing');
 				});
-				if (/^\d+$/.test(String(item.id)) && item.img) {
+				if (/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/[\w]+\/normal_256\.webp\?v=[a-f0-9]{12}$/.test(item.render)) {
+					art.dataset.backup = ART + encodeURIComponent(String(item.id)) + '.jpg';
+					art.src = item.render;
+				} else if (/^\d+$/.test(String(item.id)) && item.img) {
 					if (/^https:\/\/api\.kolodahearthstone\.com\//.test(item.img)) {
 						art.src = '/?hs_tooltip_img=' + encodeURIComponent(item.img);
 					} else if (/^(?:https:\/\/(?:(?:test\.)?hs-manacost\.ru|hs-manacost\.com))?\/wp-content\/uploads\//.test(item.img)) {

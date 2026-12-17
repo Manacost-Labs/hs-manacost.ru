@@ -21,6 +21,7 @@ require_once __DIR__ . '/hs-card-library/filters.php';
 require_once __DIR__ . '/hs-card-library/build.php';
 require_once __DIR__ . '/hs-card-library/sync.php';
 require_once __DIR__ . '/hs-card-library/art-files.php';
+require_once __DIR__ . '/hs-card-library/renders.php';
 require_once __DIR__ . '/hs-card-library/art.php';
 require_once __DIR__ . '/hs-card-library/render.php';
 require_once __DIR__ . '/hs-card-library/render-list.php';

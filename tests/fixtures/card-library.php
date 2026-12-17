@@ -952,4 +952,15 @@ $art_status = [];
 // Only art hosts are fetched.
 check(['https://example.com/x.png', ''] === HS_Card_Library_Art::url('https://example.com/x.png'), 'Other hosts are left alone');
 
+// Enable the shipped HQ index after exercising the legacy path in isolation.
+require WPMU_PLUGIN_DIR . '/hs-card-library/renders.php';
+$hq = ['id' => 'VAC_446', 'img' => 'https://api.kolodahearthstone.com/uploads/test.png'];
+[$src, $backup] = HS_Card_Library_Art::card($hq);
+check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/VAC_446/normal_256.webp[?]v=[a-f0-9]+$~D', $src) && $backup === $hq['img'], 'HQ with provider backup');
+check(str_replace('_256.', '_512.', $src) === HS_Card_Library_Art::full($hq), 'Lightbox uses indexed 512');
+check('' === HS_Card_Renders::url('BG21_025') && '' === HS_Card_Renders::url('../VAC_446'), 'No BG or invalid ID');
+check(HS_Card_Library_Art::card(['id'=>'ZZZ_NOT_RENDERED','img'=>$hq['img']])[0] === $hq['img'], 'Unknown card keeps provider');
+check(HS_Card_Renders::from_image(HS_Card_Library_Art::RENDER . 'VAC_446.png') === $src, 'Tooltip lookup');
+check('' === HS_Card_Renders::from_image('https://invalid.example/VAC_446.png'), 'Only known paths');
+
 echo "PASS\n";

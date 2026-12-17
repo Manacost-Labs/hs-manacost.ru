@@ -9,7 +9,7 @@
  * proxy as a one-image fallback and queues the download; one background job fetches the queue about
  * half a minute later, and the hourly sync stores the remaining cards, most played first.
  *
- * Card renders come from the HearthstoneJSON render of the card id first: the provider's picture of
+ * When the local Manacost HQ index has no match, card renders come from the HearthstoneJSON render of the card id first: the provider's picture of
  * some cards is a hero portrait without the card frame (Lone Ranger Reno, WW_0700). The provider's
  * picture is the fallback for cards the render does not have yet.
  *
@@ -115,6 +115,11 @@ final class HS_Card_Library_Art {
 		}
 		$render  = self::RENDER . $id . '.png';
 		$sources = $img === $render || '' === $img ? array( $render ) : array( $render, $img );
+		$hq      = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id ) : '';
+		if ( '' !== $hq ) {
+			$local = self::local( 'c' . md5( implode( '|', $sources ) ) );
+			return array( $hq, $local ? $local : ( $img ? $img : $render ) );
+		}
 		// Until the render is stored, use the provider's picture (it loads in Russia). Tooltips need no proxy.
 		return self::pick( 'c' . md5( implode( '|', $sources ) ), $sources, '' === $img ? $render : $img, $fallback ? $render : '' );
 	}
@@ -129,6 +134,10 @@ final class HS_Card_Library_Art {
 		$id = (string) ( $card['id'] ?? '' );
 		if ( 1 !== preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
 			return (string) ( $card['img'] ?? '' );
+		}
+		$hq = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
+		if ( '' !== $hq ) {
+			return $hq;
 		}
 		$url = self::big( $id );
 		return self::pick( 'u' . md5( $url ), array( $url ), $url, '' )[0];

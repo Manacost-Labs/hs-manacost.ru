@@ -42,6 +42,7 @@ final class HS_Manacost_Footer {
 		'Манакост' => array(
 			array( 'О нас', '/o-nas/' ),
 			array( 'Ассеты', '/assets/' ),
+			array( 'API для разработчиков', 'https://api.hs-manacost.ru/docs' ),
 			array( 'Вакансии', '/jobs/' ),
 			array( 'Реклама на сайте', '/reklama-na-sajte/' ),
 			array( 'Конфиденциальность', '/politika-konfidencialnosti/' ),
@@ -85,7 +86,7 @@ final class HS_Manacost_Footer {
 		foreach ( self::COLUMNS as $title => $links ) {
 			$html .= '<div class="hs-footer-col"><h2 class="hs-footer-h">' . esc_html( $title ) . '</h2><ul>';
 			foreach ( $links as $link ) {
-				$html .= '<li><a href="' . esc_url( home_url( $link[1] ) ) . '">' . esc_html( $link[0] ) . '</a></li>';
+				$html .= '<li><a href="' . esc_url( str_starts_with( $link[1], '/' ) ? home_url( $link[1] ) : $link[1] ) . '">' . esc_html( $link[0] ) . '</a></li>';
 			}
 			$html .= '</ul></div>';
 		}
