@@ -391,6 +391,7 @@ final class HS_Site_Feed_Render {
 					'loading'       => $eager ? 'eager' : 'lazy',
 					'decoding'      => 'async',
 					'fetchpriority' => $eager ? 'high' : 'auto',
+					'data-cover-id' => (string) $item['image'],
 				)
 			);
 		}

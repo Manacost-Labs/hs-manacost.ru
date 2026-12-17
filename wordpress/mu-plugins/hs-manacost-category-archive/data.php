@@ -453,12 +453,14 @@ final class HS_Category_Archive_Data {
 			$lead ? 'large' : 'medium',
 			false,
 			array(
-				'class'        => 'hs-cat-row__img',
-				'alt'          => '',
-				'loading'      => $lead ? 'eager' : 'lazy',
-				'decoding'     => 'async',
-				'sizes'        => $lead ? '(max-width: 640px) 100vw, 520px' : '(max-width: 640px) 112px, 218px',
-				'data-no-lazy' => '1',
+				'class'           => 'hs-cat-row__img',
+				'alt'             => '',
+				'loading'         => $lead ? 'eager' : 'lazy',
+				'decoding'        => 'async',
+				'sizes'           => $lead ? '(max-width: 640px) 100vw, 520px' : '(max-width: 640px) 112px, 218px',
+				'data-no-lazy'    => '1',
+				'data-cover-id'   => (string) $id,
+				'data-article-id' => (string) $post->ID,
 			)
 		);
 	}
