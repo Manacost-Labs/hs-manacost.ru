@@ -668,7 +668,12 @@
 		var caret = keep && typeof keep.selectionStart === 'number' ? keep.selectionStart : null;
 		var y = scrolledTo;
 		var push = how.push && !(how.search && searching);
-		searching = !!how.search;
+		// Only a committed search entry may be replaced by further typing.
+		// A later request can cancel the first push after the scroll save.
+		if (!how.search) searching = false;
+		function pushEntry() {
+			searching = address('pushState', { hscl: 1, y: 0 }, part.url) && !!how.search;
+		}
 		// Two tasks: the controls (form, tabs, heading, links) first, then the results with their first items.
 		// Once the first has run the swap is committed: the second always follows.
 		var results = [];
@@ -764,13 +769,11 @@
 						// cancellable by a newer request or Back, just like the first.
 						if (strip(location.href) === leaving && (!history.state || history.state.y !== y)) {
 							address('replaceState', Object.assign({}, history.state, { hscl: 1, y: y }), location.href);
-							pendingAddress = function () {
-								address('pushState', { hscl: 1, y: 0 }, part.url);
-							};
+							pendingAddress = pushEntry;
 							writeAddress();
 							return;
 						}
-						address('pushState', { hscl: 1, y: 0 }, part.url);
+						pushEntry();
 					} else if (how.push) {
 						address('replaceState', { hscl: 1, y: y }, part.url);
 					}

@@ -426,6 +426,39 @@ await page.waitForURL(/q=%D0%A3%D1%87%D0%B5%D0%B1/i);
 await settled();
 check(await page.evaluate(() => history.length) === start + 1, 'A search typed in steps adds one history entry');
 
+// Type again between saving the old scroll position and pushing the first search.
+// Queue the input timer ahead of the pending push without relying on network timing.
+{
+	const race = await context.newPage();
+	await race.goto(`${base}/library/`);
+	const before = await race.evaluate(() => {
+		const replace = history.replaceState.bind(history);
+		replace({ ...history.state, y: -1, hsclOrder: { marker: 42 } }, '', location.href);
+		const type = value => {
+			const field = document.querySelector('.hscl-filters input[name="q"]');
+			field.value = value;
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+		};
+		history.replaceState = (...args) => {
+			replace(...args);
+			if (location.search || !args[0]?.hscl) return;
+			history.replaceState = replace;
+			const timer = window.setTimeout;
+			window.setTimeout = callback => timer(callback, 0);
+			try { type('ab'); } finally { window.setTimeout = timer; }
+		};
+		type('a');
+		return history.length;
+	});
+	await race.waitForURL(/q=ab/);
+	check(await race.evaluate(() => history.length) === before + 1, 'Interrupted search keeps a separate history entry');
+	await race.goBack();
+	await race.waitForURL(`${base}/library/`);
+	check(await race.evaluate(() => history.state?.hsclOrder?.marker === 42 && history.state.y >= 0), 'Back restores the original library order and position');
+	await race.close();
+	await page.bringToFront();
+}
+
 // Back from a card page returns to the filtered list where it was scrolled (the browser restores scroll).
 await page.goto(`${base}/library/`);
 await pick(page, 'class', 'mage').click();
