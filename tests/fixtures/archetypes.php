@@ -229,7 +229,7 @@ check(2 === $analysis['cards'][0]['cost'] && 'Spider Rider' === $analysis['cards
 HS_Archetypes_Sync::schedule();
 check(isset($scheduled[HS_Archetypes_Sync::HOOK]) && 'hourly' === $recurrence, 'The import is booked hourly');
 $stats = HS_Archetypes_Sync::run();
-check(22 === $stats['updated'] && 4 === $stats['failed'], 'Both catalogues and every slice with data are imported; the four empty Wild day slices fail: ' . json_encode($stats));
+check(30 === $stats['updated'] && 4 === $stats['failed'], 'Both catalogues and every slice with data are imported; the four empty Wild day slices fail: ' . json_encode($stats));
 $snapshot = HS_Archetypes_Data::snapshot();
 check(14 === count($snapshot['formats']['standard']['items']) && 8 === count($snapshot['formats']['wild']['items']), 'Both catalogues are stored');
 check(!isset($snapshot['slices']['wild:all:day']) && isset($snapshot['slices']['standard:top:patch']), 'An empty slice is not stored');
@@ -314,7 +314,7 @@ $purged = [];
 $writes = [];
 $again = HS_Archetypes_Sync::run();
 check([] === $writes, 'An unchanged provider rewrites no option: ' . implode(', ', $writes));
-check(0 === $again['updated'] && 22 === $again['unchanged'] && [] === $purged, 'An unchanged provider writes and purges nothing');
+check(0 === $again['updated'] && 30 === $again['unchanged'] && [] === $purged, 'An unchanged provider writes and purges nothing');
 $art = $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION];
 check([] === array_diff(array_keys($art['miss']), array_values($art['sig'])) && [] === array_diff(array_values($art['sig']), array_keys($art['miss'])), 'Misses are kept for used cards only and stop retries');
 // The matrix keeps only archetypes with a page; a changed row purges that archetype's page only.
@@ -371,7 +371,7 @@ HS_Archetypes_Data::save($gone_snapshot);
 check(isset($options[HS_Archetypes_Data::extra_option('standard', $gone)]), 'A returning archetype gets its deck option back');
 $down = true;
 $failed = HS_Archetypes_Sync::run();
-check(26 === $failed['failed'] && 14 === count(HS_Archetypes_Data::items('standard')), 'A provider outage keeps the stored data');
+check(34 === $failed['failed'] && 14 === count(HS_Archetypes_Data::items('standard')), 'A provider outage keeps the stored data');
 $down = false;
 $transients['hs_archetypes_sync_lock'] = time();
 check('locked' === HS_Archetypes_Sync::run()['skipped'], 'Parallel imports are refused');

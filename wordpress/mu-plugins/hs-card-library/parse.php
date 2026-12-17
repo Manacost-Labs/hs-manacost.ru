@@ -437,11 +437,15 @@ final class HS_Card_Library_Parse {
 	 * @param mixed  $payload Dataset document.
 	 * @param string $format  Public format.
 	 * @param string $rank    Public rank.
+	 * @param string $period Public period.
 	 * @return array{fetched: int, rows: array<int, array<string, mixed>>}|null
 	 */
-	public static function deck_stats( $payload, string $format, string $rank ): ?array {
+	public static function deck_stats( $payload, string $format, string $rank, string $period = '7' ): ?array {
 		$structured = is_array( $payload ) ? ( $payload['data']['structured'] ?? null ) : null;
 		if ( ! is_array( $structured ) || 'card_stats' !== ( $structured['type'] ?? null ) || ! is_array( $structured['cards'] ?? null ) ) {
+			return null;
+		}
+		if ( ! isset( HS_Card_Library_Snapshot::WINDOWS[ $period ] ) || ( $structured['time_range'] ?? '' ) !== HS_Card_Library_Snapshot::WINDOWS[ $period ] ) {
 			return null;
 		}
 		if ( ( $structured['game_type'] ?? '' ) !== HS_Card_Library_Data::FORMATS[ $format ][1] || ( $structured['rank_range'] ?? '' ) !== HS_Card_Library_Data::RANKS[ $rank ][2] ) {
