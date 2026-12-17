@@ -11,7 +11,6 @@
 	const link = figure.querySelector('a');
 	const image = link?.querySelector('img');
 	if (!image) return;
-	const bg = figure.hasAttribute('data-bg-card');
 	const name = image.alt;
 
 	function media(url, kind, extension, owner = id) {
@@ -30,83 +29,57 @@
 			const src = media(data?.[512]?.url, kind, /^_512\.webp\?v=[a-f0-9]+$/, owner);
 			if (!src) return;
 			const full = media(data.full?.url, kind, /^\.webp\?v=[a-f0-9]+$/, owner);
-			const animation = bg ? '' : media(data.animation?.url, kind, /^(-[a-f0-9]+)?\.webm\?v=[a-f0-9]+$/, owner);
-			variants.push({ kind, src, full, animation });
+			variants.push({ kind, src, full });
 		});
 		if (!variants.length) return;
 		const group = document.createElement('div');
 		group.className = 'hscl-versions';
 		group.setAttribute('role', 'group');
 		group.setAttribute('aria-label', 'Версия карты');
-		const play = document.createElement('button');
-		play.type = 'button';
 		const status = document.createElement('span');
 		status.setAttribute('role', 'status');
-		let video;
 		let current;
 		let pending;
 
-		function stop() {
-			if (video) {
-				video.pause();
-				video.remove();
-				video = null;
-			}
-			play.textContent = '▶ Анимация';
-		}
-
-		function animate() {
-			const clip = document.createElement('video');
-			clip.muted = true;
-			clip.playsInline = true;
-			clip.loop = true;
-			clip.setAttribute('aria-hidden', 'true');
-			clip.src = current.animation;
-			video = clip;
-			link.append(clip);
-			play.textContent = 'Ⅱ Остановить';
-			clip.play().catch(() => {
-				if (video !== clip) return;
-				stop();
-				status.textContent = 'Анимация недоступна';
-			});
-		}
-
-		play.onclick = () => {
-			status.textContent = '';
-			if (video) stop();
-			else animate();
-		};
-
-		function select(item, action) {
-			pending = item;
-			status.textContent = '';
-			if (item === current) return;
-			const apply = () => {
-				if (pending !== item || !figure.isConnected) return;
-				stop();
-				current = item;
-				status.textContent = '';
-				for (const entry of variants) entry.button.setAttribute('aria-pressed', String(entry === item));
-				play.hidden = !item.animation;
-				link.href = item.full || item.src;
-				link.dataset.zoomMedium = item.src;
-				if (!link.dataset.zoomLegacy) link.dataset.zoomLegacy = image.dataset.fallback || image.src;
-				link.dataset.caption = image.alt = name + ' · ' + labels[item.kind];
-				if (!action && image.srcset.includes(item.src)) return;
-				image.removeAttribute('srcset');
-				image.classList.remove('is-broken');
-				image.src = item.src;
-				if (action && item.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) animate();
-			};
-			if (!action && image.srcset.includes(item.src)) return apply();
+		// Keep decoded bitmaps alive for this figure only. Reuse an in-flight load on a fast tap.
+		function warm(item) {
+			if (item.probe) return;
 			const probe = new Image();
-			status.textContent = 'Загрузка…';
-			probe.onload = apply;
+			item.probe = probe;
+			probe.onload = async () => {
+				try { await probe.decode(); } catch { /* A loaded WebP remains usable without decode. */ }
+				item.ready = true;
+				if (pending === item) apply(item);
+			};
 			probe.onerror = () => {
+				item.probe = null;
 				if (pending === item) status.textContent = 'Не удалось загрузить версию';
 			};
 			probe.src = item.src;
+		}
+
+		function apply(item) {
+			if (!figure.isConnected) return;
+			current = item;
+			pending = null;
+			for (const entry of variants) entry.button.setAttribute('aria-pressed', String(entry === item));
+			link.href = item.full || item.src;
+			link.dataset.zoomMedium = item.src;
+			if (!link.dataset.zoomLegacy) link.dataset.zoomLegacy = image.dataset.fallback || image.src;
+			link.dataset.caption = image.alt = name + ' · ' + labels[item.kind];
+			if (image.srcset.includes(item.src)) return;
+			image.removeAttribute('srcset');
+			image.classList.remove('is-broken');
+			image.src = item.src;
+		}
+
+		function select(item) {
+			status.textContent = '';
+			pending = null;
+			if (item === current) return;
+			if (item.ready || image.srcset.includes(item.src)) return apply(item);
+			pending = item;
+			warm(item);
 		}
 
 		for (const item of variants) {
@@ -114,15 +87,14 @@
 			button.type = 'button';
 			button.textContent = labels[item.kind];
 			button.dataset.kind = item.kind;
-			button.onclick = () => select(item, true);
+			button.onclick = () => select(item);
 			item.button = button;
 			if (variants.length > 1) group.append(button);
 		}
-		play.hidden = true;
-		if (!bg) group.append(play);
+		variants.forEach(warm);
 		group.append(status);
 		figure.append(group);
-		select(variants[0], false);
+		select(variants[0]);
 	}
 
 	// Resolve only published relationships. Keep existing labels and backups until a usable picture exists.

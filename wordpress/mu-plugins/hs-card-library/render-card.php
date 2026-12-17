@@ -65,7 +65,7 @@ final class HS_Card_Library_Render_Card {
 			}
 			$html .= '</dl>';
 		}
-		$html .= '<details class="hscl-extra"><summary>Подробности карты</summary>' . self::facts( $card, $texts, $set );
+		$html .= '<details class="hscl-extra" open><summary>Подробности карты</summary>' . self::facts( $card, $texts, $set );
 		if ( '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] ) ) {
 			$html .= '<blockquote class="hscl-detail__flavor"><p>' . esc_html( $texts['flavor'] ) . '</p></blockquote>';
 		}
