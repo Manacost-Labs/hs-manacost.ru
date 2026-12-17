@@ -760,4 +760,14 @@ check('патч 37.2.2' === HS_Archetypes_Render::patch('patch_37.2.2'), 'Number
 check('Нерф Чародейской печати' === HS_Archetypes_Render::patch('arcane_seal_nerf'), 'Named nerf');
 check('Усиление: New Card' === HS_Archetypes_Render::patch('new_card_buff'), 'Unknown buff');
 
+if (!class_exists('HS_Card_Library_Snapshot')) {
+    final class HS_Card_Library_Snapshot {
+        public static function cards(): array {
+            return [132663 => ['id'=>'BE_EVENT_106','cost'=>5], 2 => ['id'=>'OTHER','cost'=>1], 3 => ['id'=>'FREE','cost'=>0]];
+        }
+    }
+}
+$costs = HS_Archetypes_Names::refresh_costs([132663=>['BE_EVENT_106','Чародейская печать',4,'epic'], 2=>['OLD','B',7,''], 3=>['FREE','C',1,''], 4=>['KEEP','D',2,'']], [132663,2,3,4,5]);
+check([5,7,0,2] === array_column($costs, 2), 'Refresh nerfed cards, accept zero and preserve missing or mismatched cards');
+
 echo "PASS\n";

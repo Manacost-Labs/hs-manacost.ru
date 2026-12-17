@@ -80,6 +80,29 @@ final class HS_Archetypes_Names {
 	}
 
 	/**
+	 * Refresh cached costs after balance changes, during sync only.
+	 *
+	 * @param array<int, array<int, mixed>> $cards Card dictionary.
+	 * @param int[]                         $dbfs Cards in use.
+	 * @return array<int, array<int, mixed>>
+	 */
+	public static function refresh_costs( array $cards, array $dbfs ): array {
+		$library = class_exists( 'HS_Card_Library_Snapshot' ) ? HS_Card_Library_Snapshot::cards() : array();
+		foreach ( $dbfs as $dbf ) {
+			if ( ! isset( $cards[ $dbf ] ) ) {
+				continue;
+			}
+			$row = $library[ $dbf ] ?? array();
+			if ( ( $row['id'] ?? null ) === $cards[ $dbf ][0] && is_int( $row['cost'] ?? null ) && $row['cost'] >= 0 ) {
+				$cards[ $dbf ][2] = $row['cost'];
+			} elseif ( null === $cards[ $dbf ][2] ) {
+				$cards[ $dbf ][2] = self::mana( $dbf );
+			}
+		}
+		return $cards;
+	}
+
+	/**
 	 * A card of the mulligan statistics for its tile: id, Russian name, cost and rarity.
 	 *
 	 * @param array<string, mixed> $stat Mulligan row.
