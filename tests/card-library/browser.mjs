@@ -740,6 +740,7 @@ await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
 check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only request the Deckview parchment template');
+await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
 check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
 	card.querySelector('.deck-header').getBoundingClientRect().bottom >= 12), 'Gap between chips and parchment');
 check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');

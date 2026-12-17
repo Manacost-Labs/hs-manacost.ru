@@ -2407,7 +2407,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 }
 :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview {
     display: block;
-    margin: 14px 0 0;
+    margin: 16px 0 0;
     border-radius: 6px;
     overflow: hidden;
     cursor: zoom-in;
