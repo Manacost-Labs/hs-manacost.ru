@@ -193,7 +193,8 @@
     const items = [];
     const seen = new Set();
     group.querySelectorAll('img').forEach(image => {
-      const candidate = itemFromImage(image);
+      const adjacent = image.closest('.hscl-card__link')?.nextElementSibling;
+      const candidate = adjacent?.matches('a[data-hs-lightbox]') ? itemFromTarget(adjacent) : itemFromImage(image);
       if (!candidate || seen.has(candidate.trigger)) return;
       seen.add(candidate.trigger);
       enhanceItem(candidate);
