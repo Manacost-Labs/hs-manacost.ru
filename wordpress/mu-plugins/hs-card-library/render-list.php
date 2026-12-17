@@ -57,7 +57,7 @@ final class HS_Card_Library_Render_List {
 			$facts[] = HS_Card_Library_Render::count( $total ) . ' ' . HS_Card_Library_Render::plural( $total, 'карта', 'карты', 'карт' );
 		}
 		if ( null !== $stats ) {
-			$facts[] = 'статистика: ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $selection['rank'] ][0] ) . ', 7 дней';
+			$facts[] = 'статистика: ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $selection['rank'] ][0] ) . ', ' . HS_Card_Library_Snapshot::default_period_label( $format, $selection['rank'] );
 			$facts[] = 'обновлено ' . HS_Card_Library_Render::date( (int) $stats['fetched'] );
 		}
 		$title  = 'wild' === $format ? 'Карты Вольного формата' : 'Библиотека карт Hearthstone';

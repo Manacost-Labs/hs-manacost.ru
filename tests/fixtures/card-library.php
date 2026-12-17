@@ -285,6 +285,15 @@ check(in_array($warpRequest, $requests, true), 'Library explicitly requests the 
 check(19 === $first['stats'], 'Sixteen rank datasets and three Battlegrounds statistics are imported: ' . json_encode($first));
 check(null === HS_Card_Library_Parse::deck_stats(card_library_dataset('hsreplay_cards_legend_3d'), 'standard', 'legend', '1'), 'Reject mismatched windows');
 foreach (['1','3','7','patch'] as $window) { check(null !== HS_Card_Library_Snapshot::stats('standard','legend',$window), 'Stored window ' . $window); }
+$manifestKey = HS_Card_Library_Snapshot::STATS_OPTION;
+$patchInfo = $options[$manifestKey]['standard:legend:patch'];
+check('patch' === HS_Card_Library_Snapshot::default_period('standard','legend') && $patchInfo['gen'] === HS_Card_Library_Snapshot::stats_info('standard','legend')['gen'], 'Prefer the patch generation');
+unset($options[$manifestKey]['standard:legend:patch']);
+HS_Card_Library_Snapshot::forget();
+check('7 дней' === HS_Card_Library_Snapshot::default_period_label('standard','legend') && null === HS_Card_Library_Snapshot::stats('standard','legend','patch') && null !== HS_Card_Library_Snapshot::stats('standard','legend'), 'Only implicit periods fall back to weekly data');
+check('patch' === HS_Card_Library_Snapshot::default_period('wild','legend'), 'Fallback is scoped to the format');
+$options[$manifestKey]['standard:legend:patch'] = $patchInfo;
+HS_Card_Library_Snapshot::forget();
 check(3 === $first['pages'] && 1 === $first['failed'] && !$first['completed'], 'A failed page stops the rebuild: ' . json_encode($first));
 check(isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'An unfinished rebuild continues soon');
 check([] === HS_Card_Library_Snapshot::cards(), 'Nothing is published before the rebuild is complete');
@@ -310,7 +319,7 @@ foreach ($options as $name => $value) {
         check(strlen(serialize($value)) <= HS_Card_Library_Store::MAX_BYTES, $name . ' stays below the packet budget');
     }
 }
-check(isset($options[HS_Card_Library_Snapshot::stats_part('wild:legend', HS_Card_Library_Snapshot::stats_info('wild', 'legend')['gen'], 3)]), 'Statistics slices are stored in parts');
+check(isset($options[HS_Card_Library_Snapshot::stats_part('wild:legend', HS_Card_Library_Snapshot::stats_info('wild', 'legend', '7')['gen'], 3)]), 'Statistics slices are stored in parts');
 check(!isset($scheduled[HS_Card_Library_Sync::CONTINUE_HOOK]), 'A finished rebuild books no continuation');
 check(str_contains(HS_Card_Library_Snapshot::texts(122871)['text'], 'драконы'), 'Texts are stored in chunks');
 check(count(HS_Card_Library_Snapshot::bg_cards('minion')) > 20 && count(HS_Card_Library_Snapshot::bg_cards('trinket')) > 5, 'Battlegrounds kinds are stored');
@@ -507,14 +516,14 @@ check([] === orphans(), 'No orphan after the sweep: ' . json_encode(orphans()));
 chunks_consistent();
 
 // Statistics: a new generation is written beside the old one and the manifest pointer swaps.
-$stats_old = HS_Card_Library_Snapshot::stats_info('standard', 'legend');
+$stats_old = HS_Card_Library_Snapshot::stats_info('standard', 'legend', '7');
 $options[HS_Card_Library_Snapshot::STATS_OPTION]['standard:legend']['fetched'] = 0;
 $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
 $write_fail = ['/^hs_card_library_stats_standard_legend_[0-9a-f]{10}_2$/'];
 $stats_refused = HS_Card_Library_Sync::run();
 $write_fail = [];
 HS_Card_Library_Snapshot::forget();
-check($stats_old['gen'] === HS_Card_Library_Snapshot::stats_info('standard', 'legend')['gen'] && 0 === $stats_refused['stats'] && str_contains(implode(' ', $stats_refused['errors']), 'not saved: hs_card_library_stats_standard_legend_'), 'A refused part keeps the published slice: ' . json_encode($stats_refused));
+check($stats_old['gen'] === HS_Card_Library_Snapshot::stats_info('standard', 'legend', '7')['gen'] && 0 === $stats_refused['stats'] && str_contains(implode(' ', $stats_refused['errors']), 'not saved: hs_card_library_stats_standard_legend_'), 'A refused part keeps the published slice: ' . json_encode($stats_refused));
 check([] === orphans(), 'A refused part leaves no part behind: ' . json_encode(orphans()));
 $options[HS_Card_Library_Snapshot::STATS_OPTION]['standard:legend']['fetched'] = 0;
 $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
@@ -526,7 +535,7 @@ check($stats_manifest === $options[HS_Card_Library_Snapshot::STATS_OPTION] && 0 
 $options[HS_Card_Library_Sync::BUILD_OPTION]['stats_checked'] = 0;
 $stats_new = HS_Card_Library_Sync::run();
 HS_Card_Library_Snapshot::forget();
-$stats_now = HS_Card_Library_Snapshot::stats_info('standard', 'legend');
+$stats_now = HS_Card_Library_Snapshot::stats_info('standard', 'legend', '7');
 check(1 === $stats_new['stats'] && $stats_old['gen'] !== $stats_now['gen'] && isset($options[HS_Card_Library_Snapshot::stats_part('standard:legend', $stats_old['gen'], 0)]), 'A new slice generation is published and the old one kept for now');
 age_retired();
 HS_Card_Library_Sync::run();
