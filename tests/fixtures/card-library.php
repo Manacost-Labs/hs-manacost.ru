@@ -961,6 +961,7 @@ check(str_replace('_256.', '_512.', $src) === HS_Card_Library_Art::full($hq), 'L
 check('' === HS_Card_Renders::url('BG21_025') && '' === HS_Card_Renders::url('../VAC_446'), 'No BG or invalid ID');
 check(HS_Card_Library_Art::card(['id'=>'ZZZ_NOT_RENDERED','img'=>$hq['img']])[0] === $hq['img'], 'Unknown card keeps provider');
 check(HS_Card_Renders::from_image(HS_Card_Library_Art::RENDER . 'VAC_446.png') === $src, 'Tooltip lookup');
+check(HS_Card_Renders::from_image('https://api.kolodahearthstone.com/uploads/constructed-related/VAC_446.png?v=2026-10-11%2016%3A26%3A40') === $src, 'Synced tooltip lookup');
 check('' === HS_Card_Renders::from_image('https://invalid.example/VAC_446.png'), 'Only known paths');
 
 echo "PASS\n";

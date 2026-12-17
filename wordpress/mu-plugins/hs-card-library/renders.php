@@ -35,6 +35,9 @@ final class HS_Card_Renders {
 	 * @param string $image Original dictionary URL.
 	 */
 	public static function from_image( string $image ): string {
+		if ( preg_match( '~^https://api\.kolodahearthstone\.com/uploads/constructed-related/([A-Za-z0-9_]+)\.png(?:\?v=[A-Za-z0-9%._-]{1,40})?$~D', $image, $parts ) ) {
+			return self::url( $parts[1] );
+		}
 		return preg_match( '~^https://art\.hearthstonejson\.com/v1/render/latest/ruRU/(256|512)x/([A-Za-z0-9_]+)\.png$~D', $image, $parts )
 			? self::url( $parts[2], (int) $parts[1] ) : '';
 	}
