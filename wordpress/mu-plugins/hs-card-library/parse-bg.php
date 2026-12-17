@@ -203,15 +203,11 @@ final class HS_Card_Library_Parse_Bg {
 	 * @return array{fetched: int, label: string, rows: array<int, array<string, mixed>>}|null
 	 */
 	public static function minion_stats( $payload ): ?array {
-		$data = $payload['data'] ?? null;
-		$meta = $payload['meta'] ?? null;
-		if ( ! is_array( $data ) || ! is_array( $meta ) || false !== ( $meta['stale'] ?? true ) || ( $meta['count'] ?? null ) !== count( $data ) || 0 !== ( $meta['offset'] ?? null ) || count( $data ) > 500 ) {
+		$fetched = self::minion_timestamp( $payload );
+		if ( null === $fetched ) {
 			return null;
 		}
-		$fetched = strtotime( (string) ( $meta['fetched_at'] ?? '' ) );
-		if ( ! $fetched ) {
-			return null;
-		}
+		$data   = $payload['data'];
 		$rows   = array();
 		$golden = array();
 		$seen   = array();
@@ -239,6 +235,24 @@ final class HS_Card_Library_Parse_Bg {
 			'rows'    => $rows,
 			'golden'  => $golden,
 		);
+	}
+
+	/**
+	 * Reject stale or incomplete pages before replacing a stored snapshot.
+	 *
+	 * @param mixed $payload Provider response.
+	 */
+	private static function minion_timestamp( $payload ): ?int {
+		$data = $payload['data'] ?? null;
+		$meta = $payload['meta'] ?? null;
+		if ( ! is_array( $data ) || ! is_array( $meta ) || false !== ( $meta['stale'] ?? true ) || ( $meta['count'] ?? null ) !== count( $data ) || 0 !== ( $meta['offset'] ?? null ) || count( $data ) > 500 ) {
+			return null;
+		}
+		$fetched = strtotime( (string) ( $meta['fetched_at'] ?? '' ) );
+		if ( ! $fetched ) {
+			return null;
+		}
+		return $fetched;
 	}
 
 	/**

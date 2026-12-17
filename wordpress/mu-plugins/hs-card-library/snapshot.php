@@ -498,21 +498,11 @@ final class HS_Card_Library_Snapshot {
 		$dbf   = (int) ( $card['dbf'] ?? 0 );
 		$entry = $index[ $dbf ] ?? array();
 		$stats = ! empty( $card['pool'] ) ? self::read( self::BG_STATS_OPTION )['minion'] ?? array() : array();
-		$panel = array( 'tokens' => array() );
-		foreach ( array(
-			'normal' => 'rows',
-			'golden' => 'golden',
-		) as $finish => $key ) {
-			$row              = $stats[ $key ][ $dbf ] ?? array();
-			$id               = 'normal' === $finish ? ( $entry[0] ?? $card['id'] ?? '' ) : ( $entry[1] ?? '' );
-			$panel[ $finish ] = array(
-				'url'        => HS_Card_Renders::url( $id, 512 ),
-				'available'  => isset( $row['combat'], $row['impact'], $row['pop'] ),
-				'winrate'    => $row['combat'] ?? null,
-				'impact'     => $row['impact'] ?? null,
-				'popularity' => $row['pop'] ?? null,
-			);
-		}
+		$panel = array(
+			'normal' => self::panel_variant( $entry[0] ?? $card['id'] ?? '', $stats['rows'][ $dbf ] ?? array() ),
+			'golden' => self::panel_variant( $entry[1] ?? '', $stats['golden'][ $dbf ] ?? array() ),
+			'tokens' => array(),
+		);
 		foreach ( $entry[2] ?? array() as $id => $name ) {
 			$url = HS_Card_Renders::url( (string) $id, 512 );
 			if ( '' !== $url ) {
@@ -523,5 +513,22 @@ final class HS_Card_Library_Snapshot {
 			}
 		}
 		return $panel;
+	}
+
+	/**
+	 * Expose a complete sample or an explicit missing flag.
+	 *
+	 * @param string              $id  Version ID.
+	 * @param array<string,mixed> $row Independent version sample.
+	 * @return array<string,mixed>
+	 */
+	private static function panel_variant( string $id, array $row ): array {
+		return array(
+			'url'        => HS_Card_Renders::url( $id, 512 ),
+			'available'  => isset( $row['combat'], $row['impact'], $row['pop'] ),
+			'winrate'    => $row['combat'] ?? null,
+			'impact'     => $row['impact'] ?? null,
+			'popularity' => $row['pop'] ?? null,
+		);
 	}
 }
