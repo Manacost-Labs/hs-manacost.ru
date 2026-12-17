@@ -582,3 +582,12 @@ html[data-hs-theme="dark"] :is(#hs-card-library, #hs-archetypes, #hs-meta, #hs-m
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
+
+@media (max-width: 767px) {
+	.hscl-root .hs-cat .hs-cat-head { min-height: 96px; }
+	.hscl-root .hs-cat .hs-cat-head .hs-cat-head__in { padding-block: 8px; }
+	.hscl-root .hs-cat .hs-cat-head .hs-cat-head__title {
+		font-size: 21px;
+		line-height: 1.15;
+	}
+}

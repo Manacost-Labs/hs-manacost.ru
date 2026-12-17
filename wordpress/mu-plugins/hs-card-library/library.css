@@ -1179,11 +1179,27 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	#hs-card-library .hscl-filters__row { row-gap: 6px; }
 	#hs-card-library .hscl-results .hscl-grid { margin-top: 8px; }
 
+	.hscl-js #hs-card-library .hscl-filters__row:has(.hscl-filter-toggle) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 4px 8px;
+	}
+	.hscl-js #hs-card-library .hscl-filters__row:has(.hscl-filter-toggle) .hscl-field--search {
+		grid-column: 1;
+		min-width: 0;
+	}
+	.hscl-js #hs-card-library .hscl-filters__row:has(.hscl-filter-toggle) .hscl-field:not(.hscl-field--search) {
+		grid-column: 1 / -1;
+		width: 100%;
+		margin: 0;
+	}
 	.hscl-js #hs-card-library .hscl-filter-toggle {
 		display: block;
-		width: 100%;
+		grid-column: 2;
+		grid-row: 1;
 		min-height: 44px;
-		margin-bottom: 6px;
+		padding-inline: 10px;
 	}
 
 	.hscl-js #hs-card-library .hscl-filter-toggle[aria-expanded="false"] ~ .hscl-field,
@@ -1195,9 +1211,9 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		gap: 14px 10px;
 	}
 
-	/* Placeholder height of a card not yet rendered: about 235 px in the phone grid (295 px on desktop). */
+	/* Placeholder height of a card not yet rendered: about 300 px in the phone grid (295 px on desktop). */
 	#hs-card-library .hscl-results .hscl-card {
-		contain-intrinsic-size: auto 235px;
+		contain-intrinsic-size: auto 300px;
 	}
 
 	#hs-card-library .hscl-field {
