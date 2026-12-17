@@ -1118,31 +1118,6 @@
 			}
 			return;
 		}
-	});
-
-	// Keep focused header controls clear of the sticky first column on horizontal scroll.
-	root.addEventListener('focusin', function (event) {
-		var control = event.target.closest('thead :is(a, button)');
-		if (!control || !root.contains(control)) {
-			return;
-		}
-		var wrap = control.closest('.hs-arch-scroll');
-		if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 1) {
-			return;
-		}
-		var sticky = wrap.querySelector('thead th.hs-arch-table__text');
-		if (!sticky || sticky.contains(control) || window.getComputedStyle(sticky).position !== 'sticky') {
-			return;
-		}
-		var stickyRight = sticky.getBoundingClientRect().right;
-		var wrapRect = wrap.getBoundingClientRect();
-		var rect = control.getBoundingClientRect();
-		if (rect.left < stickyRight) {
-			wrap.scrollLeft -= (stickyRight - rect.left + 8);
-		} else if (rect.right > wrapRect.right) {
-			wrap.scrollLeft += (rect.right - wrapRect.right + 8);
-		}
-	});
 		var toc = event.target.closest('.hs-arch-toc a[href^="#"]');
 		if (toc && root.contains(toc)) {
 			var section = document.getElementById(toc.getAttribute('href').slice(1));
@@ -1228,6 +1203,30 @@
 			placeBars(null);
 		});
 	}
+
+	// Keep focused header controls clear of the sticky first column on horizontal scroll.
+	root.addEventListener('focusin', function (event) {
+		var control = event.target.closest('thead :is(a, button)');
+		if (!control || !root.contains(control)) {
+			return;
+		}
+		var wrap = control.closest('.hs-arch-scroll');
+		if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 1) {
+			return;
+		}
+		var sticky = wrap.querySelector('thead th.hs-arch-table__text');
+		if (!sticky || sticky.contains(control) || window.getComputedStyle(sticky).position !== 'sticky') {
+			return;
+		}
+		var stickyRight = sticky.getBoundingClientRect().right;
+		var wrapRect = wrap.getBoundingClientRect();
+		var rect = control.getBoundingClientRect();
+		if (rect.left < stickyRight) {
+			wrap.scrollLeft -= (stickyRight - rect.left + 8);
+		} else if (rect.right > wrapRect.right) {
+			wrap.scrollLeft += (rect.right - wrapRect.right + 8);
+		}
+	});
 
 	root.classList.add('is-enhanced');
 	placeBars(null);
