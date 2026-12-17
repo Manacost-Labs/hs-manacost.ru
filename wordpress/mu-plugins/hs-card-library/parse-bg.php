@@ -94,7 +94,8 @@ final class HS_Card_Library_Parse_Bg {
 		$row['in_pool']       = false !== ( $row['in_pool'] ?? null );
 		$card                 = self::bg_card( $row, 'timewarped' );
 		if ( null !== $card ) {
-			$card['cost'] = HS_Card_Library_Parse::int( $row['cost'] ?? null, 0, 20 );
+			$card['cost']         = HS_Card_Library_Parse::int( $row['cost'] ?? null, 0, 20 );
+			$card['chronum_cost'] = $card['cost'];
 			// A plural token may be wrapped in bold tags. Resolve it after bg_card strips them.
 			if ( class_exists( 'HS_BG_Timewarp_Card' ) ) {
 				$card['text'] = HS_BG_Timewarp_Card::text( $card['text'] );

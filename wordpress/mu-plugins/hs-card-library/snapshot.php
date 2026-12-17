@@ -26,6 +26,24 @@ final class HS_Card_Library_Snapshot {
 	/** Parts of one statistics slice. */
 	public const STATS_PARTS = 4;
 
+	/** Public periods. Keep weekly keys compatible with existing installations. */
+	public const WINDOWS = array(
+		'7'     => 'LAST_7_DAYS',
+		'1'     => 'LAST_1_DAY',
+		'3'     => 'LAST_3_DAYS',
+		'patch' => 'CURRENT_PATCH',
+	);
+
+	/** Build the storage key for a statistics window.
+	 *
+	 * @param string $format Format.
+	 * @param string $rank Rank.
+	 * @param string $period Public period.
+	 */
+	public static function window_key( string $format, string $rank, string $period ): string {
+		return $format . ':' . $rank . ( '7' === $period ? '' : ':' . $period );
+	}
+
 	/** Manifest of the Battlegrounds cards: chunk options by kind and the dbf index. */
 	public const BG_OPTION = 'hs_card_library_bg';
 
@@ -294,10 +312,11 @@ final class HS_Card_Library_Snapshot {
 	 *
 	 * @param string $format Public format.
 	 * @param string $rank   Public rank.
+	 * @param string $period Public period.
 	 * @return array{fetched: int, count: int, gen: string}|null
 	 */
-	public static function stats_info( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK ): ?array {
-		$info = self::read( self::STATS_OPTION )[ $format . ':' . $rank ] ?? null;
+	public static function stats_info( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK, string $period = '7' ): ?array {
+		$info = self::read( self::STATS_OPTION )[ self::window_key( $format, $rank, $period ) ] ?? null;
 		if ( ! is_array( $info ) || (int) ( $info['count'] ?? 0 ) < 1 || ! is_string( $info['gen'] ?? null ) ) {
 			return null;
 		}
@@ -313,15 +332,16 @@ final class HS_Card_Library_Snapshot {
 	 *
 	 * @param string $format Public format.
 	 * @param string $rank   Public rank.
+	 * @param string $period Public period.
 	 * @return array{fetched: int, rows: array<int, array<string, mixed>>}|null
 	 */
-	public static function stats( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK ): ?array {
-		$key = 'deck:' . $format . ':' . $rank;
+	public static function stats( string $format, string $rank = HS_Card_Library_Data::DEFAULT_RANK, string $period = '7' ): ?array {
+		$key = 'deck:' . self::window_key( $format, $rank, $period );
 		if ( ! array_key_exists( $key, self::$slices ) ) {
-			$info = self::stats_info( $format, $rank );
+			$info = self::stats_info( $format, $rank, $period );
 			$rows = array();
 			for ( $part = 0; null !== $info && $part < self::STATS_PARTS; $part++ ) {
-				$rows += self::valid_rows( self::peek( self::stats_part( $format . ':' . $rank, $info['gen'], $part ) ) );
+				$rows += self::valid_rows( self::peek( self::stats_part( self::window_key( $format, $rank, $period ), $info['gen'], $part ) ) );
 			}
 			self::$slices[ $key ] = null === $info || array() === $rows ? null : array(
 				'fetched' => $info['fetched'],
@@ -342,14 +362,15 @@ final class HS_Card_Library_Snapshot {
 	 * @param string $format Public format.
 	 * @param string $rank   Public rank.
 	 * @param int    $dbf    Card dbf id.
+	 * @param string $period Public period.
 	 * @return array<string, mixed>|null
 	 */
-	public static function stat( string $format, string $rank, int $dbf ): ?array {
-		$info = self::stats_info( $format, $rank );
+	public static function stat( string $format, string $rank, int $dbf, string $period = '7' ): ?array {
+		$info = self::stats_info( $format, $rank, $period );
 		if ( null === $info ) {
 			return null;
 		}
-		$row = self::read( self::stats_part( $format . ':' . $rank, $info['gen'], $dbf % self::STATS_PARTS ) )[ $dbf ] ?? null;
+		$row = self::read( self::stats_part( self::window_key( $format, $rank, $period ), $info['gen'], $dbf % self::STATS_PARTS ) )[ $dbf ] ?? null;
 		return is_array( $row ) ? $row : null;
 	}
 

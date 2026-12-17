@@ -162,7 +162,7 @@ luminance .45 and `#e2ac40` sits just above it.
    holds its token; a lock older than 300 seconds (a crashed run) is taken over. In the integration
    stacks `DISABLE_WP_CRON` is set, so no request ever runs the import there.
    - every 3 hours the statistics, one dataset at a time:
-     `/datasets/hsreplay_cards_{,wild_}{legend,diamond}_7d` (1–5 MB each; the shared client allows
+     `/datasets/hsreplay_cards_{,wild_}{legend,diamond}_{1d,3d,7d,patch}` (1–5 MB each; the shared client allows
      12 MB for exactly these keys, with a 20-second timeout, never caches them as a transient and
      reports `koloda_too_large` above the cap), `/v1/bg/minions`, `/api/bg/trinkets`. A failed,
      mislabelled, implausible or older answer keeps the stored slice;

@@ -1359,11 +1359,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 #hs-card-library .hscl-enter {
-	opacity: 0.35;
+	opacity: 0.78;
 }
 
 #hs-card-library.hscl-loading :is(.hscl-results, .hscl-detail, .hscl-section, .hscl-overview) {
-	opacity: 0.45;
+	opacity: 0.85;
 	transition: opacity 0.15s ease-out;
 }
 

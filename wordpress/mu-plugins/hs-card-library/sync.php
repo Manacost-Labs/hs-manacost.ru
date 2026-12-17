@@ -202,7 +202,10 @@ final class HS_Card_Library_Sync {
 		$datasets = array();
 		foreach ( array_keys( HS_Card_Library_Data::FORMATS ) as $format ) {
 			foreach ( HS_Card_Library_Data::RANKS as $rank => $info ) {
-				$datasets[ $format . ':' . $rank ] = 'hsreplay_cards_' . ( 'wild' === $format ? 'wild_' : '' ) . $info[1] . '_7d';
+				foreach ( array_keys( HS_Card_Library_Snapshot::WINDOWS ) as $period ) {
+					$key              = HS_Card_Library_Snapshot::window_key( $format, $rank, (string) $period );
+					$datasets[ $key ] = 'hsreplay_cards_' . ( 'wild' === $format ? 'wild_' : '' ) . $info[1] . '_' . ( 'patch' === $period ? 'patch' : $period . 'd' );
+				}
 			}
 		}
 		return $datasets;
@@ -345,17 +348,30 @@ final class HS_Card_Library_Sync {
 	 * Refresh the constructed datasets once per full statistics interval.
 	 * A failed or older dataset keeps the stored slice.
 	 *
+	 * @param int   $started Start time.
+	 * @param array $pending Pending sources.
+	 * @param array $deferred Deferred sources.
+	 * @phpstan-param array<mixed> $pending
+	 * @phpstan-param list<string> $deferred
+	 * @phpstan-param-out list<string> $deferred
 	 * @return array{0: int, 1: list<string>, 2: list<string>} Updated, reasons, retired parts.
 	 */
-	private static function refresh_datasets(): array {
+	private static function refresh_datasets( int $started, array $pending, array &$deferred ): array {
 		$updated  = 0;
 		$errors   = array();
 		$manifest = get_option( HS_Card_Library_Snapshot::STATS_OPTION, array() );
 		$manifest = is_array( $manifest ) ? $manifest : array();
 		$previous = $manifest;
 		foreach ( self::datasets() as $key => $dataset ) {
-			list( $format, $rank )  = explode( ':', $key );
-			list( $parsed, $error ) = self::fetch_parsed( '/datasets/' . $dataset, static fn( $data ) => HS_Card_Library_Parse::deck_stats( $data, $format, $rank ) );
+			if ( $pending && ! in_array( $key, $pending, true ) ) {
+				continue;
+			}
+			if ( time() - $started >= self::BUDGET ) {
+				$deferred[] = $key;
+				continue;
+			}
+			list( $format, $rank, $period ) = explode( ':', $key ) + array( 2 => '7' );
+			list( $parsed, $error )         = self::fetch_parsed( '/datasets/' . $dataset, static fn( $data ) => HS_Card_Library_Parse::deck_stats( $data, $format, $rank, $period ) );
 			if ( null === $parsed ) {
 				$errors[] = 'statistics ' . $key . ': ' . $error;
 				continue;
@@ -388,7 +404,8 @@ final class HS_Card_Library_Sync {
 	 * @return array{0: int, 1: list<string>, 2: list<string>, 3: list<string>} Updated, reasons, retired parts, pending kinds.
 	 */
 	private static function refresh_stats( int $started, array $pending ): array {
-		list( $updated, $errors, $retired ) = $pending ? array( 0, array(), array() ) : self::refresh_datasets();
+		$deferred                           = array();
+		list( $updated, $errors, $retired ) = self::refresh_datasets( $started, $pending, $deferred );
 
 		$bg      = get_option( HS_Card_Library_Snapshot::BG_STATS_OPTION, array() );
 		$bg      = is_array( $bg ) ? $bg : array();
@@ -399,8 +416,7 @@ final class HS_Card_Library_Sync {
 		if ( class_exists( 'HS_BG_Timewarp_Data' ) ) {
 			$sources['timewarped'] = array( '/v1/battlegrounds/timewarped', array( HS_Card_Library_Parse_Bg::class, 'timewarped_stats' ), HS_Card_Library_Parse_Bg::TIMEWARP_QUERY );
 		}
-		$touched  = false;
-		$deferred = array();
+		$touched = false;
 		foreach ( $sources as $kind => list( $path, $parser, $query ) ) {
 			if ( $pending && ! in_array( $kind, $pending, true ) ) {
 				continue;
