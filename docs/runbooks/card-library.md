@@ -65,11 +65,9 @@ handler, which would force a 404 on an attachment hit. The integration setup rec
   filtered list (the header already counts the whole list).
 
 Speed: the first four images are eager with `fetchpriority="high"` and `data-no-lazy`; the rest use
-native `loading="lazy"` (`rocket_use_native_lazyload_images`). Art comes straight from the public art
-hosts (`api.kolodahearthstone.com/uploads/`, `art.hearthstonejson.com/v1/`), never through the
-rate-limited image proxy. Constructed art is the provider's 404×558 PNG (about 90 KB; the public
-256 px render is heavier, about 160 KB, and the provider has no smaller or WebP variant); its `?v=` is
-a hash of the visible card fields, so the address changes only when a patch changes the card. CSS and
+native `loading="lazy"` (`rocket_use_native_lazyload_images`). The grid uses versioned Manacost WebP
+where available (see Card art). Only the constructed detail page loads versions.js and reads
+/v1/cards/{id}. It keeps the initial image on failure. Full images and WebM require interaction. CSS and
 JS load only on library pages (`library.css`, deferred `library.js`, excluded from RUCSS/delay JS by
 path).
 
@@ -231,9 +229,16 @@ luminance .45 and `#e2ac40` sits just above it.
 
 ## Card art
 
+Refresh the bundled ID → normal render hash index after new sets or art changes with
+`python3 tests/card-library/render-index.py`. Review the diff in renders.json and run
+`python3 -m unittest tests.test_card_library`. The generator validates both 256 and 512 URLs.
+The library, tooltip and editor share this local index. No per-card requests on listing pages.
+Cards outside the index retain the previous source until refresh. Unframed illustrations,
+table strips and Battlegrounds keep their own sources.
+
 Readers in Russia often cannot reach `art.hearthstonejson.com`, and the site's image proxy
 (`/?hs_tooltip_img=`) is rate limited (nginx answers 429 to a page of 48 pictures). The library therefore
-serves every card picture from `wp-content/uploads/hs-card-library/art/` (`art.php`, `art-files.php`):
+serves legacy pictures from `wp-content/uploads/hs-card-library/art/` (`art.php`, `art-files.php`):
 
 - **Names.** A file is named by the hash of its sources (`c/<2>/c<md5>.webp` card renders, `t/…` table
   strips, `u/…` Battlegrounds renders and 512 px renders). A new source address gives a new file, so a

@@ -35,3 +35,12 @@ require_once __DIR__ . '/hs-card-library/sitemap.php';
 HS_Card_Library_Page::register();
 HS_Card_Library_Sync::register();
 HS_Card_Library_Art::register();
+
+add_filter(
+	'hs_tooltip_card_render',
+	static function ( string $url, string $image ): string {
+		return '' !== $url ? $url : HS_Card_Renders::from_image( $image );
+	},
+	10,
+	2
+);

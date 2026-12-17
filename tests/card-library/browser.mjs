@@ -504,7 +504,24 @@ await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'type', 'Tab reaches the type filter after search');
 
 // Card page.
+const metadata = 'https://api.hs-manacost.ru/v1/cards/' + fixture.card.id;
+const prefix = 'https://api.hs-manacost.ru/v1/renders/' + fixture.card.id + '/';
+const variant = kind => ({
+	512: { url: prefix + kind + '_512.webp?v=abcd' },
+	full: { url: prefix + kind + '.webp?v=abcd' },
+});
+await page.route(metadata, route => route.fulfill({
+	headers: { 'Access-Control-Allow-Origin': '*' },
+	json: { data: { id: fixture.card.id, renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
+}));
 response = await page.goto(`${base}${fixture.card.path}`);
+const versions = page.locator('.hscl-versions [data-kind]');
+await versions.first().waitFor();
+check(await versions.count() === 2, 'Only available finishes appear');
+await versions.last().press('Enter');
+await page.waitForSelector('.hscl-versions [data-kind="signature"][aria-pressed="true"]');
+check(await page.locator('[data-render-id] a').getAttribute('href') === prefix + 'signature.webp?v=abcd', 'Zoom follows the selected finish');
+await page.unroute(metadata);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');
 check(await page.locator('.hscl-related img').evaluateAll(images => images.length > 1 && new Set(images.map(image => image.src)).size === images.length), 'Detail banners use different artwork');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Card art loads');

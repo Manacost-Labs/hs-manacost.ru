@@ -18,7 +18,7 @@ final class HS_Card_Renders {
 	public static function url( string $id, int $size = 256 ): string {
 		static $index = null;
 		if ( null === $index ) {
-			$file  = __DIR__ . '/renders.json';
+			$file = __DIR__ . '/renders.json';
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local JSON only.
 			$index = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
 		}
