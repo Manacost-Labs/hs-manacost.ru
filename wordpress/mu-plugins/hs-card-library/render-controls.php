@@ -89,7 +89,7 @@ final class HS_Card_Library_Controls {
 		);
 		return match ( $key ) {
 			'class'  => $data::CLASSES[ $value ][1],
-			'cost'   => 'Мана ' . ( '7' === $value ? '7+' : $value ),
+			'cost'   => 'Мана ' . str_replace( '7', '7+', $value ),
 			'rarity' => $data::RARITIES[ $value ][1],
 			'type'   => $data::TYPES[ $value ][2],
 			'set'    => $data::SETS[ strtoupper( $value ) ][0],
@@ -98,6 +98,7 @@ final class HS_Card_Library_Controls {
 			'tier'   => 'Уровень ' . $value,
 			'pool'   => 'Архив',
 			'group'  => $groups[ $value ],
+			'period' => HS_Card_Library_Filters::PERIODS[ $value ],
 			'rank'   => $data::RANKS[ $value ][0],
 			'sort'   => ( HS_Card_Library_Filters::SORTS + HS_Card_Library_Filters::BG_SORTS )[ $value ][0],
 			default  => '«' . $value . '»',

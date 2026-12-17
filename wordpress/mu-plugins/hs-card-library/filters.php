@@ -13,6 +13,14 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Card_Library_Filters {
 
+	/** HSReplay time ranges for constructed lists. */
+	public const PERIODS = array(
+		'patch' => 'Текущий патч',
+		'1'     => 'Последний день',
+		'3'     => '3 дня',
+		'7'     => '7 дней',
+	);
+
 	/** Sort orders of constructed lists: key => [label, needs statistics]. */
 	public const SORTS = array(
 		'popular' => array( 'Популярность', true ),
@@ -56,7 +64,7 @@ final class HS_Card_Library_Filters {
 			'q'    => self::search( $get( 'q' ) ),
 			'page' => 1 === preg_match( '/^[1-9][0-9]{0,3}$/D', $page ) ? (int) $page : 1,
 		);
-		return 'list' === $view ? $out + self::list_selection( $get ) : $out + self::kind_selection( HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0], $get );
+		return 'list' === $view ? $out + self::list_selection( $get, (string) ( $route['format'] ?? 'standard' ) ) : $out + self::kind_selection( HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0], $get );
 	}
 
 	/**
@@ -73,17 +81,23 @@ final class HS_Card_Library_Filters {
 	/**
 	 * Filters of a constructed list.
 	 *
-	 * @param callable(string): string $get Query reader.
+	 * @param callable(string): string $get    Query reader.
+	 * @param string                   $format Standard or Wild.
 	 * @return array<string, mixed>
 	 */
-	private static function list_selection( callable $get ): array {
+	private static function list_selection( callable $get, string $format ): array {
+		$rank     = self::pick( $get( 'rank' ), array_keys( HS_Card_Library_Data::RANKS ), HS_Card_Library_Data::DEFAULT_RANK );
+		$explicit = self::pick( $get( 'period' ), array( 'patch', '1', '3', '7' ) );
+		$window   = '' === $explicit ? HS_Card_Library_Snapshot::default_period( $format, $rank ) : '';
 		return array(
 			'class'        => self::pick( $get( 'class' ), array_keys( HS_Card_Library_Data::CLASSES ) ),
 			'cost'         => self::pick( $get( 'cost' ), self::COSTS ),
 			'rarity'       => self::pick( $get( 'rarity' ), array_keys( HS_Card_Library_Data::RARITIES ) ),
 			'type'         => self::pick( $get( 'type' ), array_keys( HS_Card_Library_Data::TYPES ) ),
 			'set'          => strtolower( self::pick( strtoupper( $get( 'set' ) ), array_keys( HS_Card_Library_Data::SETS ) ) ),
-			'rank'         => self::pick( $get( 'rank' ), array_keys( HS_Card_Library_Data::RANKS ), HS_Card_Library_Data::DEFAULT_RANK ),
+			'period'       => '' === $explicit ? $window : $explicit,
+			'window'       => $window,
+			'rank'         => $rank,
 			'sort'         => self::pick( $get( 'sort' ), array_keys( self::SORTS ), 'popular' ),
 			'view'         => self::pick( $get( 'view' ), array( 'table' ), 'grid' ),
 			'default_sort' => 'popular',
@@ -150,13 +164,14 @@ final class HS_Card_Library_Filters {
 			'type'    => '',
 			'set'     => '',
 			'tier'    => '',
-			'chronum' => '',
 			'tribe'   => '',
 			'group'   => '',
 			'pool'    => '',
+			'period'  => $selection['window'] ?? 'patch',
 			'rank'    => HS_Card_Library_Data::DEFAULT_RANK,
 			'sort'    => $selection['default_sort'] ?? 'popular',
 			'view'    => 'grid',
+			'chronum' => '',
 		);
 		$active   = array();
 		foreach ( $defaults as $key => $default ) {
@@ -180,7 +195,7 @@ final class HS_Card_Library_Filters {
 		}
 		$next  = array_merge( $selection, $changes );
 		$args  = self::active( $next );
-		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'chronum', 'pool', 'rank', 'sort', 'view', 'page' );
+		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'chronum', 'pool', 'rank', 'period', 'sort', 'view', 'page' );
 		$query = array();
 		foreach ( $order as $key ) {
 			if ( isset( $args[ $key ] ) && '' !== (string) $args[ $key ] ) {
