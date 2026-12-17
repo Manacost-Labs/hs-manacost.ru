@@ -770,6 +770,7 @@ $bg = (string) request('/library/battlegrounds/');
 check(str_contains($bg, 'Существа, которые сильнее всего улучшают место') || str_contains($bg, 'hscl-overview'), 'Battlegrounds overview');
 check(!str_contains($bg, 'best-trinkets') && str_contains($bg, 'Все хрономальные существа</a>'), 'Timewarped picks replace the trinket section');
 check(preg_match('/id="best-timewarped".*?class="hscl-card__name">Хрономальный компаньон<.*?Тир <b>D<.*?Место <b>4,22<.*?Выбирают <b>64,9%/su', $bg) === 1, 'Top pick, tier, placement and pick rate');
+check(!str_contains((string) request($warpPath), 'data-minion='), 'Timewarped cards keep direct navigation');
 $warps = (string) request($warpPath);
 check(str_contains($warps, 'hscl-icons--tribe') && str_contains($warps, 'tribe-dragon.webp') && !str_contains($warps, '<select name="tribe"') && str_contains($warps, 'hscl-icons--tier') && str_contains($warps, 'Уровень таверны') && str_contains($warps, 'page=2'), 'Timewarped tribe icons, tier and pagination');
 check(str_contains($warps, 'class="hscl-density"') && str_contains($warps, 'class="hscl-kinds"') && 1 === preg_match('#class="hscl-kinds".*?aria-current="page"[^>]*>Хрономальные существа<#su', $warps), 'Timewarped list keeps the density slider and its own kind tab');
@@ -798,7 +799,7 @@ $archive = (string) request('/library/battlegrounds/minions/?pool=archive');
 check(str_contains($archive, 'aria-current="true">Архив<') && !HS_Card_Library_Meta::indexable(), 'Archive is a noindex filter');
 $impact = (string) request('/library/battlegrounds/minions/?sort=impact');
 check(!str_contains($impact, 'class="hscl-tier"'), 'Impact sort keeps a global ranking');
-check(str_contains($impact, 'Влияние <b>'), 'Impact order shows impact');
+check(str_contains($impact, 'data-minion=') && !str_contains($impact, 'hscl-card__stats'), 'Impact ranking has comparisons instead of captions');
 $trinkets = (string) request('/library/battlegrounds/trinkets/');
 check(!str_contains(HS_Card_Library_Meta::current()['description'], 'частота выбора'), 'Trinket listing description reflects the available filters');
 check(!str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets omit pick rate but keep the group filter');
@@ -979,6 +980,10 @@ check(['https://example.com/x.png', ''] === HS_Card_Library_Art::url('https://ex
 
 // Enable the shipped HQ index after exercising the legacy path in isolation.
 require WPMU_PLUGIN_DIR . '/hs-card-library/renders.php';
+$withPanel = (string) request('/library/battlegrounds/minions/');
+check(preg_match('/data-minion="([^"]+)"/', $withPanel, $encodedPanel) === 1, 'Minion grid embeds comparison data');
+$comparison = json_decode(html_entity_decode($encodedPanel[1], ENT_QUOTES), true);
+check(isset($comparison['normal']['available'], $comparison['golden']['available'], $comparison['tokens']), 'Each minion exposes independent availability and tokens');
 $hq = ['id' => 'VAC_446', 'img' => 'https://api.kolodahearthstone.com/uploads/test.png'];
 [$src, $backup] = HS_Card_Library_Art::card($hq);
 check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/VAC_446/normal_256.webp[?]v=[a-f0-9]+$~D', $src) && $backup === $hq['img'], 'HQ with provider backup');

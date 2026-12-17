@@ -900,6 +900,35 @@ check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads t
 check((await head(page)).canonical.join() === page.url(), 'The canonical follows the overview link');
 check(await page.getByRole('heading', { name: 'Уровень таверны 1', exact: true }).count() === 1, 'Minions grouped by tavern tier');
 await save(page, 'battlegrounds-minions');
+const minion = page.locator('[data-minion]').first();
+const comparison = page.locator('#hscl-compare');
+check(!await page.locator('.hscl-card__stats, #hscl-compare').count(), 'No inline stats or eager panels');
+await minion.scrollIntoViewIfNeeded();
+const minionBox = await minion.boundingBox();
+await minion.hover();
+await comparison.waitFor();
+check((await minion.boundingBox()).y === minionBox.y && await comparison.isVisible(), 'Hover does not move the grid');
+await page.keyboard.press('Escape');
+check(!await comparison.count(), 'Escape dismisses comparison');
+await minion.evaluate(link => {
+	const url = link.querySelector('img').currentSrc;
+	link.dataset.minion = JSON.stringify({
+		normal: {url, available: true, winrate: 53.1, impact: -0.02, popularity: 0},
+		golden: {url, available: false}, tokens: [{url, name: 'Домашняя кошка'}]
+	});
+});
+await minion.press('Space');
+check(await comparison.locator('img').count() === 3 && await comparison.locator('.is-up').textContent() === '53,1%' &&
+	await comparison.locator('.is-down').textContent() === '-0,02' && (await comparison.textContent()).includes('Недостаточно данных'), 'Keyboard shows separate variants, token and missing data');
+await page.keyboard.press('Escape');
+await minion.evaluate(link => {
+	const data = JSON.parse(link.dataset.minion);
+	link.dataset.minion = JSON.stringify({ normal: data.golden, golden: data.normal, tokens: [] });
+});
+await minion.press('Space');
+check((await comparison.locator('.hscl-compare__block').last().textContent()).includes('Золотые') &&
+	await comparison.locator('.hscl-compare__block').last().locator('.is-up').textContent() === '53,1%', 'Golden-only statistics are retained');
+await page.keyboard.press('Escape');
 await page.evaluate(() => { window.hsclMarker = 1; });
 await page.locator('select[name="sort"]').selectOption('impact');
 await page.waitForURL(/sort=impact/);
@@ -1056,6 +1085,39 @@ await handset.screenshot({ path: `${shots}/card-phone.png`, fullPage: true, anim
 await handset.goto(`${base}/library/battlegrounds/minions/`);
 check(await handset.locator('.hscl-kinds a').evaluateAll(links => links.every(a => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })), 'Every kind tab is visible on a phone');
 await handset.screenshot({ path: `${shots}/battlegrounds-phone.png`, animations: 'disabled' });
+await handset.setViewportSize({ width: 360, height: 780 });
+await handset.locator('[data-minion]').first().tap();
+const mobilePanel = handset.locator('#hscl-compare');
+await mobilePanel.waitFor();
+check(await mobilePanel.evaluate(el => {
+	const r = el.getBoundingClientRect();
+	return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && Math.abs(r.bottom - innerHeight) < 1;
+}), 'Comparison docks to the bottom of the phone');
+const closeSheet = mobilePanel.getByRole('button', { name: 'Закрыть сравнение' });
+check(await closeSheet.evaluate(button => button === document.activeElement), 'Pinned sheet focuses close');
+await closeSheet.tap();
+check(!await mobilePanel.count() && await handset.locator('[data-minion]').first().evaluate(el => el === document.activeElement), 'Close restores minion focus');
+await handset.keyboard.press('Space');
+await closeSheet.waitFor();
+await handset.keyboard.press('Escape');
+check(!await mobilePanel.count(), 'Escape dismisses the sheet');
+await handset.locator('[data-minion]').first().tap();
+await handset.touchscreen.tap(2, 2);
+check(!await mobilePanel.count(), 'Outside tap closes comparison');
+await handset.goto(base + warpPath);
+await handset.locator('.hscl-card__link img').first().tap();
+await handset.waitForURL(base + warpCard);
+check(!await mobilePanel.count(), 'Timewarped image opens the card on the first tap');
+await handset.goto(base + '/library/battlegrounds/minions/?sort=impact');
+const impactPaths = await handset.locator('#hscl-results [data-minion]').evaluateAll(links => links.map(a => a.pathname));
+await handset.locator('#hscl-results [data-minion]').nth(1).tap();
+await mobilePanel.locator('a').tap();
+await handset.waitForURL(base + impactPaths[1]);
+await handset.waitForFunction(paths => history.state?.hsclOrder?.order.cards.join() === paths.join(), impactPaths);
+for (const [rel, expected] of [['prev', impactPaths[0]], ['next', impactPaths[2]]]) {
+	await handset.waitForFunction(([rel, expected]) => document.querySelector('.hscl-neighbours a[rel="' + rel + '"]')?.pathname === expected, [rel, expected]);
+}
+await handset.setViewportSize({ width: 390, height: 844 });
 await phone.close();
 
 // Dark theme: the site switch repaints the library with translucent fills.

@@ -133,8 +133,12 @@ assert.equal(await phone.locator(popup).count(), 0, 'One tap opens the category 
 const minion = phone.locator('.hscl-card__link').first();
 const path = await minion.getAttribute('href');
 await minion.tap();
+const details = phone.locator('#hscl-compare a');
+await details.waitFor();
+assert.equal(await details.getAttribute('href'), path, 'Comparison links to the same minion');
+await details.tap();
 await phone.waitForURL(path);
-assert.equal(await phone.locator(popup).count(), 0, 'One tap opens a grid card');
+assert.equal(await phone.locator(popup).count(), 0, 'Comparison title opens the card without a second tooltip');
 await phone.context().close();
 await browser.close();
 assert.deepEqual(errors, []);

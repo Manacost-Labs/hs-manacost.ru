@@ -8,8 +8,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Overview, kind lists and card pages of the Battlegrounds library. Statistics appear only for
- * kinds the provider measures (minions, trinkets); other kinds show their cards and texts.
+ * Overview, kind lists and card pages of the Battlegrounds library. Minion grids defer comparison
+ * pictures until hover, focus or tap. The card link works without JavaScript.
  */
 final class HS_Card_Library_Render_BG {
 
@@ -326,9 +326,10 @@ final class HS_Card_Library_Render_BG {
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
 			$meta  = '';
-			if ( is_array( $stats ) && isset( $stats['impact'] ) ) {
-				$meta = '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>'
-					. '<span>Влияние <b>' . esc_html( self::signed( $stats['impact'] ) ) . '</b></span>';
+			$panel = '';
+			if ( 'minion' === $card['kind'] ) {
+				$data  = class_exists( 'HS_Card_Renders' ) ? HS_Card_Library_Snapshot::minion_panel( $card ) : array();
+				$panel = ' data-minion="' . esc_attr( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '"';
 			} elseif ( is_array( $stats ) && array_key_exists( 'pick', $stats ) ) {
 				$meta = ( '' !== $stats['tier'] ? '<span>Тир <b>' . esc_html( $stats['tier'] ) . '</b></span>' : '' )
 					. ( null !== $stats['place'] ? '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>' : '' )
@@ -336,7 +337,7 @@ final class HS_Card_Library_Render_BG {
 			}
 			$price = $card['chronum_cost'] ?? $card['cost'] ?? null;
 			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $offset + $index < self::EAGER, '', self::sources( $card ), 0 === $offset + $index );
-			$link  = '<a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '">';
+			$link  = '<a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '"' . $panel . '>';
 			$html .= '<li class="hscl-card">' . $link . $image
 				. ( 'timewarped' === $card['kind'] ? '<span class="hscl-open-card">' . ( null !== $price ? 'Хрономы: ' . (int) $price . ' · ' : '' ) . 'Открыть карту</span>' : '' )
 				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span>'
