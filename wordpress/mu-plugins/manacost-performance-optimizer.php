@@ -24,6 +24,8 @@ final class Manacost_Performance_Optimizer {
 		'/wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js',
 		'/wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js',
 		'/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js',
+		'/wp-content/mu-plugins/hs-card-library/library.js',
+		'/wp-content/mu-plugins/hs-card-library/versions.js',
 	);
 
 	/**

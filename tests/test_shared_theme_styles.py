@@ -38,6 +38,8 @@ class SharedThemeStylesTest(unittest.TestCase):
             "/wp-content/themes/Newspaper_new/style.css",
             "/wp-content/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css",
             "/wp-content/plugins/td-standard-pack/Newspaper/assets/css/td_standard_pack_main.css",
+            "/wp-content/mu-plugins/hs-card-library/library.css",
+            "/wp-content/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css",
         ]
         for hook, values in data["hooks"].items():
             with self.subTest(hook=hook):
