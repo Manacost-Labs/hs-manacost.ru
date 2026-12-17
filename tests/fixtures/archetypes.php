@@ -795,6 +795,8 @@ check('updated' === $reload() && 'patch_37.2.2' === $row['decks_period'], 'Try t
 Manacost_Koloda_API::$files['fallback-standard-black_empire_ban'] = $older;
 $row['decks'] = [];
 check('updated' === $reload() && !empty($row['decks']), 'Repair empty builds at equal fetched_at');
+unset(Manacost_Koloda_API::$files['fallback-standard-black_empire_ban']);
+check('unchanged' === $reload() && 'black_empire_ban' === $row['decks_period'] && $first['decks'] === $row['decks'], 'An unavailable newer window keeps its cached builds ahead of an older patch');
 Manacost_Koloda_API::$files['catalog-standard']['data'][0]['decks'] = $catalog['data'][0]['decks'];
 check('updated' === $reload() && 'arcane_seal_nerf' === $row['decks_period'], 'Prefer current builds as soon as available');
 HS_Archetypes_Data::save($snapshot);

@@ -374,6 +374,10 @@ final class HS_Archetypes_Sync {
 				continue;
 			}
 			$other = self::catalogue( $format, $window );
+			if ( null === $other ) {
+				self::restore_builds( $items, $missing, $stored, $window );
+				continue;
+			}
 			foreach ( $missing as $slug => $row ) {
 				$source = $other['items'][ $slug ] ?? null;
 				if ( ! empty( $source['decks'] ) && $row['en'] === $source['en'] ) {
@@ -382,11 +386,26 @@ final class HS_Archetypes_Sync {
 				}
 			}
 		}
+		self::restore_builds( $items, $missing, $stored );
+	}
+
+	/**
+	 * Reuse a failed window before trying older ones, or any saved builds as a last resort.
+	 *
+	 * @param array<mixed> $items Current rows.
+	 * @param array<mixed> $missing Rows without builds.
+	 * @param array<mixed> $stored Previous snapshot.
+	 * @param string       $window Failed period or empty for any.
+	 */
+	private static function restore_builds( array &$items, array &$missing, array $stored, string $window = '' ): void {
 		foreach ( $missing as $slug => $row ) {
 			$old = $stored['items'][ $slug ] ?? null;
 			if ( ! empty( $old['decks'] ) && $row['en'] === $old['en'] ) {
 				$old['decks_period'] ??= $stored['patch'];
-				self::copy_builds( $items[ $slug ], $old );
+				if ( '' === $window || $window === $old['decks_period'] ) {
+					self::copy_builds( $items[ $slug ], $old );
+					unset( $missing[ $slug ] );
+				}
 			}
 		}
 	}
