@@ -33,10 +33,10 @@ final class HS_Card_Library_Filters {
 	/** Sort orders of Battlegrounds lists: key => [label, kinds where it applies]. */
 	public const BG_SORTS = array(
 		'tier'   => array( 'Уровень', array( 'minion', 'timewarped', 'spell', 'darkmoon_prize' ) ),
-		'place'  => array( 'Среднее место', array( 'minion', 'timewarped', 'trinket' ) ),
+		'place'  => array( 'Среднее место', array( 'minion', 'timewarped' ) ),
 		'impact' => array( 'Влияние на место', array( 'minion' ) ),
 		'pop'    => array( 'Популярность', array( 'minion' ) ),
-		'pick'   => array( 'Частота выбора', array( 'timewarped', 'trinket' ) ),
+		'pick'   => array( 'Частота выбора', array( 'timewarped' ) ),
 		'name'   => array( 'Название', array( 'minion', 'timewarped', 'spell', 'trinket', 'anomaly', 'quest', 'reward', 'darkmoon_prize' ) ),
 	);
 
@@ -115,6 +115,7 @@ final class HS_Card_Library_Filters {
 		$sorts = array_keys( array_filter( self::BG_SORTS, static fn( array $info ): bool => in_array( $kind, $info[1], true ) ) );
 		$tiers = in_array( $kind, array( 'minion', 'timewarped', 'spell', 'darkmoon_prize' ), true ) ? array( '1', '2', '3', '4', '5', '6', '7' ) : array();
 		return array(
+			'chronum'      => 'timewarped' === $kind ? self::pick( $get( 'chronum' ), array_map( 'strval', range( 0, 99 ) ) ) : '',
 			'tier'         => self::pick( $get( 'tier' ), $tiers ),
 			'tribe'        => in_array( $kind, array( 'minion', 'timewarped' ), true ) ? self::pick( $get( 'tribe' ), array_map( 'strval', array_keys( HS_Card_Library_Data::TRIBES ) ) ) : '',
 			'group'        => 'trinket' === $kind ? self::pick( $get( 'group' ), array( 'lesser', 'greater' ) ) : '',
@@ -130,7 +131,7 @@ final class HS_Card_Library_Filters {
 	 * @param string $kind Kind key.
 	 */
 	public static function default_bg_sort( string $kind ): string {
-		if ( in_array( $kind, array( 'trinket', 'timewarped' ), true ) ) {
+		if ( 'timewarped' === $kind ) {
 			return 'pick';
 		}
 		return in_array( $kind, array( 'minion', 'spell', 'darkmoon_prize' ), true ) ? 'tier' : 'name';
@@ -155,21 +156,22 @@ final class HS_Card_Library_Filters {
 	 */
 	public static function active( array $selection ): array {
 		$defaults = array(
-			'q'      => '',
-			'page'   => 1,
-			'class'  => '',
-			'cost'   => '',
-			'rarity' => '',
-			'type'   => '',
-			'set'    => '',
-			'tier'   => '',
-			'tribe'  => '',
-			'group'  => '',
-			'pool'   => '',
-			'period' => $selection['window'] ?? 'patch',
-			'rank'   => HS_Card_Library_Data::DEFAULT_RANK,
-			'sort'   => $selection['default_sort'] ?? 'popular',
-			'view'   => 'grid',
+			'q'       => '',
+			'page'    => 1,
+			'class'   => '',
+			'cost'    => '',
+			'rarity'  => '',
+			'type'    => '',
+			'set'     => '',
+			'tier'    => '',
+			'tribe'   => '',
+			'group'   => '',
+			'pool'    => '',
+			'period'  => $selection['window'] ?? 'patch',
+			'rank'    => HS_Card_Library_Data::DEFAULT_RANK,
+			'sort'    => $selection['default_sort'] ?? 'popular',
+			'view'    => 'grid',
+			'chronum' => '',
 		);
 		$active   = array();
 		foreach ( $defaults as $key => $default ) {
@@ -193,7 +195,7 @@ final class HS_Card_Library_Filters {
 		}
 		$next  = array_merge( $selection, $changes );
 		$args  = self::active( $next );
-		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'pool', 'rank', 'period', 'sort', 'view', 'page' );
+		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'chronum', 'pool', 'rank', 'period', 'sort', 'view', 'page' );
 		$query = array();
 		foreach ( $order as $key ) {
 			if ( isset( $args[ $key ] ) && '' !== (string) $args[ $key ] ) {
@@ -366,6 +368,9 @@ final class HS_Card_Library_Filters {
 	 * @param array<string, mixed> $selection Selection.
 	 */
 	private static function bg_match( array $card, array $selection ): bool {
+		if ( '' !== ( $selection['chronum'] ?? '' ) && (string) ( $card['chronum_cost'] ?? $card['cost'] ?? '' ) !== $selection['chronum'] ) {
+			return false;
+		}
 		foreach ( array( 'tier', 'tribe', 'group' ) as $key ) {
 			if ( '' !== $selection[ $key ] && (string) $card[ $key ] !== $selection[ $key ] ) {
 				return false;

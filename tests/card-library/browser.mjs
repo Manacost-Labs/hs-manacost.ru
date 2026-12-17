@@ -940,11 +940,36 @@ await warpZoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
 check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/BG37_Giant_400/normal.webp?v='), 'The timewarped lightbox uses full BG art');
 await page.keyboard.press('Escape');
-await page.locator('.hscl-card__link').first().click();
+const secondZoom = page.locator('.hscl-card__zoom').nth(1);
+const secondCaption = await secondZoom.getAttribute('data-caption');
+await secondZoom.click();
+await page.waitForSelector('dialog.hs-lightbox[open]');
+check(await page.locator('dialog.hs-lightbox .hs-lightbox__caption').textContent() === secondCaption, 'A separate zoom opens its own card, not the first one');
+await page.keyboard.press('Escape');
+check(await page.locator('.hscl-card__link .hscl-open-card').first().isVisible(), 'Timewarped details link is explicit');
+await page.locator('.hscl-card__link img').first().click();
 await page.waitForURL(base + warpCard);
 await settled();
 check((await page.locator('h1').textContent()).trim() === 'Хрономальный компаньон', 'Timewarped name leads to the card page');
+await page.evaluate(() => {
+	const id = 'BG37_Giant_400';
+	const path = 'https://api.hs-manacost.ru/v1/renders/' + id + '/';
+	const renders = { normal: { 512: { url: path + 'normal_512.webp?v=aaa' } },
+		golden: { 512: { url: path + 'golden_512.webp?v=bbb' }, animation: { url: path + 'golden.webm?v=bbb' } } };
+	sessionStorage.setItem('hscl:metadata:' + id, JSON.stringify({ data: { id, renders }, expires: Date.now() + 60000 }));
+});
+await page.route('**/renders/BG37_Giant_400/*_512.webp*', route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="' + (route.request().url().includes('golden') ? 320 : 388) + '"/>'
+}));
 await page.goto(base + warpCard);
+const bgFrame = page.locator('[data-bg-card] .hscl-card__zoom');
+await page.waitForSelector('[data-bg-card] [data-kind="normal"][aria-pressed="true"]');
+const normalBox = await bgFrame.boundingBox();
+await page.locator('[data-bg-card] [data-kind="golden"]').click();
+await page.waitForSelector('[data-bg-card] [data-kind="golden"][aria-pressed="true"]');
+const goldBox = await bgFrame.boundingBox();
+check(normalBox.height === goldBox.height && normalBox.width === goldBox.width &&
+	await page.locator('[data-bg-card] video, [data-bg-card] button:not([data-kind])').count() === 0, 'BG variants keep the same box without playback controls');
 await save(page, 'battlegrounds-timewarped-card');
 
 // The preceding scenarios accumulate many history entries. Release their renderer before the width matrix.

@@ -250,7 +250,7 @@ final class HS_Card_Library_Meta {
 	 */
 	private static function bg_card_meta( array $card ): array {
 		$info  = HS_Card_Library_Data::BG_KINDS[ HS_Card_Library_Data::bg_kind_slug( (string) $card['kind'] ) ];
-		$stats = $card['pool'] ? ( HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] )['rows'][ $card['dbf'] ] ?? null ) : null;
+		$stats = $card['pool'] && 'trinket' !== $card['kind'] ? ( HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] )['rows'][ $card['dbf'] ] ?? null ) : null;
 		$tier  = in_array( $card['kind'], array( 'minion', 'timewarped', 'spell' ), true ) && null !== $card['tier'] ? ', таверна ' . $card['tier'] : '';
 		$lead  = $card['name'] . ' — ' . mb_strtolower( $info[2] ) . ' Полей сражений Hearthstone' . $tier . '.';
 		if ( '' !== HS_Card_Library_Snapshot::variant( $card ) ) {
@@ -259,7 +259,7 @@ final class HS_Card_Library_Meta {
 		$tail = is_array( $stats ) && null !== ( $stats['place'] ?? null ) ? ' Среднее место ' . HS_Card_Library_Render::decimal( $stats['place'] ) . '.' : '';
 		$desc = $lead . ( '' === $card['text'] ? '' : ' ' . $card['text'] ) . $tail;
 		if ( mb_strlen( $desc ) < 80 ) {
-			$desc .= ' Эффект, статистика и похожие карты.';
+			$desc .= 'trinket' === $card['kind'] ? ' Эффект и похожие аксессуары.' : ' Эффект, статистика и похожие карты.';
 		}
 		return array(
 			'title'       => self::card_title( $card, 'Поля сражений' ),
@@ -284,7 +284,7 @@ final class HS_Card_Library_Meta {
 		$details = array(
 			'minion'     => ' по уровню таверны и типу, среднее место и влияние на итог партии.',
 			'timewarped' => ' по типу и уровню таверны, частота выбора и среднее место.',
-			'trinket'    => ' по виду аксессуара, частота выбора и архив прошлых сезонов.',
+			'trinket'    => ' по виду аксессуара и архив прошлых сезонов.',
 		);
 		$desc    = $info[3] . ' Hearthstone: ' . ( $pool > 0 ? $pool . ' ' . HS_Card_Library_Render::plural( $pool, 'карта', 'карты', 'карт' ) . ( 'timewarped' === $info[0] ? ' в библиотеке' : ' в текущем пуле' ) : 'архив карт' ) . ', поиск, фильтры' . ( $details[ $info[0] ] ?? ' и архив прошлых сезонов.' );
 		return array(

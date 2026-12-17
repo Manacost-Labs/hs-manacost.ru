@@ -11,6 +11,13 @@ $fail = static function ( string $message ): void {
 	exit( 1 );
 };
 
+$warp = HS_Card_Library_Filters::selection( array( 'view' => 'kind', 'kind' => 'timewarped-minions' ), array( 'chronum' => '2' ) );
+$base_card = array( 'pool' => true, 'dbf' => 1, 'name' => 'Test' );
+$matches = HS_Card_Library_Filters::battlegrounds( array( $base_card, $base_card + array( 'chronum_cost' => 2 ), $base_card + array( 'chronum_cost' => 3 ) ), $warp, null );
+if ( 1 !== count( $matches ) || 2 !== $matches[0]['chronum_cost'] || 'name' !== HS_Card_Library_Filters::default_bg_sort( 'trinket' ) ) {
+	$fail( 'Chronum filters exclude unknown prices and trinkets default to name' );
+}
+
 HS_Card_Library_Sync::schedule();
 $event = wp_get_scheduled_event( HS_Card_Library_Sync::HOOK );
 if ( false === $event || 'hourly' !== $event->schedule ) {
