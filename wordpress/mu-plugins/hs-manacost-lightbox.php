@@ -56,8 +56,8 @@ function hs_manacost_lightbox_is_live_editor(): bool {
  */
 function hs_manacost_lightbox_asset_version( string $asset ): string {
 	$versions = array(
-		'lightbox.css' => '0f4c1af6d9f7',
-		'lightbox.js'  => 'a088275afe21',
+		'lightbox.css' => '173bc8ea18a2',
+		'lightbox.js'  => '427c51aae640',
 	);
 
 	return $versions[ $asset ] ?? 'missing';

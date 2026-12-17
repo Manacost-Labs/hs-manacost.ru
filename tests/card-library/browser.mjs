@@ -202,6 +202,15 @@ check(await page.locator('.hscl-card__name', { hasText: fixture.card.name }).cou
 check(fetches.length <= 2, 'Typing sends one request after a pause, not one per key: ' + fetches.length);
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'q' && await search.inputValue() === fixture.card.name.slice(0, 5), 'The search field keeps the focus and text');
 check(!/[?&](sort|rank|view|class)=/.test(page.url()), 'Search sends only the query: ' + page.url());
+await page.locator('.hscl-card__name', { hasText: fixture.card.name }).evaluate(name => {
+	window.previousCard = name.closest('.hscl-card');
+	window.previousGrid = window.previousCard.parentElement;
+});
+await search.fill(fixture.card.name);
+await page.waitForURL(url => url.searchParams.get('q') === fixture.card.name);
+await settled();
+check(await page.evaluate(() => window.previousGrid.isConnected &&
+	window.previousCard.isConnected), 'Search preserves the existing grid and matching card nodes');
 await page.goto(`${base}/library/?q=zzzzzzzzzz`);
 check(await page.locator('.hscl-grid').count() === 0 && (await page.locator('#hs-card-library').textContent()).includes('Таких карт нет'), 'Empty result shows a message, not an empty grid');
 await page.goto(`${base}/library/?view=table`);
@@ -259,6 +268,17 @@ check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img
 await page.keyboard.press('Escape');
 await page.waitForSelector('dialog.hs-lightbox[open]', { state: 'detached', timeout: 3000 }).catch(() => {});
 check(!(await page.locator('dialog.hs-lightbox[open]').count()), 'Escape closes the lightbox');
+await page.setViewportSize({ width: 1280, height: 900 });
+await zoom.click();
+const enlarged = page.locator('dialog[open] .hs-lightbox__image.is-ready');
+await enlarged.waitFor();
+await enlarged.click();
+check(await enlarged.isVisible(), 'Clicking card art keeps it open');
+const artBox = await enlarged.boundingBox();
+const frameBox = await page.locator('dialog[open] .hs-lightbox__figure').boundingBox();
+check(artBox.x > frameBox.x + 24, 'A vertical image does not occupy the side margin');
+await page.mouse.click(artBox.x - 20, artBox.y + artBox.height / 2);
+await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden', timeout: 3000 });
 // The picture filters: crests, crystals, gems and set logos.
 check(await page.locator('.hscl-icons--class img').count() === 12 && await page.locator('.hscl-icons--cost img').count() === 8 && await page.locator('.hscl-icons--rarity img').count() === 4, 'Class crests, mana crystals and rarity gems');
 await page.locator('.hscl-setpick summary').click();
