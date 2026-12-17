@@ -403,7 +403,7 @@ final class HS_Card_Library_Parse {
 			$forms = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
 		}
 		$row = $forms[ $id ] ?? null;
-		if ( $dbf !== ( $row[0] ?? null ) || $text !== self::rich( $row[1] ?? null ) ) {
+		if ( ( $row[0] ?? null ) !== $dbf || self::rich( $row[1] ?? null ) !== $text ) {
 			return $text;
 		}
 		$replacement = self::rich( $row[2] ?? null );
