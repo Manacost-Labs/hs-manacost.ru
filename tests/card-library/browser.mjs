@@ -208,7 +208,7 @@ await page.goto(`${base}/library/?view=table`);
 check(await page.locator('table.hscl-table tbody tr').count() === 48 && await page.locator('table.hscl-table caption').count() === 1, 'Table view');
 check(await overflow(page) <= 0, 'Table view does not widen the page');
 // The table fits its box on every desktop width (nothing scrolls sideways there), its rows are deck-list tiles and
-// the class is a crest; the game's faded tile strips are never used.
+// the game's faded tile strips are never used.
 for (const width of [1440, 1280, 1024, 768]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.goto(`${base}/library/wild/?view=table`);
@@ -219,7 +219,11 @@ for (const width of [1440, 1280, 1024, 768]) {
 	check(!(await page.locator('.hscl-table-wrap').evaluate(el => el.hasAttribute('tabindex'))), `A table that does not scroll is no focus stop at ${width}px`);
 	await page.screenshot({ path: `${shots}/table-${width}.png`, animations: 'disabled' });
 }
-check(await page.locator('.hscl-table tbody th a.hs-alg-tile').count() === 48 && await page.locator('.hscl-table img.hscl-crest').count() > 0, 'Table rows are tiles with class crests');
+check(await page.locator('.hscl-table tbody th a.hs-alg-tile').count() === 48 && await page.locator('.hscl-table img.hscl-crest').count() === 0, 'Table rows are tiles without class crests');
+check(await page.locator('.hscl-table .hscl-order').count() === 6, 'All six headings sort the filtered catalog');
+await page.locator('.hscl-help').first().click();
+check(await page.locator('#hscl-tip-name').isVisible(), 'A tap shows the column explanation');
+await page.keyboard.press('Escape');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !/\/v1\/tiles\//.test(img.src))), 'No faded game tile strips');
 const tile = await page.locator('.hscl-table a.hs-alg-tile').first().evaluate(a => { const s = getComputedStyle(a); const c = getComputedStyle(a.querySelector('.hs-alg-tile__cost')); return [Math.round(a.getBoundingClientRect().height), s.backgroundColor, c.color, a.hasAttribute('data-hs-lightbox'), new URL(a.href).pathname]; });
 check(tile[0] >= 30 && tile[0] <= 38 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
