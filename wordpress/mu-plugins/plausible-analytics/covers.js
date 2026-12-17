@@ -6,7 +6,10 @@
     tracker.dataset.coversBound = "1";
     const selector = '.td-module-thumb > a.td-image-wrap[href], a.hs-sf-thumb[href], a.hs-cat-row__thumb[href]';
     const map = JSON.parse(document.getElementById('hs-cover-map')?.textContent || '{}');
-    const cards = new WeakMap();
+    // A feed can rebuild its DOM on Back. Keep only the event flags for
+    // removed cards. Concurrent copies in one placement use distinct slots.
+    const slots = new Map();
+    const cards = new Map();
     const timers = new Map();
 
     function describe(link) {
@@ -48,8 +51,8 @@
     }
 
     function impression(card, state) {
-        if (state.seen) return;
-        state.seen = true;
+        if (state.slot.seen) return;
+        state.slot.seen = true;
         cancel(card);
         observer?.unobserve(card);
         send('cover_impression', state.props);
@@ -63,7 +66,7 @@
         for (const entry of entries) {
             const card = entry.target;
             const state = cards.get(card);
-            if (!state || state.seen) continue;
+            if (!state || state.slot.seen) continue;
             if (!active() || !entry.isIntersecting || entry.intersectionRatio < 0.5) {
                 cancel(card);
             } else if (!timers.has(card)) {
@@ -84,15 +87,23 @@
         const info = describe(link);
         if (!info) return;
         const { card, props } = info;
+        const key = [props.placement, props.article_id, props.cover_id].join(':');
         let state = cards.get(card);
-        if (!state || state.props.article_id !== props.article_id || state.props.cover_id !== props.cover_id) {
-            cancel(card);
-            observer?.unobserve(card);
-            state = { link, props };
+        if (!state || state.key !== key) {
+            if (state) release(card, state);
+            if (!slots.has(key)) slots.set(key, []);
+            const copies = slots.get(key);
+            let slot = copies.find(item => !item.active);
+            if (!slot) {
+                slot = {};
+                copies.push(slot);
+            }
+            slot.active = true;
+            state = { key, slot, link, props };
             cards.set(card, state);
         }
         state.link = link;
-        if (!state.seen && active()) observer?.observe(card);
+        if (!state.slot.seen && active()) observer?.observe(card);
         return { card, state };
     }
 
@@ -116,9 +127,9 @@
         const link = event.target.closest?.(selector);
         if (!link || link.hasAttribute('download')) return;
         const info = watch(link);
-        if (!info || info.state.clicked) return;
+        if (!info || info.state.slot.clicked) return;
         impression(info.card, info.state);
-        info.state.clicked = true;
+        info.state.slot.clicked = true;
         send('cover_click', info.state.props);
     }
 
@@ -130,19 +141,21 @@
     window.addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
     document.addEventListener('prerenderingchange', resume);
+    function release(card, state) {
+        cancel(card);
+        observer?.unobserve(card);
+        state.slot.active = false;
+        cards.delete(card);
+    }
+
     new MutationObserver(records => {
-        for (const record of records) {
-            for (const node of record.removedNodes) {
-                if (node.nodeType !== 1) continue;
-                if (node.matches(selector)) observer?.unobserve(node.closest('.td-big-grid-flex-post, .td_module_wrap, article') || node);
-                for (const link of node.querySelectorAll(selector)) {
-                    const card = link.closest('.td-big-grid-flex-post, .td_module_wrap, article');
-                    if (card) observer?.unobserve(card);
-                }
-                timers.forEach((timer, card) => {
-                    if (node.contains(card) || node.contains(cards.get(card).link)) cancel(card);
-                });
+        // Release old slots before scanning any replacements in the same batch.
+        if (records.some(record => record.removedNodes.length)) {
+            for (const [card, state] of cards) {
+                if (!card.isConnected || !state.link.isConnected) release(card, state);
             }
+        }
+        for (const record of records) {
             for (const node of record.addedNodes) {
                 if (node.nodeType === 1 && node.isConnected) scan(node);
             }

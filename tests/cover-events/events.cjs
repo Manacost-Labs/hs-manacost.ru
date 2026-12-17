@@ -39,6 +39,11 @@ function fixture() {
         setTimeout(fn,delay){timers.set(++id,{fn,at:now+delay});return id;},clearTimeout(k){timers.delete(k);}};
     vm.runInNewContext(source,context);
     return {add,events,requests,document,
+        remove({card,link}) {
+            card.isConnected=link.isConnected=false;
+            links.splice(links.indexOf(link),1);
+            mutation([{removedNodes:[link],addedNodes:[]}]);
+        },
         see(target,intersectionRatio){io([{target,isIntersecting:true,intersectionRatio}]);},
         tick(ms){now+=ms;for(const [k,v] of timers) if(v.at<=now){timers.delete(k);v.fn();}}};
 }
@@ -77,4 +82,21 @@ test('new archive cards have independent counters, missing images are skipped',(
         f.events.click({type:'click',target:link,button:0});
     }
     assert.deepEqual(f.requests.map(r=>r.p.cover_id),['75','75','76','76']);
+});
+
+test('feed replacement preserves event flags but not a partial visibility interval',()=>{
+    const f=fixture();
+    const click=item=>f.events.click({type:'click',target:item.link,button:0,ctrlKey:true});
+    let item=f.add();
+    f.see(item.card,.6); f.tick(700); f.remove(item);
+    item=f.add(); f.see(item.card,.6); f.tick(700);
+    assert.equal(f.requests.length,0);
+    f.tick(300); f.remove(item);
+    item=f.add(); click(item); f.remove(item);
+    item=f.add(); f.see(item.card,.6); f.tick(1100); click(item);
+    assert.deepEqual(f.requests.map(r=>r.n),['cover_impression','cover_click']);
+    const duplicate=f.add();
+    click(duplicate); click(f.add('.hs-sf-card'));
+    f.remove(item); click(f.add());
+    assert.deepEqual(f.requests.map(r=>r.p.placement),['feed_list','feed_list','feed_list','feed_list','feed_featured','feed_featured']);
 });
