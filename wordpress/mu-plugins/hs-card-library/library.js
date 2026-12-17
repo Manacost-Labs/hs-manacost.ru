@@ -506,16 +506,24 @@
 	// A visible but occluded tab can receive one animation frame per second. Yield
 	// between batches as usual, without waiting a dozen seconds for those frames.
 	var slowFramesUntil = 0;
-	function afterFrame(callback) {
+	function afterFrame(callback, filter) {
 		var start = performance.now();
 		if (document.hidden || start < slowFramesUntil) {
 			soon(callback);
 			return;
 		}
-		requestAnimationFrame(function () {
+		var frame = requestAnimationFrame(function () {
+			if (filter) window.clearTimeout(timer);
 			if (performance.now() - start > 200) slowFramesUntil = performance.now() + 2500;
 			soon(callback);
 		});
+		// Cap only the initial filter wait. Full tab swaps keep their frame budget.
+		if (!filter) return;
+		var timer = window.setTimeout(function () {
+			window.cancelAnimationFrame(frame);
+			slowFramesUntil = performance.now() + 2500;
+			soon(callback);
+		}, 100);
 	}
 
 	// Read after a frame has rendered the complete list, so the measurement forces no layout.
@@ -932,7 +940,7 @@
 							}
 						});
 					}
-				});
+				}, how.filter && !how.tab);
 			});
 		}, function (error) {
 			if (token !== mine) {
@@ -1006,7 +1014,7 @@
 			target.submit();
 			return;
 		}
-		navigate(url, { push: true, search: !!search });
+		navigate(url, { push: true, filter: true, search: !!search });
 	}
 
 	root.addEventListener('submit', function (event) {
@@ -1140,7 +1148,7 @@
 		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
 			follow(url);
 		}
-		navigate(url, { push: true, tab: !!tab || !!link.closest('.hscl-overview'), anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
+		navigate(url, { push: true, filter: !!link.closest('.hscl-links, .hscl-setpick'), tab: !!tab || !!link.closest('.hscl-overview'), anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
 	});
 
 	// The set list closes on a click elsewhere and on Escape (focus goes back to its field).
