@@ -638,6 +638,54 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 		'Delayed metadata and failed normal probe keep details stable at 390px for ' + kinds.length + ' finishes');
 	await delayed.close();
 }
+// A fast first click must keep the original bitmap through both network and decode.
+{
+	const cold = await context.newPage();
+	const golden = variant('golden')[512].url;
+	await cold.route(metadata, route => route.fulfill({
+		headers: { 'Access-Control-Allow-Origin': '*' },
+		json: { data: { id: fixture.card.id, renders: { normal: variant('normal'), golden: variant('golden') } } },
+	}));
+	let release, requests = 0;
+	const gate = new Promise(resolve => { release = resolve; });
+	await cold.route(golden, async route => {
+		requests++;
+		await gate;
+		await route.fallback();
+	});
+	await cold.addInitScript(url => {
+		const decode = HTMLImageElement.prototype.decode;
+		HTMLImageElement.prototype.decode = function () {
+			if (this.src !== url || window.rejectGold) return decode.call(this);
+			return new Promise((resolve, reject) => { window.rejectGold = reject; });
+		};
+	}, golden);
+	await cold.goto(base + fixture.card.path, { waitUntil: 'domcontentloaded' });
+	const figure = cold.locator('[data-render-id]');
+	const gold = figure.locator('[data-kind="golden"]');
+	await cold.waitForFunction(url => document.querySelector('[data-render-id] a')?.dataset.zoomMedium === url,
+		variant('normal')[512].url);
+	const displayed = () => figure.evaluate(el => {
+		const img = el.querySelector('img');
+		return [img.currentSrc, img.complete && img.naturalWidth > 0, el.querySelector('a').href,
+			el.querySelector('[aria-pressed="true"]')?.dataset.kind];
+	});
+	const original = await displayed();
+	check(original[1] && original[3] === 'normal', 'Normal finish is visible before a cold switch');
+	await gold.click();
+	assert.deepEqual(await displayed(), original);
+	release();
+	await cold.waitForFunction(() => !!window.rejectGold);
+	assert.deepEqual(await displayed(), original);
+	await cold.evaluate(() => window.rejectGold(new Error('decode failed')));
+	await figure.locator('[role="status"]').waitFor({ state: 'visible' });
+	assert.deepEqual(await displayed(), original);
+	await gold.click();
+	await cold.waitForSelector('[data-kind="golden"][aria-pressed="true"]');
+	assert.deepEqual(await displayed(), [golden, true, variant('golden').full.url, 'golden']);
+	check(requests <= 2, 'Retry mounts decoded gold without another request');
+	await cold.close();
+}
 const child = 'CATA_190t14';
 const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
 const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';
