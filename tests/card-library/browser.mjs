@@ -235,6 +235,8 @@ check(row.every(coords => coords.slice(2).every((top, k) => Math.abs(top - row[0
 // A card picture opens in the site lightbox; the name still leads to the card page.
 const zoom = page.locator('.hscl-card__zoom').first();
 const full = await zoom.getAttribute('href');
+const responsive = page.locator('.hscl-grid img[src*="/v1/renders/"][src*="_256.webp"]');
+check(await responsive.evaluateAll(imgs => imgs.every(img => img.srcset.includes('256w') && img.srcset.includes('512w') && img.sizes && img.decoding === 'async')), 'Grid offers both responsive WebP candidates without requesting full');
 await zoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
 check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img, href) => img.getAttribute('src') === href, full) && page.url() === `${base}/library/`, 'A card picture opens full size in the lightbox: ' + full);

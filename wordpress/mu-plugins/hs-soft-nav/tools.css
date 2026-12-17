@@ -188,11 +188,12 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	#hs-card-library :is(.hscl-icons--class, .hscl-icons--cost) {
 		display: inline-flex;
 		max-width: 100%;
+		column-gap: 8px;
 		vertical-align: middle;
 	}
 
 	#hs-card-library .hscl-icons--class {
-		margin-inline-end: 16px;
+		margin-inline-end: 8px;
 	}
 
 	.hscl-js #hs-card-library .hscl-modes:has(+ .hscl-filters) {

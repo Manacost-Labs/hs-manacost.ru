@@ -229,7 +229,12 @@ final class HS_Card_Library_Render {
 				$fallback = $url;
 			}
 		}
-		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' )
+		$sizes = '';
+		if ( '' === $big && $width >= 192 && str_starts_with( $url, 'https://api.hs-manacost.ru/v1/renders/' ) && str_contains( $url, '_256.webp?' ) ) {
+			$srcset = $url . ' 256w, ' . str_replace( '_256.webp?', '_512.webp?', $url ) . ' 512w';
+			$sizes  = ' sizes="' . ( $eager ? '' : 'auto, ' ) . '(max-width: 520px) 44vw, (max-width: 767px) 30vw, (max-width: 1019px) 23vw, 170px"';
+		}
+		return '<img src="' . esc_url( $url ) . '"' . ( '' === $srcset ? '' : ' srcset="' . esc_attr( $srcset ) . '"' . $sizes )
 			. ' width="' . $width . '" height="' . $height . '" alt="' . esc_attr( $alt ) . '"'
 			. ( $eager ? ' loading="eager" data-no-lazy="1"' : ' loading="lazy"' )
 			. ( $eager && $priority ? ' fetchpriority="high"' : '' )

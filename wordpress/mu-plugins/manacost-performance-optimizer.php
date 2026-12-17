@@ -108,6 +108,13 @@ final class Manacost_Performance_Optimizer {
 			return;
 		}
 
+		// WordPress keeps a blocking strategy if a synchronous dependent needs it.
+		if ( function_exists( 'wp_script_add_data' ) && self::feature_enabled( 'MANACOST_FAST_VIEW_ENABLED', true ) ) {
+			foreach ( array( 'td-site-min', 'tdMenu' ) as $handle ) {
+				wp_script_add_data( $handle, 'strategy', 'defer' );
+			}
+		}
+
 		$scripts = wp_scripts();
 		foreach ( array( 'jquery', 'jquery-core', 'jquery-migrate' ) as $handle ) {
 			if ( isset( $scripts->registered[ $handle ] ) ) {
@@ -164,6 +171,10 @@ final class Manacost_Performance_Optimizer {
 				$html = self::reuse_grid_images( $html );
 			}
 			$html = self::add_mobile_critical_assets( $html );
+		}
+
+		if ( self::feature_enabled( 'MANACOST_FAST_VIEW_ENABLED', true ) ) {
+			$html = self::first_screen_assets( $html );
 		}
 
 		if ( self::feature_enabled( 'MANACOST_DEFER_THIRD_PARTY_ENABLED', true ) ) {
@@ -726,49 +737,39 @@ final class Manacost_Performance_Optimizer {
 	}
 
 	/**
-	 * Retains the legacy noncritical stylesheet transformer for compatibility.
+	 * Connect only on pages that reference card renders. Defer CSS for overlays and
+	 * noncritical widgets, retaining the original stylesheet when scripts are off.
 	 *
-	 * @param string $html Rendered page HTML.
-	 * @return string
+	 * @param string $html Guest document.
 	 */
-	private static function async_mobile_noncritical_css( string $html ): string {
-		$ids = array(
-			'hs-smart-tooltip-css',
-			'td-plugin-multi-purpose-css',
-			'td-standard-pack-framework-front-style-css',
-		);
-
-		foreach ( $ids as $id ) {
-			$result = preg_replace_callback(
-				'#<link\b(?=[^>]*\bid=["\']' . preg_quote( $id, '#' ) . '["\'])(?![^>]*\bdata-manacost-mobile-async-css\b)[^>]*>#i',
-				static function ( array $matches ): string {
-					$tag         = $matches[0];
-					$updated_tag = preg_replace( '/\smedia=(["\']).*?\1/i', ' media="print"', $tag, 1, $count );
-					$tag         = $updated_tag ? $updated_tag : $tag;
-
-					if ( 0 === $count ) {
-						$updated_tag = preg_replace( '/\s*\/?>$/', ' media="print"$0', $tag, 1 );
-						$tag         = $updated_tag ? $updated_tag : $tag;
-					}
-
-					if ( stripos( $tag, 'onload=' ) === false ) {
-						$updated_tag = preg_replace( '/\s*\/?>$/', ' onload="this.media=\'all\'"$0', $tag, 1 );
-						$tag         = $updated_tag ? $updated_tag : $tag;
-					}
-
-					if ( stripos( $tag, 'data-manacost-mobile-async-css=' ) === false ) {
-						$updated_tag = preg_replace( '/\s*\/?>$/', ' data-manacost-mobile-async-css="1"$0', $tag, 1 );
-						$tag         = $updated_tag ? $updated_tag : $tag;
-					}
-
-					return $tag;
-				},
-				$html
-			);
-			$html   = $result ? $result : $html;
+	public static function first_screen_assets( string $html ): string {
+		$split = stripos( $html, '</head>' );
+		if ( false === $split ) {
+			return $html;
 		}
-
-		return $html;
+		$head = substr( $html, 0, $split );
+		if ( str_contains( $html, 'https://api.hs-manacost.ru/v1/renders/' )
+			&& ! preg_match( '#<link\b(?=[^>]*\brel=["\']preconnect["\'])(?=[^>]*\bhref=["\']https://api\.hs-manacost\.ru/?["\'])#i', $head ) ) {
+			$head = self::inject_into_head( $head, '<link rel="preconnect" href="https://api.hs-manacost.ru">' . "\n" );
+		}
+		$ids = 'hs-smart-tooltip-css|hs-manacost-lightbox-css|spqi-lightbox-tools-css|thickbox-css';
+		if ( ! preg_match( '/\sclass=["\'][^"\']*\btdm-/i', $html ) ) {
+			$ids .= '|td-plugin-multi-purpose-css';
+		}
+		$head = preg_replace_callback(
+			'#<link\b(?=[^>]*\sid=["\'](?:' . $ids . ')["\'])(?=[^>]*\srel=["\']stylesheet["\'])(?![^>]*\s(?:onload|disabled|data-manacost-async)\b)[^>]*>#i',
+			static function ( array $asset ): string {
+				$tag = $asset[0];
+				if ( preg_match( '/\smedia\s*=/i', $tag ) && ! preg_match( '/\smedia=["\']all["\']/i', $tag ) ) {
+					return $tag;
+				}
+				$base  = preg_replace( '/\smedia=["\']all["\']/i', '', $tag ) ?? $tag;
+				$defer = ' media="print" data-manacost-async="1" onload="this.media=\'all\'"';
+				return ( preg_replace( '/\s*\/?>$/', $defer . '$0', $base ) ?? $tag ) . '<noscript>' . str_replace( ' id=', ' data-id=', $tag ) . '</noscript>';
+			},
+			$head
+		) ?? $head;
+		return $head . substr( $html, $split );
 	}
 
 	/**
