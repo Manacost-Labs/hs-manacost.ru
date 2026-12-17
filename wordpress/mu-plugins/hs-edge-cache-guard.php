@@ -138,21 +138,21 @@ final class HS_Edge_Cache_Guard {
 		$old     = is_link( $current ) ? readlink( $current ) : false;
 
 		if ( ! function_exists( 'symlink' ) || ! wp_mkdir_p( $base . '/' . $next )
-			|| ! symlink( $next, $temp ) || ! rename( $temp, $current ) ) {
+			|| ! symlink( $next, $temp ) || ! rename( $temp, $current ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Atomic replacement is required; WP_Filesystem may copy then delete.
 			if ( is_link( $current ) ) {
-				unlink( $current );
+				unlink( $current ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the symlink itself without following it through a filter.
 			}
 			if ( is_link( $temp ) ) {
-				unlink( $temp );
+				unlink( $temp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Remove the symlink itself without following it through a filter.
 			}
 			if ( is_dir( $base . '/' . $next ) ) {
-				rmdir( $base . '/' . $next );
+				rmdir( $base . '/' . $next ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Only remove an empty generation directory; never recurse.
 			}
 			return;
 		}
 
 		if ( is_string( $old ) && preg_match( '/^g-[a-f0-9]{32}$/D', $old ) && is_dir( $base . '/' . $old ) ) {
-			rmdir( $base . '/' . $old );
+			rmdir( $base . '/' . $old ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Only remove an empty generation directory; never recurse.
 		}
 	}
 }
