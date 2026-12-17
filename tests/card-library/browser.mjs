@@ -539,19 +539,24 @@ await page.waitForFunction(url => {
 }, legacy);
 check(await detailZoom.getAttribute('href') === variant('signature').full.url, '404 thumbnail preserves full zoom');
 const medium = variant('signature')[512].url;
+check(await detailZoom.getAttribute('data-zoom-medium') === medium, 'Zoom medium follows signature');
+// The probe has already decoded medium. Use a fresh cache key to force a real second 404.
+const missingMedium = medium.replace('v=abcd', 'v=dead');
 await page.route(variant('signature').full.url, failImage);
 for (const expected of [medium, legacy]) {
-	if (expected === legacy) await page.route(medium, failImage);
+	if (expected === legacy) {
+		await page.route(missingMedium, failImage);
+		await detailZoom.evaluate((a, src) => { a.dataset.zoomMedium = src; }, missingMedium);
+	}
 	await detailZoom.press('Enter');
-	await page.waitForFunction(url => {
-		const img = document.querySelector('dialog[open] .hs-lightbox__image');
-		return img?.src === url && img.complete && img.naturalWidth > 0;
-	}, expected);
-	check(await page.locator('dialog[open] .hs-lightbox__image').getAttribute('src') === expected, '404 zoom retries ' + expected);
+	await page.waitForSelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready');
+	const actual = await page.locator('dialog.hs-lightbox[open] .hs-lightbox__image').evaluate(img => img.src);
+	assert.equal(actual, new URL(expected, base).href, '404 zoom retries ' + expected);
+	check(await page.locator('dialog[open] .hs-lightbox__original').getAttribute('href') === actual, 'Original link tracks retry');
 	await page.keyboard.press('Escape');
 	await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden' });
 }
-await page.unroute(medium);
+await page.unroute(missingMedium);
 await page.unroute(variant('signature').full.url);
 await page.unroute(missing);
 await page.unroute(metadata);
