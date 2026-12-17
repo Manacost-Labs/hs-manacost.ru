@@ -255,24 +255,8 @@ final class HS_Card_Library_Render_List {
 				'play'    => array( 'Винрейт розыгрыша', 'Доля побед в партиях, где карту разыграли.' ),
 			);
 		}
-		$html = '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Таблица карт"><table class="hscl-table hscl-table--cards"><caption>Карты формата «' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '»</caption><thead><tr>';
-		foreach ( $columns as $key => $labels ) {
-			$current = $selection['sort'] === $key;
-			$reverse = '1' === $selection['reverse'];
-			$asc     = ( 'name' === $key ) !== $reverse;
-			$url     = HS_Card_Library_Filters::url(
-				$path,
-				$selection,
-				array(
-					'sort'    => $key,
-					'reverse' => $current && ! $reverse ? '1' : '',
-				)
-			);
-			$html   .= '<th scope="col"' . ( $current ? ' aria-sort="' . ( $asc ? 'ascending' : 'descending' ) . '"' : '' ) . '>'
-				. '<a class="hscl-order" rel="nofollow" href="' . esc_url( $url ) . '">' . esc_html( $labels[0] ) . '</a>'
-				. '<button type="button" class="hscl-help" popovertarget="hscl-tip-' . esc_attr( $key ) . '" aria-label="Пояснение: ' . esc_attr( $labels[0] ) . '">?</button>'
-				. '<span popover id="hscl-tip-' . esc_attr( $key ) . '">' . esc_html( $labels[1] ) . '</span></th>';
-		}
+		$html  = '<div class="hscl-table-wrap" tabindex="0" role="region" aria-label="Таблица карт"><table class="hscl-table hscl-table--cards"><caption>Карты формата «' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '»</caption><thead><tr>';
+		$html .= self::headings( $columns, $path, $selection );
 		$html .= '</tr></thead><tbody>';
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
@@ -300,6 +284,35 @@ final class HS_Card_Library_Render_List {
 			$html .= '</tr>';
 		}
 		return $html . '</tbody></table></div>';
+	}
+
+	/**
+	 * Accessible sort controls for the current result set.
+	 *
+	 * @param array<string, string[]> $columns   Titles and hints.
+	 * @param string                  $path      List path.
+	 * @param array<string, string>   $selection Selected filters.
+	 */
+	private static function headings( array $columns, string $path, array $selection ): string {
+		$html = '';
+		foreach ( $columns as $key => $labels ) {
+			$current = $selection['sort'] === $key;
+			$reverse = '1' === $selection['reverse'];
+			$asc     = ( 'name' === $key ) !== $reverse;
+			$url     = HS_Card_Library_Filters::url(
+				$path,
+				$selection,
+				array(
+					'sort'    => $key,
+					'reverse' => $current && ! $reverse ? '1' : '',
+				)
+			);
+			$html   .= '<th scope="col"' . ( $current ? ' aria-sort="' . ( $asc ? 'ascending' : 'descending' ) . '"' : '' ) . '>'
+				. '<a class="hscl-order" rel="nofollow" href="' . esc_url( $url ) . '">' . esc_html( $labels[0] ) . '</a>'
+				. '<button type="button" class="hscl-help" popovertarget="hscl-tip-' . esc_attr( $key ) . '" aria-label="Пояснение: ' . esc_attr( $labels[0] ) . '">?</button>'
+				. '<span popover id="hscl-tip-' . esc_attr( $key ) . '">' . esc_html( $labels[1] ) . '</span></th>';
+		}
+		return $html;
 	}
 
 	/**

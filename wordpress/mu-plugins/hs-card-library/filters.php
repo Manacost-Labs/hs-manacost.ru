@@ -235,6 +235,17 @@ final class HS_Card_Library_Filters {
 			$card['stats'] = $stats[ $card['dbf'] ] ?? null;
 			$list[]        = $card;
 		}
+		return self::ordered( $list, $selection );
+	}
+
+	/**
+	 * Order the full result set before pagination.
+	 *
+	 * @param array<int, array<string, mixed>> $rows      Matching cards.
+	 * @param array<string, string>            $selection Selected filters.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function ordered( array $rows, array $selection ): array {
 		$flip = '1' === ( $selection['reverse'] ?? '' );
 		$sort = $selection['sort'];
 		$keys = array(
@@ -245,7 +256,7 @@ final class HS_Card_Library_Filters {
 			'copies'  => 'copies',
 		);
 		usort(
-			$list,
+			$rows,
 			static function ( array $a, array $b ) use ( $sort, $keys, $flip ): int {
 				$by_stat = isset( $keys[ $sort ] ) ? self::compare_stat( $a['stats'][ $keys[ $sort ] ] ?? null, $b['stats'][ $keys[ $sort ] ] ?? null, $flip ) : 0;
 				if ( 0 !== $by_stat ) {
@@ -261,7 +272,7 @@ final class HS_Card_Library_Filters {
 				return array( $a['cost'] ?? 99, mb_strtolower( $a['name'] ), $a['dbf'] ) <=> array( $b['cost'] ?? 99, mb_strtolower( $b['name'] ), $b['dbf'] );
 			}
 		);
-		return $list;
+		return $rows;
 	}
 
 	/**
