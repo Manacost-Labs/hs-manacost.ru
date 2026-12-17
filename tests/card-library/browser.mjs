@@ -193,6 +193,18 @@ await settled();
 await page.waitForTimeout(300);
 check(deepPhone > 2000 && Math.abs(await page.evaluate(() => window.scrollY) - deepPhone) < 40 && await marked(), 'Back restores a list scrolled far down at 375 px: ' + deepPhone + ' → ' + await page.evaluate(() => Math.round(window.scrollY)));
 await page.setViewportSize({ width: 1440, height: 1000 });
+const period = page.locator('select[name="period"]');
+check(await page.locator('.hscl-constructed .hscl-field :is(input, select)').evaluateAll(fields => {
+	const boxes = fields.map(field => field.getBoundingClientRect());
+	return boxes.length === 5 && boxes.every(box => Math.abs(box.bottom - boxes[0].bottom) < 1 && box.height === boxes[0].height);
+}), 'Constructed filter fields align');
+check(await period.inputValue() === 'patch', 'Start on the current patch');
+for (const value of ['1', '3', '7', 'patch']) {
+	await period.selectOption(value);
+	await page.waitForURL(url => (url.searchParams.get('period') || 'patch') === value);
+	await settled();
+	check(await marked() && await period.inputValue() === value, 'Change period without a reload: ' + value);
+}
 const search = page.locator('input[name="q"]');
 fetches.length = 0;
 await search.pressSequentially(fixture.card.name.slice(0, 5), { delay: 40 });
@@ -345,6 +357,12 @@ await broken.close();
 await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Repeated and reverted input while an answer is slow.
+await page.goto(`${base}/library/?rank=diamond&period=7`);
+check(await period.inputValue() === '7' && await period.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
+await page.locator('select[name="rank"]').selectOption('legend');
+await page.waitForURL(url => !url.searchParams.has('rank') && url.searchParams.get('period') === '7');
+await settled();
+check(await period.inputValue() === '7', 'Explicit week survives a rank change');
 const slowly = async route => { await new Promise(r => setTimeout(r, 900)); await route.continue().catch(() => {}); };
 await page.goto(`${base}/library/?view=table`);
 const mageTable = url => url.searchParams.get('class') === 'mage' && url.searchParams.get('view') === 'table' && !url.searchParams.has('sort');
