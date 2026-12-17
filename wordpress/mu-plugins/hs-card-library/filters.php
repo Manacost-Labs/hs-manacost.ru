@@ -18,6 +18,8 @@ final class HS_Card_Library_Filters {
 		'popular' => array( 'Популярность', true ),
 		'winrate' => array( 'Винрейт колод', true ),
 		'played'  => array( 'Сыграно раз', true ),
+		'copies'  => array( 'Копий в колоде', true ),
+		'play'    => array( 'Винрейт розыгрыша', true ),
 		'cost'    => array( 'Стоимость', false ),
 		'name'    => array( 'Название', false ),
 	);
@@ -85,6 +87,7 @@ final class HS_Card_Library_Filters {
 			'set'          => strtolower( self::pick( strtoupper( $get( 'set' ) ), array_keys( HS_Card_Library_Data::SETS ) ) ),
 			'rank'         => self::pick( $get( 'rank' ), array_keys( HS_Card_Library_Data::RANKS ), HS_Card_Library_Data::DEFAULT_RANK ),
 			'sort'         => self::pick( $get( 'sort' ), array_keys( self::SORTS ), 'popular' ),
+			'reverse'      => self::pick( $get( 'reverse' ), array( '1' ) ),
 			'view'         => self::pick( $get( 'view' ), array( 'table' ), 'grid' ),
 			'default_sort' => 'popular',
 		);
@@ -141,20 +144,21 @@ final class HS_Card_Library_Filters {
 	 */
 	public static function active( array $selection ): array {
 		$defaults = array(
-			'q'      => '',
-			'page'   => 1,
-			'class'  => '',
-			'cost'   => '',
-			'rarity' => '',
-			'type'   => '',
-			'set'    => '',
-			'tier'   => '',
-			'tribe'  => '',
-			'group'  => '',
-			'pool'   => '',
-			'rank'   => HS_Card_Library_Data::DEFAULT_RANK,
-			'sort'   => $selection['default_sort'] ?? 'popular',
-			'view'   => 'grid',
+			'q'       => '',
+			'page'    => 1,
+			'class'   => '',
+			'cost'    => '',
+			'rarity'  => '',
+			'type'    => '',
+			'set'     => '',
+			'tier'    => '',
+			'tribe'   => '',
+			'group'   => '',
+			'pool'    => '',
+			'rank'    => HS_Card_Library_Data::DEFAULT_RANK,
+			'sort'    => $selection['default_sort'] ?? 'popular',
+			'view'    => 'grid',
+			'reverse' => '',
 		);
 		$active   = array();
 		foreach ( $defaults as $key => $default ) {
@@ -178,7 +182,7 @@ final class HS_Card_Library_Filters {
 		}
 		$next  = array_merge( $selection, $changes );
 		$args  = self::active( $next );
-		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'pool', 'rank', 'sort', 'view', 'page' );
+		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'pool', 'rank', 'sort', 'reverse', 'view', 'page' );
 		$query = array();
 		foreach ( $order as $key ) {
 			if ( isset( $args[ $key ] ) && '' !== (string) $args[ $key ] ) {
@@ -231,21 +235,28 @@ final class HS_Card_Library_Filters {
 			$card['stats'] = $stats[ $card['dbf'] ] ?? null;
 			$list[]        = $card;
 		}
+		$flip = '1' === ( $selection['reverse'] ?? '' );
 		$sort = $selection['sort'];
 		$keys = array(
 			'popular' => 'pop',
 			'winrate' => 'deck',
 			'played'  => 'played',
+			'play'    => 'play',
+			'copies'  => 'copies',
 		);
 		usort(
 			$list,
-			static function ( array $a, array $b ) use ( $sort, $keys ): int {
-				$by_stat = isset( $keys[ $sort ] ) ? self::compare_stat( $a['stats'][ $keys[ $sort ] ] ?? null, $b['stats'][ $keys[ $sort ] ] ?? null, false ) : 0;
+			static function ( array $a, array $b ) use ( $sort, $keys, $flip ): int {
+				$by_stat = isset( $keys[ $sort ] ) ? self::compare_stat( $a['stats'][ $keys[ $sort ] ] ?? null, $b['stats'][ $keys[ $sort ] ] ?? null, $flip ) : 0;
 				if ( 0 !== $by_stat ) {
 					return $by_stat;
 				}
 				if ( 'name' === $sort ) {
-					return self::compare_name( $a, $b );
+					return $flip ? self::compare_name( $b, $a ) : self::compare_name( $a, $b );
+				}
+				if ( 'cost' === $sort && $flip ) {
+					$by_cost = self::compare_stat( $a['cost'], $b['cost'], false );
+					return 0 !== $by_cost ? $by_cost : self::compare_name( $a, $b );
 				}
 				return array( $a['cost'] ?? 99, mb_strtolower( $a['name'] ), $a['dbf'] ) <=> array( $b['cost'] ?? 99, mb_strtolower( $b['name'] ), $b['dbf'] );
 			}

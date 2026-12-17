@@ -62,7 +62,7 @@
 	var searchTimer = 0;
 	var selectTimer = 0;
 	var keyed = null;
-	var SOFT = '.hscl-overview a, .hscl-more, .hscl-modes a, .hscl-kinds a, .hscl-links a, .hscl-setpick a, .hscl-pages a, .hscl-view a, .hscl-summary a, .hscl-empty a';
+	var SOFT = '.hscl-overview a, .hscl-more, .hscl-modes a, .hscl-kinds a, .hscl-links a, .hscl-setpick a, .hscl-pages a, .hscl-order, .hscl-view a, .hscl-summary a, .hscl-empty a';
 	var PREFETCH = '.hscl-modes a, .hscl-kinds a, .hscl-pages a[rel="next"]';
 
 	document.documentElement.classList.add('hscl-js');
@@ -1065,6 +1065,7 @@
 			return;
 		}
 		var target = select.closest('.hscl-filters');
+		if (select.name === 'sort') target.querySelector('[name="reverse"]')?.remove();
 		window.clearTimeout(selectTimer);
 		if (keyed && keyed.select === select && Date.now() - keyed.at < 1000) {
 			selectTimer = window.setTimeout(function () {
@@ -1153,7 +1154,10 @@
 				bar.style.transform = geometry(link);
 			}
 		}
-		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view')) {
+		if (link.matches('.hscl-order') && filters) {
+			filters.elements.sort.value = url.searchParams.get('sort') || 'popular';
+		}
+		if (link.closest('.hscl-links, .hscl-setpick, .hscl-view, .hscl-order')) {
 			follow(url);
 		}
 		navigate(url, { push: true, filter: !!link.closest('.hscl-links, .hscl-setpick'), tab: !!tab || !!link.closest('.hscl-overview'), anchor: anchor, anchorTop: anchorTop, toResults: !!link.closest('.hscl-pages') });
