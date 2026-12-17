@@ -510,7 +510,7 @@
 			return;
 		}
 		requestAnimationFrame(function () {
-			window.setTimeout(callback, 0);
+			soon(callback);
 		});
 	}
 
@@ -1216,6 +1216,12 @@
 
 	// Warm only the intended medium picture. Never download full-size neighbours.
 	var warmTimer;
+	root.addEventListener('focusin', function (event) {
+		var medium = event.target.dataset.zoomMedium;
+		if (medium && event.target.matches(':focus-visible') && !navigator.connection?.saveData) {
+			new Image().src = medium;
+		}
+	});
 	document.addEventListener('pointerover', function (event) {
 		if (event.pointerType !== 'mouse' || navigator.connection?.saveData) return;
 		clearTimeout(warmTimer);
@@ -1226,7 +1232,7 @@
 			var probe = new Image();
 			probe.fetchPriority = 'low';
 			probe.src = link.dataset.zoomMedium;
-		}, 160);
+		}, 65);
 	});
 
 	function dismissPreview() {

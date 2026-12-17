@@ -116,7 +116,7 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 }
 
 #hs-card-library .hscl-modes li:nth-child(3) > a::before {
-	background-image: url("../hs-expansions/icons/battlegrounds.webp");
+	background-image: url("../hs-assets/images/play-icon-battlegrounds.png");
 }
 
 #hs-archetypes .hs-arch-tools .hs-arch-formats li > [aria-current],
@@ -500,4 +500,58 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	#hs-archetypes .hs-arch-classes a {
 		transition: none;
 	}
+}
+
+/* The active filter has one persistent accent, independent of the moving indicator. */
+:is(#hs-card-library, #hs-archetypes, #hs-meta, #hs-matchups, #hs-assemble) {
+	--hs-filter-current: #09384f;
+	--hs-filter-panel: #eff5f8;
+	--hs-filter-text: #092b40;
+	--hs-filter-border: #c6d6df;
+}
+html[data-hs-theme="dark"] :is(#hs-card-library, #hs-archetypes, #hs-meta, #hs-matchups, #hs-assemble) {
+	--hs-filter-current: #0e4a66;
+	--hs-filter-panel: #193444;
+	--hs-filter-text: #e7eef4;
+	--hs-filter-border: #3a5263;
+}
+#hs-archetypes .hs-arch-tools,
+#hs-card-library .hscl-modes,
+:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] ul,
+#hs-assemble .hsa-bar .hsa-tabs {
+	background: var(--hs-filter-panel);
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 8px;
+	padding: 3px;
+	gap: 2px;
+}
+#hs-archetypes .hs-arch-tools { width: min(100%, 760px); gap: 12px; }
+#hs-archetypes .hs-arch-tools .hs-arch-search { max-width: 420px; }
+#hs-archetypes .hs-arch-tools .hs-arch-search input { height: 44px; font-size: 16px; }
+#hs-archetypes .hs-arch-tools .hs-arch-formats li > :is(a, span),
+#hs-card-library .hscl-modes li > a,
+:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] li > a,
+#hs-assemble .hsa-bar .hsa-tabs a {
+	color: var(--hs-filter-text);
+	min-height: 40px;
+}
+#hs-archetypes .hs-arch-tools .hs-arch-formats li > [aria-current],
+#hs-archetypes .hs-arch-switch li > [aria-current],
+#hs-archetypes .hs-arch-classes a[aria-current],
+#hs-card-library .hscl-modes li > a[aria-current],
+#hs-card-library .hscl-kinds li > a[aria-current],
+:is(#hs-meta, #hs-matchups) [data-hs-swap-nav] li > a[aria-current],
+#hs-assemble .hsa-bar .hsa-tabs a[aria-current] {
+	background: var(--hs-filter-current);
+	color: #fff;
+	box-shadow: inset 0 -3px 0 #ffcb60;
+}
+#hs-archetypes .hs-arch-classes a[aria-current] .hs-arch-classes__all {
+	border-color: #fff;
+	color: #fff;
+}
+@media (max-width: 700px) {
+	#hs-archetypes .hs-arch-tools .hs-arch-search { max-width: none; flex-basis: 100%; }
+	#hs-archetypes .hs-arch-classes ul { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+	#hs-archetypes .hs-arch-classes a { min-width: 0; width: 100%; }
 }

@@ -3030,84 +3030,84 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 117
+        "line": 123
       },
       {
         "name": "hs_bg_strategies_generated",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 150
+        "line": 156
       },
       {
         "name": "hs_bg_strategies_generating",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 63
+        "line": 69
       },
       {
         "name": "hs_bg_strategies_generating",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 65
+        "line": 71
       },
       {
         "name": "hs_bg_strategies_generating",
         "resolved": true,
         "api": "add_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 67
+        "line": 73
       },
       {
         "name": "hs_bg_strategies_generating",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 73
+        "line": 79
       },
       {
         "name": "hs_bg_strategies_manual",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 33
+        "line": 39
       },
       {
         "name": "hs_bg_strategies_manual",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 118
+        "line": 124
       },
       {
         "name": "hs_bg_strategies_manual",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 253
+        "line": 259
       },
       {
         "name": "hs_bg_strategies_progress",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 83
-      },
-      {
-        "name": "hs_bg_strategies_progress",
-        "resolved": true,
-        "api": "update_option",
-        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 226
+        "line": 89
       },
       {
         "name": "hs_bg_strategies_progress",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 273
+        "line": 232
+      },
+      {
+        "name": "hs_bg_strategies_progress",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
+        "line": 279
       },
       {
         "name": "hs_bg_strategies_stats",
@@ -6090,7 +6090,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-strategies/automation.php",
-        "line": 53
+        "line": 59
       },
       {
         "name": "hs_bg_strategies_sync",

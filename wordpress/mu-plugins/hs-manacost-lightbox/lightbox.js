@@ -465,6 +465,7 @@
       if (state.view !== view || closing || !dialog.open) return;
       // On opening, the page copy steps aside only now, as the zoom takes its place: no hole before.
       if (mode === 'open') markOriginal(item.image);
+      dialogNodes.figure.querySelector('.hs-lightbox__preview')?.remove();
       image.classList.add('is-ready');
       if (!prefersReducedMotion()) {
         if (mode === 'open') zoomIn(item.image);
@@ -475,6 +476,24 @@
     // A decoded picture paints on the first frame of the motion, never a blank box.
     if (prefersReducedMotion() || typeof image.decode !== 'function') show();
     else image.decode().then(show, show);
+  }
+
+  // The card already painted on the page covers network and decode time. Upgrade it
+  // independently of the original file and its 404 retries, including during swipes.
+  function previewCard(item) {
+    dialogNodes.figure.querySelector('.hs-lightbox__preview')?.remove();
+    const medium = safeUrl(item.trigger?.dataset.zoomMedium);
+    if (!medium || !item.image?.naturalWidth || !item.trigger.closest('#hs-card-library')) return;
+    const preview = new Image();
+    preview.alt = '';
+    preview.className = 'hs-lightbox__preview';
+    preview.src = item.image.currentSrc || item.image.src;
+    dialogNodes.figure.append(preview);
+    dialogNodes.loading.hidden = true;
+    if (preview.src === medium || navigator.connection?.saveData) return;
+    const probe = new Image();
+    probe.onload = () => { if (preview.isConnected) preview.src = medium; };
+    probe.src = medium;
   }
 
   function renderItem(mode, direction = 0) {
@@ -515,6 +534,7 @@
         return;
       }
       dialogNodes.loading.hidden = true;
+      dialogNodes.figure.querySelector('.hs-lightbox__preview')?.remove();
       dialogNodes.error.hidden = false;
       dialogNodes.error.textContent = messages.error;
     };
@@ -525,6 +545,7 @@
       image.removeAttribute('src');
       setCorsMode(image, corsMode);
     }
+    previewCard(item);
     image.src = item.source;
     if (image.complete && image.naturalWidth > 0) image.onload();
     announce('show', { image: item.image, source: item.source, alt: item.alt, tools: dialogNodes.tools });
@@ -626,6 +647,7 @@
     dialogNodes.pair.replaceChildren();
     dialogNodes.title.textContent = messages.title;
     dialogNodes.image.classList.remove('is-ready');
+    dialogNodes.figure.querySelector('.hs-lightbox__preview')?.remove();
     dialogNodes.image.removeAttribute('src');
     if (opener?.isConnected) opener.focus({ preventScroll: true });
     opener = null;

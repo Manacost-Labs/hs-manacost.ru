@@ -28,6 +28,17 @@ function wp_safe_remote_post($url, $args) {
     $requests[] = json_decode($args['body'], true);
     return ['status'=>$status,'body'=>json_encode(['choices'=>[['finish_reason'=>'stop','message'=>['content'=>json_encode(array_shift($answer))]]]])];
 }
+foreach ([
+    'hs-95'=>[['BG35_881','BG35_883','BG_LOE_077','BG28_707'],'1ffc9c23'],
+    'fs-neutral-eclectic-musician'=>[['BG37_318','BG26_ICC_901'],'a83b7bbb'],
+] as $slug=>[$ids,$game]) {
+    $source = ['sources'=>['fs'=>['ids'=>$ids]]];
+    $pool = $catalog['cards'] + ['BG35_881'=>[]];
+    $games = Manacost\BGStrategies\Examples::recorded($slug,$source,$pool,[]);
+    expect(($games[0]['code'] ?? '') === $game, 'Real board for '.$slug);
+    unset($pool[$games[0]['members'][0]['k']]);
+    expect(!Manacost\BGStrategies\Examples::recorded($slug,$source,$pool,[]), 'Never show incomplete boards');
+}
 $base = $catalog['rows']['murloc-hand'];
 $hs = ['comp_id'=>991,'name'=>'Мурлоки','source'=>'hsreplay','tier'=>'A','difficulty'=>'Easy',
     'main_cards'=>array_map(fn($id)=>['card_id'=>$id],$base['sources']['hs']['ids'])];

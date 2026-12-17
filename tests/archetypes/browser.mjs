@@ -135,9 +135,9 @@ check(await page.locator('.hs-arch-formats a').evaluate(a => new URL(a.href).sea
 check(await page.locator('.hs-arch-tools').evaluate(panel => {
 	const current = panel.querySelector('[aria-current]');
 	const input = panel.querySelector('input[type="search"]');
-	return getComputedStyle(current).backgroundColor === 'rgb(255, 202, 95)' &&
+	return getComputedStyle(current).backgroundColor === 'rgb(9, 56, 79)' &&
 		Math.abs(current.getBoundingClientRect().top - input.getBoundingClientRect().top) < 6;
-}), 'Format and search share one desktop row with a gold selection');
+}), 'Format and search share one desktop row with a navy selection');
 // Format switch.
 await page.goto(`${base}/archetypes/`);
 swaps = await swapsOf(page);
