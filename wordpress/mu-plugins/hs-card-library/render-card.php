@@ -216,7 +216,7 @@ final class HS_Card_Library_Render_Card {
 			if ( $values ) {
 				$date  = (int) ( HS_Card_Library_Snapshot::stats_info( $format, $rank )['fetched'] ?? 0 );
 				$html .= '<h3>' . esc_html( HS_Card_Library_Data::FORMATS[ $format ][0] ) . '</h3>';
-				$html .= self::metrics( 'Рейтинговые игры, ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $rank ][0] ) . ', 7 дней, обновлено ' . HS_Card_Library_Render::date( $date ), $values, $meters );
+				$html .= self::metrics( 'Рейтинговые игры, ' . mb_strtolower( HS_Card_Library_Data::RANKS[ $rank ][0] ) . ', ' . HS_Card_Library_Snapshot::default_period_label( $format, $rank ) . ', обновлено ' . HS_Card_Library_Render::date( $date ), $values, $meters );
 			}
 		}
 		return $html . '</section>';
