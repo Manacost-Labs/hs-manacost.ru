@@ -60,7 +60,7 @@ final class HS_Archetypes_Sync {
 		self::run();
 	}
 
-	/** Follow-up entry point: details and card names only. */
+	/** Follow-up entry point: resume deferred slices, details and card names. */
 	public static function cron_more(): void {
 		self::run( false );
 	}
@@ -102,7 +102,9 @@ final class HS_Archetypes_Sync {
 		try {
 			$started  = time();
 			$snapshot = HS_Archetypes_Data::snapshot();
-			$changed  = $lists && self::import_lists( $snapshot, $stats, $started );
+			$cursor   = get_transient( 'hs_archetypes_next_slice' );
+			$resume   = is_int( $cursor ) || is_numeric( $cursor );
+			$changed  = ( $lists || $resume ) && self::import_lists( $snapshot, $stats, $started, $resume ? (int) $cursor : null );
 			$before   = $snapshot['details'] ?? array();
 			$purge    = self::import_details( $snapshot, $stats, $started );
 			// Every attempted detail records its time, imported or not.
@@ -125,7 +127,7 @@ final class HS_Archetypes_Sync {
 			if ( array() !== $purge ) {
 				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
 			}
-			$stats['backlog'] = null !== self::next_detail( $snapshot ) || $left;
+			$stats['backlog'] = false !== get_transient( 'hs_archetypes_next_slice' ) || null !== self::next_detail( $snapshot ) || $left;
 			// Matchups and art: a step of their own after the core data is saved and purged, on their own clock.
 			$assets            = HS_Archetypes_Assets::sync( $snapshot, time() + self::ASSET_BUDGET );
 			$stats['art']      = $assets['downloaded'];
@@ -152,22 +154,32 @@ final class HS_Archetypes_Sync {
 	 * @phpstan-param Stats $stats
 	 * @phpstan-param-out Stats $stats
 	 * @param int                  $started  Start of the run.
+	 * @param int|null             $cursor First pending slice, null for a new pass.
 	 * @return bool Whether anything changed.
 	 */
-	private static function import_lists( array &$snapshot, array &$stats, int $started ): bool {
+	private static function import_lists( array &$snapshot, array &$stats, int $started, ?int $cursor = null ): bool {
 		$changed = false;
-		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
-			$result = self::import_format( $snapshot, $format );
-			++$stats[ $result ];
-			$changed = $changed || 'updated' === $result;
+		if ( null === $cursor ) {
+			foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
+				$result = self::import_format( $snapshot, $format );
+				++$stats[ $result ];
+				$changed = $changed || 'updated' === $result;
+			}
 		}
-		foreach ( HS_Archetypes_Data::slices() as $slice ) {
+		foreach ( HS_Archetypes_Data::slices() as $index => $slice ) {
+			if ( $index < ( $cursor ?? 0 ) ) {
+				continue;
+			}
 			if ( time() - $started > self::BUDGET / 2 ) {
-				break;
+				set_transient( 'hs_archetypes_next_slice', $index, DAY_IN_SECONDS );
+				return $changed;
 			}
 			$result = self::import_slice( $snapshot, $slice['format'], $slice['rank'], $slice['period'] );
 			++$stats[ $result ];
 			$changed = $changed || 'updated' === $result;
+		}
+		if ( null !== $cursor ) {
+			delete_transient( 'hs_archetypes_next_slice' );
 		}
 		return $changed;
 	}

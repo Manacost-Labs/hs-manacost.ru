@@ -23,7 +23,7 @@ final class Manacost_Koloda_API {
 	 */
 	private const MAX_DATASET     = 12582912;
 	private const DATASET_TIMEOUT = 20;
-	private const DATASET         = '#/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_7d$#D';
+	private const DATASET         = '#/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_(?:1d|3d|7d|patch)$#D';
 
 	/** Archived match replays are the only binary resource; they are fetched by background jobs. */
 	private const REPLAY_ROUTE     = '#^/v1/battlegrounds/matches/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/replay$#D';
@@ -181,7 +181,7 @@ final class Manacost_Koloda_API {
 			// Only the published datasets used by the tier lists.
 			'#^/datasets/(?:hsreplay_(?:arena_legendaries|battlegrounds_comps)|firestone_bg_composition_strategies)$#D',
 			// Card statistics of the card library, one dataset per format and rank group.
-			'#^/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_7d$#D',
+			'#^/datasets/hsreplay_cards_(?:wild_)?(?:legend|diamond)_(?:1d|3d|7d|patch)$#D',
 			'#^/datasets/hsguru_matchups_(?:legend|wild_legend|diamond_4to1)$#D',
 			// Compact view of the Arena card statistics (card tier list); only this one view.
 			'#^/demo/view/hsreplay_arena_cards_advanced$#D',

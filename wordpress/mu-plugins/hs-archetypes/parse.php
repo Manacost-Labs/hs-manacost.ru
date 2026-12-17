@@ -42,7 +42,7 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 		$total = self::count( $payload['meta']['count'] ?? null );
 		return array(
 			'fetched' => $fetched,
-			'patch'   => 1 === preg_match( '/^patch_[0-9][0-9.]{0,15}$/D', $period ) ? $period : '',
+			'patch'   => 1 === preg_match( '/^(?:patch_[0-9][0-9.]{0,15}|[a-z][a-z0-9_]{0,46}_(?:nerf|buff|hotfix|balance))$/D', $period ) ? $period : '',
 			'total'   => null === $total ? count( $payload['data'] ) : $total,
 			'items'   => $items,
 		);
