@@ -113,9 +113,3 @@ parameters:
 			identifier: arrayValues.list
 			count: 1
 			path: wordpress/mu-plugins/manacost-media-unique-filenames.php
-
-		-
-			message: '#^Static method Manacost_Performance_Optimizer\:\:async_mobile_noncritical_css\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: wordpress/mu-plugins/manacost-performance-optimizer.php

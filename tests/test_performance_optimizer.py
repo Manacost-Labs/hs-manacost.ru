@@ -11,6 +11,31 @@ OPTIMIZER = ROOT / "wordpress/mu-plugins/manacost-performance-optimizer.php"
 
 
 class PerformanceOptimizerTest(unittest.TestCase):
+    def test_guest_first_screen_assets(self):
+        script = r'''
+        define('ABSPATH', '/');
+        function add_action(...$args) {}
+        function add_filter(...$args) {}
+        require $argv[1];
+        $html = '<html><head><link rel="stylesheet" id="td-theme-css" href="/critical.css">'
+          . '<link id="td-plugin-multi-purpose-css" rel="stylesheet" href="/widget.css" media="all">'
+          . '<link id="hs-smart-tooltip-css" rel="stylesheet" href="/tip.css">'
+          . '<link id="thickbox-css" rel="stylesheet" media="screen" href="/custom.css">'
+          . '</head><body><img src="https://api.hs-manacost.ru/v1/renders/A/normal_256.webp"></body></html>';
+        $first = Manacost_Performance_Optimizer::first_screen_assets($html);
+        $second = Manacost_Performance_Optimizer::first_screen_assets($first);
+        $widget = Manacost_Performance_Optimizer::first_screen_assets(str_replace('<body>', '<body class="tdm-block">', $html));
+        echo json_encode([$first, $second, $widget]);
+        '''
+        first, second, widget = json.loads(subprocess.check_output(['php','-r',script,str(OPTIMIZER)]))
+        self.assertEqual(first, second)
+        self.assertEqual(first.count('rel="preconnect"'), 1)
+        self.assertEqual(first.count('<noscript>'), 2)
+        self.assertEqual(widget.count('<noscript>'), 1)
+        self.assertIn('media="screen" href="/custom.css">', first)
+        self.assertIn('id="td-theme-css" href="/critical.css">', first)
+        self.assertIn('media="print" data-manacost-async="1"', first)
+
     def test_rocket_keeps_stable_script_urls_across_minify_purges(self) -> None:
         script = r'''
         define('ABSPATH', '/');

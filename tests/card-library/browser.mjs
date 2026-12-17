@@ -52,7 +52,7 @@ check(await page.locator('h1').count() === 1, 'One heading');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 check(await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Стандарт', 'Standard mode is current');
 check(await page.locator('.hscl-grid .hscl-card').count() === 48, '48 cards on a page');
-check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth === 404 && img.getAttribute('fetchpriority') === 'high'), 'First art loads eagerly with priority');
+check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.getAttribute('fetchpriority') === 'high'), 'First art loads eagerly with priority');
 check(await page.locator('.hscl-grid img').nth(10).getAttribute('loading') === 'lazy', 'Later art is lazy');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !img.src.includes('/wp-json/') && !img.src.includes('image-proxy'))), 'Art never goes through the image proxy');
 check(await page.locator('a[rel="next"]').count() > 0, 'Pagination links onwards');
@@ -235,6 +235,8 @@ check(row.every(coords => coords.slice(2).every((top, k) => Math.abs(top - row[0
 // A card picture opens in the site lightbox; the name still leads to the card page.
 const zoom = page.locator('.hscl-card__zoom').first();
 const full = await zoom.getAttribute('href');
+const responsive = page.locator('.hscl-grid img[src*="/v1/renders/"][src*="_256.webp"]');
+check(await responsive.evaluateAll(imgs => imgs.every(img => img.srcset.includes('256w') && img.srcset.includes('512w') && img.sizes && img.decoding === 'async')), 'Grid offers both responsive WebP candidates without requesting full');
 await zoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
 check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img, href) => img.getAttribute('src') === href, full) && page.url() === `${base}/library/`, 'A card picture opens full size in the lightbox: ' + full);
@@ -579,6 +581,27 @@ await page.waitForFunction(url => {
 	const img = document.querySelector('.hscl-created img');
 	return img?.src === url && img.naturalWidth > 0;
 }, childMedium);
+// A server-generated token also appears in token_ids, with a newer version.
+await page.evaluate(id => sessionStorage.removeItem('hscl:metadata:' + id), child);
+await page.route(childUrl, async route => {
+	await page.locator('.hscl-media .hscl-token').first().evaluate((box, { child, childBase }) => {
+		box.dataset.tokenId = child;
+		const img = box.querySelector('img');
+		img.sizes = '256px';
+		img.srcset = childBase + '_256.webp?v=dead 256w, ' + childBase + '_512.webp?v=dead 512w';
+	}, { child, childBase });
+	await route.fallback();
+}, { times: 1 });
+const retry404 = page.waitForResponse(res => res.url() === childThumb && res.status() === 404);
+await page.reload();
+const reused = page.locator(`[data-token-id="${child}"] img`);
+await reused.scrollIntoViewIfNeeded();
+await retry404;
+await page.waitForFunction(({ child, childMedium }) => {
+	const img = document.querySelector(`[data-token-id="${child}"] img`);
+	return img?.currentSrc === childMedium && img.complete && img.naturalWidth > 0;
+}, { child, childMedium });
+check(await reused.count() === 1 && !await reused.evaluate(img => img.hasAttribute('sizes') || img.hasAttribute('srcset')), 'Existing token uses fresh 512 after 256 fails');
 let releaseMedium;
 const holdMedium = new Promise(resolve => { releaseMedium = resolve; });
 await page.route(childMedium, async route => {

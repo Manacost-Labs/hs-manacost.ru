@@ -382,7 +382,7 @@ final class HS_Card_Library_Page {
 					echo '<link rel="preload" as="image" fetchpriority="high" referrerpolicy="no-referrer" href="' . esc_url( $small ) . '" imagesrcset="' . esc_url( $small ) . ' 1x, ' . esc_url( HS_Card_Renders::url( $id, 512 ) ) . ' 2x">';
 				}
 			}
-			wp_print_inline_script_tag( "try{const hsclSize=localStorage.getItem('hscl-columns');if(/^[3-6]$/.test(hsclSize))for(let n=4;n<=6;n++)document.documentElement.style.setProperty('--hscl-initial-'+n,Math.min(n,hsclSize))}catch(e){}" );
+			wp_print_inline_script_tag( "if(window.fetch&&window.AbortController&&window.DOMParser&&history.pushState){const c=document.documentElement.classList;c.add('hscl-js');document.addEventListener('DOMContentLoaded',()=>{if(!window.hsSoftNav||!c.contains('hscl-decks-ready'))c.remove('hscl-js')},{once:true})}try{const hsclSize=localStorage.getItem('hscl-columns');if(/^[3-6]$/.test(hsclSize))for(let n=4;n<=6;n++)document.documentElement.style.setProperty('--hscl-initial-'+n,Math.min(n,hsclSize))}catch(e){}" );
 		}
 	}
 
