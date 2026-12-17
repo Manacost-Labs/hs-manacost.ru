@@ -315,6 +315,14 @@ $writes = [];
 $again = HS_Archetypes_Sync::run();
 check([] === $writes, 'An unchanged provider rewrites no option: ' . implode(', ', $writes));
 check(0 === $again['updated'] && 30 === $again['unchanged'] && [] === $purged, 'An unchanged provider writes and purges nothing');
+$paused = HS_Archetypes_Data::snapshot();
+$counts = $again;
+$args = [&$paused, &$counts, time()-60, 26];
+(new ReflectionMethod(HS_Archetypes_Sync::class, 'import_lists'))->invokeArgs(null, $args);
+check(26 === get_transient('hs_archetypes_next_slice'), 'Expired pass retains first pending slice');
+$resumed = HS_Archetypes_Sync::run(false);
+check(2 === $resumed['unchanged'] && 4 === $resumed['failed'] && false === get_transient('hs_archetypes_next_slice'), 'Resume final six Wild slices without repeating Standard');
+
 $art = $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION];
 check([] === array_diff(array_keys($art['miss']), array_values($art['sig'])) && [] === array_diff(array_values($art['sig']), array_keys($art['miss'])), 'Misses are kept for used cards only and stop retries');
 // The matrix keeps only archetypes with a page; a changed row purges that archetype's page only.
