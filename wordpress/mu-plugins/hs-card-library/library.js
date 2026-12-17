@@ -668,7 +668,12 @@
 		var caret = keep && typeof keep.selectionStart === 'number' ? keep.selectionStart : null;
 		var y = scrolledTo;
 		var push = how.push && !(how.search && searching);
-		searching = !!how.search;
+		// Only a committed search entry may be replaced by further typing.
+		// A later request can cancel the first push after the scroll save.
+		if (!how.search) searching = false;
+		function pushEntry() {
+			searching = address('pushState', { hscl: 1, y: 0 }, part.url) && !!how.search;
+		}
 		// Two tasks: the controls (form, tabs, heading, links) first, then the results with their first items.
 		// Once the first has run the swap is committed: the second always follows.
 		var results = [];
@@ -759,13 +764,16 @@
 				// a cancelled one returns here and writes this one); Back/Forward drops it.
 				pendingAddress = function () {
 					if (push) {
-						// The entry left behind keeps its scroll position. It is rewritten only when it is this
-						// list's predecessor and its position is not saved yet; when an earlier swap never got its
-						// entry, the address still shows an older list, whose own position stays.
+						// Save the departing scroll position separately from the navigation.
+						// Each native history write is synchronous. Keep the second write
+						// cancellable by a newer request or Back, just like the first.
 						if (strip(location.href) === leaving && (!history.state || history.state.y !== y)) {
-							address('replaceState', { hscl: 1, y: y }, location.href);
+							address('replaceState', Object.assign({}, history.state, { hscl: 1, y: y }), location.href);
+							pendingAddress = pushEntry;
+							writeAddress();
+							return;
 						}
-						address('pushState', { hscl: 1, y: 0 }, part.url);
+						pushEntry();
 					} else if (how.push) {
 						address('replaceState', { hscl: 1, y: y }, part.url);
 					}
@@ -1384,14 +1392,21 @@
 	window.addEventListener('scroll', function () {
 		scrolledTo = window.scrollY;
 		window.clearTimeout(saveScroll);
-		saveScroll = window.setTimeout(function () {
-			// Only into the entry of the list on screen; while its own entry is still held back, the address
-			// shows an earlier list whose position stays.
-			if (history.state && history.state.hscl && history.state.y !== window.scrollY && strip(location.href) === shown) {
-				address('replaceState', Object.assign({}, history.state, { y: window.scrollY }), location.href);
-			}
-		}, 150);
+		saveScroll = window.setTimeout(savePosition, 150);
 	}, { passive: true });
+
+	function savePosition() {
+		// Scroll events already captured the offset. Reading scrollY again while
+		// a batch is being inserted can synchronously lay out the entire grid.
+		if (!history.state?.hscl || history.state.y === scrolledTo || strip(location.href) !== shown) {
+			return;
+		}
+		if (current) {
+			saveScroll = window.setTimeout(savePosition, 150);
+			return;
+		}
+		address('replaceState', Object.assign({}, history.state, { y: scrolledTo }), location.href);
+	}
 
 	window.addEventListener('popstate', function (event) {
 		var url = libraryUrl(location.href);
