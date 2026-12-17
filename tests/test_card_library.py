@@ -30,6 +30,11 @@ class CardLibraryTest(unittest.TestCase):
         # The owner rejects gradients, pills and glossy fills.
         self.assertNotIn("gradient(", css)
         self.assertIsNone(re.search(r"border-radius:\s*(?:[5-9]|\d{2,})", css), "Corners stay at 4px or less")
+        # The comparison overlay has its own 10px panel radius, separate from the grid.
+        self.assertIn("--cp-radius: 10px;", css)
+        for selector, rules in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            if "--cp-radius" in rules:
+                self.assertTrue(selector.strip().startswith("#hs-card-library .hscl-compare"))
         self.assertNotIn("box-shadow", css)
         self.assertIn("motion: reduce", css)
         for block in re.findall(r"([^{}]+)\{", css):
