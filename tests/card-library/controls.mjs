@@ -117,7 +117,7 @@ await desktop.context().close();
 
 const phone = await open(true, 390);
 await phone.goto(base + '/library/');
-for (const [width, count] of [[767, 3], [359, 2], [390, 3]]) {
+for (const [width, count] of [[767, 3], [359, 2], [390, 2], [520, 2], [521, 3]]) {
 	await phone.setViewportSize({ width, height: 900 });
 	assert.ok(await phone.locator('.hscl-density').isHidden());
 	await phone.waitForFunction(count => getComputedStyle(document.querySelector('.hscl-grid')).gridTemplateColumns.split(' ').length === count, count);

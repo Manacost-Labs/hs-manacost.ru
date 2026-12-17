@@ -226,8 +226,7 @@ const row = await page.evaluate(() => {
 	const first = cards.filter(c => Math.abs(c.getBoundingClientRect().top - top) < 2);
 	return first.map(c => {
 		const image = c.querySelector('.hscl-card__zoom img').getBoundingClientRect();
-		// The hero frame sits lower inside the transparent canvas (Reno vs minions).
-		const bottom = image.bottom + (c.dataset.type === 'HERO' ? image.height * 0.045 : 0);
+		const bottom = image.bottom;
 		return [bottom, c.querySelector('.hscl-card__name').getBoundingClientRect().top, ...Array.from(c.querySelectorAll('.hscl-card__stats span'), el => el.getBoundingClientRect().top)];
 	});
 });
@@ -863,7 +862,7 @@ await handset.locator('.hscl-filter-toggle').tap();
 check(await handset.locator('.hscl-clear').first().isVisible() && await handset.locator('.hscl-filter-toggle').textContent() === 'Фильтры (1)', 'Selected filter stays visible');
 await handset.goto(`${base}/library/`);
 const columns = await handset.locator('.hscl-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-check(columns >= 3, 'Phones show at least three cards in a row: ' + columns);
+check(columns === 2, 'Phones show two readable cards in a row: ' + columns);
 check(await handset.evaluate(() => window.hsclShift) < 0.05, 'Nothing moves while the list loads: ' + await handset.evaluate(() => window.hsclShift));
 const target = await handset.locator('.hscl-modes a').first().boundingBox();
 check(target.height >= 24, 'Mode links are large enough to tap');
@@ -884,7 +883,7 @@ await night.goto(`${base}/library/`);
 const themed = await night.evaluate(() => document.documentElement.getAttribute('data-hs-theme'));
 report.darkTheme = themed;
 if (themed === 'dark') {
-	check(await night.locator('.hscl-modes [aria-current]').evaluate(a => getComputedStyle(a).backgroundColor === 'rgb(255, 202, 95)' && getComputedStyle(a).color === 'rgb(8, 42, 66)'), 'Dark mode preserves the gold selection and navy label');
+	check(await night.locator('.hscl-modes [aria-current]').evaluate(a => getComputedStyle(a).backgroundColor === 'rgb(14, 74, 102)' && getComputedStyle(a).color === 'rgb(255, 255, 255)'), 'Dark mode keeps the selected label white');
 	const fills = await night.evaluate(() => [...document.querySelectorAll('#hs-card-library select, #hs-card-library input, #hs-card-library .hscl-card, #hs-card-library .hscl-filters')].map(el => getComputedStyle(el).backgroundColor));
 	check(fills.every(fill => !/^rgb\(255, 255, 255\)$/.test(fill)), 'No white fills in the dark theme: ' + [...new Set(fills)].join(' '));
 	check(await night.locator('#hs-card-library [data-hs-light-style], #hs-card-library [style*="--hs-dark-surface"]').count() === 0, 'The dark theme script repaints nothing inside the library');

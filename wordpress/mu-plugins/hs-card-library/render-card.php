@@ -48,12 +48,29 @@ final class HS_Card_Library_Render_Card {
 				)
 			) . '</p>';
 		}
-		$html .= self::facts( $card, $texts, $set );
+		$columns = self::stats_columns( $card, (string) $selection['rank'] );
+		if ( $columns ) {
+			$main  = reset( $columns );
+			$label = isset( $columns['standard'] ) ? 'Стандарт' : 'Вольный';
+			$html .= '<dl class="hscl-key-stats" aria-label="' . esc_attr( $label ) . '">';
+			foreach ( array(
+				'pop'    => 'В колодах',
+				'deck'   => 'Винрейт',
+				'played' => 'Сыграна',
+			) as $key => $title ) {
+				if ( isset( $main[ $key ] ) ) {
+					$value = 'played' === $key ? HS_Card_Library_Render::count( (int) $main[ $key ] ) : HS_Card_Library_Render::percent( $main[ $key ] );
+					$html .= '<div><dt>' . esc_html( $title ) . '</dt><dd>' . esc_html( $value ) . '</dd></div>';
+				}
+			}
+			$html .= '</dl>';
+		}
+		$html .= '<details class="hscl-extra"><summary>Подробности карты</summary>' . self::facts( $card, $texts, $set );
 		if ( '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] ) ) {
 			$html .= '<blockquote class="hscl-detail__flavor"><p>' . esc_html( $texts['flavor'] ) . '</p></blockquote>';
 		}
-		$html .= '</div></article>';
-		$html .= self::card_stats( $card, $selection );
+		$html .= '</details></div></article>';
+		$html .= self::card_stats( $card, $selection, $columns );
 		$html .= self::gallery( $card, $texts['media'] );
 		$html .= self::builds( $dbf );
 		$html .= self::similar( $card );
@@ -163,13 +180,13 @@ final class HS_Card_Library_Render_Card {
 	/**
 	 * Statistics of the card in each format of the chosen rank group; left out without data.
 	 *
-	 * @param array<string, mixed> $card      Card.
-	 * @param array<string, mixed> $selection Selection.
+	 * @param array<string, mixed>              $card      Card.
+	 * @param array<string, mixed>              $selection Selection.
+	 * @param array<string,array<string,mixed>> $columns Statistics by format.
 	 */
-	private static function card_stats( array $card, array $selection ): string {
-		$rank    = (string) $selection['rank'];
-		$columns = self::stats_columns( $card, $rank );
-		$switch  = self::rank_switch( $card, $rank );
+	private static function card_stats( array $card, array $selection, array $columns ): string {
+		$rank   = (string) $selection['rank'];
+		$switch = self::rank_switch( $card, $rank );
 		if ( array() === $columns ) {
 			return '' === $switch || HS_Card_Library_Data::DEFAULT_RANK === $rank ? '' : '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика в колодах', 'stats' ) . $switch . '<p class="hscl-empty">В этой выборке карту почти не играют.</p></section>';
 		}

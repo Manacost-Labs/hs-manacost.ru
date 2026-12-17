@@ -28,6 +28,12 @@ final class Automation {
 		$live          = get_option( self::LIVE, array() );
 		$data['cards'] = ( $live['cards'] ?? array() ) + $data['cards'];
 		foreach ( $live['rows'] ?? array() as $slug => $row ) {
+			if ( 'example' === ( $row['boards'][0]['code'] ?? '' ) ) {
+				$recorded = Examples::recorded( $slug, $row, $data['cards'], $data['rows'][ $slug ]['boards'] ?? array() );
+				if ( $recorded ) {
+					$row['boards'] = $recorded;
+				}
+			}
 			$data['rows'][ $slug ] = $row + ( $data['rows'][ $slug ] ?? array() );
 		}
 		foreach ( get_option( self::MANUAL, array() ) as $slug => $copy ) {

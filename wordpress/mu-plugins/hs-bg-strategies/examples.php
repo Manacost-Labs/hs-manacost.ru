@@ -12,6 +12,33 @@ defined( 'ABSPATH' ) || exit;
 /** Display a matching recorded game, or clearly label a suggested lineup. */
 final class Examples {
 	/**
+	 * A generated suggestion must not hide a matching editorial or recorded final board.
+	 *
+	 * @param string                    $slug Strategy key.
+	 * @param array<string,mixed>       $row Strategy.
+	 * @param array<string,mixed>       $cards Portrait dictionary.
+	 * @param list<array<string,mixed>> $boards Editorial gallery.
+	 * @return list<array<string,mixed>>
+	 */
+	public static function recorded( string $slug, array $row, array $cards, array $boards ): array {
+		if ( ! $boards ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Public game snapshots shipped with the catalog.
+			$archive = json_decode( (string) file_get_contents( __DIR__ . '/recorded-boards.json' ), true );
+			$boards  = $archive[ $slug ] ?? array();
+		}
+		$core    = array_unique( array_merge( ...array_column( $row['sources'], 'ids' ) ) );
+		$matches = array();
+		foreach ( $boards as $board ) {
+			$ids = array_column( $board['members'], 'k' );
+			if ( count( $ids ) >= 5 && ! array_diff_key( array_flip( $ids ), $cards )
+				&& count( array_intersect( $core, $ids ) ) >= max( 2, ceil( count( $core ) * 0.6 ) ) ) {
+				$matches[] = $board;
+			}
+		}
+		return $matches;
+	}
+
+	/**
 	 * Prefer a real final board when it can be rendered in full.
 	 *
 	 * @param array<string,mixed> $row Strategy.
