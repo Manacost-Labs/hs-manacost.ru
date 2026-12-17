@@ -1389,14 +1389,21 @@
 	window.addEventListener('scroll', function () {
 		scrolledTo = window.scrollY;
 		window.clearTimeout(saveScroll);
-		saveScroll = window.setTimeout(function () {
-			// Only into the entry of the list on screen; while its own entry is still held back, the address
-			// shows an earlier list whose position stays.
-			if (history.state && history.state.hscl && history.state.y !== window.scrollY && strip(location.href) === shown) {
-				address('replaceState', Object.assign({}, history.state, { y: window.scrollY }), location.href);
-			}
-		}, 150);
+		saveScroll = window.setTimeout(savePosition, 150);
 	}, { passive: true });
+
+	function savePosition() {
+		// Scroll events already captured the offset. Reading scrollY again while
+		// a batch is being inserted can synchronously lay out the entire grid.
+		if (!history.state?.hscl || history.state.y === scrolledTo || strip(location.href) !== shown) {
+			return;
+		}
+		if (current) {
+			saveScroll = window.setTimeout(savePosition, 150);
+			return;
+		}
+		address('replaceState', Object.assign({}, history.state, { y: scrolledTo }), location.href);
+	}
 
 	window.addEventListener('popstate', function (event) {
 		var url = libraryUrl(location.href);
