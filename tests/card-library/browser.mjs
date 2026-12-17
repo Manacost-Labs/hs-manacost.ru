@@ -67,7 +67,7 @@ for (const width of [1280, 1024, 768, 375]) {
 	await page.screenshot({ path: `${shots}/grid-${width}.png`, animations: 'disabled' });
 }
 await page.setViewportSize({ width: 1440, height: 1000 });
-check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.[^?]+\.png\?v=[0-9a-f]{10}$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
+check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.(?:hs-manacost\.ru\/v1\/renders\/\w+\/normal_256\.webp\?v=[0-9a-f]{12}|[^?]+\.png\?v=[0-9a-f]{10})$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
 await save(page, 'library');
 
 // Trap: /library/wild/ resolves to an old attachment in WordPress; the library answers instead.
@@ -504,7 +504,62 @@ await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'type', 'Tab reaches the type filter after search');
 
 // Card page.
+const metadata = 'https://api.hs-manacost.ru/v1/cards/' + fixture.card.id;
+const prefix = 'https://api.hs-manacost.ru/v1/renders/' + fixture.card.id + '/';
+const variant = kind => ({
+	512: { url: prefix + kind + '_512.webp?v=abcd' },
+	full: { url: prefix + kind + '.webp?v=abcd' },
+});
+await page.route(metadata, route => route.fulfill({
+	headers: { 'Access-Control-Allow-Origin': '*' },
+	json: { data: { id: fixture.card.id, renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
+}));
 response = await page.goto(`${base}${fixture.card.path}`);
+const versions = page.locator('.hscl-versions [data-kind]');
+await versions.first().waitFor();
+check(await versions.count() === 2, 'Only available finishes appear');
+await versions.last().press('Enter');
+await page.waitForSelector('.hscl-versions [data-kind="signature"][aria-pressed="true"]');
+check(await page.locator('[data-render-id] a').getAttribute('href') === prefix + 'signature.webp?v=abcd', 'Zoom follows the selected finish');
+// A thumbnail error must not consume the independent lightbox retries.
+const detailZoom = page.locator('[data-render-id] a').first();
+const thumbnail = detailZoom.locator('img');
+const missing = prefix + 'missing_256.webp?v=abcd';
+const failImage = route => route.fulfill({ status: 404, body: '' });
+await page.route(missing, failImage);
+const legacy = await detailZoom.getAttribute('data-zoom-legacy');
+await thumbnail.evaluate((img, args) => {
+	img.removeAttribute('srcset');
+	img.dataset.fallback = args.legacy;
+	img.src = args.missing;
+}, { missing, legacy });
+await page.waitForFunction(url => {
+	const img = document.querySelector('[data-render-id] img');
+	return img.src === url && img.complete && img.naturalWidth > 0;
+}, legacy);
+check(await detailZoom.getAttribute('href') === variant('signature').full.url, '404 thumbnail preserves full zoom');
+const medium = variant('signature')[512].url;
+check(await detailZoom.getAttribute('data-zoom-medium') === medium, 'Zoom medium follows signature');
+// The probe has already decoded medium. Use a fresh cache key to force a real second 404.
+const missingMedium = medium.replace('v=abcd', 'v=dead');
+await page.route(variant('signature').full.url, failImage);
+for (const expected of [medium, legacy]) {
+	if (expected === legacy) {
+		await page.route(missingMedium, failImage);
+		await detailZoom.evaluate((a, src) => { a.dataset.zoomMedium = src; }, missingMedium);
+	}
+	await detailZoom.press('Enter');
+	await page.waitForSelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready');
+	const actual = await page.locator('dialog.hs-lightbox[open] .hs-lightbox__image').evaluate(img => img.src);
+	assert.equal(actual, new URL(expected, base).href, '404 zoom retries ' + expected);
+	check(await page.locator('dialog[open] .hs-lightbox__original').getAttribute('href') === actual, 'Original link tracks retry');
+	await page.keyboard.press('Escape');
+	await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden' });
+}
+await page.unroute(missingMedium);
+await page.unroute(variant('signature').full.url);
+await page.unroute(missing);
+await page.unroute(metadata);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.card.name, 'Card page heading');
 check(await page.locator('.hscl-related img').evaluateAll(images => images.length > 1 && new Set(images.map(image => image.src)).size === images.length), 'Detail banners use different artwork');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Card art loads');

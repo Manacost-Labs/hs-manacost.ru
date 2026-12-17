@@ -1,0 +1,44 @@
+<?php
+/**
+ * Versioned constructed renders. No network or database reads on the request path.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** Shared by the library, article tooltips and editor search. */
+final class HS_Card_Renders {
+	/**
+	 * Resolve only known public card IDs, never proxy an arbitrary API address.
+	 *
+	 * @param string $id   Card ID.
+	 * @param int    $size WebP width, zero for full size.
+	 */
+	public static function url( string $id, int $size = 256 ): string {
+		static $index = null;
+		if ( null === $index ) {
+			$file = __DIR__ . '/renders.json';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local JSON only.
+			$index = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
+		}
+		$hash = $index[ $id ] ?? '';
+		if ( ! is_string( $hash ) || ! preg_match( '/^[a-f0-9]{12}$/D', $hash ) || ! preg_match( '/^[a-zA-Z0-9_]{2,40}$/D', $id ) ) {
+			return '';
+		}
+		return 'https://api.hs-manacost.ru/v1/renders/' . $id . ( 0 === $size ? '/normal' : '/normal_' . $size ) . '.webp?v=' . $hash;
+	}
+
+	/**
+	 * The tooltip dictionary also stores numeric aliases pointing to the same image.
+	 *
+	 * @param string $image Original dictionary URL.
+	 */
+	public static function from_image( string $image ): string {
+		if ( preg_match( '~^https://api\.kolodahearthstone\.com/uploads/constructed-related/([A-Za-z0-9_]+)\.png(?:\?v=[A-Za-z0-9%._-]{1,40})?$~D', $image, $parts ) ) {
+			return self::url( $parts[1] );
+		}
+		return preg_match( '~^https://art\.hearthstonejson\.com/v1/render/latest/ruRU/(256|512)x/([A-Za-z0-9_]+)\.png$~D', $image, $parts )
+			? self::url( $parts[2], (int) $parts[1] ) : '';
+	}
+}

@@ -1,0 +1,39 @@
+"""Refresh the normal WebP index offline from saved API pages or directly with curl."""
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+target = Path(__file__).resolve().parents[2] / "wordpress/mu-plugins/hs-card-library/renders.json"
+base = "https://api.hs-manacost.ru/v1"
+index = {}
+page = 1
+while True:
+    url = f"{base}/cards?has_render=normal&per_page=100&include=renders&page={page}"
+    raw = ((Path(sys.argv[1]) / f"{page}.json").read_bytes() if len(sys.argv) > 1
+           else subprocess.check_output(["curl", "-fsS", "--retry", "2", url]))
+    payload = json.loads(raw)
+    for card in payload["data"]:
+        key = card["id"]
+        if card.get("battlegrounds") or key.startswith("BG"):
+            continue
+        normal = card["renders"]["normal"]
+        version = normal["256"]["url"].split("?v=")[-1]
+        if normal["full"]["url"] != f"{base}/renders/{key}/normal.webp?v={version}":
+            raise ValueError(key)
+        if (key in index or not re.fullmatch(r"[a-zA-Z0-9_]{2,40}", key)
+                or not re.fullmatch(r"[0-9a-f]{12}", version)
+                or any(normal[size]["url"] != f"{base}/renders/{key}/normal_{size}.webp?v={version}"
+                       for size in ("256", "512"))):
+            raise ValueError(key)
+        index[key] = version
+    if not payload["pagination"]["has_next"]:
+        break
+    page += 1
+    if len(sys.argv) == 1:
+        time.sleep(0.3)
+if "CS2_029" not in index or "VAC_446" not in index:
+    raise ValueError("Incomplete index")
+target.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n")

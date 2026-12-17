@@ -225,8 +225,9 @@ final class HS_Card_Library_Render_List {
 					. ( 'played' === $sort ? '<span>Сыграна <b>' . esc_html( HS_Card_Library_Render::count( (int) $stats['played'] ) ) . '</b></span>' : '' );
 			}
 			// The picture opens full size in the site lightbox; the name leads to the card page.
-			$html .= '<li class="hscl-card" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
-				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', HS_Card_Library_Art::card( $card ), 0 === $index )
+			$pair  = HS_Card_Library_Art::card( $card );
+			$html .= '<li class="hscl-card" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__zoom"' . HS_Card_Library_Render::zoom_backups( (string) $card['id'], $pair[1] ) . ' href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', $pair, 0 === $index )
 				. '</a><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span></a>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</li>';
 		}
@@ -253,7 +254,7 @@ final class HS_Card_Library_Render_List {
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
 			// The row leads to the card page (the grid and the card page open the picture full size).
-			$html .= '<tr data-hscl-art="' . esc_url( HS_Card_Library_Art::card( $card, false )[0] ) . '"><th scope="row">' . HS_Card_Tile::html(
+			$html .= '<tr' . HS_Card_Library_Render::preview( $card ) . '><th scope="row">' . HS_Card_Tile::html(
 				(string) $card['id'],
 				(string) $card['name'],
 				null === $card['cost'] ? null : (int) $card['cost'],

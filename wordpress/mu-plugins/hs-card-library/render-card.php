@@ -33,10 +33,12 @@ final class HS_Card_Library_Render_Card {
 		);
 		$header = HS_Card_Library_Render::banner( HS_Card_Library_Meta::card_heading( $card ), HS_Card_Library_Meta::trail(), HS_Card_Library_Render::band( $set[1] ), $facts );
 		$html   = HS_Card_Library_Render::modes( $card['std'] ? 'standard' : 'wild' );
+		$hq     = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $card['id'], 512 ) : '';
 		$big    = 1 === preg_match( '/^[A-Za-z0-9_]{2,40}$/D', (string) $card['id'] ) ? HS_Card_Library_Art::big( (string) $card['id'] ) : '';
 		$html  .= HS_Card_Library_Controls::neighbours( $card );
-		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card"><a class="hscl-card__zoom" href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
-			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $big, HS_Card_Library_Art::card( $card ) ) . '</a></figure><div class="hscl-detail__info">';
+		$pair   = HS_Card_Library_Art::card( $card );
+		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card" data-render-id="' . esc_attr( $card['id'] ) . '"><a class="hscl-card__zoom"' . HS_Card_Library_Render::zoom_backups( (string) $card['id'], $pair[1] ) . ' href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $hq ? $hq : $big, $pair ) . '</a></figure><div class="hscl-detail__info">';
 		if ( '' !== $texts['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . wp_kses(
 				$texts['text'],
@@ -373,9 +375,14 @@ final class HS_Card_Library_Render_Card {
 		} elseif ( $pair[0] !== $url ) {
 			$pair[1] = $url;
 		}
+		$hq = ! $bg && class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id ) : '';
+		if ( '' !== $hq ) {
+			$pair = array( $hq, $backup ? $backup : $pair[0] );
+		}
 		$image = HS_Card_Library_Render::image( $url, $label, 256, 388, false, '', $pair );
-		$full  = HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ), false )[0];
-		$link  = '<a href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span>' . esc_html( $label ) . '</span></a>';
+		$full  = $hq ? HS_Card_Renders::url( $id, 0 ) : HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ), false )[0];
+		$zoom  = $hq ? HS_Card_Library_Render::zoom_backups( $id, $pair[1] ) : '';
+		$link  = '<a' . $zoom . ' href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span>' . esc_html( $label ) . '</span></a>';
 		return '<div class="hscl-token">' . $link . '</div>';
 	}
 
@@ -419,7 +426,7 @@ final class HS_Card_Library_Render_Card {
 		$tiles = '';
 		foreach ( array_slice( $found, 0, 12 ) as $other ) {
 			$art    = HS_Card_Library_Art::tile( (string) $other['id'] );
-			$tiles .= '<li data-hscl-art="' . esc_url( HS_Card_Library_Art::card( $other, false )[0] ) . '">' . HS_Card_Tile::html(
+			$tiles .= '<li' . HS_Card_Library_Render::preview( $other ) . '>' . HS_Card_Tile::html(
 				(string) $other['id'],
 				(string) $other['name'],
 				is_numeric( $other['cost'] ) ? (int) $other['cost'] : null,

@@ -18,12 +18,12 @@ const png = (width, height) => {
 const images = { card: png(404, 558), bg: png(256, 388), bg2: png(512, 776), tile: png(256, 59) };
 export const art = { requests: 0 };
 export const stubArt = async (context, base) => {
-	await context.route(/^https:\/\/(api\.kolodahearthstone\.com\/uploads|art\.hearthstonejson\.com)\//, route => {
+	await context.route(/^https:\/\/(api\.hs-manacost\.ru\/v1\/renders|api\.kolodahearthstone\.com\/uploads|art\.hearthstonejson\.com)\//, route => {
 		art.requests++;
 		const url = route.request().url();
 		const body = url.includes('/tiles/') ? images.tile : url.includes('/bgs/') ? (url.includes('/512x/') ? images.bg2 : images.bg) : images.card;
 		return route.fulfill({ status: 200, contentType: 'image/png', body });
 	});
 	// Nothing else leaves the test site: fonts, ads and counters are not ours.
-	await context.route(url => !url.href.startsWith(base) && !/^https:\/\/(api\.kolodahearthstone\.com\/uploads|art\.hearthstonejson\.com)\//.test(url.href), route => route.abort());
+	await context.route(url => !url.href.startsWith(base) && !/^https:\/\/(api\.hs-manacost\.ru\/v1\/renders|api\.kolodahearthstone\.com\/uploads|art\.hearthstonejson\.com)\//.test(url.href), route => route.abort());
 };

@@ -317,19 +317,27 @@
 				art.alt = '';
 				art.loading = 'lazy';
 				art.addEventListener('error', function () {
+					if (art.dataset.backup) {
+						art.src = art.dataset.backup;
+						delete art.dataset.backup;
+						return;
+					}
 					art.removeAttribute('src');
 					art.classList.add('is-missing');
 				});
+				var legacy = ART + encodeURIComponent(String(item.id)) + '.jpg';
 				if (/^\d+$/.test(String(item.id)) && item.img) {
 					if (/^https:\/\/api\.kolodahearthstone\.com\//.test(item.img)) {
-						art.src = '/?hs_tooltip_img=' + encodeURIComponent(item.img);
+						legacy = '/?hs_tooltip_img=' + encodeURIComponent(item.img);
 					} else if (/^(?:https:\/\/(?:(?:test\.)?hs-manacost\.ru|hs-manacost\.com))?\/wp-content\/uploads\//.test(item.img)) {
-						art.src = item.img;
-					} else {
-						art.src = ART + encodeURIComponent(String(item.id)) + '.jpg';
+						legacy = item.img;
 					}
+				}
+				if (/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/[\w]+\/normal_256\.webp\?v=[a-f0-9]{12}$/.test(item.render)) {
+					art.dataset.backup = legacy;
+					art.src = item.render;
 				} else {
-					art.src = ART + encodeURIComponent(String(item.id)) + '.jpg';
+					art.src = legacy;
 				}
 				var text = element('span', 'hs-card-tip__text');
 				var name = element('span', 'hs-card-tip__name');

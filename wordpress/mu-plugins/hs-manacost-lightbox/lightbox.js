@@ -504,8 +504,16 @@
       dialogNodes.loading.hidden = true;
       revealImage(item, mode, direction, state);
     };
+    const backups = [...new Set([item.trigger?.dataset.zoomMedium, item.trigger?.dataset.zoomLegacy]
+      .map(safeUrl).filter(url => url && url !== item.source))];
     image.onerror = () => {
       if (state.view !== view || retryWithoutCors(image)) return;
+      if (backups.length) {
+        const next = backups.shift();
+        dialogNodes.original.href = next;
+        image.src = next;
+        return;
+      }
       dialogNodes.loading.hidden = true;
       dialogNodes.error.hidden = false;
       dialogNodes.error.textContent = messages.error;

@@ -230,7 +230,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
+      "patterns": ["wordpress/plugins/hs-tooltip/hs-smart-tooltip.php", "wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
       "owner": "public-card-library",
       "classified": true,
       "risk": "high",

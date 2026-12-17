@@ -377,6 +377,9 @@ final class HS_Card_Library_Page {
 			$deps[] = HS_Card_Tile::HANDLE;
 		}
 		wp_enqueue_style( 'hs-card-library', plugin_dir_url( __FILE__ ) . 'library.css', $deps, self::version( 'library.css' ) );
+		if ( 'card' === ( self::$route['view'] ?? '' ) ) {
+			wp_enqueue_script( 'hs-card-versions', plugin_dir_url( __FILE__ ) . 'versions.js', array(), self::version( 'versions.js' ), true );
+		}
 		$scripts = class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::dependency() : array();
 		// The article plugin normally loads only for singular posts.
 		if ( defined( 'HS_SMART_TOOLTIP_FRONTEND_SCRIPT' ) && defined( 'HS_SMART_TOOLTIP_VERSION' ) ) {
@@ -439,7 +442,7 @@ final class HS_Card_Library_Page {
 	 */
 	public static function resource_hints( $urls, string $relation ) {
 		if ( 'preconnect' === $relation && is_array( $urls ) && self::current() ) {
-			$urls[] = str_starts_with( (string) self::$route['view'], 'bg' ) || 'kind' === self::$route['view'] ? 'https://art.hearthstonejson.com' : 'https://api.kolodahearthstone.com';
+			$urls[] = str_starts_with( (string) self::$route['view'], 'bg' ) || 'kind' === self::$route['view'] ? 'https://art.hearthstonejson.com' : 'https://api.hs-manacost.ru';
 		}
 		return $urls;
 	}
