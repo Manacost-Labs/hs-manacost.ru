@@ -210,7 +210,7 @@ final class Manacost_Koloda_API {
 			return self::assemble_query( $path, $query );
 		}
 		if ( '/v1/battlegrounds/minions/stats' === $path ) {
-			return 3 === count( $query ) && 500 === ( $query['limit'] ?? null ) && 'TOP_50_PERCENT' === ( $query['mmr'] ?? null ) && 'LAST_7_DAYS' === ( $query['period'] ?? null );
+			return 3 === count( $query ) && '500' === ( $query['limit'] ?? null ) && 'TOP_50_PERCENT' === ( $query['mmr'] ?? null ) && 'LAST_7_DAYS' === ( $query['period'] ?? null );
 		}
 		$allowed = explode( ' ', 'page per_page limit offset q search format format_name rank rank_range period coin min_games has_decks sort order class class_name source_id min_win_rate game_type mode mmr timeRange time_range tavern_tier card_type include card_set rarity creature_type minion_type spell_school mana_cost collectible in_pool duos_only variant active_only trinket_tier archetype card_name status region display_only include_cards hl match_state include_content complete' );
 		if ( count( $query ) > 20 ) {
