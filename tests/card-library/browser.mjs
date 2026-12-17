@@ -349,7 +349,7 @@ const slowly = async route => { await new Promise(r => setTimeout(r, 900)); awai
 await page.goto(`${base}/library/?view=table`);
 const mageTable = url => url.searchParams.get('class') === 'mage' && url.searchParams.get('view') === 'table' && !url.searchParams.has('sort');
 await page.route(mageTable, slowly);
-await Promise.all([page.waitForRequest(mageTable), pick(page, 'class', 'mage').evaluate(a => a.click())]);
+await Promise.all([page.waitForRequest(request => mageTable(new URL(request.url()))), pick(page, 'class', 'mage').evaluate(a => a.click())]);
 await page.locator('.hscl-order[href*="sort=copies"]').evaluate(a => a.click());
 await page.waitForURL(url => url.searchParams.get('sort') === 'copies');
 await settled();
