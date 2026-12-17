@@ -900,6 +900,7 @@ check(page.url() === `${base}/library/battlegrounds/minions/`, 'Overview leads t
 check((await head(page)).canonical.join() === page.url(), 'The canonical follows the overview link');
 check(await page.getByRole('heading', { name: 'Уровень таверны 1', exact: true }).count() === 1, 'Minions grouped by tavern tier');
 await save(page, 'battlegrounds-minions');
+await page.setViewportSize({ width: 1280, height: 800 });
 const minion = page.locator('[data-minion]').first();
 const comparison = page.locator('#hscl-compare');
 check(!await page.locator('.hscl-card__stats, #hscl-compare').count(), 'No inline stats or eager panels');
@@ -918,8 +919,26 @@ await minion.evaluate(link => {
 	});
 });
 await minion.press('Space');
-check(await comparison.locator('img').count() === 3 && await comparison.locator('.is-up').textContent() === '53,1%' &&
+check(await comparison.locator('img').count() === 3 && await comparison.locator('.hscl-compare__values b').first().textContent() === '53,1%' && !await comparison.locator('.is-up').count() &&
 	await comparison.locator('.is-down').textContent() === '-0,02' && (await comparison.textContent()).includes('Недостаточно данных'), 'Keyboard shows separate variants, token and missing data');
+const goldButton = comparison.locator('.hscl-compare__gold');
+const front = () => goldButton.evaluate(button => Number(getComputedStyle(button).zIndex) > Number(getComputedStyle(button.nextElementSibling).zIndex));
+check(await goldButton.evaluate(button => button === document.activeElement) && await front(), 'Space focuses and raises golden card');
+await page.keyboard.press('Tab');
+check(!await front(), 'Leaving keyboard focus restores normal card');
+await comparison.evaluate(el => Promise.all(Array.from(el.querySelectorAll('img'), img => img.decode().catch(() => {}))));
+const fanBox = await comparison.locator('.hscl-compare__fan').boundingBox();
+await page.mouse.move(fanBox.x + fanBox.width * .88, fanBox.y + fanBox.height / 2);
+await page.waitForSelector('.hscl-compare__gold.is-hover');
+check(await front(), 'Hover raises the golden card');
+await page.waitForTimeout(230);
+check(await comparison.evaluate(el => {
+	const blocks = el.querySelectorAll('.hscl-compare__block');
+	return blocks[0].offsetHeight === blocks[1].offsetHeight &&
+		[el, el.querySelector('.hscl-compare__art')].every(node => node.scrollHeight <= node.clientHeight);
+}), 'Equal tiles and no vertical scrolling at 1280 with token and raised golden card');
+await comparison.locator('a').hover();
+check(!await front() && (await minion.boundingBox()).y === minionBox.y, 'Leaving the fan restores normal card without moving the grid');
 await page.keyboard.press('Escape');
 await minion.evaluate(link => {
 	const data = JSON.parse(link.dataset.minion);
@@ -927,7 +946,7 @@ await minion.evaluate(link => {
 });
 await minion.press('Space');
 check((await comparison.locator('.hscl-compare__block').last().textContent()).includes('Золотые') &&
-	await comparison.locator('.hscl-compare__block').last().locator('.is-up').textContent() === '53,1%', 'Golden-only statistics are retained');
+	await comparison.locator('.hscl-compare__block').last().locator('b').first().textContent() === '53,1%', 'Golden-only statistics are retained');
 await page.keyboard.press('Escape');
 await page.evaluate(() => { window.hsclMarker = 1; });
 await page.locator('select[name="sort"]').selectOption('impact');
@@ -1086,6 +1105,11 @@ await handset.goto(`${base}/library/battlegrounds/minions/`);
 check(await handset.locator('.hscl-kinds a').evaluateAll(links => links.every(a => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })), 'Every kind tab is visible on a phone');
 await handset.screenshot({ path: `${shots}/battlegrounds-phone.png`, animations: 'disabled' });
 await handset.setViewportSize({ width: 360, height: 780 });
+await handset.locator('[data-minion]').first().evaluate(link => {
+	const data = JSON.parse(link.dataset.minion);
+	data.golden.url = link.querySelector('img').src;
+	link.dataset.minion = JSON.stringify(data);
+});
 await handset.locator('[data-minion]').first().tap();
 const mobilePanel = handset.locator('#hscl-compare');
 await mobilePanel.waitFor();
@@ -1095,6 +1119,9 @@ check(await mobilePanel.evaluate(el => {
 }), 'Comparison docks to the bottom of the phone');
 const closeSheet = mobilePanel.getByRole('button', { name: 'Закрыть сравнение' });
 check(await closeSheet.evaluate(button => button === document.activeElement), 'Pinned sheet focuses close');
+const phoneFan = await mobilePanel.locator('.hscl-compare__fan').boundingBox();
+await handset.touchscreen.tap(phoneFan.x + phoneFan.width * .88, phoneFan.y + phoneFan.height / 2);
+check(await mobilePanel.locator('.hscl-compare__gold').getAttribute('aria-pressed') === 'true', 'Tap raises golden card');
 await closeSheet.tap();
 check(!await mobilePanel.count() && await handset.locator('[data-minion]').first().evaluate(el => el === document.activeElement), 'Close restores minion focus');
 await handset.keyboard.press('Space');

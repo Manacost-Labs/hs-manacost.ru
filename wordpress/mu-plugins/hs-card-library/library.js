@@ -1318,19 +1318,18 @@
 			var block = element(parent, 'div', 'hscl-compare__block');
 			element(block, 'strong', '', label);
 			if (!row?.available) {
-				element(block, 'div', '', 'Недостаточно данных');
+				element(block, 'div', 'hscl-compare__empty', 'Недостаточно данных');
 				return;
 			}
 			var values = element(block, 'div', 'hscl-compare__values');
-			function metric(title, value, threshold) {
+			function metric(title, value, impact = false) {
 				var cell = element(values, 'div', '', title);
-				var impact = threshold === 0;
-				var tone = threshold === undefined ? '' : value > threshold ? 'is-up' : value < threshold ? 'is-down' : '';
+				var tone = !impact ? '' : value > 0 ? 'is-up' : value < 0 ? 'is-down' : '';
 				var number = value.toFixed(impact ? 2 : 1).replace('.', ',');
 				element(cell, 'b', tone, impact ? (value > 0 ? '+' : '') + number : number + '%');
 			}
-			metric('Доля побед', row.winrate, 50);
-			metric('Влияние на игру', row.impact, 0);
+			metric('Доля побед', row.winrate);
+			metric('Влияние на игру', row.impact, true);
 			metric('Популярность', row.popularity);
 		}
 		function dismiss() {
@@ -1364,22 +1363,33 @@
 			}
 			var art = element(panel, 'div', 'hscl-compare__art');
 			var fan = element(art, 'div', 'hscl-compare__fan');
-			picture(fan, data.golden?.url, name + ' (золотая)');
+			if (data.golden?.url) {
+				var gold = element(fan, 'button', 'hscl-compare__gold');
+				gold.type = 'button';
+				gold.setAttribute('aria-label', 'Золотая карта «' + name + '»');
+				gold.setAttribute('aria-pressed', 'false');
+				gold.addEventListener('pointerenter', function (event) {
+					if (event.pointerType === 'mouse') gold.classList.add('is-hover');
+				});
+				gold.addEventListener('pointerleave', function () { gold.classList.remove('is-hover'); });
+				gold.addEventListener('click', function () {
+					if (!touch) return;
+					gold.setAttribute('aria-pressed', String(gold.getAttribute('aria-pressed') !== 'true'));
+				});
+				picture(gold, data.golden.url, name + ' (золотая)');
+			}
 			picture(fan, data.normal?.url || small, name, small);
 			(data.tokens || []).forEach(function (token) {
 				if (token.url) picture(art, token.url, token.name);
 				else element(art, 'span', '', token.name);
 			});
 			var info = element(panel, 'div', 'hscl-compare__info');
-			var title = element(info, 'a', '', name + ' ↗');
+			var title = element(info, 'a', '', name);
+			element(title, 'span', '', '↗').setAttribute('aria-hidden', 'true');
 			title.href = link.href;
 			title.addEventListener('click', function () { saveListOrder(link); });
-			if (data.normal?.available || data.golden?.available) {
-				stats(info, 'Обычные', data.normal);
-				stats(info, 'Золотые', data.golden);
-			} else {
-				element(info, 'div', 'hscl-compare__block', 'Недостаточно данных');
-			}
+			stats(info, 'Обычные', data.normal);
+			stats(info, 'Золотые', data.golden);
 			link.setAttribute('aria-describedby', panel.id);
 			if (panel.showPopover) {
 				panel.setAttribute('popover', 'manual');
@@ -1388,6 +1398,7 @@
 			initialY = window.scrollY;
 			panel.addEventListener('pointerenter', function () { clearTimeout(timer); });
 			panel.addEventListener('pointerleave', leave);
+			if (pin && !sheet) (gold || title).focus({ preventScroll: true });
 			if (sheet) {
 				if (pin) button.focus({ preventScroll: true });
 				return;
