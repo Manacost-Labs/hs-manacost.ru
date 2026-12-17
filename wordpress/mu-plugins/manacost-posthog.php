@@ -153,6 +153,7 @@ final class Manacost_PostHog {
 	 * Adds the marker to an optimizer exclusion list.
 	 *
 	 * @param mixed $exclusions Existing exclusions.
+	 * @return array<int, mixed>
 	 */
 	public static function exclude_from_optimizers( $exclusions ): array {
 		$exclusions = is_array( $exclusions ) ? $exclusions : array();
