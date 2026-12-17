@@ -307,8 +307,12 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
             front_page=False,
         )
 
-        self.assertIn('setTimeout(f, 15000)', result)
+        # Metrica starts after load in the first idle moment, not 15 s later, so short visits are counted.
+        self.assertIn('w.addEventListener("load", idle, false);', result)
+        self.assertIn('w.requestIdleCallback(start, { timeout: 2000 })', result)
+        self.assertNotIn('15000', result)
         self.assertNotIn('else { f(); }', result)
+        self.assertEqual(result.count('started = true; f();'), 1)
 
     def test_authenticated_or_admin_requests_still_bypass_optimizer(self) -> None:
         for request in ({"logged_in": True}, {"admin": True}):

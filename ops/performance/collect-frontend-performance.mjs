@@ -40,7 +40,7 @@ try {
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         const { response, retries } = await navigateWithNetworkRecovery(page, origin + routePath, { waitUntil: 'domcontentloaded', timeout: 90000 });
         await page.evaluate(() => Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 20000))]));
-        if (routePath === '/account/') await page.waitForFunction(() => document.querySelector('.mc-reader__actions a'), undefined, { timeout: 30000 });
+        if (routePath === '/account/') await page.waitForFunction(() => document.querySelector('.mc-reader__guest:not([hidden]) button'), undefined, { timeout: 30000 });
         await page.waitForTimeout(3000);
         const data = await page.evaluate(() => {
           const measured = window.__hsFrontend; let cls = 0, value = 0, start = 0, last = 0;
@@ -54,7 +54,7 @@ try {
             native_thumbnails: document.querySelectorAll('.manacost-native-thumbnail').length,
             fonts: [...document.fonts].filter(font => font.status === 'loaded').map(font => ({ family: font.family, weight: font.weight, style: font.style })),
             account_status_length: document.querySelector('.mc-reader__status')?.textContent?.length ?? 0,
-            account_action_present: Boolean(document.querySelector('.mc-reader__actions a')) };
+            account_action_present: Boolean(document.querySelector('.mc-reader__guest:not([hidden]) button')) };
         });
         const headers = response?.headers() ?? {};
         const resourceProfile = await page.evaluate(collectFrontendProfile);

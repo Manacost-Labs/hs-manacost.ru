@@ -170,12 +170,13 @@ function hs_manacost_newspaper_trim_front_html( $html ) {
 
 	if ( strpos( $html, 'yandex-metrica-watch/watch.js' ) !== false ) {
 		$replacement = <<<'JS'
-if (w.opera == "[object Opera]") {
-            d.addEventListener("DOMContentLoaded", function () { w.setTimeout(f, 15000); }, false);
-        } else if (d.readyState === "complete") {
-            w.setTimeout(f, 15000);
+var started = false,
+            start = function () { if (!started) { started = true; f(); } },
+            idle = function () { if (w.requestIdleCallback) { w.requestIdleCallback(start, { timeout: 2000 }); } else { w.setTimeout(start, 1); } };
+        if (d.readyState === "complete") {
+            idle();
         } else {
-            w.addEventListener("load", function () { w.setTimeout(f, 15000); }, false);
+            w.addEventListener("load", idle, false);
         }
 JS;
 

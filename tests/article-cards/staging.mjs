@@ -111,11 +111,30 @@ try {
   for (const source of ['manacost', 'koloda']) {
     report.stage = `picker-${source}`;
     if (source === 'manacost') await resultsAfter(async () => (await revealEditorButton(page.getByRole('button', { name: 'Вставить статью', exact: true }))).click());
+    // The staging proxy blocks third-party images. Observe the actual picker
+    // before editor.js replaces a blocked cover with its error placeholder.
+    const covers = source === 'koloda' && await page.locator('#hs-ac-results').evaluateHandle(results => {
+      const state = { found: false };
+      state.observer = new MutationObserver(() => {
+        if (results.querySelector('.hs-ac-choice[data-key^="koloda:"] img[src^="https://kolodahearthstone.com/"]')) {
+          state.found = true;
+        }
+      });
+      state.observer.observe(results, { childList: true });
+      return state;
+    });
     if (await page.locator('#hs-ac-source').inputValue() !== source) {
       await resultsAfter(() => page.locator('#hs-ac-source').selectOption(source));
     }
     await page.waitForFunction(() => document.querySelectorAll('#hs-ac-category option').length > 1);
-    if (source === 'koloda') assert.ok(await page.locator('.hs-ac-choice img').count(), 'Live Koloda catalog must include covers');
+    if (covers) {
+      const found = await covers.evaluate(state => {
+        state.observer.disconnect();
+        return state.found;
+      });
+      await covers.dispose();
+      assert.ok(found, 'Live Koloda catalog must include covers');
+    }
     const title = (await page.locator('.hs-ac-choice strong').first().innerText()).trim();
     // Rendered titles contain wptexturize punctuation absent from stored titles.
     const searchTerm = title.match(/[\p{L}\p{N}]{4,}/u)?.[0] || title.slice(0, 80);

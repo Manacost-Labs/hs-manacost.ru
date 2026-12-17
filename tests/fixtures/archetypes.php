@@ -54,6 +54,9 @@ final class Manacost_Koloda_API {
     private static function answer(string $path, array $query) {
         $dir = __DIR__ . '/archetypes/';
         if ('/v1/hsguru/archetypes' === $path) {
+            if (isset($query['period'])) {
+                return self::$files['fallback-' . $query['format'] . '-' . $query['period']] ?? new WP_Error('missing');
+            }
             check(!isset($query['has_decks']), 'Current stats must not require published decks');
             $body = self::$files['catalog-' . $query['format']] ??= json_decode((string) file_get_contents($dir . 'catalog-' . $query['format'] . '.json'), true);
             if ((int) $query['offset'] > 0) {
@@ -759,6 +762,44 @@ check('patch_37.2.2' === HS_Archetypes_Data::parse_slice($balance, 'standard', '
 check('патч 37.2.2' === HS_Archetypes_Render::patch('patch_37.2.2'), 'Numbered patch');
 check('Нерф Чародейской печати' === HS_Archetypes_Render::patch('arcane_seal_nerf'), 'Named nerf');
 check('Усиление: New Card' === HS_Archetypes_Render::patch('new_card_buff'), 'Unknown buff');
+
+// A new window can have statistics but no builds, even after the initial import.
+$current = $catalog;
+unset($current['data'][0]['decks_period']);
+$current['criteria']['period'] = 'arcane_seal_nerf';
+$current['meta']['available_periods'] = ['arcane_seal_nerf', 'black_empire_ban', 'patch_37.2.2'];
+$current['data'][0]['games'] = 12345;
+$current['data'][0]['decks'] = [];
+$current['data'][0]['deck_count'] = 0;
+Manacost_Koloda_API::$files['catalog-standard'] = $current;
+$older = $catalog;
+$older['criteria']['period'] = 'black_empire_ban';
+$older['data'][0]['decks_period'] = 'black_empire_ban';
+Manacost_Koloda_API::$files['fallback-standard-black_empire_ban'] = $older;
+$import = new ReflectionMethod(HS_Archetypes_Sync::class, 'import_format');
+$state = [];
+$reload = static function () use ($import, &$state) {
+    return $import->invokeArgs(null, [&$state, 'standard']);
+};
+$reload();
+$row = &$state['formats']['standard']['items']['c-thun-druid'];
+check(12345 === $row['games'] && $first['decks'] === $row['decks'], 'Keep current games and recover previous builds');
+HS_Archetypes_Data::save($state + ['slices'=>[], 'details'=>[]]);
+$buildPage = page('/archetypes/c-thun-druid/');
+check(str_contains($buildPage, 'id="hs-arch-decks"') && str_contains($buildPage, 'Чёрной империи') && str_contains($buildPage, 'Нерф Чародейской печати'), 'Show both windows');
+$row['decks'] = [];
+Manacost_Koloda_API::$files['fallback-standard-black_empire_ban']['criteria']['period'] = 'wrong';
+check('unchanged' === $reload() && !$row['decks'], 'Reject mismatched catalogue periods');
+Manacost_Koloda_API::$files['fallback-standard-patch_37.2.2'] = $catalog;
+check('updated' === $reload() && 'patch_37.2.2' === $row['decks_period'], 'Try the next available window');
+Manacost_Koloda_API::$files['fallback-standard-black_empire_ban'] = $older;
+$row['decks'] = [];
+check('updated' === $reload() && !empty($row['decks']), 'Repair empty builds at equal fetched_at');
+unset(Manacost_Koloda_API::$files['fallback-standard-black_empire_ban']);
+check('unchanged' === $reload() && 'black_empire_ban' === $row['decks_period'] && $first['decks'] === $row['decks'], 'An unavailable newer window keeps its cached builds ahead of an older patch');
+Manacost_Koloda_API::$files['catalog-standard']['data'][0]['decks'] = $catalog['data'][0]['decks'];
+check('updated' === $reload() && 'arcane_seal_nerf' === $row['decks_period'], 'Prefer current builds as soon as available');
+HS_Archetypes_Data::save($snapshot);
 
 if (!class_exists('HS_Card_Library_Snapshot')) {
     final class HS_Card_Library_Snapshot {
