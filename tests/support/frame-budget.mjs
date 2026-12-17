@@ -1,4 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// Diagnostics only: include every sample even on a contended runner.
+function cpuCounters() {
+    try {
+        const read = name => readFileSync('/sys/fs/cgroup/' + name, 'utf8');
+        return {
+            pressure: Number(read('cpu.pressure').match(/^some .*total=(\d+)/m)?.[1]),
+            throttled: Number(read('cpu.stat').match(/^throttled_usec (\d+)/m)?.[1]),
+            time: performance.now(),
+        };
+    } catch { return null; } // No cgroup v2 on some developer machines.
+}
 
 // Each sample covers the full sequence. Use the worst frame of every sample,
 // then the median across samples. Functional and attribution checks throw immediately.
@@ -6,7 +19,13 @@ export async function frameBudget(measure, limits, count = 3) {
     assert(Number.isSafeInteger(count) && count >= 3 && count % 2 === 1, 'Expected odd sample count >= 3');
     const samples = [];
     for (let index = 1; index <= count; index++) {
+        const before = cpuCounters();
         const sample = await measure(index);
+        const after = cpuCounters();
+        if (before && after) console.log('Frame sample', JSON.stringify({
+            index, elapsedMs: Math.round(after.time - before.time),
+            pressureUs: after.pressure - before.pressure, throttledUs: after.throttled - before.throttled,
+        }));
         for (const metric of Object.keys(limits)) {
             assert(Number.isFinite(sample[metric]) && sample[metric] >= 0, 'Invalid ' + metric);
         }
