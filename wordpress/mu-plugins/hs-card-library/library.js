@@ -1515,16 +1515,29 @@
 			panel.addEventListener('pointerenter', function () { clearTimeout(timer); });
 			panel.addEventListener('pointerleave', leave);
 			if (pin && !sheet) (gold || title).focus({ preventScroll: true });
+			// The theme moves the menu and its desktop Telegram strip on scroll.
+			var ceiling = 8;
+			document.querySelectorAll('#wpadminbar, .hs-hdr, .manacost-telegram-news').forEach(function (bar) {
+				var box = bar.getBoundingClientRect();
+				if (box.height && box.bottom > 0 && box.top < innerHeight) {
+					ceiling = Math.max(ceiling, Math.ceil(box.bottom) + 8);
+				}
+			});
+			if (ceiling > 8) {
+				panel.style.maxHeight = 'min(' + (sheet ? '90dvh' : '100dvh') + ', calc(100dvh - ' + (ceiling + (sheet ? 0 : 8)) + 'px))';
+			}
 			if (sheet) {
 				if (pin) button.focus({ preventScroll: true });
 				return;
 			}
 			var rect = link.getBoundingClientRect();
 			var bounds = panel.getBoundingClientRect();
-			var top = rect.top > innerHeight - rect.bottom ? rect.top - bounds.height : rect.bottom;
+			var above = rect.top - ceiling;
+			var below = innerHeight - rect.bottom - 8;
+			var top = above > below ? rect.top - bounds.height : rect.bottom;
 			var left = rect.left + (rect.width - bounds.width) / 2;
 			panel.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - bounds.width - 8)) + 'px';
-			panel.style.top = Math.max(8, Math.min(top, innerHeight - bounds.height - 8)) + 'px';
+			panel.style.top = Math.max(ceiling, Math.min(top, innerHeight - bounds.height - 8)) + 'px';
 		}
 		function inside(node) {
 			return owner && (owner.contains(node) || panel.contains(node));

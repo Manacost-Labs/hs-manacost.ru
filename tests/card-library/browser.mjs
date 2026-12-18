@@ -1024,6 +1024,33 @@ await page.setViewportSize({ width: 1280, height: 800 });
 const minion = page.locator('[data-minion]').first();
 const comparison = page.locator('#hscl-compare');
 check(!await page.locator('.hscl-card__stats, #hscl-compare').count(), 'No inline stats or eager panels');
+async function addPinnedMenu(view) {
+	await view.evaluate(() => {
+		const menu = document.createElement('header');
+		menu.className = 'hs-hdr';
+		menu.style.cssText = 'position:fixed;inset:0 0 auto;height:96px;z-index:2000';
+		document.body.append(menu);
+	});
+}
+await addPinnedMenu(page);
+for (const position of ['under header', 'second row']) {
+	await page.mouse.move(10, 10);
+	await minion.evaluate((link, position) => {
+		const rect = link.getBoundingClientRect();
+		const top = position === 'under header' ? 100 : (innerHeight - rect.height) / 2 + 12;
+		window.scrollBy({ top: rect.top - top, behavior: 'instant' });
+	}, position);
+	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	await minion.hover();
+	await comparison.waitFor();
+	const box = await comparison.boundingBox();
+	const card = await minion.boundingBox();
+	check(box.y >= 104 && box.y + box.height <= 793 && box.y > card.y,
+		'Comparison opens below the card and clears the pinned menu at 1280: ' + position);
+	await page.keyboard.press('Escape');
+}
+await page.mouse.move(10, 10);
+await page.locator('.hs-hdr').evaluate(el => el.remove());
 await minion.scrollIntoViewIfNeeded();
 const minionBox = await minion.boundingBox();
 await minion.hover();
@@ -1328,12 +1355,14 @@ await handset.touchscreen.tap(2, 2);
 check(!await mobilePanel.count(), 'Outside tap closes comparison');
 await handset.setViewportSize({ width: 390, height: 844 });
 await handset.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+await addPinnedMenu(handset);
+await handset.locator('[data-minion]').first().evaluate(el => el.scrollIntoView({ block: 'center' }));
 await handset.locator('[data-minion]').first().tap();
 await mobilePanel.waitFor();
 check(await mobilePanel.evaluate(el => {
 	const box = el.getBoundingClientRect();
 	const table = el.querySelector('table').getBoundingClientRect();
-	return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && box.top >= 0 &&
+	return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && box.top >= 104 &&
 		table.left >= 0 && table.right <= innerWidth && el.scrollWidth <= el.clientWidth;
 }), 'At 390 the comparison and its stats fit the viewport');
 await closeSheet.tap();
