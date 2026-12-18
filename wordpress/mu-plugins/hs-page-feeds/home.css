@@ -1,0 +1,41 @@
+.hs-home-start {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 6px 20px;
+	max-width: 1068px;
+	margin: 0 auto;
+	padding: 10px 16px;
+	background: #fff;
+	color: #172f40;
+}
+.hs-home-start h1 {
+	margin: 0;
+	font: 600 clamp(18px, 2vw, 23px)/1.3 sans-serif;
+	color: inherit;
+}
+.hs-home-start nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.hs-home-start a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 12px;
+	background: #0b3a52;
+	color: #fff;
+	border-radius: 4px;
+	font-size: 14px;
+}
+.hs-home-start a:hover,
+.hs-home-start a:focus-visible {
+	color: #fff;
+	text-decoration: underline;
+}
+.hs-home-start a:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: -4px;
+}
