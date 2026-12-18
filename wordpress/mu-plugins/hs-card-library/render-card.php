@@ -303,9 +303,12 @@ final class HS_Card_Library_Render_Card {
 	 * @param string               $json Compact media fields.
 	 */
 	public static function gallery( array $card, string $json ): string {
-		$data    = json_decode( $json, true );
-		$bg      = isset( $card['kind'] );
-		$id      = (string) $card['id'];
+		$data = json_decode( $json, true );
+		$bg   = isset( $card['kind'] );
+		$id   = (string) $card['id'];
+		if ( in_array( $card['kind'] ?? '', array( 'minion', 'timewarped' ), true ) ) {
+			unset( $data['golden'] );
+		}
 		$html    = self::variants( $id, (array) $data );
 		$details = array();
 		$tokens  = '';

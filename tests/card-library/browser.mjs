@@ -666,7 +666,9 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 			return new Promise((resolve, reject) => { window.rejectGold = reject; });
 		};
 	}, golden);
+	await cold.addInitScript(() => localStorage.removeItem('hs-decks-view'));
 	await cold.goto(base + fixture.card.path, { waitUntil: 'domcontentloaded' });
+	check(await cold.locator('.hscl-decks.hs-view-deckview').count() === 1, 'Default card feed is Deckview');
 	const figure = cold.locator('[data-render-id]');
 	const gold = figure.locator('[data-kind="golden"]');
 	await cold.waitForFunction(url => document.querySelector('[data-render-id] a')?.dataset.zoomMedium === url,
@@ -892,6 +894,9 @@ await deck.locator('.deck-image').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
+if (page.viewportSize().width >= 1024) {
+	check(await deck.locator('.hs-decks-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length === 3), 'Three Deckview columns on desktop');
+}
 check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only request the Deckview parchment template');
 await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
 check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
@@ -1160,6 +1165,7 @@ check(response.status() === 200 && (await page.locator('h1').textContent()).trim
 check((await page.locator('#hs-card-library').textContent()).includes('Среднее место'), 'Minion statistics');
 check(await page.locator('.hscl-metrics dd').count() >= 3 && await page.locator('.hscl-metrics meter').count() > 0 && await page.locator('#hs-card-library table').count() === 0 && await overflow(page) <= 0, 'Minion statistics fit without a table');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('_512.webp')), 'Minion art with a 2x source');
+check(!await page.locator('.hscl-media figcaption', { hasText: 'Золотая карта' }).count(), 'No duplicate golden minion in related media');
 check(await page.locator('.hscl-gallery a[data-hs-lightbox][href*="BG_ICC_026t"]').count() === 1, 'Related card opens at full size');
 await page.locator('.hscl-detail__card a[data-hs-lightbox]').press('Enter');
 await page.waitForSelector('dialog.hs-lightbox[open]');
