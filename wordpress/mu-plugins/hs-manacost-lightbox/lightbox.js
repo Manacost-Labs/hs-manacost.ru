@@ -262,7 +262,7 @@
     nodes.originalLabel.textContent = messages.openOriginal;
     nodes.original.setAttribute('aria-label', messages.openOriginal);
 
-    nodes.close.addEventListener('click', closeDialog);
+    nodes.close.addEventListener('click', () => closeDialog());
     nodes.previous.addEventListener('click', () => showRelative(-1));
     nodes.next.addEventListener('click', () => showRelative(1));
     nodes.stage.addEventListener('pointerdown', event => {
@@ -700,13 +700,14 @@
     return playImage(keyframes, { duration: transform ? motion.close : motion.fade, fill: 'forwards' }, 'close', image);
   }
 
-  function closeDialog() {
+  function closeDialog(reason) {
     if (!dialog || closing) return;
     if (!dialog.open || prefersReducedMotion()) {
       finishClose();
       return;
     }
     closing = true;
+    closingByEscape = reason === 'escape';
     const closingView = view;
     const done = () => {
       if (closing && closingView === view) finishClose();
@@ -744,8 +745,7 @@
       if (event.target instanceof Element && event.target.closest('[data-hs-lightbox-own-keys]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeDialog();
-        closingByEscape = closing;
+        closeDialog('escape');
       } else if (closingByEscape && event.key === 'Enter' && !event.repeat &&
         event.target === dialogNodes.close && opener?.isConnected && opener.matches('#hs-card-library a[data-hs-lightbox]')) {
         // The modal keeps the page link inert until the closing motion ends.

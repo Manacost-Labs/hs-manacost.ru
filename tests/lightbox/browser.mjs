@@ -1077,16 +1077,21 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await galleryOpener.press('Enter');
   await settle();
-  await page.evaluate(() => {
-    window.addEventListener('keydown', function observeEnter(event) {
-      if (event.key !== 'Enter') return;
-      window.removeEventListener('keydown', observeEnter, true);
-      window.enterDuringClose = !!document.querySelector('dialog.hs-lightbox[open]:not(.is-visible)');
-    }, true);
+  // Dispatch Enter in the same task, after the viewer's capture handler for Escape.
+  const enterOnEscape = () => page.evaluate(() => {
+    window.enterDuringClose = null;
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !event.defaultPrevented) return;
+      const button = document.activeElement;
+      const closing = !!button.closest('dialog.hs-lightbox[open]:not(.is-visible)');
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      button.dispatchEvent(enter);
+      window.enterDuringClose = { closing, handled: enter.defaultPrevented };
+    }, { once: true });
   });
+  await enterOnEscape();
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Enter');
-  assert.equal(await page.evaluate(() => window.enterDuringClose), true);
+  assert.deepEqual(await page.evaluate(() => window.enterDuringClose), { closing: true, handled: true });
   await quiet();
   await settle();
   assert.equal(await dialog.locator('.hs-lightbox__counter').textContent(), '2 из 3');
@@ -1094,6 +1099,18 @@ try {
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.ok(await galleryOpener.evaluate(hasFocus), 'reopening retains the same focus target');
+
+  // Escape cannot change a close already started by the button into a keyboard reopen.
+  await galleryOpener.press('Enter');
+  await settle();
+  await enterOnEscape();
+  await dialog.getByRole('button', { name: 'Закрыть' }).evaluate(button => {
+    button.click();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
+  assert.deepEqual(await page.evaluate(() => window.enterDuringClose), { closing: true, handled: false });
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await galleryOpener.evaluate(hasFocus), 'button close still restores the gallery link');
   assert.deepEqual(pageErrors, []);
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
