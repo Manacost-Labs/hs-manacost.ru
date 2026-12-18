@@ -310,14 +310,27 @@ if [[ "$environment" == staging ]]; then
 fi
 
 if [[ "$environment" == production ]]; then
-  # FPM timestamp revalidation is 60 s. Do not rely on CLI opcache_reset.
-  sleep 65
+  production_start=$SECONDS
   edge_helper=/usr/local/lib/hs-manacost/edge38.py
   manifest="$backup_root/edge38.json"
   batches="$backup_root/edge38.batches"
-  collect_rc=0 asset_rc=0 html_rc=0 verify_rc=0
+  collect_rc=0 origin_rc=0 asset_rc=0 verify_rc=0 html_rc=0
   python3 -I "$edge_helper" collect "$manifest" "$target_root" "$backup_root" "$workspace_real" > "$batches" || collect_rc=$?
-  if (( collect_rc == 0 )); then
+  url_count=0 verify_seconds=0
+  if (( collect_rc == 0 )) && [[ -s "$batches" ]]; then
+    # Retry only HTTP 200 with stale content. Final probe after 125 s
+    # covers nginx open_file_cache_valid (120 s) on the origin.
+    for delay in 0 5 15 35 70; do
+      if (( delay )); then sleep "$delay"; fi
+      origin_rc=0
+      python3 -I "$edge_helper" origin "$manifest" || origin_rc=$?
+      if (( origin_rc != 75 )); then break; fi
+    done
+    if (( origin_rc == 75 )); then origin_rc=1; fi
+  fi
+  if (( collect_rc == 0 && origin_rc == 0 )) && [[ -s "$batches" ]]; then
+    # ci_assets requires targeted mode. Bare URLs cover wp-media,
+    # versioned URLs cover wp-static:v1. Never fall back to HTML purge.
     while IFS= read -r batch; do
       if [[ "$batch" =~ ^[A-Za-z0-9+/]+=*$ ]]; then
         run_wp eval "Manacost_Cache_Purge::ci_assets('$batch');" </dev/null || asset_rc=$?
@@ -325,24 +338,38 @@ if [[ "$environment" == production ]]; then
         asset_rc=65
       fi
     done < "$batches" || asset_rc=$?
+    if (( asset_rc == 0 )); then
+      verify_start=$SECONDS
+      url_count=$(python3 -I "$edge_helper" verify "$manifest" "$skip_novosibirsk") || verify_rc=$?
+      if (( verify_rc == 75 )); then
+        # Workers can retain deleted descriptors after targeted invalidation.
+        sleep 125
+        verify_rc=0
+        url_count=$(python3 -I "$edge_helper" verify "$manifest" "$skip_novosibirsk") || verify_rc=$?
+        if (( verify_rc == 75 )); then verify_rc=1; fi
+      fi
+      verify_seconds=$((SECONDS - verify_start))
+    fi
   fi
-  # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
-  run_wp eval '
-    $results = Manacost_Cache_Purge::run_async_purge( "ci_deploy" );
-    foreach ( $results as $result ) {
-      if ( ( $result["status"] ?? "" ) !== "ok" ) {
-        WP_CLI::error( "Production cache purge reported a failure." );
+  # Publish new HTML only after the referenced assets are ready.
+  # A successful empty collection still permits template-only releases.
+  if (( collect_rc == 0 && origin_rc == 0 && asset_rc == 0 && verify_rc == 0 )); then
+    # FPM timestamp revalidation is 60 s. CLI opcache_reset does not
+    # refresh FPM bytecode. Count asset checks toward the 65 s window.
+    remaining=$((65 - (SECONDS - production_start)))
+    if (( remaining > 0 )); then sleep "$remaining"; fi
+    # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
+    run_wp eval '
+      $results = Manacost_Cache_Purge::run_async_purge( "ci_deploy" );
+      foreach ( $results as $result ) {
+        if ( ( $result["status"] ?? "" ) !== "ok" ) {
+          WP_CLI::error( "Production cache purge reported a failure." );
+        }
       }
-    }
-  ' || html_rc=$?
-  url_count=0 verify_seconds=0
-  if (( collect_rc == 0 )); then
-    verify_start=$SECONDS
-    url_count=$(python3 -I "$edge_helper" verify "$manifest" "$skip_novosibirsk") || verify_rc=$?
-    verify_seconds=$((SECONDS - verify_start))
+    ' || html_rc=$?
   fi
-  printf 'edge38 collect=%d assets=%d html=%d verify=%d urls=%s verify_seconds=%d\n' "$collect_rc" "$asset_rc" "$html_rc" "$verify_rc" "${url_count:-unknown}" "$verify_seconds" >&2
-  for rc in "$collect_rc" "$asset_rc" "$html_rc" "$verify_rc"; do
+  printf 'edge38 collect=%d origin=%d assets=%d verify=%d html=%d urls=%s verify_seconds=%d\n' "$collect_rc" "$origin_rc" "$asset_rc" "$verify_rc" "$html_rc" "${url_count:-unknown}" "$verify_seconds" >&2
+  for rc in "$collect_rc" "$origin_rc" "$asset_rc" "$verify_rc" "$html_rc"; do
     if (( rc != 0 )); then exit "$rc"; fi
   done
 fi
