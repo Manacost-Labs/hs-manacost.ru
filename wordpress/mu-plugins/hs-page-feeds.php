@@ -31,7 +31,7 @@ final class HS_Page_Feeds {
 		}
 
 		add_filter( 'td_wp_booster_module_constructor', array( __CLASS__, 'remember' ), 20, 2 );
-		add_filter( 'td_data_source_blocks_query_args', array( __CLASS__, 'exclude' ), 30 );
+		add_filter( 'td_data_source_blocks_query_args', array( __CLASS__, 'exclude' ), 30, 2 );
 
 		if ( ! is_front_page() ) {
 			$id                = get_queried_object_id();
@@ -68,9 +68,14 @@ final class HS_Page_Feeds {
 	 * Narrow explicit selections in place. WP_Query ignores exclusions with post__in.
 	 *
 	 * @param mixed $args Block query arguments.
+	 * @param mixed $atts Original tagDiv shortcode attributes.
 	 * @return mixed
 	 */
-	public static function exclude( $args ) {
+	public static function exclude( $args, $atts = array() ) {
+		// AJAX uses the original shortcode attributes. Keep page one on that same dataset.
+		if ( ! empty( $atts['ajax_pagination'] ) ) {
+			return $args;
+		}
 		if ( ! self::$seen || ! is_array( $args ) || array( 'post' ) !== (array) ( $args['post_type'] ?? 'post' ) ) {
 			return $args;
 		}

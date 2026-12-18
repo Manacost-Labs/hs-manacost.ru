@@ -13,3 +13,4 @@ class PageFeeds(unittest.TestCase):
         self.assertEqual(result[1]['post__in'], [0])
         self.assertEqual(result[2]['post__in'], [18, 5])
         self.assertEqual(result[3], {'post_type': 'hs_deck'})
+        self.assertEqual(result[4], [[12, 17, 3, 4]] * 4)

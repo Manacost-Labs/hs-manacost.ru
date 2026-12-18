@@ -15,11 +15,18 @@ require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-page-feeds.php';
 HS_Page_Feeds::start();
 HS_Page_Feeds::remember( null, new WP_Post( 17, 'post' ) );
 HS_Page_Feeds::remember( null, new WP_Post( 18, 'hs_deck' ) );
+$pages = array();
+foreach ( array( 'load_more', 'next_prev', 'infinite', 'numbered' ) as $mode ) {
+	$source = array( 12, 17, 3, 4, 5 );
+	$args = HS_Page_Feeds::exclude( array( 'post__in' => $source ), array( 'ajax_pagination' => $mode ) );
+	$pages[] = array_merge( array_slice( $args['post__in'], 0, 2 ), array_slice( $source, 2, 2 ) );
+}
 echo json_encode(
 	array(
 		HS_Page_Feeds::exclude( array( 'post__not_in' => array( 9, 17 ) ) ),
 		HS_Page_Feeds::exclude( array( 'post__in' => array( 12, 17 ) ) ),
 		HS_Page_Feeds::exclude( array( 'post__in' => array( 18, 17, 5 ) ) ),
 		HS_Page_Feeds::exclude( array( 'post_type' => 'hs_deck' ) ),
+		$pages,
 	)
 );
