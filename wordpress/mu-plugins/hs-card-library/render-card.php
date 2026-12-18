@@ -119,6 +119,12 @@ final class HS_Card_Library_Render_Card {
 
 	/**
 	 * Choose 2 or 3 columns for facts at >=1200px to balance right column height with the card.
+	 *
+	 * @param int  $fact_count    Number of rendered fact rows.
+	 * @param bool $has_key_stats Whether key stats block is shown.
+	 * @param int  $text_len      Plain card text length in characters.
+	 * @param int  $flavor_len    Flavor text length in characters.
+	 * @return int
 	 */
 	public static function facts_columns( int $fact_count, bool $has_key_stats, int $text_len, int $flavor_len ): int {
 		// Оценка для контейнера при >=1200 px, 1 строка факта ≈ 54 px.
