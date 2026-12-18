@@ -632,7 +632,7 @@ class HS_Decks_Manager {
      *
      * @return array{cards: array<int, array<string, mixed>>, curve: int[], sideboards: array<int, array<int, array<string, mixed>>>}
      */
-    private function get_deck_list_cards($deck_code, ?array $known = null) {
+    private function get_deck_list_cards($deck_code, ?array $known = null, bool $keep_unknown = false) {
         $result = array('cards' => array(), 'curve' => array(), 'sideboards' => array());
         if (trim((string) $deck_code) === '' || !class_exists('Unified_HS_Deckstring_Helper')) {
             return $result;
@@ -642,11 +642,20 @@ class HS_Decks_Manager {
             return $result;
         }
 
+        // The text list must retain copies and sideboard owners even before the art dictionary catches up.
+        $resolve = function ($dbf_id) use ($known, $keep_unknown) {
+            $card = $known === null ? $this->get_tooltip_card_data($dbf_id) : ($known[$dbf_id] ?? array());
+            if ($keep_unknown && trim((string) ($card['name'] ?? '')) === '') {
+                $card['dbf_id'] = (int) $dbf_id;
+                $card['name'] = 'Неизвестная карта №' . (int) $dbf_id;
+            }
+            return $card;
+        };
         $mana = $known === null ? $this->get_card_mana_map() : array();
         $curve = array_fill(0, 8, 0);
         $has_mana = false;
         foreach ($decoded['cards'] as $dbf_id => $count) {
-            $card = $known === null ? $this->get_tooltip_card_data($dbf_id) : ($known[$dbf_id] ?? array());
+            $card = $resolve($dbf_id);
             if (empty($card)) {
                 continue;
             }
@@ -679,7 +688,7 @@ class HS_Decks_Manager {
                 continue;
             }
             foreach ((array) $owner_cards as $dbf_id => $count) {
-                $card = $known === null ? $this->get_tooltip_card_data($dbf_id) : ($known[$dbf_id] ?? array());
+                $card = $resolve($dbf_id);
                 // Косметический облик владельца (у Зиллиакса — TOY_330t*) называется так же, как он сам: это не модуль.
                 if (empty($card) || (string) $card['name'] === $owner_names[(int) $owner_id]) {
                     continue;
@@ -5862,7 +5871,7 @@ class HS_Decks_Manager {
 
     /** Text equivalent of the featured image, including cards outside the main deck. */
     private function render_deck_composition($code) {
-        $list = $this->get_deck_list_cards($code);
+        $list = $this->get_deck_list_cards($code, null, true);
         if (!$list['cards']) {
             return '';
         }
