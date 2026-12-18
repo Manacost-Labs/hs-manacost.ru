@@ -23,8 +23,9 @@ trait Manacost_Cache_Purge_Runtime {
 		if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 			throw new RuntimeException( 'CLI only' );
 		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decodes the deployment helper's base64 JSON batch argument.
 		$paths = json_decode( (string) base64_decode( $batch, true ), true, 16, JSON_THROW_ON_ERROR );
-		if ( ! is_array( $paths ) || ! $paths || count( $paths ) > 10 ) {
+		if ( ! is_array( $paths ) || ! $paths || ! array_is_list( $paths ) || count( $paths ) > 10 ) {
 			throw new RuntimeException( 'Invalid URL batch' );
 		}
 		foreach ( $paths as $path ) {

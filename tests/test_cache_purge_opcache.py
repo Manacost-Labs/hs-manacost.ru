@@ -105,6 +105,8 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         for scenario, error in (
             ("ci_assets_invalid_path", "Invalid asset path"),
             ("ci_assets_outside_cli", "CLI only"),
+            ("ci_assets_object_batch", "Invalid URL batch"),
+            ("ci_assets_oversized_batch", "Invalid URL batch"),
             ("ci_assets_untargeted_edge", "Targeted edge purge failed"),
         ):
             with self.subTest(scenario=scenario):

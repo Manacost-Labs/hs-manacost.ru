@@ -2568,21 +2568,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 417
+        "line": 467
       },
       {
         "name": "cloudflare_api_key",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 428
+        "line": 478
       },
       {
         "name": "cloudflare_zone_id",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 406
+        "line": 456
       },
       {
         "name": "date_format",
@@ -4129,35 +4129,35 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 426
+        "line": 476
       },
       {
         "name": "manacost_cloudflare_api_token",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 446
+        "line": 496
       },
       {
         "name": "manacost_cloudflare_email",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 415
+        "line": 465
       },
       {
         "name": "manacost_cloudflare_zone_id",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 404
+        "line": 454
       },
       {
         "name": "manacost_cloudflare_zone_id",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 541
+        "line": 591
       },
       {
         "name": "manacost_ingest_logs",
@@ -4185,28 +4185,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 240
+        "line": 290
       },
       {
         "name": "manacost_reverse_proxy_purge_host",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 258
+        "line": 308
       },
       {
         "name": "manacost_reverse_proxy_purge_tls_host",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 267
+        "line": 317
       },
       {
         "name": "manacost_reverse_proxy_purge_token",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 249
+        "line": 299
       },
       {
         "name": "manacost_telegram_strip_hidden",
@@ -5165,7 +5165,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
-        "line": 385
+        "line": 435
       }
     ],
     "shortcodes": [

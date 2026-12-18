@@ -238,13 +238,18 @@ switch ( $scenario ) {
 	case 'ci_assets_invalid_path':
 	case 'ci_assets_untargeted_edge':
 	case 'ci_assets_outside_cli':
+	case 'ci_assets_object_batch':
+	case 'ci_assets_oversized_batch':
 		if ( 'ci_assets_outside_cli' !== $scenario ) {
 			define( 'WP_CLI', true );
 		}
 		$GLOBALS['fixture']['targeted_unsupported'] = 'ci_assets_untargeted_edge' === $scenario;
-		$asset_paths = 'ci_assets_invalid_path' === $scenario
-			? [ '/wp-content/uploads/../wp-config.php' ]
-			: [ '/wp-content/mu-plugins/hs-manacost-site-header/site-header.css?ver=0.2.0-a9596133', '/wp-content/themes/Newspaper_new/style.css' ];
+		$asset_paths = match ( $scenario ) {
+			'ci_assets_invalid_path' => [ '/wp-content/uploads/../wp-config.php' ],
+			'ci_assets_object_batch' => [ 'first' => '/wp-content/themes/Newspaper_new/style.css' ],
+			'ci_assets_oversized_batch' => array_fill( 0, 11, '/pwa-icons/icon.svg' ),
+			default => [ '/wp-content/mu-plugins/hs-manacost-site-header/site-header.css?ver=0.2.0-a9596133', '/wp-content/themes/Newspaper_new/style.css' ],
+		};
 		try {
 			Manacost_Cache_Purge::ci_assets( base64_encode( json_encode( $asset_paths, JSON_THROW_ON_ERROR ) ) );
 		} catch ( RuntimeException $error ) {
