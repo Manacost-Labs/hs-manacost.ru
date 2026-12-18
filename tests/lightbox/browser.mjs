@@ -808,6 +808,23 @@ try {
     await settle();
     await resetRaceMarks();
     await recordFrames('#framed-link img');
+    // Subscribe before closeDialog registers its cleanup. The last rAF may
+    // precede the end of the effect even when the picture lands exactly.
+    await page.evaluate(() => {
+      const image = document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready');
+      const animate = image.animate;
+      window.closeLanding = null;
+      image.animate = function (frames, options) {
+        delete image.animate;
+        const motion = animate.call(this, frames, options);
+        motion.finished.then(() => {
+          if (motion.effect.getComputedTiming().progress === 1 && image.closest('dialog[open]')) {
+            window.closeLanding = image.getBoundingClientRect().toJSON();
+          }
+        }, () => {});
+        return motion;
+      };
+    });
     if (how === 'double Escape') {
       await page.keyboard.press('Escape');
       await page.waitForTimeout(90);
@@ -824,7 +841,8 @@ try {
     const widths = frames.map(frame => Math.round(frame.image.width));
     assert.ok(widths.every((width, index) => index === 0 || width <= widths[index - 1] + 1), `${how}: the picture keeps shrinking, it never restarts: ${widths.join(',')}`);
     assert.equal(new Set(frames.flatMap(frame => frame.animations)).size, 1, `${how}: one closing motion, not restarted by the second request`);
-    assert.ok(near(frames.at(-1).image, pageCopy, 8), `${how}: it lands on the page copy: ${JSON.stringify({ last: frames.at(-1).image, page: pageCopy })}`);
+    const landing = await page.evaluate(() => window.closeLanding);
+    assert.ok(landing && near(landing, pageCopy, 8), `${how}: it lands on the page copy: ${JSON.stringify({ landing, page: pageCopy })}`);
     assert.equal(await page.evaluate(() => window.lightboxCloses), 1, `${how}: closing is announced once`);
     assert.equal(await framed.evaluate(element => getComputedStyle(element).visibility), 'visible', `${how}: the page copy is back`);
     assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, `${how}: focus returns to the opener`);
