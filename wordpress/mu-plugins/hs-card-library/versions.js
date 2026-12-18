@@ -66,6 +66,9 @@
 					return;
 				}
 				item.ready = true;
+				if (item.kind === 'golden' && item.button.isConnected) {
+					figure.closest('#hs-card-library')?.querySelector('.hscl-gold-fallback')?.remove();
+				}
 				if (pending === item) apply(item);
 			};
 			probe.src = item.src;

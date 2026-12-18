@@ -303,10 +303,11 @@ final class HS_Card_Library_Render_Card {
 	 * @param string               $json Compact media fields.
 	 */
 	public static function gallery( array $card, string $json ): string {
-		$data    = json_decode( $json, true );
+		$data    = (array) json_decode( $json, true );
 		$bg      = isset( $card['kind'] );
 		$id      = (string) $card['id'];
-		$html    = self::variants( $id, (array) $data, $card['kind'] ?? '' );
+		$gold    = self::golden_link( $card['kind'] ?? '', $data );
+		$html    = self::variants( $id, $data );
 		$details = array();
 		$tokens  = '';
 		$known   = ! $bg && ( ! empty( $data['related'] ) || ! empty( $data['generated'] ) ) ? HS_Card_Library_Sync::related( $id ) : array();
@@ -327,6 +328,7 @@ final class HS_Card_Library_Render_Card {
 			$title = '' === $tokens ? 'Иллюстрация и варианты' : 'Иллюстрации, токены и связанные карты';
 			$html  = '<section class="hscl-section hscl-media">' . HS_Card_Library_Render::heading( $title ) . '<div class="hscl-gallery">' . $html . $tokens . '</div></section>';
 		}
+		$html   .= $gold;
 		$extras  = '';
 		$details = array_filter( $details );
 		if ( $details ) {
@@ -386,16 +388,27 @@ final class HS_Card_Library_Render_Card {
 	}
 
 	/**
+	 * Keep the minion's only gold image accessible until the switch can show it.
+	 *
+	 * @param string               $kind Battlegrounds card type.
+	 * @param array<string, mixed> $data Media for the gallery.
+	 */
+	private static function golden_link( string $kind, array &$data ): string {
+		if ( ! in_array( $kind, array( 'minion', 'timewarped' ), true ) ) {
+			return '';
+		}
+		$url = HS_Card_Library_Parse::image( $data['golden'] ?? null );
+		unset( $data['golden'] );
+		return '' === $url ? '' : '<a class="hscl-gold-fallback" href="' . esc_url( $url ) . '" rel="nofollow">Золотая карта</a>';
+	}
+
+	/**
 	 * Primary illustration and collectible variants.
 	 *
 	 * @param string               $id   Card ID.
 	 * @param array<string, mixed> $data Parsed media.
-	 * @param string               $kind Battlegrounds card type or empty for constructed.
 	 */
-	private static function variants( string $id, array $data, string $kind ): string {
-		if ( in_array( $kind, array( 'minion', 'timewarped' ), true ) ) {
-			unset( $data['golden'] );
-		}
+	private static function variants( string $id, array $data ): string {
 		$html   = '';
 		$labels = array(
 			'art'       => 'Иллюстрация',
