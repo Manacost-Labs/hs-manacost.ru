@@ -65,16 +65,10 @@ final class HS_Card_Library_Render_Card {
 			}
 			$html .= '</dl>';
 		}
-		$flavor_shown = '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] );
-		$facts_rows   = self::facts_rows( $card, $texts, $set );
-		$facts_class  = self::facts_columns(
-			count( $facts_rows ),
-			(bool) $columns,
-			'' === $texts['text'] ? 0 : mb_strlen( wp_strip_all_tags( $texts['text'] ) ),
-			$flavor_shown ? mb_strlen( $texts['flavor'] ) : 0
-		) === 3 ? 'hscl-facts--3' : '';
-		$html        .= '<details class="hscl-extra" open><summary>Подробности карты</summary>' . self::facts_list( $facts_rows, $facts_class );
-		if ( $flavor_shown ) {
+		$facts_rows  = self::facts_rows( $card, $texts, $set );
+		$facts_class = self::facts_class( count( $facts_rows ), (bool) $columns, $texts );
+		$html       .= '<details class="hscl-extra" open><summary>Подробности карты</summary>' . self::facts_list( $facts_rows, $facts_class );
+		if ( '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] ) ) {
 			$html .= '<blockquote class="hscl-detail__flavor"><p>' . esc_html( $texts['flavor'] ) . '</p></blockquote>';
 		}
 		$html .= '</details></div></article>';
@@ -115,6 +109,21 @@ final class HS_Card_Library_Render_Card {
 			'DBF ID'        => (string) $card['dbf'],
 		);
 		return array_filter( $rows, static fn( $value ) => '' !== (string) $value );
+	}
+
+	/**
+	 * Extra CSS class for the facts list when 3 columns balance the height better.
+	 *
+	 * @param int                   $fact_count    Number of rendered fact rows.
+	 * @param bool                  $has_key_stats Whether key stats block is shown.
+	 * @param array<string, string> $texts         Long texts.
+	 * @return string
+	 */
+	private static function facts_class( int $fact_count, bool $has_key_stats, array $texts ): string {
+		$flavor_shown = '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] );
+		$text_len     = '' === $texts['text'] ? 0 : mb_strlen( wp_strip_all_tags( $texts['text'] ) );
+		$flavor_len   = $flavor_shown ? mb_strlen( $texts['flavor'] ) : 0;
+		return 3 === self::facts_columns( $fact_count, $has_key_stats, $text_len, $flavor_len ) ? 'hscl-facts--3' : '';
 	}
 
 	/**
