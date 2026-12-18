@@ -71,8 +71,22 @@ jobs:
         with:
           php-version: '8.2'
           tools: composer
+      - name: Identify PHP toolchain
+        if: needs.plan.outputs.reuse != 'true'
+        id: php-cache
+        run: |
+          echo "php=$(php -r 'echo PHP_VERSION;')" >> "$GITHUB_OUTPUT"
+          echo "composer=$(composer --no-plugins --version --no-ansi | awk 'NR == 1 {print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Composer distribution archives
+        if: needs.plan.outputs.reuse != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/composer-cache/files
+          key: composer-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ steps.php-cache.outputs.composer }}-${{ hashFiles('composer.lock') }}
       - name: Install locked PHP quality tools
         if: needs.plan.outputs.reuse != 'true'
+        env:
+          COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
       - name: Check first-party WordPress code quality
         if: needs.plan.outputs.reuse != 'true'
@@ -93,6 +107,8 @@ jobs:
 
   check:
     needs: plan
+    env:
+      npm_config_prefer_offline: 'true'
     if: needs.plan.outputs.reuse != 'true'
     runs-on: ubuntu-latest
     steps:
@@ -103,11 +119,34 @@ jobs:
         with:
           php-version: '8.2'
           tools: composer
+      - name: Identify PHP toolchain
+        id: php-cache
+        run: |
+          echo "php=$(php -r 'echo PHP_VERSION;')" >> "$GITHUB_OUTPUT"
+          echo "composer=$(composer --no-plugins --version --no-ansi | awk 'NR == 1 {print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Cache Composer distribution archives
+        # Only code-quality publishes this shared key on a cold run.
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/composer-cache/files
+          key: composer-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ steps.php-cache.outputs.composer }}-${{ hashFiles('composer.lock') }}
       - name: Install locked PHP quality tools
+        env:
+          COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.2'
+      - name: Identify Node toolchain
+        id: node-cache
+        run: |
+          echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
+          echo "npm=$(npm --version)" >> "$GITHUB_OUTPUT"
+      - name: Cache locked npm downloads for make check
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm/_cacache
+          key: npm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json', 'services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
       - name: Install frontend build dependencies
         run: npm ci --ignore-scripts
       - name: Install reader test dependencies
