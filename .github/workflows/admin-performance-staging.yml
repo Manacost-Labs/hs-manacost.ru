@@ -50,7 +50,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - name: Check protected staging measurement credentials
         id: credentials
         shell: bash
@@ -159,7 +158,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - run: npm ci --ignore-scripts
       - name: Check media bytes and decode dimensions on staging
         env:
