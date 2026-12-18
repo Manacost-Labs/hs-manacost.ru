@@ -1145,8 +1145,12 @@ await stubArt(sizes, base);
 const viewport = await sizes.newPage();
 viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
+const expectedFacts = {
+	[fixture.card.path]: { 1024: 2, 1199: 2, 1200: 3, 1280: 3, 1440: 3 },
+};
 for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
-	for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+	const widths = path === fixture.card.path ? [320, 390, 768, 1024, 1199, 1200, 1280, 1440] : [320, 390, 768, 1024, 1280, 1440];
+	for (const width of widths) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
 		if (path === '/library/battlegrounds/' && width <= 390) {
@@ -1177,12 +1181,11 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				const facts = el.querySelector('.hscl-facts');
 				const cols = getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length;
 				const n = facts.querySelectorAll(':scope > div').length;
-				const hasThree = facts.classList.contains('hscl-facts--3');
 				const card = Math.round(el.querySelector('.hscl-detail__card').getBoundingClientRect().bottom);
 				const info = Math.round(el.querySelector('.hscl-detail__info').getBoundingClientRect().bottom);
-				return { cols, n, hasThree, card, info, delta: info - card };
+				return { cols, n, card, info, delta: info - card };
 			});
-			const expectedCols = width >= 1024 ? (width >= 1200 && factsGeo.hasThree ? 3 : 2) : 1;
+			const expectedCols = width >= 1024 ? expectedFacts[path][width] : 1;
 			check(
 				factsGeo.cols === expectedCols && (width !== 1280 || Math.abs(factsGeo.delta) <= 60),
 				`Card facts grid columns and height balance at ${width}: ${JSON.stringify(factsGeo)}`
