@@ -20,6 +20,7 @@
   ].join(',');
   const gallerySelector = [
     '.wp-block-gallery',
+    '.hscl-gallery',
     '.gallery',
     '.tiled-gallery',
     '.td-lightbox-enabled',

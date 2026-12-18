@@ -861,6 +861,19 @@ const illustration = page.locator('.hscl-gallery .hscl-illustration img').first(
 await illustration.press('Enter');
 await page.waitForSelector('dialog.hs-lightbox[open]');
 check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src') === await illustration.getAttribute('src'), 'Illustration opens from keyboard without a provider link');
+{
+	const viewer = page.locator('dialog.hs-lightbox[open]');
+	const original = viewer.locator('.hs-lightbox__original');
+	const first = await original.getAttribute('href');
+	check(await viewer.locator('.hs-lightbox__next').isVisible(), 'Card gallery offers navigation');
+	await page.keyboard.press('ArrowRight');
+	const second = await original.getAttribute('href');
+	check(second !== first && await page.locator('.hscl-media .hscl-gallery').evaluate((gallery, url) =>
+		Array.from(gallery.querySelectorAll('img')).some(img => (img.closest('a')?.href || img.currentSrc || img.src) === url), second),
+		'Right arrow stays in the same card gallery');
+	await page.keyboard.press('ArrowLeft');
+	check(await original.getAttribute('href') === first, 'Left arrow returns to the card illustration');
+}
 await page.keyboard.press('Escape');
 await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden' });
 tags = await head(page);
