@@ -18,7 +18,8 @@
 			if (view) {
 				localStorage.setItem('hs-decks-view', view);
 			} else {
-				selected = localStorage.getItem('hs-decks-view') || selected;
+				var saved = localStorage.getItem('hs-decks-view');
+				if (saved === 'cards' || saved === 'list') selected = saved;
 			}
 		} catch (error) {
 			// Private browsing can disable persistence.
@@ -31,7 +32,65 @@
 		});
 	}
 
+	// Keep native controls until the keyboard-accessible player is ready.
+	function soundPlayer(audio) {
+		const label = audio.getAttribute('aria-label');
+		const controls = document.createElement('div');
+		controls.className = 'hscl-player';
+		const play = document.createElement('button');
+		const seek = document.createElement('input');
+		const time = document.createElement('span');
+		play.type = 'button';
+		seek.type = 'range';
+		seek.min = '0';
+		seek.step = '0.01';
+		seek.setAttribute('aria-label', 'Позиция: ' + label);
+		seek.disabled = true;
+		function clock(seconds) {
+			return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+		}
+		function update() {
+			play.textContent = audio.paused ? '▶' : 'Ⅱ';
+			play.setAttribute('aria-label', (audio.paused ? 'Воспроизвести: ' : 'Пауза: ') + label);
+			const ready = Number.isFinite(audio.duration) && audio.duration > 0;
+			seek.disabled = !ready;
+			if (ready) seek.max = audio.duration;
+			seek.value = audio.currentTime;
+			time.textContent = clock(audio.currentTime) + (ready ? ' / ' + clock(audio.duration) : '');
+			seek.setAttribute('aria-valuetext', time.textContent);
+		}
+		function fallback() {
+			audio.dataset.native = 'true';
+			controls.remove();
+			audio.hidden = false;
+			audio.controls = true;
+			audio.focus();
+		}
+		play.addEventListener('click', () => {
+			if (!audio.paused) return audio.pause();
+			root.querySelectorAll('.hscl-audio audio').forEach(other => {
+				if (other !== audio) other.pause();
+			});
+			audio.play().catch(error => {
+				if (error.name !== 'AbortError' && audio.isConnected) fallback();
+			});
+		});
+		seek.addEventListener('input', () => { audio.currentTime = Number(seek.value); });
+		['play', 'pause', 'timeupdate', 'durationchange', 'ended'].forEach(event => audio.addEventListener(event, update));
+		update();
+		controls.append(play, seek, time);
+		audio.before(controls);
+		audio.controls = false;
+		audio.hidden = true;
+	}
+
+	function prepareSounds() {
+		root.querySelectorAll('.hscl-audio audio[controls]:not([data-native])').forEach(soundPlayer);
+	}
+
 	if (root) {
+		prepareSounds();
+		document.addEventListener('hscl:navigated', prepareSounds);
 		root.addEventListener('click', function (event) {
 			var button = event.target.closest('.hscl-builds [data-hs-arch-view]');
 			if (button) {
@@ -801,7 +860,15 @@
 		}
 		// Match the live controls before the first paint and focus path restoration.
 		deckStats(next);
+		// Rank changes replace the article. Its live figure owns decoded finishes and handlers.
+		var figure = root.querySelector('.hscl-detail__card[data-render-id]');
 		patch(root, next, keep, changed);
+		if (figure && !figure.isConnected) {
+			var replacement = root.querySelector('.hscl-detail__card[data-render-id]');
+			if (replacement && replacement.dataset.renderId === figure.dataset.renderId) {
+				replacement.replaceWith(figure);
+			}
+		}
 		resultsLater = null;
 		filling = null;
 		// Different controls move the outgoing grid. Keep its measured space for the

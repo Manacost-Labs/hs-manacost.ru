@@ -15,6 +15,9 @@ class PageFeeds(unittest.TestCase):
         self.assertEqual(result[3], {'post_type': 'hs_deck'})
         self.assertEqual(result[4], [[12, 17, 3, 4]] * 4)
         self.assertEqual(result[5], [[21, 22], [23, 24], [25]])
+        # Offset grids continue an earlier block; excluding its articles would skip later ones.
+        self.assertEqual(result[6], {'offset': 2, 'posts_per_page': 3})
+        self.assertEqual(result[7], {'offset': 5, 'post__in': [17, 30]})
 
     def test_home_next_prev(self):
         fixture = Path(__file__).parent / 'fixtures/page-feeds.php'

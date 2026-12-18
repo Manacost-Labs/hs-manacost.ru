@@ -2,6 +2,7 @@
 // phone-width admin), saves and publishes; the published layouts are measured at 320–1440 px; «Итог»
 // shows the article at phone width.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -31,11 +32,7 @@ async function openEditor(width, post = fixture.draft) {
 	context.setDefaultTimeout(60000);
 	const page = await context.newPage();
 	page.on('pageerror', e => report.errors.push(`${width}: ${e.message}`.slice(0, 300)));
-	await page.goto(`${base}/wp-login.php`);
-	await page.locator('#user_login').fill(fixture.author);
-	await page.locator('#user_pass').fill(password);
-	// Only the redirect matters here; the dashboard behind it may load slowly on a busy machine.
-	await Promise.all([page.waitForURL(/\/wp-admin\//, { waitUntil: 'commit' }), page.locator('#wp-submit').click()]);
+	await loginToAdmin(page, base, fixture.author, password);
 	await page.goto(`${base}/wp-admin/post.php?post=${post}&action=edit`);
 	await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
 	return { context, page };

@@ -20,6 +20,7 @@
   ].join(',');
   const gallerySelector = [
     '.wp-block-gallery',
+    '.hscl-gallery',
     '.gallery',
     '.tiled-gallery',
     '.td-lightbox-enabled',
@@ -68,7 +69,7 @@
     close: 260,
     swap: 200,
     fade: 180,
-    shift: 24,
+    shift: 14,
   };
 
   let dialog = null;
@@ -381,9 +382,9 @@
     return animation;
   }
 
-  function playImage(keyframes, options, kind) {
+  function playImage(keyframes, options, kind, target = dialogNodes.image) {
     imageMotion?.animation.cancel();
-    const animation = animate(dialogNodes.image, keyframes, options);
+    const animation = animate(target, keyframes, options);
     imageMotion = { animation, kind };
     return animation;
   }
@@ -414,21 +415,21 @@
   }
 
   // The picture grows from its exact place and size on the page to its place in the viewer.
-  function zoomIn(pageImage) {
+  function zoomIn(pageImage, target = dialogNodes.image) {
     const from = pageImage?.isConnected ? pageImage.getBoundingClientRect() : null;
-    const to = dialogNodes.image.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
     const transform = from && isOnScreen(from) ? flipTransform(from, to) : '';
     const keyframes = transform
       ? [{ transform }, { transform: 'none' }]
       : [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }];
-    playImage(keyframes, { duration: motion.open }, 'open');
+    playImage(keyframes, { duration: motion.open }, 'open', target);
   }
 
-  function slideIn(direction) {
+  function slideIn(direction, target) {
     playImage([
       { opacity: 0, transform: `translateX(${direction * motion.shift}px)` },
       { opacity: 1, transform: 'none' },
-    ], { duration: motion.swap }, 'swap');
+    ], { duration: motion.swap }, 'swap', target);
   }
 
   // The outgoing picture stays where it was, out of the layout, and fades away while the next one comes in.
@@ -474,6 +475,9 @@
       // On opening, the page copy steps aside only now, as the zoom takes its place: no hole before.
       if (mode === 'open') markOriginal(item.image);
       const preview = dialogNodes.figure.querySelector('.hs-lightbox__preview');
+      // Both layers share the same grid cell. Keep the animation clock on upgrade.
+      const effect = imageMotion?.animation.effect;
+      if (preview && effect?.target === preview) effect.target = image;
       preview?.remove();
       image.classList.add('is-ready');
       if (!preview && !prefersReducedMotion()) {
@@ -489,7 +493,7 @@
 
   // The card already painted on the page covers network and decode time. Upgrade it
   // independently of the original file and its 404 retries, including during swipes.
-  function previewCard(item) {
+  function previewCard(item, mode, direction) {
     dialogNodes.figure.querySelector('.hs-lightbox__preview')?.remove();
     const medium = safeUrl(item.trigger?.dataset.zoomMedium);
     if (!medium || !item.image?.naturalWidth || !item.trigger.closest('#hs-card-library')) return;
@@ -498,6 +502,11 @@
     preview.className = 'hs-lightbox__preview';
     preview.src = item.image.currentSrc || item.image.src;
     dialogNodes.figure.append(preview);
+    // Start immediately with the cached thumbnail, even on a slow connection.
+    if (!prefersReducedMotion()) {
+      if (mode === 'open') zoomIn(item.image, preview);
+      else slideIn(direction, preview);
+    }
     dialogNodes.loading.hidden = true;
     if (preview.src === medium || navigator.connection?.saveData) return;
     const probe = new Image();
@@ -555,7 +564,7 @@
       setCorsMode(image, corsMode);
     }
     dialogNodes.figure.classList.toggle('is-library-card', Boolean(item.trigger?.closest('#hs-card-library') && item.trigger.dataset.zoomMedium));
-    previewCard(item);
+    previewCard(item, mode, direction);
     image.src = item.source;
     if (image.complete && image.naturalWidth > 0) image.onload();
     announce('show', { image: item.image, source: item.source, alt: item.alt, tools: dialogNodes.tools });
@@ -672,19 +681,21 @@
   // The shown picture flies back onto its page copy; a copy now off-screen or hidden gets a short fade instead.
   // It leaves from where it is now, so closing during the opening zoom or a slide turns back without a jump.
   function playCloseMotion() {
-    const image = dialogNodes.image;
-    if (dialog.classList.contains('is-pair') || !image.classList.contains('is-ready')) return null;
+    const preview = dialogNodes.figure.querySelector('.hs-lightbox__preview');
+    const image = preview || dialogNodes.image;
+    if (dialog.classList.contains('is-pair') || (!preview && !image.classList.contains('is-ready'))) return null;
     const now = getComputedStyle(image);
     const from = { transform: now.transform, opacity: Number(now.opacity) };
     imageMotion?.animation.cancel();
     imageMotion = null;
-    const target = shownOriginal?.isConnected ? shownOriginal.getBoundingClientRect() : null;
+    const original = preview ? activeItems[activeIndex]?.image : shownOriginal;
+    const target = original?.isConnected ? original.getBoundingClientRect() : null;
     const box = image.getBoundingClientRect();
     const transform = target && isOnScreen(target) ? flipTransform(target, box) : '';
     const keyframes = transform
       ? [from, { transform, opacity: 1 }]
       : [from, { opacity: 0, transform: 'scale(0.94)' }];
-    return playImage(keyframes, { duration: transform ? motion.close : motion.fade, fill: 'forwards' }, 'close');
+    return playImage(keyframes, { duration: transform ? motion.close : motion.fade, fill: 'forwards' }, 'close', image);
   }
 
   function closeDialog() {
