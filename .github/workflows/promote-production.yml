@@ -188,6 +188,7 @@ jobs:
         run: |
           cmp --silent ops/ci/hs-manacost-ci-deploy /usr/local/sbin/hs-manacost-ci-deploy
           cmp --silent ops/ci/deploy-reader.py /usr/local/lib/hs-manacost/deploy-reader.py
+          cmp --silent ops/ci/edge38.py /usr/local/lib/hs-manacost/edge38.py
 
       # No second `make check`: verify-staging accepts only a SHA that staging
       # deployed, and staging deploys only Quality-passed or checked revisions.
