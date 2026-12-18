@@ -146,7 +146,9 @@
     }
 
     function click(event) {
-        // Keyboard activation and assistive clicks may skip pointer events.
+        // A scripted click is neither intent nor a reader's click. Keyboard
+        // activation and assistive clicks may skip pointer events.
+        if (!event.isTrusted) return;
         engage(event);
         if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
         const link = event.target.closest?.(selector);

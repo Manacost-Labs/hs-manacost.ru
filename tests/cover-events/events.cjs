@@ -115,6 +115,22 @@ test('a listing rendered without input sends nothing, even with a scripted click
     assert.equal(f.requests.length,0);
 });
 
+test('scripted clicks never count, before or after a reader arrives',()=>{
+    for(const type of ['click','auxclick']){
+        const button=type==='click'?0:1;
+        const f=fixture(), seen=f.add(), unseen=f.add('.hs-sf-card');
+        const scripted=link=>f.events[type]({type,isTrusted:false,target:link,button});
+        f.see(seen.card,1); f.tick(1000);
+        scripted(unseen.link);
+        f.engage('wheel');
+        scripted(unseen.link);
+        assert.deepEqual(f.requests.map(r=>[r.n,r.p.placement]),[['cover_impression','feed_list']],type);
+        f.events[type]({type,isTrusted:true,target:unseen.link,button});
+        assert.deepEqual(f.requests.map(r=>[r.n,r.p.placement]),[
+            ['cover_impression','feed_list'],['cover_impression','feed_featured'],['cover_click','feed_featured']],type);
+    }
+});
+
 test('the first trusted input releases waiting covers once, later covers go directly',()=>{
     for(const type of ['pointerdown','pointermove','touchstart','wheel','keydown']){
         const f=fixture(), first=f.add(), second=f.add('.hs-sf-card');
