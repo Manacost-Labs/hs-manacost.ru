@@ -303,13 +303,10 @@ final class HS_Card_Library_Render_Card {
 	 * @param string               $json Compact media fields.
 	 */
 	public static function gallery( array $card, string $json ): string {
-		$data = json_decode( $json, true );
-		$bg   = isset( $card['kind'] );
-		$id   = (string) $card['id'];
-		if ( in_array( $card['kind'] ?? '', array( 'minion', 'timewarped' ), true ) ) {
-			unset( $data['golden'] );
-		}
-		$html    = self::variants( $id, (array) $data );
+		$data    = json_decode( $json, true );
+		$bg      = isset( $card['kind'] );
+		$id      = (string) $card['id'];
+		$html    = self::variants( $id, (array) $data, $card['kind'] ?? '' );
 		$details = array();
 		$tokens  = '';
 		$known   = ! $bg && ( ! empty( $data['related'] ) || ! empty( $data['generated'] ) ) ? HS_Card_Library_Sync::related( $id ) : array();
@@ -393,8 +390,12 @@ final class HS_Card_Library_Render_Card {
 	 *
 	 * @param string               $id   Card ID.
 	 * @param array<string, mixed> $data Parsed media.
+	 * @param string               $kind Battlegrounds card type or empty for constructed.
 	 */
-	private static function variants( string $id, array $data ): string {
+	private static function variants( string $id, array $data, string $kind ): string {
+		if ( in_array( $kind, array( 'minion', 'timewarped' ), true ) ) {
+			unset( $data['golden'] );
+		}
 		$html   = '';
 		$labels = array(
 			'art'       => 'Иллюстрация',
