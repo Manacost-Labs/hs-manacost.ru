@@ -407,12 +407,14 @@ final class HS_Card_Library_Render_BG {
 		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card" data-bg-card data-render-id="' . esc_attr( $card['id'] ) . '">'
 			. ( $hq || $big !== $card['img'] ? self::zoom( $card, $image ) : $image )
 			. '</figure><div class="hscl-detail__info">';
-		if ( '' !== $card['text'] ) {
+		$media  = (array) json_decode( $card['media'] ?? '', true );
+		if ( 'minion' === $card['kind'] ) {
+			$html .= self::versions( $card, $media );
+		} elseif ( '' !== $card['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . esc_html( $card['text'] ) . '</p>';
 		}
-		$media = (array) json_decode( $card['media'] ?? '', true );
 		$html .= self::facts( $card, (string) $info[2], $media );
-		if ( ! empty( $media['ability'] ) && $media['ability'] !== $card['text'] ) {
+		if ( 'minion' !== $card['kind'] && ! empty( $media['ability'] ) && $media['ability'] !== $card['text'] ) {
 			$html .= '<p class="hscl-golden"><b>Золотая версия</b> ' . esc_html( $media['ability'] ) . '</p>';
 		}
 		$html .= '</div></article>';
@@ -423,6 +425,57 @@ final class HS_Card_Library_Render_BG {
 		$html .= self::similar( $card );
 		$back  = array( array( HS_Card_Library_Page::BG_PATH . $slug . '/', 'Все: ' . mb_strtolower( $info[1] ) ) );
 		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', array_merge( $back, self::RELATED ) ), 'hscl--detail' );
+	}
+
+	/**
+	 * Keep each minion finish with its own effect and sample.
+	 *
+	 * @param array<string,mixed> $card  Minion.
+	 * @param array<string,mixed> $media Golden attributes.
+	 */
+	private static function versions( array $card, array $media ): string {
+		$stats = $card['pool'] ? HS_Card_Library_Snapshot::bg_stats( 'minion' ) : null;
+		$dbf   = $card['dbf'];
+		$base  = isset( $card['atk'], $card['hp'] ) ? $card['atk'] . '/' . $card['hp'] : '';
+		$gold  = str_replace( ' ', '', $media['premium'] ?? '' );
+		$rows  = array(
+			self::version_row( 'Обычная', $base, $card['text'], $stats['rows'][ $dbf ] ?? array() ),
+			self::version_row( 'Золотая', $gold, $media['ability'] ?? '', $stats['golden'][ $dbf ] ?? array() ),
+		);
+		$rows  = array_filter( $rows );
+		return $rows ? '<div class="hscl-detail__text">' . implode( '<hr>', $rows ) . '</div>' : '';
+	}
+
+	/**
+	 * Show only metrics supplied for this finish.
+	 *
+	 * @param string              $label Finish.
+	 * @param string              $power Attack and health.
+	 * @param string              $text  Localized effect.
+	 * @param array<string,mixed> $row   Matching sample only.
+	 */
+	private static function version_row( string $label, string $power, string $text, array $row ): string {
+		$metrics = array();
+		if ( isset( $row['impact'] ) ) {
+			$metrics[] = 'Влияние на место ' . self::signed( $row['impact'] );
+		}
+		if ( isset( $row['combat'] ) ) {
+			$metrics[] = 'Винрейт боёв ' . HS_Card_Library_Render::percent( $row['combat'] );
+		}
+		if ( isset( $row['pop'] ) ) {
+			$metrics[] = 'Популярность ' . HS_Card_Library_Render::percent( $row['pop'] );
+		}
+		if ( '' === $power && '' === $text && ! $metrics ) {
+			return '';
+		}
+		$html = '<div><strong>' . esc_html( trim( $label . ' ' . $power ) ) . '</strong>';
+		if ( '' !== $text ) {
+			$html .= '<div>' . esc_html( $text ) . '</div>';
+		}
+		if ( $metrics ) {
+			$html .= '<small>' . esc_html( implode( ' · ', $metrics ) ) . '</small>';
+		}
+		return $html . '</div>';
 	}
 
 	/**
@@ -454,6 +507,9 @@ final class HS_Card_Library_Render_BG {
 			'Вид'              => $groups[ $card['group'] ] ?? '',
 			'Режим'            => $card['duos'] ? 'Только в «Дуэтах»' : '',
 		);
+		if ( 'minion' === $card['kind'] ) {
+			unset( $rows['Золотая версия'], $rows['Атака / здоровье'] );
+		}
 		return HS_Card_Library_Render_Card::facts_list( $rows + self::cost_facts( $card ) );
 	}
 

@@ -786,7 +786,7 @@ $row = &$state['formats']['standard']['items']['c-thun-druid'];
 check(12345 === $row['games'] && $first['decks'] === $row['decks'], 'Keep current games and recover previous builds');
 HS_Archetypes_Data::save($state + ['slices'=>[], 'details'=>[]]);
 $buildPage = page('/archetypes/c-thun-druid/');
-check(str_contains($buildPage, 'id="hs-arch-decks"') && str_contains($buildPage, 'Чёрной империи') && str_contains($buildPage, 'Нерф Чародейской печати'), 'Show both windows');
+check(str_contains($buildPage, 'id="hs-arch-decks"') && !str_contains($buildPage, 'id="hs-arch-decks-h">Лучшие колоды</h2><span>') && str_contains($buildPage, 'Нерф Чародейской печати'), 'Keep current period outside the builds heading');
 $row['decks'] = [];
 Manacost_Koloda_API::$files['fallback-standard-black_empire_ban']['criteria']['period'] = 'wrong';
 check('unchanged' === $reload() && !$row['decks'], 'Reject mismatched catalogue periods');

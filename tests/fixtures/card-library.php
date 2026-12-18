@@ -828,7 +828,14 @@ $bgcard = (string) request($bgpath);
 check(str_contains($bgcard, 'Среднее место, когда существо взяли') && str_contains($bgcard, 'Уровень таверны'), 'Minion page statistics and facts');
 check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard, '<meter ') && !str_contains($bgcard, '<table'), "Minion statistics have visible scales, no table");
 check(str_contains($bgcard, '/bgs/latest/ruRU/256x/BG_ICC_026t.png') && str_contains($bgcard, 'Золотая'), 'BG tokens and golden variant survive sync');
-check(str_contains($bgcard, 'Призывает двух драконов.') && str_contains($bgcard, '6 / 8') && !str_contains($bgcard, 'Summon two dragons.'), 'Localized golden minion stats and ability');
+check(str_contains(HS_Card_Library_Meta::current()['description'], $minion['text']), 'Minion effect in SEO description');
+check(str_contains($bgcard, 'Обычная ' . $minion['atk'] . '/' . $minion['hp']) && str_contains($bgcard, 'Золотая 6/8'), 'Compare both minion versions');
+check(!str_contains($bgcard, 'Золотая версия') && !str_contains($bgcard, 'Атака / здоровье') && substr_count($bgcard, 'Призывает двух драконов.') === 1, 'No duplicate minion facts or golden effect');
+check(str_contains($bgcard, 'Призывает двух драконов.') && !str_contains($bgcard, 'Summon two dragons.'), 'Localized golden minion stats and ability');
+$finish = new ReflectionMethod(HS_Card_Library_Render_BG::class, 'version_row');
+check('' === $finish->invoke(null, 'Золотая', '', '', []), 'Do not invent a golden finish');
+$oneFinish = $finish->invoke(null, 'Золотая', '0/1', '<effect>', ['impact'=>0.0, 'combat'=>null, 'pop'=>12.3]);
+check(str_contains($oneFinish, '0/1') && str_contains($oneFinish, '&lt;effect&gt;') && str_contains($oneFinish, '12,3%') && str_contains($oneFinish, 'Влияние на место 0') && !str_contains($oneFinish, 'Винрейт'), 'Keep zeroes, escape the effect and omit missing metrics');
 check(1 === preg_match('~<figure class="hscl-detail__card"[^>]*><a [^>]+512x/[^>]+data-hs-lightbox[^>]*><img [^>]*srcset=~', $bgcard), 'Regular BG detail links to the larger picture');
 $clip = new ReflectionMethod(HS_Card_Library_Meta::class, 'clip');
 foreach (['повтор', 'аксессуар', 'маг'] as $word) {
