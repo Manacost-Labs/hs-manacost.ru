@@ -20,6 +20,19 @@
 		return extension.test(tail) ? url : '';
 	}
 
+	function retireGoldFallback() {
+		const fallback = figure.closest('#hs-card-library')?.querySelector('.hscl-gold-fallback');
+		if (!fallback) return;
+		function removeIfIdle() {
+			if (!fallback.open && !fallback.matches(':focus-within')) fallback.remove();
+		}
+		fallback.addEventListener('toggle', removeIfIdle);
+		fallback.addEventListener('focusout', event => {
+			if (!fallback.contains(event.relatedTarget)) requestAnimationFrame(removeIfIdle);
+		});
+		removeIfIdle();
+	}
+
 	function gallery(renders, goldenId) {
 		if (!figure.isConnected || !renders) return;
 		const variants = [];
@@ -67,7 +80,7 @@
 				}
 				item.ready = true;
 				if (item.kind === 'golden' && item.button.isConnected) {
-					figure.closest('#hs-card-library')?.querySelector('.hscl-gold-fallback')?.remove();
+					retireGoldFallback();
 				}
 				if (pending === item) apply(item);
 			};

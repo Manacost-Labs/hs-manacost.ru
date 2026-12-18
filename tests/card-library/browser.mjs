@@ -1186,6 +1186,47 @@ await save(page, 'battlegrounds-card');
 	await page.reload();
 	await page.locator('.hscl-versions').waitFor({ state: 'attached' });
 	check(await fallback.isVisible(), 'Normal-only metadata retains gold disclosure');
+
+	const golden = 'https://api.hs-manacost.ru/v1/renders/' + id + '/golden_512.webp?v=bbb';
+	await page.evaluate(({ id, golden }) => {
+		const key = 'hscl:metadata:' + id;
+		const cached = JSON.parse(sessionStorage.getItem(key));
+		cached.data.renders.golden = { 512: { url: golden } };
+		sessionStorage.setItem(key, JSON.stringify(cached));
+	}, { id, golden });
+	let release;
+	const gate = new Promise(resolve => { release = resolve; });
+	await page.route(golden, async route => {
+		await gate;
+		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>' });
+	}, { times: 1 });
+	const requested = page.waitForRequest(golden);
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await requested;
+	const disclosure = page.locator('.hscl-gold-fallback');
+	const nextTop = () => disclosure.evaluate(el => el.nextElementSibling.getBoundingClientRect().top + scrollY);
+	let top;
+	try {
+		await fallback.press('Enter');
+		await page.waitForSelector('.hscl-gold-fallback[open]');
+		await disclosure.evaluate(el => {
+			if (!el.nextElementSibling) el.after(document.createElement('div'));
+		});
+		top = await nextTop();
+	} finally {
+		release();
+	}
+	// Select without moving focus so aria-pressed signals that decode has finished.
+	const gold = page.locator('.hscl-versions [data-kind="golden"]');
+	await gold.evaluate(button => button.click());
+	await page.waitForSelector('.hscl-versions [data-kind="golden"][aria-pressed="true"]');
+	check(await fallback.evaluate(el => el === document.activeElement && el.parentElement.open) &&
+		Math.abs(await nextTop() - top) < 1, 'Gold decode preserves the open disclosure, focus and following content');
+	await page.keyboard.press('Enter');
+	await page.waitForSelector('.hscl-gold-fallback:not([open])');
+	check(await fallback.evaluate(el => el === document.activeElement), 'Closed gold summary stays while focused');
+	await page.keyboard.press('Shift+Tab');
+	await disclosure.waitFor({ state: 'detached' });
 }
 
 // Timewarped minions: tab, filters and search keep the same document. Save clean pages for the SEO audit.
