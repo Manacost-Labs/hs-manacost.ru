@@ -76,6 +76,8 @@ check(await page.locator('#hs-archetypes .hs-arch-table').first().evaluate(table
 const popularity = await values(page, 3);
 check(popularity.every((value, index) => index === 0 || value <= popularity[index - 1]), 'Sorted by popularity by default');
 check(await page.locator('#hs-archetypes .hs-arch-classes a').count() >= 4, 'Class strip');
+check(await page.locator('.hs-arch-classes__all').evaluate(el =>
+	getComputedStyle(el, '::before').maskImage.includes('svg') && el.parentNode.querySelector('.hs-arch-classes__share').textContent.trim().length > 0 && el.closest('a').title === 'Все классы'), 'All classes has a grid icon and count and an accessible name');
 // Owner rule: the body carries data, labels and real empty states only, no explanatory paragraphs.
 check(await page.locator('#hs-archetypes > p, #hs-archetypes .hs-arch-intro, #hs-archetypes .hs-arch-lead').count() === 0, 'No explanatory paragraphs in the list body');
 await page.screenshot({ path: `${shots}/list-1440.png`, fullPage: true });

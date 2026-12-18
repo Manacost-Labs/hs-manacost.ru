@@ -708,22 +708,23 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	left: 50%;
 	z-index: 30;
 	display: none;
-	grid-template-columns: 132px minmax(0, 1fr);
+	grid-template-columns: 156px minmax(0, 1fr);
 	gap: 12px;
-	align-items: start;
-	width: 400px;
+	align-items: center;
+	width: 460px;
 	max-width: calc(100vw - 16px);
-	padding: 12px 14px 12px 10px;
-	border: 1px solid var(--bgt-line);
+	padding: 8px;
+	border: 1px solid #25415a;
 	border-radius: 14px;
-	background: var(--bgt-surface);
+	background: linear-gradient(105deg, rgba(10, 32, 49, .68), rgba(10, 32, 49, .87)),
+		var(--bgt-art, none) center / cover no-repeat #112536;
 	box-shadow: var(--bgt-shadow);
 	color: var(--bgt-ink);
 	font-size: 13.5px;
 	line-height: 1.4;
 	text-align: left;
 	pointer-events: none;
-	transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px)));
+	transform: translate(calc(-50% + var(--hs-bgt-shift, 0px)), var(--hs-bgt-y, 0px));
 }
 
 #hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within) .hs-bgt-tip {
@@ -740,20 +741,32 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	display: none;
 }
 
-/* The rendered card loads on demand; a soft card-shaped placeholder holds its place. */
+#hs-bg-timewarp .hs-bgt-tip__body {
+	--bgt-muted: #526476;
+	--bgt-subtle: #f4f7f8;
+	--bgt-chrono-soft: #eef4f7;
+	--bgt-chrono: #25415a;
+	--bgt-accent: #764909;
+	background: #fff;
+	color: #172f42;
+	border-radius: 8px;
+	padding: 12px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
 #hs-bg-timewarp .hs-bgt-tip__card {
 	display: block;
-	width: 132px;
+	width: 156px;
 	height: auto;
 	margin: -4px 0 -6px;
 	border-radius: 12px;
-	background: radial-gradient(ellipse at 50% 40%, var(--bgt-subtle) 55%, transparent 56%);
 	aspect-ratio: 256 / 388;
 }
 
 #hs-bg-timewarp .hs-bgt-tip__name {
 	margin: 0;
-	font-size: 15px;
+	font-size: 18px;
 	font-weight: 700;
 }
 
@@ -803,7 +816,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 #hs-bg-timewarp .hs-bgt-tip dd {
 	margin: 0;
-	font-weight: 700;
+	font-size: 16px;
+	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -984,16 +998,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	}
 }
 
+/* Keep the measured box stable while the panel fades in. */
 @keyframes hs-bgt-pop {
-	from {
-		opacity: 0;
-		transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px))) translateY(6px) scale(0.98);
-	}
-
-	to {
-		opacity: 1;
-		transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px)));
-	}
+	from { opacity: 0; }
+	to { opacity: 1; }
 }
 
 @keyframes hs-bgt-sweep {
