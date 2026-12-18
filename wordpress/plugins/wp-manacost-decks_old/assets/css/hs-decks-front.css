@@ -645,52 +645,48 @@ body.hs-modal-open { overflow: hidden; }
     min-height: 44px;
 }
 
-/* Newspaper emits the illustration before the_content on deck pages. */
-body.single-hs_deck .td-post-content:has(> .td-post-featured-image + .hs-deck-page-panel) {
-    display: flex;
-    flex-direction: column;
+/* Картинка колоды (её выводит тема) и панель плагина — одна карточка. */
+body.single-hs_deck .td-post-content > .td-post-featured-image:has(+ .hs-deck-page-panel) {
+    position: relative;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 5px 0 0;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #cbd7dc;
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
 }
-body.single-hs_deck .td-post-content > .td-post-featured-image + .hs-deck-page-panel {
-    order: -1;
-    margin: 0 0 16px;
+body.single-hs_deck .td-post-content > .td-post-featured-image:has(+ .hs-deck-page-panel)::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    box-sizing: border-box;
+    height: 5px;
+    background: #063b51;
+    border-left: 56px solid #a67c2d;
+    pointer-events: none;
 }
 body.single-hs_deck .td-post-content > .td-post-featured-image:has(+ .hs-deck-page-panel) img {
     display: block;
     width: 100%;
     height: auto;
-}
-body.single-hs_deck .hs-composition ul {
-    list-style: none;
     margin: 0;
-    padding: 0;
 }
-body.single-hs_deck .hs-composition > ul {
-    columns: 17rem 2;
-    column-gap: 24px;
+body.single-hs_deck .td-post-featured-image + .hs-single-deck-container.hs-deck-page-panel { margin-top: 0; }
+body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.deck-page:not(.deck-shortcode):not(.hs-decks-ad-card) {
+    border-top: 0;
+    border-radius: 0 0 6px 6px;
+    box-shadow: 0 14px 24px -16px rgba(16, 42, 54, 0.28);
 }
-body.single-hs_deck .hs-composition li {
-    margin: 0;
-    break-inside: avoid;
+body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.deck-page:not(.deck-shortcode):not(.hs-decks-ad-card)::before {
+    display: none;
 }
-body.single-hs_deck .hs-composition li ul {
-    padding-inline-start: 20px;
-    font-size: .9em;
-}
-body.single-hs_deck .hs-composition-row {
-    display: grid;
-    grid-template-columns: 2em minmax(0, 1fr) auto;
-    gap: 6px;
-    padding: 6px 0;
-    border-bottom: 1px solid #cbd7dc;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-}
-body.single-hs_deck .hs-composition-row > span:first-child {
-    background: #0b3a52;
-    color: #fff;
-    text-align: center;
-    align-self: start;
-    border-radius: 4px;
+@media (max-width: 768px) {
+    body.single-hs_deck .td-post-content > .td-post-featured-image:has(+ .hs-deck-page-panel) { border-radius: 4px 4px 0 0; }
+    body.single-hs_deck .td-post-content > .td-post-featured-image:has(+ .hs-deck-page-panel)::before { border-left-width: 42px; }
+    body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.deck-page:not(.deck-shortcode):not(.hs-decks-ad-card) { border-radius: 0 0 4px 4px; }
 }
 
 /* «Другие колоды» под карточкой на странице колоды. */
