@@ -130,14 +130,10 @@ jQuery(document).ready(function($) {
         return 'deckview';
     }
 
-    // Article shortcodes have no feed controls. Reuse the saved view and list styles.
-    const articleView = preferredView();
+    // Article shortcodes have no feed controls: always show the Deckview picture there,
+    // whatever view the reader picked in the deck feed.
     document.querySelectorAll('.hs-single-deck-container > .deck-single:not(.deck-page)').forEach(card => {
-        const box = card.parentElement;
-        if (articleView === 'list' && card.querySelector('.deck-list-row')) {
-            box.classList.add('hs-view-list');
-        }
-        if (articleView === 'deckview') box.classList.add('hs-view-deckview');
+        card.parentElement.classList.add('hs-view-deckview');
     });
     document.addEventListener('hs:deckview', event => watchDecks(event.target));
     watchDecks(document);
