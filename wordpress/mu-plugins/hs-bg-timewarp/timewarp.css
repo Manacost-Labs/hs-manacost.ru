@@ -724,7 +724,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	line-height: 1.4;
 	text-align: left;
 	pointer-events: none;
-	transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px)));
+	transform: translate(calc(-50% + var(--hs-bgt-shift, 0px)), var(--hs-bgt-y, 0px));
 }
 
 #hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within) .hs-bgt-tip {
@@ -998,16 +998,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	}
 }
 
+/* Keep the measured box stable while the panel fades in. */
 @keyframes hs-bgt-pop {
-	from {
-		opacity: 0;
-		transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px))) translateY(6px) scale(0.98);
-	}
-
-	to {
-		opacity: 1;
-		transform: translateX(calc(-50% + var(--hs-bgt-shift, 0px)));
-	}
+	from { opacity: 0; }
+	to { opacity: 1; }
 }
 
 @keyframes hs-bgt-sweep {

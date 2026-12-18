@@ -200,6 +200,17 @@ await tip.waitFor({ state: 'visible' });
 await page.waitForTimeout(250);
 await page.screenshot({ path: `${shots}/details-1440.png` });
 await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 390, height: 844 });
+await firstCard.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+await firstCard.locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+await page.waitForTimeout(250);
+check(await tip.evaluate(el => {
+	const box = el.getBoundingClientRect();
+	return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+}), 'Timewarp details stay inside a narrow viewport when the card is centred');
+await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Lightbox: tiles open the full card, the gallery walks only through visible cards.
 await page.locator('[data-hs-bgt-cost="2"]').click();
