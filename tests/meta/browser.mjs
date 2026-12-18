@@ -86,6 +86,23 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 		assert((await page.locator('#hs-meta .hm-controls').boundingBox()).height < 300, 'compact mobile controls');
 		assert((await rows.first().boundingBox()).y < 900, 'first archetype on screen');
 	}
+	if (width === 390) {
+		const selected = page.locator('#hs-meta [data-hs-swap-nav="class"] a[aria-current]');
+		for (const theme of ['light', 'dark']) {
+			await page.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
+			await toggle.focus();
+			for (const key of ['Tab', 'Shift+Tab']) {
+				await page.keyboard.press(key);
+				assert(await selected.evaluate(link => {
+					const css = getComputedStyle(link);
+					return link.matches(':focus-visible') && css.outlineStyle === 'solid' &&
+						css.outlineColor === css.color && css.outlineColor !== css.backgroundColor;
+				}), theme + ' current class has a contrasting inset focus ring with ' + key);
+				if (key === 'Tab') await page.keyboard.press('Tab');
+			}
+		}
+		await page.evaluate(() => { delete document.documentElement.dataset.hsTheme; document.activeElement.blur(); window.scrollTo(0, 0); });
+	}
 	if ([1440, 390, 320].includes(width)) await page.screenshot({ path: out + '/' + width + '.png' });
 }
 await page.evaluate(() => { window.sameDocument = true; document.documentElement.dataset.hsTheme = 'dark'; });

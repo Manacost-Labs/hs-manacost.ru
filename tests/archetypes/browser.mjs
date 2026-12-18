@@ -799,6 +799,14 @@ check(!/rgb\(24, 48, 59\)/.test(ink), 'Text turns light in the dark theme');
 await night.screenshot({ path: `${shots}/detail-dark.png`, fullPage: true });
 await night.goto(`${base}/archetypes/`);
 await night.screenshot({ path: `${shots}/list-dark.png` });
+for (const width of [1280, 390]) {
+	await night.setViewportSize({ width, height: 900 });
+	check(await night.locator('.hs-arch-classes a[aria-current] .hs-arch-classes__all').evaluate(el => {
+		const link = getComputedStyle(el.closest('a'));
+		return link.backgroundColor === 'rgb(143, 182, 204)' && link.color === 'rgb(12, 26, 34)' &&
+			getComputedStyle(el).color === link.color && getComputedStyle(el, '::before').color === link.color;
+	}), 'Active All label and grid inherit dark ink at ' + width);
+}
 await dark.close();
 
 // Reduced motion keeps the page usable.
