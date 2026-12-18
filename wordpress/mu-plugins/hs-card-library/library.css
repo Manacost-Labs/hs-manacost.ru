@@ -760,6 +760,30 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	height: 100%;
 	transform-origin: center bottom;
 }
+/* Only the new 404/512 normal canvas carries this fragment. Keep the link's
+   original hit area: transparent margins must not intercept neighbouring links. */
+#hs-card-library .hscl-grid:not(.hscl-grid--bg) .hscl-card__zoom img[src$="#frame404"],
+#hs-card-library .hscl-detail__card:not([data-bg-card]) .hscl-card__zoom img[src$="#frame404"],
+#hs-card-library .hscl-token img[src$="#frame404"],
+#hs-card-library .hscl-effects img[src$="#frame404"] {
+	transform-origin: center;
+	transform: scale(calc(450 / 404));
+	pointer-events: none;
+}
+
+/* content-visibility:auto clips paint at the card edge, including the dragon. */
+#hs-card-library .hscl-grid:not(.hscl-grid--bg) .hscl-card:has(img[src$="#frame404"]) {
+	overflow-clip-margin: 48px;
+}
+@supports not (overflow-clip-margin: 48px) {
+	#hs-card-library .hscl-results .hscl-grid:not(.hscl-grid--bg) .hscl-card:has(img[src$="#frame404"]) {
+		content-visibility: visible;
+	}
+}
+#hs-card-library .hscl-card:focus-within:has(img[src$="#frame404"]) {
+	z-index: 1;
+}
+
 @media (hover: hover) and (pointer: fine) {
 	#hs-card-library .hscl-grid .hscl-card:hover {
 		content-visibility: visible;
@@ -772,6 +796,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
 	#hs-card-library .hscl-grid .hscl-card img { transition: scale .15s ease-out, filter .15s ease-out; }
 	#hs-card-library .hscl-grid .hscl-card:hover img { scale: 1.04; }
+	/* Keep the glow and stacking, without scaling the new frame into the stats. */
+	#hs-card-library .hscl-grid .hscl-card:hover img[src$="#frame404"] { scale: none; }
 }
 
 #hs-card-library .hscl-card[data-rarity="COMMON"] { --hscl-glow: rgb(145 156 168 / 75%); }

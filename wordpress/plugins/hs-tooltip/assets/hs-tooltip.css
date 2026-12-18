@@ -181,6 +181,11 @@
   float: none !important;
 }
 
+/* Let positioning measure the full canvas inside the paint-contained tooltip. */
+.hs-tooltip-box img[src$="#frame404"] {
+  width: min(267.33px, 100vw - 30px, (100dvh - 30px) * 256 / 388) !important;
+}
+
 .hs-tooltip-box.is-loading img {
   opacity: 0.2 !important;
 }
