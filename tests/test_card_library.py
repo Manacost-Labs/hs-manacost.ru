@@ -58,7 +58,10 @@ class CardLibraryTest(unittest.TestCase):
             self.assertNotIn(forbidden, source)
         self.assertIn("data-default", source)
         # Filters swap the list without a reload: only same-origin library pages are fetched, parsed inertly.
-        self.assertEqual(source.count('localStorage'), 3)
+        self.assertEqual(source.count('localStorage'), 5)
+        self.assertIn("var hintsKey = 'hscl-minion-hints'", source)
+        self.assertIn("localStorage.getItem(hintsKey) !== 'off'", source)
+        self.assertIn("localStorage.setItem(hintsKey, hints ? 'on' : 'off')", source)
         self.assertIn("localStorage.setItem('hs-decks-view', view)", source)
         self.assertIn("localStorage.getItem('hs-decks-view')", source)
         self.assertIn("localStorage.setItem('hscl-columns', columns)", source)

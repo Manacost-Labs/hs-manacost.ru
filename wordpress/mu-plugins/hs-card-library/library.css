@@ -824,6 +824,30 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 
 /* Battlegrounds comparison is outside the grid and reserves each image slot. */
+#hs-card-library .hscl-hints {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	border: 0;
+	padding: 0 4px;
+	background: transparent;
+	color: var(--hscl-ink);
+	font: 600 14px/1.3 Arial, sans-serif;
+	cursor: pointer;
+}
+#hs-card-library .hscl-hints span {
+	border-radius: 4px;
+	min-width: 44px;
+	padding: 6px;
+	background: #e5ebef;
+	color: #172f42;
+}
+#hs-card-library .hscl-hints[aria-checked="true"] span {
+	color: white;
+	background: #0b4864;
+}
+#hs-card-library .hscl-hints:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #hs-card-library .hscl-compare {
 	--cp-radius: 10px;
 	--cp-gold: #e0bd6e;
@@ -842,7 +866,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	overscroll-behavior: contain;
 	border: 1px solid var(--cp-line);
 	border-radius: var(--cp-radius);
-	background: #112536;
+	background: var(--cp-art, none) center 25% / 230% auto no-repeat #203f57;
+	background-blend-mode: soft-light;
 	color: #e7eef4;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 328px;
@@ -917,6 +942,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	}
 }
 #hs-card-library .hscl-compare__info {
+	--cp-muted: #526476;
+	box-sizing: border-box;
+	border-radius: 4px;
+	padding: 12px;
+	color: #172f42;
+	background: #fff;
 	display: grid;
 	min-width: 0;
 	gap: 8px;
@@ -936,6 +967,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 #hs-card-library .hscl-compare__info > a:hover span { color: inherit; }
 #hs-card-library .hscl-compare__stats {
+	color: inherit;
 	width: 100%;
 	margin: 0;
 	border-collapse: collapse;
@@ -952,7 +984,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 }
 #hs-card-library .hscl-compare__stats th:first-child { text-align: left; }
 #hs-card-library .hscl-compare__stats thead th { color: var(--cp-muted); }
-#hs-card-library .hscl-compare__stats tbody tr { border-top: 1px solid #354c5d; }
+#hs-card-library .hscl-compare__stats tbody tr { border-top: 1px solid #dfe6eb; }
 #hs-card-library .hscl-compare__stats td {
 	font-size: 18px;
 	line-height: 24px;
@@ -963,8 +995,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	font-weight: 400;
 	color: var(--cp-muted);
 }
-#hs-card-library .hscl-compare__stats .is-up { color: #7ce2ab; }
-#hs-card-library .hscl-compare__stats .is-down { color: #ff9188; }
+#hs-card-library .hscl-compare__stats .is-up { color: #15714c; }
+#hs-card-library .hscl-compare__stats .is-down { color: #ac392b; }
 @media (max-width: 700px) {
 	#hs-card-library .hscl-compare {
 		inset: auto 0 0;
@@ -1005,7 +1037,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		--card-width: min(33%, 180px);
 	}
 	#hs-card-library .hscl-compare__art:has(> img) .hscl-compare__fan { margin-inline: 0; }
-	#hs-card-library .hscl-compare__info { width: min(100%, 400px); margin: auto; }
+	#hs-card-library .hscl-compare__info { width: min(100%, 400px); padding: 8px; margin: auto; }
+	#hs-card-library .hscl-compare { background-size: 330% auto; }
 }
 @media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
 	#hs-card-library .hscl-compare { animation: hscl-compare-in .13s ease-out; }
