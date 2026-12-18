@@ -1302,6 +1302,29 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 		padding-inline: 6px;
 	}
 
+	/* Leave room for mulligan numbers alongside the sticky card name. */
+	#hs-archetypes .hs-arch-table--cards th.hs-arch-table__text {
+		width: clamp(136px, 42vw, 180px);
+		min-width: 0;
+		max-width: clamp(136px, 42vw, 180px);
+		padding-inline: 6px;
+	}
+
+	#hs-archetypes .hs-arch-table--cards .hs-arch-table__card {
+		overflow: hidden;
+	}
+
+	#hs-archetypes .hs-arch-scroll {
+		scroll-padding-inline-start: clamp(136px, 42vw, 180px);
+	}
+
+	#hs-archetypes .hs-arch-table thead :is(a, button) {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding-block: 6px;
+	}
+
 	#hs-archetypes.hs-arch--list .hs-arch-name {
 		width: auto;
 		overflow-wrap: anywhere;

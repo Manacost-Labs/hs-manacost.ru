@@ -819,7 +819,8 @@ HTML;
 	}
 
 	/**
-	 * Defers the legacy inline Yandex Metrica loader until well after first paint.
+	 * Starts the legacy inline Yandex Metrica loader after page load, in the first idle moment (at most 2 s later),
+	 * so it never competes with the first screen yet counts short visits.
 	 *
 	 * @param string $html Rendered page HTML.
 	 * @return string
@@ -830,12 +831,13 @@ HTML;
 		}
 
 		$replacement = <<<'JS'
-if (w.opera == "[object Opera]") {
-            d.addEventListener("DOMContentLoaded", function () { w.setTimeout(f, 15000); }, false);
-        } else if (d.readyState === "complete") {
-            w.setTimeout(f, 15000);
+var started = false,
+            start = function () { if (!started) { started = true; f(); } },
+            idle = function () { if (w.requestIdleCallback) { w.requestIdleCallback(start, { timeout: 2000 }); } else { w.setTimeout(start, 1); } };
+        if (d.readyState === "complete") {
+            idle();
         } else {
-            w.addEventListener("load", function () { w.setTimeout(f, 15000); }, false);
+            w.addEventListener("load", idle, false);
         }
 JS;
 

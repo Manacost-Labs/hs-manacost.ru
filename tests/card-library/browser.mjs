@@ -257,6 +257,12 @@ check(await overflow(page) <= 0 && await page.locator('.hscl-table tbody th').fi
 check(await page.locator('.hscl-table-wrap').evaluate(el => el.getAttribute('tabindex') === '0'), 'On a phone the scrolling table box takes the keyboard focus');
 await page.locator('.hscl-table-wrap').evaluate(el => { el.scrollLeft = 200; });
 check(await page.locator('.hscl-table tbody th').first().evaluate(th => Math.round(th.getBoundingClientRect().left) === Math.round(th.closest('.hscl-table-wrap').getBoundingClientRect().left)), 'The card column stays in place while the statistics scroll');
+await page.locator('.hscl-table-wrap .hscl-order').nth(1).focus();
+check(await page.locator('.hscl-table-wrap .hscl-order').nth(1).evaluate(el => {
+	const wrap = el.closest('.hscl-table-wrap');
+	const rect = el.getBoundingClientRect();
+	return rect.left >= wrap.querySelector('thead th:first-child').getBoundingClientRect().right - 1 && rect.right <= wrap.getBoundingClientRect().right + 1;
+}), 'Focused sort link scrolls clear of the sticky card column');
 await page.locator('.hscl-table-wrap').evaluate(el => { el.scrollLeft = 0; });
 await page.screenshot({ path: `${shots}/table-375.png`, animations: 'disabled' });
 // Cards of one row stand on one line: the same picture box, the card at its bottom, the names level.
@@ -1139,8 +1145,12 @@ await stubArt(sizes, base);
 const viewport = await sizes.newPage();
 viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
+const expectedFacts = {
+	[fixture.card.path]: { 1024: 2, 1199: 2, 1200: 3, 1280: 3, 1440: 3 },
+};
 for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
-	for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+	const widths = path === fixture.card.path ? [320, 390, 768, 1024, 1199, 1200, 1280, 1440] : [320, 390, 768, 1024, 1280, 1440];
+	for (const width of widths) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
 		if (path === '/library/battlegrounds/' && width <= 390) {
@@ -1167,6 +1177,19 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				return el.querySelector('.hscl-extra').open && Math.abs(art.top - card.top) < 1 &&
 					Math.abs(art.left + art.right - card.left - card.right) < 2;
 			}), 'Top aligned centered card and visible details at ' + width);
+			const factsGeo = await viewport.locator('.hscl-detail--card').evaluate(el => {
+				const facts = el.querySelector('.hscl-facts');
+				const cols = getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length;
+				const n = facts.querySelectorAll(':scope > div').length;
+				const card = Math.round(el.querySelector('.hscl-detail__card').getBoundingClientRect().bottom);
+				const info = Math.round(el.querySelector('.hscl-detail__info').getBoundingClientRect().bottom);
+				return { cols, n, card, info, delta: info - card };
+			});
+			const expectedCols = width >= 1024 ? expectedFacts[path][width] : 1;
+			check(
+				factsGeo.cols === expectedCols && (width !== 1280 || Math.abs(factsGeo.delta) <= 60),
+				`Card facts grid columns and height balance at ${width}: ${JSON.stringify(factsGeo)}`
+			);
 		}
 		if (path === '/library/') {
 			check(await viewport.locator('.hscl-icons ul').evaluateAll(rows => rows.length === 3 && rows.every(row =>

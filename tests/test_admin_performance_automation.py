@@ -250,7 +250,7 @@ for (const scenario of ['lost-delete', 'denied-delete', 'failed-verify']) {
   };
   let caught;
   try { await deleteUploadFixture(rest, 123); } catch (error) { caught = error; }
-  assert.deepEqual(calls, ['DELETE', 'GET']);
+  assert.deepEqual(calls, scenario === 'lost-delete' ? ['DELETE', 'GET'] : ['DELETE', 'GET', 'GET', 'GET', 'GET', 'GET']);
   if (scenario === 'lost-delete') assert.equal(caught, undefined);
   else {
     assert.equal(caught.name, 'UploadFixtureCleanupError');
