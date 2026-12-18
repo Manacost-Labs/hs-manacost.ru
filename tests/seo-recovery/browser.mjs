@@ -113,7 +113,7 @@ try {
 <main class="td-main-content"><div class="td-page-content">
   <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
   <div id="decks-grid" data-server-feed="1"></div>
-  <div class="hs-decks-class-header hs-decks-head"><div class="hs-decks-leaders hs-decks-context">Лидеры Стандарта</div></div>
+  <div class="hs-decks-class-header hs-decks-head"></div>
   <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
 </div></main></html>`;
     await page.unroute('**/*');
@@ -130,7 +130,6 @@ try {
     await page.getByText('Сетка обновлена').waitFor();
     assert.equal(await page.locator('.hs-decks-top h1').innerText(), 'Топ колоды Мага Hearthstone');
     assert.ok(await page.locator('.hs-decks-top .hs-decks-context').isHidden(), 'banner counters follow the filters');
-    assert.ok(await page.locator('.hs-decks-leaders').isHidden(), 'overall ranking hides when selecting a class');
     assert.deepEqual(errors, []);
     console.log('SEO events, clipboard fallback and lifted banner PASS');
 } finally {

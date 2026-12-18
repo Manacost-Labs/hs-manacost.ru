@@ -1,13 +1,13 @@
 <?php
 /**
- * Page-level deck feed heading, banner and method block.
+ * Page-level deck feed heading and banner.
  *
  * @package HSManacost
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/** One heading per public feed, full-width banner, and method note. */
+/** One heading per public feed and a full-width banner. */
 final class HS_Manacost_SEO_Feed {
 
 	private const MODES = array(
@@ -21,13 +21,6 @@ final class HS_Manacost_SEO_Feed {
 	 * @var string|null
 	 */
 	private static ?string $shown = null;
-
-	/**
-	 * The next feed footer belongs to the primary shortcode.
-	 *
-	 * @var bool
-	 */
-	private static bool $primary = false;
 
 	/**
 	 * The rendered banner, independent of the route after a class reset.
@@ -162,8 +155,7 @@ final class HS_Manacost_SEO_Feed {
 		if ( self::$shown === $route ) {
 			return false;
 		}
-		self::$shown   = $route;
-		self::$primary = true;
+		self::$shown = $route;
 		return true;
 	}
 
@@ -187,47 +179,6 @@ final class HS_Manacost_SEO_Feed {
 			self::context( $filters );
 		}
 		echo '</div></div></div></section>';
-	}
-
-	/** Rank archetypes separately from the chronological list of individual deck builds. */
-	private static function leaders(): void {
-		echo '<div class="hs-decks-leaders hs-decks-context"><nav aria-label="Подборки колод"><a href="' . esc_url( home_url( '/hearthstone-top-decks/?hs_dust_max=4000' ) ) . '">Бюджетные колоды до 4 000 пыли</a>'
-			. '<a href="' . esc_url( home_url( '/lenta-sajta-hearthstone/#hs-patches' ) ) . '">Последний патч</a></nav>';
-		if ( class_exists( HS_Archetypes_Data::class ) ) {
-			$leaders = HS_Archetypes_Data::leaders();
-			if ( $leaders['top'] ) {
-				echo '<details><summary>Рейтинг архетипов Стандарта</summary>'
-					. '<p>Текущий патч, все ранги, от 1 000 партий. В рейтинге учитываем все колоды архетипа. Рядом показываем результат самой популярной сборки.</p>'
-					. '<ol>';
-				foreach ( $leaders['top'] as $row ) {
-					echo '<li><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['name'] ) . '</a> · '
-						. esc_html( number_format( $row['wr'], 1, ',', ' ' ) . '% · игр — ' . number_format( $row['games'], 0, ',', ' ' ) );
-					self::build( $row );
-					echo '</li>';
-				}
-				echo '</ol><dl>';
-				foreach ( $leaders['by_class'] as $key => $row ) {
-					echo '<div><dt>' . esc_html( HS_Archetypes_Data::CLASSES[ $key ] ?? $key ) . '</dt><dd><a href="' . esc_url( $row['url'] ) . '">' . esc_html( $row['name'] ) . '</a></dd></div>';
-				}
-				echo '</dl></details>';
-			}
-		}
-		echo '</div>';
-	}
-
-	/**
-	 * Show the same first build as the archetype page, using only local import data.
-	 *
-	 * @param array<string, mixed> $row Ranked archetype.
-	 */
-	private static function build( array $row ): void {
-		$deck = HS_Archetypes_Data::extra( 'standard', $row['slug'] )['decks'][0] ?? null;
-		if ( ! isset( $deck['wr'], $deck['games'] ) || $deck['games'] < 1 ) {
-			return;
-		}
-		$url = empty( $deck['url'] ) ? $row['url'] . '#hs-arch-decks' : home_url( (string) $deck['url'] );
-		echo '<br><a href="' . esc_url( $url ) . '">Популярная сборка</a> · '
-			. esc_html( number_format( (float) $deck['wr'], 1, ',', ' ' ) . '% · игр — ' . number_format( (int) $deck['games'], 0, ',', ' ' ) );
 	}
 
 	/**
@@ -303,21 +254,12 @@ final class HS_Manacost_SEO_Feed {
 	 *
 	 * @param array<string, mixed> $filters Feed filters.
 	 */
-	public static function finish( array $filters ): void {
-		$show = self::$primary && self::$banner && empty( $filters['class'] ) && 1 === ( $filters['page'] ?? 1 );
+	public static function finish( array $filters = array() ): void {
+		unset( $filters );
 		if ( self::$banner ) {
 			// The feed script finds the banner via this sibling, including on filtered pages.
-			echo '<div class="hs-decks-class-header hs-decks-head">';
-			if ( $show && empty( $filters['mode'] ) && empty( $filters['dust_max'] ) ) {
-				self::leaders();
-			}
-			echo '</div>';
+			echo '<div class="hs-decks-class-header hs-decks-head"></div>';
 			self::$banner = false;
-		}
-		self::$primary = false;
-		if ( $show ) {
-			echo '<section class="hs-decks-method"><h2>Как читать статистику</h2>'
-				. '<p>Винрейт относится к указанным играм. На малой выборке результат сильнее зависит от соперников и опыта игрока. Сравните <a href="' . esc_url( home_url( '/archetypes/' ) ) . '">винрейт и популярность архетипов</a> или почитайте <a href="' . esc_url( home_url( '/category/meta-game/' ) ) . '">разборы меты</a>.</p></section>';
 		}
 	}
 }

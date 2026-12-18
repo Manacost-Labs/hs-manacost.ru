@@ -905,7 +905,6 @@ jQuery(document).ready(function($) {
             feedHeading.text(heading);
             shortcuts.toggle(filters.hs_class === initialClass);
             feedHeader.add(feedTop).find('.hs-decks-context').toggle(getServerFilterKey(filters) === initialFilters);
-            grid.siblings('.hs-decks-method').toggle(!filters.hs_class && Number(filters.hs_page) === 1);
         }
 
         function getServerFilterKey(filters) {

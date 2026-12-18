@@ -270,13 +270,9 @@ if ('library' === $argv[1]) {
 	HS_Manacost_SEO_Feed::finish(['page'=>1]);
 	HS_Manacost_SEO_Feed::finish(['page'=>1]);
 	$method = ob_get_clean();
-	check(substr_count($method, '/lenta-sajta-hearthstone/') === 1, 'patches from decks');
-	check(substr_count($method, '/archetypes/"') === 1 && substr_count($method, '/category/meta-game/') === 1, 'one link to each meta resource');
+	check($method === '<div class="hs-decks-class-header hs-decks-head"></div>', 'finish emits only the empty AJAX banner hook without SEO prose or leader dumps');
+	check(!str_contains($method, 'hs-decks-leaders') && !str_contains($method, 'hs-decks-method') && !str_contains($method, 'Как читать статистику') && !str_contains($method, '#hs-patches'), 'no SEO prose or leaders block below deck feed');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
-	check(str_contains($method, '/deck/mage/') && str_contains($method, '55,5%') && str_contains($method, '333'), 'concrete build stats separate from archetype');
-	check(str_contains($method, 'hs_dust_max=4000') && str_contains($method, '54,2%') && str_contains($method, '1 478'), 'budget link, win rate and sample');
-	check(substr_count($method, '/archetypes/mage/') === 2 && !str_contains($method, '<тест>'), 'top and class links with escaped names');
-	check(str_contains($method, 'hs-decks-class-header hs-decks-head') && str_contains($method, 'hs-decks-leaders hs-decks-context') && str_contains($method, '#hs-patches'), 'related links below grid');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
 	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';
 	check(HS_Manacost_SEO_Feed::lift($page) === '<div class="td-header-wrap">H</div>' . $top . '<aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p><div class="hs-decks-class-header hs-decks-head"></div></div>', 'the banner goes above the partner ad');
@@ -303,7 +299,7 @@ if ('library' === $argv[1]) {
 	HS_Manacost_SEO_Feed::finish(['class' => '']);
 	$reset .= ob_get_clean();
 	check(substr_count($reset, 'hs-decks-class-header') === 1 && str_contains($reset, 'hs-decks-top'), 'Class reset retains AJAX hook');
-	check(str_contains($reset, 'hs_dust_max=4000') && str_contains($reset, '#hs-patches'), 'Class reset retains navigation');
+	check(!str_contains($reset, 'hs-decks-leaders') && !str_contains($reset, 'hs-decks-method'), 'Class reset stays free of SEO blocks');
 } elseif (in_array($argv[1], ['composer', 'composer-class', 'composer-title'], true)) {
 	class td_global {
 		public static function is_page_builder_content() { return true; }
