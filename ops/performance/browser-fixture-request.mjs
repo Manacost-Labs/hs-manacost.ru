@@ -62,3 +62,37 @@ export function classifyDiagnosticFailure(error) {
   return patterns.find(([pattern]) => pattern.test(message))?.[1]
     ?? (error?.name === 'TimeoutError' ? 'timeout' : 'other');
 }
+
+// Observe one browser mutation. Never replay a POST with an unknown outcome.
+// The caller retains only bounded metadata, never a request, URL or response body.
+export async function observePost(page, endpoint, trigger, trace, onResponse = () => {}) {
+  let sent;
+  const onRequest = request => {
+    if (request.method() !== 'POST' || request.url().split('?')[0] !== endpoint) return;
+    trace.requests++;
+    sent ??= request;
+  };
+  const onFailure = request => {
+    if (request !== sent) return;
+    trace.transport = request.failure()?.errorText?.match(/^net::ERR_[A-Z_]{1,60}$/)?.[0] ?? 'failed';
+  };
+  trace.requests = 0;
+  page.on('request', onRequest);
+  page.on('requestfailed', onFailure);
+  try {
+    const [response] = await Promise.all([
+      page.waitForResponse(result => sent && result.request() === sent, { timeout: 60_000 })
+        .then(result => {
+          onResponse();
+          trace.status = result.status();
+          return result;
+        }),
+      trigger(),
+    ]);
+    if (trace.requests !== 1) throw new Error('Unexpected duplicate POST');
+    return response;
+  } finally {
+    page.off('request', onRequest);
+    page.off('requestfailed', onFailure);
+  }
+}
