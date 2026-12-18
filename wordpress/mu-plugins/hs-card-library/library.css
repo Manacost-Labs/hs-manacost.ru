@@ -2275,10 +2275,10 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	}
 }
 @media (min-width: 1200px) {
-	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts:has(> div:nth-child(12)) {
+	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts.hscl-facts--3 {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
-	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts:has(> div:nth-child(12)) div:nth-child(-n+3) {
+	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts.hscl-facts--3 div:nth-child(-n+3) {
 		border-top: 0;
 	}
 }

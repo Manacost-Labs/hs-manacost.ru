@@ -65,8 +65,16 @@ final class HS_Card_Library_Render_Card {
 			}
 			$html .= '</dl>';
 		}
-		$html .= '<details class="hscl-extra" open><summary>Подробности карты</summary>' . self::facts( $card, $texts, $set );
-		if ( '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] ) ) {
+		$flavor_shown = '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] );
+		$facts_rows   = self::facts_rows( $card, $texts, $set );
+		$facts_class  = self::facts_columns(
+			count( $facts_rows ),
+			(bool) $columns,
+			'' === $texts['text'] ? 0 : mb_strlen( wp_strip_all_tags( $texts['text'] ) ),
+			$flavor_shown ? mb_strlen( $texts['flavor'] ) : 0
+		) === 3 ? 'hscl-facts--3' : '';
+		$html        .= '<details class="hscl-extra" open><summary>Подробности карты</summary>' . self::facts_list( $facts_rows, $facts_class );
+		if ( $flavor_shown ) {
 			$html .= '<blockquote class="hscl-detail__flavor"><p>' . esc_html( $texts['flavor'] ) . '</p></blockquote>';
 		}
 		$html .= '</details></div></article>';
@@ -84,7 +92,7 @@ final class HS_Card_Library_Render_Card {
 	 * @param array<string, string>       $texts Long texts.
 	 * @param array{0: string, 1: string} $set  Set name and expansion slug.
 	 */
-	private static function facts( array $card, array $texts, array $set ): string {
+	private static function facts_rows( array $card, array $texts, array $set ): array {
 		$type    = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, (string) $card['type'] );
 		$rarity  = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::RARITIES, (string) $card['rarity'] );
 		$classes = array_map( array( HS_Card_Library_Render_List::class, 'class_name' ), array() === $card['classes'] ? array( (string) $card['class'] ) : $card['classes'] );
@@ -106,7 +114,36 @@ final class HS_Card_Library_Render_Card {
 			'ID карты'      => $card['id'],
 			'DBF ID'        => (string) $card['dbf'],
 		);
-		return self::facts_list( $rows );
+		return array_filter( $rows, static fn( $value ) => '' !== (string) $value );
+	}
+
+	/**
+	 * Choose 2 or 3 columns for facts at >=1200px to balance right column height with the card.
+	 */
+	public static function facts_columns( int $fact_count, bool $has_key_stats, int $text_len, int $flavor_len ): int {
+		// Оценка для контейнера при >=1200 px, 1 строка факта ≈ 54 px.
+		$base_offset      = -388;
+		$fact_row_height  = 54;
+		$key_stats_height = 73;
+		$text_line_height = 27;
+		$text_line_chars  = 90;
+		$flavor_gap       = 13;
+		$flavor_line_h    = 22;
+		$flavor_chars     = 75;
+
+		$text_lines   = $text_len > 0 ? (int) ceil( $text_len / $text_line_chars ) : 0;
+		$flavor_lines = $flavor_len > 0 ? (int) ceil( $flavor_len / $flavor_chars ) : 0;
+		$rows_2       = (int) ceil( $fact_count / 2 );
+		$rows_3       = (int) ceil( $fact_count / 3 );
+
+		$d2 = $base_offset
+			+ $fact_row_height * $rows_2
+			+ ( $has_key_stats ? $key_stats_height : 0 )
+			+ $text_line_height * max( 0, $text_lines - 1 )
+			+ ( $flavor_lines > 0 ? $flavor_gap + $flavor_line_h * $flavor_lines : 0 );
+		$d3 = $d2 - $fact_row_height * ( $rows_2 - $rows_3 );
+
+		return abs( $d3 ) < abs( $d2 ) ? 3 : 2;
 	}
 
 	/**
@@ -131,8 +168,9 @@ final class HS_Card_Library_Render_Card {
 	 *
 	 * @param array<string, mixed> $rows Label => value.
 	 */
-	public static function facts_list( array $rows ): string {
-		$html = '<dl class="hscl-facts">';
+	public static function facts_list( array $rows, string $extra_class = '' ): string {
+		$class = 'hscl-facts' . ( '' !== $extra_class ? ' ' . $extra_class : '' );
+		$html  = '<dl class="' . esc_attr( $class ) . '">';
 		foreach ( $rows as $label => $value ) {
 			if ( '' !== (string) $value ) {
 				$html .= '<div><dt>' . esc_html( (string) $label ) . '</dt><dd>' . esc_html( (string) $value ) . '</dd></div>';

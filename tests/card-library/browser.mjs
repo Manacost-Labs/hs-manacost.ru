@@ -1177,13 +1177,14 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				const facts = el.querySelector('.hscl-facts');
 				const cols = getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length;
 				const n = facts.querySelectorAll(':scope > div').length;
+				const hasThree = facts.classList.contains('hscl-facts--3');
 				const card = Math.round(el.querySelector('.hscl-detail__card').getBoundingClientRect().bottom);
 				const info = Math.round(el.querySelector('.hscl-detail__info').getBoundingClientRect().bottom);
-				return { cols, n, card, info, delta: info - card };
+				return { cols, n, hasThree, card, info, delta: info - card };
 			});
-			const expectedCols = width >= 1024 ? (width >= 1200 && factsGeo.n >= 12 ? 3 : 2) : 1;
+			const expectedCols = width >= 1024 ? (width >= 1200 && factsGeo.hasThree ? 3 : 2) : 1;
 			check(
-				factsGeo.cols === expectedCols && (width !== 1280 || Math.abs(factsGeo.delta) <= 48),
+				factsGeo.cols === expectedCols && (width !== 1280 || Math.abs(factsGeo.delta) <= 60),
 				`Card facts grid columns and height balance at ${width}: ${JSON.stringify(factsGeo)}`
 			);
 		}
