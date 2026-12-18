@@ -82,6 +82,7 @@
   // Every open, close and shown image starts a new view; callbacks of an earlier view do nothing.
   let view = 0;
   let closing = false;
+  let closingByEscape = false;
   let closeTimer = 0;
   let imageMotion = null;
   const preloadedSources = new Set();
@@ -261,7 +262,7 @@
     nodes.originalLabel.textContent = messages.openOriginal;
     nodes.original.setAttribute('aria-label', messages.openOriginal);
 
-    nodes.close.addEventListener('click', closeDialog);
+    nodes.close.addEventListener('click', () => closeDialog());
     nodes.previous.addEventListener('click', () => showRelative(-1));
     nodes.next.addEventListener('click', () => showRelative(1));
     nodes.stage.addEventListener('pointerdown', event => {
@@ -399,6 +400,7 @@
   function resetMotion() {
     view += 1;
     closing = false;
+    closingByEscape = false;
     window.clearTimeout(closeTimer);
     imageMotion?.animation.cancel();
     imageMotion = null;
@@ -698,13 +700,14 @@
     return playImage(keyframes, { duration: transform ? motion.close : motion.fade, fill: 'forwards' }, 'close', image);
   }
 
-  function closeDialog() {
+  function closeDialog(reason) {
     if (!dialog || closing) return;
     if (!dialog.open || prefersReducedMotion()) {
       finishClose();
       return;
     }
     closing = true;
+    closingByEscape = reason === 'escape';
     const closingView = view;
     const done = () => {
       if (closing && closingView === view) finishClose();
@@ -742,7 +745,15 @@
       if (event.target instanceof Element && event.target.closest('[data-hs-lightbox-own-keys]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeDialog();
+        closeDialog('escape');
+      } else if (closingByEscape && event.key === 'Enter' && !event.repeat &&
+        event.target === dialogNodes.close && opener?.isConnected && opener.matches('#hs-card-library a[data-hs-lightbox]')) {
+        // The modal keeps the page link inert until the closing motion ends.
+        const item = itemFromTarget(opener);
+        if (item) {
+          event.preventDefault();
+          openDialog(item);
+        }
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
         showRelative(-1);
