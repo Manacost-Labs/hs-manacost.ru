@@ -239,6 +239,7 @@ switch ( $scenario ) {
 	case 'ci_assets_untargeted_edge':
 	case 'ci_assets_outside_cli':
 	case 'ci_assets_object_batch':
+	case 'ci_assets_numeric_object_batch':
 	case 'ci_assets_oversized_batch':
 		if ( 'ci_assets_outside_cli' !== $scenario ) {
 			define( 'WP_CLI', true );
@@ -250,8 +251,12 @@ switch ( $scenario ) {
 			'ci_assets_oversized_batch' => array_fill( 0, 11, '/pwa-icons/icon.svg' ),
 			default => [ '/wp-content/mu-plugins/hs-manacost-site-header/site-header.css?ver=0.2.0-a9596133', '/wp-content/themes/Newspaper_new/style.css' ],
 		};
+		// A JSON object with key "0" must stay an object, not become a PHP list.
+		$batch_json = 'ci_assets_numeric_object_batch' === $scenario
+			? '{"0":"/pwa-icons/a.svg"}'
+			: json_encode( $asset_paths, JSON_THROW_ON_ERROR );
 		try {
-			Manacost_Cache_Purge::ci_assets( base64_encode( json_encode( $asset_paths, JSON_THROW_ON_ERROR ) ) );
+			Manacost_Cache_Purge::ci_assets( base64_encode( $batch_json ) );
 		} catch ( RuntimeException $error ) {
 			$GLOBALS['fixture']['ci_assets_error'] = $error->getMessage();
 		}

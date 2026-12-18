@@ -106,6 +106,7 @@ class CachePurgeOpcacheTest(unittest.TestCase):
             ("ci_assets_invalid_path", "Invalid asset path"),
             ("ci_assets_outside_cli", "CLI only"),
             ("ci_assets_object_batch", "Invalid URL batch"),
+            ("ci_assets_numeric_object_batch", "Invalid URL batch"),
             ("ci_assets_oversized_batch", "Invalid URL batch"),
             ("ci_assets_untargeted_edge", "Targeted edge purge failed"),
         ):
