@@ -85,6 +85,7 @@ final class HS_Card_Library_Render_Card {
 	 * @param array<string, mixed>        $card  Card.
 	 * @param array<string, string>       $texts Long texts.
 	 * @param array{0: string, 1: string} $set  Set name and expansion slug.
+	 * @return array<string, mixed>
 	 */
 	private static function facts_rows( array $card, array $texts, array $set ): array {
 		$type    = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, (string) $card['type'] );
