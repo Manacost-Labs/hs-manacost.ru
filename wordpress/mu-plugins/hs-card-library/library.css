@@ -126,9 +126,6 @@ html[data-hs-theme="dark"] #hs-card-library {
 	color: #fff;
 }
 
-/* Mode selectors share the same icons as the main navigation. */
-#hs-card-library .hscl-modes {
-}
 #hs-card-library .hscl-icons__all {
 	--f-i-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M216-528q-30 0-51-22-21-21-21-50v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-30 0-51-21-21-21-21-51v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm384-384q-29 0-50-22-22-21-22-50v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-29 0-50-21-22-21-22-51v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm-384-456h144v-144h-144zm384 0h144v-144h-144zm0 384h144v-144h-144zm-384 0h144v-144h-144zm384-384zm0 240zm-240 0zm0-240z'/%3E%3C/svg%3E");
 }
