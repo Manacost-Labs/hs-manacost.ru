@@ -1503,6 +1503,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-classes li a[aria-current] {
 	background: #8fb6cc;
 	color: #0c1a22;
 }
+html[data-hs-theme="dark"] #hs-archetypes .hs-arch-classes li a[aria-current] .hs-arch-classes__all { color: inherit; }
 html[data-hs-theme="dark"] #hs-archetypes .hs-arch-classes li a[aria-current] .hs-arch-classes__share { color: #3d2a00; }
 @media (max-width: 767px), (pointer: coarse) {
 	#hs-archetypes .hs-arch-switch li > :is(a, span) { min-height: 44px; }
