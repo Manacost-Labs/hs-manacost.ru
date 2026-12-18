@@ -759,11 +759,14 @@ const single = page.locator('.hs-single-deck-container .deck-single').first();
 await single.locator('.hs-deckview img').waitFor();
 check(extraDeckRequests === 0, 'Without IntersectionObserver only the first deck is requested');
 check(await page.evaluate(() => scrollY === 0) && !await single.locator('.deck-image').isVisible(), 'Article Deckview starts before scrolling without a switch');
-await page.evaluate(() => localStorage.setItem('hs-decks-view', 'list'));
-renders = 0;
-await page.reload();
-await single.locator('.deck-list-row').waitFor();
-check(await single.locator('.deck-list-row').isVisible() && renders === 0, 'Article respects the saved list view');
+// Articles always show Deckview: the feed view saved by the reader does not apply there.
+for (const saved of ['list', 'cards']) {
+	await page.evaluate(view => localStorage.setItem('hs-decks-view', view), saved);
+	await page.reload();
+	await single.locator('.hs-deckview img').waitFor();
+	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === saved,
+		'Article keeps Deckview with the saved ' + saved + ' feed view');
+}
 await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
 response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
