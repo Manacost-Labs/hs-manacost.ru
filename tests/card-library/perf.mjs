@@ -3,7 +3,7 @@
 // the quota and stop the page's main thread for up to 100 ms at random, inside whatever task runs then, so a
 // per-frame budget there measures the quota, not the page. The slow phone is modelled by CPU throttling (4×;
 // HS_PERF_CPU sets another rate, e.g. 6 for headroom on a fast machine).
-import { frameMetrics, limits } from './frame-metrics.mjs';
+import { fastDispatch, forcedLayouts, frameMetrics, limits } from './frame-metrics.mjs';
 import { frameBudget } from '../support/frame-budget.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -67,6 +67,8 @@ await frameBudget(async index => {
 					start: Math.round(entry.startTime),
 					duration: Math.round(entry.duration),
 					blocking: Math.round(entry.blockingDuration),
+					blockingMs: entry.blockingDuration,
+					renderMs: entry.renderStart ? entry.startTime + entry.duration - entry.renderStart : null,
 					render: Math.round(entry.duration - (entry.renderStart ? entry.renderStart - entry.startTime : entry.duration)),
 					scripts: entry.scripts.map(script => ({
 						ours: ['/hs-card-library/library.js', '/hs-soft-nav/soft-nav.js'].some(path => (script.sourceURL || '').includes(path)),
@@ -150,29 +152,81 @@ await frameBudget(async index => {
 	const density = page.getByRole('slider', { name: 'Карт в ряду' });
 	await density.hover();
 	await page.waitForTimeout(250);
-	const counts = await density.evaluate(async input => {
+	const sliderBefore = cpu();
+	const { counts, dispatchMs } = await density.evaluate(async input => {
 		const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 		const grid = document.querySelector('.hscl-grid');
 		const actual = [];
+		const dispatchMs = [];
 		await frame();
 		window.hsclStart = performance.now();
 		window.hsclFrames = [];
 		await frame();
 		for (const count of [3, 4, 5, 6]) {
 			input.value = count;
+			const start = performance.now();
 			input.dispatchEvent(new Event('input', { bubbles: true }));
+			dispatchMs.push(performance.now() - start);
 			await frame();
 			await frame();
 			actual.push(getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 		}
 		window.hsclEnd = performance.now();
-		return actual;
+		return { counts: actual, dispatchMs };
 	});
+	const sliderAfter = cpu();
+	report.sliderTiming = { dispatchMs, elapsedMs: sliderAfter.time - sliderBefore.time,
+		pressureUs: sliderAfter.pressure - sliderBefore.pressure,
+		throttledUs: sliderAfter.throttled - sliderBefore.throttled };
 	await page.waitForTimeout(150);
 	report.slider = await page.evaluate(() => window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclStart) && frame.start < window.hsclEnd));
 	check(counts.join() === '3,4,5,6', 'All four column settings change the visible grid');
 	if (report.slider.length) console.log('Slider frames', index, JSON.stringify(report.slider));
 	report.metrics = frameMetrics(report.tabs, report.slider);
+	console.log('Slider timing', index, JSON.stringify(report.sliderTiming));
+	check(fastDispatch(dispatchMs), 'Slider dispatch under 50 ms');
+
+	// Replay separately so tracing does not change the measured frames.
+	// Use a clean frame per change and a positive control on a disposable node.
+	const events = [];
+	cdp.on('Tracing.dataCollected', ({ value }) => {
+		for (const e of value) if (e.name === 'Layout' || e.name.startsWith('hscl-probe-')) events.push(e);
+	});
+	const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve));
+	await cdp.send('Tracing.start', { categories: 'devtools.timeline,blink.user_timing', transferMode: 'ReportEvents' });
+	try {
+		await density.evaluate(async input => {
+			const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+			for (const n of [3, 4, 5, 6]) {
+				await frame();
+				input.value = n;
+				performance.mark('hscl-probe-' + n + '-start');
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				performance.mark('hscl-probe-' + n + '-end');
+			}
+			await frame();
+			const node = document.createElement('div');
+			node.style.cssText = 'position:fixed;width:1px;height:1px';
+			performance.mark('hscl-probe-control-start');
+			document.body.append(node);
+			void node.offsetWidth;
+			performance.mark('hscl-probe-control-end');
+			node.remove();
+		});
+	} finally {
+		await cdp.send('Tracing.end');
+		let timer;
+		try {
+			await Promise.race([complete, new Promise((_, reject) => {
+				timer = setTimeout(() => reject(new Error('Slider trace timeout')), 10000);
+			})]);
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+	check(forcedLayouts(events, 'hscl-probe-control') > 0, 'Trace captures a forced layout');
+	report.sliderLayouts = [3, 4, 5, 6].map(n => forcedLayouts(events, 'hscl-probe-' + n));
+	check(report.sliderLayouts.every(n => n === 0), 'No forced layout in slider dispatch: ' + report.sliderLayouts);
 	console.log('Tab sample', JSON.stringify({ index, ...report.cpu, ...report.metrics }));
 
 	// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
