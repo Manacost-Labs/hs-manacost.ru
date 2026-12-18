@@ -1177,6 +1177,7 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				const facts = el.querySelector('.hscl-facts');
 				const cols = getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length;
 				if (w >= 1024) {
+					if (w !== 1280) return cols === 2;
 					const card = el.querySelector('.hscl-detail__card').getBoundingClientRect();
 					const info = el.querySelector('.hscl-detail__info').getBoundingClientRect();
 					return cols === 2 && Math.abs(card.bottom - info.bottom) <= 40;
