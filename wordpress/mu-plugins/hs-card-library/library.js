@@ -1483,7 +1483,7 @@
 			image.referrerPolicy = 'no-referrer';
 			image.onerror = function () {
 				image.onerror = null;
-				if (fallback) image.src = fallback;
+				if (fallback && fallback !== url) image.src = fallback;
 				else image.replaceWith(document.createTextNode(name));
 			};
 			image.src = url;
@@ -1526,11 +1526,21 @@
 			pinned = pin;
 			panel = element(link.closest('#hs-card-library'), 'aside', 'hscl-compare');
 			panel.id = 'hscl-compare';
-			// Crop the illustration from the existing card unless a dedicated portrait is supplied.
-			var portrait = data.art || data.normal?.url || small;
+			var sheet = window.matchMedia('(max-width: 700px)').matches;
+			var normal = data.normal?.url || small;
+			var golden = data.golden?.url;
+			if (!sheet) {
+				// Reuse the decoded grid card. Leave room for one token before scrolling.
+				if (gridImage.naturalWidth) normal = small;
+				var count = (golden ? 2 : 1) + (data.tokens || []).length;
+				panel.style.setProperty('--cp-cards', Math.min(3, count));
+				if (golden && window.devicePixelRatio <= 256 / 180) {
+					golden = golden.replace(/_512\.webp(?=\?|$)/, '_256.webp');
+				}
+			}
+			var portrait = data.art || normal;
 			if (portrait) panel.style.setProperty('--cp-art', 'url(' + JSON.stringify(portrait) + ')');
 			panel.setAttribute('aria-label', name);
-			var sheet = window.matchMedia('(max-width: 700px)').matches;
 			if (sheet) {
 				var button = element(panel, 'button', 'hscl-compare__close', '×');
 				button.type = 'button';
@@ -1539,7 +1549,7 @@
 			}
 			var art = element(panel, 'div', 'hscl-compare__art');
 			var fan = element(art, 'div', 'hscl-compare__fan');
-			if (data.golden?.url) {
+			if (golden) {
 				var gold = element(fan, 'button', 'hscl-compare__gold');
 				gold.type = 'button';
 				gold.setAttribute('aria-label', 'Золотая карта «' + name + '»');
@@ -1551,9 +1561,9 @@
 				gold.addEventListener('click', function () {
 					gold.setAttribute('aria-pressed', String(gold.getAttribute('aria-pressed') !== 'true'));
 				});
-				picture(gold, data.golden.url, name + ' (золотая)');
+				picture(gold, golden, name + ' (золотая)', data.golden.url);
 			}
-			picture(fan, data.normal?.url || small, name, small);
+			picture(fan, normal, name, normal === small ? data.normal?.url : small);
 			(data.tokens || []).forEach(function (token) {
 				if (token.url) picture(art, token.url, token.name);
 				else element(art, 'span', '', token.name);
