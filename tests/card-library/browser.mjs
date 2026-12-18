@@ -695,6 +695,10 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 const child = 'CATA_190t14';
 const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
 const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';
+await page.route('https://api.hs-manacost.ru/v1/cards/JAIL_EVENT_100t', route => route.fulfill({
+	headers: { 'Access-Control-Allow-Origin': '*' },
+	json: { data: { id: 'JAIL_EVENT_100t', collectible: false, name: { ru: 'Мргл?..' }, renders: {} } },
+}));
 await page.route(childUrl, route => route.fulfill({
 	headers: { 'Access-Control-Allow-Origin': '*' },
 	json: { data: { id: child, collectible: false, name: { ru: 'Отпрыск Смертокрыла' }, renders: {
@@ -703,7 +707,7 @@ await page.route(childUrl, route => route.fulfill({
 }));
 await page.route(metadata, route => route.fulfill({
 	headers: { 'Access-Control-Allow-Origin': '*' },
-	json: { data: { id: fixture.card.id, token_ids: [child, child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
+	json: { data: { id: fixture.card.id, token_ids: [child, 'JAIL_EVENT_100t', child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
 let renders = 0;
 const stylesRequested = new Set();
@@ -798,6 +802,7 @@ await page.unroute(variant('signature').full.url);
 await page.unroute(missing);
 const created = page.locator('.hscl-created .hs-card-tooltip');
 await created.waitFor();
+check(await page.locator('#hs-card-library :is([data-token-id="JAIL_EVENT_100t"], [src*="JAIL_EVENT_100t"], [srcset*="JAIL_EVENT_100t"], [href*="JAIL_EVENT_100t"], [data-image*="JAIL_EVENT_100t"])').count() === 0, 'No thumbnail or lightbox for the artless token');
 check(await created.count() === 1 && await created.getAttribute('data-image') === childBase + '_256.webp?v=abcd', 'One published token with tooltip');
 const childThumb = childBase + '_256.webp?v=abcd';
 const childMedium = childBase + '_512.webp?v=abcd';

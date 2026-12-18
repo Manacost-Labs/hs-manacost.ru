@@ -318,9 +318,14 @@ final class HS_Card_Library_Render_Card {
 				if ( ! is_string( $related ) || ! preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $related ) ) {
 					continue;
 				}
-				$token     = $known[ $related ] ?? array();
-				$label     = $token['name'] ?? $title;
-				$tokens   .= self::token( $related, $bg, $label, $token );
+				$token = $known[ $related ] ?? array();
+				$label = $token['name'] ?? $title;
+				// DBF 133446 has no artwork. Keep its effect text without generating image URLs.
+				if ( 'JAIL_EVENT_100t' === $related ) {
+					unset( $token['art'] );
+				} else {
+					$tokens .= self::token( $related, $bg, $label, $token );
+				}
 				$details[] = self::effect( $label, $token );
 			}
 		}
