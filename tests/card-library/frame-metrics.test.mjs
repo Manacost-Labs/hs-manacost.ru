@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { frameBudget } from '../support/frame-budget.mjs';
-import { frameMetrics, limits } from './frame-metrics.mjs';
+import { fastDispatch, forcedLayouts, frameMetrics, limits } from './frame-metrics.mjs';
 
 const idle = frameMetrics([], []);
 const script = (duration, forced = 0) => ({ ours: true, duration, forced });
@@ -30,4 +30,34 @@ test('eleven full runs keep the worst frame, including blocking without JS', asy
 	await assert.rejects(frameBudget(measure(6), limits, 11), /tabBlocking median 11/);
 	await assert.rejects(frameBudget(measure(0), limits, 10), /odd sample count/);
 	await assert.rejects(frameBudget(async index => index === 11 ? tab(NaN) : idle, limits, 11), /Invalid tabBlocking/);
+});
+
+test('slider: replay #701, preserve scripts, blocking, rendering and unknowns', async () => {
+	const quiet = { duration: 64, render: 16, blocking: 0, scripts: [] };
+	const noise = frameMetrics([], [quiet]);
+	assert.equal(noise.sliderLongFrames, 0);
+	for (const change of [
+		{ scripts: [script(60)] }, { scripts: [script(9, 8)] },
+		{ blockingMs: 0.1 }, { renderMs: null }, { render: 25 }, { render: 50 }, { render: 0 }, { render: undefined },
+	]) {
+		const bad = frameMetrics([], [quiet, { ...quiet, ...change }]);
+		assert.equal(bad.sliderLongFrames, 1);
+		await assert.rejects(frameBudget(async i => i <= 6 ? bad : noise, limits, 11), /sliderLongFrames median 1/);
+	}
+});
+
+test('slider trace distinguishes forced reflow from rendering after input', () => {
+	const mark = (name, ts) => ({ name, ts, pid: 1, tid: 2 });
+	const layout = { ...mark('Layout', 12), ph: 'X' };
+	const events = [mark('input-start', 10), mark('input-end', 15),
+		{ ...layout, tid: 3 }, { ...layout, ts: 16 }];
+	assert.equal(forcedLayouts(events, 'input'), 0);
+	assert.equal(forcedLayouts([...events, layout], 'input'), 1);
+	assert.throws(() => forcedLayouts([], 'input'), /Missing slider/);
+});
+
+test('slider synchronous mutation fails even without a LoAF entry', () => {
+	assert.equal(fastDispatch([1, 2, 1, 3]), true);
+	assert.equal(fastDispatch([1, 60, 1, 3]), false);
+	assert.equal(fastDispatch([1, NaN, 1, 3]), false);
 });
