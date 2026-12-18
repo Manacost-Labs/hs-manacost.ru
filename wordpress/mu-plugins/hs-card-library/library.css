@@ -2245,3 +2245,69 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	color: var(--hscl-ink);
 }
 #hs-card-library .hscl-open-card { font-weight: 700; }
+
+/* Constructed statistics. Both formats size the same grid track. */
+#hs-card-library .hscl-stat-controls {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	margin: 12px 0;
+}
+#hs-card-library .hscl-stat-controls .hscl-links { margin: 0; }
+#hs-card-library .hscl-stat-controls .hscl-links__label {
+	position: absolute;
+	clip-path: inset(50%);
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+#hs-card-library .hscl-stat-controls :is([role="group"], ul) {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	margin: 0;
+	background: var(--hscl-subtle);
+	border-radius: 9px;
+}
+#hs-card-library .hscl-stat-controls :is(button, a) {
+	display: grid;
+	place-items: center;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 7px;
+	color: var(--hscl-ink);
+	background: transparent;
+	font: 600 14px/1.3 Arial, sans-serif;
+	cursor: pointer;
+}
+#hs-card-library .hscl-stat-controls :is(button, a):hover { background: var(--hscl-line); }
+#hs-card-library .hscl-stat-controls :is([aria-pressed="true"], a[aria-current]) {
+	background: #0b3a52;
+	color: white;
+}
+#hs-card-library .hscl-stat-controls button:disabled { cursor: default; opacity: 1; }
+#hs-card-library .hscl-stat-stack { display: grid; }
+#hs-card-library .hscl-stat-stack > div { grid-area: 1 / 1; min-width: 0; }
+#hs-card-library .hscl-stat-stack > [aria-hidden="true"] { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+	#hs-card-library .hscl-stat-stack > [aria-hidden="false"] { transition: opacity .16s ease-out; }
+}
+#hs-card-library .hscl-stat-stack .hscl-sample { font-size: 13px; margin: 0 0 8px; }
+#hs-card-library .hscl-stat-stack .hscl-metrics { gap: 8px; }
+#hs-card-library .hscl-stat-stack .hscl-metrics div { border: 0; border-radius: 8px; padding: 12px 16px; }
+#hs-card-library .hscl-stat-stack .hscl-metrics dt { color: var(--hscl-muted); font: 400 14px/1.4 Arial, sans-serif; }
+#hs-card-library .hscl-stat-stack .hscl-metrics dd { margin: 4px 0 0; padding: 0; font-size: 18px; font-weight: 600; }
+#hs-card-library .hscl-stat-stack meter { display: none; }
+@media (max-width: 640px) {
+	#hs-card-library .hscl-stat-controls > * { flex: 1 1 100%; }
+	#hs-card-library .hscl-stat-controls :is(ul, li, button) { flex: 1; }
+	#hs-card-library .hscl-stat-stack .hscl-metrics div {
+		flex-direction: row;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 12px;
+	}
+	#hs-card-library .hscl-stat-stack .hscl-metrics dd { margin: 0; white-space: nowrap; }
+}

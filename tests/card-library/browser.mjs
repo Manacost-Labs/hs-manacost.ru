@@ -919,6 +919,18 @@ await page.evaluate(() => {
 await page.waitForSelector('#deck-timeout-test .deck-card:last-child .hs-deckview', { state: 'attached' });
 check(await page.locator('#deck-timeout-test .hs-deckview').count() === 1, 'Two stalled pictures release both queue slots');
 await page.evaluate(() => window.restoreDeckTest());
+const formatPicker = page.locator('.hscl-stat-controls button');
+const deckStatsStack = page.locator('.hscl-stat-stack');
+check(await formatPicker.count() >= 1 && await deckStatsStack.locator('.hscl-metrics:visible').count() === 1 &&
+	!await deckStatsStack.locator('meter:visible').count(), 'One constructed format without visible meters');
+if (await formatPicker.count() > 1) {
+	const height = (await deckStatsStack.boundingBox()).height;
+	await formatPicker.last().press('Space');
+	check(await formatPicker.last().getAttribute('aria-pressed') === 'true' &&
+		await deckStatsStack.locator('.hscl-metrics:visible').count() === 1 &&
+		(await deckStatsStack.boundingBox()).height === height, 'Keyboard changes format without shifting the next section');
+	await formatPicker.first().click();
+}
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 check(await rankLink.count() === 1, 'The card page offers another rank');
 {
