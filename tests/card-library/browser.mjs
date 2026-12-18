@@ -753,6 +753,14 @@ await versions.first().waitFor();
 check(await versions.count() === 2, 'Only available finishes appear');
 check(!await page.locator('[data-render-id] video, .hscl-versions button:not([data-kind])').count(), 'Finishes have no playback controls');
 await page.waitForFunction(url => performance.getEntriesByName(url).length > 0, variant('signature')[512].url);
+const otherRank = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
+await otherRank.press('Enter');
+await page.waitForURL(/\?rank=/);
+await settled();
+check(await versions.count() === 2, 'Card finishes survive a rank change');
+await page.goBack();
+await settled();
+check(await versions.count() === 2, 'Back restores the card finishes');
 await versions.last().press('Enter');
 await page.waitForSelector('.hscl-versions [data-kind="signature"][aria-pressed="true"]');
 check(await versions.first().evaluate(button => {
