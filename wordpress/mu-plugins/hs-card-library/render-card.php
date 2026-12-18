@@ -306,7 +306,7 @@ final class HS_Card_Library_Render_Card {
 		$data    = (array) json_decode( $json, true );
 		$bg      = isset( $card['kind'] );
 		$id      = (string) $card['id'];
-		$gold    = self::golden_link( $card['kind'] ?? '', $data );
+		$gold    = self::golden_fallback( $card['kind'] ?? '', $data );
 		$html    = self::variants( $id, $data );
 		$details = array();
 		$tokens  = '';
@@ -393,13 +393,13 @@ final class HS_Card_Library_Render_Card {
 	 * @param string               $kind Battlegrounds card type.
 	 * @param array<string, mixed> $data Media for the gallery.
 	 */
-	private static function golden_link( string $kind, array &$data ): string {
+	private static function golden_fallback( string $kind, array &$data ): string {
 		if ( ! in_array( $kind, array( 'minion', 'timewarped' ), true ) ) {
 			return '';
 		}
 		$url = HS_Card_Library_Parse::image( $data['golden'] ?? null );
 		unset( $data['golden'] );
-		return '' === $url ? '' : '<a class="hscl-gold-fallback" href="' . esc_url( $url ) . '" rel="nofollow">Золотая карта</a>';
+		return '' === $url ? '' : '<details class="hscl-gold-fallback" data-hs-lightbox><summary>Золотая карта</summary>' . HS_Card_Library_Render::image( $url, 'Золотая карта', 256, 388 ) . '</details>';
 	}
 
 	/**

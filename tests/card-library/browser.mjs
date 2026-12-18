@@ -1174,18 +1174,18 @@ await save(page, 'battlegrounds-card');
 {
 	const id = await page.locator('[data-render-id]').first().getAttribute('data-render-id');
 	const endpoint = 'https://api.hs-manacost.ru/v1/cards/' + id;
-	const fallback = page.locator('.hscl-gold-fallback[href*="/golden/test.png"]');
+	const fallback = page.locator('.hscl-gold-fallback:has(img[src*="/golden/test.png"]) summary');
 	await page.evaluate(id => sessionStorage.removeItem('hscl:metadata:' + id), id);
 	await page.route(endpoint, route => route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }), { times: 1 });
 	await page.reload();
-	check(await fallback.isVisible(), 'Gold link remains outside the gallery on API failure');
+	check(await fallback.isVisible(), 'Gold disclosure remains outside the gallery on API failure');
 	await page.evaluate(id => {
 		const normal = { 512: { url: 'https://api.hs-manacost.ru/v1/renders/' + id + '/normal_512.webp?v=aaa' } };
 		sessionStorage.setItem('hscl:metadata:' + id, JSON.stringify({ data: { id, renders: { normal } }, expires: Date.now() + 60000 }));
 	}, id);
 	await page.reload();
 	await page.locator('.hscl-versions').waitFor({ state: 'attached' });
-	check(await fallback.isVisible(), 'Normal-only metadata retains gold link');
+	check(await fallback.isVisible(), 'Normal-only metadata retains gold disclosure');
 }
 
 // Timewarped minions: tab, filters and search keep the same document. Save clean pages for the SEO audit.
@@ -1242,7 +1242,7 @@ await page.waitForSelector('[data-bg-card] [data-kind="normal"][aria-pressed="tr
 const normalBox = await bgFrame.boundingBox();
 await page.locator('[data-bg-card] [data-kind="golden"]').click();
 await page.waitForSelector('[data-bg-card] [data-kind="golden"][aria-pressed="true"]');
-check(!await page.locator('.hscl-gold-fallback').count(), 'Decoded golden version replaces fallback link');
+check(!await page.locator('.hscl-gold-fallback').count(), 'Decoded golden version replaces fallback disclosure');
 const goldBox = await bgFrame.boundingBox();
 check(normalBox.height === goldBox.height && normalBox.width === goldBox.width &&
 	await page.locator('[data-bg-card] video, [data-bg-card] button:not([data-kind])').count() === 0, 'BG variants keep the same box without playback controls');
