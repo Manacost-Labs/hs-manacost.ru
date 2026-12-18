@@ -222,11 +222,13 @@ final class Manacost_Performance_Optimizer {
 	/**
 	 * WP Rocket strips native lazy loading from excluded thumbnails and moves
 	 * deck sizes to JS. Without native lazy loading, "auto" can mean 100vw.
+	 * Deck list portraits are hidden until the reader picks the list view;
+	 * without loading="lazy" phones download hundreds of them for nothing.
 	 *
 	 * @param string $html Public page after Rocket LazyLoad.
 	 */
 	public static function restore_image_sizes( string $html ): string {
-		if ( ! str_contains( $html, 'hs-cat-row__img' ) && ! str_contains( $html, 'manacost-native-thumbnail ' ) && ! str_contains( $html, 'deck-img-clickable' ) ) {
+		if ( ! str_contains( $html, 'hs-cat-row__img' ) && ! str_contains( $html, 'manacost-native-thumbnail ' ) && ! str_contains( $html, 'deck-img-clickable' ) && ! str_contains( $html, 'deck-list-card-img' ) ) {
 			return $html;
 		}
 
@@ -240,7 +242,7 @@ final class Manacost_Performance_Optimizer {
 				if ( is_string( $sizes ) && str_starts_with( $sizes, 'auto, ' ) ) {
 					$tags->set_attribute( 'data-lazy-sizes', substr( $sizes, 6 ) );
 				}
-			} elseif ( '1' === $tags->get_attribute( 'data-no-lazy' ) && ( $tags->has_class( 'hs-cat-row__img' ) || $tags->has_class( 'manacost-native-thumbnail' ) ) ) {
+			} elseif ( '1' === $tags->get_attribute( 'data-no-lazy' ) && ( $tags->has_class( 'hs-cat-row__img' ) || $tags->has_class( 'manacost-native-thumbnail' ) || $tags->has_class( 'deck-list-card-img' ) ) ) {
 				$tags->set_attribute( 'loading', 'lazy' );
 			}
 		}

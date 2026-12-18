@@ -843,7 +843,7 @@ class HS_Decks_Manager {
         $label = '<span class="deck-list-card-art"' . ($card['cost'] !== null ? ' data-cost="' . (int) $card['cost'] . '"' : '') . '>';
         $fallback = !empty($card['art_image']) && $card['art_image'] !== $art ? (string) $card['art_image'] : '';
         $label .= $art !== ''
-            ? '<img src="' . esc_url($art) . '"' . ($fallback !== '' ? ' data-fallback="' . esc_url($fallback) . '"' : '')
+            ? '<img class="deck-list-card-img" src="' . esc_url($art) . '"' . ($fallback !== '' ? ' data-fallback="' . esc_url($fallback) . '"' : '')
                 . ' alt="' . esc_attr($name) . '" width="40" height="40" loading="lazy" decoding="async" data-no-lazy="1">'
             : '<span class="screen-reader-text">' . esc_html($name) . '</span>';
         $label .= '</span>' . $badge;
