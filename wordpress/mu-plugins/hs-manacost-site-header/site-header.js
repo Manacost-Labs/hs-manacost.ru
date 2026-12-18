@@ -226,8 +226,9 @@
 		}
 		w.clearTimeout(timer);
 		timer = w.setTimeout(function () {
-			if (li.classList.contains('is-open') && !li.contains(d.activeElement)) {
-				setItem(li, false);
+			var current = openItem();
+			if (current && !current.contains(d.activeElement)) {
+				setItem(current, false);
 			}
 		}, CLOSE_DELAY);
 	});

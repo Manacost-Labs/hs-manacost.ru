@@ -110,6 +110,19 @@ await page.click('[data-hs-section="arena"] .hs-hdr__caret');
 check(await openOnes(page) === 'arena', 'A click on the arrow right after it opened keeps it open');
 await page.mouse.click(5, 880);
 check(await openOnes(page) === '', 'A click outside closes it');
+// Cross another section and leave before its switch timer can fire.
+await page.hover('[data-hs-section="arena"] .hs-hdr__label');
+await page.waitForSelector('[data-hs-section="arena"].is-open');
+await page.evaluate(() => {
+	const a = document.querySelector('[data-hs-section="arena"] .hs-hdr__label');
+	const b = document.querySelector('[data-hs-section="bg"] .hs-hdr__label');
+	for (const [node, type, relatedTarget] of [[a, 'pointerout', b], [b, 'pointerover', a], [b, 'pointerout', document.body]]) {
+		node.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', relatedTarget }));
+	}
+});
+await page.waitForTimeout(350);
+check(await openOnes(page) === '', 'Leaving during the brief switch delay closes the original section');
+await page.mouse.move(5, 880);
 // Esc after the pointer opened a dropdown closes it and leaves focus where the reader was.
 await page.evaluate(() => { const i = document.createElement('input'); i.id = 'hs-test-field'; document.body.prepend(i); i.focus(); });
 const arenaLabel = await page.locator('[data-hs-section="arena"] .hs-hdr__label').boundingBox();
