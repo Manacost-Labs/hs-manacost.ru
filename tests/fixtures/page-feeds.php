@@ -21,12 +21,22 @@ foreach ( array( 'load_more', 'next_prev', 'infinite', 'numbered' ) as $mode ) {
 	$args = HS_Page_Feeds::exclude( array( 'post__in' => $source ), array( 'ajax_pagination' => $mode ) );
 	$pages[] = array_merge( array_slice( $args['post__in'], 0, 2 ), array_slice( $source, 2, 2 ) );
 }
+$initial = HS_Page_Feeds::exclude( array( 'post__not_in' => array( 9, 17 ) ) );
+$blocks  = array();
+foreach ( array( array( 12, 21, 22 ), array( 22, 23, 24 ), array( 21, 23, 25 ) ) as $ids ) {
+	$filtered = HS_Page_Feeds::exclude( array( 'post__in' => $ids ) );
+	$blocks[] = $filtered['post__in'];
+	foreach ( $filtered['post__in'] as $id ) {
+		HS_Page_Feeds::remember( null, new WP_Post( $id, 'post' ) );
+	}
+}
 echo json_encode(
 	array(
-		HS_Page_Feeds::exclude( array( 'post__not_in' => array( 9, 17 ) ) ),
+		$initial,
 		HS_Page_Feeds::exclude( array( 'post__in' => array( 12, 17 ) ) ),
 		HS_Page_Feeds::exclude( array( 'post__in' => array( 18, 17, 5 ) ) ),
 		HS_Page_Feeds::exclude( array( 'post_type' => 'hs_deck' ) ),
 		$pages,
+		$blocks,
 	)
 );

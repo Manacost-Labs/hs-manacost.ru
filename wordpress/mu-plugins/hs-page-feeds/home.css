@@ -4,7 +4,8 @@
 	justify-content: space-between;
 	flex-wrap: wrap;
 	gap: 6px 20px;
-	max-width: 1068px;
+	box-sizing: border-box;
+	max-width: 1164px;
 	margin: 0 auto;
 	padding: 10px 16px;
 	background: #fff;
