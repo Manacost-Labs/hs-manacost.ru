@@ -2,6 +2,7 @@
 // browser, as an administrator and as an editor. `node browser.mjs inactive` re-checks the hub
 // after ops/integration/admin-menus.sh deactivated Cyr To Lat.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -55,11 +56,7 @@ async function login(user, password, width = 1440) {
     // Third-party settings screens are not ours to fix; record errors on the owned screens only.
     if (ownedScreen(page.url())) report.errors.push(`${path(page.url())}: ${e.message}`);
   });
-  await page.goto(`${base}/wp-login.php`);
-  await page.locator('#user_login').fill(user);
-  await page.locator('#user_pass').fill(password);
-  await page.locator('#wp-submit').click();
-  await page.waitForURL(/\/wp-admin\//);
+  await loginToAdmin(page, base, user, password);
   return { context, page };
 }
 

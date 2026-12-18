@@ -1,6 +1,7 @@
 // Section promo blocks in a real browser: an author inserts a banner and a plaque, saves and publishes,
 // then the published article is checked at desktop and phone widths, in the light and dark themes.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
@@ -16,13 +17,6 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
 const password = process.env.WP_PROMO_AUTHOR_PASSWORD;
 
 const browser = await launchFixtureBrowser({ headless: true });
-
-async function login(page, user) {
-	await page.goto(`${base}/wp-login.php`);
-	await page.locator('#user_login').fill(user);
-	await page.locator('#user_pass').fill(password);
-	await Promise.all([page.waitForURL(/\/wp-admin\//), page.locator('#wp-submit').click()]);
-}
 
 async function openDialog(page) {
 	await (await revealEditorButton(page.locator('.hs-page-promos-open'))).click();
@@ -40,7 +34,7 @@ try {
 	const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 	const page = await context.newPage();
 	page.on('pageerror', e => report.errors.push(e.message));
-	await login(page, fixture.author);
+	await loginToAdmin(page, base, fixture.author, password);
 	await page.goto(`${base}/wp-admin/post.php?post=${fixture.draft}&action=edit`);
 	await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
 	check(await page.locator('#hs-editor-toolbar-insert .hs-page-promos-open').count() === 1, 'Button sits in the «Вставить» menu');

@@ -46,11 +46,9 @@ html[data-hs-theme="dark"] #hs-matchups {
 	padding: 0 2px;
 	font-weight: 700;
 }
-#hs-matchups ul:not(.has-swap-bar) [aria-current], #hs-matchups .hs-swap-bar {
-	box-shadow: inset 0 -3px var(--gold);
-}
-#hs-matchups .hs-swap-bar { transform-origin: left center; }
-#hs-matchups .hs-swap-bar.is-moving { transition-property: transform; }
+/* The selected link already paints its own background and underline in tools.css. */
+#hs-matchups nav[data-hs-swap-nav] .hs-swap-bar { display: none; }
+#hs-matchups [data-hs-swap-nav] li > a { transition: none; }
 #hs-matchups .mu-ranges { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
 #hs-matchups .mu-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 #hs-matchups .mu-pages strong { font-weight: 700; }
