@@ -319,8 +319,8 @@ final class HS_Card_Library_Render_Card {
 					continue;
 				}
 				list( $slot, $effect ) = self::related_media( $related, $bg, $title, $known[ $related ] ?? array() );
-				$tokens   .= $slot;
-				$details[] = $effect;
+				$tokens               .= $slot;
+				$details[]             = $effect;
 			}
 		}
 		if ( '' !== $html || '' !== $tokens ) {
