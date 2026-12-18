@@ -38,6 +38,16 @@ final class HS_Page_Feeds {
 			self::$seen[ $id ] = $id;
 			return;
 		}
+		global $shortcode_tags;
+		$render = $shortcode_tags['td_flex_block_1'] ?? null;
+		if ( is_callable( $render ) ) {
+			add_shortcode(
+				'td_flex_block_1',
+				static function ( $atts, $content, $tag ) use ( $render ) {
+					return $render( self::home_block( $atts ), $content, $tag );
+				}
+			);
+		}
 		?>
 		<div class="hs-home-start">
 			<h1>Новости и гайды Hearthstone</h1>
@@ -48,6 +58,25 @@ final class HS_Page_Feeds {
 			</nav>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Freeze exclusions before tagDiv builds both the first query and the
+	 * serialized attributes for next/previous pages and category switches.
+	 * Negative post_ids are native tagDiv exclusions. Leave curated lists,
+	 * offsets and custom sorts alone.
+	 *
+	 * @param array<array-key, mixed>|string $atts Block attributes.
+	 * @return array<array-key, mixed>|string
+	 */
+	private static function home_block( $atts ) {
+		if ( self::$seen && 'next_prev' === ( $atts['ajax_pagination'] ?? '' )
+			&& ( ! empty( $atts['category_id'] ) || ! empty( $atts['category_ids'] ) )
+			&& empty( $atts['post_ids'] ) && empty( $atts['offset'] ) && empty( $atts['sort'] )
+			&& empty( $atts['installed_post_types'] ) ) {
+			$atts['post_ids'] = '-' . implode( ',-', self::$seen );
+		}
+		return $atts;
 	}
 
 	/**
