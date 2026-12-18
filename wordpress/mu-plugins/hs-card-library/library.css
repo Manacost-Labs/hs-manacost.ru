@@ -133,7 +133,8 @@ html[data-hs-theme="dark"] #hs-card-library {
 	--f-i-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M336-216h264v-384h-82q-27 0-47 18-20 18-38 38-26 29-50 46-24 16-47 24zm-72 0v-255q-53-10-86-53-34-42-34-99 0-46 28-84 29-38 76-54 22-48 64-75 41-28 91-28 30 0 58 10 28 10 51 29 8-2 15-3 7 0 18 0 65 0 111 46 45 45 45 110 0 20-5 38-4 18-13 34h61q30 0 51 21 21 21 21 51v240q0 30-21 51-21 21-51 21h-72q0 30-21 51-21 21-51 21h-264q-30 0-51-21-21-21-21-51zm-48-407q0 35 22 59 23 24 57 24 20 0 41-14 21-14 50-46 32-36 65-54 33-18 67-18h111q0-35-25-60-24-24-59-24-13 0-27 3-13 3-30 11l-7-10q-14-20-33-30-20-10-45-10-35 0-63 24-27 23-32 59l-1 7-30 8q-26 7-43 28-18 20-18 43zm456 335h72v-240h-72zm-336 72q23 0 47 0 24 0 50 0 18 0 38 0 20 0 47 0h82z'/%3E%3C/svg%3E");
 	--f-i-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M216-528q-30 0-51-22-21-21-21-50v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-30 0-51-21-21-21-21-51v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm384-384q-29 0-50-22-22-21-22-50v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-29 0-50-21-22-21-22-51v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm-384-456h144v-144h-144zm384 0h144v-144h-144zm0 384h144v-144h-144zm-384 0h144v-144h-144zm384-384zm0 240zm-240 0zm0-240z'/%3E%3C/svg%3E");
 }
-#hs-card-library .hscl-modes ul {
+#hs-card-library nav.hscl-modes ul {
+	width: 100%;
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	background: var(--hscl-subtle);
@@ -142,8 +143,9 @@ html[data-hs-theme="dark"] #hs-card-library {
 	gap: 4px;
 }
 #hs-card-library .hscl-modes li { min-width: 0; }
-#hs-card-library .hscl-modes li a {
+#hs-card-library nav.hscl-modes ul li > a {
 	display: grid;
+	width: 100%;
 	grid-template-columns: auto minmax(0, 1fr);
 	column-gap: 8px;
 	align-items: center;
@@ -158,27 +160,34 @@ html[data-hs-theme="dark"] #hs-card-library {
 #hs-card-library .hscl-modes li:first-child { --mode-icon: var(--f-i-standard); --mode-title: "Карты текущей ротации"; }
 #hs-card-library .hscl-modes li:nth-child(2) { --mode-icon: var(--f-i-wild); --mode-title: "Все наборы игры"; }
 #hs-card-library .hscl-modes li:nth-child(3) { --mode-icon: var(--f-i-bg); --mode-title: "Отдельный режим"; }
-#hs-card-library .hscl-modes li a::before {
+#hs-card-library nav.hscl-modes ul li > a::before {
 	content: "";
 	grid-row: 1 / 3;
 	width: 26px;
 	height: 26px;
 	background: currentColor;
+	pointer-events: none;
 	-webkit-mask: var(--mode-icon) center / contain no-repeat;
 	mask: var(--mode-icon) center / contain no-repeat;
 }
-#hs-card-library .hscl-modes li a::after {
+#hs-card-library nav.hscl-modes ul li > a::after {
 	content: var(--mode-title);
+	pointer-events: none;
 	font-size: 12px;
 	font-weight: 500;
 }
+#hs-card-library nav.hscl-modes li > a:not([aria-current]):hover {
+	background: #24536c;
+	color: #fff;
+}
+#hs-card-library nav.hscl-modes ul li:nth-child(n) > a::before { background: currentColor; }
 #hs-card-library .hscl-modes a[aria-current]::before { color: #ffca5f; }
 #hs-card-library .hscl-modes a[aria-current],
 #hs-card-library .hscl-icons li a[aria-current] { border-bottom-color: #ffca5f; }
 @media (max-width: 767px), (pointer: coarse) {
 	.hscl-js #hs-card-library .hscl-modes,
 	#hs-card-library .hscl-modes { width: 100%; }
-	#hs-card-library .hscl-modes li a {
+	#hs-card-library nav.hscl-modes ul li > a {
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
@@ -189,8 +198,8 @@ html[data-hs-theme="dark"] #hs-card-library {
 		text-align: center;
 		overflow-wrap: anywhere;
 	}
-	#hs-card-library .hscl-modes li a::after { content: none; }
-	#hs-card-library .hscl-modes li a::before { width: 22px; height: 22px; }
+	#hs-card-library nav.hscl-modes ul li > a::after { content: none; }
+	#hs-card-library nav.hscl-modes ul li > a::before { width: 22px; height: 22px; }
 }
 
 /* ---------- Text ---------- */
