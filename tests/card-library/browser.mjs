@@ -1343,6 +1343,65 @@ await plain.close();
 
 check(art.requests > 0, 'Card art was requested from the art hosts');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
-writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 await browser.close();
+
+// WebKit can report decoded images even when the horizontal scroller paints a blank tile.
+const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit' });
+try {
+	const mobile = await safari.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+	await stubArt(mobile, base);
+	const view = await mobile.newPage();
+	await view.goto(base + '/library/battlegrounds/minions/');
+	const owner = view.locator('[data-minion]').first();
+	await owner.evaluate(link => {
+		const url = 'https://api.hs-manacost.ru/v1/renders/fixture/';
+		link.dataset.minion = JSON.stringify({
+			normal: { url: url + 'normal_512.webp' }, golden: { url: url + 'golden_512.webp' },
+			tokens: [{ url: url + 'token_512.webp', name: 'Жетон' }]
+		});
+	});
+	await owner.tap();
+	const sheet = view.locator('#hscl-compare');
+	await sheet.waitFor();
+	check(await sheet.getAttribute('popover') === null, 'WebKit 390 uses a fixed sheet outside the popover layer');
+	check(await sheet.evaluate(el => getComputedStyle(el).animationName === 'none'), 'WebKit 390 opens without fading the image container');
+	await sheet.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+	for (const raised of [false, true]) {
+		const golden = sheet.locator('.hscl-compare__gold');
+		if (raised) await golden.tap();
+		check(await golden.getAttribute('aria-pressed') === String(raised), 'WebKit 390 golden selection, raised=' + raised);
+		await sheet.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
+		const shot = await view.screenshot({ path: shots + '/webkit-390-' + (raised ? 'gold' : 'normal') + '.png' });
+		const visible = await sheet.evaluate(async (el, png) => {
+			const image = new Image();
+			image.src = 'data:image/png;base64,' + png;
+			await image.decode();
+			const canvas = document.createElement('canvas');
+			canvas.width = innerWidth;
+			canvas.height = innerHeight;
+			const ctx = canvas.getContext('2d');
+			ctx.drawImage(image, 0, 0, innerWidth, innerHeight);
+			return ['.hscl-compare__fan > img', '.hscl-compare__gold img', '.hscl-compare__art > img'].every(selector => {
+				const card = el.querySelector(selector);
+				const r = card.getBoundingClientRect();
+				const x = r.left + r.width / 2, y = r.top + r.height / 2;
+				// Sample the inner half of each fixture, excluding the focus ring and transparent margins.
+				let painted = 0;
+				for (let i = -2; i <= 2; i++) {
+					for (let j = -2; j <= 2; j++) {
+						const [red, green, blue] = ctx.getImageData(x + i * r.width / 8, y + j * r.height / 8, 1, 1).data;
+						if (Math.abs(red - 120) <= 5 && Math.abs(green - 96) <= 5 && Math.abs(blue - 60) <= 5) painted++;
+					}
+				}
+				return card.naturalWidth > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+					document.elementFromPoint(x, y) === (card.closest('button') || card) && painted === 25;
+			});
+		}, shot.toString('base64'));
+		check(visible, 'WebKit 390 paints normal, golden and token without overlap, raised=' + raised);
+	}
+} finally {
+	await safari.close();
+}
+
+writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 console.log(`card-library browser: ${report.checks.length} checks passed`);

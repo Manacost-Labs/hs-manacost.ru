@@ -865,12 +865,20 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	}
 	#hs-card-library .hscl-compare__close:focus-visible { outline: 3px solid var(--cp-gold); }
 	#hs-card-library .hscl-compare__art {
+		/* Keep the sheet as the only scroll container on touch screens. */
 		--card-width: min(46%, 168px);
+		flex-wrap: wrap;
+		justify-content: center;
+		overflow: visible;
 		width: 100%;
 	}
+	#hs-card-library .hscl-compare__art:has(> img) {
+		--card-width: min(33%, 180px);
+	}
+	#hs-card-library .hscl-compare__art:has(> img) .hscl-compare__fan { margin-inline: 0; }
 	#hs-card-library .hscl-compare__info { width: min(100%, 400px); margin: auto; }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
 	#hs-card-library .hscl-compare { animation: hscl-compare-in .13s ease-out; }
 }
 @keyframes hscl-compare-in {
