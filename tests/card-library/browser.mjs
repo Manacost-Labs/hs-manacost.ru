@@ -1,5 +1,6 @@
 // Card library in a real browser: modes, redirects, the old-attachment trap, SEO head, filters, search, table,
 // card pages, Battlegrounds kinds, keyboard, widths 320–1440, dark theme. Saves page HTML for the port audit.
+import { expect } from '@playwright/test';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { art, stubArt } from './support.mjs';
@@ -557,12 +558,27 @@ await page.waitForURL(/page=2/);
 await settled();
 check(await page.evaluate(() => { const el = document.activeElement; return !!el && el.matches('.hscl-pages [aria-current="page"]') && el.textContent.trim() === '2'; }), 'With the focus in the page links, it lands on the current page: ' + await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
 fetches.length = 0;
-await page.locator('.hscl-modes a', { hasText: 'Вольный' }).hover();
-await page.waitForTimeout(400);
-check(await page.locator('.hscl-modes a', { hasText: 'Вольный' }).evaluate(a => getComputedStyle(a).backgroundColor === 'rgb(36, 83, 108)' && getComputedStyle(a).color === 'rgb(255, 255, 255)'), 'Hover keeps white text on a dark mode');
-check(fetches.some(u => u.endsWith('/library/wild/')), 'Hovering a tab prefetches it');
+const wildTab = page.locator('.hscl-modes a', { hasText: 'Вольный' });
+await wildTab.hover();
+// The colour transition and the pointer-intent fetch finish independently.
+const hoverCheck = 'Hover keeps white text on a dark mode';
+await expect.poll(() => wildTab.evaluate(link => {
+	const style = getComputedStyle(link);
+	return {
+		hovered: link.matches(':hover:not([aria-current])'),
+		moving: link.getAnimations().some(animation => ['color', 'background-color'].includes(animation.transitionProperty)),
+		background: style.backgroundColor,
+		color: style.color,
+	};
+}), { message: hoverCheck, timeout: 3000 }).toEqual({
+	hovered: true, moving: false, background: 'rgb(36, 83, 108)', color: 'rgb(255, 255, 255)',
+});
+report.checks.push(hoverCheck);
+const prefetchCheck = 'Hovering a tab prefetches it';
+await expect.poll(() => fetches.some(u => u.endsWith('/library/wild/')), { message: prefetchCheck, timeout: 3000 }).toBe(true);
+report.checks.push(prefetchCheck);
 const prefetched = fetches.length;
-await page.locator('.hscl-modes a', { hasText: 'Вольный' }).click();
+await wildTab.click();
 await page.waitForURL(`${base}/library/wild/`);
 await settled();
 check(fetches.length === prefetched && await marked(), 'The prefetched tab opens without another request or a reload: ' + JSON.stringify(fetches));
