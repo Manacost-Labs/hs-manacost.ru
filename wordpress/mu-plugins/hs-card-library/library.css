@@ -414,7 +414,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	border: 1px solid var(--hscl-line);
 }
 #hs-card-library .hscl-view { background: var(--hscl-subtle); padding: 3px; border-radius: 4px; }
-#hs-card-library .hscl-links:not(.hscl-icons) > ul > li > a:not([aria-current]) {
+#hs-card-library .hscl-links:not(.hscl-icons) > ul > li > a:not([aria-current]):not(:focus-visible) {
 	outline: 1px solid var(--hscl-line);
 	outline-offset: -1px;
 }
