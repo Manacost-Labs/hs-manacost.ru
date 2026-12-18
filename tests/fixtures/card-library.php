@@ -824,9 +824,22 @@ $shortMeta = (new ReflectionMethod(HS_Card_Library_Meta::class, 'bg_card_meta'))
 check(!preg_match('/статистик|среднее место/iu', $shortMeta['description']), 'Short trinket descriptions do not advertise statistics');
 $html = (string) request(HS_Card_Library_Page::bg_card_path($trinket));
 check(!str_contains($html, 'Частота выбора') && !str_contains($html, 'hscl-metrics'), 'Trinkets omit the entire statistics section');
+$savedStats = $options[HS_Card_Library_Snapshot::BG_STATS_OPTION]['minion'];
+$bothStats = $savedStats;
+$bothStats['rows'][$minion['dbf']] = array_replace($bothStats['rows'][$minion['dbf']], ['impact'=>0.27, 'combat'=>41.6, 'pop'=>2.3]);
+$bothStats['golden'][$minion['dbf']] = array_replace($bothStats['rows'][$minion['dbf']], ['impact'=>-0.06, 'combat'=>55.5, 'pop'=>0.3]);
+$options[HS_Card_Library_Snapshot::BG_STATS_OPTION]['minion'] = $bothStats;
+HS_Card_Library_Snapshot::forget();
+$detail = explode('Похожие', strip_tags((string) request($bgpath)), 2)[0];
+foreach (['+0,27', '41,6%', '2,3%', '−0,06', '55,5%', '0,3%'] as $value) {
+    check(substr_count($detail, $value) === 1, 'Show each finish metric once: ' . $value);
+}
+check(str_contains($detail, 'Среднее место без него') && str_contains($detail, 'Партий с существом'), 'Keep additional minion statistics');
+$options[HS_Card_Library_Snapshot::BG_STATS_OPTION]['minion'] = $savedStats;
+HS_Card_Library_Snapshot::forget();
 $bgcard = (string) request($bgpath);
 check(str_contains($bgcard, 'Среднее место, когда существо взяли') && str_contains($bgcard, 'Уровень таверны'), 'Minion page statistics and facts');
-check(str_contains($bgcard, '<dl class="hscl-metrics">') && str_contains($bgcard, '<meter ') && !str_contains($bgcard, '<table'), "Minion statistics have visible scales, no table");
+check(str_contains($bgcard, '<dl class="hscl-metrics">') && !str_contains($bgcard, '<table'), 'Additional minion statistics use a definition list');
 check(str_contains($bgcard, '/bgs/latest/ruRU/256x/BG_ICC_026t.png') && str_contains($bgcard, 'Золотая'), 'BG tokens and golden variant survive sync');
 check(str_contains(HS_Card_Library_Meta::current()['description'], $minion['text']), 'Minion effect in SEO description');
 check(str_contains($bgcard, 'Обычная ' . $minion['atk'] . '/' . $minion['hp']) && str_contains($bgcard, 'Золотая 6/8'), 'Compare both minion versions');

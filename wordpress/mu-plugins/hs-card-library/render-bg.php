@@ -543,9 +543,6 @@ final class HS_Card_Library_Render_BG {
 			$rows = array(
 				'Среднее место, когда существо взяли' => HS_Card_Library_Render::decimal( $row['place'] ),
 				'Среднее место без него'              => HS_Card_Library_Render::decimal( $row['without'] ),
-				'Влияние на место'                    => null === $row['impact'] ? '—' : self::signed( $row['impact'] ),
-				'Популярность'                        => HS_Card_Library_Render::percent( $row['pop'] ),
-				'Винрейт боёв'                        => HS_Card_Library_Render::percent( $row['combat'] ),
 				'Партий с существом'                  => HS_Card_Library_Render::count( (int) $row['games'] ),
 			);
 		} else {
@@ -561,10 +558,7 @@ final class HS_Card_Library_Render_BG {
 		if ( array() === $rows ) {
 			return '';
 		}
-		$meters  = 'minion' === $card['kind'] ? array(
-			'Популярность' => $row['pop'],
-			'Винрейт боёв' => $row['combat'],
-		) : array( 'Частота выбора' => $row['pick'] );
+		$meters  = 'minion' === $card['kind'] ? array() : array( 'Частота выбора' => $row['pick'] );
 		$caption = ( '' !== $stats['label'] ? 'Рейтинговые партии: ' . $stats['label'] : 'Рейтинговые партии' ) . ', обновлено ' . HS_Card_Library_Render::date( (int) $stats['fetched'] );
 		return '<section class="hscl-section">' . HS_Card_Library_Render::heading( 'Статистика', 'stats' )
 			. HS_Card_Library_Render_Card::metrics( $caption, $rows, $meters ) . '</section>';
