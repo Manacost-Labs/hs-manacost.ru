@@ -936,9 +936,25 @@ check(await rankLink.count() === 1, 'The card page offers another rank');
 {
 	await page.evaluate(() => { window.hsclMarker = 1; });
 	const rankName = (await rankLink.textContent()).trim();
+	await page.evaluate(() => {
+		window.rankFrames = [];
+		function sampleRank() {
+			const rank = document.querySelector('#hscl-rank');
+			const section = rank?.closest('section');
+			const tables = [...(section?.querySelectorAll('.hscl-metrics') || [])];
+			window.rankFrames.push([!!rank?.closest('.hscl-stat-controls'), tables.filter(t => getComputedStyle(t).visibility === 'visible').length]);
+			window.rankFrameId = requestAnimationFrame(sampleRank);
+		}
+		sampleRank();
+	});
 	await rankLink.click();
 	await page.waitForURL(/\?rank=/);
 	await settled();
+	const frames = await page.evaluate(() => {
+		cancelAnimationFrame(window.rankFrameId);
+		return window.rankFrames;
+	});
+	check(frames.length > 1 && frames.every(([ready, count]) => ready && count === 1), 'Only one format is visible in every rank frame: ' + JSON.stringify(frames));
 	check(await marked() && (await page.locator('[aria-labelledby="hscl-rank"] a[aria-current]').textContent()).trim() === rankName, 'The rank switch on a card page applies without a reload');
 	check(await page.locator('.hscl-builds [data-view="list"]').isVisible() && await deck.locator('.deck-list-row').isVisible(), 'The current view and controls survive a rank change');
 	await page.goBack();

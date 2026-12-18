@@ -48,8 +48,8 @@
 	}
 	// Keep the ordinary headings and rank links as the no-script view.
 	var preferredFormat;
-	function deckStats() {
-		var rank = root.querySelector('#hscl-rank')?.closest('.hscl-links');
+	function deckStats(container) {
+		var rank = container.querySelector('#hscl-rank')?.closest('.hscl-links');
 		if (!rank || rank.closest('.hscl-stat-controls')) return;
 		var section = rank.closest('section');
 		var headings = Array.from(section.querySelectorAll(':scope > h3')).filter(function (heading) {
@@ -96,8 +96,7 @@
 		}
 		select(buttons.find(function (b) { return b.textContent === preferredFormat; }) || buttons[0]);
 	}
-	deckStats();
-	document.addEventListener('hscl:navigated', deckStats);
+	deckStats(root);
 
 	var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 	var cache = new Map();
@@ -800,6 +799,8 @@
 		if (toggle && !how.tab && root.querySelector('.hscl-filter-toggle[aria-expanded="true"]')) {
 			toggle.setAttribute('aria-expanded', 'true');
 		}
+		// Match the live controls before the first paint and focus path restoration.
+		deckStats(next);
 		patch(root, next, keep, changed);
 		resultsLater = null;
 		filling = null;
