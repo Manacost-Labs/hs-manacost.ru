@@ -1,3 +1,4 @@
+@charset "UTF-8";
 /*
  * /arena/card-tier-list/ — Arena card tier list. Every rule is scoped to #hs-arena-card-tiers.
  * A dense sortable table: tier letter, the card as a deck-list tile, then the figures. Colour

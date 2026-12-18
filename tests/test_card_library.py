@@ -22,6 +22,7 @@ class CardLibraryTest(unittest.TestCase):
     def test_css_is_scoped(self):
         css = (PLUGIN / "library.css").read_text(encoding="utf-8")
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        css = css.removeprefix('@charset "UTF-8";')  # encoding declaration, not a rule
         # Animations are named in the library's namespace; their from/to blocks are not selectors.
         for name in re.findall(r"@keyframes\s+([\w-]+)", css):
             self.assertTrue(name.startswith("hscl-"), name)

@@ -1,3 +1,4 @@
+@charset "UTF-8";
 /*
  * «Значки Hearthstone» panel: TinyMCE appends it to <body>, so it is scoped by its own classes.
  * The skin resets every `.mce-container *` (width, padding, white-space…) after this file loads:

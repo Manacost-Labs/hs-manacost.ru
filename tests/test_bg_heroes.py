@@ -22,6 +22,7 @@ class BattlegroundsHeroesTest(unittest.TestCase):
     def test_css_is_scoped(self):
         css = (PLUGIN / "heroes.css").read_text(encoding="utf-8")
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        css = css.removeprefix('@charset "UTF-8";')  # encoding declaration, not a rule
         keyframes = re.findall(r"@keyframes\s+([\w-]+)", css)
         self.assertTrue(all(name.startswith("hs-bgh-") for name in keyframes), keyframes)
         css = re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)

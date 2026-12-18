@@ -1,3 +1,4 @@
+@charset "UTF-8";
 /* Live search panel: light in the desktop header dropdown, navy in the mobile overlay and menu. */
 .hss {
 	--hss-ink: #12263a;

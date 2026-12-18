@@ -1,3 +1,4 @@
+@charset "UTF-8";
 /* Arena overview inside Newspaper's content column. */
 #mc-arena {
 	--ah-scale: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v16M7 21h10M4 7l8-2 8 2M5 7l-4 8q4 4 8 0L5 7Zm14 0-4 8q4 4 8 0l-4-8ZM2 15h6m8 0h6'/%3E%3C/svg%3E");
