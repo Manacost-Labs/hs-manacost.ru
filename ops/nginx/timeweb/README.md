@@ -11,7 +11,7 @@ origin open the reverse forwards with an isolated account. They can reach
 only the dedicated nginx Unix sockets. This separate TLS service checks SNI,
 applies request limits and replaces forwarded addresses before sending the
 request to the fixed, verified origin. WordPress, origin caching and WAF
-continue to own delivery. The relay never caches a page or retries a write.
+continue to own delivery. Only the library pilot below may cache HTML. Writes are never retried.
 
 ## Prepare and test outside DNS
 
@@ -81,3 +81,44 @@ and previous monitoring files, guarding against concurrent changes. Verify DNS
 and all regions again. Retain the new listeners for clients with cached DNS.
 If reverting host configuration, restore only the saved units and files and
 validate nginx and sshd before reloading. Never flush the firewall or caches.
+
+## Moscow library pilot
+
+Only GET and HEAD for the exact https://hs-manacost.ru/library/ URL without
+query, Cookie (including login, comment, post password and commerce cookies),
+Authorization, Range or body framing enter the guest location. Other requests
+retain the original headers and bypass both reads and fills. The guest upstream
+receives a fixed header allowlist. Separate variants use User-Agent, Accept
+and Accept-Encoding. Keep nginx's default Set-Cookie, Vary and Cache-Control
+protections. Cache only 200 HTML for 10 minutes by default (origin freshness
+headers take priority). During refresh the previous copy can serve concurrent
+readers. X-Proxy-Cache reports MISS, HIT, STALE, UPDATING or BYPASS.
+
+The colocated WordPress guard switches an empty directory symlink atomically
+on save_post and after_rocket_clean_files, after_rocket_clean_home and
+after_rocket_clean_domain. The relay uses the resolved directory as a cache
+generation, never as a public file location. Old or concurrent fills become
+unreachable immediately and expire from the bounded runtime cache. Never
+grant PHP access to the nginx cache. A missing generation causes BYPASS.
+
+1. Test on isolated WordPress with a dedicated relay and matching content
+   path. Pass the PHP change through staging and production promotion first.
+   With WP CLI in the target WordPress run
+   `wp eval 'HS_Edge_Cache_Guard::rotate_library_cache();'` as the site user.
+   Verify the relay user can resolve wp-content/cache/hs-relay/current to a
+   g-* directory. Stop if that fails. Check PHP logs for filesystem errors.
+2. On 151 back up /etc/manacost-timeweb/relay.conf with cp -a to a dated
+   root-only location. Validate the candidate with nginx -t using the same
+   credential prefix and service user in isolation. During the agreed window
+   replace only relay.conf, preserving ownership and mode. Restart
+   manacost-timeweb-relay.service (LoadCredential snapshots at startup).
+   Verify all three tunnels, health, primary, mirror and other regions.
+3. Pin 91.198.220.213 with curl --resolve for the canonical host. Expect
+   MISS then HIT with identical headers on the guest requests. Check HEAD,
+   query, admin, login and POST bypass on staging. Edit a disposable staging
+   post and invoke each Rocket hook independently. Expect MISS then HIT
+   after every event. Check anonymous content after a logged-in request.
+4. On privacy, freshness, latency or health regression restore the saved
+   relay.conf first, validate and restart the relay again. Confirm BYPASS
+   and health before reverting the PHP commit through the normal pipeline.
+   Do not purge unrelated caches or change DNS.
