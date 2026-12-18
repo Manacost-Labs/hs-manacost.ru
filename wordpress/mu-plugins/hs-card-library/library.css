@@ -849,7 +849,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	box-sizing: border-box;
 	margin: 0;
 	padding: 8px;
-	width: min(896px, 100% - 16px);
+	/* Cards, room for the raised gold card, stats, gap, padding and borders. */
+	width: min(180px * var(--cp-cards, 2) + 8px + 328px + 8px + 18px, 100% - 16px);
 	max-height: calc(100vh - 16px);
 	max-height: calc(100dvh - 16px);
 	overflow: auto;
@@ -866,12 +867,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	line-height: 1.3;
 }
 #hs-card-library .hscl-compare__art {
-	--card-width: min(33.333%, 180px);
+	--card-width: min(100% / var(--cp-cards, 2), 180px);
 	display: flex;
 	align-items: center;
 	overflow-x: auto;
 	overflow-y: hidden;
-	padding: 8px 0;
+	padding: 8px 4px;
 }
 #hs-card-library .hscl-compare__fan {
 	position: relative;
@@ -1018,6 +1019,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	#hs-card-library .hscl-compare__art {
 		/* Keep the sheet as the only scroll container on touch screens. */
 		--card-width: min(46%, 168px);
+		padding-inline: 0;
 		flex-wrap: wrap;
 		justify-content: center;
 		overflow: visible;
