@@ -767,6 +767,8 @@ for (const saved of ['list', 'cards']) {
 	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === saved,
 		'Article keeps Deckview with the saved ' + saved + ' feed view');
 }
+// The card page below counts its own Deckview requests.
+renders = 0;
 await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
 response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
