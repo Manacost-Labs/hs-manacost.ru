@@ -456,11 +456,8 @@ $modified['formats']['standard']['items']['chef-druid']['weekly'] = $fall;
 $modified['slices']['standard:all:patch']['rows']['chef-druid']['games'] = 999;
 $modified['slices']['standard:all:patch']['rows']['zee-shaman']['wr'] = null;
 HS_Archetypes_Data::save($modified);
-check(str_contains(page('/archetypes/'), '-4,0 п. п.'), 'The overview renders declines alongside gains');
+check(!str_contains(page('/archetypes/'), 'hs-arch-overview') && !str_contains(page('/archetypes/'), 'Лидеры по винрейту'), 'The list stays free of SEO overview prose');
 check('zee-c-thun-shaman' === HS_Archetypes_Data::leaders()['top'][0]['slug'], 'Small samples and unknown winrates cannot lead');
-$modified['slices']['standard:all:patch']['fetched'] += 4 * DAY_IN_SECONDS;
-HS_Archetypes_Data::save($modified);
-check(!str_contains(page('/archetypes/'), 'п. п.'), 'History lagging behind the slice cannot supply current movement');
 HS_Archetypes_Data::save($snapshot);
 
 // A new catalogue can arrive while the statistics request still fails.
@@ -469,7 +466,7 @@ $rollover['formats']['standard']['patch'] = 'patch_38.0';
 $rollover['slices']['standard:all:patch']['rows']['chef-druid']['wr'] = 99.9;
 HS_Archetypes_Data::save($rollover);
 check(!in_array(99.9, array_column(HS_Archetypes_Data::leaders()['top'], 'wr'), true), 'Deck leaders ignore the previous patch');
-check(!str_contains(page('/archetypes/'), '99,9'), 'The overview and table ignore the previous patch');
+check(!str_contains(page('/archetypes/'), '99,9'), 'The table ignores the previous patch');
 check(!str_contains(page('/archetypes/'), '?rank=top') && str_contains(page('/archetypes/'), '?period=day'), 'Hide obsolete patch ranks but keep daily filters');
 $rollover['slices']['standard:all:patch']['period'] = 'patch_38.0';
 HS_Archetypes_Data::save($rollover);
@@ -478,9 +475,8 @@ HS_Archetypes_Data::save($snapshot);
 
 // --- Lists --------------------------------------------------------------------------------
 $html = page('/archetypes/');
-check(str_contains($html, 'Лидеры по винрейту') && str_contains($html, '+17,1 п. п.') && str_contains($html, '+1,5 п. п.'), 'The list has ranking and weekly movement');
-check(str_contains($html, '/category/meta-game/') && str_contains(page('/archetypes/wild/'), '/volnyj/?f=meta'), 'Reports match the format');
-check(!str_contains(page('/archetypes/?rank=legend'), 'за 7 дней'), 'No all-ranks trends for Legend');
+check(!str_contains($html, 'hs-arch-overview') && !str_contains($html, 'Мета за период'), 'No SEO overview block on Standard list');
+check(!str_contains(page('/archetypes/wild/'), 'hs-arch-overview') && !str_contains(page('/archetypes/wild/'), 'Мета за период'), 'No SEO overview block on Wild list');
 // viewJobs needs matching child tags to replace only changed parts on a rank switch.
 $viewTags = static function (string $markup): array {
     $document = new DOMDocument();

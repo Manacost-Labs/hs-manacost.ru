@@ -888,24 +888,44 @@ jQuery(document).ready(function($) {
         const shortcuts = feedHeader.find('.hs-decks-class-shortcuts');
         const initialClass = checkedServerValue('hs_class');
         const initialFilters = feedHeader.length ? getServerFilterKey(collectServerFilters(1)) : '';
+        let classHeadings = null;
+        if (feedHeader.length) {
+            const rawHeadings = feedHeader.attr('data-class-headings');
+            if (rawHeadings) {
+                try {
+                    const parsed = JSON.parse(rawHeadings);
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                        classHeadings = parsed;
+                    }
+                } catch (e) {
+                    classHeadings = null;
+                }
+            }
+        }
 
         function updateFeedIntro(filters) {
             if (!feedHeader.length) return;
             let heading = 'Топ колоды Hearthstone';
-            grid.siblings('.hs-decks-class-nav').find('[data-feed-class]').each(function() {
-                const active = this.dataset.feedClass === filters.hs_class;
-                if (active) {
-                    heading = this.dataset.heading;
-                    this.setAttribute('aria-current', 'page');
-                } else {
-                    this.removeAttribute('aria-current');
+            if (classHeadings) {
+                if (filters.hs_class && Object.prototype.hasOwnProperty.call(classHeadings, filters.hs_class)
+                    && typeof classHeadings[filters.hs_class] === 'string') {
+                    heading = classHeadings[filters.hs_class];
                 }
-                this.style.fontWeight = active ? '700' : '';
-            });
+            } else {
+                grid.siblings('.hs-decks-class-nav').find('[data-feed-class]').each(function() {
+                    const active = this.dataset.feedClass === filters.hs_class;
+                    if (active) {
+                        heading = this.dataset.heading;
+                        this.setAttribute('aria-current', 'page');
+                    } else {
+                        this.removeAttribute('aria-current');
+                    }
+                    this.style.fontWeight = active ? '700' : '';
+                });
+            }
             feedHeading.text(heading);
             shortcuts.toggle(filters.hs_class === initialClass);
             feedHeader.add(feedTop).find('.hs-decks-context').toggle(getServerFilterKey(filters) === initialFilters);
-            grid.siblings('.hs-decks-method').toggle(!filters.hs_class && Number(filters.hs_page) === 1);
         }
 
         function getServerFilterKey(filters) {

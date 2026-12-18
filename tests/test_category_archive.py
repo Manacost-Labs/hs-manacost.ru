@@ -109,11 +109,12 @@ assert.equal(requests.length, 1);
         template = (PLUGIN / "template.php").read_text(encoding="utf-8")
         for call in ("get_header();", "get_sidebar();", "get_footer();"):
             self.assertIn(call, template)
-        # Tag pages share the template; the guides shortcut stays on rubric pages even when a tag has a rubric slug.
+        # Tag pages share the template without bottom SEO link blocks.
         self.assertIn("( is_category() || is_tag() ) && ! is_feed()", source)
         self.assertIn("add_action( 'set_object_terms', array( self::class, 'forget_terms' ), 10, 6 )", source)
         self.assertIn("add_action( 'deleted_term_relationships', array( self::class, 'forget_removed_terms' ), 10, 3 )", source)
-        self.assertIn("'category' === $hs_cat_term->taxonomy", template)
+        self.assertNotIn("hs-cat-beginner", template)
+        self.assertNotIn("battlegrounds_links", template)
 
     def test_tag_search_meta_hooks(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-manacost-category-archive.php").read_text(encoding="utf-8")

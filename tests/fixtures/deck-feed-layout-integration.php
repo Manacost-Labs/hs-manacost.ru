@@ -703,12 +703,13 @@ $public_feed = do_shortcode(get_the_content());
 hs_integration_assert(substr_count($public_feed, '<h1') === 1 && str_contains($public_feed, 'Топ колоды Hearthstone</h1>'), 'server feed lacks its own H1');
 hs_integration_assert(strpos($public_feed, '<h1') < strpos($public_feed, 'id="hs-decks-filter-form"')
     && !str_contains($public_feed, 'hs-decks-feed-heading')
+    && !str_contains($public_feed, 'hs-decks-leaders')
+    && !str_contains($public_feed, 'hs-decks-method')
+    && !str_contains($public_feed, 'Как читать статистику')
     && str_contains($public_feed, 'data-deck-id="')
     && str_contains($public_feed, 'id="hs-load-more"')
     && strpos($public_feed, 'id="hs-load-more"') > strrpos($public_feed, 'data-deck-id="')
-    && strpos($public_feed, 'hs_dust_max=4000') > strpos($public_feed, 'id="hs-load-more"')
-    && strpos($public_feed, 'Как читать статистику') > strpos($public_feed, 'id="hs-load-more"')
-    && str_contains($public_feed, 'data-feed-updated='), 'heading, feed update and methodology must surround real cards');
+    && str_contains($public_feed, 'data-feed-updated='), 'heading and feed update must surround real cards without SEO prose blocks');
 hs_integration_assert(!str_contains(do_shortcode('[hs_decks]'), '<h1'), 'second shortcode duplicates the H1');
 $GLOBALS['wp_query'] = $previous_query;
 $GLOBALS['wp_the_query'] = $previous_main;

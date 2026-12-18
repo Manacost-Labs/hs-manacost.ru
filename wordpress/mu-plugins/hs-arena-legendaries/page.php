@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Arena_Legendaries_Page {
 
-	public const VERSION        = '1.1.0';
+	public const VERSION        = '1.1.1';
 	public const PATH           = '/arena/legendary-groups/';
 	public const DISABLE_OPTION = 'hs_arena_legendaries_disabled';
 

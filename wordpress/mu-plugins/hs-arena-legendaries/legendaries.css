@@ -450,58 +450,6 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	color: var(--alg-ink);
 }
 
-#hs-arena-legendaries .hs-alg-legend {
-	margin: 0 0 16px;
-	color: var(--alg-muted);
-	font-size: 14px;
-	line-height: 1.5;
-}
-
-#hs-arena-legendaries .hs-alg-legend summary {
-	display: inline-block;
-	color: var(--alg-focus);
-	font-weight: 600;
-	cursor: pointer;
-}
-
-#hs-arena-legendaries .hs-alg-legend dl {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-	gap: 6px 24px;
-	margin: 10px 0 0;
-}
-
-#hs-arena-legendaries .hs-alg-legend dt {
-	display: inline;
-	color: var(--alg-ink);
-	font-weight: 700;
-}
-
-#hs-arena-legendaries .hs-alg-legend dt::after {
-	content: " — ";
-	font-weight: 400;
-}
-
-#hs-arena-legendaries .hs-alg-legend dd {
-	display: inline;
-	margin: 0;
-}
-
-/* The explanation unfolds instead of jumping open where the browser can animate it. */
-#hs-arena-legendaries .hs-alg-legend {
-	interpolate-size: allow-keywords;
-}
-
-#hs-arena-legendaries .hs-alg-legend::details-content {
-	block-size: 0;
-	overflow-y: clip;
-	transition: block-size .25s var(--alg-ease), content-visibility .25s allow-discrete;
-}
-
-#hs-arena-legendaries .hs-alg-legend[open]::details-content {
-	block-size: auto;
-}
-
 /* ---------- Groups ---------- */
 
 /* The 20px between cards is the groups' own padding (10px each), not a grid gap: see below. */
@@ -872,8 +820,7 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	#hs-arena-legendaries *,
-	#hs-arena-legendaries .hs-alg-legend::details-content {
+	#hs-arena-legendaries * {
 		transition: none !important;
 	}
 

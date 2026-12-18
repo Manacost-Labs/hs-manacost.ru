@@ -325,27 +325,6 @@ final class HS_Category_Archive_Seo {
 	}
 
 	/**
-	 * Mode-specific help on the landing page only.
-	 *
-	 * @param WP_Term $term  Current category or tag.
-	 * @param int     $paged Archive page.
-	 */
-	public static function battlegrounds_links( WP_Term $term, int $paged ): string {
-		if ( 1 !== $paged || 'category' !== $term->taxonomy || 'polya-srazhenij' !== $term->slug ) {
-			return '';
-		}
-		return '<section class="hs-cat-bg-help" aria-labelledby="hs-bg-help-title">'
-			. '<h2 id="hs-bg-help-title">Как играть на Полях сражений</h2>'
-			. '<p>В Hearthstone Battlegrounds вы собираете команду прямо в таверне. В начале партии выберите героя, покупайте существ за золото и улучшайте таверну. Перед автоматическим боем расставьте существ в порядке атаки слева направо.</p>'
-			. '<p>Сравните <a href="/battleground/heroes/">героев по среднему месту</a>, подберите <a href="/battleground/strategies/">сборку по ключевым картам</a> и посмотрите, как выглядят <a href="/battleground/games/">финальные столы</a> в реальных партиях.</p>'
-			. '<h3>Где посмотреть рейтинг игроков</h3>'
-			. '<p>Откройте <a href="https://hearthstone.blizzard.com/ru-ru/community/leaderboards?region=EU&amp;leaderboardId=battlegrounds">таблицу лидеров Blizzard</a> и выберите свой регион и сезон. Рейтинг относится к игроку. Среднее место в тир-листе показывает результат героя или сборки за много партий.</p>'
-			. '<h3>Что изменилось в новом сезоне</h3>'
-			. '<p>В <a href="/battleground/seasons/">истории сезонов</a> собраны даты старта и разборы обновлений. Сверьте доступных существ и заклинания в <a href="https://hearthstone.blizzard.com/ru-ru/battlegrounds/">библиотеке карт Полей сражений</a>.</p>'
-			. '</section>';
-	}
-
-	/**
 	 * Register the template variables of tag pages.
 	 *
 	 * @param mixed $registry IndexPilot\Variables\VariableRegistry.

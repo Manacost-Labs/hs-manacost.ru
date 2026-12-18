@@ -69,46 +69,6 @@ final class HS_Site_Feed_Render {
 	}
 
 	/**
-	 * Show one public release per version, newest first. Teasers stay in the regular feed.
-	 *
-	 * @param WP_Post[] $posts News ordered by publication date.
-	 */
-	public static function updates( array $posts ): string {
-		$links   = array();
-		$summary = '';
-		foreach ( $posts as $post ) {
-			if ( '' !== $post->post_password || ! preg_match( '/^Обновление (\d+\.\d+(?:\.\d+)?)(?=[:\s]|$)/iu', $post->post_title, $match )
-				|| isset( $links[ $match[1] ] ) || self::is_vip( $post ) || ! has_category( 'novosti', $post ) ) {
-				continue;
-			}
-			$url = get_permalink( $post );
-			if ( ! $url ) {
-				continue;
-			}
-			$label = 'Патч ' . $match[1];
-			if ( ! $links ) {
-				$summary = wp_trim_words( self::plain( self::excerpt( $post ) ), 32, '…' );
-				$label   = get_the_title( $post );
-			}
-			$links[ $match[1] ] = '<a href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
-			if ( 5 === count( $links ) ) {
-				break;
-			}
-		}
-
-		$html = '<section class="hs-sf-patches" id="hs-patches"><h1>Новости и обновления Hearthstone</h1>';
-		if ( $links ) {
-			$html .= '<h2>' . array_shift( $links ) . '</h2>';
-			if ( '' !== $summary ) {
-				$html .= '<p>' . esc_html( $summary ) . '</p>';
-			}
-		}
-		$links[] = '<a href="' . esc_url( home_url( '/category/novosti/' ) ) . '">Все новости и патчи</a>';
-		$links[] = '<a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Свежие колоды Hearthstone</a>';
-		return $html . '<nav aria-label="Предыдущие патчи и разделы">' . implode( '', $links ) . '</nav></section>';
-	}
-
-	/**
 	 * Feed column: heading, filters, rows by day, load-more link and pager.
 	 *
 	 * @param array{tip: string, klass: string, rubrika: string, page: int}  $request Parsed request.
@@ -118,7 +78,7 @@ final class HS_Site_Feed_Render {
 	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories for the «Все рубрики» list.
 	 */
 	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array() ): string {
-		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h2><span>Лента сайта</span></h2>'
+		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h1><span>Лента сайта</span></h1>'
 			. '<div class="hs-sf-bt__tools">' . self::rubrics( $request, $rubrics, $base )
 			. '<div class="hs-sf-views" data-feed-views hidden>'
 			. '<button type="button" data-view="full" aria-pressed="true" title="С описанием" aria-label="С описанием">' . self::ICONS['full'] . '</button>'

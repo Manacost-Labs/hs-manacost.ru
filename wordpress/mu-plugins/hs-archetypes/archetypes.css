@@ -127,19 +127,6 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	background: var(--arch-subtle);
 }
 
-#hs-archetypes .hs-arch-overview {
-	overflow-wrap: anywhere;
-}
-
-#hs-archetypes .hs-arch-overview p {
-	margin-bottom: 6px;
-}
-
-#hs-archetypes .hs-arch-overview a {
-	text-decoration: underline;
-	text-underline-offset: 2px;
-}
-
 #hs-archetypes .hs-arch-section {
 	margin-top: 24px;
 }

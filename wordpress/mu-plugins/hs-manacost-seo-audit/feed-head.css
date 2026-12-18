@@ -1,5 +1,5 @@
 /* Deck feed (/hearthstone-top-decks/): full-width banner like the category pages (HS_Manacost_SEO_Feed::lift() puts it
-   under the site header, above the partner ad) and the links of the class header and the method block.
+   under the site header, above the partner ad) and the links of the class header.
    Printed inline by HS_Manacost_SEO_Feed::style(). Selectors carry one extra class so Newspaper's p/h1 rules
    and the dark theme's :is(p) colour do not win. */
 .hs-decks-class-header {
@@ -12,17 +12,17 @@
 	line-height: 1.25;
 }
 
-:is(.hs-decks-class-header, .hs-decks-method, .hs-decks-class-nav, .hs-decks-leaders) a {
+.hs-decks-class-header a {
 	color: #075887;
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
 
-html[data-hs-theme="dark"] :is(.hs-decks-class-header, .hs-decks-method, .hs-decks-class-nav, .hs-decks-leaders) a {
+html[data-hs-theme="dark"] .hs-decks-class-header a {
 	color: #92d8ff;
 }
 
-:is(.hs-decks-class-header, .hs-decks-method, .hs-decks-class-nav, .hs-decks-leaders) a:focus-visible {
+.hs-decks-class-header a:focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 3px;
 }
@@ -212,34 +212,6 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__d
 		font-size: 13px;
 		line-height: 19px;
 	}
-}
-
-.hs-decks-leaders {
-	margin: 0 0 18px;
-	line-height: 1.55;
-	overflow-wrap: anywhere;
-}
-.hs-decks-leaders nav {
-	display: flex;
-	gap: 4px 20px;
-	flex-wrap: wrap;
-}
-.hs-decks-leaders summary {
-	cursor: pointer;
-	font-weight: 600;
-	padding: 10px 0;
-}
-.hs-decks-leaders summary:focus-visible {
-	outline: 2px solid currentColor;
-	outline-offset: 2px;
-}
-.hs-decks-leaders dl {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-	gap: 12px;
-}
-.hs-decks-leaders dd {
-	margin: 0;
 }
 
 /* Keep both select labels legible without shrinking the touch targets. */

@@ -179,8 +179,7 @@ try {
 	await plain.route('**/*', localOnly);
 	await plain.goto(url);
 	assert.equal(await plain.locator('#hsa-catalog a:visible').count(), 3);
-	await plain.locator('#hsa-catalog summary').click();
-	assert.match(await plain.locator('#hsa-catalog details').innerText(), /долю побед/);
+	assert.equal(await plain.locator('#hsa-catalog details').count(), 0, 'No collapsed how-to details block in catalogue');
 	assert.equal(await plain.locator('#hsa-catalog [data-list=standard] img').count(), 3);
 	const detail = await plain.goto(url+'?format=wild&card=BE_004');
 	assert.match(detail.headers()['x-robots-tag'] || '', /noindex/);

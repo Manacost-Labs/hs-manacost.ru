@@ -1978,7 +1978,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 437
+        "line": 397
       },
       {
         "name": "post_views_count_7_day_arr",
@@ -3436,7 +3436,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 818
+        "line": 822
       },
       {
         "name": "hs_decks_per_page",
