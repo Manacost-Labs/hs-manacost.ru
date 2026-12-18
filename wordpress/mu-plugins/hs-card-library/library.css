@@ -2218,34 +2218,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	}
 }
 
-#hs-card-library [data-bg-card] .hscl-card__zoom {
-	width: min(100%, 256px);
-	aspect-ratio: 256 / 388;
-}
-#hs-card-library.hscl--detail .hscl-kinds ~ .hscl-detail [data-bg-card] .hscl-card__zoom img {
-	display: block;
-	width: 100%;
-	height: 100%;
-	object-fit: contain;
-	margin: 0;
-}
-#hs-card-library [data-bg-card] .hscl-versions [role="status"] {
-	position: absolute;
-	clip-path: inset(50%);
-}
-#hs-card-library .hscl-grid .hscl-card__link + .hscl-card__zoom,
-#hs-card-library .hscl-open-card {
-	display: grid;
-	place-items: center;
-	aspect-ratio: auto;
-	min-height: 44px;
-	font-size: 14px;
-	text-align: center;
-	text-decoration: underline;
-	color: var(--hscl-ink);
-}
-#hs-card-library .hscl-open-card { font-weight: 700; }
-
 /* Constructed statistics. Both formats size the same grid track. */
 #hs-card-library .hscl-stat-controls {
 	display: flex;
@@ -2311,3 +2283,31 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 	}
 	#hs-card-library .hscl-stat-stack .hscl-metrics dd { margin: 0; white-space: nowrap; }
 }
+
+#hs-card-library [data-bg-card] .hscl-card__zoom {
+	width: min(100%, 256px);
+	aspect-ratio: 256 / 388;
+}
+#hs-card-library.hscl--detail .hscl-kinds ~ .hscl-detail [data-bg-card] .hscl-card__zoom img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	margin: 0;
+}
+#hs-card-library [data-bg-card] .hscl-versions [role="status"] {
+	position: absolute;
+	clip-path: inset(50%);
+}
+#hs-card-library .hscl-grid .hscl-card__link + .hscl-card__zoom,
+#hs-card-library .hscl-open-card {
+	display: grid;
+	place-items: center;
+	aspect-ratio: auto;
+	min-height: 44px;
+	font-size: 14px;
+	text-align: center;
+	text-decoration: underline;
+	color: var(--hscl-ink);
+}
+#hs-card-library .hscl-open-card { font-weight: 700; }
