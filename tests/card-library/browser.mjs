@@ -1341,12 +1341,14 @@ try {
 	const sheet = view.locator('#hscl-compare');
 	await sheet.waitFor();
 	check(await sheet.getAttribute('popover') === null, 'WebKit 390 uses a fixed sheet outside the popover layer');
+	check(await sheet.evaluate(el => getComputedStyle(el).animationName === 'none'), 'WebKit 390 opens without fading the image container');
 	await sheet.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
 	for (const raised of [false, true]) {
 		const golden = sheet.locator('.hscl-compare__gold');
 		if (raised) await golden.tap();
 		check(await golden.getAttribute('aria-pressed') === String(raised), 'WebKit 390 golden selection, raised=' + raised);
-		const shot = await view.screenshot({ path: shots + '/webkit-390-' + (raised ? 'gold' : 'normal') + '.png', animations: 'disabled' });
+		await sheet.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
+		const shot = await view.screenshot({ path: shots + '/webkit-390-' + (raised ? 'gold' : 'normal') + '.png' });
 		const visible = await sheet.evaluate(async (el, png) => {
 			const image = new Image();
 			image.src = 'data:image/png;base64,' + png;
@@ -1360,10 +1362,16 @@ try {
 				const card = el.querySelector(selector);
 				const r = card.getBoundingClientRect();
 				const x = r.left + r.width / 2, y = r.top + r.height / 2;
-				// The flat artwork in support.mjs has a known fill, unlike the dark sheet.
-				const [red, green, blue] = ctx.getImageData(x, y, 1, 1).data;
+				// Sample the inner half of each fixture, excluding the focus ring and transparent margins.
+				let painted = 0;
+				for (let i = -2; i <= 2; i++) {
+					for (let j = -2; j <= 2; j++) {
+						const [red, green, blue] = ctx.getImageData(x + i * r.width / 8, y + j * r.height / 8, 1, 1).data;
+						if (Math.abs(red - 120) <= 5 && Math.abs(green - 96) <= 5 && Math.abs(blue - 60) <= 5) painted++;
+					}
+				}
 				return card.naturalWidth > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
-					document.elementFromPoint(x, y) === (card.closest('button') || card) && red > green && green > blue;
+					document.elementFromPoint(x, y) === (card.closest('button') || card) && painted === 25;
 			});
 		}, shot.toString('base64'));
 		check(visible, 'WebKit 390 paints normal, golden and token without overlap, raised=' + raised);
