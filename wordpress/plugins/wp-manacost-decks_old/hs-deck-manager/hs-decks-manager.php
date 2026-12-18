@@ -149,6 +149,7 @@ class HS_Decks_Manager {
             // Ассеты регистрируются лениво из enqueue_front_assets(), только
             // когда страница действительно отрендерила deck-shortcode.
             add_filter('the_content', array($this, 'inject_deck_into_single'));
+            add_action('template_redirect', array($this, 'prepare_deck_image_alt'));
             add_filter('wp_robots', array($this, 'filter_wp_robots'), 999);
             add_filter('indexpilot_robots', array($this, 'filter_indexpilot_robots'), 30, 2);
             add_filter('aioseo_robots_meta', array($this, 'filter_aioseo_robots_meta'), 20);
@@ -5840,6 +5841,53 @@ class HS_Decks_Manager {
         return (string) apply_filters('hs_decks_feed_ad_card_html', '', absint($slot));
     }
 
+    /** Newspaper reads attachment metadata directly, before the_content. */
+    public function prepare_deck_image_alt() {
+        if (!is_singular('hs_deck')) {
+            return;
+        }
+        $id = get_queried_object_id();
+        $image = (int) get_post_thumbnail_id($id);
+        if (!$image || trim((string) get_post_meta($image, '_wp_attachment_image_alt', true)) !== '') {
+            return;
+        }
+        $alt = 'Состав колоды «' . wp_strip_all_tags(get_the_title($id)) . '»';
+        add_filter('get_post_metadata', static function ($value, $object, $key, $single) use ($image, $alt) {
+            if ($value === null && $single && $image === (int) $object && $key === '_wp_attachment_image_alt') {
+                return $alt;
+            }
+            return $value;
+        }, 20, 4);
+    }
+
+    /** Text equivalent of the featured image, including cards outside the main deck. */
+    private function render_deck_composition($code) {
+        $list = $this->get_deck_list_cards($code);
+        if (!$list['cards']) {
+            return '';
+        }
+        $row = static function ($card) {
+            $cost = $card['cost'] === null ? '—' : (string) (int) $card['cost'];
+            return '<span class="hs-composition-row"><span>' . $cost . '<span class="screen-reader-text"> маны</span></span>'
+                . '<span>' . esc_html($card['name']) . '</span><span>'
+                . ($card['count'] > 1 ? '×' . (int) $card['count'] : '') . '</span></span>';
+        };
+        $html = '<section class="hs-composition"><h2>Состав колоды</h2><ul>';
+        foreach ($list['cards'] as $card) {
+            $html .= '<li>' . $row($card);
+            $extra = $list['sideboards'][$card['dbf_id']] ?? array();
+            if ($extra) {
+                $html .= '<ul aria-label="Вне колоды">';
+                foreach ($extra as $item) {
+                    $html .= '<li>' . $row($item) . '</li>';
+                }
+                $html .= '</ul>';
+            }
+            $html .= '</li>';
+        }
+        return $html . '</ul></section>';
+    }
+
     private function render_deck_page_panel($post_id) {
         if (get_post_meta($post_id, '_hs_deck_archived', true) === '1' && !current_user_can('edit_post', $post_id)) {
             return '<p class="no-decks">Колода находится в архиве</p>';
@@ -5855,6 +5903,7 @@ class HS_Decks_Manager {
             . ($announcement_box ? '<div class="hs-announcement-wrapper">' . $announcement_box . '</div>' : '')
             . $this->render_deck_card($post_id, $show_proof, true, false, null, true)
             . '</div>'
+            . $this->render_deck_composition(get_post_meta($post_id, '_deck_code', true))
             . $this->render_related_decks($post_id);
     }
 
