@@ -20,6 +20,10 @@ const popup = '.hs-tooltip-box[data-hs-tooltip="1"].is-visible';
 const settled = page => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy'));
 const desktop = await open(false, 1440);
 await desktop.goto(base + '/library/wild/?class=mage&sort=name');
+assert.deepEqual(await desktop.locator('.hscl-modes a').evaluateAll(links => links.map(link => {
+	const icon = getComputedStyle(link, '::before');
+	return icon.maskImage === 'none' && icon.backgroundImage.split('/').pop().split('"')[0].split('?')[0];
+})), ['standard.webp', 'wild.webp', 'play-icon-battlegrounds.png']);
 await desktop.evaluate(() => { window.samePage = true; });
 await desktop.locator('.hscl-modes a').first().press('ArrowRight');
 assert.equal(await desktop.locator('.hscl-modes a:focus').textContent(), 'Вольный');
@@ -92,6 +96,7 @@ const checkDetail = async () => {
 await checkDetail();
 await desktop.locator('.hscl-tiles .hs-alg-tile').first().hover();
 await desktop.waitForSelector(popup);
+assert.equal(await desktop.locator(popup).evaluate(box => getComputedStyle(box).transitionDuration), '0s');
 assert.ok(!(await desktop.locator(popup + ' img').getAttribute('src')).includes('hs_tooltip_img='));
 await desktop.goto(base + '/library/?view=table');
 await desktop.locator('.hscl-table--cards tbody tr td').first().hover();

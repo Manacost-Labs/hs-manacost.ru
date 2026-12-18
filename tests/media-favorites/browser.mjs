@@ -1,5 +1,6 @@
 // Shared media favourites in a real browser: star on tiles, «Избранное» tab, keyboard, second account, phone.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -16,11 +17,7 @@ async function session(user, password, options = {}) {
   context.setDefaultTimeout(60000);
   const page = await context.newPage();
   page.on('pageerror', error => report.errors.push(`${user}: ${error.message}`.slice(0, 300)));
-  await page.goto(`${base}/wp-login.php`);
-  await page.locator('#user_login').fill(user);
-  await page.locator('#user_pass').fill(password);
-  await page.locator('#wp-submit').click();
-  await page.waitForURL(/\/wp-admin\//);
+  await loginToAdmin(page, base, user, password);
   return { context, page };
 }
 

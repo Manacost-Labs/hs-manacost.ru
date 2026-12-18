@@ -1,6 +1,7 @@
 // Roles in a real browser: the «Автор» workspace (menu, closed screens, public inventory, no deletion,
 // hidden deck pool on every save path) and «Пользователи → Роли» (create, clone, rename, edit, delete, lockout).
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -18,12 +19,7 @@ const openPages = [];
 async function login(context, user, pass) {
   const page = await context.newPage();
   page.on('pageerror', e => report.errors.push(`${new URL(page.url()).pathname}: ${e.message}`));
-  await page.goto(`${base}/wp-login.php`);
-  // Core focuses and selects this field on a timer. Wait before filling either field.
-  await page.locator('#user_login:focus').waitFor();
-  await page.locator('#user_login').fill(user);
-  await page.locator('#user_pass').fill(pass);
-  await Promise.all([page.waitForURL(/\/wp-admin\//), page.locator('#wp-submit').click()]);
+  await loginToAdmin(page, base, user, pass);
   // Only authenticated pages belong in failure screenshots.
   openPages.push(page);
   return page;

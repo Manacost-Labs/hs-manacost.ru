@@ -1,3 +1,4 @@
+@charset "UTF-8";
 /* WordPress HTML adapters of Valyro Alert, Accordion, PullQuote, Tabs and DataTable.
  * Manacost tokens are confined to each component; the site's fonts are inherited. */
 .hs-article-component { box-sizing: border-box; max-width: 100%; min-width: 0; margin: 24px 0; color: var(--ui-fg); font-family: inherit; font-size: inherit; line-height: 1.6; overflow-wrap: anywhere; --hs-v-pad: 16px; }

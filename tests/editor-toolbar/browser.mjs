@@ -1,6 +1,7 @@
 // Classic Editor arrangement in a real browser: media row with two menus, tidy TinyMCE rows, moved entry points,
 // and the floating toolbar over selected text.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { afterEditorResize } from '../support/editor-menus.mjs';
@@ -18,11 +19,7 @@ async function openEditor(width, height = 1000, post = fixture.post) {
   context.setDefaultTimeout(90000);
   const page = await context.newPage();
   page.on('pageerror', error => report.errors.push(`${width}: ${error.message}`.slice(0, 300)));
-  await page.goto(`${base}/wp-login.php`);
-  await page.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-  await page.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-  await page.locator('#wp-submit').click();
-  await page.waitForURL(/\/wp-admin\//);
+  await loginToAdmin(page, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
   await page.goto(`${base}/wp-admin/post.php?post=${post}&action=edit`);
   await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
   return { context, page };

@@ -1,3 +1,4 @@
+@charset "UTF-8";
 /*
  * /library/ — card library. Every rule is scoped to #hs-card-library.
  */
@@ -126,12 +127,6 @@ html[data-hs-theme="dark"] #hs-card-library {
 	color: #fff;
 }
 
-/* Mode selectors share the same icons as the main navigation. */
-#hs-card-library .hscl-modes {
-	--f-i-standard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M457-103q-131-43-210-159-79-116-79-253v-180q0-23 12-41 13-18 34-26l240-92q13-5 26-5 13 0 26 5l240 92q21 8 34 26 12 18 12 41v180q0 137-79 253-79 116-210 159-5 2-11 3-6 0-12 0-6 0-12 0-6-1-11-3zm23-68q104-32 172-129 68-97 68-215v-180l-240-92-240 92v180q0 118 68 215 68 97 172 129zm0-308z'/%3E%3C/svg%3E");
-	--f-i-wild: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M217-264q-91 0-154-63-63-63-63-153 0-90 63-153 63-63 154-63 36 0 69 12 34 13 61 37l79 71-54 48-72-65q-17-15-38-23-21-8-44-8-60 0-103 42-43 42-43 102 0 60 43 102 43 43 103 43 23 0 44-8 21-8 38-23l313-281q27-23 60-36 34-13 70-13 91 0 154 63 63 63 63 153 0 91-63 154-64 62-155 62-36 0-70-12-33-13-60-37l-80-72 56-47 72 65q17 15 38 23 21 8 44 8 60 0 103-42 43-42 43-102 0-60-43-102-43-43-103-43-23 0-44 8-21 8-38 23l-313 281q-27 24-60 37-34 12-70 12z'/%3E%3C/svg%3E");
-	--f-i-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M336-216h264v-384h-82q-27 0-47 18-20 18-38 38-26 29-50 46-24 16-47 24zm-72 0v-255q-53-10-86-53-34-42-34-99 0-46 28-84 29-38 76-54 22-48 64-75 41-28 91-28 30 0 58 10 28 10 51 29 8-2 15-3 7 0 18 0 65 0 111 46 45 45 45 110 0 20-5 38-4 18-13 34h61q30 0 51 21 21 21 21 51v240q0 30-21 51-21 21-51 21h-72q0 30-21 51-21 21-51 21h-264q-30 0-51-21-21-21-21-51zm-48-407q0 35 22 59 23 24 57 24 20 0 41-14 21-14 50-46 32-36 65-54 33-18 67-18h111q0-35-25-60-24-24-59-24-13 0-27 3-13 3-30 11l-7-10q-14-20-33-30-20-10-45-10-35 0-63 24-27 23-32 59l-1 7-30 8q-26 7-43 28-18 20-18 43zm456 335h72v-240h-72zm-336 72q23 0 47 0 24 0 50 0 18 0 38 0 20 0 47 0h82z'/%3E%3C/svg%3E");
-}
 #hs-card-library .hscl-icons__all {
 	--f-i-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M216-528q-30 0-51-22-21-21-21-50v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-30 0-51-21-21-21-21-51v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm384-384q-29 0-50-22-22-21-22-50v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-29 0-50-21-22-21-22-51v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm-384-456h144v-144h-144zm384 0h144v-144h-144zm0 384h144v-144h-144zm-384 0h144v-144h-144zm384-384zm0 240zm-240 0zm0-240z'/%3E%3C/svg%3E");
 }
@@ -159,18 +154,15 @@ html[data-hs-theme="dark"] #hs-card-library {
 	line-height: 1.25;
 	white-space: normal;
 }
-#hs-card-library .hscl-modes li:first-child { --mode-icon: var(--f-i-standard); --mode-title: "Карты текущей ротации"; }
-#hs-card-library .hscl-modes li:nth-child(2) { --mode-icon: var(--f-i-wild); --mode-title: "Все наборы игры"; }
-#hs-card-library .hscl-modes li:nth-child(3) { --mode-icon: var(--f-i-bg); --mode-title: "Отдельный режим"; }
+#hs-card-library .hscl-modes li:first-child { --mode-title: "Карты текущей ротации"; }
+#hs-card-library .hscl-modes li:nth-child(2) { --mode-title: "Все наборы игры"; }
+#hs-card-library .hscl-modes li:nth-child(3) { --mode-title: "Отдельный режим"; }
 #hs-card-library nav.hscl-modes ul li > a::before {
 	content: "";
 	grid-row: 1 / 3;
 	width: 26px;
 	height: 26px;
-	background: currentColor;
 	pointer-events: none;
-	-webkit-mask: var(--mode-icon) center / contain no-repeat;
-	mask: var(--mode-icon) center / contain no-repeat;
 }
 #hs-card-library nav.hscl-modes ul li > a::after {
 	content: var(--mode-title);
@@ -182,8 +174,6 @@ html[data-hs-theme="dark"] #hs-card-library {
 	background: #24536c;
 	color: #fff;
 }
-#hs-card-library nav.hscl-modes ul li:nth-child(n) > a::before { background: currentColor; }
-#hs-card-library .hscl-modes a[aria-current]::before { color: #ffca5f; }
 #hs-card-library .hscl-modes a[aria-current],
 #hs-card-library .hscl-icons li a[aria-current] { border-bottom-color: #ffca5f; }
 @media (max-width: 767px), (pointer: coarse) {
@@ -859,7 +849,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	box-sizing: border-box;
 	margin: 0;
 	padding: 8px;
-	width: min(896px, 100% - 16px);
+	/* Cards, room for the raised gold card, stats, gap, padding and borders. */
+	width: min(180px * var(--cp-cards, 2) + 8px + 328px + 8px + 18px, 100% - 16px);
 	max-height: calc(100vh - 16px);
 	max-height: calc(100dvh - 16px);
 	overflow: auto;
@@ -876,12 +867,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	line-height: 1.3;
 }
 #hs-card-library .hscl-compare__art {
-	--card-width: min(33.333%, 180px);
+	--card-width: min(100% / var(--cp-cards, 2), 180px);
 	display: flex;
 	align-items: center;
 	overflow-x: auto;
 	overflow-y: hidden;
-	padding: 8px 0;
+	padding: 8px 4px;
 }
 #hs-card-library .hscl-compare__fan {
 	position: relative;
@@ -1028,6 +1019,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	#hs-card-library .hscl-compare__art {
 		/* Keep the sheet as the only scroll container on touch screens. */
 		--card-width: min(46%, 168px);
+		padding-inline: 0;
 		flex-wrap: wrap;
 		justify-content: center;
 		overflow: visible;
@@ -1039,13 +1031,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	#hs-card-library .hscl-compare__art:has(> img) .hscl-compare__fan { margin-inline: 0; }
 	#hs-card-library .hscl-compare__info { width: min(100%, 400px); padding: 8px; margin: auto; }
 	#hs-card-library .hscl-compare { background-size: 330% auto; }
-}
-@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
-	#hs-card-library .hscl-compare { animation: hscl-compare-in .13s ease-out; }
-}
-@keyframes hscl-compare-in {
-	from { opacity: 0; }
-	to { opacity: 1; }
 }
 
 #hs-card-library .hscl-card__name {
@@ -1930,6 +1915,36 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	overflow-wrap: anywhere;
 }
 
+#hs-card-library .hscl-player {
+	display: grid;
+	min-width: 0;
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 4px 8px;
+}
+#hs-card-library .hscl-audio button {
+	padding: 0;
+	width: 40px;
+	height: 40px;
+	border: 0;
+	border-radius: 4px;
+	background: #0b3a52;
+	color: white;
+	cursor: pointer;
+}
+#hs-card-library .hscl-audio input {
+	min-width: 0;
+	width: 100%;
+	margin: 0;
+	height: 32px;
+	accent-color: var(--hscl-link);
+}
+#hs-card-library .hscl-audio span {
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+#hs-card-library .hscl-audio audio[hidden] { display: none; }
 #hs-card-library .hscl-audio audio {
 	width: 100%;
 	min-width: 0;
@@ -2302,6 +2317,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 @media (min-width: 701px) {
 	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1024px) {
+	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync } from 'node:fs';
 
 const origin = 'http://127.0.0.1:' + (process.env.WP_TEST_PORT || '8888');
@@ -249,10 +250,7 @@ try {
 	assert.equal(await page.locator('link[href*="hs-bg-strategies"]').count(), 0);
 	const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').trim().split('\n').map(l => l.split('=')));
 	await page.context().grantPermissions(['clipboard-write', 'clipboard-read'], { origin });
-	await page.goto(origin + '/wp-login.php');
-	await page.fill('#user_login', env.WP_TEST_ADMIN_USER);
-	await page.fill('#user_pass', env.WP_TEST_ADMIN_PASSWORD);
-	await Promise.all([page.waitForURL(/wp-admin/), page.click('#wp-submit')]);
+	await loginToAdmin(page, origin, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
 	await page.goto(origin + path);
 	await page.setViewportSize({ width: 320, height: 700 });
 	const copy = app.locator('.item[data-key="murloc-hand"]:visible .copyCode');

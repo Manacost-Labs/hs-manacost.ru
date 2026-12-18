@@ -1,5 +1,6 @@
 // Oversized photos shrink in the browser before upload; smaller ones are sent byte for byte.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -20,11 +21,7 @@ page.on('request', request => {
   const name = body && /filename="([^"]+)"/.exec(body.toString('latin1'))?.[1];
   if (name) sent[name] = body.length;
 });
-await page.goto(`${base}/wp-login.php`);
-await page.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-await page.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-await page.locator('#wp-submit').click();
-await page.waitForURL(/\/wp-admin\//);
+await loginToAdmin(page, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
 await page.goto(`${base}/wp-admin/post-new.php`);
 await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
 const settings = await page.evaluate(() => window._wpPluploadSettings?.defaults?.resize);

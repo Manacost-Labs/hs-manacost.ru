@@ -79,7 +79,28 @@ jobs:
           STAGING_HTTP_PASSWORD: ${{ secrets.STAGING_HTTP_PASSWORD }}
         run: |
           npx playwright install chromium
-          node tests/article-cards/staging.mjs
+          test ! -e .artifacts/article-cards/staging-report.json
+          if ! node tests/article-cards/staging.mjs; then
+            # Only a reported Koloda outage before save, after verified draft cleanup.
+            # A second probe creates its own draft. Never replay a failed save.
+          node --input-type=module <<'JS'
+          import { readFileSync, renameSync } from 'node:fs';
+          const dir = '.artifacts/article-cards';
+          const file = dir + '/staging-report.json';
+          const first = JSON.parse(readFileSync(file, 'utf8'));
+          if (first.ok !== false || first.cleaned !== true || first.saved !== false
+              || first.stage !== 'picker-koloda'
+              || !first.failure?.startsWith('locator.waitFor: Timeout')
+              || !first.failure.includes('.hs-ac-choice')
+              || first.catalog_status !== 'Не удалось загрузить статьи Koloda. Повторите запрос через минуту или выберите Manacost.') {
+            process.exit(1);
+          }
+          renameSync(file, dir + '/koloda-first-attempt.json');
+          JS
+            echo '::warning::Koloda catalogue unavailable. First failure retained. One fresh probe after cooldown.'
+            sleep 60
+            node tests/article-cards/staging.mjs
+          fi
       - name: Upload article cards staging evidence
         if: always() && !inputs.editor_media_series
         uses: actions/upload-artifact@v4
@@ -88,6 +109,7 @@ jobs:
           path: |
             .artifacts/article-cards/staging-report.json
             .artifacts/article-cards/staging-failure.png
+            .artifacts/article-cards/koloda-first-attempt.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Collect five comparable warm staging samples

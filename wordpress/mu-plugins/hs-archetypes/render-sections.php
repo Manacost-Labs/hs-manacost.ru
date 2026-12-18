@@ -282,9 +282,6 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		);
 		$pager = self::pager( $format, $item, 'builds', $page, $total );
 		$head  = '<section class="hs-arch-section" id="hs-arch-decks" aria-labelledby="hs-arch-decks-h"><div class="hs-arch-section__head"><h2 class="hs-arch-h2" id="hs-arch-decks-h">Лучшие колоды</h2>';
-		if ( ! empty( $item['decks_period'] ) ) {
-			$head .= '<span>' . esc_html( self::patch( $item['decks_period'] ) ) . '</span>';
-		}
 		if ( '' !== $html ) {
 			return $head . self::view_switch() . '</div>' . $html . $pager . '</section>';
 		}

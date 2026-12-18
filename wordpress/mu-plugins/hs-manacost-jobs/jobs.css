@@ -1,3 +1,4 @@
+@charset "UTF-8";
 /* Vacancies pages (hs-manacost-jobs). Scoped to #mc-jobs; the first rule hides the theme page title above our banner. */
 body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs{
