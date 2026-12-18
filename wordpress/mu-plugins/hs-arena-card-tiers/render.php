@@ -173,7 +173,6 @@ final class HS_Arena_Card_Tiers_Render {
 			. HS_Arena_Card_Tiers_Blocks::table( $page, $body, $state )
 			. '<p class="hs-ctl-note hs-ctl-empty" data-empty' . ( 0 === $seen ? '' : ' hidden' ) . '>Ничего не нашлось: ослабьте фильтры или <a href="' . esc_url( HS_Arena_Card_Tiers_Page::path( $page ) ) . '" data-reset>сбросьте их</a>.</p>'
 			. ( 'all' === $page ? HS_Arena_Card_Tiers_Blocks::overview( $stored['cards'] ) : '' )
-			. HS_Arena_Card_Tiers_Blocks::legend( $stored['cards'] )
 			. HS_Arena_Card_Tiers_Blocks::more( $page ),
 			$head,
 			$page

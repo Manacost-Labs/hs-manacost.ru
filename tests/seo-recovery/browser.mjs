@@ -17,10 +17,9 @@ ${card}
 <main class="td-main-content">
   <div class="td-page-header"><h1 class="td-page-title"><span>Топ колоды Hearthstone</span></h1></div>
   <div class="td-page-content">
-    <header class="hs-decks-class-header"></header>
+    <header class="hs-decks-class-header" data-class-headings='{"mag":"Топ колоды Мага Hearthstone"}'></header>
     <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
     <div id="decks-grid" data-server-feed="1"></div>
-    <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
   </div>
 </main></html>`;
 try {
@@ -113,8 +112,7 @@ try {
 <main class="td-main-content"><div class="td-page-content">
   <form id="hs-decks-filter-form"><input type="radio" name="hs_class" value="mag"></form>
   <div id="decks-grid" data-server-feed="1"></div>
-  <div class="hs-decks-class-header hs-decks-head"></div>
-  <nav class="hs-decks-class-nav"><a data-feed-class="mag" data-heading="Топ колоды Мага Hearthstone"></a></nav>
+  <div class="hs-decks-class-header hs-decks-head" data-class-headings='{"mag":"Топ колоды Мага Hearthstone"}'></div>
 </div></main></html>`;
     await page.unroute('**/*');
     await page.route('**/*', route => route.request().isNavigationRequest()

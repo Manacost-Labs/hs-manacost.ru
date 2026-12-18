@@ -56,7 +56,8 @@ try {
                     && top.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
             }), target);
         }
-        assert.equal(await html.locator('.hs-decks-class-nav a').count(), 11);
+        assert.equal(await html.locator('.hs-decks-class-nav').count(), 0, target);
+        assert.equal(await html.locator('.hs-decks-class-header[data-class-headings]').count(), 1, target);
         assert.ok(await html.locator('#decks-grid [data-deck-id]').count(), target);
         assert.equal(await html.locator('script[src*="/mca/script.js"], script[src*="hs-manacost-seo-audit/events.js"]').count(), 0);
     }

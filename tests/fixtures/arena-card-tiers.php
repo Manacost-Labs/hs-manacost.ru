@@ -272,7 +272,7 @@ check(substr_count($html, 'aria-current="page"') === 2 && str_contains($html, '<
 foreach (array_keys(HS_Arena_Card_Tiers_Data::CLASSES) as $key) {
     check(str_contains($html, 'href="/arena/card-tier-list/' . $key . '/"'), 'Switcher links ' . $key);
 }
-check(str_contains($html, 'статистика за <b>4</b> дня') && str_contains($html, 'S — от '), 'Period in the band, tier bounds in the legend');
+check(str_contains($html, 'статистика за <b>4</b> дня') && !str_contains($html, 'hs-ctl-legend') && !str_contains($html, 'Что значат цифры'), 'Period in the band without collapsed legend details');
 check(!preg_match('/hearthpulse|hsreplay|firestone|heartharena|источник|по данным/iu', $html), 'No data source on the page');
 check(substr_count($html, 'height="59" data-no-lazy="1">') === 8 && str_contains($html, 'height="59" loading="lazy">'), 'First rows load at once, the rest lazily');
 check(preg_match_all('/<img (?![^>]*\bwidth=)/', $html) === 0, 'Every image has its size');

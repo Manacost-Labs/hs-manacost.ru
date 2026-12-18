@@ -38,6 +38,7 @@ function wp_unslash($s) { return $s; }
 function esc_url($s) { return htmlspecialchars($s); }
 function esc_attr($s) { return htmlspecialchars($s); }
 function esc_html($s) { return htmlspecialchars($s); }
+function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
 function wp_date($format, $time) { return gmdate($format, $time); }
 function apply_filters($name, $value) { return $GLOBALS['values'][$name] ?? $value; }
 function get_posts($args) {
@@ -267,11 +268,12 @@ if ('library' === $argv[1]) {
 	check(!str_contains($html, 'hs-decks-picks') && !str_contains($html, 'Лучшие колоды текущего патча'), 'picks card is not rendered on the deck feed');
 	check(str_ends_with($html, '</section>') && !str_contains($html, 'hs-decks-leaders') && !str_contains($html, 'hs-decks-feed-heading'), 'no insert above search');
 	ob_start();
-	HS_Manacost_SEO_Feed::finish(['page'=>1]);
+	HS_Manacost_SEO_Decks_Routes::render_class_nav(['page'=>1], []);
 	HS_Manacost_SEO_Feed::finish(['page'=>1]);
 	$method = ob_get_clean();
-	check($method === '<div class="hs-decks-class-header hs-decks-head"></div>', 'finish emits only the empty AJAX banner hook without SEO prose or leader dumps');
-	check(!str_contains($method, 'hs-decks-leaders') && !str_contains($method, 'hs-decks-method') && !str_contains($method, 'Как читать статистику') && !str_contains($method, '#hs-patches'), 'no SEO prose or leaders block below deck feed');
+	$expectedHeadings = htmlspecialchars(json_encode(HS_Manacost_SEO_Decks_Routes::class_headings(), JSON_UNESCAPED_UNICODE));
+	check($method === '<div class="hs-decks-class-header hs-decks-head" data-class-headings="' . $expectedHeadings . '"></div>', 'finish emits only the AJAX banner hook with class headings and without SEO prose or bottom class nav');
+	check(!str_contains($method, 'hs-decks-class-nav') && !str_contains($method, 'Топ колоды по классам') && !str_contains($method, 'hs-decks-leaders') && !str_contains($method, 'hs-decks-method') && !str_contains($method, 'Как читать статистику') && !str_contains($method, '#hs-patches'), 'no bottom class nav, SEO prose or leaders block below deck feed');
 	check(str_starts_with($html, '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner"><img class="hs-decks-head__art" src="https://example.test/wp-content/mu-plugins/hs-manacost-category-archive/art/ragnaros-700.webp"') && str_contains($html, '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text">'), 'full-width banner with the decks category art');
 	$top = '<section class="hs-decks-top td-container-wrap"><h1>T</h1></section>';
 	$page = '<div class="td-header-wrap">H</div><aside class="site-partnership" data-interval="4000"><div class="site-partnership__inner"></div></aside><div class="td-main-content-wrap td-container-wrap"><p>x</p>' . $top . '<div class="hs-decks-class-header hs-decks-head"></div></div>';

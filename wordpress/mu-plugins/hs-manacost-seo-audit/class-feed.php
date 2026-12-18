@@ -250,15 +250,18 @@ final class HS_Manacost_SEO_Feed {
 	}
 
 	/**
-	 * End the primary feed before the existing class navigation.
+	 * End the primary feed with the banner hook carrying class H1 titles for AJAX filters.
 	 *
 	 * @param array<string, mixed> $filters Feed filters.
 	 */
 	public static function finish( array $filters = array() ): void {
 		unset( $filters );
 		if ( self::$banner ) {
-			// The feed script finds the banner via this sibling, including on filtered pages.
-			echo '<div class="hs-decks-class-header hs-decks-head"></div>';
+			// The feed script finds the banner and class headings via this sibling, including on filtered pages.
+			$headings_json = class_exists( 'HS_Manacost_SEO_Decks_Routes' )
+				? (string) wp_json_encode( HS_Manacost_SEO_Decks_Routes::class_headings(), JSON_UNESCAPED_UNICODE )
+				: '{}';
+			echo '<div class="hs-decks-class-header hs-decks-head" data-class-headings="' . esc_attr( $headings_json ) . '"></div>';
 			self::$banner = false;
 		}
 	}

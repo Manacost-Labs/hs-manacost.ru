@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Arena_Card_Tiers_Page {
 
-	public const VERSION        = '1.0.0';
+	public const VERSION        = '1.0.1';
 	public const PATH           = '/arena/card-tier-list/';
 	public const DISABLE_OPTION = 'hs_arena_card_tiers_disabled';
 
