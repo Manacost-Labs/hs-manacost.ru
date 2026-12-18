@@ -76,6 +76,46 @@ class CachePurgeOpcacheTest(unittest.TestCase):
         )
         self.assertEqual(json.loads(cloudflare_request["body"]), {"files": ["https://example.test/"]})
 
+    def test_full_reverse_proxy_purge_sends_no_url_list(self) -> None:
+        result = self.run_scenario("manual")
+        proxy_bodies = [
+            request["body"]
+            for url, request in zip(result["remote_posts"], result["remote_post_args"])
+            if "cloudflare.com" not in url
+        ]
+        self.assertEqual(proxy_bodies, [{"token": "fixture-token", "cluster": "1"}])
+
+    def test_deployment_asset_purge_sends_only_the_changed_urls_to_each_edge(self) -> None:
+        result = self.run_scenario("ci_assets")
+        self.assertIsNone(result["ci_assets_error"])
+        self.assertEqual(result["remote_posts"], ["https://edge.fixture/purge"])
+        self.assertEqual(
+            result["remote_post_args"][0]["body"],
+            {
+                "token": "fixture-token",
+                "cluster": "0",
+                "urls": "/wp-content/mu-plugins/hs-manacost-site-header/site-header.css?ver=0.2.0-a9596133\n"
+                "/wp-content/themes/Newspaper_new/style.css",
+            },
+        )
+        self.assertEqual(result["opcache"], 0)
+        self.assertEqual(result["object_cache"], 0)
+
+    def test_deployment_asset_purge_rejects_unsafe_paths_and_non_targeted_edges(self) -> None:
+        for scenario, error in (
+            ("ci_assets_invalid_path", "Invalid asset path"),
+            ("ci_assets_outside_cli", "CLI only"),
+            ("ci_assets_object_batch", "Invalid URL batch"),
+            ("ci_assets_numeric_object_batch", "Invalid URL batch"),
+            ("ci_assets_oversized_batch", "Invalid URL batch"),
+            ("ci_assets_untargeted_edge", "Targeted edge purge failed"),
+        ):
+            with self.subTest(scenario=scenario):
+                result = self.run_scenario(scenario)
+                self.assertEqual(result["ci_assets_error"], error)
+                if scenario != "ci_assets_untargeted_edge":
+                    self.assertEqual(result["remote_posts"], [])
+
     def test_ip_proxy_endpoints_keep_hostname_verification_when_pinned_to_an_edge(self) -> None:
         runtime = (ROOT / "wordpress/mu-plugins/manacost-cache-purge/runtime.php").read_text(encoding="utf-8")
 

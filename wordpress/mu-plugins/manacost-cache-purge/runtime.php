@@ -12,6 +12,45 @@ defined( 'ABSPATH' ) || exit;
  */
 trait Manacost_Cache_Purge_Runtime {
 	/**
+	 * Purges changed static asset URLs on every regional edge after a deployment.
+	 *
+	 * Called only by the root deployment helper through WP-CLI, in batches of up to ten paths.
+	 *
+	 * @param string $batch Base64-encoded JSON list of site-relative asset paths.
+	 * @throws RuntimeException When the batch, settings or any edge response is invalid.
+	 */
+	public static function ci_assets( string $batch ): void {
+		if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
+			throw new RuntimeException( 'CLI only' );
+		}
+		// Objects stay stdClass, so only a JSON array (never {"0": ...}) passes is_array().
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decodes the deployment helper's base64 JSON batch argument.
+		$paths = json_decode( (string) base64_decode( $batch, true ), false, 16, JSON_THROW_ON_ERROR );
+		if ( ! is_array( $paths ) || ! $paths || ! array_is_list( $paths ) || count( $paths ) > 10 ) {
+			throw new RuntimeException( 'Invalid URL batch' );
+		}
+		foreach ( $paths as $path ) {
+			if ( ! is_string( $path ) || str_contains( $path, '..' ) || ! preg_match( '~^/(?:wp-content/(?:mu-plugins|plugins|themes)/|pwa-icons/)[a-zA-Z0-9._/-]+\\.(?:js|css|woff2?|ttf|svg|ico)(?:\\?ver=[a-zA-Z0-9._-]+)?$~iD', $path ) ) {
+				throw new RuntimeException( 'Invalid asset path' );
+			}
+		}
+		$config = self::reverse_proxy_config();
+		if ( empty( $config['endpoints'] ) || empty( $config['token'] ) || '' === $config['host'] ) {
+			throw new RuntimeException( 'Invalid purge settings' );
+		}
+		foreach ( $config['endpoints'] as $endpoint ) {
+			$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
+			if ( is_wp_error( $response ) ) {
+				throw new RuntimeException( 'Edge request failed' );
+			}
+			$body = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( 200 !== wp_remote_retrieve_response_code( $response ) || empty( $body['ok'] ) || 'targeted' !== ( $body['mode'] ?? '' ) ) {
+				throw new RuntimeException( 'Targeted edge purge failed' );
+			}
+		}
+	}
+
+	/**
 	 * Runs the periodic purge outside WordPress installation requests.
 	 *
 	 * @return void
@@ -119,6 +158,26 @@ trait Manacost_Cache_Purge_Runtime {
 	}
 
 	/**
+	 * Builds the proxy purge form; a full purge keeps its original fields without a URL list.
+	 *
+	 * @param array  $config Proxy configuration.
+	 * @param string $cluster Cluster selector.
+	 * @param string $urls Newline-separated site-relative paths for a targeted purge.
+	 * @return array<string,string> Form fields.
+	 */
+	private static function reverse_proxy_purge_fields( array $config, string $cluster, string $urls ): array {
+		$fields = array(
+			'token'   => $config['token'],
+			'cluster' => $cluster,
+		);
+		if ( '' !== $urls ) {
+			$fields['urls'] = $urls;
+		}
+
+		return $fields;
+	}
+
+	/**
 	 * Sends one proxy purge request while retaining TLS verification for IP endpoints.
 	 *
 	 * Proxy endpoints are intentionally stored as IP addresses so each regional edge
@@ -128,11 +187,12 @@ trait Manacost_Cache_Purge_Runtime {
 	 * @param string $endpoint Purge endpoint.
 	 * @param array  $config Proxy configuration.
 	 * @param string $cluster Cluster selector.
+	 * @param string $urls Newline-separated site-relative paths; empty for a full purge.
 	 * @phpstan-param array{endpoints:array<int,string>,token:string,host:string,tls_host:string} $config
 	 * @return array{response:array{code:int},body:string}|WP_Error HTTP response.
 	 * @throws RuntimeException When the endpoint cannot be safely addressed.
 	 */
-	private static function post_reverse_proxy_purge( string $endpoint, array $config, string $cluster ) {
+	private static function post_reverse_proxy_purge( string $endpoint, array $config, string $cluster, string $urls = '' ) {
 		$endpoint_host = (string) wp_parse_url( $endpoint, PHP_URL_HOST );
 
 		if ( ! filter_var( $endpoint_host, FILTER_VALIDATE_IP ) ) {
@@ -144,10 +204,7 @@ trait Manacost_Cache_Purge_Runtime {
 					'headers'   => array(
 						'Host' => $config['host'],
 					),
-					'body'      => array(
-						'token'   => $config['token'],
-						'cluster' => $cluster,
-					),
+					'body'      => self::reverse_proxy_purge_fields( $config, $cluster, $urls ),
 				)
 			);
 		}
@@ -187,12 +244,7 @@ trait Manacost_Cache_Purge_Runtime {
 			$handle,
 			array(
 				CURLOPT_POST           => true,
-				CURLOPT_POSTFIELDS     => http_build_query(
-					array(
-						'token'   => $config['token'],
-						'cluster' => $cluster,
-					)
-				),
+				CURLOPT_POSTFIELDS     => http_build_query( self::reverse_proxy_purge_fields( $config, $cluster, $urls ) ),
 				CURLOPT_HTTPHEADER     => array( 'Host: ' . $config['host'] ),
 				CURLOPT_RESOLVE        => array( $tls_host . ':' . $port . ':' . $endpoint_host ),
 				CURLOPT_RETURNTRANSFER => true,

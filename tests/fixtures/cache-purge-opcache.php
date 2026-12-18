@@ -54,6 +54,8 @@ $GLOBALS['fixture'] = [
 	'options' => [],
 	'posts' => [],
 	'reverse_endpoints' => [],
+	'targeted_unsupported' => false,
+	'ci_assets_error' => null,
 ];
 
 function add_action( string $hook, $callback, int $priority = 10, int $accepted_args = 1 ): void {
@@ -98,6 +100,9 @@ function wp_remote_post( string $url, array $args ): array {
 	}
 	if ( $GLOBALS['fixture']['reverse_should_fail'] ) {
 		return [ 'code' => 502, 'body' => '{"ok":false,"error":"fixture failure"}' ];
+	}
+	if ( isset( $args['body']['urls'] ) && ! $GLOBALS['fixture']['targeted_unsupported'] ) {
+		return [ 'code' => 200, 'body' => '{"ok":true,"mode":"targeted","removed":1}' ];
 	}
 	return [ 'code' => 200, 'body' => '{"ok":true,"removed":2}' ];
 }
@@ -229,6 +234,33 @@ switch ( $scenario ) {
 		file_put_contents( $listing_path . '/index-https-webp.html', 'fixture' );
 		Manacost_Cache_Purge::purge_after_deck_meta_change( 1, 21, '_deck_winrate', '61.5' );
 		break;
+	case 'ci_assets':
+	case 'ci_assets_invalid_path':
+	case 'ci_assets_untargeted_edge':
+	case 'ci_assets_outside_cli':
+	case 'ci_assets_object_batch':
+	case 'ci_assets_numeric_object_batch':
+	case 'ci_assets_oversized_batch':
+		if ( 'ci_assets_outside_cli' !== $scenario ) {
+			define( 'WP_CLI', true );
+		}
+		$GLOBALS['fixture']['targeted_unsupported'] = 'ci_assets_untargeted_edge' === $scenario;
+		$asset_paths = match ( $scenario ) {
+			'ci_assets_invalid_path' => [ '/wp-content/uploads/../wp-config.php' ],
+			'ci_assets_object_batch' => [ 'first' => '/wp-content/themes/Newspaper_new/style.css' ],
+			'ci_assets_oversized_batch' => array_fill( 0, 11, '/pwa-icons/icon.svg' ),
+			default => [ '/wp-content/mu-plugins/hs-manacost-site-header/site-header.css?ver=0.2.0-a9596133', '/wp-content/themes/Newspaper_new/style.css' ],
+		};
+		// A JSON object with key "0" must stay an object, not become a PHP list.
+		$batch_json = 'ci_assets_numeric_object_batch' === $scenario
+			? '{"0":"/pwa-icons/a.svg"}'
+			: json_encode( $asset_paths, JSON_THROW_ON_ERROR );
+		try {
+			Manacost_Cache_Purge::ci_assets( base64_encode( $batch_json ) );
+		} catch ( RuntimeException $error ) {
+			$GLOBALS['fixture']['ci_assets_error'] = $error->getMessage();
+		}
+		break;
 	case 'manual':
 		$method = new ReflectionMethod( Manacost_Cache_Purge::class, 'purge_all' );
 		$method->setAccessible( true );
@@ -258,6 +290,7 @@ echo json_encode( [
 	'min_marker_exists' => file_exists( WP_CONTENT_DIR . '/cache/min/marker' ),
 	'local_cache_marker_exists' => file_exists( WP_CONTENT_DIR . '/cache/wp-rocket/marker' ),
 	'reverse_endpoints' => $GLOBALS['fixture']['reverse_endpoints'],
+	'ci_assets_error' => $GLOBALS['fixture']['ci_assets_error'],
 	'page_cache_files' => array_values( array_map(
 		static fn( string $file ): string => substr( $file, strlen( WP_CONTENT_DIR . '/cache/wp-rocket/' ) ),
 		glob( WP_CONTENT_DIR . '/cache/wp-rocket/*/*/*.html' ) ?: []
