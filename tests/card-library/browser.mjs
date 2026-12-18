@@ -1033,19 +1033,21 @@ async function addPinnedMenu(view) {
 	});
 }
 await addPinnedMenu(page);
-for (const y of [100, 330]) {
-	const placement = await page.addStyleTag({ content: `
-		#hs-card-library [data-sticky-test] { position:fixed!important; left:100px; top:${y}px; width:150px; height:160px!important; z-index:1000 }
-	` });
-	await minion.evaluate(el => el.setAttribute('data-sticky-test', ''));
+for (const position of ['under header', 'second row']) {
 	await page.mouse.move(10, 10);
+	await minion.evaluate((link, position) => {
+		const rect = link.getBoundingClientRect();
+		const top = position === 'under header' ? 100 : (innerHeight - rect.height) / 2 + 12;
+		window.scrollBy({ top: rect.top - top, behavior: 'instant' });
+	}, position);
+	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 	await minion.hover();
 	await comparison.waitFor();
 	const box = await comparison.boundingBox();
-	check(box.y >= 104 && box.y + box.height <= 793, 'Comparison clears the pinned menu at 1280, card y=' + y);
+	const card = await minion.boundingBox();
+	check(box.y >= 104 && box.y + box.height <= 793 && box.y > card.y,
+		'Comparison opens below the card and clears the pinned menu at 1280: ' + position);
 	await page.keyboard.press('Escape');
-	await minion.evaluate(el => el.removeAttribute('data-sticky-test'));
-	await placement.evaluate(el => el.remove());
 }
 await page.mouse.move(10, 10);
 await page.locator('.hs-hdr').evaluate(el => el.remove());
