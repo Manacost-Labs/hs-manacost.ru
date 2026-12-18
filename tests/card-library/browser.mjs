@@ -1173,17 +1173,19 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				return el.querySelector('.hscl-extra').open && Math.abs(art.top - card.top) < 1 &&
 					Math.abs(art.left + art.right - card.left - card.right) < 2;
 			}), 'Top aligned centered card and visible details at ' + width);
-			check(await viewport.locator('.hscl-detail--card').evaluate((el, w) => {
+			const factsGeo = await viewport.locator('.hscl-detail--card').evaluate(el => {
 				const facts = el.querySelector('.hscl-facts');
 				const cols = getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length;
-				if (w >= 1024) {
-					if (w !== 1280) return cols === 2;
-					const card = el.querySelector('.hscl-detail__card').getBoundingClientRect();
-					const info = el.querySelector('.hscl-detail__info').getBoundingClientRect();
-					return cols === 2 && info.bottom - card.bottom <= 40;
-				}
-				return cols === 1;
-			}, width), 'Card facts grid columns and height balance at ' + width);
+				const n = facts.querySelectorAll(':scope > div').length;
+				const card = Math.round(el.querySelector('.hscl-detail__card').getBoundingClientRect().bottom);
+				const info = Math.round(el.querySelector('.hscl-detail__info').getBoundingClientRect().bottom);
+				return { cols, n, card, info, delta: info - card };
+			});
+			const expectedCols = width >= 1024 ? (width >= 1200 && factsGeo.n >= 12 ? 3 : 2) : 1;
+			check(
+				factsGeo.cols === expectedCols && (width !== 1280 || Math.abs(factsGeo.delta) <= 48),
+				`Card facts grid columns and height balance at ${width}: ${JSON.stringify(factsGeo)}`
+			);
 		}
 		if (path === '/library/') {
 			check(await viewport.locator('.hscl-icons ul').evaluateAll(rows => rows.length === 3 && rows.every(row =>

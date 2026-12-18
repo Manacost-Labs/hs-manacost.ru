@@ -2256,11 +2256,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 		justify-content: flex-start;
 		gap: 2px;
 		padding: 8px 0;
-		border-bottom: 1px solid var(--hscl-line);
-	}
-	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts div:last-child,
-	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts div:nth-last-child(2):nth-child(odd) {
+		border-top: 1px solid var(--hscl-line);
 		border-bottom: 0;
+	}
+	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts div:nth-child(-n+2) {
+		border-top: 0;
 	}
 	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts dt {
 		font-size: 12px;
@@ -2271,5 +2271,14 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 		font-size: 14px;
 		line-height: 1.35;
 		text-align: left;
+		overflow-wrap: anywhere;
+	}
+}
+@media (min-width: 1200px) {
+	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts:has(> div:nth-child(12)) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	#hs-card-library .hscl-detail--card .hscl-detail__info .hscl-facts:has(> div:nth-child(12)) div:nth-child(-n+3) {
+		border-top: 0;
 	}
 }
