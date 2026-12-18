@@ -1930,6 +1930,36 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	overflow-wrap: anywhere;
 }
 
+#hs-card-library .hscl-player {
+	display: grid;
+	min-width: 0;
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 4px 8px;
+}
+#hs-card-library .hscl-audio button {
+	padding: 0;
+	width: 40px;
+	height: 40px;
+	border: 0;
+	border-radius: 4px;
+	background: #0b3a52;
+	color: white;
+	cursor: pointer;
+}
+#hs-card-library .hscl-audio input {
+	min-width: 0;
+	width: 100%;
+	margin: 0;
+	height: 32px;
+	accent-color: var(--hscl-link);
+}
+#hs-card-library .hscl-audio span {
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+#hs-card-library .hscl-audio audio[hidden] { display: none; }
 #hs-card-library .hscl-audio audio {
 	width: 100%;
 	min-width: 0;
@@ -2302,6 +2332,12 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 @media (min-width: 701px) {
 	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1024px) {
+	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
 

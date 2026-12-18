@@ -666,7 +666,9 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 			return new Promise((resolve, reject) => { window.rejectGold = reject; });
 		};
 	}, golden);
+	await cold.addInitScript(() => localStorage.removeItem('hs-decks-view'));
 	await cold.goto(base + fixture.card.path, { waitUntil: 'domcontentloaded' });
+	check(await cold.locator('.hscl-decks.hs-view-deckview').count() === 1, 'Default card feed is Deckview');
 	const figure = cold.locator('[data-render-id]');
 	const gold = figure.locator('[data-kind="golden"]');
 	await cold.waitForFunction(url => document.querySelector('[data-render-id] a')?.dataset.zoomMedium === url,
@@ -753,6 +755,14 @@ await versions.first().waitFor();
 check(await versions.count() === 2, 'Only available finishes appear');
 check(!await page.locator('[data-render-id] video, .hscl-versions button:not([data-kind])').count(), 'Finishes have no playback controls');
 await page.waitForFunction(url => performance.getEntriesByName(url).length > 0, variant('signature')[512].url);
+const otherRank = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
+await otherRank.press('Enter');
+await page.waitForURL(/\?rank=/);
+await settled();
+check(await versions.count() === 2, 'Card finishes survive a rank change');
+await page.goBack();
+await settled();
+check(await versions.count() === 2, 'Back restores the card finishes');
 await versions.last().press('Enter');
 await page.waitForSelector('.hscl-versions [data-kind="signature"][aria-pressed="true"]');
 check(await versions.first().evaluate(button => {
@@ -884,6 +894,9 @@ await deck.locator('.deck-image').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
+if (page.viewportSize().width >= 1024) {
+	check(await deck.locator('.hs-decks-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length === 3), 'Three Deckview columns on desktop');
+}
 check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only request the Deckview parchment template');
 await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
 check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
@@ -1152,11 +1165,69 @@ check(response.status() === 200 && (await page.locator('h1').textContent()).trim
 check((await page.locator('#hs-card-library').textContent()).includes('Среднее место'), 'Minion statistics');
 check(await page.locator('.hscl-metrics dd').count() >= 3 && await page.locator('.hscl-metrics meter').count() > 0 && await page.locator('#hs-card-library table').count() === 0 && await overflow(page) <= 0, 'Minion statistics fit without a table');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('_512.webp')), 'Minion art with a 2x source');
+check(!await page.locator('.hscl-media figcaption', { hasText: 'Золотая карта' }).count(), 'No duplicate golden minion in related media');
 check(await page.locator('.hscl-gallery a[data-hs-lightbox][href*="BG_ICC_026t"]').count() === 1, 'Related card opens at full size');
 await page.locator('.hscl-detail__card a[data-hs-lightbox]').press('Enter');
 await page.waitForSelector('dialog.hs-lightbox[open]');
 await page.keyboard.press('Escape');
 await save(page, 'battlegrounds-card');
+{
+	const id = await page.locator('[data-render-id]').first().getAttribute('data-render-id');
+	const endpoint = 'https://api.hs-manacost.ru/v1/cards/' + id;
+	const fallback = page.locator('.hscl-gold-fallback:has(img[src*="/golden/test.png"]) summary');
+	await page.evaluate(id => sessionStorage.removeItem('hscl:metadata:' + id), id);
+	await page.route(endpoint, route => route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }), { times: 1 });
+	await page.reload();
+	check(await fallback.isVisible(), 'Gold disclosure remains outside the gallery on API failure');
+	await page.evaluate(id => {
+		const normal = { 512: { url: 'https://api.hs-manacost.ru/v1/renders/' + id + '/normal_512.webp?v=aaa' } };
+		sessionStorage.setItem('hscl:metadata:' + id, JSON.stringify({ data: { id, renders: { normal } }, expires: Date.now() + 60000 }));
+	}, id);
+	await page.reload();
+	await page.locator('.hscl-versions').waitFor({ state: 'attached' });
+	check(await fallback.isVisible(), 'Normal-only metadata retains gold disclosure');
+
+	const golden = 'https://api.hs-manacost.ru/v1/renders/' + id + '/golden_512.webp?v=bbb';
+	await page.evaluate(({ id, golden }) => {
+		const key = 'hscl:metadata:' + id;
+		const cached = JSON.parse(sessionStorage.getItem(key));
+		cached.data.renders.golden = { 512: { url: golden } };
+		sessionStorage.setItem(key, JSON.stringify(cached));
+	}, { id, golden });
+	let release;
+	const gate = new Promise(resolve => { release = resolve; });
+	await page.route(golden, async route => {
+		await gate;
+		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>' });
+	}, { times: 1 });
+	const requested = page.waitForRequest(golden);
+	await page.reload({ waitUntil: 'domcontentloaded' });
+	await requested;
+	const disclosure = page.locator('.hscl-gold-fallback');
+	const nextTop = () => disclosure.evaluate(el => el.nextElementSibling.getBoundingClientRect().top + scrollY);
+	let top;
+	try {
+		await fallback.press('Enter');
+		await page.waitForSelector('.hscl-gold-fallback[open]');
+		await disclosure.evaluate(el => {
+			if (!el.nextElementSibling) el.after(document.createElement('div'));
+		});
+		top = await nextTop();
+	} finally {
+		release();
+	}
+	// Select without moving focus so aria-pressed signals that decode has finished.
+	const gold = page.locator('.hscl-versions [data-kind="golden"]');
+	await gold.evaluate(button => button.click());
+	await page.waitForSelector('.hscl-versions [data-kind="golden"][aria-pressed="true"]');
+	check(await fallback.evaluate(el => el === document.activeElement && el.parentElement.open) &&
+		Math.abs(await nextTop() - top) < 1, 'Gold decode preserves the open disclosure, focus and following content');
+	await page.keyboard.press('Enter');
+	await page.waitForSelector('.hscl-gold-fallback:not([open])');
+	check(await fallback.evaluate(el => el === document.activeElement), 'Closed gold summary stays while focused');
+	await page.keyboard.press('Shift+Tab');
+	await disclosure.waitFor({ state: 'detached' });
+}
 
 // Timewarped minions: tab, filters and search keep the same document. Save clean pages for the SEO audit.
 const warpPath = '/library/battlegrounds/timewarped-minions/';
@@ -1212,6 +1283,7 @@ await page.waitForSelector('[data-bg-card] [data-kind="normal"][aria-pressed="tr
 const normalBox = await bgFrame.boundingBox();
 await page.locator('[data-bg-card] [data-kind="golden"]').click();
 await page.waitForSelector('[data-bg-card] [data-kind="golden"][aria-pressed="true"]');
+check(!await page.locator('.hscl-gold-fallback').count(), 'Decoded golden version replaces fallback disclosure');
 const goldBox = await bgFrame.boundingBox();
 check(normalBox.height === goldBox.height && normalBox.width === goldBox.width &&
 	await page.locator('[data-bg-card] video, [data-bg-card] button:not([data-kind])').count() === 0, 'BG variants keep the same box without playback controls');
