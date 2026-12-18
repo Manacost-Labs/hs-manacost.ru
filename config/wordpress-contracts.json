@@ -5398,7 +5398,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-page-feeds.php",
-        "line": 44
+        "line": 37
       },
       {
         "name": "vc_button",
