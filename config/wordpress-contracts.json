@@ -5394,6 +5394,13 @@
         "line": 128
       },
       {
+        "name": "td_flex_block_1",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-page-feeds.php",
+        "line": 44
+      },
+      {
         "name": "vc_button",
         "resolved": true,
         "api": "add_shortcode",
