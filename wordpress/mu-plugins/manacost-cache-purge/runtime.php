@@ -186,6 +186,7 @@ trait Manacost_Cache_Purge_Runtime {
 	 * @param string $endpoint Purge endpoint.
 	 * @param array  $config Proxy configuration.
 	 * @param string $cluster Cluster selector.
+	 * @param string $urls Newline-separated site-relative paths; empty for a full purge.
 	 * @phpstan-param array{endpoints:array<int,string>,token:string,host:string,tls_host:string} $config
 	 * @return array{response:array{code:int},body:string}|WP_Error HTTP response.
 	 * @throws RuntimeException When the endpoint cannot be safely addressed.
