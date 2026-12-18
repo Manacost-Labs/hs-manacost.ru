@@ -192,12 +192,14 @@ html[data-hs-theme="dark"] #hs-card-library {
 		flex-direction: column;
 		justify-content: center;
 		min-height: 56px;
-		padding: 4px 1px;
-		gap: 3px;
+		padding: 1px;
+		line-height: 1.1;
+		gap: 1px;
 		font-size: 13px;
 		text-align: center;
 		overflow-wrap: anywhere;
 	}
+	#hs-card-library nav.hscl-modes ul { padding: 0; gap: 2px; }
 	#hs-card-library nav.hscl-modes ul li > a::after { content: none; }
 	#hs-card-library nav.hscl-modes ul li > a::before { width: 22px; height: 22px; }
 }
@@ -1527,7 +1529,9 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 
 	#hs-card-library .hscl-summary { margin-top: 6px; padding-top: 4px; }
 	#hs-card-library .hscl-filters { margin-top: 8px; }
-	#hs-card-library .hscl-filters__row { row-gap: 6px; }
+	#hs-card-library .hscl-filters__row { row-gap: 6px; padding-block: 0; }
+	#hs-card-library .hscl-view { padding: 0; }
+	#hs-card-library .hscl-summary { gap: 4px 8px; }
 	#hs-card-library .hscl-results .hscl-grid { margin-top: 8px; }
 
 	.hscl-js #hs-card-library .hscl-filters__row:has(.hscl-filter-toggle[aria-expanded="false"]) {
