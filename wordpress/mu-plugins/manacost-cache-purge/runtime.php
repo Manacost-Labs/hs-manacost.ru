@@ -12,6 +12,43 @@ defined( 'ABSPATH' ) || exit;
  */
 trait Manacost_Cache_Purge_Runtime {
 	/**
+	 * Purges a bounded batch of asset paths on all configured edge endpoints from WP-CLI.
+	 *
+	 * @param string $batch Base64-encoded JSON array of asset paths.
+	 * @return void
+	 * @throws RuntimeException When called outside WP-CLI, given invalid paths, or edge purge fails.
+	 * @throws JsonException When the decoded batch is not valid JSON.
+	 */
+	public static function ci_assets( string $batch ): void {
+		if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
+			throw new RuntimeException( 'CLI only' );
+		}
+		$paths = json_decode( (string) base64_decode( $batch, true ), true, 16, JSON_THROW_ON_ERROR );
+		if ( ! is_array( $paths ) || ! $paths || count( $paths ) > 10 ) {
+			throw new RuntimeException( 'Invalid URL batch' );
+		}
+		foreach ( $paths as $path ) {
+			if ( ! is_string( $path ) || str_contains( $path, '..' ) || ! preg_match( '~^/(?:wp-content/(?:mu-plugins|plugins|themes)/|pwa-icons/)[a-zA-Z0-9._/-]+\.(?:js|css|woff2?|ttf|svg|ico)(?:\?ver=[a-zA-Z0-9._-]+)?$~iD', $path ) ) {
+				throw new RuntimeException( 'Invalid asset path' );
+			}
+		}
+		$config = self::reverse_proxy_config();
+		if ( empty( $config['endpoints'] ) || empty( $config['token'] ) || 'hs-manacost.ru' !== $config['host'] ) {
+			throw new RuntimeException( 'Invalid purge settings' );
+		}
+		foreach ( $config['endpoints'] as $endpoint ) {
+			$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
+			if ( is_wp_error( $response ) ) {
+				throw new RuntimeException( 'Edge request failed' );
+			}
+			$body = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( 200 !== wp_remote_retrieve_response_code( $response ) || empty( $body['ok'] ) || 'targeted' !== ( $body['mode'] ?? '' ) ) {
+				throw new RuntimeException( 'Targeted edge purge failed' );
+			}
+		}
+	}
+
+	/**
 	 * Runs the periodic purge outside WordPress installation requests.
 	 *
 	 * @return void
@@ -128,11 +165,12 @@ trait Manacost_Cache_Purge_Runtime {
 	 * @param string $endpoint Purge endpoint.
 	 * @param array  $config Proxy configuration.
 	 * @param string $cluster Cluster selector.
+	 * @param string $urls    Optional newline-separated asset paths for targeted purge.
 	 * @phpstan-param array{endpoints:array<int,string>,token:string,host:string,tls_host:string} $config
 	 * @return array{response:array{code:int},body:string}|WP_Error HTTP response.
 	 * @throws RuntimeException When the endpoint cannot be safely addressed.
 	 */
-	private static function post_reverse_proxy_purge( string $endpoint, array $config, string $cluster ) {
+	private static function post_reverse_proxy_purge( string $endpoint, array $config, string $cluster, string $urls = '' ) {
 		$endpoint_host = (string) wp_parse_url( $endpoint, PHP_URL_HOST );
 
 		if ( ! filter_var( $endpoint_host, FILTER_VALIDATE_IP ) ) {
@@ -147,6 +185,7 @@ trait Manacost_Cache_Purge_Runtime {
 					'body'      => array(
 						'token'   => $config['token'],
 						'cluster' => $cluster,
+						'urls'    => $urls,
 					),
 				)
 			);
@@ -191,6 +230,7 @@ trait Manacost_Cache_Purge_Runtime {
 					array(
 						'token'   => $config['token'],
 						'cluster' => $cluster,
+						'urls'    => $urls,
 					)
 				),
 				CURLOPT_HTTPHEADER     => array( 'Host: ' . $config['host'] ),

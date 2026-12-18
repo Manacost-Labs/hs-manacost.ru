@@ -74,6 +74,9 @@ request() {
     route=()
   elif [[ "$curl_exit" == 28 ]]; then
     echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 2 s" >&2
+    if [[ "$domain" == hs-manacost.ru && "$ip" == 186.246.28.244 ]]; then
+      curl_args+=(--connect-timeout 12 --max-time 50)
+    fi
     sleep 2
   elif [[ "$curl_exit" != 0 ]]; then
     return "$curl_exit"
