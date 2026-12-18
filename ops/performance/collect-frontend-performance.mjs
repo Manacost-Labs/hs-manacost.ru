@@ -60,7 +60,19 @@ try {
         const resourceProfile = await page.evaluate(collectFrontendProfile);
         const row = { ...resourceProfile, path: routePath, sample, navigation_retries: retries, status: response?.status(), robots: headers['x-robots-tag'] ?? '', cache_control: headers['cache-control'] ?? '', ...data };
         report.samples.push(row);
-        if (row.status !== 200 || !/noindex/.test(row.robots) || row.cls > 0.1 || row.overflow || row.failed_visible_images || row.pending_visible_images) report.errors.push({ path: routePath, sample, reason: 'status/noindex/CLS/layout/image gate' });
+        // A cold failure must remain a failure even if later samples pass.
+        const gates = [];
+        if (row.status !== 200) gates.push('status');
+        if (!/noindex/.test(row.robots)) gates.push('noindex');
+        if (row.cls > 0.1) gates.push('CLS');
+        if (row.overflow) gates.push('layout');
+        if (row.failed_visible_images) gates.push('failed-visible-image');
+        if (row.pending_visible_images) gates.push('pending-visible-image');
+        if (gates.length) {
+          const failure = { path: routePath, sample, reason: gates.join(', '), cls: row.cls, status: row.status };
+          report.errors.push(failure);
+          console.error(JSON.stringify(failure));
+        }
         // Check additional widths with the already loaded assets.
         if (sample === 5) for (const width of [320, 390, 768, 1024, 1440]) {
           await page.setViewportSize({ width, height: 844 });

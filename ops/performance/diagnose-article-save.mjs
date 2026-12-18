@@ -9,7 +9,7 @@ import { finishAdminLogin } from './browser-admin-login.mjs';
 import { profileEditorHtml } from './editor-html-profile.mjs';
 import { measureEditorMedia } from './editor-media-series.mjs';
 import { deleteArticleFixture } from './delete-article-fixture.mjs';
-import { createBrowserFixtureRequest, classifyDiagnosticFailure } from './browser-fixture-request.mjs';
+import { createBrowserFixtureRequest, classifyDiagnosticFailure, observePost } from './browser-fixture-request.mjs';
 
 const baseURL = process.env.WP_TEST_BASE_URL;
 if (!baseURL || new URL(baseURL).hostname !== 'test.hs-manacost.ru') {
@@ -72,28 +72,28 @@ let savedContent = '';
 let stage = 'login';
 let failure = null;
 
-const isSaveResponse = response => {
-  const request = response.request();
-  return request.method() === 'POST'
-    && new URL(response.url()).pathname === '/wp-admin/post.php';
-};
-
+let saveTrace;
 async function submitPublishButton() {
   stage = 'article-save';
+  saveTrace = { phase: 'ready', initial: !savedContent };
   mainResponseStatus = null;
+  const publish = page.locator('#publish');
+  if (!savedContent) await publish.click({ trial: true });
+  saveTrace.phase = 'submit';
   const started = performance.now();
   let responseMs;
-  const [response] = await Promise.all([
-    page.waitForResponse(isSaveResponse, { timeout: 60_000 }).then(result => {
-      responseMs = performance.now() - started;
-      return result;
-    }),
+  const [, response] = await Promise.all([
     page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60_000 }),
-    page.locator('#publish').click(),
+    observePost(page, `${new URL(baseURL).origin}/wp-admin/post.php`,
+      () => publish.click({ noWaitAfter: true }), saveTrace, () => {
+        responseMs = performance.now() - started;
+        saveTrace.phase = 'redirect';
+      }),
   ]);
   if (response.status() !== 302) {
     throw new Error(`Article save returned HTTP ${response.status()}`);
   }
+  saveTrace.phase = 'editor';
   await page.locator('#title').waitFor({ state: 'visible' });
   const qmTime = response.headers()['x-qm-overview-time-taken'];
   return {
@@ -197,12 +197,15 @@ try {
   await finishAdminLogin(page, baseURL);
 
   await page.goto(`${baseURL}/wp-admin/post-new.php`, { waitUntil: 'domcontentloaded' });
+  // Keep the auto-draft ID if the publish redirect is lost. Cleanup still
+  // verifies the author, exact probe title and synthetic content before DELETE.
+  postId = Number(await page.locator('#post_ID').inputValue());
+  if (!Number.isSafeInteger(postId) || postId < 1) throw new Error('Invalid auto-draft ID');
   await page.locator('#title').fill(fixtureTitle);
   await page.locator('#content-html').click();
   await page.locator('#content').fill('Synthetic staging performance content. '.repeat(1750));
   await submitPublishButton();
-  postId = Number(new URL(page.url()).searchParams.get('post'));
-  if (!Number.isInteger(postId) || postId < 1) {
+  if (Number(new URL(page.url()).searchParams.get('post')) !== postId) {
     throw new Error('Published fixture ID is unavailable');
   }
   savedContent = await page.locator('#content').inputValue();
@@ -246,6 +249,7 @@ try {
     error_type: ['TimeoutError', 'AbortError', 'TypeError', 'Error'].includes(error.name)
       ? error.name : 'Error',
     main_response_status: mainResponseStatus,
+    ...(stage === 'article-save' ? { save_trace: saveTrace } : {}),
     pending_requests: [...pendingRequests.values()].slice(0, 20),
   };
 } finally {

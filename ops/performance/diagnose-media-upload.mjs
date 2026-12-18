@@ -7,6 +7,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { crc32, deflateSync } from 'node:zlib';
 import { parseAsyncUpload } from '../../tests/integration/media-upload-response.mjs';
+import { classifyDiagnosticFailure, navigateWithNetworkRecovery, observePost } from './browser-fixture-request.mjs';
 import { finishAdminLogin } from './browser-admin-login.mjs';
 import { deleteUploadFixture } from './delete-upload-fixture.mjs';
 
@@ -66,6 +67,7 @@ let nonce;
 let authorId;
 let stage = 'browser-start';
 let uploadPending = false;
+let uploadTrace;
 
 class DiagnosticFailure extends Error {}
 
@@ -124,6 +126,7 @@ try {
   page.setDefaultTimeout(30_000);
   stage = 'login';
   await page.goto(`${baseURL}/wp-login.php`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.activeElement?.id === 'user_login');
   await page.locator('#user_login').fill(username);
   await page.locator('#user_pass').fill(password);
   await page.locator('#wp-submit').click();
@@ -141,19 +144,24 @@ try {
 
   for (let index = 0; index < 5; index++) {
     stage = `upload-${index + 1}`;
-    await page.goto(`${baseURL}/wp-admin/media-new.php`, { waitUntil: 'domcontentloaded' });
+    uploadTrace = { phase: 'open' };
+    const { response: screen, retries } = await navigateWithNetworkRecovery(page,
+      `${baseURL}/wp-admin/media-new.php`, { waitUntil: 'domcontentloaded' });
+    check(screen?.status() === 200, 'Upload screen unavailable');
+    uploadTrace.phase = 'ready';
     const started = performance.now();
+    const input = page.locator('input[type=file]').first();
+    await input.waitFor({ state: 'attached' });
+    uploadTrace.phase = 'submit';
     uploadPending = true;
-    const [response] = await Promise.all([
-      page.waitForResponse(result => new URL(result.url()).pathname === '/wp-admin/async-upload.php'
-        && result.request().method() === 'POST', { timeout: 60_000 }),
-      page.locator('input[type=file]').first().setInputFiles({
+    const response = await observePost(page, `${baseURL}/wp-admin/async-upload.php`,
+      () => input.setInputFiles({
         name: `${prefix}-${index + 1}.png`, mimeType: 'image/png', buffer: fixture,
-      }),
-    ]);
+      }), uploadTrace);
+    uploadTrace.phase = 'response-body';
     const parsed = parseAsyncUpload(await response.text());
     uploadPending = false;
-    const sample = { upload_ms: Math.round(performance.now() - started), http_status: response.status() };
+    const sample = { navigation_retries: retries, upload_ms: Math.round(performance.now() - started), http_status: response.status() };
     report.samples.push(sample);
     check(response.status() === 200 && parsed.ok && Number.isSafeInteger(parsed.id)
       && parsed.id > 0 && !ownedIds.has(parsed.id), 'Upload response failed');
@@ -193,6 +201,8 @@ try {
 } catch (error) {
   // Browser errors can embed form values or responses. Keep artifacts free of credentials.
   report.failed_stage = stage;
+  report.failure_code = classifyDiagnosticFailure(error);
+  if (stage.startsWith('upload-')) report.upload_trace = uploadTrace;
   if (error instanceof DiagnosticFailure) report.failed_check = error.message;
 } finally {
   if (nonce && authorId && page) {
