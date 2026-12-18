@@ -1190,6 +1190,19 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 			await disclosure.press('Enter');
 			check(await disclosure.getAttribute('aria-expanded') === 'true', 'Keyboard opens filters at ' + width);
 		}
+		if (path === '/library/battlegrounds/minions/' && [390, 1280].includes(width)) {
+			const pool = viewport.locator('[aria-labelledby="hscl-pool"] a');
+			for (const theme of ['light', 'dark']) {
+				await viewport.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
+				await pool.first().focus();
+				await viewport.keyboard.press('Tab');
+				check(await pool.last().evaluate(a => {
+					const css = getComputedStyle(a);
+					return a.matches(':focus-visible') && css.outlineWidth === '2px' && css.outlineOffset === '2px';
+				}), 'Archive keeps keyboard focus at ' + width + ' in ' + theme);
+			}
+			await viewport.evaluate(() => { delete document.documentElement.dataset.hsTheme; document.activeElement.blur(); });
+		}
 		if (path === warpPath && width === 320) {
 			check(await viewport.locator('.hscl-field select[name="sort"]').evaluate(el => el.clientWidth >= 170), 'Room for the selected Battlegrounds sort');
 		}
