@@ -260,6 +260,9 @@ html[data-hs-theme="dark"] #hs-meta {
 	}
 	#hs-meta .hm-controls nav[data-hs-swap-nav="class"] li { flex: none; scroll-snap-align: start; }
 	#hs-meta .hm-controls nav[data-hs-swap-nav="class"] a:focus-visible { outline-offset: -3px; }
+	#hs-meta .hm-controls nav[data-hs-swap-nav="class"] a[aria-current]:focus-visible {
+		outline-color: var(--f-sel-fg);
+	}
 	#hs-meta nav a { padding-inline: 6px; }
 	#hs-meta tbody tr:not(.hs-swap-spacer) { column-gap: 4px; }
 }
