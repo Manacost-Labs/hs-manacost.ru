@@ -1,5 +1,6 @@
 // Advertising slots in a real browser: admin form, public placements, view and click counters, phone bar, showcase.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -57,11 +58,7 @@ const admin = await browser.newContext({ viewport: { width: 1280, height: 1000 }
 await admin.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
 const ap = await admin.newPage();
 watchErrors(ap);
-await ap.goto(`${base}/wp-login.php`);
-await ap.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-await ap.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-await ap.locator('#wp-submit').click();
-await ap.waitForURL(/wp-admin/);
+await loginToAdmin(ap, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots`);
 check(await ap.locator('h1').first().textContent() === 'Рекламные места', 'Admin list opens');
 const rows = ap.locator('.hs-ad-list__row:not(.is-carousel)');

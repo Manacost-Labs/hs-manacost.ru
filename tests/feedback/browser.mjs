@@ -1,5 +1,6 @@
 // Feedback page in a real browser: kind switch, attachments (picker, paste), checks, hostile uploads, admin card and file delivery.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -129,11 +130,7 @@ check(await page.evaluate(() => window.__hsFbXss === undefined), 'Nothing a visi
 const admin = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
 const ap = await admin.newPage();
 ap.on('pageerror', e => report.errors.push(`admin ${new URL(ap.url()).pathname}: ${e.message}`));
-await ap.goto(`${base}/wp-login.php`);
-await ap.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-await ap.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-await ap.locator('#wp-submit').click();
-await ap.waitForURL(/\/wp-admin\//);
+await loginToAdmin(ap, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
 check((await ap.locator('#toplevel_page_hs-feedback .pending-count').textContent()) === '2', 'Menu counts the two new messages');
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-feedback`);
 check(await ap.locator('#the-list tr').count() === 3, 'List shows the messages without spam');
