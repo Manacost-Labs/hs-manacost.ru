@@ -66,8 +66,8 @@ final class HS_Page_Feeds {
 	 * Negative post_ids are native tagDiv exclusions. Leave curated lists,
 	 * offsets and custom sorts alone.
 	 *
-	 * @param array|string $atts Block attributes.
-	 * @return array|string
+	 * @param array<array-key, mixed>|string $atts Block attributes.
+	 * @return array<array-key, mixed>|string
 	 */
 	private static function home_block( $atts ) {
 		if ( self::$seen && 'next_prev' === ( $atts['ajax_pagination'] ?? '' )
