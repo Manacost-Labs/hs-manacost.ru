@@ -1230,3 +1230,44 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	overflow-wrap: anywhere;
 	line-height: 1.25;
 }
+
+/* Keep the moving class underline and native radio controls. */
+#hs-arena-card-tiers {
+	--f-sel-bg: #0b3a52;
+	--f-sel-fg: #fff;
+	--f-sel-sub: #ffd57a;
+	--f-shadow: 0 1px 2px rgb(11 58 82 / 20%), 0 3px 8px rgb(11 58 82 / 14%);
+}
+html[data-hs-theme="dark"] #hs-arena-card-tiers {
+	--f-sel-bg: #8fb6cc;
+	--f-sel-fg: #0c1a22;
+	--f-sel-sub: #3d2a00;
+}
+#hs-arena-card-tiers .hs-ctl-switch a { border-radius: 4px; min-height: 44px; }
+#hs-arena-card-tiers .hs-ctl-switch[data-hs-swap-nav] ul li a[aria-current="page"],
+#hs-arena-card-tiers .hs-ctl-seg label input:checked + span {
+	background: var(--f-sel-bg);
+	color: var(--f-sel-fg);
+	box-shadow: var(--f-shadow);
+	border-radius: 4px;
+}
+#hs-arena-card-tiers .hs-ctl-switch[data-hs-swap-nav] ul li a[aria-current="page"] { box-shadow: inset 0 -3px #ffca5f, var(--f-shadow); }
+#hs-arena-card-tiers .hs-ctl-switch ul .hs-swap-bar { border: 0; background: #ffca5f; }
+#hs-arena-card-tiers .hs-ctl-switch a[aria-current] .hs-ctl-switch__all,
+#hs-arena-card-tiers .hs-ctl-seg label input:checked + span small { color: var(--f-sel-sub); }
+#hs-arena-card-tiers .hs-ctl-seg span {
+	border: 1px solid var(--ctl-line);
+	border-radius: 4px;
+	min-height: 36px;
+}
+#hs-arena-card-tiers .hs-ctl-seg label input:checked + span { border-color: transparent; }
+#hs-arena-card-tiers .hs-ctl-seg label:hover input:not(:checked) + span { border-color: var(--ctl-muted); }
+#hs-arena-card-tiers .hs-ctl-seg input:focus-visible + span { outline-offset: 2px; }
+#hs-arena-card-tiers .hs-ctl-filters__foot { border-top: 1px solid var(--ctl-line); padding-top: 8px; }
+#hs-arena-card-tiers .hs-ctl-search input,
+#hs-arena-card-tiers .hs-ctl-select select { border-radius: 4px; min-height: 40px; }
+@media (max-width: 767px), (pointer: coarse) {
+	#hs-arena-card-tiers .hs-ctl-seg span,
+	#hs-arena-card-tiers .hs-ctl-search input,
+	#hs-arena-card-tiers .hs-ctl-select select { min-height: 44px; }
+}

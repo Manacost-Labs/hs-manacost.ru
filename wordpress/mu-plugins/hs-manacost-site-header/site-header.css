@@ -87,22 +87,34 @@
 	transition: color 0.15s ease;
 }
 
-/* «НОВОЕ»: a mint plate on the new feature (site-header.js hides it once seen). */
 .hs-hdr .hs-hdr__new {
-	display: inline-block;
+	display: inline-flex;
+	align-items: center;
 	flex: none;
-	padding: 2px 5px;
-	border-radius: 3px;
-	background: var(--hh-mint);
-	color: #00283f;
-	font-size: 10px;
-	font-weight: 700;
-	line-height: 1.2;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	text-shadow: none;
+	height: 18px;
+	padding: 0 10px 0 6px;
+	border-radius: 3px 0 0 3px;
+	background: #ffca5f;
+	color: #002844;
+	font-size: 11px;
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: 0.02em;
+	clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%);
 }
 
+.hs-hdr .has-news > .hs-hdr__label::before {
+	content: "";
+	position: absolute;
+	top: 9px;
+	right: 0;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #ff8a3d;
+	box-shadow: 0 0 0 2px #002844;
+	pointer-events: none;
+}
 
 .hs-hdr .screen-reader-text {
 	position: absolute;
@@ -432,13 +444,20 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		border-block-start: 1px solid var(--hh-line);
 		box-shadow: 0 18px 32px rgba(0, 12, 24, 0.45);
 		contain: layout;
-		transition: opacity 0.16s ease-out, transform 0.2s var(--hh-ease);
+		transition: opacity 0.16s ease-out, transform 0.16s var(--hh-ease);
+		transition: opacity 0.16s ease-out, transform 0.16s var(--hh-ease), display 0.12s allow-discrete;
+	}
+
+	.hs-hdr .hs-hdr__dd[hidden] {
+		opacity: 0;
+		pointer-events: none;
+		transition-duration: 0.12s;
 	}
 
 	@starting-style {
 		.hs-hdr .hs-hdr__dd {
 			opacity: 0;
-			transform: translateY(-6px);
+			transform: translateY(-4px);
 		}
 	}
 

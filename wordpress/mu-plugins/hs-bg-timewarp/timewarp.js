@@ -613,6 +613,9 @@
 		}
 
 		function fillTip(card) {
+			var portrait = card.querySelector('.hs-bgt-card__art img');
+			tip.style.removeProperty('--bgt-art');
+			if (portrait) tip.style.setProperty('--bgt-art', 'url(' + JSON.stringify(portrait.currentSrc || portrait.src) + ')');
 			var data = stats(card);
 			var body = element('div', 'hs-bgt-tip__body');
 			body.appendChild(element('p', 'hs-bgt-tip__name', data.name));
@@ -666,6 +669,7 @@
 			}
 			card.classList.remove('is-tip-closed', 'is-tip-below');
 			tip.style.setProperty('--hs-bgt-shift', '0px');
+			tip.style.removeProperty('--hs-bgt-y');
 			var above = tip.getBoundingClientRect();
 			if (above.top < 72) {
 				// No room above under the site header: show the details below the card,
@@ -684,7 +688,10 @@
 			} else if (box.left < 8) {
 				shift = 8 - box.left;
 			}
-			tip.style.setProperty('--hs-bgt-shift', Math.round(shift) + 'px');
+			tip.style.setProperty('--hs-bgt-shift', shift + 'px');
+			// When neither side fits, overlap just enough of the card to keep the details in view.
+			var top = Math.max(72, Math.min(box.top, window.innerHeight - box.height - 8));
+			tip.style.setProperty('--hs-bgt-y', (top - box.top) + 'px');
 		}
 
 		function cardOf(event) {

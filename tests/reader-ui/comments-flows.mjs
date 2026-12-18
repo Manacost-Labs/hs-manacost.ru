@@ -171,6 +171,50 @@ try {
   const loadComments = async () => { await page.goto(`${origin}/`); await page.getByLabel('Комментарий', { exact: true }).waitFor(); };
   const submit = async body => { await page.getByLabel('Комментарий', { exact: true }).fill(body); await page.getByRole('button', { name: 'Опубликовать' }).click(); };
 
+  // Check an empty guest thread without changing the authenticated flow below.
+  for (const width of [1280, 390]) {
+    const guest = await browser.newPage({ viewport: { width, height: 844 } });
+    await guest.route('**/reader-api/v1/bootstrap*', route => route.fulfill({ status: 401, json: {} }));
+    await guest.route('**/reader-api/v1/threads/7/comments*', route => route.fulfill({ json: { items: [], nextCursor: null } }));
+    await guest.goto(origin);
+    const field = guest.locator('[data-comments-body]');
+    const login = guest.locator('[data-comments-login]');
+    await field.waitFor();
+    await guest.getByText('Пока нет комментариев.', { exact: true }).waitFor();
+    const box = await guest.locator('[data-mc-comments]').boundingBox();
+    assert.ok(box.height <= 200, 'Guest composer fits 200px at ' + width + ': ' + box.height);
+    const initial = await field.boundingBox();
+    await field.focus();
+    assert.ok((await field.boundingBox()).height > initial.height && await login.isHidden());
+    if (width === 390) {
+      await guest.locator('[data-comments-submit]').click();
+      await expect(guest.getByRole('button', { name: 'Telegram' })).toBeFocused();
+    } else {
+      await field.fill('А');
+      await guest.keyboard.press('Tab');
+      await expect(guest.getByRole('button', { name: 'Telegram' })).toBeFocused();
+    }
+    const rects = await login.locator('button, a').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+    assert.equal(rects.length, 5);
+    assert.ok(rects.every(r => r.height >= 44 && r.width >= 44 && r.top === rects[0].top && r.right <= width));
+    assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (width === 390) {
+      await guest.route('**/reader-auth/email?**', route => route.fulfill({ status: 503, json: {} }));
+      await field.fill('Удалённый текст');
+      await guest.getByRole('button', { name: 'Telegram' }).click();
+      await guest.locator('[data-comments-social-error]').waitFor();
+      const saved = () => guest.evaluate(() => sessionStorage.getItem('hs-reader-comment-draft'));
+      assert.equal(await saved(), null);
+      await guest.evaluate(() => sessionStorage.setItem('hs-reader-comment-draft', JSON.stringify({ postId: 7, body: 'Старый текст' })));
+      await field.fill('');
+      const email = login.locator('a');
+      await email.evaluate(link => link.addEventListener('click', event => event.preventDefault()));
+      await email.click();
+      assert.equal(await saved(), null, 'Empty email sign-in clears the previous draft for this article');
+    }
+    await guest.close();
+  }
+
   // Reading starts alongside identity verification, but private pending rows wait for identity.
   hold.me = hold.comments = true;
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
@@ -200,7 +244,7 @@ try {
   release('comments', 200, { items: [
     row({ status: 'pending', body: 'Мой ожидающий после профиля', author: author({ profileUrl: null, avatarUrl: null, avatarVersion: null, paidSubscriber: false }) }),
   ], nextCursor: null });
-  await page.getByText('Здесь пока тихо. Начните обсуждение первым — вопросы по статье тоже сюда.', { exact: true }).waitFor();
+  await page.getByText('Пока нет комментариев.', { exact: true }).waitFor();
   assert.equal(await page.getByText('Мой ожидающий после профиля').count(), 0);
   release('me', 200, me());
   await page.getByText('Мой ожидающий после профиля').waitFor();
@@ -227,6 +271,7 @@ try {
   assert.equal(await page.locator('.mc-comments__pending').locator('..').getByRole('link').count(), 0);
 
   // 2. Authentication loss wipes private draft/retry state and returns to the login affordance.
+  comments = [row()];
   postStatus = 401; await submit('Потерянный черновик');
   await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-comments-login] a').getAttribute('href'), '/account/#login=%2Farticle%2F%23reader-comments');
@@ -240,16 +285,24 @@ try {
   assert.deepEqual(await page.locator('[data-comments-social] button').evaluateAll(nodes => nodes.map(node => node.dataset.provider)), ['telegram', 'discord', 'google', 'yandex']);
   assert.equal(await page.locator('[data-comments-form] form').count(), 0, 'sign-in buttons never nest a form inside the comment form');
   const socialAttempts = []; let socialPost = null;
-  await page.route('**/reader-auth/email?**', route => {
+  let unlock;
+  const delayedLogin = new Promise(resolve => { unlock = resolve; });
+  await page.route('**/reader-auth/email?**', async route => {
     socialAttempts.push({ url: route.request().url(), method: route.request().method(), header: route.request().headers()['x-reader-email'] });
+    await delayedLogin;
     return route.fulfill({ status: 200, json: { intent: 'a'.repeat(64), state: 'S'.repeat(43), nonce: 'N'.repeat(43), codeChallenge: 'C'.repeat(43) } });
   });
   await page.route('https://hearthpulse.net/identity/reader/social', route => {
     socialPost = Object.fromEntries(new URLSearchParams(route.request().postData()));
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<p>provider</p>' });
   });
-  await page.getByLabel('Комментарий', { exact: true }).fill('Текст до входа');
+  await page.getByRole('button', { name: 'Ответить', exact: true }).click();
+  await page.getByLabel('Комментарий', { exact: true }).fill('Первый ответ');
   await page.getByRole('button', { name: 'Discord', exact: true }).click();
+  await expect.poll(() => socialAttempts.length).toBe(1);
+  await page.getByLabel('Комментарий', { exact: true }).fill('Текст до входа');
+  await page.getByRole('button', { name: 'Отменить ответ' }).click();
+  unlock();
   await page.waitForURL('https://hearthpulse.net/identity/reader/social');
   assert.equal(socialAttempts.length, 1);
   assert.equal(new URL(socialAttempts[0].url).searchParams.get('returnTo'), '/article/#reader-comments');
@@ -259,6 +312,7 @@ try {
   // second navigation would race that and find the draft already taken.
   await page.goBack(); await page.getByLabel('Комментарий', { exact: true }).waitFor();
   await expect(page.getByLabel('Комментарий', { exact: true })).toHaveValue('Текст до входа');
+  await expect(page.locator('[data-comments-cancel]')).toBeHidden();
   await page.unroute('**/reader-auth/email?**'); await page.unroute('https://hearthpulse.net/identity/reader/social');
   await page.getByLabel('Комментарий', { exact: true }).fill('');
 

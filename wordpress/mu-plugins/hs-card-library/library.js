@@ -46,6 +46,58 @@
 	if (!root || !window.hsSoftNav || !window.fetch || !window.DOMParser || !window.history.pushState || !window.AbortController) {
 		return;
 	}
+	// Keep the ordinary headings and rank links as the no-script view.
+	var preferredFormat;
+	function deckStats(container) {
+		var rank = container.querySelector('#hscl-rank')?.closest('.hscl-links');
+		if (!rank || rank.closest('.hscl-stat-controls')) return;
+		var section = rank.closest('section');
+		var headings = Array.from(section.querySelectorAll(':scope > h3')).filter(function (heading) {
+			return heading.nextElementSibling?.matches('.hscl-sample') &&
+				heading.nextElementSibling.nextElementSibling?.matches('.hscl-metrics');
+		});
+		if (!headings.length) return;
+		var controls = document.createElement('div');
+		controls.className = 'hscl-stat-controls';
+		var formats = document.createElement('div');
+		formats.setAttribute('role', 'group');
+		formats.setAttribute('aria-label', 'Формат');
+		rank.before(controls);
+		controls.append(formats, rank);
+		var stack = document.createElement('div');
+		stack.className = 'hscl-stat-stack';
+		controls.after(stack);
+		var buttons = headings.map(function (heading, index) {
+			var sample = heading.nextElementSibling;
+			var panel = document.createElement('div');
+			panel.id = 'hscl-format-' + index;
+			panel.setAttribute('role', 'group');
+			panel.setAttribute('aria-label', heading.textContent);
+			panel.append(sample, sample.nextElementSibling);
+			stack.append(panel);
+			var button = document.createElement('button');
+			button.type = 'button';
+			button.textContent = heading.textContent;
+			button.setAttribute('aria-controls', panel.id);
+			button.disabled = headings.length === 1;
+			button.addEventListener('click', function () {
+				preferredFormat = button.textContent;
+				select(button);
+			});
+			formats.append(button);
+			heading.remove();
+			return button;
+		});
+		function select(active) {
+			buttons.forEach(function (button, index) {
+				button.setAttribute('aria-pressed', String(button === active));
+				stack.children[index].setAttribute('aria-hidden', String(button !== active));
+			});
+		}
+		select(buttons.find(function (b) { return b.textContent === preferredFormat; }) || buttons[0]);
+	}
+	deckStats(root);
+
 	var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 	var cache = new Map();
 	var CACHE_SIZE = 24;
@@ -747,6 +799,8 @@
 		if (toggle && !how.tab && root.querySelector('.hscl-filter-toggle[aria-expanded="true"]')) {
 			toggle.setAttribute('aria-expanded', 'true');
 		}
+		// Match the live controls before the first paint and focus path restoration.
+		deckStats(next);
 		patch(root, next, keep, changed);
 		resultsLater = null;
 		filling = null;
@@ -1357,7 +1411,8 @@
 			if (!url) return;
 			var image = element(parent, 'img');
 			image.alt = name;
-			image.decoding = 'async';
+			// The sheet is created on demand. Paint its visible cards together.
+			image.decoding = 'sync';
 			image.referrerPolicy = 'no-referrer';
 			image.onerror = function () {
 				image.onerror = null;
@@ -1451,7 +1506,8 @@
 			stats(rows, 'Обычная', data.normal);
 			stats(rows, 'Золотая', data.golden);
 			link.setAttribute('aria-describedby', panel.id);
-			if (panel.showPopover) {
+			// WebKit can leave decoded artwork blank in a top-layer mobile sheet.
+			if (!sheet && panel.showPopover) {
 				panel.setAttribute('popover', 'manual');
 				panel.showPopover();
 			}

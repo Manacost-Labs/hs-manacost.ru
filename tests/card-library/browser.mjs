@@ -919,14 +919,42 @@ await page.evaluate(() => {
 await page.waitForSelector('#deck-timeout-test .deck-card:last-child .hs-deckview', { state: 'attached' });
 check(await page.locator('#deck-timeout-test .hs-deckview').count() === 1, 'Two stalled pictures release both queue slots');
 await page.evaluate(() => window.restoreDeckTest());
+const formatPicker = page.locator('.hscl-stat-controls button');
+const deckStatsStack = page.locator('.hscl-stat-stack');
+check(await formatPicker.count() >= 1 && await deckStatsStack.locator('.hscl-metrics:visible').count() === 1 &&
+	!await deckStatsStack.locator('meter:visible').count(), 'One constructed format without visible meters');
+if (await formatPicker.count() > 1) {
+	const height = (await deckStatsStack.boundingBox()).height;
+	await formatPicker.last().press('Space');
+	check(await formatPicker.last().getAttribute('aria-pressed') === 'true' &&
+		await deckStatsStack.locator('.hscl-metrics:visible').count() === 1 &&
+		(await deckStatsStack.boundingBox()).height === height, 'Keyboard changes format without shifting the next section');
+	await formatPicker.first().click();
+}
 const rankLink = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 check(await rankLink.count() === 1, 'The card page offers another rank');
 {
 	await page.evaluate(() => { window.hsclMarker = 1; });
 	const rankName = (await rankLink.textContent()).trim();
+	await page.evaluate(() => {
+		window.rankFrames = [];
+		function sampleRank() {
+			const rank = document.querySelector('#hscl-rank');
+			const section = rank?.closest('section');
+			const tables = [...(section?.querySelectorAll('.hscl-metrics') || [])];
+			window.rankFrames.push([!!rank?.closest('.hscl-stat-controls'), tables.filter(t => getComputedStyle(t).visibility === 'visible').length]);
+			window.rankFrameId = requestAnimationFrame(sampleRank);
+		}
+		sampleRank();
+	});
 	await rankLink.click();
 	await page.waitForURL(/\?rank=/);
 	await settled();
+	const frames = await page.evaluate(() => {
+		cancelAnimationFrame(window.rankFrameId);
+		return window.rankFrames;
+	});
+	check(frames.length > 1 && frames.every(([ready, count]) => ready && count === 1), 'Only one format is visible in every rank frame: ' + JSON.stringify(frames));
 	check(await marked() && (await page.locator('[aria-labelledby="hscl-rank"] a[aria-current]').textContent()).trim() === rankName, 'The rank switch on a card page applies without a reload');
 	check(await page.locator('.hscl-builds [data-view="list"]').isVisible() && await deck.locator('.deck-list-row').isVisible(), 'The current view and controls survive a rank change');
 	await page.goBack();
@@ -1164,8 +1192,12 @@ await stubArt(sizes, base);
 const viewport = await sizes.newPage();
 viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
+const expectedFacts = {
+	[fixture.card.path]: { 1024: 2, 1199: 2, 1200: 3, 1280: 3, 1440: 3 },
+};
 for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
-	for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+	const widths = path === fixture.card.path ? [320, 390, 768, 1024, 1199, 1200, 1280, 1440] : [320, 390, 768, 1024, 1280, 1440];
+	for (const width of widths) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
 		if (path === '/library/battlegrounds/' && width <= 390) {
@@ -1176,6 +1208,19 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 			check(await disclosure.getAttribute('aria-expanded') === 'false' && await viewport.locator('.hscl-field select:visible, .hscl-links:visible').count() === 0, 'Extra filters collapsed at ' + width);
 			await disclosure.press('Enter');
 			check(await disclosure.getAttribute('aria-expanded') === 'true', 'Keyboard opens filters at ' + width);
+		}
+		if (path === '/library/battlegrounds/minions/' && [390, 1280].includes(width)) {
+			const pool = viewport.locator('[aria-labelledby="hscl-pool"] a');
+			for (const theme of ['light', 'dark']) {
+				await viewport.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
+				await pool.first().focus();
+				await viewport.keyboard.press('Tab');
+				check(await pool.last().evaluate(a => {
+					const css = getComputedStyle(a);
+					return a.matches(':focus-visible') && css.outlineWidth === '2px' && css.outlineOffset === '2px';
+				}), 'Archive keeps keyboard focus at ' + width + ' in ' + theme);
+			}
+			await viewport.evaluate(() => { delete document.documentElement.dataset.hsTheme; document.activeElement.blur(); });
 		}
 		if (path === warpPath && width === 320) {
 			check(await viewport.locator('.hscl-field select[name="sort"]').evaluate(el => el.clientWidth >= 170), 'Room for the selected Battlegrounds sort');
@@ -1192,6 +1237,19 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				return el.querySelector('.hscl-extra').open && Math.abs(art.top - card.top) < 1 &&
 					Math.abs(art.left + art.right - card.left - card.right) < 2;
 			}), 'Top aligned centered card and visible details at ' + width);
+			const factsGeo = await viewport.locator('.hscl-detail--card').evaluate(el => {
+				const facts = el.querySelector('.hscl-facts');
+				const cols = getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length;
+				const n = facts.querySelectorAll(':scope > div').length;
+				const card = Math.round(el.querySelector('.hscl-detail__card').getBoundingClientRect().bottom);
+				const info = Math.round(el.querySelector('.hscl-detail__info').getBoundingClientRect().bottom);
+				return { cols, n, card, info, delta: info - card };
+			});
+			const expectedCols = width >= 1024 ? expectedFacts[path][width] : 1;
+			check(
+				factsGeo.cols === expectedCols && (width !== 1280 || Math.abs(factsGeo.delta) <= 60),
+				`Card facts grid columns and height balance at ${width}: ${JSON.stringify(factsGeo)}`
+			);
 		}
 		if (path === '/library/') {
 			check(await viewport.locator('.hscl-icons ul').evaluateAll(rows => rows.length === 3 && rows.every(row =>
@@ -1345,6 +1403,65 @@ await plain.close();
 
 check(art.requests > 0, 'Card art was requested from the art hosts');
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
-writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 await browser.close();
+
+// WebKit can report decoded images even when the horizontal scroller paints a blank tile.
+const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit' });
+try {
+	const mobile = await safari.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+	await stubArt(mobile, base);
+	const view = await mobile.newPage();
+	await view.goto(base + '/library/battlegrounds/minions/');
+	const owner = view.locator('[data-minion]').first();
+	await owner.evaluate(link => {
+		const url = 'https://api.hs-manacost.ru/v1/renders/fixture/';
+		link.dataset.minion = JSON.stringify({
+			normal: { url: url + 'normal_512.webp' }, golden: { url: url + 'golden_512.webp' },
+			tokens: [{ url: url + 'token_512.webp', name: 'Жетон' }]
+		});
+	});
+	await owner.tap();
+	const sheet = view.locator('#hscl-compare');
+	await sheet.waitFor();
+	check(await sheet.getAttribute('popover') === null, 'WebKit 390 uses a fixed sheet outside the popover layer');
+	check(await sheet.evaluate(el => getComputedStyle(el).animationName === 'none'), 'WebKit 390 opens without fading the image container');
+	await sheet.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+	for (const raised of [false, true]) {
+		const golden = sheet.locator('.hscl-compare__gold');
+		if (raised) await golden.tap();
+		check(await golden.getAttribute('aria-pressed') === String(raised), 'WebKit 390 golden selection, raised=' + raised);
+		await sheet.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
+		const shot = await view.screenshot({ path: shots + '/webkit-390-' + (raised ? 'gold' : 'normal') + '.png' });
+		const visible = await sheet.evaluate(async (el, png) => {
+			const image = new Image();
+			image.src = 'data:image/png;base64,' + png;
+			await image.decode();
+			const canvas = document.createElement('canvas');
+			canvas.width = innerWidth;
+			canvas.height = innerHeight;
+			const ctx = canvas.getContext('2d');
+			ctx.drawImage(image, 0, 0, innerWidth, innerHeight);
+			return ['.hscl-compare__fan > img', '.hscl-compare__gold img', '.hscl-compare__art > img'].every(selector => {
+				const card = el.querySelector(selector);
+				const r = card.getBoundingClientRect();
+				const x = r.left + r.width / 2, y = r.top + r.height / 2;
+				// Sample the inner half of each fixture, excluding the focus ring and transparent margins.
+				let painted = 0;
+				for (let i = -2; i <= 2; i++) {
+					for (let j = -2; j <= 2; j++) {
+						const [red, green, blue] = ctx.getImageData(x + i * r.width / 8, y + j * r.height / 8, 1, 1).data;
+						if (Math.abs(red - 120) <= 5 && Math.abs(green - 96) <= 5 && Math.abs(blue - 60) <= 5) painted++;
+					}
+				}
+				return card.naturalWidth > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+					document.elementFromPoint(x, y) === (card.closest('button') || card) && painted === 25;
+			});
+		}, shot.toString('base64'));
+		check(visible, 'WebKit 390 paints normal, golden and token without overlap, raised=' + raised);
+	}
+} finally {
+	await safari.close();
+}
+
+writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 2));
 console.log(`card-library browser: ${report.checks.length} checks passed`);

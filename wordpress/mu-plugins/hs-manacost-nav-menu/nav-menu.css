@@ -645,7 +645,7 @@
 	}
 
 	body.td-menu-mob-open-menu #td-mobile-nav {
-		transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+		transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 	}
 
 	/*
@@ -1031,63 +1031,18 @@
 		cursor: pointer;
 	}
 
-	/*
-	 * Content arrives with the sheet: a soft cascade that only moves the items (no fading), so they are readable
-	 * from the first frame even when a busy phone starts the animation late (never an empty sheet).
-	 */
-	body.td-menu-mob-open-menu #td-mobile-nav .hs-nav-search,
-	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-main-menu > li,
-	body.td-menu-mob-open-menu #td-mobile-nav .td-menu-socials,
-	body.td-menu-mob-open-menu #td-mobile-nav .td-mobile-content::before {
-		animation: hsn-settle 0.5s var(--hsm-ease) both;
-		animation-delay: calc(var(--hsn-n, 0) * 0.016s);
-	}
-
-	#td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li {
-		animation: hsn-rise 0.42s var(--hsm-ease) both;
-		animation-delay: calc(var(--hsn-n, 0) * 0.02s);
-	}
-
 	#td-mobile-nav a,
 	#td-mobile-nav .td-element-after,
 	#td-mobile-nav .td-mobile-close {
 		touch-action: manipulation;
 	}
 
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(2), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(2) { --hsn-n: 1; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(3), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(3) { --hsn-n: 2; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(4), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(4) { --hsn-n: 3; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(5), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(5) { --hsn-n: 4; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(6), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(6) { --hsn-n: 5; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(7), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(7) { --hsn-n: 6; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(8), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(8) { --hsn-n: 7; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(9), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(9) { --hsn-n: 8; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(10), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(10) { --hsn-n: 9; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(11), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(11) { --hsn-n: 10; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(12), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(12) { --hsn-n: 11; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(13), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(13) { --hsn-n: 12; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(14), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(14) { --hsn-n: 13; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(15), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(15) { --hsn-n: 14; }
-	#td-mobile-nav .td-mobile-main-menu > li:nth-child(16), #td-mobile-nav .td-mobile-main-menu li.td-sub-menu-open > .sub-menu > li:nth-child(16) { --hsn-n: 15; }
-	#td-mobile-nav .td-menu-socials { --hsn-n: 16; }
 }
 
 @keyframes hsn-drop {
 	from {
 		opacity: 0;
 		translate: 0 6px;
-	}
-}
-
-@keyframes hsn-settle {
-	from {
-		translate: 0 10px;
-	}
-}
-
-@keyframes hsn-rise {
-	from {
-		translate: 0 8px;
 	}
 }
 

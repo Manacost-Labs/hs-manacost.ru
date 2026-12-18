@@ -37,7 +37,7 @@ final class HS_Card_Library_Render_Card {
 		$big    = 1 === preg_match( '/^[A-Za-z0-9_]{2,40}$/D', (string) $card['id'] ) ? HS_Card_Library_Art::big( (string) $card['id'] ) : '';
 		$html  .= HS_Card_Library_Controls::neighbours( $card );
 		$pair   = HS_Card_Library_Art::card( $card );
-		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card" data-render-id="' . esc_attr( $card['id'] ) . '"><a class="hscl-card__zoom"' . HS_Card_Library_Render::zoom_backups( (string) $card['id'], $pair[1] ) . ' href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+		$html  .= '<article class="hscl-detail hscl-detail--card"><figure class="hscl-detail__card" data-render-id="' . esc_attr( $card['id'] ) . '"><a class="hscl-card__zoom"' . HS_Card_Library_Render::zoom_backups( (string) $card['id'], $pair[1] ) . ' href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
 			. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $hq ? $hq : $big, $pair ) . '</a></figure><div class="hscl-detail__info">';
 		if ( '' !== $texts['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . wp_kses(
@@ -65,7 +65,9 @@ final class HS_Card_Library_Render_Card {
 			}
 			$html .= '</dl>';
 		}
-		$html .= '<details class="hscl-extra" open><summary>Подробности карты</summary>' . self::facts( $card, $texts, $set );
+		$facts_rows  = self::facts_rows( $card, $texts, $set );
+		$facts_class = self::facts_class( count( $facts_rows ), (bool) $columns, $texts );
+		$html       .= '<details class="hscl-extra" open><summary>Подробности карты</summary>' . self::facts_list( $facts_rows, $facts_class );
 		if ( '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] ) ) {
 			$html .= '<blockquote class="hscl-detail__flavor"><p>' . esc_html( $texts['flavor'] ) . '</p></blockquote>';
 		}
@@ -83,8 +85,9 @@ final class HS_Card_Library_Render_Card {
 	 * @param array<string, mixed>        $card  Card.
 	 * @param array<string, string>       $texts Long texts.
 	 * @param array{0: string, 1: string} $set  Set name and expansion slug.
+	 * @return array<string, mixed>
 	 */
-	private static function facts( array $card, array $texts, array $set ): string {
+	private static function facts_rows( array $card, array $texts, array $set ): array {
 		$type    = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::TYPES, (string) $card['type'] );
 		$rarity  = HS_Card_Library_Data::slug_of( HS_Card_Library_Data::RARITIES, (string) $card['rarity'] );
 		$classes = array_map( array( HS_Card_Library_Render_List::class, 'class_name' ), array() === $card['classes'] ? array( (string) $card['class'] ) : $card['classes'] );
@@ -106,7 +109,57 @@ final class HS_Card_Library_Render_Card {
 			'ID карты'      => $card['id'],
 			'DBF ID'        => (string) $card['dbf'],
 		);
-		return self::facts_list( $rows );
+		return array_filter( $rows, static fn( $value ) => '' !== (string) $value );
+	}
+
+	/**
+	 * Extra CSS class for the facts list when 3 columns balance the height better.
+	 *
+	 * @param int                   $fact_count    Number of rendered fact rows.
+	 * @param bool                  $has_key_stats Whether key stats block is shown.
+	 * @param array<string, string> $texts         Long texts.
+	 * @return string
+	 */
+	private static function facts_class( int $fact_count, bool $has_key_stats, array $texts ): string {
+		$flavor_shown = '' !== $texts['flavor'] && ! preg_match( '/»\s*\)?\s*\/\s*\d+\s*\+.*«/u', $texts['flavor'] );
+		$text_len     = '' === $texts['text'] ? 0 : mb_strlen( wp_strip_all_tags( $texts['text'] ) );
+		$flavor_len   = $flavor_shown ? mb_strlen( $texts['flavor'] ) : 0;
+		return 3 === self::facts_columns( $fact_count, $has_key_stats, $text_len, $flavor_len ) ? 'hscl-facts--3' : '';
+	}
+
+	/**
+	 * Choose 2 or 3 columns for facts at >=1200px to balance right column height with the card.
+	 *
+	 * @param int  $fact_count    Number of rendered fact rows.
+	 * @param bool $has_key_stats Whether key stats block is shown.
+	 * @param int  $text_len      Plain card text length in characters.
+	 * @param int  $flavor_len    Flavor text length in characters.
+	 * @return int
+	 */
+	public static function facts_columns( int $fact_count, bool $has_key_stats, int $text_len, int $flavor_len ): int {
+		// Оценка для контейнера при >=1200 px, 1 строка факта ≈ 54 px.
+		$base_offset      = -388;
+		$fact_row_height  = 54;
+		$key_stats_height = 73;
+		$text_line_height = 27;
+		$text_line_chars  = 90;
+		$flavor_gap       = 13;
+		$flavor_line_h    = 22;
+		$flavor_chars     = 75;
+
+		$text_lines   = $text_len > 0 ? (int) ceil( $text_len / $text_line_chars ) : 0;
+		$flavor_lines = $flavor_len > 0 ? (int) ceil( $flavor_len / $flavor_chars ) : 0;
+		$rows_2       = (int) ceil( $fact_count / 2 );
+		$rows_3       = (int) ceil( $fact_count / 3 );
+
+		$d2 = $base_offset
+			+ $fact_row_height * $rows_2
+			+ ( $has_key_stats ? $key_stats_height : 0 )
+			+ $text_line_height * max( 0, $text_lines - 1 )
+			+ ( $flavor_lines > 0 ? $flavor_gap + $flavor_line_h * $flavor_lines : 0 );
+		$d3 = $d2 - $fact_row_height * ( $rows_2 - $rows_3 );
+
+		return abs( $d3 ) < abs( $d2 ) ? 3 : 2;
 	}
 
 	/**
@@ -129,10 +182,12 @@ final class HS_Card_Library_Render_Card {
 	/**
 	 * Description list of facts; empty values are left out.
 	 *
-	 * @param array<string, mixed> $rows Label => value.
+	 * @param array<string, mixed> $rows        Label => value.
+	 * @param string               $extra_class Optional extra CSS class.
 	 */
-	public static function facts_list( array $rows ): string {
-		$html = '<dl class="hscl-facts">';
+	public static function facts_list( array $rows, string $extra_class = '' ): string {
+		$class = 'hscl-facts' . ( '' !== $extra_class ? ' ' . $extra_class : '' );
+		$html  = '<dl class="' . esc_attr( $class ) . '">';
 		foreach ( $rows as $label => $value ) {
 			if ( '' !== (string) $value ) {
 				$html .= '<div><dt>' . esc_html( (string) $label ) . '</dt><dd>' . esc_html( (string) $value ) . '</dd></div>';

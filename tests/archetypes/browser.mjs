@@ -76,6 +76,8 @@ check(await page.locator('#hs-archetypes .hs-arch-table').first().evaluate(table
 const popularity = await values(page, 3);
 check(popularity.every((value, index) => index === 0 || value <= popularity[index - 1]), 'Sorted by popularity by default');
 check(await page.locator('#hs-archetypes .hs-arch-classes a').count() >= 4, 'Class strip');
+check(await page.locator('.hs-arch-classes__all').evaluate(el =>
+	getComputedStyle(el, '::before').maskImage.includes('svg') && el.parentNode.querySelector('.hs-arch-classes__share').textContent.trim().length > 0 && el.closest('a').title === 'Все классы'), 'All classes has a grid icon and count and an accessible name');
 // Owner rule: the body carries data, labels and real empty states only, no explanatory paragraphs.
 check(await page.locator('#hs-archetypes > p, #hs-archetypes .hs-arch-intro, #hs-archetypes .hs-arch-lead').count() === 0, 'No explanatory paragraphs in the list body');
 await page.screenshot({ path: `${shots}/list-1440.png`, fullPage: true });
@@ -797,6 +799,14 @@ check(!/rgb\(24, 48, 59\)/.test(ink), 'Text turns light in the dark theme');
 await night.screenshot({ path: `${shots}/detail-dark.png`, fullPage: true });
 await night.goto(`${base}/archetypes/`);
 await night.screenshot({ path: `${shots}/list-dark.png` });
+for (const width of [1280, 390]) {
+	await night.setViewportSize({ width, height: 900 });
+	check(await night.locator('.hs-arch-classes a[aria-current] .hs-arch-classes__all').evaluate(el => {
+		const link = getComputedStyle(el.closest('a'));
+		return link.backgroundColor === 'rgb(143, 182, 204)' && link.color === 'rgb(12, 26, 34)' &&
+			getComputedStyle(el).color === link.color && getComputedStyle(el, '::before').color === link.color;
+	}), 'Active All label and grid inherit dark ink at ' + width);
+}
 await dark.close();
 
 // Reduced motion keeps the page usable.
