@@ -24,7 +24,7 @@
  * article the page does not already link to, so the home page, which lists the newest posts, gets no duplicate.
  */
 (function (w, d) {
-	var OPEN_DELAY = 140, SWITCH_DELAY = 90, CLOSE_DELAY = 260, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
+	var OPEN_DELAY = 120, SWITCH_DELAY = 90, CLOSE_DELAY = 220, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
 		news = [], seen = [], marks = null;
 
 	// Both logos share a download. Limit retries by URL even when the second logo
@@ -66,6 +66,12 @@
 	function hideMarks() {
 		var now = Date.now(), gone = news.filter(function (n) {
 			return n && /^[a-z0-9_-]+:\d+$/.test(n.k) && (-1 !== seen.indexOf(n.k) || now >= n.u);
+		});
+		d.querySelectorAll('#hs-hdr .hs-hdr__section').forEach(function (section) {
+			var fresh = Array.prototype.some.call(section.querySelectorAll('[data-hs-new]'), function (badge) {
+				return !gone.some(function (item) { return item.k === badge.getAttribute('data-hs-new'); });
+			});
+			section.classList.toggle('has-news', fresh);
 		});
 		if (!gone.length) {
 			return;
@@ -220,8 +226,9 @@
 		}
 		w.clearTimeout(timer);
 		timer = w.setTimeout(function () {
-			if (li.classList.contains('is-open') && !li.contains(d.activeElement)) {
-				setItem(li, false);
+			var current = openItem();
+			if (current && !current.contains(d.activeElement)) {
+				setItem(current, false);
 			}
 		}, CLOSE_DELAY);
 	});
@@ -427,6 +434,9 @@
 		if (!header()) {
 			d.body.classList.remove('hs-hdr2');
 			return;
+		}
+		if (news.length) {
+			hideMarks();
 		}
 		syncSearch();
 		// Signed-in readers (hs-manacost-reader sets this non-secret hint) get a dot on the cabinet button.
