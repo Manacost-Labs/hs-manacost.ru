@@ -613,6 +613,9 @@
 		}
 
 		function fillTip(card) {
+			var portrait = card.querySelector('.hs-bgt-card__art img');
+			tip.style.removeProperty('--bgt-art');
+			if (portrait) tip.style.setProperty('--bgt-art', 'url(' + JSON.stringify(portrait.currentSrc || portrait.src) + ')');
 			var data = stats(card);
 			var body = element('div', 'hs-bgt-tip__body');
 			body.appendChild(element('p', 'hs-bgt-tip__name', data.name));

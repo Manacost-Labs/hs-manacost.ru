@@ -167,6 +167,8 @@ await tip.waitFor({ state: 'visible' });
 const firstId = await firstCard.getAttribute('data-card');
 check((await tip.textContent()).includes('Среднее место') && (await tip.textContent()).includes(`Место в рейтинге1 из ${fixture.minor}`) && await tip.locator('svg rect').count() === 8, 'Hover shows statistics, rank and places');
 check((await tip.locator('img.hs-bgt-tip__card').getAttribute('src')).includes('/' + firstId + (await tip.locator('img.hs-bgt-tip__card').getAttribute('src').then(url => url.includes('/renders/')) ? '/normal_256.webp?' : '.png')) && (await tip.locator('.hs-bgt-tip__text').textContent()).length > 10, 'Hover shows the full card and its text');
+check(await tip.evaluate(el => getComputedStyle(el).backgroundImage.includes('url(') &&
+	getComputedStyle(el.querySelector('.hs-bgt-tip__body')).backgroundColor === 'rgb(255, 255, 255)'), 'Timewarp artwork frames a white statistics panel');
 const tipBox = await tip.boundingBox();
 check(tipBox.x >= 0 && tipBox.x + tipBox.width <= 1440, 'Details fit the viewport');
 const onTop = await page.evaluate(() => {
