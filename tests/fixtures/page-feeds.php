@@ -7,8 +7,6 @@ function is_admin() { return false; }
 function wp_doing_ajax() { return false; }
 function is_front_page() { return 'home' === ( $GLOBALS['argv'][1] ?? '' ); }
 function add_shortcode( $tag, $callback ) { $GLOBALS['shortcode_tags'][ $tag ] = $callback; }
-function esc_url( $url ) { return $url; }
-function home_url( $path ) { return $path; }
 class td_global_blocks {
 	public static function proxy_function( $atts, $content, $tag ) {
 		return json_encode( $atts );
@@ -73,5 +71,7 @@ echo json_encode(
 		HS_Page_Feeds::exclude( array( 'post_type' => 'hs_deck' ) ),
 		$pages,
 		$blocks,
+		HS_Page_Feeds::exclude( array( 'offset' => 2, 'posts_per_page' => 3 ), array( 'offset' => '2' ) ),
+		HS_Page_Feeds::exclude( array( 'offset' => 5, 'post__in' => array( 17, 30 ) ) ),
 	)
 );

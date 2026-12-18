@@ -137,8 +137,7 @@
   z-index: 99999;
   pointer-events: none;
   opacity: 0;
-  /* Быстрое появление: 80ms — заметно бодрее 200ms, всё ещё не «дёргается». */
-  transition: opacity 0.08s ease-out;
+  transition: none;
   background: transparent;
   border-radius: 0;
   padding: 0;

@@ -1,5 +1,6 @@
 // Vacancies pages in a real browser: visitor views, filtering, form states, layout widths and admin editing.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -131,11 +132,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 const admin = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
 const ap = await admin.newPage();
 ap.on('pageerror', e => report.errors.push(`admin ${new URL(ap.url()).pathname}: ${e.message}`));
-await ap.goto(`${base}/wp-login.php`);
-await ap.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-await ap.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-await ap.locator('#wp-submit').click();
-await ap.waitForURL(/\/wp-admin\//);
+await loginToAdmin(ap, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
 
 await ap.goto(`${base}/wp-admin/edit.php?post_type=hs_vacancy`);
 check(await ap.locator('.hs-jobs-state.is-open').count() >= 3 && await ap.locator('.hs-jobs-state.is-closed').count() >= 2, 'List table shows open and closed states');

@@ -3,6 +3,7 @@
 // also measures another worker version, the worker stopped before each switch as after idling.
 // 2) Safe admin screens are prefetched on hover; editor, new-article and action links never are.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -23,11 +24,7 @@ for (const [name, file] of variants) {
   context.setDefaultTimeout(60000);
   const page = await context.newPage();
   page.on('pageerror', error => report.errors.push(`${name}: ${error.message}`.slice(0, 200)));
-  await page.goto(`${base}/wp-login.php`);
-  await page.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-  await page.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-  await page.locator('#wp-submit').click();
-  await page.waitForURL(/\/wp-admin\//);
+  await loginToAdmin(page, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
   // Register the root-scoped worker the way the public site does, then let it take control.
   await page.goto(`${base}/offline.html`);
   await page.evaluate(async () => {
@@ -75,11 +72,7 @@ for (const [name, file] of variants) {
   page.on('request', request => {
     if ((request.headers()['sec-purpose'] || '').includes('prefetch')) ahead.push(new URL(request.url()).pathname + new URL(request.url()).search);
   });
-  await page.goto(`${base}/wp-login.php`);
-  await page.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
-  await page.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
-  await page.locator('#wp-submit').click();
-  await page.waitForURL(/\/wp-admin\//);
+  await loginToAdmin(page, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
   await page.goto(`${base}/wp-admin/edit.php`);
   assert.equal(await page.locator('script[type="speculationrules"]').count(), 1, 'rules are printed once');
   // Opening an article locks it for other editors and could show stale text; trash acts.

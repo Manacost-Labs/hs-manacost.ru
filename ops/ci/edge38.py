@@ -40,7 +40,7 @@ def collect(root,backup,workspace):
             if f.suffix.lower() not in {'.css','.js','.woff','.woff2','.ttf','.svg','.ico'} or not f.is_file():
                 continue
             path=f.relative_to(root).as_posix()
-            if '..' in path or f.resolve()!=f or not re.fullmatch(r'[A-Za-z0-9._/-]+',path):
+            if '..' in path or f.resolve() != f:
                 raise ValueError('unsafe path')
             old=backup/path
             body=f.read_bytes()
@@ -48,6 +48,9 @@ def collect(root,backup,workspace):
                 raise ValueError('unsafe backup path')
             if old.is_file() and old.read_bytes()==body:
                 continue
+            # Only changed assets become URLs. Legacy filenames may contain apostrophes.
+            if not re.fullmatch(r'[A-Za-z0-9._/-]+', path):
+                raise ValueError('unsafe path')
             assets.update(versions('/'+path,body,f,root))
     return assets
 

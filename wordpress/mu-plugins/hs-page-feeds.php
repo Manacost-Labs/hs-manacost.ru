@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: HS Page Feeds
- * Description: Front page shortcuts and request-local exclusions for Newspaper blocks.
+ * Description: Request-local exclusions for Newspaper blocks.
  *
  * @package Manacost
  */
@@ -16,13 +16,6 @@ final class HS_Page_Feeds {
 	 * @var array<int, int>
 	 */
 	private static array $seen = array();
-
-	/** Load shortcuts only on the front page. */
-	public static function enqueue(): void {
-		if ( is_front_page() ) {
-			wp_enqueue_style( 'hs-page-feeds', plugin_dir_url( __FILE__ ) . 'hs-page-feeds/home.css', array(), '1.0.0' );
-		}
-	}
 
 	/** Start after header modules and leave subsequent AJAX requests independent. */
 	public static function start(): void {
@@ -48,16 +41,6 @@ final class HS_Page_Feeds {
 				}
 			);
 		}
-		?>
-		<div class="hs-home-start">
-			<h1>Новости и гайды Hearthstone</h1>
-			<nav aria-label="Быстрые ссылки">
-				<a href="<?php echo esc_url( home_url( '/meta/' ) ); ?>">Мета</a>
-				<a href="<?php echo esc_url( home_url( '/library/' ) ); ?>">Библиотека</a>
-				<a href="<?php echo esc_url( home_url( '/hearthstone-top-decks/' ) ); ?>">Колоды</a>
-			</nav>
-		</div>
-		<?php
 	}
 
 	/**
@@ -102,7 +85,8 @@ final class HS_Page_Feeds {
 	 */
 	public static function exclude( $args, $atts = array() ) {
 		// AJAX uses the original shortcode attributes. Keep page one on that same dataset.
-		if ( ! empty( $atts['ajax_pagination'] ) ) {
+		// Offset grids continue an earlier block on the same source; exclusions would skip articles.
+		if ( ! empty( $atts['ajax_pagination'] ) || ! empty( $atts['offset'] ) || ! empty( $args['offset'] ) ) {
 			return $args;
 		}
 		if ( ! self::$seen || ! is_array( $args ) || array( 'post' ) !== (array) ( $args['post_type'] ?? 'post' ) ) {
@@ -119,5 +103,4 @@ final class HS_Page_Feeds {
 	}
 }
 
-add_action( 'wp_enqueue_scripts', array( HS_Page_Feeds::class, 'enqueue' ) );
 add_action( 'td_wp_booster_after_header', array( HS_Page_Feeds::class, 'start' ), 30 );
