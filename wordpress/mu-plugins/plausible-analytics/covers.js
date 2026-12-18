@@ -34,15 +34,38 @@
 
     // Use the site's Plausible endpoint directly. The generic tracker appends
     // page author metadata and forwards calls through an optional bridge.
-    function send(name, props) {
+    function post(event) {
         try {
             if (localStorage.getItem('plausible_ignore') === 'true' || navigator.webdriver) return;
             fetch(tracker.dataset.api, {
                 method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
                 headers: { 'Content-Type': 'text/plain' },
-                body: JSON.stringify({ n: name, d: tracker.dataset.domain, u: location.origin + (location.pathname.startsWith('/author/') ? '/author/' : location.pathname), p: props })
+                body: JSON.stringify(event)
             }).catch(() => {});
         } catch { /* Analytics must not interrupt navigation. */ }
+    }
+
+    // Count covers only for readers who touched the page. Crawlers that render
+    // a listing without input would otherwise add an impression per card, and
+    // each separate request can arrive from another address as a new visitor.
+    // Visible covers wait in memory and leave with the first trusted input; the
+    // queue dies with the document when no input arrives.
+    const inputs = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'];
+    const waiting = [];
+    let human = false;
+
+    function engage(event) {
+        if (human || !event.isTrusted) return;
+        human = true;
+        inputs.forEach(type => window.removeEventListener(type, engage, true));
+        waiting.splice(0).forEach(post);
+    }
+
+    function send(name, props) {
+        const path = location.pathname.startsWith('/author/') ? '/author/' : location.pathname;
+        const event = { n: name, d: tracker.dataset.domain, u: location.origin + path, p: props };
+        if (human) post(event);
+        else waiting.push(event);
     }
 
     function cancel(card) {
@@ -123,6 +146,10 @@
     }
 
     function click(event) {
+        // A scripted click is neither intent nor a reader's click. Keyboard
+        // activation and assistive clicks may skip pointer events.
+        if (!event.isTrusted) return;
+        engage(event);
         if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
         const link = event.target.closest?.(selector);
         if (!link || link.hasAttribute('download')) return;
@@ -133,6 +160,7 @@
         send('cover_click', info.state.props);
     }
 
+    inputs.forEach(type => window.addEventListener(type, engage, { capture: true, passive: true }));
     window.addEventListener('click', click);
     window.addEventListener('auxclick', click);
     window.addEventListener('pagehide', pause);
