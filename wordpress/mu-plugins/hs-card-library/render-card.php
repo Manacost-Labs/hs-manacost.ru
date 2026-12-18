@@ -172,7 +172,8 @@ final class HS_Card_Library_Render_Card {
 	/**
 	 * Description list of facts; empty values are left out.
 	 *
-	 * @param array<string, mixed> $rows Label => value.
+	 * @param array<string, mixed> $rows        Label => value.
+	 * @param string               $extra_class Optional extra CSS class.
 	 */
 	public static function facts_list( array $rows, string $extra_class = '' ): string {
 		$class = 'hscl-facts' . ( '' !== $extra_class ? ' ' . $extra_class : '' );
