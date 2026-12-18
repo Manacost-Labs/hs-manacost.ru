@@ -318,10 +318,9 @@ final class HS_Card_Library_Render_Card {
 				if ( ! is_string( $related ) || ! preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $related ) ) {
 					continue;
 				}
-				$token     = $known[ $related ] ?? array();
-				$label     = $token['name'] ?? $title;
-				$tokens   .= self::token( $related, $bg, $label, $token );
-				$details[] = self::effect( $label, $token );
+				list( $slot, $effect ) = self::related_media( $related, $bg, $title, $known[ $related ] ?? array() );
+				$tokens               .= $slot;
+				$details[]             = $effect;
 			}
 		}
 		if ( '' !== $html || '' !== $tokens ) {
@@ -426,6 +425,24 @@ final class HS_Card_Library_Render_Card {
 		$class = $art ? ' class="hscl-illustration"' : '';
 		$image = HS_Card_Library_Render::image( $url, $label, 256, $art ? 256 : 388 );
 		return '<figure' . $class . ' data-hs-lightbox>' . $image . '<figcaption>' . esc_html( $label ) . '</figcaption></figure>';
+	}
+
+	/**
+	 * Keep effect text even for a token without artwork.
+	 *
+	 * @param string                $id    Validated token ID.
+	 * @param bool                  $bg    Battlegrounds.
+	 * @param string                $title Fallback role.
+	 * @param array<string, string> $token Optional detail data.
+	 * @return array{string, string}
+	 */
+	private static function related_media( string $id, bool $bg, string $title, array $token ): array {
+		$label = $token['name'] ?? $title;
+		if ( 'JAIL_EVENT_100t' === $id ) {
+			unset( $token['art'] );
+			return array( '', self::effect( $label, $token ) );
+		}
+		return array( self::token( $id, $bg, $label, $token ), self::effect( $label, $token ) );
 	}
 
 	/**
