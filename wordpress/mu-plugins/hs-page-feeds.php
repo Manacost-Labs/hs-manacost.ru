@@ -10,7 +10,11 @@ defined( 'ABSPATH' ) || exit;
 
 /** Track articles actually emitted by tagDiv modules, starting after the mega menu. */
 final class HS_Page_Feeds {
-	/** @var array<int, int> Article IDs in this response. */
+	/**
+	 * Article IDs in this response.
+	 *
+	 * @var array<int, int>
+	 */
 	private static array $seen = array();
 
 	/** Load shortcuts only on the front page. */
