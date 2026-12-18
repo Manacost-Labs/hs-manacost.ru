@@ -47,7 +47,8 @@ try {
     hs_integration_assert(Manacost_Performance_Optimizer::filter_rocket_images($reader_row) === $reader_row, 'disabled guest optimizer changed Rocket output');
     $reader_output = Manacost_Performance_Optimizer::restore_image_sizes($reader_row . $reader_portrait . $reader_deck . $reader_untouched);
     hs_integration_assert(substr_count($reader_output, 'loading="lazy"') === 2 && str_contains($reader_output, 'sizes="auto, 218px"'), 'missing native thumbnail loading');
-    hs_integration_assert(1 === preg_match('/<img class="deck-list-card-img" [^>]*loading="lazy"/', $reader_output), 'hidden deck list portraits load eagerly');
+    $reader_tags = new WP_HTML_Tag_Processor($reader_output);
+    hs_integration_assert($reader_tags->next_tag(['tag_name' => 'IMG', 'class_name' => 'deck-list-card-img']) && 'lazy' === $reader_tags->get_attribute('loading'), 'hidden deck list portraits load eagerly');
     hs_integration_assert(str_contains($reader_output, 'data-lazy-sizes="(max-width: 767px) calc(100vw - 28px), 560px"'), 'Rocket deck lost its explicit slot width');
     hs_integration_assert(str_ends_with($reader_output, $reader_untouched), 'priority, unrelated or scripted markup changed');
     hs_integration_assert(Manacost_Performance_Optimizer::restore_image_sizes($reader_output) === $reader_output, 'image correction not idempotent');
