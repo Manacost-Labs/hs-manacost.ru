@@ -147,6 +147,32 @@ class EdgeDeployTest(unittest.TestCase):
     def test_wp_consumes_stdin(self):
         self.scenario("ok", 0, 8)
 
+    def test_unchanged_legacy_svg_is_not_a_purge_url(self):
+        collect = runpy.run_path(str(ROOT / "ops/ci/edge38.py"))["collect"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "workspace/wordpress/plugins/hs-tooltip").mkdir(parents=True)
+            rel = "wp-content/plugins/hs-tooltip/set_icon"
+            live = root / "live" / rel
+            old = root / "backup" / rel
+            live.mkdir(parents=True)
+            old.mkdir(parents=True)
+            name = "Journey_to_Un'Goro_-_SVG_logo.svg"
+            for directory in (live, old):
+                (directory / name).write_bytes(b"same")
+            (live / "new.css").write_bytes(b"changed")
+            args = root / "live", root / "backup", root / "workspace"
+            urls = collect(*args)
+            self.assertEqual(len(urls), 3)
+            self.assertIn(f"/{rel}/new.css", urls)
+            (live / name).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "unsafe path"):
+                collect(*args)
+            (live / name).unlink()
+            (live / name).symlink_to(old / name)
+            with self.assertRaisesRegex(ValueError, "unsafe path"):
+                collect(*args)
+
     def test_home_version(self):
         versions = runpy.run_path(str(ROOT / "ops/ci/edge38.py"))["versions"]
         path = "/wp-content/mu-plugins/hs-page-feeds/home.css"
