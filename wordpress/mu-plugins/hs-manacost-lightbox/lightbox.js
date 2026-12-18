@@ -82,6 +82,7 @@
   // Every open, close and shown image starts a new view; callbacks of an earlier view do nothing.
   let view = 0;
   let closing = false;
+  let closingByEscape = false;
   let closeTimer = 0;
   let imageMotion = null;
   const preloadedSources = new Set();
@@ -399,6 +400,7 @@
   function resetMotion() {
     view += 1;
     closing = false;
+    closingByEscape = false;
     window.clearTimeout(closeTimer);
     imageMotion?.animation.cancel();
     imageMotion = null;
@@ -743,6 +745,15 @@
       if (event.key === 'Escape') {
         event.preventDefault();
         closeDialog();
+        closingByEscape = closing;
+      } else if (closingByEscape && event.key === 'Enter' && !event.repeat &&
+        event.target === dialogNodes.close && opener?.isConnected && opener.matches('#hs-card-library a[data-hs-lightbox]')) {
+        // The modal keeps the page link inert until the closing motion ends.
+        const item = itemFromTarget(opener);
+        if (item) {
+          event.preventDefault();
+          openDialog(item);
+        }
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
         showRelative(-1);
