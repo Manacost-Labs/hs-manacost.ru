@@ -187,9 +187,9 @@ try {
       assert.equal(await refreshProfile.isVisible(), true, `profile refresh has one visible and accessible label at ${width}px`);
       assert.equal(await page.getByRole('button', { name: 'Прикрепить изображение', exact: true }).isVisible(), true,
         `the compact image action retains an accessible name at ${width}px`);
-      // Quick starts sit between the field and the toolbar only while the draft is empty.
+      // The toolbar follows the field directly.
       await page.getByLabel('Комментарий', { exact: true }).fill('Порядок фокуса');
-      assert.equal(await page.locator('[data-comments-starters]').isHidden(), true, 'quick starts hide once the reader types');
+      assert.equal(await page.locator('[data-comments-starters]').count(), 0, 'no starter chips between field and toolbar');
       await page.getByLabel('Комментарий', { exact: true }).focus();
       await page.keyboard.press('Tab');
       assert.equal(await page.locator('[data-comments-attachment-picker]').evaluate(node => node === document.activeElement), true);
