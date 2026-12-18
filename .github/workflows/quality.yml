@@ -125,7 +125,8 @@ jobs:
           echo "php=$(php -r 'echo PHP_VERSION;')" >> "$GITHUB_OUTPUT"
           echo "composer=$(composer --no-plugins --version --no-ansi | awk 'NR == 1 {print $3}')" >> "$GITHUB_OUTPUT"
       - name: Cache Composer distribution archives
-        uses: actions/cache@v4
+        # Only code-quality publishes this shared key on a cold run.
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/composer-cache/files
           key: composer-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ steps.php-cache.outputs.composer }}-${{ hashFiles('composer.lock') }}
