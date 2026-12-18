@@ -166,10 +166,11 @@ try {
 
   // Records the viewer on every animation frame from the next one on (2 s), to check motion frame by frame.
   const recordFrames = (pageImageSelector = null) => page.evaluate(selector => {
-    window.lightboxFrames = [];
+    const recording = window.lightboxFrames = [];
     const started = performance.now();
     const box = element => (element ? element.getBoundingClientRect().toJSON() : null);
     const sample = () => {
+      if (window.lightboxFrames !== recording) return;
       const viewer = document.querySelector('dialog.hs-lightbox');
       const image = viewer?.querySelector('.hs-lightbox__image');
       const ghost = viewer?.querySelector('.hs-lightbox__ghost');
@@ -582,11 +583,47 @@ try {
 
   // Closing plays the zoom back onto the page picture; the page copy comes back only when it lands,
   // and focus returns to the opener.
-  await recordFrames('#framed-link img');
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'hidden' });
-  frames = await recordedFrames();
-  const closingFrames = frames.filter(frame => frame.open);
+  // The animation's finished promise closes the dialog before the next rAF.
+  // Inspect the actual effect synchronously after the viewer handles Escape.
+  const sampleClose = async () => {
+    await recordFrames('#framed-link img');
+    await page.evaluate(() => {
+      window.closeSamples = [];
+      window.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const viewer = document.querySelector('dialog.hs-lightbox[open]');
+        const image = viewer.querySelector('.hs-lightbox__image.is-ready');
+        const original = document.querySelector('#framed-link img');
+        const animation = image.getAnimations().find(a => a.effect.getTiming().fill === 'forwards');
+        if (!animation) return;
+        const duration = animation.effect.getComputedTiming().activeDuration;
+        animation.pause();
+        for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+          animation.currentTime = fraction * duration;
+          const style = getComputedStyle(image);
+          window.closeSamples.push({
+            open: viewer.open, ready: image.classList.contains('is-ready'),
+            image: image.getBoundingClientRect().toJSON(),
+            transform: style.transform, opacity: Number(style.opacity),
+            pageHidden: getComputedStyle(original).visibility === 'hidden',
+          });
+        }
+        animation.currentTime = 0;
+        animation.play();
+      }, { once: true });
+    });
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    const samples = await page.evaluate(() => window.closeSamples);
+    assert.equal(samples.length, 5, 'the image has a closing animation');
+    assert.ok(samples.every(frame => frame.open && frame.ready));
+    return samples;
+  };
+  const closingFrames = await sampleClose();
+  assert.ok((await recordedFrames()).filter(frame => frame.open).every(frame => frame.pageHidden),
+    'the page copy stays hidden throughout playback');
+  assert.ok(closingFrames.slice(1).every((frame, i) => frame.image.width < closingFrames[i].image.width),
+    'the picture shrinks continuously toward its page copy');
   assert.ok(closingFrames.filter(frame => frame.transform !== 'none').length >= 3, 'closing plays the zoom in reverse');
   assert.ok(closingFrames.every(frame => frame.pageHidden), 'the page copy stays hidden while the picture flies back');
   assert.ok(near(closingFrames.at(-1).image, framedOnPage, 8), `the picture lands on its page copy: ${JSON.stringify({ last: closingFrames.at(-1).image, page: framedOnPage })}`);
@@ -598,11 +635,10 @@ try {
   await framed.click();
   await settle();
   await framed.evaluate(element => { element.style.transform = 'translateY(-4000px)'; });
-  await recordFrames('#framed-link img');
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'hidden' });
-  frames = (await recordedFrames()).filter(frame => frame.open && frame.ready);
-  assert.ok(frames.some(frame => frame.opacity < 0.9), 'a page picture out of view: the picture fades out');
+  frames = await sampleClose();
+  assert.ok(frames[0].opacity === 1 && frames[2].opacity < 0.9 && frames.at(-1).opacity === 0,
+    'an off-screen original triggers a full fade');
+  frames.push(...(await recordedFrames()).filter(frame => frame.open && frame.ready));
   assert.ok(frames.every(frame => frame.image.y > -100 && frame.image.width > 300), `and stays in place: ${JSON.stringify(frames.map(frame => frame.image.y))}`);
   await framed.evaluate(element => element.style.removeProperty('transform'));
 
@@ -919,6 +955,146 @@ try {
   assert.deepEqual(['/mix-1.png', '/mix-2.png', '/mix-3.png'].map(cdnCount), [1, 1, 1], 'moving between CORS and plain pictures downloads each once');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
+
+  // Library zoom links sit next to the card, not around the thumbnail.
+  await page.evaluate(async () => {
+    const library = document.createElement('section');
+    library.id = 'hs-card-library';
+    library.className = 'entry-content';
+    library.innerHTML = ['slow.jpg', 'two.webp', 'portrait.jpg'].map((file, index) => `
+      <div><a class="hscl-card__link" href="/card/${index}"><img src="/images/one.jpg" width="180" alt="Карта ${index + 1}"></a>
+      <a data-hs-lightbox data-zoom-medium="/images/one.jpg" href="/images/${file}">Увеличить ${index + 1}</a></div>
+    `).join('');
+    document.body.append(library);
+    await Promise.all([...library.querySelectorAll('img')].map(img => img.decode()));
+  });
+  const zoom = page.getByRole('link', { name: 'Увеличить 1' });
+  const slowUrl = origin + '/images/slow.jpg';
+  let releaseOriginal;
+  const pendingOriginal = new Promise(resolve => { releaseOriginal = resolve; });
+  await page.route(slowUrl, async route => {
+    await pendingOriginal;
+    await route.fulfill({ contentType: 'image/svg+xml', body: image('ORIGINAL') });
+  });
+  const hasFocus = element => document.activeElement === element;
+  try {
+    await Promise.all([page.waitForRequest(slowUrl), zoom.press('Enter')]);
+    await dialog.locator('.hs-lightbox__preview').waitFor();
+    assert.ok(await dialog.getByRole('button', { name: 'Закрыть' }).evaluate(hasFocus), 'preview takes focus');
+    // Keep the same request alive when closing clears the viewer image src.
+    await page.evaluate(url => {
+      window.originalProbe = new Image();
+      window.originalProbe.src = url;
+    }, slowUrl);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.ok(await zoom.evaluate(hasFocus), 'Escape returns focus to the library zoom link');
+    await page.evaluate(() => {
+      window.reopened = false;
+      const observer = new MutationObserver(() => { window.reopened = true; });
+      observer.observe(document.querySelector('dialog.hs-lightbox'), { attributeFilter: ['open'] });
+      window.stopWatching = () => observer.disconnect();
+    });
+  } finally {
+    releaseOriginal();
+  }
+  await page.evaluate(() => window.originalProbe.decode());
+  await quiet();
+  assert.equal(await page.evaluate(() => {
+    window.stopWatching();
+    return window.reopened || document.querySelector('dialog.hs-lightbox').open;
+  }), false, 'a late original must not reopen the viewer');
+  assert.ok(await zoom.evaluate(hasFocus), 'a late original leaves focus on the zoom link');
+
+  // Observe CSS starts and Web Animations throughout opening and both rapid changes.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => {
+    const viewer = document.querySelector('dialog.hs-lightbox');
+    const motion = new Set();
+    const record = event => motion.add(event.propertyName || event.animationName);
+    viewer.addEventListener('transitionrun', record);
+    viewer.addEventListener('animationstart', record);
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      if (viewer.contains(this)) motion.add('Element.animate');
+      return animate.apply(this, args);
+    };
+    window.finishMotionCheck = () => {
+      Element.prototype.animate = animate;
+      viewer.removeEventListener('transitionrun', record);
+      viewer.removeEventListener('animationstart', record);
+      return [...motion];
+    };
+  });
+  await zoom.press('Enter');
+  await dialog.getByText('1 из 3').waitFor();
+  await settle();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await dialog.getByText('3 из 3').waitFor();
+  await dialog.locator('.hs-lightbox__image.is-ready[src$="/portrait.jpg"]').waitFor();
+  await quiet();
+  assert.deepEqual(await page.evaluate(() => window.finishMotionCheck()), [], 'reduced motion: library opening and rapid changes run no transitions or animations');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await zoom.evaluate(hasFocus), 'navigation preserves the original zoom link as focus target');
+
+  // No .entry-content fallback: the library gallery itself must group the three links.
+  await page.locator('#hs-card-library').evaluate(library => library.classList.replace('entry-content', 'hscl-gallery'));
+  const galleryOpener = page.getByRole('link', { name: 'Увеличить 2' });
+  // Leave focus on link 1 so native dialog restoration cannot mask a missing opener.focus().
+  await galleryOpener.evaluate(link => link.click());
+  await dialog.getByText('2 из 3').waitFor();
+  await settle();
+  assert.ok(await dialog.getByRole('button', { name: 'Закрыть' }).evaluate(hasFocus), 'gallery opens on Close');
+
+  const tabAndActivate = async (name, steps) => {
+    const button = dialog.getByRole('button', { name });
+    await page.keyboard.press('Tab');
+    assert.ok(await button.evaluate(hasFocus), `Tab reaches ${name}`);
+    for (const [key, index, file] of steps) {
+      await page.keyboard.press(key);
+      assert.equal(await dialog.locator('.hs-lightbox__counter').textContent(), `${index} из 3`, `${name}: ${key} changes the card`);
+      await dialog.locator(`.hs-lightbox__image.is-ready[src$="/${file}"]`).waitFor();
+      assert.ok(await button.evaluate(hasFocus), `${name}: ${key} keeps focus on the button`);
+    }
+  };
+  await tabAndActivate('Предыдущее изображение', [['Enter', 1, 'slow.jpg'], ['Space', 3, 'portrait.jpg']]);
+  await tabAndActivate('Следующее изображение', [['Enter', 1, 'slow.jpg'], ['Space', 2, 'two.webp'], ['Enter', 3, 'portrait.jpg']]);
+
+  // Native cancel can also close the dialog if the Escape key handler is missing.
+  await page.evaluate(() => {
+    window.addEventListener('keydown', event => {
+      window.galleryEscapeHandled = event.key === 'Escape' && event.defaultPrevented;
+    }, { once: true });
+  });
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.galleryEscapeHandled), true, 'the viewer handles Escape before native cancel');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await galleryOpener.evaluate(hasFocus), 'Escape restores the opening link, not the last card');
+
+  // The still-modal dialog owns focus until its close animation finishes.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await galleryOpener.press('Enter');
+  await settle();
+  await page.evaluate(() => {
+    window.addEventListener('keydown', function observeEnter(event) {
+      if (event.key !== 'Enter') return;
+      window.removeEventListener('keydown', observeEnter, true);
+      window.enterDuringClose = !!document.querySelector('dialog.hs-lightbox[open]:not(.is-visible)');
+    }, true);
+  });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => window.enterDuringClose), true);
+  await quiet();
+  await settle();
+  assert.equal(await dialog.locator('.hs-lightbox__counter').textContent(), '2 из 3');
+  assert.ok(await dialog.getByRole('button', { name: 'Закрыть' }).evaluate(hasFocus));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await galleryOpener.evaluate(hasFocus), 'reopening retains the same focus target');
+  assert.deepEqual(pageErrors, []);
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await phone.goto(origin);
