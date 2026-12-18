@@ -1163,7 +1163,7 @@ check(await page.locator('.hscl-card').count() > 0, 'Archive lists removed minio
 response = await page.goto(`${base}${fixture.minion.path}`);
 check(response.status() === 200 && (await page.locator('h1').textContent()).trim() === fixture.minion.name, 'Battlegrounds card page');
 check((await page.locator('#hs-card-library').textContent()).includes('Среднее место'), 'Minion statistics');
-check(await page.locator('.hscl-metrics dd').count() >= 3 && await page.locator('.hscl-metrics meter').count() > 0 && await page.locator('#hs-card-library table').count() === 0 && await overflow(page) <= 0, 'Minion statistics fit without a table');
+check(await page.locator('.hscl-metrics dd').count() === 3 && await page.locator('.hscl-detail__text small').count() > 0 && await page.locator('.hscl-metrics meter').count() === 0 && await page.locator('#hs-card-library table').count() === 0 && await overflow(page) <= 0, 'Minion statistics fit without a table');
 check(await page.locator('.hscl-detail img').first().evaluate(img => img.complete && img.naturalWidth > 0 && img.srcset.includes('_512.webp')), 'Minion art with a 2x source');
 check(!await page.locator('.hscl-media figcaption', { hasText: 'Золотая карта' }).count(), 'No duplicate golden minion in related media');
 check(await page.locator('.hscl-gallery a[data-hs-lightbox][href*="BG_ICC_026t"]').count() === 1, 'Related card opens at full size');
