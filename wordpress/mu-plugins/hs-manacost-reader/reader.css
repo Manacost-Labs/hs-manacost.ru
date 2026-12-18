@@ -42,7 +42,10 @@
 .mc-reader .mc-reader__gate{--mc-gate-pad:clamp(20px, 4vw, 36px);position:relative;margin-top:24px;padding:var(--mc-gate-pad);overflow:hidden;border:1px solid var(--mc-b-line);border-radius:4px;background:var(--mc-b-card);}
 .mc-reader .mc-reader__gate:not(:has(.mc-reader__guest:not([hidden])))::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:var(--mc-b-stripe);}
 /* Guests: forest sign-in page; the banner keeps its h1 for screen readers. */
+/* Keep the gate at its guest position while the first session request is pending. */
+.mc-reader[data-reader-checking] .mc-reader__shell>.mc-reader__masthead,
 .mc-reader__shell:has(.mc-reader__guest:not([hidden]))>.mc-reader__masthead{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden;}
+.mc-reader[data-reader-checking] .mc-reader__shell :is(.mc-reader__crumbs,.mc-reader__lead,.mc-reader__masthead-art),
 .mc-reader__shell:has(.mc-reader__guest:not([hidden])) :is(.mc-reader__crumbs,.mc-reader__lead,.mc-reader__masthead-art){display:none;}
 /* Sign-in check: a quiet profile-shaped card (after a beat, so a fast answer never flashes). */
 .mc-reader[data-reader-checking] .mc-reader__status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}

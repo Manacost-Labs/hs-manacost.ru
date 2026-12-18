@@ -249,29 +249,36 @@ try {
     assert.equal(outerAlignment.mainBackground, 'rgb(255, 255, 255)', 'the cabinet sits on the white page of the hub sections (owner, 2026-12-14)');
   };
 
-  // Hold identity until the compact shell has painted, as on the slow staging route.
-  await page.setViewportSize({ width: 390, height: 844 });
-  let resumeIdentity;
-  const identityHeld = new Promise(resolve => { resumeIdentity = resolve; });
-  const delayedGuest = async route => { await identityHeld; await fulfillMe(route); };
-  await page.route('**/reader-api/v1/bootstrap', delayedGuest);
-  await page.goto(origin, { waitUntil: 'domcontentloaded' });
-  // The real Newspaper footer occupies 308px in the 390px staging capture.
-  await page.addStyleTag({ content: '[data-theme-footer-outer]{min-height:308px;background:#333}' });
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    window.guestShift = 0;
-    new PerformanceObserver(list => {
-      for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.guestShift += entry.value;
-    }).observe({ type: 'layout-shift' });
-  });
-  resumeIdentity();
-  await page.getByRole('button', { name: 'Войти' }).waitFor();
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  const guestShift = await page.evaluate(() => window.guestShift);
-  assert.ok(guestShift <= 0.1, `resolving a guest session shifted the layout by ${guestShift}`);
-  await page.unroute('**/reader-api/v1/bootstrap', delayedGuest);
+  // Let the pending shell finish fading in before resolving the guest session.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    let resumeIdentity;
+    const identityHeld = new Promise(resolve => { resumeIdentity = resolve; });
+    const delayedGuest = async route => { await identityHeld; await fulfillMe(route); };
+    await page.route('**/reader-api/v1/bootstrap', delayedGuest);
+    await page.goto(origin + '/account/', { waitUntil: 'domcontentloaded' });
+    await page.addStyleTag({ content: '[data-theme-footer-outer]{min-height:308px;background:#333}' });
+    const gate = page.locator('.mc-reader__gate');
+    const pendingTop = await gate.evaluate(async el => {
+      await document.fonts.ready;
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+      window.guestShift = 0;
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.guestShift += entry.value;
+      }).observe({ type: 'layout-shift', buffered: true });
+      return el.getBoundingClientRect().top;
+    });
+    resumeIdentity();
+    await page.getByRole('button', { name: 'Войти' }).waitFor();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    const guestShift = await page.evaluate(() => window.guestShift);
+    assert.ok(guestShift < 0.1, `/account/ at ${width}px shifted by ${guestShift}`);
+    assert.ok(Math.abs((await gate.boundingBox()).y - pendingTop) < 1, `guest gate moved at ${width}px`);
+    await page.unroute('**/reader-api/v1/bootstrap', delayedGuest);
+  }
 
   parserDelay = 900; footerDelay = 1400;
   const earlyCalls = meCalls;
