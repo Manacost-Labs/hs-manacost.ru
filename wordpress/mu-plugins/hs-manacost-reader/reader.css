@@ -47,12 +47,10 @@
 .mc-reader__shell:has(.mc-reader__guest:not([hidden]))>.mc-reader__masthead{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden;}
 .mc-reader[data-reader-checking] .mc-reader__shell :is(.mc-reader__crumbs,.mc-reader__lead,.mc-reader__masthead-art),
 .mc-reader__shell:has(.mc-reader__guest:not([hidden])) :is(.mc-reader__crumbs,.mc-reader__lead,.mc-reader__masthead-art){display:none;}
-/* Sign-in check: a quiet profile-shaped card (after a beat, so a fast answer never flashes). */
+/* Keep the pending card in the same paint layer when the guest form replaces it. */
 .mc-reader[data-reader-checking] .mc-reader__status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
-.mc-reader[data-reader-checking] :is(.mc-reader__masthead,.mc-reader__gate){animation:mc-reader-wait .2s .25s both;}
 .mc-reader[data-reader-checking] .mc-reader__gate{min-height:200px;}
 .mc-reader[data-reader-checking] .mc-reader__gate::after{content:"";position:absolute;inset:48px 24px auto;height:104px;background:radial-gradient(circle at 52px 52px,var(--mc-b-chip) 51px,transparent 52px) 0 0/104px 104px no-repeat,linear-gradient(var(--mc-b-chip) 0 0) 128px 16px/min(320px,50%) 24px no-repeat,linear-gradient(var(--mc-b-chip) 0 0) 128px 56px/min(200px,30%) 14px no-repeat;}
-@keyframes mc-reader-wait{from{opacity:0;}}
 .mc-reader .mc-reader__gate:has(> [data-reader-guest][hidden]):has(> .mc-reader__status:empty):has(> .mc-reader__actions:empty){display:none;}
 .mc-reader .mc-reader__status{min-height:2lh;margin:0;color:var(--mc-reader-muted);}
 .mc-reader .mc-reader__status:empty{min-height:0;}

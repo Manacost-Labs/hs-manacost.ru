@@ -249,7 +249,7 @@ try {
     assert.equal(outerAlignment.mainBackground, 'rgb(255, 255, 255)', 'the cabinet sits on the white page of the hub sections (owner, 2026-12-14)');
   };
 
-  // Let the pending shell finish fading in before resolving the guest session.
+  // Paint the pending shell before resolving the guest session.
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     let resumeIdentity;
@@ -261,7 +261,7 @@ try {
     const gate = page.locator('.mc-reader__gate');
     const pendingTop = await gate.evaluate(async el => {
       await document.fonts.ready;
-      await Promise.all(el.getAnimations().map(animation => animation.finished));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       window.guestShift = 0;
       new PerformanceObserver(list => {
         for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.guestShift += entry.value;
