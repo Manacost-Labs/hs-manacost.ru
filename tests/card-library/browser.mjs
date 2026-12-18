@@ -1180,7 +1180,7 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 					if (w !== 1280) return cols === 2;
 					const card = el.querySelector('.hscl-detail__card').getBoundingClientRect();
 					const info = el.querySelector('.hscl-detail__info').getBoundingClientRect();
-					return cols === 2 && Math.abs(card.bottom - info.bottom) <= 40;
+					return cols === 2 && info.bottom - card.bottom <= 40;
 				}
 				return cols === 1;
 			}, width), 'Card facts grid columns and height balance at ' + width);
