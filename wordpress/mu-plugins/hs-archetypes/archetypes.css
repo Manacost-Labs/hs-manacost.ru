@@ -279,12 +279,23 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	height: 40px;
 }
 
+/* filters-v1: grid glyph shared with the header. */
 #hs-archetypes .hs-arch-classes__all {
-	display: block;
-	width: 40px;
+	--f-i-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M216-528q-30 0-51-22-21-21-21-50v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-30 0-51-21-21-21-21-51v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm384-384q-29 0-50-22-22-21-22-50v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-29 0-50-21-22-21-22-51v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm-384-456h144v-144h-144zm384 0h144v-144h-144zm0 384h144v-144h-144zm-384 0h144v-144h-144zm384-384zm0 240zm-240 0zm0-240z'/%3E%3C/svg%3E");
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-width: 34px;
 	height: 40px;
-	background: url("../hs-manacost-site-header/classes/neutral.webp") center / contain no-repeat;
-	font-size: 0;
+	font: 600 13px/1 Arial, sans-serif;
+}
+#hs-archetypes .hs-arch-classes__all::before {
+	content: "";
+	width: 20px;
+	height: 20px;
+	background: currentColor;
+	mask: var(--f-i-grid) center / contain no-repeat;
 }
 
 #hs-archetypes .hs-arch-classes__share {
@@ -1222,9 +1233,16 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 		width: auto;
 	}
 
-	#hs-archetypes .hs-arch-classes :is(img, .hs-arch-classes__all) {
+	#hs-archetypes .hs-arch-classes img {
 		width: 34px;
 		height: 34px;
+	}
+
+	#hs-archetypes .hs-arch-classes__all {
+		height: 34px;
+		flex-direction: column;
+		gap: 1px;
+		font-size: 12px;
 	}
 
 	#hs-archetypes .hs-arch-classes__share {
