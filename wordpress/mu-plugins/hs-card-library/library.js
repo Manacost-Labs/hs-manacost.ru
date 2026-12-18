@@ -1309,6 +1309,31 @@
 	// Keep one comparison outside the results. Only the active card requests images.
 	(function () {
 		var owner, panel, timer, pinned, initialY, focusFrame;
+		var hintsKey = 'hscl-minion-hints';
+		var hints = true;
+		function syncHints() {
+			try { hints = localStorage.getItem(hintsKey) !== 'off'; } catch (error) { /* Session only. */ }
+			var summary = root.querySelector('.hscl-summary');
+			if (!summary || !root.querySelector('[data-minion]')) return;
+			var toggle = summary.querySelector('.hscl-hints');
+			if (!toggle) {
+				toggle = element(summary, 'button', 'hscl-hints', 'Подсказки при наведении');
+				toggle.type = 'button';
+				toggle.setAttribute('role', 'switch');
+			}
+			toggle.setAttribute('aria-checked', String(hints));
+		}
+		root.addEventListener('click', function (event) {
+			var toggle = event.target.closest('.hscl-hints');
+			if (!toggle) return;
+			hints = !hints;
+			toggle.setAttribute('aria-checked', String(hints));
+			if (!hints) close();
+			try { localStorage.setItem(hintsKey, hints ? 'on' : 'off'); } catch (error) { /* Session only. */ }
+		});
+		syncHints();
+		document.addEventListener('hscl:navigated', syncHints);
+		window.addEventListener('pageshow', syncHints);
 		function close() {
 			clearTimeout(timer);
 			cancelAnimationFrame(focusFrame);
@@ -1376,6 +1401,9 @@
 			pinned = pin;
 			panel = element(link.closest('#hs-card-library'), 'aside', 'hscl-compare');
 			panel.id = 'hscl-compare';
+			// Crop the illustration from the existing card unless a dedicated portrait is supplied.
+			var portrait = data.art || data.normal?.url || small;
+			if (portrait) panel.style.setProperty('--cp-art', 'url(' + JSON.stringify(portrait) + ')');
 			panel.setAttribute('aria-label', name);
 			var sheet = window.matchMedia('(max-width: 700px)').matches;
 			if (sheet) {
@@ -1448,7 +1476,7 @@
 		}
 		root.addEventListener('pointerover', function (event) {
 			var link = event.target.closest('[data-minion]');
-			if (link && event.pointerType === 'mouse' && !pinned) open(link, false);
+			if (hints && link && event.pointerType === 'mouse' && !pinned) open(link, false);
 		});
 		root.addEventListener('pointerout', function (event) {
 			if (owner?.contains(event.target)) leave(event);
@@ -1457,7 +1485,7 @@
 			if (event.target.matches('[data-minion]:focus-visible')) {
 				var target = event.target;
 				focusFrame = requestAnimationFrame(function () {
-					if (target.matches(':focus-visible')) open(target, false);
+					if (hints && target.matches(':focus-visible')) open(target, false);
 				});
 			}
 		});

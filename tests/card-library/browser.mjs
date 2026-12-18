@@ -996,8 +996,22 @@ const minionBox = await minion.boundingBox();
 await minion.hover();
 await comparison.waitFor();
 check((await minion.boundingBox()).y === minionBox.y && await comparison.isVisible(), 'Hover does not move the grid');
+check(await comparison.evaluate(el => getComputedStyle(el.querySelector('.hscl-compare__info')).backgroundColor === 'rgb(255, 255, 255)' &&
+	getComputedStyle(el).backgroundImage.includes('url(')), 'White statistics on the selected minion illustration');
 await page.keyboard.press('Escape');
 check(!await comparison.count(), 'Escape dismisses comparison');
+const hints = page.getByRole('switch', { name: 'Подсказки при наведении' });
+check(await hints.getAttribute('aria-checked') === 'true', 'Hover hints default to on');
+await hints.press('Space');
+await page.reload();
+await minion.hover();
+check(await hints.getAttribute('aria-checked') === 'false' && !await comparison.count(), 'Preference survives reload and suppresses mouse previews');
+const minionHref = await minion.evaluate(a => a.href);
+await minion.click();
+await page.waitForURL(minionHref);
+await page.goto(base + '/library/battlegrounds/minions/');
+await hints.click();
+check(await hints.getAttribute('aria-checked') === 'true', 'Restore mouse previews');
 await minion.evaluate(link => {
 	const url = link.querySelector('img').currentSrc;
 	link.dataset.minion = JSON.stringify({
