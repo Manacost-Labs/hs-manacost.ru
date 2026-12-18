@@ -310,6 +310,22 @@ if [[ "$environment" == staging ]]; then
 fi
 
 if [[ "$environment" == production ]]; then
+  # FPM timestamp revalidation is 60 s. Do not rely on CLI opcache_reset.
+  sleep 65
+  edge_helper=/usr/local/lib/hs-manacost/edge38.py
+  manifest="$backup_root/edge38.json"
+  batches="$backup_root/edge38.batches"
+  collect_rc=0 asset_rc=0 html_rc=0 verify_rc=0
+  python3 -I "$edge_helper" collect "$manifest" "$target_root" "$backup_root" "$workspace_real" > "$batches" || collect_rc=$?
+  if (( collect_rc == 0 )); then
+    while IFS= read -r batch; do
+      if [[ "$batch" =~ ^[A-Za-z0-9+/]+=*$ ]]; then
+        run_wp eval "Manacost_Cache_Purge::ci_assets('$batch');" </dev/null || asset_rc=$?
+      else
+        asset_rc=65
+      fi
+    done < "$batches" || asset_rc=$?
+  fi
   # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
   run_wp eval '
     $results = Manacost_Cache_Purge::run_async_purge( "ci_deploy" );
@@ -318,7 +334,17 @@ if [[ "$environment" == production ]]; then
         WP_CLI::error( "Production cache purge reported a failure." );
       }
     }
-  '
+  ' || html_rc=$?
+  url_count=0 verify_seconds=0
+  if (( collect_rc == 0 )); then
+    verify_start=$SECONDS
+    url_count=$(python3 -I "$edge_helper" verify "$manifest" "$skip_novosibirsk") || verify_rc=$?
+    verify_seconds=$((SECONDS - verify_start))
+  fi
+  printf 'edge38 collect=%d assets=%d html=%d verify=%d urls=%s verify_seconds=%d\n' "$collect_rc" "$asset_rc" "$html_rc" "$verify_rc" "${url_count:-unknown}" "$verify_seconds" >&2
+  for rc in "$collect_rc" "$asset_rc" "$html_rc" "$verify_rc"; do
+    if (( rc != 0 )); then exit "$rc"; fi
+  done
 fi
 
 release_staging_refresh
