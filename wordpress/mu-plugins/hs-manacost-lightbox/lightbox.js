@@ -17,6 +17,7 @@
     '.td-modal-image img',
     'img[data-hs-lightbox]',
     '[data-hs-lightbox] img',
+    'a[data-hs-lightbox] video',
   ].join(',');
   const gallerySelector = [
     '.wp-block-gallery',
@@ -102,8 +103,8 @@
 
   function imageDimensions(image) {
     return {
-      width: Number(image.getAttribute('width')) || image.naturalWidth,
-      height: Number(image.getAttribute('height')) || image.naturalHeight,
+      width: Number(image.getAttribute('width')) || image.naturalWidth || image.videoWidth || 0,
+      height: Number(image.getAttribute('height')) || image.naturalHeight || image.videoHeight || 0,
     };
   }
 
@@ -118,7 +119,10 @@
   function findImage(target) {
     if (!(target instanceof Element)) return null;
     if (target.matches('img')) return target;
-    return target.closest('a')?.querySelector('img') || null;
+    if (target.matches('video') && target.closest('a[data-hs-lightbox]')) return target;
+    const link = target.closest('a');
+    if (!link) return null;
+    return link.querySelector('img') || (link.matches('[data-hs-lightbox]') ? link.querySelector('video') : null);
   }
 
   function itemFromImage(image) {
@@ -152,7 +156,7 @@
       image.getAttribute('title') ||
       ''
     ).replace(/\s+/g, ' ').trim();
-    const alt = (image.getAttribute('alt') || caption || messages.title).replace(/\s+/g, ' ').trim();
+    const alt = (image.getAttribute('alt') || image.getAttribute('aria-label') || caption || messages.title).replace(/\s+/g, ' ').trim();
 
     return { alt, caption, image, source, trigger };
   }
@@ -193,7 +197,7 @@
 
     const items = [];
     const seen = new Set();
-    group.querySelectorAll('img').forEach(image => {
+    group.querySelectorAll('img, a[data-hs-lightbox] video').forEach(image => {
       const adjacent = image.closest('.hscl-card__link')?.nextElementSibling;
       const candidate = adjacent?.matches('a[data-hs-lightbox]') ? itemFromTarget(adjacent) : itemFromImage(image);
       if (!candidate || seen.has(candidate.trigger)) return;
@@ -496,11 +500,14 @@
   function previewCard(item, mode, direction) {
     dialogNodes.figure.querySelector('.hs-lightbox__preview')?.remove();
     const medium = safeUrl(item.trigger?.dataset.zoomMedium);
-    if (!medium || !item.image?.naturalWidth || !item.trigger.closest('#hs-card-library')) return;
+    const previewSrc = item.image?.naturalWidth
+      ? (item.image.currentSrc || item.image.src)
+      : (item.image?.matches?.('video') ? safeUrl(item.image.getAttribute('poster')) : '');
+    if (!medium || !previewSrc || !item.trigger.closest('#hs-card-library')) return;
     const preview = new Image();
     preview.alt = '';
     preview.className = 'hs-lightbox__preview';
-    preview.src = item.image.currentSrc || item.image.src;
+    preview.src = previewSrc;
     dialogNodes.figure.append(preview);
     // Start immediately with the cached thumbnail, even on a slow connection.
     if (!prefersReducedMotion()) {

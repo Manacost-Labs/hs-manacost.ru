@@ -13,7 +13,7 @@ img[data-hs-lightbox-trigger="true"]:focus-visible {
 }
 
 /* The page copy of the image on screen keeps its place but is not painted twice. */
-img[data-hs-lightbox-shown="true"] {
+:is(img, video)[data-hs-lightbox-shown="true"] {
   visibility: hidden;
 }
 
