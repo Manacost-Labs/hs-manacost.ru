@@ -23,6 +23,7 @@ class ArenaLegendariesTest(unittest.TestCase):
     def test_css_is_scoped(self):
         css = (PLUGIN / "legendaries.css").read_text(encoding="utf-8")
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        css = css.removeprefix('@charset "UTF-8";')  # encoding declaration, not a rule
         for block in re.findall(r"([^{}]+)\{", css):
             selector = block.strip()
             if selector.startswith(("@media", "@container")):
