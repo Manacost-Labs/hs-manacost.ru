@@ -651,7 +651,7 @@ hs_integration_assert(
         && (bool) preg_match('#deck-list-card-badge--legendary"><svg[^>]*aria-hidden="true"[^>]*>.*?</svg><span class="screen-reader-text">, легендарная</span>#s', $list_row)
         && strpos($list_row, '<span class="deck-list-card-art" data-cost="9">') !== false
         && strpos($list_row, 'class="deck-list-card-face hs-card-tooltip hs-rarity-legendary" data-image="') !== false
-        && (bool) preg_match('#<img src="https://art\\.hearthstonejson\\.com/v1/256x/LIST_D\\.webp" alt="Легенда" width="40" height="40" loading="lazy"#', $list_row),
+        && (bool) preg_match('#<img class="deck-list-card-img" src="https://art\\.hearthstonejson\\.com/v1/256x/LIST_D\\.webp" alt="Легенда" width="40" height="40" loading="lazy"#', $list_row),
     'list view cards miss copies, legendary mark, tooltip or lazy art'
 );
 hs_integration_assert(
