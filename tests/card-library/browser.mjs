@@ -1000,18 +1000,6 @@ check(await comparison.evaluate(el => getComputedStyle(el.querySelector('.hscl-c
 	getComputedStyle(el).backgroundImage.includes('url(')), 'White statistics on the selected minion illustration');
 await page.keyboard.press('Escape');
 check(!await comparison.count(), 'Escape dismisses comparison');
-const hints = page.getByRole('switch', { name: 'Подсказки при наведении' });
-check(await hints.getAttribute('aria-checked') === 'true', 'Hover hints default to on');
-await hints.press('Space');
-await page.reload();
-await minion.hover();
-check(await hints.getAttribute('aria-checked') === 'false' && !await comparison.count(), 'Preference survives reload and suppresses mouse previews');
-const minionHref = await minion.evaluate(a => a.href);
-await minion.click();
-await page.waitForURL(minionHref);
-await page.goto(base + '/library/battlegrounds/minions/');
-await hints.click();
-check(await hints.getAttribute('aria-checked') === 'true', 'Restore mouse previews');
 await minion.evaluate(link => {
 	const url = link.querySelector('img').currentSrc;
 	link.dataset.minion = JSON.stringify({
@@ -1065,6 +1053,18 @@ await minion.press('Space');
 check((await comparison.locator('tbody tr').last().textContent()).includes('Золотая') &&
 	await comparison.locator('tbody tr').last().locator('td').first().textContent() === '53,1%', 'Golden-only statistics are retained');
 await page.keyboard.press('Escape');
+const hints = page.getByRole('switch', { name: 'Подсказки при наведении' });
+check(await hints.getAttribute('aria-checked') === 'true', 'Hover hints default to on');
+await hints.press('Space');
+await page.reload();
+await minion.hover();
+check(await hints.getAttribute('aria-checked') === 'false' && !await comparison.count(), 'Preference survives reload and suppresses mouse previews');
+const minionHref = await minion.evaluate(a => a.href);
+await minion.click();
+await page.waitForURL(minionHref);
+await page.goto(base + '/library/battlegrounds/minions/');
+await hints.click();
+check(await hints.getAttribute('aria-checked') === 'true', 'Restore mouse previews');
 await page.evaluate(() => { window.hsclMarker = 1; });
 await page.locator('select[name="sort"]').selectOption('impact');
 await page.waitForURL(/sort=impact/);

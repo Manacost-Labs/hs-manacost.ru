@@ -1320,14 +1320,17 @@
 				toggle = element(summary, 'button', 'hscl-hints', 'Подсказки при наведении');
 				toggle.type = 'button';
 				toggle.setAttribute('role', 'switch');
+				element(toggle, 'span').setAttribute('aria-hidden', 'true');
 			}
 			toggle.setAttribute('aria-checked', String(hints));
+			toggle.lastElementChild.textContent = hints ? 'Вкл' : 'Выкл';
 		}
 		root.addEventListener('click', function (event) {
 			var toggle = event.target.closest('.hscl-hints');
 			if (!toggle) return;
 			hints = !hints;
 			toggle.setAttribute('aria-checked', String(hints));
+			toggle.lastElementChild.textContent = hints ? 'Вкл' : 'Выкл';
 			if (!hints) close();
 			try { localStorage.setItem(hintsKey, hints ? 'on' : 'off'); } catch (error) { /* Session only. */ }
 		});

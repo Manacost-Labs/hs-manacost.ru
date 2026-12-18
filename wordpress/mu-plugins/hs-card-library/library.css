@@ -707,15 +707,16 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	font: 600 14px/1.3 Arial, sans-serif;
 	cursor: pointer;
 }
-#hs-card-library .hscl-hints::after {
-	content: "";
-	width: 36px;
-	height: 20px;
-	border-radius: 12px;
-	background: radial-gradient(circle at 10px 50%, white 7px, transparent 8px) #667481;
+#hs-card-library .hscl-hints span {
+	border-radius: 4px;
+	min-width: 44px;
+	padding: 6px;
+	background: #e5ebef;
+	color: #172f42;
 }
-#hs-card-library .hscl-hints[aria-checked="true"]::after {
-	background: radial-gradient(circle at 26px 50%, white 7px, transparent 8px) #0b4864;
+#hs-card-library .hscl-hints[aria-checked="true"] span {
+	color: white;
+	background: #0b4864;
 }
 #hs-card-library .hscl-hints:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 #hs-card-library .hscl-compare {
@@ -736,8 +737,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	overscroll-behavior: contain;
 	border: 1px solid var(--cp-line);
 	border-radius: var(--cp-radius);
-	background: linear-gradient(105deg, rgba(10, 32, 49, .68), rgba(10, 32, 49, .87)),
-		var(--cp-art, none) center 25% / 230% auto no-repeat #112536;
+	background: var(--cp-art, none) center 25% / 230% auto no-repeat #203f57;
+	background-blend-mode: soft-light;
 	color: #e7eef4;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 328px;
@@ -814,7 +815,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 #hs-card-library .hscl-compare__info {
 	--cp-muted: #526476;
 	box-sizing: border-box;
-	border-radius: 8px;
+	border-radius: 4px;
 	padding: 12px;
 	color: #172f42;
 	background: #fff;
@@ -900,7 +901,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 		width: 100%;
 	}
 	#hs-card-library .hscl-compare__info { width: min(100%, 400px); padding: 8px; margin: auto; }
-	#hs-card-library .hscl-compare { background-size: auto, 330% auto; }
+	#hs-card-library .hscl-compare { background-size: 330% auto; }
 }
 @media (prefers-reduced-motion: no-preference) {
 	#hs-card-library .hscl-compare { animation: hscl-compare-in .13s ease-out; }
