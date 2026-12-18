@@ -434,13 +434,12 @@ final class HS_Card_Library_Render_BG {
 	 * @param array<string,mixed> $media Golden attributes.
 	 */
 	private static function versions( array $card, array $media ): string {
-		$stats = $card['pool'] ? HS_Card_Library_Snapshot::bg_stats( 'minion' ) : null;
-		$dbf   = $card['dbf'];
+		$stats = HS_Card_Library_Snapshot::minion_finishes( $card );
 		$base  = isset( $card['atk'], $card['hp'] ) ? $card['atk'] . '/' . $card['hp'] : '';
 		$gold  = str_replace( ' ', '', $media['premium'] ?? '' );
 		$rows  = array(
-			self::version_row( 'Обычная', $base, $card['text'], $stats['rows'][ $dbf ] ?? array() ),
-			self::version_row( 'Золотая', $gold, $media['ability'] ?? '', $stats['golden'][ $dbf ] ?? array() ),
+			self::version_row( 'Обычная', $base, $card['text'], $stats['normal'] ),
+			self::version_row( 'Золотая', $gold, $media['ability'] ?? '', $stats['golden'] ),
 		);
 		$rows  = array_filter( $rows );
 		return $rows ? '<div class="hscl-detail__text">' . implode( '<hr>', $rows ) . '</div>' : '';

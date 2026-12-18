@@ -483,6 +483,21 @@ final class HS_Card_Library_Snapshot {
 	}
 
 	/**
+	 * Keep golden-only samples even when the regular slice has no rows.
+	 *
+	 * @param array<string,mixed> $card Local Battlegrounds card.
+	 * @return array{normal: array<string,mixed>, golden: array<string,mixed>}
+	 */
+	public static function minion_finishes( array $card ): array {
+		$dbf   = (int) ( $card['dbf'] ?? 0 );
+		$stats = ! empty( $card['pool'] ) ? self::read( self::BG_STATS_OPTION )['minion'] ?? array() : array();
+		return array(
+			'normal' => $stats['rows'][ $dbf ] ?? array(),
+			'golden' => $stats['golden'][ $dbf ] ?? array(),
+		);
+	}
+
+	/**
 	 * No network on hover. Guide and evolution references come from CardDefs.
 	 *
 	 * @param array<string,mixed> $card Local Battlegrounds card.
@@ -497,10 +512,10 @@ final class HS_Card_Library_Snapshot {
 		}
 		$dbf   = (int) ( $card['dbf'] ?? 0 );
 		$entry = $index[ $dbf ] ?? array();
-		$stats = ! empty( $card['pool'] ) ? self::read( self::BG_STATS_OPTION )['minion'] ?? array() : array();
+		$stats = self::minion_finishes( $card );
 		$panel = array(
-			'normal' => self::panel_variant( $entry[0] ?? $card['id'] ?? '', $stats['rows'][ $dbf ] ?? array() ),
-			'golden' => self::panel_variant( $entry[1] ?? '', $stats['golden'][ $dbf ] ?? array() ),
+			'normal' => self::panel_variant( $entry[0] ?? $card['id'] ?? '', $stats['normal'] ),
+			'golden' => self::panel_variant( $entry[1] ?? '', $stats['golden'] ),
 			'tokens' => array(),
 		);
 		foreach ( $entry[2] ?? array() as $id => $name ) {

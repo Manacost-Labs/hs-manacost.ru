@@ -1039,6 +1039,9 @@ $panel = HS_Card_Library_Snapshot::minion_panel(
 	)
 );
 check( ! $panel['normal']['available'] && $panel['normal']['winrate'] === null && $panel['golden']['available'] && $panel['golden']['winrate'] === 61.1, 'Golden-only sample stays golden' );
+$versions = new ReflectionMethod(HS_Card_Library_Render_BG::class, 'versions');
+$sample = $versions->invoke(null, ['dbf'=>96758, 'pool'=>true, 'text'=>'Эффект'], ['premium'=>'6 / 8']);
+check(str_contains($sample, 'Золотая 6/8') && substr_count($sample, '61,1%') === 1 && strpos($sample, '61,1%') > strpos($sample, 'Золотая'), 'Only golden row receives its combat rate');
 check( str_contains( $panel['golden']['url'], 'TB_BaconUps_093/golden_512' ) && $panel['tokens'][0]['name'] === 'Домашняя кошка', 'Resolve nonstandard golden id and cat token' );
 $options[ HS_Card_Library_Snapshot::BG_STATS_OPTION ] = $savedBg;
 HS_Card_Library_Snapshot::forget();
