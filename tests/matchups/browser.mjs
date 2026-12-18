@@ -209,12 +209,14 @@ async function checkUpdates() {
     const format = await page.locator(nav('format')).elementHandle();
     const mage = await rows.first().locator('.hs-arch-crest').elementHandle();
     await swap(nav('rank') + ' a:not([aria-current])');
-    assert(await page.locator(nav('rank') + ' .hs-swap-bar').evaluate(async bar => {
-        await Promise.all(bar.getAnimations().map(animation => animation.finished));
-        const selected = bar.parentElement.querySelector('[aria-current]').getBoundingClientRect();
-        const rect = bar.getBoundingClientRect();
-        return Math.abs(selected.left - rect.left) < 1 && Math.abs(selected.width - rect.width) < 1;
-    }), 'The underline follows the position and width of the selected rank');
+    for (const key of ['format', 'rank']) {
+        const active = page.locator(nav(key) + ' a[aria-current]');
+        assert.equal(await page.locator(nav(key) + ' .hs-swap-bar:visible').count(), 0);
+        assert(await active.evaluate(link => {
+            const style = getComputedStyle(link);
+            return style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.transitionDuration === '0s';
+        }), 'The selected link paints its own highlight immediately');
+    }
     assert(await format.evaluate(el => el.isConnected), 'Rank keeps the format switch in place');
     assert(await mage.evaluate(el => el.isConnected), 'Rank keeps the same archetype crest');
     assert.equal(await rows.first().locator('small').textContent(), '18,0% · 53,0%');
