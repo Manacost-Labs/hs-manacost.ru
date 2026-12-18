@@ -13,6 +13,12 @@ from concurrent.futures import ThreadPoolExecutor
 NOVOSIBIRSK = '186.246.28.244'
 EDGES = ('57.129.183.118', '91.198.220.213', NOVOSIBIRSK)
 HOST = 'hs-manacost.ru'
+ORIGIN = '151.80.21.140'
+
+
+class StaleAsset(RuntimeError):
+    """HTTP 200 with a digest different from the deployed file."""
+
 
 def versions(path, body, file, root):
     digest=hashlib.sha256(body).hexdigest()
@@ -61,6 +67,8 @@ def check(item):
         '--connect-timeout', '7', '--resolve', f'{HOST}:443:{ip}',
         '-w', '%{http_code}',
     ]
+    if ip == ORIGIN:
+        cmd.extend(['--cacert', '/etc/ssl/origin-certs/hs-manacost-origin-ca.crt'])
     if compressed:
         cmd.extend(['-H', 'Accept-Encoding: gzip, deflate, br', '--compressed'])
     # curl decodes the body before appending the status code.
@@ -74,11 +82,42 @@ def check(item):
     status = result.stdout[-3:]
     variant = 'browser' if compressed else 'identity'
     if result.returncode or status != b'200' or got != expected:
-        raise RuntimeError(
+        error = StaleAsset if not result.returncode and status == b'200' else RuntimeError
+        raise error(
             f'{ip} {path} {variant}: curl={result.returncode} '
-            f'sha256={got} expected={expected}'
+            f'http={status!r} sha256={got} expected={expected}'
         )
     print(ip, path, variant, got, file=sys.stderr, flush=True)
+
+
+def check_result(item):
+    # Returning the error keeps pool.map iterable after a failed request.
+    try:
+        check(item)
+    except Exception as exc:
+        return exc
+    return None
+
+
+def report(results):
+    """Retry only if every failure was an HTTP 200 with a stale digest."""
+    code = 0
+    for error in results:
+        if error is None:
+            continue
+        print(error, file=sys.stderr, flush=True)
+        if not isinstance(error, StaleAsset):
+            code = 1
+        elif code == 0:
+            code = 75
+    return code
+
+
+def origin(file):
+    assets = json.loads(file.read_text(encoding='utf-8'))
+    # Query strings do not change the static file on the origin.
+    jobs = ((ORIGIN, pair, False) for pair in assets.items() if '?' not in pair[0])
+    return report(map(check_result, jobs))
 
 
 def verify(file, skip_novosibirsk):
@@ -91,8 +130,7 @@ def verify(file, skip_novosibirsk):
     jobs = ((ip, pair, compressed) for pair in assets.items()
             for ip in edges for compressed in (False, True))
     with ThreadPoolExecutor(4) as pool:
-        for _ in pool.map(check, jobs):
-            pass
+        return report(pool.map(check_result, jobs))
 
 
 if __name__=='__main__':
@@ -106,7 +144,9 @@ if __name__=='__main__':
         for start in range(0,len(paths),10):
             data=json.dumps(paths[start:start+10]).encode()
             print(base64.b64encode(data).decode())
-    elif mode=='verify':
-        verify(file, *args)
+    elif mode == 'origin':
+        sys.exit(origin(file))
+    elif mode == 'verify':
+        sys.exit(verify(file, *args))
     else:
         raise ValueError(mode)
