@@ -728,7 +728,7 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "make admin-performance", "./ops/smoke-check.sh staging"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-homepage-visibility.php"],
+      "patterns": ["wordpress/mu-plugins/hs-homepage-visibility.php", "wordpress/mu-plugins/hs-page-feeds.php", "wordpress/mu-plugins/hs-page-feeds/**", "tests/test_page_feeds.py", "tests/fixtures/page-feeds.php"],
       "owner": "homepage-editorial-visibility",
       "classified": true,
       "risk": "high",
