@@ -23,6 +23,7 @@ class ArchetypesTest(unittest.TestCase):
     def test_css_is_scoped(self):
         css = (PLUGIN / "archetypes.css").read_text(encoding="utf-8")
         css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        css = css.removeprefix('@charset "UTF-8";')  # encoding declaration, not a rule
         self.assertNotIn("@keyframes", css)
         self.assertNotIn("@font-face", css)
         for block in re.findall(r"([^{}]+)\{", css):
