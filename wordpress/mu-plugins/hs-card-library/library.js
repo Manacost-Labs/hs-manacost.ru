@@ -402,7 +402,7 @@
 		});
 	}
 
-	// Keep decoded art and lightbox bindings for cards that survived a filter.
+	// Keep decoded art for cards that survived a filter.
 	// Only the pending batches for this response may receive detached nodes.
 	function reuseCards(old, fresh, queue) {
 		var grid = old.querySelector('.hscl-grid');
@@ -411,21 +411,35 @@
 			!next.firstElementChild?.hasAttribute('data-rarity')) return;
 		var cards = new Map();
 		Array.from(grid.children).forEach(function (item) {
-			cards.set(item.lastElementChild.getAttribute('href'), item);
+			var link = item.querySelector('.hscl-card__link');
+			if (link) cards.set(link.getAttribute('href'), item);
 		});
 		function reuse(item) {
-			var key = item.lastElementChild.getAttribute('href');
-			var previous = cards.get(key);
-			if (!previous || previous.firstElementChild.getAttribute('href') !== item.firstElementChild.getAttribute('href')) return item;
+			var incomingLink = item.querySelector('.hscl-card__link');
+			var key = incomingLink && incomingLink.getAttribute('href');
+			var previous = key ? cards.get(key) : null;
+			if (!previous) return item;
+			var previousLink = previous.querySelector('.hscl-card__link');
 			var image = previous.querySelector('img');
 			var incoming = item.querySelector('img');
-			if (!image || !incoming || image.classList.contains('is-broken') ||
+			if (!previousLink || !image || !incoming || image.classList.contains('is-broken') ||
 				image.getAttribute('src') !== incoming.getAttribute('src') ||
 				image.getAttribute('srcset') !== incoming.getAttribute('srcset') ||
 				image.alt !== incoming.alt) return item;
 			cards.delete(key);
-			if (!previous.lastElementChild.isEqualNode(item.lastElementChild)) {
-				previous.lastElementChild.replaceWith(item.lastElementChild);
+			var prevName = previousLink.querySelector('.hscl-card__name');
+			var nextName = incomingLink.querySelector('.hscl-card__name');
+			if (prevName && nextName && !prevName.isEqualNode(nextName)) {
+				prevName.replaceWith(nextName);
+			}
+			var prevStats = previousLink.querySelector('.hscl-card__stats');
+			var nextStats = incomingLink.querySelector('.hscl-card__stats');
+			if (prevStats && nextStats) {
+				if (!prevStats.isEqualNode(nextStats)) prevStats.replaceWith(nextStats);
+			} else if (nextStats) {
+				previousLink.append(nextStats);
+			} else if (prevStats) {
+				prevStats.remove();
 			}
 			image.loading = incoming.loading;
 			image.fetchPriority = incoming.fetchPriority;
