@@ -23,6 +23,12 @@ final class HS_Card_Renders {
 			$index = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
 		}
 		$hash = $index[ $id ] ?? '';
+		// The offline index validates both normal thumbnails against the same full-size version.
+		$fragment = '';
+		if ( is_string( $hash ) && preg_match( '/^([a-f0-9]{12})#frame404$/D', $hash, $match ) ) {
+			$hash     = $match[1];
+			$fragment = in_array( $size, array( 256, 512 ), true ) ? '#frame404' : '';
+		}
 		if ( '' === $hash ) {
 			static $bg = null;
 			if ( null === $bg ) {
@@ -43,7 +49,7 @@ final class HS_Card_Renders {
 		if ( ! is_string( $hash ) || ! preg_match( '/^[a-f0-9]{12}$/D', $hash ) || ! preg_match( '/^[a-zA-Z0-9_]{2,40}$/D', $id ) ) {
 			return '';
 		}
-		return 'https://api.hs-manacost.ru/v1/renders/' . $id . '/' . $kind . ( 0 === $size ? '' : '_' . $size ) . '.webp?v=' . $hash;
+		return 'https://api.hs-manacost.ru/v1/renders/' . $id . '/' . $kind . ( 0 === $size ? '' : '_' . $size ) . '.webp?v=' . $hash . $fragment;
 	}
 
 	/**

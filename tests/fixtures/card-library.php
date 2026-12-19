@@ -1020,8 +1020,8 @@ $comparison = json_decode(html_entity_decode($encodedPanel[1], ENT_QUOTES), true
 check(isset($comparison['normal']['available'], $comparison['golden']['available'], $comparison['tokens']), 'Each minion exposes independent availability and tokens');
 $hq = ['id' => 'VAC_446', 'img' => 'https://api.kolodahearthstone.com/uploads/test.png'];
 [$src, $backup] = HS_Card_Library_Art::card($hq);
-check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/VAC_446/normal_256.webp[?]v=[a-f0-9]+$~D', $src) && $backup === $hq['img'], 'HQ with provider backup');
-check(str_replace('_256.', '.', $src) === HS_Card_Library_Art::full($hq), 'Lightbox uses indexed full');
+check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/VAC_446/normal_256.webp[?]v=[a-f0-9]{12}(?:#frame404)?$~D', $src) && $backup === $hq['img'], 'HQ with provider backup');
+check(str_replace('_256.', '.', explode('#', $src, 2)[0]) === HS_Card_Library_Art::full($hq), 'Lightbox uses indexed full');
 check(str_contains(HS_Card_Library_Render::preview($hq), 'data-image-raw="' . $backup . '"'), 'Table and related preview retain raw source');
 $probe = card_library_sample( '/v1/battlegrounds/minions/stats', array() );
 ++$probe['meta']['count'];
