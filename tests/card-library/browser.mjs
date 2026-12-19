@@ -291,21 +291,25 @@ const row = await page.evaluate(() => {
 	const top = cards[0].getBoundingClientRect().top;
 	const first = cards.filter(c => Math.abs(c.getBoundingClientRect().top - top) < 2);
 	return first.map(c => {
-		const image = c.querySelector('.hscl-card__zoom img').getBoundingClientRect();
+		const image = c.querySelector('.hscl-card__link img').getBoundingClientRect();
 		const bottom = image.bottom;
 		return [bottom, c.querySelector('.hscl-card__name').getBoundingClientRect().top, ...Array.from(c.querySelectorAll('.hscl-card__stats span'), el => el.getBoundingClientRect().top)];
 	});
 });
 check(row.length >= 5 && row.every(([bottom, name]) => Math.abs(bottom - row[0][0]) < 1 && Math.abs(name - row[0][1]) < 1), 'Cards and names of a row line up: ' + JSON.stringify(row));
 check(row.every(coords => coords.slice(2).every((top, k) => Math.abs(top - row[0][k + 2]) < 1)), 'First row metrics align');
-// A card picture opens in the site lightbox; the name still leads to the card page.
-const zoom = page.locator('.hscl-card__zoom').first();
-const full = await zoom.getAttribute('href');
+// The whole grid card leads to the card page; the site lightbox lives on the card page itself.
+check(await page.locator('.hscl-grid .hscl-card__zoom, .hscl-grid [data-hs-lightbox]').count() === 0, 'Constructed grid has no lightbox triggers');
 const responsive = page.locator('.hscl-grid img[src*="/v1/renders/"][src*="_256.webp"]');
 check(await responsive.evaluateAll(imgs => imgs.every(img => img.srcset.includes('256w') && img.srcset.includes('512w') && img.sizes && img.decoding === 'async')), 'Grid offers both responsive WebP candidates without requesting full');
+const firstCardHref = await page.locator('.hscl-grid .hscl-card__link').first().getAttribute('href');
+await Promise.all([page.waitForURL(firstCardHref), page.locator('.hscl-grid .hscl-card img').first().click()]);
+check(!(await page.locator('dialog.hs-lightbox[open]').count()), 'Clicking a card image in the grid opens the card page, not the lightbox');
+const zoom = page.locator('.hscl-detail__card .hscl-card__zoom').first();
+const full = await zoom.getAttribute('href');
 await zoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
-check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img, href) => img.getAttribute('src') === href, full) && page.url() === `${base}/library/`, 'A card picture opens full size in the lightbox: ' + full);
+check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img, href) => img.getAttribute('src') === href, full) && page.url() === firstCardHref, 'The card page picture opens full size in the lightbox: ' + full);
 await page.keyboard.press('Escape');
 await page.waitForSelector('dialog.hs-lightbox[open]', { state: 'detached', timeout: 3000 }).catch(() => {});
 check(!(await page.locator('dialog.hs-lightbox[open]').count()), 'Escape closes the lightbox');
@@ -323,6 +327,7 @@ const frameBox = await page.locator('dialog[open] .hs-lightbox__figure').boundin
 check(artBox.x > frameBox.x + 24, 'A vertical image does not occupy the side margin');
 await page.mouse.click(artBox.x - 20, artBox.y + artBox.height / 2);
 await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden', timeout: 3000 });
+await page.goto(`${base}/library/`);
 // The picture filters: crests, crystals, gems and set logos.
 check(await page.locator('.hscl-icons--class img').count() === 12 && await page.locator('.hscl-icons--cost img').count() === 8 && await page.locator('.hscl-icons--rarity img').count() === 4, 'Class crests, mana crystals and rarity gems');
 await page.locator('.hscl-setpick summary').click();
