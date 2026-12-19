@@ -127,7 +127,12 @@ for (const [width, count] of [[767, 3], [359, 2], [390, 2], [520, 2], [521, 3]])
 	assert.ok(await phone.locator('.hscl-density').isHidden());
 	await phone.waitForFunction(count => getComputedStyle(document.querySelector('.hscl-grid')).gridTemplateColumns.split(' ').length === count, count);
 }
-await phone.locator('.hscl-card__zoom').first().tap();
+const firstCard = phone.locator('.hscl-card__link').first();
+const firstCardHref = await firstCard.getAttribute('href');
+await firstCard.locator('img').tap();
+await phone.waitForURL(firstCardHref);
+assert.equal(await phone.locator('dialog.hs-lightbox[open]').count(), 0);
+await phone.locator('.hscl-detail__card .hscl-card__zoom').tap();
 await phone.waitForSelector('dialog.hs-lightbox[open]');
 assert.equal(await phone.locator(popup).count(), 0);
 await phone.goto(base + '/library/battlegrounds/');

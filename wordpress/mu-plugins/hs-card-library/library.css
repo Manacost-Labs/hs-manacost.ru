@@ -748,13 +748,17 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	transition: filter 0.15s ease;
 }
 
-#hs-card-library .hscl-grid .hscl-card__zoom {
+#hs-card-library .hscl-grid .hscl-card__zoom,
+#hs-card-library .hscl-grid .hscl-card__art {
+	display: block;
 	position: relative;
 	flex: none;
 	width: 100%;
 	aspect-ratio: 256 / 388;
+	border-radius: 4px;
 }
-#hs-card-library .hscl-grid .hscl-card__zoom img {
+#hs-card-library .hscl-grid .hscl-card__zoom img,
+#hs-card-library .hscl-grid .hscl-card__art img {
 	position: absolute;
 	inset: 0;
 	height: 100%;
@@ -788,7 +792,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	opacity: 0;
 }
 
-#hs-card-library .hscl-card__zoom:has(img.is-broken) {
+#hs-card-library .hscl-card__zoom:has(img.is-broken),
+#hs-card-library .hscl-card__art:has(img.is-broken) {
 	background: var(--hscl-subtle);
 	outline: 1px solid var(--hscl-line);
 	outline-offset: -1px;
