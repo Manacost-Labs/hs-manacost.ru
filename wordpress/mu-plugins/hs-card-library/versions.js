@@ -17,7 +17,9 @@
 		const base = api + 'renders/' + owner + '/';
 		if (typeof url !== 'string' || !url.startsWith(base + kind)) return '';
 		const tail = url.slice(base.length + kind.length);
-		return extension.test(tail) ? url : '';
+		// The frame marker is valid only on static normal thumbnails.
+		const candidate = kind === 'normal' && /^_(256|512)\.webp/.test(tail) ? tail.replace(/#frame404$/, '') : tail;
+		return extension.test(candidate) ? url : '';
 	}
 
 	function retireGoldFallback() {
