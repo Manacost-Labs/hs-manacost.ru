@@ -16,7 +16,7 @@ class QualityPlanTests(unittest.TestCase):
         self.assertEqual(core, set(plan.select(["AGENTS.md", "config/ai-skills.json",
             ".agents/skills/a/SKILL.md", ".codex/skills/a/SKILL.md", ".claude/skills/a/SKILL.md"])))
         self.assertEqual(plan.SUITES, plan.select([".agents/skills/a/scripts/verify.py"]))
-        self.assertEqual(core | {"bg-video", "expansions", "card-library", "assemble"}, set(plan.select([
+        self.assertEqual(core | {"bg-video", "expansions", "card-library", "card-library-perf", "assemble"}, set(plan.select([
             "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
         ])))
         for path in ["wordpress/mu-plugins/hs-soft-nav/soft-nav.js",
@@ -47,6 +47,8 @@ class QualityPlanTests(unittest.TestCase):
             with self.subTest(path=path):
                 picked = set(plan.select([path]))
                 self.assertTrue(suites <= picked < set(plan.SUITES), picked)
+                for module in ("arena-card-tiers", "card-library"):
+                    self.assertEqual(module in picked, module + "-perf" in picked)
         for owner, suites in plan.OWNERS.items():
             self.assertFalse(set(suites) - set(plan.SUITES), owner)
 
@@ -245,7 +247,7 @@ class MergeGroupProofTests(unittest.TestCase):
             return plan.safe_plan(dict(self.env, **env))
 
     def test_exact_merge_group_covers_all_suites_even_when_pr_tree_differs(self):
-        self.assertEqual(37, len(self.jobs))
+        self.assertEqual(39, len(self.jobs))
         for same_tree in (True, False):
             self.assertEqual(((), False, True), self.push(same_tree))
 
@@ -281,9 +283,9 @@ class MergeGroupProofTests(unittest.TestCase):
     def test_incomplete_ambiguous_or_changing_evidence_runs_everything(self):
         for payload, wrong in [
             (self.listing, {"total_count": 2}), (self.listing, {"workflow_runs": []}),
-            (self.results, {"total_count": 100}), (self.results, {"jobs": self.jobs[:-1], "total_count": 36}),
-            (self.results, {"jobs": [*self.jobs, self.jobs[0]], "total_count": 38}),
-            (self.results, {"total_count": 37.0}), (self.latest, {"run_attempt": True}),
+            (self.results, {"total_count": 100}), (self.results, {"jobs": self.jobs[:-1], "total_count": len(self.jobs) - 1}),
+            (self.results, {"jobs": [*self.jobs, self.jobs[0]], "total_count": len(self.jobs) + 1}),
+            (self.results, {"total_count": float(len(self.jobs))}), (self.latest, {"run_attempt": True}),
             (self.latest, {"id": 46}), (self.latest, {"run_attempt": 2}),
             (self.latest, {"status": "queued"}), (self.latest, {"head_sha": self.head}),
         ]:

@@ -16,6 +16,8 @@ CORE = ("behaviour", "visual-1", "visual-2", "reader-shell")
 SUITE_STEPS = {
     "arena-card-tiers": "Check Arena card tier list pages, filters, sorting and card preview",
     "card-library": "Check card library modes, filters, card pages, SEO head and port audit",
+    "arena-card-tiers-perf": "Measure arena-card-tiers frame budgets on an independent fixture",
+    "card-library-perf": "Measure card-library frame budgets on an independent fixture",
     "behaviour": "Run isolated WordPress behaviour tests",
     "visual-1": "Run isolated WordPress visual regression tests",
     "visual-2": "Run isolated WordPress visual regression tests",
@@ -92,6 +94,9 @@ def select(paths):
             return SUITES
         for rule in matches:
             selected.update(OWNERS[rule["owner"]])
+    for module in ("arena-card-tiers", "card-library"):
+        if module in selected:
+            selected.add(module + "-perf")
     return tuple(s for s in SUITES if s in selected) if paths else SUITES
 
 

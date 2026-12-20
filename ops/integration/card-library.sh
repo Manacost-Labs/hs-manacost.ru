@@ -7,6 +7,11 @@ cd "$ROOT_DIR"
 # shellcheck source=ops/integration/scope.sh
 source "$ROOT_DIR/ops/integration/scope.sh"
 PROJECT_NAME=$(integration_project_name "$ROOT_DIR")
+mode=${1:---all}
+case "$mode" in
+    --all|--reuse|--functional|--perf) ;;
+    *) echo 'Expected --all, --reuse, --functional or --perf' >&2; exit 2 ;;
+esac
 docker_command=(docker)
 if ! docker info >/dev/null 2>&1; then docker_command=(sudo -n docker); fi
 if [[ "${1:-}" != --reuse ]]; then
@@ -48,19 +53,26 @@ find "${owned[@]}" -type d -exec chmod 0755 {} +
 find "${owned[@]}" -type f -exec chmod 0644 {} +
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-setup.php > .artifacts/card-library/fixture.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
-    -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    sh -ec 'node --test tests/card-library/frame-metrics.test.mjs && node tests/card-library/browser.mjs && node tests/card-library/controls.mjs'
-# The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
-# threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
-# Keep disposable Chromium profiles off the runner overlay filesystem, as in matchups.
-# Reports still use the bind mount and the browser keeps the same CPU and memory limits.
-"${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
-    -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/card-library/perf.mjs
+if [[ "$mode" != --perf ]]; then
+    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+        -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        sh -ec 'node --test tests/card-library/frame-metrics.test.mjs && node tests/card-library/browser.mjs && node tests/card-library/controls.mjs'
+fi
+if [[ "$mode" != --functional ]]; then
+    # The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
+    # threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
+    # Keep disposable Chromium profiles off the runner overlay filesystem, as in matchups.
+    # Reports still use the bind mount and the browser keeps the same CPU and memory limits.
+    "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
+        -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node tests/card-library/perf.mjs
+fi
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-verify.php
+if [[ "$mode" == --perf ]]; then
+    exit 0
+fi
 # Clean-port and SEO gate on the saved pages. The test origin stands in for https://hs-manacost.ru, which is what
 # home_url() returns in production; the audit then checks canonical, robots, schema and source traces as on .ru.
 port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)

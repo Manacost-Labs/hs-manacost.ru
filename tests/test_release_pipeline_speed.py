@@ -382,13 +382,15 @@ class PipelineCapacityTests(unittest.TestCase):
             "editor-toolbar": "ops/integration/editor-toolbar.sh",
             "bg-timewarp": "ops/integration/bg-timewarp.sh",
             "bg-heroes": "ops/integration/bg-heroes.sh",
-            "card-library": "ops/integration/card-library.sh",
+            "card-library": "ops/integration/card-library.sh --functional",
+            "card-library-perf": "ops/integration/card-library.sh --perf",
             "archetypes": "ops/integration/archetypes.sh",
             "meta": "ops/integration/meta.sh",
             "matchups": "ops/integration/matchups.sh",
             "arena-legendaries": "ops/integration/arena-legendaries.sh",
             "arena-class-tiers": "ops/integration/arena-class-tiers.sh",
-            "arena-card-tiers": "ops/integration/arena-card-tiers.sh",
+            "arena-card-tiers": "ops/integration/arena-card-tiers.sh --functional",
+            "arena-card-tiers-perf": "ops/integration/arena-card-tiers.sh --perf",
             "expansions": "ops/integration/expansions.sh",
             "nav-menu": "ops/integration/nav-menu.sh",
             "site-header": "ops/integration/site-header.sh",
@@ -411,6 +413,20 @@ class PipelineCapacityTests(unittest.TestCase):
             )
             self.assertIn(condition, owners[0])
         self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
+
+    def test_split_suites_isolate_performance_without_losing_checks(self):
+        for suite in ("arena-card-tiers", "card-library"):
+            source = (ROOT / f"ops/integration/{suite}.sh").read_text()
+            start = source.index('if [[ "$mode" != --perf ]]')
+            middle = source.index('if [[ "$mode" != --functional ]]')
+            end = source.index('if [[ "$mode" == --perf ]]')
+            self.assertIn(f"{suite}-setup.php", source[:start])
+            self.assertIn(f"tests/{suite}/browser.mjs", source[start:middle])
+            self.assertIn(f"tests/{suite}/perf.mjs", source[middle:end])
+            self.assertIn(f"{suite}-verify.php", source[middle:end])
+            self.assertIn("audit_port_page.py", source[end:])
+            self.assertIn('mode=${1:---all}', source)
+            self.assertIn('trap ', source[:start])
 
     def test_visual_suite_builds_only_the_fixtures_it_screenshots(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")

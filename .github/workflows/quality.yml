@@ -328,7 +328,10 @@ jobs:
         run: bash ops/integration/bg-heroes.sh
       - name: Check card library modes, filters, card pages, SEO head and port audit
         if: matrix.suite == 'card-library'
-        run: bash ops/integration/card-library.sh
+        run: bash ops/integration/card-library.sh --functional
+      - name: Measure card-library frame budgets on an independent fixture
+        if: matrix.suite == 'card-library-perf'
+        run: bash ops/integration/card-library.sh --perf
       - name: Check archetype statistics lists, detail pages, filters and sorting
         if: matrix.suite == 'archetypes'
         run: bash ops/integration/archetypes.sh
@@ -346,7 +349,10 @@ jobs:
         run: bash ops/integration/arena-class-tiers.sh
       - name: Check Arena card tier list pages, filters, sorting and card preview
         if: matrix.suite == 'arena-card-tiers'
-        run: bash ops/integration/arena-card-tiers.sh
+        run: bash ops/integration/arena-card-tiers.sh --functional
+      - name: Measure arena-card-tiers frame budgets on an independent fixture
+        if: matrix.suite == 'arena-card-tiers-perf'
+        run: bash ops/integration/arena-card-tiers.sh --perf
       - name: Check Hearthstone expansions page, cards, hover and widths
         if: matrix.suite == 'expansions'
         run: bash ops/integration/expansions.sh
