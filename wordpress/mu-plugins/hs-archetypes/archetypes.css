@@ -981,7 +981,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 }
 
 /* «Картинки»: feed cards side by side, as in the feed; «Список»: one row each. */
-#hs-archetypes .hs-decks-container-server:not(.hs-view-list) .hs-decks-grid {
+#hs-archetypes .hs-decks-container-server:not(.hs-view-list, .hs-view-deckview) .hs-decks-grid {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 	align-items: start;
 	gap: 16px;

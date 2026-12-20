@@ -639,6 +639,14 @@ update_post_meta($feed_deck_ids[5], '_deck_code', $list_code);
 update_post_meta($feed_deck_ids[5], '_dust_cost', 9600);
 update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
 $list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
+$feed_with_tiles = $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
+hs_integration_assert(
+    str_contains($feed_with_tiles, 'class="deck-image deck-image--cards"')
+        && substr_count($feed_with_tiles, 'class="hs-alg-tile__name"') === count($list_main_cards)
+        && str_contains($feed_with_tiles, 'data-card="LIST_D"')
+        && !str_contains($list_card, 'deck-image--cards'),
+    'Only the feed needs a separate Pictures view with one tile per main deck card'
+);
 $list_row_start = strpos($list_card, '<div class="deck-list-row">');
 hs_integration_assert($list_row_start !== false, 'feed card has no list view row');
 $list_row = substr($list_card, $list_row_start);
@@ -682,8 +690,10 @@ hs_integration_assert(
 );
 hs_integration_assert(
     strpos($feed_html, '<div class="hs-view-toggle" role="group" aria-label="Вид ленты">') !== false
-        && strpos($feed_html, 'data-view="cards" aria-pressed="true"') !== false
-        && strpos($feed_html, "localStorage.getItem(\"hs-decks-view\")==='list'") !== false,
+        && str_contains($feed_html, 'hs-decks-container-server hs-view-deckview')
+        && str_contains($feed_html, 'data-view="deckview" aria-pressed="true"')
+        && str_contains($feed_html, 'data-view="cards" aria-pressed="false"')
+        && str_contains($feed_html, 'hs-decks-feed-view'),
     'feed has no view toggle or early view script'
 );
 delete_transient('hs_decks_card_mana_v1');

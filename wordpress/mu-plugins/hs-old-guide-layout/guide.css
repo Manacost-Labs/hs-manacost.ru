@@ -52,6 +52,8 @@
 	display: block !important;
 	width: 450px;
 	max-width: 100% !important;
+	max-height: max(360px, 100svh - 180px);
+	object-fit: contain;
 	height: auto !important;
 	margin: 0 auto 10px !important;
 	border-radius: 6px;

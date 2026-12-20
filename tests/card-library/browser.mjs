@@ -762,17 +762,65 @@ await page.route(articlePath, async route => {
 	const source = await route.fetch({ url: base + fixture.card.path });
 	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
 		'<script>delete window.IntersectionObserver;</script>' +
-		'<div class="hs-single-deck-container" style="margin-top:300vh">' +
-		'<div class="deck-card deck-single"><div class="deck-image">Fallback</div>' +
-		'<input class="deck-code-input" value="AAECAwQFBgcI"><div class="deck-list-row">List</div></div></div>' +
+		'<div class="hs-decks-container hs-decks-container-random"><div id="decks-grid" class="hs-decks-grid hs-decks-grid-random" data-per-page="1">' +
+		'<div class="deck-card"><div class="deck-header">Случайная колода</div><div class="deck-image"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt=""></div></div>' +
+		'<div class="deck-card">Другая страница</div></div></div>' +
+		'<div class="hs-single-deck-container" style="margin-top:300vh;max-width:600px">' +
+		'<div class="deck-card deck-single"><div class="deck-header"><h3 class="deck-title">Колода в статье</h3></div><div class="deck-image">Fallback</div>' +
+		'<div class="deck-actions"><button class="copy-code-btn" data-code="AAECAwQFBgcI">Код</button></div><div class="deck-list-row">List</div></div></div>' +
 		'<div class="hs-single-deck-container"><div class="deck-card deck-single"><input class="deck-code-input" value="AAECAwQFBgcJ"></div></div>');
 	await route.fulfill({ response: source, body: html });
 });
 await page.goto(articlePath);
 const single = page.locator('.hs-single-deck-container .deck-single').first();
 await single.locator('.hs-deckview img').waitFor();
+const random = page.locator('.hs-decks-grid-random .deck-card');
+await expect(random.last()).toBeHidden();
+check(await random.first().evaluate(card => card.offsetHeight <= innerHeight && card.querySelector('.deck-image').clientHeight > 0),
+	'Pagination keeps the random deck image visible and fitted');
 check(extraDeckRequests === 0, 'Without IntersectionObserver only the first deck is requested');
 check(await page.evaluate(() => scrollY === 0) && !await single.locator('.deck-image').isVisible(), 'Article Deckview starts before scrolling without a switch');
+check(await single.evaluate(card => card.offsetHeight <= innerHeight && card.scrollHeight <= card.clientHeight &&
+	card.querySelector('.hs-deckview img').height > 0 && card.querySelector('.copy-code-btn').getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom),
+	'Article Deckview fits with its copy button');
+// A feed card has extra rows below the preview. Exercise that markup outside the library.
+await page.setViewportSize({ width: 1024, height: 768 });
+check(await single.evaluate(card => {
+	const feed = document.createElement('div');
+	feed.className = 'hs-decks-container-server hs-view-deckview';
+	feed.innerHTML = '<div class="hs-decks-grid"></div>';
+	const grid = feed.firstElementChild;
+	const item = card.cloneNode(true);
+	item.classList.remove('deck-single');
+	item.insertAdjacentHTML('beforeend', '<div class="deck-stats deck-stats-modern">30 игр</div><a class="deck-archetype-link" href="#">Об архетипе</a>');
+	for (let i = 0; i < 4; i++) grid.append(item.cloneNode(true));
+	document.body.append(feed);
+	const [first, , third, fourth] = grid.children;
+	const link = first.querySelector('.deck-archetype-link');
+	const fits = first.offsetTop === third.offsetTop && fourth.offsetTop >= first.offsetTop + first.offsetHeight &&
+		first.offsetHeight <= innerHeight && first.querySelector('.hs-deckview img').height > 0 &&
+		link.getBoundingClientRect().bottom <= first.getBoundingClientRect().bottom;
+	const header = first.querySelector('.deck-header');
+	const title = header.querySelector('.deck-title');
+	title.style.fontSize = '200%';
+	title.textContent = 'Длинное название колоды Рыцаря Смерти '.repeat(5);
+	const readable = header.scrollHeight <= header.clientHeight &&
+		header.getBoundingClientRect().bottom <= first.querySelector('.hs-deckview').getBoundingClientRect().top;
+	first.scrollTop = first.scrollHeight;
+	const reachable = link.getBoundingClientRect().bottom <= first.getBoundingClientRect().bottom &&
+		(first.scrollHeight <= first.clientHeight || getComputedStyle(first).overflowY === 'auto');
+	feed.remove();
+	return fits && readable && reachable;
+}), 'Feed fits three decks across and keeps actions reachable with enlarged text');
+await page.setViewportSize({ width: 1440, height: 1000 });
+const preview = single.locator('.hs-deckview img');
+await preview.evaluate(async image => {
+	image.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="720" height="556"/>');
+	await image.decode();
+});
+check(await single.evaluate(card => card.offsetHeight < innerHeight - 200 &&
+	card.querySelector('.hs-deckview img').height <= card.querySelector('.hs-deckview').clientWidth),
+	'A landscape Deckview does not stretch to fill the screen');
 // Articles always show Deckview: the feed view saved by the reader does not apply there.
 for (const saved of ['list', 'cards']) {
 	await page.evaluate(view => localStorage.setItem('hs-decks-view', view), saved);
@@ -781,6 +829,45 @@ for (const saved of ['list', 'cards']) {
 	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === saved,
 		'Article keeps Deckview with the saved ' + saved + ' feed view');
 }
+// The main feed already has a saved parchment. Pictures shows individual cards instead.
+const feedPath = base + '/deckview-feed-test/';
+let brokenFeedPreview = false;
+await page.route(feedPath, async route => {
+	const source = await route.fetch({ url: base + fixture.card.path });
+	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
+		'<div class="hs-decks-container hs-decks-container-server hs-view-deckview">' +
+		'<div class="hs-view-toggle"><button class="hs-view-btn" data-view="deckview">Deckview</button>' +
+		'<button class="hs-view-btn" data-view="cards">Картинки</button><button class="hs-view-btn" data-view="list">Список</button></div>' +
+		'<div class="hs-decks-grid" id="decks-grid" data-server-feed="1"><div class="deck-card">' +
+		'<div class="deck-header">Колода</div><div class="deck-image deck-feed-preview"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"></div>' +
+		'<div class="deck-image deck-image--cards"><a class="hs-alg-tile" href="/library/">Озарение</a></div>' +
+		'<button class="copy-code-btn" data-code="AAECAwQFBgcJ">Код</button><div class="deck-list-row">Список</div></div></div></div>');
+	const body = brokenFeedPreview ? html.replace('<img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"',
+		'<img class="deck-img-clickable" src="data:image/png,invalid" srcset="data:image/png,invalid 1x" data-fallback="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"') : html;
+	await route.fulfill({ response: source, body });
+});
+await page.goto(feedPath);
+const feedButton = view => page.locator('.hs-view-toggle [data-view="' + view + '"]');
+const storedImage = page.locator('#decks-grid .deck-feed-preview');
+const cardTiles = page.locator('#decks-grid .deck-image--cards');
+await expect(feedButton('deckview')).toHaveAttribute('aria-pressed', 'true');
+await expect(storedImage).toBeVisible();
+await expect(cardTiles).toBeHidden();
+await feedButton('cards').press('Enter');
+await expect(cardTiles).toBeVisible();
+await expect(storedImage).toBeHidden();
+await page.reload();
+await expect(feedButton('cards')).toHaveAttribute('aria-pressed', 'true');
+await expect(cardTiles).toBeVisible();
+await feedButton('list').press('Enter');
+await expect(page.locator('#decks-grid .deck-list-row')).toBeVisible();
+await expect(cardTiles).toBeHidden();
+await feedButton('deckview').press('Enter');
+await expect(storedImage).toBeVisible();
+brokenFeedPreview = true;
+await page.reload();
+await expect.poll(() => storedImage.locator('img').evaluate(image => image.naturalWidth)).toBe(600);
+check(extraDeckRequests === 0, 'Saved feed previews require no duplicate Deckview request');
 // A saved feed choice should not switch the card library away from its default.
 await page.goto(base + fixture.card.path);
 await expect(page.locator('.hscl-builds [data-view="deckview"]')).toHaveAttribute('aria-pressed', 'true');
@@ -952,16 +1039,19 @@ const grid = deck.locator('.hs-decks-grid');
 await grid.evaluate(node => {
 	const card = node.querySelector('.deck-card');
 	for (let i = 0; i < 3; i++) node.append(card.cloneNode(true));
-	node.lastElementChild.querySelector('.deck-title > *').textContent = 'Стегодон Геренн Рыцарь Смерти';
+	node.children[2].querySelector('.deck-title > *').textContent = 'Стегодон Геренн Рыцарь Смерти';
 });
-for (const [width, height, columns] of [[1440, 900, 4], [1024, 768, 4], [768, 1024, 2], [390, 844, 1], [320, 640, 1]]) {
+for (const [width, height, columns] of [[1440, 900, 3], [1024, 768, 3], [1019, 768, 2], [768, 1024, 2], [540, 720, 2], [539, 720, 1], [390, 844, 1], [320, 640, 1]]) {
 	await page.setViewportSize({ width, height });
 	const layout = await grid.evaluate(node => {
 		const decks = [...node.querySelectorAll('.deck-card')];
 		const cards = decks.map(card => card.getBoundingClientRect());
+		const row = cards.filter(card => card.top === cards[0].top);
+		const bottom = Math.max(...row.map(card => card.bottom));
 		return {
-			columns: cards.filter(card => card.top === cards[0].top).length,
-			bottom: cards[3].bottom - node.closest('.hscl-builds').getBoundingClientRect().top,
+			columns: row.length,
+			wrapped: cards.length === 4 && cards[row.length]?.top >= bottom,
+			bottom: bottom - node.closest('.hscl-builds').getBoundingClientRect().top,
 			overflow: node.scrollWidth - node.clientWidth,
 			visible: decks.every(card => {
 				const link = card.querySelector('.hs-deckview');
@@ -971,8 +1061,8 @@ for (const [width, height, columns] of [[1440, 900, 4], [1024, 768, 4], [768, 10
 			}),
 		};
 	});
-	check(layout.columns === columns && layout.overflow === 0 && layout.visible, 'Deck layout at ' + width);
-	if (columns === 4) check(layout.bottom <= height, 'Full Deckview row fits at ' + width);
+	check(layout.columns === columns && layout.wrapped && layout.overflow === 0 && layout.visible, 'Deck layout at ' + width);
+	if (columns === 3) check(layout.bottom <= height, 'Full Deckview row fits at ' + width);
 }
 await grid.evaluate(node => node.querySelectorAll('.deck-card ~ .deck-card').forEach(card => card.remove()));
 await page.setViewportSize({ width: 1440, height: 1000 });
