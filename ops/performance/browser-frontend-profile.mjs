@@ -17,6 +17,21 @@ export function matchesDetailPage(expected, actual, kind, bodyClasses) {
   return expected === actual && bodyClasses.includes(requiredClass);
 }
 
+// The first shift starts a session even if it happens during the first second.
+export function layoutShiftScore(shifts) {
+  let maximum = 0, score = 0, start = null, last = 0;
+  for (const { time, value } of shifts) {
+    if (start === null || time - last >= 1000 || time - start >= 5000) {
+      start = time;
+      score = 0;
+    }
+    last = time;
+    score += value;
+    maximum = Math.max(maximum, score);
+  }
+  return maximum;
+}
+
 // Serialized into the browser by Playwright; never return element text or URL queries.
 export function collectFrontendProfile() {
   const hosts = new Set(['test.hs-manacost.ru', 'hs-manacost.ru', 'hs-manacost.com',

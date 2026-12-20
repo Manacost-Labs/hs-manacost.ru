@@ -670,6 +670,18 @@ throw new LogicException('Returning handler continued the query');
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(message + "|shutdown clean", result.stdout.strip())
 
+    def test_frontend_cls_windows_start_at_the_first_shift(self) -> None:
+        script = """
+import assert from 'node:assert/strict';
+import { layoutShiftScore } from './ops/performance/browser-frontend-profile.mjs';
+const score = times => layoutShiftScore(times.map(time => ({ time, value: 0.015 }))).toFixed(3);
+assert.equal(score([]), '0.000');
+assert.equal(score([800, 1600, 2400, 3200, 4000, 4800, 5600]), '0.105');
+assert.equal(score([800, 1600, 2400, 3200, 4000, 4900, 5800]), '0.090');
+assert.equal(score([0, 1000, 1500]), '0.030');
+"""
+        subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, check=True, timeout=10)
+
     def test_frontend_detail_routes_use_only_public_permalink_shapes(self) -> None:
         script = """
 import assert from 'node:assert/strict';

@@ -2,7 +2,7 @@
 import { chromium, devices } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { collectFrontendProfile, findDetailPath, installFrontendObservers, matchesDetailPage } from './browser-frontend-profile.mjs';
+import { collectFrontendProfile, findDetailPath, installFrontendObservers, layoutShiftScore, matchesDetailPage } from './browser-frontend-profile.mjs';
 import { navigateWithNetworkRecovery, classifyDiagnosticFailure } from './browser-fixture-request.mjs';
 
 const origin = 'https://test.hs-manacost.ru';
@@ -61,11 +61,10 @@ try {
           else report.errors.push({ path: routePath, reason: 'missing-' + kind + '-permalink' });
         }
         const data = await page.evaluate(() => {
-          const measured = window.__hsFrontend; let cls = 0, value = 0, start = 0, last = 0;
-          for (const shift of measured.shifts) { if (shift.time - last < 1000 && shift.time - start < 5000) value += shift.value; else { value = shift.value; start = shift.time; } last = shift.time; cls = Math.max(cls, value); }
+          const measured = window.__hsFrontend;
           const navigation = performance.getEntriesByType('navigation')[0];
           const images = [...document.images].filter(image => { const bounds = image.getBoundingClientRect(); return bounds.top < innerHeight && bounds.bottom > 0 && bounds.width > 0 && bounds.height > 0; });
-          return { cls, layout_shifts: measured.shifts, lcp_ms: measured.lcp, long_tasks: measured.longTasks, ttfb_ms: navigation?.responseStart - navigation?.requestStart,
+          return { layout_shifts: measured.shifts, lcp_ms: measured.lcp, long_tasks: measured.longTasks, ttfb_ms: navigation?.responseStart - navigation?.requestStart,
             fcp_ms: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
             overflow: document.documentElement.scrollWidth > innerWidth,
             failed_visible_images: images.filter(image => image.complete && !image.naturalWidth).length,
@@ -75,6 +74,7 @@ try {
             account_status_length: document.querySelector('.mc-reader__status')?.textContent?.length ?? 0,
             account_action_present: Boolean(document.querySelector('.mc-reader__guest:not([hidden]) button')) };
         });
+        data.cls = layoutShiftScore(data.layout_shifts);
         const headers = response?.headers() ?? {};
         const resourceProfile = await page.evaluate(collectFrontendProfile);
         const row = { ...resourceProfile, path: routePath, sample, navigation_retries: retries, status: response?.status(), robots: headers['x-robots-tag'] ?? '', cache_control: headers['cache-control'] ?? '', ...data };
