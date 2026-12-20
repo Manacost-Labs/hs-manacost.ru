@@ -349,6 +349,17 @@ class PipelineCapacityTests(unittest.TestCase):
                      "Build WordPress change impact report"):
             self.assertIn("if: needs.plan.outputs.reuse != 'true'", workflow_step(job, name))
 
+    def test_main_refreshes_both_npm_advisory_checks_even_on_reuse(self):
+        quality = (WORKFLOWS / "quality.yml").read_text()
+        job = quality.split("\n  reader-package:\n", 1)[1].split("\n  mutation:\n", 1)[0]
+        self.assertNotIn("needs:", job)
+        step = workflow_step(job, "Refresh npm advisories on main")
+        self.assertIn("if: github.event_name == 'push'\n", step)
+        self.assertNotIn("continue-on-error", step)
+        for service in ("web-v2", "articles-mcp"):
+            self.assertIn(f"npm audit --prefix services/{service} --package-lock-only --audit-level=high", step)
+        self.assertLess(job.index("Refresh npm advisories"), job.index("actions/upload-artifact"))
+
     def test_every_integration_suite_runs_in_its_own_parallel_job(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  wordpress-integration:\n", 1)[1]

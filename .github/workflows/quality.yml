@@ -184,6 +184,13 @@ jobs:
           node-version: '22.22.2'
           cache: npm
           cache-dependency-path: services/reader/package-lock.json
+      # The sources are immutable, the advisory databases are not. This job
+      # runs independently of the plan, even when make check is reused.
+      - name: Refresh npm advisories on main
+        if: github.event_name == 'push'
+        run: |
+          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high
+          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high
       - name: Test and package the locked Reader dependencies
         id: package
         run: |
