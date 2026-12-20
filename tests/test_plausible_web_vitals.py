@@ -82,6 +82,60 @@ class PlausibleWebVitalsTest(unittest.TestCase):
         self.assertNotIn('localStorage', result)
         self.assertNotIn('document.cookie', result)
 
+    def test_observers_measure_foreground_sessions_and_flush_once(self) -> None:
+        html = self.render(host="hs-manacost.ru", environment="production")["html"]
+        script = html.split('<script id="manacost-web-vitals">')[1].split('</script>')[0]
+        harness = """
+const assert = require('node:assert/strict');
+function run(hidden, prerendering = false, supportsCLS = true) {
+    const observers = {}, handlers = {}, events = [];
+    class PerformanceObserver {
+        constructor(callback) { this.callback = callback; this.queue = []; }
+        observe({type}) { observers[type] = this; }
+        disconnect() { this.closed = true; }
+        takeRecords() { return this.queue.splice(0); }
+        emit(...entries) { this.callback({getEntries: () => entries}); }
+    }
+    PerformanceObserver.supportedEntryTypes = supportsCLS ? ['layout-shift', 'event', 'largest-contentful-paint'] : ['event', 'largest-contentful-paint'];
+    const listen = (event, fn) => { handlers[event] = fn; };
+    const document = {addEventListener: listen, prerendering, visibilityState: hidden ? 'hidden' : 'visible'};
+    const window = {addEventListener: listen, PerformanceObserver, plausible: (event, {props}) => events.push(props)};
+    const performance = {getEntriesByType: () => [{activationStart: prerendering ? 10000 : 0}], interactionCount: 52};
+    require('node:vm').runInNewContext(process.argv[1], {window, document, performance, PerformanceObserver,
+                                                       Math: Object.assign(Object.create(Math), {random: () => 0})});
+    if (prerendering) {
+        assert.deepEqual(Object.keys(observers), []);
+        document.visibilityState = 'visible';
+        document.prerendering = false;
+        handlers.prerenderingchange();
+    } else if (hidden) {
+        assert.deepEqual(Object.keys(observers), []);
+        assert.equal(events.length, 0);
+        return;
+    }
+    const shifts = observers['layout-shift'];
+    if (supportsCLS) shifts.emit({startTime: 10100, value: 0.06}, {startTime: 10400, value: 0.06},
+                {startTime: 10500, value: 0.9, hadRecentInput: true},
+                {startTime: 11400, value: 0.08}, {startTime: 12400, value: 0.08});
+    observers['largest-contentful-paint'].queue.push({startTime: prerendering ? 11600 : 1600});
+    observers.event.emit({interactionId: 7, duration: 760}, {interactionId: 7, duration: 640},
+                         {interactionId: 0, duration: 980}, {interactionId: 14, duration: 144});
+    document.visibilityState = 'hidden';
+    handlers.visibilitychange();
+    handlers.pagehide();
+    assert.equal(events.length, supportsCLS ? 3 : 2);
+    assert.ok(Object.values(observers).every(o => o.closed));
+    const values = Object.fromEntries(events.map(e => [e.metric, e.value_bucket]));
+    assert.deepEqual(values, {LCP: '1-2.5s', ...(supportsCLS ? {CLS:'0.1-0.25'} : {}), INP: '100-200ms'});
+    if (prerendering) assert.ok(events.every(e => e.navigation_type === 'prerender'));
+}
+run(true);
+run(false);
+run(true, true);
+run(false, false, false);
+"""
+        subprocess.run(["node", "-e", harness, script], check=True, timeout=10)
+
     def test_production_mirror_uses_same_property_without_second_tracker(self) -> None:
         result = self.render(host="hs-manacost.com", environment="production")["html"]
 

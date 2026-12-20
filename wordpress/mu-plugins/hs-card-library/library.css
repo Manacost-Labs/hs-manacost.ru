@@ -1,7 +1,14 @@
 @charset "UTF-8";
 /*
- * /library/ — card library. Every rule is scoped to #hs-card-library.
+ * /library/ — the shared masthead sits outside #hs-card-library.
  */
+
+/* Reserve the long scope and update rows before Open Sans replaces Arial. */
+@media (max-width: 440px) {
+	.hs-card-library-page .hs-cat .hs-cat-head__stats li:nth-child(n+3) {
+		flex-basis: 100%;
+	}
+}
 
 #hs-card-library {
 	--hscl-ink: #18303b;

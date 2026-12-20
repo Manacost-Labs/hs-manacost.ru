@@ -1,15 +1,34 @@
+// Discover a current public permalink from the fixture, never follow a supplied origin.
+export function findDetailPath(links, kind) {
+  const shape = kind === 'deck' ? /^\/deck\/[a-z0-9-]{1,160}\/$/ : /^\/[a-z0-9-]{1,200}\/$/;
+  for (const link of links) {
+    let url;
+    try { url = new URL(link); } catch { continue; }
+    if (!['https://test.hs-manacost.ru', 'https://hs-manacost.ru'].includes(url.origin)
+      || url.username || url.password || url.search || url.hash || !shape.test(url.pathname)
+      || url.pathname === '/deck/' || /^\/(?:wp-|account\/|library\/|hearthstone-top-decks\/|reader-api\/)/.test(url.pathname)) continue;
+    return url.pathname;
+  }
+  return null;
+}
+
+export function matchesDetailPage(expected, actual, kind, bodyClasses) {
+  const requiredClass = kind === 'deck' ? 'single-hs_deck' : 'single-post';
+  return expected === actual && bodyClasses.includes(requiredClass);
+}
+
 // Serialized into the browser by Playwright; never return element text or URL queries.
 export function collectFrontendProfile() {
   const hosts = new Set(['test.hs-manacost.ru', 'hs-manacost.ru', 'hs-manacost.com',
     'fonts.googleapis.com', 'fonts.gstatic.com', 'api.kolodahs.ru',
-    'cards.hearthstonejson.com', 'blz-contentstack-assets.akamaized.net']);
+    'cards.hearthstonejson.com', 'blz-contentstack-assets.akamaized.net', 'api.hs-manacost.ru', 'art.hearthstonejson.com']);
   const safeResource = value => {
     try {
       const url = new URL(value);
       if (url.protocol !== 'https:' || url.username || url.password || !hosts.has(url.hostname)
         || url.pathname.length > 512
         || (!/\.(?:avif|webp|png|jpe?g|gif|svg|woff2?|ttf|css|js)$/i.test(url.pathname)
-          && !['/site-media/primary-mark/', '/site-media/secondary-mark/'].includes(url.pathname))) return null;
+          && !/^\/site-media\/(?:(?:primary|secondary)-mark|mark\/\d+(?:\/webp)?)\/$/.test(url.pathname))) return null;
       return { origin: url.origin, path: url.pathname };
     } catch { return null; }
   };
@@ -28,6 +47,14 @@ export function collectFrontendProfile() {
     .map(image => safeResource(image.currentSrc || image.src)).filter(Boolean).slice(0, 12);
   const lcp = globalThis.__hsFrontend?.lcpEntry;
   const resources = performance.getEntriesByType('resource');
+  const transfer = { images: 0, fonts: 0, styles: 0, scripts: 0 };
+  for (const entry of resources) {
+    const asset = safeResource(entry.name);
+    if (!asset) continue;
+    const kind = /\.(?:woff2?|ttf)$/i.test(asset.path) ? 'fonts' : /\.css$/i.test(asset.path) ? 'styles'
+      : /\.js$/i.test(asset.path) ? 'scripts' : 'images';
+    transfer[kind] += entry.transferSize || 0;
+  }
   const match = lcp?.url ? resources.find(entry => entry.name === lcp.url) : null;
   const tag = lcp?.tag;
   return {
@@ -36,6 +63,7 @@ export function collectFrontendProfile() {
     lcp_loading: ['lazy', 'eager', 'auto'].includes(lcp?.loading) ? lcp.loading : null,
     lcp_fetchpriority: ['high', 'low', 'auto'].includes(lcp?.fetchpriority) ? lcp.fetchpriority : null,
     lcp_resource: safeResource(lcp?.url),
+    transfer_by_type: transfer,
     failed_visible_resources: imageResources(image => image.complete && !image.naturalWidth),
     pending_visible_resources: imageResources(image => !image.complete),
     // Cross-origin timing/byte fields may be zero when Timing-Allow-Origin is absent.

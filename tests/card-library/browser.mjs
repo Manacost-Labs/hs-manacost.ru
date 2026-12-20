@@ -53,7 +53,8 @@ check(await page.locator('h1').count() === 1, 'One heading');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 check(await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Стандарт', 'Standard mode is current');
 check(await page.locator('.hscl-grid .hscl-card').count() === 48, '48 cards on a page');
-check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.getAttribute('fetchpriority') === 'high'), 'First art loads eagerly with priority');
+check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.fetchPriority === 'auto'), 'First card loads eagerly at normal priority');
+check(await page.locator('.hs-cat-head__art').getAttribute('fetchpriority') === 'high', 'Masthead gets high priority');
 check(await page.locator('.hscl-grid img').nth(10).getAttribute('loading') === 'lazy', 'Later art is lazy');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !img.src.includes('/wp-json/') && !img.src.includes('image-proxy'))), 'Art never goes through the image proxy');
 check(await page.locator('a[rel="next"]').count() > 0, 'Pagination links onwards');
@@ -1338,6 +1339,25 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 	for (const width of widths) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
+		if (path === '/library/' && width === 390) {
+			// The narrow masthead must not rewrap the period when the web font replaces Arial.
+			const cyrillic = readFileSync('wordpress/mu-plugins/manacost-performance-optimizer/fonts/open-sans-400-cyrillic-v44.woff2');
+			await viewport.locator('.hs-cat-head__stats').evaluate(async (el, bytes) => {
+				const face = new FontFace('Fixture Open Sans', new Uint8Array(bytes));
+				document.fonts.add(await face.load());
+				el.style.fontFamily = '"Fixture Open Sans", Arial, sans-serif';
+				await document.fonts.ready;
+			}, [...cyrillic]);
+			const facts = viewport.locator('.hs-cat-head__stats li');
+			check(await facts.count() === 4, 'Format, count, scope and update time');
+			const factRows = () => facts.evaluateAll(items => items.map(item => item.offsetTop - items[0].offsetTop));
+			const loadedRows = await factRows();
+			await viewport.locator('.hs-cat-head__stats').evaluate(el => el.style.fontFamily = 'Arial, sans-serif');
+			const fallbackRows = await factRows();
+			await viewport.locator('.hs-cat-head__stats').evaluate(el => el.style.removeProperty('font-family'));
+			check(loadedRows[1] === 0 && loadedRows[2] > 0 && loadedRows[3] > loadedRows[2], 'Stable rows for the two long facts');
+			assert.deepEqual(fallbackRows, loadedRows, 'Font swap keeps library stats in the same rows');
+		}
 		if (path === '/library/battlegrounds/' && width <= 390) {
 			check(await viewport.locator('.hscl-overview a').first().evaluate(link => link.offsetHeight <= 90), 'Compact category links at ' + width);
 		}

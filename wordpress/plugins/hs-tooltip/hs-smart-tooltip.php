@@ -839,6 +839,28 @@ function hs_smart_tooltip_process_content(string $content): string
 add_filter('the_content', 'hs_smart_tooltip_process_content', 20);
 add_filter('get_the_content', 'hs_smart_tooltip_process_html', 20);
 
+/** Resolve missing legacy art only on the provider's fixed public card paths. */
+function hs_smart_tooltip_missing_art(string $url): string
+{
+    $base = HS_TOOLTIP_HSJSON_SQUARE_ART_BASE;
+    if (preg_match('~^https://art\.hearthstonejson\.com/v1/256x/((?:CORE|LEG)_([A-Za-z0-9_]{2,35}))\.jpg$~D', $url, $ids)) {
+        $cards = hs_smart_tooltip_get_dictionary()['by_id'];
+        $name = $cards[$ids[1]]['name'] ?? '';
+        if ($name !== '' && $name === ($cards[$ids[2]]['name'] ?? null)
+            && ($cards[$ids[1]]['rarity'] ?? '') === ($cards[$ids[2]]['rarity'] ?? null)) {
+            return $base . $ids[2] . '.jpg';
+        }
+    }
+    if (preg_match('~^https://art\.hearthstonejson\.com/v1/bgs/latest/ruRU/256x/([A-Za-z0-9_]{2,64})\.png$~D', $url, $ids)
+        && (hs_smart_tooltip_get_bgs_dictionary()['by_id'][$ids[1]]['type'] ?? '') === 'HERO') {
+        return $base . $ids[1] . '.webp';
+    }
+    if (preg_match('~^https://art\.hearthstonejson\.com/v1/render/latest/ruRU/256x/(HERO_[0-9]{2}bp[0-9]{0,2})\.png$~D', $url, $ids)) {
+        return $base . $ids[1] . '.webp';
+    }
+    return '';
+}
+
 /**
  * Proxy remote Hearthstone images to bypass CORS.
  */
@@ -902,12 +924,26 @@ function hs_smart_tooltip_handle_image_proxy(): void
     }
 
     $no_redirect = in_array($host, ['api.kolodahearthstone.com', 'd15f34w2p8l1cc.cloudfront.net'], true);
-    $response = wp_safe_remote_get($url, [
+    $args = [
         'timeout' => 15,
         'redirection' => $no_redirect ? 0 : 3,
         'limit_response_size' => HS_TOOLTIP_PROXY_MAX_BYTES + 1,
         'user-agent' => 'HS-Smart-Tooltip/' . HS_SMART_TOOLTIP_VERSION,
-    ]);
+    ];
+    $response = wp_safe_remote_get($url, $args);
+    if ($host === 'art.hearthstonejson.com' && !is_wp_error($response) && (int) wp_remote_retrieve_response_code($response) === 404) {
+        $fallback = hs_smart_tooltip_missing_art($url);
+        if ($fallback !== '') {
+            $args['timeout'] = 3;
+            $args['redirection'] = 0;
+            $response = wp_safe_remote_get($fallback, $args);
+        }
+        if (!is_wp_error($response) && (int) wp_remote_retrieve_response_code($response) === 404) {
+            header('Cache-Control: no-store');
+            status_header(404);
+            exit;
+        }
+    }
     if (is_wp_error($response)) {
         status_header(502);
         exit;
