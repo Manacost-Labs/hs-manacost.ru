@@ -328,6 +328,42 @@ console.log('PASS');
                 )
                 self.assertEqual(2, result.returncode, result.stdout)
 
+    def test_admin_samples_reuse_one_warmed_tab_per_screen(self) -> None:
+        source = (ROOT / "ops/performance/collect-admin-performance.mjs").read_text()
+        start = source.index("const measurements = ")
+        loop = source[start:source.index("await context.close()", start)]
+        # Run the collector loop offline. A fresh renderer per round skews the
+        # first screen, while keeping all 49 navigations in one tab exhausts CI memory.
+        fixture = """
+            import assert from 'node:assert/strict';
+            const screens = Array.from({length: 7}, (_, i) => ({name: String(i)}));
+            const sampleCount = 7;
+            let active = null;
+            const context = { async newPage() {
+                assert.equal(active, null);
+                active = { close() { active = null; } };
+                return active;
+            }};
+            async function warmUp(page, screen) {
+                assert.equal(page, active);
+                assert.equal(page.warmed, undefined);
+                page.warmed = screen;
+            }
+            async function measure(page, screen) {
+                assert.equal(page, active);
+                assert.equal(page.warmed, screen);
+                return screen.name;
+            }
+        """
+        checks = """
+            assert.equal(active, null);
+            for (const {name} of screens) {
+                assert.deepEqual(measurements.get(name), Array(sampleCount).fill(name));
+            }
+        """
+        subprocess.run(["node", "--input-type=module"], input=fixture + loop + checks,
+                       text=True, timeout=10, check=True)
+
     def test_browser_collector_and_probe_are_safely_wired(self) -> None:
         collector = ROOT / "ops/performance/collect-admin-performance.mjs"
         probe = ROOT / "wordpress/mu-plugins/hs-admin-performance-probe.php"
@@ -342,13 +378,6 @@ console.log('PASS');
         self.assertIn("await launchFixtureBrowser()", collector_source)
         self.assertIn("async function warmUp", collector_source)
         self.assertIn("await warmUp(page, screen)", collector_source)
-        # Dashboard is first in each round. Creating a tab per round charges
-        # only that screen for a fresh renderer despite the warm-cache label.
-        sampling = collector_source.split("const measurements = ", 1)[1].split("await context.close()", 1)[0]
-        self.assertEqual(sampling.count("context.newPage()"), 1)
-        self.assertLess(sampling.index("context.newPage()"), sampling.index("for (const screen of screens)"))
-        self.assertLess(sampling.index("await warmUp(page, screen)"), sampling.index("await measure(page, screen)"))
-        self.assertNotIn("page.close()", sampling)
         self.assertIn("sampleCount", collector_source)
         self.assertNotIn("console.log(password", collector_source)
         # Host Docker churn aborts Chromium navigations with ERR_NETWORK_CHANGED;

@@ -178,14 +178,16 @@ try {
     ] : []),
   ];
   const measurements = new Map(screens.map(screen => [screen.name, []]));
-  // Keep the warmed tab across rounds so the first screen never pays for a new renderer.
-  const page = await context.newPage();
+  // Keep warm-up and samples in the same renderer. Release its memory between screens.
   for (const screen of screens) {
-    await warmUp(page, screen);
-  }
-  for (let sample = 0; sample < sampleCount; sample += 1) {
-    for (const screen of screens) {
-      measurements.get(screen.name).push(await measure(page, screen));
+    const page = await context.newPage();
+    try {
+      await warmUp(page, screen);
+      for (let sample = 0; sample < sampleCount; sample += 1) {
+        measurements.get(screen.name).push(await measure(page, screen));
+      }
+    } finally {
+      await page.close();
     }
   }
   await context.close();
