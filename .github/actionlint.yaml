@@ -2,3 +2,10 @@ self-hosted-runner:
   labels:
     - hs-manacost-production
     - hs-manacost-admin-perf
+
+# Remove once actionlint recognizes GitHub's queue: max (unsupported in 1.7.12).
+# QueueTests checks the literal value and serialization in this workflow.
+paths:
+  .github/workflows/promote-production.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'

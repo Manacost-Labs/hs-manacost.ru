@@ -23,7 +23,7 @@ jobs:
       github.event.workflow_run.run_attempt <= 2 &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 3
     steps:
       - name: Re-run failed Quality jobs
         env:
@@ -41,17 +41,14 @@ jobs:
             echo "::notice::Run $RUN_ID is at '$current', not attempt $ATTEMPT completed; nothing to retry."
             exit 0
           fi
-          gh run rerun "$RUN_ID" --failed
-          until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)" -gt "$ATTEMPT" ]; do
-            sleep 5
-          done
-          if ! gh run watch "$RUN_ID" --exit-status --interval 30 >/dev/null; then
-            if [ "$ATTEMPT" -lt 2 ]; then
-              echo "::notice::Quality attempt $((ATTEMPT + 1)) failed on main for $SHA; the next retry takes over."
-              exit 0
-            fi
-            echo "::error::Quality failed three times on main for $SHA; it needs a fix."
+          main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ ! "$main_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not return a valid main SHA."
             exit 1
           fi
-
-          echo "Quality passed for $SHA. Promotion follows the successful Quality event."
+          if [ "$main_sha" != "$SHA" ]; then
+            echo "::notice::Main has moved on. Skipping retry of $SHA."
+            exit 0
+          fi
+          # Each completed attempt emits its own event. No idle watcher runner.
+          gh run rerun "$RUN_ID" --failed
