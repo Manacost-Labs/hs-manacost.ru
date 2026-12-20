@@ -303,6 +303,9 @@ await page.setViewportSize({ width: 1280, height: 900 });
 await zoom.click();
 const enlarged = page.locator('dialog[open] .hs-lightbox__image.is-ready');
 await enlarged.waitFor();
+// Decoding marks the image ready while the opening zoom can still move it.
+// Wait for the preview's animation to finish on the full image before hit testing.
+await expect.poll(() => enlarged.evaluate(image => image.getAnimations().length)).toBe(0);
 await enlarged.click();
 check(await enlarged.isVisible(), 'Clicking card art keeps it open');
 const artBox = await enlarged.boundingBox();
