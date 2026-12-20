@@ -10,4 +10,4 @@
 | Responsive | 320, 390, 768, 1024, 1440 px and 200% zoom pass without clipping or white gutters |
 | Performance | Font bytes/requests bounded, preload justified, CLS measured, media/ad space reserved |
 | WordPress | Update-safe Newspaper owner, `.ru` canonical, `.com` noindex mirror and staging noindex preserved |
-| Delivery | Visual diffs inspected, staging smoke passed, exact commit and rollback recorded |
+| Delivery | Visual diffs inspected, CI smoke passed, exact commit and rollback recorded |

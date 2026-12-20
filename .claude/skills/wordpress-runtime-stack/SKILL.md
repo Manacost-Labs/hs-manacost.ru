@@ -9,7 +9,7 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
 
 ## Project invariants
 
-- Work from `/srv/projects/wordpress/hs-manacost.ru`; inspect production read-only and deploy source changes to staging first.
+- Work from `/srv/projects/wordpress/hs-manacost.ru`; inspect production read-only and test source changes in isolated CI first.
 - The active stack includes WP Rocket page cache, Redis object cache, Cloudflare integration, custom production proxy paths, Perfmatters optimizations, All in One SEO, Wordfence and Redirection.
 - Custom MU-plugins, especially `manacost-cache-purge`, domain mirror rules, media/S3 integration and view counting are part of runtime behavior even though they are not ordinary plugins.
 - Keep `hs-manacost.ru` canonical and indexable, `hs-manacost.com` a noindex mirror, and `test.hs-manacost.ru` noindex.
@@ -25,11 +25,11 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
    - All in One SEO, Redirection and Wordfence boundaries: [seo-security.md](references/seo-security.md)
    - Safe inspection, update and rollback operations: [operations.md](references/operations.md)
    - Cross-region verification matrix: [testing.md](references/testing.md)
-4. Reproduce on staging when possible. For a production incident, use read-only comparisons to isolate the first layer that diverges.
+4. Reproduce in isolated CI when possible. For a production incident, use read-only comparisons to isolate the first layer that diverges.
 5. Make one minimal, reversible change in source or the correct configuration owner. Do not make the same optimization in WP Rocket and Perfmatters.
 6. Invalidate only affected URLs or cache groups, working from origin/application outward, then warm public URLs through the intended paths.
-7. Compare cold and warm responses on staging, origin, the public domain and every configured production proxy. Check authenticated and anonymous behavior when relevant.
-8. Run `make check`, security validation, staging deploy and smoke checks. Promote only a tested commit and retain an executable rollback.
+7. Compare cold and warm responses in isolated CI, origin, the public domain and every configured production proxy. Check authenticated and anonymous behavior when relevant.
+8. Run `make check`, security validation, CI verification and smoke checks. Promote only a tested commit and retain an executable rollback.
 
 ## Layer ownership
 
@@ -46,7 +46,7 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
 - Prefer a targeted purge of the changed URL and known dependent archives over purge-all. Never use global cache clearing as the first diagnostic action.
 - Do not flush Redis unless stale object data has been demonstrated and the blast radius is understood.
 - Do not disable Wordfence, Cloudflare protection, cache correctness, article counters, personalization or ads for a synthetic performance score.
-- Do not update all plugins together. Update one plugin family on staging, record the prior version, test its owned flows and prepare rollback before promotion.
+- Do not update all plugins together. Update one plugin family in isolated CI, record the prior version, test its owned flows and prepare rollback before promotion.
 - Never directly modify bundled/vendor plugin source for configuration behavior. Use documented settings, filters, MU-plugin integration or a pinned source update.
 - Treat firewall rules, redirects, robots, canonical, sitemap and proxy configuration as production behavior requiring regression coverage.
 - Preserve bypass rules for authenticated editors, previews, AJAX, REST writes and other personalized requests; public cache must never expose private content.
@@ -57,7 +57,7 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
 - If HTML is current but assets are stale, version the asset URL or purge the exact asset; do not clear unrelated article pages.
 - If only authenticated requests fail, compare cache bypass, cookies, nonce lifetime and Wordfence before changing public cache policy.
 - If a request is blocked, use Wordfence diagnostics/log evidence and narrowly safelist the verified action. Never blanket-disable the WAF.
-- If an SEO URL changes, define the canonical and one-hop redirect first, then purge affected HTML/sitemap URLs and verify on `.ru`, `.com` and staging.
+- If an SEO URL changes, define the canonical and one-hop redirect first, then purge affected HTML/sitemap URLs and verify on `.ru`, `.com` and the CI fixture.
 
 ## Hard stops
 
@@ -68,4 +68,4 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
 
 ## Completion report
 
-Report the owning layer, evidence before and after, exact invalidation scope, cold/warm and proxy results, SEO/security impact, staging result, deployed commit and rollback path. Separate measured results from assumptions.
+Report the owning layer, evidence before and after, exact invalidation scope, cold/warm and proxy results, SEO/security impact, CI result, deployed commit and rollback path. Separate measured results from assumptions.

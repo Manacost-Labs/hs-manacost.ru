@@ -126,7 +126,7 @@ failed. See the API repository (`Manacost-Labs/api.kolodahearthstone.com`) for i
 ```bash
 python3 -m unittest tests.test_bg_timewarp tests.test_koloda_api -v
 bash ops/integration/bg-timewarp.sh   # disposable WordPress + Newspaper + Playwright
-./ops/smoke-check.sh staging
+PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium ./ops/smoke-check.sh ci
 ```
 
 The integration run stores screenshots at 320–1440 px and the report in
@@ -134,6 +134,6 @@ The integration run stores screenshots at 320–1440 px and the report in
 
 ## Rollback
 
-Revert the commit through the staging/production pipeline. The option
+Revert the commit through the [CI and production workflow](../operations/ci-release.md). The option
 `hs_bg_timewarp_snapshot` and the cron event are harmless leftovers; remove them with
 `wp option delete hs_bg_timewarp_snapshot` and `wp cron event delete hs_bg_timewarp_sync`.

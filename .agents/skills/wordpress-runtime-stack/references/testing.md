@@ -4,7 +4,7 @@
 
 Verify the affected URL through:
 
-- staging (`test.hs-manacost.ru`);
+- disposable CI environment;
 - production canonical (`hs-manacost.ru`);
 - mirror (`hs-manacost.com`), preserving noindex and `.ru` canonical;
 - origin using the project-supported host-resolution method;
@@ -34,4 +34,4 @@ Test anonymous and authenticated behavior separately when the feature includes e
 
 ## Release gate
 
-Run `make check`, project security checks, staging deployment and staging smoke-check. Production promotion requires the exact staging-tested commit. After promotion, repeat public, mirror, origin and both proxy smoke checks and retain the rollback decision criteria.
+Run `make check`, project security checks, CI verification and CI smoke-check. Production promotion requires the exact CI-tested commit. After promotion, repeat public, mirror, origin and both proxy smoke checks and retain the rollback decision criteria.

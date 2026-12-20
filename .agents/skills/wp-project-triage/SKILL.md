@@ -17,16 +17,18 @@ Use this skill to quickly understand what kind of WordPress repo you’re in and
 
 ## Procedure
 
-1. Run the detector (prints JSON to stdout):
-   - `node skills/wp-project-triage/scripts/detect_wp_project.mjs`
+1. Run the detector from the repository root (prints JSON to stdout):
+   - `node .agents/skills/wp-project-triage/scripts/detect_wp_project.mjs`
 2. If you need the exact output contract, read:
-   - `skills/wp-project-triage/references/triage.schema.json`
+   - `.agents/skills/wp-project-triage/references/triage.schema.json`
 3. Use the report to select workflow guardrails:
    - project kind(s)
    - PHP/Node tooling present
    - tests present
    - version hints and sources
-4. If the report is missing signals you need, update the detector rather than guessing.
+4. For this project, expect `wp-site` with `signals.paths.wpContent` pointing to `wordpress/`.
+   A standard `wp-content/` takes precedence when present. Scans prioritize plugin entrypoints
+   and MU sources. If a scan is truncated, verify missing signals in the target directory.
 
 ## Verification
 

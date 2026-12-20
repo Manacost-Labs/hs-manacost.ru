@@ -195,7 +195,7 @@ class ResponsiveTypographySkillTests(unittest.TestCase):
         task_routes = cast(dict[str, list[str]], registry["task_routes"])
         routes = {
             "wordpress-responsive-experience": "responsive_frontend",
-            "wordpress-typography-layout-system": "typography_layout",
+            "wordpress-typography-layout-system": "responsive_frontend",
         }
         for name, route in routes.items():
             self.assertEqual("project", registered[name]["source"])

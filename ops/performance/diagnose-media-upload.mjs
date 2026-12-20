@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
-import { chromium } from '@playwright/test';
+import { launchFixtureBrowser } from '../../tests/support/fixture-browser.cjs';
+import { fixtureContext, integrationOrigin } from './integration-fixture.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -8,21 +9,10 @@ import { performance } from 'node:perf_hooks';
 import { crc32, deflateSync } from 'node:zlib';
 import { parseAsyncUpload } from '../../tests/integration/media-upload-response.mjs';
 import { classifyDiagnosticFailure, navigateWithNetworkRecovery, observePost } from './browser-fixture-request.mjs';
-import { finishAdminLogin } from './browser-admin-login.mjs';
+import { loginAdmin } from './browser-admin-login.mjs';
 import { deleteUploadFixture } from './delete-upload-fixture.mjs';
 
-// This diagnostic creates and deletes media. Never accept another host or scheme.
-if (!/^https:\/\/test\.hs-manacost\.ru\/?$/.test(process.env.WP_TEST_BASE_URL ?? '')) {
-  throw new Error('Only HTTPS staging is allowed');
-}
-const baseURL = 'https://test.hs-manacost.ru';
-const username = process.env.WP_TEST_ADMIN_USER;
-const password = process.env.WP_TEST_ADMIN_PASSWORD;
-const httpUsername = process.env.STAGING_HTTP_USER;
-const httpPassword = process.env.STAGING_HTTP_PASSWORD;
-if (!username || !password || !httpUsername || !httpPassword) {
-  throw new Error('All four staging credentials are required');
-}
+const baseURL = await integrationOrigin();
 
 function pngChunk(type, data) {
   const chunk = Buffer.alloc(data.length + 12);
@@ -54,7 +44,7 @@ const sourceHash = hash(fixture);
 const prefix = `hs-media-probe-ci-${randomUUID()}`;
 const outputDirectory = path.resolve(process.argv[2] ?? '.artifacts/admin-performance/reports');
 const report = {
-  schema_version: 1, environment: 'staging', authenticated_role: 'administrator',
+  schema_version: 1, environment: 'integration', authenticated_role: 'administrator',
   fixture_prefix: prefix, fixture_width: width, fixture_height: height,
   fixture_bytes: fixture.length, fixture_sha256: sourceHash,
   samples: [], fixtures_cleaned: false, success: false,
@@ -78,7 +68,7 @@ function check(condition, message) {
 async function rest(route, method = 'GET') {
   return page.evaluate(async ({ route, method, nonce }) => {
     const response = await fetch(`/wp-json/wp/v2/${route}`, {
-      method, headers: { 'X-WP-Nonce': nonce }, signal: AbortSignal.timeout(30_000),
+      method, redirect: 'error', headers: { 'X-WP-Nonce': nonce }, signal: AbortSignal.timeout(30_000),
     });
     let data = null;
     try { data = await response.json(); } catch { /* Preserve status without logging a response body. */ }
@@ -88,49 +78,21 @@ async function rest(route, method = 'GET') {
 
 async function readImage(url) {
   const parsed = new URL(url);
-  check(parsed.protocol === 'https:' && !parsed.username && !parsed.password, 'Unsafe media URL');
-  if (parsed.origin === baseURL) {
-    // Use the browser's Basic Auth challenge state for protected staging assets.
-    const image = await page.evaluate(async url => {
-      const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-      return {
-        status: response.status, type: response.headers.get('content-type'),
-        bytes: Array.from(new Uint8Array(await response.arrayBuffer())),
-      };
-    }, url);
-    check(image.status === 200, `Image HTTP response failed (${image.status})`);
-    check(/^image\//i.test(image.type ?? ''), 'Image MIME check failed');
-    return Buffer.from(image.bytes);
-  }
-  const response = await context.request.get(url, { timeout: 30_000, maxRedirects: 3 });
-  check(response.status() === 200, `Image HTTP response failed (${response.status()})`);
-  check(/^image\//i.test(response.headers()['content-type'] ?? ''), 'Image MIME check failed');
-  const buffer = await response.body();
-  await response.dispose();
-  return buffer;
+  check(parsed.origin === baseURL && !parsed.username && !parsed.password
+    && parsed.pathname.startsWith('/wp-content/uploads/'), 'Unsafe media URL');
+  // The original and thumbnail must be readable anonymously from this exact fixture.
+  const response = await fetch(parsed, { signal: AbortSignal.timeout(30_000), redirect: 'error' });
+  check(response.status === 200, 'Image HTTP response failed');
+  check(response.headers.get('content-type')?.startsWith('image/'), 'Image MIME check failed');
+  return Buffer.from(await response.arrayBuffer());
 }
 
 try {
-  browser = await chromium.launch({
-    headless: true,
-    ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH
-      ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}),
-    ...(process.env.PLAYWRIGHT_HOST_RESOLVER_RULES
-      ? { args: [`--host-resolver-rules=${process.env.PLAYWRIGHT_HOST_RESOLVER_RULES}`] } : {}),
-  });
-  context = await browser.newContext({
-    viewport: { width: 1440, height: 900 }, locale: 'ru-RU',
-    httpCredentials: { username: httpUsername, password: httpPassword, origin: baseURL },
-  });
+  browser = await launchFixtureBrowser();
+  context = await fixtureContext(browser, baseURL);
   page = await context.newPage();
-  page.setDefaultTimeout(30_000);
   stage = 'login';
-  await page.goto(`${baseURL}/wp-login.php`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.activeElement?.id === 'user_login');
-  await page.locator('#user_login').fill(username);
-  await page.locator('#user_pass').fill(password);
-  await page.locator('#wp-submit').click();
-  await finishAdminLogin(page, baseURL);
+  await loginAdmin(page, baseURL);
   stage = 'rest-nonce';
   nonce = await page.evaluate(async () => {
     const response = await fetch('/wp-admin/admin-ajax.php?action=rest-nonce');
@@ -260,8 +222,8 @@ try {
 }
 
 if (!report.success) {
-  console.error(`FAIL: staging media diagnostic (${report.failed_stage ?? 'cleanup'}); see sanitized report`);
+  console.error(`FAIL: integration media diagnostic (${report.failed_stage ?? 'cleanup'}); see sanitized report`);
   process.exitCode = 1;
 } else {
-  console.log(`PASS: five staging image uploads, original hashes, thumbnails and fixture cleanup (${report.samples.map(sample => sample.upload_ms).join(', ')} ms)`);
+  console.log(`PASS: five integration image uploads, original hashes, thumbnails and fixture cleanup (${report.samples.map(sample => sample.upload_ms).join(', ')} ms)`);
 }

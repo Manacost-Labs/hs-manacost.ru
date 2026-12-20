@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 3 || $# -gt 4 ]]; then
-	echo 'Usage: hs-manacost-ci-deploy <staging|production> <commit-sha> <workspace> [skip-novosibirsk]' >&2
+if [[ $# -ne 5 ]]; then
+	echo 'Usage: hs-manacost-ci-deploy production <commit-sha> <workspace> <maintenance-mode> <reader-digest>' >&2
 	exit 2
 fi
 
@@ -19,9 +19,10 @@ case "$maintenance_mode" in
 	*) echo 'Unknown deployment maintenance mode.' >&2; exit 2 ;;
 esac
 
-if [[ "$environment" != production && -n "$maintenance_mode" ]]; then
-	echo 'The proxy maintenance mode is valid only for production promotion.' >&2
-	exit 2
+reader_digest="$5"
+if [[ "$environment" != production || ! "$reader_digest" =~ ^[0-9a-f]{64}$ ]]; then
+  echo 'Only production with a verified Reader digest is supported.' >&2
+  exit 2
 fi
 
 if [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -40,19 +41,9 @@ if [[ "$(stat -c '%U' "$workspace_real")" != "$runner_user" ]]; then
   exit 1
 fi
 
-case "$environment" in
-  staging)
-    target_root='/var/www/koloda/data/www/test-hs-manacost-wordpress'
-    wordpress_host='test.hs-manacost.ru'
-    code_owner=koloda
-    ;;
-  production)
-    target_root='/var/www/koloda/data/www/hs-manacost.ru'
-    wordpress_host='hs-manacost.ru'
-    code_owner=root
-    ;;
-  *) echo 'Unknown deployment environment.' >&2; exit 2 ;;
-esac
+target_root='/var/www/koloda/data/www/hs-manacost.ru'
+wordpress_host='hs-manacost.ru'
+code_owner=root
 
 if [[ "$(git -C "$workspace_real" rev-parse HEAD)" != "$commit_sha" ]]; then
   echo 'Checked-out commit does not match the requested deployment SHA.' >&2
@@ -149,15 +140,10 @@ if [[ "$code_owner" == root ]]; then
   command -v setfacl >/dev/null
 fi
 
-if [[ "$environment" == staging && ! -f "$workspace_real/ops/ci/warm-staging-minified-assets.php" ]]; then
-  echo 'Required staging asset warmup script is missing.' >&2
-  exit 1
-fi
-
-# The installed module verifies the staged Reader artifact before publishing its UI.
+# The installed module verifies the CI package before switching Reader.
 # Never execute a privileged helper from the runner checkout.
 cmp --silent "$workspace_real/ops/ci/deploy-reader.py" /usr/local/lib/hs-manacost/deploy-reader.py
-/usr/bin/python3 -I /usr/local/lib/hs-manacost/deploy-reader.py "$environment" "$commit_sha"
+/usr/bin/python3 -I /usr/local/lib/hs-manacost/deploy-reader.py "$environment" "$commit_sha" "$reader_digest"
 
 backup_root="/var/backups/hs-manacost-deploy/$environment/$(date -u +%Y%m%dT%H%M%SZ)-$commit_sha"
 mkdir -p "$backup_root/wp-content/plugins" "$backup_root/wp-content/themes"
@@ -177,26 +163,6 @@ for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue
   backup_path "wp-content/plugins/$(basename "$plugin_dir")"
 done
-
-maintenance_file=''
-if [[ "$environment" == staging ]]; then
-  maintenance_file="$target_root/.staging-refresh"
-  touch "$maintenance_file"
-fi
-
-retain_staging_refresh_on_failure() {
-  if [[ -n "$maintenance_file" && -e "$maintenance_file" ]]; then
-    echo 'Staging refresh marker retained because deployment did not complete.' >&2
-  fi
-}
-
-release_staging_refresh() {
-  if [[ -n "$maintenance_file" ]]; then
-    rm -f -- "$maintenance_file"
-    maintenance_file=''
-  fi
-}
-trap retain_staging_refresh_on_failure EXIT
 
 sync_owned_tree() {
   local source="$1"
@@ -283,32 +249,6 @@ run_wp core is-installed
 run_wp theme is-active Newspaper_new
 run_wp cache flush
 
-if [[ "$environment" == staging ]]; then
-  # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
-  run_wp eval '
-    if ( ! function_exists( "rocket_clean_domain" ) || ! function_exists( "rocket_clean_files" ) || ! function_exists( "rocket_clean_minify" ) ) {
-      WP_CLI::error( "WP Rocket cache APIs are unavailable." );
-    }
-    if ( wp_parse_url( home_url(), PHP_URL_HOST ) !== "test.hs-manacost.ru" ) {
-      WP_CLI::error( "Refusing to refresh: staging home URL host does not match." );
-    }
-    rocket_clean_domain();
-    rocket_clean_minify();
-  '
-  run_wp eval-file "$workspace_real/ops/ci/warm-staging-minified-assets.php"
-  # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
-  run_wp eval '
-    if ( ! function_exists( "rocket_clean_files" ) ) {
-      WP_CLI::error( "WP Rocket page cache API is unavailable." );
-    }
-    $account_url = "https://test.hs-manacost.ru/account/";
-    if ( wp_parse_url( home_url(), PHP_URL_HOST ) !== "test.hs-manacost.ru" ) {
-      WP_CLI::error( "Refusing to purge: staging home URL host does not match." );
-    }
-    rocket_clean_files( array( $account_url ), null, false );
-  '
-fi
-
 if [[ "$environment" == production ]]; then
   production_start=$SECONDS
   edge_helper=/usr/local/lib/hs-manacost/edge38.py
@@ -374,6 +314,4 @@ if [[ "$environment" == production ]]; then
   done
 fi
 
-release_staging_refresh
-trap - EXIT
 echo "Deployed $commit_sha to $environment. Backup: $backup_root"

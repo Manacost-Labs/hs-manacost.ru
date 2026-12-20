@@ -26,12 +26,9 @@ class Target(NamedTuple):
 
 
 OWNER = 0
-STAGING = Path('/srv/manacost-reader-staging')
 PRODUCTION = Path('/srv/manacost-reader')
 WORKSPACE = '/opt/actions-runner/hs-manacost/_work/hs-manacost.ru/hs-manacost.ru'
 TARGETS = {
-    'staging': Target('manacost-reader-staging.service', 'manacost-reader-staging',
-                        'test.hs-manacost.ru', 18181),
     'production': Target('manacost-reader-production.service', 'manacost-reader',
                         'hs-manacost.ru', 18183),
 }
@@ -78,10 +75,6 @@ def runner(*args):
                                     *args], cwd=WORKSPACE, timeout=60)
 
 
-def dependencies():
-    return runner('/usr/bin/tar', '-C', 'services/reader', '-cf', '-', 'node_modules')
-
-
 def unpack(payload, into, modules):
     # Never restore archive owners, permission bits, links or special files.
     with tarfile.open(fileobj=io.BytesIO(payload), mode='r:') as archive:
@@ -111,27 +104,33 @@ def fingerprint(root):
     return digest.hexdigest()
 
 
-def prepare(app, sha, gid, source, staged=None):
-    target = release_path(app, sha)
-    if os.path.lexists(target):
-        raise RuntimeError('Reader release already exists without matching build record')
-    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+def prepare(app, sha, gid, source, modules):
+    builds = app / 'ci-builds'
+    builds.mkdir(mode=0o700, exist_ok=True)
+    trusted(builds)
+    with tempfile.TemporaryDirectory(dir=app / 'releases') as tmp:
         root = Path(tmp)
-        if staged:
-            shutil.copytree(staged, root, dirs_exist_ok=True, symlinks=True)
-        else:
-            unpack(source, root, False)
-            unpack(dependencies(), root, True)
+        unpack(source, root, False)
+        unpack(modules, root, True)
         for name in ('server.js', 'http.js', 'package.json', 'package-lock.json'):
             trusted(root / name, False)
         trusted(root / 'node_modules')
-        # Directories remain inaccessible to the service until their contents are sealed.
+        # Reuse an existing binary only if every file still matches the CI input.
+        digest = fingerprint(root)
+        build = builds / digest
+        if build.exists():
+            saved = read_record(build)
+            target = release_path(app, saved['release'])
+            require(digest == saved['digest'] == fingerprint(target), 'Reader build integrity mismatch')
+            return target
+        target = release_path(app, sha)
+        require(not os.path.lexists(target), 'Reader release already exists without matching build record')
         for path in [*root.rglob('*'), root]:
-            require(not path.is_symlink(), 'Unexpected Reader symlink')
             os.chown(path, OWNER, gid)
             path.chmod(0o550 if path.is_dir() else 0o440)
         root.rename(target)
-    return target
+        record(build, {'release': sha, 'digest': digest})
+        return target
 
 
 def control(env, action):
@@ -224,63 +223,33 @@ def record(path, data):
     os.replace(temporary, path)
 
 
-def release(env, sha, source, gid):
-    require(env in TARGETS and re.fullmatch('[a-f0-9]{40}', sha), 'Invalid release')
-    app = STAGING if env == 'staging' else PRODUCTION
-    for parent in (STAGING, STAGING / 'releases', app, app / 'releases'):
-        trusted(parent)
+def release(env, sha, source, gid, modules, expected_digest):
+    require(env == 'production' and re.fullmatch('[a-f0-9]{40}', sha), 'Invalid release')
+    require(hashlib.sha256(modules).hexdigest() == expected_digest, 'Reader CI package digest mismatch')
+    app = PRODUCTION
+    trusted(app)
+    trusted(app / 'releases')
     if os.path.lexists(app / 'ci-pending'):
         recover(env, app)
     current = pointer(app, 'current')
     if os.path.lexists(app / 'previous'):
         pointer(app, 'previous')
-    build_dir = app / 'ci-builds'
-    build_dir.mkdir(mode=0o700, exist_ok=True)
-    trusted(build_dir)
-    receipts = STAGING / 'ci-verified'
-    if env == 'staging':
-        receipts.mkdir(mode=0o700, exist_ok=True)
-    trusted(receipts)
-    # git archive of a subtree carries the current timestamp. Compare file contents.
-    with tempfile.TemporaryDirectory(dir=build_dir) as tmp:
-        unpack(source, Path(tmp), False)
-        key = fingerprint(Path(tmp))
-    staged = None
-    if env == 'production':
-        proof = read_record(receipts / sha)
-        require(proof['source'] == key, 'Reader source differs from staged revision')
-        staged = release_path(STAGING, proof['release'])
-        require(fingerprint(staged) == proof['digest'], 'Staged Reader artifact changed')
-        key = proof['digest']
-    build = build_dir / key
-    if build.exists():
-        saved = read_record(build)
-        target = release_path(app, saved['release'])
-        digest = fingerprint(target)
-        require(digest == saved['digest'], 'Reader build integrity mismatch')
-    else:
-        target = prepare(app, sha, gid, source, staged)
-        digest = fingerprint(target)
-        record(build, {'release': sha, 'digest': digest})
-    if staged:
-        require(digest == key, 'Production Reader differs from staging')
+    target = prepare(app, sha, gid, source, modules)
     activate(env, app, current, target)
-    if env == 'staging':
-        record(receipts / sha, {'source': key, 'release': target.name, 'digest': digest})
-    print(f'Reader {env}: verified {sha}, artifact {target.name}, digest {digest}')
+    print(f'Reader {env}: verified {sha}, artifact {target.name}, package {expected_digest}')
 
 
 def main():
-    env, sha = sys.argv[1:]
+    env, sha, digest = sys.argv[1:]
     require(os.geteuid() == 0 and env in TARGETS, 'Invalid Reader invocation')
-    release_path(STAGING, sha)
+    release_path(PRODUCTION, sha)
     trusted(Path('/srv'))
-    trusted(STAGING)
-    # Serialize both environments while sealing, promoting and switching binaries.
-    with (STAGING / 'ci.lock').open('a') as lock:
+    trusted(PRODUCTION)
+    with (PRODUCTION / 'ci.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         source = runner('/usr/bin/git', 'archive', '--format=tar', sha + ':services/reader')
-        release(env, sha, source, grp.getgrnam(TARGETS[env].group).gr_gid)
+        modules = runner('/usr/bin/cat', '.artifacts/reader-ci/reader.tar')
+        release(env, sha, source, grp.getgrnam(TARGETS[env].group).gr_gid, modules, digest)
 
 
 if __name__ == '__main__':

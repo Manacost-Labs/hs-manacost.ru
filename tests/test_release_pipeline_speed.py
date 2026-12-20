@@ -18,13 +18,13 @@ OLDER = "c" * 40
 # Runs an inline `actions/github-script` body against a recorded GitHub API.
 HARNESS = r"""
 const scenario = JSON.parse(process.argv[1]);
-const calls = { compare: [], dispatch: [], cancelled: [], notice: [], failed: [], outputs: {} };
+const calls = { compare: [], notice: [], failed: [], outputs: {} };
 const list = ({ environment, ref }) => (scenario.deployments[environment] || [])
   .filter((deployment) => ref === undefined || deployment.ref === ref);
 const listDeployments = async (params) => ({ data: list(params) });
 const github = { rest: {
   repos: {
-    getCommit: async () => ({ data: {} }),
+    getCommit: async () => ({ data: {sha: scenario.env.MAIN_SHA} }),
     listDeployments,
     compareCommitsWithBasehead: async ({ basehead }) => {
       calls.compare.push(basehead);
@@ -37,23 +37,15 @@ const github = { rest: {
     }),
   },
   actions: {
-    createWorkflowDispatch: async (request) => { calls.dispatch.push(request); },
-    listWorkflowRuns: async ({ workflow_id, status }) => ({ data: { workflow_runs:
-      (scenario.workflowRuns || []).filter((run) => run.workflow === workflow_id
-        && (run.listedAs || [run.status]).includes(status)) } }),
-    cancelWorkflowRun: async ({ run_id }) => {
-      calls.cancelled.push(run_id);
-      const run = (scenario.workflowRuns || []).find((item) => item.id === run_id);
-      if (run.onCancel === 'finished-meanwhile') { run.status = 'completed'; throw new Error('409 conflict'); }
-      if (run.onCancel === 'rejected') { throw new Error('500 server error'); }
-      if (run.onCancel !== 'stuck') run.status = 'completed';
+    listWorkflowRuns: async () => ({ data: { workflow_runs: scenario.workflowRuns } }),
+    listWorkflowRunArtifacts: async () => {
+      const mode = scenario.env.PACKAGE;
+      const name = 'reader-' + scenario.env.REQUESTED_SHA + '-' + 'd'.repeat(mode === 'invalid' ? 63 : 64);
+      const artifact = { name, expired: mode === 'expired' };
+      return {data: {artifacts: mode === 'missing' ? [] : mode === 'duplicate' ? [artifact, artifact] : [artifact]}};
     },
-    getWorkflowRun: async ({ run_id }) => ({
-      data: (scenario.workflowRuns || []).find((item) => item.id === run_id),
-    }),
   },
 } };
-global.setTimeout = (resolve) => resolve();
 github.paginate = async (method, params) => (await method(params)).data;
 github.paginate.iterator = async function* (method, params) {
   const all = (await method(params)).data;
@@ -121,80 +113,68 @@ def promote(
     production,
     compare=None,
     automatic=True,
-    staged_at="2026-12-01T10:00:00Z",
+    started_at="2026-12-01T10:00:00Z",
     statuses=None,
-    auto_promote="",
+    auto_promote="", quality=None, main=SHA, package="valid", downloaded=None,
 ):
-    staging = [record(1, SHA, staged_at)]
-    all_statuses = {"1": ["success"]}
+    run = dict(id=45, run_attempt=1, head_sha=SHA, event="push", head_branch="main",
+               head_repository={"full_name": "Manacost-Labs/hs-manacost.ru"},
+               status="completed", conclusion="success", created_at=started_at,
+               path=".github/workflows/quality.yml")
+    run.update(quality or {})
+    all_statuses = {}
     all_statuses.update({str(item["id"]): ["success"] for item in production})
     all_statuses.update(statuses or {})
     return run_script(
-        step_script("promote-production.yml", "Require an exact commit and successful staging deployment"),
+        step_script("promote-production.yml", "Require successful main Quality for the exact commit"),
         {
-            "REQUESTED_SHA": SHA,
-            "AUTOMATIC": "true" if automatic else "false",
-            "AUTO_PROMOTE": auto_promote,
+            "REQUESTED_SHA": SHA, "MAIN_SHA": main, "QUALITY_RUN": "45", "QUALITY_ATTEMPT": "1",
+            "PACKAGE": package, "AUTOMATIC": "true" if automatic else "false",
+            "AUTO_PROMOTE": auto_promote, **(downloaded or {}),
         },
-        deployments={"staging": staging, "production": production},
+        deployments={"production": production}, workflow_runs=[run],
         compare=compare,
         statuses=all_statuses,
     )
 
 
-class StagingQueuesPromotionTests(unittest.TestCase):
-    def test_verified_staging_revision_is_queued_as_an_automatic_promotion(self) -> None:
-        calls = run_script(
-            step_script("deploy-staging.yml", "Queue production promotion of the verified revision"),
-            {"DEPLOY_SHA": SHA, "SKIP_NOVOSIBIRSK": "true"},
-        )
-
-        self.assertEqual(1, len(calls["dispatch"]))
-        dispatch = calls["dispatch"][0]
-        self.assertEqual("promote-production.yml", dispatch["workflow_id"])
-        self.assertEqual("main", dispatch["ref"])
-        self.assertEqual(
-            {"commit_sha": SHA, "skip_novosibirsk": "true", "automatic": "true"},
-            dispatch["inputs"],
-        )
-
-    def test_queueing_follows_the_recorded_staging_deployment_and_can_be_switched_off(self) -> None:
-        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
-        record_step = staging.index("      - name: Record successful staging deployment")
-        queue_step = staging.index("      - name: Queue production promotion of the verified revision")
-        self.assertLess(record_step, queue_step)
-        self.assertIn("  actions: write\n", staging.split("\njobs:", 1)[0])
-        step = workflow_step(staging, "Queue production promotion of the verified revision")
-        self.assertIn("if: vars.MANACOST_AUTO_PROMOTE != 'false'", step)
-        self.assertIn("vars.MANACOST_NSK_MAINTENANCE == 'true'", step)
-
-
-class StagingQueueTests(unittest.TestCase):
-    def test_skipped_pull_request_runs_cannot_replace_a_pending_main_deployment(self) -> None:
-        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
-        header, jobs = staging.split("\njobs:\n", 1)
-        self.assertNotIn("concurrency:", header)
-        deploy = jobs.split("    steps:\n", 1)[0]
-        # Only these runs may enter the group; everything else is skipped first.
-        self.assertIn("github.event.workflow_run.event == 'push'", deploy)
-        self.assertIn("github.event.workflow_run.head_branch == 'main'", deploy)
-        self.assertIn(
-            "    concurrency:\n      group: hs-manacost-staging\n      cancel-in-progress: false\n",
-            deploy,
-        )
-
-
 class AutomaticPromotionGateTests(unittest.TestCase):
-    def test_unverified_revision_is_rejected(self) -> None:
-        calls = promote([], statuses={"1": ["failure"]})
+    def test_only_successful_quality_for_exact_main_push_is_eligible(self):
+        for wrong in [dict(head_sha=OLDER), dict(conclusion="failure"), dict(event="pull_request"),
+                      dict(status="in_progress"), dict(head_branch="dev"), dict(id=46),
+                      dict(path="other.yml"), dict(run_attempt=2), dict(head_repository={"full_name": "fork/repo"})]:
+            with self.subTest(wrong=wrong):
+                calls = promote([], quality=wrong)
+                self.assertTrue(calls["failed"], calls)
+                self.assertNotIn("deploy", calls["outputs"])
+        self.assertEqual("false", promote([], main=NEWER)["outputs"]["deploy"])
 
-        self.assertTrue(calls["failed"])
-        self.assertNotIn("deploy", calls["outputs"])
+    def test_missing_expired_or_ambiguous_package_cannot_release(self):
+        for state in ("missing", "expired", "duplicate", "invalid"):
+            calls = promote([], package=state)
+            self.assertTrue(calls["failed"], state)
+            self.assertNotIn("deploy", calls["outputs"])
 
-    def test_manual_promotion_keeps_the_existing_staging_gate_only(self) -> None:
-        production = [record(9, NEWER, "2026-12-01T11:00:00Z", automatic=False)]
-        calls = promote(production, automatic=False)
+    def test_recheck_after_environment_wait_or_deploy_only_retry(self):
+        first = promote([])
+        self.assertEqual("true", first["outputs"]["deploy"])
+        downloaded = dict(DOWNLOADED_RUN=first["outputs"]["run_id"],
+                          DOWNLOADED_DIGEST=first["outputs"]["reader_digest"])
+        self.assertEqual("true", promote([], downloaded=downloaded)["outputs"]["deploy"])
+        rollback = record(9, OLDER, "2026-12-01T11:00:00Z", automatic=False)
+        for calls in (promote([], downloaded=downloaded, main=NEWER),
+                      promote([rollback], downloaded=downloaded),
+                      promote([], downloaded=downloaded, auto_promote="false"),
+                      promote([record(8, SHA, "2026-12-01T10:01:00Z", automatic=True)], downloaded=downloaded)):
+            self.assertEqual("false", calls["outputs"]["deploy"], calls)
+        for change in (dict(DOWNLOADED_RUN="44"), dict(DOWNLOADED_DIGEST="f" * 64)):
+            calls = promote([], downloaded={**downloaded, **change})
+            self.assertTrue(calls["failed"], calls)
+            self.assertNotIn("deploy", calls["outputs"])
 
+    def test_manual_rollback_requires_quality_but_can_target_an_older_revision(self):
+        self.assertTrue(promote([], automatic=False, quality=dict(conclusion="failure"))["failed"])
+        calls = promote([record(9, NEWER, "2026-12-01T11:00:00Z", automatic=False)], automatic=False, main=NEWER)
         self.assertEqual("true", calls["outputs"]["deploy"])
         self.assertEqual([], calls["compare"])
 
@@ -309,12 +289,20 @@ class AutomaticPromotionGateTests(unittest.TestCase):
     def test_deploy_job_runs_only_when_the_gate_allows_and_records_the_exact_sha(self) -> None:
         production = (WORKFLOWS / "promote-production.yml").read_text(encoding="utf-8")
         deploy_job = production.split("\n  deploy:\n", 1)[1]
-        self.assertIn("    if: needs.verify-staging.outputs.deploy == 'true'\n", deploy_job)
+        self.assertIn("    if: needs.verify-quality.outputs.deploy == 'true'\n", deploy_job)
         self.assertIn("cancel-in-progress: false", production)
         start = deploy_job.index("      - name: Record production deployment start")
         runtime_change = deploy_job.index("      - name: Deploy the verified revision")
         smoke = deploy_job.index("run: ./ops/smoke-check.sh production")
         outcome = deploy_job.index("      - name: Record production deployment outcome")
+        final = deploy_job.index("      - name: Revalidate release after approval and download")
+        self.assertLess(deploy_job.index("actions/download-artifact"), final)
+        self.assertLess(final, start)
+        self.assertIn("env: *quality-env", deploy_job[final:start])
+        self.assertIn("with: *quality-gate", deploy_job[final:start])
+        for name in ("Record production deployment start", "Deploy the verified revision",
+                     "Verify primary, mirror, origin and available RU proxies"):
+            self.assertIn("if: steps.revalidate.outputs.deploy == 'true'", workflow_step(production, name))
         self.assertLess(start, runtime_change)
         self.assertLess(smoke, outcome)
         step = workflow_step(production, "Record production deployment start")
@@ -326,20 +314,23 @@ class AutomaticPromotionGateTests(unittest.TestCase):
         self.assertIn("JOB_STATUS: ${{ job.status }}", outcome_step)
         self.assertIn(
             "AUTO_PROMOTE: ${{ vars.MANACOST_AUTO_PROMOTE }}",
-            workflow_step(production, "Require an exact commit and successful staging deployment"),
+            workflow_step(production, "Require successful main Quality for the exact commit"),
         )
 
 
 class PipelineCapacityTests(unittest.TestCase):
-    def test_admin_measurement_does_not_occupy_the_deployment_runner(self) -> None:
-        admin = (WORKFLOWS / "admin-performance-staging.yml").read_text(encoding="utf-8")
-        runners = re.findall(r"runs-on: (.+)", admin)
-        self.assertTrue(runners)
-        for runner in runners:
-            self.assertEqual("[self-hosted, linux, x64, hs-manacost-admin-perf]", runner)
-        for name in ("deploy-staging.yml", "promote-production.yml"):
-            workflow = (WORKFLOWS / name).read_text(encoding="utf-8")
-            self.assertNotIn("hs-manacost-admin-perf", workflow)
+    def test_only_main_quality_or_manual_release_enters_production_queue(self):
+        flow = (WORKFLOWS / "promote-production.yml").read_text()
+        self.assertIn("workflows: [Quality]", flow)
+        for condition in ["github.event.workflow_run.event == 'push'", "github.event.workflow_run.conclusion == 'success'",
+                          "github.event.workflow_run.head_branch == 'main'", "github.event.workflow_run.head_repository.full_name == github.repository"]:
+            self.assertIn(condition, flow.split("jobs:")[0])
+            self.assertIn(condition, flow.split("jobs:")[1])
+        self.assertIn("|| github.run_id", flow)
+        for workflow in WORKFLOWS.glob("*.yml"):
+            source = workflow.read_text()
+            for old in ("test.hs-manacost.ru", "Deploy staging", "secrets.STAGING_", "environment: staging"):
+                self.assertNotIn(old, source, workflow.name)
 
     def test_workflow_and_planner_have_identical_suite_names(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
@@ -438,60 +429,6 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn('visual_command+=("--shard=$VISUAL_SHARD")', runner)
         self.assertLess(runner.index("^[1-9][0-9]*/[1-9][0-9]*$"), runner.index("--shard=$VISUAL_SHARD"))
 
-    def test_staging_stops_stale_automatic_measurements_before_replacing_the_site(self) -> None:
-        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
-        name = "Stop automatic measurements of the outgoing revision"
-        self.assertLess(
-            staging.index(f"      - name: {name}"),
-            staging.index("      - name: Deploy isolated staging"),
-        )
-        runs = [
-            {"id": 1, "workflow": "admin-performance-staging.yml", "status": "in_progress", "event": "workflow_run"},
-            {"id": 2, "workflow": "admin-performance-staging.yml", "status": "queued", "event": "workflow_run"},
-            {"id": 3, "workflow": "admin-performance-staging.yml", "status": "in_progress", "event": "workflow_dispatch"},
-            {"id": 4, "workflow": "quality.yml", "status": "in_progress", "event": "push"},
-        ]
-        calls = run_script(step_script("deploy-staging.yml", name), {}, workflow_runs=runs)
-        # Only automatic measurements are stopped; manual runs and other workflows stay.
-        self.assertEqual([1, 2], sorted(calls["cancelled"]))
-        self.assertIn("Stopped admin performance runs", calls["notice"][0])
-        self.assertEqual([], run_script(step_script("deploy-staging.yml", name), {})["cancelled"])
-
-    def stop_measurements(self, runs):
-        name = "Stop automatic measurements of the outgoing revision"
-        return run_script(step_script("deploy-staging.yml", name), {}, workflow_runs=runs)
-
-    def test_measurement_listed_twice_is_cancelled_once(self) -> None:
-        run = {"id": 5, "workflow": "admin-performance-staging.yml", "status": "in_progress",
-               "listedAs": ["queued", "in_progress"], "event": "workflow_run"}
-        calls = self.stop_measurements([run])
-        self.assertEqual(([5], []), (calls["cancelled"], calls["failed"]))
-
-    def test_measurement_that_finished_meanwhile_does_not_block_staging(self) -> None:
-        run = {"id": 6, "workflow": "admin-performance-staging.yml", "status": "in_progress",
-               "event": "workflow_run", "onCancel": "finished-meanwhile"}
-        self.assertEqual([], self.stop_measurements([run])["failed"])
-
-    def test_staging_is_not_replaced_under_a_measurement_that_keeps_running(self) -> None:
-        stuck = {"id": 7, "workflow": "admin-performance-staging.yml", "status": "in_progress",
-                 "event": "workflow_run", "onCancel": "stuck"}
-        failed = self.stop_measurements([stuck])["failed"]
-        self.assertEqual(1, len(failed))
-        self.assertIn("still measure staging after 90 s", failed[0])
-        rejected = dict(stuck, id=8, onCancel="rejected")
-        self.assertIn("500 server error", self.stop_measurements([rejected])["failed"][0])
-
-    def test_measurements_stop_on_cancellation(self) -> None:
-        admin = (WORKFLOWS / "admin-performance-staging.yml").read_text(encoding="utf-8")
-        measure = admin.split("\n  restored-media:\n", 1)[0]
-        measurements = [
-            step for step in measure.split("\n      - ")[1:]
-            if "node ops/performance/" in step
-        ]
-        self.assertGreaterEqual(len(measurements), 4)
-        for step in measurements:
-            self.assertNotIn("if: always()", step, step.splitlines()[0])
-
     def test_check_runs_prerequisites_in_parallel_beside_code_quality(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         check = quality.split("\n  check:\n", 1)[1].split("\n  mutation:\n", 1)[0]
@@ -502,27 +439,27 @@ class PipelineCapacityTests(unittest.TestCase):
         for target in ("make code-quality", "make quality-audit", "make change-impact"):
             self.assertIn(target, code_quality)
 
-    def test_deployments_do_not_repeat_checks_quality_already_passed(self) -> None:
-        staging = (WORKFLOWS / "deploy-staging.yml").read_text(encoding="utf-8")
-        gate = workflow_step(staging, "Run quality gate")
-        self.assertIn("if: github.event_name == 'workflow_dispatch'", gate)
-        self.assertIn("run: make check", gate)
-        # workflow_run deployments only start after a successful Quality run.
-        self.assertIn("github.event.workflow_run.conclusion == 'success'", staging)
-        production = (WORKFLOWS / "promote-production.yml").read_text(encoding="utf-8")
+    def test_release_uses_ci_package_and_never_rebuilds_on_production(self):
+        production = (WORKFLOWS / "promote-production.yml").read_text()
         self.assertNotIn("run: make check", production)
-        self.assertIn("has no successful staging deployment", production)
+        self.assertNotIn("npm ci", production)
+        self.assertIn("needs.verify-quality.outputs.run_id", production)
+        self.assertIn("reader_digest", production)
+        quality = (WORKFLOWS / "quality.yml").read_text()
+        self.assertIn("./ops/smoke-check.sh ci", quality)
+        package = quality.split("  reader-package:\n")[1].split("  mutation:\n")[0]
+        self.assertLess(package.index("npm ci --prefix services/reader"), package.index("node --test services/reader/test/*.test.js"))
+        self.assertLess(package.index("node --test"), package.index("tar --sort=name"))
+        self.assertNotIn("make reader-test", package)  # needs the check job's nginx and PHP
+        self.assertIn("umami-pageview-smoke.cjs", (ROOT / "ops/smoke-check.sh").read_text())
 
-    def run_retry(self, watch_ok=True, staged_at=None, main_moves_at=None, runs=None, attempt=1, current=None):
-        """Execute the retry step with a scripted `gh`; one tick per deployments call."""
+    def run_retry(self, watch_ok=True, attempt=1, current=None):
+        """Execute the retry step with a scripted `gh`."""
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
         script = textwrap.dedent(retry.split("        run: |\n", 1)[1])
         scenario = {
             "sha": SHA,
             "watch_ok": watch_ok,
-            "staged_at": staged_at,
-            "main_moves_at": main_moves_at,
-            "runs": runs or [],
             "attempt": attempt,
             "current": attempt if current is None else current,
         }
@@ -532,8 +469,6 @@ class PipelineCapacityTests(unittest.TestCase):
             import json, os, subprocess, sys
             state = os.environ["FAKE_STATE"]
             scenario = json.load(open(os.path.join(state, "scenario.json")))
-            tick_file = os.path.join(state, "tick")
-            tick = int(open(tick_file).read()) if os.path.exists(tick_file) else 0
             args = sys.argv[1:]
             def jq(data):
                 expr = args[args.index("--jq") + 1]
@@ -548,26 +483,8 @@ class PipelineCapacityTests(unittest.TestCase):
                     handle.write("rerun\n")
             elif args[:2] == ["run", "watch"]:
                 sys.exit(0 if scenario["watch_ok"] else 1)
-            elif args[:2] == ["workflow", "run"]:
-                with open(os.path.join(state, "dispatches"), "a") as handle:
-                    handle.write(f"{tick} {' '.join(args)}\n")
-            elif args[:2] == ["run", "list"]:
-                jq([dict({"headSha": scenario["sha"]}, **run) for run in scenario["runs"]
-                    if run.get("from", 0) <= tick])
             elif args[0] == "api" and "/actions/runs/" in args[1]:
                 jq({"run_attempt": current, "status": "completed"})
-            elif args[0] == "api" and "/deployments?" in args[1]:
-                tick += 1
-                open(tick_file, "w").write(str(tick))
-                staged = scenario["staged_at"] is not None and tick >= scenario["staged_at"]
-                # Admin performance jobs leave `ref: main` records for the same SHA.
-                records = [{"ref": "main", "sha": scenario["sha"]}]
-                if staged:
-                    records.append({"ref": scenario["sha"], "sha": scenario["sha"]})
-                jq(records)
-            elif args[0] == "api" and args[1].endswith("/commits/main"):
-                moved = scenario["main_moves_at"] is not None and tick >= scenario["main_moves_at"]
-                jq({"sha": "f" * 40 if moved else scenario["sha"]})
             else:
                 sys.exit(f"unexpected gh call: {args}")
             '''
@@ -596,19 +513,9 @@ class PipelineCapacityTests(unittest.TestCase):
             self.reruns = len(reruns.read_text().splitlines()) if reruns.exists() else 0
             return result.returncode, sent, result.stdout + result.stderr
 
-    def test_retry_confirms_the_normal_staging_deployment(self) -> None:
-        code, sent, _ = self.run_retry(staged_at=8)
-        self.assertEqual((0, []), (code, sent))
-
-    def test_retry_never_deploys_and_reports_when_staging_does_not_follow(self) -> None:
-        code, sent, output = self.run_retry(staged_at=None)
-        self.assertEqual((1, []), (code, sent))
-        self.assertIn("was not staged within 10 minutes", output)
-        # A staging record that appears only after the bound is still reported.
-        self.assertEqual((1, []), self.run_retry(staged_at=21)[:2])
-
-    def test_retry_stops_when_main_moves_on(self) -> None:
-        self.assertEqual((0, []), self.run_retry(main_moves_at=2)[:2])
+    def test_successful_retry_hands_off_to_quality_event_without_waiting(self):
+        self.assertEqual((0, []), self.run_retry()[:2])
+        self.assertNotIn("/deployments?", (WORKFLOWS / "quality-retry.yml").read_text())
 
     def test_retry_hands_over_after_attempt_two_and_reports_after_three(self) -> None:
         code, sent, output = self.run_retry(watch_ok=False, attempt=1)
@@ -617,18 +524,18 @@ class PipelineCapacityTests(unittest.TestCase):
         code, sent, output = self.run_retry(watch_ok=False, attempt=2)
         self.assertEqual((1, []), (code, sent))
         self.assertIn("Quality failed three times", output)
-        # The second retry confirms staging as well when its attempt passes.
-        self.assertEqual((0, []), self.run_retry(staged_at=1, attempt=2)[:2])
+        # The second retry returns immediately when its attempt passes.
+        self.assertEqual((0, []), self.run_retry(attempt=2)[:2])
 
     def test_retry_reruns_exactly_once_per_event_and_skips_stale_events(self) -> None:
-        self.run_retry(staged_at=1, attempt=1)
+        self.run_retry(attempt=1)
         self.assertEqual(1, self.reruns)
         # A human already re-ran (attempt 3) while the attempt-2 event waited.
         code, sent, output = self.run_retry(attempt=2, current=3)
         self.assertEqual((0, [], 0), (code, sent, self.reruns))
         self.assertIn("nothing to retry", output)
 
-    def test_main_quality_failure_is_retried_twice_and_staging_follows(self) -> None:
+    def test_main_quality_failure_is_retried_twice_without_dispatch(self) -> None:
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
         for condition in (
             "github.event.workflow_run.conclusion == 'failure'",
@@ -640,7 +547,7 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("  actions: write\n", retry)
         self.assertIn('gh run rerun "$RUN_ID" --failed', retry)
         self.assertIn("gh run watch \"$RUN_ID\" --exit-status", retry)
-        # It re-runs Quality only; deploying stays with Deploy staging's own queue.
+        # It re-runs Quality only; deploying stays with the production queue.
         self.assertNotIn("gh workflow run", retry)
 
     def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:

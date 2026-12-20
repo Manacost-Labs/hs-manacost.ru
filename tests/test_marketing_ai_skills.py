@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import sys
 import unittest
@@ -92,11 +94,13 @@ class MarketingAISkillTests(unittest.TestCase):
             "plausible",
             "post_views_count",
             "one tracker",
-            "disposable staging",
+            "isolated ci",
             "moscow",
             "novosibirsk",
             "heartstone_sajt.png.webp",
-            "728x90.jpg",
+            "manacost-partner-placements.php",
+            "/site-media/primary-mark/",
+            "https://bit.ly/hsmanacostru1811",
         ):
             self.assertIn(marker, content)
 
@@ -148,28 +152,124 @@ class MarketingAISkillTests(unittest.TestCase):
                 seo.audit("primary", "https://hs-manacost.ru/article/", 1)["errors"],
             )
 
+    def run_ads(self, markup, *options, role="primary", host="hs-manacost.ru", trackers=1):
         ads = load_script(
             "audit_ads_analytics",
             SKILLS / "wordpress-ads-analytics/scripts/audit_ads_analytics.py",
         )
-        ads_html = """
-            <script src="/mca/script.js" data-domain="hs-manacost.ru"></script>
-            <a href="https://plrk.co/p/example"><img src="/wp-content/uploads/2026/07/728x90.jpg"></a>
-        """
-        with patch.object(
-            ads,
-            "fetch",
-            return_value=(200, "https://hs-manacost.ru/", {}, ads_html),
+        url = f"https://{host}/"
+        body = '<script src="/mca/script.js" data-domain="hs-manacost.ru"></script>' * trackers + markup
+        output = io.StringIO()
+        with patch.object(ads, "fetch", return_value=(200, url, {}, body)), patch.object(
+            sys, "argv", ["audit", "--target", f"{role}={url}", *options]
+        ), contextlib.redirect_stdout(output):
+            status = ads.main()
+        report = json.loads(output.getvalue())
+        result = report["results"][0]
+        self.assertEqual(not result["errors"], report["ok"])
+        self.assertEqual(0 if report["ok"] else 1, status)
+        return result
+
+    def test_ads_audit_accepts_the_rendered_partner_header_on_both_hosts(self):
+        partner = load_script("partner", ROOT / "tests/test_partner_placements.py")
+        for role, host in (("primary", "hs-manacost.ru"), ("mirror", "hs-manacost.com")):
+            with self.subTest(role=role):
+                markup = partner.PartnerPlacementsTest().run_plugin(host=host)["markup"]
+                result = self.run_ads(markup, role=role, host=host)
+                self.assertEqual([], result["errors"])
+                self.assertEqual([], result["warnings"])
+                self.assertEqual(["https://bit.ly/hsmanacostru1811"], result["playerok_links"])
+                self.assertEqual(1, result["tracker_count"])
+
+    def test_ads_audit_checks_the_image_link_even_with_a_valid_text_link(self):
+        for href in (
+            "https://plrk.co/p/hsmanacostru1708",
+            "https://bit.ly/hsmanacostru2110",
+            "https://bit.ly/hsmanacostru1811-extra",
+            "https://bit.ly.evil.example/hsmanacostru1811",
+            "https://bit.ly@evil.example/hsmanacostru1811",
+            "https://evil.example/playerok?next=https://bit.ly/hsmanacostru1811",
+            "http://bit.ly/hsmanacostru1811",
+            "/ad-go/1000000002/",
+            "",
         ):
-            result = ads.audit(
-                "primary",
-                "https://hs-manacost.ru/",
-                "/wp-content/uploads/2026/07/728x90.jpg",
-                "/wp-content/uploads/2026/03/heartstone_sajt.png.webp",
-                1,
-            )
-            self.assertEqual([], result["errors"])
-            self.assertEqual(1, result["tracker_count"])
+            with self.subTest(href=href):
+                result = self.run_ads(
+                    '<a href="https://bit.ly/hsmanacostru1811">Playerok</a>'
+                    f'<a href="{href}"><img src="/site-media/primary-mark/"></a>'
+                )
+                self.assertTrue(result["errors"])
+                self.assertEqual([], result["playerok_links"])
+
+    def test_ads_audit_rejects_detached_links_and_duplicate_attributes(self):
+        target = 'href="https://bit.ly/hsmanacostru1811"'
+        image = '<img src="/site-media/primary-mark/">'
+        for markup in (
+            f'<a {target}>Playerok</a>{image}',
+            f'<a href="https://evil.example/" {target}>{image}</a>',
+        ):
+            with self.subTest(markup=markup):
+                self.assertTrue(self.run_ads(markup)["errors"])
+
+    def test_ads_audit_rejects_misleading_images_and_obsolete_creatives(self):
+        for src in (
+            "/wp-content/uploads/2026/07/728x90.jpg",
+            "/other?next=/site-media/primary-mark/",
+            "/site-media/primary-mark/other",
+            "https://evil.example/site-media/primary-mark/",
+            "//evil.example/site-media/primary-mark/",
+        ):
+            with self.subTest(src=src):
+                result = self.run_ads(f'<a href="https://bit.ly/hsmanacostru1811"><img src="{src}"></a>')
+                self.assertTrue(result["errors"])
+        banner = '<a href="/ad-go/1000000001/"><img src="https://hs-manacost.ru/site-media/primary-mark/"></a>'
+        self.assertEqual([], self.run_ads(banner)["errors"])
+        self.assertTrue(self.run_ads(banner * 2)["errors"])
+        obsolete = '<img src="/wp-content/uploads/2026/03/heartstone_sajt.png.webp?v=2">'
+        self.assertTrue(self.run_ads(banner + obsolete)["errors"])
+        mirror_copy = obsolete.replace("/wp-content", "https://hs-manacost.com/wp-content")
+        self.assertTrue(self.run_ads(banner + mirror_copy)["errors"])
+
+    def test_ads_audit_requires_explicit_matching_admin_overrides(self):
+        partner = load_script("partner", ROOT / "tests/test_partner_placements.py")
+        markup = partner.PartnerPlacementsTest().run_plugin(overrides=(
+            "if ($hook === 'manacost_partner_item' && $args[0] === 'primary') {"
+            " return array_merge($value, ['href' => '/ad-go/7/', 'src' => '/site-media/mark/7/?v=1',"
+            " 'webp' => '/site-media/mark/7/webp/?v=2', 'id' => 7]); }"
+        ))["markup"]
+        self.assertTrue(self.run_ads(markup)["errors"])
+        options = ("--expected-banner", "/site-media/mark/7/?v=1", "--expected-target", "/ad-go/7/")
+        result = self.run_ads(markup, *options)
+        self.assertEqual([], result["errors"])
+        self.assertEqual(["/ad-go/7/"], result["playerok_links"])
+        self.assertTrue(self.run_ads(markup.replace("?v=1", "?v=3"), *options)["errors"])
+        self.assertTrue(self.run_ads(markup.replace("/ad-go/7/", "//evil.example/ad-go/7/"), *options)["errors"])
+
+    def test_ads_audit_allows_only_the_configured_override_target(self):
+        target = "https://partner.example/campaign?banner=7&slot=1"
+        options = ("--expected-target", target)
+        markup = '<a href="{}"><img src="/site-media/primary-mark/"></a>'
+        result = self.run_ads(markup.format(target.replace("&", "&amp;")), *options)
+        self.assertEqual([], result["errors"])
+        self.assertEqual([target], result["playerok_links"])
+        for href in ("/ad-go/1000000001/", "https://bit.ly/hsmanacostru1811", target + "0"):
+            with self.subTest(href=href):
+                self.assertTrue(self.run_ads(markup.format(href), *options)["errors"])
+
+    def test_ads_audit_rejects_unsafe_overrides_before_fetch(self):
+        ads = load_script("ads", SKILLS / "wordpress-ads-analytics/scripts/audit_ads_analytics.py")
+        for value in ("", "javascript:void(0)", "//evil.example/x", "https://partner.example@evil.example/x",
+                      "/\\evil.example/x", "https://partner.example:/x", "/bad path"):
+            with self.subTest(value=value), patch.object(ads, "fetch") as fetch:
+                with self.assertRaises(ValueError):
+                    ads.audit("primary", "https://hs-manacost.ru/", expected_target=value)
+                fetch.assert_not_called()
+
+    def test_ads_audit_keeps_isolated_ci_free_of_trackers(self):
+        markup = '<a href="https://bit.ly/hsmanacostru1811"><img src="/site-media/primary-mark/"></a>'
+        self.assertEqual([], self.run_ads(markup, role="ci", host="localhost", trackers=0)["errors"])
+        self.assertTrue(self.run_ads(markup, role="ci", host="localhost")["errors"])
+        self.assertTrue(self.run_ads(markup, trackers=2)["errors"])
 
     def test_external_skills_are_safely_adapted_for_this_project(self) -> None:
         playwright = "\n".join(

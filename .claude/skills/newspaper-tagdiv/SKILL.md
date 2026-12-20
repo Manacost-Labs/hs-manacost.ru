@@ -12,7 +12,7 @@ Protect the production publishing surface while changing Newspaper 12.7.3 and it
 - Work only in `/srv/projects/wordpress/hs-manacost.ru`.
 - The active theme is `wordpress/themes/Newspaper_new` (Newspaper 12.7.3).
 - Prefer a scoped MU-plugin, public hook, Cloud Template, or child-theme override over editing vendor code.
-- Never edit production runtime first. Deploy to `test.hs-manacost.ru`, verify, then promote the exact tested commit.
+- Never edit production runtime first. Test in isolated CI, verify, then promote the exact tested commit.
 - Preserve `.ru` as canonical, `.com` as the noindex mirror, and `test` as noindex.
 - Preserve article view counting, S3 media URLs, ads, cache invalidation, editor workflows, and both RU proxy paths.
 - Do not update the theme and tagDiv plugin family as an incidental part of another change.
@@ -34,7 +34,7 @@ Protect the production publishing surface while changing Newspaper 12.7.3 and it
 4. Add a reproducible check before behavioral code. For visual work, capture desktop and mobile baselines.
 5. Make the smallest source change. Do not modify minified output alone.
 6. Stage the intended diff and run the audit again with `--staged --strict`.
-7. Run `make check`, the project security check, staging deploy, and staging smoke-check.
+7. Run `make check`, the project security check, CI verification, and CI smoke-check.
 8. Verify homepage, article, category, search, editor/Composer save flow, mobile layout, console/network errors, images, ads, and view-counter behavior when affected.
 
 ## Extension decision
@@ -62,3 +62,5 @@ Use this order:
 The project currently runs WordPress 6.9.7, while the installed official WordPress agent skills target WordPress 7.0+. Their general security and architecture guidance applies, but every version-sensitive API must be verified against the installed core and theme/plugin source before use.
 
 Official tagDiv documentation is linked inside each guide. Treat forum replies as secondary; prefer the documentation pages and the exact source version committed in this repository.
+
+Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.

@@ -9,7 +9,7 @@ Example shape:
 ```json
 {
   "subject": "staging post 123",
-  "target": "test.hs-manacost.ru",
+  "target": "isolated-ci",
   "checks": {
     "editor_save_revision": {"status": "pass", "evidence": "revision 456 restored; content hash unchanged"}
   },

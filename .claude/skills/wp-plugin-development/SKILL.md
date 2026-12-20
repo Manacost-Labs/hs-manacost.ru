@@ -29,11 +29,12 @@ Use this skill for plugin work such as:
 ### 0) Triage and locate plugin entrypoints
 
 1. Run triage:
-   - `node skills/wp-project-triage/scripts/detect_wp_project.mjs`
+   - `node .agents/skills/wp-project-triage/scripts/detect_wp_project.mjs`
 2. Detect plugin headers (deterministic scan):
-   - `node skills/wp-plugin-development/scripts/detect_plugins.mjs`
+   - `node .agents/skills/wp-plugin-development/scripts/detect_plugins.mjs`
 
-If this is a full site repo, pick the specific plugin under `wp-content/plugins/` or `mu-plugins/` before changing code.
+In this repository, select the entrypoint under `wordpress/plugins/` or `wordpress/mu-plugins/`.
+The detector reports candidate headers, including fixtures and nested helpers. Check active regular plugins against `config/wordpress-plugins.json`.
 
 ### 1) Follow a predictable architecture
 

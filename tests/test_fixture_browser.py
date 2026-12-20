@@ -23,13 +23,11 @@ class FixtureBrowserTest(unittest.TestCase):
                     self.assertIsNone(re.search(r"\.\s*(?:launch|launchServer|launchPersistentContext|connect|connectOverCDP)\s*\(", source))
                     self.assertIsNone(re.search(r"\bproxy\s*:", source))
                     self.assertNotIn("--proxy-server", source)
-                    if path != ROOT / "tests/article-cards/staging.mjs":
-                        self.assertFalse("launchStagingBrowser" in source)
+                    self.assertNotIn("launchStagingBrowser", source)
                     if path.parent == ROOT / "tests/visual" and path.name.endswith(".spec.ts"):
                         continue  # Playwright Test launches the browser via playwright.config.ts.
                     if re.search(r"\.\s*new(?:Page|Context)\s*\(", source):
-                        launcher = "launchStagingBrowser" if path == ROOT / "tests/article-cards/staging.mjs" else "launchFixtureBrowser"
-                        self.assertTrue("fixture-browser.cjs" in source and launcher + "(" in source)
+                        self.assertTrue("fixture-browser.cjs" in source and "launchFixtureBrowser(" in source)
         self.assertIn("launchOptions: { proxy: fixtureProxy }", (ROOT / "playwright.config.ts").read_text())
 
     def test_asset_url_stubs_do_not_use_live_hosts(self):

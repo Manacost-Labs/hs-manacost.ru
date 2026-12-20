@@ -14,7 +14,7 @@ Make external dependencies bounded, observable and safe to disable. Pair this sk
 3. Validate inbound requests with signature, timestamp/replay protection, schema and bounded body size. Authorize the resulting WordPress action separately.
 4. Bound outbound calls with connect/read timeouts, safe retry rules, idempotency keys where supported and strict response validation. Never retry an unsafe write blindly.
 5. Keep slow or optional providers off the page-render and editor-save critical path. Queue work when appropriate and expose retry/dead-letter state without leaking payloads.
-6. Test success, timeout, DNS/TLS failure, 401/403, 429 with `Retry-After`, 5xx, malformed response, duplicate delivery, recovery and provider disablement on staging.
+6. Test success, timeout, DNS/TLS failure, 401/403, 429 with `Retry-After`, 5xx, malformed response, duplicate delivery, recovery and provider disablement in isolated CI.
 7. Verify observability and regional behavior using [references/failure-matrix.md](references/failure-matrix.md). Report correlation IDs and aggregate outcomes with credentials and personal data redacted.
 
 Validate a redacted machine-readable contract with:

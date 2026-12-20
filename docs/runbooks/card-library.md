@@ -301,7 +301,7 @@ rarity gems, and the mana crystal. The Battlegrounds filters reuse Blizzard game
 ```bash
 python3 -m unittest tests.test_card_library tests.test_koloda_api -v
 bash ops/integration/card-library.sh   # disposable WordPress + Newspaper + Playwright + port audit
-./ops/smoke-check.sh staging
+PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium ./ops/smoke-check.sh ci
 ```
 
 The integration run imports the whole sample catalog through the real job and the WordPress HTTP API
@@ -318,7 +318,7 @@ mapped to `https://hs-manacost.ru`.
 
 ## Rollback
 
-Revert the commit through the staging/production pipeline. The options and cron events listed
+Revert the commit through the [CI and production workflow](../operations/ci-release.md). The options and cron events listed
 above are harmless leftovers; remove them with
 `wp db query "DELETE FROM wp_options WHERE option_name LIKE 'hs\_card\_library\_%'"` and
 `wp cron event delete hs_card_library_sync hs_card_library_sync_continue`.

@@ -47,7 +47,7 @@ Test at 320, 375, 768, 1024, and 1440 CSS pixels. Confirm there is no whole-page
 1. Run focused unit/integration tests and static analysis.
 2. Run `make check` and `/home/debian/server/tools/ai-quality/bin/ai-security-check staged`.
 3. Review the staged diff for global admin selectors, secrets, vendor edits, and unrelated refactors.
-4. Push through Git and wait for deployment to `test.hs-manacost.ru`.
+4. Push through Git and wait for Quality.
 5. Run the real browser flow on staging at desktop and mobile sizes; inspect console and network failures.
-6. Run `./ops/smoke-check.sh staging`.
+6. Run `./ops/smoke-check.sh ci`.
 7. Promote only the tested commit through the production workflow when explicitly requested.

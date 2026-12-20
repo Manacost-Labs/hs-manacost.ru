@@ -19,6 +19,7 @@ NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GIT_SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 MARKDOWN_LINK_PATTERN = re.compile(r"(?<!!)\[[^]]*]\(([^)]+)\)")
 MAX_SKILL_LINES = 500
+GLOBAL_SKILL_ROOTS = (Path.home() / ".agents/skills", Path("/opt/ai-agent-resources/skills"))
 
 
 @dataclass
@@ -227,24 +228,42 @@ def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult)
     if not isinstance(routes, dict):
         result.error(f"{registry_path}: task_routes must be an object")
         routes = {}
+    by_members: dict[frozenset[str], str] = {}
     for route, skills in routes.items():
         if not isinstance(skills, list) or not skills:
             result.error(f"{registry_path}: task route {route} must be non-empty")
             continue
-        if len(skills) != len(set(skills)):
+        if not all(isinstance(name, str) and NAME_PATTERN.fullmatch(name) for name in skills):
+            result.error(f"{registry_path}: task route {route} contains invalid skill names")
+            continue
+        members = frozenset(skills)
+        original = by_members.setdefault(members, route)
+        if original != route:
+            result.error(f"{registry_path}: task route {route} duplicates {original}")
+        if len(skills) != len(members):
             result.error(f"{registry_path}: task route {route} contains duplicates")
         used.update(skills)
     if unused := sorted(registered_names - used):
         result.error(f"{registry_path}: registered but unrouted skills: {', '.join(unused)}")
 
-    global_skills = Path.home() / ".agents/skills"
-    if global_skills.is_dir():
-        external = sorted(used - registered_names)
-        missing_external = [name for name in external if not (global_skills / name / "SKILL.md").is_file()]
-        if missing_external:
-            result.error(
-                f"{registry_path}: routed global skills are unavailable: {', '.join(missing_external)}"
-            )
+    external = sorted(used - registered_names)
+    if not external:
+        return
+    roots = [root for root in GLOBAL_SKILL_ROOTS if root.is_dir()]
+    if not roots:
+        result.warning(f"{registry_path}: no global skill catalogs installed, external routes unchecked")
+        return
+
+    missing_external = [
+        name
+        for name in external
+        if not NAME_PATTERN.fullmatch(name)
+        or not any((root / name / "SKILL.md").is_file() for root in roots)
+    ]
+    if missing_external:
+        result.error(
+            f"{registry_path}: routed global skills are unavailable: {', '.join(missing_external)}"
+        )
 
 
 def audit_sync(repo_root: Path, canonical: Path, result: AuditResult) -> None:

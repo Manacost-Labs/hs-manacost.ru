@@ -15,7 +15,7 @@ export async function verifyResizeFocus(page, selector) {
   assert.ok(retained, 'Classic Editor autoresize preserves the active modal control');
 }
 
-// Shared by the disposable integration fixture and the owned staging draft.
+// Exercise the editor in disposable integration WordPress.
 export async function insertComponents(page, visual = false) {
   async function open() {
     const button = await revealEditorButton(page.locator('.hs-components-open'));

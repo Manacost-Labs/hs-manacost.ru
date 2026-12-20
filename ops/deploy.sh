@@ -4,7 +4,6 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  ./ops/deploy.sh test [--apply]
   ./ops/deploy.sh production [--apply --confirm-production]
 
 Without --apply, rsync runs in dry-run mode.
@@ -30,7 +29,6 @@ for argument in "$@"; do
 done
 
 case "$environment" in
-  test) target_root='/var/www/koloda/data/www/test-hs-manacost-wordpress' ;;
   production) target_root='/var/www/koloda/data/www/hs-manacost.ru' ;;
   *) usage; exit 2 ;;
 esac
@@ -205,24 +203,9 @@ if [[ "$environment" == production ]]; then
     fi
   done
   sync_tree "$repo_root/public/pwa-icons" "$target_root/pwa-icons"
-else
-  sync_tree "$repo_root/public" "$target_root"
 fi
 
 if [[ "$apply" == true ]]; then
-  if [[ "$environment" == test ]]; then
-    sudo chown -R koloda:koloda \
-      "$target_root/wp-content/mu-plugins" \
-      "$target_root/wp-content/themes/Newspaper_new"
-    for plugin_dir in "$repo_root"/wordpress/plugins/*; do
-      [[ -d "$plugin_dir" ]] || continue
-      sudo chown -R koloda:koloda "$target_root/wp-content/plugins/$(basename "$plugin_dir")"
-    done
-    for public_file in "$repo_root"/public/*; do
-      [[ -f "$public_file" ]] || continue
-      sudo chown koloda:koloda "$target_root/$(basename "$public_file")"
-    done
-  fi
   echo "Deployment to $environment completed. Run the smoke checks before proceeding."
 else
   echo "Dry run for $environment completed. Add --apply to deploy."

@@ -4,7 +4,7 @@
 
 | Surface | `hs-manacost.ru` | `hs-manacost.com` | `test.hs-manacost.ru` |
 |---|---|---|---|
-| Purpose | Primary production and SEO source | Emergency functional mirror | Isolated integration/staging |
+| Purpose | Primary production and SEO source | Emergency functional mirror | Offline, local CI fixture only |
 | Indexing | Indexable unless page-level editorial policy says otherwise | Always `noindex, follow` | Always `noindex, nofollow, noarchive` |
 | Canonical | Matching `.ru` URL | Matching `.ru` URL | Must never become a production canonical |
 | Sitemap | Production sitemap on `.ru` | Do not advertise a mirror sitemap | Do not advertise an indexable sitemap |
