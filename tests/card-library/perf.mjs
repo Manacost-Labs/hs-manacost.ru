@@ -5,6 +5,7 @@
 // HS_PERF_CPU sets another rate, e.g. 6 for headroom on a fast machine).
 import { fastDispatch, forcedLayouts, frameMetrics, limits } from './frame-metrics.mjs';
 import { frameBudget } from '../support/frame-budget.mjs';
+import { interactionFrames, waitForPaint } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -31,31 +32,45 @@ function cpu() {
 
 // Fixed before sampling: no retries until green. A majority requires six full runs.
 const samples = 11;
-await frameBudget(async index => {
+// Reuse the browser process, but isolate each sample's session, cache and document.
+const browser = await launchFixtureBrowser({ headless: true });
+async function measure(index) {
 	const report = { rate: RATE, errors: [], checks: [] };
 	const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 
-	const browser = await launchFixtureBrowser({ headless: true });
 	const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 	await stubArt(context, base);
 	const page = await context.newPage();
 	page.on('pageerror', e => report.errors.push(e.message));
-	const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
+	const painted = () => waitForPaint(page, '#hs-card-library');
+	const settled = async () => {
+		await page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') &&
+			!document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter, #hs-card-library .hscl-fade'));
+		await painted();
+	};
+	if (index === 1) {
+		// Prime the renderer on a disposable document, without populating the measured tab cache.
+		await page.goto(base + '/library/wild/');
+		await painted();
+		await page.locator('.hscl-modes a[href="' + base + '/library/battlegrounds/"]').click();
+		await page.waitForURL(base + '/library/battlegrounds/');
+		await settled();
+		await page.mouse.move(0, 0);
+	}
 	// The list the swaps start from: Wild, one class and one card type, reached in place like a visitor does.
 	await page.goto(`${base}/library/wild/?class=druid`);
-	await page.waitForLoadState('load');
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+	await painted();
 	await page.locator('select[name="type"]').selectOption({ index: 1 });
 	await page.waitForURL(url => /class=druid/.test(url) && /type=/.test(url));
 	await settled();
-	await page.waitForTimeout(500);
 
 	// A swap costs at most 50 ms of the library's script time on a four times slower processor, forces at most
 	// 15 ms of style and layout, and no frame of it blocks input for more than 10 ms beyond the 50 ms a long
 	// animation frame already discounts (so no frame over about 60 ms, rendering included). Long animation frames
 	// attribute script time to its source; raw long tasks are reported, not gated.
 	check(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')), 'The browser reports long animation frames');
-	const cdp = await context.newCDPSession(page);
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 	await page.evaluate(() => {
 		window.hsclLong = [];
 		new PerformanceObserver(list => { for (const e of list.getEntries()) window.hsclLong.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask' });
@@ -64,7 +79,7 @@ await frameBudget(async index => {
 		new PerformanceObserver(list => {
 			for (const entry of list.getEntries()) {
 				window.hsclFrames.push({
-					start: Math.round(entry.startTime),
+					start: entry.startTime, end: entry.startTime + entry.duration,
 					duration: Math.round(entry.duration),
 					blocking: Math.round(entry.blockingDuration),
 					blockingMs: entry.blockingDuration,
@@ -83,23 +98,20 @@ await frameBudget(async index => {
 			}
 		}).observe({ type: 'long-animation-frame' });
 		new MutationObserver(() => {
-			if (document.documentElement.hasAttribute('data-hscl-busy')) window.hsclSwaps.push([performance.now(), Infinity]);
+			if (document.documentElement.hasAttribute('data-hscl-busy')) window.hsclSwaps.push([window.hsclStart, Infinity]);
 			else if (window.hsclSwaps.length) window.hsclSwaps[window.hsclSwaps.length - 1][1] = performance.now();
 		}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hscl-busy'] });
 	});
 	for (const value of ['mage', 'priest', 'mage']) {
+		await page.evaluate(() => { window.hsclStart = performance.now(); });
 		await page.locator(`.hscl-icons--class a[href*="class=${value}"]`).click();
 		await page.waitForURL(new RegExp(`class=${value}`));
 		await settled();
 	}
-	await page.waitForTimeout(200);
-	const timing = await page.evaluate(() => ({ long: window.hsclLong, frames: window.hsclFrames, swaps: window.hsclSwaps.map(([a, b]) => [Math.round(a), Math.round(b)]) }));
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-	// Frames that begin inside a swap (from the request to 50 ms after the last appended items, which covers the
-	// rendering of that batch, and before the next swap begins) are the swap's; each frame counts once.
-	const perSwap = timing.swaps.map(([from, to], index) => {
-		const until = Math.min(to + 50, index + 1 < timing.swaps.length ? timing.swaps[index + 1][0] : Infinity);
-		const frames = timing.frames.filter(frame => frame.start >= from && frame.start < until);
+	const timing = await page.evaluate(() => ({ long: window.hsclLong, frames: window.hsclFrames, swaps: window.hsclSwaps }));
+	// Each swap includes the input frame through the last paint before the next interaction.
+	const perSwap = timing.swaps.map(([from], index) => {
+		const frames = interactionFrames(timing.frames, from, timing.swaps[index + 1]?.[0]);
 		const ours = frames.flatMap(frame => frame.scripts.filter(script => script.ours));
 		return { script: ours.reduce((sum, item) => sum + item.duration, 0), forced: ours.reduce((sum, item) => sum + item.forced, 0), blocking: Math.max(0, ...frames.map(frame => frame.blocking)), frames };
 	});
@@ -108,7 +120,6 @@ await frameBudget(async index => {
 	console.log('card-library swaps at ' + RATE + '×: script ' + JSON.stringify(report.frames.script) + ' ms, forced ' + JSON.stringify(report.frames.forced) + ' ms, blocking ' + JSON.stringify(report.frames.blocking) + ' ms, raw long tasks ' + JSON.stringify(timing.long) + ', worst frame ' + JSON.stringify(worst));
 	check(timing.swaps.length === 3, 'Every swap was timed: ' + timing.swaps.length);
 	// Test real transitions and column changes in the same document, including the frame that handles the click.
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 	await page.evaluate(() => {
 		window.hsclAnimations = [];
 		document.addEventListener('transitionrun', event => {
@@ -126,18 +137,18 @@ await frameBudget(async index => {
 		['.hscl-modes', '/library/wild/'],
 	]) {
 		const link = page.locator(selector + ' a[href="' + base + path + '"]');
-		await link.hover();
-		await page.waitForTimeout(200);
-		await link.evaluate(a => {
-			window.hsclClick = performance.now();
+		const start = await page.evaluate(() => {
 			window.hsclFrames = [];
 			window.hsclAnimations = [];
-			a.click();
+			return performance.now();
 		});
+		await link.hover();
+		await painted();
+		await link.evaluate(a => a.click());
 		await page.waitForURL(base + path);
 		await settled();
-		await page.waitForTimeout(300);
-		const { frames, transitions } = await page.evaluate(() => ({ frames: window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclClick)), transitions: window.hsclAnimations }));
+		const { seen, transitions } = await page.evaluate(() => ({ seen: window.hsclFrames, transitions: window.hsclAnimations }));
+		const frames = interactionFrames(seen, start);
 		report.tabs.push({ path, frames, transitions });
 		if (selector !== '.hscl-overview') {
 			check(transitions.includes('transform') && transitions.includes('opacity'), 'Underline and content transition on ' + path);
@@ -151,7 +162,7 @@ await frameBudget(async index => {
 	};
 	const density = page.getByRole('slider', { name: 'Карт в ряду' });
 	await density.hover();
-	await page.waitForTimeout(250);
+	await painted();
 	const sliderBefore = cpu();
 	const { counts, dispatchMs } = await density.evaluate(async input => {
 		const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -171,15 +182,15 @@ await frameBudget(async index => {
 			await frame();
 			actual.push(getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 		}
-		window.hsclEnd = performance.now();
 		return { counts: actual, dispatchMs };
 	});
 	const sliderAfter = cpu();
 	report.sliderTiming = { dispatchMs, elapsedMs: sliderAfter.time - sliderBefore.time,
 		pressureUs: sliderAfter.pressure - sliderBefore.pressure,
 		throttledUs: sliderAfter.throttled - sliderBefore.throttled };
-	await page.waitForTimeout(150);
-	report.slider = await page.evaluate(() => window.hsclFrames.filter(frame => frame.start >= Math.floor(window.hsclStart) && frame.start < window.hsclEnd));
+	await painted();
+	const slider = await page.evaluate(() => ({ frames: window.hsclFrames, start: window.hsclStart }));
+	report.slider = interactionFrames(slider.frames, slider.start);
 	check(counts.join() === '3,4,5,6', 'All four column settings change the visible grid');
 	if (report.slider.length) console.log('Slider frames', index, JSON.stringify(report.slider));
 	report.metrics = frameMetrics(report.tabs, report.slider);
@@ -236,14 +247,19 @@ await frameBudget(async index => {
 	await page.locator('.hscl-icons--class a[href*="class=hunter"]').click();
 	await page.waitForURL(/class=hunter/);
 	await settled();
-	await page.waitForTimeout(300);
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 	check(await page.evaluate(() => window.hsclFrames.some(frame => frame.scripts.some(script => script.ours))), 'Long frames of a swap are attributed to library.js');
 
 
 	check(report.errors.length === 0, 'No script errors: ' + JSON.stringify(report.errors));
 	writeFileSync(`${out}/perf${index === 1 ? '' : '-' + index}.json`, JSON.stringify(report, null, 2));
-	await browser.close();
+	await context.close();
 	console.log(`card-library perf: ${report.checks.length} checks passed`);
 	return { ...report.metrics, script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
-}, { ...limits, script: 50, forced: 15, blocking: 10 }, samples);
+}
+
+try {
+	await frameBudget(measure, { ...limits, script: 50, forced: 15, blocking: 10 }, samples);
+} finally {
+	await browser.close();
+}
