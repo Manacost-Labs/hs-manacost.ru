@@ -38,8 +38,12 @@ check(fixture.cards >= 1000 && fixture.standard >= 300 && fixture.minions >= 20,
 const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
-const page = await context.newPage();
-page.on('pageerror', e => report.errors.push(e.message));
+async function desktopPage() {
+	const tab = await context.newPage();
+	tab.on('pageerror', e => report.errors.push(e.message));
+	return tab;
+}
+let page = await desktopPage();
 
 // Standard landing.
 let response = await page.goto(`${base}/library/`);
@@ -628,6 +632,11 @@ await search.focus();
 await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'type', 'Tab reaches the type filter after search');
 
+// Drop the grid's navigation history and decoded images before the card and lightbox scenarios.
+// The same context preserves the origin's storage and art routes within the 1 GiB browser limit.
+await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
+await page.close();
+
 // Card page.
 const metadata = 'https://api.hs-manacost.ru/v1/cards/' + fixture.card.id;
 const prefix = 'https://api.hs-manacost.ru/v1/renders/' + fixture.card.id + '/';
@@ -711,6 +720,7 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 	check(requests <= 2, 'Retry mounts decoded gold without another request');
 	await cold.close();
 }
+page = await desktopPage();
 const child = 'CATA_190t14';
 const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
 const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';
@@ -754,7 +764,6 @@ await page.route(articlePath, async route => {
 		'<div class="hs-single-deck-container"><div class="deck-card deck-single"><input class="deck-code-input" value="AAECAwQFBgcJ"></div></div>');
 	await route.fulfill({ response: source, body: html });
 });
-await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
 await page.goto(articlePath);
 const single = page.locator('.hs-single-deck-container .deck-single').first();
 await single.locator('.hs-deckview img').waitFor();
@@ -1279,7 +1288,7 @@ await settled();
 await pick(page, 'tier', '5').click();
 await page.waitForURL(/tier=5/);
 await settled();
-await search.fill('компаньон');
+await page.locator('input[name="q"]').fill('компаньон');
 await page.waitForURL(/q=/);
 await settled();
 check(await marked() && page.url().includes('tribe=dragon') && page.url().includes('tier=5') && await page.locator('.hscl-card').count() === 1, 'Timewarped tribe, tier and search combine in place');
