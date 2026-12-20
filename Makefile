@@ -20,7 +20,11 @@ else
 
 .PHONY: nginx-media-test seo-regression-test
 
-check: test web-v2-check php-lint articles-mcp-test composer-validate quality-config contract-check skill-audit lightbox-test image-frame-test reader-css-check reader-test shell-check nginx-media-test
+check: test web-v2-check php-lint articles-mcp-test composer-validate quality-config contract-check skill-audit lightbox-js image-frame-js reader-css-check reader-test shell-check nginx-media-test
+
+.PHONY: quick
+quick:
+	@python3 ops/ci/quick-check.py
 
 seo-regression-test:
 	@python3 -m unittest tests.test_seo_regression_suite tests.test_seo_recovery_20261214 -v
@@ -97,15 +101,21 @@ reader-test:
 	@for source in wordpress/mu-plugins/hs-manacost-reader/*.js; do node --check "$$source" || exit; done
 	@python3 -m unittest discover -s tests/reader-ui -v
 
-lightbox-test:
+# Discovery in "test" already covers both Python modules.
+.PHONY: lightbox-js image-frame-js
+lightbox-js:
 	@node --check wordpress/mu-plugins/hs-manacost-lightbox/lightbox.js
+
+lightbox-test: lightbox-js
 	@python3 -m unittest tests.test_content_lightbox -v
 
 lightbox-browser-test:
 	@node tests/lightbox/browser.mjs
 
-image-frame-test:
+image-frame-js:
 	@node --check wordpress/mu-plugins/hs-article-image-frame/frame.js
+
+image-frame-test: image-frame-js
 	@python3 -m unittest tests.test_article_image_frame -v
 
 image-frame-browser-test:

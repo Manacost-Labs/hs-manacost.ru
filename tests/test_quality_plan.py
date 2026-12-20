@@ -11,12 +11,17 @@ from ops.ci import quality_plan as plan
 
 class QualityPlanTests(unittest.TestCase):
     def test_only_known_module_owners_narrow_the_matrix(self):
-        core = {"behaviour", "visual-1", "visual-2", "reader-shell"}
-        self.assertEqual(core, set(plan.select(["docs/guide.md"])))
+        core = {"behaviour"}
+        self.assertEqual((), plan.select(["docs/guide.md"]))
+        self.assertEqual((), plan.select(["README.md", "docs/runbooks/check.md"]))
+        self.assertEqual(plan.SUITES, plan.select(["docs/guide.md", "ops/ci/tools.py"]))
+        self.assertEqual({"behaviour", "bg-video", "visual-1", "visual-2"},
+                         set(plan.select(["docs/guide.md", "wordpress/mu-plugins/hs-bg-video/view.css"])))
+        self.assertEqual({"behaviour", "bg-video"}, set(plan.select(["tests/bg-video/sample.php"])))
         self.assertEqual(core, set(plan.select(["AGENTS.md", "config/ai-skills.json",
             ".agents/skills/a/SKILL.md", ".codex/skills/a/SKILL.md", ".claude/skills/a/SKILL.md"])))
         self.assertEqual(plan.SUITES, plan.select([".agents/skills/a/scripts/verify.py"]))
-        self.assertEqual(core | {"bg-video", "expansions", "card-library", "card-library-perf", "assemble"}, set(plan.select([
+        self.assertEqual(core | {"visual-1", "visual-2", "bg-video", "expansions", "card-library", "card-library-perf", "assemble"}, set(plan.select([
             "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
         ])))
         for path in ["wordpress/mu-plugins/hs-soft-nav/soft-nav.js",
@@ -153,7 +158,7 @@ class QualityPlanTests(unittest.TestCase):
     def test_twenty_exact_merges_complete_each_matrix_once(self):
         for i in range(20):
             base, head, repo = f"{i:040x}", f"{i+100:040x}", "org/repo"
-            paths = [["docs/guide.md"], ["wordpress/mu-plugins/hs-bg-video.php"],
+            paths = [["AGENTS.md"], ["wordpress/mu-plugins/hs-bg-video.php"],
                      ["wordpress/mu-plugins/hs-meta.php"], ["unknown"]][i % 4]
             selected = plan.select(paths)
             jobs = [dict(name=name, conclusion="success") for name in
@@ -247,12 +252,13 @@ class MergeGroupProofTests(unittest.TestCase):
             return plan.safe_plan(dict(self.env, **env))
 
     def test_exact_merge_group_covers_all_suites_even_when_pr_tree_differs(self):
-        self.assertEqual(39, len(self.jobs))
+        self.assertEqual(42, len(self.jobs))
         for same_tree in (True, False):
             self.assertEqual(((), False, True), self.push(same_tree))
 
     def test_only_absent_group_evidence_allows_normal_pr_reuse(self):
         self.listing = {"total_count": 0, "workflow_runs": []}
+        self.paths = ["AGENTS.md"]
         remaining = tuple(s for s in plan.SUITES if s not in plan.CORE)
         self.assertEqual((remaining, False, True), self.push())
         self.assertEqual(self.full, self.push(same_tree=False))

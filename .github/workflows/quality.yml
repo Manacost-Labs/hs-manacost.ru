@@ -41,6 +41,7 @@ jobs:
       suites: ${{ steps.plan.outputs.suites }}
       integration: ${{ steps.plan.outputs.integration }}
       reuse: ${{ steps.plan.outputs.reuse }}
+      docs: ${{ steps.plan.outputs.docs }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,6 +50,7 @@ jobs:
           sparse-checkout: |
             ops/ci
             config
+            docs
       - name: Select suites and check prior coverage
         id: plan
         env:
@@ -73,6 +75,7 @@ jobs:
   # Runs beside `check`; neither depends on the other's output.
   code-quality:
     needs: plan
+    if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -122,7 +125,7 @@ jobs:
     needs: plan
     env:
       npm_config_prefer_offline: 'true'
-    if: needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.reuse != 'true' && needs.plan.outputs.docs != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -164,14 +167,31 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install reader test dependencies
         run: npm ci --prefix services/reader --ignore-scripts
+      - name: Identify hosted tool cache
+        id: tools
+        run: echo "release=$ImageOS-$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/nginx-packages
+          key: nginx-v1-${{ runner.arch }}-${{ steps.tools.outputs.release }}
       - name: Install isolated media routing test dependency
         run: |
+          packages="$RUNNER_TEMP/nginx-packages"
+          mkdir -p "$packages"
+          if [[ -s "$packages/manifest" ]] && (cd "$packages" && sha256sum --check --strict manifest) &&
+             sudo dpkg -i "$packages"/nginx{,-common}_*.deb && nginx -v; then
+            exit 0
+          fi
           # Unrelated vendor feeds on the hosted image may be unavailable.
           sources=/etc/apt/sources.list.d/ubuntu.sources
           if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
           ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${ubuntu[@]}" update
           sudo apt-get "${ubuntu[@]}" install -y nginx
+          cd "$packages"
+          if apt-get "${ubuntu[@]}" download nginx nginx-common; then
+            sha256sum nginx{,-common}_*.deb > manifest
+          fi
       - name: Check repository
         env:
           # The `check` prerequisites are independent; run them side by side.
@@ -179,6 +199,8 @@ jobs:
         run: make check
 
   reader-package:
+    needs: plan
+    if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -191,7 +213,7 @@ jobs:
           cache: npm
           cache-dependency-path: services/reader/package-lock.json
       # The sources are immutable, the advisory databases are not. This job
-      # runs independently of the plan, even when make check is reused.
+      # runs on every main push, even when make check is reused.
       - name: Refresh npm advisories on main
         if: github.event_name == 'push'
         run: |
@@ -265,6 +287,11 @@ jobs:
       # Only reader-shell drives a browser on the runner; every other suite runs
       # its browser inside the pinned Playwright image, so it needs no host
       # browser or the apt downloads that come with it.
+      - uses: actions/cache@v4
+        if: matrix.suite == 'reader-shell'
+        with:
+          path: ~/.cache/ms-playwright
+          key: reader-chromium-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - name: Install reader regression browser
         if: matrix.suite == 'reader-shell'
         run: npx playwright install chromium
@@ -280,8 +307,23 @@ jobs:
       - name: Run isolated WordPress behaviour tests
         if: matrix.suite == 'behaviour'
         env:
-          RUN_PERFORMANCE: '1'
+          HS_INTEGRATION_STAGE: 'behaviour'
+        run: ops/integration/run.sh
+      - name: Measure admin screens and SQL
+        if: matrix.suite == 'admin-perf'
+        env:
+          HS_INTEGRATION_STAGE: 'admin-perf'
           HS_ADMIN_PERF_SAMPLES: '7'
+        run: ops/integration/run.sh
+      - name: Measure mobile frontend and layout
+        if: matrix.suite == 'frontend-perf'
+        env:
+          HS_INTEGRATION_STAGE: 'frontend-perf'
+        run: ops/integration/run.sh
+      - name: Check editor saves and media uploads
+        if: matrix.suite == 'editor-media'
+        env:
+          HS_INTEGRATION_STAGE: 'editor-media'
           HS_INTEGRATION_EDITOR_MEDIA: 'true'
           HS_INTEGRATION_EDITOR_BATCH_ONLY: ${{ inputs.editor_media_series && 'false' || 'true' }}
         run: ops/integration/run.sh
@@ -380,11 +422,11 @@ jobs:
       - name: Check the shortcode gallery, every live preview and that it writes nothing
         if: matrix.suite == 'shortcodes-gallery'
         run: bash ops/integration/shortcodes-gallery.sh
-      - name: Upload admin performance reports
-        if: always() && matrix.suite == 'behaviour'
+      - name: Upload performance reports
+        if: always() && (matrix.suite == 'admin-perf' || matrix.suite == 'editor-media' || matrix.suite == 'frontend-perf')
         uses: actions/upload-artifact@v4
         with:
-          name: admin-performance-reports
+          name: ${{ matrix.suite }}-reports
           path: .artifacts/admin-performance/reports/
           if-no-files-found: error
           retention-days: 14
@@ -472,4 +514,9 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          jq -e 'length == 5 and all(.[]; .result == "success")' <<<"$RESULTS"
+          jq -e --arg event "$GITHUB_EVENT_NAME" '
+            keys == ["check","code-quality","plan","reader-package","wordpress-integration"] and
+            .plan.result == "success" and
+            (if .plan.outputs.docs == "true" then
+              $event == "pull_request" and (del(.plan) | all(.[]; .result == "skipped"))
+            else all(.[]; .result == "success") end)' <<<"$RESULTS"

@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 QUALITY_WORKFLOW_ID = 343715176  # Manacost-Labs/hs-manacost.ru, .github/workflows/quality.yml
-CORE = ("behaviour", "visual-1", "visual-2", "reader-shell")
+CORE = ("behaviour",)
 # Keep long suites in the first wave. A successful matrix job alone doesn't
 # prove its conditional test step ran. Match the names in quality.yml.
 SUITE_STEPS = {
@@ -19,6 +19,9 @@ SUITE_STEPS = {
     "arena-card-tiers-perf": "Measure arena-card-tiers frame budgets on an independent fixture",
     "card-library-perf": "Measure card-library frame budgets on an independent fixture",
     "behaviour": "Run isolated WordPress behaviour tests",
+    "frontend-perf": "Measure mobile frontend and layout",
+    "admin-perf": "Measure admin screens and SQL",
+    "editor-media": "Check editor saves and media uploads",
     "visual-1": "Run isolated WordPress visual regression tests",
     "visual-2": "Run isolated WordPress visual regression tests",
     "reader-shell": "Check reader shell with Newspaper and synthetic identity",
@@ -76,7 +79,13 @@ OWNERS = {
 }
 
 
+def docs_only(paths):
+    return bool(paths) and all(p == "README.md" or p.startswith("docs/") and p.endswith(".md") for p in paths)
+
+
 def select(paths):
+    if docs_only(paths):
+        return ()
     rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
     selected = set(CORE)
     for path in paths:
@@ -92,8 +101,14 @@ def select(paths):
                    and any(fnmatch.fnmatchcase(path, p) for p in r["patterns"])]
         if not matches:
             return SUITES
+        if path.startswith("wordpress/") and path.endswith((".css", ".php")):
+            selected.update(("visual-1", "visual-2"))
         for rule in matches:
             selected.update(OWNERS[rule["owner"]])
+            if rule["owner"] in ("editor-article-images", "article-image-frame"):
+                selected.add("editor-media")
+            if rule["owner"] == "hearthpulse-users-admin":
+                selected.add("admin-perf")
     for module in ("arena-card-tiers", "card-library"):
         if module in selected:
             selected.add(module + "-perf")
@@ -263,7 +278,7 @@ def plan(env):
         if not head:
             return FULL
     covered = select(paths)
-    if reusable(repo, before, head, covered):
+    if covered and reusable(repo, before, head, covered):
         return tuple(s for s in SUITES if s not in covered), False, True
     return FULL
 
@@ -280,9 +295,13 @@ def safe_plan(env):
 
 if __name__ == "__main__":
     suites, exact, reuse = safe_plan(os.environ)
+    docs = os.environ["GITHUB_EVENT_NAME"] == "pull_request" and not suites and not reuse
+    if docs:
+        git("diff", "--check", os.environ["PR_BASE"], "HEAD", "--")
     print(f"Reuse verified Quality jobs: {reuse}. Matrix: {', '.join(suites)}")
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         # Keep a valid, non-empty matrix even when the job is skipped.
+        print(f"docs={json.dumps(docs)}", file=output)
         print(f"integration={json.dumps(bool(suites))}", file=output)
         print(f"suites={json.dumps(suites or SUITES)}", file=output)
         print(f"exact={json.dumps(exact)}", file=output)
