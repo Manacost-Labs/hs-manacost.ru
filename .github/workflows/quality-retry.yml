@@ -41,7 +41,12 @@ jobs:
             echo "::notice::Run $RUN_ID is at '$current', not attempt $ATTEMPT completed; nothing to retry."
             exit 0
           fi
-          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$SHA" ]; then
+          main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ ! "$main_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not return a valid main SHA."
+            exit 1
+          fi
+          if [ "$main_sha" != "$SHA" ]; then
             echo "::notice::Main has moved on. Skipping retry of $SHA."
             exit 0
           fi

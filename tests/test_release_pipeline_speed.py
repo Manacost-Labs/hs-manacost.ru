@@ -482,6 +482,8 @@ class PipelineCapacityTests(unittest.TestCase):
                 with open(os.path.join(state, "reruns"), "a") as handle:
                     handle.write("rerun\n")
             elif args[0] == "api" and args[1].endswith("/commits/main"):
+                if scenario["main"] is None:
+                    sys.exit(22)
                 jq({"sha": scenario["main"]})
             elif args[0] == "api" and "/actions/runs/" in args[1]:
                 jq({"run_attempt": current, "status": "completed"})
@@ -523,6 +525,14 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertEqual(1, self.reruns)
             self.assertEqual(0, self.run_retry(attempt=attempt, main=NEWER)[0])
             self.assertEqual(0, self.reruns)
+
+    def test_retry_reports_failed_or_invalid_main_lookup(self):
+        for main in (None, "", "incomplete", "z" * 40):
+            with self.subTest(main=main):
+                code, _, output = self.run_retry(main=main)
+                self.assertNotEqual(0, code)
+                self.assertNotIn("Main has moved on", output)
+                self.assertEqual(0, self.reruns)
 
     def test_retry_reruns_exactly_once_per_event_and_skips_stale_events(self) -> None:
         self.run_retry(attempt=1)
