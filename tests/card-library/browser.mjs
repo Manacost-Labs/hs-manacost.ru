@@ -81,7 +81,7 @@ for (const width of [1280, 1024, 768, 375]) {
 	await page.screenshot({ path: `${shots}/grid-${width}.png`, animations: 'disabled' });
 }
 await page.setViewportSize({ width: 1440, height: 1000 });
-check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.(?:hs-manacost\.ru\/v1\/renders\/\w+\/normal_256\.webp\?v=[0-9a-f]{12}|[^?]+\.png\?v=[0-9a-f]{10})$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
+check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.(?:hs-manacost\.ru\/v1\/renders\/\w+\/normal_256\.webp\?v=[0-9a-f]{12}(?:#frame404)?|[^?]+\.png\?v=[0-9a-f]{10})$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
 await save(page, 'library');
 
 // Trap: /library/wild/ resolves to an old attachment in WordPress; the library answers instead.
@@ -1543,8 +1543,14 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 		if (path === fixture.card.path) {
 			check(await viewport.locator('.hscl-detail').evaluate(el => {
 				const card = el.querySelector('figure').getBoundingClientRect();
-				const art = el.querySelector('figure img').getBoundingClientRect();
-				return el.querySelector('.hscl-extra').open && Math.abs(art.top - card.top) < 1 &&
+				const img = el.querySelector('figure img');
+				const art = img.getBoundingClientRect();
+				// The new canvas expands around its center. Its layout box stays top-aligned.
+				const scale = img.src.endsWith('#frame404') ? 450 / 404 : 1;
+				const height = parseFloat(getComputedStyle(img).height);
+				const top = art.top + (art.height - height) / 2;
+				return el.querySelector('.hscl-extra').open && Math.abs(top - card.top) < 1 &&
+					Math.abs(art.height - scale * height) < 1 &&
 					Math.abs(art.left + art.right - card.left - card.right) < 2;
 			}), 'Top aligned centered card and visible details at ' + width);
 			const factsGeo = await viewport.locator('.hscl-detail--card').evaluate(el => {
