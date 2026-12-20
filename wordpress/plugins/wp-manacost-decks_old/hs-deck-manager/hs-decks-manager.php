@@ -92,7 +92,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-20.feed-card-tiles';
+    const FEED_MARKUP_VERSION = '2026-12-20.tile-mana';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -643,6 +643,9 @@ class HS_Decks_Manager {
         }
 
         $mana = $known === null ? $this->get_card_mana_map() : array();
+        $card_cost = static function (array $card, int $dbf) use ($mana) {
+            return $card['cost'] ?? $mana[$dbf] ?? apply_filters('hs_deck_card_cost', null, $dbf, (string) ($card['asset_id'] ?? ''));
+        };
         $curve = array_fill(0, 8, 0);
         $has_mana = false;
         foreach ($decoded['cards'] as $dbf_id => $count) {
@@ -651,7 +654,7 @@ class HS_Decks_Manager {
                 $result['incomplete'] = true;
                 continue;
             }
-            $cost = $card['cost'] ?? $mana[(int) $dbf_id] ?? null;
+            $cost = $card_cost($card, (int) $dbf_id);
             if ($cost !== null) {
                 $has_mana = true;
                 $curve[min(7, $cost)] += (int) $count;
@@ -686,7 +689,7 @@ class HS_Decks_Manager {
                     continue;
                 }
                 $card['count'] = (int) $count;
-                $card['cost'] = $card['cost'] ?? $mana[(int) $dbf_id] ?? null;
+                $card['cost'] = $card_cost($card, (int) $dbf_id);
                 $result['sideboards'][(int) $owner_id][] = $card;
             }
             if (!empty($result['sideboards'][(int) $owner_id])) {

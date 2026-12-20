@@ -498,6 +498,12 @@ check(await builds.first().evaluate(card => card.closest('.hs-view-deckview') &&
 	getComputedStyle(card.parentElement).gridTemplateColumns.split(' ').length === 3), 'Desktop Deckview has three columns on archetype pages');
 check(await builds.first().locator('.deck-image--cards .hs-alg-tiles .hs-alg-tile').count() >= 10 && await builds.first().locator('.deck-image--cards .hs-alg-tile').first().isVisible(), 'A build card lists its cards as card tiles');
 check(await page.locator('#hs-archetypes .hs-alg-tile__cost:empty').count() === 0, 'Every card tile shows its mana cost');
+check(await builds.first().locator('.deck-image--cards .hs-alg-tile').first().evaluate(row => {
+	const art = row.querySelector('.hs-alg-tile__art');
+	const name = row.querySelector('.hs-alg-tile__name');
+	return art.offsetWidth >= name.offsetWidth / 2 && getComputedStyle(art).objectFit === 'cover' &&
+		name.clientHeight >= name.scrollHeight && name.getBoundingClientRect().right <= row.getBoundingClientRect().right;
+}), 'Compact deck rows give the art at least half the name area without stretching or clipping text');
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
 check(await builds.first().locator('.deck-meta .deck-mode').textContent() === 'Стандарт' && /%/.test(await builds.first().locator('.deck-stat-winrate-value').textContent()), 'Build cards show the format and winrate');
 check((await page.locator('#hs-arch-decks .hs-view-btn').allTextContents()).join('|') === 'Картинки|Список|Deckview', 'The view switch has the feed labels');

@@ -28,7 +28,8 @@
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile {
-	--hs-tile-gem: #8b8b8b;
+	--hs-tile-gem: #556373;
+	--hs-tile-count: 27px;
 	position: relative;
 	display: flex;
 	align-items: stretch;
@@ -36,9 +37,9 @@
 	height: 34px;
 	margin: 0;
 	padding: 0;
-	border: 2px solid #121212;
-	border-radius: 2px;
-	background: #24221d;
+	border: 1px solid #0b1017;
+	border-radius: 3px;
+	background: #19212c;
 	color: #fff;
 	font-family: inherit;
 	line-height: 1;
@@ -46,14 +47,13 @@
 	overflow: hidden;
 	box-sizing: border-box;
 	isolation: isolate;
-	transition: border-color .15s ease, filter .15s ease;
+	transition: border-color .15s ease;
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile:is(:hover, :focus-visible) {
-	border-color: #4b4434;
+	border-color: #d3a443;
 	color: #fff;
 	text-decoration: none;
-	filter: brightness(1.12);
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile:focus-visible {
@@ -62,15 +62,15 @@
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile--rare {
-	--hs-tile-gem: #31506f;
+	--hs-tile-gem: #215e9a;
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile--epic {
-	--hs-tile-gem: #5f4c86;
+	--hs-tile-gem: #7144a0;
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile--legendary {
-	--hs-tile-gem: #8b6a3b;
+	--hs-tile-gem: #9c5416;
 }
 
 /* Cost: big white numeral with a dark outline on the rarity colour. */
@@ -78,9 +78,10 @@
 	position: relative;
 	z-index: 2;
 	display: grid;
-	flex: 0 0 34px;
+	flex: 0 0 32px;
+	box-sizing: border-box;
 	place-items: center;
-	border-right: 2px solid #121212;
+	border-right: 1px solid #0b1017;
 	background: var(--hs-tile-gem);
 	color: #fff;
 	font-size: 21px;
@@ -112,19 +113,22 @@
 	line-height: 1.2;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	text-shadow: 0 0 2px #000, 0 1px 2px #000, 1px 0 2px #000, -1px 0 2px #000;
+	-webkit-text-stroke: 2px rgba(0, 0, 0, .8);
+	paint-order: stroke fill;
+	text-shadow: 0 1px 2px #000;
 }
 
-/* Copies: gold number or a star for a legendary in a dark box; an empty box for one copy. */
+/* Copies: a gold number or a star for a legendary. */
 :is(#hs-card-tile, body) .hs-alg-tile__count {
 	position: relative;
 	z-index: 2;
 	display: grid;
-	flex: 0 0 28px;
+	flex: 0 0 var(--hs-tile-count);
+	box-sizing: border-box;
 	place-items: center;
-	border-left: 2px solid #121212;
-	background: #1b1a17;
-	color: #f2c53d;
+	border-left: 1px solid #0b1017;
+	background: #111820;
+	color: #ffda69;
 	font-size: 19px;
 	font-weight: 800;
 	line-height: 1;
@@ -139,25 +143,25 @@
 	position: absolute;
 	z-index: 1;
 	top: 0;
-	right: 30px;
+	right: var(--hs-tile-count);
 	display: block;
-	width: auto;
+	/* Keep the original strip sharp even in short desktop rows. */
+	width: min(58%, 176px);
 	max-width: none;
 	height: 100%;
 	margin: 0;
-	/* The tile shape is fixed, whatever arrives: the strip never moves when its art loads. */
-	aspect-ratio: 256 / 59;
 	object-fit: cover;
-	object-position: 50% 45%;
+	object-position: 50% 18%;
 	border: 0;
 	border-radius: 0;
 	pointer-events: none;
-	-webkit-mask-image: linear-gradient(90deg, transparent 12%, rgba(0, 0, 0, .55) 42%, #000 72%);
-	mask-image: linear-gradient(90deg, transparent 12%, rgba(0, 0, 0, .55) 42%, #000 72%);
+	-webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .64) 38%, #000 68%);
+	mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .64) 38%, #000 68%);
 }
 
 /* The square 256x art (until the strip is stored) has white side bands on newer cards: zoomed past them. */
 :is(#hs-card-tile, body) .hs-alg-tile__art[src*="256x"] {
+	object-position: 50% 43%;
 	transform: scale(1.46);
 }
 
