@@ -80,6 +80,46 @@ class HSManacostProjectSkillTests(unittest.TestCase):
             self.assertIn("config/ai-skills.json", content)
             self.assertIn("hs-manacost-project", content)
 
+    def selected_skills(self, *args: str) -> list[str]:
+        script = SKILL / "scripts/context-snapshot.sh"
+        output = subprocess.check_output([str(script), *args], cwd=ROOT, text=True)
+        section = output.split("Required project skills\n", 1)[1]
+        return [line[2:] for line in section.splitlines() if line.startswith("- ")]
+
+    def test_snapshot_selects_only_relevant_release_skills(self) -> None:
+        self.assertEqual(
+            ["hs-manacost-project", "wordpress-release-manager"],
+            self.selected_skills("release"),
+        )
+        skills = self.selected_skills("--code", "release", "release_handoff", "infrastructure")
+        self.assertEqual(len(skills), len(set(skills)))
+        self.assertEqual("hs-manacost-project", skills[0])
+        self.assertIn("wordpress-change-impact", skills)
+        self.assertIn("agent-security-and-hardening", skills)
+        self.assertIn("wordpress-audit-handoff", skills)
+        self.assertIn("agent-ci-cd-and-automation", skills)
+        self.assertNotIn("cloudflare", skills)
+
+    def test_snapshot_limits_specialists_to_the_requested_surface(self) -> None:
+        skills = self.selected_skills("wordpress", "seo", "seo_schema")
+        self.assertIn("wordpress-seo-editorial", skills)
+        self.assertIn("seo-schema", skills)
+        self.assertNotIn("seo-images", skills)
+        self.assertNotIn("seo-sitemap", skills)
+        self.assertNotIn("newspaper-tagdiv", self.selected_skills("wordpress_article_editor"))
+        self.assertIn("newspaper-tagdiv", self.selected_skills("wordpress_article_editor", "newspaper_tagdiv"))
+        self.assertNotIn("wrangler", self.selected_skills("cloudflare"))
+        self.assertIn("wrangler", self.selected_skills("cloudflare_worker"))
+
+    def test_snapshot_rejects_unknown_route_without_partial_plan(self) -> None:
+        result = subprocess.run(
+            [str(SKILL / "scripts/context-snapshot.sh"), "release", "unknown-route"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("unknown-route", result.stderr)
+        self.assertNotIn("wordpress-release-manager", result.stdout)
+
     def test_project_skill_is_synchronized(self) -> None:
         canonical = {
             path.relative_to(SKILL): path.read_bytes()

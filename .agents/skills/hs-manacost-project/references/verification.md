@@ -2,14 +2,14 @@
 
 ## Repository gate
 
-For every completed source change:
+During iteration run the closest test or linter. On the assembled candidate, inspect the staged diff and run the complete local gate once, including all applicable specialist checks. Verify that the committed tree matches the tested index. Repeat on a changed candidate.
 
 ```bash
 make check
 /home/debian/server/tools/ai-quality/bin/ai-security-check staged
 ```
 
-Also run the narrow test/linter closest to the change before the full gate. Do not silence a failing check; distinguish new failures from documented baseline debt.
+Do not silence a failing check; distinguish new failures from documented baseline debt.
 
 ## Task-specific acceptance
 

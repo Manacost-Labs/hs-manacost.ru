@@ -12,7 +12,7 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
 - Work from `/srv/projects/wordpress/hs-manacost.ru`; inspect production read-only and test source changes in isolated CI first.
 - The active stack includes WP Rocket page cache, Redis object cache, Cloudflare integration, custom production proxy paths, Perfmatters optimizations, All in One SEO, Wordfence and Redirection.
 - Custom MU-plugins, especially `manacost-cache-purge`, domain mirror rules, media/S3 integration and view counting are part of runtime behavior even though they are not ordinary plugins.
-- Keep `hs-manacost.ru` canonical and indexable, `hs-manacost.com` a noindex mirror, and `test.hs-manacost.ru` noindex.
+- Keep `hs-manacost.ru` canonical and indexable, `hs-manacost.com` a noindex mirror, and `test.hs-manacost.ru` offline. Keep disposable CI fixtures noindex.
 - Do not expose configuration values, API tokens, licenses, salts, cookies, database contents or private keys while inspecting the stack.
 
 ## Required workflow
@@ -46,7 +46,7 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
 - Prefer a targeted purge of the changed URL and known dependent archives over purge-all. Never use global cache clearing as the first diagnostic action.
 - Do not flush Redis unless stale object data has been demonstrated and the blast radius is understood.
 - Do not disable Wordfence, Cloudflare protection, cache correctness, article counters, personalization or ads for a synthetic performance score.
-- Do not update all plugins together. Update one plugin family in isolated CI, record the prior version, test its owned flows and prepare rollback before promotion.
+- Do not update all plugins together. Update one regular plugin in isolated CI, record the prior version, test its owned flows and prepare rollback before promotion.
 - Never directly modify bundled/vendor plugin source for configuration behavior. Use documented settings, filters, MU-plugin integration or a pinned source update.
 - Treat firewall rules, redirects, robots, canonical, sitemap and proxy configuration as production behavior requiring regression coverage.
 - Preserve bypass rules for authenticated editors, previews, AJAX, REST writes and other personalized requests; public cache must never expose private content.

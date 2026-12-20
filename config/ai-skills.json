@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "compatibility": {
     "wordpress_core": "6.9.7",
     "newspaper": "12.7.3",
@@ -111,7 +111,7 @@
       "version": "1.0.0",
       "source": "project",
       "license": "project-internal",
-      "required_for": ["release", "pull-request", "staging-deployment", "production-promotion", "hotfix", "rollback"]
+      "required_for": ["release", "pull-request", "merge-queue", "isolated-ci", "production-promotion", "hotfix", "rollback"]
     },
     {
       "name": "wordpress-observability",
@@ -259,7 +259,7 @@
       "source": "gaambo/wp-upgrade-skills",
       "source_commit": "21146338c82e626af31abbcc3b49d339c58df90d",
       "license": "GPL-3.0",
-      "required_for": ["wordpress-6.9-upgrade", "wordpress-core-compatibility", "core-dev-notes"]
+      "required_for": ["wordpress-6.9-upgrade", "wordpress-6.9-compatibility", "wordpress-6.9-dev-notes"]
     },
     {
       "name": "wordpress-audit-handoff",
@@ -356,7 +356,7 @@
     "agent-git-workflow-and-versioning"
   ],
   "task_routes": {
-    "hearthpulse_page_port": ["hearthpulse-page-port", "hs-manacost-project", "wordpress-change-impact", "wordpress-clean-code", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "web-perf", "wordpress-release-manager"],
+    "hearthpulse_page_port": ["hearthpulse-page-port", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "web-perf"],
     "deck_article_import": ["hearthstone-deck-article", "wordpress-article-anchors", "wordpress-article-editor", "wordpress-media-integrity", "wordpress-content-integrity"],
     "article_anchors": ["wordpress-article-anchors", "wordpress-article-editor", "wordpress-accessibility"],
     "wordpress": ["hs-manacost-project", "wordpress-router", "wp-project-triage", "wordpress-plugin-dev"],
@@ -365,33 +365,41 @@
     "wordpress_admin_ui": ["wordpress-admin-ui", "wp-project-triage", "wp-plugin-development", "agent-frontend-ui-engineering", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
     "portable_admin_plugin": ["wordpress-admin-plugin-portability", "wordpress-admin-ui", "wp-plugin-development", "wordpress-plugin-dev", "wordpress-change-impact"],
     "wordpress_admin_performance": ["wordpress-admin-performance", "wordpress-admin-ui", "wp-performance", "wordpress-observability", "playwright", "agent-performance-optimization", "agent-browser-testing-with-devtools"],
-    "change_impact": ["wordpress-change-impact", "hs-manacost-project", "wordpress-clean-code", "agent-code-review-and-quality"],
-    "wordpress_article_editor": ["wordpress-article-editor", "wordpress-admin-ui", "newspaper-tagdiv", "wp-project-triage", "wp-plugin-development", "agent-browser-testing-with-devtools"],
+    "change_impact": ["wordpress-change-impact", "wordpress-clean-code", "agent-code-review-and-quality"],
+    "wordpress_article_editor": ["wordpress-article-editor", "wordpress-admin-ui", "wp-project-triage", "wp-plugin-development", "agent-browser-testing-with-devtools"],
     "wordpress_runtime_stack": ["wordpress-runtime-stack", "wp-wpcli-and-ops", "wp-performance", "wordpress-plugin-dev", "agent-performance-optimization", "agent-security-and-hardening"],
     "plugin_development": ["wp-plugin-development", "wordpress-plugin-dev", "wp-phpstan"],
     "rest_api": ["wp-rest-api", "wordpress-plugin-dev"],
     "wordpress_operations": ["wp-wpcli-and-ops", "wordpress-plugin-dev"],
     "frontend_design": ["wordpress-redesign-system", "wordpress-responsive-experience", "wordpress-typography-layout-system", "agent-frontend-ui-engineering", "frontend-design", "wordpress-accessibility", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
-    "responsive_frontend": ["wordpress-responsive-experience", "wordpress-typography-layout-system", "newspaper-tagdiv", "wordpress-accessibility", "playwright", "web-perf"],
+    "responsive_frontend": ["wordpress-responsive-experience", "wordpress-typography-layout-system", "newspaper-tagdiv", "wordpress-accessibility", "playwright", "web-perf", "agent-frontend-ui-engineering", "frontend-design"],
     "wordpress_redesign": ["wordpress-redesign-system", "wordpress-responsive-experience", "wordpress-typography-layout-system", "newspaper-tagdiv", "wordpress-accessibility", "playwright", "frontend-design", "agent-frontend-ui-engineering", "web-perf", "wordpress-seo-editorial", "wordpress-ads-analytics"],
-    "seo": ["wordpress-seo-editorial", "wordpress-content-integrity", "seo", "seo-technical", "seo-page", "seo-schema", "seo-images", "seo-sitemap"],
-    "ads_analytics": ["wordpress-ads-analytics", "wordpress-runtime-stack", "wordpress-observability", "playwright", "web-perf"],
+    "seo": ["wordpress-seo-editorial", "wordpress-content-integrity", "seo", "seo-technical"],
+    "seo_page": ["seo-page"],
+    "seo_schema": ["seo-schema"],
+    "seo_images": ["seo-images"],
+    "seo_sitemap": ["seo-sitemap"],
+    "ads_analytics": ["wordpress-ads-analytics", "wordpress-runtime-stack", "wordpress-observability", "playwright"],
     "editorial_publish_gate": ["wordpress-editorial-publish-gate", "wordpress-article-editor", "wordpress-content-integrity", "wordpress-media-integrity", "wordpress-seo-editorial", "wordpress-accessibility", "wordpress-ads-analytics"],
-    "privacy_consent": ["wordpress-privacy-consent", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-admin-ui", "agent-security-and-hardening"],
-    "accessibility": ["wordpress-accessibility", "playwright", "wordpress-admin-ui", "newspaper-tagdiv", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
-    "external_integrations": ["wordpress-external-integrations", "wordpress-privacy-consent", "wp-rest-api", "wordpress-runtime-stack", "wordpress-observability", "agent-security-and-hardening"],
+    "privacy_consent": ["wordpress-privacy-consent", "wordpress-external-integrations", "wordpress-runtime-stack", "agent-security-and-hardening"],
+    "accessibility": ["wordpress-accessibility", "playwright", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
+    "external_integrations": ["wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-runtime-stack", "wordpress-observability", "agent-security-and-hardening"],
     "performance": ["wp-performance", "agent-performance-optimization", "web-perf", "web-quality-performance", "web-quality-core-web-vitals"],
     "web_quality_audit": ["web-quality-web-quality-audit", "web-quality-best-practices", "web-quality-accessibility"],
     "incident": ["wordpress-incident-response", "agent-debugging-and-error-recovery", "agent-test-driven-development"],
     "media_integrity": ["wordpress-media-integrity", "wordpress-article-editor", "wordpress-runtime-stack", "wp-wpcli-and-ops"],
     "database_migration": ["wordpress-database-migrations", "wp-wpcli-and-ops", "wordpress-plugin-dev", "agent-security-and-hardening"],
-    "release": ["wordpress-release-manager", "wordpress-audit-handoff", "agent-ci-cd-and-automation", "agent-shipping-and-launch", "agent-git-workflow-and-versioning"],
+    "release": ["wordpress-release-manager"],
+    "release_handoff": ["wordpress-release-manager", "wordpress-audit-handoff"],
+    "production_launch": ["wordpress-release-manager", "agent-shipping-and-launch"],
     "observability": ["wordpress-observability", "wordpress-runtime-stack", "wp-performance", "agent-performance-optimization"],
     "content_integrity": ["wordpress-content-integrity", "wordpress-article-editor", "wordpress-media-integrity", "seo-technical"],
-    "cloudflare": ["cloudflare", "wrangler", "workers-best-practices", "web-perf", "wordpress-runtime-stack", "wordpress-release-manager"],
+    "cloudflare": ["cloudflare", "wordpress-runtime-stack"],
+    "cloudflare_worker": ["cloudflare", "wordpress-runtime-stack", "workers-best-practices", "wrangler"],
     "bot_protection": ["turnstile-spin", "cloudflare", "wordpress-runtime-stack", "agent-security-and-hardening"],
-    "wordpress_core_upgrade": ["update-to-wordpress-6-9", "wordpress-release-manager", "wp-project-triage", "wp-phpstan", "agent-test-driven-development"],
-    "infrastructure": ["wordpress-release-manager", "cloudflare", "agent-ci-cd-and-automation", "agent-shipping-and-launch", "agent-security-and-hardening"]
+    "wordpress_core_upgrade": ["wordpress-release-manager", "wp-project-triage", "wp-phpstan", "agent-test-driven-development"],
+    "wordpress_69_compatibility": ["update-to-wordpress-6-9", "wp-project-triage"],
+    "infrastructure": ["wordpress-release-manager", "agent-ci-cd-and-automation", "agent-security-and-hardening"]
   },
   "domain_invariants": {
     "canonical_and_indexable": "hs-manacost.ru",

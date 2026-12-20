@@ -18,8 +18,25 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+code=false
+if [[ ${1:-} == --code ]]; then
+  code=true
+  shift
+fi
+
+# Preserve baseline and route order. Reject typos before printing any plan.
+skills="$(jq -er --argjson code "$code" --args '
+  .task_routes as $routes |
+  .baseline_for_project_tasks +
+  (if $code then .baseline_for_code_changes else [] end) +
+  [ $ARGS.positional[] as $name |
+    ($routes[$name] // error("Unknown task route: " + $name))[] ] |
+  reduce .[] as $skill ([]; if index($skill) then . else . + [$skill] end) |
+  .[] | "- " + .
+' -- "$@" < "$skills_config")"
+
 branch="$(git -C "$repo_root" branch --show-current)"
-commit="$(git -C "$repo_root" rev-parse --short HEAD)"
+commit="$(git -C "$repo_root" rev-parse HEAD)"
 dirty_count="$(git -C "$repo_root" status --short | wc -l | tr -d ' ')"
 
 echo "HS Manacost project context"
@@ -37,6 +54,6 @@ jq -r '"- Active plugins: \(.plugins | length) (see config/wordpress-plugins.jso
 printf '%s\n' "- MU-plugins: $(find "$repo_root/wordpress/mu-plugins" -maxdepth 1 -type f -name '*.php' | wc -l | tr -d ' ')"
 echo
 echo "Required project skills"
-jq -r '.baseline_for_project_tasks[] | "- " + .' "$skills_config"
+printf '%s\n' "$skills"
 echo
-echo "Next: read AGENTS.md, choose a task route in config/ai-skills.json, and inspect the owning source/test files."
+echo "Select skills with context-snapshot.sh [--code] [route ...] from config/ai-skills.json."

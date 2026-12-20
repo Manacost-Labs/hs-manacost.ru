@@ -26,7 +26,7 @@ Read current paths, versions and domain policy from `config/site.json`; read net
 
 ## Request path
 
-Public `.ru` and `.com` requests normally traverse a regional edge/reverse tunnel to the same origin. Staging uses its own host and isolated WordPress data. A visible response may therefore be influenced by browser, proxy/Cloudflare, WP Rocket, Redis, WordPress, database and S3 layers.
+Public `.ru` and `.com` requests normally traverse a regional edge/reverse tunnel to the same origin. CI uses disposable fixtures with isolated WordPress data. A visible response may therefore be influenced by browser, proxy/Cloudflare, WP Rocket, Redis, WordPress, database and S3 layers.
 
 When diagnosing, compare the earliest trustworthy layer and move outward. Do not infer a database or origin defect from one stale browser/edge response.
 
