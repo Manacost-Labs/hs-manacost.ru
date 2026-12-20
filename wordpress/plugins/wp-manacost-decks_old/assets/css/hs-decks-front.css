@@ -224,7 +224,7 @@ body.hs-modal-open { overflow: hidden; }
     --mc-card-dislike: #9d4843;
     --mc-card-focus: #0b6f87;
     --mc-card-radius: 6px;
-    --mc-card-pad: 18px;
+    --mc-card-pad: 10px;
     --mc-card-title-font: var(--td_default_google_font_2, "Roboto", Arial, sans-serif);
     --mc-card-body-font: var(--td_default_google_font_1, "Open Sans", Arial, sans-serif);
     position: relative;
@@ -259,7 +259,8 @@ body.hs-modal-open { overflow: hidden; }
     margin: 0;
     color: var(--mc-card-ink);
     font-family: var(--mc-card-title-font);
-    font-size: clamp(1.18rem, 1.04rem + 0.35vw, 1.38rem);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.012em;
@@ -297,8 +298,8 @@ body.hs-modal-open { overflow: hidden; }
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    margin: 11px 0 0;
+    gap: 4px;
+    margin: 6px 0 0;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta > span,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta > a {
@@ -306,7 +307,7 @@ body.hs-modal-open { overflow: hidden; }
     align-items: center;
     max-width: 100%;
     min-height: 26px;
-    padding: 5px 8px;
+    padding: 2px 4px;
     background: var(--mc-card-wash);
     border: 1px solid var(--mc-card-line);
     border-radius: 3px;
@@ -317,8 +318,7 @@ body.hs-modal-open { overflow: hidden; }
     transition: none;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta > :has(> .deck-chip-icon) {
-    gap: 6px;
-    padding-left: 5px;
+    gap: 4px;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta .deck-chip-icon {
     display: block;
@@ -431,7 +431,7 @@ body.hs-modal-open { overflow: hidden; }
     font: 600 0.68rem/1.2 var(--mc-card-body-font);
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image {
-    margin: 16px calc(var(--mc-card-pad) * -1) 0;
+    margin: 12px calc(var(--mc-card-pad) * -1) 0;
     overflow: hidden;
     background: #202426;
     border: 0;
@@ -467,7 +467,7 @@ body.hs-modal-open { overflow: hidden; }
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 8px;
-    margin-top: 14px;
+    margin-top: 8px;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .copy-code-btn,
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .proof-btn {
@@ -569,8 +569,8 @@ body.hs-modal-open { overflow: hidden; }
     outline-offset: 3px;
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-stats-modern {
-    margin-top: 14px;
-    padding: 12px 0 0;
+    margin-top: 8px;
+    padding: 6px 0 0;
     background: transparent;
     border: 0;
     border-top: 1px solid var(--mc-card-line);
@@ -588,7 +588,7 @@ body.hs-modal-open { overflow: hidden; }
     align-items: center;
     gap: 4px;
     min-width: 0;
-    padding: 6px 10px;
+    padding: 0 4px;
     background: transparent;
     border: 0;
     border-radius: 0;
@@ -639,7 +639,7 @@ body.hs-modal-open { overflow: hidden; }
     color: var(--mc-card-muted);
     font-weight: 600;
 }
-.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field { margin-top: 16px; }
+.deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field { margin-top: 8px; }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-code-field .copy-code-btn {
     width: 100%;
     min-height: 44px;
@@ -672,6 +672,8 @@ body.single-hs_deck .td-post-content > .td-post-featured-image:has(+ .hs-deck-pa
     display: block;
     width: 100%;
     height: auto;
+    max-height: max(280px, 100svh - 360px);
+    object-fit: contain;
     margin: 0;
 }
 body.single-hs_deck .td-post-featured-image + .hs-single-deck-container.hs-deck-page-panel { margin-top: 0; }
@@ -824,8 +826,8 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 14px;
-    padding: 10px 12px;
+    margin-top: 8px;
+    padding: 6px 10px;
     background: #fbf6ea;
     border: 1px solid #e2cfa6;
     border-radius: 4px;
@@ -947,17 +949,15 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     .hs-decks-container {
         padding-inline: 12px;
     }
-    .hs-decks-grid,
+    .hs-decks-grid:not(.hs-decks-grid-random),
     .hs-decks-grid-random {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: 1fr;
         gap: 16px;
     }
     .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) {
-        --mc-card-pad: 14px;
         --mc-card-radius: 4px;
     }
     .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-title {
-        font-size: 1.14rem;
         line-height: 1.24;
     }
     .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-class-icon {
@@ -2401,6 +2401,59 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     }
 }
 
+/* Deckview shares one grid across the feed, archetypes and the card library. */
+.hs-decks-container-server.hs-view-deckview .hs-decks-grid {
+    grid-template-columns: repeat(var(--hs-deckview-columns, 1), minmax(0, 1fr));
+    gap: 16px;
+}
+@media (min-width: 540px) {
+    .hs-decks-container-server.hs-view-deckview { --hs-deckview-columns: 2; }
+    .deck-card--embed .deck-title { min-height: 2lh; }
+}
+@media (min-width: 1020px) {
+    .hs-decks-container-server.hs-view-deckview { --hs-deckview-columns: 3; }
+}
+
+/* Reserve space for the heading and actions. Only the image may shrink.
+   A fallback list of linked cards needs its full natural height. */
+.hs-view-deckview .deck-card:not(.deck-shortcode, .hs-decks-ad-card):has(> .hs-deckview),
+.deck-card:not(.hs-view-list *, .deck-shortcode, .hs-decks-ad-card):has(> .deck-image:not(.deck-image--cards)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content minmax(160px, 1fr);
+    grid-auto-rows: max-content;
+    max-height: max(540px, 100svh - 96px);
+    /* At extreme text zoom, keep every action reachable even if the labels alone exceed the screen. */
+    overflow: auto;
+}
+/* The article shortcode also sets display:block !important in its inline style. */
+.deck-card.deck-single:not(.hs-view-list *):has(> .hs-deckview, > .deck-image:not(.deck-image--cards)) {
+    display: grid !important;
+}
+:is(#hs-card-library, #hs-archetypes, body) .deck-card > .deck-image:not(.deck-image--cards) :is(.deck-image-link, picture, img) {
+    display: block;
+    height: 100%;
+    object-fit: contain;
+}
+.hs-deck-group-card img {
+    max-height: max(360px, 100svh - 200px);
+    object-fit: contain;
+}
+
+/* Keep larger touch targets on phones and tablets. */
+@media (min-width: 1020px) and (pointer: fine) {
+    .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image--cards {
+        margin-top: 8px;
+        padding-block: 0;
+        border: 0;
+    }
+    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-arch-tiles { gap: 1px; }
+    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile { height: clamp(24px, 3svh, 29px); }
+    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile__name { font-size: 13px; padding-inline: 5px; }
+    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile__cost:not(.hs-alg-tile__cost--wide),
+    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile__count { font-size: 17px; }
+}
+
 /* Keep the ordinary picture available until Deckview has decoded. */
 .deck-card > .hs-deckview,
 .hs-view-deckview .deck-card:has(> .hs-deckview) > .deck-image {
@@ -2408,15 +2461,17 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 }
 :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview {
     display: block;
-    margin: 16px 0 0;
+    min-height: 0;
+    margin: 12px 0 0;
     border-radius: 6px;
     overflow: hidden;
     cursor: zoom-in;
 }
-.hs-deckview img {
+:is(#hs-card-library, #hs-archetypes, body) .hs-deckview img {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
+    object-fit: contain;
 }
 .deck-image--cards .hs-arch-tiles > li.hs-card-tooltip {
     display: block !important;

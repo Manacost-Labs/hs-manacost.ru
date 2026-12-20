@@ -1191,7 +1191,8 @@ jQuery(document).ready(function($) {
         // Применяем пагинацию: показываем только карточки текущей страницы.
         filteredCards.each(function(index) {
             if (index >= startIndex && index < endIndex) {
-                $(this).css('display', 'block');
+                // Clear the pagination override so the card can use its own grid layout.
+                this.style.removeProperty('display');
             } else {
                 $(this).css('display', 'none');
             }

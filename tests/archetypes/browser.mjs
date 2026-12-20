@@ -491,10 +491,11 @@ check(await page.locator(`#hs-archetypes a[href="${fixture.deck}"]`).count() ===
 // Table of contents jumps to a section.
 await page.locator('#hs-archetypes .hs-arch-toc a[href="#hs-arch-matchups"]').click();
 check(page.url().endsWith('#hs-arch-matchups'), 'Table of contents jumps to the section');
-// Builds use the deck feed's two views: «Картинки» (feed card, card tiles in place of the deck image) and
-// «Список» (feed row with portraits and mana curve); the choice is the feed's remembered one.
+// Without a rendered Deckview image, the original linked card tiles remain available.
 const builds = page.locator('#hs-arch-decks .hs-arch-builds .deck-card');
 check(await page.locator('#hs-arch-decks .hs-arch-builds[data-hs-decks-embed]:not(.hs-view-list)').count() === 1 && await builds.count() >= 2, 'Builds open as feed cards by default, as the feed does');
+check(await builds.first().evaluate(card => card.closest('.hs-view-deckview') &&
+	getComputedStyle(card.parentElement).gridTemplateColumns.split(' ').length === 3), 'Desktop Deckview has three columns on archetype pages');
 check(await builds.first().locator('.deck-image--cards .hs-alg-tiles .hs-alg-tile').count() >= 10 && await builds.first().locator('.deck-image--cards .hs-alg-tile').first().isVisible(), 'A build card lists its cards as card tiles');
 check(await page.locator('#hs-archetypes .hs-alg-tile__cost:empty').count() === 0, 'Every card tile shows its mana cost');
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
