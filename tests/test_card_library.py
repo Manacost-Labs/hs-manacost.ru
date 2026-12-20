@@ -46,7 +46,8 @@ class CardLibraryTest(unittest.TestCase):
                 part = part.strip()
                 self.assertTrue(
                     part.startswith(("#hs-card-library", 'html[data-hs-theme="dark"] #hs-card-library', ".hscl-js #hs-card-library"))
-                    or part in (".hscl-root", ".hscl-sr", ".hs-card-library-page #td-outer-wrap"),
+                    or part in (".hscl-root", ".hscl-sr", ".hs-card-library-page #td-outer-wrap",
+                                ".hs-card-library-page .hs-cat .hs-cat-head__stats li:nth-child(n+3)"),
                     f"Unscoped rule: {part[:80]}",
                 )
 

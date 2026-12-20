@@ -1,7 +1,14 @@
 @charset "UTF-8";
 /*
- * /library/ — card library. Every rule is scoped to #hs-card-library.
+ * /library/ — the shared masthead sits outside #hs-card-library.
  */
+
+/* Reserve the long scope and update rows before Open Sans replaces Arial. */
+@media (max-width: 440px) {
+	.hs-card-library-page .hs-cat .hs-cat-head__stats li:nth-child(n+3) {
+		flex-basis: 100%;
+	}
+}
 
 #hs-card-library {
 	--hscl-ink: #18303b;
@@ -1840,6 +1847,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	font-weight: 700;
 	line-height: 1.25;
 	overflow-wrap: anywhere;
+}
+
+#hs-card-library .hscl-gold-fallback img {
+	aspect-ratio: 256 / 388;
+	object-fit: contain;
 }
 
 #hs-card-library .hscl-gallery img {

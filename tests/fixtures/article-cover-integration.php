@@ -187,6 +187,31 @@ $GLOBALS['wp_query'] = new WP_Query(['p' => $postId, 'post_type' => 'post']);
 wp_set_current_user(0);
 hs_integration_assert(has_filter('rocket_buffer', ['Manacost_Article_Cover', 'filter_html']) === PHP_INT_MAX, 'final cacheable Rocket pass is missing');
 hs_integration_assert(apply_filters('rocket_buffer', $cover_page) !== $cover_page, 'anonymous article not optimized through Rocket');
+$article_query = $GLOBALS['wp_query'];
+$deck_query = clone $article_query;
+$deck_query->queried_object = clone get_post($postId);
+$deck_query->queried_object->post_type = 'hs_deck';
+$GLOBALS['wp_query'] = $deck_query;
+hs_integration_assert(is_singular('hs_deck'), 'single-deck test setup failed');
+add_filter('wp_is_mobile', '__return_true');
+$single_deck = Manacost_Article_Cover::filter_html($cover_page);
+$deck_parser = new WP_HTML_Tag_Processor($single_deck);
+$deck_parser->next_tag('IMG');
+hs_integration_assert($deck_parser->get_attribute('loading') === 'eager' && $deck_parser->get_attribute('fetchpriority') === 'high', 'single deck cover remains deferred');
+hs_integration_assert($deck_parser->get_attribute('srcset') === 'https://hs-manacost.ru/wp-content/uploads/2026/09/cover-768x390.jpg 768w', 'single deck still downloads oversized candidates');
+hs_integration_assert(str_contains($single_deck, '<a href="' . $cover_url . '">'), 'full size deck link changed');
+hs_integration_assert(str_contains($single_deck, $cover_module_image) && str_contains($single_deck, $cover_body_image), 'single deck changed unrelated images');
+hs_integration_assert(Manacost_Article_Cover::filter_html($single_deck) === $single_deck, 'deck second pass changed markup');
+remove_filter('wp_is_mobile', '__return_true');
+add_filter('wp_is_mobile', '__return_false');
+$desktop_deck = new WP_HTML_Tag_Processor(Manacost_Article_Cover::filter_html($cover_page));
+$desktop_deck->next_tag('IMG');
+hs_integration_assert($desktop_deck->get_attribute('srcset') === $cover_srcset, 'desktop deck lost its high resolution source');
+remove_filter('wp_is_mobile', '__return_false');
+wp_set_current_user(1);
+hs_integration_assert(Manacost_Article_Cover::filter_html($cover_page) === $cover_page, 'signed-in deck changed');
+wp_set_current_user(0);
+$GLOBALS['wp_query'] = $article_query;
 $mobile_font_page = '<html><head><link rel="preload" as="style" data-rocket-preload '
     . 'data-wpr-hosted-gf-parameters="family=Roboto" href="/wp-content/cache/fonts/1/font.css">'
     . '<link rel="stylesheet" media="print" onload="this.media=&#39;all&#39;" data-wpr-hosted-gf-parameters="family=Roboto" '
@@ -221,6 +246,16 @@ $home_fonts_other_display = str_replace('display=swap', 'display=optional', $hom
 hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($home_fonts_other_display) === $home_fonts_other_display, 'different font display must stay unchanged');
 $home_fonts_preload_only = str_replace('rel="stylesheet" media="print"', 'rel="preload" media="print"', $home_fonts_page);
 hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($home_fonts_preload_only) === $home_fonts_preload_only, 'font overrides require an actual hosted stylesheet');
+$direct_fonts = 'https://fonts.googleapis.com/css?family=Open%20Sans%3A400%2C600%2C700%7CMerriweather%3A300%2C400&#038;display=swap';
+$direct_sheet = '<link href="' . $direct_fonts . '" media="print" onload="this.media=&#039;all&#039;" rel="stylesheet">';
+$direct_page = '<html><head>' . $direct_sheet . '</head><body></body></html>';
+$direct_result = Manacost_Performance_Optimizer::compact_homepage_fonts($direct_page);
+hs_integration_assert(str_contains($direct_result, 'merriweather-300-cyrillic-v33.woff2') && str_contains($direct_result, $direct_sheet), 'direct Google Fonts missed the static faces or lost its fallback');
+hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($direct_result) === $direct_result, 'direct font override duplicated');
+foreach (['fonts.googleapis.com.evil.example', 'cdn.example.org'] as $other_host) {
+    $other_page = str_replace('fonts.googleapis.com', $other_host, $direct_page);
+    hs_integration_assert(Manacost_Performance_Optimizer::compact_homepage_fonts($other_page) === $other_page, 'unrelated font sheet changed');
+}
 
 wp_set_current_user(1);
 hs_integration_assert(Manacost_Article_Cover::filter_html($cover_page) === $cover_page, 'authenticated page was changed');

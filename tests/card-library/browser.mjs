@@ -38,8 +38,20 @@ check(fixture.cards >= 1000 && fixture.standard >= 300 && fixture.minions >= 20,
 const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
-const page = await context.newPage();
-page.on('pageerror', e => report.errors.push(e.message));
+const fetches = [];
+async function desktopPage({ grid = false } = {}) {
+	const tab = await context.newPage();
+	tab.on('pageerror', e => report.errors.push(e.message));
+	if (grid) {
+		tab.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('/library/')) fetches.push(r.url()); });
+		await tab.addInitScript(() => {
+			window.hsclShift = 0;
+			new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
+		});
+	}
+	return tab;
+}
+let page = await desktopPage({ grid: true });
 
 // Standard landing.
 let response = await page.goto(`${base}/library/`);
@@ -53,7 +65,8 @@ check(await page.locator('h1').count() === 1, 'One heading');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 check(await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Стандарт', 'Standard mode is current');
 check(await page.locator('.hscl-grid .hscl-card').count() === 48, '48 cards on a page');
-check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.getAttribute('fetchpriority') === 'high'), 'First art loads eagerly with priority');
+check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.fetchPriority === 'auto'), 'First card loads eagerly at normal priority');
+check(await page.locator('.hs-cat-head__art').getAttribute('fetchpriority') === 'high', 'Masthead gets high priority');
 check(await page.locator('.hscl-grid img').nth(10).getAttribute('loading') === 'lazy', 'Later art is lazy');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !img.src.includes('/wp-json/') && !img.src.includes('image-proxy'))), 'Art never goes through the image proxy');
 check(await page.locator('a[rel="next"]').count() > 0, 'Pagination links onwards');
@@ -83,8 +96,6 @@ response = await page.goto(`${base}/library/standard/?class=mage`);
 check(page.url() === `${base}/library/?class=mage`, 'Redirects keep the filters');
 
 // Filters apply without a reload: the page keeps its window state, the address and title follow, history works.
-const fetches = [];
-page.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('/library/')) fetches.push(r.url()); });
 const marked = () => page.evaluate(() => window.hsclMarker === 1);
 const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
 const freshTitle = async url => { const other = await context.newPage(); await other.goto(url); const t = await other.title(); await other.close(); return t; };
@@ -104,10 +115,6 @@ const freshTitle = async url => { const other = await context.newPage(); await o
 	await paused.close();
 	await page.bringToFront();
 }
-await page.addInitScript(() => {
-	window.hsclShift = 0;
-	new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
-});
 await page.goto(`${base}/library/`);
 await page.waitForLoadState('load');
 await page.evaluate(() => { window.hsclMarker = 1; });
@@ -360,15 +367,17 @@ await failing.waitForTimeout(800);
 check(await failing.locator('.hs-alg-tile__art').first().evaluate(img => getComputedStyle(img).visibility === 'hidden' || !img.complete || img.naturalWidth > 0), 'A tile without art keeps its dark row');
 await failing.screenshot({ path: `${shots}/broken-art.png`, animations: 'disabled' });
 await broken.close();
-await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Repeated and reverted input while an answer is slow.
+await page.close();
+page = await desktopPage({ grid: true });
 await page.goto(`${base}/library/?rank=diamond&period=7`);
-check(await period.inputValue() === '7' && await period.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
+const week = page.locator('select[name="period"]');
+check(await week.inputValue() === '7' && await week.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
 await page.locator('select[name="rank"]').selectOption('legend');
 await page.waitForURL(url => !url.searchParams.has('rank') && url.searchParams.get('period') === '7');
 await settled();
-check(await period.inputValue() === '7', 'Explicit week survives a rank change');
+check(await week.inputValue() === '7', 'Explicit week survives a rank change');
 const slowly = async route => { await new Promise(r => setTimeout(r, 900)); await route.continue().catch(() => {}); };
 await page.goto(`${base}/library/?view=table`);
 const mageTable = url => url.searchParams.get('class') === 'mage' && url.searchParams.get('view') === 'table' && !url.searchParams.has('sort');
@@ -623,9 +632,14 @@ await page.locator('.hscl-modes a').first().focus();
 await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.textContent) === 'Вольный', 'Tab moves along the mode switch');
 check(await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; }), 'Focus is visible');
-await search.focus();
+await page.locator('input[name="q"]').focus();
 await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'type', 'Tab reaches the type filter after search');
+
+// Drop the grid's navigation history and decoded images before the card and lightbox scenarios.
+// The same context preserves the origin's storage and art routes within the 1 GiB browser limit.
+await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
+await page.close();
 
 // Card page.
 const metadata = 'https://api.hs-manacost.ru/v1/cards/' + fixture.card.id;
@@ -710,6 +724,7 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 	check(requests <= 2, 'Retry mounts decoded gold without another request');
 	await cold.close();
 }
+page = await desktopPage();
 const child = 'CATA_190t14';
 const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
 const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';
@@ -753,7 +768,6 @@ await page.route(articlePath, async route => {
 		'<div class="hs-single-deck-container"><div class="deck-card deck-single"><input class="deck-code-input" value="AAECAwQFBgcJ"></div></div>');
 	await route.fulfill({ response: source, body: html });
 });
-await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
 await page.goto(articlePath);
 const single = page.locator('.hs-single-deck-container .deck-single').first();
 await single.locator('.hs-deckview img').waitFor();
@@ -1261,6 +1275,11 @@ await save(page, 'battlegrounds-card');
 	}, { id, golden });
 	let release;
 	const gate = new Promise(resolve => { release = resolve; });
+	// Deliver differently proportioned fallback art only after measuring the open disclosure.
+	await page.route('https://api.kolodahearthstone.com/uploads/golden/test.png', async route => {
+		await gate;
+		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"/>' });
+	}, { times: 1 });
 	await page.route(golden, async route => {
 		await gate;
 		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>' });
@@ -1281,6 +1300,10 @@ await save(page, 'battlegrounds-card');
 	} finally {
 		release();
 	}
+	await disclosure.locator('img').evaluate(img => {
+		img.loading = 'eager';
+		return img.decode();
+	});
 	// Select without moving focus so aria-pressed signals that decode has finished.
 	const gold = page.locator('.hscl-versions [data-kind="golden"]');
 	await gold.evaluate(button => button.click());
@@ -1309,7 +1332,7 @@ await settled();
 await pick(page, 'tier', '5').click();
 await page.waitForURL(/tier=5/);
 await settled();
-await search.fill('компаньон');
+await page.locator('input[name="q"]').fill('компаньон');
 await page.waitForURL(/q=/);
 await settled();
 check(await marked() && page.url().includes('tribe=dragon') && page.url().includes('tier=5') && await page.locator('.hscl-card').count() === 1, 'Timewarped tribe, tier and search combine in place');
@@ -1369,6 +1392,25 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 	for (const width of widths) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
+		if (path === '/library/' && width === 390) {
+			// The narrow masthead must not rewrap the period when the web font replaces Arial.
+			const cyrillic = readFileSync('wordpress/mu-plugins/manacost-performance-optimizer/fonts/open-sans-400-cyrillic-v44.woff2');
+			await viewport.locator('.hs-cat-head__stats').evaluate(async (el, bytes) => {
+				const face = new FontFace('Fixture Open Sans', new Uint8Array(bytes));
+				document.fonts.add(await face.load());
+				el.style.fontFamily = '"Fixture Open Sans", Arial, sans-serif';
+				await document.fonts.ready;
+			}, [...cyrillic]);
+			const facts = viewport.locator('.hs-cat-head__stats li');
+			check(await facts.count() === 4, 'Format, count, scope and update time');
+			const factRows = () => facts.evaluateAll(items => items.map(item => item.offsetTop - items[0].offsetTop));
+			const loadedRows = await factRows();
+			await viewport.locator('.hs-cat-head__stats').evaluate(el => el.style.fontFamily = 'Arial, sans-serif');
+			const fallbackRows = await factRows();
+			await viewport.locator('.hs-cat-head__stats').evaluate(el => el.style.removeProperty('font-family'));
+			check(loadedRows[1] === 0 && loadedRows[2] > 0 && loadedRows[3] > loadedRows[2], 'Stable rows for the two long facts');
+			assert.deepEqual(fallbackRows, loadedRows, 'Font swap keeps library stats in the same rows');
+		}
 		if (path === '/library/battlegrounds/' && width <= 390) {
 			check(await viewport.locator('.hscl-overview a').first().evaluate(link => link.offsetHeight <= 90), 'Compact category links at ' + width);
 		}

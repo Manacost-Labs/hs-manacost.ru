@@ -301,6 +301,34 @@ final class Manacost_Performance_Optimizer {
 	}
 
 	/**
+	 * Match the original Google stylesheet or Rocket's locally hosted equivalent.
+	 *
+	 * @param WP_HTML_Tag_Processor $link Active link in the document head.
+	 */
+	private static function matches_homepage_fonts( WP_HTML_Tag_Processor $link ): bool {
+		$href = $link->get_attribute( 'href' );
+		if ( ! is_string( $href ) || 'stylesheet' !== $link->get_attribute( 'rel' ) ) {
+			return false;
+		}
+		if ( str_starts_with( $href, 'https://fonts.googleapis.com/css?' ) ) {
+			$params = wp_parse_url( $href, PHP_URL_QUERY );
+		} elseif ( str_contains( $href, '/cache/fonts/' ) || str_contains( $href, '/cache/perfmatters/' ) ) {
+			$params = $link->get_attribute( 'data-wpr-hosted-gf-parameters' );
+		} else {
+			return false;
+		}
+		if ( ! is_string( $params ) ) {
+			return false;
+		}
+		parse_str( $params, $query );
+		if ( 'swap' !== ( $query['display'] ?? '' ) || ! is_string( $query['family'] ?? null ) ) {
+			return false;
+		}
+		$families = explode( '|', $query['family'] );
+		return in_array( 'Merriweather:300,400', $families, true ) && in_array( 'Open Sans:400,600,700', $families, true );
+	}
+
+	/**
 	 * Prefers smaller upstream faces for the two weights actually used on the homepage.
 	 *
 	 * Other faces and character ranges remain in the original stylesheet, which is
@@ -309,7 +337,7 @@ final class Manacost_Performance_Optimizer {
 	 * @param string $html Final optimizer HTML.
 	 */
 	public static function compact_homepage_fonts( string $html ): string {
-		if ( ! str_contains( $html, 'data-wpr-hosted-gf-parameters' ) || str_contains( $html, 'id="manacost-home-fonts"' ) ) {
+		if ( str_contains( $html, 'id="manacost-home-fonts"' ) ) {
 			return $html;
 		}
 
@@ -319,21 +347,14 @@ final class Manacost_Performance_Optimizer {
 		}
 
 		$links = new WP_HTML_Tag_Processor( substr( $html, 0, $head_end ) );
-		while ( $links->next_tag( array( 'tag_name' => 'LINK' ) ) ) {
-			$params = $links->get_attribute( 'data-wpr-hosted-gf-parameters' );
-			$href   = $links->get_attribute( 'href' );
-			if ( ! is_string( $params ) || ! is_string( $href ) || 'stylesheet' !== $links->get_attribute( 'rel' )
-				|| ( ! str_contains( $href, '/cache/fonts/' ) && ! str_contains( $href, '/cache/perfmatters/' ) ) ) {
+		$inert = 0;
+		while ( $links->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+			$tag = $links->get_tag();
+			if ( in_array( $tag, array( 'NOSCRIPT', 'TEMPLATE' ), true ) ) {
+				$inert = $links->is_tag_closer() ? max( 0, $inert - 1 ) : $inert + 1;
 				continue;
 			}
-
-			parse_str( $params, $query );
-			if ( 'swap' !== ( $query['display'] ?? '' ) || ! is_string( $query['family'] ?? null ) ) {
-				continue;
-			}
-
-			$families = explode( '|', $query['family'] );
-			if ( ! in_array( 'Merriweather:300,400', $families, true ) || ! in_array( 'Open Sans:400,600,700', $families, true ) ) {
+			if ( $inert || 'LINK' !== $tag || $links->is_tag_closer() || ! self::matches_homepage_fonts( $links ) ) {
 				continue;
 			}
 

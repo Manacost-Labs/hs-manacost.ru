@@ -361,6 +361,12 @@
 	background: rgba(0, 0, 0, 0.2);
 }
 
+/* The theme delays visibility as well as opacity. Focus must work on the opening tap. */
+.td-search-opened .td-search-wrap-mob .td-drop-down-search {
+	transition-property: opacity;
+	transition-delay: 0s;
+}
+
 #td-aj-search-mob .hss {
 	padding-inline: 12px;
 }

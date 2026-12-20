@@ -31,7 +31,7 @@ function is_feed() { return false; }
 function doing_filter( $hook ) { return $GLOBALS['doing'] === $hook; }
 function is_admin() { return false; }
 function wp_doing_ajax() { return false; }
-function is_singular( $type = '' ) { return $GLOBALS['article']; }
+function is_singular( $type = '' ) { return 'hs_deck' === $type ? ! empty( $GLOBALS['single_deck'] ) : $GLOBALS['article']; }
 function in_the_loop() { return $GLOBALS['article']; }
 function is_main_query() { return $GLOBALS['article']; }
 function is_category() { return $GLOBALS['category'] ?? true; }
@@ -279,6 +279,7 @@ if ( isset( $argv[1] ) ) {
     $GLOBALS['front'] = 'home' === $argv[2];
     $GLOBALS['games'] = 'games' === $argv[2];
     $GLOBALS['article'] = 'article' === $argv[2];
+    $GLOBALS['single_deck'] = 'single_deck' === $argv[2];
     $GLOBALS['category'] = 'category' === $argv[2];
     $GLOBALS['deck_feed'] = in_array( $argv[2], [ 'item', 'original', 'webp' ], true );
     $mobile = HS_Ad_Slots_Partners::item( $item, 'primary' );
@@ -286,7 +287,7 @@ if ( isset( $argv[1] ) ) {
     check( $mobile['href'] === $item['href'] && $mobile['src'] === $item['src'], 'Preserve the click and original asset' );
     check( null === HS_Ad_Slots_Route::media_id( $base . 'webp/foo/' ), 'No other suffixes' );
     check( null === HS_Ad_Slots_Route::click_id( '/ad-go/1/webp/' ), 'The click handler has no variants' );
-    if ( in_array( $argv[2], [ 'item', 'home', 'games', 'article', 'category', 'other', 'meta', 'library', 'card' ], true ) ) {
+    if ( in_array( $argv[2], [ 'item', 'home', 'games', 'article', 'single_deck', 'category', 'other', 'meta', 'library', 'card' ], true ) ) {
         echo $mobile['webp'] ?? '';
         exit;
     }

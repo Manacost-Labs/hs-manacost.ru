@@ -672,7 +672,8 @@ check(str_contains($html, 'aria-current="page">Стандарт<'), 'Standard mo
 check(48 === substr_count($html, 'class="hscl-card"'), 'One page holds 48 cards');
 preg_match_all('/<a class="hscl-card__zoom"[^>]+><img [^>]+>/', $html, $grid_images);
 check(4 === substr_count(implode('', $grid_images[0]), 'loading="eager"'), 'First grid row stays eager');
-check(1 === substr_count(implode('', $grid_images[0]), 'fetchpriority="high"') && str_contains($grid_images[0][0], 'fetchpriority="high"'), 'Only first grid card competes with the heading');
+check(!str_contains(implode('', $grid_images[0]), 'fetchpriority="high"'), 'Keep the grid out of the masthead priority queue');
+check(preg_match('/<img class="hs-cat-head__art"[^>]+fetchpriority="high"/', $html) === 1, 'Masthead still has high priority');
 foreach (['standard', 'wild'] as $format) {
     $source = HS_Card_Library_Snapshot::cards($format);
     $format_page = (string) request($format === 'wild' ? '/library/wild/?class=mage' : '/library/?class=mage');

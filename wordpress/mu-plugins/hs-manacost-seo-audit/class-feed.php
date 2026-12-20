@@ -228,8 +228,10 @@ final class HS_Manacost_SEO_Feed {
 			return;
 		}
 		$base = plugin_dir_url( $dir . 'archive.php' ) . 'art/ragnaros-';
+		// The narrow banner uses a faded backdrop. Avoid the double-width download on high-DPR phones.
+		echo '<picture><source media="(max-width: 480px)" srcset="' . esc_url( $base . '700.webp' ) . '">';
 		echo '<img class="hs-decks-head__art" src="' . esc_url( $base . '700.webp' ) . '" srcset="' . esc_attr( $base . '700.webp 700w, ' . $base . '1400.webp 1400w' ) . '"'
-			. ' sizes="(max-width: 640px) 100vw, 78vw" width="1400" height="467" alt="" fetchpriority="high" decoding="async" data-no-lazy="1">';
+			. ' sizes="(max-width: 767px) 100vw, 78vw" width="1400" height="467" alt="" fetchpriority="high" decoding="async" data-no-lazy="1"></picture>';
 	}
 
 	/**
