@@ -85,7 +85,7 @@ class EdgeDeployTest(unittest.TestCase):
     def scenario(self, mode, expected, count=2, skip=False):
         source = DEPLOY_SCRIPT.read_text()
         start = source.rindex('if [[ "$environment" == production ]]; then')
-        block = source[start:source.index("\nrelease_staging_refresh", start)]
+        block = source[start:source.index("\necho \"Deployed", start)]
         self.assertIn(EDGE, block)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
@@ -302,7 +302,7 @@ class EdgeDeployTest(unittest.TestCase):
         installer = (ROOT / "ops/ci/install-deploy-helper.sh").read_text()
         self.assertIn(EDGE, installer)
         self.assertIn('install -o root -g root -m 0755 "$edge_source" "$edge_target"', installer)
-        for name in ("deploy-staging", "promote-production"):
+        for name in ("promote-production",):
             flow = (ROOT / f".github/workflows/{name}.yml").read_text()
             self.assertLess(flow.index("cmp --silent ops/ci/edge38.py " + EDGE),
                             flow.index("sudo /usr/local/sbin/hs-manacost-ci-deploy"))

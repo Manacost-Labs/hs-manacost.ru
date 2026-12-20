@@ -10,4 +10,4 @@
 | Performance | Stable reserved geometry, inspected CLS, cold/warm comparison and bounded mobile payload |
 | WordPress | Newspaper ownership is update-safe; cache/mobile variants and authenticated state are checked |
 | Domains | `.ru` canonical, `hs-manacost.com` noindex mirror, staging noindex; no double analytics/views |
-| Delivery | Visual diffs reviewed, staging smoke passed, exact commit and rollback recorded |
+| Delivery | Visual diffs reviewed, CI smoke passed, exact commit and rollback recorded |

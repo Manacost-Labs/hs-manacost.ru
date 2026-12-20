@@ -5,8 +5,9 @@
 | Zone | Location | Contents | Change policy |
 |---|---|---|---|
 | Source | `/srv/projects/wordpress/hs-manacost.ru` | Theme, active plugin source, MU-plugins, nginx/pipeline configuration, tests and AI rules | Normal work happens here through Git |
-| Staging runtime | Path from `config/site.json` | Isolated WordPress/database used by `test.hs-manacost.ru` | Deployed automatically from successful `main` Quality |
-| Production runtime | Path from `config/site.json` | Shared `.ru`/`.com` WordPress runtime | Automatic promotion of the exact staging-verified SHA |
+| Isolated CI | Disposable runner | Synthetic WordPress and database | Destroyed after tests |
+| Retired test archive | `config/site.json` | Preserved files and database | No deployment or public access |
+| Production runtime | Path from `config/site.json` | Shared `.ru`/`.com` WordPress runtime | Automatic promotion of the exact Quality-verified SHA |
 | Database | Runtime-managed | Posts, metadata, options, users, plugin configuration and counters | Never committed; writes need scope, backup and rollback |
 | Media | WordPress attachments plus Object Storage/S3 | Upload originals, variants and attachment metadata | Never committed; preserve mapping and unique filenames |
 | Delivery | Origin, Cloudflare and Moscow/Novosibirsk proxies | TLS, routing and cached public responses | No independent WordPress on edges |

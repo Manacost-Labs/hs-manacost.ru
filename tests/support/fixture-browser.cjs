@@ -14,9 +14,4 @@ function launchFixtureBrowser({ cardArt = false, engine = 'chromium', ...options
   return browser.launch({ ...options, proxy });
 }
 
-// The authenticated staging smoke loads deployed pages, never local fixture HTML.
-function launchStagingBrowser(options) {
-  return chromium.launch({ ...options, proxy: { ...fixtureProxy, bypass: 'test.hs-manacost.ru' } });
-}
-
-module.exports = { fixtureProxy, launchFixtureBrowser, launchStagingBrowser };
+module.exports = { fixtureProxy, launchFixtureBrowser };

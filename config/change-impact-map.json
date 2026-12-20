@@ -2,7 +2,7 @@
   "schema_version": 1,
   "defaults": {
     "risk": "low",
-    "domains": ["test.hs-manacost.ru"],
+    "domains": ["isolated-ci"],
     "skills": [
       "hs-manacost-project",
       "wordpress-change-impact",
@@ -25,9 +25,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["seo", "wordpress-runtime", "wp-admin", "editor"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-seo-editorial", "wordpress-plugin-dev", "wp-plugin-development", "wordpress-admin-ui", "wordpress-article-editor", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest discover -s tests -p 'test_indexpilot_*.py'", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest discover -s tests -p 'test_indexpilot_*.py'", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-assets.php", "wordpress/mu-plugins/hs-assets/**", "tests/test_assets.py", "tests/fixtures/assets.php"],
@@ -35,9 +35,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assets tests.test_footer", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assets tests.test_footer", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-ad-rates.php", "wordpress/mu-plugins/hs-manacost-ad-rates/**", "tests/test_ad_rates.py", "tests/fixtures/ad_rates.php"],
@@ -45,9 +45,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "frontend", "ads", "cache", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wp-plugin-development", "wordpress-plugin-dev", "wordpress-accessibility", "wordpress-responsive-experience"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_rates", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_rates", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-ad-slots.php", "wordpress/mu-plugins/hs-manacost-ad-slots/**", "tests/test_ad_slots.py", "tests/fixtures/ad_slots.php"],
@@ -55,9 +55,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "frontend", "ads", "analytics", "cache", "database", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wordpress-ads-analytics", "wp-plugin-development", "wordpress-database-migrations", "wordpress-accessibility", "wordpress-responsive-experience"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_slots", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_slots", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-search.php", "wordpress/mu-plugins/hs-manacost-search/**", "tests/test_search.py", "tests/fixtures/search_text.php", "tests/fixtures/search-integration.php"],
@@ -65,9 +65,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "rest-api", "database", "performance", "cache", "newspaper", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-rest-api", "wp-performance", "newspaper-tagdiv", "wordpress-accessibility", "wordpress-responsive-experience"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_search", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_search", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-site-header.php", "wordpress/mu-plugins/hs-manacost-site-header/**", "tests/test_site_header.py", "tests/fixtures/site_header.php", "tests/site-header/**", "ops/integration/site-header.sh", "ops/site-header/**", "docs/runbooks/site-header.md"],
@@ -75,9 +75,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "visual-regression", "cache"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
-      "checks": ["make code-quality", "python3 -m unittest tests.test_site_header tests.test_nav_menu", "bash ops/integration/site-header.sh", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "python3 -m unittest tests.test_site_header tests.test_nav_menu", "bash ops/integration/site-header.sh", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-nav-menu.php", "wordpress/mu-plugins/hs-manacost-nav-menu/**", "tests/test_nav_menu.py", "tests/fixtures/nav_menu.php", "tests/fixtures/nav_header.cjs", "tests/nav-menu/**", "ops/integration/nav-menu.sh"],
@@ -85,9 +85,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "visual-regression"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_nav_menu", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_nav_menu", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-category-archive.php", "wordpress/mu-plugins/hs-manacost-category-archive/**", "tests/test_category_archive.py", "tests/fixtures/category-archive.php"],
@@ -95,9 +95,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-redesign-system", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-seo-editorial", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_category_archive", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_category_archive", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-jobs.php", "wordpress/mu-plugins/hs-manacost-jobs/**", "tests/test_jobs.py", "tests/fixtures/jobs.php", "tests/jobs/**", "ops/integration/jobs.sh", "docs/runbooks/jobs.md"],
@@ -105,9 +105,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["wp-admin", "frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wp-plugin-development", "wordpress-plugin-dev", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-privacy-consent", "newspaper-tagdiv", "playwright"],
-      "checks": ["make code-quality", "make contracts", "bash ops/integration/jobs.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "bash ops/integration/jobs.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-old-guide-layout.php", "wordpress/mu-plugins/hs-old-guide-layout/**", "tests/test_old_guide_layout.py", "tests/fixtures/old_guide_layout.php"],
@@ -115,9 +115,9 @@
       "classified": true,
       "risk": "low",
       "surfaces": ["frontend", "layout", "responsive-ui", "accessibility", "cache"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_old_guide_layout", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_old_guide_layout", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-about.php", "wordpress/mu-plugins/hs-manacost-about/**", "tests/test_about.py", "tests/fixtures/about.php"],
@@ -125,9 +125,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["frontend", "newspaper", "layout", "responsive-ui", "accessibility", "cache"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_about", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_about", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-footer.php", "wordpress/mu-plugins/hs-manacost-footer/**", "tests/test_footer.py", "tests/fixtures/footer.php"],
@@ -135,9 +135,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["frontend", "newspaper", "layout", "responsive-ui", "accessibility", "cache"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_footer", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_footer", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-feedback.php", "wordpress/mu-plugins/hs-manacost-feedback/**", "tests/test_feedback.py", "tests/fixtures/feedback.php", "tests/feedback/**", "ops/integration/feedback.sh", "docs/runbooks/feedback.md"],
@@ -145,9 +145,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["wp-admin", "frontend", "rest-api", "newspaper", "security", "privacy", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wp-plugin-development", "wp-rest-api", "wordpress-plugin-dev", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_feedback", "bash ops/integration/feedback.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_feedback", "bash ops/integration/feedback.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-roles.php", "wordpress/mu-plugins/hs-roles/**", "tests/test_hs_roles.py", "tests/fixtures/hs-roles.php", "tests/hs-roles/**", "ops/integration/hs-roles.sh", "docs/runbooks/roles.md"],
@@ -155,9 +155,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["wp-admin", "security", "database", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wp-plugin-development", "agent-security-and-hardening", "wordpress-database-migrations", "wordpress-privacy-consent", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hs_roles", "bash ops/integration/hs-roles.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hs_roles", "bash ops/integration/hs-roles.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-hearthpulse-users.php", "wordpress/mu-plugins/hs-hearthpulse-users/**", "tests/test_hearthpulse_users.py", "tests/fixtures/hs-hearthpulse-users.php", "tests/hearthpulse-users/**", "ops/integration/hearthpulse-users.sh", "docs/runbooks/hearthpulse-users.md"],
@@ -165,9 +165,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["wp-admin", "security", "privacy", "responsive-ui", "accessibility", "database"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wp-plugin-development", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-accessibility", "wordpress-database-migrations", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hearthpulse_users", "bash ops/integration/hearthpulse-users.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_hearthpulse_users", "bash ops/integration/hearthpulse-users.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-admin-settings-hub.php", "wordpress/mu-plugins/hs-admin-settings-hub/**", "tests/test_admin_menus.py", "tests/admin-menus/**", "ops/integration/admin-menus.sh"],
@@ -175,9 +175,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "accessibility", "responsive-ui"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wordpress-admin-performance", "wordpress-accessibility", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "python3 -m unittest tests.test_admin_menus", "bash ops/integration/admin-menus.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "python3 -m unittest tests.test_admin_menus", "bash ops/integration/admin-menus.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-site-feed.php", "wordpress/mu-plugins/hs-manacost-site-feed/**", "tests/test_site_feed.py", "tests/fixtures/site-feed.php"],
@@ -185,9 +185,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "ads", "cache", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-ads-analytics", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_feed", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_feed", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-assemble.php", "wordpress/mu-plugins/hs-assemble/**", "tests/test_assemble.py", "config/integrations/assemble.json", "tests/assemble/**", "ops/integration/assemble.sh", "docs/runbooks/assemble.md"],
@@ -195,9 +195,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-rest-api", "wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assemble tests.test_koloda_api -v", "bash ops/integration/assemble.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assemble tests.test_koloda_api -v", "bash ops/integration/assemble.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-bg-timewarp.php", "wordpress/mu-plugins/hs-bg-timewarp/**", "tests/test_bg_timewarp.py", "tests/fixtures/bg-timewarp.php", "tests/fixtures/bg-timewarp/**", "tests/bg-timewarp/**", "ops/integration/bg-timewarp.sh", "docs/runbooks/bg-timewarp.md"],
@@ -205,9 +205,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_timewarp tests.test_koloda_api -v", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_timewarp tests.test_koloda_api -v", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-bg-strategies.php", "wordpress/mu-plugins/hs-bg-strategies/**", "tests/test_bg_strategies.py", "tests/bg-strategies/**", "ops/integration/bg-strategies.sh"],
@@ -215,9 +215,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_strategies -v", "bash ops/integration/bg-strategies.sh", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_strategies -v", "bash ops/integration/bg-strategies.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-bg-heroes.php", "wordpress/mu-plugins/hs-bg-heroes/**", "tests/test_bg_heroes.py", "tests/fixtures/bg-heroes.php", "tests/fixtures/bg-heroes/**", "tests/bg-heroes/**", "ops/integration/bg-heroes.sh", "docs/runbooks/bg-heroes.md"],
@@ -225,9 +225,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/plugins/hs-tooltip/hs-smart-tooltip.php", "wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
@@ -235,9 +235,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_card_library tests.test_koloda_api -v", "bash ops/integration/card-library.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_card_library tests.test_koloda_api -v", "bash ops/integration/card-library.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-meta.php", "wordpress/mu-plugins/hs-meta/**", "tests/test_meta.py", "tests/fixtures/meta.php", "tests/meta/**", "ops/integration/meta.sh", "docs/runbooks/meta.md"],
@@ -245,9 +245,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_meta tests.test_archetypes tests.test_site_header -v", "bash ops/integration/meta.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_meta tests.test_archetypes tests.test_site_header -v", "bash ops/integration/meta.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-archetypes.php", "wordpress/mu-plugins/hs-archetypes/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_archetypes.py", "tests/fixtures/archetypes.php", "tests/fixtures/archetypes/**", "tests/archetypes/**", "ops/integration/archetypes.sh", "docs/runbooks/archetypes.md"],
@@ -255,9 +255,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_archetypes tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/archetypes.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_archetypes tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/archetypes.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-matchups.php", "wordpress/mu-plugins/hs-matchups/**", "tests/test_matchups.py", "tests/fixtures/matchups.php", "tests/fixtures/matchups/**", "tests/matchups/**", "ops/integration/matchups.sh", "docs/runbooks/matchups.md"],
@@ -265,9 +265,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_matchups tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/matchups.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_matchups tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/matchups.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-bg-games.php", "wordpress/mu-plugins/hs-bg-games/**", "tests/test_bg_games.py", "tests/fixtures/bg-games.php", "tests/fixtures/bg-games/**", "tests/bg-games/**", "ops/integration/bg-games.sh", "docs/runbooks/bg-games.md"],
@@ -275,9 +275,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_games tests.test_koloda_api -v", "bash ops/integration/bg-games.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_games tests.test_koloda_api -v", "bash ops/integration/bg-games.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-bg-video.php", "wordpress/mu-plugins/hs-bg-video/**", "tests/test_bg_video.py", "tests/fixtures/bg-video.php", "tests/fixtures/bg-video/**", "tests/bg-video/**", "ops/integration/bg-video.sh", "config/integrations/youtube-bg-video.json", "docs/runbooks/bg-video.md"],
@@ -285,9 +285,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "media", "external-api", "privacy", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_video -v", "bash ops/integration/bg-video.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_video -v", "bash ops/integration/bg-video.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-arena-legendaries.php", "wordpress/mu-plugins/hs-arena-legendaries/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_arena_legendaries.py", "tests/fixtures/arena-legendaries.php", "tests/fixtures/arena-legendaries/**", "tests/arena-legendaries/**", "ops/integration/arena-legendaries.sh", "config/integrations/arena-legendaries.json", "docs/runbooks/arena-legendaries.md"],
@@ -295,9 +295,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-soft-nav.php", "wordpress/mu-plugins/hs-soft-nav/**", "tests/test_soft_nav.py", "tests/fixtures/soft-nav.php"],
@@ -305,9 +305,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "seo", "cache", "performance", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "wordpress-runtime-stack", "wp-performance", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "python3 -m unittest tests.test_soft_nav tests.test_arena_card_tiers tests.test_bg_heroes tests.test_bg_timewarp -v", "bash ops/integration/arena-card-tiers.sh", "bash ops/integration/bg-heroes.sh", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "python3 -m unittest tests.test_soft_nav tests.test_arena_card_tiers tests.test_bg_heroes tests.test_bg_timewarp -v", "bash ops/integration/arena-card-tiers.sh", "bash ops/integration/bg-heroes.sh", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-arena-card-tiers.php", "wordpress/mu-plugins/hs-arena-card-tiers/**", "tests/test_arena_card_tiers.py", "tests/fixtures/arena-card-tiers.php", "tests/fixtures/arena-card-tiers/**", "tests/arena-card-tiers/**", "ops/arena-card-tiers/**", "ops/integration/arena-card-tiers.sh", "config/integrations/arena-card-tiers.json", "docs/runbooks/arena-card-tiers.md"],
@@ -315,9 +315,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_card_tiers tests.test_koloda_api -v", "bash ops/integration/arena-card-tiers.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_card_tiers tests.test_koloda_api -v", "bash ops/integration/arena-card-tiers.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-expansions.php", "wordpress/mu-plugins/hs-expansions/**", "tests/test_expansions.py", "tests/fixtures/expansions.php", "tests/expansions/**", "ops/integration/expansions.sh", "docs/runbooks/expansions.md"],
@@ -325,9 +325,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "media", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_expansions tests.test_category_archive -v", "bash ops/integration/expansions.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_expansions tests.test_category_archive -v", "bash ops/integration/expansions.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-arena-class-tiers.php", "wordpress/mu-plugins/hs-arena-class-tiers/**", "tests/test_arena_class_tiers.py", "tests/fixtures/arena-class-tiers.php", "tests/fixtures/arena-class-tiers/**", "tests/arena-class-tiers/**", "ops/integration/arena-class-tiers.sh", "config/integrations/arena-class-tiers.json", "docs/runbooks/arena-class-tiers.md"],
@@ -335,9 +335,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_class_tiers tests.test_koloda_api -v", "bash ops/integration/arena-class-tiers.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_class_tiers tests.test_koloda_api -v", "bash ops/integration/arena-class-tiers.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-article-cards.php", "wordpress/mu-plugins/hs-article-cards/**", "tests/test_article_cards.py", "tests/fixtures/article-cards.php", "tests/article-cards/**", "ops/integration/article-cards.sh", "config/integrations/article-cards.json", "docs/runbooks/article-cards.md"],
@@ -345,9 +345,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "external-api", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "bash ops/integration/article-cards.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "bash ops/integration/article-cards.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-article-images.php", "wordpress/mu-plugins/hs-article-images/**", "tests/test_article_images.py", "tests/article-images/**", "ops/integration/article-images.sh", "docs/runbooks/article-images.md"],
@@ -355,9 +355,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "layout", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
-      "checks": ["make code-quality", "python3 -m unittest tests.test_article_images -v", "bash ops/integration/article-images.sh", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "python3 -m unittest tests.test_article_images -v", "bash ops/integration/article-images.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-page-promos.php", "wordpress/mu-plugins/hs-page-promos/**", "tests/test_page_promos.py", "tests/fixtures/page-promos.php", "tests/page-promos/**", "ops/integration/page-promos.sh", "docs/runbooks/page-promos.md"],
@@ -365,9 +365,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "cache", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
-      "checks": ["make code-quality", "make integration", "python3 -m unittest tests.test_page_promos -v", "bash ops/integration/page-promos.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make integration", "python3 -m unittest tests.test_page_promos -v", "bash ops/integration/page-promos.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-card-changes.php", "wordpress/mu-plugins/hs-card-changes/**", "tests/test_card_changes.py", "tests/fixtures/card-changes.php", "tests/fixtures/card-changes-search.php", "tests/fixtures/card-changes/**", "tests/card-changes/**", "ops/integration/card-changes.sh", "config/integrations/card-changes.json", "docs/runbooks/card-changes.md"],
@@ -375,9 +375,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "external-api", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "bash ops/integration/card-changes.sh", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "bash ops/integration/card-changes.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": [
@@ -397,7 +397,7 @@
         "accessibility"
       ],
       "domains": [
-        "test.hs-manacost.ru",
+        "isolated-ci",
         "hs-manacost.ru",
         "hs-manacost.com",
         "origin",
@@ -415,7 +415,7 @@
         "make contracts",
         "make integration",
         "make visual",
-        "./ops/smoke-check.sh staging"
+        "./ops/smoke-check.sh ci"
       ]
     },
     {
@@ -439,7 +439,7 @@
       "domains": [
         "hs-manacost.ru",
         "hs-manacost.com",
-        "test.hs-manacost.ru"
+        "isolated-ci"
       ],
       "skills": [
         "wordpress-article-editor",
@@ -456,7 +456,7 @@
         "make contracts",
         "make integration",
         "make visual",
-        "./ops/smoke-check.sh staging"
+        "./ops/smoke-check.sh ci"
       ]
     },
     {
@@ -484,7 +484,7 @@
         "accessibility"
       ],
       "domains": [
-        "test.hs-manacost.ru",
+        "isolated-ci",
         "hs-manacost.ru",
         "hs-manacost.com"
       ],
@@ -505,7 +505,7 @@
         "make contracts",
         "make integration",
         "make visual",
-        "./ops/smoke-check.sh staging"
+        "./ops/smoke-check.sh ci"
       ]
     },
     {
@@ -522,7 +522,7 @@
         "mcp-authentication"
       ],
       "domains": [
-        "test.hs-manacost.ru",
+        "isolated-ci",
         "hs-manacost.ru"
       ],
       "skills": [
@@ -543,9 +543,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "media", "ads", "performance"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-media-integrity", "wordpress-ads-analytics", "wp-performance", "playwright"],
-      "checks": ["make code-quality", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-listing-thumbnails.php", "tests/fixtures/listing-thumbnails-integration.php"],
@@ -553,9 +553,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "media", "cache", "performance"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-media-integrity", "wordpress-runtime-stack", "wp-plugin-development", "wp-performance", "playwright"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-speculative-navigation.php", "tests/test_speculative_navigation.py"],
@@ -563,9 +563,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "cache", "performance", "analytics", "ads"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-runtime-stack", "wordpress-ads-analytics", "wp-performance", "playwright"],
-      "checks": ["make check", "make integration", "./ops/smoke-check.sh staging"]
+      "checks": ["make check", "make integration", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-shared-theme-styles.php", "wordpress/mu-plugins/manacost-shared-theme-styles/**", "ops/performance/build-critical-theme-css.mjs", "tests/test_shared_theme_styles.py"],
@@ -573,9 +573,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "cache", "performance"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-runtime-stack", "wordpress-typography-layout-system", "wp-plugin-development", "wp-performance", "playwright"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-seo-audit.php", "wordpress/mu-plugins/hs-manacost-seo-audit/**", "tests/test_seo_audit_fixes.py", "tests/fixtures/seo-audit.php"],
@@ -583,9 +583,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "seo", "decks", "cache", "performance"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-runtime-stack", "wp-plugin-development", "wp-performance"],
-      "checks": ["make code-quality", "make contracts", "make test", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make test", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-article-cover.php", "tests/fixtures/article-cover-integration.php"],
@@ -593,9 +593,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "media", "cache", "performance"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-media-integrity", "wordpress-runtime-stack", "wp-plugin-development", "wp-performance", "playwright"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["ops/php84/**"],
@@ -603,9 +603,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["host-operations", "performance", "wordpress-runtime"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "kolodahearthstone.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "kolodahearthstone.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-runtime-stack", "wordpress-observability", "wordpress-release-manager", "wp-performance", "agent-performance-optimization"],
-      "checks": ["/opt/php84/sbin/php-fpm -t --fpm-config /opt/php84/etc/php-fpm.conf", "./ops/smoke-check.sh staging", "./ops/smoke-check.sh production"]
+      "checks": ["/opt/php84/sbin/php-fpm -t --fpm-config /opt/php84/etc/php-fpm.conf", "./ops/smoke-check.sh ci", "./ops/smoke-check.sh production"]
     },
     {
       "patterns": ["ops/monitoring/**", "tests/test_availability_monitoring.py"],
@@ -623,7 +623,7 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["reader-auth", "reader-account"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["agent-security-and-hardening", "agent-api-and-interface-design"],
       "checks": ["make reader-test", "make check"]
     },
@@ -633,9 +633,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-accessibility", "wp-plugin-development"],
-      "checks": ["make code-quality", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["services/web-v2/**", "ops/web-v2/**", "ops/systemd/hs-manacost-v2.service", "ops/nginx/v2.conf", "config/headless-v2-design-contract.json", "tests/test_headless_v2_contract.py"],
@@ -653,9 +653,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "wp-performance", "playwright"],
-      "checks": ["make lightbox-test", "make lightbox-browser-test", "make code-quality", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make lightbox-test", "make lightbox-browser-test", "make code-quality", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-article-image-frame.php", "wordpress/mu-plugins/hs-article-image-frame/**", "tests/test_article_image_frame.py", "tests/image-frame/**", "ops/integration/image-frame.sh", "docs/runbooks/article-image-frame.md"],
@@ -663,9 +663,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "media"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-media-integrity", "wp-plugin-development", "wp-performance", "playwright"],
-      "checks": ["make image-frame-test", "make image-frame-browser-test", "make code-quality", "make contracts", "bash ops/integration/image-frame.sh", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make image-frame-test", "make image-frame-browser-test", "make code-quality", "make contracts", "bash ops/integration/image-frame.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-comments-policy.php"],
@@ -673,9 +673,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["comments", "frontend", "wordpress-runtime"],
-      "domains": ["hs-manacost.ru", "hs-manacost.com", "test.hs-manacost.ru", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["hs-manacost.ru", "hs-manacost.com", "isolated-ci", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-privacy-consent", "newspaper-tagdiv", "wordpress-runtime-stack", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-admin-*.php", "wordpress/mu-plugins/hs-editor-workspace/**", "wordpress/mu-plugins/hs-editor-workspace.php"],
@@ -693,7 +693,7 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "editor", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wordpress-accessibility", "playwright"],
       "checks": ["make code-quality", "bash ops/integration/editor-toolbar.sh", "make visual"]
     },
@@ -703,7 +703,7 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "media", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wordpress-accessibility", "playwright"],
       "checks": ["make code-quality", "bash ops/integration/media-favorites.sh", "make visual"]
     },
@@ -713,7 +713,7 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "performance"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "playwright"],
       "checks": ["make code-quality", "bash ops/integration/admin-navigation.sh", "make admin-performance"]
     },
@@ -723,9 +723,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["wp-admin", "performance", "wordpress-runtime"],
-      "domains": ["hs-manacost.ru", "hs-manacost.com", "test.hs-manacost.ru"],
+      "domains": ["hs-manacost.ru", "hs-manacost.com", "isolated-ci"],
       "skills": ["wordpress-admin-ui", "wordpress-admin-performance", "wordpress-observability", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "make admin-performance", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "make admin-performance", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-homepage-visibility.php", "wordpress/mu-plugins/hs-page-feeds.php", "wordpress/mu-plugins/hs-page-feeds/**", "tests/test_page_feeds.py", "tests/fixtures/page-feeds.php"],
@@ -735,7 +735,7 @@
       "surfaces": ["wp-admin", "editor", "frontend", "newspaper", "cache"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-admin-ui", "wordpress-article-editor", "newspaper-tagdiv", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-link-only-posts.php", "tests/test_link_only_posts.py", "tests/fixtures/link-only-posts.php"],
@@ -745,7 +745,7 @@
       "surfaces": ["wp-admin", "editor", "frontend", "newspaper", "rest-api", "seo", "cache"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-admin-ui", "wordpress-article-editor", "wordpress-seo-editorial", "newspaper-tagdiv", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "python3 -m unittest tests.test_link_only_posts", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "python3 -m unittest tests.test_link_only_posts", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-guide-export-policy.php", "tests/test_guide_exports.py"],
@@ -753,9 +753,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["wp-admin", "editor", "frontend", "newspaper", "rest-api", "content-integrity"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-admin-ui", "wordpress-article-editor", "wordpress-content-integrity", "newspaper-tagdiv", "wp-rest-api", "wordpress-accessibility", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/plugins/koloda-vip-locker/**", "wordpress/plugins/koloda-content-shortcodes/**", "wordpress/plugins/hs-parses-graphs-wp/**", "ops/koloda-migration/**", "tests/test_koloda_migration.py", "docs/runbooks/koloda-migration.md"],
@@ -763,9 +763,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "editor", "media", "database", "seo", "cache", "rest-api", "security", "privacy"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-database-migrations", "wordpress-content-integrity", "wordpress-seo-editorial", "wordpress-media-integrity", "wordpress-privacy-consent"],
-      "checks": ["make check", "python3 -m unittest tests.test_koloda_migration", "./ops/smoke-check.sh staging"]
+      "checks": ["make check", "python3 -m unittest tests.test_koloda_migration", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-local-image-optimizer.php", "wordpress/mu-plugins/hs-local-image-optimizer/**", "wordpress/mu-plugins/hs-manacost-s3-offload.php", "wordpress/mu-plugins/hs-manacost-s3-offload/**", "wordpress/mu-plugins/manacost-media-unique-filenames.php", "wordpress/mu-plugins/hs-media-upload-accelerator.php", "tests/upload-resize/**", "ops/integration/upload-resize.sh", "wordpress/mu-plugins/hs-media-upload-accelerator/**", "tests/test_media_upload_accelerator.py", "ops/s3-offload/**", "ops/media/**", "tests/test_sidecar_backfill.py"],
@@ -775,7 +775,7 @@
       "surfaces": ["media", "s3", "editor"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-media-integrity", "wordpress-article-editor", "wordpress-runtime-stack"],
-      "checks": ["make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-cache-purge.php", "wordpress/mu-plugins/manacost-cache-purge/**", "wordpress/mu-plugins/manacost-performance-optimizer.php", "wordpress/mu-plugins/manacost-performance-optimizer/**", "wordpress/mu-plugins/hs-admin-load-trim.php", "wordpress/mu-plugins/hs-admin-aioseo-throttle.php", "wordpress/mu-plugins/hs-manacost-newspaper-trim.php", "wordpress/mu-plugins/hs-decks-cache-policy.php", "wordpress/mu-plugins/hs-edge-cache-guard.php", "tests/test_edge_cache_guard.py"],
@@ -785,7 +785,7 @@
       "surfaces": ["cache", "performance", "wp-admin"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-runtime-stack", "wordpress-admin-performance", "wordpress-observability", "wordpress-typography-layout-system"],
-      "checks": ["make admin-performance", "make integration", "./ops/smoke-check.sh staging"]
+      "checks": ["make admin-performance", "make integration", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-domain-*.php", "wordpress/mu-plugins/manacost-aioseo-addon.php"],
@@ -795,7 +795,7 @@
       "surfaces": ["seo", "canonical", "domain-routing"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-seo-editorial", "wordpress-content-integrity", "wordpress-runtime-stack"],
-      "checks": ["make integration", "./ops/smoke-check.sh staging"]
+      "checks": ["make integration", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/plausible-analytics.php", "wordpress/mu-plugins/plausible-analytics/**", "tests/cover-events/**", "tests/test_cover_events.py", "wordpress/mu-plugins/umami-views.php", "wordpress/mu-plugins/manacost-web-vitals.php", "wordpress/mu-plugins/manacost-ad-polish.php", "wordpress/mu-plugins/manacost-rsya-inline.php", "wordpress/mu-plugins/manacost-rsya-inline/**", "wordpress/mu-plugins/manacost-partner-placements.php", "wordpress/mu-plugins/manacost-partner-placements/**", "tests/test_rsya_inline_banner.py", "tests/test_partner_placements.py", "tests/test_umami_views.py", "tests/umami-pageview-smoke.cjs", "wordpress/mu-plugins/manacost-posthog.php", "wordpress/mu-plugins/manacost-posthog/**", "tests/test_posthog_bridge.py", "tests/posthog/**"],
@@ -805,7 +805,7 @@
       "surfaces": ["ads", "analytics", "view-counting"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-ads-analytics", "wordpress-runtime-stack", "wordpress-observability"],
-      "checks": ["make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-boosty-promo.php", "wordpress/mu-plugins/manacost-boosty-promo.css", "wordpress/mu-plugins/manacost-boosty-promo/**", "wordpress/mu-plugins/manacost-site-navigation.css", "wordpress/mu-plugins/manacost-site-navigation.js", "tests/test_boosty_promo.py", "tests/cover-intent/**"],
@@ -813,9 +813,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "ads"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-ads-analytics", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-color-scheme.php", "wordpress/mu-plugins/manacost-color-scheme/**", "tests/test_color_scheme.py"],
@@ -823,9 +823,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-redesign-system", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-mobile-layout.php", "wordpress/mu-plugins/manacost-mobile-layout/**", "tests/test_mobile_layout.py"],
@@ -833,9 +833,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-related-tag-tabs.php", "wordpress/mu-plugins/hs-related-tag-tabs/**", "tests/test_related_tag_tabs.py"],
@@ -843,9 +843,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-google-preferred-source.php", "wordpress/mu-plugins/hs-google-preferred-source/**", "tests/test_google_preferred_source.py"],
@@ -853,9 +853,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-ads-analytics", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-pwa.php", "public/manifest.webmanifest", "public/service-worker.js", "public/offline.html", "public/favicon.ico", "public/pwa-icons/**", "tests/test_pwa.py"],
@@ -863,9 +863,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "cache", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-runtime-stack", "wordpress-accessibility", "wp-plugin-development", "playwright"],
-      "checks": ["make code-quality", "make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/manacost-koloda-api.php", "tests/test_koloda_api.py", "tests/fixtures/koloda-api.php", "config/integrations/koloda-hearthstone.json", "docs/runbooks/koloda-api.md"],
@@ -873,9 +873,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wordpress-runtime", "external-api"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-runtime-stack", "wordpress-observability", "wp-plugin-development"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_koloda_api -v", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_koloda_api -v", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-firestone-webhook.php", "tests/test_firestone_webhook.py", "config/integrations/firestone-constructed.json", "docs/runbooks/firestone-match-webhook.md"],
@@ -883,9 +883,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["wordpress-runtime", "rest-contracts", "external-api", "private-match-data"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-observability", "wp-rest-api"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest discover -s tests -p test_firestone_webhook.py -v", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest discover -s tests -p test_firestone_webhook.py -v", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/**"],
@@ -905,7 +905,7 @@
       "surfaces": ["frontend", "newspaper", "responsive-ui"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "wordpress-redesign-system"],
-      "checks": ["make integration", "make visual", "./ops/smoke-check.sh staging"]
+      "checks": ["make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/plugins/**"],
@@ -925,7 +925,7 @@
       "surfaces": ["infrastructure", "deployment", "proxy"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-release-manager", "agent-ci-cd-and-automation", "agent-shipping-and-launch"],
-      "checks": ["nginx -t", "./ops/smoke-check.sh staging"]
+      "checks": ["nginx -t", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["ops/reader/**"],
@@ -933,9 +933,9 @@
       "classified": true,
       "risk": "high",
       "surfaces": ["reader-auth", "reader-account", "deployment", "proxy"],
-      "domains": ["test.hs-manacost.ru", "origin", "ru-moscow", "ru-novosibirsk"],
+      "domains": ["isolated-ci", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-release-manager", "agent-ci-cd-and-automation", "agent-shipping-and-launch", "agent-security-and-hardening"],
-      "checks": ["make reader-test", "nginx -t", "./ops/smoke-check.sh staging"]
+      "checks": ["make reader-test", "nginx -t", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["ops/ci/**", ".github/workflows/**", "ops/deploy.sh", "ops/smoke-check.sh"],
@@ -945,7 +945,7 @@
       "surfaces": ["infrastructure", "deployment", "proxy"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-release-manager", "agent-ci-cd-and-automation", "agent-shipping-and-launch"],
-      "checks": ["actionlint .github/workflows/*.yml", "./ops/smoke-check.sh staging"]
+      "checks": ["actionlint .github/workflows/*.yml", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["tests/visual/**", "wordpress/mu-plugins/hs-admin-ui-patterns/**"],
@@ -962,7 +962,7 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["responsive-ui", "typography", "layout", "quality-gates"],
-      "domains": ["test.hs-manacost.ru"],
+      "domains": ["isolated-ci"],
       "skills": ["wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "playwright"],
       "checks": ["make skill-audit", "make visual"]
     },
@@ -999,9 +999,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "frontend", "responsive-ui", "accessibility", "cache"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wp-plugin-development", "wordpress-accessibility", "wordpress-responsive-experience"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_author_profile", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_author_profile", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-editor-activity.php", "wordpress/mu-plugins/hs-editor-activity/**", "tests/test_editor_activity.py", "tests/fixtures/editor_activity.php"],
@@ -1009,9 +1009,9 @@
       "classified": true,
       "risk": "medium",
       "surfaces": ["wp-admin", "performance", "security", "responsive-ui", "accessibility"],
-      "domains": ["test.hs-manacost.ru", "hs-manacost.ru", "hs-manacost.com"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wordpress-admin-ui", "wordpress-admin-performance", "wp-plugin-development", "wordpress-accessibility"],
-      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_editor_activity", "./ops/smoke-check.sh staging"]
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_editor_activity", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["tests/**", "docs/**"],

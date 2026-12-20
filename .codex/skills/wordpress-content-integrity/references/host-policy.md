@@ -4,7 +4,7 @@
 |---|---|---|---|
 | `hs-manacost.ru` | production | self-referencing `.ru` | indexable according to WordPress/SEO settings |
 | `hs-manacost.com` | same production content/media | matching `.ru` URL | noindex mirror |
-| `test.hs-manacost.ru` | isolated staging content/database | staging-safe policy | fully noindex and access protected |
+| `test.hs-manacost.ru` | offline, fixture hostname only | staging-safe policy | fully noindex and access protected |
 
 The mirror must preserve article rendering, images and view behavior without becoming a second SEO competitor. Staging content must not enter production automatically. Compare host-dependent metadata separately from body equivalence.
 

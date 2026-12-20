@@ -1,6 +1,6 @@
 ---
 name: wordpress-seo-editorial
-description: Protect the hs-manacost.ru editorial SEO contract when creating, editing, publishing, auditing, or migrating WordPress articles, categories, landing pages, metadata, schema, canonical URLs, robots directives, sitemaps, internal links, and images. Use for SEO/editorial work across hs-manacost.ru, its noindex hs-manacost.com mirror, and noindex test.hs-manacost.ru staging.
+description: Protect the hs-manacost.ru editorial SEO contract when creating, editing, publishing, auditing, or migrating WordPress articles, categories, landing pages, metadata, schema, canonical URLs, robots directives, sitemaps, internal links, and images. Use for SEO/editorial work across hs-manacost.ru, its noindex hs-manacost.com mirror, and isolated noindex CI fixtures.
 ---
 
 # WordPress SEO Editorial
@@ -11,7 +11,7 @@ Preserve one indexable source of truth while improving the usefulness and discov
 
 - Keep `https://hs-manacost.ru` as the only indexable host and the canonical host for equivalent production content.
 - Keep `https://hs-manacost.com` functional but `noindex, follow`; its canonical must point to the matching `.ru` URL and its robots output must not advertise a mirror sitemap.
-- Keep `https://test.hs-manacost.ru` `noindex, nofollow, noarchive`, including error and authentication responses. Never place staging URLs in production schema, canonical tags, feeds, sitemaps, OpenGraph, or internal links.
+- Keep `https://test.hs-manacost.ru` offline. Use noindex CI fixtures. Never place staging URLs in production schema, canonical tags, feeds, sitemaps, OpenGraph, or internal links.
 - Do not create hreflang or competing canonicals between `.ru` and `.com`; they are not language variants.
 
 Read [references/host-policy.md](references/host-policy.md) before changing canonical, robots, sitemap, redirects, domain rewriting, or AIOSEO behavior.
@@ -22,7 +22,7 @@ Read [references/host-policy.md](references/host-policy.md) before changing cano
 2. Inspect the stored WordPress fields and rendered output. Do not infer stored metadata from a cached page alone.
 3. Preserve editorial intent. Improve titles and descriptions without fabricating facts, keywords, dates, authors, ratings, or structured-data properties.
 4. Validate the checklist in [references/editorial-checklist.md](references/editorial-checklist.md). Treat SEO scores as advice, not a publishing gate.
-5. Check the same path on `.ru`, `.com`, and staging. Test anonymous cold and warm responses; add desktop/mobile only when output can vary by device.
+5. Check the same path on `.ru`, `.com`, and the CI fixture. Test anonymous cold and warm responses; add desktop/mobile only when output can vary by device.
 6. Invalidate only the owning cache keys after a change. Recheck the primary, mirror, origin, Moscow edge, and Novosibirsk edge when production delivery is affected.
 
 ## Source ownership
@@ -30,7 +30,7 @@ Read [references/host-policy.md](references/host-policy.md) before changing cano
 - Domain/canonical/noindex mirror behavior: `wordpress/mu-plugins/manacost-domain-mirror.php`.
 - AIOSEO runtime settings and editorial post metadata: production data, not Git source. Inspect read-only and change through supported WordPress/AIOSEO APIs.
 - AIOSEO social previews and the `/archetypes/` index title/description: apply with `ops/seo/social-and-archetypes.php` (`mode=dry_run|apply|rollback backup=<file>`), never by editing the option JSON.
-- Staging robots headers and robots response: `ops/nginx/staging.conf` plus WordPress behavior.
+- Verify that the retired hostname rejects TLS and returns HTTP 410. Test WordPress robots behavior in CI.
 - Theme presentation: use `newspaper-tagdiv`; do not patch the Newspaper parent theme for metadata ownership.
 
 ## Deterministic host audit

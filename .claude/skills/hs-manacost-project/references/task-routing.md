@@ -15,15 +15,14 @@ Use `config/ai-skills.json` as the machine-readable source. This guide explains 
 | Plugin/MU-plugin or hooks | `plugin_development` |
 | REST/AJAX API | `rest_api`, plus admin/security route when applicable |
 | WP-CLI/database/operational inspection | `wordpress_operations` |
-| Mobile adaptation, breakpoint, overflow, touch or desktop/mobile parity | `responsive_frontend` |
-| Typography, fonts, Cyrillic, grid, containers, spacing or article measure | `typography_layout` |
+| Mobile adaptation, breakpoint, overflow, touch or desktop/mobile parity, typography, fonts, Cyrillic, grid, containers, spacing or article measure | `responsive_frontend` |
 | Frontend UI/CSS work | `frontend_design` |
 | SEO/canonical/schema/sitemap | `seo` |
 | Cache/performance/Core Web Vitals | `performance` and usually `wordpress_runtime_stack` |
 | Production failure | `incident`, then the owning functional route |
 | Missing/wrong/heavy image, duplicate filename, WebP/AVIF/S3 | `media_integrity` |
 | Database/postmeta/options/serialized bulk change | `database_migration` |
-| PR, staging deployment, production promotion or rollback | `release` |
+| PR, CI verification, production promotion or rollback | `release` |
 | Health, latency, cron, queue, backup or capacity report | `observability` |
 | Article/link/shortcode/media/canonical audit | `content_integrity` |
 | Pipeline/nginx/proxy/deployment | `infrastructure` |

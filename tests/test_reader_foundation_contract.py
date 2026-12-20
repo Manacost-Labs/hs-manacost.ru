@@ -16,8 +16,8 @@ class ReaderFoundationContractTests(unittest.TestCase):
         self.assertIn("node --test services/reader/test/*.test.js", makefile)
 
     def test_every_quality_gate_provisions_node_before_running(self):
-        # Promote production deploys only a staging-verified SHA and runs no gate.
-        for filename in ("quality.yml", "deploy-staging.yml"):
+        # Promote production deploys only a Quality-verified SHA and runs no gate.
+        for filename in ("quality.yml",):
             workflow = (ROOT / ".github/workflows" / filename).read_text()
             self.assertLess(workflow.index("actions/setup-node@"), workflow.index("run: make check"))
             self.assertIn("node-version: '22.22.2'", workflow)

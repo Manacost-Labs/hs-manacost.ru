@@ -21,6 +21,20 @@ def load_auditor():
 
 
 class AISkillsQualityTests(unittest.TestCase):
+    def test_routes_must_be_unique_even_when_order_changes(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "config/ai-skills.json").write_text(json.dumps({
+                "project_local": [],
+                "task_routes": {"responsive": ["layout", "mobile"], "typography": ["mobile", "layout"]},
+            }))
+            auditor = load_auditor()
+            auditor.GLOBAL_SKILL_ROOTS = ()
+            result = auditor.AuditResult()
+            auditor.audit_registry(root, [], result)
+            self.assertTrue(any("typography duplicates responsive" in error for error in result.errors))
+
     def test_external_routes_use_exact_names_across_both_catalogs(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)

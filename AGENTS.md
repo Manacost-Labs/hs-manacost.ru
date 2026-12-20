@@ -4,7 +4,8 @@
 
 - `hs-manacost.ru` — основной production-домен и SEO-каноникал;
 - `hs-manacost.com` — зеркало того же production WordPress, базы и медиатеки;
-- `test.hs-manacost.ru` — изолированный тестовый WordPress для проверки изменений.
+- Изолированный WordPress поднимается на время CI. Постоянный `test.hs-manacost.ru` выведен из эксплуатации. Его БД и файлы сохраняются и не используются в CI.
+- В старых примерах и контрактах staging означает одноразовую тестовую среду. Имя тестового домена допускается только как локальная фикстура без публичного запроса.
 
 ## Обязательный процесс для AI-агентов
 
@@ -14,8 +15,8 @@
 4. После каждого завершённого изменения выполнить `make check` и проверку секретов.
 5. Завершённую и проверенную работу обязательно закоммитить и отправить в `origin`. Нельзя оставлять готовое изменение только на сервере или только в runtime-копии.
 6. Обычные и рискованные изменения делать через короткую ветку и pull request. Небольшие явно разрешённые изменения можно отправлять в `main`.
-7. Push в `main` сначала автоматически выкладывается на `test.hs-manacost.ru`. Production не выкладывается прямой командой после push.
-8. Production продвигается отдельным workflow `Promote production` только для точного commit SHA, который уже успешно прошёл staging deployment и smoke-check. После такого staging `Deploy staging` сам ставит этот SHA в очередь `Promote production`; автоматическое продвижение пропускается, если SHA не новее production, прошёл staging раньше начала последнего ручного продвижения (даже неудачного) или переменная `MANACOST_AUTO_PROMOTE=false`. Поэтому merge в `main` — это выпуск в production и требует разрешения на выпуск. Пауза автопродвижения: задать `MANACOST_AUTO_PROMOTE=false` и отменить ожидающие runs `Promote production` (ожидающий run мог запомнить старое значение). Ручной запуск `Promote production` — только для отката или hotfix: поставить паузу, дождаться окончания текущих `Deploy staging` и `Promote production`, запустить продвижение и дождаться его успешного завершения (отменённый run запустить снова, упавший — повторить или исправить вперёд); переменную удалить, когда production проверен и `main` исправлен.
+7. Слияние в `main` означает выпуск и требует разрешения. Проверяйте изменения в PR на одноразовых стендах Quality без доступа к архиву и рабочим данным.
+8. После успешного Quality на push в `main` автоматически запускается `Promote production` для того же SHA. Устаревший SHA, повтор и продвижение поверх ручного отката блокируются. Для паузы установите `MANACOST_AUTO_PROMOTE=false`, отмените ожидающие запуски и дождитесь окончания текущего. Для разрешённого отката или hotfix вручную укажите проверенный SHA с доступным артефактом Reader и совпадающими установленными помощниками. Верните автозапуск после проверки production и исправления `main`. См. [порядок выпуска](docs/operations/ci-release.md).
 9. После production deployment обязательно проверить основной домен, зеркало, origin, московский и новосибирский прокси.
 10. Если потребовался аварийный hotfix в runtime, немедленно перенести тот же минимальный diff сюда, проверить, закоммитить и сделать push.
 
@@ -23,7 +24,7 @@
 
 Перед началом изменения агент обязан определить тип задачи, назвать применяемые скиллы в рабочем сообщении и полностью прочитать соответствующие `SKILL.md`. Скиллы являются обязательным процессом, а не рекомендацией. Не нужно загружать весь набор сразу: используются базовые скиллы и только относящиеся к задаче специализации.
 
-Для любой задачи в этом проекте первым обязательно использовать `hs-manacost-project`: прочитать его `SKILL.md` и выполнить `.agents/skills/hs-manacost-project/scripts/context-snapshot.sh`. Он задаёт карту source/runtime/data, выбор специализаций, staging/production и формат доказательств. Затем загружать только профильный маршрут из `config/ai-skills.json`.
+Для любой задачи в этом проекте первым обязательно использовать `hs-manacost-project`: прочитать его `SKILL.md` и выполнить `.agents/skills/hs-manacost-project/scripts/context-snapshot.sh`. Он задаёт карту source/runtime/data, выбор специализаций, CI/production и формат доказательств. Затем загружать только профильный маршрут из `config/ai-skills.json`.
 
 Точный реестр и маршрутизация находятся в `config/ai-skills.json`. Канонические проектные копии скиллов лежат в `.agents/skills`; синхронизированные копии для Claude Code и Codex лежат в `.claude/skills` и `.codex/skills`. Нельзя менять только одну копию: после изменения канонического скилла выполнить `./ops/sync-ai-skills.sh`.
 
@@ -82,7 +83,7 @@
 
 Для production-инцидента, недоступности, DNS/TLS/502/504, региональной ошибки или массовой поломки обязательно использовать `wordpress-incident-response`. Для отсутствующих, неправильных, перезаписанных или тяжёлых изображений, одинаковых имён файлов, WebP/AVIF, `hs-local-image-optimizer`, `uploads-webpc` и S3 использовать `wordpress-media-integrity`. Оптимизатор создаёт sidecar-файлы и не имеет права заменять исходное изображение.
 
-Для изменения production-данных, `postmeta`, options, URL, сериализованных значений или собственных таблиц использовать `wordpress-database-migrations`. Для PR, staging deployment, production promotion, hotfix и rollback использовать `wordpress-release-manager`. Для health/performance/cron/capacity отчёта использовать `wordpress-observability`. Для проверки опубликованных статей, ссылок, шорткодов, изображений, canonical и robots использовать `wordpress-content-integrity`.
+Для изменения production-данных, `postmeta`, options, URL, сериализованных значений или собственных таблиц использовать `wordpress-database-migrations`. Для PR, проверок CI, production promotion, hotfix и rollback использовать `wordpress-release-manager`. Для health/performance/cron/capacity отчёта использовать `wordpress-observability`. Для проверки опубликованных статей, ссылок, шорткодов, изображений, canonical и robots использовать `wordpress-content-integrity`.
 
 ### По типу задачи
 
@@ -104,10 +105,10 @@
 | Производительность и кэширование | `agent-performance-optimization`, `web-quality-performance`, `web-quality-core-web-vitals` | Измерение до/после, отсутствие регрессии LCP/INP/CLS, проверка origin и обоих RU-прокси |
 | Полный аудит пользовательского качества | `web-quality-web-quality-audit`, `web-quality-best-practices`, `web-quality-accessibility` | Реальный браузер и приоритизированный список измеримых проблем |
 | Ошибка или production-инцидент | `wordpress-incident-response`, `agent-debugging-and-error-recovery`, `agent-test-driven-development` | Воспроизведение → локализация → минимальный fix → regression test → smoke-check |
-| Pipeline, nginx, deployment, Cloudflare и прокси | `wordpress-release-manager`, `cloudflare`, `wrangler`/`workers-best-practices` при Worker-коде, `agent-ci-cd-and-automation`, `agent-shipping-and-launch`, `agent-security-and-hardening` | Staging первым, backup/rollback, `nginx -t`, проверка `.ru`, `.com`, origin, Москвы и Новосибирска |
+| Pipeline, nginx, deployment, Cloudflare и прокси | `wordpress-release-manager`, `cloudflare`, `wrangler`/`workers-best-practices` при Worker-коде, `agent-ci-cd-and-automation`, `agent-shipping-and-launch`, `agent-security-and-hardening` | Изолированный CI первым, backup/rollback, `nginx -t`, проверка `.ru`, `.com`, origin, Москвы и Новосибирска |
 | Изображения, одинаковые имена, WebP/AVIF, S3 и восстановление media | `wordpress-media-integrity`, `wordpress-article-editor`, `wordpress-runtime-stack` | SHA256/MIME/dimensions, неизменный source image, sidecar, S3, modern/legacy Accept и оба RU-прокси |
 | Миграция БД или массовое изменение контента | `wordpress-database-migrations`, `wp-wpcli-and-ops`, `agent-security-and-hardening` | Dry-run/count, idempotence, verified restore, bounded batch, staging и rollback |
-| Выпуск, promotion или rollback | `wordpress-release-manager`, `agent-ci-cd-and-automation`, `agent-shipping-and-launch` | Один staging-проверенный SHA, gates, production workflow и региональная проверка |
+| Выпуск, promotion или rollback | `wordpress-release-manager`, `agent-ci-cd-and-automation`, `agent-shipping-and-launch` | Один проверенный в CI SHA, gates, production workflow и региональная проверка |
 | Наблюдаемость и health-отчёт | `wordpress-observability`, `wordpress-runtime-stack`, `wp-performance` | Измеряемый интервал, cold/warm, cron/S3/backup/capacity, origin и регионы |
 | Целостность опубликованного контента | `wordpress-content-integrity`, `wordpress-article-editor`, `wordpress-media-integrity`, `seo-technical` | Stored/rendered content, links/shortcodes/media/views, canonical/robots по хостам |
 
@@ -128,7 +129,7 @@ SEO-скиллы не имеют права превращать зеркало 
 ```bash
 make check
 /home/debian/server/tools/ai-quality/bin/ai-security-check staged
-./ops/smoke-check.sh staging
+./ops/smoke-check.sh ci
 ./ops/smoke-check.sh production
 ```
 
@@ -139,5 +140,5 @@ make check
 - При изменении post meta, options, shortcodes, AJAX/REST endpoints, cron hooks или capabilities выполнить `make contracts`, проверить diff `config/wordpress-contracts.json` и добавить поведенческий тест скрытой зависимости.
 - При изменении публикации, редактора, media/S3, каноникалов, просмотров или cache purge обязательно выполнить `make integration`.
 - При изменении Newspaper, CSS, frontend или `wp-admin` выполнить `make visual`; новые эталоны принимать только после ручного просмотра и генерировать в зафиксированном Playwright-контейнере.
-- Обновляется только один regular plugin за изменение. Commercial и tagDiv/Newspaper обновляются вручную, сначала в integration и staging; production auto-update запрещён.
+- Обновляется только один regular plugin за изменение. Commercial и tagDiv/Newspaper обновляются вручную, сначала на изолированном стенде CI; production auto-update запрещён.
 - Бэкап нельзя считать успешным только по exit code копирования: требуется свежий успешный restore-drill БД и независимой S3-копии. Production БД никогда не является целью тестового восстановления.

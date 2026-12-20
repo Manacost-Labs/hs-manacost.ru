@@ -12,7 +12,7 @@ Improve the editor's real workflow, not an isolated synthetic number. Keep permi
 - Work in `/srv/projects/wordpress/hs-manacost.ru`; treat `/var/www` as runtime only.
 - Target WordPress 6.9.7, PHP-FPM 8.4, MariaDB 10.11 and the committed Newspaper integrations.
 - Use `wordpress-admin-ui` for UX, `wp-performance` for backend profiling, `wordpress-observability` for runtime signals, and `wordpress-article-editor` when editor behavior is involved.
-- Test changes on `test.hs-manacost.ru`. Do not load-test production, enable `SAVEQUERIES`, install profilers, expose timing details, or flush caches there without explicit authorization.
+- Test changes in disposable CI. Do not load-test production, enable `SAVEQUERIES`, install profilers, expose timing details, or flush caches there without explicit authorization.
 - Never improve a number by weakening capabilities, nonces, Wordfence, autosave, revisions, view counting, S3 correctness, accessibility, or cache correctness.
 
 ## Required workflow
@@ -37,7 +37,7 @@ Improve the editor's real workflow, not an isolated synthetic number. Keep permi
 
    For the automated isolated WordPress suite, run `make admin-performance`. The collector in `ops/performance` records five browser samples for Dashboard, posts, media and the editor, builds evaluator-compatible reports with `config/admin-performance-budgets.json`, and stores only non-secret artifacts under `.artifacts/admin-performance`.
 
-9. Run `make check`, the staged security scan, deploy through Git, and verify staging. A `PASS` report complements behavioral tests; it never replaces them.
+9. Run `make check`, the staged security scan, push through Git, and verify in CI. A `PASS` report complements behavioral tests; it never replaces them.
 
 ## Measurement contract
 
@@ -70,4 +70,6 @@ Prefer bounded queries, server-side pagination, screen-scoped assets, cached sta
 
 ## Completion evidence
 
-Report the journey, baseline and after measurements, sample count, role/data/cache context, first abnormal layer, implemented cause-level fix, functional checks, budget result, staging SHA, rollback, and remaining limitation. Separate measured facts from inference.
+Report the journey, baseline and after measurements, sample count, role/data/cache context, first abnormal layer, implemented cause-level fix, functional checks, budget result, Quality SHA, rollback, and remaining limitation. Separate measured facts from inference.
+
+Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.

@@ -4,9 +4,9 @@
 
 Run the analyzer against the PR base and save Markdown in the job summary. Treat exit code `1` as an unclassified first-party path requiring an ownership-map update. Exit code `2` means invalid input or tool failure.
 
-## Staging
+## Isolated CI
 
-Complete every generated check that is applicable to the final diff. Browser, performance and visual artifacts must come from the exact commit deployed to staging. Do not accept a new performance or screenshot baseline without review.
+Complete every generated check that is applicable to the final diff. Browser, performance and visual artifacts must come from the exact commit verified by Quality. Do not accept a new performance or screenshot baseline without review.
 
 ## Production
 

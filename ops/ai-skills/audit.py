@@ -228,11 +228,19 @@ def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult)
     if not isinstance(routes, dict):
         result.error(f"{registry_path}: task_routes must be an object")
         routes = {}
+    by_members: dict[frozenset[str], str] = {}
     for route, skills in routes.items():
         if not isinstance(skills, list) or not skills:
             result.error(f"{registry_path}: task route {route} must be non-empty")
             continue
-        if len(skills) != len(set(skills)):
+        if not all(isinstance(name, str) and NAME_PATTERN.fullmatch(name) for name in skills):
+            result.error(f"{registry_path}: task route {route} contains invalid skill names")
+            continue
+        members = frozenset(skills)
+        original = by_members.setdefault(members, route)
+        if original != route:
+            result.error(f"{registry_path}: task route {route} duplicates {original}")
+        if len(skills) != len(members):
             result.error(f"{registry_path}: task route {route} contains duplicates")
         used.update(skills)
     if unused := sorted(registered_names - used):
