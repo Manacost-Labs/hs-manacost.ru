@@ -181,7 +181,7 @@ final class HS_Card_Library_Meta {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled offline API metadata.
 			$heights = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
 		}
-		$height = $heights[ substr( $url, -12 ) ] ?? null;
+		$height = $heights[ substr( explode( '#', $url, 2 )[0], -12 ) ] ?? null;
 		return is_int( $height ) && $height > 0 ? array( $url, 512, $height, $card['name'] . ' — карта Hearthstone на Манакост' ) : null;
 	}
 
