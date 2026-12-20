@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      editor_media_series:
+        description: Run all five editor media rounds instead of one 20-image batch
+        type: boolean
+        default: false
       mutation:
         description: Run bounded metadata-cache mutation tests
         type: boolean
@@ -255,6 +259,8 @@ jobs:
         env:
           RUN_PERFORMANCE: '1'
           HS_ADMIN_PERF_SAMPLES: '7'
+          HS_INTEGRATION_EDITOR_MEDIA: 'true'
+          HS_INTEGRATION_EDITOR_BATCH_ONLY: ${{ inputs.editor_media_series && 'false' || 'true' }}
         run: ops/integration/run.sh
       # Visual pages need only the fixtures from the first behaviour stage.
       - name: Run isolated WordPress visual regression tests

@@ -273,6 +273,8 @@ console.log('PASS');
         workflow = (ROOT / ".github/workflows/quality.yml").read_text()
         self.assertIn("RUN_PERFORMANCE: '1'", workflow)
         self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", workflow)
+        self.assertIn("HS_INTEGRATION_EDITOR_MEDIA: 'true'", workflow)
+        self.assertIn("inputs.editor_media_series", workflow)
         self.assertIn("name: admin-performance-reports", workflow)
         self.assertNotIn("secrets.STAGING_", workflow)
         self.assertIn("if-no-files-found: error", workflow.split("name: admin-performance-reports")[1].split("retention-days:")[0])
