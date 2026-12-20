@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -27,6 +28,79 @@ EXPECTED_NON_OPCACHE_STEPS = {
 
 
 class CachePurgeOpcacheTest(unittest.TestCase):
+    def test_only_stable_unchanged_deployments_can_skip_the_fpm_window(self):
+        source = DEPLOY_SCRIPT.read_text()
+        # Exercise the real backup, sync and purge decision in disposable roots.
+        sync = source[source.index("backup_path() {"):source.index("\nrun_wp() {")]
+        purge = source[source.rindex('if [[ "$environment" == production ]]; then'):]
+        script = r"""
+set -euo pipefail
+unset SECONDS
+SECONDS=100
+environment=production
+commit_sha=fixture
+code_owner=root
+workspace_real=$PWD/workspace
+target_root=$PWD/site
+backup_root=$PWD/backup
+sleep() { echo "delay $1"; }
+run_wp() { echo purge; }
+python3() { [[ "$3" == collect ]]; }
+install() { cp "${@: -2:1}" "${@: -1}"; }
+rsync() {
+  local args=() arg
+  for arg in "$@"; do
+    [[ "$arg" == --chown=* ]] || args+=("$arg")
+  done
+  command rsync "${args[@]}"
+}
+""" + sync + "\n" + purge
+        for scenario in ("stable", "recent", "changed", "added", "deleted", "symlink",
+                         "missing", "find-error", "comparison-error", "public-script"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                workspace = root / "workspace"
+                site = root / "site"
+                for relative in ("mu-plugins", "plugins/example", "themes/Newspaper_new"):
+                    for base in (workspace / "wordpress", site / "wp-content"):
+                        folder = base / relative
+                        folder.mkdir(parents=True)
+                        (folder / "test.php").write_bytes(b"old")
+                (workspace / "public/pwa-icons").mkdir(parents=True)
+                (site / "pwa-icons").mkdir()
+                (workspace / "public/service-worker.js").write_bytes(b"static")
+                plugin = site / "wp-content/plugins/example/test.php"
+                if scenario == "changed":
+                    candidate = workspace / "wordpress/plugins/example/test.php"
+                    candidate.write_bytes(b"new")
+                    os.utime(candidate, ns=(plugin.stat().st_atime_ns, plugin.stat().st_mtime_ns))
+                elif scenario == "added":
+                    (workspace / "wordpress/mu-plugins/new.php").touch()
+                elif scenario == "deleted":
+                    (site / "wp-content/themes/Newspaper_new/stale.inc").touch()
+                elif scenario == "symlink":
+                    plugin.unlink()
+                    plugin.symlink_to(site / "wp-content/mu-plugins/test.php")
+                elif scenario == "missing":
+                    shutil.rmtree(site / "wp-content/mu-plugins")
+                elif scenario == "public-script":
+                    (workspace / "public/test.php").write_bytes(b"new")
+                # ctime cannot be backdated. Advance only the observation cutoff.
+                probe = script if scenario == "recent" else script.replace("65 seconds ago", "tomorrow")
+                if scenario in ("find-error", "comparison-error"):
+                    failing_tool = root / ("find" if scenario == "find-error" else "diff")
+                    failing_tool.write_text("#!/bin/sh\nexit 2\n")
+                    failing_tool.chmod(0o700)
+                result = subprocess.run(
+                    ["bash", "-c", probe], cwd=root, env={"PATH": tmp + os.pathsep + os.defpath},
+                    text=True, capture_output=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                calls = [line for line in result.stdout.splitlines() if not line.startswith("Deployed ")]
+                self.assertEqual(calls, ["purge"] if scenario == "stable" else ["delay 65", "purge"])
+                if scenario == "changed":
+                    self.assertEqual(plugin.read_bytes(), b"new")
+
     def run_scenario(self, scenario: str) -> dict:
         with tempfile.TemporaryDirectory() as temporary_directory:
             completed = subprocess.run(
