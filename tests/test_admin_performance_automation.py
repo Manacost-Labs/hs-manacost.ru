@@ -670,6 +670,40 @@ throw new LogicException('Returning handler continued the query');
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(message + "|shutdown clean", result.stdout.strip())
 
+    def test_frontend_cls_windows_start_at_the_first_shift(self) -> None:
+        script = """
+import assert from 'node:assert/strict';
+import { layoutShiftScore } from './ops/performance/browser-frontend-profile.mjs';
+const score = times => layoutShiftScore(times.map(time => ({ time, value: 0.015 }))).toFixed(3);
+assert.equal(score([]), '0.000');
+assert.equal(score([800, 1600, 2400, 3200, 4000, 4800, 5600]), '0.105');
+assert.equal(score([800, 1600, 2400, 3200, 4000, 4900, 5800]), '0.090');
+assert.equal(score([0, 1000, 1500]), '0.030');
+"""
+        subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, check=True, timeout=10)
+
+    def test_frontend_detail_routes_use_only_public_permalink_shapes(self) -> None:
+        script = """
+import assert from 'node:assert/strict';
+import { findDetailPath, matchesDetailPage } from './ops/performance/browser-frontend-profile.mjs';
+const candidates = ['https://outside.invalid/story/', 'https://test.hs-manacost.ru/wp-admin/',
+  'https://hs-manacost.ru/secret/?nonce=private', 'https://test.hs-manacost.ru/deck/preview/#comment',
+  'https://user@test.hs-manacost.ru/deck/sample/', 'https://test.hs-manacost.ru//elsewhere/',
+  'https://hs-manacost.ru/news-story/', 'https://test.hs-manacost.ru/deck/warlock-19/'];
+assert.equal(findDetailPath(candidates, 'article'), '/news-story/');
+assert.equal(findDetailPath(candidates, 'deck'), '/deck/warlock-19/');
+assert.equal(findDetailPath(candidates.slice(0, -2), 'article'), null);
+assert.equal(findDetailPath(['https://hs-manacost.ru/deck/'], 'article'), null);
+const story = 'https://test.hs-manacost.ru/news-story/';
+assert.ok(matchesDetailPage(story, story, 'article', ['single-post']));
+assert.ok(!matchesDetailPage(story, story + '?preview=true', 'article', ['single-post']));
+assert.ok(!matchesDetailPage(story, story, 'article', ['page']));
+assert.ok(!matchesDetailPage(story, story, 'deck', ['single-post']));
+assert.ok(matchesDetailPage(candidates.at(-1), candidates.at(-1), 'deck', ['single-hs_deck']));
+assert.equal(findDetailPath(candidates.slice(0, -2), 'deck'), null);
+"""
+        subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, check=True, timeout=10)
+
     def test_frontend_lcp_attribution_is_bounded_and_redacted(self) -> None:
         script = """
 import assert from 'node:assert/strict';
@@ -708,6 +742,8 @@ assert.equal(result.lcp_resource.path, '/wp-content/uploads/cover.jpg');
 assert.equal(result.lcp_tag, 'IMG');
 assert.equal(result.lcp_timing.response_end_ms, 9800);
 assert.equal(result.lcp_timing.encoded_body_bytes, 122770);
+assert.equal(result.transfer_by_type.images, 30 * 123000 + 123070);
+assert.equal(result.transfer_by_type.fonts, 0);
 assert.equal(result.slowest_resources.length, 12);
 assert.equal(result.failed_visible_resources.length, 12);
 assert.deepEqual(result.pending_visible_resources, [{origin:'https://test.hs-manacost.ru',path:'/pending.jpg'}]);
@@ -720,10 +756,11 @@ assert.ok(!JSON.stringify(result).includes('untrusted'));
 globalThis.document = { querySelectorAll: () => [
   image('https://test.hs-manacost.ru/site-media/primary-mark/?token=private-token'),
   image('https://hs-manacost.com/site-media/secondary-mark/'),
+  image('https://hs-manacost.ru/site-media/mark/3/webp/?v=42'),
   image('https://test.hs-manacost.ru/site-media/private-token/'),
 ] };
 assert.deepEqual(collectFrontendProfile().failed_visible_resources.map(item => item.path), [
-  '/site-media/primary-mark/', '/site-media/secondary-mark/',
+  '/site-media/primary-mark/', '/site-media/secondary-mark/', '/site-media/mark/3/webp/',
 ]);
 globalThis.__hsFrontend = {};
 assert.equal(collectFrontendProfile().lcp_resource, null);

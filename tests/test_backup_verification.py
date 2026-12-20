@@ -63,6 +63,29 @@ class BackupVerificationTest(unittest.TestCase):
     def calls(self) -> list[list[str]]:
         return [json.loads(line) for line in self.calls_file.read_text().splitlines()] if self.calls_file.exists() else []
 
+    def test_audit_requires_completed_runs_and_reports_independent_failures(self) -> None:
+        systemctl = self.directory / 'systemctl'
+        systemctl.write_text("""#!/bin/bash
+if [[ $1 == is-enabled || $1 == is-active ]]; then exit 0; fi
+state=inactive
+result=success
+[[ $2 == server-backup-core.service ]] && state=$CORE_STATE
+[[ $2 == server-backup-check.service ]] && result=exit-code
+echo "ActiveState=$state"
+echo "Result=$result"
+echo "ExecMainStartTimestamp=$(date -u -R)"
+if [[ $state == inactive ]]; then echo "ExecMainExitTimestamp=$(date -u -R)"; fi
+""")
+        systemctl.chmod(0o755)
+        running = self.run_script('audit-status.sh', CORE_STATE='activating')
+        self.assertNotEqual(running.returncode, 0)
+        self.assertNotIn('server-backup-core.service: successful', running.stdout)
+        self.assertIn('server-backup-core.service', running.stderr)
+        self.assertIn('server-backup-check.service', running.stderr)
+        finished = self.run_script('audit-status.sh', CORE_STATE='inactive')
+        self.assertIn('server-backup-core.service: successful', finished.stdout)
+        self.assertNotEqual(finished.returncode, 0)
+
     def test_snapshot_verifies_before_publishing_and_preserves_old_versions(self) -> None:
         result = self.run_script('s3-snapshot.sh')
         self.assertEqual(result.returncode, 0, result.stderr)

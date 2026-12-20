@@ -61,6 +61,22 @@ class AdminTimingSummaryTests(unittest.TestCase):
         self.assertEqual(1, routes["article-save"]["successful_samples"])
         self.assertEqual(630, routes["article-save"]["median_ms"])
 
+    def test_upload_and_ajax_phases_only_pair_valid_upstream_timings(self) -> None:
+        base = {"time": "2026-09-24T19:20:00+00:00", "status": 200, "request_time": 1.8,
+                "request": "POST /wp-admin/async-upload.php HTTP/2.0",
+                "upstream_response_time": "0.66", "upstream_header_time": "0.42"}
+        routes = self.run_summary([
+            base, {**base, "upstream_response_time": "0.5, 0.4"},
+            {**base, "upstream_header_time": "nan"}, {**base, "upstream_response_time": "2"},
+            {**base, "status": 502}, {**base, "request": "POST /wp-admin/admin-ajax.php HTTP/2.0"},
+        ])["routes"]
+        self.assertEqual(routes["admin-ajax"]["successful_samples"], 1)
+        upload = routes["media-upload"]
+        self.assertEqual(upload["p75_ms"], 1800)
+        self.assertEqual(upload["successful_samples"], 4)
+        self.assertEqual(upload["phases"], {"samples": 1, "header_p75_ms": 420,
+                                           "upstream_p75_ms": 660, "outside_upstream_p75_ms": 1140})
+
     def test_p95_needs_a_meaningful_sample(self) -> None:
         records = [
             {

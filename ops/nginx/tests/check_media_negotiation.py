@@ -39,6 +39,10 @@ class ObjectStorage(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
         self.requests.append((path, dict(self.headers)))
+        if path == PREFIX + "interrupted.jpg" and len(self.requests) == 1:
+            self.close_connection = True
+            self.connection.shutdown(socket.SHUT_RDWR)
+            return
         status, mime, body = self.objects.get(path, (403, "application/xml", b"absent"))
         total = len(body)
         if status == 200 and self.headers.get("Range") == "bytes=0-1":
@@ -97,7 +101,9 @@ def main():
             content = content.replace("/etc/nginx/hs-media-negotiation", str(work))
             content = content.replace(BUCKET, f"http://127.0.0.1:{upstream.server_port}")
             content = content.replace("https://hs_media_verified_s3", "http://hs_media_verified_s3")
-            content = content.replace(BUCKET.removeprefix("https://") + ":443", f"127.0.0.1:{upstream.server_port}")
+            # Two logical peers, as with OVH DNS, backed by the same recording fixture.
+            peer = f"127.0.0.1:{upstream.server_port}"
+            content = content.replace(BUCKET.removeprefix("https://") + ":443", f"{peer} max_fails=0; server {peer}")
             (work / source.name).write_text(content)
         if (work / "server.conf").exists():
             route = f"include {work}/server.conf;"
@@ -188,6 +194,15 @@ def main():
                 finally:
                     client.close()
 
+            ObjectStorage.objects[PREFIX + "interrupted.jpg"] = (200, "image/jpeg", b"second-peer")
+            assert request("interrupted.jpg")[2] == b"second-peer"
+            assert len(ObjectStorage.requests) == 2
+            for failure in (403, 404, 429, 500, 502, 503, 504):
+                ObjectStorage.requests.clear()
+                ObjectStorage.objects[PREFIX + "failed.jpg"] = (failure, "text/plain", b"fail")
+                assert request("failed.jpg")[0] == (404 if failure == 403 else failure)
+                assert len(ObjectStorage.requests) == 1, "Do not retry application responses"
+            ObjectStorage.requests.clear()
             status, headers, body = request("all.jpg", "image/avif,image/webp")
             assert (status, body) == (200, b"avif"), (status, headers, body)
             assert headers["Content-Type"] == "image/avif", headers
