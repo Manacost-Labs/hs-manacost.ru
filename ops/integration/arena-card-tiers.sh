@@ -7,6 +7,11 @@ cd "$ROOT_DIR"
 # shellcheck source=ops/integration/scope.sh
 source "$ROOT_DIR/ops/integration/scope.sh"
 PROJECT_NAME=$(integration_project_name "$ROOT_DIR")
+mode=${1:---all}
+case "$mode" in
+    --all|--reuse|--functional|--perf) ;;
+    *) echo 'Expected --all, --reuse, --functional or --perf' >&2; exit 2 ;;
+esac
 docker_command=(docker)
 if ! docker info >/dev/null 2>&1; then docker_command=(sudo -n docker); fi
 if [[ "${1:-}" != --reuse ]]; then
@@ -24,17 +29,24 @@ cp tests/arena-card-tiers/setup.php "$site/.integration/arena-card-tiers-setup.p
 cp tests/arena-card-tiers/verify.php "$site/.integration/arena-card-tiers-verify.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-card-tiers-setup.php > .artifacts/arena-card-tiers/fixture.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
-    -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/arena-card-tiers/browser.mjs
-# The frame budget of production-size swaps, in a container of its own: under a one-CPU quota the browser's other
-# threads stall the page's main thread at random (tests/arena-card-tiers/perf.mjs); CPU throttling models the slow phone.
-"${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --memory=1g --pids-limit=256 \
-    -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/arena-card-tiers/perf.mjs
+if [[ "$mode" != --perf ]]; then
+    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+        -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node tests/arena-card-tiers/browser.mjs
+fi
+if [[ "$mode" != --functional ]]; then
+    # The frame budget of production-size swaps, in a container of its own: under a one-CPU quota the browser's other
+    # threads stall the page's main thread at random (tests/arena-card-tiers/perf.mjs); CPU throttling models the slow phone.
+    "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --memory=1g --pids-limit=256 \
+        -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node tests/arena-card-tiers/perf.mjs
+fi
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-card-tiers-verify.php
+if [[ "$mode" == --perf ]]; then
+    exit 0
+fi
 # Clean-port and SEO gate on the HTML a reader gets with an SEO plugin, as on staging (AIOSEO);
 # the plugin is switched off again so a reused stack stays as the other suites expect it.
 port=${WP_TEST_PORT:-8888}

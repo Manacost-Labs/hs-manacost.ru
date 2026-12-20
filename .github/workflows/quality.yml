@@ -165,7 +165,13 @@ jobs:
       - name: Install reader test dependencies
         run: npm ci --prefix services/reader --ignore-scripts
       - name: Install isolated media routing test dependency
-        run: sudo apt-get update && sudo apt-get install -y nginx
+        run: |
+          # Unrelated vendor feeds on the hosted image may be unavailable.
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
+          ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${ubuntu[@]}" update
+          sudo apt-get "${ubuntu[@]}" install -y nginx
       - name: Check repository
         env:
           # The `check` prerequisites are independent; run them side by side.
@@ -261,7 +267,7 @@ jobs:
       # browser or the apt downloads that come with it.
       - name: Install reader regression browser
         if: matrix.suite == 'reader-shell'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Install Reader server dependencies for OAuth browser fixture
         if: matrix.suite == 'reader-shell'
         run: npm ci --prefix services/reader --ignore-scripts
@@ -322,7 +328,10 @@ jobs:
         run: bash ops/integration/bg-heroes.sh
       - name: Check card library modes, filters, card pages, SEO head and port audit
         if: matrix.suite == 'card-library'
-        run: bash ops/integration/card-library.sh
+        run: bash ops/integration/card-library.sh --functional
+      - name: Measure card-library frame budgets on an independent fixture
+        if: matrix.suite == 'card-library-perf'
+        run: bash ops/integration/card-library.sh --perf
       - name: Check archetype statistics lists, detail pages, filters and sorting
         if: matrix.suite == 'archetypes'
         run: bash ops/integration/archetypes.sh
@@ -340,7 +349,10 @@ jobs:
         run: bash ops/integration/arena-class-tiers.sh
       - name: Check Arena card tier list pages, filters, sorting and card preview
         if: matrix.suite == 'arena-card-tiers'
-        run: bash ops/integration/arena-card-tiers.sh
+        run: bash ops/integration/arena-card-tiers.sh --functional
+      - name: Measure arena-card-tiers frame budgets on an independent fixture
+        if: matrix.suite == 'arena-card-tiers-perf'
+        run: bash ops/integration/arena-card-tiers.sh --perf
       - name: Check Hearthstone expansions page, cards, hover and widths
         if: matrix.suite == 'expansions'
         run: bash ops/integration/expansions.sh

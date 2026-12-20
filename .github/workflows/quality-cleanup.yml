@@ -1,0 +1,65 @@
+name: Retire obsolete merge groups
+
+on:
+  workflow_run:
+    workflows: [Quality]
+    types: [requested]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    if: >-
+      github.event.workflow_run.event == 'merge_group' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/quality.yml'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Trusted default-branch code only. Never run group code with this token.
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const repo = context.repo;
+            const current = context.payload.workflow_run;
+            const actions = github.rest.actions;
+            function group(run) {
+              if (run.event !== 'merge_group' || run.workflow_id !== current.workflow_id ||
+                  run.path !== '.github/workflows/quality.yml' || run.run_attempt !== 1 ||
+                  run.head_repository?.full_name !== repo.owner + '/' + repo.repo ||
+                  !/^[0-9a-f]{40}$/.test(run.head_sha)) return null;
+              return /^gh-readonly-queue\/main\/pr-([1-9]\d*)-[0-9a-f]{40}$/.exec(run.head_branch)?.[1];
+            }
+            async function head(run) {
+              try {
+                const {data} = await github.rest.git.getRef({...repo, ref: 'heads/' + run.head_branch});
+                if (!/^[0-9a-f]{40}$/.test(data.object.sha)) throw new Error('Invalid branch SHA');
+                return data.object.sha;
+              } catch (error) {
+                if (error.status === 404) return null;
+                throw error;
+              }
+            }
+            const pr = group(current);
+            if (!pr) return;
+            function candidate(run) {
+              return group(run) === pr && run.run_number < current.run_number &&
+                run.head_sha !== current.head_sha && ['queued', 'in_progress'].includes(run.status);
+            }
+            // Bound API use even during queue churn. Leave ambiguous cases running.
+            const {data} = await actions.listWorkflowRuns({...repo, workflow_id: current.workflow_id,
+              event: 'merge_group', per_page: 100});
+            for (const old of data.workflow_runs.filter(candidate)) {
+              try {
+                const params = {...repo, run_id: old.id};
+                const {data: latest} = await actions.getWorkflowRun(params);
+                if (!candidate(latest) || latest.head_sha !== old.head_sha ||
+                    await head(current) !== current.head_sha || await head(latest) === latest.head_sha) continue;
+                await actions.cancelWorkflowRun(params);
+                core.info('Cancelled obsolete Quality run ' + old.id);
+              } catch (error) {
+                core.warning('Skipped obsolete run ' + old.id + ' (HTTP ' + error.status + ')');
+              }
+            }

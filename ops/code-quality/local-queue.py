@@ -59,7 +59,38 @@ def fpm_status():
     raise ValueError("missing recent FPM sample")
 
 
+def cpu_line():
+    with open("/proc/stat", encoding="ascii") as stream:
+        return stream.readline()
+
+
+def cpu_busy():
+    def ticks():
+        # Include steal as unavailable time. Guest is already included in user/nice.
+        fields = cpu_line().split()
+        if fields[0] != "cpu" or len(fields) < 9:
+            raise ValueError("invalid CPU counters")
+        times = list(map(int, fields[1:9]))
+        return sum(times), times[3] + times[4]
+
+    try:
+        total, idle = ticks()
+        time.sleep(0.25)
+        end, free = ticks()
+        return end > total and (free - idle) * 5 <= end - total
+    except (OSError, ValueError, IndexError):
+        print("CPU counters unavailable. Keeping other pressure guards", file=sys.stderr)
+        return False
+
+
+def local_cpus(allowed):
+    # The same subset across worktrees. Never add CPUs outside the caller's mask.
+    return set(sorted(allowed)[:min(6, max(1, len(allowed) // 2))])
+
+
 def saturated(goal):
+    if cpu_busy():
+        return True
     # A missing log must not remove independent host or ancestor safeguards.
     try:
         queue, utilization = fpm_status()
@@ -93,6 +124,8 @@ def main(argv):
         fcntl.flock(lock, fcntl.LOCK_UN)
         time.sleep(30)
         fcntl.flock(lock, fcntl.LOCK_EX)
+    if SERVER.exists() and hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(0, local_cpus(os.sched_getaffinity(0)))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
     if shutil.which("ionice"):

@@ -331,19 +331,24 @@ try {
   // 4. Real delayed HTTP bodies completing after bfcache lifecycle events cannot restore rows or private state.
   hold = { me: false, comments: true, profile: false }; comments = [row({ body: 'Старое приватное' })];
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => !document.querySelector('[data-mc-comments]').hasAttribute('data-guest'));
-  assert.equal(held.comments.length, 1, 'initial comments body must remain genuinely in flight');
+  // The initial shell has no data-guest either. Wait for the composer and the independent GET.
+  const signedInForm = page.locator('[data-mc-comments]:not([data-guest]) [data-comments-form]');
+  await signedInForm.waitFor();
+  await expect.poll(() => held.comments.length, { message: 'initial comments body must remain genuinely in flight' }).toBe(1);
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
   assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '');
   release('comments', 200, { items: [row({ body: 'Старое приватное' })], nextCursor: null }); // Deliberately complete the stale body after pagehide.
   hold.me = true;
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
   await page.waitForFunction(() => document.querySelector('[data-mc-comments]').hasAttribute('data-guest'));
+  await expect.poll(() => held.me.length).toBe(1);
   release('me', 200, me(10)); // The restored generation gets its own delayed /me body.
-  await page.waitForFunction(() => !document.querySelector('[data-mc-comments]').hasAttribute('data-guest'));
-  assert.ok(held.comments.length >= 1, 'the restored page must request its own comments');
-  release('comments', 200, { items: [row({ body: 'Старое приватное' })], nextCursor: null });
-  await page.waitForFunction(() => document.querySelector('[data-comments-list]').textContent.includes('Старое приватное'));
+  await signedInForm.waitFor();
+  await expect.poll(() => held.comments.length, { message: 'the restored page must request its own comments' }).toBe(1);
+  const list = page.locator('[data-comments-list]');
+  await expect(list).not.toContainText('Старое приватное');
+  release('comments', 200, { items: [row({ body: 'После восстановления' })], nextCursor: null });
+  await expect(list).toContainText('После восстановления');
   hold.comments = hold.me = false;
 
   // 5. The public shell uses textContent for Russian/XSS input, accepts only an exact self-avatar, clears failures, and ignores stale completion.
@@ -418,6 +423,7 @@ try {
   }
   publicStatus = 200; publicProfile = author({ name: 'Старый ответ' }); hold.profile = true;
   await page.goto(`${origin}/profile`, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => held.profile.length).toBe(1);
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
   release('profile', 200, { profile: publicProfile });
   await page.waitForFunction(() => document.querySelector('[data-public-profile-content]').hidden === true);
@@ -524,7 +530,7 @@ try {
   hold.comments = true; // Focus the row before its replacement arrives, so the rebuild has to move focus.
   await submit('Правка сфокусированной строки');
   await page.getByText('Комментарий опубликован.').waitFor();
-  while (!held.comments.length) await new Promise(resolve => setTimeout(resolve, 20));
+  await expect.poll(() => held.comments.length).toBe(1);
   comments = [comments[0], { ...keyed[1], version: 3, body: 'Соседний комментарий 2 исправлен снова' }, keyed[2], comments[3]];
   await page.locator(`[data-comment-id="${keyed[1].id}"]`).getByRole('button', { name: 'Ответить' }).focus();
   hold.comments = false; release('comments', 200, { items: comments, nextCursor: null });
@@ -570,10 +576,12 @@ try {
   await deletionStarted;
   await page.mouse.click(1, 1);
   assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+  const beforeDeleteRefresh = held.comments.length;
   finishDelete();
   await page.locator(`[data-comment-id="${commentId}"]`).waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'deletion must not steal focus after a click outside the list');
   await page.unroute(deletionUrl, holdDelete);
+  await expect.poll(() => held.comments.length, { message: 'deletion refresh joins the held reconciliation' }).toBeGreaterThan(beforeDeleteRefresh);
   hold.comments = false;
   while (held.comments.length) release('comments', 200, { items: comments, nextCursor: null });
   await expect(page.getByLabel('Комментарий', { exact: true })).toBeEnabled();

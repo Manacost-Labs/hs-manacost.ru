@@ -1,21 +1,55 @@
-"""Plan the integration matrix and verify prior PR coverage for a main merge."""
+"""Plan the integration matrix and verify merge queue or PR coverage on main."""
 
 import fnmatch
 import json
 import os
+import re
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+QUALITY_WORKFLOW_ID = 343715176  # Manacost-Labs/hs-manacost.ru, .github/workflows/quality.yml
 CORE = ("behaviour", "visual-1", "visual-2", "reader-shell")
-# Start long suites in the first matrix wave (Quality run 50665075931).
-SUITES = ("arena-card-tiers", "card-library") + CORE + (
-    "matchups", "shortcodes-gallery", "api-gallery", "archetypes", "card-changes",
-    "editor-toolbar", "expansions", "arena-class-tiers", "bg-video", "ad-slots",
-    "article-cards", "arena-legendaries", "bg-strategies", "bg-heroes", "image-frame",
-    "bg-games", "hearthpulse-users", "bg-timewarp", "hs-roles", "site-header", "meta",
-    "article-images", "assemble", "nav-menu", "page-promos",
-)
+# Keep long suites in the first wave. A successful matrix job alone doesn't
+# prove its conditional test step ran. Match the names in quality.yml.
+SUITE_STEPS = {
+    "arena-card-tiers": "Check Arena card tier list pages, filters, sorting and card preview",
+    "card-library": "Check card library modes, filters, card pages, SEO head and port audit",
+    "arena-card-tiers-perf": "Measure arena-card-tiers frame budgets on an independent fixture",
+    "card-library-perf": "Measure card-library frame budgets on an independent fixture",
+    "behaviour": "Run isolated WordPress behaviour tests",
+    "visual-1": "Run isolated WordPress visual regression tests",
+    "visual-2": "Run isolated WordPress visual regression tests",
+    "reader-shell": "Check reader shell with Newspaper and synthetic identity",
+    "matchups": "Check matchup snapshots, filters, mobile layout and frame budgets",
+    "shortcodes-gallery": "Check the shortcode gallery, every live preview and that it writes nothing",
+    "api-gallery": "Check native API galleries and reader ratings with full TagDiv",
+    "archetypes": "Check archetype statistics lists, detail pages, filters and sorting",
+    "card-changes": "Check card changes shortcodes, editor dialog and lightbox",
+    "editor-toolbar": "Check the editor toolbar and timewarp card tools",
+    "expansions": "Check Hearthstone expansions page, cards, hover and widths",
+    "arena-class-tiers": "Check Arena class tier list, charts, trend and table",
+    "bg-video": "Check Battlegrounds videos page, covers and click-to-play player",
+    "ad-slots": "Check advertising slots and partner visibility",
+    "article-cards": "Check article picker, permissions and editor round-trip",
+    "arena-legendaries": "Check Arena legendary groups page, filters and card preview",
+    "bg-strategies": "Check Battlegrounds strategy pages and embeds",
+    "bg-heroes": "Check Battlegrounds heroes tier list, hero window, filters and table",
+    "image-frame": "Check the article image frame on uploads and a published article",
+    "bg-games": "Check Battlegrounds games feed, game page and minion layers",
+    "hearthpulse-users": "Check the read-only HearthPulse users screen, its filters and the editor refusal",
+    "bg-timewarp": "Check Battlegrounds timewarp tier list, filters and table",
+    "hs-roles": "Check the roles screen, the «Автор» workspace and the hidden deck pool",
+    "site-header": "Check the new site header (option on and off) on desktop and phone",
+    "meta": "Meta table and filter performance",
+    "article-images": "Check the image panel, saved pictures and phone layouts",
+    "assemble": "Check Assemble and its expansion banner",
+    "nav-menu": "Check header menu picture tiles, keyboard, tablet and mobile sheet",
+    "page-promos": "Check section promo blocks in the editor, the saved article and the published page",
+}
+SUITES = tuple(SUITE_STEPS)
+FULL = SUITES, False, False
 # Only isolated owners qualify. The impact map also contains shared owners and
 # broad fallback rules, which are deliberately not a source of exclusions.
 # Include consumers of shared PHP classes, fixtures and static artwork.
@@ -60,6 +94,9 @@ def select(paths):
             return SUITES
         for rule in matches:
             selected.update(OWNERS[rule["owner"]])
+    for module in ("arena-card-tiers", "card-library"):
+        if module in selected:
+            selected.add(module + "-perf")
     return tuple(s for s in SUITES if s in selected) if paths else SUITES
 
 
@@ -82,6 +119,83 @@ def changes(base):
 
 def api(endpoint):
     return json.loads(subprocess.check_output(["gh", "api", endpoint], timeout=12))
+
+
+def successful(item):
+    return item["status"] == "completed" and item["conclusion"] == "success"
+
+
+def queue_jobs_passed(run, results):
+    required = {
+        f"plan ({run['head_sha']})": {"Select suites and check prior coverage", "Prepare verified WP-CLI"},
+        "check": {"Check repository"},
+        "code-quality": {"Check first-party WordPress code quality", "Audit locked PHP dependencies",
+                         "Build WordPress change impact report"},
+        "reader-package": {"Test and package the locked Reader dependencies"},
+        "quality-ready": {"Require every selected check to succeed"},
+        **{f"wordpress-integration ({suite})": {step} for suite, step in SUITE_STEPS.items()},
+    }
+    required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
+    jobs = results["jobs"]
+    if not (isinstance(jobs, list) and type(results["total_count"]) is int
+            and results["total_count"] == len(jobs) == len(required) + 1
+            and len({j["id"] for j in jobs}) == len(jobs)
+            and {j["name"] for j in jobs} == required.keys() | {"mutation"}):
+        return False
+    for job in jobs:
+        if not (type(job["id"]) is int and job["id"] > 0
+                and type(job["run_id"]) is int and job["run_id"] == run["id"]
+                and type(job["run_attempt"]) is int and job["run_attempt"] == run["run_attempt"]
+                and job["workflow_name"] == run["name"] and job["head_sha"] == run["head_sha"]
+                and job["head_branch"] == run["head_branch"]):
+            return False
+        if job["name"] == "mutation":  # Dispatch only.
+            if job["status"] != "completed" or job["conclusion"] != "skipped":
+                return False
+            continue
+        if not successful(job):
+            return False
+        for name in required[job["name"]]:
+            matches = [step for step in job["steps"] if step["name"] == name]
+            if len(matches) != 1 or not successful(matches[0]):
+                return False
+    return True
+
+
+def queue_coverage(repo, base, sha):
+    """Only a confirmed absence (None) permits the separate PR proof."""
+    root = f"repos/{repo}/actions"
+    listing = api(f"{root}/workflows/quality.yml/runs?event=merge_group&head_sha={sha}&per_page=1")
+    count, runs = listing["total_count"], listing["workflow_runs"]
+    if type(count) is not int or not isinstance(runs, list) or count != len(runs):
+        return False
+    if count == 0:
+        return None
+    if count != 1 or not all(re.fullmatch("[0-9a-f]{40}", value) for value in (base, sha)):
+        return False
+    run = runs[0]
+    if not (type(run["id"]) is int and run["id"] > 0 and run["event"] == "merge_group"
+            and run["name"] == "Quality" and run["path"] == ".github/workflows/quality.yml"
+            and type(run["workflow_id"]) is int and run["workflow_id"] == QUALITY_WORKFLOW_ID
+            and run["repository"]["full_name"] == repo
+            and run["head_repository"]["full_name"] == repo and run["head_sha"] == sha
+            and re.fullmatch(rf"gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", run["head_branch"])
+            and type(run["run_attempt"]) is int and run["run_attempt"] == 1 and successful(run)):
+        return False
+    now = datetime.now(timezone.utc)
+    if not (now - timedelta(days=1) <= datetime.fromisoformat(run["created_at"])
+            <= datetime.fromisoformat(run["updated_at"]) <= now):
+        return False
+    # Pin the jobs to this attempt and re-read the current run after fetching
+    # them. Never combine successful jobs across partial reruns.
+    endpoint = f"{root}/runs/{run['id']}"
+    if not queue_jobs_passed(run, api(f"{endpoint}/attempts/1/jobs?per_page=100")):
+        return False
+    latest = api(endpoint)
+    return all(type(latest[key]) is type(run[key]) and latest[key] == run[key] for key in (
+        "id", "run_attempt", "event", "name", "path", "workflow_id", "head_sha", "head_branch",
+        "status", "conclusion", "created_at", "updated_at", "repository", "head_repository",
+    ))
 
 
 def reusable(repo, base, head, suites=SUITES):
@@ -127,36 +241,46 @@ def plan(env):
     base, head, same_tree = parents()
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
         return select(changes(base)), same_tree, False
-    if (event == "push" and env["GITHUB_REF"] == "refs/heads/main" and not base
-            and env.get("GITHUB_SHA") and env.get("BEFORE")):
-        head = squash_head(env["GITHUB_REPOSITORY"], env["GITHUB_SHA"], env["BEFORE"])
-        if head:
-            base, same_tree = env["BEFORE"], True
-    if (event == "push" and env["GITHUB_REF"] == "refs/heads/main" and same_tree
-            and env["BEFORE"] == base):
-        paths = changes(base)
-        if not any(p.startswith((".github/", "ops/ci/")) for p in paths):
-            # Recompute the expected subset from the exact same base and tree.
-            # A missing check invalidates the entire proof, even for narrow PRs.
-            covered = select(paths)
-            if reusable(env["GITHUB_REPOSITORY"], base, head, covered):
-                return tuple(s for s in SUITES if s not in covered), False, True
-    return SUITES, False, False
+    if (event != "push" or env["GITHUB_REF"] != "refs/heads/main" or env.get("GITHUB_RUN_ATTEMPT") != "1"
+            or not env.get("GITHUB_SHA") or not env.get("BEFORE")):
+        return FULL
+    repo, sha, before = env["GITHUB_REPOSITORY"], env["GITHUB_SHA"], env["BEFORE"]
+    if base and base != before:
+        return FULL
+    paths = changes(before)
+    if any(p.startswith((".github/", "ops/ci/")) for p in paths):
+        return FULL
+    if base:
+        # A merge queue tests the actual merge commit, even if its second
+        # parent's tree differs. A PR run can only prove the latter tree.
+        queued = queue_coverage(repo, base, sha)
+        if queued is not None:
+            return ((), False, True) if queued else FULL
+        if not same_tree:
+            return FULL
+    else:
+        head = squash_head(repo, sha, before)
+        if not head:
+            return FULL
+    covered = select(paths)
+    if reusable(repo, before, head, covered):
+        return tuple(s for s in SUITES if s not in covered), False, True
+    return FULL
 
 
 def safe_plan(env):
     try:
         if git("rev-parse", "HEAD").strip() != env["GITHUB_SHA"]:
-            return SUITES, False, False
+            return FULL
         return plan(env)
-    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, subprocess.SubprocessError) as error:
         print(f"::warning::Incomplete Quality evidence ({type(error).__name__}), running all checks.")
-        return SUITES, False, False
+        return FULL
 
 
 if __name__ == "__main__":
     suites, exact, reuse = safe_plan(os.environ)
-    print(f"Reuse verified PR jobs: {reuse}. Matrix: {', '.join(suites)}")
+    print(f"Reuse verified Quality jobs: {reuse}. Matrix: {', '.join(suites)}")
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         # Keep a valid, non-empty matrix even when the job is skipped.
         print(f"integration={json.dumps(bool(suites))}", file=output)
