@@ -602,7 +602,10 @@ if (!function_exists('hs_smart_tooltip_get_dictionary')) {
         return array_merge(array('img' => '', 'rarity' => 'common', 'name' => '', 'set_icon' => ''), (array) $entry);
     }
 }
-set_transient('hs_decks_card_mana_v1', array(1000 => 1, 1001 => 3, 1002 => 7, 1003 => 9, 102983 => 5, 1004 => 2, 1005 => 1, 90749 => 4, 1006 => 2, 1007 => 3), HOUR_IN_SECONDS);
+// The generator omits a free card. The local catalog knows its cost.
+set_transient('hs_decks_card_mana_v1', array(1001 => 3, 1002 => 7, 1003 => 9, 102983 => 5, 1004 => 2, 1005 => 1, 90749 => 4, 1006 => 2, 1007 => 3), HOUR_IN_SECONDS);
+$catalog_cost = static fn($cost, $dbf, $id) => 1000 === $dbf && 'LIST_A' === $id ? 0 : $cost;
+add_filter('hs_deck_card_cost', $catalog_cost, 20, 3);
 $list_varint = static function ($value) {
     $out = '';
     do {
@@ -640,6 +643,11 @@ update_post_meta($feed_deck_ids[5], '_dust_cost', 9600);
 update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
 $list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
 $feed_with_tiles = $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
+remove_filter('hs_deck_card_cost', $catalog_cost, 20);
+hs_integration_assert(
+    str_contains($feed_with_tiles, '<span class="hs-alg-tile__cost">0</span><span class="hs-alg-tile__name">Карта А</span>'),
+    'A zero-cost card is missing its mana in Pictures'
+);
 hs_integration_assert(
     str_contains($feed_with_tiles, 'class="deck-image deck-image--cards"')
         && substr_count($feed_with_tiles, 'class="hs-alg-tile__name"') === count($list_main_cards)
@@ -663,7 +671,7 @@ hs_integration_assert(
     'list view cards miss copies, legendary mark, tooltip or lazy art'
 );
 hs_integration_assert(
-    strpos($list_row, 'aria-label="Кривая маны — 0: 0, 1: 2, 2: 0, 3: 2, 4: 1, 5: 1, 6: 0, 7+: 2"') !== false,
+    strpos($list_row, 'aria-label="Кривая маны — 0: 2, 1: 0, 2: 0, 3: 2, 4: 1, 5: 1, 6: 0, 7+: 2"') !== false,
     'list view mana curve is wrong or counts sideboard cards'
 );
 hs_integration_assert(
