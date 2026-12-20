@@ -342,6 +342,13 @@ console.log('PASS');
         self.assertIn("await launchFixtureBrowser()", collector_source)
         self.assertIn("async function warmUp", collector_source)
         self.assertIn("await warmUp(page, screen)", collector_source)
+        # Dashboard is first in each round. Creating a tab per round charges
+        # only that screen for a fresh renderer despite the warm-cache label.
+        sampling = collector_source.split("const measurements = ", 1)[1].split("await context.close()", 1)[0]
+        self.assertEqual(sampling.count("context.newPage()"), 1)
+        self.assertLess(sampling.index("context.newPage()"), sampling.index("for (const screen of screens)"))
+        self.assertLess(sampling.index("await warmUp(page, screen)"), sampling.index("await measure(page, screen)"))
+        self.assertNotIn("page.close()", sampling)
         self.assertIn("sampleCount", collector_source)
         self.assertNotIn("console.log(password", collector_source)
         # Host Docker churn aborts Chromium navigations with ERR_NETWORK_CHANGED;
