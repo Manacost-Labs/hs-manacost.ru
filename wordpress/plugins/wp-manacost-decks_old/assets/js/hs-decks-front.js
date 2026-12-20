@@ -111,7 +111,7 @@ jQuery(document).ready(function($) {
     function watchDecks(scope) {
         const cards = scope.querySelectorAll('.hs-view-deckview .deck-card:not(.hs-decks-ad-card)');
         cards.forEach((card, index) => {
-            if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview')) return;
+            if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview, .deck-feed-preview')) return;
             if (index) {
                 observer?.observe(card);
                 return;
@@ -124,7 +124,7 @@ jQuery(document).ready(function($) {
 
     function preferredView() {
         try {
-            const saved = localStorage.getItem('hs-decks-view');
+            const saved = localStorage.getItem('hs-decks-feed-view');
             if (saved === 'cards' || saved === 'list') return saved;
         } catch { /* Storage is optional. */ }
         return 'deckview';
@@ -239,14 +239,21 @@ jQuery(document).ready(function($) {
 
     ensureImageModal();
 
-    document.addEventListener('error', function(event) {
-        const img = event.target;
+    function handleImageError(img) {
         if (!img || !img.matches) {
             return;
         }
 
         if (img.matches('.deck-class-icon')) {
             img.style.display = 'none';
+            return;
+        }
+
+        const preview = img.closest('.deck-feed-preview');
+        if (preview && (!img.dataset.fallback || img.src === img.dataset.fallback)) {
+            const grid = preview.closest('.hs-decks-grid');
+            preview.remove();
+            if (grid) watchDecks(grid);
             return;
         }
 
@@ -269,8 +276,15 @@ jQuery(document).ready(function($) {
         }
 
         img.removeAttribute('data-fallback');
+        img.removeAttribute('srcset');
         img.src = fallback;
-    }, true);
+    }
+
+    document.addEventListener('error', event => handleImageError(event.target), true);
+    // The eagerly loaded first preview can fail before jQuery's ready callback.
+    document.querySelectorAll('.deck-feed-preview img').forEach(img => {
+        if (img.complete && img.naturalWidth === 0 && img.currentSrc) handleImageError(img);
+    });
 
     function trackDeckEvent(deckId, eventType, source, context) {
         if (!eventType || typeof hsDecks === 'undefined' || !hsDecks.ajaxurl) {
@@ -1144,6 +1158,7 @@ jQuery(document).ready(function($) {
         function setFeedView(view, persist) {
             const list = view === 'list';
             $('.hs-decks-container-server').not(embedSelector).toggleClass('hs-view-list', list)
+                .toggleClass('hs-view-cards', view === 'cards')
                 .toggleClass('hs-view-deckview', view === 'deckview');
             if (view === 'deckview') watchDecks(document);
             // Switches of other sections (archetype pages) keep their own state.
@@ -1152,7 +1167,7 @@ jQuery(document).ready(function($) {
             });
             if (persist) {
                 try {
-                    window.localStorage.setItem('hs-decks-view', view);
+                    window.localStorage.setItem('hs-decks-feed-view', view);
                 } catch (error) {
                     // Без хранилища выбор действует до перезагрузки.
                 }

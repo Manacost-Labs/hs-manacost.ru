@@ -829,6 +829,45 @@ for (const saved of ['list', 'cards']) {
 	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === saved,
 		'Article keeps Deckview with the saved ' + saved + ' feed view');
 }
+// The main feed already has a saved parchment. Pictures shows individual cards instead.
+const feedPath = base + '/deckview-feed-test/';
+let brokenFeedPreview = false;
+await page.route(feedPath, async route => {
+	const source = await route.fetch({ url: base + fixture.card.path });
+	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
+		'<div class="hs-decks-container hs-decks-container-server hs-view-deckview">' +
+		'<div class="hs-view-toggle"><button class="hs-view-btn" data-view="deckview">Deckview</button>' +
+		'<button class="hs-view-btn" data-view="cards">Картинки</button><button class="hs-view-btn" data-view="list">Список</button></div>' +
+		'<div class="hs-decks-grid" id="decks-grid" data-server-feed="1"><div class="deck-card">' +
+		'<div class="deck-header">Колода</div><div class="deck-image deck-feed-preview"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"></div>' +
+		'<div class="deck-image deck-image--cards"><a class="hs-alg-tile" href="/library/">Озарение</a></div>' +
+		'<button class="copy-code-btn" data-code="AAECAwQFBgcJ">Код</button><div class="deck-list-row">Список</div></div></div></div>');
+	const body = brokenFeedPreview ? html.replace('<img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"',
+		'<img class="deck-img-clickable" src="data:image/png,invalid" srcset="data:image/png,invalid 1x" data-fallback="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"') : html;
+	await route.fulfill({ response: source, body });
+});
+await page.goto(feedPath);
+const feedButton = view => page.locator('.hs-view-toggle [data-view="' + view + '"]');
+const storedImage = page.locator('#decks-grid .deck-feed-preview');
+const cardTiles = page.locator('#decks-grid .deck-image--cards');
+await expect(feedButton('deckview')).toHaveAttribute('aria-pressed', 'true');
+await expect(storedImage).toBeVisible();
+await expect(cardTiles).toBeHidden();
+await feedButton('cards').press('Enter');
+await expect(cardTiles).toBeVisible();
+await expect(storedImage).toBeHidden();
+await page.reload();
+await expect(feedButton('cards')).toHaveAttribute('aria-pressed', 'true');
+await expect(cardTiles).toBeVisible();
+await feedButton('list').press('Enter');
+await expect(page.locator('#decks-grid .deck-list-row')).toBeVisible();
+await expect(cardTiles).toBeHidden();
+await feedButton('deckview').press('Enter');
+await expect(storedImage).toBeVisible();
+brokenFeedPreview = true;
+await page.reload();
+await expect.poll(() => storedImage.locator('img').evaluate(image => image.naturalWidth)).toBe(600);
+check(extraDeckRequests === 0, 'Saved feed previews require no duplicate Deckview request');
 // A saved feed choice should not switch the card library away from its default.
 await page.goto(base + fixture.card.path);
 await expect(page.locator('.hscl-builds [data-view="deckview"]')).toHaveAttribute('aria-pressed', 'true');

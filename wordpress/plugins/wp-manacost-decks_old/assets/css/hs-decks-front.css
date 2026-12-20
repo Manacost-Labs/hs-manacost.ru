@@ -2417,7 +2417,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 /* Reserve space for the heading and actions. Only the image may shrink.
    A fallback list of linked cards needs its full natural height. */
 .hs-view-deckview .deck-card:not(.deck-shortcode, .hs-decks-ad-card):has(> .hs-deckview),
-.deck-card:not(.hs-view-list *, .deck-shortcode, .hs-decks-ad-card):has(> .deck-image:not(.deck-image--cards)) {
+.deck-card:not(.hs-view-list *, .deck-shortcode, .hs-decks-ad-card):has(> .deck-image:not(.deck-image--cards)):not(.hs-view-cards *:has(> .deck-image--cards)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: max-content minmax(160px, 1fr);
@@ -2447,11 +2447,20 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
         padding-block: 0;
         border: 0;
     }
-    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-arch-tiles { gap: 1px; }
-    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile { height: clamp(24px, 3svh, 29px); }
-    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile__name { font-size: 13px; padding-inline: 5px; }
-    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile__cost:not(.hs-alg-tile__cost--wide),
-    :is(#hs-card-library, #hs-archetypes) .deck-image--cards .hs-alg-tile__count { font-size: 17px; }
+    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-arch-tiles { gap: 1px; }
+    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile { height: clamp(24px, 3svh, 29px); }
+    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile__name { font-size: 13px; padding-inline: 5px; }
+    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile__cost:not(.hs-alg-tile__cost--wide),
+    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile__count { font-size: 17px; }
+}
+
+/* In the feed the stored image is Deckview. Keep either view usable on its own. */
+.deck-feed-preview + .deck-image--cards,
+.hs-view-cards .deck-feed-preview:has(+ .deck-image--cards) {
+    display: none;
+}
+.hs-view-cards .deck-feed-preview + .deck-image--cards {
+    display: block;
 }
 
 /* Keep the ordinary picture available until Deckview has decoded. */
