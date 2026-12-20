@@ -159,6 +159,17 @@
 	mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .64) 38%, #000 68%);
 }
 
+/* The deck portraits are framed for a 256 × 59 strip. Scale with the row height so
+ * compact desktop rows keep the top of the head and the chin in view. */
+:is(#hs-card-tile, body) .hs-arch-tiles .hs-alg-tile__art:not([src*="256x"]) {
+	width: auto;
+	max-width: 58%;
+	aspect-ratio: 4.65;
+	object-position: center;
+	-webkit-mask-image: linear-gradient(90deg, transparent 24%, #000 48%);
+	mask-image: linear-gradient(90deg, transparent 24%, #000 48%);
+}
+
 /* The square 256x art (until the strip is stored) has white side bands on newer cards: zoomed past them. */
 :is(#hs-card-tile, body) .hs-alg-tile__art[src*="256x"] {
 	object-position: 50% 43%;

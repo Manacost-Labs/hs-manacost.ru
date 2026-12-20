@@ -825,8 +825,8 @@
 		button.textContent = open ? 'Свернуть' : button.getAttribute('data-hs-arch-label');
 	}
 
-	// The deck blocks use the deck feed's two views and its remembered choice.
-	var VIEW_KEY = 'hs-decks-view';
+	// Keep the archetype preference separate from the feed and card library.
+	var VIEW_KEY = 'hs-decks-view-v2';
 
 	// One class per deck block and no reads; no fade of the whole block, which would make the browser repaint
 	// it as one layer. The cards switch one per frame from the next one: until its turn a card is
@@ -898,7 +898,7 @@
 		if (img && img.matches && img.matches('.hs-arch-thumb picture img')) {
 			img.closest('.hs-arch-thumb').classList.add('hs-arch-thumb--crest');
 		}
-		if (img && img.classList && img.classList.contains('hs-alg-tile__art')) {
+		if (img && img.classList && img.classList.contains('hs-alg-tile__art') && !img.hasAttribute('data-fallback')) {
 			img.style.visibility = 'hidden';
 		}
 	}
@@ -955,8 +955,12 @@
 	var firstBox = root.querySelector('.hs-decks-container-server[data-hs-decks-embed]');
 	if (firstBox) {
 		var initial = 'deckview';
-		try { initial = localStorage.getItem(VIEW_KEY) || initial; } catch { /* Session only. */ }
+		try {
+			var saved = localStorage.getItem(VIEW_KEY);
+			if (saved === 'cards' || saved === 'list') initial = saved;
+		} catch { /* Session only. */ }
 		root.querySelectorAll('[data-hs-decks-embed]').forEach(function (box) {
+			box.classList.toggle('hs-view-list', initial === 'list');
 			box.classList.toggle('hs-view-deckview', initial === 'deckview');
 			if (initial === 'deckview') box.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
 		});

@@ -141,14 +141,13 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	}
 
 	/**
-	 * The deck feed's view switch («Картинки» and «Список»), shared by the deck blocks of the page; the
-	 * choice is the feed's remembered one.
+	 * Deckview is selected until the page restores its own saved choice.
 	 */
 	protected static function view_switch(): string {
 		return '<div class="hs-arch-view-toggle hs-decks-view-switch" role="group" aria-label="Вид колод">'
-			. '<button type="button" class="hs-view-btn" data-view="cards" data-hs-arch-view="cards" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>'
+			. '<button type="button" class="hs-view-btn" data-view="cards" data-hs-arch-view="cards" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>'
 			. '<button type="button" class="hs-view-btn" data-view="list" data-hs-arch-view="list" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Список</span></button>'
-			. '<button type="button" class="hs-view-btn" data-view="deckview" data-hs-arch-view="deckview" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Deckview</span></button>'
+			. '<button type="button" class="hs-view-btn" data-view="deckview" data-hs-arch-view="deckview" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Deckview</span></button>'
 			. '</div>';
 	}
 
@@ -175,7 +174,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				'lightbox' => false,
 			);
 			$tiles .= '<li class="hs-card-tooltip" data-image="' . esc_url( $image ? $image : $raw ) . '" data-image-raw="' . esc_url( $raw ) . '">'
-				. HS_Card_Tile::html( $id, (string) $card['name'], null === $card['cost'] ? null : (int) $card['cost'], (string) $card['rarity'], (int) $card['n'], $args ) . '</li>';
+				. HS_Card_Tile::html( $id, (string) $card['name'], null === $card['cost'] ? null : (int) $card['cost'], (string) $card['rarity'], (int) $card['n'], array( 'deck' => true ) + $args ) . '</li>';
 		}
 		return array(
 			'title'      => $title,
