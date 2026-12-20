@@ -486,7 +486,7 @@
 			clickHandlers.set( button, function ( event ) {
 				event.preventDefault();
 				document.body.classList.add( 'td-search-opened' );
-				window.setTimeout( function () { input.focus(); }, 300 );
+				input.focus();
 			} );
 		}
 		document.querySelectorAll( '.td-search-close span' ).forEach( function ( closer ) {
