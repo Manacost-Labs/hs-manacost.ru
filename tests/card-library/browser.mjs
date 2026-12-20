@@ -38,12 +38,20 @@ check(fixture.cards >= 1000 && fixture.standard >= 300 && fixture.minions >= 20,
 const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
-async function desktopPage() {
+const fetches = [];
+async function desktopPage({ grid = false } = {}) {
 	const tab = await context.newPage();
 	tab.on('pageerror', e => report.errors.push(e.message));
+	if (grid) {
+		tab.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('/library/')) fetches.push(r.url()); });
+		await tab.addInitScript(() => {
+			window.hsclShift = 0;
+			new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
+		});
+	}
 	return tab;
 }
-let page = await desktopPage();
+let page = await desktopPage({ grid: true });
 
 // Standard landing.
 let response = await page.goto(`${base}/library/`);
@@ -88,8 +96,6 @@ response = await page.goto(`${base}/library/standard/?class=mage`);
 check(page.url() === `${base}/library/?class=mage`, 'Redirects keep the filters');
 
 // Filters apply without a reload: the page keeps its window state, the address and title follow, history works.
-const fetches = [];
-page.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('/library/')) fetches.push(r.url()); });
 const marked = () => page.evaluate(() => window.hsclMarker === 1);
 const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
 const freshTitle = async url => { const other = await context.newPage(); await other.goto(url); const t = await other.title(); await other.close(); return t; };
@@ -109,10 +115,6 @@ const freshTitle = async url => { const other = await context.newPage(); await o
 	await paused.close();
 	await page.bringToFront();
 }
-await page.addInitScript(() => {
-	window.hsclShift = 0;
-	new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
-});
 await page.goto(`${base}/library/`);
 await page.waitForLoadState('load');
 await page.evaluate(() => { window.hsclMarker = 1; });
@@ -365,15 +367,17 @@ await failing.waitForTimeout(800);
 check(await failing.locator('.hs-alg-tile__art').first().evaluate(img => getComputedStyle(img).visibility === 'hidden' || !img.complete || img.naturalWidth > 0), 'A tile without art keeps its dark row');
 await failing.screenshot({ path: `${shots}/broken-art.png`, animations: 'disabled' });
 await broken.close();
-await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Repeated and reverted input while an answer is slow.
+await page.close();
+page = await desktopPage({ grid: true });
 await page.goto(`${base}/library/?rank=diamond&period=7`);
-check(await period.inputValue() === '7' && await period.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
+const week = page.locator('select[name="period"]');
+check(await week.inputValue() === '7' && await week.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
 await page.locator('select[name="rank"]').selectOption('legend');
 await page.waitForURL(url => !url.searchParams.has('rank') && url.searchParams.get('period') === '7');
 await settled();
-check(await period.inputValue() === '7', 'Explicit week survives a rank change');
+check(await week.inputValue() === '7', 'Explicit week survives a rank change');
 const slowly = async route => { await new Promise(r => setTimeout(r, 900)); await route.continue().catch(() => {}); };
 await page.goto(`${base}/library/?view=table`);
 const mageTable = url => url.searchParams.get('class') === 'mage' && url.searchParams.get('view') === 'table' && !url.searchParams.has('sort');
@@ -628,7 +632,7 @@ await page.locator('.hscl-modes a').first().focus();
 await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.textContent) === 'Вольный', 'Tab moves along the mode switch');
 check(await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; }), 'Focus is visible');
-await search.focus();
+await page.locator('input[name="q"]').focus();
 await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'type', 'Tab reaches the type filter after search');
 
