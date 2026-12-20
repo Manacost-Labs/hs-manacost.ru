@@ -124,7 +124,7 @@ jQuery(document).ready(function($) {
 
     function preferredView() {
         try {
-            const saved = localStorage.getItem('hs-decks-feed-view');
+            const saved = localStorage.getItem('hs-decks-feed-view-v2');
             if (saved === 'cards' || saved === 'list') return saved;
         } catch { /* Storage is optional. */ }
         return 'deckview';
@@ -1167,7 +1167,7 @@ jQuery(document).ready(function($) {
             });
             if (persist) {
                 try {
-                    window.localStorage.setItem('hs-decks-feed-view', view);
+                    window.localStorage.setItem('hs-decks-feed-view-v2', view);
                 } catch (error) {
                     // Без хранилища выбор действует до перезагрузки.
                 }

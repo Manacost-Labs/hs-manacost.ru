@@ -53,6 +53,10 @@ for (const [name, path] of [['standard', '/archetypes/'], ['wild', '/archetypes/
 	check(answer.status() === 200, `${path} answers 200`);
 	const html = await answer.text();
 	writeFileSync(`${out}/html/${name}.html`, html);
+	if (name === 'detail') {
+		check(html.includes('hs-view-deckview hs-arch-builds') && html.includes('data-hs-arch-view="deckview" aria-pressed="true"'),
+			'Deckview is selected in the server markup, before scripts run');
+	}
 	const main = html.slice(html.indexOf('<main id="hs-archetypes"'), html.indexOf('</main>', html.indexOf('<main id="hs-archetypes"')));
 	check(main.length > 1000 && !sourceNames.test(main), `${path} names no data source`);
 }
@@ -474,7 +478,8 @@ const inPage = await page.evaluate(() => window.scrollY);
 check(before > 100 && Math.abs(inPage - before) < 40, `In-page back restores the scroll of its entry: ${before} -> ${inPage} (state ${listY})`);
 await page.setViewportSize({ width: 1440, height: 1000 });
 
-// Detail navigation from the list.
+// A stale Pictures choice must not override the new default.
+await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
 await page.goto(`${base}/archetypes/`);
 await rows(page).first().locator('a.hs-arch-name').click();
 await page.waitForURL(`${base}/archetypes/${fixture.top.slug}/`);
@@ -501,9 +506,10 @@ check(await page.locator('#hs-archetypes .hs-alg-tile__cost:empty').count() === 
 check(await builds.first().locator('.deck-image--cards .hs-alg-tile').first().evaluate(row => {
 	const art = row.querySelector('.hs-alg-tile__art');
 	const name = row.querySelector('.hs-alg-tile__name');
-	return art.offsetWidth >= name.offsetWidth / 2 && getComputedStyle(art).objectFit === 'cover' &&
+	const ratio = art.offsetWidth / art.offsetHeight;
+	return ratio >= 4 && ratio <= 4.9 && getComputedStyle(art).objectFit === 'cover' &&
 		name.clientHeight >= name.scrollHeight && name.getBoundingClientRect().right <= row.getBoundingClientRect().right;
-}), 'Compact deck rows give the art at least half the name area without stretching or clipping text');
+}), 'Compact deck rows preserve the panoramic portrait and keep the label inside the row');
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
 check(await builds.first().locator('.deck-meta .deck-mode').textContent() === 'Стандарт' && /%/.test(await builds.first().locator('.deck-stat-winrate-value').textContent()), 'Build cards show the format and winrate');
 check((await page.locator('#hs-arch-decks .hs-view-btn').allTextContents()).join('|') === 'Картинки|Список|Deckview', 'The view switch has the feed labels');
@@ -515,7 +521,7 @@ await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
 // The cards switch one per frame from the next frame on (archetypes.js); wait for the first one.
 await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .hs-arch-builds .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').first().isVisible() && await page.locator('#hs-arch-decks .deck-list-row .deck-list-curve').count() >= 2 && !(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible()), 'The list view shows feed rows with a mana curve');
-check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'list', 'One switch sets every deck block and the feed preference');
+check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view-v2')) === 'list', 'One switch sets every archetype deck block and remembers the choice');
 await page.waitForFunction(() => !document.querySelector('#hs-archetypes .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').evaluateAll(list => list.every(row => row.getBoundingClientRect().height > 0)), 'Every row is shown once the switch has gone through the cards');
 await page.reload();

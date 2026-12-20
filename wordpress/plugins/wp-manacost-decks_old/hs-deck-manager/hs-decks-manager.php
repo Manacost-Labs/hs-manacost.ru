@@ -92,8 +92,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-20.tile-mana';
-    const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
+    const FEED_MARKUP_VERSION = '2026-12-20.deck-portraits';
 
     public function __construct() {
         // --- Общие хуки (фронт + админка) ---
@@ -738,6 +737,7 @@ class HS_Decks_Manager {
         foreach ($list['cards'] as $card) {
             $path = apply_filters('hs_deck_card_path', '', (int) $card['dbf_id']);
             $args = $path === '' ? array() : array('href' => $path, 'lightbox' => false);
+            $args['deck'] = true;
             $tiles .= '<li class="hs-card-tooltip" data-image="' . esc_url($card['raw_image']) . '">'
                 . hs_card_tile($card['asset_id'], $card['name'], $card['cost'], $card['rarity'], $card['count'], $args)
                 . '</li>';
@@ -949,8 +949,9 @@ class HS_Decks_Manager {
         if ($out !== '') {
             $this->enqueue_front_assets();
             if (isset($args['wrap'])) {
-                $out = '<div class="hs-decks-container-server ' . esc_attr((string) $args['wrap']) . '" data-hs-decks-embed>'
-                    . '<script>try{if(localStorage.getItem(' . wp_json_encode(self::LIST_VIEW_STORAGE_KEY) . ')===\'list\'){document.currentScript.parentNode.classList.add(\'hs-view-list\');}}catch(e){}</script>'
+                $view_key = $args['wrap'] === 'hscl-decks' ? 'hscl-decks-view-v2' : 'hs-decks-view-v2';
+                $out = '<div class="hs-decks-container-server hs-view-deckview ' . esc_attr((string) $args['wrap']) . '" data-hs-decks-embed>'
+                    . '<script>try{const v=localStorage.getItem(' . wp_json_encode($view_key) . '),box=document.currentScript.parentNode;if(v==="list"||v==="cards")box.classList.remove("hs-view-deckview");if(v==="list")box.classList.add("hs-view-list");}catch(e){}</script>'
                     . '<div class="hs-decks-grid">' . $out . '</div></div>';
             }
         }
@@ -3252,7 +3253,7 @@ class HS_Decks_Manager {
             ob_start();
             ?>
             <div class="hs-decks-container hs-decks-container-server hs-view-deckview">
-                <script>try{const v=localStorage.getItem('hs-decks-feed-view');if(v==='list'||v==='cards')document.currentScript.parentNode.classList.replace('hs-view-deckview','hs-view-'+v);}catch(e){}</script>
+                <script>try{const v=localStorage.getItem('hs-decks-feed-view-v2');if(v==='list'||v==='cards')document.currentScript.parentNode.classList.replace('hs-view-deckview','hs-view-'+v);}catch(e){}</script>
                 <?php do_action('hs_decks_feed_before', $filters + array('updated' => $feed['updated'] ?? 0), $atts); ?>
                 <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" role="search" aria-label="Фильтры колод">
                     <input type="hidden" name="hs_page" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">

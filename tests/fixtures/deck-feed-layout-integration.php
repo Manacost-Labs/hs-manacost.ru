@@ -652,6 +652,8 @@ hs_integration_assert(
     str_contains($feed_with_tiles, 'class="deck-image deck-image--cards"')
         && substr_count($feed_with_tiles, 'class="hs-alg-tile__name"') === count($list_main_cards)
         && str_contains($feed_with_tiles, 'data-card="LIST_D"')
+        && str_contains($feed_with_tiles, 'src="https://art.hearthstonejson.com/v1/tiles/LIST_D.webp"')
+        && str_contains($feed_with_tiles, 'data-fallback="https://art.hearthstonejson.com/v1/256x/LIST_D.jpg"')
         && !str_contains($list_card, 'deck-image--cards'),
     'Only the feed needs a separate Pictures view with one tile per main deck card'
 );
@@ -701,7 +703,7 @@ hs_integration_assert(
         && str_contains($feed_html, 'hs-decks-container-server hs-view-deckview')
         && str_contains($feed_html, 'data-view="deckview" aria-pressed="true"')
         && str_contains($feed_html, 'data-view="cards" aria-pressed="false"')
-        && str_contains($feed_html, 'hs-decks-feed-view'),
+        && str_contains($feed_html, 'hs-decks-feed-view-v2'),
     'feed has no view toggle or early view script'
 );
 delete_transient('hs_decks_card_mana_v1');

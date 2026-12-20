@@ -15,9 +15,9 @@
 		var selected = view || 'deckview';
 		try {
 			if (view) {
-				localStorage.setItem('hscl-decks-view', view);
+				localStorage.setItem('hscl-decks-view-v2', view);
 			} else {
-				var saved = localStorage.getItem('hscl-decks-view');
+				var saved = localStorage.getItem('hscl-decks-view-v2');
 				if (saved === 'cards' || saved === 'list') selected = saved;
 			}
 		} catch (error) {

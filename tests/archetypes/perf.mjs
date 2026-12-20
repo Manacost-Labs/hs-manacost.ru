@@ -27,9 +27,9 @@ const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(() => {
 	try {
-		localStorage.setItem('hs-decks-view', 'cards');
+		localStorage.setItem('hs-decks-view-v2', 'cards');
 	} catch (error) {
-		// The view then starts as cards anyway.
+		// Without storage the page starts in Deckview.
 	}
 	window.hsLoaf = [];
 	new PerformanceObserver(list => {

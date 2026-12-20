@@ -54,7 +54,7 @@ final class HS_Card_Tile {
 	 *                                     art (default: the strip stored by the card library's art job,
 	 *                                     else its HearthstoneJSON source), fallback (default none: a
 	 *                                     page of tiles never falls back to the rate-limited proxy),
-	 *                                     eager (default false), attrs (extra attributes of the link,
+	 *                                     deck (use a framed portrait), eager (default false), attrs (extra attributes of the link,
 	 *                                     name => value).
 	 */
 	public static function html( string $id, string $name, ?int $cost, string $rarity, int $count = 1, array $args = array() ): string {
@@ -63,6 +63,12 @@ final class HS_Card_Tile {
 		$href     = (string) ( $args['href'] ?? self::RENDER . rawurlencode( $id ) . '.png' );
 		$art      = (string) ( $args['art'] ?? self::art( $id ) );
 		$fallback = (string) ( $args['fallback'] ?? '' );
+		// A fixed crop of the square art often cuts off faces. Deck rows have room for the
+		// individually framed strip. Keep the existing crop if that strip is unavailable.
+		if ( ! empty( $args['deck'] ) && ! isset( $args['art'] ) && class_exists( 'HS_Card_Library_Art' ) ) {
+			$fallback = $art;
+			$art      = HS_Card_Library_Art::url( self::TILE . rawurlencode( $id ) . '.webp', false )[0];
+		}
 		$lightbox = (bool) ( $args['lightbox'] ?? true );
 		$attrs    = '';
 		foreach ( (array) ( $args['attrs'] ?? array() ) as $attr => $value ) {
