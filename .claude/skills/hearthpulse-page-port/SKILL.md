@@ -55,7 +55,7 @@ python3 .agents/skills/hearthpulse-page-port/scripts/port_status.py
 
 - PHP-фикстура: маршрут, выключатель, 404 для чужих путей, приоритет `pre_handle_404`, отсутствие автозагрузки снимка (`tests/<module>/verify.php` по образцу `tests/assemble/`).
 - Integration: `ops/integration/<module>.sh` на одноразовом WordPress с Newspaper и стабом провайдера; браузер на 320/390/768/1024/1440.
-- **Ворота чистоты и SEO** — на отрендеренном HTML (integration, staging через WP-CLI/basic auth, production):
+- **Ворота чистоты и SEO** — на отрендеренном HTML (одноразовый WordPress в CI, production):
 
 ```bash
 python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py \
@@ -71,12 +71,12 @@ python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file p
 
 ### 7. Выпуск
 
-Через `wordpress-release-manager`: PR → зелёный CI → staging (проверка WP-CLI и ворота аудита) → production только с явного разрешения на тот же SHA. После выпуска на production: `wp eval 'echo url_to_postid("https://hs-manacost.ru/<path>/");'` (должно быть 0 или учтено приоритетом 20), аудит `.ru` и `.com`, московский и новосибирский прокси, обновить статус в `port-backlog.json` на `ported` с модулем и PR.
+Через `wordpress-release-manager`: PR → проверка WP-CLI и аудит в CI → слияние с разрешения на выпуск → Quality на main → автоматический выпуск того же SHA. После выпуска на production: `wp eval 'echo url_to_postid("https://hs-manacost.ru/<path>/");'` (должно быть 0 или учтено приоритетом 20), аудит `.ru` и `.com`, московский и новосибирский прокси, обновить статус в `port-backlog.json` на `ported` с модулем и PR.
 
 ## Готово, когда
 
 - Страница даёт игроку те же данные и фильтры, что HearthPulse, в дизайне Манакоста на 320–1440 px, работает без JS для первого экрана.
-- Аудит проходит без исключений на staging и production (`.ru` индексируется, `.com` noindex с canonical на `.ru`).
+- Аудит проходит без исключений в CI и на production (`.ru` индексируется, `.com` noindex с canonical на `.ru`).
 - Снимок данных обновляется cron, переживает сбой API, страница выключается опцией без деплоя.
 - В `port-backlog.json` статус `ported`, есть runbook `docs/runbooks/<module>.md`.
 

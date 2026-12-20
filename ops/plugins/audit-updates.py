@@ -135,7 +135,7 @@ def markdown(report: dict[str, Any]) -> str:
         [
             "",
             "Commercial and tagDiv/Newspaper packages are manual-only. Update one plugin per change,",
-            "run integration and visual tests, deploy to staging, and keep the previous Git commit as rollback.",
+            "run integration and visual tests, verify in disposable CI, and keep the previous Git commit as rollback.",
             "",
         ]
     )

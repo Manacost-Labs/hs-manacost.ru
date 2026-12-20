@@ -200,5 +200,6 @@ articles-mcp-test:
 	@npm audit --prefix services/articles-mcp --audit-level=high
 	@for source in services/articles-mcp/*.js; do node --check "$$source" || exit; done
 	@npm test --prefix services/articles-mcp
+	@node services/articles-mcp/smoke.js
 
 endif

@@ -20,10 +20,10 @@ python3 .agents/skills/wordpress-redesign-system/scripts/validate_redesign_contr
 ```
 
 6. Build an inventory of reusable patterns and states using [references/component-system.md](references/component-system.md). Define tokens once; do not scatter raw color, spacing, radius, shadow, type or motion values across selectors. Validate the project responsive and typography/layout contracts before implementing shared geometry or type.
-7. Select an update-safe Newspaper ownership layer with [references/newspaper-implementation.md](references/newspaper-implementation.md). Implement one vertical slice at a time on staging: navigation, homepage, article, taxonomy/search, then secondary surfaces.
+7. Select an update-safe Newspaper ownership layer with [references/newspaper-implementation.md](references/newspaper-implementation.md). Implement one vertical slice at a time in isolated CI: navigation, homepage, article, taxonomy/search, then secondary surfaces.
 8. Validate every slice with real content and the [references/acceptance-matrix.md](references/acceptance-matrix.md). Compare screenshots at 320, 390, 768, 1024 and 1440 px; test 200% zoom, keyboard, reduced motion, slow images, missing images, loading, empty, error and authenticated states.
 9. Review the result twice: first for task clarity and hierarchy, then for craft. Remove visual noise, inconsistent tokens, accidental novelty, generic card grids and decoration that does not encode content.
-10. Release only the exact staging-tested commit. Preserve a source rollback and the previous Cloud Template assignments; never use cache clearing as the rollback plan.
+10. Release only the exact CI-tested commit. Preserve a source rollback and the previous Cloud Template assignments; never use cache clearing as the rollback plan.
 
 ## Design quality bar
 
@@ -31,7 +31,7 @@ python3 .agents/skills/wordpress-redesign-system/scripts/validate_redesign_contr
 - Use typography, density and image treatment deliberately for long Russian titles and frequent editorial scanning.
 - Spend boldness on one defensible signature element. Keep navigation, reading, search and publishing predictable.
 - Treat copy, loading, empty, error and destructive confirmations as part of the design.
-- Keep `hs-manacost.ru` canonical, `hs-manacost.com` a functional noindex mirror, `test.hs-manacost.ru` fully noindex, and analytics disabled on staging.
+- Keep `hs-manacost.ru` canonical, `hs-manacost.com` a functional noindex mirror, `test.hs-manacost.ru` offline, and analytics disabled in isolated CI.
 - Preserve ad slots, view counting, S3 media, shortcodes, comments, embeds, structured data and proxy delivery.
 
 ## Evidence required

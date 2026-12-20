@@ -3,7 +3,7 @@
     "name": "Manacost",
     "primary_url": "https://hs-manacost.ru",
     "mirror_url": "https://hs-manacost.com",
-    "staging_url": "https://test.hs-manacost.ru",
+    "verification": "isolated CI",
     "timezone": "Europe/Moscow",
     "permalink_structure": "/%postname%/"
   },
@@ -18,7 +18,7 @@
   },
   "paths": {
     "source": "/srv/projects/wordpress/hs-manacost.ru",
-    "staging": "/var/www/koloda/data/www/test-hs-manacost-wordpress",
+    "retired_test_archive": "/var/www/koloda/data/www/test-hs-manacost-wordpress",
     "production": "/var/www/koloda/data/www/hs-manacost.ru"
   },
   "data_policy": {
@@ -27,6 +27,6 @@
     "secrets_in_git": false,
     "runtime_cache_in_git": false,
     "production_and_mirror_share_runtime": true,
-    "staging_uses_isolated_database": true
+    "retired_test_database_preserved": true
   }
 }

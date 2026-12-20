@@ -43,7 +43,7 @@ Read:
 
 Run:
 
-- `node skills/wp-performance/scripts/perf_inspect.mjs --path=<path> [--url=<url>]`
+- `node .agents/skills/wp-performance/scripts/perf_inspect.mjs --path=<path> [--url=<url>]`
 
 This detects:
 

@@ -1,5 +1,9 @@
 # Reader compact UI and loading — staging, 2026-09-09
 
+> Historical pilot. The staging site and its release procedure are retired.
+> For deployment, verification and rollback follow the [current release guide](operations/ci-release.md).
+> Keep archived test data private and leave the old service stopped.
+
 ## ZUL-13 surface isolation — candidate, 2026-09-13
 
 The clean candidate starts from `dcf19dba7b1beb70e4c0b57c9b657c31bfa5ceb9`.
@@ -98,10 +102,8 @@ affect an article, other page, admin, preview or missing account.
 
 Run `make check`, `make code-quality`, `make visual`, and
 `READER_TEST_CHROMIUM=/usr/bin/chromium make reader-browser-test`, followed by
-fresh-context Sol review, secret check, PR Quality and staging deployment.
-The normal pipeline deploys WordPress only. Prepare the exact merged clean SHA
-with `ops/reader/release-staging.sh`, then restart only the staging reader
-service after validating the current/previous artifacts and rollback.
+independent review, secret checks and PR Quality. The release workflow
+validates the Reader package built for the merged revision.
 
 After deployment, verify the actual asset versions, guest/login/profile/pilot
 flows, menu/search, no account ad/tracker requests, unchanged article surface,

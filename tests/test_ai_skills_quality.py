@@ -1,7 +1,9 @@
 import importlib.util
+import json
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDITOR_PATH = ROOT / "ops/ai-skills/audit.py"
@@ -19,6 +21,69 @@ def load_auditor():
 
 
 class AISkillsQualityTests(unittest.TestCase):
+    def test_routes_must_be_unique_even_when_order_changes(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "config/ai-skills.json").write_text(json.dumps({
+                "project_local": [],
+                "task_routes": {"responsive": ["layout", "mobile"], "typography": ["mobile", "layout"]},
+            }))
+            auditor = load_auditor()
+            auditor.GLOBAL_SKILL_ROOTS = ()
+            result = auditor.AuditResult()
+            auditor.audit_registry(root, [], result)
+            self.assertTrue(any("typography duplicates responsive" in error for error in result.errors))
+
+    def test_external_routes_use_exact_names_across_both_catalogs(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / ".agents/skills"
+            shared = root / "shared"
+            for skill in (home / "frontend-design", shared / "seo-page", home / "review"):
+                skill.mkdir(parents=True)
+                (skill / "SKILL.md").write_text("Instructions", encoding="utf-8")
+            (root / "config").mkdir()
+            registry = root / "config/ai-skills.json"
+            manifest = {
+                "project_local": [],
+                "baseline_for_code_changes": ["frontend-design"],
+                "task_routes": {"seo": ["seo-page", "agent-review"]},
+            }
+            registry.write_text(json.dumps(manifest), encoding="utf-8")
+
+            auditor = load_auditor()
+            auditor.GLOBAL_SKILL_ROOTS = (home, shared)
+            result = auditor.AuditResult()
+            auditor.audit_registry(root, [], result)
+
+            self.assertEqual(
+                [f"{registry}: routed global skills are unavailable: agent-review"],
+                result.errors,
+            )
+
+    def test_shared_catalog_alone_still_checks_missing_skills(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "shared").mkdir()
+            (root / "config/ai-skills.json").write_text(
+                '{"project_local": [], "task_routes": {"seo": ["seo-page"]}}', encoding="utf-8"
+            )
+            auditor = load_auditor()
+            auditor.GLOBAL_SKILL_ROOTS = (root / "missing", root / "shared")
+            result = auditor.AuditResult()
+            auditor.audit_registry(root, [], result)
+            self.assertEqual(1, len(result.errors))
+            self.assertIn("seo-page", result.errors[0])
+
+    def test_missing_global_catalogs_are_reported_on_standalone_ci(self) -> None:
+        auditor = load_auditor()
+        auditor.GLOBAL_SKILL_ROOTS = ()
+        result = auditor.audit(ROOT)
+        self.assertEqual([], result.errors)
+        self.assertTrue(any("global" in warning for warning in result.warnings))
+
     def test_every_project_skill_passes_the_complete_audit(self) -> None:
         auditor = load_auditor()
         result = auditor.audit(ROOT)

@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      editor_media_series:
+        description: Run all five editor media rounds instead of one 20-image batch
+        type: boolean
+        default: false
       mutation:
         description: Run bounded metadata-cache mutation tests
         type: boolean
@@ -25,6 +29,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       suites: ${{ steps.plan.outputs.suites }}
       reuse: ${{ steps.plan.outputs.reuse }}
@@ -159,6 +164,34 @@ jobs:
           MAKEFLAGS: --jobs=4 --output-sync=target
         run: make check
 
+  reader-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+          cache: npm
+          cache-dependency-path: services/reader/package-lock.json
+      - name: Test and package the locked Reader dependencies
+        id: package
+        run: |
+          npm ci --prefix services/reader --omit=dev --ignore-scripts --no-bin-links
+          node --test services/reader/test/*.test.js
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C services/reader -cf "$RUNNER_TEMP/reader.tar" node_modules
+          echo "digest=$(sha256sum "$RUNNER_TEMP/reader.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: reader-${{ github.sha }}-${{ steps.package.outputs.digest }}
+          path: ${{ runner.temp }}/reader.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
   mutation:
     if: github.event_name == 'workflow_dispatch' && inputs.mutation
     runs-on: ubuntu-latest
@@ -215,6 +248,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Install Reader server dependencies for OAuth browser fixture
         run: npm ci --prefix services/reader --ignore-scripts
+      - name: Check analytics with intercepted pageviews in Chromium
+        if: matrix.suite == 'reader-shell'
+        run: ./ops/smoke-check.sh ci
       - name: Check reader shell with Newspaper and synthetic identity
         if: matrix.suite == 'reader-shell'
         run: make reader-browser-test
@@ -223,6 +259,8 @@ jobs:
         env:
           RUN_PERFORMANCE: '1'
           HS_ADMIN_PERF_SAMPLES: '7'
+          HS_INTEGRATION_EDITOR_MEDIA: 'true'
+          HS_INTEGRATION_EDITOR_BATCH_ONLY: ${{ inputs.editor_media_series && 'false' || 'true' }}
         run: ops/integration/run.sh
       # Visual pages need only the fixtures from the first behaviour stage.
       - name: Run isolated WordPress visual regression tests
@@ -319,7 +357,7 @@ jobs:
         with:
           name: admin-performance-reports
           path: .artifacts/admin-performance/reports/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 14
       - name: Upload browser diagnostics
         if: failure()

@@ -1,11 +1,11 @@
 ---
 name: wordpress-release-manager
-description: Plan, gate, deploy, verify, promote, and roll back hs-manacost WordPress releases across GitHub, isolated CI, test.hs-manacost.ru, hs-manacost.ru, hs-manacost.com, origin, Cloudflare, and Moscow/Novosibirsk proxies. Use for pull requests, staging deployments, production promotions, configuration releases, hotfixes, plugin/theme updates, and release readiness decisions.
+description: Plan, gate, deploy, verify, promote, and roll back hs-manacost WordPress releases across GitHub, isolated CI, hs-manacost.ru, hs-manacost.com, origin, Cloudflare, and Moscow/Novosibirsk proxies. Use for pull requests, CI verifications, production promotions, configuration releases, hotfixes, plugin/theme updates, and release readiness decisions.
 ---
 
 # WordPress Release Manager
 
-Promote only the exact commit proven on staging. Make release state understandable and rollback executable before production changes.
+Promote only the exact commit proven by main Quality. Make release state understandable and rollback executable before production changes.
 
 ## Required context
 
@@ -21,9 +21,9 @@ Promote only the exact commit proven on staging. Make release state understandab
 4. Keep code, data migration, proxy/DNS configuration and dependency update as separate reviewable changes when their rollback differs.
 5. Run `make check`, security validation and specialist gates such as `make integration` or `make visual`.
 6. Commit and push an atomic change, open a PR and require green GitHub checks.
-7. Merge to `main` only with user authorization for a production release; the pipeline deploys the resulting exact SHA to `test.hs-manacost.ru` first.
-8. Verify staging user flows, noindex, editor/admin behavior and task-specific evidence.
-9. After a successful staging smoke-check, `Deploy staging` queues `Promote production` for that exact SHA; the automatic run skips itself unless the SHA is newer than production, was staged after the start of the last manual promotion (even a failed one) and `MANACOST_AUTO_PROMOTE` is not `false`. Dispatch `Promote production` manually only for an authorized rollback/hotfix, explicitly naming the staging-verified SHA: set the repository variable `MANACOST_AUTO_PROMOTE=false`, cancel queued `Promote production` runs (a queued run may keep the old value), let running `Deploy staging` and `Promote production` runs finish, dispatch and wait for success (redispatch if cancelled; rerun or fix forward if failed), and delete the variable once production is verified and `main` is fixed.
+7. Merge only with production release authorization. Verify task-specific flows in the PR on isolated CI. The permanent test.hs-manacost.ru site is retired.
+8. Successful push Quality on main triggers `Promote production` automatically for that exact SHA. Verify the run, attempt and Reader package. Never promote PR artifacts.
+9. For approved rollback or hotfix, follow `docs/operations/ci-release.md`. Set `MANACOST_AUTO_PROMOTE=false`, cancel pending promotions, wait for active runs and select a compatible verified SHA with a retained artifact. Restore automatic promotion only after verification and repair of main.
 10. Verify `.ru`, `.com`, origin, Moscow and Novosibirsk after promotion. Record deployed SHA and observation result.
 
 ## Plugin/theme releases
@@ -35,7 +35,7 @@ Promote only the exact commit proven on staging. Make release state understandab
 
 ## Hard stops
 
-- Never deploy a dirty tree, unreviewed runtime copy, failed CI commit or SHA different from staging.
+- Never deploy a dirty tree, unreviewed runtime copy, failed CI commit or SHA different from the verified main commit.
 - Never make production the first test environment.
 - Never combine a risky data migration with an unrelated code release.
 - Never bypass backup/restore gates for DB, media or destructive changes.
@@ -44,4 +44,4 @@ Promote only the exact commit proven on staging. Make release state understandab
 
 ## Completion evidence
 
-Report PR and commit SHA, check URLs/results, staging deployment and smoke evidence, exact production workflow run if authorized, affected cache/data/SEO/security, regional verification and rollback target. Explicitly state when production was not changed.
+Report PR and commit SHA, check URLs/results, CI verification and smoke evidence, exact production workflow run if authorized, affected cache/data/SEO/security, regional verification and rollback target. Explicitly state when production was not changed.

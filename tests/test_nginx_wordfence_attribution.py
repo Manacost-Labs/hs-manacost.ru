@@ -148,14 +148,13 @@ class WordfenceAttributionNginxTests(unittest.TestCase):
 
         self.assertEqual(directive, resource.strip())
 
-    def test_staging_uses_the_same_sanitized_log_format(self) -> None:
-        staging = (ROOT / "ops/nginx/staging.conf").read_text(encoding="utf-8")
-        directive = (
-            "access_log /var/www/httpd-logs/test.hs-manacost.ru.5xx-attribution.log "
-            "hs_manacost_5xx_attribution if=$hs_manacost_5xx_loggable;"
-        )
-
-        self.assertEqual(1, staging.count(directive))
+    def test_retired_host_cannot_forward_requests_to_wordpress(self):
+        for filename in ("staging.conf", "retired-test-edge.conf"):
+            config = (ROOT / "ops/nginx" / filename).read_text()
+            self.assertEqual(2, config.count("server_name test.hs-manacost.ru;"))
+            self.assertEqual(2, config.count("return 410;"))
+            self.assertIn("ssl_reject_handshake on;", config)
+            self.assertNotRegex(config, r"fastcgi_pass|proxy_pass|include |root /|access_log ")
 
     def test_rollback_removes_only_targets_created_by_the_release(self) -> None:
         runbook = (ROOT / "docs/operations/wordfence-503-attribution.md").read_text(encoding="utf-8")

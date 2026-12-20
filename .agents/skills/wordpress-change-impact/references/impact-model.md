@@ -17,7 +17,7 @@ Contracts are selected from `config/wordpress-contracts.json` when their owning 
 
 ## Domain model
 
-- `test.hs-manacost.ru`: first deployment and browser verification.
+- `isolated-ci`: disposable fixtures and browser verification.
 - `hs-manacost.ru`: production canonical.
 - `hs-manacost.com`: production noindex mirror sharing runtime behavior.
 - `origin`, `ru-moscow`, `ru-novosibirsk`: delivery routes required for production/network changes.

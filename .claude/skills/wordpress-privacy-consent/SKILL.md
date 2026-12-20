@@ -1,6 +1,6 @@
 ---
 name: wordpress-privacy-consent
-description: Protect privacy, consent, and personal-data handling on hs-manacost.ru WordPress flows involving Plausible, cookies, comments, forms, recruitment, Telegram notifications, embeds, anti-spam, logs, exports, retention, and deletion. Use when creating, changing, auditing, or debugging any user-input or tracking surface on the primary, mirror, or staging host.
+description: Protect privacy, consent, and personal-data handling on hs-manacost.ru WordPress flows involving Plausible, cookies, comments, forms, recruitment, Telegram notifications, embeds, anti-spam, logs, exports, retention, and deletion. Use when creating, changing, auditing, or debugging any user-input or tracking surface on the primary, mirror, or CI fixture.
 ---
 
 # WordPress Privacy Consent
@@ -14,12 +14,12 @@ Minimize personal data and make every collection, transmission, retention, expor
 3. Collect only fields needed for the stated purpose. Keep secrets out of the browser, URLs, analytics properties, Telegram links, logs, Git and error messages.
 4. Require explicit, understandable consent where a non-essential action needs it. Refusing consent must not block essential reading or security controls.
 5. Enforce server-side capability, nonce/permission, validation, sanitization, escaping, rate limits, retention and deletion. A hidden field or JavaScript check is not authorization.
-6. Verify anonymous, authenticated, accepted, refused, expired and deletion scenarios on staging. Test `.com` without duplicating identity, analytics or form submissions.
+6. Verify anonymous, authenticated, accepted, refused, expired and deletion scenarios in isolated CI. Test `.com` without duplicating identity, analytics or form submissions.
 7. Report the data inventory, observed requests/cookies, retention owner, deletion proof and remaining third-party risks with personal values redacted.
 
 ## Project rules
 
-- Plausible remains one first-party-proxied tracker per production page and stays disabled on staging unless an explicit isolated test requires it.
+- Plausible remains one first-party-proxied tracker per production page and stays disabled in isolated CI unless an explicit isolated test requires it.
 - Telegram alerts contain the minimum useful summary and an authenticated admin URL; never include a full application, message body, IP, cookie, token, or private attachment URL.
 - Anti-spam may permit a legitimate repeat submission and a submission to another vacancy; rate-limit behavior must be scoped and recoverable.
 - Backups inherit retention and deletion obligations. Never claim erasure until live storage, queues, exports, caches and scheduled backup expiry are accounted for.

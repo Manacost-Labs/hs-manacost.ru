@@ -11,6 +11,9 @@ class QualityPlanTests(unittest.TestCase):
     def test_only_known_module_owners_narrow_the_matrix(self):
         core = {"behaviour", "visual-1", "visual-2", "reader-shell"}
         self.assertEqual(core, set(plan.select(["docs/guide.md"])))
+        self.assertEqual(core, set(plan.select(["AGENTS.md", "config/ai-skills.json",
+            ".agents/skills/a/SKILL.md", ".codex/skills/a/SKILL.md", ".claude/skills/a/SKILL.md"])))
+        self.assertEqual(plan.SUITES, plan.select([".agents/skills/a/scripts/verify.py"]))
         self.assertEqual(core | {"bg-video", "expansions", "card-library", "assemble"}, set(plan.select([
             "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
         ])))
@@ -108,6 +111,29 @@ class QualityPlanTests(unittest.TestCase):
                 self.assertEqual((plan.SUITES, False, reuse), plan.plan(env))
                 self.assertEqual((plan.SUITES, False, False),
                                  plan.plan(dict(env, GITHUB_EVENT_NAME="workflow_dispatch")))
+
+    def test_squash_reuse_requires_a_unique_same_repo_pr_and_identical_tree(self):
+        repo = "org/repo"
+        pr = dict(merged_at="now", merge_commit_sha="squash", base=dict(ref="main", repo=dict(full_name=repo)),
+                  head=dict(sha="head", repo=dict(full_name=repo)))
+        for pulls, tree, parent, expected in [
+            ([pr], "tree", "base", True), ([pr], "other", "base", False),
+            ([pr, pr], "tree", "base", False), ([pr], "tree", "moved", False),
+            ([dict(pr, merged_at=None)], "tree", "base", False),
+            ([dict(pr, head=dict(repo=None))], "tree", "base", False),
+        ]:
+            with patch.object(plan, "api", side_effect=[pulls, {"tree": {"sha": tree}}]), \
+                 patch.object(plan, "git", side_effect=[parent, "tree"]), \
+                 patch.object(plan, "parents", return_value=(None, None, False)), \
+                 patch.object(plan, "changes", return_value=["feature"]), \
+                 patch.object(plan, "reusable", return_value=True) as reuse:
+                result = plan.plan(dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main",
+                                        BEFORE="base", GITHUB_SHA="squash", GITHUB_REPOSITORY=repo))
+                self.assertEqual(expected, result[2])
+                if expected:
+                    reuse.assert_called_once_with(repo, "base", "head")
+                else:
+                    reuse.assert_not_called()
 
     def test_api_errors_and_wrong_checkout_run_everything(self):
         with patch.object(plan, "git", return_value="merge"), \

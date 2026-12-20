@@ -16,12 +16,11 @@
   ],
   "domains": {
     "production": "hs-manacost.ru",
-    "mirror": "hs-manacost.com",
-    "staging": "test.hs-manacost.ru"
+    "mirror": "hs-manacost.com"
   },
   "routing": {
     "production_and_mirror": "Geo DNS -> London or Moscow/Novosibirsk -> origin",
-    "staging": "DNS -> Novosibirsk -> origin with HTTP Basic Auth",
+    "retired_test": "test.hs-manacost.ru has no web DNS record. HTTP 410, TLS rejected.",
     "wordpress_runtime_on_edges": false
   }
 }

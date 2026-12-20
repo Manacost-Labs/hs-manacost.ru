@@ -33,7 +33,7 @@ Exit codes are `0` for `PASS`, `1` for `BLOCKED`, and `2` for invalid evidence. 
 1. Add or update the behavioral and budget regression test.
 2. Run `make check` and the staged security scan.
 3. Merge through a focused PR and wait for Quality.
-4. Verify the exact SHA on `test.hs-manacost.ru`.
+4. Verify the exact SHA in disposable CI.
 5. Run the same operator journey and attach non-secret before/after evidence.
 6. Promote only that staging-verified SHA with an explicit rollback.
 

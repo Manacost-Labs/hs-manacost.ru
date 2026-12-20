@@ -1,11 +1,11 @@
 ---
 name: wordpress-audit-handoff
-description: Produce a self-contained WordPress audit, release-readiness, or SRE handoff from verified evidence. Use when packaging hs-manacost.ru testing findings, staging results, plugin/core compatibility evidence, rollout gates, monitoring, rollback, or confidential security acknowledgments for another operator or stakeholder.
+description: Produce a self-contained WordPress audit, release-readiness, or SRE handoff from verified evidence. Use when packaging hs-manacost.ru testing findings, CI results, plugin/core compatibility evidence, rollout gates, monitoring, rollback, or confidential security acknowledgments for another operator or stakeholder.
 ---
 
 # WordPress Audit Handoff
 
-Adapted from `courtneyr-dev/wp-release-audit-method` for a standalone project installation. Use with `wordpress-release-manager`; do not substitute documentation for an actual staging gate.
+Adapted from `courtneyr-dev/wp-release-audit-method` for a standalone project installation. Use with `wordpress-release-manager`; do not substitute documentation for an actual CI gate.
 
 ## Choose the audience
 
@@ -54,11 +54,11 @@ Then include:
 
 ## hs-manacost release minimum
 
-- Name the single commit already deployed to `test.hs-manacost.ru`.
+- Name the single commit already verified by Quality (test.hs-manacost.ru is retired).
 - Include `.ru`, `.com`, origin, Moscow, and Novosibirsk evidence for production-affecting changes.
 - Confirm `.ru` canonical, `.com` noindex mirror, staging noindex, S3/media integrity, article views, banners/analytics, and targeted cache invalidation when affected.
 - Treat a restore-from-backup as different from a code rollback and state the most recent successful restore drill.
-- Never claim production success from a staging result or one HTTP response.
+- Never claim production success from a CI result or one HTTP response.
 
 ## Done when
 

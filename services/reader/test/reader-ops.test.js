@@ -12,23 +12,6 @@ test('staging origin reader location bounds uploads without weakening privacy/au
   assert.equal(source.includes('auth_basic off'), false);
 });
 
-test('staging-only release helper is valid shell and requires explicit activation', () => {
-  const file = new URL('../../../ops/reader/release-staging.sh', import.meta.url);
-  execFileSync('bash', ['-n', file.pathname]);
-  const source = readFileSync(file, 'utf8');
-  assert.ok(source.includes("readonly app='/srv/manacost-reader-staging'"));
-  assert.ok(source.includes('git -C "$root" archive "$sha:services/reader"'));
-  assert.ok(source.includes('status --porcelain'));
-  assert.ok(source.includes('rev-parse origin/main'));
-  assert.ok(source.includes('Release parents must be root-owned'));
-  assert.ok(source.includes('! -user root'));
-  assert.ok(source.includes('\\( -type f -o -type d \\) -perm /022'));
-  assert.ok(source.includes('sudo install -d -m 0750 -o root'));
-  assert.equal(source.includes('sudo -u manacost-reader-staging npm'), false);
-  assert.equal(/systemctl (?:restart|start|stop)\b/.test(source), false);
-  assert.equal(source.includes('service.env'), false);
-});
-
 test('production origin reader location is private, bounded and loopback-only', () => {
   const source = readFileSync(new URL('../../../ops/reader/origin-production.conf', import.meta.url), 'utf8');
   for (const contract of ['client_max_body_size 4m;', 'client_body_timeout 10s;',
@@ -50,10 +33,10 @@ test('failed login callbacks return to the cabinet instead of raw JSON', () => {
 
 test('loopback editorial endpoints expose only signed WordPress predicates', () => {
   const source = readFileSync(new URL('../../../ops/reader/internal-editorial.conf', import.meta.url), 'utf8');
-  for (const contract of ['listen 127.0.0.1:18184;', 'listen 127.0.0.1:18185;',
+  for (const contract of ['listen 127.0.0.1:18184;',
     'location ~ ^/wp-json/manacost-reader/v1/(?:threads|favorites)$',
     'limit_except POST { deny all; }', 'fastcgi_param HTTP_AUTHORIZATION "";',
-    'fastcgi_param HTTP_HOST hs-manacost.ru;', 'fastcgi_param HTTP_HOST test.hs-manacost.ru;',
+    'fastcgi_param HTTP_HOST hs-manacost.ru;',
     'fastcgi_param HTTP_ORIGIN "";', 'fastcgi_param HTTP_COOKIE "";',
     'fastcgi_pass unix:/var/www/php-fpm/hs-manacost-php84.sock;', 'fastcgi_cache off;',
     'access_log off;', 'return 404;']) assert.ok(source.includes(contract), contract);
@@ -62,7 +45,8 @@ test('loopback editorial endpoints expose only signed WordPress predicates', () 
   // WordPress treats a forwarded Basic header (or any PHP_AUTH_USER) as an application-password login.
   assert.equal(source.includes('$http_authorization'), false);
   assert.equal(/PHP_AUTH_(USER|PW)/.test(source), false);
-  assert.equal(source.match(/fastcgi_param HTTP_AUTHORIZATION "";/g)?.length, 2);
+  assert.equal(source.match(/fastcgi_param HTTP_AUTHORIZATION "";/g)?.length, 1);
+  assert.doesNotMatch(source, /18185|test-hs-manacost-wordpress/);
 });
 
 test('production edge reader location uses a dedicated verified origin pool', () => {

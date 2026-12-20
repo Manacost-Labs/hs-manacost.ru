@@ -1,43 +1,54 @@
 #!/usr/bin/env node
-import { chromium, devices } from '@playwright/test';
+import { devices } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { collectFrontendProfile, findDetailPath, installFrontendObservers, layoutShiftScore, matchesDetailPage } from './browser-frontend-profile.mjs';
 import { navigateWithNetworkRecovery, classifyDiagnosticFailure } from './browser-fixture-request.mjs';
 
-const origin = 'https://test.hs-manacost.ru';
-const username = process.env.STAGING_HTTP_USER;
-const password = process.env.STAGING_HTTP_PASSWORD;
-if (!username || !password) throw new Error('Protected staging HTTP credentials required');
+import { launchFixtureBrowser } from '../../tests/support/fixture-browser.cjs';
+import { integrationOrigin, fixtureContext } from './integration-fixture.mjs';
+import { stubArt } from '../../tests/card-library/support.mjs';
+
+const origin = await integrationOrigin();
 const directory = path.resolve(process.argv[2] ?? '.artifacts/admin-performance/reports');
 await mkdir(directory, { recursive: true });
-const browser = await chromium.launch({ headless: true,
-  ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}),
-  ...(process.env.PLAYWRIGHT_HOST_RESOLVER_RULES ? { args: [`--host-resolver-rules=${process.env.PLAYWRIGHT_HOST_RESOLVER_RULES}`] } : {}),
-});
-const allowed = new Set(['test.hs-manacost.ru', 'hs-manacost.ru', 'hs-manacost.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'api.kolodahs.ru', 'cards.hearthstonejson.com', 'blz-contentstack-assets.akamaized.net', 'api.hs-manacost.ru', 'art.hearthstonejson.com']);
+const browser = await launchFixtureBrowser();
 const routes = ['/', '/page/2/', '/account/', '/library/', '/hearthstone-top-decks/'];
 const details = new Map([
-  ['/', ['article', '.td-module-thumb a[href], .td-module-title a[href]']],
+  ['/', ['article', 'a[href$="/integration-article/"]']],
   ['/hearthstone-top-decks/', ['deck', 'a[href*="/deck/"]']],
 ]);
 const requiredSamples = 5 * (routes.length + details.size);
 const detailKinds = new Map();
-const report = { environment: 'staging', state: 'anonymous', network: { latency_ms: 150, download_bytes_second: 200000, cpu_slowdown: 4 }, samples: [], layouts: [], errors: [] };
+const report = { environment: 'integration', state: 'anonymous', network: { latency_ms: 150, download_bytes_second: 200000, cpu_slowdown: 4 }, samples: [], layouts: [], errors: [] };
 try {
   // Append each discovered detail once so all five runs use the same content.
   for (const routePath of routes) {
     for (let sample = 1; sample <= 5; sample++) {
-      const context = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 3,
-        isMobile: true, hasTouch: true, locale: 'ru-RU', serviceWorkers: 'block',
-        httpCredentials: { username, password, origin } });
+      const context = await fixtureContext(browser, origin, { ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, reducedMotion: 'no-preference' });
       try {
+        await stubArt(context, origin + '/');
         await context.route('**/*', async route => {
-          const request = route.request(); const url = new URL(request.url());
-          if (!['GET', 'HEAD'].includes(request.method()) || url.protocol !== 'https:' || !allowed.has(url.hostname)
+          const request = route.request();
+          const url = new URL(request.url());
+          if (!['GET', 'HEAD'].includes(request.method())
             || /\/views\/hit|\/mca\/|manacost_monitoring|td_ajax_update.*views|\/wp-admin\/admin-ajax\.php/.test(request.url())) return route.abort();
-          // Production hosts supply only static assets, never pages or APIs.
-          if (url.origin !== origin && !['image', 'font', 'stylesheet', 'script'].includes(request.resourceType())) return route.abort();
+          if (request.resourceType() === 'image') {
+            // Same synthetic uploads and ad dimensions as the visual suite.
+            if (url.hostname === 'secure.gravatar.com' && url.pathname.startsWith('/avatar/')) {
+              return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"/>' });
+            }
+            const logo = url.pathname.endsWith('/wp-content/uploads/2026/01/unnamed.png');
+            if (logo || /\/(site-media\/(primary|secondary)-mark\/|728x90.jpg.webp|728h90.png.webp)$/.test(url.pathname)) {
+              return route.fulfill({ contentType: 'image/svg+xml', body: logo
+                ? '<svg xmlns="http://www.w3.org/2000/svg" width="321" height="234"/>'
+                : '<svg xmlns="http://www.w3.org/2000/svg" width="729" height="90"/>' });
+            }
+            if (url.origin !== origin) return route.fallback();
+          }
+          if (url.origin !== origin) return route.abort();
+          if (/^\/reader-api\/v1\/(bootstrap|me)$/.test(url.pathname)) return route.fulfill({ status: 401, json: {} });
           return route.continue();
         });
         await context.addInitScript(installFrontendObservers);
@@ -49,11 +60,12 @@ try {
         const { response, retries } = await navigateWithNetworkRecovery(page, origin + routePath, { waitUntil: 'domcontentloaded', timeout: 90000 });
         await page.evaluate(() => Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 20000))]));
         if (routePath === '/account/') await page.waitForFunction(() => document.querySelector('.mc-reader__guest:not([hidden]) button'), undefined, { timeout: 30000 });
-        await page.waitForTimeout(3000);
+        await page.waitForLoadState('load');
+        await page.waitForTimeout(500);
         if (sample === 1 && details.has(routePath)) {
           const [kind, selector] = details.get(routePath);
           const links = await page.locator(selector).evaluateAll(nodes => nodes.map(node => node.href));
-          const path = findDetailPath(links, kind);
+          const path = findDetailPath(links, kind, origin);
           if (path) {
             detailKinds.set(path, kind);
             routes.push(path);
@@ -77,12 +89,13 @@ try {
         data.cls = layoutShiftScore(data.layout_shifts);
         const headers = response?.headers() ?? {};
         const resourceProfile = await page.evaluate(collectFrontendProfile);
-        const row = { ...resourceProfile, path: routePath, sample, navigation_retries: retries, status: response?.status(), robots: headers['x-robots-tag'] ?? '', cache_control: headers['cache-control'] ?? '', ...data };
+        const row = { ...resourceProfile, path: routePath, sample, navigation_retries: retries, status: response?.status(), robots: headers['x-robots-tag'] ?? await page.locator('meta[name=robots]').first().getAttribute('content', { timeout: 1000 }), cache_control: headers['cache-control'] ?? '', ...data };
         report.samples.push(row);
         // A cold failure must remain a failure even if later samples pass.
         const gates = [];
         if (detailKinds.has(routePath) && !matchesDetailPage(origin + routePath, page.url(), detailKinds.get(routePath),
           await page.evaluate(() => [...document.body.classList]))) gates.push('wrong-detail-page');
+        if (page.url() !== origin + routePath) gates.push('wrong-route');
         if (row.status !== 200) gates.push('status');
         if (!/noindex/.test(row.robots)) gates.push('noindex');
         if (row.cls > 0.1) gates.push('CLS');

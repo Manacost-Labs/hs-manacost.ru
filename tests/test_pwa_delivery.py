@@ -59,7 +59,7 @@ rsync() {
     def test_missing_icon_rejects_payload_before_backup_or_writes(self) -> None:
         source = DEPLOY.read_text()
         start = source.index('for required_path in ')
-        block = source[start:source.index('\nif [[ "$environment" == staging', start)]
+        block = source[start:source.index('\n# The installed module', start)]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             workspace, target = root / "workspace", root / "site"

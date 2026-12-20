@@ -45,7 +45,9 @@ def select(paths):
     rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
     selected = set(CORE)
     for path in paths:
-        if path.startswith("docs/") and path.endswith(".md"):
+        if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json"}
+                or path.startswith(("docs/", ".agents/skills/", ".codex/skills/", ".claude/skills/"))
+                and path.endswith(".md")):
             continue
         if (not path.startswith(("tests/", "wordpress/mu-plugins/"))
                 or path.startswith("wordpress/mu-plugins/hs-card-tile")
@@ -102,11 +104,32 @@ def reusable(repo, base, head):
     )
 
 
+def squash_head(repo, sha, before):
+    # Squash merges have no second parent. Only accept GitHub's merged PR
+    # association and verify Git tree equality independently of its title.
+    if git("show", "-s", "--format=%P", "HEAD").split() != [before]:
+        return None
+    pulls = api(f"repos/{repo}/commits/{sha}/pulls")
+    matches = [p for p in pulls if p["merged_at"] and p["merge_commit_sha"] == sha
+               and p["base"]["ref"] == "main" and p["base"]["repo"]["full_name"] == repo
+               and p["head"]["repo"] and p["head"]["repo"]["full_name"] == repo]
+    if len(matches) != 1:
+        return None
+    head = matches[0]["head"]["sha"]
+    tree = api(f"repos/{repo}/git/commits/{head}")["tree"]["sha"]
+    return head if git("rev-parse", "HEAD^{tree}").strip() == tree else None
+
+
 def plan(env):
     event = env["GITHUB_EVENT_NAME"]
     base, head, same_tree = parents()
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
         return select(changes(base)), same_tree, False
+    if (event == "push" and env["GITHUB_REF"] == "refs/heads/main" and not base
+            and env.get("GITHUB_SHA") and env.get("BEFORE")):
+        head = squash_head(env["GITHUB_REPOSITORY"], env["GITHUB_SHA"], env["BEFORE"])
+        if head:
+            base, same_tree = env["BEFORE"], True
     if (event == "push" and env["GITHUB_REF"] == "refs/heads/main" and same_tree
             and env["BEFORE"] == base and not any(
                 p.startswith((".github/", "ops/ci/")) for p in changes(base))):
