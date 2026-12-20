@@ -29,7 +29,7 @@ Restore the smallest broken layer with evidence and a tested rollback. Keep prod
 
 ## Safety rules
 
-- Keep `hs-manacost.ru` canonical, `hs-manacost.com` noindex and `test.hs-manacost.ru` isolated/noindex.
+- Keep `hs-manacost.ru` canonical, `hs-manacost.com` noindex and `test.hs-manacost.ru` offline. Use isolated noindex CI fixtures.
 - Do not start with purge-all, Redis flush, plugin deactivation, DNS replacement or server reboot.
 - Do not edit `/var/www` unless the user explicitly authorizes an emergency hotfix; reproduce any hotfix in source immediately.
 - Do not delete uploads, S3 objects, database rows, caches or logs during diagnosis.
@@ -46,4 +46,4 @@ If the fix requires new credentials, DNS ownership, destructive recovery or a pr
 
 ## Completion evidence
 
-Report the first failing layer, user impact, before/after evidence, changed source or runtime target, cache scope, data/SEO/security impact, staging and proxy results, commit/PR, rollback and monitoring window.
+Report the first failing layer, user impact, before/after evidence, changed source or runtime target, cache scope, data/SEO/security impact, CI and proxy results, commit/PR, rollback and monitoring window.

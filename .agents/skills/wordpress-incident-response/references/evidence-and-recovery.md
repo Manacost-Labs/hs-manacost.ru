@@ -15,7 +15,7 @@
 2. Restore availability using the narrowest reversible action.
 3. Validate the original failure and dependent flows.
 4. Add a regression check in source.
-5. Release through staging unless an explicitly authorized emergency requires a runtime hotfix.
+5. Use `wordpress-release-manager` for authorized release through isolated CI unless an explicitly authorized emergency requires a runtime hotfix.
 6. Backport an emergency hotfix to Git immediately and verify configuration drift.
 
 For database or S3 restoration, identify the exact snapshot/object version and restore to a temporary target first. Never restore a production dump directly over the active database as a test.

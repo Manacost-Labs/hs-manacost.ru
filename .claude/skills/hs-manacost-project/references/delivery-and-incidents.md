@@ -2,16 +2,7 @@
 
 ## Normal delivery
 
-1. Work on a short branch in the source repository.
-2. Run project tests/security checks and review the intended staged diff.
-3. Commit, push and open a pull request.
-4. Merge only after Quality passes.
-5. Require explicit release authority before merge. Check the user flows on disposable CI fixtures.
-6. Only a successful Quality push on main can promote the exact SHA with its verified Reader package.
-7. For pause, rollback and helper compatibility, follow `docs/operations/ci-release.md`. Disable automatic promotion and cancel queued promotions before manual rollback.
-8. After production promotion, verify `.ru`, `.com`, origin and both regional proxy routes as required by the workflow.
-
-Do not use a newer branch tip when only an earlier commit was tested. Deployment evidence must identify a full commit SHA.
+Follow `wordpress-release-manager` and `docs/operations/ci-release.md`. Record the reviewed PR head, merge group and resulting main SHA separately. Queue admission requires production authorization. Only the exact successful main push Quality SHA is eligible for automatic promotion. Never dispatch a duplicate release.
 
 ## Incident triage
 
