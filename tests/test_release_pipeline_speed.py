@@ -453,13 +453,13 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertNotIn("make reader-test", package)  # needs the check job's nginx and PHP
         self.assertIn("umami-pageview-smoke.cjs", (ROOT / "ops/smoke-check.sh").read_text())
 
-    def run_retry(self, watch_ok=True, attempt=1, current=None):
+    def run_retry(self, attempt=1, current=None, main=SHA):
         """Execute the retry step with a scripted `gh`."""
         retry = (WORKFLOWS / "quality-retry.yml").read_text(encoding="utf-8")
         script = textwrap.dedent(retry.split("        run: |\n", 1)[1])
         scenario = {
             "sha": SHA,
-            "watch_ok": watch_ok,
+            "main": main,
             "attempt": attempt,
             "current": attempt if current is None else current,
         }
@@ -481,8 +481,8 @@ class PipelineCapacityTests(unittest.TestCase):
                 open(attempt_file, "w").write(str(current + 1))
                 with open(os.path.join(state, "reruns"), "a") as handle:
                     handle.write("rerun\n")
-            elif args[:2] == ["run", "watch"]:
-                sys.exit(0 if scenario["watch_ok"] else 1)
+            elif args[0] == "api" and args[1].endswith("/commits/main"):
+                jq({"sha": scenario["main"]})
             elif args[0] == "api" and "/actions/runs/" in args[1]:
                 jq({"run_attempt": current, "status": "completed"})
             else:
@@ -517,15 +517,12 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertEqual((0, []), self.run_retry()[:2])
         self.assertNotIn("/deployments?", (WORKFLOWS / "quality-retry.yml").read_text())
 
-    def test_retry_hands_over_after_attempt_two_and_reports_after_three(self) -> None:
-        code, sent, output = self.run_retry(watch_ok=False, attempt=1)
-        self.assertEqual((0, []), (code, sent))
-        self.assertIn("the next retry takes over", output)
-        code, sent, output = self.run_retry(watch_ok=False, attempt=2)
-        self.assertEqual((1, []), (code, sent))
-        self.assertIn("Quality failed three times", output)
-        # The second retry returns immediately when its attempt passes.
-        self.assertEqual((0, []), self.run_retry(attempt=2)[:2])
+    def test_retry_does_not_spend_a_runner_watching_or_retry_superseded_main(self):
+        for attempt in (1, 2):
+            self.assertEqual(0, self.run_retry(attempt=attempt)[0])
+            self.assertEqual(1, self.reruns)
+            self.assertEqual(0, self.run_retry(attempt=attempt, main=NEWER)[0])
+            self.assertEqual(0, self.reruns)
 
     def test_retry_reruns_exactly_once_per_event_and_skips_stale_events(self) -> None:
         self.run_retry(attempt=1)
@@ -546,7 +543,7 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertIn(condition, retry)
         self.assertIn("  actions: write\n", retry)
         self.assertIn('gh run rerun "$RUN_ID" --failed', retry)
-        self.assertIn("gh run watch \"$RUN_ID\" --exit-status", retry)
+        self.assertNotIn("gh run watch", retry)
         # It re-runs Quality only; deploying stays with the production queue.
         self.assertNotIn("gh workflow run", retry)
 
@@ -580,6 +577,49 @@ class PipelineCapacityTests(unittest.TestCase):
         # PHP before 8.3 lints only the first file given to `php -l`.
         self.assertIn("xargs -0 -n 1 -P", lint)
         self.assertIn("php -l", lint)
+
+
+class QueueTests(unittest.TestCase):
+    def test_twenty_prs_bound_fanout_and_start_long_suites_first(self):
+        matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
+        cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
+        self.assertEqual(14, cap)
+        self.assertLess(20 * cap, 20 * len(SUITES))
+        self.assertEqual(len(set(SUITES)), len(SUITES))
+        self.assertTrue({"arena-card-tiers", "card-library", "behaviour", "reader-shell",
+                         "matchups", "shortcodes-gallery"}.issubset(SUITES[:cap]))
+
+    def test_only_updates_of_one_pr_share_a_cancellation_group(self):
+        workflow = (WORKFLOWS / "quality.yml").read_text()
+        header = workflow.split("\njobs:")[0]
+        self.assertIn("merge_group:\n    types: [checks_requested]", header)
+        self.assertIn("group: quality-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}", header)
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", header)
+        self.assertEqual(2, workflow.count("github.event.merge_group.base_sha || github.event.before"))
+        self.assertIn("if: needs.plan.outputs.integration == 'true'", workflow)
+        self.assertEqual(2, workflow.count("if: steps.plan.outputs.integration == 'true'"))
+        self.assertIn("if: matrix.suite == 'reader-shell'", workflow_step(
+            workflow, "Install Reader server dependencies for OAuth browser fixture"))
+
+    def test_merge_queue_check_fails_on_any_skipped_cancelled_or_failed_prerequisite(self):
+        workflow = (WORKFLOWS / "quality.yml").read_text()
+        gate = workflow.split("\n  quality-ready:\n", 1)[1]
+        self.assertIn("needs: [plan, code-quality, check, reader-package, wordpress-integration]", gate)
+        self.assertIn("if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')", gate)
+        self.assertIn("RESULTS: ${{ toJSON(needs) }}", gate)
+        script = textwrap.dedent(gate.split("        run: |\n", 1)[1])
+        for state in ("success", "failure", "cancelled", "skipped", ""):
+            jobs = {str(i): {"result": "success"} for i in range(5)}
+            jobs["4"]["result"] = state
+            result = subprocess.run(["bash", "-ec", script], env={"RESULTS": json.dumps(jobs)},
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode == 0, state == "success", result.stderr)
+
+    def test_twenty_out_of_order_success_events_only_allow_current_main(self):
+        self.assertIn("  queue: max\n", (WORKFLOWS / "promote-production.yml").read_text())
+        decisions = [promote([], main=sha)["outputs"]["deploy"]
+                     for sha in [SHA, *(f"{i:040x}" for i in range(19))]]
+        self.assertEqual(["true"] + ["false"] * 19, decisions)
 
 
 if __name__ == "__main__":

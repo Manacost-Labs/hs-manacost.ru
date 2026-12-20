@@ -77,7 +77,7 @@ class QualityPlanTests(unittest.TestCase):
         base, head, repo = "a" * 40, "b" * 40, "owner/repo"
         run = dict(id=45, event="pull_request", path=".github/workflows/quality.yml",
                    head_repository={"full_name": repo}, status="completed", conclusion="success", head_sha=head)
-        names = ["check", "code-quality"] + [f"wordpress-integration ({s})" for s in plan.SUITES]
+        names = ["check", "code-quality", "reader-package", "quality-ready"] + [f"wordpress-integration ({s})" for s in plan.SUITES]
         jobs = [dict(name=name, conclusion="success") for name in names]
         jobs.append(dict(name=f"plan ({base})", conclusion="success",
                          steps=[dict(name="Confirm exact PR tree", conclusion="success")]))
@@ -108,7 +108,7 @@ class QualityPlanTests(unittest.TestCase):
             with patch.object(plan, "parents", return_value=parents), \
                  patch.object(plan, "changes", return_value=[path]), \
                  patch.object(plan, "reusable", return_value=True):
-                self.assertEqual((plan.SUITES, False, reuse), plan.plan(env))
+                self.assertEqual((() if reuse else plan.SUITES, False, reuse), plan.plan(env))
                 self.assertEqual((plan.SUITES, False, False),
                                  plan.plan(dict(env, GITHUB_EVENT_NAME="workflow_dispatch")))
 
@@ -131,7 +131,7 @@ class QualityPlanTests(unittest.TestCase):
                                         BEFORE="base", GITHUB_SHA="squash", GITHUB_REPOSITORY=repo))
                 self.assertEqual(expected, result[2])
                 if expected:
-                    reuse.assert_called_once_with(repo, "base", "head")
+                    reuse.assert_called_once_with(repo, "base", "head", plan.SUITES)
                 else:
                     reuse.assert_not_called()
 
@@ -142,3 +142,38 @@ class QualityPlanTests(unittest.TestCase):
             check.assert_not_called()
             self.assertEqual((plan.SUITES, False, False), plan.safe_plan({"GITHUB_SHA": "merge"}))
             check.assert_called_once()
+
+    def test_twenty_exact_merges_complete_each_matrix_once(self):
+        for i in range(20):
+            base, head, repo = f"{i:040x}", f"{i+100:040x}", "org/repo"
+            paths = [["docs/guide.md"], ["wordpress/mu-plugins/hs-bg-video.php"],
+                     ["wordpress/mu-plugins/hs-meta.php"], ["unknown"]][i % 4]
+            selected = plan.select(paths)
+            jobs = [dict(name=name, conclusion="success") for name in
+                    ["check", "code-quality", "reader-package", "quality-ready",
+                     *(f"wordpress-integration ({s})" for s in selected)]]
+            jobs.append(dict(name=f"plan ({base})", conclusion="success",
+                             steps=[dict(name="Confirm exact PR tree", conclusion="success")]))
+            run = dict(id=i+1, event="pull_request", path=".github/workflows/quality.yml",
+                       head_repository={"full_name": repo}, status="completed", conclusion="success", head_sha=head)
+
+            def main(results):
+                with patch.object(plan, "parents", return_value=(base, head, True)), \
+                     patch.object(plan, "changes", return_value=paths), \
+                     patch.object(plan, "api", side_effect=[{"workflow_runs": [run]}, {"jobs": results}]):
+                    return plan.plan(dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main",
+                                          GITHUB_REPOSITORY=repo, BEFORE=base))
+
+            remaining, exact, reuse = main(jobs)
+            self.assertTrue(reuse)
+            self.assertFalse(exact)
+            self.assertCountEqual((*selected, *remaining), plan.SUITES)
+            for missing in (0, 1, 2, 3, 4, -1):
+                incomplete = jobs.copy()
+                incomplete.pop(missing)
+                self.assertEqual((plan.SUITES, False, False), main(incomplete))
+
+    def test_merge_group_always_checks_the_combined_tree(self):
+        with patch.object(plan, "parents", return_value=("base", "head", True)), \
+             patch.object(plan, "reusable", side_effect=AssertionError):
+            self.assertEqual((plan.SUITES, False, False), plan.plan({"GITHUB_EVENT_NAME": "merge_group"}))

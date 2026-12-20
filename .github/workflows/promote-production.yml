@@ -28,6 +28,8 @@ concurrency:
     ${{ ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && 'hs-manacost-production' || github.run_id }}
+  # A late success for an older SHA must not evict the latest pending release.
+  queue: max
   cancel-in-progress: false
 
 jobs:
