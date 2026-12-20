@@ -2035,8 +2035,82 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 }
 
 #hs-card-library .hscl-decks:not(.hs-view-list) .hs-decks-grid {
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 252px), 1fr));
+	/* The deck plugin forces one column with !important through 768px. */
+	grid-template-columns: repeat(var(--hscl-build-columns, 1), minmax(0, 1fr)) !important;
 	align-items: start;
+}
+
+@media (min-width: 540px) {
+	#hs-card-library .hscl-decks { --hscl-build-columns: 2; }
+	#hs-card-library .hscl-decks .deck-title { min-height: 2lh; }
+}
+
+@media (min-width: 1020px) {
+	#hs-card-library .hscl-decks { --hscl-build-columns: 4; }
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-card {
+	--mc-card-pad: 10px;
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-title {
+	font-size: 1rem;
+	overflow-wrap: anywhere;
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-meta {
+	margin-top: 6px;
+	gap: 4px;
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-meta > span {
+	padding: 2px 4px;
+	gap: 4px;
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-code-field,
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-stats {
+	margin-top: 8px;
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-stats {
+	padding-top: 6px;
+}
+
+#hs-card-library .hscl-decks:not(.hs-view-list) .deck-stat-item {
+	padding: 0 4px;
+}
+
+/* Compact the linked rows on desktop, keeping the larger touch targets on phones. */
+@media (min-width: 1020px) and (pointer: fine) {
+	#hs-card-library .hscl-decks .deck-image--cards {
+		margin-top: 8px;
+		padding-block: 0;
+		border: 0;
+	}
+	#hs-card-library .hscl-decks .hs-arch-tiles { gap: 1px; }
+	#hs-card-library .hscl-decks .hs-alg-tile { height: clamp(24px, 3svh, 29px); }
+	#hs-card-library .hscl-decks .hs-alg-tile__name { font-size: 13px; padding-inline: 5px; }
+	#hs-card-library .hscl-decks .hs-alg-tile__cost:not(.hs-alg-tile__cost--wide),
+	#hs-card-library .hscl-decks .hs-alg-tile__count { font-size: 17px; }
+}
+
+/* Only shrink the decoded preview. Leave the fallback card links fully accessible. */
+#hs-card-library .hs-view-deckview .deck-card:has(> .hs-deckview) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto auto;
+	max-height: max(540px, 100svh - 96px);
+}
+
+#hs-card-library .hs-view-deckview .hs-deckview {
+	min-height: 0;
+	margin-top: 12px;
+}
+
+#hs-card-library .hs-view-deckview .hs-deckview img {
+	height: 100%;
+	object-fit: contain;
 }
 
 /* On details the art spans the whole link. Keep labels readable on every illustration. */
@@ -2314,17 +2388,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 }
 #hs-card-library .hscl-gallery .hscl-token { order: 2; }
 #hs-card-library .hscl-gallery .hscl-token img { object-fit: contain; }
-@media (min-width: 701px) {
-	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
-@media (min-width: 1024px) {
-	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-}
 
 /* Keep format navigation independent of field labels and the sticky search row. */
 @media (min-width: 1020px) and (min-height: 501px) {
