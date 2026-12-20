@@ -53,6 +53,21 @@ function trailingslashit($v) { return rtrim($v, '/\\') . '/'; }
 function check($ok, $message) { if (!$ok) { throw new RuntimeException($message); } }
 function wp_safe_remote_get($url, $args) {
     $GLOBALS['http_calls'][] = $url;
+    if ($GLOBALS['scenario'] === 'proxy_missing') {
+        if (count($GLOBALS['http_calls']) === 1) {
+            return ['response' => ['code' => (int) $GLOBALS['argv'][3]]];
+        }
+        check($url === $GLOBALS['argv'][4], 'Wrong fallback or unexpected retry');
+        check($args['redirection'] === 0 && $args['timeout'] <= 3, 'Fallback must be bounded');
+        check($args['limit_response_size'] === HS_TOOLTIP_PROXY_MAX_BYTES + 1, 'No unbounded response');
+        if ($GLOBALS['argv'][5] === '415') {
+            return ['response' => ['code' => 200], 'headers' => ['content-type' => 'image/png'], 'body' => '<html>error</html>'];
+        }
+        if ($GLOBALS['argv'][5] !== '200') {
+            return ['response' => ['code' => 404]];
+        }
+        return ['response' => ['code' => 200], 'headers' => ['content-type' => 'image/webp'], 'body' => 'RIFF1234WEBPVP8 '];
+    }
     if ($GLOBALS['scenario'] === 'proxy') {
         if (str_contains($url, 'api.kolodahearthstone.com') || str_contains($url, 'd15f34w2p8l1cc.cloudfront.net')) {
             check($args['redirection'] === 0, 'Koloda and CloudFront proxy must not follow redirects');
@@ -148,6 +163,15 @@ if ($scenario === 'tokens') {
 require $root . '/wordpress/mu-plugins/manacost-koloda-api.php';
 require $temp . '/hs-smart-tooltip.php';
 check($http_calls === [], 'Loading must not fetch remote cards');
+if ($scenario === 'proxy_missing') {
+    $_GET['hs_tooltip_img'] = $argv[2];
+    register_shutdown_function(function () use ($argv) {
+        check(count($GLOBALS['http_calls']) === ($argv[4] === '' ? 1 : 2), 'Unexpected HTTP call count');
+        check(($GLOBALS['status'] ?? 200) === (int) $argv[5], 'Unexpected response to missing art');
+    });
+    hs_smart_tooltip_handle_image_proxy();
+    throw new RuntimeException('Proxy did not handle missing card art');
+}
 if ($scenario === 'proxy' || $scenario === 'proxy_reject' || $scenario === 'proxy_bogus') {
     $_GET['hs_tooltip_img'] = $argv[2];
     register_shutdown_function(function () use ($scenario) {

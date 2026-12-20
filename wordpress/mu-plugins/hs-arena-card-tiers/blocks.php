@@ -256,24 +256,6 @@ final class HS_Arena_Card_Tiers_Blocks {
 	}
 
 	/**
-	 * What the figures mean; the tier bounds are read from the current statistics.
-	 *
-	 * @param list<array<string, mixed>> $cards All stored cards.
-	 */
-	public static function legend( array $cards ): string {
-		$bounds = array();
-		foreach ( HS_Arena_Card_Tiers_Data::tier_floors( $cards ) as $tier => $floor ) {
-			$bounds[] = $tier . ' — от ' . HS_Arena_Card_Tiers_Render::figure( 'wr', $floor );
-		}
-		$items = '<div><dt>Тир</dt><dd>оценка по винрейту колод с картой' . ( array() === $bounds ? '' : ': ' . esc_html( implode( ', ', $bounds ) ) ) . '.</dd></div>';
-		foreach ( HS_Arena_Card_Tiers_Render::FIGURES as $figure ) {
-			$items .= '<div><dt>' . esc_html( $figure[0] ) . '</dt><dd>' . esc_html( mb_strtolower( mb_substr( $figure[2], 0, 1 ) ) . mb_substr( $figure[2], 1 ) ) . '.</dd></div>';
-		}
-		$items .= '<div><dt>Мало данных</dt><dd>карту разыграли меньше ' . HS_Arena_Card_Tiers_Data::FEW_GAMES . ' раз: её цифры могут сильно меняться, строка приглушена.</dd></div>';
-		return '<details class="hs-ctl-legend"><summary>Что значат цифры</summary><dl>' . $items . '</dl></details>';
-	}
-
-	/**
 	 * Where to go next on the Arena.
 	 *
 	 * @param string $page Current page.

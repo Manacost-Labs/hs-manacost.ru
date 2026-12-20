@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Assemble_Page {
 
-	public const VERSION        = '1.0.0';
+	public const VERSION        = '1.0.1';
 	public const PATH           = '/standard/assemble/';
 	public const DISABLE_OPTION = 'hs_assemble_disabled';
 

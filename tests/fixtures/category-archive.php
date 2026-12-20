@@ -212,9 +212,9 @@ unset($GLOBALS['bg_stub']);
 check(str_contains($bg_untyped, 'Свежий стол: Механо-усилитель') && str_contains($bg_untyped, 'Сезоны и патчи'), 'BG boards tile falls back to the newest game when no minion type is known; no patch row links seasons');
 check(str_contains($bg_live, '<b>74</b> гайда по сборкам') && str_contains($bg_live, 'https://example.test/thumb-7.jpg') && str_contains($bg_live, '15-й сезон · патч 37.2.2'), 'BG guides count, patch thumbnail and season context');
 check('' === HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 2, 'new') && '' === HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 1, 'popular') && '' === HS_Category_Archive_Seo::battlegrounds_hub($T[26], 1, 'new'), 'No BG hub on page 2+, popular sort or other rubrics');
-$bg_links = HS_Category_Archive_Seo::battlegrounds_links($T[2238], 1);
-check(str_contains($bg_links, '/battleground/strategies/') && str_contains($bg_links, 'leaderboardId=battlegrounds'), 'BG routes to builds and leaderboard');
-check('' === HS_Category_Archive_Seo::battlegrounds_links($T[2238], 2) && '' === HS_Category_Archive_Seo::battlegrounds_links($T[26], 1), 'No BG block on pagination or unrelated rubrics');
+check(!method_exists(HS_Category_Archive_Seo::class, 'battlegrounds_links'), 'BG SEO help text block is removed');
+$template_src = (string) file_get_contents(__DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/template.php');
+check(!str_contains($template_src, 'battlegrounds_links') && !str_contains($template_src, 'hs-cat-beginner'), 'Category template has no bottom SEO help or beginner link blocks');
 
 // Art: class hero, mode art inherited by sub-rubrics, hero line-up elsewhere; a bad filter value is ignored.
 check( 'class-mage' === HS_Category_Archive_Data::art_key( $T[13] ), 'class art' );

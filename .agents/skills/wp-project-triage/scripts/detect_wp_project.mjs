@@ -1,19 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { contentRoot, findFilesRecursive, headerValue, readHeader } from "./wp_scan.mjs";
 
 const TOOL_VERSION = "0.1.0";
-
-const DEFAULT_IGNORES = new Set([
-  ".git",
-  "node_modules",
-  "vendor",
-  "dist",
-  "build",
-  "coverage",
-  ".next",
-  ".turbo",
-]);
 
 function statSafe(p) {
   try {
@@ -87,48 +77,6 @@ function detectPackageManager(repoRoot) {
   return null;
 }
 
-function findFilesRecursive(repoRoot, predicate, { maxFiles = 6000, maxDepth = 8 } = {}) {
-  const results = [];
-  const queue = [{ dir: repoRoot, depth: 0 }];
-  let visited = 0;
-
-  while (queue.length > 0) {
-    const { dir, depth } = queue.shift();
-    if (depth > maxDepth) continue;
-
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-
-    for (const ent of entries) {
-      const fullPath = path.join(dir, ent.name);
-      if (ent.isDirectory()) {
-        if (DEFAULT_IGNORES.has(ent.name)) continue;
-        queue.push({ dir: fullPath, depth: depth + 1 });
-        continue;
-      }
-      if (!ent.isFile()) continue;
-
-      visited += 1;
-      if (visited > maxFiles) return { results, truncated: true };
-      if (predicate(fullPath)) results.push(fullPath);
-    }
-  }
-
-  return { results, truncated: false };
-}
-
-function detectPluginHeaderFromPhpFile(filePath) {
-  const contents = readFileSafe(filePath, 128 * 1024);
-  if (!contents) return null;
-  const headerMatch = contents.match(/^\s*Plugin Name:\s*(.+)\s*$/im);
-  if (!headerMatch) return null;
-  return headerMatch[1].trim();
-}
-
 function detectThemeHeaderFromStyleCss(filePath) {
   const contents = readFileSafe(filePath, 128 * 1024);
   if (!contents) return null;
@@ -198,6 +146,7 @@ function detectConfigConstants(repoRoot) {
   const { results: configFiles } = findFilesRecursive(repoRoot, (p) => path.basename(p) === "wp-config.php", {
     maxFiles: 4000,
     maxDepth: 4,
+    prioritizeContent: false, // Prefer site configuration over plugin fixtures.
   });
   const configPath = configFiles[0] ?? null;
   if (!configPath) {
@@ -291,7 +240,7 @@ function buildRecommendations({ repoRoot, primaryKind, packageManager, packageJs
 function main() {
   const repoRoot = process.cwd();
 
-  const wpContent = path.join(repoRoot, "wp-content");
+  const wpContent = contentRoot(repoRoot);
   const pluginsDir = path.join(wpContent, "plugins");
   const muPluginsDir = path.join(wpContent, "mu-plugins");
   const themesDir = path.join(wpContent, "themes");
@@ -340,7 +289,7 @@ function main() {
 
   let detectedPluginName = null;
   for (const phpFile of pluginCandidates) {
-    detectedPluginName = detectPluginHeaderFromPhpFile(phpFile);
+    detectedPluginName = headerValue(readHeader(phpFile), "Plugin Name");
     if (detectedPluginName) break;
   }
 
@@ -442,13 +391,12 @@ function main() {
   const usesInnerBlocks = Object.keys(innerBlocksScan.matches).length > 0;
   const usesWpCli = composerHasWpCli || wpCliConfigFiles.length > 0 || Object.keys(wpCliTokenScan.matches).length > 0;
 
-  const wpContentRoot = path.join(repoRoot, "wp-content");
-  const hasObjectCacheDropin = existsFile(path.join(wpContentRoot, "object-cache.php"));
-  const hasAdvancedCacheDropin = existsFile(path.join(wpContentRoot, "advanced-cache.php"));
-  const hasDbDropin = existsFile(path.join(wpContentRoot, "db.php"));
-  const hasSunriseDropin = existsFile(path.join(wpContentRoot, "sunrise.php"));
-  const hasQueryMonitorPlugin = existsDir(path.join(wpContentRoot, "plugins", "query-monitor"));
-  const hasPerformanceLabPlugin = existsDir(path.join(wpContentRoot, "plugins", "performance-lab"));
+  const hasObjectCacheDropin = existsFile(path.join(wpContent, "object-cache.php"));
+  const hasAdvancedCacheDropin = existsFile(path.join(wpContent, "advanced-cache.php"));
+  const hasDbDropin = existsFile(path.join(wpContent, "db.php"));
+  const hasSunriseDropin = existsFile(path.join(wpContent, "sunrise.php"));
+  const hasQueryMonitorPlugin = existsDir(path.join(wpContent, "plugins", "query-monitor"));
+  const hasPerformanceLabPlugin = existsDir(path.join(wpContent, "plugins", "performance-lab"));
 
   const phpunitXml = [];
   for (const candidate of ["phpunit.xml", "phpunit.xml.dist"]) {

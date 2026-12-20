@@ -10,10 +10,10 @@ Build task-focused administration screens that feel native to WordPress and rema
 ## Project invariants
 
 - Work only in `/srv/projects/wordpress/hs-manacost.ru`; never treat `/var/www` as source.
-- Target the installed WordPress 6.9.7 APIs and verify version-sensitive behavior against committed or staging core.
+- Target the installed WordPress 6.9.7 APIs and verify version-sensitive behavior against committed or CI core.
 - Preserve existing editor workflows, roles, media/S3 behavior, caching, article counters, and Newspaper integrations.
 - Use `newspaper-tagdiv` as well when the change touches tagDiv Composer, Newspaper panels, Cloud Templates, theme CSS, blocks, or modules.
-- Deploy to `test.hs-manacost.ru` first. Promote only the exact commit that passed staging checks.
+- Test in isolated CI first. Promote only the exact commit that passed CI checks.
 - Keep admin assets and CSS scoped to the owned screen. Never restyle global WordPress administration unintentionally.
 
 ## Required workflow
@@ -31,7 +31,7 @@ Build task-focused administration screens that feel native to WordPress and rema
 5. Add a failing behavioral test or reproducible browser scenario before implementation. For visual changes, capture representative desktop and mobile baselines.
 6. Implement the narrowest change. Keep data access separate from rendering, paginate server-side, enqueue assets only on the owned screen, and retain usable HTML for failures where practical.
 7. Verify keyboard operation, focus order, labels, screen-reader announcements, 320 px mobile layout, 768/1024/1440 px layouts, slow responses, empty datasets, validation failures, and permission failures.
-8. Run `make check`, the project security check, deploy to staging through Git, then perform the relevant browser flow on `test.hs-manacost.ru` before promotion.
+8. Run `make check`, the project security check, run isolated CI through Git, then perform the relevant browser flow in disposable CI before promotion.
 
 ## Architecture decision
 
@@ -80,4 +80,6 @@ Do not add a new framework for a single form, table, toggle, or modal. Do not us
 
 ## Completion report
 
-Report the operator workflow improved, permissions covered, state matrix tested, mobile and keyboard results, performance impact, staging evidence, and any remaining limitation. Separate measured facts from design judgement.
+Report the operator workflow improved, permissions covered, state matrix tested, mobile and keyboard results, performance impact, CI evidence, and any remaining limitation. Separate measured facts from design judgement.
+
+Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.

@@ -22,7 +22,7 @@ Treat WordPress data as production state, not source code. Make every migration 
 4. Implement the migration as versioned source with dry-run, batch limit, checkpoint/resume, idempotence and structured counts.
 5. Write tests for no-op, repeated run, partial failure, malformed value and rollback behavior.
 6. Take a fresh verified database backup. For media-linked changes, also protect the exact S3 objects and local files.
-7. Run against the isolated integration database, then a disposable restore or the isolated `test.hs-manacost.ru` staging copy.
+7. Run against the isolated integration database, then a disposable restore with synthetic data.
 8. Compare before/after counts and application flows. Verify editor save/autosave/revision when post content or metadata changes.
 9. Schedule production with a precise command, operator, expected duration, resource limits and rollback threshold.
 10. Run bounded batches, stop on invariant failure, verify the application and retain the audit record.
@@ -47,3 +47,5 @@ Treat WordPress data as production state, not source code. Make every migration 
 ## Completion evidence
 
 Report migration version, dry-run and applied counts, batch/checkpoint state, backup and restore-test identity, invariant checks, affected contracts, staging/application results, production state, commit/PR and rollback command.
+
+Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.

@@ -2,7 +2,7 @@
 
 ## Read-only discovery first
 
-Run WP-CLI as the configured site user and with the exact staging/production path from project operations documentation. Useful read-only commands include:
+Run WP-CLI as the configured site user and with the isolated CI container or exact production path from project operations documentation. Useful read-only commands include:
 
 ```bash
 wp core version
@@ -21,7 +21,7 @@ Do not run commands that display all options/constants or configuration values. 
 3. Record current version and exact rollback artifact without committing licenses or credentials.
 4. Update one plugin or tightly coupled family in source/staging; update lock/manifest metadata consistently.
 5. Run code/security checks and the plugin-owned scenarios from `testing.md`.
-6. Deploy to staging and compare cold/warm, editor/admin and public behavior.
+6. Use isolated CI and compare cold/warm, editor/admin and public behavior.
 7. Promote the exact tested commit. Roll back to the recorded version if acceptance checks fail.
 
 Do not use `wp plugin update --all`, deactivate-all, reset commands or production-first experiments.

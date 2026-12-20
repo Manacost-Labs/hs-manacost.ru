@@ -869,46 +869,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	font-weight: 700;
 }
 
-/* ---------- Legend and more links ---------- */
-
-#hs-arena-card-tiers .hs-ctl-legend {
-	margin: 18px 0 0;
-	color: var(--ctl-muted);
-	font-size: 14px;
-	line-height: 1.5;
-}
-
-#hs-arena-card-tiers .hs-ctl-legend summary {
-	color: var(--ctl-ink);
-	font-weight: 700;
-	cursor: pointer;
-}
-
-#hs-arena-card-tiers .hs-ctl-legend dl {
-	display: grid;
-	gap: 4px;
-	margin: 8px 0 0;
-}
-
-#hs-arena-card-tiers .hs-ctl-legend dl div {
-	margin: 0;
-}
-
-#hs-arena-card-tiers .hs-ctl-legend dt {
-	display: inline;
-	color: var(--ctl-ink);
-	font-weight: 700;
-}
-
-#hs-arena-card-tiers .hs-ctl-legend dt::after {
-	content: " — ";
-	font-weight: 400;
-}
-
-#hs-arena-card-tiers .hs-ctl-legend dd {
-	display: inline;
-	margin: 0;
-}
+/* ---------- More links ---------- */
 
 #hs-arena-card-tiers .hs-ctl-more {
 	margin: 34px 0 0;

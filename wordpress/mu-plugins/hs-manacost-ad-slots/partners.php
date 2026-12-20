@@ -88,7 +88,7 @@ final class HS_Ad_Slots_Partners {
 
 	/** Pages with a responsive partner artwork and the unchanged original fallback. */
 	private static function has_mobile_artwork(): bool {
-		return is_front_page() || is_singular( 'post' ) || is_category() || is_page( 'hearthstone-top-decks' )
+		return is_front_page() || is_singular( 'post' ) || is_singular( 'hs_deck' ) || is_category() || is_page( 'hearthstone-top-decks' )
 			|| ( class_exists( 'HS_Card_Library_Page' ) && 'list' === ( HS_Card_Library_Page::route()['view'] ?? '' ) )
 			|| ( class_exists( 'HS_Meta_Page' ) && '' !== HS_Meta_Page::body() )
 			|| ( class_exists( 'HS_BG_Games_Page' ) && 1 === HS_BG_Games_Page::current() );

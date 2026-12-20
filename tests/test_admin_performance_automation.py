@@ -108,21 +108,21 @@ assert.doesNotMatch(JSON.stringify(shift),/secret|private/);
             function page(errors) {
                 return { calls: 0, waits: [], async goto(url, options) {
                     this.calls++;
-                    assert.equal(url, 'https://test.hs-manacost.ru/');
+                    assert.equal(url, 'http://127.0.0.1:8888/');
                     assert.equal(options.timeout, 30000);
                     const error = errors.shift(); if (error) throw error; return response;
                 }, async waitForTimeout(ms) { this.waits.push(ms); } };
             }
             const network = () => new Error('page.goto: net::ERR_NETWORK_CHANGED');
             const recovered = page([network(), network()]);
-            assert.deepEqual(await navigateWithNetworkRecovery(recovered, 'https://test.hs-manacost.ru/', {timeout:30000}), {response, retries:2});
+            assert.deepEqual(await navigateWithNetworkRecovery(recovered, 'http://127.0.0.1:8888/', {timeout:30000}), {response, retries:2});
             assert.deepEqual(recovered.waits, [1000, 2000]);
             const exhausted = page([network(), network(), network()]);
-            await assert.rejects(navigateWithNetworkRecovery(exhausted, 'https://test.hs-manacost.ru/', {timeout:30000}), /ERR_NETWORK_CHANGED/);
+            await assert.rejects(navigateWithNetworkRecovery(exhausted, 'http://127.0.0.1:8888/', {timeout:30000}), /ERR_NETWORK_CHANGED/);
             assert.equal(exhausted.calls, 3);
             for (const message of ['Timeout exceeded', 'net::ERR_CERT_AUTHORITY_INVALID', 'HTTP 403']) {
                 const rejected = page([new Error(message)]);
-                await assert.rejects(navigateWithNetworkRecovery(rejected, 'https://test.hs-manacost.ru/', {timeout:30000}));
+                await assert.rejects(navigateWithNetworkRecovery(rejected, 'http://127.0.0.1:8888/', {timeout:30000}));
                 assert.equal(rejected.calls, 1); assert.equal(rejected.waits.length, 0);
             }
         """)], cwd=ROOT, capture_output=True, text=True, timeout=15)
@@ -168,7 +168,7 @@ const page = {
     return { status: 404, body: '{"code":"missing"}' };
   },
 };
-const base = 'https://test.hs-manacost.ru';
+const base = 'http://127.0.0.1:8888';
 const request = await createBrowserFixtureRequest(page, base);
 assert.equal(await (await request.fetch(base + '/wp-admin/admin-ajax.php?action=rest-nonce', {method:'GET'})).text(), 'abcdef1234');
 const response = await request.fetch(base + '/wp-json/wp/v2/posts/123?context=edit', {method:'GET',headers:{'X-WP-Nonce':'abcdef1234'},timeout:30000});
@@ -191,7 +191,7 @@ console.log('PASS');
 import assert from 'node:assert/strict';
 import { deleteArticleFixture } from './ops/performance/delete-article-fixture.mjs';
 const title = 'Admin performance probe 1791929000000';
-for (const scenario of ['owned', 'foreign-author', 'foreign-title', 'foreign-content', 'lost-delete', 'denied-delete', 'bad-nonce', 'failed-get', 'already-absent', 'no-route-404', 'html-404']) {
+for (const scenario of ['owned', 'published', 'foreign-author', 'foreign-title', 'foreign-content', 'lost-delete', 'denied-delete', 'bad-nonce', 'failed-get', 'already-absent', 'no-route-404', 'html-404']) {
   const calls = [];
   let deleted = false;
   const request = {
@@ -212,16 +212,17 @@ for (const scenario of ['owned', 'foreign-author', 'foreign-title', 'foreign-con
         }
       } else if (deleted || ['already-absent','no-route-404','html-404'].includes(scenario)) { status = 404; data = {code:scenario === 'no-route-404' ? 'rest_no_route' : 'rest_post_invalid_id'}; }
       else data = {
+        status: scenario === 'published' ? 'publish' : 'draft',
         author: scenario === 'foreign-author' ? 8 : 7,
         title: { raw: scenario === 'foreign-title' ? title + ' unrelated' : title + ' 4' },
-        content: { raw: scenario === 'foreign-content' ? 'human content' : 'Synthetic staging performance content. '.repeat(1750) },
+        content: { raw: scenario === 'foreign-content' ? 'human content' : 'Synthetic integration performance content. '.repeat(1750) },
       };
       return { status: () => status, ok: () => status === 200, json: async () => { if (scenario === 'html-404') throw new SyntaxError('private-token'); return data; } };
     },
   };
-  const result = await deleteArticleFixture(request, 'https://test.hs-manacost.ru', 123, title);
+  const result = await deleteArticleFixture(request, 'http://127.0.0.1:8888', 123, title);
   assert.equal(result, ['owned', 'lost-delete', 'already-absent'].includes(scenario), scenario);
-  if (scenario.startsWith('foreign-') || ['bad-nonce', 'failed-get', 'already-absent', 'no-route-404', 'html-404'].includes(scenario)) {
+  if (scenario.startsWith('foreign-') || ['published', 'bad-nonce', 'failed-get', 'already-absent', 'no-route-404', 'html-404'].includes(scenario)) {
     assert.ok(!calls.includes('DELETE'), scenario);
   }
 }
@@ -268,136 +269,15 @@ console.log('PASS');
         )
         self.assertEqual(0, result.returncode, result.stderr)
 
-    def run_staging_preflight(
-        self, credentials: dict[str, str]
-    ) -> tuple[subprocess.CompletedProcess[str], str, str]:
-        workflow = (ROOT / ".github/workflows/admin-performance-staging.yml").read_text(
-            encoding="utf-8"
-        )
-        step = workflow.split(
-            "      - name: Check protected staging measurement credentials\n", 1
-        )[1].split("      - name:", 1)[0]
-        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "output"
-            summary = Path(directory) / "summary"
-            result = subprocess.run(
-                [
-                    "/bin/bash", "--noprofile", "--norc",
-                    "-e", "-o", "pipefail", "-c", script,
-                ],
-                cwd=ROOT,
-                env={
-                    "PATH": "/usr/bin:/bin",
-                    "GITHUB_OUTPUT": str(output),
-                    "GITHUB_STEP_SUMMARY": str(summary),
-                    **credentials,
-                },
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            return (
-                result,
-                output.read_text(encoding="utf-8") if output.exists() else "",
-                summary.read_text(encoding="utf-8") if summary.exists() else "",
-            )
-
-    def test_staging_missing_credentials_fail_without_exposing_values(self) -> None:
-        names = (
-            "WP_TEST_ADMIN_USER", "WP_TEST_ADMIN_PASSWORD",
-            "STAGING_HTTP_USER", "STAGING_HTTP_PASSWORD",
-        )
-        complete = {
-            name: f"synthetic-private-value-{index}"
-            for index, name in enumerate(names)
-        }
-        for missing in (None, *names):
-            with self.subTest(missing=missing):
-                credentials = {} if missing is None else {**complete, missing: ""}
-                result, output, summary = self.run_staging_preflight(credentials)
-                self.assertNotEqual(0, result.returncode, "Missing access must not pass CI")
-                self.assertIn("enabled=false", output)
-                self.assertIn("BLOCKED", summary)
-                combined = result.stdout + result.stderr + output + summary
-                for value in complete.values():
-                    self.assertNotIn(value, combined)
-
-    def test_staging_complete_credentials_only_enable_measurement(self) -> None:
-        credentials = {
-            name: f"synthetic-private-value-{index}"
-            for index, name in enumerate((
-                "WP_TEST_ADMIN_USER", "WP_TEST_ADMIN_PASSWORD",
-                "STAGING_HTTP_USER", "STAGING_HTTP_PASSWORD",
-            ))
-        }
-        result, output, summary = self.run_staging_preflight(credentials)
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual("enabled=true\n", output)
-        combined = result.stdout + result.stderr + output + summary
-        self.assertNotIn("PASS", combined)
-        for value in credentials.values():
-            self.assertNotIn(value, combined)
-
-    def test_staging_artifact_upload_requires_evidence(self) -> None:
-        workflow = (ROOT / ".github/workflows/admin-performance-staging.yml").read_text(
-            encoding="utf-8"
-        )
-        upload = workflow.split("      - name: Upload staging performance evidence", 1)[1]
-        self.assertIn("if-no-files-found: error", upload)
-
-    def test_staging_credentials_are_scoped_to_measurement_steps(self) -> None:
-        workflow = (ROOT / ".github/workflows/admin-performance-staging.yml").read_text(
-            encoding="utf-8"
-        )
-        job_config, steps = workflow.split("    steps:\n", 1)
-        self.assertNotIn("secrets.", job_config)
-        for step_name in (
-            "Check protected staging measurement credentials",
-            "Verify article cards against live staging catalogs",
-            "Collect five comparable warm staging samples",
-            "Diagnose authenticated article save",
-            "Diagnose authenticated image uploads",
-        ):
-            step = steps.split(f"      - name: {step_name}\n", 1)[1].split(
-                "      - ", 1
-            )[0]
-            for secret_name in (
-                "STAGING_DIAGNOSTIC_USER", "STAGING_DIAGNOSTIC_PASSWORD",
-                "STAGING_HTTP_USER", "STAGING_HTTP_PASSWORD",
-            ):
-                self.assertIn(f"secrets.{secret_name}", step)
-        self.assertLess(
-            steps.index("Check protected staging measurement credentials"),
-            steps.index("Install locked browser package"),
-        )
-        # An article-cards failure must not skip the admin budget samples.
-        collect = steps.split("      - name: Collect five comparable warm staging samples\n", 1)[1]
-        self.assertIn(
-            "if: ${{ !cancelled() && steps.credentials.outputs.enabled == 'true'",
-            collect.split("      - ", 1)[0],
-        )
-        self.assertIn("run: npm ci --ignore-scripts", steps)
-        measurement_steps, restore_job = steps.split("\n  restored-media:\n", 1)
-        frontend_name = "Verify five cold slow-mobile frontend samples per route"
-        if f"      - name: {frontend_name}\n" in steps:
-            frontend = steps.split(f"      - name: {frontend_name}\n", 1)[1].split("      - ", 1)[0]
-            for secret_name in ("STAGING_HTTP_USER", "STAGING_HTTP_PASSWORD"):
-                self.assertIn(f"secrets.{secret_name}", frontend)
-            self.assertNotIn("STAGING_DIAGNOSTIC", frontend)
-            # The card changes staging probe (four more secrets) left with the editor box (2026-12-06).
-            self.assertEqual(22, measurement_steps.count("secrets."))
-        else:
-            self.assertEqual(20, measurement_steps.count("secrets."))
-        restore_setup, restore_step = restore_job.split(
-            "      - name: Check media bytes and decode dimensions on staging\n", 1
-        )
-        self.assertNotIn("secrets.", restore_setup)
-        self.assertEqual(2, restore_step.count("secrets."))
-        for name in ("STAGING_HTTP_USER", "STAGING_HTTP_PASSWORD"):
-            self.assertIn(f"secrets.{name}", restore_step)
-        self.assertNotIn("STAGING_DIAGNOSTIC", restore_job)
+    def test_ci_measures_disposable_wordpress_without_staging_credentials(self):
+        workflow = (ROOT / ".github/workflows/quality.yml").read_text()
+        self.assertIn("RUN_PERFORMANCE: '1'", workflow)
+        self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", workflow)
+        self.assertIn("HS_INTEGRATION_EDITOR_MEDIA: 'true'", workflow)
+        self.assertIn("inputs.editor_media_series", workflow)
+        self.assertIn("name: admin-performance-reports", workflow)
+        self.assertNotIn("secrets.STAGING_", workflow)
+        self.assertIn("if-no-files-found: error", workflow.split("name: admin-performance-reports")[1].split("retention-days:")[0])
 
     def test_report_builder_uses_medians_and_approved_budgets(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -448,6 +328,42 @@ console.log('PASS');
                 )
                 self.assertEqual(2, result.returncode, result.stdout)
 
+    def test_admin_samples_reuse_one_warmed_tab_per_screen(self) -> None:
+        source = (ROOT / "ops/performance/collect-admin-performance.mjs").read_text()
+        start = source.index("const measurements = ")
+        loop = source[start:source.index("await context.close()", start)]
+        # Run the collector loop offline. A fresh renderer per round skews the
+        # first screen, while keeping all 49 navigations in one tab exhausts CI memory.
+        fixture = """
+            import assert from 'node:assert/strict';
+            const screens = Array.from({length: 7}, (_, i) => ({name: String(i)}));
+            const sampleCount = 7;
+            let active = null;
+            const context = { async newPage() {
+                assert.equal(active, null);
+                active = { close() { active = null; } };
+                return active;
+            }};
+            async function warmUp(page, screen) {
+                assert.equal(page, active);
+                assert.equal(page.warmed, undefined);
+                page.warmed = screen;
+            }
+            async function measure(page, screen) {
+                assert.equal(page, active);
+                assert.equal(page.warmed, screen);
+                return screen.name;
+            }
+        """
+        checks = """
+            assert.equal(active, null);
+            for (const {name} of screens) {
+                assert.deepEqual(measurements.get(name), Array(sampleCount).fill(name));
+            }
+        """
+        subprocess.run(["node", "--input-type=module"], input=fixture + loop + checks,
+                       text=True, timeout=10, check=True)
+
     def test_browser_collector_and_probe_are_safely_wired(self) -> None:
         collector = ROOT / "ops/performance/collect-admin-performance.mjs"
         probe = ROOT / "wordpress/mu-plugins/hs-admin-performance-probe.php"
@@ -455,10 +371,11 @@ console.log('PASS');
         self.assertTrue(probe.is_file())
 
         collector_source = collector.read_text(encoding="utf-8")
-        self.assertIn("WP_TEST_ADMIN_USER", collector_source)
-        self.assertIn("WP_TEST_ADMIN_PASSWORD", collector_source)
-        self.assertIn("PLAYWRIGHT_EXECUTABLE_PATH", collector_source)
-        self.assertIn("PLAYWRIGHT_HOST_RESOLVER_RULES", collector_source)
+        login = (ROOT / "ops/performance/browser-admin-login.mjs").read_text()
+        self.assertIn("WP_TEST_ADMIN_USER", login)
+        self.assertIn("WP_TEST_ADMIN_PASSWORD", login)
+        self.assertIn("loginAdmin(", collector_source)
+        self.assertIn("await launchFixtureBrowser()", collector_source)
         self.assertIn("async function warmUp", collector_source)
         self.assertIn("await warmUp(page, screen)", collector_source)
         self.assertIn("sampleCount", collector_source)
@@ -480,13 +397,10 @@ console.log('PASS');
         self.assertIn("RUN_PERFORMANCE", integration_runner)
         self.assertIn("collect-admin-performance.mjs", integration_runner)
 
-        staging_workflow = (
-            ROOT / ".github/workflows/admin-performance-staging.yml"
-        ).read_text(encoding="utf-8")
-        self.assertIn("PLAYWRIGHT_EXECUTABLE_PATH", staging_workflow)
-        self.assertIn("PLAYWRIGHT_HOST_RESOLVER_RULES", staging_workflow)
-        self.assertIn("node ops/performance/collect-admin-performance.mjs", staging_workflow)
-        self.assertNotIn("docker run", staging_workflow)
+        self.assertIn("HS_MEDIA_TEST_DISPOSABLE=1", integration_runner)
+        self.assertIn("HS_ADMIN_PERF_EXTRA_SCREENS=1", integration_runner)
+        self.assertIn("integration/runtime.env", integration_runner)
+        self.assertIn("evaluate_admin_performance.py", integration_runner)
 
     def test_sql_probe_requires_explicit_privileged_staging_request(self) -> None:
         php = r"""
@@ -670,22 +584,57 @@ throw new LogicException('Returning handler continued the query');
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(message + "|shutdown clean", result.stdout.strip())
 
+    def test_frontend_cls_windows_start_at_the_first_shift(self) -> None:
+        script = """
+import assert from 'node:assert/strict';
+import { layoutShiftScore } from './ops/performance/browser-frontend-profile.mjs';
+const score = times => layoutShiftScore(times.map(time => ({ time, value: 0.015 }))).toFixed(3);
+assert.equal(score([]), '0.000');
+assert.equal(score([800, 1600, 2400, 3200, 4000, 4800, 5600]), '0.105');
+assert.equal(score([800, 1600, 2400, 3200, 4000, 4900, 5800]), '0.090');
+assert.equal(score([0, 1000, 1500]), '0.030');
+"""
+        subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, check=True, timeout=10)
+
+    def test_frontend_detail_routes_use_only_public_permalink_shapes(self) -> None:
+        script = """
+import assert from 'node:assert/strict';
+import { findDetailPath, matchesDetailPage } from './ops/performance/browser-frontend-profile.mjs';
+const candidates = ['https://outside.invalid/story/', 'https://hs-manacost.ru/foreign-story/', 'http://127.0.0.1:8888/wp-admin/',
+  'http://127.0.0.1:8888/secret/?nonce=private', 'http://127.0.0.1:8888/deck/preview/#comment',
+  'http://user@127.0.0.1:8888/deck/sample/', 'http://127.0.0.1:8888//elsewhere/',
+  'http://127.0.0.1:8888/news-story/', 'http://127.0.0.1:8888/deck/warlock-19/'];
+assert.equal(findDetailPath(candidates, 'article'), '/news-story/');
+assert.equal(findDetailPath(candidates, 'deck'), '/deck/warlock-19/');
+assert.equal(findDetailPath(candidates.slice(0, -2), 'article'), null);
+assert.equal(findDetailPath(['http://127.0.0.1:8888/deck/'], 'article'), null);
+const story = 'http://127.0.0.1:8888/news-story/';
+assert.ok(matchesDetailPage(story, story, 'article', ['single-post']));
+assert.ok(!matchesDetailPage(story, story + '?preview=true', 'article', ['single-post']));
+assert.ok(!matchesDetailPage(story, story, 'article', ['page']));
+assert.ok(!matchesDetailPage(story, story, 'deck', ['single-post']));
+assert.ok(matchesDetailPage(candidates.at(-1), candidates.at(-1), 'deck', ['single-hs_deck']));
+assert.equal(findDetailPath(candidates.slice(0, -2), 'deck'), null);
+"""
+        subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, check=True, timeout=10)
+
     def test_frontend_lcp_attribution_is_bounded_and_redacted(self) -> None:
         script = """
 import assert from 'node:assert/strict';
 import { collectFrontendProfile } from './ops/performance/browser-frontend-profile.mjs';
+globalThis.location = new URL('http://127.0.0.1:8888/');
 globalThis.__hsFrontend = { lcpEntry: {
-  startTime: 9852, url: 'https://test.hs-manacost.ru/wp-content/uploads/cover.jpg?token=private-token#nonce',
+  startTime: 9852, url: 'http://127.0.0.1:8888/wp-content/uploads/cover.jpg?token=private-token#nonce',
   tag: 'IMG', kind: 'img', loading: 'eager', fetchpriority: 'high',
 } };
 globalThis.performance = { getEntriesByType: () => Array.from({ length: 30 }, (_, i) => ({
-  name: `https://test.hs-manacost.ru/wp-content/uploads/${i}.jpg?token=private-token`,
+  name: `http://127.0.0.1:8888/wp-content/uploads/${i}.jpg?token=private-token`,
   initiatorType: 'img', startTime: 25, responseEnd: 9700 + i,
   duration: 9675 + i, transferSize: 123000, encodedBodySize: 122770,
 })).concat([
-  { name: 'https://test.hs-manacost.ru/wp-content/uploads/cover.jpg?token=private-token#nonce', initiatorType: 'img',
+  { name: 'http://127.0.0.1:8888/wp-content/uploads/cover.jpg?token=private-token#nonce', initiatorType: 'img',
     startTime: 30, responseEnd: 9800, duration: 9770, transferSize: 123070, encodedBodySize: 122770 },
-  { name: 'https://test.hs-manacost.ru/wp-admin/admin-ajax.php?nonce=private-token', initiatorType: 'fetch', duration: 99999 },
+  { name: 'http://127.0.0.1:8888/wp-admin/admin-ajax.php?nonce=private-token', initiatorType: 'fetch', duration: 99999 },
   { name: 'data:image/png;private-token', initiatorType: 'img', duration: 99999 },
   { name: 'https://untrusted.example/secret.jpg', initiatorType: 'img', duration: 99999 },
 ]) };
@@ -696,21 +645,23 @@ const image = (src, overrides = {}) => ({
 });
 globalThis.document = { querySelectorAll: () => [
   image('https://untrusted.example/private.jpg'),
-  image('https://private-token@test.hs-manacost.ru/secret.jpg'),
+  image('http://private-token@127.0.0.1:8888/secret.jpg'),
   image('data:image/png;private-token'),
-  image('https://test.hs-manacost.ru/offscreen.jpg', { getBoundingClientRect: () => ({top:1000,bottom:1100,left:0,right:50,width:50,height:100}) }),
-  image('https://test.hs-manacost.ru/pending.jpg', {complete:false}),
-  image('https://test.hs-manacost.ru/loaded.jpg', {naturalWidth:20}),
-  ...Array.from({ length: 20 }, (_, i) => image(`https://test.hs-manacost.ru/wp-content/uploads/broken${i}.jpg?token=private-token#nonce`)),
+  image('http://127.0.0.1:8888/offscreen.jpg', { getBoundingClientRect: () => ({top:1000,bottom:1100,left:0,right:50,width:50,height:100}) }),
+  image('http://127.0.0.1:8888/pending.jpg', {complete:false}),
+  image('http://127.0.0.1:8888/loaded.jpg', {naturalWidth:20}),
+  ...Array.from({ length: 20 }, (_, i) => image(`http://127.0.0.1:8888/wp-content/uploads/broken${i}.jpg?token=private-token#nonce`)),
 ] };
 const result = collectFrontendProfile();
 assert.equal(result.lcp_resource.path, '/wp-content/uploads/cover.jpg');
 assert.equal(result.lcp_tag, 'IMG');
 assert.equal(result.lcp_timing.response_end_ms, 9800);
 assert.equal(result.lcp_timing.encoded_body_bytes, 122770);
+assert.equal(result.transfer_by_type.images, 30 * 123000 + 123070);
+assert.equal(result.transfer_by_type.fonts, 0);
 assert.equal(result.slowest_resources.length, 12);
 assert.equal(result.failed_visible_resources.length, 12);
-assert.deepEqual(result.pending_visible_resources, [{origin:'https://test.hs-manacost.ru',path:'/pending.jpg'}]);
+assert.deepEqual(result.pending_visible_resources, [{origin:'http://127.0.0.1:8888',path:'/pending.jpg'}]);
 assert.equal(result.failed_visible_resources[0].path, '/wp-content/uploads/broken0.jpg');
 assert.ok(!JSON.stringify(result.failed_visible_resources).includes('offscreen'));
 assert.ok(!JSON.stringify(result.failed_visible_resources).includes('pending'));
@@ -718,12 +669,13 @@ assert.ok(!JSON.stringify(result.failed_visible_resources).includes('loaded'));
 assert.ok(!JSON.stringify(result).includes('private'));
 assert.ok(!JSON.stringify(result).includes('untrusted'));
 globalThis.document = { querySelectorAll: () => [
-  image('https://test.hs-manacost.ru/site-media/primary-mark/?token=private-token'),
+  image('http://127.0.0.1:8888/site-media/primary-mark/?token=private-token'),
   image('https://hs-manacost.com/site-media/secondary-mark/'),
-  image('https://test.hs-manacost.ru/site-media/private-token/'),
+  image('https://hs-manacost.ru/site-media/mark/3/webp/?v=42'),
+  image('http://127.0.0.1:8888/site-media/private-token/'),
 ] };
 assert.deepEqual(collectFrontendProfile().failed_visible_resources.map(item => item.path), [
-  '/site-media/primary-mark/', '/site-media/secondary-mark/',
+  '/site-media/primary-mark/', '/site-media/secondary-mark/', '/site-media/mark/3/webp/',
 ]);
 globalThis.__hsFrontend = {};
 assert.equal(collectFrontendProfile().lcp_resource, null);

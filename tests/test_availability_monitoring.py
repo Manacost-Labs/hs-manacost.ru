@@ -760,49 +760,6 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
         self.assertEqual(code, 1)
         self.assertRegex(log, r"FAIL .*php-fpm81")
 
-    def test_moscow_staging_direct_retry(self):
-        source, marker, _ = (ROOT / "ops/smoke-check.sh").read_text().partition('\nif [[ "$mode" == staging')
-        self.assertTrue(marker)
-        runner = r'''
-            sleep() { :; }
-            curl() {
-                printf '%s\n' "$*" >> "$CALLS"
-                if [[ "$*" == *--unix-socket* ]]; then return "$FIRST"; fi
-                printf 'X-Proxy-Region: %s\r\n' "$REGION" > "$headers_file"
-                if [[ "$path" == / ]]; then printf '%s' "$ROOT_CODE"; else printf 200; fi
-            }
-            source /dev/stdin staging
-            check_edge test.hs-manacost.ru 194.67.92.242 ru-moscow 401
-        '''
-        with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as sock:
-            path = Path(tmp) / "https.sock"
-            sock.bind(str(path))
-            calls = Path(tmp) / "calls"
-            for first, region, root, expected, count in (
-                (28, "ru-moscow", 401, 0, 4),
-                (7, "ru-moscow", 401, 0, 4),
-                (28, "ru-novosibirsk", 401, 1, 2),
-                (28, "ru-moscow", 200, 1, 4),
-                (60, "ru-moscow", 401, 60, 1),
-            ):
-                with self.subTest(first=first, region=region, root=root):
-                    calls.write_text("")
-                    result = subprocess.run(
-                        ["bash", "-c", runner],
-                        input=source.replace("/run/manacost-moscow-probe/https.sock", str(path)),
-                        env=dict(PATH="/usr/bin:/bin", CALLS=str(calls), FIRST=str(first),
-                                 REGION=region, ROOT_CODE=str(root)),
-                        capture_output=True, text=True, timeout=5)
-                    self.assertEqual(result.returncode, expected, result.stderr)
-                    lines = calls.read_text().splitlines()
-                    self.assertEqual(len(lines), count)
-                    for i, line in enumerate(lines):
-                        self.assertEqual("--unix-socket" in line, i % 2 == 0)
-                        self.assertIn("--resolve test.hs-manacost.ru:443:194.67.92.242", line)
-                        self.assertNotIn("--insecure", line)
-                        self.assertTrue(line.endswith("https://test.hs-manacost.ru/" +
-                                                      ("_proxy_health" if i < 2 else "")))
-
     def test_only_moscow_uses_the_probe_socket_and_propagates_transport_errors(self):
         # Record the actual curl boundary. Even an HTTP 200 must fail on a partial transfer.
         runner = r'''
@@ -819,7 +776,7 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
                 done
                 return 28
             }
-            source /dev/stdin staging
+            source /dev/stdin ci
         '''
         probes = (
             # smoke-check retries a curl 28 timeout exactly once, then still fails.
@@ -845,7 +802,7 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
             for script, probe, count in probes:
                 source = (ROOT / script).read_text()
                 if script == "ops/smoke-check.sh":
-                    source, marker, _ = source.partition('\nif [[ "$mode" == staging')
+                    source, marker, _ = source.partition('\nif [[ "$mode" == ci')
                     self.assertTrue(marker, "Do not run the smoke-check entrypoint")
                 for ip, fixture, regional in cases:
                     with self.subTest(script=script, ip=ip, fixture=fixture):

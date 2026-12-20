@@ -21,7 +21,7 @@ Also run the narrow test/linter closest to the change before the full gate. Do n
 | Cache/performance | Cold/warm, anonymous/authenticated, targeted invalidation, origin/public/both proxy paths and before/after metrics |
 | SEO | `.ru` canonical/indexable, `.com` mirror noindex, staging noindex, metadata/schema/sitemap/redirects |
 | Data migration | Dry-run count, backup, sample/hash comparison, idempotence, post-check and tested rollback |
-| Infrastructure | Config validation, staging first, exact SHA, TLS/redirect/host behavior and rollback |
+| Infrastructure | Config validation, isolated CI first, exact SHA, TLS/redirect/host behavior and rollback |
 
 ## Browser verification
 
@@ -29,10 +29,10 @@ Use a real browser for interaction and responsive work. Check console/network, f
 
 ## Delivery verification
 
-- `./ops/smoke-check.sh staging` verifies staging after its Git-based deployment.
+- `./ops/smoke-check.sh ci` verifies pageviews in a browser with intercepted requests.
 - `./ops/smoke-check.sh production` verifies the production topology after authorized promotion.
 - Automated smoke success does not replace the feature-specific user flow.
 
 ## Completion evidence
 
-Provide the exact commit/PR, checks executed and results, staging deployment result, whether production changed, affected data/cache/SEO/security, and remaining uncertainty. Do not report “all works” when a required route or workflow was not tested.
+Provide the exact commit/PR, checks executed and results, CI verification result, whether production changed, affected data/cache/SEO/security, and remaining uncertainty. Do not report “all works” when a required route or workflow was not tested.

@@ -1,3 +1,4 @@
+import { integrationOrigin } from './integration-fixture.mjs';
 import { fixtureRequest } from './browser-fixture-request.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -37,23 +38,16 @@ async function verifyImage(admin, origin, attachment, fixture) {
   const original = new URL(attachment.source_url);
   assert.ok(original.pathname.endsWith('/' + fixture.name) && !original.username && !original.password);
   const expected = createHash('sha256').update(fixture.buffer).digest('hex');
-  let actual;
-  if (original.origin === origin) {
-    actual = await admin.evaluate(async url => {
-      const response = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(30000)});
-      if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw Error('Original missing');
-      const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
-      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-    }, original.href);
-  } else {
-    assert.equal(original.protocol, 'https:');
-    const response = await fetch(original, {redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(30000)});
-    assert.ok(response.ok && response.headers.get('content-type')?.startsWith('image/'));
-    actual = createHash('sha256').update(new Uint8Array(await response.arrayBuffer())).digest('hex');
-  }
+  assert.equal(original.origin, origin);
+  const actual = await admin.evaluate(async url => {
+    const response = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(30000)});
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw Error('Original missing');
+    const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  }, original.href);
   assert.equal(actual, expected);
   const thumb = attachment.media_details?.sizes?.thumbnail;
-  assert.ok(thumb && (new URL(thumb.source_url).origin === origin || new URL(thumb.source_url).protocol === 'https:'));
+  assert.ok(thumb && new URL(thumb.source_url).origin === origin);
   const size = await admin.evaluate(async url => {
     const image = new Image();
     image.src = url;
@@ -71,8 +65,7 @@ async function verifyImage(admin, origin, attachment, fixture) {
 // The caller owns the synthetic article and removes it after the series.
 export async function measureEditorMedia(page, postId, scenario) {
   const origin = new URL(page.url()).origin;
-  assert.ok(origin === 'https://test.hs-manacost.ru' ||
-    (process.env.HS_MEDIA_TEST_DISPOSABLE === '1' && /^http:\/\/127\.0\.0\.1:\d+$/.test(origin)));
+  assert.equal(origin, await integrationOrigin());
   assert.ok(Number.isSafeInteger(postId) && postId > 0 && Object.hasOwn(workloads, scenario));
   const [count, width, height] = workloads[scenario];
   const prefix = 'hs-media-probe-' + randomUUID();
@@ -99,7 +92,7 @@ export async function measureEditorMedia(page, postId, scenario) {
   const diagnose = error => Object.assign(error, {mediaDiagnostic: {scenario, progress, network}});
   let nonce;
   const rest = (route, method = 'GET') => fixtureRequest(method, () => admin.evaluate(async ({route, method, nonce}) => {
-    const response = await fetch('/wp-json/wp/v2/' + route, { method, headers: {'X-WP-Nonce': nonce},
+    const response = await fetch('/wp-json/wp/v2/' + route, { method, redirect: 'error', headers: {'X-WP-Nonce': nonce},
       signal: AbortSignal.timeout(method === 'DELETE' ? 60000 : 30000) });
     return { status: response.status, data: await response.json() };
   }, { route, method, nonce }), admin);
@@ -111,10 +104,10 @@ export async function measureEditorMedia(page, postId, scenario) {
     const user = await rest('users/me');
     owner = user.data.id;
     assert.ok(user.status === 200 && Number.isSafeInteger(owner) && owner > 0);
-    const post = await rest('posts/' + postId + '?context=edit&_fields=author,title,content');
-    assert.ok(post.status === 200 && post.data.author === owner &&
+    const post = await rest('posts/' + postId + '?context=edit&_fields=author,title,content,status');
+    assert.ok(post.status === 200 && post.data.status === 'draft' && post.data.author === owner &&
       /^Admin performance probe \d{13}(?: [0-4])?$/.test(post.data.title.raw) &&
-      post.data.content.raw.trim() === 'Synthetic staging performance content. '.repeat(1750).trim());
+      post.data.content.raw.trim() === 'Synthetic integration performance content. '.repeat(1750).trim());
 
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});

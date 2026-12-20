@@ -128,6 +128,32 @@ class TooltipDictionaryTests(unittest.TestCase):
         proxy_source = (ROOT / "wordpress/plugins/hs-tooltip/hs-smart-tooltip.php").read_text()
         self.assertGreaterEqual(proxy_source.count("header('X-Content-Type-Options: nosniff');"), 2)
 
+    def test_missing_art_only_uses_known_equivalents_once(self):
+        art = "https://art.hearthstonejson.com/v1/"
+        hero = "TB_BaconShop_HERO_43_SKIN_H"
+        skin = art + "bgs/latest/ruRU/256x/" + hero + ".png"
+        square = art + "256x/" + hero + ".webp"
+        for url, upstream, fallback, expected in (
+            (skin, 404, square, 200),
+            (skin, 404, square, 415),
+            (skin, 404, square, 404),
+            (skin, 503, "", 502),
+            (skin, 429, "", 502),
+            (skin + "?v=1", 404, "", 404),
+            (skin.replace(hero, "BG19_010"), 404, "", 404),
+            (art + "256x/CORE_RLK_506.jpg", 404, art + "256x/RLK_506.jpg", 200),
+            (art + "256x/LEG_RLK_744.jpg", 404, art + "256x/RLK_744.jpg", 200),
+            (art + "256x/LEG_UNKNOWN.jpg", 404, "", 404),
+            (art + "render/latest/ruRU/256x/HERO_02bp2.png", 404, art + "256x/HERO_02bp2.webp", 200),
+            (art + "render/latest/ruRU/256x/CORE_CS2_171.png", 404, "", 404),
+        ):
+            with self.subTest(url=url, expected=expected):
+                result = subprocess.run(["php", "tests/fixtures/tooltip-dictionary.php", "proxy_missing",
+                                         url, str(upstream), fallback, str(expected)],
+                                        cwd=ROOT, capture_output=True, timeout=20)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.startswith(b"RIFF"), expected == 200)
+
     def test_bg_markers_before_card_names(self):
         result = subprocess.run(["php", "tests/fixtures/tooltip-bg-markers.php"], cwd=ROOT, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

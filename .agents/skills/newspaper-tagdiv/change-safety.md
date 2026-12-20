@@ -22,7 +22,7 @@ Do not copy the parent theme wholesale. Never patch generated CSS, minified outp
 - Homepage, article, category, search, header/footer, menus, responsive breakpoints, and keyboard navigation when affected.
 - tagDiv Composer or editor save, preview, revision/autosave, and persisted content/template assignment.
 - Images/S3, ads, article views, canonical/robots, anonymous/authenticated cache behavior, and console/network errors.
-- `test.hs-manacost.ru` first; then the exact verified SHA through the release workflow.
+- Disposable CI first; then the exact verified SHA through the release workflow.
 
 ## Update and rollback proof
 

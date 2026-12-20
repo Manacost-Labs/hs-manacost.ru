@@ -27,7 +27,7 @@ echo "Source: $repo_root"
 echo "Git: branch=${branch:-detached} commit=$commit changed_paths=$dirty_count"
 echo
 echo "Sites"
-jq -r '.site | "- Primary: \(.primary_url)\n- Mirror: \(.mirror_url)\n- Staging: \(.staging_url)"' "$site_config"
+jq -r '.site | "- Primary: \(.primary_url)\n- Mirror: \(.mirror_url)\n- Verification: \(.verification) (test.hs-manacost.ru retired)"' "$site_config"
 echo
 echo "Runtime"
 jq -r '.runtime | "- WordPress \(.wordpress); PHP-FPM \(.php_fpm); MariaDB \(.mariadb)\n- Theme: \(.theme) \(.theme_version)"' "$site_config"

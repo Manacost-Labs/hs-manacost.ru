@@ -8,7 +8,6 @@ import grp
 import hashlib
 import os
 from pathlib import Path
-import pwd
 import re
 import stat
 import tempfile
@@ -16,7 +15,6 @@ import tempfile
 
 SITES = {
     "production": Path("/var/www/koloda/data/www/hs-manacost.ru/wp-content"),
-    "staging": Path("/var/www/koloda/data/www/test-hs-manacost-wordpress/wp-content"),
 }
 TEMPLATE = Path(__file__).resolve().parents[2] / "wordpress/plugins/wp-rocket/views/cache/advanced-cache.php"
 TEMPLATE_SHA = "0c78bb81155f77aa39492e7250483eefc68e16e69817bf0861b7acdd1a2548a6"
@@ -164,7 +162,7 @@ def main():
     args = parser.parse_args()
     if args.action != "check" and os.geteuid() != 0:
         parser.error("install/rollback require the operator's root account")
-    owners = {0} if args.site == "production" else {0, pwd.getpwnam("koloda").pw_uid}
+    owners = {0}
     operate(args.site, args.action, SITES[args.site], BACKUPS, owners, grp.getgrnam("koloda").gr_gid)
 
 

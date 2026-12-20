@@ -67,7 +67,7 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
         self.assertIn("wp-admin", cast(list[str], report["surfaces"]))
         self.assertIn("wordpress-admin-performance", cast(list[str], report["skills"]))
         self.assertIn("make admin-performance", cast(list[str], report["checks"]))
-        self.assertIn("test.hs-manacost.ru", cast(list[str], report["domains"]))
+        self.assertIn("isolated-ci", cast(list[str], report["domains"]))
         self.assertFalse(report["manual_review_required"])
 
     def test_analyzer_escalates_new_unclassified_first_party_php(self) -> None:

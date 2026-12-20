@@ -92,7 +92,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-14.site-archetype-box';
+    const FEED_MARKUP_VERSION = '2026-12-20.feed-card-tiles';
     const LIST_VIEW_STORAGE_KEY = 'hs-decks-view';
 
     public function __construct() {
@@ -630,7 +630,7 @@ class HS_Decks_Manager {
     /**
      * Карты колоды для вида «Список»: по стоимости, затем по имени, и кривая маны.
      *
-     * @return array{cards: array<int, array<string, mixed>>, curve: int[], sideboards: array<int, array<int, array<string, mixed>>>}
+     * @return array{cards: array<int, array<string, mixed>>, curve: int[], sideboards: array<int, array<int, array<string, mixed>>>, incomplete?: bool}
      */
     private function get_deck_list_cards($deck_code, ?array $known = null) {
         $result = array('cards' => array(), 'curve' => array(), 'sideboards' => array());
@@ -648,6 +648,7 @@ class HS_Decks_Manager {
         foreach ($decoded['cards'] as $dbf_id => $count) {
             $card = $known === null ? $this->get_tooltip_card_data($dbf_id) : ($known[$dbf_id] ?? array());
             if (empty($card)) {
+                $result['incomplete'] = true;
                 continue;
             }
             $cost = $card['cost'] ?? $mana[(int) $dbf_id] ?? null;
@@ -725,13 +726,29 @@ class HS_Decks_Manager {
         return array('html' => $html, 'text' => $text);
     }
 
+    /** Use the saved picture instead of showing an incomplete set of cards. */
+    private function render_feed_tiles(array $list, string $title): string {
+        if (empty($list['cards']) || !empty($list['incomplete']) || !function_exists('hs_card_tile')) {
+            return '';
+        }
+        $tiles = '';
+        foreach ($list['cards'] as $card) {
+            $path = apply_filters('hs_deck_card_path', '', (int) $card['dbf_id']);
+            $args = $path === '' ? array() : array('href' => $path, 'lightbox' => false);
+            $tiles .= '<li class="hs-card-tooltip" data-image="' . esc_url($card['raw_image']) . '">'
+                . hs_card_tile($card['asset_id'], $card['name'], $card['cost'], $card['rarity'], $card['count'], $args)
+                . '</li>';
+        }
+        return '<div class="deck-image deck-image--cards"><ul class="hs-alg-tiles hs-arch-tiles" aria-label="'
+            . esc_attr('Карты колоды ' . $title) . '">' . $tiles . '</ul></div>';
+    }
+
     /**
      * Строка колоды для вида «Список»: класс, название, пыль, винрейт, игры,
      * стример, время добавления, кнопка копирования, портреты карт с подсказкой и кривая маны.
      * В виде «Картинки» строка скрыта CSS, её портреты не загружаются.
      */
-    private function render_deck_list_row(array $deck, ?array $known = null) {
-        $list = $this->get_deck_list_cards($deck['deck_code'], $known);
+    private function render_deck_list_row(array $deck, array $list) {
         $title_html = $deck['permalink'] !== ''
             ? '<a class="deck-list-title" href="' . esc_url($deck['permalink']) . '">' . esc_html($deck['title']) . '</a>'
             : '<span class="deck-list-title">' . esc_html($deck['title']) . '</span>';
@@ -843,7 +860,7 @@ class HS_Decks_Manager {
         $label = '<span class="deck-list-card-art"' . ($card['cost'] !== null ? ' data-cost="' . (int) $card['cost'] . '"' : '') . '>';
         $fallback = !empty($card['art_image']) && $card['art_image'] !== $art ? (string) $card['art_image'] : '';
         $label .= $art !== ''
-            ? '<img src="' . esc_url($art) . '"' . ($fallback !== '' ? ' data-fallback="' . esc_url($fallback) . '"' : '')
+            ? '<img class="deck-list-card-img" src="' . esc_url($art) . '"' . ($fallback !== '' ? ' data-fallback="' . esc_url($fallback) . '"' : '')
                 . ' alt="' . esc_attr($name) . '" width="40" height="40" loading="lazy" decoding="async" data-no-lazy="1">'
             : '<span class="screen-reader-text">' . esc_html($name) . '</span>';
         $label .= '</span>' . $badge;
@@ -969,7 +986,8 @@ class HS_Decks_Manager {
                 . '<div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-' . esc_attr($list['winrate_class']) . '">' . esc_html($list['winrate_label']) . '%</span><span class="deck-stat-label">WINRATE</span></div>'
                 . '</div></div>';
         }
-        return $html . $this->render_deck_list_row($list, $row['list_cards'] ?? null) . '</div>';
+        $cards = $this->get_deck_list_cards($code, $row['list_cards'] ?? null);
+        return $html . $this->render_deck_list_row($list, $cards) . '</div>';
     }
 
     private function render_copy_code_button($deck_code) {
@@ -3199,6 +3217,9 @@ class HS_Decks_Manager {
             $feed = $this->render_decks_feed($filters, $per_page, $atts);
 
             $this->enqueue_front_assets();
+            if (function_exists('hs_card_tile_enqueue')) {
+                hs_card_tile_enqueue();
+            }
 
             usort($modes, static function ($left, $right) {
                 return (int) $right->count <=> (int) $left->count;
@@ -3227,8 +3248,8 @@ class HS_Decks_Manager {
 
             ob_start();
             ?>
-            <div class="hs-decks-container hs-decks-container-server">
-                <script>try{if(localStorage.getItem(<?php echo wp_json_encode(self::LIST_VIEW_STORAGE_KEY); ?>)==='list'){document.currentScript.parentNode.classList.add('hs-view-list');}}catch(e){}</script>
+            <div class="hs-decks-container hs-decks-container-server hs-view-deckview">
+                <script>try{const v=localStorage.getItem('hs-decks-feed-view');if(v==='list'||v==='cards')document.currentScript.parentNode.classList.replace('hs-view-deckview','hs-view-'+v);}catch(e){}</script>
                 <?php do_action('hs_decks_feed_before', $filters + array('updated' => $feed['updated'] ?? 0), $atts); ?>
                 <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" role="search" aria-label="Фильтры колод">
                     <input type="hidden" name="hs_page" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
@@ -3310,9 +3331,9 @@ class HS_Decks_Manager {
                         </button>
                         <p class="hs-filters-summary" id="hs-filters-count" aria-live="polite"><?php echo esc_html('Найдено: ' . self::format_deck_count($feed['total'])); ?></p>
                         <div class="hs-view-toggle" role="group" aria-label="Вид ленты">
-                            <button type="button" class="hs-view-btn" data-view="cards" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>
+                            <button type="button" class="hs-view-btn" data-view="deckview" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Deckview</span></button>
+                            <button type="button" class="hs-view-btn" data-view="cards" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>
                             <button type="button" class="hs-view-btn" data-view="list" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Список</span></button>
-                            <button type="button" class="hs-view-btn" data-view="deckview" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Deckview</span></button>
                         </div>
                         <div class="hs-filters-actions">
                             <button type="button" class="hs-filter-link" onclick="document.getElementById('help-modal').style.display='flex'">Помощь</button>
@@ -6373,9 +6394,10 @@ class HS_Decks_Manager {
             return ob_get_clean();
         }
         
+        $list_cards = $deck_page ? array() : $this->get_deck_list_cards((string) $deck_code);
         ob_start();
         ?>
-        <div class="deck-card<?php echo $single_class; ?>" 
+        <div class="deck-card<?php echo $single_class; ?>"
              data-deck-id="<?php echo $post_id; ?>" 
              data-copy-class="<?php echo esc_attr($copy_class); ?>"
              data-class="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $class_slugs)); ?>"
@@ -6444,10 +6466,13 @@ class HS_Decks_Manager {
             </div>
             
             <?php if ($deck_image): ?>
-            <div class="deck-image">
+            <div class="deck-image<?php echo $feed_card ? ' deck-feed-preview' : ''; ?>">
                 <?php echo $deck_image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
             </div>
             <?php endif; ?>
+            <?php if ($feed_card) {
+                echo $this->render_feed_tiles($list_cards, $title); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the tile renderer.
+            } ?>
             
             <?php if ($deck_page && $deck_code !== ''): ?>
             <div class="deck-code-field">
@@ -6504,7 +6529,7 @@ class HS_Decks_Manager {
                     'winrate_class' => isset($winrate_class) ? $winrate_class : '',
                     'streamer' => $display_streamer,
                     'added' => $this->get_deck_added_time($post_id, true),
-                ));
+                ), $list_cards);
             }
             ?>
         </div>

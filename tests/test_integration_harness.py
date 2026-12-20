@@ -97,3 +97,28 @@ case "$*" in *api.github.com*) printf verified;; *) exit 56;; esac""")
             }, base);
             assert.equal(attempts, 2);
         """], cwd=ROOT, check=True)
+
+    def test_image_downloads_overlap_and_fail_before_fixture_creation(self):
+        start = (ROOT / "ops/integration/start.sh").read_text()
+        block = start.split('    pull="$ROOT_DIR/ops/integration/pull-images.sh"\n')[1].split('\nfi\n')[0]
+        self.fake("docker", '''case "$1" in
+  image) exit 1;;
+  compose) touch compose; other=playwright;;
+  pull) touch playwright; other=compose;;
+  *) exit 20;;
+esac
+for attempt in $(seq 1 100); do
+    if test -f "$other"; then
+        test "$FAIL" != "$1" || exit 21
+        exit 0
+    fi
+    /bin/sleep 0.01
+done
+exit 22''')
+        for fail in ("", "compose", "pull"):
+            for name in ("playwright", "compose"):
+                (self.directory / name).unlink(missing_ok=True)
+            result = subprocess.run(["bash", "-euc", 'compose=(docker compose); docker_command=(docker); pull="$PULL"\n' + block],
+                                    env=dict(self.env, FAIL=fail, PULL=str(ROOT / "ops/integration/pull-images.sh")),
+                                    cwd=self.directory, capture_output=True, timeout=6)
+            self.assertEqual(21 if fail else 0, result.returncode, result.stderr)

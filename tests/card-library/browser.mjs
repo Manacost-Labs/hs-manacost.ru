@@ -38,8 +38,20 @@ check(fixture.cards >= 1000 && fixture.standard >= 300 && fixture.minions >= 20,
 const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, base);
-const page = await context.newPage();
-page.on('pageerror', e => report.errors.push(e.message));
+const fetches = [];
+async function desktopPage({ grid = false } = {}) {
+	const tab = await context.newPage();
+	tab.on('pageerror', e => report.errors.push(e.message));
+	if (grid) {
+		tab.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('/library/')) fetches.push(r.url()); });
+		await tab.addInitScript(() => {
+			window.hsclShift = 0;
+			new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
+		});
+	}
+	return tab;
+}
+let page = await desktopPage({ grid: true });
 
 // Standard landing.
 let response = await page.goto(`${base}/library/`);
@@ -53,7 +65,8 @@ check(await page.locator('h1').count() === 1, 'One heading');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 check(await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Стандарт', 'Standard mode is current');
 check(await page.locator('.hscl-grid .hscl-card').count() === 48, '48 cards on a page');
-check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.getAttribute('fetchpriority') === 'high'), 'First art loads eagerly with priority');
+check(await page.locator('.hscl-grid img').first().evaluate(img => img.complete && img.naturalWidth > 0 && (img.srcset ? img.currentSrc.includes('_256.webp') : img.naturalWidth === 404) && img.loading === 'eager' && img.fetchPriority === 'auto'), 'First card loads eagerly at normal priority');
+check(await page.locator('.hs-cat-head__art').getAttribute('fetchpriority') === 'high', 'Masthead gets high priority');
 check(await page.locator('.hscl-grid img').nth(10).getAttribute('loading') === 'lazy', 'Later art is lazy');
 check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !img.src.includes('/wp-json/') && !img.src.includes('image-proxy'))), 'Art never goes through the image proxy');
 check(await page.locator('a[rel="next"]').count() > 0, 'Pagination links onwards');
@@ -83,8 +96,6 @@ response = await page.goto(`${base}/library/standard/?class=mage`);
 check(page.url() === `${base}/library/?class=mage`, 'Redirects keep the filters');
 
 // Filters apply without a reload: the page keeps its window state, the address and title follow, history works.
-const fetches = [];
-page.on('request', r => { if (r.resourceType() === 'fetch' && r.url().includes('/library/')) fetches.push(r.url()); });
 const marked = () => page.evaluate(() => window.hsclMarker === 1);
 const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
 const freshTitle = async url => { const other = await context.newPage(); await other.goto(url); const t = await other.title(); await other.close(); return t; };
@@ -104,10 +115,6 @@ const freshTitle = async url => { const other = await context.newPage(); await o
 	await paused.close();
 	await page.bringToFront();
 }
-await page.addInitScript(() => {
-	window.hsclShift = 0;
-	new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
-});
 await page.goto(`${base}/library/`);
 await page.waitForLoadState('load');
 await page.evaluate(() => { window.hsclMarker = 1; });
@@ -360,15 +367,17 @@ await failing.waitForTimeout(800);
 check(await failing.locator('.hs-alg-tile__art').first().evaluate(img => getComputedStyle(img).visibility === 'hidden' || !img.complete || img.naturalWidth > 0), 'A tile without art keeps its dark row');
 await failing.screenshot({ path: `${shots}/broken-art.png`, animations: 'disabled' });
 await broken.close();
-await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Repeated and reverted input while an answer is slow.
+await page.close();
+page = await desktopPage({ grid: true });
 await page.goto(`${base}/library/?rank=diamond&period=7`);
-check(await period.inputValue() === '7' && await period.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
+const week = page.locator('select[name="period"]');
+check(await week.inputValue() === '7' && await week.getAttribute('data-default') === '' && await page.locator('select[name="rank"]').inputValue() === 'diamond', 'Explicit week and rank are retained in the form');
 await page.locator('select[name="rank"]').selectOption('legend');
 await page.waitForURL(url => !url.searchParams.has('rank') && url.searchParams.get('period') === '7');
 await settled();
-check(await period.inputValue() === '7', 'Explicit week survives a rank change');
+check(await week.inputValue() === '7', 'Explicit week survives a rank change');
 const slowly = async route => { await new Promise(r => setTimeout(r, 900)); await route.continue().catch(() => {}); };
 await page.goto(`${base}/library/?view=table`);
 const mageTable = url => url.searchParams.get('class') === 'mage' && url.searchParams.get('view') === 'table' && !url.searchParams.has('sort');
@@ -623,9 +632,14 @@ await page.locator('.hscl-modes a').first().focus();
 await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.textContent) === 'Вольный', 'Tab moves along the mode switch');
 check(await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; }), 'Focus is visible');
-await search.focus();
+await page.locator('input[name="q"]').focus();
 await page.keyboard.press('Tab');
 check(await page.evaluate(() => document.activeElement?.getAttribute('name')) === 'type', 'Tab reaches the type filter after search');
+
+// Drop the grid's navigation history and decoded images before the card and lightbox scenarios.
+// The same context preserves the origin's storage and art routes within the 1 GiB browser limit.
+await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
+await page.close();
 
 // Card page.
 const metadata = 'https://api.hs-manacost.ru/v1/cards/' + fixture.card.id;
@@ -710,6 +724,7 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 	check(requests <= 2, 'Retry mounts decoded gold without another request');
 	await cold.close();
 }
+page = await desktopPage();
 const child = 'CATA_190t14';
 const childUrl = 'https://api.hs-manacost.ru/v1/cards/' + child;
 const childBase = 'https://api.hs-manacost.ru/v1/renders/' + child + '/normal';
@@ -739,7 +754,7 @@ await page.route('https://api.blizzcore.ru/render**', route => {
 	} });
 });
 await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
-	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"/>'
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1800"/>'
 }));
 // A standalone article shortcode below the fold has no switch or feed wrapper.
 const articlePath = `${base}/deckview-article-test/`;
@@ -747,24 +762,120 @@ await page.route(articlePath, async route => {
 	const source = await route.fetch({ url: base + fixture.card.path });
 	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
 		'<script>delete window.IntersectionObserver;</script>' +
-		'<div class="hs-single-deck-container" style="margin-top:300vh">' +
-		'<div class="deck-card deck-single"><div class="deck-image">Fallback</div>' +
-		'<input class="deck-code-input" value="AAECAwQFBgcI"><div class="deck-list-row">List</div></div></div>' +
+		'<div class="hs-decks-container hs-decks-container-random"><div id="decks-grid" class="hs-decks-grid hs-decks-grid-random" data-per-page="1">' +
+		'<div class="deck-card"><div class="deck-header">Случайная колода</div><div class="deck-image"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt=""></div></div>' +
+		'<div class="deck-card">Другая страница</div></div></div>' +
+		'<div class="hs-single-deck-container" style="margin-top:300vh;max-width:600px">' +
+		'<div class="deck-card deck-single"><div class="deck-header"><h3 class="deck-title">Колода в статье</h3></div><div class="deck-image">Fallback</div>' +
+		'<div class="deck-actions"><button class="copy-code-btn" data-code="AAECAwQFBgcI">Код</button></div><div class="deck-list-row">List</div></div></div>' +
 		'<div class="hs-single-deck-container"><div class="deck-card deck-single"><input class="deck-code-input" value="AAECAwQFBgcJ"></div></div>');
 	await route.fulfill({ response: source, body: html });
 });
-await page.evaluate(() => localStorage.removeItem('hs-decks-view'));
 await page.goto(articlePath);
 const single = page.locator('.hs-single-deck-container .deck-single').first();
 await single.locator('.hs-deckview img').waitFor();
+const random = page.locator('.hs-decks-grid-random .deck-card');
+await expect(random.last()).toBeHidden();
+check(await random.first().evaluate(card => card.offsetHeight <= innerHeight && card.querySelector('.deck-image').clientHeight > 0),
+	'Pagination keeps the random deck image visible and fitted');
 check(extraDeckRequests === 0, 'Without IntersectionObserver only the first deck is requested');
 check(await page.evaluate(() => scrollY === 0) && !await single.locator('.deck-image').isVisible(), 'Article Deckview starts before scrolling without a switch');
-await page.evaluate(() => localStorage.setItem('hs-decks-view', 'list'));
-renders = 0;
+check(await single.evaluate(card => card.offsetHeight <= innerHeight && card.scrollHeight <= card.clientHeight &&
+	card.querySelector('.hs-deckview img').height > 0 && card.querySelector('.copy-code-btn').getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom),
+	'Article Deckview fits with its copy button');
+// A feed card has extra rows below the preview. Exercise that markup outside the library.
+await page.setViewportSize({ width: 1024, height: 768 });
+check(await single.evaluate(card => {
+	const feed = document.createElement('div');
+	feed.className = 'hs-decks-container-server hs-view-deckview';
+	feed.innerHTML = '<div class="hs-decks-grid"></div>';
+	const grid = feed.firstElementChild;
+	const item = card.cloneNode(true);
+	item.classList.remove('deck-single');
+	item.insertAdjacentHTML('beforeend', '<div class="deck-stats deck-stats-modern">30 игр</div><a class="deck-archetype-link" href="#">Об архетипе</a>');
+	for (let i = 0; i < 4; i++) grid.append(item.cloneNode(true));
+	document.body.append(feed);
+	const [first, , third, fourth] = grid.children;
+	const link = first.querySelector('.deck-archetype-link');
+	const fits = first.offsetTop === third.offsetTop && fourth.offsetTop >= first.offsetTop + first.offsetHeight &&
+		first.offsetHeight <= innerHeight && first.querySelector('.hs-deckview img').height > 0 &&
+		link.getBoundingClientRect().bottom <= first.getBoundingClientRect().bottom;
+	const header = first.querySelector('.deck-header');
+	const title = header.querySelector('.deck-title');
+	title.style.fontSize = '200%';
+	title.textContent = 'Длинное название колоды Рыцаря Смерти '.repeat(5);
+	const readable = header.scrollHeight <= header.clientHeight &&
+		header.getBoundingClientRect().bottom <= first.querySelector('.hs-deckview').getBoundingClientRect().top;
+	first.scrollTop = first.scrollHeight;
+	const reachable = link.getBoundingClientRect().bottom <= first.getBoundingClientRect().bottom &&
+		(first.scrollHeight <= first.clientHeight || getComputedStyle(first).overflowY === 'auto');
+	feed.remove();
+	return fits && readable && reachable;
+}), 'Feed fits three decks across and keeps actions reachable with enlarged text');
+await page.setViewportSize({ width: 1440, height: 1000 });
+const preview = single.locator('.hs-deckview img');
+await preview.evaluate(async image => {
+	image.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="720" height="556"/>');
+	await image.decode();
+});
+check(await single.evaluate(card => card.offsetHeight < innerHeight - 200 &&
+	card.querySelector('.hs-deckview img').height <= card.querySelector('.hs-deckview').clientWidth),
+	'A landscape Deckview does not stretch to fill the screen');
+// Articles always show Deckview: the feed view saved by the reader does not apply there.
+for (const saved of ['list', 'cards']) {
+	await page.evaluate(view => localStorage.setItem('hs-decks-view', view), saved);
+	await page.reload();
+	await single.locator('.hs-deckview img').waitFor();
+	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === saved,
+		'Article keeps Deckview with the saved ' + saved + ' feed view');
+}
+// The main feed already has a saved parchment. Pictures shows individual cards instead.
+const feedPath = base + '/deckview-feed-test/';
+let brokenFeedPreview = false;
+await page.route(feedPath, async route => {
+	const source = await route.fetch({ url: base + fixture.card.path });
+	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
+		'<div class="hs-decks-container hs-decks-container-server hs-view-deckview">' +
+		'<div class="hs-view-toggle"><button class="hs-view-btn" data-view="deckview">Deckview</button>' +
+		'<button class="hs-view-btn" data-view="cards">Картинки</button><button class="hs-view-btn" data-view="list">Список</button></div>' +
+		'<div class="hs-decks-grid" id="decks-grid" data-server-feed="1"><div class="deck-card">' +
+		'<div class="deck-header">Колода</div><div class="deck-image deck-feed-preview"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"></div>' +
+		'<div class="deck-image deck-image--cards"><a class="hs-alg-tile" href="/library/">Озарение</a></div>' +
+		'<button class="copy-code-btn" data-code="AAECAwQFBgcJ">Код</button><div class="deck-list-row">Список</div></div></div></div>');
+	const body = brokenFeedPreview ? html.replace('<img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"',
+		'<img class="deck-img-clickable" src="data:image/png,invalid" srcset="data:image/png,invalid 1x" data-fallback="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"') : html;
+	await route.fulfill({ response: source, body });
+});
+await page.goto(feedPath);
+const feedButton = view => page.locator('.hs-view-toggle [data-view="' + view + '"]');
+const storedImage = page.locator('#decks-grid .deck-feed-preview');
+const cardTiles = page.locator('#decks-grid .deck-image--cards');
+await expect(feedButton('deckview')).toHaveAttribute('aria-pressed', 'true');
+await expect(storedImage).toBeVisible();
+await expect(cardTiles).toBeHidden();
+await feedButton('cards').press('Enter');
+await expect(cardTiles).toBeVisible();
+await expect(storedImage).toBeHidden();
 await page.reload();
-await single.locator('.deck-list-row').waitFor();
-check(await single.locator('.deck-list-row').isVisible() && renders === 0, 'Article respects the saved list view');
-await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
+await expect(feedButton('cards')).toHaveAttribute('aria-pressed', 'true');
+await expect(cardTiles).toBeVisible();
+await feedButton('list').press('Enter');
+await expect(page.locator('#decks-grid .deck-list-row')).toBeVisible();
+await expect(cardTiles).toBeHidden();
+await feedButton('deckview').press('Enter');
+await expect(storedImage).toBeVisible();
+brokenFeedPreview = true;
+await page.reload();
+await expect.poll(() => storedImage.locator('img').evaluate(image => image.naturalWidth)).toBe(600);
+check(extraDeckRequests === 0, 'Saved feed previews require no duplicate Deckview request');
+// A saved feed choice should not switch the card library away from its default.
+await page.goto(base + fixture.card.path);
+await expect(page.locator('.hscl-builds [data-view="deckview"]')).toHaveAttribute('aria-pressed', 'true');
+await expect(page.locator('.hscl-decks .hs-deckview img')).toBeVisible();
+await page.locator('.hscl-builds [data-view="cards"]').press('Enter');
+// The card page below counts its own Deckview requests.
+renders = 0;
+await page.evaluate(() => localStorage.setItem('hs-decks-view', 'list'));
 response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
 await versions.first().waitFor();
@@ -923,14 +1034,43 @@ await deck.locator('.deck-image').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
-if (page.viewportSize().width >= 1024) {
-	check(await deck.locator('.hs-decks-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length === 3), 'Three Deckview columns on desktop');
+// The fixture has one deck. Exercise a full row with a long title and tall render.
+const grid = deck.locator('.hs-decks-grid');
+await grid.evaluate(node => {
+	const card = node.querySelector('.deck-card');
+	for (let i = 0; i < 3; i++) node.append(card.cloneNode(true));
+	node.children[2].querySelector('.deck-title > *').textContent = 'Стегодон Геренн Рыцарь Смерти';
+});
+for (const [width, height, columns] of [[1440, 900, 3], [1024, 768, 3], [1019, 768, 2], [768, 1024, 2], [540, 720, 2], [539, 720, 1], [390, 844, 1], [320, 640, 1]]) {
+	await page.setViewportSize({ width, height });
+	const layout = await grid.evaluate(node => {
+		const decks = [...node.querySelectorAll('.deck-card')];
+		const cards = decks.map(card => card.getBoundingClientRect());
+		const row = cards.filter(card => card.top === cards[0].top);
+		const bottom = Math.max(...row.map(card => card.bottom));
+		return {
+			columns: row.length,
+			wrapped: cards.length === 4 && cards[row.length]?.top >= bottom,
+			bottom: bottom - node.closest('.hscl-builds').getBoundingClientRect().top,
+			overflow: node.scrollWidth - node.clientWidth,
+			visible: decks.every(card => {
+				const link = card.querySelector('.hs-deckview');
+				const image = link.querySelector('img');
+				return image.height > 0 && image.height <= link.clientHeight &&
+					link.getBoundingClientRect().top >= card.querySelector('.deck-meta').getBoundingClientRect().bottom;
+			}),
+		};
+	});
+	check(layout.columns === columns && layout.wrapped && layout.overflow === 0 && layout.visible, 'Deck layout at ' + width);
+	if (columns === 3) check(layout.bottom <= height, 'Full Deckview row fits at ' + width);
 }
+await grid.evaluate(node => node.querySelectorAll('.deck-card ~ .deck-card').forEach(card => card.remove()));
+await page.setViewportSize({ width: 1440, height: 1000 });
 check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only request the Deckview parchment template');
 await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
 check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
 	card.querySelector('.deck-header').getBoundingClientRect().bottom >= 12), 'Gap between chips and parchment');
-check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');
+check(renders === 1 && await page.evaluate(() => localStorage.getItem('hscl-decks-view') === 'deckview' && localStorage.getItem('hs-decks-view') === 'list'), 'Deckview loads on demand and persists independently');
 await page.locator('.hscl-builds [data-view="list"]').click();
 // Simulate two decoders that never finish and shorten only their watchdogs.
 await page.evaluate(() => {
@@ -1009,7 +1149,7 @@ check(await rankLink.count() === 1, 'The card page offers another rank');
 	check(page.url() === `${base}${fixture.card.path}` && await marked(), 'Back returns to the default rank');
 	check(await deck.locator('.deck-list-row').isVisible() && await page.locator('.hscl-builds [data-view="list"]').getAttribute('aria-pressed') === 'true', 'Back restores the chosen deck view');
 	await page.locator('.hscl-builds [data-view="cards"]').click();
-	check(await deck.locator('.deck-image--cards').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'cards', 'The card page shares the feed preference');
+	check(await deck.locator('.deck-image--cards').isVisible() && await page.evaluate(() => localStorage.getItem('hscl-decks-view') === 'cards' && localStorage.getItem('hs-decks-view') === 'list'), 'The card page remembers its own view');
 }
 check((await page.locator('.hs-cat-head__crumbs').textContent()).includes('Библиотека карт'), 'Breadcrumbs lead to the library');
 await page.screenshot({ path: `${shots}/card-desktop.png`, animations: 'disabled' });
@@ -1225,6 +1365,11 @@ await save(page, 'battlegrounds-card');
 	}, { id, golden });
 	let release;
 	const gate = new Promise(resolve => { release = resolve; });
+	// Deliver differently proportioned fallback art only after measuring the open disclosure.
+	await page.route('https://api.kolodahearthstone.com/uploads/golden/test.png', async route => {
+		await gate;
+		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"/>' });
+	}, { times: 1 });
 	await page.route(golden, async route => {
 		await gate;
 		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>' });
@@ -1245,6 +1390,10 @@ await save(page, 'battlegrounds-card');
 	} finally {
 		release();
 	}
+	await disclosure.locator('img').evaluate(img => {
+		img.loading = 'eager';
+		return img.decode();
+	});
 	// Select without moving focus so aria-pressed signals that decode has finished.
 	const gold = page.locator('.hscl-versions [data-kind="golden"]');
 	await gold.evaluate(button => button.click());
@@ -1273,7 +1422,7 @@ await settled();
 await pick(page, 'tier', '5').click();
 await page.waitForURL(/tier=5/);
 await settled();
-await search.fill('компаньон');
+await page.locator('input[name="q"]').fill('компаньон');
 await page.waitForURL(/q=/);
 await settled();
 check(await marked() && page.url().includes('tribe=dragon') && page.url().includes('tier=5') && await page.locator('.hscl-card').count() === 1, 'Timewarped tribe, tier and search combine in place');
@@ -1333,6 +1482,25 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 	for (const width of widths) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
+		if (path === '/library/' && width === 390) {
+			// The narrow masthead must not rewrap the period when the web font replaces Arial.
+			const cyrillic = readFileSync('wordpress/mu-plugins/manacost-performance-optimizer/fonts/open-sans-400-cyrillic-v44.woff2');
+			await viewport.locator('.hs-cat-head__stats').evaluate(async (el, bytes) => {
+				const face = new FontFace('Fixture Open Sans', new Uint8Array(bytes));
+				document.fonts.add(await face.load());
+				el.style.fontFamily = '"Fixture Open Sans", Arial, sans-serif';
+				await document.fonts.ready;
+			}, [...cyrillic]);
+			const facts = viewport.locator('.hs-cat-head__stats li');
+			check(await facts.count() === 4, 'Format, count, scope and update time');
+			const factRows = () => facts.evaluateAll(items => items.map(item => item.offsetTop - items[0].offsetTop));
+			const loadedRows = await factRows();
+			await viewport.locator('.hs-cat-head__stats').evaluate(el => el.style.fontFamily = 'Arial, sans-serif');
+			const fallbackRows = await factRows();
+			await viewport.locator('.hs-cat-head__stats').evaluate(el => el.style.removeProperty('font-family'));
+			check(loadedRows[1] === 0 && loadedRows[2] > 0 && loadedRows[3] > loadedRows[2], 'Stable rows for the two long facts');
+			assert.deepEqual(fallbackRows, loadedRows, 'Font swap keeps library stats in the same rows');
+		}
 		if (path === '/library/battlegrounds/' && width <= 390) {
 			check(await viewport.locator('.hscl-overview a').first().evaluate(link => link.offsetHeight <= 90), 'Compact category links at ' + width);
 		}

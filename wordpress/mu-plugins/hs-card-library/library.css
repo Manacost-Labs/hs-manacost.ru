@@ -1,7 +1,14 @@
 @charset "UTF-8";
 /*
- * /library/ — card library. Every rule is scoped to #hs-card-library.
+ * /library/ — the shared masthead sits outside #hs-card-library.
  */
+
+/* Reserve the long scope and update rows before Open Sans replaces Arial. */
+@media (max-width: 440px) {
+	.hs-card-library-page .hs-cat .hs-cat-head__stats li:nth-child(n+3) {
+		flex-basis: 100%;
+	}
+}
 
 #hs-card-library {
 	--hscl-ink: #18303b;
@@ -1842,6 +1849,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	overflow-wrap: anywhere;
 }
 
+#hs-card-library .hscl-gold-fallback img {
+	aspect-ratio: 256 / 388;
+	object-fit: contain;
+}
+
 #hs-card-library .hscl-gallery img {
 	width: 100%;
 	max-width: 156px;
@@ -2029,14 +2041,21 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 
 #hs-card-library .hscl-decks .hs-decks-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
 	gap: 10px;
 	margin: 0;
 }
 
-#hs-card-library .hscl-decks:not(.hs-view-list) .hs-decks-grid {
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 252px), 1fr));
-	align-items: start;
+/* The linked card tiles can fit four across. Deckview uses the shared feed grid. */
+#hs-card-library .hscl-decks:not(.hs-view-list, .hs-view-deckview) .hs-decks-grid {
+	grid-template-columns: repeat(var(--hscl-build-columns, 1), minmax(0, 1fr));
+}
+
+@media (min-width: 540px) {
+	#hs-card-library .hscl-decks { --hscl-build-columns: 2; }
+}
+
+@media (min-width: 1020px) {
+	#hs-card-library .hscl-decks { --hscl-build-columns: 4; }
 }
 
 /* On details the art spans the whole link. Keep labels readable on every illustration. */
@@ -2314,17 +2333,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-grid .hscl-card__stats b { col
 }
 #hs-card-library .hscl-gallery .hscl-token { order: 2; }
 #hs-card-library .hscl-gallery .hscl-token img { object-fit: contain; }
-@media (min-width: 701px) {
-	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-}
-
-@media (min-width: 1024px) {
-	#hs-card-library .hscl-decks.hs-view-deckview .hs-decks-grid {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-}
 
 /* Keep format navigation independent of field labels and the sticky search row. */
 @media (min-width: 1020px) and (min-height: 501px) {

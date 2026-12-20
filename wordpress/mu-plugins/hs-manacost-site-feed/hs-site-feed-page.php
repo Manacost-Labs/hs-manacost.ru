@@ -22,7 +22,6 @@ get_header();
 	<div class="td-container">
 		<div id="hs-site-feed" class="hs-site-feed">
 			<?php
-			echo HS_Site_Feed_Render::updates( HS_Site_Feed_Query::updates() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 			echo HS_Site_Feed_Render::latest( $hs_site_feed_latest ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 			?>
 			<div class="td-pb-row">

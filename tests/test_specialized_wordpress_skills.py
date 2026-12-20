@@ -61,7 +61,7 @@ class SpecializedWordPressSkillTests(unittest.TestCase):
             "manacost-cache-purge",
             "purge",
             "rollback",
-            "staging",
+            "isolated ci",
             "proxy",
         ):
             self.assertIn(requirement, content)

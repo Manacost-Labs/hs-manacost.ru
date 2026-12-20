@@ -110,7 +110,7 @@ has not collected yet answers 503, which the import counts as failed.
 ```bash
 python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v
 bash ops/integration/bg-heroes.sh   # disposable WordPress + Newspaper + Playwright
-./ops/smoke-check.sh staging
+PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium ./ops/smoke-check.sh ci
 ```
 
 The integration run measures every portrait on screen for white stripes, opens the hero window at
@@ -118,6 +118,6 @@ The integration run measures every portrait on screen for white stripes, opens t
 
 ## Rollback
 
-Revert the commit through the staging/production pipeline. The option `hs_bg_heroes_snapshot`
+Revert the commit through the [CI and production workflow](../operations/ci-release.md). The option `hs_bg_heroes_snapshot`
 and the cron event are harmless leftovers; remove them with
 `wp option delete hs_bg_heroes_snapshot` and `wp cron event delete hs_bg_heroes_sync`.

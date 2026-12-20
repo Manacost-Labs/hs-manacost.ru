@@ -27,7 +27,7 @@ Collect decision-ready signals without exposing secrets or mutating the system. 
 
 ## Required signals
 
-- availability/status and latency for `hs-manacost.ru`, `hs-manacost.com`, `test.hs-manacost.ru`, origin, Moscow and Novosibirsk;
+- availability/status and latency for `hs-manacost.ru`, `hs-manacost.com`, origin, Moscow and Novosibirsk;
 - canonical/robots correctness per host;
 - PHP-FPM and MariaDB health, saturation and error trends;
 - WP-Cron/Action Scheduler lateness and failures;
@@ -49,3 +49,5 @@ Collect decision-ready signals without exposing secrets or mutating the system. 
 ## Completion evidence
 
 Report observation window, routes, cold/warm state, measurements, first abnormal layer, threshold/baseline, confidence, user impact, next safe action and its rollback. State gaps where a signal is unavailable.
+
+Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.

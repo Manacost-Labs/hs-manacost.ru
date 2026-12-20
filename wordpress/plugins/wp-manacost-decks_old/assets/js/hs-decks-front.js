@@ -111,7 +111,7 @@ jQuery(document).ready(function($) {
     function watchDecks(scope) {
         const cards = scope.querySelectorAll('.hs-view-deckview .deck-card:not(.hs-decks-ad-card)');
         cards.forEach((card, index) => {
-            if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview')) return;
+            if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview, .deck-feed-preview')) return;
             if (index) {
                 observer?.observe(card);
                 return;
@@ -124,20 +124,16 @@ jQuery(document).ready(function($) {
 
     function preferredView() {
         try {
-            const saved = localStorage.getItem('hs-decks-view');
+            const saved = localStorage.getItem('hs-decks-feed-view');
             if (saved === 'cards' || saved === 'list') return saved;
         } catch { /* Storage is optional. */ }
         return 'deckview';
     }
 
-    // Article shortcodes have no feed controls. Reuse the saved view and list styles.
-    const articleView = preferredView();
+    // Article shortcodes have no feed controls: always show the Deckview picture there,
+    // whatever view the reader picked in the deck feed.
     document.querySelectorAll('.hs-single-deck-container > .deck-single:not(.deck-page)').forEach(card => {
-        const box = card.parentElement;
-        if (articleView === 'list' && card.querySelector('.deck-list-row')) {
-            box.classList.add('hs-view-list');
-        }
-        if (articleView === 'deckview') box.classList.add('hs-view-deckview');
+        card.parentElement.classList.add('hs-view-deckview');
     });
     document.addEventListener('hs:deckview', event => watchDecks(event.target));
     watchDecks(document);
@@ -243,14 +239,21 @@ jQuery(document).ready(function($) {
 
     ensureImageModal();
 
-    document.addEventListener('error', function(event) {
-        const img = event.target;
+    function handleImageError(img) {
         if (!img || !img.matches) {
             return;
         }
 
         if (img.matches('.deck-class-icon')) {
             img.style.display = 'none';
+            return;
+        }
+
+        const preview = img.closest('.deck-feed-preview');
+        if (preview && (!img.dataset.fallback || img.src === img.dataset.fallback)) {
+            const grid = preview.closest('.hs-decks-grid');
+            preview.remove();
+            if (grid) watchDecks(grid);
             return;
         }
 
@@ -273,8 +276,15 @@ jQuery(document).ready(function($) {
         }
 
         img.removeAttribute('data-fallback');
+        img.removeAttribute('srcset');
         img.src = fallback;
-    }, true);
+    }
+
+    document.addEventListener('error', event => handleImageError(event.target), true);
+    // The eagerly loaded first preview can fail before jQuery's ready callback.
+    document.querySelectorAll('.deck-feed-preview img').forEach(img => {
+        if (img.complete && img.naturalWidth === 0 && img.currentSrc) handleImageError(img);
+    });
 
     function trackDeckEvent(deckId, eventType, source, context) {
         if (!eventType || typeof hsDecks === 'undefined' || !hsDecks.ajaxurl) {
@@ -892,24 +902,44 @@ jQuery(document).ready(function($) {
         const shortcuts = feedHeader.find('.hs-decks-class-shortcuts');
         const initialClass = checkedServerValue('hs_class');
         const initialFilters = feedHeader.length ? getServerFilterKey(collectServerFilters(1)) : '';
+        let classHeadings = null;
+        if (feedHeader.length) {
+            const rawHeadings = feedHeader.attr('data-class-headings');
+            if (rawHeadings) {
+                try {
+                    const parsed = JSON.parse(rawHeadings);
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                        classHeadings = parsed;
+                    }
+                } catch (e) {
+                    classHeadings = null;
+                }
+            }
+        }
 
         function updateFeedIntro(filters) {
             if (!feedHeader.length) return;
             let heading = 'Топ колоды Hearthstone';
-            grid.siblings('.hs-decks-class-nav').find('[data-feed-class]').each(function() {
-                const active = this.dataset.feedClass === filters.hs_class;
-                if (active) {
-                    heading = this.dataset.heading;
-                    this.setAttribute('aria-current', 'page');
-                } else {
-                    this.removeAttribute('aria-current');
+            if (classHeadings) {
+                if (filters.hs_class && Object.prototype.hasOwnProperty.call(classHeadings, filters.hs_class)
+                    && typeof classHeadings[filters.hs_class] === 'string') {
+                    heading = classHeadings[filters.hs_class];
                 }
-                this.style.fontWeight = active ? '700' : '';
-            });
+            } else {
+                grid.siblings('.hs-decks-class-nav').find('[data-feed-class]').each(function() {
+                    const active = this.dataset.feedClass === filters.hs_class;
+                    if (active) {
+                        heading = this.dataset.heading;
+                        this.setAttribute('aria-current', 'page');
+                    } else {
+                        this.removeAttribute('aria-current');
+                    }
+                    this.style.fontWeight = active ? '700' : '';
+                });
+            }
             feedHeading.text(heading);
             shortcuts.toggle(filters.hs_class === initialClass);
             feedHeader.add(feedTop).find('.hs-decks-context').toggle(getServerFilterKey(filters) === initialFilters);
-            grid.siblings('.hs-decks-method').toggle(!filters.hs_class && Number(filters.hs_page) === 1);
         }
 
         function getServerFilterKey(filters) {
@@ -1128,6 +1158,7 @@ jQuery(document).ready(function($) {
         function setFeedView(view, persist) {
             const list = view === 'list';
             $('.hs-decks-container-server').not(embedSelector).toggleClass('hs-view-list', list)
+                .toggleClass('hs-view-cards', view === 'cards')
                 .toggleClass('hs-view-deckview', view === 'deckview');
             if (view === 'deckview') watchDecks(document);
             // Switches of other sections (archetype pages) keep their own state.
@@ -1136,7 +1167,7 @@ jQuery(document).ready(function($) {
             });
             if (persist) {
                 try {
-                    window.localStorage.setItem('hs-decks-view', view);
+                    window.localStorage.setItem('hs-decks-feed-view', view);
                 } catch (error) {
                     // Без хранилища выбор действует до перезагрузки.
                 }
@@ -1175,7 +1206,8 @@ jQuery(document).ready(function($) {
         // Применяем пагинацию: показываем только карточки текущей страницы.
         filteredCards.each(function(index) {
             if (index >= startIndex && index < endIndex) {
-                $(this).css('display', 'block');
+                // Clear the pagination override so the card can use its own grid layout.
+                this.style.removeProperty('display');
             } else {
                 $(this).css('display', 'none');
             }

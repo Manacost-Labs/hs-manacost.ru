@@ -52,7 +52,7 @@ function png(width, height, [red, green, blue]) {
 
 const pageHtml = `<!doctype html>
 <html lang="ru"><head><meta name="viewport" content="width=device-width"><title>Lightbox fixture</title>
-<style>img{max-width:100%;height:auto}</style>
+<style>img,video{max-width:100%;height:auto}</style>
 <link rel="stylesheet" href="/lightbox.css"></head><body>
 <article>
 <div class="td-post-featured-image"><a id="featured-image" href="/images/portrait.jpg"><img class="entry-thumb td-modal-image" src="/images/portrait.jpg" width="640" height="960" alt="Обложка статьи"></a></div>
@@ -69,7 +69,9 @@ const pageHtml = `<!doctype html>
   <a id="excluded-link" data-no-lightbox href="/images/one.jpg"><img src="/images/one.jpg" width="960" height="640" alt="Не открывать"></a>
   <figure><a id="pair-link" href="/images/two.webp" data-hs-lightbox-pair data-hs-lightbox-title="Карта до и после" aria-haspopup="dialog"><span><img src="/images/one.jpg" width="960" height="640" alt="Карта до изменения" data-hs-label="До"></span><span><img src="/images/two.webp" width="960" height="640" alt="Карта после изменения" data-hs-label="После"></span></a></figure>
   <button id="image-control" type="button"><img src="/images/portrait.jpg" width="160" height="240" alt="Обычная кнопка с изображением"></button>
+  <video id="plain-video" poster="/images/one.jpg" width="240" height="150" muted playsinline></video>
 </div></article>
+<div id="hs-card-library"><figure class="hscl-detail__card"><a id="signature-card-zoom" class="hscl-card__zoom" href="/images/portrait.jpg" data-hs-lightbox data-zoom-medium="/images/one.jpg" data-caption="Смертокрыл Разрушитель миров · Сигнатурная"><video id="signature-card-video" poster="/images/one.jpg" autoplay loop muted playsinline aria-label="Смертокрыл Разрушитель миров · Сигнатурная" style="width:200px;height:303px;display:block"></video></a></figure></div>
 <section class="mc-comments__list" id="comments"></section>
 <div class="entry-content" id="cdn-content"></div>
 <div class="entry-content" id="cdn-mixed"></div>
@@ -920,6 +922,30 @@ try {
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
 
+  assert.equal(await page.locator('#cdn-mixed img').count(), 3);
+  // Animated signature/diamond card video inside a[data-hs-lightbox] opens the full render in the lightbox;
+  // ordinary page videos outside [data-hs-lightbox] remain untouched.
+  const plainVideo = page.locator('#plain-video');
+  await plainVideo.click();
+  assert.equal(await dialog.isVisible(), false, 'ordinary videos outside [data-hs-lightbox] do not open the viewer');
+  const sigLink = page.locator('#signature-card-zoom');
+  const sigVideo = page.locator('#signature-card-video');
+  assert.equal(await sigLink.getAttribute('data-hs-lightbox-trigger'), 'true', 'signature card video link is enhanced as a trigger');
+  await sigVideo.click();
+  await dialog.locator('.hs-lightbox__image.is-ready').waitFor();
+  assert.equal(await dialog.getByRole('img', { name: 'Смертокрыл Разрушитель миров · Сигнатурная' }).getAttribute('src'), `${origin}/images/portrait.jpg`, 'clicking a signature card video opens its full render');
+  assert.equal(await dialog.locator('.hs-lightbox__caption').textContent(), 'Смертокрыл Разрушитель миров · Сигнатурная');
+  assert.equal(await sigVideo.evaluate(element => getComputedStyle(element).visibility), 'hidden', 'the page video steps aside while the viewer shows the card');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await sigVideo.evaluate(element => getComputedStyle(element).visibility), 'visible', 'closing restores the page video');
+  assert.equal(await sigLink.evaluate(element => document.activeElement === element), true, 'closing returns focus to the signature card link');
+  await page.keyboard.press('Enter');
+  await dialog.locator('.hs-lightbox__image.is-ready').waitFor();
+  assert.equal(await dialog.getByRole('img', { name: 'Смертокрыл Разрушитель миров · Сигнатурная' }).getAttribute('src'), `${origin}/images/portrait.jpg`, 'pressing Enter on the signature card link opens the viewer');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await phone.goto(origin);
   const phoneOpener = phone.locator('.wp-block-gallery a').first();
@@ -952,6 +978,13 @@ try {
   assert.ok(phoneBottom.y + phoneBottom.height <= 844, 'both stacked cards fit the phone screen');
   await phonePairDialog.getByRole('button', { name: 'Закрыть' }).tap();
   await phonePairDialog.waitFor({ state: 'hidden' });
+  const phoneSigVideo = phone.locator('#signature-card-video');
+  await phoneSigVideo.scrollIntoViewIfNeeded();
+  await phoneSigVideo.tap();
+  await phoneDialog.locator('.hs-lightbox__image.is-ready').waitFor();
+  assert.equal(await phoneDialog.getByRole('img', { name: 'Смертокрыл Разрушитель миров · Сигнатурная' }).getAttribute('src'), `${origin}/images/portrait.jpg`, 'tapping a signature card video on mobile opens the viewer');
+  await phoneDialog.getByRole('button', { name: 'Закрыть' }).tap();
+  await phoneDialog.waitFor({ state: 'hidden' });
   await phone.close();
   console.log('content-lightbox-browser: pass');
 } finally {

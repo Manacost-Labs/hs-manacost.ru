@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 
-import { chromium } from '@playwright/test';
+import { launchFixtureBrowser } from '../../tests/support/fixture-browser.cjs';
+import { fixtureContext, integrationOrigin } from './integration-fixture.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { collectSqlProfile } from './browser-sql-profile.mjs';
-import { finishAdminLogin } from './browser-admin-login.mjs';
+import { loginAdmin } from './browser-admin-login.mjs';
 import { navigateWithNetworkRecovery } from './browser-fixture-request.mjs';
 
 const sampleCount = Number.parseInt(process.env.HS_ADMIN_PERF_SAMPLES ?? '5', 10);
@@ -12,47 +13,15 @@ if (!Number.isInteger(sampleCount) || sampleCount < 5 || sampleCount > 20) {
   throw new Error('HS_ADMIN_PERF_SAMPLES must be an integer from 5 to 20');
 }
 
-const username = process.env.WP_TEST_ADMIN_USER;
-const password = process.env.WP_TEST_ADMIN_PASSWORD;
-if (!username || !password) throw new Error('WordPress test credentials are missing');
-
-const port = process.env.WP_TEST_PORT ?? '8888';
-const baseURL = process.env.WP_TEST_BASE_URL ?? `http://127.0.0.1:${port}`;
+const baseURL = await integrationOrigin();
 const outputDirectory = path.resolve(
   process.argv[2] ?? '.artifacts/admin-performance/raw',
 );
-const httpUsername = process.env.STAGING_HTTP_USER;
-const httpPassword = process.env.STAGING_HTTP_PASSWORD;
-if (Boolean(httpUsername) !== Boolean(httpPassword)) {
-  throw new Error('Both staging HTTP credential variables must be set together');
-}
-
-const browserExecutable = process.env.PLAYWRIGHT_EXECUTABLE_PATH?.trim();
-const hostResolverRules = process.env.PLAYWRIGHT_HOST_RESOLVER_RULES?.trim();
-const browser = await chromium.launch({
-  headless: true,
-  ...(browserExecutable ? { executablePath: browserExecutable } : {}),
-  ...(hostResolverRules ? { args: [`--host-resolver-rules=${hostResolverRules}`] } : {}),
-});
-const contextOptions = {
-  viewport: { width: 1440, height: 900 },
-  locale: 'ru-RU',
-  timezoneId: 'Europe/Moscow',
-  reducedMotion: 'reduce',
-  ...(httpUsername && httpPassword
-    ? { httpCredentials: { username: httpUsername, password: httpPassword } }
-    : {}),
-};
+const browser = await launchFixtureBrowser();
 
 async function login(context) {
   const page = await context.newPage();
-  await navigateWithNetworkRecovery(page, `${baseURL}/wp-login.php`, { waitUntil: 'domcontentloaded' });
-  // Core's delayed autofocus must finish before either credential is entered.
-  await page.waitForFunction(() => document.activeElement?.id === 'user_login');
-  await page.getByLabel(/Username|Email|Имя пользователя/i).fill(username);
-  await page.locator('#user_pass').fill(password);
-  await page.getByRole('button', { name: /Log In|Войти/i }).click();
-  await finishAdminLogin(page, baseURL);
+  await loginAdmin(page, baseURL);
   await page.close();
 }
 
@@ -90,26 +59,21 @@ async function addLongTaskObserver(context) {
   });
 }
 
-async function discoverEditorPath(context) {
-  const page = await context.newPage();
-  await navigateWithNetworkRecovery(page, `${baseURL}/wp-admin/edit.php`, { waitUntil: 'domcontentloaded' });
-  const href = await page.locator('a.row-title').first().getAttribute('href');
-  await page.close();
-  return href ? `/wp-admin/${href.replace(/^.*\/wp-admin\//, '')}` : null;
+async function navigateScreen(page, screen) {
+  const target = baseURL + screen.path;
+  const { response, retries } = await navigateWithNetworkRecovery(page, target, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  if (response?.status() !== 200 || page.url() !== target) throw new Error('Unexpected screen: ' + screen.name);
+  await page.locator(screen.selector).first().waitFor({ state: 'visible' });
+  return retries;
 }
 
 async function warmUp(page, screen) {
-  await navigateWithNetworkRecovery(page, `${baseURL}${screen.path}`, {
-    waitUntil: 'domcontentloaded',
-    timeout: 60_000,
-  });
-  await page.locator(screen.selector).first().waitFor({ state: 'visible' });
+  await navigateScreen(page, screen);
   await page.waitForTimeout(150);
 }
 
 async function measure(page, screen) {
-  const { retries } = await navigateWithNetworkRecovery(page, `${baseURL}${screen.path}`, { waitUntil: 'domcontentloaded' });
-  await page.locator(screen.selector).first().waitFor({ state: 'visible' });
+  const retries = await navigateScreen(page, screen);
   await page.waitForTimeout(150);
   const timings = await page.evaluate(() => {
     const navigation = performance.getEntriesByType('navigation')[0];
@@ -128,21 +92,13 @@ async function measure(page, screen) {
 
 async function diagnoseSql(screens) {
   // Keep diagnostic overhead out of the unprofiled budget samples.
-  const context = await browser.newContext(contextOptions);
+  const context = await fixtureContext(browser, baseURL);
   try {
     await login(context);
-    const page = await context.newPage();
-    await page.route('**/*', route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame() && request.method() === 'GET'
-        && url.origin === new URL(baseURL).origin && url.pathname.startsWith('/wp-admin/')) {
-        return route.continue({ headers: { ...request.headers(), 'x-hs-admin-sql-profile': '1' } });
-      }
-      return route.continue();
-    });
+    await context.setExtraHTTPHeaders({ 'x-hs-admin-sql-profile': '1' });
     const profiles = [];
     for (const screen of screens) {
+      const page = await context.newPage();
       const samples = [];
       for (let index = 0; index < sampleCount; index++) {
         const measured = await measure(page, screen);
@@ -151,6 +107,7 @@ async function diagnoseSql(screens) {
         }
         samples.push(measured.sql_profile);
       }
+      await page.close();
       profiles.push({ screen: screen.name, samples });
     }
     return profiles;
@@ -158,15 +115,13 @@ async function diagnoseSql(screens) {
 }
 
 async function verifyMobile(screens) {
-  const context = await browser.newContext({
-    ...contextOptions,
+  const context = await fixtureContext(browser, baseURL, {
     viewport: { width: 390, height: 844 },
   });
   await login(context);
   const page = await context.newPage();
   for (const screen of screens) {
-    await navigateWithNetworkRecovery(page, `${baseURL}${screen.path}`, { waitUntil: 'domcontentloaded' });
-    await page.locator(screen.selector).first().waitFor({ state: 'visible' });
+    await navigateScreen(page, screen);
     const hasPageOverflow = await page.evaluate(() => {
       const content = document.querySelector('#wpbody-content');
       if (!content) return true;
@@ -180,7 +135,7 @@ async function verifyMobile(screens) {
 }
 
 async function verifyPermissionBoundary(screen) {
-  const context = await browser.newContext(contextOptions);
+  const context = await fixtureContext(browser, baseURL);
   const page = await context.newPage();
   await navigateWithNetworkRecovery(page, `${baseURL}${screen.path}`, { waitUntil: 'domcontentloaded' });
   const redirectedToLogin = /\/wp-login\.php/.test(page.url());
@@ -190,7 +145,7 @@ async function verifyPermissionBoundary(screen) {
 }
 
 async function verifyErrorPath() {
-  const context = await browser.newContext(contextOptions);
+  const context = await fixtureContext(browser, baseURL);
   await login(context);
   const page = await context.newPage();
   const { response } = await navigateWithNetworkRecovery(
@@ -206,32 +161,33 @@ async function verifyErrorPath() {
 
 try {
   await mkdir(outputDirectory, { recursive: true });
-  const context = await browser.newContext(contextOptions);
+  const context = await fixtureContext(browser, baseURL);
   await addLongTaskObserver(context);
   await login(context);
   const datasetSize = await countPublishedPosts(context);
-  const editorPath = await discoverEditorPath(context);
+  const editorPath = `/wp-admin/post.php?post=${process.env.WP_TEST_POST_ID}&action=edit`;
   const screens = [
     { name: 'dashboard', path: '/wp-admin/index.php', selector: '#wpbody-content' },
     { name: 'posts-list', path: '/wp-admin/edit.php', selector: '.wp-list-table' },
     { name: 'media-library', path: '/wp-admin/upload.php', selector: '#wpbody-content' },
-    ...(editorPath
-      ? [{ name: 'post-editor', path: editorPath, selector: '#post' }]
-      : []),
+    { name: 'post-editor', path: editorPath, selector: '#post' },
     ...(process.env.HS_ADMIN_PERF_EXTRA_SCREENS === '1' ? [
       { name: 'diagnostic-plugins', path: '/wp-admin/plugins.php', selector: '.wp-list-table' },
       { name: 'diagnostic-users', path: '/wp-admin/users.php', selector: '.wp-list-table' },
       { name: 'diagnostic-settings', path: '/wp-admin/options-general.php', selector: '#wpbody-content' },
     ] : []),
   ];
-  const page = await context.newPage();
   const measurements = new Map(screens.map(screen => [screen.name, []]));
+  // Keep warm-up and samples in the same renderer. Release its memory between screens.
   for (const screen of screens) {
-    await warmUp(page, screen);
-  }
-  for (let sample = 0; sample < sampleCount; sample += 1) {
-    for (const screen of screens) {
-      measurements.get(screen.name).push(await measure(page, screen));
+    const page = await context.newPage();
+    try {
+      await warmUp(page, screen);
+      for (let sample = 0; sample < sampleCount; sample += 1) {
+        measurements.get(screen.name).push(await measure(page, screen));
+      }
+    } finally {
+      await page.close();
     }
   }
   await context.close();
@@ -242,12 +198,12 @@ try {
   for (const screen of screens) {
     const report = {
       schema_version: 1,
-      environment: process.env.HS_ADMIN_PERF_ENVIRONMENT ?? 'integration',
+      environment: 'integration',
       screen: screen.name,
       authenticated_role: 'administrator',
       dataset_size: datasetSize,
       dataset_kind: 'published_posts',
-      cache_state: process.env.HS_ADMIN_PERF_CACHE_STATE ?? 'warm',
+      cache_state: 'warm',
       viewport: 'desktop-1440',
       samples: measurements.get(screen.name),
       functional_checks: {
@@ -274,10 +230,10 @@ try {
       path.join(outputDirectory, 'diagnostic-sql-callers.json'),
       `${JSON.stringify({
         schema_version: 1,
-        environment: process.env.HS_ADMIN_PERF_ENVIRONMENT ?? 'integration',
+        environment: 'integration',
         authenticated_role: 'administrator',
         dataset_size: datasetSize,
-        cache_state: process.env.HS_ADMIN_PERF_CACHE_STATE ?? 'warm',
+        cache_state: 'warm',
         diagnostic_only: true,
         profiling_starts: 'admin_init to footer; bootstrap/plugin/init queries excluded',
         profiles,

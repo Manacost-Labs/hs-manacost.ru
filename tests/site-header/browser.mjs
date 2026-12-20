@@ -337,6 +337,26 @@ for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], 
 	await context.close();
 }
 
+// The integration theme omits the mobile overlay. Reproduce its delayed visibility transition.
+const searchPhone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+searchPhone.on('pageerror', e => report.errors.push(e.message));
+await searchPhone.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+	<style>
+		.td-search-wrap-mob .td-drop-down-search { visibility: hidden; opacity: 0 }
+		.td-search-opened .td-drop-down-search { visibility: visible !important; opacity: 1; transition: all .5s ease .3s }
+	</style>
+	<button id="td-header-search-button-mob">Поиск</button>
+	<div class="td-search-wrap-mob"><div class="td-drop-down-search">
+		<form><input id="td-header-search-mob" type="text"><div id="td-aj-search-mob"></div></form>
+	</div></div>`);
+await searchPhone.addStyleTag({ path: 'wordpress/mu-plugins/hs-manacost-search/search.css' });
+await searchPhone.addScriptTag({ path: 'wordpress/mu-plugins/hs-manacost-search/search.js' });
+await searchPhone.locator('#td-header-search-button-mob').press('Enter');
+check(await searchPhone.evaluate(() => document.activeElement.id === 'td-header-search-mob'), 'Focus mobile search before the fade completes');
+await searchPhone.keyboard.press('Escape');
+check(await searchPhone.evaluate(() => !document.body.classList.contains('td-search-opened')), 'Escape closes mobile search immediately');
+await searchPhone.close();
+
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
 await browser.close();
 writeFileSync('.artifacts/site-header/report.json', JSON.stringify(report, null, 2));

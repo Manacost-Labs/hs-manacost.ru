@@ -28,6 +28,9 @@ echo basename($cache->get_cache_path());
 
 
 class RocketDropinTests(unittest.TestCase):
+    def test_only_production_is_selectable_by_the_operator(self):
+        self.assertEqual({"production"}, set(TOOL["SITES"]))
+
     def test_device_filenames_with_real_package(self):
         packages = [PACKAGE]
         if os.environ.get("ROCKET_PREVIOUS_PACKAGE"):

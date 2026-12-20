@@ -639,6 +639,14 @@ update_post_meta($feed_deck_ids[5], '_deck_code', $list_code);
 update_post_meta($feed_deck_ids[5], '_dust_cost', 9600);
 update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
 $list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
+$feed_with_tiles = $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
+hs_integration_assert(
+    str_contains($feed_with_tiles, 'class="deck-image deck-image--cards"')
+        && substr_count($feed_with_tiles, 'class="hs-alg-tile__name"') === count($list_main_cards)
+        && str_contains($feed_with_tiles, 'data-card="LIST_D"')
+        && !str_contains($list_card, 'deck-image--cards'),
+    'Only the feed needs a separate Pictures view with one tile per main deck card'
+);
 $list_row_start = strpos($list_card, '<div class="deck-list-row">');
 hs_integration_assert($list_row_start !== false, 'feed card has no list view row');
 $list_row = substr($list_card, $list_row_start);
@@ -651,7 +659,7 @@ hs_integration_assert(
         && (bool) preg_match('#deck-list-card-badge--legendary"><svg[^>]*aria-hidden="true"[^>]*>.*?</svg><span class="screen-reader-text">, легендарная</span>#s', $list_row)
         && strpos($list_row, '<span class="deck-list-card-art" data-cost="9">') !== false
         && strpos($list_row, 'class="deck-list-card-face hs-card-tooltip hs-rarity-legendary" data-image="') !== false
-        && (bool) preg_match('#<img src="https://art\\.hearthstonejson\\.com/v1/256x/LIST_D\\.webp" alt="Легенда" width="40" height="40" loading="lazy"#', $list_row),
+        && (bool) preg_match('#<img class="deck-list-card-img" src="https://art\\.hearthstonejson\\.com/v1/256x/LIST_D\\.webp" alt="Легенда" width="40" height="40" loading="lazy"#', $list_row),
     'list view cards miss copies, legendary mark, tooltip or lazy art'
 );
 hs_integration_assert(
@@ -682,8 +690,10 @@ hs_integration_assert(
 );
 hs_integration_assert(
     strpos($feed_html, '<div class="hs-view-toggle" role="group" aria-label="Вид ленты">') !== false
-        && strpos($feed_html, 'data-view="cards" aria-pressed="true"') !== false
-        && strpos($feed_html, "localStorage.getItem(\"hs-decks-view\")==='list'") !== false,
+        && str_contains($feed_html, 'hs-decks-container-server hs-view-deckview')
+        && str_contains($feed_html, 'data-view="deckview" aria-pressed="true"')
+        && str_contains($feed_html, 'data-view="cards" aria-pressed="false"')
+        && str_contains($feed_html, 'hs-decks-feed-view'),
     'feed has no view toggle or early view script'
 );
 delete_transient('hs_decks_card_mana_v1');
@@ -703,12 +713,13 @@ $public_feed = do_shortcode(get_the_content());
 hs_integration_assert(substr_count($public_feed, '<h1') === 1 && str_contains($public_feed, 'Топ колоды Hearthstone</h1>'), 'server feed lacks its own H1');
 hs_integration_assert(strpos($public_feed, '<h1') < strpos($public_feed, 'id="hs-decks-filter-form"')
     && !str_contains($public_feed, 'hs-decks-feed-heading')
+    && !str_contains($public_feed, 'hs-decks-leaders')
+    && !str_contains($public_feed, 'hs-decks-method')
+    && !str_contains($public_feed, 'Как читать статистику')
     && str_contains($public_feed, 'data-deck-id="')
     && str_contains($public_feed, 'id="hs-load-more"')
     && strpos($public_feed, 'id="hs-load-more"') > strrpos($public_feed, 'data-deck-id="')
-    && strpos($public_feed, 'hs_dust_max=4000') > strpos($public_feed, 'id="hs-load-more"')
-    && strpos($public_feed, 'Как читать статистику') > strpos($public_feed, 'id="hs-load-more"')
-    && str_contains($public_feed, 'data-feed-updated='), 'heading, feed update and methodology must surround real cards');
+    && str_contains($public_feed, 'data-feed-updated='), 'heading and feed update must surround real cards without SEO prose blocks');
 hs_integration_assert(!str_contains(do_shortcode('[hs_decks]'), '<h1'), 'second shortcode duplicates the H1');
 $GLOBALS['wp_query'] = $previous_query;
 $GLOBALS['wp_the_query'] = $previous_main;

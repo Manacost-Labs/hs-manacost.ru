@@ -12,7 +12,7 @@ Prove that stored editorial intent, rendered HTML and delivery across hosts agre
 1. Use `hs-manacost-project`, `wordpress-article-editor` and `wordpress-media-integrity` when images are involved.
 2. Add SEO skills for canonical, schema, sitemap or indexing work.
 3. Read [content-checks.md](references/content-checks.md) for the audit matrix.
-4. Read [host-policy.md](references/host-policy.md) before comparing `.ru`, `.com` and staging.
+4. Read [host-policy.md](references/host-policy.md) before comparing `.ru`, `.com` and the CI fixture.
 
 ## Workflow
 
@@ -20,11 +20,11 @@ Prove that stored editorial intent, rendered HTML and delivery across hosts agre
 2. Read stored `post_content`, status, revisions, featured image, attachment metadata and relevant SEO metadata without exposing drafts or personal data.
 3. Parse content structurally. Inventory internal/external links, images/srcset, shortcodes, embeds, headings and referenced attachments.
 4. Validate existence, status, MIME and intended association. Use SHA256 and dimensions for image identity, not filename alone.
-5. Render through WordPress on `test.hs-manacost.ru`. Check desktop/mobile, anonymous/editor state and browser console/network for the actual flow.
+5. Render through WordPress in disposable CI. Check desktop/mobile, anonymous/editor state and browser console/network for the actual flow.
 6. Compare public `.ru` with mirror `.com`; content may match while canonical/robots must differ according to policy.
 7. Confirm counters and cache invalidation do not double-count or serve older article/media state.
 8. Produce a report grouped by affected post and severity. Apply automated fixes only when the mapping is deterministic, reversible and explicitly approved.
-9. Run integration/visual tests, `make check`, security validation and staging smoke checks for changes.
+9. Run integration/visual tests, `make check`, security validation and CI smoke checks for changes.
 
 ## Severity
 
@@ -44,3 +44,5 @@ Prove that stored editorial intent, rendered HTML and delivery across hosts agre
 ## Completion evidence
 
 Report audited/failed/fixed counts, exact post IDs/URLs, stored-versus-rendered findings, media checksum evidence, shortcode/link/counter status, canonical/robots results per host, staging/browser evidence, commit/PR and rollback.
+
+Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.

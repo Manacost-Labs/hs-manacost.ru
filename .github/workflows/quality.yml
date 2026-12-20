@@ -4,12 +4,23 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
+      editor_media_series:
+        description: Run all five editor media rounds instead of one 20-image batch
+        type: boolean
+        default: false
       mutation:
         description: Run bounded metadata-cache mutation tests
         type: boolean
         default: false
+
+# Only supersede work for the same PR. Keep main, merge groups and manual runs independent.
+concurrency:
+  group: quality-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -25,8 +36,10 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       suites: ${{ steps.plan.outputs.suites }}
+      integration: ${{ steps.plan.outputs.integration }}
       reuse: ${{ steps.plan.outputs.reuse }}
     steps:
       - uses: actions/checkout@v5
@@ -49,12 +62,12 @@ jobs:
         run: echo "The tested PR merge tree equals its head tree."
       # Populate once before fan-out. Every consumer verifies the PHAR again.
       - uses: actions/cache@v4
-        if: steps.plan.outputs.reuse != 'true'
+        if: steps.plan.outputs.integration == 'true'
         with:
           path: ${{ runner.temp }}/wp-cli.phar
           key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
       - name: Prepare verified WP-CLI
-        if: steps.plan.outputs.reuse != 'true'
+        if: steps.plan.outputs.integration == 'true'
         run: bash ops/ci/prepare-wp-cli.sh
 
   # Runs beside `check`; neither depends on the other's output.
@@ -91,7 +104,7 @@ jobs:
       - name: Check first-party WordPress code quality
         if: needs.plan.outputs.reuse != 'true'
         env:
-          CODE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CODE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: make code-quality
       # Advisory data changes independently of the tested tree. Audit every run.
       - name: Audit locked PHP dependencies
@@ -99,7 +112,7 @@ jobs:
       - name: Build WordPress change impact report
         if: needs.plan.outputs.reuse != 'true'
         env:
-          CHANGE_IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           mkdir -p .artifacts/change-impact
           make change-impact | tee .artifacts/change-impact/report.md
@@ -159,6 +172,41 @@ jobs:
           MAKEFLAGS: --jobs=4 --output-sync=target
         run: make check
 
+  reader-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+          cache: npm
+          cache-dependency-path: services/reader/package-lock.json
+      # The sources are immutable, the advisory databases are not. This job
+      # runs independently of the plan, even when make check is reused.
+      - name: Refresh npm advisories on main
+        if: github.event_name == 'push'
+        run: |
+          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high
+          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high
+      - name: Test and package the locked Reader dependencies
+        id: package
+        run: |
+          npm ci --prefix services/reader --omit=dev --ignore-scripts --no-bin-links
+          node --test services/reader/test/*.test.js
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C services/reader -cf "$RUNNER_TEMP/reader.tar" node_modules
+          echo "digest=$(sha256sum "$RUNNER_TEMP/reader.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: reader-${{ github.sha }}-${{ steps.package.outputs.digest }}
+          path: ${{ runner.temp }}/reader.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
   mutation:
     if: github.event_name == 'workflow_dispatch' && inputs.mutation
     runs-on: ubuntu-latest
@@ -175,12 +223,13 @@ jobs:
 
   wordpress-integration:
     needs: plan
-    if: needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.integration == 'true'
     name: wordpress-integration (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 14
       matrix:
         # Each suite starts and stops its own disposable stack, so the suites
         # run on separate machines in parallel instead of one after another.
@@ -214,7 +263,11 @@ jobs:
         if: matrix.suite == 'reader-shell'
         run: npx playwright install --with-deps chromium
       - name: Install Reader server dependencies for OAuth browser fixture
+        if: matrix.suite == 'reader-shell'
         run: npm ci --prefix services/reader --ignore-scripts
+      - name: Check analytics with intercepted pageviews in Chromium
+        if: matrix.suite == 'reader-shell'
+        run: ./ops/smoke-check.sh ci
       - name: Check reader shell with Newspaper and synthetic identity
         if: matrix.suite == 'reader-shell'
         run: make reader-browser-test
@@ -223,6 +276,8 @@ jobs:
         env:
           RUN_PERFORMANCE: '1'
           HS_ADMIN_PERF_SAMPLES: '7'
+          HS_INTEGRATION_EDITOR_MEDIA: 'true'
+          HS_INTEGRATION_EDITOR_BATCH_ONLY: ${{ inputs.editor_media_series && 'false' || 'true' }}
         run: ops/integration/run.sh
       # Visual pages need only the fixtures from the first behaviour stage.
       - name: Run isolated WordPress visual regression tests
@@ -319,7 +374,7 @@ jobs:
         with:
           name: admin-performance-reports
           path: .artifacts/admin-performance/reports/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 14
       - name: Upload browser diagnostics
         if: failure()
@@ -392,3 +447,17 @@ jobs:
             .artifacts/shortcodes-gallery/report.json
             .artifacts/shortcodes-gallery/screenshots/
           retention-days: 14
+
+  # Stable required status for PRs and GitHub merge queues, independent of matrix size.
+  quality-ready:
+    needs: [plan, code-quality, check, reader-package, wordpress-integration]
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Require every selected check to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e 'length == 5 and all(.[]; .result == "success")' <<<"$RESULTS"

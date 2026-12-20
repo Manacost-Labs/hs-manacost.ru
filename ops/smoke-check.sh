@@ -3,16 +3,14 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-mode="${1:-all}"
+mode="${1:-production}"
 case "$mode" in
-  staging|production|all) ;;
-  *) echo 'Usage: ./ops/smoke-check.sh [staging|production|all]' >&2; exit 2 ;;
+  ci|production|all) ;;
+  *) echo 'Usage: ./ops/smoke-check.sh [ci|production|all]' >&2; exit 2 ;;
 esac
 
 origin_ip='151.80.21.140'
 edge_ips=('91.198.220.213' '186.246.28.244')
-# Timeweb serves production only. The existing staging endpoints stay isolated.
-staging_edge_ips=('194.67.92.242' '186.246.28.244')
 edge_regions=('ru-moscow' 'ru-novosibirsk')
 skip_novosibirsk="${MANACOST_SKIP_NOVOSIBIRSK:-false}"
 image_path='/wp-content/uploads/2026/07/728x90.jpg'
@@ -68,11 +66,7 @@ request() {
 
   local status curl_exit=0
   status="$(curl "${curl_args[@]}" "${route[@]}" "https://$domain$path")" || curl_exit=$?
-  # Keep the same TLS host and pinned Moscow IP. Never retry a certificate or HTTP failure.
-  if [[ "$domain" == test.hs-manacost.ru && ${#route[@]} -gt 0 && ( "$curl_exit" == 7 || "$curl_exit" == 28 ) ]]; then
-    echo "RETRY: $domain via $ip$path tunnel curl $curl_exit, retrying directly once" >&2
-    route=()
-  elif [[ "$curl_exit" == 28 ]]; then
+  if [[ "$curl_exit" == 28 ]]; then
     echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 2 s" >&2
     if [[ "$domain" == hs-manacost.ru && "$ip" == 186.246.28.244 ]]; then
       curl_args+=(--connect-timeout 12 --max-time 50)
@@ -153,29 +147,12 @@ check_edge() {
   request "$domain" "$ip" '/' "$root_status"
 }
 
-check_staging() {
-  local domain='test.hs-manacost.ru'
-  request "$domain" "$origin_ip" '/_proxy_health' '200' true
-  request "$domain" "$origin_ip" '/' '401' true
-
-  for index in "${!staging_edge_ips[@]}"; do
-    if skip_edge_for_maintenance "${edge_regions[$index]}"; then
-      continue
-    fi
-    check_edge "$domain" "${staging_edge_ips[$index]}" "${edge_regions[$index]}" '401'
-  done
-
-  local relative_plugin='wordpress/mu-plugins/umami-views.php'
-  local staged_plugin='/var/www/koloda/data/www/test-hs-manacost-wordpress/wp-content/mu-plugins/umami-views.php'
-  cmp "$repo_root/$relative_plugin" "$staged_plugin"
-  UMAMI_VIEWS_TEST_PLUGIN="$staged_plugin" python3 -B "$repo_root/tests/test_umami_views.py"
-  request 'hs-manacost.ru' "$origin_ip" '/mcv/script.js' '200' true
-  if [[ "$(header_value 'Content-Type')" != *javascript* ]]; then
-    echo 'FAIL: first-party Umami tracker is not JavaScript' >&2
-    return 1
-  fi
-  UMAMI_VIEWS_TEST_PLUGIN="$staged_plugin" UMAMI_VIEWS_TEST_SCRIPT="$temporary_directory/body" \
-    node "$repo_root/tests/umami-pageview-smoke.cjs"
+check_ci() {
+  python3 -B "$repo_root/tests/test_umami_views.py"
+  # Fetch only public JavaScript. Chromium intercepts every pageview locally.
+  curl --proto '=https' --fail --silent --show-error --retry 2 --max-time 20 \
+    https://hs-manacost.ru/mcv/script.js -o "$temporary_directory/tracker.js"
+  UMAMI_VIEWS_TEST_SCRIPT="$temporary_directory/tracker.js" node "$repo_root/tests/umami-pageview-smoke.cjs"
 }
 
 check_pwa_icons() {
@@ -269,8 +246,8 @@ if (parser.count, parser.boot_count) != (expected, expected):
 PY
 }
 
-if [[ "$mode" == staging || "$mode" == all ]]; then
-  check_staging
+if [[ "$mode" == ci || "$mode" == all ]]; then
+  check_ci
 fi
 
 if [[ "$mode" == production || "$mode" == all ]]; then

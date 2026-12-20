@@ -8,7 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/hs-manacost-search"
 JS = (PLUGIN / "search.js").read_text(encoding="utf-8")
 CSS = (PLUGIN / "search.css").read_text(encoding="utf-8")
-SCOPES = (".hss", ".td-header-wrap .td-drop-down-search", "#td-mobile-nav .hss-host", "#td-aj-search-mob .hss")
+SCOPES = (
+    ".hss", ".td-header-wrap .td-drop-down-search", "#td-mobile-nav .hss-host", "#td-aj-search-mob .hss",
+    ".td-search-opened .td-search-wrap-mob .td-drop-down-search",
+)
 
 
 class SearchTest(unittest.TestCase):
