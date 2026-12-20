@@ -754,7 +754,7 @@ await page.route('https://api.blizzcore.ru/render**', route => {
 	} });
 });
 await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
-	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"/>'
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1800"/>'
 }));
 // A standalone article shortcode below the fold has no switch or feed wrapper.
 const articlePath = `${base}/deckview-article-test/`;
@@ -781,9 +781,14 @@ for (const saved of ['list', 'cards']) {
 	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === saved,
 		'Article keeps Deckview with the saved ' + saved + ' feed view');
 }
+// A saved feed choice should not switch the card library away from its default.
+await page.goto(base + fixture.card.path);
+await expect(page.locator('.hscl-builds [data-view="deckview"]')).toHaveAttribute('aria-pressed', 'true');
+await expect(page.locator('.hscl-decks .hs-deckview img')).toBeVisible();
+await page.locator('.hscl-builds [data-view="cards"]').press('Enter');
 // The card page below counts its own Deckview requests.
 renders = 0;
-await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
+await page.evaluate(() => localStorage.setItem('hs-decks-view', 'list'));
 response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
 await versions.first().waitFor();
@@ -942,14 +947,40 @@ await deck.locator('.deck-image').evaluate(node => node.remove());
 await page.locator('.hscl-builds [data-view="deckview"]').click();
 await deck.locator('.hs-deckview img').first().waitFor();
 check(await deck.locator('.deck-header + .hs-deckview').count() === 1, 'No original thumbnail needed');
-if (page.viewportSize().width >= 1024) {
-	check(await deck.locator('.hs-decks-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length === 3), 'Three Deckview columns on desktop');
+// The fixture has one deck. Exercise a full row with a long title and tall render.
+const grid = deck.locator('.hs-decks-grid');
+await grid.evaluate(node => {
+	const card = node.querySelector('.deck-card');
+	for (let i = 0; i < 3; i++) node.append(card.cloneNode(true));
+	node.lastElementChild.querySelector('.deck-title > *').textContent = 'Стегодон Геренн Рыцарь Смерти';
+});
+for (const [width, height, columns] of [[1440, 900, 4], [1024, 768, 4], [768, 1024, 2], [390, 844, 1], [320, 640, 1]]) {
+	await page.setViewportSize({ width, height });
+	const layout = await grid.evaluate(node => {
+		const decks = [...node.querySelectorAll('.deck-card')];
+		const cards = decks.map(card => card.getBoundingClientRect());
+		return {
+			columns: cards.filter(card => card.top === cards[0].top).length,
+			bottom: cards[3].bottom - node.closest('.hscl-builds').getBoundingClientRect().top,
+			overflow: node.scrollWidth - node.clientWidth,
+			visible: decks.every(card => {
+				const link = card.querySelector('.hs-deckview');
+				const image = link.querySelector('img');
+				return image.height > 0 && image.height <= link.clientHeight &&
+					link.getBoundingClientRect().top >= card.querySelector('.deck-meta').getBoundingClientRect().bottom;
+			}),
+		};
+	});
+	check(layout.columns === columns && layout.overflow === 0 && layout.visible, 'Deck layout at ' + width);
+	if (columns === 4) check(layout.bottom <= height, 'Full Deckview row fits at ' + width);
 }
+await grid.evaluate(node => node.querySelectorAll('.deck-card ~ .deck-card').forEach(card => card.remove()));
+await page.setViewportSize({ width: 1440, height: 1000 });
 check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only request the Deckview parchment template');
 await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
 check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
 	card.querySelector('.deck-header').getBoundingClientRect().bottom >= 12), 'Gap between chips and parchment');
-check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'deckview', 'Deckview loads on demand and persists');
+check(renders === 1 && await page.evaluate(() => localStorage.getItem('hscl-decks-view') === 'deckview' && localStorage.getItem('hs-decks-view') === 'list'), 'Deckview loads on demand and persists independently');
 await page.locator('.hscl-builds [data-view="list"]').click();
 // Simulate two decoders that never finish and shorten only their watchdogs.
 await page.evaluate(() => {
@@ -1028,7 +1059,7 @@ check(await rankLink.count() === 1, 'The card page offers another rank');
 	check(page.url() === `${base}${fixture.card.path}` && await marked(), 'Back returns to the default rank');
 	check(await deck.locator('.deck-list-row').isVisible() && await page.locator('.hscl-builds [data-view="list"]').getAttribute('aria-pressed') === 'true', 'Back restores the chosen deck view');
 	await page.locator('.hscl-builds [data-view="cards"]').click();
-	check(await deck.locator('.deck-image--cards').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === 'cards', 'The card page shares the feed preference');
+	check(await deck.locator('.deck-image--cards').isVisible() && await page.evaluate(() => localStorage.getItem('hscl-decks-view') === 'cards' && localStorage.getItem('hs-decks-view') === 'list'), 'The card page remembers its own view');
 }
 check((await page.locator('.hs-cat-head__crumbs').textContent()).includes('Библиотека карт'), 'Breadcrumbs lead to the library');
 await page.screenshot({ path: `${shots}/card-desktop.png`, animations: 'disabled' });
