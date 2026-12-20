@@ -586,6 +586,10 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         step = workflow_step(quality, "Install reader regression browser")
         self.assertIn("if: matrix.suite == 'reader-shell'", step)
+        self.assertIn("npx playwright install chromium", step)
+        self.assertNotIn("--with-deps", step)
+        self.assertNotIn("sudo apt-get update &&", quality)
+        self.assertIn("Dir::Etc::sourceparts=-", quality)
         # Every other suite starts its browser inside the pinned Playwright image.
         for script in ("ops/integration/api-gallery.sh", "ops/integration/article-cards.sh",
                        "ops/integration/card-changes.sh", "tests/editor-ai/run.sh"):

@@ -19,6 +19,27 @@ spec.loader.exec_module(queue)
 
 
 class LocalQueueTests(unittest.TestCase):
+    def test_busy_cpu_defers_even_if_other_metrics_are_healthy(self):
+        # Linux includes guest times in user/nice. Do not double count them.
+        low = "cpu 100 0 0 200 0 0 0 0 0 0"
+        for cpu, expected in [("cpu 179 0 0 221 0 0 0 0 79 0", False),
+                              ("cpu 180 0 0 220 0 0 0 0 0 0", True),
+                              ("cpu 135 0 0 215 5 0 0 45 0 0", True)]:
+            with mock.patch.object(queue, "cpu_line", side_effect=[low, cpu]), mock.patch.object(queue.time, "sleep"):
+                self.assertEqual(expected, queue.cpu_busy())
+        with mock.patch.object(queue, "cpu_busy", return_value=True), \
+                mock.patch.object(queue, "fpm_status", return_value=(0, 0)), \
+                mock.patch.object(queue, "psi", return_value=0):
+            self.assertTrue(queue.saturated("check"))
+
+    def test_affinity_never_widens_existing_limits(self):
+        for allowed in ({2}, {2, 5}, set(range(16)), set(range(20, 45))):
+            selected = queue.local_cpus(allowed)
+            self.assertTrue(selected <= allowed)
+            self.assertEqual(min(6, max(1, len(allowed) // 2)), len(selected))
+        with mock.patch.object(queue, "cpu_line", side_effect=OSError):
+            self.assertFalse(queue.cpu_busy())
+
     def test_quality_reserves_memory_in_parent_slice_without_penalizing_other_jobs(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -38,7 +59,8 @@ class LocalQueueTests(unittest.TestCase):
 
     def test_stale_fpm_cannot_skip_slice_or_host_pressure(self):
         for error in (ValueError("stale"), FileNotFoundError("unavailable")):
-            with mock.patch.object(queue, "fpm_status", side_effect=error), \
+            with mock.patch.object(queue, "cpu_busy", return_value=False), \
+                    mock.patch.object(queue, "fpm_status", side_effect=error), \
                     mock.patch.object(queue, "short_on_memory", return_value=True) as check, \
                     mock.patch.object(queue, "psi", return_value=0):
                 self.assertTrue(queue.saturated("code-quality"))
@@ -92,6 +114,8 @@ with open(sys.argv[1]) as f:
             self.assertEqual(1, line.count("local-queue.py"))
             self.assertIn("make --jobs=3 --output-sync=target", line)
             self.assertTrue(line.strip().endswith('"$HS_LOCAL_GOAL"'))
-        self.assertNotIn("--jobs=3", dry("code-quality"))
+        for target in ("test", "reader-test", "code-quality"):
+            self.assertIn("local-queue.py", dry(target))
+            self.assertNotIn("--jobs=3", dry(target))
         self.assertIn("xargs -0 -n 1 -P 4 php -l", dry("php-lint", HS_LOCAL_SLOT="1", HS_LOCAL_GOAL="check"))
         self.assertIn("getconf", dry("php-lint", GITHUB_ACTIONS="true"))

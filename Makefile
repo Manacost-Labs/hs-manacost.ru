@@ -1,6 +1,6 @@
 # One slot across linked worktrees, including all prerequisites of the gate.
 # GitHub Actions already isolates jobs. Keep its original recipes and parallelism.
-heavy_goals := check code-quality quality-extended quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
+heavy_goals := check test reader-test code-quality quality-extended quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
 local_goals := $(or $(MAKECMDGOALS),check)
 ifeq ($(GITHUB_ACTIONS)$(HS_LOCAL_SLOT),)
 ifneq ($(filter $(heavy_goals),$(local_goals)),)

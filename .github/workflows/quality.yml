@@ -165,7 +165,13 @@ jobs:
       - name: Install reader test dependencies
         run: npm ci --prefix services/reader --ignore-scripts
       - name: Install isolated media routing test dependency
-        run: sudo apt-get update && sudo apt-get install -y nginx
+        run: |
+          # Unrelated vendor feeds on the hosted image may be unavailable.
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
+          ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${ubuntu[@]}" update
+          sudo apt-get "${ubuntu[@]}" install -y nginx
       - name: Check repository
         env:
           # The `check` prerequisites are independent; run them side by side.
@@ -261,7 +267,7 @@ jobs:
       # browser or the apt downloads that come with it.
       - name: Install reader regression browser
         if: matrix.suite == 'reader-shell'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Install Reader server dependencies for OAuth browser fixture
         if: matrix.suite == 'reader-shell'
         run: npm ci --prefix services/reader --ignore-scripts
