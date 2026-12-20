@@ -6,8 +6,7 @@
 (function () {
 	'use strict';
 	var root = document.getElementById('hscl-root');
-	// Embedded feeds skip the site feed's paging and controls. Restore the same preference
-	// on initial render and on Back, where the feed's inline script is inert.
+	// Keep the card library's view independent of the main feed, including on Back.
 	function deckView(view) {
 		var feed = root.querySelector('.hscl-decks[data-hs-decks-embed]');
 		if (!feed) {
@@ -16,9 +15,9 @@
 		var selected = view || 'deckview';
 		try {
 			if (view) {
-				localStorage.setItem('hs-decks-view', view);
+				localStorage.setItem('hscl-decks-view', view);
 			} else {
-				var saved = localStorage.getItem('hs-decks-view');
+				var saved = localStorage.getItem('hscl-decks-view');
 				if (saved === 'cards' || saved === 'list') selected = saved;
 			}
 		} catch (error) {

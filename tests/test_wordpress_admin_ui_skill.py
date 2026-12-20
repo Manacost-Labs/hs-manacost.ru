@@ -42,7 +42,7 @@ class WordPressAdminUISkillTests(unittest.TestCase):
             "loading",
             "empty",
             "error",
-            "staging",
+            "isolated ci",
         ):
             self.assertIn(requirement, skill)
 

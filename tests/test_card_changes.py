@@ -95,8 +95,7 @@ class CardChangesTest(unittest.TestCase):
         # Only the disposable integration site turns the dialog on; staging no longer probes it.
         self.assertIn("add_filter('hs_card_changes_editor', '__return_true');", (ROOT / "tests/card-changes/transport.php").read_text(encoding="utf-8"))
         self.assertFalse((ROOT / "tests/card-changes/staging.mjs").exists())
-        workflow = (ROOT / ".github/workflows/admin-performance-staging.yml").read_text(encoding="utf-8")
-        self.assertNotIn("card-changes", workflow)
+        self.assertFalse((ROOT / ".github/workflows/admin-performance-staging.yml").exists())
 
     def test_ajax_boundary_requires_nonce_and_capability(self):
         admin = (PLUGIN / "admin.php").read_text(encoding="utf-8")

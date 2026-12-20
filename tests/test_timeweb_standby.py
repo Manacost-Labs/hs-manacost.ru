@@ -17,8 +17,7 @@ class TimewebTest(unittest.TestCase):
         self.assertEqual(inventory["edges"][0], {"region": "ru-moscow", "ipv4": TIMEWEB})
         smoke = (ROOT / "ops/smoke-check.sh").read_text()
         self.assertIn("edge_ips=('" + TIMEWEB + "' '186.246.28.244')", smoke)
-        self.assertIn("staging_edge_ips=('" + LEGACY + "' '186.246.28.244')", smoke)
-        self.assertIn('in "${!staging_edge_ips[@]}"', smoke)
+        self.assertNotIn("staging_edge_ips", smoke)
         self.assertIn("EXPECTED_A_RU=(\"" + TIMEWEB + "\" \"186.246.28.244\")",
                       (ROOT / "ops/monitoring/hs-manacost-healthcheck.sh").read_text())
 

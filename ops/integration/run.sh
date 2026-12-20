@@ -38,21 +38,85 @@ if [[ "${RUN_VISUAL:-0}" == "1" || "${RUN_PERFORMANCE:-0}" == "1" ]]; then
         report_directory="$ROOT_DIR/.artifacts/admin-performance/reports"
         rm -rf "$raw_directory" "$report_directory"
         mkdir -p "$raw_directory" "$report_directory"
-        "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256 \
-            --env CI --env HS_ADMIN_PERF_SAMPLES \
-            --env-file "$ROOT_DIR/.artifacts/integration/runtime.env" \
-            -v "$ROOT_DIR:/work" -w /work \
-            "$playwright_image" node ops/performance/collect-admin-performance.mjs \
-                /work/.artifacts/admin-performance/raw
-
-        for raw_report in "$raw_directory"/*.json; do
-            report_name=$(basename "$raw_report")
-            report_path="$report_directory/$report_name"
+        site="$ROOT_DIR/.artifacts/integration/site"
+        runtime_env="$ROOT_DIR/.artifacts/integration/runtime.env"
+        compose=("${docker_command[@]}" compose --project-name "$(integration_project_name "$ROOT_DIR")"
+            --env-file "$runtime_env" -f "$ROOT_DIR/ops/integration/compose.yml")
+        # Confirm the Compose fixture before adding any diagnostic data.
+        # shellcheck disable=SC2016
+        "${compose[@]}" run --rm -T cli eval '
+            if (wp_get_environment_type() !== "local" || wp_parse_url(home_url(), PHP_URL_HOST) !== "127.0.0.1"
+                || get_post_field("post_name", (int) get_option("hs_integration_post_id")) !== "integration-article") {
+                throw new RuntimeException("Disposable WordPress fixture required.");
+            }'
+        # No outgoing WordPress HTTP requests. Let fixture providers answer first.
+        cat >"$site/wp-content/mu-plugins/zz-perf-offline.php" <<'PHP'
+<?php
+add_filter('pre_http_request', static fn($result) => false === $result ? new WP_Error('offline') : $result, PHP_INT_MAX);
+PHP
+        perf=("${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256
+            --env CI --env HS_ADMIN_PERF_SAMPLES --env HS_ADMIN_PERF_EXTRA_SCREENS=1 --env HS_MEDIA_TEST_DISPOSABLE=1
+            --env HS_INTEGRATION_EDITOR_MEDIA --env HS_INTEGRATION_EDITOR_BATCH_ONLY
+            --env-file "$runtime_env" -v "$ROOT_DIR:/work" -w /work "$playwright_image" node)
+        failed=0
+        "${perf[@]}" ops/performance/collect-admin-performance.mjs || failed=1
+        # Additional screens and SQL attribution have no approved budgets.
+        for diagnostic in plugins users settings sql-callers; do
+            cp "$raw_directory/diagnostic-$diagnostic.json" "$report_directory/" || failed=1
+        done
+        for screen in dashboard posts-list media-library post-editor; do
+            raw_report="$raw_directory/$screen.json"
+            report_path="$report_directory/$screen.json"
             "$ROOT_DIR/ops/performance/build-admin-performance-report.py" \
                 "$raw_report" "$ROOT_DIR/config/admin-performance-budgets.json" \
-                >"$report_path"
+                >"$report_path" || { failed=1; continue; }
             "$ROOT_DIR/.agents/skills/wordpress-admin-performance/scripts/evaluate_admin_performance.py" \
-                "$report_path"
+                "$report_path" || failed=1
         done
+
+        "${perf[@]}" ops/performance/diagnose-article-save.mjs || failed=1
+        "${perf[@]}" ops/performance/diagnose-media-upload.mjs || failed=1
+
+        # Seed the public routes only after measuring the original admin dataset.
+        mkdir -p "$site/.integration/card-library"
+        cp "$ROOT_DIR"/tests/fixtures/card-library/*.json "$ROOT_DIR/tests/fixtures/bg-timewarp/timewarped.json" "$site/.integration/card-library/"
+        cp "$ROOT_DIR/tests/card-library/sample.php" "$site/.integration/card-library-sample.php"
+        cp "$ROOT_DIR/tests/card-library/setup.php" "$site/.integration/card-library-setup.php"
+        if [[ ! -d "$site/wp-content/plugins/hs-tooltip" ]]; then
+            cp -a "$ROOT_DIR/wordpress/plugins/hs-tooltip" "$site/wp-content/plugins/"
+        fi
+        cp "$ROOT_DIR/tests/card-library/provider.php" "$site/wp-content/mu-plugins/zz-card-library-provider.php"
+        "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-setup.php >/dev/null
+        # The Reader host allowlist excludes loopback. Load the real account shell only
+        # in this fixture, with an anonymous API response supplied by Playwright.
+        cat >"$site/wp-content/mu-plugins/zz-perf-reader.php" <<'PHP'
+<?php
+if ('local' !== wp_get_environment_type() || !hs_manacost_reader_is_account_request()) return;
+require_once __DIR__ . '/hs-manacost-reader/comments-loader.php';
+require_once __DIR__ . '/hs-manacost-reader/account.php';
+add_shortcode('hs_manacost_reader_account', 'hs_manacost_reader_account_shell');
+add_filter('template_include', 'hs_manacost_reader_template');
+add_action('wp_enqueue_scripts', 'hs_manacost_reader_assets');
+add_action('wp_head', 'hs_manacost_reader_early_bootstrap', 2);
+add_action('template_redirect', 'hs_manacost_reader_cache_policy');
+PHP
+        # shellcheck disable=SC2016
+        "${compose[@]}" run --rm -T cli eval '
+            update_option("blog_public", "0");
+            update_option("posts_per_page", 2);
+            foreach ([
+                ["page", "account", "[hs_manacost_reader_account]"],
+                ["page", "hearthstone-top-decks", "[hs_decks deck=16]"],
+                ["hs_deck", "integration-druid", "Integration deck"],
+                ["post", "integration-news", "Integration news"],
+            ] as [$type, $slug, $content]) {
+                $id = wp_insert_post(["post_type" => $type, "post_name" => $slug, "post_title" => $slug,
+                    "post_status" => "publish", "post_content" => $content], true);
+                if (is_wp_error($id)) throw new RuntimeException("Failed to prepare performance fixtures.");
+                if ("hs_deck" === $type) update_post_meta($id, "_hide_from_feed", "0");
+            }
+            flush_rewrite_rules(false);'
+        "${perf[@]}" ops/performance/collect-frontend-performance.mjs || failed=1
+        exit "$failed"
     fi
 fi

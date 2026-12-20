@@ -722,6 +722,19 @@ final class HS_Manacost_SEO_Decks_Routes {
 	}
 
 	/**
+	 * Map of canonical deck class slugs to page H1 headings for AJAX filter sync.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function class_headings(): array {
+		$headings = array();
+		foreach ( self::CLASSES as $slug => $row ) {
+			$headings[ $slug ] = 'Топ колоды ' . $row[1] . ' Hearthstone';
+		}
+		return $headings;
+	}
+
+	/**
 	 * Renders a class-specific H1 header and guide shortcut on /hearthstone-top-decks/{class}/.
 	 *
 	 * @param array<string, mixed> $filters Active deck feed filters.
@@ -739,7 +752,8 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return;
 		}
 
-		echo '<header class="hs-decks-class-header" style="margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;">';
+		$headings_json = (string) wp_json_encode( self::class_headings(), JSON_UNESCAPED_UNICODE );
+		echo '<header class="hs-decks-class-header" data-class-headings="' . esc_attr( $headings_json ) . '" style="margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;">';
 		HS_Manacost_SEO_Feed::render_heading( $info['genitive'] );
 		echo '<p class="hs-decks-class-shortcuts" style="margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:12px;">'
 			. '<a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Все классы</a>'
@@ -748,7 +762,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 	}
 
 	/**
-	 * Renders crawlable links to all 11 clean class deck pages under the deck feed.
+	 * Closes the primary deck feed hook after the grid without printing a bottom class link strip.
 	 *
 	 * @param array<string, mixed> $filters Active deck feed filters.
 	 * @param array<string, mixed> $atts    Shortcode attributes.
@@ -759,16 +773,6 @@ final class HS_Manacost_SEO_Decks_Routes {
 		}
 
 		HS_Manacost_SEO_Feed::finish( $filters );
-		$active = isset( $filters['class'] ) && is_string( $filters['class'] ) ? $filters['class'] : '';
-		$links  = array();
-		foreach ( self::CLASSES as $nav_slug => $nav_row ) {
-			$nav_url      = home_url( '/hearthstone-top-decks/' . $nav_slug . '/' );
-			$current_attr = $active === $nav_slug ? ' aria-current="page" style="font-weight:700;"' : '';
-			$links[]      = '<a href="' . esc_url( $nav_url ) . '" data-feed-class="' . esc_attr( $nav_slug ) . '" data-heading="' . esc_attr( 'Топ колоды ' . $nav_row[1] . ' Hearthstone' ) . '"' . $current_attr . '>' . esc_html( $nav_row[0] ) . '</a>';
-		}
-
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- links escaped individually above.
-		echo '<nav class="hs-decks-class-nav" aria-label="Топ колоды по классам" style="margin-top:24px;padding-top:16px;border-top:1px solid rgba(128,128,128,.2);font-size:14px;line-height:1.8;"><strong>Топ колоды по классам:</strong> ' . implode( ' · ', $links ) . '</nav>';
 	}
 
 	/**

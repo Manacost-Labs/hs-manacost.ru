@@ -9,7 +9,7 @@ Change the editorial workspace without losing drafts, silently rewriting article
 
 ## Project invariants
 
-- Work only in `/srv/projects/wordpress/hs-manacost.ru`; use Git and deploy to staging before production.
+- Work only in `/srv/projects/wordpress/hs-manacost.ru`; use Git and verify in CI before production.
 - Target WordPress 6.9.7 and the committed plugin/theme versions. Verify version-sensitive APIs against source.
 - Classic Editor and TinyMCE are the current primary writing path. Keep Gutenberg compatibility where the affected post type or extension supports it.
 - Preserve autosave, revision history, preview, status transitions, scheduled publishing and the exact stored `post_content` unless an explicit migration is requested.
@@ -30,7 +30,7 @@ Change the editorial workspace without losing drafts, silently rewriting article
 5. Add a failing regression test or a reproducible browser scenario before behavioral code. Capture desktop and mobile baselines for visual changes.
 6. Implement with capability checks, purpose-specific nonces, typed validation, late escaping and assets restricted to the owned editor screen.
 7. Verify both the saved database representation and frontend result. Never infer content integrity from the editor preview alone.
-8. Run `make check`, the security check, staging deployment and the relevant staging browser flows. Promote only the exact tested commit.
+8. Run `make check`, the security check, CI verification and the relevant CI browser flows. Promote only the exact tested commit.
 
 ## Data integrity rules
 
@@ -61,4 +61,4 @@ Change the editorial workspace without losing drafts, silently rewriting article
 
 ## Completion report
 
-Report which editor modes and roles were tested, the draft/autosave/revision/publish results, content and shortcode integrity, media/S3 result, mobile and keyboard behavior, staging evidence and any compatibility limitation.
+Report which editor modes and roles were tested, the draft/autosave/revision/publish results, content and shortcode integrity, media/S3 result, mobile and keyboard behavior, CI evidence and any compatibility limitation.

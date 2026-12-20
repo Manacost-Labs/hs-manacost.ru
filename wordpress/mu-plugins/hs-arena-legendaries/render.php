@@ -80,7 +80,6 @@ final class HS_Arena_Legendaries_Render {
 		}
 		return self::frame(
 			self::controls( $groups )
-			. self::legend()
 			. '<ol class="hs-alg-grid" data-grid>' . $items . '</ol>'
 			. '<p class="hs-alg-empty" data-empty hidden>Ничего не нашлось. Проверьте название карты или выберите другой класс. <button type="button" class="hs-alg-reset" data-reset>Сбросить фильтры</button></p>'
 			. self::more(),
@@ -210,14 +209,6 @@ final class HS_Arena_Legendaries_Render {
 			. '</span>'
 			. '<p class="hs-alg-count" data-count aria-live="polite">Всего групп: <b>' . (int) $count . '</b></p>'
 			. '</div>';
-	}
-
-	/** What the figures mean. */
-	private static function legend(): string {
-		return '<details class="hs-alg-legend"><summary>Что значат цифры</summary><dl>'
-			. '<div><dt>Побед</dt><dd>доля побед в забегах с этой группой.</dd></div>'
-			. '<div><dt>Частота выбора</dt><dd>как часто группу берут, когда она есть среди предложенных.</dd></div>'
-			. '</dl></details>';
 	}
 
 	/**

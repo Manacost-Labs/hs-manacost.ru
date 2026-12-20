@@ -67,11 +67,19 @@ chmod 600 "$ENV_FILE"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     pull="$ROOT_DIR/ops/integration/pull-images.sh"
-    bash "$pull" "${compose[@]}" pull --quiet --policy missing
+    browser_pull=''
     playwright_image='mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e'
     if ! "${docker_command[@]}" image inspect "$playwright_image" >/dev/null 2>&1; then
-        bash "$pull" "${docker_command[@]}" pull --quiet "$playwright_image"
+        bash "$pull" "${docker_command[@]}" pull --quiet "$playwright_image" &
+        browser_pull=$!
     fi
+    # The registries are independent. Join both downloads before starting the stack.
+    pull_status=0
+    bash "$pull" "${compose[@]}" pull --quiet --policy missing || pull_status=$?
+    if [[ -n "${browser_pull:-}" ]]; then
+        wait "$browser_pull" || pull_status=$?
+    fi
+    if (( pull_status )); then exit "$pull_status"; fi
 fi
 "${compose[@]}" up -d database wordpress
 

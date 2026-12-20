@@ -14,13 +14,13 @@ ifeq ($(queue_local),1)
 .NOTPARALLEL:
 $(local_goals): export HS_LOCAL_GOAL = $@
 $(local_goals):
-	@python3 ops/code-quality/local-queue.py $(MAKE_COMMAND) HS_LOCAL_SLOT=1 "$$HS_LOCAL_GOAL"
+	@python3 ops/code-quality/local-queue.py $(MAKE_COMMAND) $(if $(filter check,$@),--jobs=3 --output-sync=target) HS_LOCAL_SLOT=1 "$$HS_LOCAL_GOAL"
 else
 .PHONY: check composer-validate code-quality php-lint test lightbox-test lightbox-browser-test image-frame-test image-frame-browser-test reader-test reader-browser-test reader-css-check web-v2-check web-v2-browser-test shell-check skill-audit contracts contract-check change-impact integration visual admin-performance plugin-audit
 
 .PHONY: nginx-media-test seo-regression-test
 
-check: articles-mcp-test composer-validate quality-config php-lint contract-check skill-audit test lightbox-test image-frame-test reader-css-check reader-test web-v2-check shell-check nginx-media-test
+check: test web-v2-check php-lint articles-mcp-test composer-validate quality-config contract-check skill-audit lightbox-test image-frame-test reader-css-check reader-test shell-check nginx-media-test
 
 seo-regression-test:
 	@python3 -m unittest tests.test_seo_regression_suite tests.test_seo_recovery_20261214 -v
@@ -82,8 +82,10 @@ quality-wpscan:
 quality-query-monitor:
 	@ops/integration/diagnostics.sh --query-monitor
 
+# xargs spawns outside the make jobserver. Cap it when sharing the local slot.
+lint_workers := $(if $(filter check,$(HS_LOCAL_GOAL)),4,"$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)")
 php-lint:
-	@find wordpress config -type f -name '*.php' -print0 | xargs -0 -n 1 -P "$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" php -l >/dev/null
+	@find wordpress config -type f -name '*.php' -print0 | xargs -0 -n 1 -P $(lint_workers) php -l >/dev/null
 	@echo "PHP syntax: OK"
 
 test:
@@ -200,5 +202,6 @@ articles-mcp-test:
 	@npm audit --prefix services/articles-mcp --audit-level=high
 	@for source in services/articles-mcp/*.js; do node --check "$$source" || exit; done
 	@npm test --prefix services/articles-mcp
+	@node services/articles-mcp/smoke.js
 
 endif

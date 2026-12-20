@@ -112,32 +112,17 @@ class RepositoryPolicyTests(unittest.TestCase):
         site = json.loads((ROOT / "config/site.json").read_text(encoding="utf-8"))
         self.assertEqual("https://hs-manacost.ru", site["site"]["primary_url"])
         self.assertEqual("https://hs-manacost.com", site["site"]["mirror_url"])
-        self.assertEqual("https://test.hs-manacost.ru", site["site"]["staging_url"])
+        self.assertNotIn("staging_url", site["site"])
+        self.assertNotIn("staging", site["paths"])
 
-    def test_pipeline_keeps_production_manual(self) -> None:
-        staging = (ROOT / ".github/workflows/deploy-staging.yml").read_text(encoding="utf-8")
-        production = (ROOT / ".github/workflows/promote-production.yml").read_text(encoding="utf-8")
-        self.assertIn("workflow_run:", staging)
-        self.assertIn("workflow_run.event == 'push'", staging)
-        self.assertIn("head_repository.full_name == github.repository", staging)
-        self.assertIn("workflow_dispatch:", staging)
-        self.assertIn("Full 40-character SHA currently at main", staging)
-        self.assertIn("REQUESTED_SHA", staging)
-        self.assertIn("git rev-parse origin/main", staging)
-        self.assertIn("smoke-check.sh staging", staging)
-        self.assertIn("skip_novosibirsk", staging)
-        self.assertIn("MANACOST_SKIP_NOVOSIBIRSK", staging)
-        self.assertIn(
-            "MANACOST_SKIP_NOVOSIBIRSK: ${{ inputs.skip_novosibirsk || vars.MANACOST_NSK_MAINTENANCE == 'true' }}",
-            staging,
-        )
+    def test_pipeline_automatically_releases_main_only_after_quality(self) -> None:
+        production = (ROOT / ".github/workflows/promote-production.yml").read_text()
         self.assertIn("workflow_dispatch:", production)
-        self.assertIn(
-            "verify-staging:\n    runs-on: [self-hosted, linux, x64, hs-manacost-production]",
-            production,
-        )
-        self.assertNotIn("verify-staging:\n    runs-on: ubuntu-latest", production)
-        self.assertIn("successful staging deployment", production)
+        self.assertIn("workflow_run:", production)
+        self.assertIn("workflow_run.event == 'push'", production)
+        self.assertIn("head_repository.full_name == github.repository", production)
+        self.assertIn("listWorkflowRuns", production)
+        self.assertIn("hs-manacost-production", production)
         self.assertIn("smoke-check.sh production", production)
         self.assertIn("skip_novosibirsk", production)
         self.assertIn("MANACOST_SKIP_NOVOSIBIRSK", production)
@@ -152,74 +137,17 @@ class RepositoryPolicyTests(unittest.TestCase):
         self.assertIn("ru-novosibirsk", smoke)
         self.assertIn("SKIP: ru-novosibirsk edge is in declared maintenance", smoke)
 
-    def test_staging_release_clears_page_cache_and_warms_reader_assets_before_exposure(self) -> None:
-        staging = (ROOT / ".github/workflows/deploy-staging.yml").read_text(encoding="utf-8")
-        deploy_script = ROOT / "ops/ci/hs-manacost-ci-deploy"
-        installer = ROOT / "ops/ci/install-deploy-helper.sh"
-        warm_script = ROOT / "ops/ci/warm-staging-minified-assets.php"
-
-        self.assertFalse((ROOT / "ops/purge-reader-page-cache.sh").exists())
-        self.assertTrue(installer.is_file())
-        self.assertTrue(warm_script.is_file())
-        script = deploy_script.read_text(encoding="utf-8")
-        installer_text = installer.read_text(encoding="utf-8")
-        warm_script_text = warm_script.read_text(encoding="utf-8")
-        self.assertIn("test-hs-manacost-wordpress", script)
-        self.assertIn("test.hs-manacost.ru", script)
-        self.assertIn('if [[ "$environment" == staging && ! -f "$workspace_real/ops/ci/warm-staging-minified-assets.php" ]]', script)
-        self.assertIn('SERVER_NAME="$wordpress_host"', script)
-        staging_branch = script.split('if [[ "$environment" == staging ]]', 1)[1].split(
-            'if [[ "$environment" == production ]]', 1
-        )[0]
-        production_branch = script.split('if [[ "$environment" == production ]]', 1)[1]
-        self.assertIn("rocket_clean_files", staging_branch)
-        self.assertIn("rocket_clean_domain", staging_branch)
-        self.assertIn("rocket_clean_minify", staging_branch)
-        self.assertIn("https://test.hs-manacost.ru/account/", staging_branch)
-        self.assertIn("wp_parse_url", staging_branch)
-        self.assertIn('rocket_clean_files( array( $account_url ), null, false )', staging_branch)
-        self.assertIn('run_wp eval-file "$workspace_real/ops/ci/warm-staging-minified-assets.php"', staging_branch)
-        self.assertLess(
-            staging_branch.index("rocket_clean_domain"),
-            staging_branch.index("rocket_clean_minify"),
-        )
-        self.assertLess(
-            staging_branch.index("rocket_clean_minify"),
-            staging_branch.index('run_wp eval-file "$workspace_real/ops/ci/warm-staging-minified-assets.php"'),
-        )
-        self.assertLess(
-            staging_branch.index('run_wp eval-file "$workspace_real/ops/ci/warm-staging-minified-assets.php"'),
-            staging_branch.index('rocket_clean_files( array( $account_url ), null, false )'),
-        )
-        self.assertIn("get_page_by_path( 'account' )", warm_script_text)
-        self.assertIn("get_header()", warm_script_text)
-        self.assertIn("the_content()", warm_script_text)
-        self.assertIn("get_footer()", warm_script_text)
-        self.assertIn("apply_filters( 'rocket_buffer'", warm_script_text)
-        self.assertIn("WP_ROCKET_MINIFY_CACHE_PATH", warm_script_text)
-        self.assertIn('data-minify="1"', warm_script_text)
-        self.assertIn("get_rocket_option( 'minify_css' )", warm_script_text)
-        self.assertIn("is_rocket_post_excluded_option( 'minify_css' )", warm_script_text)
-        self.assertIn("expected minified assets", warm_script_text)
-        self.assertIn("$minified_size = filesize( $minified_file )", warm_script_text)
-        self.assertIn("false === $minified_size || 0 === $minified_size", warm_script_text)
-        self.assertIn("retain_staging_refresh_on_failure", script)
-        self.assertIn("release_staging_refresh", script)
-        self.assertNotIn("rocket_clean_", production_branch)
-        self.assertNotIn("warm-staging-minified-assets.php", production_branch)
-        self.assertIn('maintenance_mode="${4:-}"', script)
-        self.assertIn("skip-novosibirsk", script)
-        self.assertIn('MANACOST_SKIP_NOVOSIBIRSK="$skip_novosibirsk"', script)
-        self.assertIn("install -o root -g root -m 0755", installer_text)
-        self.assertIn("/usr/local/sbin/hs-manacost-ci-deploy", installer_text)
-        self.assertIn("Verify authorized deployment helper", staging)
-        self.assertIn("cmp --silent", staging)
-        self.assertNotIn("Purge reader account page cache", staging)
-        self.assertNotIn("./ops/purge-reader-page-cache.sh staging", staging)
-        self.assertLess(
-            staging.index("Verify authorized deployment helper"),
-            staging.index("Deploy isolated staging"),
-        )
+    def test_retired_wordpress_is_not_a_deployment_target(self):
+        for path in ("ops/ci/hs-manacost-ci-deploy", "ops/deploy.sh", "ops/ci/sudoers"):
+            self.assertNotIn("test-hs-manacost-wordpress", (ROOT / path).read_text())
+            self.assertNotIn("deploy staging", (ROOT / path).read_text())
+        for cmd in (["ops/ci/hs-manacost-ci-deploy", "staging", "a" * 40, str(ROOT)], ["ops/deploy.sh", "test"]):
+            self.assertEqual(2, subprocess.run(cmd, capture_output=True).returncode)
+        nginx = (ROOT / "ops/nginx/staging.conf").read_text()
+        self.assertIn("ssl_reject_handshake on;", nginx)
+        self.assertIn("return 410;", nginx)
+        for directive in ("fastcgi_pass", "proxy_pass", "root /", "ssl_certificate"):
+            self.assertNotIn(directive, nginx)
 
     def test_deploy_keeps_runtime_tooltip_dictionaries(self) -> None:
         # The server rebuilds hs-tooltip dictionaries nightly; a deploy must not roll them back.

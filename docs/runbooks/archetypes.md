@@ -278,7 +278,7 @@ python3 -m unittest tests.test_archetypes tests.test_koloda_api tests.test_site_
 WP_TEST_PORT=<free port> bash ops/integration/archetypes.sh   # disposable WordPress + Newspaper + Playwright
 python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py \
   --url https://hs-manacost.ru/archetypes/ --expect-canonical https://hs-manacost.ru/archetypes/
-./ops/smoke-check.sh staging
+PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium ./ops/smoke-check.sh ci
 ```
 
 The integration run:
@@ -312,7 +312,7 @@ It stores screenshots, the raw HTML and the report in `.artifacts/archetypes/`.
 
 ## Rollback
 
-Revert the commit through the staging/production pipeline, or switch the section off first. The leftover
+Revert the commit through the [CI and production workflow](../operations/ci-release.md), or switch the section off first. The leftover
 options and cron events are harmless. Remove them with:
 - `wp option list --search='hs_archetypes_*' --field=option_name | xargs -n1 wp option delete`;
 - `wp cron event delete hs_archetypes_sync`;

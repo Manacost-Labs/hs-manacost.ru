@@ -1,6 +1,6 @@
 # hs-manacost.ru
 
-Приватный репозиторий кода и серверной конфигурации единого проекта Manacost: основного `hs-manacost.ru`, зеркала `hs-manacost.com` и изолированного `test.hs-manacost.ru`.
+Код и конфигурация `hs-manacost.ru` и зеркала `hs-manacost.com`. Проверки выполняются в изолированном CI.
 
 Integration-тесты WordPress, визуальные regression-тесты, проверяемые восстановления бэкапов и процесс безопасного обновления плагинов описаны в [`docs/operational-safety.md`](docs/operational-safety.md).
 
@@ -12,7 +12,7 @@ Integration-тесты WordPress, визуальные regression-тесты, п
 - публичные служебные файлы из корня сайта;
 - актуальные nginx-правила origin-сервера;
 - зафиксированные версии WordPress и внешних плагинов;
-- безопасный сценарий выкладки на тестовый и production-сайты.
+- безопасный сценарий выкладки на production после CI.
 
 ## Что намеренно не хранится
 
@@ -29,7 +29,7 @@ Integration-тесты WordPress, визуальные regression-тесты, п
 
 | Назначение | Домен | Корень |
 |---|---|---|
-| Тестирование | `test.hs-manacost.ru` | `/var/www/koloda/data/www/test-hs-manacost-wordpress` |
+| Тестирование | одноразовый стенд CI | без публичного адреса |
 | Production | `hs-manacost.ru` | `/var/www/koloda/data/www/hs-manacost.ru` |
 | Production-зеркало | `hs-manacost.com` | тот же WordPress и корень, что у `.ru` |
 
@@ -57,10 +57,9 @@ Hearthpulse. [Настройка OAuth и выпуск](docs/runbooks/mcp-oauth.
 
 1. Изменить код в этом репозитории, не в `/var/www`.
 2. Запустить `make check`.
-3. Сделать commit и push. Успешный `Quality` автоматически выкладывает этот SHA на `test.hs-manacost.ru`; после staging smoke-check `Deploy staging` сам запускает `Promote production` для того же SHA.
-4. Проверить интерфейс, публикацию, изображения и поведение тестового сайта и production.
-5. Для отката или hotfix задать переменную репозитория `MANACOST_AUTO_PROMOTE=false`, отменить ожидающие runs `Promote production`, дождаться окончания текущих `Deploy staging` и `Promote production`, открыть GitHub Actions → `Promote production`, указать полный SHA проверенного commit, запустить workflow и дождаться его успешного завершения. Автоматические продвижения, прошедшие staging раньше, будут пропущены. Переменную удалить, когда production проверен и `main` исправлен.
-6. Pipeline перенесёт тот же SHA, уже проверенный Quality и staging, на общий runtime `.ru`/`.com`, очистит настроенные кэши и проверит origin, Москву и Новосибирск.
+3. Отправить изменения через PR и проверить результаты Quality и сценарии на одноразовом WordPress.
+4. После разрешения на выпуск и успешных проверок слить PR в `main`. Успешный Quality на push автоматически запускает `Promote production` для этого SHA.
+5. Сверить запись о выпуске и проверки обоих доменов, origin, Москвы и Новосибирска. [Порядок выпуска и отката](docs/operations/ci-release.md).
 
 Для аварийного ручного процесса сохранён `ops/deploy.sh`: сначала запускать его без `--apply`, чтобы увидеть dry-run.
 

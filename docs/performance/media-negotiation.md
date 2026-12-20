@@ -59,12 +59,15 @@ sudo -u koloda wp --path=/var/www/koloda/data/www/hs-manacost.ru eval-file \
   /usr/local/libexec/hs-manacost-media-backfill/backfill-sidecars.php years=2021-2025 coverage=1
 ```
 
-Activation when `percent` is at least 95: run `make nginx-media-test`, then on
-the origin
+For archive activation at 95 percent coverage or higher, run `make nginx-media-test`.
+With separate origin approval, save both live includes in a new private backup
+directory and compare them with the reviewed files. Preserve any additional
+live TLS settings, including `proxy_ssl_verify_depth`. Prepare both candidates
+away from the active includes and review the resulting diff before installation.
+Install `server.conf` and `proxy.conf` together before testing or reloading.
+Mixing versions can duplicate `proxy_next_upstream` or change the retry policy.
 
 ```bash
-sudo cp -p /etc/nginx/hs-media-negotiation/server.conf /root/hs-media-negotiation-server.conf.pre-2021
-sudo install -m 644 ops/nginx/media-negotiation/server.conf /etc/nginx/hs-media-negotiation/server.conf
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
@@ -74,9 +77,9 @@ Accept (expect the original). Edges cache uploads per Accept variant for 30
 days, so purge `/wp-content/uploads/202[1-5]/` on Moscow, Novosibirsk and
 London, then repeat the check through each edge with `curl --resolve`.
 
-Rollback: restore `/root/hs-media-negotiation-server.conf.pre-2021`,
-`nginx -t`, reload and purge the same prefix. Sidecars and originals stay in
-place; no media is deleted.
+If validation fails, restore both saved files before any reload. For an
+approved rollback of archive activation, restore both includes, run
+`nginx -t`, reload and purge the same prefix. Preserve sidecars and originals.
 
 ## Next source candidate: new uploads
 

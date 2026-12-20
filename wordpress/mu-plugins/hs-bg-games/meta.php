@@ -280,8 +280,7 @@ final class HS_BG_Games_Meta {
 		$grid  = self::section_grid( $landing, $stats, $links );
 		return '<section class="hs-bgg-section hs-bgg-builds" id="meta"><h2 class="hs-bgg-section__title">' . esc_html( self::section_title( $landing, $patch ) ) . '</h2>'
 			. '<p class="hs-bgg-builds__lead">' . esc_html( self::lead( $stats, $landing ) ) . '</p>'
-			. ( 'feed' === $landing['kind'] ? '<p>Доли рассчитаны по финальным столам сильных игроков. По ним нельзя судить о шансе победы во всех партиях.</p>' : '' )
-			. '<div class="hs-bgg-builds__grid">' . $grid . '</div>' . self::guides( $landing ) . '</section>';
+			. '<div class="hs-bgg-builds__grid">' . $grid . '</div></section>';
 	}
 
 	/**
@@ -504,37 +503,6 @@ final class HS_BG_Games_Meta {
 				. ( '' === $link ? $text : '<a href="' . esc_url( $link ) . '">' . $text . '</a>' ) . '</li>';
 		}
 		return '' === $items ? '' : '<div class="hs-bgg-builds__block"><h3 class="hs-bgg-label">' . esc_html( $label ) . '</h3><ol class="hs-bgg-builds__list">' . $items . '</ol></div>';
-	}
-
-	/**
-	 * Links to the strategy and hero guides and the timewarp tier list of the site.
-	 *
-	 * @param array{kind: string, key: string}|null $landing Optional landing descriptor.
-	 */
-	private static function guides( ?array $landing = null ): string {
-		$links = array();
-		if ( null !== $landing && 'hero' === $landing['kind'] ) {
-			$guide = self::hero_guide_link( $landing['key'] );
-			if ( null !== $guide ) {
-				$links[] = '<a href="' . esc_url( $guide['url'] ) . '">' . esc_html( $guide['label'] ) . '</a>';
-			}
-		}
-		$links[] = '<a href="' . esc_url( home_url( '/battleground/strategies/' ) ) . '">тир-лист сборок Полей сражений</a>';
-		foreach ( array(
-			'gajdy-po-strategijam-polej-srazhenij' => 'гайды по стратегиям',
-			'gajdy-geroi-polej-srazhenij'          => 'гайды по героям',
-		) as $slug => $label ) {
-			$category = get_category_by_slug( $slug );
-			if ( $category instanceof WP_Term ) {
-				$links[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $label ) . '</a>';
-			}
-		}
-		if ( class_exists( 'HS_BG_Timewarp_Page' ) && ! HS_BG_Timewarp_Page::disabled() ) {
-			$links[] = '<a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '">тир-лист хрономальных карт</a>';
-		}
-		$last = array_pop( $links );
-		$list = array() === $links ? $last : implode( ', ', $links ) . ' и ' . $last;
-		return '<p class="hs-bgg-builds__guides">Для следующей партии пригодятся ' . $list . '.</p>';
 	}
 
 	/**

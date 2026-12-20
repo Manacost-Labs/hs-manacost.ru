@@ -22,7 +22,7 @@ python3 .agents/skills/wordpress-typography-layout-system/scripts/validate_visua
 6. Validate font files, license, Cyrillic coverage, fallbacks, `font-display`, weight budget, preload scope, and computed rendering using [references/font-loading.md](references/font-loading.md) and [references/cyrillic-quality.md](references/cyrillic-quality.md).
 7. Test the required responsive widths and 200% zoom. Inspect visual rhythm, wrapping, article readability, truncation, alignment, overflow, font swap, layout shifts, and long/short/empty states.
 8. Measure CLS and font payload before and after. Review visual diffs rather than automatically accepting new baselines.
-9. Verify the `.ru` canonical, `.com` noindex mirror, and noindex staging remain behaviorally consistent. Release only the exact staging-tested commit.
+9. Verify the `.ru` canonical, `.com` noindex mirror, and noindex staging remain behaviorally consistent. Release only the exact CI-tested commit.
 
 ## System rules
 

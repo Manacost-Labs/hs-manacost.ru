@@ -20,6 +20,9 @@ ROUTES = {
     ("POST", "/wp-admin/post.php"): "article-save",
     ("GET", "/wp-admin/post-new.php"): "article-create",
     ("GET", "/wp-admin/upload.php"): "media-library",
+    ("POST", "/wp-admin/async-upload.php"): "media-upload",
+    ("GET", "/wp-admin/admin-ajax.php"): "admin-ajax",
+    ("POST", "/wp-admin/admin-ajax.php"): "admin-ajax",
     ("GET", "/wp-admin/plugins.php"): "plugins",
     ("GET", "/wp-admin/users.php"): "users",
     ("GET", "/wp-admin/options-general.php"): "settings",
@@ -53,6 +56,7 @@ def main() -> None:
         parser.error("--since must precede --until")
 
     durations: dict[str, list[float]] = defaultdict(list)
+    phases: dict[str, list[tuple[float, float, float]]] = defaultdict(list)
     total: dict[str, int] = defaultdict(int)
     errors: dict[str, int] = defaultdict(int)
     malformed = 0
@@ -84,6 +88,14 @@ def main() -> None:
                 errors[route] += 1
             elif status == (302 if route == "article-save" else 200):
                 durations[route].append(elapsed)
+                # Exclude missing or multi-attempt upstream timings from the paired sample.
+                try:
+                    header = float(entry["upstream_header_time"])
+                    upstream = float(entry["upstream_response_time"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if 0 <= header <= upstream <= elapsed:
+                    phases[route].append((header, upstream, elapsed - upstream))
 
     routes = {}
     for route in sorted(total):
@@ -93,11 +105,20 @@ def main() -> None:
             "successful_samples": len(samples),
             "error_responses": errors[route],
             "median_ms": round(statistics.median(samples) * 1000) if samples else None,
+            "p75_ms": percentile(samples, 0.75) if samples else None,
             "p95_ms": percentile(samples, 0.95)
             if len(samples) >= MIN_P95_SAMPLES
             else None,
             "max_ms": round(samples[-1] * 1000) if samples else None,
         }
+        if phases[route]:
+            headers, upstreams, outside = zip(*phases[route])
+            routes[route]["phases"] = {
+                "samples": len(headers),
+                "header_p75_ms": percentile(sorted(headers), 0.75),
+                "upstream_p75_ms": percentile(sorted(upstreams), 0.75),
+                "outside_upstream_p75_ms": percentile(sorted(outside), 0.75),
+            }
     print(
         json.dumps(
             {

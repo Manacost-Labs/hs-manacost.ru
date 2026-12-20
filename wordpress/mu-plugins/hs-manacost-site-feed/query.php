@@ -35,26 +35,6 @@ final class HS_Site_Feed_Query {
 	}
 
 	/**
-	 * Bounded title search keeps the patch history available when other news fills the feed.
-	 *
-	 * @return WP_Post[]
-	 */
-	public static function updates(): array {
-		return self::only_posts(
-			get_posts(
-				array(
-					'category_name'    => 'novosti',
-					'posts_per_page'   => 25,
-					'has_password'     => false,
-					's'                => 'Обновление',
-					'search_columns'   => array( 'post_title' ),
-					'suppress_filters' => false,
-				)
-			)
-		);
-	}
-
-	/**
 	 * Newest published posts for the top block.
 	 *
 	 * @return WP_Post[]

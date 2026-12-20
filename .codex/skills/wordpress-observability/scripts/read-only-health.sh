@@ -7,7 +7,7 @@ probe=${1:-}
 echo "HS Manacost read-only health snapshot"
 echo "Primary: hs-manacost.ru"
 echo "Mirror: hs-manacost.com"
-echo "Staging: test.hs-manacost.ru"
+echo "Retired: test.hs-manacost.ru (isolated CI only)"
 echo "Moscow proxy: configured production route"
 echo "Novosibirsk proxy: configured production route"
 echo "Source commit: $(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null || echo unavailable)"
@@ -22,7 +22,6 @@ else
 fi
 
 if [[ "$probe" == "--probe" ]]; then
-  "$repo_root/ops/smoke-check.sh" staging
   "$repo_root/ops/smoke-check.sh" production
 elif [[ -n "$probe" ]]; then
   echo "Usage: $0 [--probe]" >&2

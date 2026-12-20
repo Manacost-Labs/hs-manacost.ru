@@ -19,12 +19,12 @@ Turn a diff into a deterministic verification plan before editing or release. Do
 3. Read [impact-model.md](references/impact-model.md) when a path is unclassified, spans several owners or changes a WordPress contract.
 4. Load every skill listed by the report before editing the affected surface.
 5. Add the listed checks to the implementation plan. A report may require more checks after code inspection; it never reduces project baselines.
-6. Re-run the analyzer on the final diff and include its report in PR/release evidence. Read [release-usage.md](references/release-usage.md) for CI and staging use.
+6. Re-run the analyzer on the final diff and include its report in PR/release evidence. Read [release-usage.md](references/release-usage.md) for CI and release use.
 
 ## Decision rules
 
 - `manual_review_required=true` is a hard stop until the new first-party path has an explicit ownership rule and tests.
-- `high` risk requires a short branch, PR, staging verification and a documented rollback.
+- `high` risk requires a short branch, PR, CI verification and a documented rollback.
 - Production and mirror impact always preserves `.ru` as canonical and `.com` as the noindex mirror.
 - A changed option, post meta, shortcode, AJAX/REST endpoint, cron hook or capability requires `make contracts` and its behavior test.
 - Newspaper parent-theme, plugin package, nginx, workflow and deployment changes stay separate when rollback differs.
@@ -39,4 +39,4 @@ Turn a diff into a deterministic verification plan before editing or release. Do
 
 ## Completion evidence
 
-Record analyzed base/head, changed paths, risk, affected surfaces/domains/contracts, loaded skills, completed checks, manual decisions, staging SHA and rollback. Separate generated impact from reviewer judgement.
+Record analyzed base/head, changed paths, risk, affected surfaces/domains/contracts, loaded skills, completed checks, manual decisions, Quality SHA and rollback. Separate generated impact from reviewer judgement.

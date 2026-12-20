@@ -46,7 +46,8 @@ class CardLibraryTest(unittest.TestCase):
                 part = part.strip()
                 self.assertTrue(
                     part.startswith(("#hs-card-library", 'html[data-hs-theme="dark"] #hs-card-library', ".hscl-js #hs-card-library"))
-                    or part in (".hscl-root", ".hscl-sr", ".hs-card-library-page #td-outer-wrap"),
+                    or part in (".hscl-root", ".hscl-sr", ".hs-card-library-page #td-outer-wrap",
+                                ".hs-card-library-page .hs-cat .hs-cat-head__stats li:nth-child(n+3)"),
                     f"Unscoped rule: {part[:80]}",
                 )
 
@@ -63,8 +64,8 @@ class CardLibraryTest(unittest.TestCase):
         self.assertIn("var hintsKey = 'hscl-minion-hints'", source)
         self.assertIn("localStorage.getItem(hintsKey) !== 'off'", source)
         self.assertIn("localStorage.setItem(hintsKey, hints ? 'on' : 'off')", source)
-        self.assertIn("localStorage.setItem('hs-decks-view', view)", source)
-        self.assertIn("localStorage.getItem('hs-decks-view')", source)
+        self.assertIn("localStorage.setItem('hscl-decks-view', view)", source)
+        self.assertIn("localStorage.getItem('hscl-decks-view')", source)
         self.assertIn("localStorage.setItem('hscl-columns', columns)", source)
         self.assertIn("window.hsSoftNav.get(key, 'library', controller.signal, extract)", source)
         self.assertNotRegex(source, r"\bfetch\(")

@@ -80,20 +80,9 @@ process access; protect the account/configuration that launches it. Configure a
 client with command `node`, an absolute path to `cli.js`, argument `stdio`, and the
 two environment variables above. Never run sync on the same stdout as STDIO.
 
-For staging use a **different** database and `MCP_SOURCE_ORIGIN=https://test.hs-manacost.ru`.
-Supply its HTTP Basic Authorization header in the protected environment variable
-`MCP_STAGING_SOURCE_AUTHORIZATION`. This is infrastructure authentication, not a
-WordPress account. Staging forwards this header into PHP, where WordPress may
-interpret it as an application password and return 401. Verify this interaction
-before using a standalone staging configuration. The supplied staging probe
-uses `openStagingSource`: an ephemeral browser session with the existing staging
-diagnostic account. Reads use browser fetch through the same origin DNS mapping
-as the existing admin diagnostic workflow, on its server runner (the hosted runner
-cannot reach the origin). Cookies are never exported, and no
-REST nonce is sent, keeping REST context anonymous. It closes the
-browser after the probe. Use this harness for staging source checks; provision a
-separately reviewed staging source connection before operating a persistent
-staging service. Production remains anonymous and refuses source credentials.
+Run the smoke test through make articles-mcp-test. It uses synthetic responses,
+in-memory SQLite and linked MCP transports. No WordPress credentials or
+network calls are needed for the probe. Production refuses source credentials.
 
 ## Remote HTTP and OAuth
 
@@ -149,11 +138,10 @@ are `no-store` and `noindex`. Read-only annotations are not an authorization bou
 ## Deployment and verification
 
 1. Pass `make articles-mcp-test`, `make check`, `make code-quality` and secret checks.
-2. Push a short branch/PR. Run **Articles MCP staging probe** manually on that ref;
-   it uses existing staging HTTP and diagnostic-user secrets, reads at most 20 articles,
-   performs five fetch samples through MCP, and emits counts/times only.
-3. Deploy the reviewed service separately on staging, with an isolated index and
-   identity client, using the staging-verified commit. Start a bounded sync job every
+2. Push a short branch and inspect the Quality check for this exact revision.
+   The probe runs five fetch samples, search and categories on synthetic data.
+3. For an authorized service release, use an isolated index and identity client
+   with the CI-verified commit. Start a bounded sync job every
    five minutes, using `flock`, and set process CPU/memory budgets. The normal
    WordPress workflow alone does not perform this service deployment.
 4. Verify actual target clients and OAuth redirect/login/revocation, publication

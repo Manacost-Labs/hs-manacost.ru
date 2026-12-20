@@ -1,6 +1,6 @@
 ---
 name: wordpress-media-integrity
-description: Audit, debug, recover, migrate, and safely change the hs-manacost WordPress image pipeline across uploads, attachment metadata, duplicate filenames, hs-local-image-optimizer, WebP/AVIF sidecars, Imagify compatibility, uploads-webpc, OVH S3 offload, Nginx negotiation, cache, mirror, staging, and regional proxies. Use for missing, wrong, overwritten, heavy, stale, or regionally unavailable images.
+description: Audit, debug, recover, migrate, and safely change the hs-manacost WordPress image pipeline across uploads, attachment metadata, duplicate filenames, hs-local-image-optimizer, WebP/AVIF sidecars, Imagify compatibility, uploads-webpc, OVH S3 offload, Nginx negotiation, cache, mirror, CI, and regional proxies. Use for missing, wrong, overwritten, heavy, stale, or regionally unavailable images.
 ---
 
 # WordPress Media Integrity
@@ -21,10 +21,10 @@ Preserve the original attachment and prove every transition from WordPress uploa
 3. Record byte size, dimensions, MIME, modification time and SHA256 for each available representation. Do not compare only filenames.
 4. Verify duplicate uploads with the same filename produce a unique WordPress path; test this in the isolated integration stack.
 5. Identify the first mismatch: database metadata, local source, optimized sidecar, S3 copy, Nginx negotiation, cache or HTML reference.
-6. Reproduce on `test.hs-manacost.ru`; keep originals byte-for-byte unchanged and generate candidates atomically.
+6. Reproduce in disposable CI; keep originals byte-for-byte unchanged and generate candidates atomically.
 7. Verify modern and legacy `Accept` requests, `.ru`, `.com`, origin, Moscow and Novosibirsk. Confirm content type, dimensions and checksum of the intended representation.
 8. Purge only affected image/article URLs, then repeat cold/warm checks.
-9. Run `make integration`, applicable visual tests, `make check`, security check and staging smoke checks.
+9. Run `make integration`, applicable visual tests, `make check`, security check and CI smoke checks.
 
 ## Existing optimizer contract
 
@@ -47,4 +47,6 @@ Preserve the original attachment and prove every transition from WordPress uploa
 
 ## Completion evidence
 
-Report affected attachments/posts, inventory counts, checksum/dimension results, optimizer and offload state, recovered source/version, modern/legacy request results, cache scope, staging/proxy verification, commit/PR and rollback.
+Report affected attachments/posts, inventory counts, checksum/dimension results, optimizer and offload state, recovered source/version, modern/legacy request results, cache scope, CI/proxy verification, commit/PR and rollback.
+
+Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 3 || $# -gt 4 ]]; then
-	echo 'Usage: hs-manacost-ci-deploy <staging|production> <commit-sha> <workspace> [skip-novosibirsk]' >&2
+if [[ $# -ne 5 ]]; then
+	echo 'Usage: hs-manacost-ci-deploy production <commit-sha> <workspace> <maintenance-mode> <reader-digest>' >&2
 	exit 2
 fi
 
@@ -19,9 +19,10 @@ case "$maintenance_mode" in
 	*) echo 'Unknown deployment maintenance mode.' >&2; exit 2 ;;
 esac
 
-if [[ "$environment" != production && -n "$maintenance_mode" ]]; then
-	echo 'The proxy maintenance mode is valid only for production promotion.' >&2
-	exit 2
+reader_digest="$5"
+if [[ "$environment" != production || ! "$reader_digest" =~ ^[0-9a-f]{64}$ ]]; then
+  echo 'Only production with a verified Reader digest is supported.' >&2
+  exit 2
 fi
 
 if [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -40,19 +41,9 @@ if [[ "$(stat -c '%U' "$workspace_real")" != "$runner_user" ]]; then
   exit 1
 fi
 
-case "$environment" in
-  staging)
-    target_root='/var/www/koloda/data/www/test-hs-manacost-wordpress'
-    wordpress_host='test.hs-manacost.ru'
-    code_owner=koloda
-    ;;
-  production)
-    target_root='/var/www/koloda/data/www/hs-manacost.ru'
-    wordpress_host='hs-manacost.ru'
-    code_owner=root
-    ;;
-  *) echo 'Unknown deployment environment.' >&2; exit 2 ;;
-esac
+target_root='/var/www/koloda/data/www/hs-manacost.ru'
+wordpress_host='hs-manacost.ru'
+code_owner=root
 
 if [[ "$(git -C "$workspace_real" rev-parse HEAD)" != "$commit_sha" ]]; then
   echo 'Checked-out commit does not match the requested deployment SHA.' >&2
@@ -149,15 +140,10 @@ if [[ "$code_owner" == root ]]; then
   command -v setfacl >/dev/null
 fi
 
-if [[ "$environment" == staging && ! -f "$workspace_real/ops/ci/warm-staging-minified-assets.php" ]]; then
-  echo 'Required staging asset warmup script is missing.' >&2
-  exit 1
-fi
-
-# The installed module verifies the staged Reader artifact before publishing its UI.
+# The installed module verifies the CI package before switching Reader.
 # Never execute a privileged helper from the runner checkout.
 cmp --silent "$workspace_real/ops/ci/deploy-reader.py" /usr/local/lib/hs-manacost/deploy-reader.py
-/usr/bin/python3 -I /usr/local/lib/hs-manacost/deploy-reader.py "$environment" "$commit_sha"
+/usr/bin/python3 -I /usr/local/lib/hs-manacost/deploy-reader.py "$environment" "$commit_sha" "$reader_digest"
 
 backup_root="/var/backups/hs-manacost-deploy/$environment/$(date -u +%Y%m%dT%H%M%SZ)-$commit_sha"
 mkdir -p "$backup_root/wp-content/plugins" "$backup_root/wp-content/themes"
@@ -177,26 +163,6 @@ for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue
   backup_path "wp-content/plugins/$(basename "$plugin_dir")"
 done
-
-maintenance_file=''
-if [[ "$environment" == staging ]]; then
-  maintenance_file="$target_root/.staging-refresh"
-  touch "$maintenance_file"
-fi
-
-retain_staging_refresh_on_failure() {
-  if [[ -n "$maintenance_file" && -e "$maintenance_file" ]]; then
-    echo 'Staging refresh marker retained because deployment did not complete.' >&2
-  fi
-}
-
-release_staging_refresh() {
-  if [[ -n "$maintenance_file" ]]; then
-    rm -f -- "$maintenance_file"
-    maintenance_file=''
-  fi
-}
-trap retain_staging_refresh_on_failure EXIT
 
 sync_owned_tree() {
   local source="$1"
@@ -283,41 +249,28 @@ run_wp core is-installed
 run_wp theme is-active Newspaper_new
 run_wp cache flush
 
-if [[ "$environment" == staging ]]; then
-  # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
-  run_wp eval '
-    if ( ! function_exists( "rocket_clean_domain" ) || ! function_exists( "rocket_clean_files" ) || ! function_exists( "rocket_clean_minify" ) ) {
-      WP_CLI::error( "WP Rocket cache APIs are unavailable." );
-    }
-    if ( wp_parse_url( home_url(), PHP_URL_HOST ) !== "test.hs-manacost.ru" ) {
-      WP_CLI::error( "Refusing to refresh: staging home URL host does not match." );
-    }
-    rocket_clean_domain();
-    rocket_clean_minify();
-  '
-  run_wp eval-file "$workspace_real/ops/ci/warm-staging-minified-assets.php"
-  # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
-  run_wp eval '
-    if ( ! function_exists( "rocket_clean_files" ) ) {
-      WP_CLI::error( "WP Rocket page cache API is unavailable." );
-    }
-    $account_url = "https://test.hs-manacost.ru/account/";
-    if ( wp_parse_url( home_url(), PHP_URL_HOST ) !== "test.hs-manacost.ru" ) {
-      WP_CLI::error( "Refusing to purge: staging home URL host does not match." );
-    }
-    rocket_clean_files( array( $account_url ), null, false );
-  '
-fi
-
 if [[ "$environment" == production ]]; then
-  # FPM timestamp revalidation is 60 s. Do not rely on CLI opcache_reset.
-  sleep 65
+  production_start=$SECONDS
   edge_helper=/usr/local/lib/hs-manacost/edge38.py
   manifest="$backup_root/edge38.json"
   batches="$backup_root/edge38.batches"
-  collect_rc=0 asset_rc=0 html_rc=0 verify_rc=0
+  collect_rc=0 origin_rc=0 asset_rc=0 verify_rc=0 html_rc=0
   python3 -I "$edge_helper" collect "$manifest" "$target_root" "$backup_root" "$workspace_real" > "$batches" || collect_rc=$?
-  if (( collect_rc == 0 )); then
+  url_count=0 verify_seconds=0
+  if (( collect_rc == 0 )) && [[ -s "$batches" ]]; then
+    # Retry only HTTP 200 with stale content. Final probe after 125 s
+    # covers nginx open_file_cache_valid (120 s) on the origin.
+    for delay in 0 5 15 35 70; do
+      if (( delay )); then sleep "$delay"; fi
+      origin_rc=0
+      python3 -I "$edge_helper" origin "$manifest" || origin_rc=$?
+      if (( origin_rc != 75 )); then break; fi
+    done
+    if (( origin_rc == 75 )); then origin_rc=1; fi
+  fi
+  if (( collect_rc == 0 && origin_rc == 0 )) && [[ -s "$batches" ]]; then
+    # ci_assets requires targeted mode. Bare URLs cover wp-media,
+    # versioned URLs cover wp-static:v1. Never fall back to HTML purge.
     while IFS= read -r batch; do
       if [[ "$batch" =~ ^[A-Za-z0-9+/]+=*$ ]]; then
         run_wp eval "Manacost_Cache_Purge::ci_assets('$batch');" </dev/null || asset_rc=$?
@@ -325,28 +278,40 @@ if [[ "$environment" == production ]]; then
         asset_rc=65
       fi
     done < "$batches" || asset_rc=$?
+    if (( asset_rc == 0 )); then
+      verify_start=$SECONDS
+      url_count=$(python3 -I "$edge_helper" verify "$manifest" "$skip_novosibirsk") || verify_rc=$?
+      if (( verify_rc == 75 )); then
+        # Workers can retain deleted descriptors after targeted invalidation.
+        sleep 125
+        verify_rc=0
+        url_count=$(python3 -I "$edge_helper" verify "$manifest" "$skip_novosibirsk") || verify_rc=$?
+        if (( verify_rc == 75 )); then verify_rc=1; fi
+      fi
+      verify_seconds=$((SECONDS - verify_start))
+    fi
   fi
-  # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
-  run_wp eval '
-    $results = Manacost_Cache_Purge::run_async_purge( "ci_deploy" );
-    foreach ( $results as $result ) {
-      if ( ( $result["status"] ?? "" ) !== "ok" ) {
-        WP_CLI::error( "Production cache purge reported a failure." );
+  # Publish new HTML only after the referenced assets are ready.
+  # A successful empty collection still permits template-only releases.
+  if (( collect_rc == 0 && origin_rc == 0 && asset_rc == 0 && verify_rc == 0 )); then
+    # FPM timestamp revalidation is 60 s. CLI opcache_reset does not
+    # refresh FPM bytecode. Count asset checks toward the 65 s window.
+    remaining=$((65 - (SECONDS - production_start)))
+    if (( remaining > 0 )); then sleep "$remaining"; fi
+    # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
+    run_wp eval '
+      $results = Manacost_Cache_Purge::run_async_purge( "ci_deploy" );
+      foreach ( $results as $result ) {
+        if ( ( $result["status"] ?? "" ) !== "ok" ) {
+          WP_CLI::error( "Production cache purge reported a failure." );
+        }
       }
-    }
-  ' || html_rc=$?
-  url_count=0 verify_seconds=0
-  if (( collect_rc == 0 )); then
-    verify_start=$SECONDS
-    url_count=$(python3 -I "$edge_helper" verify "$manifest" "$skip_novosibirsk") || verify_rc=$?
-    verify_seconds=$((SECONDS - verify_start))
+    ' || html_rc=$?
   fi
-  printf 'edge38 collect=%d assets=%d html=%d verify=%d urls=%s verify_seconds=%d\n' "$collect_rc" "$asset_rc" "$html_rc" "$verify_rc" "${url_count:-unknown}" "$verify_seconds" >&2
-  for rc in "$collect_rc" "$asset_rc" "$html_rc" "$verify_rc"; do
+  printf 'edge38 collect=%d origin=%d assets=%d verify=%d html=%d urls=%s verify_seconds=%d\n' "$collect_rc" "$origin_rc" "$asset_rc" "$verify_rc" "$html_rc" "${url_count:-unknown}" "$verify_seconds" >&2
+  for rc in "$collect_rc" "$origin_rc" "$asset_rc" "$verify_rc" "$html_rc"; do
     if (( rc != 0 )); then exit "$rc"; fi
   done
 fi
 
-release_staging_refresh
-trap - EXIT
 echo "Deployed $commit_sha to $environment. Backup: $backup_root"

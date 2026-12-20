@@ -15,7 +15,7 @@ final class HS_Old_Guide_Layout {
 	public const SHORTCODE       = 'hs_deck_copy';
 	public const MARKER          = 'hsog';
 	public const MEDIA_ORIGIN    = 'https://old.kolodahearthstone.ru';
-	public const VERSION         = '1.2.0';
+	public const VERSION         = '1.2.1';
 	private const MAX_CODE_LEN   = 2048;
 	private const DEFAULT_WIDTH  = 170;
 	private const DEFAULT_HEIGHT = 60;

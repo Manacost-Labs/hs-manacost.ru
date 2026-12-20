@@ -22,12 +22,9 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def staging_font_location():
+def retired_policy():
     source = (ROOT / "ops/nginx/staging.conf").read_text()
-    start = next(m.start() for m in re.finditer(r"    location [^\n]+", source)
-                 if "woff" in m.group())
-    end = source.index("\n    }", start) + len("\n    }")
-    return source[start:end]
+    return source[source.index("    add_header"):source.index("\n}")]
 
 
 @unittest.skipUnless(NGINX and shutil.which("openssl"), "nginx and openssl required")
@@ -68,7 +65,7 @@ http {{
         root {public};
         auth_basic "Synthetic staging";
         auth_basic_user_file {cls.directory}/auth;
-        {staging_font_location()}
+        {retired_policy()}
     }}
 }}
 """)
@@ -129,13 +126,10 @@ http {{
             self.assertEqual(body, FONT)
             self.assertNotIn("access-control-allow-origin", headers)
 
-    def test_staging_fonts_remain_authenticated_private_and_noindex(self):
-        status, _, _ = self.request("woff2", stage=True)
-        self.assertEqual(status, 401)
-        status, headers, body = self.request("woff2", stage=True, authenticated=True)
-        self.assertEqual(status, 200)
-        self.assertEqual(body, FONT)
-        self.assertEqual(headers.get("access-control-allow-origin"), "*")
-        self.assertIn("private", headers["cache-control"])
-        self.assertIn("noindex", headers["x-robots-tag"])
-        self.assertNotIn("access-control-allow-credentials", headers)
+    def test_retired_host_never_serves_files_even_with_credentials(self):
+        for authenticated in (True, False):
+            status, headers, body = self.request("woff2", stage=True, authenticated=authenticated)
+            self.assertEqual(status, 410)
+            self.assertNotEqual(body, FONT)
+            self.assertIn("no-store", headers["cache-control"])
+            self.assertIn("noindex", headers["x-robots-tag"])

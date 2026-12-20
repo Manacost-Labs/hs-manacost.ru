@@ -112,10 +112,7 @@ final class HS_Assemble_Render {
 		}
 		return '<div class="hsa-bar"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
 			. '<button type="button" id="hsa-back" hidden></button><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
-			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists
-			. '<details><summary>Как выбрать способность при сборке?</summary>'
-			. '<p>Выберите существо в центре. От одной из боковых карт можно взять условие или эффект. Условие определяет, когда сработает способность, а эффект — что произойдёт. Золотом выделена новая часть.</p>'
-			. '<p>«Выбор» показывает, как часто игроки брали вариант, а «Винрейт» — долю побед с ним. Если рядом стоит «Мало данных», даже высокий винрейт может быть случайностью.</p></details></section>';
+			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists . '</section>';
 	}
 
 	/**

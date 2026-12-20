@@ -218,7 +218,11 @@ when Moscow fails. Both must manage only the A records for `hs-manacost.ru`.
 Otherwise a healthy Moscow is re-added to `direct.hs-manacost.ru` even after
 the operator has pinned it to Novosibirsk.
 
-The approved DNS state for `test.hs-manacost.ru` and `direct.hs-manacost.ru`
+The current DNS policy is one DNS-only A record for the direct hostname (186.246.28.244, TTL 60). The retired test hostname keeps TXT only. Follow [the release runbook](ci-release.md) for its deny-only vhosts. Do not apply historical test routing, staging smoke or listener instructions below.
+
+### Historical configuration before retirement
+
+The former DNS state for `test.hs-manacost.ru` and `direct.hs-manacost.ru`
 is one DNS-only A record each, `186.246.28.244`, TTL 60. These two names
 depend on Novosibirsk. Both Russian proxies must remain eligible on the public
 domains. Keep the existing Cloudflare load balancers and health checks.

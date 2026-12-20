@@ -2101,16 +2101,11 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 	font-variant-numeric: tabular-nums;
 }
 
-:is(#hs-bg-games, .hs-bgg-embed) :is(.hs-bgg-builds__note, .hs-bgg-builds__guides) {
+:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__note {
 	margin: 12px 0 0;
 	font-size: 14px;
 	line-height: 1.5;
 	color: var(--bgg-muted);
-}
-
-:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__guides a {
-	color: var(--bgg-accent);
-	font-weight: 600;
 }
 
 /* ---------- Game page heading band and summary ---------- */

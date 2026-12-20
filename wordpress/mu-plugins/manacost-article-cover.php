@@ -73,13 +73,13 @@ final class Manacost_Article_Cover {
 		return self::filter_html( $html );
 	}
 
-	/** Excludes authenticated, non-article and non-document requests. */
+	/** Limit the shared Newspaper cover pass to public articles and individual decks. */
 	private static function is_eligible(): bool {
 		if ( defined( 'MANACOST_ARTICLE_COVER_ENABLED' ) && ! MANACOST_ARTICLE_COVER_ENABLED ) {
 			return false;
 		}
 
-		return is_singular( 'post' )
+		return is_singular( array( 'post', 'hs_deck' ) )
 			&& ! is_admin()
 			&& ! is_user_logged_in()
 			&& ! wp_doing_ajax()
@@ -133,7 +133,14 @@ final class Manacost_Article_Cover {
 			}
 		}
 
-		$html = self::align_preload( $cover->get_updated_html(), $attributes, $source_url );
+		$html = $cover->get_updated_html();
+		// The deck renderer owns the rest of the images, including its interactive list.
+		if ( is_singular( 'hs_deck' ) ) {
+			$end  = (int) stripos( $html, '</head>' );
+			$head = substr( $html, 0, $end );
+			return self::align_preload( $head, $attributes, $source_url ) . substr( $html, $end );
+		}
+		$html = self::align_preload( $html, $attributes, $source_url );
 		return self::defer_mobile_module_thumbnails( $html );
 	}
 

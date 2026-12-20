@@ -652,7 +652,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--origin-ip", default=None, help="Connect directly to origin IP with SNI/Host header")
     ap.add_argument("--insecure", action="store_true", help="Disable TLS verification (for origin self-signed cert)")
-    ap.add_argument("--base-host", default=None, help="Override primary host (e.g. https://test.hs-manacost.ru)")
+    ap.add_argument("--base-host", default=None, help="Override primary host (disposable fixture)")
     ap.add_argument("--delay-ms", type=int, default=50, help="Polite delay between requests in ms")
     ap.add_argument("--limit", type=int, default=None, help="Optional limit on number of URLs")
     ap.add_argument("--output", type=Path, default=None, help="Write JSON snapshot to path")

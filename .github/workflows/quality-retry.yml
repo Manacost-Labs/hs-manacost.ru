@@ -1,4 +1,4 @@
-name: Retry main Quality once
+name: Retry main Quality up to twice
 
 on:
   workflow_run:
@@ -8,7 +8,6 @@ on:
 permissions:
   actions: write
   contents: read
-  deployments: read
 
 jobs:
   retry:
@@ -24,9 +23,9 @@ jobs:
       github.event.workflow_run.run_attempt <= 2 &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 3
     steps:
-      - name: Re-run failed Quality jobs and make sure staging follows
+      - name: Re-run failed Quality jobs
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -42,35 +41,14 @@ jobs:
             echo "::notice::Run $RUN_ID is at '$current', not attempt $ATTEMPT completed; nothing to retry."
             exit 0
           fi
-          gh run rerun "$RUN_ID" --failed
-          until [ "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)" -gt "$ATTEMPT" ]; do
-            sleep 5
-          done
-          if ! gh run watch "$RUN_ID" --exit-status --interval 30 >/dev/null; then
-            if [ "$ATTEMPT" -lt 2 ]; then
-              echo "::notice::Quality attempt $((ATTEMPT + 1)) failed on main for $SHA; the next retry takes over."
-              exit 0
-            fi
-            echo "::error::Quality failed three times on main for $SHA; it needs a fix."
+          main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ ! "$main_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::GitHub did not return a valid main SHA."
             exit 1
           fi
-
-          # Deploy staging follows the successful attempt through workflow_run.
-          # Confirm it, without deploying anything here: an exact-SHA staging
-          # record is the only unambiguous evidence. A newer main carries it.
-          for _ in $(seq 1 20); do
-            sleep 30
-            staged=$(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$SHA&per_page=20" \
-              --jq '[.[] | select(.ref == .sha)] | length')
-            if [ "$staged" != 0 ]; then
-              echo "Staging deployed $SHA."
-              exit 0
-            fi
-            main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-            if [ "$main" != "$SHA" ]; then
-              echo "main moved past $SHA; the newer release carries it."
-              exit 0
-            fi
-          done
-          echo "::error::$SHA passed the Quality retry but was not staged within 10 minutes; dispatch Deploy staging for it."
-          exit 1
+          if [ "$main_sha" != "$SHA" ]; then
+            echo "::notice::Main has moved on. Skipping retry of $SHA."
+            exit 0
+          fi
+          # Each completed attempt emits its own event. No idle watcher runner.
+          gh run rerun "$RUN_ID" --failed

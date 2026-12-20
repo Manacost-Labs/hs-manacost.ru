@@ -21,8 +21,8 @@ python3 .agents/skills/wordpress-responsive-experience/scripts/validate_responsi
 5. Exercise the real-content cases in [references/content-test-cases.md](references/content-test-cases.md). Include long Cyrillic titles, missing and slow images, ads, embeds, authenticated admin bar, empty/error/loading states, and touch-only use.
 6. Run the viewport matrix at 320, 390, 768, 1024, and 1440 px plus intermediate widths. Test portrait and landscape, keyboard, touch, reduced motion, 200% zoom, browser text enlargement, and back/forward navigation.
 7. Inspect every screenshot and overflow report. A horizontal white gutter, clipped control, hidden focus ring, accidental layout jump, or unreachable action fails the change.
-8. Verify `hs-manacost.ru`, the functional `hs-manacost.com` noindex mirror, and the fully noindex staging host keep their canonical, analytics, view-count, ad, media, and cache contracts.
-9. Release only the exact commit verified on staging. Keep the previous template assignment or source commit as rollback.
+8. Verify `hs-manacost.ru`, the functional `hs-manacost.com` noindex mirror, and the fully noindex CI fixture keep their canonical, analytics, view-count, ad, media, and cache contracts.
+9. Release only the exact commit verified in isolated CI. Keep the previous template assignment or source commit as rollback.
 
 ## Implementation rules
 

@@ -128,7 +128,7 @@ class SecurityHardeningTest(unittest.TestCase):
     def test_production_deploy_keeps_code_owned_by_root(self) -> None:
         ci = CI_DEPLOY.read_text(encoding="utf-8")
         manual = MANUAL_DEPLOY.read_text(encoding="utf-8")
-        production_setup = ci.split("\n  production)", 1)[1].split(";;", 1)[0]
+        production_setup = ci.split("target_root=", 1)[1].split("git -C", 1)[0]
         self.assertIn("code_owner=root", production_setup)
         start = ci.index("sync_owned_tree() {")
         method = ci[start:ci.index("\n}\n", start) + 3]
@@ -147,7 +147,7 @@ class SecurityHardeningTest(unittest.TestCase):
             self.assertIn(flag, completed.stdout.splitlines())
             self.assertIn(flag, manual)
         self.assertIn("--chown=root:koloda", manual)
-        self.assertIn('if [[ "$environment" == test ]]', manual)
+        self.assertNotIn('if [[ "$environment" == test ]]', manual)
         for script in (ci, manual):
             self.assertLess(script.index("chmod +t"), script.index("setfacl -m"))
             self.assertIn('test -w "$target_root/wp-content"', script)

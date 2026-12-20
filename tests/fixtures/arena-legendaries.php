@@ -236,6 +236,7 @@ check(str_contains($html, '<button type="button" class="hs-alg-reset" data-reset
 check(str_contains($html, '<nav class="hs-alg-more" aria-labelledby="hs-alg-more-title"><h2 class="hs-alg-more__title" id="hs-alg-more-title">Ещё по Арене</h2><ul><li><a href="https://hs-manacost.ru/arena-decks/">Колоды для Арены</a>') && str_contains($html, '<a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Гайды по Арене</a>'), 'Links to the Arena decks and guides after the list');
 check(str_contains($html, "<select data-sort><option value=\"pick\" selected='selected'>Частота выбора</option><option value=\"winrate\">Процент побед</option></select>"), 'Sorting by pick rate (default) or win rate');
 check(str_contains($html, 'Всего групп: <b>7</b>'), 'Group count');
+check(!str_contains($html, 'hs-alg-legend') && !str_contains($html, 'Что значат цифры'), 'No collapsed legend details block');
 check(!str_contains(strtolower($html), 'hsreplay'), 'No third-party brand in the page');
 $evil = $groups;
 $evil[0]['name'] = '<script>alert(1)</script> & "x"';

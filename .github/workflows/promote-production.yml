@@ -1,10 +1,14 @@
 name: Promote production
 
 on:
+  workflow_run:
+    workflows: [Quality]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       commit_sha:
-        description: Full 40-character SHA already verified on staging
+        description: Full 40-character SHA verified by a successful main Quality push
         required: true
         type: string
       skip_novosibirsk:
@@ -12,37 +16,47 @@ on:
         required: false
         default: false
         type: boolean
-      automatic:
-        description: Queued by Deploy staging; skipped unless newer than production and staged after the last manual promotion
-        required: false
-        default: false
-        type: boolean
 
 permissions:
+  actions: read
   contents: read
   deployments: write
 
 concurrency:
-  group: hs-manacost-production
+  # Skipped PR and failure events must never replace a pending release.
+  group: >-
+    ${{ ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) && 'hs-manacost-production' || github.run_id }}
+  # A late success for an older SHA must not evict the latest pending release.
+  queue: max
   cancel-in-progress: false
 
 jobs:
-  verify-staging:
+  verify-quality:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, hs-manacost-production]
     outputs:
+      run_id: ${{ steps.validate.outputs.run_id }}
+      reader_digest: ${{ steps.validate.outputs.reader_digest }}
       commit_sha: ${{ steps.validate.outputs.commit_sha }}
       deploy: ${{ steps.validate.outputs.deploy }}
     steps:
-      - name: Require an exact commit and successful staging deployment
+      - name: Require successful main Quality for the exact commit
         id: validate
         uses: actions/github-script@v8
-        env:
-          REQUESTED_SHA: ${{ inputs.commit_sha }}
-          AUTOMATIC: ${{ inputs.automatic && 'true' || 'false' }}
+        env: &quality-env
+          REQUESTED_SHA: ${{ github.event.workflow_run.head_sha || inputs.commit_sha }}
+          QUALITY_RUN: ${{ github.event.workflow_run.id }}
+          QUALITY_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          AUTOMATIC: ${{ github.event_name == 'workflow_run' && 'true' || 'false' }}
           # Best effort only: a queued run may keep the value from when it was
           # queued. Pausing therefore also cancels queued runs (see AGENTS.md).
           AUTO_PROMOTE: ${{ vars.MANACOST_AUTO_PROMOTE }}
-        with:
+        with: &quality-gate
           script: |
             const sha = process.env.REQUESTED_SHA.trim().toLowerCase();
             if (!/^[0-9a-f]{40}$/.test(sha)) {
@@ -50,40 +64,36 @@ jobs:
               return;
             }
 
-            await github.rest.repos.getCommit({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: sha,
+            const {owner, repo} = context.repo;
+            const automatic = process.env.AUTOMATIC === 'true';
+            const {data: {workflow_runs: [run]}} = await github.rest.actions.listWorkflowRuns({
+              owner, repo, workflow_id: 'quality.yml', event: 'push', branch: 'main', head_sha: sha, per_page: 1,
             });
-
-            const deployments = await github.paginate(github.rest.repos.listDeployments, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              environment: 'staging',
-              ref: sha,
-              per_page: 100,
-            });
-
-            let verified = false;
-            let stagedAt = null;
-            for (const deployment of deployments) {
-              const statuses = await github.rest.repos.listDeploymentStatuses({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                deployment_id: deployment.id,
-                per_page: 100,
-              });
-              if (statuses.data.some((status) => status.state === 'success')) {
-                verified = true;
-                stagedAt = Date.parse(deployment.created_at);
-                break;
-              }
-            }
-
-            if (!verified) {
-              core.setFailed(`Commit ${sha} has no successful staging deployment.`);
+            if (!run || run.status !== 'completed' || run.conclusion !== 'success' ||
+                run.event !== 'push' || run.head_sha !== sha || run.head_branch !== 'main' ||
+                run.path !== '.github/workflows/quality.yml' || run.head_repository?.full_name !== owner + '/' + repo ||
+                !Number.isFinite(Date.parse(run.created_at)) ||
+                (automatic && (String(run.id) !== process.env.QUALITY_RUN ||
+                               String(run.run_attempt) !== process.env.QUALITY_ATTEMPT))) {
+              core.setFailed('Missing or stale main Quality evidence for ' + sha);
               return;
             }
+            const {data: {artifacts}} = await github.rest.actions.listWorkflowRunArtifacts({
+              owner, repo, run_id: run.id, per_page: 100,
+            });
+            const packages = artifacts.filter(a => !a.expired && a.name.startsWith('reader-' + sha + '-'));
+            const digest = packages[0]?.name.slice(48);
+            if (packages.length !== 1 || !/^[0-9a-f]{64}$/.test(digest)) {
+              core.setFailed('Expected one unexpired Reader package for ' + sha);
+              return;
+            }
+            if (process.env.DOWNLOADED_RUN !== undefined &&
+                (process.env.DOWNLOADED_RUN !== String(run.id) || process.env.DOWNLOADED_DIGEST !== digest)) {
+              core.setFailed('Quality run or artifact changed after download');
+              return;
+            }
+            core.setOutput('run_id', String(run.id));
+            core.setOutput('reader_digest', digest);
             core.setOutput('commit_sha', sha);
             if (process.env.AUTOMATIC !== 'true') {
               core.setOutput('deploy', 'true');
@@ -91,7 +101,7 @@ jobs:
             }
 
             // Automatic promotions run only forward and never undo a manual
-            // promotion (rollback/hotfix) started after their staging verification.
+            // promotion (rollback/hotfix) started after their Quality run started.
             // This runs inside the production concurrency group, so the records
             // below describe what production actually runs now.
             const skip = (reason) => {
@@ -100,6 +110,10 @@ jobs:
             };
             if (process.env.AUTO_PROMOTE === 'false') {
               return skip('MANACOST_AUTO_PROMOTE is false');
+            }
+            const main = await github.rest.repos.getCommit({owner, repo, ref: 'main'});
+            if (main.data.sha !== sha) {
+              return skip('main has moved on');
             }
             const isAutomatic = (deployment) => {
               const payload = typeof deployment.payload === 'string'
@@ -150,8 +164,8 @@ jobs:
               }
             }
 
-            if (manual && stagedAt <= Date.parse(manual.created_at)) {
-              return skip(`it was staged before the manual promotion of ${manual.sha}`);
+            if (manual && Date.parse(run.created_at) <= Date.parse(manual.created_at)) {
+              return skip(`its Quality run started before the manual promotion of ${manual.sha}`);
             }
             if (!current && truncated) {
               return skip('the production revision is not in the inspected history');
@@ -171,17 +185,20 @@ jobs:
             core.setOutput('deploy', 'true');
 
   deploy:
-    needs: verify-staging
-    if: needs.verify-staging.outputs.deploy == 'true'
+    needs: verify-quality
+    if: needs.verify-quality.outputs.deploy == 'true'
     runs-on: [self-hosted, linux, x64, hs-manacost-production]
     environment:
       name: production
       url: https://hs-manacost.ru
     timeout-minutes: 25
+    env:
+      DOWNLOADED_RUN: ${{ needs.verify-quality.outputs.run_id }}
+      DOWNLOADED_DIGEST: ${{ needs.verify-quality.outputs.reader_digest }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.verify-staging.outputs.commit_sha }}
+          ref: ${{ needs.verify-quality.outputs.commit_sha }}
           clean: true
 
       - name: Verify installed WordPress and Reader deployment helpers
@@ -190,17 +207,30 @@ jobs:
           cmp --silent ops/ci/deploy-reader.py /usr/local/lib/hs-manacost/deploy-reader.py
           cmp --silent ops/ci/edge38.py /usr/local/lib/hs-manacost/edge38.py
 
-      # No second `make check`: verify-staging accepts only a SHA that staging
-      # deployed, and staging deploys only Quality-passed or checked revisions.
+      - name: Download dependencies from the verified Quality run
+        uses: actions/download-artifact@v4
+        with:
+          name: reader-${{ needs.verify-quality.outputs.commit_sha }}-${{ needs.verify-quality.outputs.reader_digest }}
+          path: .artifacts/reader-ci
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.verify-quality.outputs.run_id }}
+
+      # Deployment approvals and failed-job retries can outlive the original decision.
+      - name: Revalidate release after approval and download
+        id: revalidate
+        uses: actions/github-script@v8
+        env: *quality-env
+        with: *quality-gate
 
       # Recorded before the runtime changes: a manual record is the barrier that
       # keeps queued automatic promotions from undoing a rollback, even a failed one.
       - name: Record production deployment start
+        if: steps.revalidate.outputs.deploy == 'true'
         id: record
         uses: actions/github-script@v8
         env:
-          DEPLOY_SHA: ${{ needs.verify-staging.outputs.commit_sha }}
-          AUTOMATIC: ${{ inputs.automatic && 'true' || 'false' }}
+          DEPLOY_SHA: ${{ needs.verify-quality.outputs.commit_sha }}
+          AUTOMATIC: ${{ github.event_name == 'workflow_run' && 'true' || 'false' }}
         with:
           script: |
             const automatic = process.env.AUTOMATIC === 'true';
@@ -225,14 +255,17 @@ jobs:
             core.setOutput('id', deployment.data.id);
 
       - name: Deploy the verified revision
+        if: steps.revalidate.outputs.deploy == 'true'
         env:
-          DEPLOY_SHA: ${{ needs.verify-staging.outputs.commit_sha }}
-          MAINTENANCE_MODE: ${{ inputs.skip_novosibirsk && 'skip-novosibirsk' || '' }}
-        run: sudo /usr/local/sbin/hs-manacost-ci-deploy production "$DEPLOY_SHA" "$GITHUB_WORKSPACE" "$MAINTENANCE_MODE"
+          DEPLOY_SHA: ${{ needs.verify-quality.outputs.commit_sha }}
+          READER_DIGEST: ${{ needs.verify-quality.outputs.reader_digest }}
+          MAINTENANCE_MODE: ${{ (inputs.skip_novosibirsk || vars.MANACOST_NSK_MAINTENANCE == 'true') && 'skip-novosibirsk' || '' }}
+        run: sudo /usr/local/sbin/hs-manacost-ci-deploy production "$DEPLOY_SHA" "$GITHUB_WORKSPACE" "$MAINTENANCE_MODE" "$READER_DIGEST"
 
       - name: Verify primary, mirror, origin and available RU proxies
+        if: steps.revalidate.outputs.deploy == 'true'
         env:
-          MANACOST_SKIP_NOVOSIBIRSK: ${{ inputs.skip_novosibirsk || false }}
+          MANACOST_SKIP_NOVOSIBIRSK: ${{ inputs.skip_novosibirsk || vars.MANACOST_NSK_MAINTENANCE == 'true' }}
         run: ./ops/smoke-check.sh production
 
       - name: Record production deployment outcome

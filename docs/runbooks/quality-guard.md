@@ -144,10 +144,10 @@ run for that second parent must be green. Its plan job must name that same first
 parent and confirm the synthetic merge had the PR head tree. Both static jobs
 and every integration suite must have succeeded. The code-quality job still runs
 `make quality-audit` for current Composer advisories, including on reuse.
-Changes to workflows or the planner, partial PRs, stale bases, squash commits,
+Changes to workflows or the planner, partial PRs, stale bases, unproven squash commits,
 missing evidence and API errors run full Quality again. Manual Quality always runs everything.
-Staging still consumes only successful main push Quality and verifies that exact
-SHA. Promotion still requires its successful staging deployment and smoke check.
+For squash, verify the unique merged PR and identical tree. Production promotion
+requires successful push Quality on main and the Reader artifact for that SHA.
 
 The WP-CLI cache key includes the version and SHA-256. Verify it in the planner
 and again before installation. On a miss, use the release URL and one fallback
@@ -165,13 +165,9 @@ maxima to the existing limits (50 ms script, 15 ms forced layout, 10 ms blocking
 where gated). Keep each raw report. Failed control probes, invalid measurements,
 functional failures and repeated overruns fail the suite.
 
-Keep the existing merge policy for staging measurements. Deploy staging already
-cancels queued and running automatic measurements, checks for completion after
-a cancellation race and fails if an active run persists for 90 seconds. Manual
-runs are independent. Before allowing overlap, fence measurement startup and
-deployment with the same staging lock and check the measured revision inside
-the lock. A late queued run must skip a superseded revision. Preserve manual
-runs and test simultaneous starts and cancellation before changing that policy.
+Run performance measurements in the disposable behaviour job before release.
+Each suite owns its local WordPress and synthetic fixtures. Follow the
+[release procedure](../operations/ci-release.md) before changing that policy.
 
 ## Сеть браузерных фикстур
 
