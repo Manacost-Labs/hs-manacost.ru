@@ -478,6 +478,11 @@ const inPage = await page.evaluate(() => window.scrollY);
 check(before > 100 && Math.abs(inPage - before) < 40, `In-page back restores the scroll of its entry: ${before} -> ${inPage} (state ${listY})`);
 await page.setViewportSize({ width: 1440, height: 1000 });
 
+// The fixture is offline. Supply a portrait at its native size for the geometry check.
+// The touch scenario below still exercises an unavailable strip.
+await page.route(/art\.hearthstonejson\.com\/v1\/tiles\//, route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="59"><rect width="256" height="59" fill="#758"/></svg>',
+}));
 // A stale Pictures choice must not override the new default.
 await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
 await page.goto(`${base}/archetypes/`);
@@ -507,7 +512,7 @@ check(await builds.first().locator('.deck-image--cards .hs-alg-tile').first().ev
 	const art = row.querySelector('.hs-alg-tile__art');
 	const name = row.querySelector('.hs-alg-tile__name');
 	const ratio = art.offsetWidth / art.offsetHeight;
-	return ratio >= 4 && ratio <= 4.9 && getComputedStyle(art).objectFit === 'cover' &&
+	return art.src.includes('/v1/tiles/') && ratio >= 4 && ratio <= 4.9 && getComputedStyle(art).objectFit === 'cover' &&
 		name.clientHeight >= name.scrollHeight && name.getBoundingClientRect().right <= row.getBoundingClientRect().right;
 }), 'Compact deck rows preserve the panoramic portrait and keep the label inside the row');
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
