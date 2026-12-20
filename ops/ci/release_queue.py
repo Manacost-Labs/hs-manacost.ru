@@ -78,7 +78,8 @@ def quality(pr):
             and run["head_sha"] == sha and run["head_branch"] == pr["headRefName"]
             and run["head_repository"]["full_name"] == REPO and run["path"] == ".github/workflows/quality.yml"
             and run["status"] == "completed" and run["conclusion"] == "success"
-            and [ref["number"] for ref in run["pull_requests"]] == [pr["number"]]):
+            and len(run["pull_requests"]) == 1 and run["pull_requests"][0]["number"] == pr["number"]
+            and run["pull_requests"][0]["base"]["ref"] == "main"):
         return False
     endpoint = f"actions/runs/{int(run['id'])}"
     result = api(endpoint + "/jobs?filter=latest&per_page=100")
@@ -86,7 +87,7 @@ def quality(pr):
     if result["total_count"] != len(result["jobs"]) or len(gate) != 1:
         return False
     job = gate[0]
-    if not (job["run_id"] == run["id"] and job["head_sha"] == sha
+    if not (job["run_id"] == run["id"] and job["head_sha"] == sha and job["run_attempt"] == run["run_attempt"]
             and job["status"] == "completed" and job["conclusion"] == "success"):
         return False
     latest = api(endpoint)
@@ -133,6 +134,8 @@ def drain():
             continue
         # Treat ambiguous transport failures as consumed. Never blindly replay a release.
         path.unlink()
+        if not 0 <= time.time() - ticket["created"] < 86400:
+            continue
         enqueue(current["id"], sha)
         print(f"Queued #{number} at {sha} after {time.time() - ticket['created']:.1f}s")
         sent += 1

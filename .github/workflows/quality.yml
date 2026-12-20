@@ -167,31 +167,14 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install reader test dependencies
         run: npm ci --prefix services/reader --ignore-scripts
-      - name: Identify hosted tool cache
-        id: tools
-        run: echo "release=$ImageOS-$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/nginx-packages
-          key: nginx-v1-${{ runner.arch }}-${{ steps.tools.outputs.release }}
       - name: Install isolated media routing test dependency
         run: |
-          packages="$RUNNER_TEMP/nginx-packages"
-          mkdir -p "$packages"
-          if [[ -s "$packages/manifest" ]] && (cd "$packages" && sha256sum --check --strict manifest) &&
-             sudo dpkg -i "$packages"/nginx{,-common}_*.deb && nginx -v; then
-            exit 0
-          fi
           # Unrelated vendor feeds on the hosted image may be unavailable.
           sources=/etc/apt/sources.list.d/ubuntu.sources
           if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
           ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${ubuntu[@]}" update
           sudo apt-get "${ubuntu[@]}" install -y nginx
-          cd "$packages"
-          if apt-get "${ubuntu[@]}" download nginx nginx-common; then
-            sha256sum nginx{,-common}_*.deb > manifest
-          fi
       - name: Check repository
         env:
           # The `check` prerequisites are independent; run them side by side.
@@ -264,6 +247,8 @@ jobs:
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -284,26 +269,35 @@ jobs:
           cache: npm
       - name: Install browser test package
         run: npm ci
-      # Only reader-shell drives a browser on the runner; every other suite runs
-      # its browser inside the pinned Playwright image, so it needs no host
-      # browser or the apt downloads that come with it.
-      - uses: actions/cache@v4
+      # Only hosted Reader jobs consume this image. Cold weeks use the same test commands on the host.
+      - id: tools
+        name: Select current Reader image
         if: matrix.suite == 'reader-shell'
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        if: matrix.suite == 'reader-shell'
+        id: reader-image
         with:
-          path: ~/.cache/ms-playwright
-          key: reader-chromium-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          path: ${{ runner.temp }}/reader-tools.tar
+          key: reader-v1-${{ runner.arch }}-${{ steps.tools.outputs.week }}-${{ hashFiles('package.json', 'package-lock.json', 'ops/ci/ci-tools.Dockerfile', 'ops/ci/prepare-tools.sh', 'ops/ci/prepare-wp-cli.sh', '.github/workflows/prepare-ci.yml') }}
+      - name: Install prebuilt tools
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit == 'true'
+        run: |
+          docker load -i "$RUNNER_TEMP/reader-tools.tar"
+          docker image inspect hs-reader-tools:ci >/dev/null
+          echo "READER_IMAGE=hs-reader-tools:ci" >> "$GITHUB_ENV"
       - name: Install reader regression browser
-        if: matrix.suite == 'reader-shell'
-        run: npx playwright install chromium
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
+        run: npx playwright install chromium --only-shell
       - name: Install Reader server dependencies for OAuth browser fixture
         if: matrix.suite == 'reader-shell'
         run: npm ci --prefix services/reader --ignore-scripts
       - name: Check analytics with intercepted pageviews in Chromium
         if: matrix.suite == 'reader-shell'
-        run: ./ops/smoke-check.sh ci
+        run: ops/ci/prepare-tools.sh run ./ops/smoke-check.sh ci
       - name: Check reader shell with Newspaper and synthetic identity
         if: matrix.suite == 'reader-shell'
-        run: make reader-browser-test
+        run: ops/ci/prepare-tools.sh run make reader-browser-test
       - name: Run isolated WordPress behaviour tests
         if: matrix.suite == 'behaviour'
         env:

@@ -29,3 +29,14 @@ class DurationTests(unittest.TestCase):
         events["commit"] = "2026-01-01T09:00:00Z"
         with self.assertRaises(ValueError):
             durations(events)
+
+    def test_successful_environment_job_is_not_a_release_receipt(self):
+        from unittest.mock import patch
+        from ops.ci import lead_time
+        sha = "a"*40
+        record = {"id": 1, "ref": "main", "sha": sha, "environment": "production"}
+        success = [{"state": "success", "created_at": "2026-01-01T10:00:45Z"}]
+        with patch.object(lead_time, "api", side_effect=[[record], success]):
+            self.assertIsNone(lead_time.production(sha))
+        with patch.object(lead_time, "api", side_effect=[[dict(record, ref=sha)], success]):
+            self.assertEqual(success[0]["created_at"], lead_time.production(sha))

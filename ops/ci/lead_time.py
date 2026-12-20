@@ -37,7 +37,7 @@ def durations(events):
 
 def production(sha):
     for deploy in reversed(api(f"deployments?environment=production&sha={sha}&per_page=100")):
-        if deploy["sha"] == sha and deploy["environment"] == "production":
+        if deploy["ref"] == deploy["sha"] == sha and deploy["environment"] == "production":
             for status in reversed(api(f"deployments/{int(deploy['id'])}/statuses?per_page=100")):
                 if status["state"] == "success":
                     return status["created_at"]

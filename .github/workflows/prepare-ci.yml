@@ -1,0 +1,40 @@
+name: Prepare CI tools
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - ops/ci/ci-tools.Dockerfile
+      - ops/ci/prepare-tools.sh
+      - ops/ci/prepare-wp-cli.sh
+      - .github/workflows/prepare-ci.yml
+  schedule:
+    - cron: '17 0 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build and verify Reader toolchain
+        id: tools
+        env:
+          WP_CLI_VERSION: '2.12.0'
+          WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
+        run: |
+          bash ops/ci/prepare-wp-cli.sh
+          ops/ci/prepare-tools.sh
+          docker run --rm --network none hs-reader-tools:ci bash -ec 'php -v && nginx -v && wp --version && node -v'
+          docker save hs-reader-tools:ci -o "$RUNNER_TEMP/reader-tools.tar"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/reader-tools.tar
+          key: reader-v1-${{ runner.arch }}-${{ steps.tools.outputs.week }}-${{ hashFiles('package.json', 'package-lock.json', 'ops/ci/ci-tools.Dockerfile', 'ops/ci/prepare-tools.sh', 'ops/ci/prepare-wp-cli.sh', '.github/workflows/prepare-ci.yml') }}

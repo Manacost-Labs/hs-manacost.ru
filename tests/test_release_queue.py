@@ -17,8 +17,8 @@ PR = dict(number=123, id="PR_node", state="OPEN", isDraft=False, isCrossReposito
 RUN = dict(id=202, workflow_id=343715176, event="pull_request", head_sha=SHA,
            head_repository={"full_name": "Manacost-Labs/hs-manacost.ru"},
            path=".github/workflows/quality.yml", head_branch="feat", status="completed",
-           conclusion="success", run_attempt=1, pull_requests=[{"number": 123}])
-JOB = dict(run_id=202, head_sha=SHA, name="quality-ready", status="completed", conclusion="success")
+           conclusion="success", run_attempt=1, pull_requests=[{"number": 123, "base": {"ref": "main"}}])
+JOB = dict(run_id=202, run_attempt=1, head_sha=SHA, name="quality-ready", status="completed", conclusion="success")
 
 
 class QueueTests(unittest.TestCase):
@@ -98,3 +98,17 @@ class QueueTests(unittest.TestCase):
         self.read.side_effect = lambda n: dict(PR, number=n, isDraft=True)
         queue.drain()
         self.assertEqual([124, 123], [call.args[0] for call in self.read.call_args_list])
+
+    def test_retargeted_and_superseded_runs_do_not_prove_the_head(self):
+        for delta in (dict(pull_requests=[{"number": 123, "base": {"ref": "drill"}}]), dict(run_attempt=2)):
+            with self.subTest(delta=delta):
+                self.run = dict(RUN, **delta)
+                self.assertFalse(queue.quality(PR))
+
+    def test_expiry_during_api_calls_cancels_the_approval(self):
+        with patch.object(queue.time, "time", return_value=100):
+            queue.save(123, SHA, "P1")
+        with patch.object(queue.time, "time", side_effect=[86499, 86501, 86502]):
+            queue.drain()
+        self.submit.assert_not_called()
+        self.assertFalse(self.ticket.exists())
