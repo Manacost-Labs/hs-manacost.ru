@@ -1244,6 +1244,11 @@ await save(page, 'battlegrounds-card');
 	}, { id, golden });
 	let release;
 	const gate = new Promise(resolve => { release = resolve; });
+	// Deliver differently proportioned fallback art only after measuring the open disclosure.
+	await page.route('https://api.kolodahearthstone.com/uploads/golden/test.png', async route => {
+		await gate;
+		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"/>' });
+	}, { times: 1 });
 	await page.route(golden, async route => {
 		await gate;
 		await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>' });
@@ -1264,6 +1269,10 @@ await save(page, 'battlegrounds-card');
 	} finally {
 		release();
 	}
+	await disclosure.locator('img').evaluate(img => {
+		img.loading = 'eager';
+		return img.decode();
+	});
 	// Select without moving focus so aria-pressed signals that decode has finished.
 	const gold = page.locator('.hscl-versions [data-kind="golden"]');
 	await gold.evaluate(button => button.click());

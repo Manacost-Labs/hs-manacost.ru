@@ -1849,6 +1849,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	overflow-wrap: anywhere;
 }
 
+#hs-card-library .hscl-gold-fallback img {
+	aspect-ratio: 256 / 388;
+	object-fit: contain;
+}
+
 #hs-card-library .hscl-gallery img {
 	width: 100%;
 	max-width: 156px;
