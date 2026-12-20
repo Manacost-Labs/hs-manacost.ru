@@ -347,7 +347,7 @@
 						legacy = item.img;
 					}
 				}
-				if (/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/[\w]+\/(?:normal|golden)_256\.webp\?v=[a-f0-9]{12}$/.test(item.render)) {
+				if (/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/[\w]+\/(?:normal_256\.webp\?v=[a-f0-9]{12}(?:#frame404)?|golden_256\.webp\?v=[a-f0-9]{12})$/.test(item.render)) {
 					art.dataset.backup = legacy;
 					art.src = item.render;
 				} else {

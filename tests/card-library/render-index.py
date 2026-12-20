@@ -50,16 +50,21 @@ while True:
                 bg[rid] = ("g" if kind == "golden" else "") + digest
             continue
         normal = card["renders"]["normal"]
-        version = normal["256"]["url"].split("?v=")[-1]
+        version = normal["full"]["url"].split("?v=")[-1]
+        fragment = "#frame404" if normal["256"]["url"].endswith("#frame404") else ""
+        if fragment and (key.startswith("TB_Bacon") or card.get("tavern_tier") is not None
+                         or any((normal[str(w)]["width"], normal[str(w)]["height"]) != (w, h)
+                                for w, h in ((256, 388), (512, 776)))):
+            raise ValueError(key)
         if normal["full"]["url"] != f"{base}/renders/{key}/normal.webp?v={version}":
             raise ValueError(key)
         if (key in index or not re.fullmatch(r"[a-zA-Z0-9_]{2,40}", key)
                 or not re.fullmatch(r"[0-9a-f]{12}", version)
-                or any(normal[size]["url"] != f"{base}/renders/{key}/normal_{size}.webp?v={version}"
+                or any(normal[size]["url"] != f"{base}/renders/{key}/normal_{size}.webp?v={version}{fragment}"
                        for size in ("256", "512"))):
             raise ValueError(key)
         record_height(normal, version)
-        index[key] = version
+        index[key] = version + fragment
     if not payload["pagination"]["has_next"]:
         break
     page += 1
