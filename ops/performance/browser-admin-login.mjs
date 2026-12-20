@@ -1,16 +1,11 @@
-// An authenticated admin may first see WordPress's periodic email reminder.
-export async function finishAdminLogin(page, baseURL) {
-  const origin = new URL(baseURL).origin;
-  const isAdmin = url => url.origin === origin && url.pathname.startsWith('/wp-admin/');
-  await page.waitForURL(url => isAdmin(url)
-    || (url.origin === origin && url.pathname === '/wp-login.php'
-      && url.searchParams.get('action') === 'confirm_admin_email'));
-  if (!isAdmin(new URL(page.url()))) {
-    if (origin !== 'https://test.hs-manacost.ru') {
-      throw new Error('Email reminders may only be postponed on staging');
-    }
-    // Use core's nonce-protected defer action; never assert that an email is correct.
-    await page.locator('a[href*="remind_me_later="]').click();
-    await page.waitForURL(isAdmin);
-  }
+import { navigateWithNetworkRecovery } from './browser-fixture-request.mjs';
+
+export async function loginAdmin(page, origin) {
+  await navigateWithNetworkRecovery(page, origin + '/wp-login.php', { waitUntil: 'domcontentloaded' });
+  // Wait for core's delayed autofocus before filling either field.
+  await page.waitForFunction(() => document.activeElement?.id === 'user_login');
+  await page.locator('#user_login').fill(process.env.WP_TEST_ADMIN_USER);
+  await page.locator('#user_pass').fill(process.env.WP_TEST_ADMIN_PASSWORD);
+  await page.locator('#wp-submit').click();
+  await page.waitForURL(url => url.origin === origin && url.pathname.startsWith('/wp-admin/'));
 }

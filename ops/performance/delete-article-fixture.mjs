@@ -1,6 +1,8 @@
+import { isIntegrationOrigin } from './integration-fixture.mjs';
+
 // The caller supplies an authenticated transport independent of the editor document.
 export async function deleteArticleFixture(request, baseURL, id, title) {
-  if (new URL(baseURL).hostname !== 'test.hs-manacost.ru'
+  if (!isIntegrationOrigin(baseURL)
       || !Number.isSafeInteger(id) || id < 1
       || !/^Admin performance probe [0-9]{13}$/.test(title)) return false;
   const send = (route, method = 'GET', nonce) => request.fetch(new URL(route, baseURL).href, {
@@ -23,9 +25,9 @@ export async function deleteArticleFixture(request, baseURL, id, title) {
     const owner = await ownerResponse.json();
     const ownsTitle = post.title?.raw === title
       || [0, 1, 2, 3, 4].some(sample => post.title?.raw === `${title} ${sample}`);
-    const expected = 'Synthetic staging performance content. '.repeat(1750).trim();
+    const expected = 'Synthetic integration performance content. '.repeat(1750).trim();
     const content = post.content?.raw;
-    if (!Number.isSafeInteger(owner.id) || owner.id < 1 || post.author !== owner.id || !ownsTitle
+    if (!Number.isSafeInteger(owner.id) || owner.id < 1 || post.status !== 'draft' || post.author !== owner.id || !ownsTitle
         || typeof content !== 'string' || content.replace(/<[^>]*>/g, '').trim() !== expected) return false;
     try {
       await send(`/wp-json/wp/v2/posts/${id}?force=true`, 'DELETE', nonce);
