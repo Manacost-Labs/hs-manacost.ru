@@ -1,4 +1,5 @@
 import { frameBudget } from '../support/frame-budget.mjs';
+import { interactionFrames, waitForPaint } from '../support/interaction.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
@@ -19,6 +20,7 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const nav = key => '[data-hs-swap-nav="' + key + '"]';
 const rows = page.locator('#hs-matchups tbody tr');
+const painted = () => waitForPaint(page, '[data-hs-swap="matchups"]');
 const cd = await context.newCDPSession(page);
 const throttle = rate => cd.send('Emulation.setCPUThrottlingRate', { rate });
 const snapshot = async name => {
@@ -29,6 +31,7 @@ const snapshot = async name => {
 async function swap(selector) {
     const n = await page.evaluate(sel => {
         const count = performance.getEntriesByName('hs-soft-nav:end').length;
+        performance.mark('swap:start');
         document.querySelector(sel).click();
         return count;
     }, selector);
@@ -56,18 +59,19 @@ async function observeFrames() {
 }
 
 async function readFrames(prefix) {
-    await page.waitForTimeout(400);
-    return page.evaluate(key => {
-        const start = performance.getEntriesByName(key + ':start').at(-1).startTime;
+    await painted();
+    const { start, end, frames } = await page.evaluate(key => {
+        const start = performance.getEntriesByName(key === 'hover' ? 'hover:start' : 'swap:start').at(-1).startTime;
         const end = performance.getEntriesByName(key + ':end').at(-1).startTime;
-        return framesSeen.filter(f => f.end >= start && (f.jobs.length || f.start <= end + 50)).map(f => ({...f, delta: f.start - start, elapsed: end - start}));
+        return { start, end, frames: framesSeen };
     }, prefix);
+    return interactionFrames(frames, start).map(f => ({...f, delta: f.start - start, elapsed: end - start}));
 }
 
 async function hoverSweep(control = false) {
     await page.locator('.mu-scroll').evaluate(box => box.scrollIntoView({block: 'center'}));
     await page.mouse.move(0, 0);
-    await page.waitForTimeout(350);
+    await painted();
     const points = await rows.evaluateAll(trs => Array.from({length: 10}, (_, i) => {
         const rect = trs[i % 5].cells[i + 1].getBoundingClientRect();
         return [rect.x + rect.width / 2, rect.y + rect.height / 2];
@@ -107,16 +111,22 @@ async function performanceGate() {
         f.sources.some(([source, duration]) => source.startsWith('matchups.js') && duration > 50)),
         'LoAF must attribute the delayed highlight to matchups.js');
     console.log('Control', control);
+    // Warm the format change once in the disposable control document. Each measured
+    // navigation below still starts with a fresh document and an empty soft-nav cache.
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => { window.marker = 1; });
+    await swap(nav('format') + ' a:not([aria-current])');
+    await painted();
     await frameBudget(async index => {
         await throttle(1);
         await page.mouse.move(0, 0);
         await page.goto(url);
-        await page.waitForTimeout(500);
         await page.evaluate(() => { window.marker = 1; });
         await throttle(4);
+        await painted();
         await observeFrames();
         await swap(nav('rank') + ' a:not([aria-current])'); // Warm up the shared navigator.
-        await page.waitForTimeout(400);
+        await painted();
         const results = [];
         for (const key of ['rank', 'group', 'rank', 'format', 'group', 'row_group', 'format', 'rank', 'hover']) {
             if (key !== 'hover') await swap(nav(key) + ' a:not([aria-current])');
@@ -315,6 +325,8 @@ async function functional() {
     assert.equal(await noJS.locator('.mu-own small').textContent(), 'Популярность 18,0% · Винрейт 53,0%');
     await noJS.locator('.mu-mobile summary').tap();
     await noJS.locator('.mu-mobile details a').nth(2).tap();
+    await noJS.waitForURL(target => target.searchParams.get('deck') === 'quest-rogue' &&
+        target.searchParams.get('rank') === 'diamond', { waitUntil: 'domcontentloaded' });
     assert.equal(await noJS.locator('.mu-own a').textContent(), 'Квест Разбойник');
     await plain.close();
 }
