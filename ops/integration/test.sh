@@ -16,6 +16,24 @@ source "$ROOT_DIR/ops/integration/scope.sh"
 PROJECT_NAME=$(integration_project_name "$ROOT_DIR")
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
 
+run_media_upload() {
+    # Run the real native uploader, not media_handle_sideload or a mocked API.
+    # shellcheck disable=SC2016
+    "${compose[@]}" run --rm cli eval 'if ("local" !== wp_get_environment_type() || "127.0.0.1" !== wp_parse_url(home_url(), PHP_URL_HOST)) { throw new RuntimeException("Disposable loopback WordPress is required."); }'
+    "${docker_command[@]}" run --rm --network host --ipc=host \
+        --env-file "$ENV_FILE" -e HS_MEDIA_TEST_DISPOSABLE=1 -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node ops/integration/media-upload.mjs
+    cp "$ROOT_DIR/.artifacts/integration/media-upload-report.json" "$ROOT_DIR/.artifacts/integration/site/.integration/"
+    cp "$ROOT_DIR/ops/integration/media-upload-check.php" "$ROOT_DIR/.artifacts/integration/site/.integration/"
+    "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/media-upload-check.php
+}
+
+if [[ "${1:-}" == --media-upload ]]; then
+    run_media_upload
+    exit 0
+fi
+
 "${compose[@]}" run --rm -e HS_MANACOST_S3_RESTORE=1 cli eval-file /var/www/html/.integration/wordpress-tests.php
 # Match Apache's local-only URL constants before the domain bootstrap MU loads.
 "${compose[@]}" run --rm -e WP_ENVIRONMENT_TYPE=local \
@@ -47,8 +65,7 @@ printf 'Search endpoint: OK\n'
 # shellcheck disable=SC2016
 "${compose[@]}" run --rm cli eval '$c = (array) get_option("hs_integration_search_cleanup", array()); foreach ((array) ($c["posts"] ?? array()) as $id) { wp_delete_post((int) $id, true); } if (!empty($c["term"])) { wp_delete_term((int) $c["term"], "category"); } delete_option("hs_integration_search_cleanup"); echo "Search fixtures removed\n";'
 
-# The parallel visual suite needs only the site state built above; the media
-# upload and editor checks below run in the behaviour suite.
+# Visual shards need only the site state built above.
 if [[ "${HS_INTEGRATION_FIXTURES_ONLY:-0}" == "1" ]]; then
     exit 0
 fi
@@ -75,16 +92,10 @@ grep -qE '^новости\|Integration tag: 2 материала на Манак
 "${compose[@]}" run --rm cli eval "foreach (array($tag_posts) as \$id) { wp_delete_post(\$id, true); } \$t = get_term_by('slug', 'integration-tag', 'post_tag'); if (\$t) { wp_delete_term((int) \$t->term_id, 'post_tag'); } if ($tag_news_made > 0) { wp_delete_term($tag_news_made, 'category'); }"
 printf 'Tag pages: OK\n'
 
-# Run the real native uploader, not media_handle_sideload or a mocked API.
-# shellcheck disable=SC2016
-"${compose[@]}" run --rm cli eval 'if ("local" !== wp_get_environment_type() || "127.0.0.1" !== wp_parse_url(home_url(), PHP_URL_HOST)) { throw new RuntimeException("Disposable loopback WordPress is required."); }'
-"${docker_command[@]}" run --rm --network host --ipc=host \
-    --env-file "$ENV_FILE" -e HS_MEDIA_TEST_DISPOSABLE=1 -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node ops/integration/media-upload.mjs
-cp "$ROOT_DIR/.artifacts/integration/media-upload-report.json" "$ROOT_DIR/.artifacts/integration/site/.integration/"
-cp "$ROOT_DIR/ops/integration/media-upload-check.php" "$ROOT_DIR/.artifacts/integration/site/.integration/"
-"${compose[@]}" run --rm cli eval-file /var/www/html/.integration/media-upload-check.php
+# Split CI runs the uploader once in editor-media. Local runs still include it here.
+if [[ "${HS_INTEGRATION_STAGE:-}" != behaviour ]]; then
+    run_media_upload
+fi
 
 # Explicitly requested editor suggestions, tested only on this disposable stack.
 "$ROOT_DIR/tests/editor-ai/run.sh"
