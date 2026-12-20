@@ -115,7 +115,7 @@ def promote(
     automatic=True,
     started_at="2026-12-01T10:00:00Z",
     statuses=None,
-    auto_promote="", quality=None, main=SHA, package="valid",
+    auto_promote="", quality=None, main=SHA, package="valid", downloaded=None,
 ):
     run = dict(id=45, run_attempt=1, head_sha=SHA, event="push", head_branch="main",
                head_repository={"full_name": "Manacost-Labs/hs-manacost.ru"},
@@ -130,7 +130,7 @@ def promote(
         {
             "REQUESTED_SHA": SHA, "MAIN_SHA": main, "QUALITY_RUN": "45", "QUALITY_ATTEMPT": "1",
             "PACKAGE": package, "AUTOMATIC": "true" if automatic else "false",
-            "AUTO_PROMOTE": auto_promote,
+            "AUTO_PROMOTE": auto_promote, **(downloaded or {}),
         },
         deployments={"production": production}, workflow_runs=[run],
         compare=compare,
@@ -153,6 +153,23 @@ class AutomaticPromotionGateTests(unittest.TestCase):
         for state in ("missing", "expired", "duplicate", "invalid"):
             calls = promote([], package=state)
             self.assertTrue(calls["failed"], state)
+            self.assertNotIn("deploy", calls["outputs"])
+
+    def test_recheck_after_environment_wait_or_deploy_only_retry(self):
+        first = promote([])
+        self.assertEqual("true", first["outputs"]["deploy"])
+        downloaded = dict(DOWNLOADED_RUN=first["outputs"]["run_id"],
+                          DOWNLOADED_DIGEST=first["outputs"]["reader_digest"])
+        self.assertEqual("true", promote([], downloaded=downloaded)["outputs"]["deploy"])
+        rollback = record(9, OLDER, "2026-12-01T11:00:00Z", automatic=False)
+        for calls in (promote([], downloaded=downloaded, main=NEWER),
+                      promote([rollback], downloaded=downloaded),
+                      promote([], downloaded=downloaded, auto_promote="false"),
+                      promote([record(8, SHA, "2026-12-01T10:01:00Z", automatic=True)], downloaded=downloaded)):
+            self.assertEqual("false", calls["outputs"]["deploy"], calls)
+        for change in (dict(DOWNLOADED_RUN="44"), dict(DOWNLOADED_DIGEST="f" * 64)):
+            calls = promote([], downloaded={**downloaded, **change})
+            self.assertTrue(calls["failed"], calls)
             self.assertNotIn("deploy", calls["outputs"])
 
     def test_manual_rollback_requires_quality_but_can_target_an_older_revision(self):
@@ -278,6 +295,14 @@ class AutomaticPromotionGateTests(unittest.TestCase):
         runtime_change = deploy_job.index("      - name: Deploy the verified revision")
         smoke = deploy_job.index("run: ./ops/smoke-check.sh production")
         outcome = deploy_job.index("      - name: Record production deployment outcome")
+        final = deploy_job.index("      - name: Revalidate release after approval and download")
+        self.assertLess(deploy_job.index("actions/download-artifact"), final)
+        self.assertLess(final, start)
+        self.assertIn("env: *quality-env", deploy_job[final:start])
+        self.assertIn("with: *quality-gate", deploy_job[final:start])
+        for name in ("Record production deployment start", "Deploy the verified revision",
+                     "Verify primary, mirror, origin and available RU proxies"):
+            self.assertIn("if: steps.revalidate.outputs.deploy == 'true'", workflow_step(production, name))
         self.assertLess(start, runtime_change)
         self.assertLess(smoke, outcome)
         step = workflow_step(production, "Record production deployment start")
@@ -420,7 +445,12 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertNotIn("npm ci", production)
         self.assertIn("needs.verify-quality.outputs.run_id", production)
         self.assertIn("reader_digest", production)
-        self.assertIn("./ops/smoke-check.sh ci", (WORKFLOWS / "quality.yml").read_text())
+        quality = (WORKFLOWS / "quality.yml").read_text()
+        self.assertIn("./ops/smoke-check.sh ci", quality)
+        package = quality.split("  reader-package:\n")[1].split("  mutation:\n")[0]
+        self.assertLess(package.index("npm ci --prefix services/reader"), package.index("node --test services/reader/test/*.test.js"))
+        self.assertLess(package.index("node --test"), package.index("tar --sort=name"))
+        self.assertNotIn("make reader-test", package)  # needs the check job's nginx and PHP
         self.assertIn("umami-pageview-smoke.cjs", (ROOT / "ops/smoke-check.sh").read_text())
 
     def run_retry(self, watch_ok=True, attempt=1, current=None):

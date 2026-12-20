@@ -180,7 +180,7 @@ jobs:
         id: package
         run: |
           npm ci --prefix services/reader --omit=dev --ignore-scripts --no-bin-links
-          make reader-test
+          node --test services/reader/test/*.test.js
           tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C services/reader -cf "$RUNNER_TEMP/reader.tar" node_modules
           echo "digest=$(sha256sum "$RUNNER_TEMP/reader.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4

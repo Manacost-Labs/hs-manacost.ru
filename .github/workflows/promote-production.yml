@@ -46,7 +46,7 @@ jobs:
       - name: Require successful main Quality for the exact commit
         id: validate
         uses: actions/github-script@v8
-        env:
+        env: &quality-env
           REQUESTED_SHA: ${{ github.event.workflow_run.head_sha || inputs.commit_sha }}
           QUALITY_RUN: ${{ github.event.workflow_run.id }}
           QUALITY_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
@@ -54,7 +54,7 @@ jobs:
           # Best effort only: a queued run may keep the value from when it was
           # queued. Pausing therefore also cancels queued runs (see AGENTS.md).
           AUTO_PROMOTE: ${{ vars.MANACOST_AUTO_PROMOTE }}
-        with:
+        with: &quality-gate
           script: |
             const sha = process.env.REQUESTED_SHA.trim().toLowerCase();
             if (!/^[0-9a-f]{40}$/.test(sha)) {
@@ -83,6 +83,11 @@ jobs:
             const digest = packages[0]?.name.slice(48);
             if (packages.length !== 1 || !/^[0-9a-f]{64}$/.test(digest)) {
               core.setFailed('Expected one unexpired Reader package for ' + sha);
+              return;
+            }
+            if (process.env.DOWNLOADED_RUN !== undefined &&
+                (process.env.DOWNLOADED_RUN !== String(run.id) || process.env.DOWNLOADED_DIGEST !== digest)) {
+              core.setFailed('Quality run or artifact changed after download');
               return;
             }
             core.setOutput('run_id', String(run.id));
@@ -185,6 +190,9 @@ jobs:
       name: production
       url: https://hs-manacost.ru
     timeout-minutes: 25
+    env:
+      DOWNLOADED_RUN: ${{ needs.verify-quality.outputs.run_id }}
+      DOWNLOADED_DIGEST: ${{ needs.verify-quality.outputs.reader_digest }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -205,9 +213,17 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ needs.verify-quality.outputs.run_id }}
 
+      # Deployment approvals and failed-job retries can outlive the original decision.
+      - name: Revalidate release after approval and download
+        id: revalidate
+        uses: actions/github-script@v8
+        env: *quality-env
+        with: *quality-gate
+
       # Recorded before the runtime changes: a manual record is the barrier that
       # keeps queued automatic promotions from undoing a rollback, even a failed one.
       - name: Record production deployment start
+        if: steps.revalidate.outputs.deploy == 'true'
         id: record
         uses: actions/github-script@v8
         env:
@@ -237,6 +253,7 @@ jobs:
             core.setOutput('id', deployment.data.id);
 
       - name: Deploy the verified revision
+        if: steps.revalidate.outputs.deploy == 'true'
         env:
           DEPLOY_SHA: ${{ needs.verify-quality.outputs.commit_sha }}
           READER_DIGEST: ${{ needs.verify-quality.outputs.reader_digest }}
@@ -244,6 +261,7 @@ jobs:
         run: sudo /usr/local/sbin/hs-manacost-ci-deploy production "$DEPLOY_SHA" "$GITHUB_WORKSPACE" "$MAINTENANCE_MODE" "$READER_DIGEST"
 
       - name: Verify primary, mirror, origin and available RU proxies
+        if: steps.revalidate.outputs.deploy == 'true'
         env:
           MANACOST_SKIP_NOVOSIBIRSK: ${{ inputs.skip_novosibirsk || vars.MANACOST_NSK_MAINTENANCE == 'true' }}
         run: ./ops/smoke-check.sh production

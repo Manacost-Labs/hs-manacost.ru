@@ -65,18 +65,14 @@ change audit and the repository's disposable `make visual` integration suite.
 Record actual results in the PR; do not treat this checklist as completed tests.
 Fresh-context Sol review is required for this HIGH-risk plugin boundary.
 
-Before staging validation, use an isolated browser with a temporary, authorized
-staging BasicAuth principal and remove that principal afterward. Inspect guest
-desktop/mobile captures and the real link to production HearthPulse; do not
-claim a real user's complete login without that evidence.
+Validate guest desktop and mobile layouts on disposable CI fixtures.
+A synthetic identity does not establish a successful real-user login.
 
 ## Release and rollback
 
-Use the normal PR → Quality → main → Deploy staging pipeline. The reader BFF
-release script does not ship WordPress UI. Revert only this branch's reader UI
-files through the same pipeline to restore the old shell/template behavior.
-No database or identity migration is involved. Keep existing authentication
-and comments policy intact during rollback.
+Follow the [release procedure](operations/ci-release.md). Revert only the
+Reader UI files through the same pipeline to restore the previous shell.
+Keep authentication and comments policy intact during rollback.
 
 ## Engineering method
 
