@@ -1,5 +1,9 @@
 # Editable Manacost reader profile
 
+> Historical pilot. The staging site and its release procedure are retired.
+> For deployment, verification and rollback follow the [current release guide](operations/ci-release.md).
+> Keep archived test data private and leave the old service stopped.
+
 Scope: test.hs-manacost.ru only. Production HearthPulse remains the OIDC issuer;
 its user profile, WordPress users, Cackle and the disabled comments policy are
 unchanged. This extends the [reader boundary](architecture/manacost-reader.md).
@@ -89,32 +93,11 @@ activation, take an online SQLite backup and validate a separate restored copy
 with integrity check and the new initializer; compare counts without printing
 rows. Never use the live DB as a restore-test target.
 
-The WP pipeline installs only the MU-plugin/UI on staging after reviewed PR
-checks and merge. It does not install the BFF. Use the separately reviewed
-`ops/reader/release-staging.sh` with the exact clean merged SHA to prepare the
-immutable staging BFF, then restart only `manacost-reader-staging.service`.
-Fetch `origin/main` explicitly first: the helper requires HEAD and origin/main
-to match the supplied SHA, without mutating refs during its dry run. Parent
-directories/artifact ownership are root-controlled; the active runtime user
-never receives write access while dependencies are being installed.
-The staging runtime uses an explicit production-identity bridge only for the
-exact staging host/client tuple. Preserve that existing opt-in and its environment
-flag; do not infer the active BFF revision from the WordPress deployment SHA.
-Compare the candidate against the actual current BFF artifact before replacing
-it. The entrypoint regression starts through a real release symlink with both
-isolated test identity and the exact production bridge, using synthetic keys and
-a temporary database; neither test sends requests to an identity provider.
-Apply the reader location from `ops/reader/origin-staging.conf` to the existing
-origin vhost only after backup, exact diff review and `nginx -t`. It preserves
-BasicAuth and auth headers; no production WP or HearthPulse proxy changes.
+Quality tests the Reader package for the exact revision in CI. The
+production workflow verifies and installs that package with WordPress.
+Preserve the database, keys and sessions across a code rollback.
 
-Rollback: restore the previous BFF release symlink and restart its service;
-the old binary ignores the additive profile table. Preserve the DB, keys and
-new session state. Roll back UI through the staging release's recorded backup
-if needed. Restore the prior origin vhost and syntax-check/reload only if the
-proxy slice fails. Do not roll back the database for an ordinary binary issue.
-
-### Regional reader TLS boundary
+### Historical regional TLS investigation (obsolete setup instructions)
 
 The staging reader must not use the ordinary `hs_manacost_origin` keepalive
 pool: ordinary pages disable upstream certificate verification while reader
