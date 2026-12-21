@@ -467,11 +467,11 @@ await page.locator('fieldset[data-field="cards"] label', { hasText: 'Все' }).
 await page.locator('fieldset[data-field="tier"] label', { hasText: 'B' }).click();
 check(await rows.evaluateAll(items => items.length > 0 && items.every(item => item.dataset.t === 'B')), 'Tier filter');
 await page.locator('fieldset[data-field="tier"] label', { hasText: 'Все' }).click();
-const firstName = (await page.locator('[data-rows] tr:not([hidden]) .hs-ctl-tile > span').first().evaluate(span => span.firstChild.textContent)).trim();
+const firstName = (await page.locator('[data-rows] tr:not([hidden]) .hs-alg-tile__name').first().evaluate(span => span.firstChild.textContent)).trim();
 const fragment = firstName.slice(0, 6).toUpperCase().replace(/Е/g, 'Ё');
 await page.locator('input[name="q"]').fill(fragment);
 await page.waitForFunction(text => new URL(location.href).searchParams.get('q') === text, fragment);
-const found = await rows.evaluateAll(items => items.map(item => item.querySelector('.hs-ctl-tile > span').firstChild.textContent.toLowerCase().replace(/ё/g, 'е')));
+const found = await rows.evaluateAll(items => items.map(item => item.querySelector('.hs-alg-tile__name').firstChild.textContent.toLowerCase().replace(/ё/g, 'е')));
 check(found.length > 0 && found.every(name => name.includes(firstName.slice(0, 6).toLowerCase().replace(/ё/g, 'е'))), 'Search ignores case and «ё»: ' + fragment);
 await page.locator('input[name="q"]').fill('нет такой карты');
 await page.waitForFunction(() => !document.querySelector('[data-empty]').hidden);
@@ -490,7 +490,7 @@ await page.locator('thead [data-sort="pick"]').click();
 const ascending = (await rows.evaluateAll(items => items.map(item => item.cells[3].textContent))).map(parse).filter(Number.isFinite);
 check(ascending.every((value, index) => index === 0 || ascending[index - 1] <= value) && new URL(page.url()).searchParams.get('order') === 'asc', 'A second click reverses the order');
 await page.locator('thead [data-sort="name"]').click();
-const names = await rows.evaluateAll(items => items.map(item => item.querySelector('.hs-ctl-tile > span').firstChild.textContent.trim()));
+const names = await rows.evaluateAll(items => items.map(item => item.querySelector('.hs-alg-tile__name').firstChild.textContent.trim()));
 check(names.every((name, index) => index === 0 || names[index - 1].localeCompare(name, 'ru') <= 0), 'Sorted by name');
 
 // A shared filtered address opens filtered from the server and is not indexed.
@@ -516,7 +516,7 @@ await page.locator('thead [data-sort="wr"]').focus();
 check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'Visible focus on a column header');
 
 // ---------- Preview and lightbox ----------
-const tile = page.locator('[data-rows] tr:not([hidden]) .hs-ctl-tile').first();
+const tile = page.locator('[data-rows] tr:not([hidden]) .hs-alg-tile').first();
 await tile.hover();
 const preview = page.locator('.hs-ctl-preview');
 await preview.waitFor({ state: 'visible' });

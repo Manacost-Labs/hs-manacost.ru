@@ -2447,11 +2447,6 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
         padding-block: 0;
         border: 0;
     }
-    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-arch-tiles { gap: 1px; }
-    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile { height: clamp(24px, 3svh, 29px); }
-    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile__name { font-size: 13px; padding-inline: 5px; }
-    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile__cost:not(.hs-alg-tile__cost--wide),
-    :is(#hs-card-library, #hs-archetypes, #decks-grid) .deck-image--cards .hs-alg-tile__count { font-size: 17px; }
 }
 
 /* In the feed the stored image is Deckview. Keep either view usable on its own. */

@@ -174,7 +174,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				'lightbox' => false,
 			);
 			$tiles .= '<li class="hs-card-tooltip" data-image="' . esc_url( $image ? $image : $raw ) . '" data-image-raw="' . esc_url( $raw ) . '">'
-				. HS_Card_Tile::html( $id, (string) $card['name'], null === $card['cost'] ? null : (int) $card['cost'], (string) $card['rarity'], (int) $card['n'], array( 'deck' => true ) + $args ) . '</li>';
+				. HS_Card_Tile::html( $id, (string) $card['name'], null === $card['cost'] ? null : (int) $card['cost'], (string) $card['rarity'], (int) $card['n'], $args ) . '</li>';
 		}
 		return array(
 			'title'      => $title,

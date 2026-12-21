@@ -715,7 +715,7 @@ check(str_contains($table, '<table class="hscl-table hscl-table--cards">') && st
 $with_cost = array_filter($rows, static fn($row) => is_int($row['mana_cost'] ?? null));
 $wild_table = (string) request('/library/wild/?view=table');
 check(count($with_cost) === count($rows) && !str_contains($table . $wild_table, '<span class="hs-alg-tile__cost"></span>') && 1 === preg_match('#data-card="GDB_142"[^>]*><span class="hs-alg-tile__cost hs-alg-tile__cost--wide">100</span>#', $wild_table), 'No tile of a card with a cost has an empty cost box; 100 fits the wide box');
-check(48 === substr_count($table, '<th scope="row"><a class="hs-alg-tile') && !str_contains($table, '/v1/tiles/') && !str_contains($table, '<th scope="col">Мана</th>'), 'Table rows are deck-list tiles (cost on the tile), never the faded game strips');
+check(48 === substr_count($table, '<th scope="row"><a class="hs-alg-tile') && 48 === substr_count($table, 'class="hs-alg-tile__art" src="https://art.hearthstonejson.com/v1/tiles/') && !str_contains($table, '<th scope="col">Мана</th>'), 'Table rows are deck-list tiles (cost on the tile), with the same framed art for every card type');
 check(!str_contains($table, 'hscl-table__class') && !str_contains($table, 'hscl-help') && preg_match_all('/class="hscl-order"[^>]+title="[^"]+" aria-label="[^"]+"/', $table) === 6, 'Sortable headings offer help without a class column');
 check(str_contains($table, 'aria-sort="descending"') && str_contains($table, 'reverse=1'), 'Active sort toggles direction');
 $asc_table = (string) request('/library/?sort=copies&reverse=1&view=table');
@@ -971,6 +971,8 @@ check(!isset($options['hs_card_library_art_queue']), 'Nothing is queued before t
 HS_Card_Library_Art::enqueue();
 $queue = $options['hs_card_library_art_queue'] ?? [];
 check(96 === count($queue) && false === $autoload['hs_card_library_art_queue'] && isset($scheduled[HS_Card_Library_Art::HOOK]), 'The pictures a page showed are queued (not autoloaded) and the job is woken');
+request('/library/?view=table');
+HS_Card_Library_Art::enqueue();
 $wild = HS_Card_Library_Snapshot::cards('wild');
 $total = count($wild);
 // The render of every card is missing upstream: the job falls back to the provider picture.
@@ -987,7 +989,7 @@ $html = (string) request('/library/');
 preg_match('/<li class="hscl-card"[^>]*><a class="hscl-card__zoom" href="[^"]+"[^>]*><img src="([^"]+)"([^>]*)>/', $html, $first_art);
 check(1 === preg_match('#^https://fixture\.invalid/wp-content/uploads/hs-card-library/art/c/[0-9a-f]{2}/c[0-9a-f]{32}\.webp$#', $first_art[1]) && !str_contains($first_art[2], 'data-fallback'), 'A stored card is served from uploads without a fallback: ' . $first_art[1]);
 $table = (string) request('/library/?view=table');
-check(!str_contains($table, 'art.hearthstonejson.com/v1/256x/') && 1 === preg_match('#<img class="hs-alg-tile__art" src="https://fixture\.invalid/wp-content/uploads/hs-card-library/art/t/#', $table), 'Table tiles come from uploads');
+check(48 === preg_match_all('#<img class="hs-alg-tile__art" src="https://fixture\.invalid/wp-content/uploads/hs-card-library/art/u/[^"]+"[^>]+data-fallback="https://fixture\.invalid/wp-content/uploads/hs-card-library/art/t/#', $table), 'Table tiles come from uploads');
 HS_Card_Library_Art::enqueue();
 check(!isset($options['hs_card_library_art_queue']) || [] === $options['hs_card_library_art_queue'], 'A page of stored pictures queues nothing');
 // A card whose pictures fail everywhere is remembered for a day and not fetched again.

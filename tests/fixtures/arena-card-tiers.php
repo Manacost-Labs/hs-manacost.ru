@@ -81,6 +81,7 @@ function wp_safe_redirect($location, $status = 302) { throw new Redirected($stat
 function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
+require dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-card-tile/tile.php';
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-card-tiers/';
 foreach (['data', 'sync', 'render', 'blocks', 'page', 'seo', 'sitemap'] as $part) {
     require $base . $part . '.php';
@@ -263,7 +264,7 @@ $state = HS_Arena_Card_Tiers_Render::state([], 'all');
 $html = HS_Arena_Card_Tiers_Render::page('all', $stored, $state);
 // The card links carry no rel: rel="nofollow" on the hundreds of tiles of a class page made the swap
 // between pages force a long layout in Chrome far more often (arena-card-tiers perf gate, after #572).
-check(substr_count($html, 'class="hs-ctl-tile') > 0 && 0 === preg_match('/<a class="hs-ctl-tile[^>]*\srel=/', $html), 'Tier list card links carry no rel attribute');
+check(substr_count($html, 'class="hs-alg-tile') > 0 && 0 === preg_match('/<a class="hs-alg-tile[^>]*\srel=/', $html), 'Tier list card links carry no rel attribute');
 check(substr_count($html, '<h1') === 1 && str_contains($html, '<span>Тир-лист карт Арены Hearthstone</span></h1>'), 'One heading');
 check(str_contains($html, '<main id="hs-arena-card-tiers"') && strpos($html, 'hs-ctl-headwrap') < strpos($html, 'td-main-content-wrap'), 'Band above the Newspaper content frame');
 check(substr_count($html, '<tr data-t=') === count($all) && !str_contains($html, ' hidden><td'), 'Overview rows, all shown');
@@ -274,7 +275,7 @@ foreach (array_keys(HS_Arena_Card_Tiers_Data::CLASSES) as $key) {
 }
 check(str_contains($html, 'статистика за <b>4</b> дня') && !str_contains($html, 'hs-ctl-legend') && !str_contains($html, 'Что значат цифры'), 'Period in the band without collapsed legend details');
 check(!preg_match('/hearthpulse|hsreplay|firestone|heartharena|источник|по данным/iu', $html), 'No data source on the page');
-check(substr_count($html, 'height="59" data-no-lazy="1">') === 8 && str_contains($html, 'height="59" loading="lazy">'), 'First rows load at once, the rest lazily');
+check(substr_count($html, 'height="59" decoding="async" loading="eager" data-no-lazy="1"') === 8 && str_contains($html, 'height="59" decoding="async" loading="lazy"'), 'First rows load at once, the rest lazily');
 check(preg_match_all('/<img (?![^>]*\bwidth=)/', $html) === 0, 'Every image has its size');
 check(substr_count($html, 'aria-sort=') === 1 && str_contains($html, '<th scope="col" aria-sort="descending" title="Доля побед колод'), 'Default sort marked on its column');
 

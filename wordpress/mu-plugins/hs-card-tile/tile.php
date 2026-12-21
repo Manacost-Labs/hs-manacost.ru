@@ -51,24 +51,14 @@ final class HS_Card_Tile {
 	 * @param string               $rarity Rarity (any case).
 	 * @param int                  $count  Copies; shown from two.
 	 * @param array<string, mixed> $args   href (default: the 512 px render), lightbox (default true),
-	 *                                     art (default: the strip stored by the card library's art job,
-	 *                                     else its HearthstoneJSON source), fallback (default none: a
-	 *                                     page of tiles never falls back to the rate-limited proxy),
-	 *                                     deck (use a framed portrait), eager (default false), attrs (extra attributes of the link,
-	 *                                     name => value).
+	 *                                     art and fallback (optional image URLs),
+	 *                                     nofollow (default true for lightboxes), eager (default false),
+	 *                                     attrs (extra attributes of the link, name => value).
 	 */
 	public static function html( string $id, string $name, ?int $cost, string $rarity, int $count = 1, array $args = array() ): string {
 		$name     = '' !== $name ? $name : $id;
 		$rarity   = strtolower( $rarity );
 		$href     = (string) ( $args['href'] ?? self::RENDER . rawurlencode( $id ) . '.png' );
-		$art      = (string) ( $args['art'] ?? self::art( $id ) );
-		$fallback = (string) ( $args['fallback'] ?? '' );
-		// A fixed crop of the square art often cuts off faces. Deck rows have room for the
-		// individually framed strip. Keep the existing crop if that strip is unavailable.
-		if ( ! empty( $args['deck'] ) && ! isset( $args['art'] ) && class_exists( 'HS_Card_Library_Art' ) ) {
-			$fallback = $art;
-			$art      = HS_Card_Library_Art::url( self::TILE . rawurlencode( $id ) . '.webp', false )[0];
-		}
 		$lightbox = (bool) ( $args['lightbox'] ?? true );
 		$attrs    = '';
 		foreach ( (array) ( $args['attrs'] ?? array() ) as $attr => $value ) {
@@ -76,8 +66,10 @@ final class HS_Card_Tile {
 				$attrs .= ' ' . $attr . '="' . esc_attr( (string) $value ) . '"';
 			}
 		}
+		list( $art, $fallback ) = self::art( $id, $args );
 		return '<a class="hs-alg-tile' . ( in_array( $rarity, self::RARITIES, true ) ? ' hs-alg-tile--' . $rarity : '' ) . '" href="' . esc_url( $href ) . '"'
-			. ( $lightbox ? ' rel="nofollow" data-hs-lightbox' : '' ) . ' data-card="' . esc_attr( $id ) . '"' . ( $lightbox ? ' data-caption="' . esc_attr( $name ) . '"' : '' ) . $attrs . '>'
+			. ( $lightbox && ( $args['nofollow'] ?? true ) ? ' rel="nofollow"' : '' )
+			. ( $lightbox ? ' data-hs-lightbox' : '' ) . ' data-card="' . esc_attr( $id ) . '"' . ( $lightbox ? ' data-caption="' . esc_attr( $name ) . '"' : '' ) . $attrs . '>'
 			. self::cost( $cost )
 			. '<span class="hs-alg-tile__name">' . esc_html( $name ) . '</span>'
 			. self::count( $count, 'legendary' === $rarity )
@@ -87,13 +79,21 @@ final class HS_Card_Tile {
 	}
 
 	/**
-	 * Art strip of a card: the file the card library stores (its art job also keeps the tiles of the
-	 * Arena pages), else the HearthstoneJSON source, queued for download.
+	 * Use the framed strip everywhere, with the library crop as a single fallback.
 	 *
-	 * @param string $id Card id.
+	 * @param string               $id   Card id.
+	 * @param array<string, mixed> $args Optional custom art and fallback URLs.
+	 * @return array{string, string}
 	 */
-	private static function art( string $id ): string {
-		return class_exists( 'HS_Card_Library_Art' ) ? HS_Card_Library_Art::tile( $id )[0] : self::TILE . rawurlencode( $id ) . '.webp';
+	private static function art( string $id, array $args ): array {
+		$strip = self::TILE . rawurlencode( $id ) . '.webp';
+		if ( isset( $args['art'] ) || ! class_exists( 'HS_Card_Library_Art' ) ) {
+			return array( (string) ( $args['art'] ?? $strip ), (string) ( $args['fallback'] ?? '' ) );
+		}
+		return array(
+			HS_Card_Library_Art::url( $strip, false )[0],
+			(string) ( $args['fallback'] ?? HS_Card_Library_Art::tile( $id )[0] ),
+		);
 	}
 
 	/**

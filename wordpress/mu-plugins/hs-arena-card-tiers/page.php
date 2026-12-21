@@ -256,6 +256,7 @@ final class HS_Arena_Card_Tiers_Page {
 		if ( ! self::current() ) {
 			return;
 		}
+		HS_Card_Tile::enqueue();
 		wp_enqueue_style( 'hs-arena-card-tiers', plugin_dir_url( __FILE__ ) . 'card-tiers.css', array(), self::version( 'card-tiers.css' ) );
 		wp_enqueue_script(
 			'hs-arena-card-tiers',

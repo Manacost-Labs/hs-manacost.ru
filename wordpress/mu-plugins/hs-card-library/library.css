@@ -1194,22 +1194,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 #hs-card-library .hscl-table--cards thead th:not(:first-child) { text-align: center; }
 #hs-card-library .hscl-table--cards td.hscl-up { color: #14733c; }
 #hs-card-library .hscl-table--cards td.hscl-down { color: #a34115; }
-#hs-card-library .hscl-table--cards .hs-alg-tile__art {
-	object-position: 50% 34%;
-	aspect-ratio: 3 / 1;
-}
-/* Show only the inner 42% of the portrait around the upper quarter of the canvas. */
-#hs-card-library .hscl-table--cards .hs-alg-tile__art[src*="/v1/renders/"] {
-	width: 176px;
-	height: 100%;
-	right: -23px;
-	object-fit: cover;
-	object-position: 50% 25%;
-	clip-path: inset(0 29%);
-}
-#hs-card-library .hscl-table--cards a.hs-alg-tile:not(:has(.hs-alg-tile__count)) .hs-alg-tile__art[src*="/v1/renders/"] {
-	right: -51px;
-}
 #hs-card-library .hscl-order { color: inherit; display: inline-block; padding-block: 10px; }
 #hs-card-library .hscl-order::after { content: ' ↕'; }
 #hs-card-library [aria-sort="ascending"] .hscl-order::after { content: ' ↑'; }

@@ -360,8 +360,7 @@
 			return;
 		}
 		header.querySelectorAll('a[href]').forEach((link) => {
-			const path = new URL(link.href, location.href);
-			const here = path.origin === location.origin ? path.pathname + path.search : '';
+			const here = link.origin === location.origin ? link.pathname + link.search : '';
 			if (here === previous) {
 				link.removeAttribute('aria-current');
 			} else if (here === next) {
@@ -545,7 +544,8 @@
 			}
 			const offset = (y) => Math.floor((y - geo.top) / geo.row) - FIRST_ROWS;
 			const lead = Math.max(0, offset(view) - 2);
-			const tail = offset(view + window.innerHeight * 1.5);
+			// Leave three rows below the fold. The next batch follows immediately after focus is restored.
+			const tail = offset(view + window.innerHeight) + 3;
 			// Enough batches to cover the view on a tall screen too (each is still parsed in a frame of its own).
 			const most = Math.max(MAX_FIRST, Math.ceil((window.innerHeight / geo.row + 4) / ROWS_PER_FRAME));
 			let low = 0;
@@ -736,16 +736,24 @@
 			document.title = part.title;
 		}
 		syncMeta(part.meta);
-		// After the first paint (layout done, reads are cheap): bars, header marks, focus, fade in; then the rest of long
-		// tables a batch per frame; then history, and in a task of its own the page script on the whole new part (so its
-		// hash or query rewrite lands on the new entry). A history entry added before the first paint makes Chrome lay
-		// the whole new part out inside this task.
+		// After the first paint (layout done, reads are cheap): bars, header marks, focus and fade in.
 		// A newer click does not leave this part half built: while it is in the page it takes all its rows and its page
 		// script. Only the history entry, scroll, read-out and fade belong to the newest choice (a newer swap or stay()
 		// sees to them).
 		await next();
 		if (!element.isConnected) {
 			return;
+		}
+		// Changing the URL makes Chrome revisit links and images. For batched tables do it after the first
+		// paint, before inserting hundreds of offscreen rows. In-place updates still finish focus first.
+		const pushAddress = () => remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
+		if (rest.steps.length && ticket === generation && push) {
+			pushAddress();
+			// Give URL-dependent styles a paint before measuring the switcher and restoring focus.
+			await next();
+			if (!element.isConnected) {
+				return;
+			}
 		}
 		// Reads first (layout is clean right after the paint), writes after.
 		const off = scrolled && ticket === generation && Math.abs(window.scrollY - options.scroll) > 1;
@@ -829,8 +837,8 @@
 		}
 		element.style.overflowAnchor = '';
 		if (ticket === generation) {
-			if (push) {
-				remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
+			if (push && !rest.steps.length) {
+				pushAddress();
 			}
 			announce(part.title || document.title);
 		}

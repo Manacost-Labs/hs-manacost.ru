@@ -236,8 +236,7 @@ check(await page.locator('.hscl-grid').count() === 0 && (await page.locator('#hs
 await page.goto(`${base}/library/?view=table`);
 check(await page.locator('table.hscl-table tbody tr').count() === 48 && await page.locator('table.hscl-table caption').count() === 1, 'Table view');
 check(await overflow(page) <= 0, 'Table view does not widen the page');
-// The table fits its box on every desktop width (nothing scrolls sideways there), its rows are deck-list tiles and
-// the game's faded tile strips are never used.
+// The table fits its box on every desktop width (nothing scrolls sideways there), its rows are deck-list tiles with shared art.
 for (const width of [1440, 1280, 1024, 768]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.goto(`${base}/library/wild/?view=table`);
@@ -252,11 +251,17 @@ check(await page.locator('.hscl-table tbody th a.hs-alg-tile').count() === 48 &&
 check(await page.locator('.hscl-table .hscl-order').count() === 6, 'All six headings sort the filtered catalog');
 check(!await page.locator('.hscl-table thead button').count() &&
 	await page.locator('.hscl-order').evaluateAll(nodes => nodes.every(a => a.title && a.getAttribute('aria-label').includes(a.title))), 'Column help is on sortable links');
-check(await page.evaluate(() => [...document.querySelectorAll('img')].every(img => !/\/v1\/tiles\//.test(img.src))), 'No faded game tile strips');
-const portrait = page.locator('.hscl-table .hs-alg-tile__art[src*="/v1/renders/"]').first();
-check(await portrait.count() === 1 && await portrait.evaluate(img => getComputedStyle(img).objectPosition === '50% 25%' && getComputedStyle(img).objectFit === 'cover' && getComputedStyle(img).clipPath.includes('29%')), 'Use the upper portrait region for minion art');
+check(await page.locator('.hscl-table .hs-alg-tile__art').evaluateAll(images => {
+	const widths = new Set(images.map(img => img.offsetWidth));
+	return images.length === 48 && widths.size === 1 && images.every(img => {
+		const style = getComputedStyle(img);
+		return /\/v1\/tiles\/|\/hs-card-library\/art\/u\//.test(img.src) && img.dataset.fallback &&
+			style.objectFit === 'cover' && style.clipPath === 'none' && style.right === '0px' &&
+			img.offsetHeight === 26 && img.offsetWidth > 100;
+	});
+}), 'All 48 rows use one aligned art strip, including legendary cards');
 const tile = await page.locator('.hscl-table a.hs-alg-tile').first().evaluate(a => { const s = getComputedStyle(a); const c = getComputedStyle(a.querySelector('.hs-alg-tile__cost')); return [Math.round(a.getBoundingClientRect().height), s.backgroundColor, c.color, a.hasAttribute('data-hs-lightbox'), new URL(a.href).pathname]; });
-check(tile[0] >= 30 && tile[0] <= 38 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
+check(tile[0] === 28 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
 await page.goto(`${base}/library/wild/?view=table&class=mage`);
 check(await page.locator('.hscl-table__class').count() === 0, 'With a class chosen the class column is gone');
 await page.setViewportSize({ width: 375, height: 800 });

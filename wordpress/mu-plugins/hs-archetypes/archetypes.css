@@ -746,13 +746,6 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	font-weight: 700;
 }
 
-#hs-archetypes a.hs-alg-tile.hs-card-tooltip {
-	display: flex !important;
-	background: #24221d !important;
-	border: 2px solid #4b4434 !important;
-	color: #fff;
-}
-
 #hs-archetypes .hs-arch-table--cards th.hs-arch-table__card {
 	width: 34%;
 	min-width: 220px;

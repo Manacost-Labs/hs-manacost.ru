@@ -10,7 +10,7 @@
 :is(#hs-card-tile, body) .hs-alg-tiles {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 2px;
+	gap: 1px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -31,17 +31,21 @@
 	--hs-tile-gem: #556373;
 	--hs-tile-count: 27px;
 	position: relative;
-	display: flex;
+	container: card-tile / inline-size;
+	/* The tooltip plugin forces inline text styles on hover and keyboard focus. */
+	display: flex !important;
+	flex: 1 1 auto;
 	align-items: stretch;
 	min-width: 0;
-	height: 34px;
+	height: 28px;
 	margin: 0;
 	padding: 0;
-	border: 1px solid #0b1017;
+	border: 1px solid #0b1017 !important;
 	border-radius: 3px;
-	background: #19212c;
+	background: #19212c !important;
 	color: #fff;
 	font-family: inherit;
+	font-style: normal;
 	line-height: 1;
 	text-decoration: none;
 	overflow: hidden;
@@ -51,7 +55,7 @@
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile:is(:hover, :focus-visible) {
-	border-color: #d3a443;
+	border-color: #d3a443 !important;
 	color: #fff;
 	text-decoration: none;
 }
@@ -143,42 +147,51 @@
 	position: absolute;
 	z-index: 1;
 	top: 0;
-	right: var(--hs-tile-count);
+	right: 0;
 	display: block;
-	/* Keep the original strip sharp even in short desktop rows. */
-	width: min(58%, 176px);
+	/* Hide the solid left band baked into the game strips. */
+	width: min(68%, 116px);
 	max-width: none;
 	height: 100%;
 	margin: 0;
 	object-fit: cover;
-	object-position: 50% 18%;
+	object-position: center;
 	border: 0;
 	border-radius: 0;
 	pointer-events: none;
-	-webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .64) 38%, #000 68%);
-	mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, .64) 38%, #000 68%);
+	-webkit-mask-image: linear-gradient(90deg, transparent 24%, #000 60%);
+	mask-image: linear-gradient(90deg, transparent 24%, #000 60%);
 }
 
-/* The deck portraits are framed for a 256 × 59 strip. Scale with the row height so
- * compact desktop rows keep the top of the head and the chin in view. */
-:is(#hs-card-tile, body) .hs-arch-tiles .hs-alg-tile__art:not([src*="256x"]) {
-	width: auto;
-	max-width: 58%;
-	aspect-ratio: 4.65;
-	object-position: center;
-	-webkit-mask-image: linear-gradient(90deg, transparent 24%, #000 48%);
-	mask-image: linear-gradient(90deg, transparent 24%, #000 48%);
-}
-
-/* The square 256x art (until the strip is stored) has white side bands on newer cards: zoomed past them. */
-:is(#hs-card-tile, body) .hs-alg-tile__art[src*="256x"] {
+/* A missing strip falls back to the library crop or the original square. */
+:is(#hs-card-tile, body) .hs-alg-tile__art[src*="/256x/"] {
 	object-position: 50% 43%;
-	transform: scale(1.46);
 }
 
-/* A tile without a count box (lists of single cards) lets the art run to the edge. */
-:is(#hs-card-tile, body) a.hs-alg-tile:not(:has(.hs-alg-tile__count)) .hs-alg-tile__art {
-	right: 0;
+/* Keep the same density in every list, with more room for touch. */
+@media (pointer: coarse) {
+	:is(#hs-card-tile, body) a.hs-alg-tile {
+		height: 32px;
+		--hs-tile-line: 14px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__art {
+		width: min(68%, 134px);
+	}
+}
+
+@container card-tile (max-width: 280px) {
+	:is(#hs-card-tile, body) .hs-alg-tile__name {
+		display: -webkit-box;
+		padding-inline: 5px;
+		font-size: 13px;
+		line-height: var(--hs-tile-line, 13px);
+		white-space: normal;
+		overflow-wrap: anywhere;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
