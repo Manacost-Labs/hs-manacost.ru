@@ -106,8 +106,22 @@ OWNERS = {
 }
 
 
+# Repository tests read these guides as input. They need the normal check
+# even when bundled with an otherwise isolated page change.
+TESTED_GUIDES = {
+    "docs/admin-ui-pattern-library.md",
+    "docs/operations/availability-monitoring.md",
+    "docs/operations/stability-phase2.md",
+    "docs/operations/wordfence-503-attribution.md",
+    "docs/runbooks/roles.md",
+    "docs/runbooks/tag-pages-seo.md",
+}
+
+
 def documentation(path):
-    return path == "README.md" or path.startswith("docs/") and path.endswith(".md")
+    return path == "README.md" or (
+        path.startswith("docs/") and path.endswith(".md") and path not in TESTED_GUIDES
+    )
 
 
 def docs_only(paths):

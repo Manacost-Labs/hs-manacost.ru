@@ -14,6 +14,10 @@ class QualityPlanTests(unittest.TestCase):
     def test_only_known_module_owners_narrow_the_matrix(self):
         core = {"behaviour"}
         self.assertEqual((), plan.select(["docs/guide.md"]))
+        # The firewall rollback and verification commands are asserted by a repository test.
+        runbook = "docs/operations/stability-phase2.md"
+        self.assertFalse(plan.docs_only([runbook]))
+        self.assertIn("behaviour", plan.select([runbook]))
         self.assertEqual((), plan.select(["README.md", "docs/runbooks/check.md"]))
         self.assertEqual(plan.SUITES, plan.select(["docs/guide.md", "ops/ci/tools.py"]))
         self.assertEqual({"behaviour", "bg-video", "visual-1", "visual-2"},
@@ -76,6 +80,7 @@ class QualityPlanTests(unittest.TestCase):
             with patch.object(plan, "git", return_value=raw.replace(" M", " A")):
                 self.assertFalse(plan.isolated_assets("base", files, suites))
         for files in ([browser], [page, "tests/meta/browser.mjs"], [tile, page], [page, "docs/example.php"],
+                      [page, "docs/operations/stability-phase2.md"],
                       [page, "tests/archetypes/setup.php"], [tile, "wordpress/mu-plugins/hs-card-tile/tile.php"]):
             raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in files)
             with patch.object(plan, "git", return_value=raw):
