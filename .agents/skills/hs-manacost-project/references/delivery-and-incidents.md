@@ -2,7 +2,7 @@
 
 ## Normal delivery
 
-Follow `wordpress-release-manager` and `docs/operations/ci-release.md`. Record the reviewed PR head, merge group and resulting main SHA separately. Queue admission requires production authorization. Only the exact successful main push Quality SHA is eligible for automatic promotion. Never dispatch a duplicate release.
+Follow `wordpress-release-manager` and `docs/operations/ci-release.md`. Confirm that the standing owner authorization in `AGENTS.md` still covers the assignment or obtain separate explicit authorization before queue admission. Record the reviewed PR head, merge group and resulting main SHA separately. Only the exact successful main push Quality SHA is eligible for automatic promotion. Never dispatch a duplicate release.
 
 ## Incident triage
 
@@ -27,4 +27,4 @@ Never use `git reset --hard`, broad filesystem deletion, database import or plug
 
 ## Manual boundaries
 
-DNS, Cloudflare account rules, nginx activation, Wordfence optimized firewall, Redis drop-ins, database writes, S3 deletion and production deployment are external/runtime state changes. Execute only when they are inside the explicit request and a precise rollback exists.
+DNS, Cloudflare account rules, nginx activation, Wordfence optimized firewall, Redis drop-ins, database writes, S3 deletion and manual production deployment are external/runtime state changes. Execute only when they are inside the explicit request and a precise rollback exists.

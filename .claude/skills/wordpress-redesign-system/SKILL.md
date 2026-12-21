@@ -29,7 +29,7 @@ python3 .agents/skills/wordpress-redesign-system/scripts/validate_redesign_contr
 
 - Make the hero and homepage hierarchy reflect Hearthstone editorial work rather than a reusable marketing template.
 - Use typography, density and image treatment deliberately for long Russian titles and frequent editorial scanning.
-- Spend boldness on one defensible signature element. Keep navigation, reading, search and publishing predictable.
+- Сначала покажите материал и главное действие. Разделяйте группы свободным пространством. Добавляйте рамки, панели, подсказки и виджеты только когда они помогают найти, понять или сделать что-то нужное. Сохраните необходимые подписи и доступные элементы управления.
 - Treat copy, loading, empty, error and destructive confirmations as part of the design.
 - Keep `hs-manacost.ru` canonical, `hs-manacost.com` a functional noindex mirror, `test.hs-manacost.ru` offline, and analytics disabled in isolated CI.
 - Preserve ad slots, view counting, S3 media, shortcodes, comments, embeds, structured data and proxy delivery.
@@ -40,7 +40,7 @@ python3 .agents/skills/wordpress-redesign-system/scripts/validate_redesign_contr
 - Validated design contract and component/state inventory.
 - Before/after screenshots with real content, not lorem ipsum.
 - Keyboard/axe results, zoom/overflow evidence and reduced-motion behavior.
-- Cold/warm performance comparison and image/CLS evidence.
+- Сравните холодную и повторную загрузку, изображения и CLS. На реальном телефоне и компьютере пройдите тот же путь до и после правки. Отметьте время до начала чтения, задержку отклика и рывки прокрутки. Отдельно укажите, где была доступна лишь эмуляция.
 - Newspaper strict audit, integration tests, visual regression review and rollback commit/template assignment.
 
 ## Hard stops
