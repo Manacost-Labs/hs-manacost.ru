@@ -313,7 +313,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 17
+      max-parallel: 28
       matrix:
         # Short pairs share downloads but start separate disposable stacks.
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}

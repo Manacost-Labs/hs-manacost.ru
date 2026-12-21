@@ -66,12 +66,30 @@ PAIRS = {
 }
 
 
+# Suites of the card pages. Small changes that these pages never load leave
+# them to the nightly full run in quality.yml.
+CARD_SUITES = ("arena-card-tiers-perf", "card-library", "card-library-perf")
+
+
+def wide(suites):
+    return set(SUITES) - set(suites) <= set(CARD_SUITES)
+
+
 def batches(suites):
     # Full runs follow measured job durations, including both halves of pairs.
     # Small PRs run the selected commands independently.
-    if suites != SUITES:
+    if not wide(suites):
         return {s: (s,) for s in suites}
     return {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
+
+
+# Admin screens, or pages and widgets that return early on card pages.
+UNRELATED_OWNERS = {
+    "admin-navigation", "advertising-rates", "archive-guide-layout", "editor-ai-tools", "editor-article-cards",
+    "editor-card-changes", "homepage-editorial-visibility", "homepage-newspaper-thumbnail-fallback",
+    "public-about-page", "public-article-cover-loading", "public-feedback", "wp-admin-media",
+}
+DECK_PLUGIN = "wordpress/plugins/wp-manacost-decks_old/"
 
 
 # Only isolated owners qualify. The impact map also contains shared owners and
@@ -107,6 +125,8 @@ OWNERS = {
     "editor-article-images": ("article-images", "image-frame", "shortcodes-gallery"),
     "article-image-frame": ("article-images", "image-frame", "shortcodes-gallery"),
 }
+PAGE_BUDGETS = {"public-card-library": ("card-library-perf",),
+                "public-arena-card-tiers-page": ("arena-card-tiers-perf",)}
 
 
 # Repository tests read these guides as input. They need the normal check
@@ -132,7 +152,45 @@ def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
 
+def inert(path):
+    # No integration script reads these. The check job runs their tests, and
+    # nginx files are validated again on the server that applies them.
+    return (path == "config/wordpress-contracts.json" or path.startswith(("ops/nginx/", "ops/monitoring/"))
+            or bool(re.fullmatch(r"tests/test_\w+\.py", path)))
+
+
+def unrelated(paths, base, end="HEAD"):
+    """Return the card page suites which a small change cannot affect."""
+    rules = [r for r in json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
+             if r["owner"] in UNRELATED_OWNERS]
+    skip = set(CARD_SUITES)
+    for path in paths:
+        if inert(path) or documentation(path):
+            continue
+        if path.startswith((DECK_PLUGIN, "tests/fixtures/deck-", "tests/card-library/")):
+            # The library fixture activates this plugin, the Arena one doesn't.
+            skip &= {"arena-card-tiers-perf"}
+        elif not (path.startswith(("tests/", "wordpress/mu-plugins/")) and any(
+                fnmatch.fnmatchcase(path, p) for r in rules for p in r["patterns"])):
+            return set()
+    rows = git("diff", "--numstat", "--no-renames", "-z", base, end, "--").rstrip("\0").split("\0")
+    counts = [row.split("\t", 2) for row in rows]
+    if [row[2] for row in counts] != list(paths) or len(paths) > 10:
+        return set()
+    if any("-" in row[:2] for row in counts) or sum(int(n) for row in counts for n in row[:2]) > 200:
+        return set()
+    return skip
+
+
 def select(paths, base=None, end="HEAD"):
+    suites = owned(paths, base, end)
+    if suites != SUITES or not base or not paths:
+        return suites
+    skip = unrelated(paths, base, end)
+    return tuple(s for s in SUITES if s not in skip)
+
+
+def owned(paths, base=None, end="HEAD"):
     # The archive and [hs_patch] embeds both run in the expansions browser.
     # The library reads its own wiki data. Shared renderers and imports still
     # use the broader owner map, even in a mixed change.
@@ -153,11 +211,19 @@ def select(paths, base=None, end="HEAD"):
     for path in paths:
         if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json"}
                 or path.startswith(("docs/", ".agents/skills/", ".codex/skills/", ".claude/skills/"))
-                and path.endswith(".md")):
+                and path.endswith(".md")) or inert(path):
             continue
+        # Reader CI runs this script. Nothing else in the fixtures does.
+        if path == "ops/smoke-check.sh":
+            selected.add("reader-shell")
+            continue
+        # run.sh and the library also seed their pages from these files.
+        if not path.endswith(".mjs") and path.startswith((
+                "tests/card-library/", "tests/fixtures/card-library/", "tests/fixtures/bg-timewarp/")):
+            selected.update(("card-library", "frontend-perf"))
         # Only the stylesheet has a closed set of consumers. Keep PHP shared.
         if path == TILE_STYLE:
-            selected.update(ARENA + STATISTICS + ("card-library", "expansions", "visual-1", "visual-2"))
+            selected.update(ARENA + STATISTICS + CARD_SUITES + ("expansions", "visual-1", "visual-2"))
             continue
         if (not path.startswith(("tests/", "wordpress/mu-plugins/"))
                 or path.startswith("wordpress/mu-plugins/hs-card-tile")
@@ -171,13 +237,13 @@ def select(paths, base=None, end="HEAD"):
             selected.update(("visual-1", "visual-2"))
         for rule in matches:
             selected.update(OWNERS[rule["owner"]])
+            # Frame budgets measure one page. Other data consumers need only
+            # its functional suite.
+            selected.update(PAGE_BUDGETS.get(rule["owner"], ()))
             if rule["owner"] in ("editor-article-images", "article-image-frame"):
                 selected.add("editor-media")
             if rule["owner"] == "hearthpulse-users-admin":
                 selected.add("admin-perf")
-    for module in ("arena-card-tiers", "card-library"):
-        if module in selected:
-            selected.add(module + "-perf")
     return tuple(s for s in SUITES if s in selected) if paths else SUITES
 
 
@@ -439,11 +505,17 @@ def isolated_assets(base, paths, suites, end="HEAD"):
     return changed <= assets
 
 
+def ships_no_page_code(paths):
+    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or documentation(path)
+               for path in paths)
+
+
 def pr_rechecks(repo, base, head, paths, end="HEAD"):
     if not paths:
         return False
     suites = select(paths, base, end)
-    if suites and suites != SUITES and not isolated_assets(base, paths, suites, end):
+    if (suites and not wide(suites) and not ships_no_page_code(paths)
+            and not isolated_assets(base, paths, suites, end)):
         return False
     repeat = coverage(repo, base, head, "pull_request", suites, allow_retry=True)
     return repeat if isinstance(repeat, tuple) else False

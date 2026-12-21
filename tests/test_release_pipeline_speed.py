@@ -686,7 +686,10 @@ class QueueTests(unittest.TestCase):
     def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
         cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
-        self.assertLessEqual(cap, 17)  # Leave room for check, code-quality and Reader.
+        # A full run fits in one wave with check, code-quality and Reader.
+        # The Team plan allows 60 jobs, so the rest of the queue keeps almost half of them.
+        self.assertLessEqual(len(batches(SUITES)), cap)
+        self.assertLessEqual(cap, 28)
         self.assertEqual(len(set(SUITES)), len(SUITES))
         first = list(batches(SUITES))[:cap]
         self.assertTrue({"arena-card-tiers-perf", "card-library", "arena-legendaries", "expansions",
