@@ -89,20 +89,22 @@ sys.exit(17)
                   "q['main'].__globals__['SERVER']=q['Path']('absent'); q['main'](sys.argv[2:])")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            # Never inherit a hook's Git directory, index, config or signing setup.
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
             subprocess.run(["git", "-c", "user.name=CI", "-c", "user.email=ci@example.invalid",
-                            "commit", "-qm", "base", "--allow-empty"], cwd=root, check=True)
+                            "commit", "-qm", "base", "--allow-empty"], cwd=root, env=env, check=True)
             linked = root / "linked"
-            subprocess.run(["git", "worktree", "add", "-q", "--detach", linked], cwd=root, check=True)
+            subprocess.run(["git", "worktree", "add", "-q", "--detach", linked], cwd=root, env=env, check=True)
             common = root / ".git"
             private = Path(subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"],
-                                                   cwd=linked, text=True).strip())
+                                                   cwd=linked, env=env, text=True).strip())
             locks = [common / "hs-local-suites.lock", common / "hs-local-preflight.lock",
                      private / "hs-worktree.lock", common / "hs-local-checks.lock"]
             for goal in ("check", "code-quality", "visual", "ops/integration/run.sh"):
                 with self.subTest(goal=goal):
                     result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable,
-                                             "-c", probe, *locks, goal], cwd=linked, timeout=5,
+                                             "-c", probe, *locks, goal], cwd=linked, env=env, timeout=5,
                                             text=True, capture_output=True)
                     self.assertEqual(result.returncode, 17, result.stderr)
                     lanes = ["free", "busy"] if goal in ("check", "code-quality") else ["busy", "free"]
