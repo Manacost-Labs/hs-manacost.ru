@@ -30,8 +30,8 @@ def parse_target(value: str) -> tuple[str, str]:
         c.isspace() or not c.isprintable() for c in url
     ):
         raise argparse.ArgumentTypeError("expected a clean primary/mirror HTTPS URL or loopback CI page")
-    if path.split("/")[0] in {"ad-go", "views", "mca", "mcv", "wp-admin", "wp-cron.php", "wp-login.php"}:
-        raise argparse.ArgumentTypeError("use a public HTML page, never an action, click or tracker")
+    if path.split("/")[0] in {"ad-go", "reklama-otchet", "views", "mca", "mcv", "wp-admin", "wp-cron.php", "wp-login.php"}:
+        raise argparse.ArgumentTypeError("use a public HTML page, never a private report, action, click or tracker")
     return role, url
 
 

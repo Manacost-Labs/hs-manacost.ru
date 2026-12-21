@@ -192,6 +192,7 @@ class MarketingAISkillTests(unittest.TestCase):
             self.assertEqual(("ci", local), module.parse_target("ci=" + local))
             for invalid in ("ci=https://hs-manacost.ru/", "primary=https://hs-manacost.com/",
                             "mirror=https://hs-manacost.com@localhost/", "ci=https://test.hs-manacost.ru/",
+                            "primary=https://hs-manacost.ru/reklama-otchet/" + "0" * 24 + "/",
                             "ci=http://localhost:bad/", "ci=http://127.0.0.1:8888/ad-go/1000000001/"):
                 with self.subTest(script=script, invalid=invalid), self.assertRaises(argparse.ArgumentTypeError):
                     module.parse_target(invalid)
