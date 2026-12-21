@@ -25,6 +25,7 @@ async function open(url, width, height, mobile = false) {
 	page.on('pageerror', e => report.errors.push(`${width}: ${e.message}`));
 	const response = await page.goto(url);
 	check(response.status() === 200, `${url} answers 200 at ${width}px`);
+	check(await page.locator('.td-header-wrap + .manacost-telegram-news:visible').count() === 1 && await page.locator('.manacost-telegram-news').count() === 1, 'Telegram directly below the menu at ' + width);
 	return { context, page };
 }
 const states = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hs-hdr__section')].map(li => [li.dataset.hsSection, li.querySelector('.hs-hdr__caret').getAttribute('aria-expanded') === 'true' && !li.querySelector('.hs-hdr__dd').hidden])));
