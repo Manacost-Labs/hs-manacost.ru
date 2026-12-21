@@ -19,7 +19,7 @@ Official documentation: [tagDiv Composer tutorial](https://forum.tagdiv.com/tagd
 
 ## Verification
 
-- Open an existing Composer page and a Cloud Template on staging.
+- Open a disposable Composer page in CI. Include a separate Cloud Template only when its registration and assignment have been confirmed. Check `tdc_ajax.php` for the actual save branch and compare status, revision and markup hash after a no-op save before editing.
 - Enter editor mode, change a harmless field, save, reload, and confirm the change persists.
 - Check desktop/tablet/mobile viewports and the public rendered page.
 - Confirm no console error, failed AJAX/REST request, duplicate element, or lost shortcode content.

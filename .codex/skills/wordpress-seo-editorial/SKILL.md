@@ -35,7 +35,7 @@ Read [references/host-policy.md](references/host-policy.md) before changing cano
 
 ## Deterministic host audit
 
-Run the bundled passive checker against representative public pages:
+Start offline with `python3 -B -m unittest tests.test_marketing_ai_skills`. For an authorized passive comparison replace both example paths with the same ordinary indexable article. The command accepts exact HTTPS host roles, or `--target ci=http://127.0.0.1:8888/` for an isolated loopback fixture. Use final document URLs without credentials, fragments or query strings. The checker refuses redirects and incomplete oversized responses. Test intentional redirects, filtered URLs and query policy separately.
 
 ```bash
 python3 .agents/skills/wordpress-seo-editorial/scripts/audit_seo_hosts.py \
@@ -43,7 +43,7 @@ python3 .agents/skills/wordpress-seo-editorial/scripts/audit_seo_hosts.py \
   --target mirror=https://hs-manacost.com/example/
 ```
 
-The checker verifies status, a named title, canonical count/host, social preview tags (`og:title`, `og:image`, `og:url`; `og:url` on `.ru` for the primary), robots directives, mirror marker, schema syntax, and image alt coverage. A clean result proves only these observable contracts; it does not prove rankings, crawl state, or editorial quality.
+The checker verifies status, a named title, canonical count, HTTPS host and matching path, social preview tags (`og:title`, `og:image`, `og:url`; `og:url` on `.ru` for the primary), robots directives, mirror marker, schema syntax, and image alt coverage. A clean result proves only these observable contracts; it does not prove rankings, crawl state, or editorial quality.
 
 ## Change gates
 

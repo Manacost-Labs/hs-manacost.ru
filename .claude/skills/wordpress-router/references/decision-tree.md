@@ -2,6 +2,10 @@
 
 This is a lightweight routing guide. It assumes you can run `wp-project-triage` first.
 
+## hs-manacost.ru
+
+Use the [installed routes](../../hs-manacost-project/references/task-routing.md) first. The list below describes upstream capabilities and includes skills absent from this checkout. A missing upstream name does not authorize an install. Select `wordpress` plus the task route, even when the detector also finds plugin or theme fixtures. For Abilities, separate schema and permission design from registration or consumption. Check the actual 6.9.7 API and use `plugin_development`, adding `rest_api` for HTTP exposure. Do not assume a 7.x controller or JS package is present.
+
 ## Step 1: classify repo kind (from triage)
 
 Use `triage.project.kind` and the strongest signals:

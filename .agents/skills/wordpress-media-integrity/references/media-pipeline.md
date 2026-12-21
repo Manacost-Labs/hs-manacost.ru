@@ -3,7 +3,7 @@
 ## Ownership chain
 
 1. WordPress assigns a collision-safe upload path and stores `_wp_attached_file` plus `_wp_attachment_metadata`.
-2. WordPress creates registered image sizes.
+2. Check `wordpress/mu-plugins/hs-media-upload-accelerator.php`. A Newspaper upload can retain editor preview sizes and defer the rest. Compare the accepted upload, metadata immediately after insertion and metadata after the worker finishes. Distinguish client resizing and orientation normalization before measuring the immutable optimizer input. Run `python3 -B -m unittest tests.test_media_upload_accelerator` to exercise partial failure, retries and optimizer handoff.
 3. `hs-local-image-optimizer` queues after metadata generation and processes the source plus all sub-sizes.
 4. The optimizer writes adjacent sidecar candidates and atomically publishes only valid, smaller WebP/AVIF files.
 5. `hs-manacost-s3-offload` copies and verifies `wp-content/uploads` and `uploads-webpc` in OVH Object Storage.

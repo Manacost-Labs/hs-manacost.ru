@@ -23,6 +23,8 @@ description: Start every hs-manacost.ru project task here for source ownership, 
 
 ## Focused work
 
+For upgrades or uncertain API behavior, use the [version and upstream comparison](references/upstream.md). Distinguish the CI PHP version from the production FPM target.
+
 - Add only affected surfaces. For example, use `wordpress-article-editor` with admin UI for editing, `wordpress-admin-performance` for a slow editor, and `wordpress-runtime-stack` for a cache failure. Add theme checks when rendering changes. Never bypass a challenge or commit browser authentication state.
 - Capture the failure or acceptance scenario first. Use the narrowest extension point and nearest test while iterating. Never patch a generated cache, backup, upload or vendor runtime copy as source.
 - Handle small edits solo. One integrator runs [the full gates](references/verification.md) once per assembled candidate before push. Start required independent reviews as soon as the commit is ready and run authorized PR CI alongside them. A changed SHA needs fresh checks and reviews.

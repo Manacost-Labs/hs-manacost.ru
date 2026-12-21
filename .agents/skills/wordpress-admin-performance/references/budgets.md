@@ -2,17 +2,17 @@
 
 Use budgets as release gates, not aspirational prose. Measure the same authenticated role, dataset, cache state and viewport before and after.
 
-## Required metrics
+## Required metrics and units
 
-| Metric | Definition | Initial ceiling |
-|---|---|---:|
-| `ttfb_ms` | Navigation start to first response byte | 1,200 ms |
-| `interactive_ms` | Navigation start until the primary control is usable and no blocking task remains | 2,000 ms |
-| `sql_queries` | Queries executed for the measured server request | 100 |
-| `peak_memory_mb` | Peak PHP memory for the measured request | 128 MB |
-| `long_tasks` | Browser main-thread tasks longer than 50 ms before interaction | 3 |
+Read `config/admin-performance-budgets.json` for the exact screen. Isolated integration uses `profiles.integration.screens`, with separate values under `screens`. For example, a post editor query budget of 75 in integration is stricter than the evaluator ceiling of 120. Keep a configured baseline separate from a measured before-run.
 
-These are initial project targets. A screen with an approved exception may use a looser budget only when the report explains the constraint and includes a follow-up owner. The evaluator rejects ceilings above 1,500 ms TTFB, 2,500 ms interactive, 120 queries, 160 MB or four long tasks.
+| Fields | Unit | Observation |
+|---|---|---|
+| `ttfb_ms`, `interactive_ms` | `ms` | First byte and primary control ready, timed from navigation start |
+| `sql_queries`, `long_tasks` | `count` | Server query count and browser tasks over 50 ms before interaction |
+| `peak_memory_mb` | `MB` | Peak PHP memory for the same request |
+
+Keep only finite non-negative measurements. The evaluator checks the submitted aggregate, sample count and maximum budgets. It cannot establish that the samples came from the same environment or that a stricter screen budget was selected. Preserve the redacted samples and report how the aggregate was calculated.
 
 ## Journey targets
 

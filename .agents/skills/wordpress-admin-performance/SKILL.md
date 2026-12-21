@@ -7,9 +7,13 @@ description: Measure, diagnose, improve, and regression-test authenticated WordP
 
 Improve the editor's real workflow, not an isolated synthetic number. Keep permissions, saving, autosave, revisions, media/S3, counters, accessibility, and error handling correct while reducing latency and browser work.
 
+## Reproducing a slow Custom Fields dropdown
+
+In `wordpress/mu-plugins/hs-admin-meta-key-cache.php` trace the bounded name list and fallback when the cache is absent. Run `python3 -B -m unittest tests.test_admin_meta_key_cache`. Compare adding a public key, changing only a value, renaming a key to private and a failed rename. Keep the dropdown correct across cache misses and concurrent updates. This fixture establishes invalidation behavior. Timing still requires comparable browser and server samples.
+
 ## Project boundaries
 
-- Work in `/srv/projects/wordpress/hs-manacost.ru`; treat `/var/www` as runtime only.
+- Work in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; treat `/var/www` as runtime only.
 - Target WordPress 6.9.7, PHP-FPM 8.4, MariaDB 10.11 and the committed Newspaper integrations.
 - Use `wordpress-admin-ui` for UX, `wp-performance` for backend profiling, `wordpress-observability` for runtime signals, and `wordpress-article-editor` when editor behavior is involved.
 - Test changes in disposable CI. Do not load-test production, enable `SAVEQUERIES`, install profilers, expose timing details, or flush caches there without explicit authorization.

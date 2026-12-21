@@ -1,11 +1,60 @@
 {
-  "version": 10,
+  "version": 11,
   "compatibility": {
     "wordpress_core": "6.9.7",
+    "php_fpm": "8.4",
     "newspaper": "12.7.3",
     "note": "Official WordPress agent skills target WordPress 7.0+. Verify version-sensitive APIs against the installed core and committed source."
   },
   "project_local": [
+    {
+      "name": "newspaper-cloud-templates",
+      "path": ".agents/skills/newspaper-cloud-templates/SKILL.md",
+      "version": "1.0.0",
+      "source": "project",
+      "license": "project-internal",
+      "required_for": [
+        "tdb-templates",
+        "template-assignment",
+        "composer-save"
+      ]
+    },
+    {
+      "name": "newspaper-query-loop",
+      "path": ".agents/skills/newspaper-query-loop/SKILL.md",
+      "version": "1.0.0",
+      "source": "project",
+      "license": "project-internal",
+      "required_for": [
+        "tagdiv-block-query",
+        "archive-pagination",
+        "module-reuse"
+      ]
+    },
+    {
+      "name": "wordpress-shortcode-roundtrip",
+      "path": ".agents/skills/wordpress-shortcode-roundtrip/SKILL.md",
+      "version": "1.0.0",
+      "source": "project",
+      "license": "project-internal",
+      "required_for": [
+        "shortcode-serialization",
+        "shortcode-gallery",
+        "vip-shortcode"
+      ]
+    },
+    {
+      "name": "wordpress-shared-tool-ui",
+      "path": ".agents/skills/wordpress-shared-tool-ui/SKILL.md",
+      "version": "1.0.0",
+      "source": "project",
+      "license": "project-internal",
+      "required_for": [
+        "shared-tool-controls",
+        "card-tiles",
+        "soft-navigation"
+      ]
+    },
     {"name": "hearthpulse-page-port", "path": ".agents/skills/hearthpulse-page-port/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["hearthpulse-page-port", "hearthpulse-feature-parity", "virtual-data-page", "ported-page-seo-audit"]},
     {"name": "hearthstone-deck-article", "path": ".agents/skills/hearthstone-deck-article/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["deck-source-import", "deck-collection-article", "parchment-deck-images"]},
     {"name": "wordpress-article-anchors", "path": ".agents/skills/wordpress-article-anchors/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["article-anchors", "article-navigation", "linked-text", "linked-images"]},
@@ -276,7 +325,7 @@
       "source_commit": "d87ee6916e740c7960b6959220c0481a41b320c7",
       "source": "WordPress/agent-skills",
       "license": "GPL-2.0-or-later",
-      "adaptation": "Compatibility metadata moved under the standard metadata key; WordPress 6.9.7 remains enforced by project routing.",
+      "adaptation": "Route the full-site checkout through the installed registry before optional upstream workflows.",
       "required_for": ["wordpress-routing"]
     },
     {
@@ -285,7 +334,7 @@
       "source_commit": "d87ee6916e740c7960b6959220c0481a41b320c7",
       "source": "WordPress/agent-skills",
       "license": "GPL-2.0-or-later",
-      "adaptation": "Compatibility metadata moved under the standard metadata key; WordPress 6.9.7 remains enforced by project routing.",
+      "adaptation": "Prefer site source and MU entrypoints in bounded scans. Distinguish CI version hints from runtime.",
       "required_for": ["wordpress", "php", "theme", "plugin"]
     },
     {
@@ -294,7 +343,7 @@
       "source_commit": "d87ee6916e740c7960b6959220c0481a41b320c7",
       "source": "WordPress/agent-skills",
       "license": "GPL-2.0-or-later",
-      "adaptation": "Compatibility metadata moved under the standard metadata key; WordPress 6.9.7 remains enforced by project routing.",
+      "adaptation": "Local loader detection, MU lifecycle and escaping by output context.",
       "required_for": ["plugin", "mu-plugin", "hook", "ajax", "cron"]
     },
     {
@@ -303,7 +352,7 @@
       "source_commit": "d87ee6916e740c7960b6959220c0481a41b320c7",
       "source": "WordPress/agent-skills",
       "license": "GPL-2.0-or-later",
-      "adaptation": "Compatibility metadata moved under the standard metadata key; WordPress 6.9.7 remains enforced by project routing.",
+      "adaptation": "Link guest submission checks to the private feedback attachment workflow.",
       "required_for": ["rest", "api"]
     },
     {
@@ -312,7 +361,7 @@
       "source_commit": "d87ee6916e740c7960b6959220c0481a41b320c7",
       "source": "WordPress/agent-skills",
       "license": "GPL-2.0-or-later",
-      "adaptation": "Compatibility metadata moved under the standard metadata key; WordPress 6.9.7 remains enforced by project routing.",
+      "adaptation": "Require a selected installed site before WP-CLI bootstrap.",
       "required_for": ["wp-cli", "database", "operations"]
     },
     {
@@ -321,7 +370,7 @@
       "source_commit": "d87ee6916e740c7960b6959220c0481a41b320c7",
       "source": "WordPress/agent-skills",
       "license": "GPL-2.0-or-later",
-      "adaptation": "Compatibility metadata moved under the standard metadata key; WordPress 6.9.7 remains enforced by project routing.",
+      "adaptation": "Require named Doctor checks or --all and separate inspector results from timing evidence.",
       "required_for": ["performance", "cache", "query"]
     },
     {
@@ -330,15 +379,16 @@
       "source_commit": "d87ee6916e740c7960b6959220c0481a41b320c7",
       "source": "WordPress/agent-skills",
       "license": "GPL-2.0-or-later",
-      "adaptation": "Compatibility metadata moved under the standard metadata key; WordPress 6.9.7 remains enforced by project routing.",
+      "adaptation": "Use the configured MU scope and distinguish inspection from analysis.",
       "required_for": ["phpstan", "static-analysis"]
     },
     {
       "name": "wordpress-plugin-dev",
       "path": ".agents/skills/wordpress-plugin-dev/SKILL.md",
       "version": "0.1.0",
+      "source": "Zulut30/Wordpress-skills",
       "source_commit": "2819b971eb18259d272e1b80676968e9ab731025",
-      "adaptation": "Frontmatter normalized and the bundled shell validator converted to Linux-compatible LF line endings.",
+      "adaptation": "Normalized metadata and LF line endings, project ownership and compatibility guidance.",
       "license": "MIT",
       "required_for": ["project-wordpress-invariants", "php", "theme", "plugin", "rest", "ajax", "wp-admin", "wp-cli", "cron", "database"]
     }
@@ -356,6 +406,10 @@
     "agent-git-workflow-and-versioning"
   ],
   "task_routes": {
+    "newspaper_cloud": ["newspaper-tagdiv", "wp-plugin-development", "newspaper-cloud-templates"],
+    "newspaper_loop": ["newspaper-tagdiv", "wp-plugin-development", "newspaper-query-loop"],
+    "shortcode_roundtrip": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "agent-browser-testing-with-devtools", "wordpress-shortcode-roundtrip"],
+    "shared_tool_ui": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "playwright", "wordpress-shared-tool-ui"],
     "hearthpulse_page_port": ["hearthpulse-page-port", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "web-perf"],
     "deck_article_import": ["hearthstone-deck-article", "wordpress-article-anchors", "wordpress-article-editor", "wordpress-media-integrity", "wordpress-content-integrity"],
     "article_anchors": ["wordpress-article-anchors", "wordpress-article-editor", "wordpress-accessibility"],

@@ -7,6 +7,10 @@ description: Design, test, execute, verify, and roll back safe WordPress data mi
 
 Treat WordPress data as production state, not source code. Make every migration bounded, resumable, observable and reversible.
 
+## Concurrent edits to a consolidated option
+
+For a single field under `td_011`, identify its exact nested path. Store the prior value in protected backup storage and compare the expected preimage just before writing. Use the same writer and serialization as the owning component. If another editor changed the row, re-read and reconcile the field before proceeding. Verify sibling keys, autoload policy, the affected template and [purge behavior](../wordpress-runtime-stack/references/cache-layers.md). A second run must report zero writes. On rollback guard against overwriting a later edit and reverse only the owned change. The mirror shares the row.
+
 ## Required context
 
 1. Use `hs-manacost-project`, `wp-wpcli-and-ops` and the relevant plugin/editor skill.

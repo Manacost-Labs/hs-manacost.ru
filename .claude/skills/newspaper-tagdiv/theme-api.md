@@ -21,7 +21,7 @@ Search all of these before changing an ID:
 rg -n "the_exact_td_id" wordpress/themes/Newspaper_new wordpress/plugins/td-* wordpress/mu-plugins
 ```
 
-Also inspect saved content on staging through WP-CLI using a bounded, read-only query. Do not dump the production database into the repository.
+For the affected ID, check bounded synthetic pages, reusable elements and revisions in CI. A source scan cannot establish absence from stored data. If a separate authorized inventory is needed, report counts and object IDs only. Preserve old IDs or provide a tested migration.
 
 ## Verification
 

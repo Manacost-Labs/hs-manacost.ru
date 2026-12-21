@@ -1,6 +1,6 @@
 ---
 name: wordpress-ads-analytics
-description: Protect advertising and measurement behavior for hs-manacost.ru when changing or diagnosing Playerok and other banners, ad slots, Plausible tracking, article read events, Newspaper view counters, cache invalidation, mirror delivery, or regional proxy differences. Use for stale ads, missing or duplicated analytics, wrong view counts, and cross-region inconsistencies on the primary and mirror hosts or in isolated CI.
+description: Protect advertising and measurement behavior for hs-manacost.ru when changing or diagnosing Playerok and other banners, ad slots, Plausible and Umami tracking, article read events, Newspaper view counters, cache invalidation, mirror delivery, or regional proxy differences. Use for stale ads, missing or duplicated analytics, wrong view counts, and cross-region inconsistencies on the primary and mirror hosts or in isolated CI.
 ---
 
 # WordPress Ads Analytics
@@ -21,7 +21,8 @@ Read [references/measurement-contracts.md](references/measurement-contracts.md) 
 
 - Read `wordpress/mu-plugins/manacost-partner-placements.php` for header defaults and markup. Check `wordpress/mu-plugins/hs-manacost-ad-slots/partners.php` for overrides and `route.php` in the same directory for click routing.
 - Plausible loader, article events, and event properties: `wordpress/mu-plugins/plausible-analytics.php`.
-- Newspaper view actions and deduplication: `wordpress/mu-plugins/hs-admin-ajax-guard.php`.
+- Umami pageviews originate in `wordpress/mu-plugins/umami-views.php` on the primary frontend. Check this separately from Plausible.
+- Article hits use `ops/nginx/resources/04-hs-views-counter.conf` and `hs-views-counter`. `wordpress/mu-plugins/hs-admin-ajax-guard.php` handles older Newspaper requests.
 - Origin protection and public view routing: `ops/nginx/resources/20-origin-guard.conf`.
 - First-party analytics proxy: `ops/nginx/resources/plausible-first-party.conf`.
 - Runtime ad configuration in Newspaper, Ad Inserter, WP Rocket, Redis, and Cloudflare remains data/configuration; do not edit generated cache files as source.
@@ -33,7 +34,7 @@ Read [references/measurement-contracts.md](references/measurement-contracts.md) 
 3. Start with the offline regression tests. They render the partner header with PHP and stub page fetching.
 
 ```bash
-python3 -B -m unittest tests.test_marketing_ai_skills tests.test_partner_placements
+python3 -B -m unittest tests.test_marketing_ai_skills tests.test_partner_placements tests.test_umami_views
 ```
 
 For a disposable CI instance, point the passive HTML audit at its local page. Use only a trusted instance with external traffic blocked.
@@ -43,7 +44,7 @@ python3 .agents/skills/wordpress-ads-analytics/scripts/audit_ads_analytics.py \
   --target ci=http://127.0.0.1:8888/
 ```
 
-The audit checks one `/site-media/primary-mark/` image inside a link to `https://bit.ly/hsmanacostru1811` or its built-in counter `/ad-go/1000000001/`. It never follows the banner link or requests images. For an approved replacement, supply the effective `--expected-banner` and `--expected-target` as described in the [delivery matrix](references/delivery-matrix.md).
+Use a clean document URL without a query string or fragment. Redirects fail closed. The audit reports Umami separately and rejects it on CI and the mirror. Verify primary Umami presence independently with the PHP fixture and an intercepted navigation. The audit checks one `/site-media/primary-mark/` image inside a link to `https://bit.ly/hsmanacostru1811` or its built-in counter `/ad-go/1000000001/`. It never follows the banner link or requests images. For an approved replacement, supply the effective `--expected-banner` and `--expected-target` as described in the [delivery matrix](references/delivery-matrix.md).
 
 4. For browser verification in CI, block outbound analytics and impression requests before navigation. In a tracker-enabled fixture, check for one attempted pageview and the intended custom events.
 5. Test view increments only on a disposable CI post. Read the counter, perform one action, wait for completion and verify a delta of zero or one according to the trigger. Simulate mirror routing locally and require no second increment from the same action.

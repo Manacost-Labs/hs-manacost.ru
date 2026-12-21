@@ -28,7 +28,7 @@ Use this skill when working on PHPStan in a WordPress codebase, for example:
 1. Inspect PHPStan setup (config, baseline, scripts):
    - `node .agents/skills/wp-phpstan/scripts/phpstan_inspect.mjs`
 
-Prefer the repo’s existing `composer` script (e.g. `composer run phpstan`) when present.
+Here `composer run quality:phpstan` uses `phpstan.neon.dist` at level 5 for MU source and excludes bundled vendor directories. Check `phpstan.binary.vendorBin` before claiming the analyzer is installed. The detector only reads configuration. Keep `phpstan-baseline.neon` frozen and run the changed-file level 7 gate as described in [project quality rules](../wordpress-clean-code/SKILL.md). Contracts also include selected regular plugins outside this PHPStan scope.
 
 ### 1) Ensure WordPress core stubs are loaded
 
