@@ -358,6 +358,9 @@ if ('library' === $argv[1]) {
 			check(str_contains($html, '14-му сезону') && str_contains($html, 'среднему месту'), 'distinguish historical builds from current stats');
 		}
 		if (1 === $i) {
+			$post->ID = 135059;
+			check($body === $filter($body), 'do not label the updated hero tier list as a March archive');
+			$post->ID = 123;
 			$plain = $filter('<p>Рейтинг</p>');
 			$existing = '<h1>Заголовок</h1>' . $plain;
 			check($existing === HS_Manacost_SEO_Archives::title($existing), 'keep template title');

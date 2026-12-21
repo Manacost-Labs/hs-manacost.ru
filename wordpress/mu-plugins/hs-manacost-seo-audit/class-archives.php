@@ -45,6 +45,10 @@ final class HS_Manacost_SEO_Archives {
 	 * @param WP_Post $post Current public article.
 	 */
 	private static function has_notice( WP_Post $post ): bool {
+		// The refreshed hero tier list still uses the March archive's URL.
+		if ( 135059 === $post->ID ) {
+			return false;
+		}
 		return in_array( $post->post_name, array( self::STRATEGIES, self::HEROES, self::PREVIEW, ...self::EARLIER ), true )
 			&& apply_filters( 'hs_bg_archive_notice_enabled', true, $post->ID );
 	}
