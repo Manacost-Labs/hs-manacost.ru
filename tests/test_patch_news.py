@@ -116,3 +116,36 @@ else:
 
     def test_invalid_community_is_not_a_patch(self):
         self.assertEqual(news.parse([dict(article(), communities="NOT_HEARTHSTONE")]), [])
+
+
+class PageCandidate(unittest.TestCase):
+    def test_rebuild_37_2_2_and_reject_partial_or_duplicate(self):
+        import prepare_page
+        try:
+            import PIL
+        except ImportError:
+            self.skipTest("local patch renderer requires Pillow")
+        source = prepare_page.ROOT / "patches"
+        rows = json.loads((source / "37.2.2.json").read_text())
+        index = json.loads((source / "index.json").read_text())
+        latest = index.pop("37.2.2")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            folder = root / "patches"
+            folder.mkdir()
+            for name in ("cards", "tiles"):
+                (folder / name).symlink_to(source / name, target_is_directory=True)
+            catalog = folder / "index.json"
+            catalog.write_text(json.dumps(index))
+            args = (root, "37.2.2", "24323167", latest["date"], latest["cover"][0], rows)
+            ids = [row["id"] for row in rows]
+            with self.assertRaises(ValueError):
+                prepare_page.prepare(*args, ids[:-1])
+            self.assertFalse((folder / "37.2.2.json").exists())
+            self.assertEqual(prepare_page.prepare(*args, ids, latest["arena"]), "/patches/37.2.2/")
+            self.assertEqual(json.loads((folder / "37.2.2.json").read_text()), rows)
+            saved = json.loads(catalog.read_text())["37.2.2"]
+            for field in ("count", "url", "modes", "cover", "date"):
+                self.assertEqual(saved[field], latest[field])
+            with self.assertRaises(ValueError):
+                prepare_page.prepare(*args, ids)
