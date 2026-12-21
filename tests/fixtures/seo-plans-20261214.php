@@ -106,6 +106,7 @@ foreach ([
     'https://hs-manacost.ru/arena/class-tier-list/',
     'https://hs-manacost.ru/arena/legendary-groups/',
     'https://hs-manacost.ru/battleground/seasons/',
+    'https://hs-manacost.ru/patches/',
     'https://hs-manacost.ru/battleground/video/',
 ] as $url) {
     check(in_array($url, $section_urls, true), 'Sections sitemap contains ' . $url);

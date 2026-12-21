@@ -108,7 +108,7 @@ final class HS_Expansions_Render {
 		$slug    = (string) $set['slug'];
 		$loading = $eager ? self::NOW : self::LATER;
 		$base    = plugin_dir_url( __FILE__ );
-		$art     = '<img class="hs-exp-card__art" src="' . esc_url( $base . 'art/' . $slug . '.webp' ) . '" alt="" width="' . (int) $set['art'][0] . '" height="' . (int) $set['art'][1] . '" decoding="async"' . $loading . '>';
+		$art     = '<img class="hs-exp-card__art" src="' . esc_url( $base . ( $set['image'] ?? 'art/' . $slug . '.webp' ) ) . '" alt="" width="' . (int) $set['art'][0] . '" height="' . (int) $set['art'][1] . '" decoding="async"' . $loading . '>';
 		$icon    = is_array( $set['icon'] ?? null )
 			? '<img class="hs-exp-card__icon" src="' . esc_url( $base . $set['icon'][0] ) . '" alt="" width="' . (int) $set['icon'][1] . '" height="' . (int) $set['icon'][2] . '" decoding="async"' . $loading . '>'
 			: '';
@@ -116,7 +116,7 @@ final class HS_Expansions_Render {
 			? '<h3 class="hs-exp-card__name"><img class="hs-exp-card__logo" src="' . esc_url( $base . 'logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( (string) $set['name'] ) . '" width="' . (int) $set['logo'][0] . '" height="' . (int) $set['logo'][1] . '" decoding="async"' . $loading . '></h3>'
 			: '<h3 class="hs-exp-card__name"><span class="hs-exp-card__logo hs-exp-card__wordmark">' . $icon
 				. '<span class="hs-exp-card__title">' . esc_html( (string) $set['name'] ) . '</span></span></h3>';
-		$meta    = '<p class="hs-exp-card__meta"><span class="hs-exp-card__kind">' . esc_html( HS_Expansions_Data::KINDS[ $set['kind'] ] ?? '' ) . '</span> '
+		$meta    = '<p class="hs-exp-card__meta"><span class="hs-exp-card__kind">' . esc_html( $set['label'] ?? HS_Expansions_Data::KINDS[ $set['kind'] ] ?? '' ) . '</span> '
 			. '<time class="hs-exp-card__date" datetime="' . esc_attr( (string) $set['date'] ) . '">' . esc_html( HS_Expansions_Data::day( (string) $set['date'] ) ) . '</time></p>';
 		$inner   = $art . '<span class="hs-exp-card__shade" aria-hidden="true"></span>' . $logo . $meta;
 		$card    = '' === $link
@@ -169,6 +169,17 @@ final class HS_Expansions_Render {
 	public static function band_art( string $page ): ?array {
 		$first = 'seasons' === $page ? HS_Expansions_Seasons::sets()[0] : HS_Expansions_Data::sets()[0];
 		return HS_Expansions_Band::image( $first['slug'] );
+	}
+
+	/** Patch archive in the same frame as the seasons. */
+	public static function patches_page(): string {
+		$art  = self::band_art( 'patches' );
+		$head = '<header class="hp-banner"><div class="td-container">';
+		if ( $art ) {
+			$head .= '<img src="' . esc_url( $art['src'] ) . '" srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '" alt="" fetchpriority="high"' . self::NOW . '>';
+		}
+		$head .= '<h1>Патчи Hearthstone</h1><a id="hp-source" hidden target="_blank" rel="noopener"></a></div></header>';
+		return self::frame( HS_Patch_Archive::render(), $head );
 	}
 
 	/** Heading band of the expansions page: crumbs, title, one line and the counts. */

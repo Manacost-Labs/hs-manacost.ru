@@ -30,7 +30,10 @@ $art    = $season instanceof WP_Term ? apply_filters( 'hs_category_archive_term_
 if ( ! is_array( $art ) || ! str_contains( (string) $art['src'], '/hs-expansions/band/season-15-700.webp' ) ) {
 	$fail( 'A season tag gets its own header art' );
 }
-foreach ( array( 'Integration expansions tag post' ) as $title ) {
+if ( ! shortcode_exists( 'hs_patch' ) || '' !== do_shortcode( '[hs_patch version="../" card="BG32_235"]' ) ) {
+	$fail( 'Only registered snapshots can be embedded' );
+}
+foreach ( array( 'Integration expansions tag post', 'Integration patch shortcodes' ) as $title ) {
 	foreach ( get_posts( array( 'title' => $title, 'post_type' => 'post', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids' ) ) as $post ) {
 		wp_delete_post( $post, true );
 	}

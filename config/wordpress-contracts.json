@@ -2498,7 +2498,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php",
-        "line": 43
+        "line": 44
       },
       {
         "name": "blog_public",
@@ -3555,7 +3555,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-expansions/page.php",
-        "line": 93
+        "line": 96
       },
       {
         "name": "hs_feedback_notify_email",
@@ -5322,6 +5322,13 @@
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-reader.php",
         "line": 123
+      },
+      {
+        "name": "hs_patch",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-expansions/page.php",
+        "line": 54
       },
       {
         "name": "hs_vs_radar_chart",
@@ -7521,6 +7528,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-bg-strategies/editor.php",
         "line": 111
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-expansions/patches.php",
+        "line": 113
       },
       {
         "name": "manage_options",

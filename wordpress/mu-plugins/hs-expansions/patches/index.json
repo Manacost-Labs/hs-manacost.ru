@@ -1,0 +1,746 @@
+{
+  "37.2.2": {
+    "date": "2026-12-10",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24323167",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "В таверну вернулись два элементаля и «Поглощение чар». В Hearthstone подорожали Йогг-Сарон и Крюкохвост.",
+    "arena": "Железнорожденную с передовой запретили. Укротитель гончих и Рыцарь-гибрид встречаются реже. Часть редко выбираемых карт убрали из драфта.",
+    "count": 120,
+    "cover": [
+      "patches/tiles/37.2.2.jpg",
+      880,
+      440
+    ]
+  },
+  "37.2.1": {
+    "date": "2026-12-07",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/168963",
+    "article": "obnovlenie-37-2-1-ispravlenie-oshibok-i-uluchsheniya-polej-srazhenij/",
+    "modes": [
+      "bg"
+    ],
+    "summary": "Ход стал на 5 секунд короче. Исправили двойное срабатывание «Стойкости» у золотых существ.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG37_HERO_301.jpg",
+      512,
+      512
+    ]
+  },
+  "37.2": {
+    "date": "2026-12-01",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24316976",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Начало 15-го сезона Полей сражений.",
+    "arena": "Карты «Власти Темной Империи» теперь появляются в драфте с той же частотой, что и карты остальных наборов.",
+    "count": 457,
+    "cover": [
+      "patches/tiles/BG37_HERO_300.jpg",
+      512,
+      512
+    ]
+  },
+  "37.0.3": {
+    "date": "2026-11-17",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/168317",
+    "article": "obnovlenie-37-0-3-3-nerfa-polej-srazhenij-i-ispravlenie-oshibok/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Для поглощения существа в таверне теперь нужны 4 заклинания вместо 3. И’Шарадж учитывает только потраченную ману.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BE_784.jpg",
+      512,
+      512
+    ]
+  },
+  "37.0.2": {
+    "date": "2026-11-03",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24307311",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Баланс карт после выхода «Власти Темной Империи».",
+    "arena": "Кит'икса убрали из драфта. Изменили частоту появления карт, чтобы сдержать чернокнижника, шамана и рыцаря смерти.",
+    "count": 57,
+    "cover": [
+      "patches/tiles/37.0.2.jpg",
+      880,
+      440
+    ]
+  },
+  "37.0.1": {
+    "date": "2026-10-19",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/166622",
+    "article": "obnovlenie-37-0-1-ispravlenie-oshibok-igry/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Молот Аркедаса больше не разрывает соединение, если у заклинания нет подходящей цели.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BE_013.jpg",
+      512,
+      512
+    ]
+  },
+  "37.0": {
+    "date": "2026-10-13",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24301454",
+    "article": "",
+    "modes": [
+      "arena",
+      "hs"
+    ],
+    "summary": "Подготовка к выходу «Власти Темной Империи».",
+    "arena": "В новый сезон вошли карты «Власти Темной Империи». За 12 побед в Подполье можно получить облик Ил'гинота.",
+    "count": 176,
+    "cover": [
+      "art/reign-of-the-black-empire.webp",
+      520,
+      320
+    ]
+  },
+  "36.6.3": {
+    "date": "2026-10-01",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24303864",
+    "article": "",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Изменения карт перед новым дополнением.",
+    "arena": "",
+    "count": 116,
+    "cover": [
+      "patches/tiles/36.6.3.jpg",
+      880,
+      440
+    ]
+  },
+  "36.6.2": {
+    "date": "2026-09-28",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/166264",
+    "article": "obnovlenie-36-6-2-6-nerfov-aberraczij-na-polyah-srazhenij-bag-fiksy/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Изменили уровни аберраций в таверне и вернули в пул геомага Ругуга.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG28_583.jpg",
+      512,
+      512
+    ]
+  },
+  "36.6.1": {
+    "date": "2026-09-22",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/165846",
+    "article": "obnovlenie-36-6-1-reliz-aberraczij-dopolnitelnye-izmeneniya-balansa-polej-srazhenij/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "На Поля сражений пришли аберрации. Исправили зависание покупок на Чёрном рынке.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG36_109.jpg",
+      512,
+      512
+    ]
+  },
+  "36.6": {
+    "date": "2026-09-15",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24294373",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Обновление Hearthstone и Арены.",
+    "arena": "Карты классовых наборов «В розыске» снова появляются в драфте с обычной частотой.",
+    "count": 45,
+    "cover": [
+      "patches/tiles/BE_036.jpg",
+      512,
+      512
+    ]
+  },
+  "36.4.2": {
+    "date": "2026-09-03",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24296231",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Изменения баланса Hearthstone, Полей сражений и Арены.",
+    "arena": "Исправили появление карт «Побега из Аметистовой крепости» в драфте. Капитан Краули больше не выпадает при случайной генерации.",
+    "count": 33,
+    "cover": [
+      "patches/tiles/36.4.2.png",
+      880,
+      440
+    ]
+  },
+  "36.4.1": {
+    "date": "2026-08-31",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/165130",
+    "article": "obnovlenie-36-4-1-ispravleniya-oshibok-igry/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Исправили призыв Ра на неполном столе при повторении боевого клича культиста могу.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/ULD_705.jpg",
+      512,
+      512
+    ]
+  },
+  "36.4": {
+    "date": "2026-08-25",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24293283",
+    "article": "",
+    "modes": [
+      "arena",
+      "hs"
+    ],
+    "summary": "Новые карты и обновление Арены.",
+    "arena": "В новом сезоне играют картами Стандарта. Карты классовых наборов «В розыске» встречаются чаще.",
+    "count": 30,
+    "cover": [
+      "mini/escape-from-violet-hold.webp",
+      800,
+      308
+    ]
+  },
+  "36.2.2": {
+    "date": "2026-08-18",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24293284",
+    "article": "",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Баланс после старта 14-го сезона.",
+    "arena": "",
+    "count": 75,
+    "cover": [
+      "patches/tiles/36.2.2.jpg",
+      880,
+      440
+    ]
+  },
+  "36.2.1": {
+    "date": "2026-08-07",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/164300",
+    "article": "obnovlenie-36-2-1-balans-polej-srazhenij-i-ispravlenie-oshibok/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Чо и Галла убрали из лобби с пиратами. Изменили ходы, на которых предлагают тёмные дары.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BGDUO_HERO_222.jpg",
+      512,
+      512
+    ]
+  },
+  "36.2": {
+    "date": "2026-08-04",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24290432",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Начало 14-го сезона Полей сражений.",
+    "arena": "Исправили ошибки драфта и сбой на iPad.",
+    "count": 224,
+    "cover": [
+      "art/season-14.webp",
+      800,
+      492
+    ]
+  },
+  "36.0.3": {
+    "date": "2026-07-21",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24290431",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Летние изменения баланса Hearthstone и Полей сражений.",
+    "arena": "В драфте повысили вероятность появления карт «Побега из Аметистовой крепости».",
+    "count": 37,
+    "cover": [
+      "patches/tiles/36.0.3.jpg",
+      880,
+      440
+    ]
+  },
+  "36.0.2": {
+    "date": "2026-07-16",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/163357",
+    "article": "obnovlenie-36-0-2-ispravlenie-oshibok/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Удвоенный боевой клич больше не даёт лишних срабатываний родства.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/TLC_482.jpg",
+      512,
+      512
+    ]
+  },
+  "36.0.1": {
+    "date": "2026-07-06",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/162668",
+    "article": "obnovlenie-36-0-1-ispravlenie-oshibok/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Исправили вылеты на iOS и ошибку, из-за которой дорожали собственные заклинания вместо заклинаний соперника.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/JAIL_851.jpg",
+      512,
+      512
+    ]
+  },
+  "36.0": {
+    "date": "2026-06-30",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24287396",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Подготовка к летнему дополнению Hearthstone.",
+    "arena": "В новый сезон вошли карты «Побега из Аметистовой крепости». В драфте появились карты с резервом, состав которого закреплён на весь забег.",
+    "count": 147,
+    "cover": [
+      "art/escape-from-violet-hold.webp",
+      520,
+      320
+    ]
+  },
+  "35.6.3": {
+    "date": "2026-06-18",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/162220",
+    "article": "obnovlenie-36-0-pobeg-iz-ametistovoj-kreposti/#:~:text=Новый%20бонус%3A%20Сыграйте%20особой%20версией%20Главаря%20Ванессы",
+    "modes": [
+      "hs"
+    ],
+    "summary": "Исправили отображение заданий события. В меганабор предзаказа добавили особую версию Ванессы.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/JAIL_407.jpg",
+      512,
+      512
+    ]
+  },
+  "35.6.2": {
+    "date": "2026-06-11",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24271882",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Изменения карт в трёх режимах.",
+    "arena": "В драфт добавили десять карт, включая «Извержение силовой линии», Разрушительного феникса и Геоманта-проходчика.",
+    "count": 27,
+    "cover": [
+      "patches/tiles/35.6.2.jpg",
+      880,
+      440
+    ]
+  },
+  "35.6.1": {
+    "date": "2026-06-08",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/161842",
+    "article": "obnovlenie-35-6-1-balans-polej-srazhenij-i-ispravlenie-oshibok/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Изменили пул механизмов и вернули часть аксессуаров после исправления вылетов при раскопке.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG26_146.jpg",
+      512,
+      512
+    ]
+  },
+  "35.6": {
+    "date": "2026-06-02",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24276665",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Обновление Арены, Hearthstone и Полей сражений.",
+    "arena": "На двухклассовой Арене реже предлагают карты, которые возвещают о прибытии Смертокрыла. В соответствующих легендарных наборах их стало на одну меньше.",
+    "count": 62,
+    "cover": [
+      "patches/tiles/BG34_765.jpg",
+      512,
+      512
+    ]
+  },
+  "35.4.2": {
+    "date": "2026-05-19",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24276662",
+    "article": "",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Баланс карт и существ в таверне.",
+    "arena": "",
+    "count": 29,
+    "cover": [
+      "patches/tiles/35.4.2.jpg",
+      880,
+      440
+    ]
+  },
+  "35.4.1": {
+    "date": "2026-05-11",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/160926",
+    "article": "obnovlenie-35-4-1-balans-aksessuarov-i-bag-fiksy-rezhimov/",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Пересмотрели цены и эффекты аксессуаров. Раскопка на Арене снова предлагает карты Вольного формата.",
+    "arena": "Раскопка на Арене снова предлагает карты Вольного формата.",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG34_HERO_002.jpg",
+      512,
+      512
+    ]
+  },
+  "35.4": {
+    "date": "2026-05-05",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24266874",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Новые карты Hearthstone и обновление Арены.",
+    "arena": "Вернулась двухклассовая Арена с отдельным набором карт. Теперь в начале драфта выбирают силу героя.",
+    "count": 31,
+    "cover": [
+      "mini/cataclysm.webp",
+      800,
+      308
+    ]
+  },
+  "35.2.2": {
+    "date": "2026-04-28",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24252014",
+    "article": "",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Изменения карт и баланса таверны.",
+    "arena": "",
+    "count": 42,
+    "cover": [
+      "patches/tiles/35.2.2.jpg",
+      880,
+      440
+    ]
+  },
+  "35.2.1": {
+    "date": "2026-04-20",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/159931",
+    "article": "obnovlenie-35-2-1-7-izmenenij-sushhestv-i-balans-aksessuarov-polej-srazhenij/",
+    "modes": [
+      "bg"
+    ],
+    "summary": "Броня Генна в одиночной игре снизилась с 15 до 7. Изменились цены аксессуаров.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG35_HERO_001.jpg",
+      512,
+      512
+    ]
+  },
+  "35.2": {
+    "date": "2026-04-14",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24271853",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Начало 13-го сезона Полей сражений.",
+    "arena": "Исправили уведомление о возврате билета при запрете карты.",
+    "count": 265,
+    "cover": [
+      "art/season-13.webp",
+      800,
+      492
+    ]
+  },
+  "35.0.3": {
+    "date": "2026-04-02",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24271854",
+    "article": "",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Баланс после выхода «Катаклизма».",
+    "arena": "",
+    "count": 61,
+    "cover": [
+      "patches/tiles/35.0.3.jpg",
+      880,
+      440
+    ]
+  },
+  "35.0.2": {
+    "date": "2026-03-26",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/158856",
+    "article": "obnovlenie-35-0-2-ispravlenie-oshibok/",
+    "modes": [
+      "hs"
+    ],
+    "summary": "Исправили превращение Генна после изменения стоимости карт и расчёт здоровья, которое похищает Левиафан.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/CATA_615.jpg",
+      512,
+      512
+    ]
+  },
+  "35.0.1": {
+    "date": "2026-03-16",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/158123",
+    "article": "obnovlenie-35-0-1-balans-hronomalij-i-bag-fiksy/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "За гибель союзного зверя гиена из временной аномалии получает +2/+2 вместо +2/+1.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG34_Giant_581.jpg",
+      512,
+      512
+    ]
+  },
+  "35.0": {
+    "date": "2026-03-10",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24267727",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Подготовка к выходу «Катаклизма» и ротации Стандарта.",
+    "arena": "В новый сезон досрочно добавили карты «Катаклизма», кроме запрещённой Виранот.",
+    "count": 274,
+    "cover": [
+      "art/cataclysm.webp",
+      520,
+      320
+    ]
+  },
+  "34.6.3": {
+    "date": "2026-02-26",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/157625",
+    "article": "obnovlenie-34-6-3-ispravleniya-oshibok/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Исправили потерю скидки при розыгрыше протосса соперником и выдачу выбранной карты в таверне.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/TIME_875t.jpg",
+      512,
+      512
+    ]
+  },
+  "34.6.2": {
+    "date": "2026-02-24",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24242744",
+    "article": "",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Баланс карт Hearthstone и Полей сражений.",
+    "arena": "",
+    "count": 59,
+    "cover": [
+      "patches/tiles/34.6.2.jpg",
+      880,
+      440
+    ]
+  },
+  "34.6.1": {
+    "date": "2026-02-17",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/157219",
+    "article": "obnovlenie-34-6-1-balans-polej-srazhenij-i-bag-fiksy/",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Для срабатывания «Мести» у Пашмар теперь достаточно трёх смертей вместо четырёх.",
+    "arena": "Исправили скидку на заклинания, раскопанные Вневременным странником. После исправления карту решили вернуть в драфт.",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG34_Giant_211.jpg",
+      512,
+      512
+    ]
+  },
+  "34.6": {
+    "date": "2026-02-09",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24242740",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Обновления Hearthstone, Арены и Полей сражений.",
+    "arena": "Убрали гарантированные предложения карт «Таверн времени» на каждом десятом выборе и в начале повторного драфта. Изменили девять карт набора.",
+    "count": 126,
+    "cover": [
+      "patches/tiles/CATA_720.jpg",
+      512,
+      512
+    ]
+  },
+  "34.4.3": {
+    "date": "2026-01-29",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/156699",
+    "article": "obnovlenie-34-4-3-bany-polej-srazhenij-bag-fiksy/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "Обновили пул Полей сражений и исправили повторное получение мини-копий при возврате существ в руку.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/TSC_908.jpg",
+      512,
+      512
+    ]
+  },
+  "34.4.2": {
+    "date": "2026-01-27",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24244400",
+    "article": "",
+    "modes": [
+      "arena",
+      "bg",
+      "hs"
+    ],
+    "summary": "Баланс карт и изменения в таверне.",
+    "arena": "Великий дракорекс больше не выпадает при случайной генерации. Стазисного дракона ослабили с 8/8 до 7/7, а Волк бесконечности остался под запретом в драфте.",
+    "count": 71,
+    "cover": [
+      "patches/tiles/34.4.2.jpg",
+      880,
+      440
+    ]
+  },
+  "34.4.1": {
+    "date": "2026-01-20",
+    "url": "https://us.forums.blizzard.com/en/hearthstone/t/156351",
+    "article": "obnovlenie-34-4-1-balans-areny-i-polej-srazhenij-bag-fiksy/",
+    "modes": [
+      "bg",
+      "hs"
+    ],
+    "summary": "На Полях сражений обновили броню героев. У королевы Азшары теперь 15 брони в одиночной игре и 12 в парной.",
+    "arena": "",
+    "count": 0,
+    "cover": [
+      "patches/tiles/BG22_HERO_007.jpg",
+      512,
+      512
+    ]
+  },
+  "34.4": {
+    "date": "2026-01-13",
+    "url": "https://hearthstone.blizzard.com/en-us/news/24245106",
+    "article": "",
+    "modes": [
+      "arena",
+      "hs"
+    ],
+    "summary": "Выход мини-набора и обновление Арены.",
+    "arena": "В новый сезон вернулись обновлённые «Таверны времени». Из драфта жреца убрали карты, заряжающие силу героя.",
+    "count": 38,
+    "cover": [
+      "mini/across-the-timeways.webp",
+      800,
+      308
+    ]
+  }
+}

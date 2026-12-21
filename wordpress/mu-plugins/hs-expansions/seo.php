@@ -28,6 +28,15 @@ final class HS_Expansions_Seo {
 			'crumb'       => 'Дополнения',
 			'list'        => 'Дополнения и приключения Hearthstone',
 		),
+		'patches' => array(
+			'title'       => 'Патчи Hearthstone — изменения карт и режимов | Манакост',
+			'description' => 'Патчи Hearthstone за 2026 год по датам и режимам. Сравните карты до и после обновления и узнайте, что поменялось на Полях сражений и Арене.',
+			'image_alt'   => 'Патчи Hearthstone',
+			'name'        => 'Патчи Hearthstone',
+			'share'       => 'share.jpg',
+			'crumb'       => 'Патчи',
+			'list'        => 'Обновления Hearthstone',
+		),
 		'seasons' => array(
 			'title'       => 'Все сезоны Полей сражений Hearthstone — даты начала | Манакост',
 			'description' => 'Все сезоны Полей сражений Hearthstone с датами начала, от запуска режима в 2019 году до нового сезона, и наши статьи о них.',
@@ -141,7 +150,7 @@ final class HS_Expansions_Seo {
 		$page   = HS_Expansions_Page::current_page();
 		$url    = HS_Expansions_Page::url( $page );
 		$crumbs = self::breadcrumbs( $url . '#breadcrumb', $page );
-		$list   = self::item_list( $url . ( 'seasons' === $page ? '#seasons' : '#sets' ), $page );
+		$list   = self::item_list( $url . '#' . $page, $page );
 		$image  = self::share_image();
 		$graph->add( $crumbs );
 		$graph->add( $list );
@@ -215,6 +224,10 @@ final class HS_Expansions_Seo {
 	 * @return array<string, mixed>
 	 */
 	public static function item_list( string $id, string $page = 'sets' ): array {
+		if ( 'patches' === $page ) {
+			require_once __DIR__ . '/patches.php';
+			return HS_Patch_Archive::schema( $id );
+		}
 		$links = HS_Expansions_Page::tag_links();
 		$items = array();
 		foreach ( 'seasons' === $page ? HS_Expansions_Seasons::sets() : HS_Expansions_Data::sets() as $set ) {
