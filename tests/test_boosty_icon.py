@@ -229,6 +229,19 @@ class BoostyIconTest(unittest.TestCase):
         """
         return subprocess.run([PHP_BINARY, "-r", script], check=False, capture_output=True, text=True)
 
+    def test_news_strip_follows_the_menu_before_any_page_banner(self) -> None:
+        header = ('<div class="td-header-wrap td-header-style-1"><div class="menu">'
+                  '<script>const text = "</div>";</script><!-- </div> --><div></div></div></div>')
+        content = '<main id="hs-expansions"><header>Патч</header><div class="td-main-content-wrap"></div></main>'
+        completed = self.run_php(f"""
+            $once = manacost_insert_telegram_news_strip({json.dumps(header + content, ensure_ascii=False)});
+            echo manacost_insert_telegram_news_strip($once);
+        """)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertTrue(completed.stdout.startswith(header + '<aside class="manacost-telegram-news '))
+        self.assertTrue(completed.stdout.endswith('</aside>' + content))
+        self.assertEqual(completed.stdout.count('<aside class="manacost-telegram-news '), 1)
+
     def test_hidden_option_drops_the_telegram_strip_and_keeps_the_boosty_footer(self) -> None:
         page = "'<div class=\"td-header-wrap\"></div><aside class=\"site-partnership\"></aside><div class=\"td-main-content-wrap\"></div><div class=\"td-footer-wrapper\"></div>'"
         completed = self.run_php(

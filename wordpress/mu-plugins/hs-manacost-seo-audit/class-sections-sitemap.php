@@ -56,6 +56,9 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 				continue;
 			}
 			$urls[] = home_url( $path );
+			if ( '/patches/' === $path && class_exists( 'HS_Patch_Archive' ) ) {
+				$urls = array_merge( $urls, HS_Patch_Archive::urls() );
+			}
 		}
 		// Meta lists are noindex until their own default slice has rows for the current patch.
 		if ( class_exists( 'HS_Meta_Page' ) && ! HS_Meta_Page::disabled() ) {

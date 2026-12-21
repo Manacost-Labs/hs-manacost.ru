@@ -3555,7 +3555,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-expansions/page.php",
-        "line": 96
+        "line": 97
       },
       {
         "name": "hs_feedback_notify_email",
@@ -4206,7 +4206,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-boosty-icon.php",
-        "line": 207
+        "line": 233
       },
       {
         "name": "page_on_front",
@@ -5328,7 +5328,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-expansions/page.php",
-        "line": 54
+        "line": 55
       },
       {
         "name": "hs_vs_radar_chart",
@@ -7534,7 +7534,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-expansions/patches.php",
-        "line": 184
+        "line": 241
       },
       {
         "name": "manage_options",

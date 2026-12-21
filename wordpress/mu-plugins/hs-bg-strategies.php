@@ -145,8 +145,6 @@ final class HS_BG_Strategies {
 			add_filter( $hook, array( self::class, 'canonical' ), 20 );
 		}
 		self::social_preview( $title, $description );
-		// The shared buffer reads this flag at shutdown. Leave the site setting and footer intact.
-		add_filter( 'pre_option_manacost_telegram_strip_hidden', '__return_true' );
 		add_filter( 'redirect_canonical', '__return_false' );
 		add_filter( 'template_include', static fn() => __DIR__ . '/hs-bg-strategies/template.php', 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );

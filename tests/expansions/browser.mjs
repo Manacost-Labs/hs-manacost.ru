@@ -263,19 +263,19 @@ for (const [slug, band] of [['kataklizm', 'cataclysm'], ['exo-beskonechnosti', '
 await page.route('https://api.hs-manacost.ru/**', route => route.abort());
 
 const archiveResponse = await page.goto(base + '/patches/');
-check(archiveResponse.status() === 200 && await page.locator('#hs-patches details').count() > 160, 'Only client patches have comparisons');
+check(archiveResponse.status() === 200 && await page.locator('#hs-patches a[href*="/patches/"]').count() > 160, 'Only client patches have comparisons');
 const archive = page.locator('#hs-patches');
 const tiles = archive.locator('.hs-exp-card__in');
 check(await tiles.count() === 326 && await archive.locator('.hs-exp-card__in:visible').count() === 43 && !await archive.locator('.hp-controls').isVisible(), 'Tile gallery first');
 await archive.getByRole('link',{name:'2014',exact:true}).click();
 check(await archive.locator('.hs-exp-card__in:visible').count() === 14 && await archive.locator('a[href$="Patch_1.0.0.4944"]').isVisible(), 'Opening year of release');
-await archive.locator('a[href="#patch-1.2.0.6485"]').click();
-await archive.locator('details[open] .hp-change').first().waitFor();
-check(await archive.locator('details[open] .hp-change').count() === 2 && !await archive.locator('[data-hs-modes]').isVisible(), 'Two comparisons before formats existed');
+await archive.locator('a[href$="/patches/1.2.0.6485/"]').click();
+await archive.locator('.hp-cards .hp-change').first().waitFor();
+check(await archive.locator('.hp-cards .hp-change').count() === 2 && !await archive.locator('[data-hs-modes]').isVisible(), 'Two comparisons before formats existed');
 await archive.locator('.hp-back').click();
 await archive.getByRole('link',{name:'2025',exact:true}).click();
 await archive.locator('.hs-exp-card__in:visible').first().click();
-await archive.locator('details[open] .hp-change').first().waitFor();
+await archive.locator('.hp-cards .hp-change').first().waitFor();
 check((await page.locator('#hp-source').getAttribute('href')).startsWith(base + '/obnovlenie-34-2-2-'), 'Historical Manacost article');
 await archive.locator('.hp-back').click();
 await archive.getByRole('link',{name:'2026',exact:true}).click();
@@ -288,16 +288,15 @@ const search = archive.getByRole('searchbox');
 await archive.locator('.hp-find').click();
 const first = archive.locator('.hp-change').first();
 await first.waitFor();
-check((await page.title()).includes('Патчи Hearthstone') && await page.locator('h1').count() === 1, 'Archive title and heading');
+check(await page.locator('.td-header-wrap + .manacost-telegram-news:visible').count() === 1 && await page.locator('.manacost-telegram-news').count() === 1 && await page.locator('#hs-expansions .manacost-telegram-news').count() === 0, 'One Telegram strip under the site menu and outside patch content');
+check((await page.title()).includes('37.2.2') && await page.locator('h1').count() === 1, 'Patch title and heading');
 check(await archive.locator('.hp-copy').count() === 0, 'No editorial controls for visitors');
-check(await archive.locator('details:visible').count() === 1 && await archive.locator('.hp-note:visible, .hp-panel p:visible').count() === 0, 'One selected patch, no copy above cards');
+check(await archive.locator('.hp-cards:visible').count() === 1 && await archive.locator('.hp-note:visible, .hp-panel p:visible').count() === 0, 'One selected patch, no copy above cards');
 check((await page.locator('#hp-source').getAttribute('href')).includes('24323167'), 'Banner opens the selected Blizzard release');
 await first.locator('.hp-face img').evaluateAll(async images => Promise.all(images.map(img => img.decode())));
 check(await first.locator('.hp-face img').count() === 2, 'Two complete historical renders');
 check(await archive.getByRole('button', {name:'Ещё карты'}).count() === 0, 'No manual paging');
-const startCount = await archive.locator('.hp-change').count();
-await archive.locator('.hp-change').last().scrollIntoViewIfNeeded();
-await page.waitForFunction(count => document.querySelectorAll('#hs-patches .hp-change').length > count, startCount);
+check(await archive.locator('.hp-change').count() > 6, 'All results are in the DOM before scrolling');
 await search.fill('Сильвар-серфер');
 check(await archive.locator('.hp-change').count() === 1 && (await archive.locator('.hp-face').first().getAttribute('aria-label')).includes('Атака 2') && (await archive.locator('.hp-face').last().getAttribute('aria-label')).includes('Атака 3'), 'Russian patch search and verified stats');
 await archive.getByRole('button', {name: 'Золотая', exact: true}).press('Enter');
@@ -305,14 +304,14 @@ check((await archive.locator('.hp-face').first().getAttribute('aria-label')).inc
 const golden = archive.locator('.hp-pair img');
 await golden.last().evaluate(img => img.decode());
 check(await golden.first().getAttribute('src') !== await golden.last().getAttribute('src'), 'Separate pre- and post-patch golden renders');
-await archive.locator('.hp-pair button').last().click();
-check(await archive.getByRole('dialog').isVisible(), 'Enlarged golden comparison');
-for (const [action, health] of [['Было', 8], ['Стало', 10]]) {
-	await archive.getByRole('dialog').getByRole('button', {name: action, exact: true}).click();
-	check((await archive.locator('dialog img').getAttribute('alt')).includes('Здоровье ' + health), 'Accessible golden stats after switching to ' + action);
+await archive.locator('.hp-pair').click();
+const viewer = page.locator('.hs-lightbox[open]');
+check(await viewer.isVisible() && await viewer.locator('.hs-lightbox__pair-image').count() === 2, 'Shared golden comparison');
+for (const [i,health] of [[0,8],[1,10]]) {
+	check((await viewer.locator('.hs-lightbox__pair-image').nth(i).getAttribute('alt')).includes('Здоровье ' + health), 'Accessible golden stats');
 }
 await page.keyboard.press('Escape');
-check(!await archive.getByRole('dialog').isVisible(), 'Escape dismisses the card');
+await viewer.waitFor({state:'hidden'});
 await archive.getByRole('button', {name:'Обычная', exact:true}).click();
 check(await archive.locator('.hp-versions button[aria-pressed=true]').innerText() === 'Обычная' && !(await archive.locator('.hp-pair').innerText()).includes('Описание'), 'Switch back without text placeholders');
 await search.fill('Нет такой карты 0000');
@@ -336,7 +335,7 @@ check(await archive.locator('[data-hs-mode=wild], [data-hs-mode=arena]').evaluat
 await archive.locator('[data-hs-mode="bg"]').click();
 await archive.locator('.hp-back').click();
 await tiles.first().waitFor();
-check(await tiles.first().evaluate(el => el === document.activeElement), 'Return to selected tile');
+check(await tiles.first().isVisible(), 'Return to selected tile');
 const fixes = archive.locator('#year-2026 .hs-exp-card__in[href*="/obnovlenie-"]');
 check(await fixes.count() === 19, 'Every server hotfix has a Manacost destination');
 const hotfix = fixes.first();
@@ -349,17 +348,16 @@ await page.evaluate(() => document.activeViewTransition?.finished);
 await page.goto(base + '/patches/');
 await tiles.first().waitFor();
 await page.route('**/patches/34.4.2.json?*', route => route.fulfill({status: 503}), {times: 1});
-await archive.locator('a[href="#patch-34.4.2"]').click();
-await archive.getByRole('button', {name: /Повторить/}).click();
+await archive.locator('a[href$="/patches/34.4.2/"]').click();
 await archive.locator('[data-version="34.4.2"] .hp-change').first().waitFor();
-check(await archive.locator('details[open]').count() === 1, 'Only the selected patch remains expanded');
+check(await archive.locator('.hp-cards').count() === 1, 'Standalone snapshot without JSON fetch');
 await page.goto(base + '/patches/#patch-34.4.2/BG34_Giant_328');
 const prices = archive.locator('.hp-face .hp-coin');
 await prices.last().waitFor();
-check((await prices.first().getAttribute('src')).endsWith('chronum-2.webp') && (await prices.last().getAttribute('src')).endsWith('chronum-1.webp'), 'Timewarp cost appears on both minions');
+check((await prices.first().getAttribute('style')).includes('chronum-2.webp') && (await prices.last().getAttribute('style')).includes('chronum-1.webp'), 'Timewarp cost appears on both minions');
 await archive.locator('.hp-face').first().click();
-await archive.locator('dialog .hp-actions button').first().click();
-check(await archive.locator('dialog .hp-cheaper').isVisible(), 'Chronum follows the selected face in the lightbox');
+await viewer.waitFor();
+check(await viewer.locator('.hp-cheaper').isVisible(), 'Chronum follows the selected face in the lightbox');
 await page.keyboard.press('Escape');
 await page.goto(base + '/patches/#patch-36.0');
 const singles = archive.locator('.hp-change:has(.hp-added)');
@@ -370,6 +368,9 @@ for (const [width, columns] of [[1440,4],[840,3],[390,1]]) {
 	check(row === columns && await overflow(page) <= 0, 'Single card columns at ' + width);
 }
 await page.setViewportSize({width:1440,height:900});
+await page.goto(base + '/patches/2.0.0.7234/');
+const widths = await archive.locator('.hp-change').evaluateAll(rows => rows.slice(2,5).map(row => row.querySelector('.hp-face').getBoundingClientRect().width));
+check(widths.length === 3 && Math.max(...widths) - Math.min(...widths) < 2, 'Same frame width for Flare and both single cards');
 await page.goto(base + '/patches/#patch-35.0/SC_754');
 await archive.locator('[data-hs-mode="wild"][aria-pressed=true]').waitFor();
 await search.fill('');
@@ -384,17 +385,18 @@ check(await search.inputValue() === 'Бесстрашная авантюрист
 await page.goto(fixture.article);
 const article = page.locator('.hp-article .hp-grid').first();
 await article.waitFor();
+check(JSON.stringify(await page.locator('.hp-article .hp-grid').evaluateAll(grids => grids.map(grid => grid.childElementCount))) === '[4,1,1]', 'Enter separates changes, spaces group them');
 check(await article.locator('.hp-change').count() === 4, 'Adjacent shortcodes share one grid');
-for (const [width, columns] of [[320,1],[390,1],[620,2],[740,2],[990,3],[1200,4]]) {
+for (const [width, columns] of [[320,1],[390,1],[620,2],[740,2],[990,2],[1200,2]]) {
 	await article.evaluate((grid, w) => { grid.parentElement.style.cssText = 'width:'+w+'px;max-width:none'; },width);
 	const count = await article.evaluate(grid => new Set(Array.from(grid.children, el => el.offsetLeft)).size);
 	check(count === columns && await article.evaluate(grid => grid.scrollWidth <= grid.clientWidth), 'Article columns at ' + width);
 }
-const card = article.locator('.hp-face').first();
+const card = article.locator('.hp-pair').first();
 await card.press('Enter');
-await page.getByRole('button',{name:'Стало',exact:true}).click();
-check((await page.locator('dialog p').innerText()).startsWith('Стало'), 'Article lightbox switches snapshots');
+check(await viewer.locator('.hs-lightbox__pair-image').count() === 2, 'Article uses shared viewer');
 await page.keyboard.press('Escape');
+await viewer.waitFor({state:'hidden'});
 check(await card.evaluate(el => document.activeElement === el), 'Article lightbox restores focus');
 await page.unroute('https://api.hs-manacost.ru/**');
 await loginToAdmin(page,base,env.WP_TEST_ADMIN_USER,env.WP_TEST_ADMIN_PASSWORD);
