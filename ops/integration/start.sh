@@ -106,15 +106,18 @@ cp -a "$ROOT_DIR/wordpress/mu-plugins/." "$SITE_DIR/wp-content/mu-plugins/"
 cp "$ROOT_DIR/tests/fixtures/partner-wallpaper-theme.php" "$SITE_DIR/wp-content/mu-plugins/integration-partner-wallpaper.php"
 find "$SITE_DIR/wp-content/mu-plugins" -type d -exec chmod 0755 {} +
 find "$SITE_DIR/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
-"${compose[@]}" run --rm cli theme activate Newspaper_new --quiet
-"${compose[@]}" run --rm cli plugin activate classic-editor hs-manacost-inline-deck wp-kolodahearthstone-spoilers --quiet
-"${compose[@]}" run --rm cli option update permalink_structure '/%postname%/' --quiet
-"${compose[@]}" run --rm cli rewrite flush --hard --quiet
-# The CLI container cannot detect Apache's mod_rewrite. Generate the rules
-# explicitly so browser tests exercise WordPress articles, not an Apache 404.
-# PHP, not the shell, must expand $wp_rewrite.
-# shellcheck disable=SC2016
-"${compose[@]}" run --rm cli eval 'global $wp_rewrite; echo $wp_rewrite->mod_rewrite_rules();' >"$SITE_DIR/.htaccess"
+# Share a container, but boot WordPress afresh after each configuration change.
+# Only the explicitly generated Apache rules belong in .htaccess.
+"${compose[@]}" run --rm -T --entrypoint sh cli -eu -s >"$RUNTIME_DIR/rewrite.tmp" <<'WP_SETUP'
+{
+    wp theme activate Newspaper_new --quiet >&2
+    wp plugin activate classic-editor hs-manacost-inline-deck wp-kolodahearthstone-spoilers --quiet >&2
+    wp option update permalink_structure '/%postname%/' --quiet >&2
+    wp rewrite flush --hard --quiet >&2
+    wp eval 'global $wp_rewrite; echo $wp_rewrite->mod_rewrite_rules();'
+} </dev/null
+WP_SETUP
+mv "$RUNTIME_DIR/rewrite.tmp" "$SITE_DIR/.htaccess"
 chmod 0644 "$SITE_DIR/.htaccess"
 
 printf 'Integration WordPress is ready at http://127.0.0.1:%s\n' "$WP_TEST_PORT"

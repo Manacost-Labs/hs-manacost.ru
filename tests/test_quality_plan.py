@@ -62,7 +62,8 @@ class QualityPlanTests(unittest.TestCase):
         tile = "wordpress/mu-plugins/hs-card-tile/tile.css"
         page = "wordpress/mu-plugins/hs-archetypes/archetypes.css"
         browser = "tests/archetypes/browser.mjs"
-        for files in ([page, browser], [page, "tests/test_archetypes.py"], [tile, browser]):
+        for files in ([page, browser], [page, "tests/test_archetypes.py"], [tile, browser],
+                      [page, "docs/page.md"], [page, browser, "README.md"]):
             suites = plan.select(files)
             self.assertLess(len(suites), len(plan.SUITES))
             self.assertTrue({"archetypes", "behaviour", "visual-1", "visual-2"} <= set(suites))
@@ -74,11 +75,17 @@ class QualityPlanTests(unittest.TestCase):
                 self.assertTrue(plan.isolated_assets("base", files, suites))
             with patch.object(plan, "git", return_value=raw.replace(" M", " A")):
                 self.assertFalse(plan.isolated_assets("base", files, suites))
-        for files in ([browser], [page, "tests/meta/browser.mjs"], [tile, page],
+        for files in ([browser], [page, "tests/meta/browser.mjs"], [tile, page], [page, "docs/example.php"],
                       [page, "tests/archetypes/setup.php"], [tile, "wordpress/mu-plugins/hs-card-tile/tile.php"]):
             raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in files)
             with patch.object(plan, "git", return_value=raw):
                 self.assertFalse(plan.isolated_assets("base", files, plan.select(files)))
+
+        paths = [page, "docs/page.md"]
+        raw = f":100644 100644 1234567 abcdef0 M\0{page}\0"
+        for mode, expected in (("100644", True), ("120000", False), ("100755", False)):
+            with patch.object(plan, "git", return_value=raw + f":000000 {mode} 0000000 abcdef0 A\0docs/page.md\0"):
+                self.assertEqual(expected, plan.isolated_assets("base", paths, plan.select(paths)))
 
     def test_archive_exception_is_limited_to_a_single_post_and_its_fixture(self):
         archive = "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"
