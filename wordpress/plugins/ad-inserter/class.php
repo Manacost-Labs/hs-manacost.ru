@@ -160,211 +160,6 @@ abstract class ai_BaseCodeBlock {
 
     if (isset ($ai_db_options [$block])) $options = $ai_db_options [$block]; else $options = array ();
 
-    // Convert old options
-    if (empty ($options) && !isset ($ai_db_options [AI_OPTION_GLOBAL]['VERSION'])) {
-
-      if     ($block == "h") $options = ai_get_old_option (str_replace ("#", "Header", AD_ADx_OPTIONS));
-      elseif ($block == "f") $options = ai_get_old_option (str_replace ("#", "Footer", AD_ADx_OPTIONS));
-      else                   $options = ai_get_old_option (str_replace ("#", $block, AD_ADx_OPTIONS));
-
-      if (is_array ($options)) {
-
-        $old_name = "ad" . $block . "_data";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_CODE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_enable_manual";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_ENABLE_MANUAL] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_process_php";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_PROCESS_PHP] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-
-        $old_name = "adH_data";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_CODE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "adH_enable";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_ENABLE_MANUAL] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "adH_process_php";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_PROCESS_PHP] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-
-        $old_name = "adF_data";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_CODE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "adF_enable";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_ENABLE_MANUAL] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "adF_process_php";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_PROCESS_PHP] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-
-        $old_name = "ad" . $block . "_name";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_BLOCK_NAME] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_displayType";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_AUTOMATIC_INSERTION] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_paragraphNumber";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_PARAGRAPH_NUMBER] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_minimum_paragraphs";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_MIN_PARAGRAPHS] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_minimum_words";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_MIN_WORDS] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_excerptNumber";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_EXCERPT_NUMBER] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_directionType";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DIRECTION_TYPE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_floatType";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_ALIGNMENT_TYPE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_general_tag";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_GENERAL_TAG] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_after_day";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_AFTER_DAYS] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_block_user";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DOMAIN_LIST] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_domain_list_type";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DOMAIN_LIST_TYPE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_block_cat";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_CATEGORY_LIST] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_block_cat_type";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_CATEGORY_LIST_TYPE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_block_tag";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_TAG_LIST] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_block_tag_type";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_TAG_LIST_TYPE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_widget_settings_home";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_ON_HOMEPAGE] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_widget_settings_page";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_ON_PAGES] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_widget_settings_post";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_ON_POSTS] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_widget_settings_category";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_ON_CATEGORY_PAGES] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_widget_settings_search";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_ON_SEARCH_PAGES] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_widget_settings_archive";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_ON_ARCHIVE_PAGES] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_enabled_on_which_pages";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_ENABLED_ON_WHICH_PAGES] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_enabled_on_which_posts";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_ENABLED_ON_WHICH_POSTS] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_enable_php_call";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_ENABLE_PHP_CALL] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_paragraph_text";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_PARAGRAPH_TEXT] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_custom_css";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_CUSTOM_CSS] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_display_for_users";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_FOR_USERS] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-        $old_name = "ad" . $block . "_display_for_devices";
-        if (isset ($options [$old_name])) {
-          $options [AI_OPTION_DISPLAY_FOR_DEVICES] = $options [$old_name];
-          unset ($options [$old_name]);
-        }
-      }
-    }
-
     if (!empty ($options)) $this->wp_options = array_merge ($this->wp_options, $options);
     unset ($this->wp_options ['']);
   }
@@ -2776,7 +2571,8 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
     }
 
     return (
-      '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' ' . $code . ' if (!isset ($ai_enabled) || $ai_enabled) echo $ai_code; else {echo ai_extract_debug_bar ($ai_code);}' . ' --><!-- /mfunc '. W3TC_DYNAMIC_SECURITY.' -->'
+//      '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' ' . $code . ' if (!isset ($ai_enabled) || $ai_enabled) echo $ai_code; else {echo ai_extract_debug_bar ($ai_code);}' . ' --><!-- /mfunc '. W3TC_DYNAMIC_SECURITY.' -->'
+      '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' call:ai_w3tc_code {"id":'. ai_store_w3tc_code ($code . ' if (!isset ($ai_enabled) || $ai_enabled) echo $ai_code; else {echo ai_extract_debug_bar ($ai_code);}') .'} --><!-- /mfunc '. W3TC_DYNAMIC_SECURITY.' -->'
     );
   }
 
@@ -2794,13 +2590,14 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
   }
 
   public function regenerate_w3tc_code ($code, $update_w3tc = true) {
-    global $ai_wp_data;
+    global $ai_wp_data, $ai_w3tc_code;
 
     if ($ai_wp_data [AI_W3TC_DEBUGGING]) {
       $this->w3tc_debug []= '  REGENERATE W3TC';
     }
 
-    preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
+//    preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
+    preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' call:ai_w3tc_code {"id":(\d*?)} --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
     $html_codes = explode ('[?#?]', preg_replace ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', '[?#?]', $code));
 
     $w3tc_code = 'ob_start (); $ai_enabled = true;';
@@ -2810,7 +2607,8 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
         $w3tc_code .= 'echo base64_decode (\'' . base64_encode ($html_code) . '\');';
       }
       if ($index < count ($html_codes) - 1) {
-        $w3tc_code .= $php_codes [1][$index];
+//        $w3tc_code .= $php_codes [1][$index];
+        $w3tc_code .= $ai_w3tc_code [$php_codes [1][$index]];
       }
     }
 
@@ -2824,7 +2622,7 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
   }
 
   public function base64_encode_w3tc ($code, $w3tc = true) {
-    global $ai_wp_data;
+    global $ai_wp_data, $ai_w3tc_code;
 
     if ($w3tc && $this->w3tc_code != '') {
       if ($ai_wp_data [AI_W3TC_DEBUGGING]) {
@@ -2832,7 +2630,8 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
       }
 
       $base64_code  = '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' ';
-      $base64_code .= $this->w3tc_code . ' if (!isset ($ai_enabled) || $ai_enabled) echo base64_encode ($ai_code);';
+//      $base64_code .= $this->w3tc_code . ' if (!isset ($ai_enabled) || $ai_enabled) echo base64_encode ($ai_code);';
+      $base64_code .= 'call:ai_w3tc_code {"id":'. ai_store_w3tc_code ($this->w3tc_code . ' if (!isset ($ai_enabled) || $ai_enabled) echo base64_encode ($ai_code);') . '}';
       $base64_code .= ' --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->';
 
       return ($base64_code);
@@ -2843,25 +2642,30 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
         $this->w3tc_debug []= '  BASE64 ENCODE FROM HTML';
       }
 
-      preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
+//      preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
+      preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' call:ai_w3tc_code {"id":(\d*?)} --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
       $html_codes = explode ('[?#?]', preg_replace ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', '[?#?]', $code));
 
-      $base64_code  = '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' ';
-      $base64_code .= 'ob_start ();';
+//      $base64_code  = '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' ';
+      $base64_code = 'ob_start ();';
 
       foreach ($html_codes as $index => $html_code) {
         if ($html_code != '') {
           $base64_code .= 'echo base64_decode (\'' . base64_encode ($html_code) . '\');';
         }
         if ($index < count ($html_codes) - 1) {
-          $base64_code .= $php_codes [1][$index];
+//          $base64_code .= $php_codes [1][$index];
+          $base64_code .= $ai_w3tc_code [$php_codes [1][$index]];
         }
       }
 
       $base64_code .= 'echo base64_encode (ob_get_clean());';
-      $base64_code .= ' --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->';
 
-      return ($base64_code);
+      $w3tc_base64_code  = '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' ';
+      $w3tc_base64_code .= 'call:ai_w3tc_code {"id":'. ai_store_w3tc_code ($base64_code);
+      $w3tc_base64_code .= ' --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->';
+
+      return ($w3tc_base64_code);
     }
 
     if ($ai_wp_data [AI_W3TC_DEBUGGING]) {
@@ -3019,7 +2823,11 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                   $code_id = 'ai-viewport-code-' . rand (1000, 9999) . rand (1000, 9999);
 
                   $ai_dbg_code = base64_encode ($invisible_label);
-                  $processed_code .= "<div class='{$code_id}-dbg' data-insertion-position='after' data-selector='.{$code_id}-dbg' data-insertion-no-dbg data-code='$ai_dbg_code'></div>\n";
+
+                  $code_hash = md5 ($ai_dbg_code . rand (1, 1000000000));
+                  $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                  $processed_code .= "<div class='{$code_id}-dbg' data-insertion-position='after' data-selector='.{$code_id}-dbg' data-insertion-no-dbg data-code='$ai_dbg_code' data-code-hash='$code_hash'></div>\n";
                   $js_code = "ai_insert_code_by_class ('{$code_id}-dbg');";
                   $processed_code .= $this->ai_js_dom_ready ($js_code);
                 }
@@ -3080,14 +2888,16 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
 
               $ai_code = $this->base64_encode_w3tc (ai_strip_js_markers ($viewport_code), false);
 
+              $code_hash = md5 ($ai_code . rand (1, 1000000000));
+              $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
               $style_attribute = '';
               if (isset ($viewport_parameters [$viewport_code_index]['css'])) {
                 // Style is removed in ai-insert.js !!!
                 $style_attribute = " style='" . $viewport_parameters [$viewport_code_index]['css'] . "'";
-//                $style_attribute = " data-css='" . $viewport_parameters [$viewport_code_index]['css'] . "'";
               }
 
-              $processed_code .= "<div class='{$viewport_classes} {$code_id}'{$style_attribute} data-insertion-position='after' data-selector='.{$code_id}' data-insertion-no-dbg data-code='$ai_code'></div>\n";
+              $processed_code .= "<div class='{$viewport_classes} {$code_id}'{$style_attribute} data-insertion-position='after' data-selector='.{$code_id}' data-insertion-no-dbg data-code='$ai_code' data-code-hash='$code_hash'></div>\n";
               if (!get_disable_js_code ()) {
                 $js_code = "ai_insert_viewport_code ('$code_id');";
 
@@ -3098,7 +2908,11 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                     $invisible_viewport_classes = 'ai-viewports ' . $invisible_viewport_classes . ' ';
                   }
                   $ai_dbg_code = base64_encode ($invisible_label);
-                  $processed_code .= "<div class='$invisible_viewport_classes {$code_id}-dbg' data-insertion-position='after' data-selector='.{$code_id}-dbg' data-insertion-no-dbg data-code='$ai_dbg_code'></div>\n";
+
+                  $code_hash = md5 ($ai_dbg_code . rand (1, 1000000000));
+                  $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                  $processed_code .= "<div class='$invisible_viewport_classes {$code_id}-dbg' data-insertion-position='after' data-selector='.{$code_id}-dbg' data-insertion-no-dbg data-code='$ai_dbg_code' data-code-hash='$code_hash'></div>\n";
                   $js_code = "ai_insert_code_by_class ('{$code_id}-dbg');";
                   $processed_code .= $this->ai_js_dom_ready ($js_code);
                 }
@@ -3163,7 +2977,10 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
               if ($insert_code) {
                 $ai_code = $this->base64_encode_w3tc (ai_strip_js_markers ($debug_fallback_code . trim ($codes [1])), false);
 
-                $processed_code .= "<div data-code='$ai_code'></div>\n";
+                $code_hash = md5 ($ai_code . rand (1, 1000000000));
+                $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                $processed_code .= "<div data-code='$ai_code' data-code-hash='$code_hash'></div>\n";
               } else {
                   $processed_code .= "<div style='display: none;'>\n" . $debug_fallback_code . trim ($codes [1]) . "\n</div>\n";
                 }
@@ -3377,7 +3194,6 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
       switch (get_dynamic_blocks ()) {
         case AI_DYNAMIC_BLOCKS_CLIENT_SIDE_SHOW:
         case AI_DYNAMIC_BLOCKS_CLIENT_SIDE_INSERT:
-//        case AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC: // ?
           $check_client_side_limits =
             $this->get_max_impressions () || ($this->get_limit_impressions_per_time_period () && $this->get_limit_impressions_time_period ()) ||
             $this->get_max_clicks ()      || ($this->get_limit_clicks_per_time_period ()      && $this->get_limit_clicks_time_period ());
@@ -3459,7 +3275,7 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
 
       foreach ($_GET as $url_parameter => $url_parameter_value) {
         if (in_array ($url_parameter, array ('action', 'block', 'referrer', 'cookie_check', 'hide-debug-labels', 'rnd'))) continue;
-        $iframe_parameters .= '&'. $url_parameter . '=' . $url_parameter_value;
+        $iframe_parameters .= '&'. rawurlencode ($url_parameter) . '=' . rawurlencode ($url_parameter_value);
       }
 
       $attributes = '';
@@ -3467,7 +3283,7 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
         $attributes = ' onload="ai_resize_iframe (this);"';
       }
 
-      $code = '<iframe style="' . $iframe_style. '" src="' . get_home_url (null, 'wp-admin/admin-ajax.php?action=ai_ajax&block=') . $this->number . $iframe_parameters .'" marginheight="0" marginwidth="0" frameborder="0" scrolling="no"' . $attributes . '></iframe>' . "\n";
+      $code = '<iframe style="' . esc_attr ($iframe_style). '" src="' . get_home_url (null, 'wp-admin/admin-ajax.php?action=ai_ajax&block=') . $this->number . $iframe_parameters .'" marginheight="0" marginwidth="0" frameborder="0" scrolling="no"' . $attributes . '></iframe>' . "\n";
     } else {
         if (is_array ($this->check_codes) && isset ($this->check_codes [$this->check_codes_index])) {
           $this->check_codes_index ++;
@@ -3688,9 +3504,10 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                 case 'server-side':
                   $rotation_dynamic_blocks = AI_DYNAMIC_BLOCKS_SERVER_SIDE;
                   break;
-                case 'server-side-w3tc':
-                  $rotation_dynamic_blocks = AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC;
-                  break;
+                  // Rotation only can't be AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC
+//                case 'server-side-w3tc':
+//                  $rotation_dynamic_blocks = AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC;
+//                  break;
                 case 'client-side-show':
                   $rotation_dynamic_blocks = AI_DYNAMIC_BLOCKS_CLIENT_SIDE_SHOW;
                   break;
@@ -4115,7 +3932,13 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                   }
                   break;
                 case AI_DYNAMIC_BLOCKS_CLIENT_SIDE_INSERT:
-                  $version_code_data = ' data-code="'.base64_encode (ai_strip_js_markers ($ad)).'"';
+                  $ai_code = base64_encode (ai_strip_js_markers ($ad));
+
+                  $code_hash = md5 ($ai_code . rand (1, 1000000000));
+                  $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                  $version_code_data = ' data-code="'.$ai_code.'" data-code-hash="'.$code_hash.'"';
+
                   $processed_code .= '<div class="ai-rotate-option"'.$tracking_index_data.$version_name_data.$version_time_data.$version_scheduling_data.$version_group_data.$version_code_data.">\n</div>\n";
                   break;
               }
@@ -4358,8 +4181,12 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
         }
 
         $lazy_code = $this->base64_encode_w3tc ($processed_code);
+
+        $code_hash = md5 ($lazy_code . rand (1, 1000000000));
+        $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
         $wrapper_class = base64_encode (get_block_class_name (true));
-        $processed_code = '<div class="ai-lazy" data-code="'.$lazy_code.'" data-class="'.$wrapper_class.'"></div>'."\n";
+        $processed_code = '<div class="ai-lazy" data-code="'.$lazy_code.'" data-code-hash="'.$code_hash.'" data-class="'.$wrapper_class.'"></div>'."\n";
 
         // Recreate W3TC code
         if ($this->w3tc_code != '') {
@@ -4377,8 +4204,12 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
         }
 
         $manual_code = $this->base64_encode_w3tc ($processed_code);
+
+        $code_hash = md5 ($manual_code . rand (1, 1000000000));
+        $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
         $wrapper_class = base64_encode (get_block_class_name (true));
-        $processed_code = '<div class="ai-manual ai-manual-' . $this->number . '" data-code="'.$manual_code.'" data-class="'.$wrapper_class.'"></div>'."\n";
+        $processed_code = '<div class="ai-manual ai-manual-' . $this->number . '" data-code="'.$manual_code.'" data-code-hash="'.$code_hash.'" data-class="'.$wrapper_class.'"></div>'."\n";
 
         // Recreate W3TC code
         if ($this->w3tc_code != '') {
@@ -4540,7 +4371,13 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                       $fallback_block_data = $fallback_block;
                       $fallback_obj = $block_object [$fallback_block];
                       $fallback_code = $fallback_obj->ai_getProcessedCode ();
-                      $fallback_code_data = " data-fallback-code='" . base64_encode ($fallback_code) . "'";
+
+                      $ai_code = base64_encode ($fallback_code);
+
+                      $code_hash = md5 ($ai_code . rand (1, 1000000000));
+                      $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                      $fallback_code_data = " data-fallback-code='" . $ai_code . "' data-fallback-code-hash='" . $code_hash . "'";
 
                       $fallback_tracking_block = $fallback_obj->get_tracking () ? $fallback_obj->number : 0;
 //                      $fallback_tracking_data = base64_encode ("[{$fallback_tracking_block},{$fallback_obj->code_version},\"{$fallback_obj->get_ad_name ()}\",\"{$fallback_obj->version_name}\"]");
@@ -4582,14 +4419,22 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                       $list_class = ' ai-list-manual';
                     } else $list_class = '';
 
-                    $processed_code = "\n<div class='ai-dynamic{$list_class} ai-list-data'{$referer_attributes}{$client_attributes}{$url_parameter_attributes}{$cookie_attributes}{$scheduling_attributes}{$debug_id_data}>{$processed_code}</div>\n";
+                    $code_hash = md5 ('ai-list-data' . rand (1, 1000000000));
+                    $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                    $processed_code = "\n<div class='ai-dynamic{$list_class} ai-list-data'{$referer_attributes}{$client_attributes}{$url_parameter_attributes}{$cookie_attributes}{$scheduling_attributes}{$debug_id_data} data-code-hash='{$code_hash}'>{$processed_code}</div>\n";
 
                     if ($scheduling_type !== null) {
                       $processed_code .= "<div class='ai-fallback'>{$fallback_code}</div>\n";
                     }
                     break;
                   case AI_DYNAMIC_BLOCKS_CLIENT_SIDE_INSERT:
-                    $code_data = " data-code='".base64_encode ($processed_code)."'";
+                    $code_string = base64_encode ($processed_code);
+
+                    $code_hash = md5 ($code_string . rand (1, 1000000000));
+                    $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                    $code_data = " data-code='".$code_string."' data-code-hash='".$code_hash."'";
 
                     if (($ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_AJAX || $ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_REST) && !$ai_wp_data [AI_CODE_FOR_IFRAME]) {
                       $block_id = 'ai-list-' . $this->number . '-' . rand (1000, 9999) . rand (1000, 9999);
@@ -4651,13 +4496,13 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                 break;
               case AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC:
                 if ($ai_wp_data [AI_W3TC_DEBUGGING]) {
-                  $this->w3tc_debug []= 'PROCESS LISTS';
+                  $this->w3tc_debug []= 'PROCESS CONDITIONS';
                 }
 
                 $this->generate_w3tc_code_from_html ($processed_code);
 
                 if ($ai_wp_data [AI_W3TC_DEBUGGING]) {
-                  $this->w3tc_code .= ' ai_w3tc_log_run (\'PROCESS LISTS\' . ($ai_enabled ? \'\' : \', NOT ENABLED\'));';
+                  $this->w3tc_code .= ' ai_w3tc_log_run (\'PROCESS CONDITIONS\' . ($ai_enabled ? \'\' : \', NOT ENABLED\'));';
                 }
 
                 if ($referers != '') {
@@ -4804,7 +4649,13 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                     $processed_code = "\n<div class='ai-dynamic ai-ip-data' $ip_address_attributes $country_attributes>$processed_code</div>\n";
                     break;
                   case AI_DYNAMIC_BLOCKS_CLIENT_SIDE_INSERT:
-                    $code_data = "data-code='".base64_encode ($processed_code)."'";
+                    $code_string = base64_encode ($processed_code);
+
+                    $code_hash = md5 ($code_string . rand (1, 1000000000));
+                    $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+//                    $code_data = "data-code='".base64_encode ($processed_code)."'";
+                    $code_data = " data-code='".$code_string."' data-code-hash='".$code_hash."'";
 
                     if (($ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_AJAX || $ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_REST) && !$ai_wp_data [AI_CODE_FOR_IFRAME]) {
                       $block_id = 'ai-ip-' . $this->number . '-' . rand (1000, 9999) . rand (1000, 9999);
@@ -4969,7 +4820,10 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
 
               $ai_code = $this->base64_encode_w3tc (ai_strip_w3tc_markers ($processed_code), false); // Use W3TC code in case W3TC was used before and insert was specified for CHECK
 
-              $processed_code = "<div class='{$viewport_classes} {$class_id}' data-insertion-position='after' data-selector='.{$class_id}' data-insertion-no-dbg data-code='$ai_code'></div>\n";
+              $code_hash = md5 ($ai_code . rand (1, 1000000000));
+              $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+              $processed_code = "<div class='{$viewport_classes} {$class_id}' data-insertion-position='after' data-selector='.{$class_id}' data-insertion-no-dbg data-code='$ai_code' data-code-hash='$code_hash'></div>\n";
 
               if (!get_disable_js_code ()) {
                 $js_code = "ai_insert_list_code ('{$class_id}');";
@@ -4981,7 +4835,11 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                     $invisible_viewport_classes = 'ai-viewports ' . $invisible_viewport_classes . ' ';
                   }
                   $ai_dbg_code = base64_encode ($invisible_label);
-                  $processed_code .= "<div class='{$invisible_viewport_classes} {$class_id}-dbg' data-insertion-position='after' data-selector='.{$class_id}-dbg' data-insertion-no-dbg data-code='$ai_dbg_code'></div>\n";
+
+                  $code_hash = md5 ($ai_dbg_code . rand (1, 1000000000));
+                  $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                  $processed_code .= "<div class='{$invisible_viewport_classes} {$class_id}-dbg' data-insertion-position='after' data-selector='.{$class_id}-dbg' data-insertion-no-dbg data-code='$ai_dbg_code' data-code-hash='$code_hash'></div>\n";
                   $js_code = "ai_insert_code_by_class ('{$class_id}-dbg');";
                   $processed_code .= $this->ai_js_dom_ready ($js_code);
                 }
@@ -5082,7 +4940,12 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                   $debug_fallback_code = $debug_fallback->bar ('', '', _x ('FALLBACK', 'alternative block', 'ad-inserter') . " = {$fallback_block}", '');
                 } else $debug_fallback_code = '';
 
-                $fallback_data = " data-fallback-code='" . base64_encode ($debug_fallback_code . $fallback_code) . "' limits-fallback='$fallback_block' fallback_level='$fallback_level' fallback-tracking='$fallback_tracking_data'";
+                $ai_code = base64_encode ($debug_fallback_code . $fallback_code);
+
+                $code_hash = md5 ($ai_code . rand (1, 1000000000));
+                $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                $fallback_data = " data-fallback-code='" . $ai_code . "' data-fallback-code-hash='" . $code_hash . "' limits-fallback='$fallback_block' fallback_level='$fallback_level' fallback-tracking='$fallback_tracking_data'";
 
                 $ad_inserter_globals [$globals_name] --;
               }
@@ -5097,10 +4960,14 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                 $debug_label->block_end ();
             }
 
+            $ai_code = base64_encode (ai_strip_w3tc_markers (ai_strip_js_markers ($processed_code)));
+
+            $code_hash = md5 ($ai_code . rand (1, 1000000000));
+            $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
             $processed_code =
               $debug_html_code .
-              "<div class='no-visibility-check ai-check-{$block_id}' data-insertion-position='after' data-selector='.ai-check-{$block_id}' data-code='" .
-              base64_encode (ai_strip_w3tc_markers (ai_strip_js_markers ($processed_code))) .
+              "<div class='no-visibility-check ai-check-{$block_id}' data-insertion-position='after' data-selector='.ai-check-{$block_id}' data-code='" . $ai_code . "' data-code-hash='" . $code_hash .
               "'{$fallback_data} data-block='{$this->number}'>{$ai_check_block_html_code}</div>\n";
 
             if (!get_disable_js_code ()) {
@@ -5133,7 +5000,10 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                   $this->wrapping_div_classes []= 'ai-list-block-filter';
                 }
 
-                $processed_code = $debug_html_code . "\n<div class='ai-dynamic ai-filter-check' data-block='{$this->number}'>$processed_code</div>\n";
+                $code_hash = md5 ('ai-filter-check' . rand (1, 1000000000));
+                $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                $processed_code = $debug_html_code . "\n<div class='ai-dynamic ai-filter-check' data-block='{$this->number}' data-code-hash='{$code_hash}'>$processed_code</div>\n";
                 break;
               case AI_DYNAMIC_BLOCKS_CLIENT_SIDE_INSERT:
                 // Hide block only when no block height is defined - for check options don't hide the first one
@@ -5141,7 +5011,12 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
                   $this->wrapping_div_classes []= 'ai-list-block-filter';
                 }
 
-                $code_data = "data-code='".base64_encode ($processed_code)."'";
+                $ai_code = base64_encode ($processed_code);
+
+                $code_hash = md5 ($ai_code . rand (1, 1000000000));
+                $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+                $code_data = "data-code='".$ai_code."' data-code-hash='".$code_hash."'";
 
                 if (($ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_AJAX || $ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_REST) && !$ai_wp_data [AI_CODE_FOR_IFRAME]) {
                   $block_id = 'ai-filter-' . $this->number . '-' . rand (1000, 9999) . rand (1000, 9999);
@@ -5187,8 +5062,12 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
         }
 
         $manual_code = $this->base64_encode_w3tc ($processed_code);
+
+        $code_hash = md5 ($manual_code . rand (1, 1000000000));
+        $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
         $wrapper_class = base64_encode (get_block_class_name (true));
-        $processed_code = '<div class="ai-delayed ai-delayed-unprocessed ai-delayed-' . $this->number . '" data-delay="'.((int) $this->get_delay_time ()).'" data-block="'. $this->number .'" data-code="'.$manual_code.'" data-class="'.$wrapper_class.'"></div>'."\n";
+        $processed_code = '<div class="ai-delayed ai-delayed-unprocessed ai-delayed-' . $this->number . '" data-delay="'.((int) $this->get_delay_time ()).'" data-block="'. $this->number .'" data-code="'.$manual_code.'" data-code-hash="'.$code_hash.'" data-class="'.$wrapper_class.'"></div>'."\n";
 
         // Recreate W3TC code
         if ($this->w3tc_code != '') {
@@ -5206,8 +5085,12 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
         }
 
         $manual_code = $this->base64_encode_w3tc ($processed_code);
+
+        $code_hash = md5 ($manual_code . rand (1, 1000000000));
+        $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
         $wrapper_class = base64_encode (get_block_class_name (true));
-        $processed_code = '<div class="ai-wait-for-interaction ai-wait-for-interaction-' . $this->number . '" data-code="'.$manual_code.'" data-class="'.$wrapper_class.'"></div>'."\n";
+        $processed_code = '<div class="ai-wait-for-interaction ai-wait-for-interaction-' . $this->number . '" data-code="'.$manual_code.'" data-code-hash="'.$code_hash.'" data-class="'.$wrapper_class.'"></div>'."\n";
 
         // Recreate W3TC code
         if ($this->w3tc_code != '') {
@@ -5227,8 +5110,12 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
           }
 
           $manual_code = $this->base64_encode_w3tc ($processed_code);
+
+          $code_hash = md5 ($manual_code . rand (1, 1000000000));
+          $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
           $wrapper_class = base64_encode (get_block_class_name (true));
-          $processed_code = '<div class="ai-check-recaptcha-score ai-check-recaptcha-score-' . $this->number . '" data-code="'.$manual_code.'" data-class="'.$wrapper_class.'"></div>'."\n";
+          $processed_code = '<div class="ai-check-recaptcha-score ai-check-recaptcha-score-' . $this->number . '" data-code="'.$manual_code.'" data-code-hash="'.$code_hash.'" data-class="'.$wrapper_class.'"></div>'."\n";
 
           if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_BLOCKS) != 0 && !$this->hide_debug_labels) {
             $debug_label = new ai_block_labels ('ai-debug-script');
@@ -5305,7 +5192,7 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
       $this->additional_code_before = '';
       $this->additional_code_after = '';
 
-      $this->w3tc_code  = ' ai_w3tc_block_start ('.$this->number.');' . $this->w3tc_code . ' $ai_code = ai_w3tc_block_end ('.$this->number.', $ai_code, $ai_enabled, (isset ($ai_fallback) ? $ai_fallback : \'\'), (isset ($ai_index) ? $ai_index : \'\'));';
+      $this->w3tc_code  = ' ai_w3tc_block_start ('.$this->number.');' . $this->w3tc_code . ' $ai_code = ai_w3tc_block_end ('.$this->number.', $ai_code, $ai_enabled, (isset ($ai_fallback) ? $ai_fallback : \'-\'), (isset ($ai_index) ? $ai_index : \'-\'));';
 
       $code = $this->generate_html_from_w3tc_code ();
     }
@@ -5427,8 +5314,9 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
       if ($parallax_options) break;
     }
 
-    if ($this->get_sticky ()) {
-      $height = trim ($this->get_sticky_height ());
+    $block_is_sticky = $this->get_sticky () || isset ($ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY']);
+    if ($block_is_sticky) {
+      $height = isset ($ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY']) ? (int) $ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY'] : trim ($this->get_sticky_height ());
       $style = '';
 
       if ($height != '' && !$parallax_options) {
@@ -5436,7 +5324,7 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
           $height .= 'px';
         }
         $style = ' height: ' . $height . ';';
-        $code = '<div style="position: sticky; top: ' . ((int) get_sticky_widget_margin ()) .'px;">'."\n" . $code . '</div>'."\n" . '<div style="' . $style . '"></div>'."\n";
+        $code = '<div style="position: sticky; top: calc(' . ((int) get_sticky_widget_margin ()) .'px + var(--wp-admin--admin-bar--height, 0px)); align-self: flex-start;">'."\n" . $code . '</div>'."\n" . '<div style="' . $style . '"></div>'."\n";
       }
     }
 
@@ -5628,9 +5516,6 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
 
       $check_options ++;
       if ($this->w3tc_code != '') {
-
-
-
         $w3tc_options = true;
         $w3tc_code = $this->w3tc_code;
       } else {
@@ -5792,13 +5677,17 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
 
     if ($viewports_insertion && !$html_element_insertion) {
       $block_code = $this->base64_encode_w3tc (ai_strip_js_markers ($this->get_code_for_insertion ($include_viewport_classes, $hidden_widgets, $code_only)));
+
+      $block_code_hash = md5 ($block_code . rand (1, 1000000000));
+      $ai_wp_data [AI_CODE_HASHES][] = $block_code_hash;
+
       $selector = $this->get_viewport_names ();
 //      $viewport_classes = trim ($this->get_viewport_classes ());
 
       $style_attribute = "style='" . $this->get_alignment_style () . "'";
 
       // Insert inside to prevent CLS
-      $serverside_insertion_code = "<div class='ai-viewports $viewport_classes $block_id' {$style_attribute} data-insertion-position='prepend' data-selector='.{$block_id}' data-insertion-no-dbg data-code='[#AI_CODE#]' data-block='{$this->number}'></div>\n";
+      $serverside_insertion_code = "<div class='ai-viewports $viewport_classes $block_id' {$style_attribute} data-insertion-position='prepend' data-selector='.{$block_id}' data-insertion-no-dbg data-code='[#AI_CODE#]' data-code-hash='[#AI_CODE_HASH#]' data-block='{$this->number}'></div>\n";
       if (!get_disable_js_code ()) {
         $js_code = "ai_insert_viewport_code ('$block_id');";
 
@@ -5808,10 +5697,14 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
     elseif ($viewports_insertion && $html_element_insertion) {
       $this->counters = '<span class="ai-selector-counter"></span>';
       $block_code = $this->base64_encode_w3tc (ai_strip_js_markers ($this->get_code_for_insertion ($include_viewport_classes, $hidden_widgets, $code_only)));
+
+      $block_code_hash = md5 ($block_code . rand (1, 1000000000));
+      $ai_wp_data [AI_CODE_HASHES][] = $block_code_hash;
+
       $selector = trim ($this->get_html_selector (true));
 //      $viewport_classes = trim ($this->get_viewport_classes ());
 
-      $serverside_insertion_code = "<div class='ai-viewports $viewport_classes $block_id' data-insertion-position='$insertion' data-selector='$selector' data-code='[#AI_CODE#]' data-block='{$this->number}'></div>\n";
+      $serverside_insertion_code = "<div class='ai-viewports $viewport_classes $block_id' data-insertion-position='$insertion' data-selector='$selector' data-code='[#AI_CODE#]' data-code-hash='[#AI_CODE_HASH#]' data-block='{$this->number}'></div>\n";
       if (!empty ($selector) && !get_disable_js_code ()) {
         // Try to insert it immediately. If the code is server-side inserted before the HTML element, it will be client-side inserted after DOM ready (remaining .ai-viewports)
         $js_code = "ai_insert_viewport_code ('$block_id');";
@@ -5822,6 +5715,10 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
     else { // only HTML element insertion
       $this->counters = '<span class="ai-selector-counter"></span>';
       $block_code = $this->base64_encode_w3tc (ai_strip_js_markers ($this->get_code_for_insertion ($include_viewport_classes, $hidden_widgets, $code_only)));
+
+      $block_code_hash = md5 ($block_code . rand (1, 1000000000));
+      $ai_wp_data [AI_CODE_HASHES][] = $block_code_hash;
+
       $selector = trim ($this->get_html_selector (true));
 
       $serverside_insertion_code = '';
@@ -5857,14 +5754,15 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
     if ($this->w3tc_code != '' && $dynamic_blocks_w3tc) {
 
       // Check to replace " with  \'
-      $this->w3tc_code .= ' $ai_code = str_replace ("[#AI_CODE#]", base64_encode ($ai_code), base64_decode ("'. base64_encode (ai_strip_js_markers ($serverside_insertion_code)) . '"));';
+      $this->w3tc_code .= ' $ai_code = str_replace (array ("[#AI_CODE#]", "[#AI_CODE_HASH#]"), array (base64_encode ($ai_code), ""), base64_decode ("'. base64_encode (ai_strip_js_markers ($serverside_insertion_code)) . '"));';
 
       $serverside_insertion_code = '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' ';
-      $serverside_insertion_code .= $this->w3tc_code.' if ($ai_enabled) echo $ai_code;';
-      $serverside_insertion_code .= ' --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->';
+//      $serverside_insertion_code .= $this->w3tc_code.' if ($ai_enabled) echo $ai_code;';
+      $serverside_insertion_code .= 'call:ai_w3tc_code {"id":'. ai_store_w3tc_code ($this->w3tc_code.' if ($ai_enabled) echo $ai_code;');
+      $serverside_insertion_code .= ' --><!-- / mfunc '.W3TC_DYNAMIC_SECURITY.' -->';
 
     } else {
-        $serverside_insertion_code = str_replace ('[#AI_CODE#]', $block_code, $serverside_insertion_code);
+        $serverside_insertion_code = str_replace (array ('[#AI_CODE#]', '[#AI_CODE_HASH#]'), array ($block_code, $block_code_hash), $serverside_insertion_code);
       }
 
     $debug_processing = ($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0;
@@ -5882,6 +5780,10 @@ abstract class ai_CodeBlock extends ai_BaseCodeBlock {
 
   public function get_code_for_serverside_insertion ($include_viewport_classes = true, $hidden_widgets = false, $code_only = false) {
     global $ai_wp_data, $ai_total_hook_php_time, $filter_hooks;
+
+    if (get_dynamic_blocks () == AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC) {
+      return '<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' call:ai_w3tc_code_block {"id":'. $this->number . '} --><!-- /mfunc '. W3TC_DYNAMIC_SECURITY.' -->';
+    }
 
     if (!isset ($ai_wp_data [AI_NESTING_LEVEL])) $ai_wp_data [AI_NESTING_LEVEL] = 0; else $ai_wp_data [AI_NESTING_LEVEL] ++;
 
@@ -8989,6 +8891,14 @@ echo '</body>
 
     if ($categories == AD_EMPTY_DATA) return true;
 
+
+    $default_lang = apply_filters ('wpml_default_language', null);
+    if (!empty ($default_lang)) {
+      // WPML
+      do_action ('wpml_switch_language', $default_lang);
+    }
+
+
     switch ($ai_wp_data [AI_WP_PAGE_TYPE]) {
       case AI_PT_STATIC:
       case AI_PT_POST:
@@ -9003,6 +8913,13 @@ echo '</body>
         } else $wp_categories = array ();
         break;
     }
+
+
+    if (!empty ($default_lang)) {
+      // WPML
+      do_action ('wpml_switch_language', null); // restore the current language
+    }
+
 
     if ($cat_type == AI_BLACK_LIST) {
 
@@ -9105,7 +9022,7 @@ echo '</body>
     if ($tags == AD_EMPTY_DATA) return true;
 
     if ($tags == '*') {
-      $has_any_tag = has_tag ('', ai_get_post_id ());
+      $has_any_tag = ai_has_tag ('', ai_get_post_id ());
 
       if ($tag_type == AI_BLACK_LIST) {
         return !$has_any_tag;
@@ -9118,7 +9035,7 @@ echo '</body>
     foreach ($tags_listed as $index => $tag_listed) {
       $tags_listed [$index] = trim ($tag_listed);
     }
-    $has_any_of_the_given_tags = has_tag ($tags_listed, ai_get_post_id ());
+    $has_any_of_the_given_tags = ai_has_tag ($tags_listed, ai_get_post_id ());
 
     if ($tag_type == AI_BLACK_LIST) {
 
@@ -9157,6 +9074,8 @@ echo '</body>
     }
 
     if ($taxonomies == AD_EMPTY_DATA) return true;
+
+    $default_lang = apply_filters ('wpml_default_language', null);
 
     if ($taxonomy_type == AI_BLACK_LIST) {
 
@@ -9228,11 +9147,34 @@ echo '</body>
           }
         }
 
+
+
         $taxonomy_names = get_post_taxonomies ();
         foreach ($taxonomy_names as $taxonomy_name) {
           $terms = get_the_terms (0, $taxonomy_name);
+
+
           if (is_array ($terms)) {
             foreach ($terms as $term) {
+
+
+              if (!empty ($default_lang)) {
+                // WPML
+                do_action ('wpml_switch_language', $default_lang);
+
+                $original_term_id = apply_filters (
+                  'wpml_object_id',
+                  $term->term_id,
+                  $taxonomy_name,
+                  true
+                );
+
+                $term = get_term ($original_term_id, $taxonomy_name);
+
+                do_action ('wpml_switch_language', null); // restore the current language
+              }
+
+
               $post_term_name = strtolower ($term->name);
               $post_term_slug = strtolower ($term->slug);
               $post_taxonomy  = strtolower ($term->taxonomy);
@@ -9346,10 +9288,31 @@ echo '</body>
           }
 
           $taxonomy_names = get_post_taxonomies ();
+
           foreach ($taxonomy_names as $taxonomy_name) {
             $terms = get_the_terms (0, $taxonomy_name);
+
             if (is_array ($terms)) {
               foreach ($terms as $term) {
+
+
+                if (!empty ($default_lang)) {
+                  // WPML
+                  do_action ('wpml_switch_language', $default_lang);
+
+                  $original_term_id = apply_filters (
+                    'wpml_object_id',
+                    $term->term_id,
+                    $taxonomy_name,
+                    true
+                  );
+
+                  $term = get_term ($original_term_id, $taxonomy_name);
+
+                  do_action ('wpml_switch_language', null); // restore the current language
+                }
+
+
                 $post_term_name = strtolower ($term->name);
                 $post_term_slug = strtolower ($term->slug);
                 $post_taxonomy  = strtolower ($term->taxonomy);
@@ -11148,8 +11111,12 @@ function ai_register_global_fields () {
   new ai_global_fileds ();
 }
 
+function ai_contains_only_img_tag ($html) {
+  return (bool) preg_match ('/^\s*<img\b[^>]*>\s*$/i', $html);
+}
+
 define ('AI_MAX_GLOBAL_FIELD_PAGES',     4);
-define ('AI_MAX_GLOBAL_FIELDS',         20);
+define ('AI_MAX_GLOBAL_FIELDS',         40);
 
 class ai_global_fileds {
 
@@ -11158,9 +11125,14 @@ class ai_global_fileds {
         add_action ( 'admin_menu', array ($this, 'add_admin_menu'));
 
         add_action ('admin_head', function () {
+          $ai_global_fields_pos        = false;
+          $ai_remote_global_fields_pos = false;
+
           $current_screen = get_current_screen ();
-          $ai_global_fields_pos        = strpos ($current_screen->base, 'ai-global-fields-');
-          $ai_remote_global_fields_pos = strpos ($current_screen->base, 'ai-remote_global-fields-');
+          if (isset ($current_screen)) {
+            $ai_global_fields_pos        = strpos ($current_screen->base, 'ai-global-fields-');
+            $ai_remote_global_fields_pos = strpos ($current_screen->base, 'ai-remote_global-fields-');
+          }
           $ai_global_fields_page = $ai_global_fields_pos !== false || $ai_remote_global_fields_pos !== false;
 
           if ($ai_global_fields_page && wp_is_mobile ()) {
@@ -11333,7 +11305,16 @@ class ai_global_fileds {
         if (!empty ($websites)) {
           foreach ($websites as $index => $website) {
             if (isset ($website ['enabled']) && $website ['enabled'] && trim ($website ['name']) != '') {
-              $capability = isset ($website ['access']) ? $this->get_role_capability ($website ['access']) : 'administrator';
+
+              if (isset ($website ['access'])) {
+                $access = $website ['access'];
+                if (strpos ($access, 'capability:') === 0) {
+                  $access = str_replace ('capability:', '', $access);
+                }
+
+                $capability = $this->get_role_capability ($access);
+              } else $capability = $this->get_role_capability ('administrator');
+
 
               if (!isset ($first_slug)) {
                 $first_slug = 'ai-remote-global-fields-' . ($index + 1);
@@ -11467,10 +11448,9 @@ class ai_global_fileds {
         $current_user = wp_get_current_user ();
         return $current_user->user_login == str_replace ('user:', '', $access);
       } else {
-          $wp_roles = wp_roles ();
-          $roles = array_keys ($wp_roles->role_names);
+          $default_roles = array ("super-admin", "administrator", "editor", "author", "contributor", "subscriber");
 
-          if (!in_array ($access, $roles)) {
+          if (!in_array ($access, $default_roles)) {
             $access = DEFAULT_GLOBAL_PAGE_USER_ROLE;
           }
 
@@ -11860,8 +11840,8 @@ class ai_global_fileds {
                         <span class="ai-close-button" index="<?php echo $field_index; ?>" viewport-index="<?php echo $viewport_index; ?>" <?php echo $image_url != '' ? 'style="display: block;"' : '' ?>></span>
                         <div class="ai-field-image ai-field-image-<?php echo $field_index; ?> ai-field-image-viewport-<?php echo $viewport_index; ?>" style="<?php echo $image_url != '' ? 'background: url(' . $image_url . ') 0% 0% / cover;' : '' ?>"
                           title="<?php _e ('Select image', 'ad-inserter'); ?>" image-id="<?php echo $id; ?>" remote-image-id="<?php echo $remote_id; ?>" image-url="<?php echo $image_url; ?>"
-                          image-html="<?php echo $image_html; ?>" link-url="<?php echo $link_url; ?>" new-tab="<?php echo $new_tab; ?>"
-                          viewports="<?php echo $viewports; ?>" <?php echo $image_url != '' ? 'image-ok="1"' : '' ?> index="<?php echo $field_index; ?>" viewport-index="<?php echo $viewport_index; ?>">
+                          image-html="<?php echo esc_attr ($image_html); ?>" link-url="<?php echo $link_url; ?>" new-tab="<?php echo $new_tab; ?>"
+                          viewports="<?php echo esc_attr ($viewports); ?>" <?php echo $image_url != '' ? 'image-ok="1"' : '' ?> index="<?php echo $field_index; ?>" viewport-index="<?php echo $viewport_index; ?>">
                           <?php echo $image_url == '' ? AI_TEXT_MEDIA_IMAGE : ($image_blocked ? __('HTTP IMAGE BLOCKED', 'ad-inserter') : ' ') ?>
                         </div>
                         <div class="ai-field-image-viewports"><?php echo $image_url != '' ? implode (', ', $viewport_names) : "&nbsp; &nbsp;"; ?></div>
@@ -12310,6 +12290,7 @@ setTimeout (function () {
                      ${newTab} />
           </label>
 
+          <div style="clear: both;"></div>
           <h2>${media_i18n.viewports}</h2>
       `);
 
@@ -12875,6 +12856,15 @@ jQuery (document).find ('[title]')
                   $post_field = base64_decode (substr ($post_field, 4), true);
                 }
 
+                $unfiltered_html = $ai_wp_data [AI_UNFILTERED_HTML] && current_user_can ('unfiltered_html');
+                if (defined ('DISALLOW_UNFILTERED_HTML') && DISALLOW_UNFILTERED_HTML) {
+                  $unfiltered_html = false;
+                }
+
+                if (!$unfiltered_html) {
+                  $post_field = wp_kses ($post_field, 'post');
+                }
+
                 $ai_db_options [$block][AI_OPTION_CODE] = $post_field;
                 ai_save_options ($ai_db_options, null, null, null, $remote_page);
                 unset ($ai_global_fields [$field_index]);
@@ -12890,11 +12880,11 @@ jQuery (document).find ('[title]')
                       if ($image_data ['id'] == 0) {
 
                         if (isset ($image_data ['remote_id']) && $image_data ['remote_id'] != 0) {
-                          $post_field [$index]['id'] = $image_data ['remote_id'];
+                          $post_field [$index]['id'] = (int) $image_data ['remote_id'];
                         }
 
                         elseif (defined ('AD_INSERTER_WEBSITES') && isset ($image_data ['html']) && $image_data ['html'] != '' && is_numeric ($image_data ['html'])) {
-                          $local_image_id = $image_data ['html'];
+                          $local_image_id = (int) $image_data ['html'];
 
                           $current_screen = get_current_screen ();
                           $ai_remote_global_fields_pos = strpos ($current_screen->base, 'ai-remote-global-fields-');
@@ -12953,11 +12943,34 @@ jQuery (document).find ('[title]')
                             }
                           }
                         }
+
                         unset ($post_field [$index]['remote_id']);
 
                         // Generate image HTML code for local images on remote websites
                         if (isset ($image_data ['html']) && $image_data ['html'] != '' && is_numeric ($image_data ['html'])) {
                           $post_field [$index]['html'] = base64_encode (wp_get_attachment_image ($image_data ['html'], 'full', false));
+                        }
+                      }
+
+                      if (isset ($image_data ['html']) && $image_data ['html'] != '' && !is_numeric ($image_data ['html'])) {
+                        if (!ai_contains_only_img_tag ($image_data ['html'])) {
+                          $post_field [$index]['html'] = '';
+                        }
+                      }
+
+                      if (isset ($post_field [$index]['html'])) {
+                        $post_field [$index]['html'] = esc_url_raw ($post_field [$index]['html']);
+                      }
+                      if (isset ($post_field [$index]['link'])) {
+                        $post_field [$index]['link'] = esc_url_raw ($post_field [$index]['link']);
+                      }
+                      if (isset ($post_field [$index]['new-tab'])) {
+                        $post_field [$index]['new-tab'] = (int) $post_field [$index]['new-tab'];
+                      }
+                      if (isset ($post_field [$index]['viewports'])) {
+                        $post_field [$index]['viewports'] = array_slice ($post_field [$index]['viewports'], 0, 30);
+                        foreach ($post_field [$index]['viewports'] as $viewport_index => $viewport_value) {
+                          $post_field [$index]['viewports'][$viewport_index] = (int) (bool) $post_field [$index]['viewports'][$viewport_index];
                         }
                       }
                     }
@@ -12985,9 +12998,14 @@ jQuery (document).find ('[title]')
 
           $page_name = '';
 
+          $ai_global_fields_pos        = false;
+          $ai_remote_global_fields_pos = false;
+
           $current_screen = get_current_screen ();
-          $ai_global_fields_pos        = strpos ($current_screen->base, 'ai-global-fields-');
-          $ai_remote_global_fields_pos = strpos ($current_screen->base, 'ai-remote-global-fields-');
+          if (isset ($current_screen)) {
+            $ai_global_fields_pos        = strpos ($current_screen->base, 'ai-global-fields-');
+            $ai_remote_global_fields_pos = strpos ($current_screen->base, 'ai-remote-global-fields-');
+          }
 
           if ($ai_global_fields_pos !== false) {
             $current_global_page_index = str_replace ('ai-global-fields-', '', substr ($current_screen->base, $ai_global_fields_pos)) - 1;

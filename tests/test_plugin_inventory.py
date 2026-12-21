@@ -41,6 +41,22 @@ class PluginInventoryTests(unittest.TestCase):
         }
         self.assertTrue(inactive_production_plugins.isdisjoint(actual))
 
+    def test_ad_inserter_security_release_matches_both_inventories(self) -> None:
+        entrypoint = ROOT / "wordpress/plugins/ad-inserter/ad-inserter.php"
+        header = entrypoint.read_bytes()[:8192].decode("utf-8", errors="replace")
+        match = re.search(r"^Version:\s*([0-9.]+)\s*$", header, re.MULTILINE)
+        self.assertIsNotNone(match, "Missing Ad Inserter plugin version")
+        version = match.group(1)
+        self.assertGreaterEqual(tuple(map(int, version.split("."))), (2, 8, 22))
+        for filename, key in (
+            ("plugins.json", "active_external_plugins"),
+            ("wordpress-plugins.json", "plugins"),
+        ):
+            with self.subTest(filename=filename):
+                inventory = json.loads((ROOT / "config" / filename).read_text())
+                versions = [p["version"] for p in inventory[key] if p["slug"] == "ad-inserter"]
+                self.assertEqual(versions, [version])
+
     def test_rocket_package_is_patched_and_contains_no_customer_license(self) -> None:
         package = ROOT / "wordpress/plugins/wp-rocket"
         self.assertFalse((package / "licence-data.php").exists())

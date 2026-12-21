@@ -81,10 +81,10 @@ function nextAll (element, selector) {
     if ((document.querySelector ('#ai-iab-tcf-bar') != null || document.querySelector ('.ai-list-manual') != null) && typeof __tcfapi == 'function' && typeof ai_load_blocks == 'function' && typeof ai_iab_tcf_callback_installed == 'undefined') {
 
       function ai_iab_tcf_callback (tcData, success) {
-        if (ai_debug) console.log ("AI LISTS ai_iab_tcf_callback", success, tcData);
+        if (ai_debug) console.log ("AI LISTS ai_iab_tcf_callback", success, tcData.eventStatus, tcData.cmpStatus, tcData);
 
         if (success) {
-          if (tcData.eventStatus === 'useractioncomplete') {
+          if (tcData.eventStatus === 'useractioncomplete' || tcData.cmpStatus === 'loaded') {
             ai_tcData = tcData;
 
             if (ai_debug) console.log ("AI LISTS ai_load_blocks ()");
@@ -203,6 +203,13 @@ function nextAll (element, selector) {
         }
 
         __tcfapi ('getTCData', 2, function (tcData, success) {
+
+          // We already have the data
+          if (!success && typeof ai_tcData == 'object') {
+            tcData = ai_tcData;
+            success = true;
+          }
+
           if (success) {
             if (iab_tcf_bar != null) {
               iab_tcf_bar.classList.remove ('status-error');
@@ -258,6 +265,7 @@ function nextAll (element, selector) {
               }
             }
         });
+
       }
     }
 
@@ -335,6 +343,16 @@ function nextAll (element, selector) {
 
     var ai_debug = typeof ai_debugging !== 'undefined'; // 5
 //    var ai_debug = false;
+
+    if (typeof ai_code_hashes !== 'undefined') {
+      filtered_elements = [];
+      ai_list_blocks.forEach ((element, i) => {
+        if (element.hasAttribute ('data-code-hash')) {
+          if (ai_code_hashes.includes (element.dataset.codeHash)) filtered_elements.push (element);
+        }
+      });
+      ai_list_blocks = filtered_elements;
+    }
 
     if (!ai_list_blocks.length) return;
 
@@ -701,6 +719,9 @@ function nextAll (element, selector) {
                 var euconsent_v2        = (list_cookie.indexOf ('tcf-v2') == 0 || list_cookie.indexOf ('euconsent-v2') == 0);
                 var euconsent_v2_check  = euconsent_v2 && (structured_data || ai_tcfapi);
 
+
+//            if (ai_debug) console.log ("AI LISTS COOKIE euconsent_v2_check", euconsent_v2, euconsent_v2_check);
+
                 if (list_cookie.indexOf ('=') != - 1) {
                   var list_parameter_data = list_cookie.split ("=");
                   cookie_name  = list_parameter_data [0];
@@ -712,6 +733,17 @@ function nextAll (element, selector) {
                 }
 
                 if (euconsent_v2_check) {
+
+
+//                  setTimeout (function () {
+//                    var iab_tcf_status = document.querySelector ('#ai-iab-tcf-status');
+//                    var iab_tcf_bar = document.querySelector ('#ai-iab-tcf-bar');
+//                    if (iab_tcf_bar != null) {
+//                      iab_tcf_bar.style.display = 'block';
+//                    }
+//                  }, 200);
+
+
                   // IAB Europe Transparency and Consent Framework (TCF v2)
                   if (ai_debug) console.log ("AI LISTS COOKIE tcf-v2");
 
@@ -720,6 +752,9 @@ function nextAll (element, selector) {
                   if (iab_tcf_bar != null) {
                     iab_tcf_bar.style.display = 'block';
                   }
+
+//            if (ai_debug) console.log ("AI LISTS COOKIE iab_tcf_bar", iab_tcf_bar, iab_tcf_status);
+
 
                   if (ai_tcfapi && typeof ai_tcfapi_found == 'boolean') {
                     if (ai_debug) console.log ("");
@@ -800,6 +835,7 @@ function nextAll (element, selector) {
                         }
                       }
                     }
+
                 } else
 
                 if (structured_data) {
@@ -1104,26 +1140,37 @@ function nextAll (element, selector) {
           }
 
           if (el.hasAttribute ('data-fallback-code')) {
-            var block_code = b64d (el.dataset.fallbackCode);
 
-            var range = document.createRange ();
-            var fragment_ok = true;
-            try {
-              var fragment = range.createContextualFragment (block_code);
-            }
-            catch (err) {
-              var fragment_ok = false;
-              if (ai_debug) console.log ('AI LIST', 'range.createContextualFragment ERROR:', err);
+            var insert_code = true;
+            if (typeof ai_code_hashes !== 'undefined') {
+              if (el.hasAttribute ('data-fallback-code-hash')) {
+                insert_code = ai_code_hashes.includes (el.dataset.fallbackCodeHash);
+              } else insert_code = false;
             }
 
-            if (fragment_ok) {
-              el.append (fragment);
-            }
+            if (insert_code) {
+              var block_code = b64d (el.dataset.fallbackCode);
 
-            if (ai_debug) console.log ('AI INSERT CODE', block_wrapping_div != null && block_wrapping_div.hasAttribute ("class") ? block_wrapping_div.getAttribute ('class') : '');
-            if (ai_debug) console.log ('');
+              var range = document.createRange ();
+              var fragment_ok = true;
+              try {
+                var fragment = range.createContextualFragment (block_code);
+              }
+              catch (err) {
+                var fragment_ok = false;
+                if (ai_debug) console.log ('AI LIST', 'range.createContextualFragment ERROR:', err);
+              }
 
-            ai_process_element_lists (el);
+              if (fragment_ok) {
+                el.append (fragment);
+              }
+
+              if (ai_debug) console.log ('AI INSERT CODE', block_wrapping_div != null && block_wrapping_div.hasAttribute ("class") ? block_wrapping_div.getAttribute ('class') : '');
+              if (ai_debug) console.log ('');
+
+              ai_process_element_lists (el);
+            } else if (ai_debug) console.log ('AI SCHEDULING INSERT CODE HASH CHECK FAILED');
+
           }  else {
                el.style.display = 'none'; // .ai-list-data
 
@@ -1173,35 +1220,45 @@ function nextAll (element, selector) {
 
           if (el.hasAttribute ('data-code')) {
 
-            var block_code = b64d (el.dataset.code);
-
-            var range = document.createRange ();
-            var fragment_ok = true;
-            try {
-              var fragment = range.createContextualFragment (block_code);
-            }
-            catch (err) {
-              var fragment_ok = false;
-              if (ai_debug) console.log ('AI LISTS', 'range.createContextualFragment ERROR:', err);
+            var insert_code = true;
+            if (typeof ai_code_hashes !== 'undefined') {
+              if (el.hasAttribute ('data-code-hash')) {
+                insert_code = ai_code_hashes.includes (el.dataset.codeHash);
+              } else insert_code = false;
             }
 
-//            if ($(this).closest ('head').length != 0) {
-//              $(this).after (block_code);
-//              if (!ai_debug) $(this).remove ();
-//            } else $(this).append (block_code);
+            if (insert_code) {
+              var block_code = b64d (el.dataset.code);
 
-            if (fragment_ok) {
-              if (el.closest ('head') != null) {
-                el.parentNode.insertBefore (fragment, el.nextSibling);
-                if (!ai_debug) el.remove ();
-              } else el.append (fragment);
-            }
+              var range = document.createRange ();
+              var fragment_ok = true;
+              try {
+                var fragment = range.createContextualFragment (block_code);
+              }
+              catch (err) {
+                var fragment_ok = false;
+                if (ai_debug) console.log ('AI LISTS', 'range.createContextualFragment ERROR:', err);
+              }
 
-            if (ai_debug) console.log ('AI INSERT CODE', block_wrapping_div != null && block_wrapping_div.hasAttribute ("class") ? block_wrapping_div.getAttribute ('class') : '');
+  //            if ($(this).closest ('head').length != 0) {
+  //              $(this).after (block_code);
+  //              if (!ai_debug) $(this).remove ();
+  //            } else $(this).append (block_code);
 
-            if (ai_debug) console.log ('');
+              if (fragment_ok) {
+                if (el.closest ('head') != null) {
+                  el.parentNode.insertBefore (fragment, el.nextSibling);
+                  if (!ai_debug) el.remove ();
+                } else el.append (fragment);
+              }
 
-            ai_process_element_lists (el);
+              if (ai_debug) console.log ('AI INSERT CODE', block_wrapping_div != null && block_wrapping_div.hasAttribute ("class") ? block_wrapping_div.getAttribute ('class') : '');
+
+              if (ai_debug) console.log ('');
+
+              ai_process_element_lists (el);
+            } else if (ai_debug) console.log ('AI INSERT CODE HASH CHECK FAILED');
+
           }
         }
 

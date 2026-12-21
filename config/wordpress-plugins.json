@@ -4,7 +4,7 @@
   "source": "production WP-CLI active regular plugin inventory and wp-content/plugins source tree",
   "selection_policy": "Only regular plugins with production status=active are versioned. Inactive plugins, MU plugins and runtime drop-ins are not part of this index.",
   "plugins": [
-    {"slug": "ad-inserter", "status": "active", "version": "2.8.15", "origin": "wordpress.org"},
+    {"slug": "ad-inserter", "status": "active", "version": "2.8.22", "origin": "wordpress.org"},
     {"slug": "ads-txt", "status": "active", "version": "1.4.6", "origin": "wordpress.org"},
     {"slug": "all-in-one-seo-pack", "status": "active", "version": "4.9.8", "origin": "wordpress.org"},
     {"slug": "classic-editor", "status": "active", "version": "1.6.7", "origin": "wordpress.org"},
