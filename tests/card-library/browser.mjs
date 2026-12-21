@@ -257,11 +257,11 @@ check(await page.locator('.hscl-table .hs-alg-tile__art').evaluateAll(images => 
 		const style = getComputedStyle(img);
 		return /\/v1\/tiles\/|\/hs-card-library\/art\/u\//.test(img.src) && img.dataset.fallback &&
 			style.objectFit === 'cover' && style.clipPath === 'none' && style.right === '0px' &&
-			img.offsetHeight === 32 && img.offsetWidth > 100;
+			img.offsetHeight === 26 && img.offsetWidth > 100;
 	});
 }), 'All 48 rows use one aligned art strip, including legendary cards');
 const tile = await page.locator('.hscl-table a.hs-alg-tile').first().evaluate(a => { const s = getComputedStyle(a); const c = getComputedStyle(a.querySelector('.hs-alg-tile__cost')); return [Math.round(a.getBoundingClientRect().height), s.backgroundColor, c.color, a.hasAttribute('data-hs-lightbox'), new URL(a.href).pathname]; });
-check(tile[0] >= 30 && tile[0] <= 38 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
+check(tile[0] === 28 && tile[1] !== 'rgba(0, 0, 0, 0)' && tile[2] === 'rgb(255, 255, 255)' && !tile[3] && /^\/library\/[a-z0-9-]+\/$/.test(tile[4]), 'A tile is a compact dark deck-list row that leads to the card page: ' + tile.join(' '));
 await page.goto(`${base}/library/wild/?view=table&class=mage`);
 check(await page.locator('.hscl-table__class').count() === 0, 'With a class chosen the class column is gone');
 await page.setViewportSize({ width: 375, height: 800 });

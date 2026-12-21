@@ -570,12 +570,12 @@ check(cardNames.length > 10 && cardNames.includes('Озарение') && !cardNa
 check(await page.locator('#hs-arch-mulligan .hs-arch-mull li > .hs-alg-tile + .hs-arch-mull__n').count() >= 2 && await page.locator('#hs-arch-mulligan .hs-arch-table--cards tbody th .hs-alg-tile').count() > 10, 'Mulligan lists and the card table use card tiles, the numbers outside them');
 const tile = page.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first();
 const tileBox = await tile.evaluate(node => { const style = getComputedStyle(node); return { height: node.getBoundingClientRect().height, display: style.display, gem: getComputedStyle(node.querySelector('.hs-alg-tile__cost')).backgroundColor }; });
-check(tileBox.display === 'flex' && tileBox.height >= 34 && tileBox.height <= 48 && tileBox.gem !== 'rgba(0, 0, 0, 0)', 'Tiles take the shared tile style: ' + JSON.stringify(tileBox));
+check(tileBox.display === 'flex' && tileBox.height === 28 && tileBox.gem !== 'rgba(0, 0, 0, 0)', 'Tiles take the shared tile style: ' + JSON.stringify(tileBox));
 await tile.scrollIntoViewIfNeeded();
 const sharedTile = node => {
 	const style = getComputedStyle(node);
 	return node.classList.contains('hs-card-tooltip') && style.display === 'flex' && style.fontStyle === 'normal' &&
-		style.backgroundColor === 'rgb(25, 33, 44)' && style.borderWidth === '1px' && node.clientHeight === 32;
+		style.backgroundColor === 'rgb(25, 33, 44)' && style.borderWidth === '1px' && node.clientHeight === 26;
 };
 for (const target of [tile, page.locator('.hs-arch-table--cards .hs-alg-tile').first()]) {
 	await target.hover();
@@ -602,6 +602,23 @@ await tapPage.route(/art\.hearthstonejson\.com\/v1\/tiles\//, route => route.abo
 const feedViews = [];
 tapPage.on('request', request => { if (/admin-ajax\.php/.test(request.url()) && /deck_view/.test(request.postData() || '')) feedViews.push(request.postData()); });
 await tapPage.goto(`${base}/archetypes/${fixture.top.slug}/`);
+const deckRowsFit = list => {
+	const rows = [...list.querySelectorAll('.hs-alg-tile')];
+	const touch = matchMedia('(pointer: coarse)').matches;
+	return rows.length >= 10 && list.offsetHeight <= rows.length * (touch ? 33 : 29) &&
+		rows.every(row => {
+			const name = row.querySelector('.hs-alg-tile__name');
+			return row.offsetHeight === (touch ? 32 : 28) && name.offsetHeight <= row.clientHeight &&
+				parseFloat(getComputedStyle(name).fontSize) >= 13;
+		});
+};
+for (const [screen, width, height] of [[page, 1366, 768], [page, 540, 720], [tapPage, 768, 1024], [tapPage, 320, 640], [tapPage, 390, 844]]) {
+	await screen.setViewportSize({ width, height });
+	const list = screen.locator('#hs-arch-decks .deck-image--cards .hs-alg-tiles').first();
+	await list.scrollIntoViewIfNeeded();
+	check(await list.evaluate(deckRowsFit) && await overflow(screen) <= 0, 'Dense, legible deck without horizontal overflow at ' + width);
+}
+await page.setViewportSize({ width: 1440, height: 1000 });
 const tapTile = tapPage.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first();
 await tapTile.scrollIntoViewIfNeeded();
 await tapPage.waitForTimeout(400);

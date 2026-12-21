@@ -10,7 +10,7 @@
 :is(#hs-card-tile, body) .hs-alg-tiles {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 2px;
+	gap: 1px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -37,7 +37,7 @@
 	flex: 1 1 auto;
 	align-items: stretch;
 	min-width: 0;
-	height: 34px;
+	height: 28px;
 	margin: 0;
 	padding: 0;
 	border: 1px solid #0b1017 !important;
@@ -150,7 +150,7 @@
 	right: 0;
 	display: block;
 	/* Hide the solid left band baked into the game strips. */
-	width: min(68%, 149px);
+	width: min(68%, 116px);
 	max-width: none;
 	height: 100%;
 	margin: 0;
@@ -168,12 +168,24 @@
 	object-position: 50% 43%;
 }
 
-@container card-tile (max-width: 225px) {
+/* Keep the same density in every list, with more room for touch. */
+@media (pointer: coarse) {
+	:is(#hs-card-tile, body) a.hs-alg-tile {
+		height: 32px;
+		--hs-tile-line: 14px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__art {
+		width: min(68%, 134px);
+	}
+}
+
+@container card-tile (max-width: 280px) {
 	:is(#hs-card-tile, body) .hs-alg-tile__name {
 		display: -webkit-box;
 		padding-inline: 5px;
 		font-size: 13px;
-		line-height: 15px;
+		line-height: var(--hs-tile-line, 13px);
 		white-space: normal;
 		overflow-wrap: anywhere;
 		-webkit-box-orient: vertical;
