@@ -20,7 +20,7 @@ for service in hs-manacost-s3-backup.service hs-manacost-restore-drill.service; 
     fi
 done
 install -d -m 0755 /usr/local/libexec/hs-manacost-backup
-for script in s3-snapshot.sh restore-drill.sh storage-credentials.sh; do
+for script in s3-snapshot.sh restore-drill.sh storage-credentials.sh drive_media_archive.py; do
     install -m 0755 "$ROOT_DIR/ops/backup/$script" /usr/local/libexec/hs-manacost-backup/
 done
 printf '%s\n' "$source_revision" >/usr/local/libexec/hs-manacost-backup/source-revision

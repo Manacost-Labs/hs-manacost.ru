@@ -43,7 +43,7 @@ sudo systemctl start hs-manacost-restore-drill.service
 ops/backup/audit-status.sh
 ```
 
-The S3 job maintains `current`, moves replaced/deleted objects to dated `versions`, writes a manifest and expires version directories after 90 days. The restore drill restores the newest matched SQL dump into a temporary MariaDB 10.11 container and downloads a deterministic object from the independent S3 copy twice to verify reproducible bytes. It never imports into production.
+With an S3 destination the job maintains `current`, moves replaced/deleted objects to dated `versions`, and writes a manifest. Old version directories expire only when `HS_S3_APPLY_RETENTION=1`, after `HS_S3_RETENTION_DAYS` (90 by default). The restore drill restores the newest matched SQL dump into a temporary MariaDB 10.11 container and compares one object from the independent copy with its source byte for byte. It never imports into production. The Google Drive destination is described in [the recovery runbook](runbooks/performance-backup-recovery.md#google-drive-archive).
 
 ## Plugin updates
 

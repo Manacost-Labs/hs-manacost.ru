@@ -50,14 +50,22 @@ maximum_age_hours=${HS_DB_MAXIMUM_AGE_HOURS:-36}
 (( $(date -u +%s) - snapshot_epoch <= maximum_age_hours * 3600 )) \
     || { echo "Latest database backup is older than ${maximum_age_hours}h" >&2; exit 1; }
 
-db_path=''
-while IFS= read -r candidate; do
-    # Intentional shell glob matching against the operator-owned allowlist.
-    # shellcheck disable=SC2053
-    if [[ "$candidate" == $HS_DB_BACKUP_GLOB ]]; then
-        db_path=$candidate
-    fi
-done < <("${restic_command[@]}" ls --json "$snapshot_id" | jq -r 'select(.struct_type == "node" and .type == "file") | .path')
+# Daily core snapshots have one isolated staging directory. Select only
+# the configured database dump, never enumerate the entire host for it.
+stage=$(jq -r '.[0].paths[]? | select(startswith("/data/server-backup/staging/core."))' <<<"$snapshot_json")
+if [[ "$stage" =~ ^/data/server-backup/staging/core\.[A-Za-z0-9_-]+$ &&
+      "$HS_DB_BACKUP_GLOB" =~ ^\*/mariadb/[A-Za-z0-9_.-]+\.sql\.gz$ ]]; then
+    db_path="$stage/databases/${HS_DB_BACKUP_GLOB#\*/}"
+else
+    db_path=''
+    while IFS= read -r candidate; do
+        # Intentional shell glob matching against the operator-owned allowlist.
+        # shellcheck disable=SC2053
+        if [[ "$candidate" == $HS_DB_BACKUP_GLOB ]]; then
+            db_path=$candidate
+        fi
+    done < <("${restic_command[@]}" ls --json "$snapshot_id" | jq -r 'select(.struct_type == "node" and .type == "file") | .path')
+fi
 [[ -n "$db_path" ]] || { echo "No database dump matched HS_DB_BACKUP_GLOB" >&2; exit 1; }
 
 "${restic_command[@]}" restore "$snapshot_id" --target "$temporary_directory/restic" --include "$db_path"
@@ -67,15 +75,22 @@ restored_dump="$temporary_directory/restic/${db_path#/}"
 "${docker_command[@]}" run -d --name "$container_name" --network none --cpus=1 --memory=12g --pids-limit=256 \
     --tmpfs /var/lib/mysql:rw,size=10g --env-file "$temporary_directory/container.env" \
     mariadb:10.11@sha256:ce66c7be32a03aabe7241d0a10993a2db827ef652a35d25727d92a832ac8ef73 >/dev/null
-for _ in $(seq 1 60); do
+# The entrypoint starts a temporary server that can pass ping during
+# bootstrap. Require the final server and a query on the target database.
+database_ready() {
     # shellcheck disable=SC2016
-    if "${docker_command[@]}" exec "$container_name" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-admin ping -uroot --silent' >/dev/null 2>&1; then
+    "${docker_command[@]}" exec "$container_name" sh -ec '
+        test "$(cat /proc/1/comm)" = mariadbd
+        MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -N -uroot "$1" -e "SELECT 1"
+    ' sh "$restore_database" 2>/dev/null | grep -qx 1
+}
+for _ in $(seq 1 60); do
+    if database_ready; then
         break
     fi
     sleep 2
 done
-# shellcheck disable=SC2016
-"${docker_command[@]}" exec "$container_name" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-admin ping -uroot --silent' >/dev/null
+database_ready || { echo 'Isolated database not ready' >&2; exit 1; }
 
 # shellcheck disable=SC2016
 if ! {
@@ -101,12 +116,27 @@ for table in "${table_prefix}posts" "${table_prefix}postmeta" "${table_prefix}op
     [[ "$count" =~ ^[0-9]+$ && "$count" -gt 0 ]] || { echo "Restored table check failed: $table" >&2; exit 1; }
 done
 
-backup_current=${HS_S3_BACKUP_REMOTE%/}/current
-sample=${HS_S3_RESTORE_SAMPLE:-$(rclone cat "${HS_S3_BACKUP_REMOTE%/}/manifests/latest.tsv" | awk -F '\t' '$2 > 0 {print $1; exit}')}
-[[ -n "$sample" ]] || { echo "Independent S3 backup is empty" >&2; exit 1; }
-rclone copyto "${HS_S3_SOURCE_REMOTE%/}/$sample" "$temporary_directory/sample-a"
-rclone copyto "$backup_current/$sample" "$temporary_directory/sample-b"
-[[ -s "$temporary_directory/sample-a" ]] || { echo "S3 restore sample is empty" >&2; exit 1; }
+backup_remote=${HS_S3_BACKUP_REMOTE%/}
+if [[ -n ${HS_S3_BACKUP_RCLONE_CONFIG:-} || "$backup_remote" == archive_drive:* ]]; then
+    python_bin=${HS_S3_PYTHON_BIN:-/usr/local/lib/server-backup/s3-venv/bin/python3}
+    if [[ ! -x "$python_bin" ]]; then
+        python_bin=python3
+    fi
+    restore_info=$("$python_bin" "$(dirname "${BASH_SOURCE[0]}")/drive_media_archive.py" restore-sample \
+        --backup-remote "$backup_remote" \
+        --sample "${HS_S3_RESTORE_SAMPLE:-}" \
+        --output "$temporary_directory/sample-b")
+    sample=${restore_info%$'\t'*}
+    [[ -n "$sample" ]] || { echo "Independent Drive backup is empty" >&2; exit 1; }
+    rclone copyto "${HS_S3_SOURCE_REMOTE%/}/$sample" "$temporary_directory/sample-a"
+else
+    backup_current=${backup_remote}/current
+    sample=${HS_S3_RESTORE_SAMPLE:-$(rclone cat "${backup_remote}/manifests/latest.tsv" | awk -F '\t' '$2 > 0 {print $1; exit}')}
+    [[ -n "$sample" ]] || { echo "Independent S3 backup is empty" >&2; exit 1; }
+    rclone copyto "${HS_S3_SOURCE_REMOTE%/}/$sample" "$temporary_directory/sample-a"
+    rclone copyto "$backup_current/$sample" "$temporary_directory/sample-b"
+fi
+[[ -s "$temporary_directory/sample-a" && -s "$temporary_directory/sample-b" ]] || { echo "S3 restore sample is empty" >&2; exit 1; }
 cmp --silent "$temporary_directory/sample-a" "$temporary_directory/sample-b" \
     || { echo "S3 restored sample differs from original source" >&2; exit 1; }
 

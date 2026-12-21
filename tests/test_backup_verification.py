@@ -31,6 +31,8 @@ elif tool=='restic':
 elif tool=='docker':
  if 'exec' in a and '-i' in a:sys.stdin.buffer.read()
  if any('COUNT(*)' in x for x in a):print('1')
+ # Like the real image, the bootstrap server answers ping and queries while PID 1 is still a shell.
+ if any('SELECT 1' in x for x in a) and not (os.environ.get('BOOTSTRAP_ONLY') and any('/proc/1/comm' in x for x in a)):print('1')
 '''
 
 
@@ -241,6 +243,41 @@ if [[ $state == inactive ]]; then echo "ExecMainExitTimestamp=$(date -u -R)"; fi
         result = self.run_script('restore-drill.sh', CORRUPT_BACKUP='1')
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('Restore drill passed', result.stdout)
+
+    def test_restore_waits_for_the_final_database_server_before_import(self) -> None:
+        sleep = self.directory / 'sleep'
+        sleep.write_text('#!/bin/sh\nexit 0\n')
+        sleep.chmod(0o755)
+        result = self.run_script('restore-drill.sh', BOOTSTRAP_ONLY='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Isolated database not ready', result.stderr)
+        self.assertFalse(any(c[0] == 'docker' and '-i' in c for c in self.calls()))
+
+    def test_core_snapshot_dump_is_restored_without_listing_the_whole_host(self) -> None:
+        stage = '/data/server-backup/staging/core.abcdef'
+        dump = stage + '/databases/mariadb/site.sql.gz'
+        restic = self.directory / 'restic'
+        restic.write_text(MOCK.replace("'id':'newest'", f"'id':'newest','paths':['/etc','{stage}']")
+                          .replace('backup/wordpress.sql.gz', dump[1:]))
+        result = self.run_script('restore-drill.sh', HS_DB_BACKUP_GLOB='*/mariadb/site.sql.gz')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        restic_calls = [c for c in self.calls() if c[0] == 'restic']
+        self.assertFalse(any(c[1] == 'ls' for c in restic_calls))
+        restore = next(c for c in restic_calls if c[1] == 'restore')
+        self.assertEqual(restore[restore.index('--include') + 1], dump)
+
+    def test_installer_copies_every_helper_the_installed_scripts_call(self) -> None:
+        import re
+        source = (ROOT / 'ops/backup/install-timers.sh').read_text()
+        fragment = re.search(r'for script in .*?\ndone', source, re.S).group(0)
+        destination = self.directory / 'installed'
+        destination.mkdir()
+        script = f'ROOT_DIR={ROOT}\n' + fragment.replace('/usr/local/libexec/hs-manacost-backup/', f'{destination}/')
+        subprocess.run(['bash', '-ec', script], check=True, capture_output=True, text=True)
+        for installed in destination.glob('*.sh'):
+            for helper in re.findall(r'\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/([\w.-]+)', installed.read_text()):
+                self.assertTrue((destination / helper).is_file(), f'{installed.name} needs {helper}')
+        self.assertTrue((destination / 'drive_media_archive.py').is_file())
 
 
 if __name__ == '__main__':

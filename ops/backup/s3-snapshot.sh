@@ -30,6 +30,16 @@ backup_bucket=${backup_remote#*:}
 backup_bucket=${backup_bucket%%/*}
 [[ "$source_bucket" != "$backup_bucket" ]] || { echo "S3 backup destination must use an independent bucket" >&2; exit 2; }
 
+if [[ -n ${HS_S3_BACKUP_RCLONE_CONFIG:-} || "$backup_remote" == archive_drive:* ]]; then
+    python_bin=${HS_S3_PYTHON_BIN:-/usr/local/lib/server-backup/s3-venv/bin/python3}
+    if [[ ! -x "$python_bin" ]]; then
+        python_bin=python3
+    fi
+    exec "$python_bin" "$(dirname "${BASH_SOURCE[0]}")/drive_media_archive.py" sync \
+        --source-remote "$source_remote" \
+        --backup-remote "$backup_remote"
+fi
+
 timestamp=$(date -u +%Y%m%dT%H%M%SZ)
 current="$backup_remote/current"
 versions="$backup_remote/versions/$timestamp"

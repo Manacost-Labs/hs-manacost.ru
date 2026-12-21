@@ -22,7 +22,20 @@ configure_storage_remote() {
 
 if [[ -n ${HS_S3_CREDENTIALS_FILE:-} ]]; then
     configure_storage_remote hssource "$HS_S3_CREDENTIALS_FILE"
-    configure_storage_remote hsbackup "${HS_S3_BACKUP_CREDENTIALS_FILE:-$HS_S3_CREDENTIALS_FILE}"
+    if [[ -z ${HS_S3_BACKUP_REMOTE:-} || ${HS_S3_BACKUP_REMOTE} == hsbackup:* ]]; then
+        configure_storage_remote hsbackup "${HS_S3_BACKUP_CREDENTIALS_FILE:-$HS_S3_CREDENTIALS_FILE}"
+    fi
+fi
+if [[ -z ${HS_S3_BACKUP_RCLONE_CONFIG:-} && ${HS_S3_BACKUP_REMOTE:-} == archive_drive:* ]]; then
+    export HS_S3_BACKUP_RCLONE_CONFIG=/etc/hs-data-platform/drive-archive.rclone.conf
+fi
+if [[ -n ${HS_S3_BACKUP_RCLONE_CONFIG:-} ]]; then
+    [[ -f "$HS_S3_BACKUP_RCLONE_CONFIG" && ! -L "$HS_S3_BACKUP_RCLONE_CONFIG" && -r "$HS_S3_BACKUP_RCLONE_CONFIG" && $(stat -c '%a' "$HS_S3_BACKUP_RCLONE_CONFIG") == 600 ]] \
+        || { echo 'Backup rclone config must be a readable private file (0600)' >&2; return 1; }
+    if [[ ${HS_S3_TEST_MODE:-0} != 1 ]]; then
+        [[ $(stat -c '%u' "$HS_S3_BACKUP_RCLONE_CONFIG") == 0 ]] \
+            || { echo 'Backup rclone config must be owned by root' >&2; return 1; }
+    fi
 fi
 if [[ -n ${HS_RESTIC_CREDENTIALS_FILE:-} ]]; then
     [[ -f "$HS_RESTIC_CREDENTIALS_FILE" && -r "$HS_RESTIC_CREDENTIALS_FILE" && $(stat -c '%a' "$HS_RESTIC_CREDENTIALS_FILE") == 600 ]] || { echo 'Restic credential file must be readable and private (0600)' >&2; return 1; }
