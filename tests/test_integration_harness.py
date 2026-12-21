@@ -1,5 +1,7 @@
 import hashlib
+import re
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +55,60 @@ case "$*" in *api.github.com*) printf verified;; *) exit 56;; esac""")
             calls = self.directory / "calls"
             self.assertEqual(expected, len(calls.read_text().splitlines()))
             calls.unlink()
+
+    def test_seed_build_rejects_unverified_cli_and_unexpected_core_before_publish(self):
+        script = "ops/integration/wp-seed.sh"
+        image = self.directory / "wp-seed.tar"
+        phar = self.directory / "wp-cli.phar"
+        self.fake("php", '''touch invoked
+mkdir -p "$(dirname "$1")/wordpress"
+touch "$(dirname "$1")/wordpress/wp-config.php"''')
+        for contents, invoked in [(b"corrupt", False), (b"verified", True)]:
+            phar.write_bytes(contents)
+            self.assertNotEqual(0, self.invoke(script, "build").returncode)
+            self.assertEqual(invoked, (self.directory / "invoked").exists())
+            self.assertFalse(image.exists())
+
+    def test_seed_restores_only_pinned_core_and_cli_and_rejects_replaced_images(self):
+        image = self.directory / "wp-seed.tar"
+        site = self.directory / "site"
+        site.mkdir()
+        phar = self.directory / "wp-cli.phar"
+        phar.write_bytes(b"verified")
+        core = self.directory / "wp-load.php"
+        core.write_text("clean")
+        with tarfile.open(image, "w") as archive:
+            archive.add(core, "wordpress/wp-load.php")
+            archive.add(phar, "wp-cli.phar")
+        phar.unlink()
+        # Pin the small fixture in a private script copy. No runtime override exists.
+        script = self.directory / "seed.sh"
+        source = (ROOT / "ops/integration/wp-seed.sh").read_text()
+        script.write_text(re.sub(r"image_sha256=[0-9a-f]{64}",
+                                 "image_sha256=" + hashlib.sha256(image.read_bytes()).hexdigest(), source))
+        self.fake("wp", 'echo "$*" >>downloads')
+        self.assertEqual(0, self.invoke(script, "cli").returncode)
+        self.assertEqual(b"verified", phar.read_bytes())
+        phar.unlink()
+        for _ in range(2):
+            result = self.invoke(script, "site", "6.9.7", site)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual("clean", (site / "wp-load.php").read_text())
+            (site / "wp-load.php").unlink()
+            self.assertFalse((site / "wp-cli.phar").exists())
+        self.assertFalse((self.directory / "downloads").exists())
+
+        with tarfile.open(image, "a") as archive:
+            archive.add(core, "wordpress/wp-config.php")
+        for state in ("replaced", "missing"):
+            if state == "missing":
+                image.unlink()
+            self.assertEqual(0, self.invoke(script, "cli").returncode)
+            self.assertFalse(phar.exists())
+            self.assertEqual(0, self.invoke(script, "site", "6.9.7", site).returncode)
+            self.assertEqual([], list(site.iterdir()))
+        self.assertEqual([f"core download --version=6.9.7 --skip-content --path={site} --quiet"] * 2,
+                         (self.directory / "downloads").read_text().splitlines())
 
     def test_frame_budget_uses_three_serial_worst_case_samples(self):
         subprocess.run(["node", "--input-type=module", "-e", """
