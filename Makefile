@@ -18,6 +18,7 @@ ifeq ($(queue_local),1)
 .PHONY: $(local_goals)
 .NOTPARALLEL:
 $(local_goals): export HS_LOCAL_GOAL = $@
+check: export HS_LOCAL_FOCUSED := $(if $(CI),,1)
 ifeq ($(local_goals),check code-quality)
 # Run both gates in order without losing our turn after the first one.
 code-quality: check

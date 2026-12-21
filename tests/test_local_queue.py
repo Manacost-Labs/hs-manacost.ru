@@ -149,6 +149,70 @@ main(sys.argv[1:])
                 self.assertEqual(len(set(pids)), 1)
                 guards.unlink()
 
+    def test_focused_check_uses_its_own_slot_and_only_77_requests_full_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            (root / "Makefile").write_bytes((ROOT / "Makefile").read_bytes())
+            script = root / "ops/code-quality/local-queue.py"
+            script.parent.mkdir(parents=True)
+            script.write_text(f"""
+import runpy, sys
+main = runpy.run_path({str(SCRIPT)!r})['main']
+def healthy(goal):
+    print('guard', goal, flush=True)
+    return False
+main.__globals__.update(SERVER=main.__globals__['Path']('.'), saturated=healthy)
+main(sys.argv[1:])
+""")
+            # Inspect real locks from both the focused runner and the fallback.
+            probe = """
+import fcntl, os, sys
+def locked(name):
+    with open('.git/hs-' + name + '.lock', 'a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        return False
+assert locked('worktree') and locked('local-checks')
+focused = sys.argv[1:] == ['--preflight']
+assert locked('local-focused') == focused
+assert locked('local-preflight') != focused
+if focused:
+    assert sys.dont_write_bytecode
+    print('focused')
+    sys.exit(int(os.environ['STATUS']))
+print(sys.argv[-1])
+"""
+            quick = root / "ops/ci/quick-check.py"
+            quick.parent.mkdir()
+            quick.write_text(probe)
+            (root / "gate.py").write_text(probe)
+
+            def run(status, *goals, **extra):
+                result = subprocess.run(["make", "-s", *goals, "MAKE_COMMAND=python3 gate.py"],
+                                        cwd=root, env=dict(env, STATUS=str(status), **extra),
+                                        timeout=5, capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, status in (0, 77), result.stderr)
+                return result.stdout.splitlines()
+
+            focused = ["guard check", "focused"]
+            full = ["guard check", "check"]
+            quality = ["guard code-quality", "code-quality"]
+            self.assertEqual(run(0), focused)
+            self.assertEqual(run(0, "check", "code-quality"), focused + quality)
+            self.assertEqual(run(77, "check", "code-quality"), focused + full + quality)
+            self.assertEqual(run(23, "check", "code-quality"), focused)
+            self.assertEqual(run(0, "code-quality"), quality)
+            self.assertEqual(run(0, "check", CI="true"), full)
+            quick.write_text("print('old quick ignores arguments')\n")
+            self.assertEqual(run(0, "check"), full)
+            quick.unlink()
+            quick.symlink_to(root / "gate.py")
+            self.assertEqual(run(0, "check"), full)
+
     def test_queue_is_local_and_leaves_the_test_recipes_intact(self):
         for ci in ("", "true"):
             run = subprocess.run(["make", "-n", "visual"], cwd=ROOT, check=True,
@@ -156,6 +220,11 @@ main(sys.argv[1:])
                                  text=True, capture_output=True)
             if ci:
                 self.assertIn("RUN_VISUAL=1", run.stdout)
+                check = subprocess.check_output(["make", "-n", "check"], cwd=ROOT, text=True,
+                                                env={"PATH": os.environ["PATH"], "GITHUB_ACTIONS": ci})
+                self.assertIn("unittest discover -s tests -v", check)
+                self.assertNotIn("local-queue.py", check)
+                self.assertNotIn("quick-check.py", check)
             self.assertEqual("local-queue.py" in run.stdout, not ci)
 
     def test_integration_yields_the_slot_between_suites_and_stops_on_failure(self):

@@ -19,11 +19,14 @@ class ReaderFoundationContractTests(unittest.TestCase):
         self.assertIn("node --test services/reader/test/*.test.js", plan.splitlines())
 
     def test_every_quality_gate_provisions_node_before_running(self):
-        # Promote production deploys only a Quality-verified SHA and runs no gate.
-        for filename in ("quality.yml",):
-            workflow = (ROOT / ".github/workflows" / filename).read_text()
-            self.assertLess(workflow.index("actions/setup-node@"), workflow.index("run: make check"))
-            self.assertIn("node-version: '22.22.2'", workflow)
+        workflow = (ROOT / ".github/workflows/quality.yml").read_text()
+        for job, command in (("check", "Check repository"),
+                             ("reader-package", "node --test services/reader/test/*.test.js")):
+            steps = workflow.split(f"\n  {job}:\n", 1)[1].split("\n\n  ", 1)[0]
+            before, found, _ = steps.partition(command)
+            self.assertTrue(found, job)
+            self.assertIn("actions/setup-node@", before)
+            self.assertIn("node-version: '22.22.2'", before)
 
     def test_reader_has_explicit_security_owner(self):
         rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]

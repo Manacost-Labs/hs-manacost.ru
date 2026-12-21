@@ -79,6 +79,26 @@ class QualityPlanTests(unittest.TestCase):
             with patch.object(plan, "git", return_value=raw):
                 self.assertFalse(plan.isolated_assets("base", files, plan.select(files)))
 
+    def test_archive_exception_is_limited_to_a_single_post_and_its_fixture(self):
+        archive = "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"
+        paths = ["tests/fixtures/seo-recovery.php", archive]
+        base = "\tprivate static function has_notice( WP_Post $post ): bool {\n"
+        guard = "\t\t// Updated guide\n\t\tif ( 42 === $post->ID ) {\n\t\t\treturn false;\n\t\t}\n"
+        body = "\t\treturn in_array( $post->post_name, array( self::HEROES ), true );\n\t}\n"
+        raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in paths)
+        for change in (guard, guard.replace("42", "0"), guard.replace("false", "true"),
+                       guard.replace("guide", "?>"), guard * 2, guard + "exit;\n"):
+            with self.subTest(change=change), patch.object(plan, "git", side_effect=lambda *a:
+                    raw if "--raw" in a else base + ("" if "base:" + archive in a else change) + body):
+                suites = plan.select(paths, "base")
+                if change == guard:
+                    self.assertEqual({"visual-1", "visual-2", "behaviour", "ad-slots"}, set(suites))
+                    self.assertTrue(plan.isolated_assets("base", paths, suites))
+                else:
+                    self.assertEqual(plan.SUITES, suites)
+        self.assertEqual(plan.SUITES, plan.select(paths))
+        self.assertEqual(plan.SUITES, plan.select(paths + ["shared.php"], "base"))
+
     def test_single_patch_card_rename_keeps_browser_and_visual_coverage(self):
         path = "wordpress/mu-plugins/hs-expansions/patches/1.1.0.6024.json"
         old = '[{"id":"FP1_031","after":{"name":"Барон Ривендер"}},{"id":"FP1_004","after":{"name":"Безумный ученый"}}]'

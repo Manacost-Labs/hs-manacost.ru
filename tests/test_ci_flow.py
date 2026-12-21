@@ -1,4 +1,5 @@
 import io
+import os
 import runpy
 import unittest
 from pathlib import Path
@@ -16,16 +17,45 @@ class QuickCheckTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(["tests.test_ci_flow"], checks(["ops/ci/quick-check.py"]))
         self.assertEqual([], checks(["docs/runbooks/check.md"]))
-        self.assertEqual(["tests.test_bg_video"], checks(["wordpress/mu-plugins/hs-bg-video/video.css",
-                                                          "wordpress/mu-plugins/hs-bg-video/video.js"]))
+        self.assertEqual({"tests.test_archetypes", "tests.test_css_charset", "tests.test_tool_ui"},
+                         set(checks(["wordpress/mu-plugins/hs-archetypes/archetypes.css"])))
+        self.assertIn("tests.test_soft_nav", checks(["wordpress/mu-plugins/hs-bg-heroes/heroes.js"]))
+        archive = ["tests/fixtures/seo-recovery.php",
+                   "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"]
+        self.assertTrue({"tests.test_fixture_browser", "tests.test_seo_audit_fixes"} <= set(checks(archive)))
         card = ["wordpress/mu-plugins/hs-card-tile/tile.css", "tests/archetypes/browser.mjs"]
-        self.assertTrue({"tests.test_archetypes", "tests.test_card_library",
+        self.assertTrue({"tests.test_archetypes", "tests.test_card_library", "tests.test_fixture_browser",
                          "tests.test_arena_card_tiers", "tests.test_tool_ui"} <= set(checks(card)))
-        self.assertIn("tests.test_expansions", checks([
-            "wordpress/mu-plugins/hs-expansions/patches/1.1.0.6024.json"]))
+        patch = "wordpress/mu-plugins/hs-expansions/patches/"
+        earlier = checks([patch + "1.1.0.6024.json"])
+        self.assertIn("tests.test_expansions", earlier)
+        self.assertNotIn("tests.test_patch_news.PageCandidate", earlier)
+        self.assertIn("tests.test_patch_card_text", checks([patch + "36.6.json"]))
+        self.assertIn("tests.test_patch_news.PageCandidate", checks([patch + "37.2.2.json"]))
         for paths in (["Makefile", "tests/test_quality_plan.py"], ["tests/test_unknown.py"],
                       ["tests/deleted/file.php"], ["-v"]):
             self.assertIsNone(checks(paths))
+
+    def test_preflight_rechecks_the_checkout_and_fails_on_drift(self):
+        plan = quick["plan"]
+        page = "wordpress/mu-plugins/hs-bg-video/video.js"
+        raw = f":100644 100644 1234567 abcdef0 M\0{page}\0"
+        env = dict(PR_BASE="base", PR_HEAD="pr", GITHUB_SHA="merge", GITHUB_EVENT_NAME="pull_request")
+        cases = [(True, "", "merge", 0), (True, "?? new.php", "merge", 77), (True, "", "new", 1),
+                 (False, "", "merge", 0), (False, "", "stale", 77)]
+        for hosted, dirty, end, result in cases:
+            ancestry = [] if hosted else ["base", "older" if end == "stale" else "base"]
+            with patch.dict(os.environ, env if hosted else {}, clear=True), patch.object(plan, "parents", return_value=("base", "pr", True)), \
+                    patch.object(plan, "git", side_effect=["merge", *ancestry, page, raw, dirty, "", end, ""]), \
+                    patch("subprocess.run") as run:
+                self.assertEqual(quick["preflight"](hosted), result)
+                commands = [call.args[0] for call in run.call_args_list]
+                if result == 77:
+                    self.assertFalse(commands)
+                else:
+                    self.assertEqual(["node", "--check", page], commands[0])
+                    self.assertIn("tests.test_bg_video", commands[1])
+                    self.assertEqual(["make", "contract-check"], commands[2])
 
     def test_empty_and_unmapped_diffs_never_launch_the_full_gate(self):
         with patch("subprocess.run") as run:

@@ -79,6 +79,9 @@ def batches(suites):
 # Include consumers of shared PHP classes, fixtures and static artwork.
 ARENA = ("arena-legendaries", "arena-class-tiers", "arena-card-tiers")
 PATCH_CARDS = re.compile(r"wordpress/mu-plugins/hs-expansions/patches/[0-9]+(?:\.[0-9]+){1,3}\.json")
+ARCHIVE = "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"
+ARCHIVE_FILES = {ARCHIVE, "tests/fixtures/seo-recovery.php"}
+ARCHIVE_SUITES = tuple(s for s in SUITES if s in {*CORE, "ad-slots", "visual-1", "visual-2"})
 TILE_STYLE = "wordpress/mu-plugins/hs-card-tile/tile.css"
 TILE_PAGES = ("archetypes", "arena-card-tiers", "arena-legendaries", "card-library")
 STATISTICS = ("archetypes", "meta", "matchups", "site-header")
@@ -107,7 +110,11 @@ def docs_only(paths):
     return bool(paths) and all(p == "README.md" or p.startswith("docs/") and p.endswith(".md") for p in paths)
 
 
-def select(paths):
+def select(paths, base=None):
+    if ARCHIVE in paths:
+        if base and isolated_assets(base, paths, ARCHIVE_SUITES):
+            return ARCHIVE_SUITES
+        return SUITES
     if docs_only(paths):
         return ()
     rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
@@ -334,7 +341,21 @@ def one_card_rename(base, path):
             sum(a != b for a, b in zip(old[1::2], new[1::2])) == 1)
 
 
+def archive_exception(base):
+    # Only insert or remove one early return at the start of this private
+    # predicate. No PHP closing tags in comments, no other changed bytes.
+    signature = "\tprivate static function has_notice( WP_Post $post ): bool {\n"
+    guard = re.compile(r"(?:\t\t// [^?\r\n]+\n)?\t\tif \( [1-9][0-9]{0,9} === \$post->ID \) \{\n"
+                       r"\t\t\treturn false;\n\t\t\}\n")
+    before, after = (git("show", f"{rev}:{ARCHIVE}") for rev in (base, "HEAD"))
+    short, long = sorted((before, after), key=len)
+    start, found, body = long.partition(signature)
+    return bool(found and guard.match(body) and short == start + signature + guard.sub("", body, count=1))
+
+
 def isolated_assets(base, paths, suites):
+    if ARCHIVE in paths and not set(paths) <= ARCHIVE_FILES:
+        return False
     raw = git("diff", "--raw", "--no-renames", "-z", base, "HEAD", "--").split("\0")
     if (raw[1::2] != list(paths) or raw[-1] != ""
             or not all(row.startswith(":100644 100644 ") and row.endswith(" M") for row in raw[:-1:2])):
@@ -345,6 +366,8 @@ def isolated_assets(base, paths, suites):
     # A companion test must belong to the changed page and run in this PR.
     # Treat the shared stylesheet separately and require all four consumers.
     changed = set(paths)
+    if ARCHIVE in changed:
+        return suites == ARCHIVE_SUITES and archive_exception(base)
     if TILE_STYLE in changed:
         owners = TILE_PAGES
         assets = {TILE_STYLE}
@@ -365,7 +388,7 @@ def isolated_assets(base, paths, suites):
 def pr_rechecks(repo, base, head, paths):
     if not paths:
         return False
-    suites = select(paths)
+    suites = select(paths, base)
     if suites and suites != SUITES and not isolated_assets(base, paths, suites):
         return False
     repeat = coverage(repo, base, head, "pull_request", suites, allow_retry=True)
@@ -392,7 +415,7 @@ def plan(env):
     event = env["GITHUB_EVENT_NAME"]
     base, head, same_tree = parents()
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
-        return select(changes(base)), same_tree, False
+        return select(changes(base), base), same_tree, False
     if event == "merge_group":
         if (same_tree and base and env.get("GITHUB_RUN_ATTEMPT") == "1"
                 and env.get("GROUP_TARGET") == "refs/heads/main" and env.get("GROUP_BASE") == base
@@ -425,7 +448,7 @@ def plan(env):
         head = squash_head(repo, sha, before)
         if not head:
             return FULL
-    covered = select(paths)
+    covered = select(paths, before)
     if covered and reusable(repo, before, head, covered):
         return tuple(s for s in SUITES if s not in covered), False, True
     return FULL
@@ -446,9 +469,12 @@ if __name__ == "__main__":
     docs = os.environ["GITHUB_EVENT_NAME"] == "pull_request" and not suites and not reuse
     if docs:
         git("diff", "--check", os.environ["PR_BASE"], "HEAD", "--")
+    focused = (exact and suites and suites != SUITES
+               and isolated_assets(os.environ["PR_BASE"], changes(os.environ["PR_BASE"]), suites))
     print(f"Reuse verified Quality jobs: {reuse}. Matrix: {', '.join(suites)}")
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         # Keep a valid, non-empty matrix even when the job is skipped.
+        print(f"focused={json.dumps(bool(focused))}", file=output)
         print(f"docs={json.dumps(docs)}", file=output)
         print(f"integration={json.dumps(bool(suites))}", file=output)
         groups = batches(suites)
