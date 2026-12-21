@@ -736,8 +736,7 @@
 			document.title = part.title;
 		}
 		syncMeta(part.meta);
-		// Commit history after the first paint, before filling the table. Changing the document URL makes
-		// Chrome revisit links and images, which is costly once hundreds of offscreen rows have been inserted.
+		// After the first paint (layout done, reads are cheap): bars, header marks, focus and fade in.
 		// A newer click does not leave this part half built: while it is in the page it takes all its rows and its page
 		// script. Only the history entry, scroll, read-out and fade belong to the newest choice (a newer swap or stay()
 		// sees to them).
@@ -745,8 +744,11 @@
 		if (!element.isConnected) {
 			return;
 		}
-		if (ticket === generation && push) {
-			remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
+		// Changing the URL makes Chrome revisit links and images. For batched tables do it after the first
+		// paint, before inserting hundreds of offscreen rows. In-place updates still finish focus first.
+		const pushAddress = () => remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
+		if (rest.steps.length && ticket === generation && push) {
+			pushAddress();
 		}
 		// Reads first (layout is clean right after the paint), writes after.
 		const off = scrolled && ticket === generation && Math.abs(window.scrollY - options.scroll) > 1;
@@ -830,6 +832,9 @@
 		}
 		element.style.overflowAnchor = '';
 		if (ticket === generation) {
+			if (push && !rest.steps.length) {
+				pushAddress();
+			}
 			announce(part.title || document.title);
 		}
 		await task();
