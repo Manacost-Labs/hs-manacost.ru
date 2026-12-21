@@ -1,0 +1,85 @@
+{
+  "menus": {
+    "count": 124,
+    "sha256": "56d0a23b55519083dc93c5d007e441175e96535ee6a5f0dde23aa1a176d38f30"
+  },
+  "perfmatters_options": {
+    "disable_embeds": "81287183f179916fba0ce9c8ea7dce26e1e3fce77ff35867c57165bbd54c1f19",
+    "disable_emojis": "81287183f179916fba0ce9c8ea7dce26e1e3fce77ff35867c57165bbd54c1f19",
+    "disable_heartbeat": "65ffe9ce3448ddb69bb696554037d899afef10f10c9013fdaa1f1336ef98f946",
+    "heartbeat_frequency": "712107c1bd5a5b155d6c94efa57b954547b786c495c8cb4b330b0b88f7b411f2"
+  },
+  "plugins": {
+    "active_plugins": "50f08725c4f0a2304bb0809fe93e2fafc0fb80a23f25ea036277b54d6e4c253b",
+    "classic-editor-allow-users": "98255a288bd2de1518d0a7140c4cb1d728540fe96c04bd27172e3af4368a9629",
+    "classic-editor-replace": "b002a634647c3350c37b15a376bae6867d9034e9aa36a06002e3e335229c91db"
+  },
+  "td_011": {
+    "td_default_site_post_template": "0a1e9c5ad4ce7abd409594c99077a982243563cebee3621eb5eb6310284f5ec2",
+    "tdb_404_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_attachment_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_author_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_category_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_date_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_footer_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_header_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_search_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tdb_tag_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tds_archive_page_layout": "3746dd15f209767d4dac4008d5fc59a90be9737c27d1acbcbed4eaa18bd0d0ad",
+    "tds_category_page_layout": "94d5c0b27d9ef9714e9bbe415e303a7fb6b802a67c8403910f5e7576bee09e24",
+    "tds_category_sidebar_pos": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tds_category_template": "e89d996e2169cb77c2625a0499ec932811943bfb03daf0c1ee26765e61d0804a",
+    "tds_footer": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tds_footer_template": "54475782c37c29b17fd2c47e106e98d69966296993f38a760aafa6c8e1a9f8d6",
+    "tds_header_style": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tds_home_page_layout": "3746dd15f209767d4dac4008d5fc59a90be9737c27d1acbcbed4eaa18bd0d0ad",
+    "tds_logo_menu_upload": "95cb2a76198561eee04a197684ba4ff4d3b7f1f4a1df56f8b5c707b354ee3b3c",
+    "tds_logo_upload": "95cb2a76198561eee04a197684ba4ff4d3b7f1f4a1df56f8b5c707b354ee3b3c",
+    "tds_search_page_layout": "acdc44e71125105cd032277c061f3f9c4c813e7b7eb743699d370db8a0e5edf5",
+    "tds_site_background_image": "5e8b0fd97483863303ccc8b010f5607dc26271405076dae88ed2aa4d4d78f337",
+    "tds_smart_sidebar": "6af119a7ee1fe168a6370f5d3e9e0462ac9d37d01859d34e851d0f5e5c564373",
+    "tds_snap_menu": "2a6ad6ef807563d2b2680a9957154b057b92243978b4e468ffabef5baa401ead",
+    "tds_tag_page_layout": "3746dd15f209767d4dac4008d5fc59a90be9737c27d1acbcbed4eaa18bd0d0ad",
+    "tds_tag_sidebar_pos": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tds_theme_color": "976e55b838f51ba8558b5a1f8a36fa01da750bc790e4410b75b25380b9478062",
+    "tds_top_bar_template": "36761a168eb691d20edf88ace3d06fb63ec9112f257ac2f20fce1afdc331b40b",
+    "tds_top_menu": "7e6b275dbae708a8b05ecac39460509f013a4f3f0e8fcd074b1a68a0a494d814"
+  },
+  "templates": {
+    "count": 3,
+    "sha256": "9f9576c9d352bca0b6db0d8d8787361d112ee5fd545166ba62029c14b34d8387"
+  },
+  "theme_mods_Newspaper_new": {
+    "nav_menu_locations": "2dc8c2c1b671f7473f20d68c5bdfdc733a41e5796651c19fc254c0b0c0c8e67c"
+  },
+  "widgets": {
+    "sidebars_widgets": "0ec59d29869b313adb717dddb77d0076cf86cc8c9e7b13b079ba36f3af415736",
+    "widget_block": "aad616a98c88b1fc1f107427f2715ccfd53d3fd4b615e7dcd0229f1831ad1ad2",
+    "widget_custom_html": "9eec99c7397dc6ebbd66f2203c841a27df81f3f1c9ca8a04d44a61ed9b0fde6d",
+    "widget_nav_menu": "7bd6b3a03e7b5b5fe631c7492c707b3809ca2a291376bce8a550b2f56a183b0b",
+    "widget_text": "be2e2cdc6e1f1e67a52ac77ec44e8804443620b7bf2c7c4887718189bb66ef65"
+  },
+  "wordpress": {
+    "WPLANG": "63ac8a9f9f8fa788d564a01c7c9386f4f0565251194264cdebf683f657b67ec4",
+    "blog_public": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "default_comment_status": "2348f998744212575d85959674f9607ab26f67708a917157472832386337c904",
+    "page_for_posts": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "page_on_front": "a63cb5d4c29b820cf9e85c52e9b1b3c08afad994b6054f0c2caac6e7441a207a",
+    "permalink_structure": "c3bc26ecc13662be5f653a2dafe1228d4862c6b528687a83c4edd819fb2de72f",
+    "posts_per_page": "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb",
+    "show_on_front": "3660315a9af3df255d8f19ab077e4797822b41488a0e2a04bc6af71213c23274",
+    "stylesheet": "c5ccdd2d7cc83249917a66768cd8f842e38e9261e9d64c204153cb00119cbb11",
+    "template": "c5ccdd2d7cc83249917a66768cd8f842e38e9261e9d64c204153cb00119cbb11",
+    "timezone_string": "cf6de567b8374ce008ffc1a95e8a2ea8f57f9a0148b876e3ee6381b6cdc2ee79",
+    "users_can_register": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+  },
+  "wp_rocket_settings": {
+    "cache_mobile": "8826e9ef08846971d55caaa0a382c334e672944bc8df8971710f7d1cb496cf8f",
+    "defer_all_js": "8826e9ef08846971d55caaa0a382c334e672944bc8df8971710f7d1cb496cf8f",
+    "delay_js": "74213a435c037bbc8e5f824b199facb29a2030dce96be91c2c03e850ee01e5a1",
+    "lazyload": "8826e9ef08846971d55caaa0a382c334e672944bc8df8971710f7d1cb496cf8f",
+    "lazyload_iframes": "8826e9ef08846971d55caaa0a382c334e672944bc8df8971710f7d1cb496cf8f",
+    "minify_css": "8826e9ef08846971d55caaa0a382c334e672944bc8df8971710f7d1cb496cf8f",
+    "minify_js": "8826e9ef08846971d55caaa0a382c334e672944bc8df8971710f7d1cb496cf8f"
+  }
+}

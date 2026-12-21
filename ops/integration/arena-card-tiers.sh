@@ -47,13 +47,13 @@ fi
 if [[ "$mode" == --perf ]]; then
     exit 0
 fi
-# Clean-port and SEO gate on the HTML a reader gets with an SEO plugin, as on staging (AIOSEO);
+# Clean-port and SEO gate on the HTML a reader gets with an SEO plugin, as on production (IndexPilot);
 # the plugin is switched off again so a reused stack stays as the other suites expect it.
 port=${WP_TEST_PORT:-8888}
-if [[ ! -d "$site/wp-content/plugins/all-in-one-seo-pack" ]]; then
-    cp -a wordpress/plugins/all-in-one-seo-pack "$site/wp-content/plugins/"
+if [[ ! -d "$site/wp-content/plugins/indexpilot" ]]; then
+    cp -a wordpress/plugins/indexpilot "$site/wp-content/plugins/"
 fi
-"${compose[@]}" run --rm -T cli plugin activate all-in-one-seo-pack --quiet
+"${compose[@]}" run --rm -T cli plugin activate indexpilot --quiet
 audit_status=0
 # The audit holds a page to the production origin: the test host is mapped to it, as home_url() is there.
 audit() {
@@ -68,5 +68,5 @@ audit() {
 audit overview /arena/card-tier-list/ --expect-canonical https://hs-manacost.ru/arena/card-tier-list/
 audit mage /arena/card-tier-list/mage/ --expect-canonical https://hs-manacost.ru/arena/card-tier-list/mage/
 audit filtered '/arena/card-tier-list/mage/?tier=S' --expect-noindex --expect-canonical https://hs-manacost.ru/arena/card-tier-list/mage/
-"${compose[@]}" run --rm -T cli plugin deactivate all-in-one-seo-pack --quiet
+"${compose[@]}" run --rm -T cli plugin deactivate indexpilot --quiet
 exit "$audit_status"

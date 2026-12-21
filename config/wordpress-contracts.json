@@ -7,6 +7,7 @@
       "wordpress/plugins/hs-manacost-inline-deck",
       "wordpress/plugins/hs-parses-graphs-wp",
       "wordpress/plugins/hs-tooltip",
+      "wordpress/plugins/indexpilot",
       "wordpress/plugins/koloda-content-shortcodes",
       "wordpress/plugins/koloda-vip-locker",
       "wordpress/plugins/manacost-arena-feed",
@@ -20,6 +21,55 @@
   },
   "contracts": {
     "post_meta": [
+      {
+        "name": "@constant:Blocks::META_OFF",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Promo/PostSwitch.php",
+        "line": 44
+      },
+      {
+        "name": "@constant:Blocks::META_OFF",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Promo/PostSwitch.php",
+        "line": 55
+      },
+      {
+        "name": "@constant:Blocks::META_OFF",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Promo/PostSwitch.php",
+        "line": 57
+      },
+      {
+        "name": "@constant:Bridge::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 76
+      },
+      {
+        "name": "@constant:Bridge::META",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 187
+      },
+      {
+        "name": "@constant:Bridge::META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 197
+      },
+      {
+        "name": "@constant:Bridge::META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 216
+      },
       {
         "name": "@constant:HS_Ad_Slots_Places::OFF_META",
         "resolved": false,
@@ -61,6 +111,496 @@
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/admin.php",
         "line": 256
+      },
+      {
+        "name": "@constant:MetaKeys::ANALYSIS",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 158
+      },
+      {
+        "name": "@constant:MetaKeys::ANALYSIS",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Analysis/ScoreUpdater.php",
+        "line": 60
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 607
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Analysis/PaperFactory.php",
+        "line": 209
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 123
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Compat/CardTooltips.php",
+        "line": 56
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/AnswerBlock.php",
+        "line": 224
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Llms/Output.php",
+        "line": 130
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Llms/Output.php",
+        "line": 286
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/AnalyzeController.php",
+        "line": 183
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 133
+      },
+      {
+        "name": "@constant:MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Schema/VideoMeta.php",
+        "line": 114
+      },
+      {
+        "name": "@constant:MetaKeys::BREADCRUMB_TITLE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 758
+      },
+      {
+        "name": "@constant:MetaKeys::BREADCRUMB_TITLE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Breadcrumbs/WpBreadcrumbData.php",
+        "line": 64
+      },
+      {
+        "name": "@constant:MetaKeys::BREADCRUMB_TITLE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 136
+      },
+      {
+        "name": "@constant:MetaKeys::CANONICAL",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 347
+      },
+      {
+        "name": "@constant:MetaKeys::DESCRIPTION",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/QueriesPanel.php",
+        "line": 90
+      },
+      {
+        "name": "@constant:MetaKeys::FAQ",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 474
+      },
+      {
+        "name": "@constant:MetaKeys::FAQ",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 608
+      },
+      {
+        "name": "@constant:MetaKeys::FAQ",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Compat/CardTooltips.php",
+        "line": 56
+      },
+      {
+        "name": "@constant:MetaKeys::FAQ",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/FaqBlock.php",
+        "line": 254
+      },
+      {
+        "name": "@constant:MetaKeys::FAQ",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 134
+      },
+      {
+        "name": "@constant:MetaKeys::FOCUS_KEYWORD",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/QueriesPanel.php",
+        "line": 91
+      },
+      {
+        "name": "@constant:MetaKeys::FOCUS_KEYWORD",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 181
+      },
+      {
+        "name": "@constant:MetaKeys::KEYWORDS",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 236
+      },
+      {
+        "name": "@constant:MetaKeys::KEYWORDS",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 469
+      },
+      {
+        "name": "@constant:MetaKeys::NOINDEX",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 87
+      },
+      {
+        "name": "@constant:MetaKeys::OG_IMAGE_ID",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Meta/SearchImages.php",
+        "line": 49
+      },
+      {
+        "name": "@constant:MetaKeys::PRIMARY_CATEGORY",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 764
+      },
+      {
+        "name": "@constant:MetaKeys::PRIMARY_CATEGORY",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Meta/PrimaryCategory.php",
+        "line": 60
+      },
+      {
+        "name": "@constant:MetaKeys::PRIMARY_CATEGORY",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Meta/PrimaryCategory.php",
+        "line": 71
+      },
+      {
+        "name": "@constant:MetaKeys::PRIMARY_CATEGORY",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 137
+      },
+      {
+        "name": "@constant:MetaKeys::SCHEMA_TYPE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 609
+      },
+      {
+        "name": "@constant:MetaKeys::SCHEMA_TYPE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Analysis/PaperFactory.php",
+        "line": 197
+      },
+      {
+        "name": "@constant:MetaKeys::SCHEMA_TYPE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 135
+      },
+      {
+        "name": "@constant:MetaKeys::SCHEMA_TYPE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Schema/PageData.php",
+        "line": 135
+      },
+      {
+        "name": "@constant:MetaKeys::SCORE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/PostListColumns.php",
+        "line": 93
+      },
+      {
+        "name": "@constant:MetaKeys::SCORE",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Analysis/ScoreUpdater.php",
+        "line": 59
+      },
+      {
+        "name": "@constant:MetaKeys::TITLE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/QueriesPanel.php",
+        "line": 86
+      },
+      {
+        "name": "@constant:Review::DATE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 63
+      },
+      {
+        "name": "@constant:Review::DATE",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 133
+      },
+      {
+        "name": "@constant:Review::DATE",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 105
+      },
+      {
+        "name": "@constant:Review::DATE",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 327
+      },
+      {
+        "name": "@constant:Review::REVIEWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 61
+      },
+      {
+        "name": "@constant:Review::REVIEWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 123
+      },
+      {
+        "name": "@constant:Review::REVIEWER",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 131
+      },
+      {
+        "name": "@constant:Review::REVIEWER",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 138
+      },
+      {
+        "name": "@constant:Review::REVIEWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 94
+      },
+      {
+        "name": "@constant:Review::REVIEWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 295
+      },
+      {
+        "name": "@constant:Review::VERSION",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 62
+      },
+      {
+        "name": "@constant:Review::VERSION",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 132
+      },
+      {
+        "name": "@constant:Review::VERSION",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 141
+      },
+      {
+        "name": "@constant:Review::VERSION",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 100
+      },
+      {
+        "name": "@constant:Review::VERSION",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 104
+      },
+      {
+        "name": "@constant:Review::VERSION",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 107
+      },
+      {
+        "name": "@constant:Review::VERSION",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 296
+      },
+      {
+        "name": "@constant:SiteGames::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Analysis/KeywordUsage.php",
+        "line": 157
+      },
+      {
+        "name": "@constant:SiteGames::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/AnswerBlock.php",
+        "line": 235
+      },
+      {
+        "name": "@constant:SiteGames::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/PostMaterial.php",
+        "line": 57
+      },
+      {
+        "name": "@constant:VideoData::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Health/Module.php",
+        "line": 190
+      },
+      {
+        "name": "@constant:VideoData::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Schema/PageData.php",
+        "line": 106
+      },
+      {
+        "name": "@constant:VideoData::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Schema/VideoMeta.php",
+        "line": 58
+      },
+      {
+        "name": "@constant:VideoData::META",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Schema/VideoMeta.php",
+        "line": 62
+      },
+      {
+        "name": "@constant:VideoData::META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Schema/VideoMeta.php",
+        "line": 84
+      },
+      {
+        "name": "@constant:VideoData::META",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Sitemap/PostTypeProvider.php",
+        "line": 134
+      },
+      {
+        "name": "@constant:WpSite::KEEP_META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 82
+      },
+      {
+        "name": "@constant:WpSite::KEEP_META",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 88
+      },
+      {
+        "name": "@constant:\\IndexPilot\\Meta\\MetaKeys::ANSWER",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/Spoiler.php",
+        "line": 59
+      },
+      {
+        "name": "@constant:\\IndexPilot\\Meta\\MetaKeys::CANONICAL",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Cli/Commands.php",
+        "line": 274
+      },
+      {
+        "name": "@constant:\\IndexPilot\\Meta\\MetaKeys::FAQ",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/Spoiler.php",
+        "line": 59
       },
       {
         "name": "_custom_tags",
@@ -430,6 +970,13 @@
         "name": "_deck_losses",
         "resolved": true,
         "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/Hub.php",
+        "line": 378
+      },
+      {
+        "name": "_deck_losses",
+        "resolved": true,
+        "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 5682
       },
@@ -460,6 +1007,13 @@
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-period-stats.php",
         "line": 141
+      },
+      {
+        "name": "_deck_peak",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/Hub.php",
+        "line": 379
       },
       {
         "name": "_deck_peak",
@@ -656,6 +1210,13 @@
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-category-archive/hub-decks.php",
         "line": 72
+      },
+      {
+        "name": "_deck_wins",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/Hub.php",
+        "line": 377
       },
       {
         "name": "_deck_wins",
@@ -1575,11 +2136,67 @@
         "line": 415
       },
       {
+        "name": "_indexpilot_game",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/SiteGames.php",
+        "line": 178
+      },
+      {
+        "name": "_indexpilot_game",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/SiteGames.php",
+        "line": 547
+      },
+      {
+        "name": "_indexpilot_game",
+        "resolved": true,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/SiteGames.php",
+        "line": 548
+      },
+      {
+        "name": "_indexpilot_game",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/SiteGames.php",
+        "line": 554
+      },
+      {
+        "name": "_indexpilot_mentions",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/MentionIndex.php",
+        "line": 148
+      },
+      {
+        "name": "_indexpilot_mentions",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/MentionIndex.php",
+        "line": 203
+      },
+      {
         "name": "_indexpilot_noindex",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 4800
+      },
+      {
+        "name": "_indexpilot_promo_off",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Promo/Blocks.php",
+        "line": 80
+      },
+      {
+        "name": "_indexpilot_sponsored",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Analysis/PaperExtras.php",
+        "line": 42
       },
       {
         "name": "_kolodahs_api_state",
@@ -1907,6 +2524,34 @@
         "name": "_wp_attachment_image_alt",
         "resolved": true,
         "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 484
+      },
+      {
+        "name": "_wp_attachment_image_alt",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 485
+      },
+      {
+        "name": "_wp_attachment_image_alt",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/ImagesReport.php",
+        "line": 106
+      },
+      {
+        "name": "_wp_attachment_image_alt",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/Head.php",
+        "line": 154
+      },
+      {
+        "name": "_wp_attachment_image_alt",
+        "resolved": true,
+        "api": "get_post_meta",
         "file": "wordpress/plugins/koloda-vip-locker/svl-public-api.php",
         "line": 340
       },
@@ -2102,6 +2747,20 @@
         "line": 52
       },
       {
+        "name": "@constant:Destinations::OPTION",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Admin/PromoPage.php",
+        "line": 103
+      },
+      {
+        "name": "@constant:Destinations::OPTION",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/plugins/indexpilot/src/Promo/Module.php",
+        "line": 70
+      },
+      {
         "name": "@constant:HS_Card_Library_Snapshot::BG_STATS_OPTION",
         "resolved": false,
         "api": "get_option",
@@ -2179,6 +2838,55 @@
         "line": 48
       },
       {
+        "name": "@constant:LinkSchema::OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 125
+      },
+      {
+        "name": "@constant:Probe::OPTION",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/src/Doctor/Checkup.php",
+        "line": 106
+      },
+      {
+        "name": "@constant:Questions::OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/AiReport.php",
+        "line": 66
+      },
+      {
+        "name": "@constant:Questions::OPTION",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/AiReport.php",
+        "line": 84
+      },
+      {
+        "name": "@constant:Rule::OPTION",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/plugins/indexpilot/src/Promo/Module.php",
+        "line": 71
+      },
+      {
+        "name": "@constant:Rule::OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Promo/Rules.php",
+        "line": 31
+      },
+      {
+        "name": "@constant:Rule::OPTION",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Promo/Rules.php",
+        "line": 42
+      },
+      {
         "name": "@constant:SVL_BOT_OPT_SECRET",
         "resolved": false,
         "api": "get_option",
@@ -2233,6 +2941,34 @@
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 2428
+      },
+      {
+        "name": "@constant:WpQueryStore::SUMMARY",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 351
+      },
+      {
+        "name": "@constant:WpStore::INDEX_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/Schema.php",
+        "line": 94
+      },
+      {
+        "name": "@constant:WpStore::INDEX_OPTION",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/Schema.php",
+        "line": 95
+      },
+      {
+        "name": "@constant:\\IndexPilot\\Game\\Module::VERSIONS_OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Cli/Commands.php",
+        "line": 268
       },
       {
         "name": "@constant:self::CARDS_OPTION",
@@ -2359,6 +3095,20 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
         "line": 90
+      },
+      {
+        "name": "aioseo_options",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/AioseoSettings.php",
+        "line": 126
+      },
+      {
+        "name": "aioseo_options_dynamic",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/AioseoSettings.php",
+        "line": 127
       },
       {
         "name": "blog_charset",
@@ -2518,6 +3268,20 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/Head.php",
+        "line": 87
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Notifier.php",
+        "line": 103
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php",
         "line": 822
       },
@@ -2576,6 +3340,69 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
         "line": 458
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Admin/PatchReport.php",
+        "line": 93
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Admin/PatchReport.php",
+        "line": 117
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 95
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 242
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/AnswerBlock.php",
+        "line": 263
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/GuideHub.php",
+        "line": 149
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/Hub.php",
+        "line": 129
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 205
+      },
+      {
+        "name": "date_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Variables/CoreVariables.php",
+        "line": 263
       },
       {
         "name": "date_format",
@@ -3992,6 +4819,804 @@
         "line": 434
       },
       {
+        "name": "indexpilot_ai_buffer",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/VisitCounter.php",
+        "line": 149
+      },
+      {
+        "name": "indexpilot_ai_buffer",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/VisitCounter.php",
+        "line": 166
+      },
+      {
+        "name": "indexpilot_ai_buffer",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 98
+      },
+      {
+        "name": "indexpilot_ai_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/VisitCounter.php",
+        "line": 126
+      },
+      {
+        "name": "indexpilot_ai_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/VisitCounter.php",
+        "line": 204
+      },
+      {
+        "name": "indexpilot_ai_db_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/VisitCounter.php",
+        "line": 225
+      },
+      {
+        "name": "indexpilot_ai_db_version",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 99
+      },
+      {
+        "name": "indexpilot_ai_questions",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 100
+      },
+      {
+        "name": "indexpilot_ai_writer",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/Writer/Account.php",
+        "line": 145
+      },
+      {
+        "name": "indexpilot_ai_writer",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/Writer/Account.php",
+        "line": 159
+      },
+      {
+        "name": "indexpilot_ai_writer",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/Writer/Account.php",
+        "line": 163
+      },
+      {
+        "name": "indexpilot_ai_writer",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/Writer/Account.php",
+        "line": 164
+      },
+      {
+        "name": "indexpilot_ai_writer",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Ai/Writer/Account.php",
+        "line": 166
+      },
+      {
+        "name": "indexpilot_audit_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Audit/Runner.php",
+        "line": 73
+      },
+      {
+        "name": "indexpilot_audit_db_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Audit/Runner.php",
+        "line": 97
+      },
+      {
+        "name": "indexpilot_audit_db_version",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 48
+      },
+      {
+        "name": "indexpilot_audit_state",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Audit/Runner.php",
+        "line": 151
+      },
+      {
+        "name": "indexpilot_audit_state",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Audit/Runner.php",
+        "line": 210
+      },
+      {
+        "name": "indexpilot_audit_state",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 36
+      },
+      {
+        "name": "indexpilot_bridge_cursor",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 169
+      },
+      {
+        "name": "indexpilot_bridge_cursor",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 228
+      },
+      {
+        "name": "indexpilot_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/Schema.php",
+        "line": 36
+      },
+      {
+        "name": "indexpilot_db_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/Schema.php",
+        "line": 61
+      },
+      {
+        "name": "indexpilot_db_version",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 50
+      },
+      {
+        "name": "indexpilot_deck_versions",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 304
+      },
+      {
+        "name": "indexpilot_deck_versions",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 484
+      },
+      {
+        "name": "indexpilot_deck_versions",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 509
+      },
+      {
+        "name": "indexpilot_deck_versions",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 37
+      },
+      {
+        "name": "indexpilot_doctor_probe",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Doctor/Probe.php",
+        "line": 53
+      },
+      {
+        "name": "indexpilot_doctor_probe",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Doctor/Probe.php",
+        "line": 108
+      },
+      {
+        "name": "indexpilot_doctor_probe",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 38
+      },
+      {
+        "name": "indexpilot_health_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Health/WpStore.php",
+        "line": 50
+      },
+      {
+        "name": "indexpilot_health_db_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Health/WpStore.php",
+        "line": 86
+      },
+      {
+        "name": "indexpilot_health_db_version",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 79
+      },
+      {
+        "name": "indexpilot_health_outbound_collect",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 82
+      },
+      {
+        "name": "indexpilot_health_self_check",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 80
+      },
+      {
+        "name": "indexpilot_health_self_check_urls",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 81
+      },
+      {
+        "name": "indexpilot_import_state",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/ImportState.php",
+        "line": 36
+      },
+      {
+        "name": "indexpilot_import_state",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/ImportState.php",
+        "line": 65
+      },
+      {
+        "name": "indexpilot_import_state",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/ImportState.php",
+        "line": 69
+      },
+      {
+        "name": "indexpilot_import_state",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/ImportState.php",
+        "line": 80
+      },
+      {
+        "name": "indexpilot_import_state",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/ImportState.php",
+        "line": 84
+      },
+      {
+        "name": "indexpilot_import_state",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 29
+      },
+      {
+        "name": "indexpilot_indexnow_key",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Key.php",
+        "line": 24
+      },
+      {
+        "name": "indexpilot_indexnow_key",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Key.php",
+        "line": 28
+      },
+      {
+        "name": "indexpilot_indexnow_key",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Key.php",
+        "line": 47
+      },
+      {
+        "name": "indexpilot_indexnow_key",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 69
+      },
+      {
+        "name": "indexpilot_indexnow_log",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Log.php",
+        "line": 42
+      },
+      {
+        "name": "indexpilot_indexnow_log",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Log.php",
+        "line": 47
+      },
+      {
+        "name": "indexpilot_indexnow_log",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 70
+      },
+      {
+        "name": "indexpilot_indexnow_queue",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Queue.php",
+        "line": 43
+      },
+      {
+        "name": "indexpilot_indexnow_queue",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Queue.php",
+        "line": 48
+      },
+      {
+        "name": "indexpilot_indexnow_queue",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 68
+      },
+      {
+        "name": "indexpilot_link_depth",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/DepthMap.php",
+        "line": 56
+      },
+      {
+        "name": "indexpilot_link_depth",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/DepthMap.php",
+        "line": 80
+      },
+      {
+        "name": "indexpilot_link_depth",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 75
+      },
+      {
+        "name": "indexpilot_link_index",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/SuggestionIndex.php",
+        "line": 103
+      },
+      {
+        "name": "indexpilot_link_index",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/SuggestionIndex.php",
+        "line": 111
+      },
+      {
+        "name": "indexpilot_link_index",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 35
+      },
+      {
+        "name": "indexpilot_links_scan",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/Scanner.php",
+        "line": 81
+      },
+      {
+        "name": "indexpilot_links_scan",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/Scanner.php",
+        "line": 142
+      },
+      {
+        "name": "indexpilot_links_scan",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 34
+      },
+      {
+        "name": "indexpilot_mention_index",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/MentionIndex.php",
+        "line": 120
+      },
+      {
+        "name": "indexpilot_mention_index",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Game/MentionIndex.php",
+        "line": 184
+      },
+      {
+        "name": "indexpilot_mention_index",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 40
+      },
+      {
+        "name": "indexpilot_promo_db",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Promo/WpClickStore.php",
+        "line": 41
+      },
+      {
+        "name": "indexpilot_promo_db",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Promo/WpClickStore.php",
+        "line": 62
+      },
+      {
+        "name": "indexpilot_promo_db",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 64
+      },
+      {
+        "name": "indexpilot_promo_destinations",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Promo/Destinations.php",
+        "line": 87
+      },
+      {
+        "name": "indexpilot_promo_destinations",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 62
+      },
+      {
+        "name": "indexpilot_promo_rules",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 63
+      },
+      {
+        "name": "indexpilot_queries_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/WpQueryStore.php",
+        "line": 44
+      },
+      {
+        "name": "indexpilot_queries_db_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/WpQueryStore.php",
+        "line": 77
+      },
+      {
+        "name": "indexpilot_queries_summary",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/WpQueryStore.php",
+        "line": 79
+      },
+      {
+        "name": "indexpilot_queries_summary",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/WpQueryStore.php",
+        "line": 142
+      },
+      {
+        "name": "indexpilot_queries_summary",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/WpQueryStore.php",
+        "line": 264
+      },
+      {
+        "name": "indexpilot_redirect_index",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/WpStore.php",
+        "line": 124
+      },
+      {
+        "name": "indexpilot_redirect_index",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/WpStore.php",
+        "line": 133
+      },
+      {
+        "name": "indexpilot_redirect_index",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 78
+      },
+      {
+        "name": "indexpilot_redirect_targets",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/TargetChecker.php",
+        "line": 38
+      },
+      {
+        "name": "indexpilot_redirect_targets",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/TargetChecker.php",
+        "line": 102
+      },
+      {
+        "name": "indexpilot_redirect_targets",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 30
+      },
+      {
+        "name": "indexpilot_redirected_posts",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/RedirectedPosts.php",
+        "line": 61
+      },
+      {
+        "name": "indexpilot_redirected_posts",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/RedirectedPosts.php",
+        "line": 84
+      },
+      {
+        "name": "indexpilot_redirected_posts",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/RedirectedPosts.php",
+        "line": 114
+      },
+      {
+        "name": "indexpilot_redirected_posts",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 31
+      },
+      {
+        "name": "indexpilot_redirects_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/Schema.php",
+        "line": 42
+      },
+      {
+        "name": "indexpilot_redirects_db_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/Schema.php",
+        "line": 99
+      },
+      {
+        "name": "indexpilot_redirects_db_version",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 77
+      },
+      {
+        "name": "indexpilot_search_data",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Credentials.php",
+        "line": 48
+      },
+      {
+        "name": "indexpilot_search_data",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Credentials.php",
+        "line": 67
+      },
+      {
+        "name": "indexpilot_search_data",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Credentials.php",
+        "line": 72
+      },
+      {
+        "name": "indexpilot_search_data",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Credentials.php",
+        "line": 73
+      },
+      {
+        "name": "indexpilot_search_data",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Credentials.php",
+        "line": 75
+      },
+      {
+        "name": "indexpilot_search_inspection",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 449
+      },
+      {
+        "name": "indexpilot_search_inspection",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 486
+      },
+      {
+        "name": "indexpilot_search_sync",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 279
+      },
+      {
+        "name": "indexpilot_search_sync",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 298
+      },
+      {
+        "name": "indexpilot_search_sync",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 329
+      },
+      {
+        "name": "indexpilot_settings",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/AioseoSettings.php",
+        "line": 128
+      },
+      {
+        "name": "indexpilot_settings",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/AioseoSettings.php",
+        "line": 155
+      },
+      {
+        "name": "indexpilot_settings",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Settings/Settings.php",
+        "line": 37
+      },
+      {
+        "name": "indexpilot_settings",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/plugins/indexpilot/src/Settings/Settings.php",
+        "line": 41
+      },
+      {
+        "name": "indexpilot_settings",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 10
+      },
+      {
+        "name": "indexpilot_settings",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 28
+      },
+      {
+        "name": "indexpilot_shortlinks_db_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/ShortLinks/WpStore.php",
+        "line": 39
+      },
+      {
+        "name": "indexpilot_shortlinks_db_version",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/ShortLinks/WpStore.php",
+        "line": 63
+      },
+      {
+        "name": "indexpilot_shortlinks_db_version",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 49
+      },
+      {
+        "name": "indexpilot_sitemap_generation",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Sitemap/Cache.php",
+        "line": 71
+      },
+      {
+        "name": "indexpilot_sitemap_generation",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/plugins/indexpilot/src/Sitemap/Cache.php",
+        "line": 74
+      },
+      {
+        "name": "indexpilot_sitemap_generation",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Sitemap/Cache.php",
+        "line": 75
+      },
+      {
+        "name": "indexpilot_sitemap_generation",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/src/Sitemap/Cache.php",
+        "line": 123
+      },
+      {
+        "name": "indexpilot_sitemap_generation",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 33
+      },
+      {
+        "name": "indexpilot_sitemap_keys",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 32
+      },
+      {
         "name": "manacost_arena_feed_api_url",
         "resolved": true,
         "api": "get_option",
@@ -4209,11 +5834,53 @@
         "line": 233
       },
       {
+        "name": "page_for_posts",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Breadcrumbs/WpBreadcrumbData.php",
+        "line": 102
+      },
+      {
+        "name": "page_for_posts",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Resolver/ContextFactory.php",
+        "line": 39
+      },
+      {
+        "name": "page_for_posts",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Resolver/WpDataSource.php",
+        "line": 136
+      },
+      {
+        "name": "page_on_front",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/DepthMap.php",
+        "line": 173
+      },
+      {
+        "name": "page_on_front",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Resolver/WpDataSource.php",
+        "line": 136
+      },
+      {
         "name": "page_on_front",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
         "line": 199
+      },
+      {
+        "name": "permalink_structure",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/Head.php",
+        "line": 213
       },
       {
         "name": "posts_per_page",
@@ -4233,6 +5900,13 @@
         "name": "posts_per_page",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/DepthMap.php",
+        "line": 195
+      },
+      {
+        "name": "posts_per_page",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/posts.php",
         "line": 34
       },
@@ -4242,6 +5916,41 @@
         "api": "get_option",
         "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/posts.php",
         "line": 223
+      },
+      {
+        "name": "show_on_front",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Breadcrumbs/WpBreadcrumbData.php",
+        "line": 102
+      },
+      {
+        "name": "show_on_front",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/DepthMap.php",
+        "line": 175
+      },
+      {
+        "name": "show_on_front",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Resolver/WpDataSource.php",
+        "line": 135
+      },
+      {
+        "name": "show_on_front",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Sitemap/PostTypeProvider.php",
+        "line": 247
+      },
+      {
+        "name": "site_icon",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Schema/PageData.php",
+        "line": 177
       },
       {
         "name": "spqi_descriptions",
@@ -4270,6 +5979,13 @@
         "api": "update_option",
         "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
         "line": 138
+      },
+      {
+        "name": "sticky_posts",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Links/DepthMap.php",
+        "line": 202
       },
       {
         "name": "su_generator_access",
@@ -4874,6 +6590,13 @@
         "line": 295
       },
       {
+        "name": "svl_seo_title_format",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Import/SvlSeoImporter.php",
+        "line": 90
+      },
+      {
         "name": "svl_telegram_url",
         "resolved": true,
         "api": "update_option",
@@ -5343,6 +7066,76 @@
         "api": "add_shortcode",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
         "line": 51
+      },
+      {
+        "name": "indexpilot_answer",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/AnswerBlock.php",
+        "line": 183
+      },
+      {
+        "name": "indexpilot_author",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorBox.php",
+        "line": 35
+      },
+      {
+        "name": "indexpilot_author_summary",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 44
+      },
+      {
+        "name": "indexpilot_breadcrumbs",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Breadcrumbs/Output.php",
+        "line": 33
+      },
+      {
+        "name": "indexpilot_deck_links",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 104
+      },
+      {
+        "name": "indexpilot_faq",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/FaqBlock.php",
+        "line": 179
+      },
+      {
+        "name": "indexpilot_follow",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Promo/FollowBlock.php",
+        "line": 35
+      },
+      {
+        "name": "indexpilot_hub",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Game/Hub.php",
+        "line": 64
+      },
+      {
+        "name": "indexpilot_quote",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/FactBlocks.php",
+        "line": 263
+      },
+      {
+        "name": "indexpilot_stat",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/FactBlocks.php",
+        "line": 262
       },
       {
         "name": "khs_poll",
@@ -5881,6 +7674,104 @@
         "line": 31
       },
       {
+        "name": "indexpilot/v1/ai-fill",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Ai/Writer/Module.php",
+        "line": 50
+      },
+      {
+        "name": "indexpilot/v1/analyze",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/AnalyzeController.php",
+        "line": 107
+      },
+      {
+        "name": "indexpilot/v1/audit/run",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/AuditController.php",
+        "line": 31
+      },
+      {
+        "name": "indexpilot/v1/bridge",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 83
+      },
+      {
+        "name": "indexpilot/v1/bulk",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/BulkController.php",
+        "line": 58
+      },
+      {
+        "name": "indexpilot/v1/import",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/ImportController.php",
+        "line": 41
+      },
+      {
+        "name": "indexpilot/v1/indexnow",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/IndexNowController.php",
+        "line": 34
+      },
+      {
+        "name": "indexpilot/v1/keywords",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/KeywordsController.php",
+        "line": 36
+      },
+      {
+        "name": "indexpilot/v1/links/check",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/LinksController.php",
+        "line": 84
+      },
+      {
+        "name": "indexpilot/v1/links/depth",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/LinksController.php",
+        "line": 95
+      },
+      {
+        "name": "indexpilot/v1/links/scan",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/LinksController.php",
+        "line": 44
+      },
+      {
+        "name": "indexpilot/v1/links/suggest",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/LinksController.php",
+        "line": 61
+      },
+      {
+        "name": "indexpilot/v1/redirects/check",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RedirectsController.php",
+        "line": 31
+      },
+      {
+        "name": "indexpilot/v1/shortlinks",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/plugins/indexpilot/src/Rest/ShortLinksController.php",
+        "line": 28
+      },
+      {
         "name": "koloda/v1/articles",
         "resolved": true,
         "api": "register_rest_route",
@@ -6037,11 +7928,25 @@
         "line": 465
       },
       {
+        "name": "@constant:HealthModule::BATCH",
+        "resolved": false,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Admin/HealthPage.php",
+        "line": 84
+      },
+      {
         "name": "@constant:Kolodahs_Manacost_Sync::CRON_SYNC",
         "resolved": false,
         "api": "wp_schedule_single_event",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-rest-controller.php",
         "line": 361
+      },
+      {
+        "name": "@constant:MentionIndex::REBUILD_HOOK",
+        "resolved": false,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Game/SiteGames.php",
+        "line": 381
       },
       {
         "name": "hs_ad_rates_purge_retry",
@@ -6296,6 +8201,48 @@
         "line": 73
       },
       {
+        "name": "indexpilot_bridge_batch",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/plugins/indexpilot/src/CrossSite/BridgeSync.php",
+        "line": 48
+      },
+      {
+        "name": "indexpilot_deck_versions_rebuild",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 306
+      },
+      {
+        "name": "indexpilot_deck_versions_rebuild",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Game/Module.php",
+        "line": 567
+      },
+      {
+        "name": "indexpilot_games_rebuild",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Game/SiteGames.php",
+        "line": 562
+      },
+      {
+        "name": "indexpilot_health_batch",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Health/Module.php",
+        "line": 123
+      },
+      {
+        "name": "indexpilot_health_weekly",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/plugins/indexpilot/src/Health/Module.php",
+        "line": 63
+      },
+      {
         "name": "indexpilot_indexnow_send",
         "resolved": true,
         "api": "wp_schedule_single_event",
@@ -6308,6 +8255,55 @@
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-bg-games/sitemap.php",
         "line": 162
+      },
+      {
+        "name": "indexpilot_indexnow_send",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/IndexNow/Notifier.php",
+        "line": 274
+      },
+      {
+        "name": "indexpilot_mention_index_rebuild",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Game/MentionIndex.php",
+        "line": 103
+      },
+      {
+        "name": "indexpilot_outbound_batch",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/Health/Module.php",
+        "line": 135
+      },
+      {
+        "name": "indexpilot_outbound_daily",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/plugins/indexpilot/src/Health/Module.php",
+        "line": 67
+      },
+      {
+        "name": "indexpilot_search_batch",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 333
+      },
+      {
+        "name": "indexpilot_search_daily",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 172
+      },
+      {
+        "name": "indexpilot_search_inspect",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 176
       },
       {
         "name": "manacost_arena_feed_sync",
@@ -6865,6 +8861,13 @@
         "line": 20
       },
       {
+        "name": "delete_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 92
+      },
+      {
         "name": "edit_hs_decks",
         "resolved": true,
         "api": "current_user_can",
@@ -6884,6 +8887,90 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
         "line": 24
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/BulkEditor.php",
+        "line": 86
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/HeadInspector.php",
+        "line": 324
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/OverviewPage.php",
+        "line": 412
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/PatchReport.php",
+        "line": 63
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/AiReport.php",
+        "line": 77
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/AiReport.php",
+        "line": 93
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/AuthorsReport.php",
+        "line": 52
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/PromoReport.php",
+        "line": 65
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ShortLinksPage.php",
+        "line": 100
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ShortLinksPage.php",
+        "line": 166
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/ShortLinksController.php",
+        "line": 35
+      },
+      {
+        "name": "edit_others_posts",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/ShortLinksController.php",
+        "line": 47
       },
       {
         "name": "edit_pages",
@@ -7120,6 +9207,97 @@
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 453
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 484
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/ImagesReport.php",
+        "line": 102
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/ImagesReport.php",
+        "line": 184
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 77
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ReviewBox.php",
+        "line": 117
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ShortLinkActions.php",
+        "line": 54
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ShortLinkActions.php",
+        "line": 84
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Ai/Writer/Module.php",
+        "line": 56
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Frontend/FactBlocks.php",
+        "line": 309
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/AnalyzeController.php",
+        "line": 130
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/BulkController.php",
+        "line": 171
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/LinksController.php",
+        "line": 67
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
         "line": 1023
       },
@@ -7302,6 +9480,13 @@
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Doctor/Checkup.php",
+        "line": 180
+      },
+      {
+        "name": "edit_posts",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
         "line": 53
       },
@@ -7409,6 +9594,48 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-twitch-directory.php",
         "line": 50
+      },
+      {
+        "name": "edit_term",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/TermPanel.php",
+        "line": 123
+      },
+      {
+        "name": "edit_term",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Game/StreamerPage.php",
+        "line": 128
+      },
+      {
+        "name": "edit_term",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/AnalyzeController.php",
+        "line": 129
+      },
+      {
+        "name": "edit_term",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/BulkController.php",
+        "line": 168
+      },
+      {
+        "name": "edit_user",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/AuthorPanel.php",
+        "line": 126
+      },
+      {
+        "name": "edit_user",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/AuthorsReport.php",
+        "line": 90
       },
       {
         "name": "edit_users",
@@ -7701,6 +9928,258 @@
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/AiWriterPage.php",
+        "line": 70
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/AiWriterPage.php",
+        "line": 110
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 496
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ConflictNotice.php",
+        "line": 38
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/HealthPage.php",
+        "line": 66
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/HealthPage.php",
+        "line": 101
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ImportPage.php",
+        "line": 106
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/NotFoundPage.php",
+        "line": 65
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/NotFoundPage.php",
+        "line": 86
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/OverviewPage.php",
+        "line": 419
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/PromoPage.php",
+        "line": 95
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/PromoPage.php",
+        "line": 211
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/QueriesPanel.php",
+        "line": 208
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/RedirectsPage.php",
+        "line": 104
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/RedirectsPage.php",
+        "line": 151
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/AuditReport.php",
+        "line": 100
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/LinksReport.php",
+        "line": 90
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/QueriesReport.php",
+        "line": 51
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/RedirectsReport.php",
+        "line": 145
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 67
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/StaleReport.php",
+        "line": 156
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/TopicsReport.php",
+        "line": 125
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/SearchDataPage.php",
+        "line": 66
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/SearchDataPage.php",
+        "line": 158
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/SearchEnginesPage.php",
+        "line": 115
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/SettingsPage.php",
+        "line": 166
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ShortLinksPage.php",
+        "line": 105
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/AutoRedirect.php",
+        "line": 164
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/AutoRedirect.php",
+        "line": 173
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Redirects/AutoRedirect.php",
+        "line": 246
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/AuditController.php",
+        "line": 37
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/ImportController.php",
+        "line": 47
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/IndexNowController.php",
+        "line": 40
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/LinksController.php",
+        "line": 42
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RedirectsController.php",
+        "line": 37
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/ShortLinksController.php",
+        "line": 104
+      },
+      {
+        "name": "manage_options",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
         "line": 1122
       },
@@ -7750,6 +10229,13 @@
         "name": "read_post",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/ImagesReport.php",
+        "line": 186
+      },
+      {
+        "name": "read_post",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/manacost-shortcodes/includes/functions-helpers.php",
         "line": 546
       },
@@ -7759,6 +10245,13 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-admin-rocket-managed-config.php",
         "line": 48
+      },
+      {
+        "name": "term' === $kind ? 'edit_term' : 'edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 157
       },
       {
         "name": "unfiltered_html",
@@ -7857,6 +10350,34 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-media-favorites/class-hs-media-favorites-page.php",
         "line": 101
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/AuthorPanel.php",
+        "line": 44
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/AuthorPanel.php",
+        "line": 92
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/ImagesReport.php",
+        "line": 90
+      },
+      {
+        "name": "upload_files",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Reports/ImagesReport.php",
+        "line": 129
       }
     ]
   }

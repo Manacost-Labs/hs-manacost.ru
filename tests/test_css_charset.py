@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 THIRD_PARTY = (
     "/Newspaper", "/td-composer/", "/td-standard-pack/", "/wp-rocket/", "/vendor/",
-    "/all-in-one-seo-pack/", "/wordfence/", "/node_modules/",
+    "/download-monitor/", "/wordfence/", "/node_modules/",
 )
 
 
