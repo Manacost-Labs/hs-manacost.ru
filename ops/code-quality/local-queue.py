@@ -1,4 +1,4 @@
-"""Serialize heavy local make invocations in the shared Git directory."""
+"""Bound local checks across linked worktrees and serialize access to each checkout."""
 import calendar
 import fcntl
 import os
@@ -113,24 +113,40 @@ def saturated(goal):
         return queue > 0 or utilization >= 75
 
 
+def lock_file(path):
+    return os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+
+
 def main(argv):
-    common = subprocess.check_output(["git", "rev-parse", "--git-common-dir"], text=True).strip()
-    lock = os.open(Path(common) / "hs-local-checks.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    print("Waiting for the shared hs-manacost check slot", file=sys.stderr, flush=True)
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    while SERVER.exists() and saturated(argv[-1]):
+    started = time.monotonic()
+    goal = argv[-1]
+    lane = "preflight" if goal in ("check", "code-quality") else "checks"
+    common, private = subprocess.check_output(
+        ["git", "rev-parse", "--git-common-dir", "--absolute-git-dir"], text=True
+    ).splitlines()
+    # Do not let a second command in the same checkout occupy a shared slot
+    # while waiting for its dependencies, node_modules or fixtures to be free.
+    checkout = lock_file(Path(private) / "hs-worktree.lock")
+    slot = lock_file(Path(common) / f"hs-local-{lane}.lock")
+    print(f"Waiting for the shared {lane} slot", file=sys.stderr, flush=True)
+    while True:
+        fcntl.flock(checkout, fcntl.LOCK_EX)
+        fcntl.flock(slot, fcntl.LOCK_EX)
+        if not SERVER.exists() or not saturated(goal):
+            break
+        fcntl.flock(slot, fcntl.LOCK_UN)
+        fcntl.flock(checkout, fcntl.LOCK_UN)
         print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
-        # A pressure-bound job must not hold up an eligible worktree.
-        fcntl.flock(lock, fcntl.LOCK_UN)
         time.sleep(30)
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    print(f"Admitted to {lane} after {time.monotonic() - started:.2f} s", file=sys.stderr, flush=True)
     if SERVER.exists() and hasattr(os, "sched_setaffinity"):
         os.sched_setaffinity(0, local_cpus(os.sched_getaffinity(0)))
     if os.nice(0) < 15:
         os.nice(15 - os.nice(0))
     if shutil.which("ionice"):
         argv = ["ionice", "-c", "3", *argv]
-    os.set_inheritable(lock, True)
+    os.set_inheritable(checkout, True)
+    os.set_inheritable(slot, True)
     os.execvp(argv[0], argv)
 
 

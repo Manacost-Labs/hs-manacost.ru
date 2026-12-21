@@ -69,25 +69,44 @@ class LocalQueueTests(unittest.TestCase):
                 with mock.patch.object(queue, "psi", return_value=25):
                     self.assertTrue(queue.saturated("check"))
 
-    def test_shared_lock_held_for_entire_command_and_released_after_failure(self):
+    def test_checks_can_overlap_docker_but_never_share_a_lane_or_worktree(self):
+        # Inspect actual inherited locks from the child, using a linked checkout.
+        probe = """
+import fcntl, sys
+for path in sys.argv[1:4]:
+    with open(path, 'a') as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            print('free')
+        except BlockingIOError:
+            print('busy')
+sys.exit(17)
+"""
+        runner = ("import runpy,sys; q=runpy.run_path(sys.argv[1]); "
+                  "q['main'].__globals__['SERVER']=q['Path']('absent'); q['main'](sys.argv[2:])")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            lock = root / ".git/hs-local-checks.lock"
-            probe = """import fcntl, sys
-with open(sys.argv[1]) as f:
-    try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        sys.exit(17)
-"""
-            # Run the real locking path, with no dependency on the host's health.
-            runner = "import runpy,sys; q=runpy.run_path(sys.argv[1]); q['main'].__globals__['SERVER']=q['Path']('absent'); q['main'](sys.argv[2:])"
-            result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable, "-c", probe, lock],
-                                    cwd=root, timeout=5)
-            self.assertEqual(result.returncode, 17)
-            with lock.open() as handle:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            subprocess.run(["git", "-c", "user.name=CI", "-c", "user.email=ci@example.invalid",
+                            "commit", "-qm", "base", "--allow-empty"], cwd=root, check=True)
+            linked = root / "linked"
+            subprocess.run(["git", "worktree", "add", "-q", "--detach", linked], cwd=root, check=True)
+            common = root / ".git"
+            private = Path(subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"],
+                                                   cwd=linked, text=True).strip())
+            locks = [common / "hs-local-checks.lock", common / "hs-local-preflight.lock",
+                     private / "hs-worktree.lock"]
+            for goal in ("check", "code-quality", "visual", "ops/integration/run.sh"):
+                with self.subTest(goal=goal):
+                    result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable,
+                                             "-c", probe, *locks, goal], cwd=linked, timeout=5,
+                                            text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 17, result.stderr)
+                    lanes = ["free", "busy"] if goal in ("check", "code-quality") else ["busy", "free"]
+                    self.assertEqual(result.stdout.splitlines(), lanes + ["busy"])
+                    for lock in locks:
+                        with lock.open() as handle:
+                            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_queue_is_local_and_leaves_the_test_recipes_intact(self):
         for ci in ("", "true"):
