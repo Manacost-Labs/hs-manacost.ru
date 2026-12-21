@@ -648,10 +648,11 @@ class QueueTests(unittest.TestCase):
     def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
         cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
-        self.assertEqual(14, cap)
+        self.assertLessEqual(cap, 17)  # Leave room for check, code-quality and Reader.
         self.assertEqual(len(set(SUITES)), len(SUITES))
-        self.assertTrue({"arena-card-tiers", "card-library", "behaviour", "reader-shell",
-                         "matchups", "shortcodes-gallery"}.issubset(SUITES[:cap]))
+        first = list(batches(SUITES))[:cap]
+        self.assertTrue({"arena-card-tiers-perf", "card-library", "arena-legendaries", "expansions",
+                         "archetypes", "frontend-perf", "reader-shell"}.issubset(first), first)
 
     def test_only_updates_of_one_pr_share_a_cancellation_group(self):
         workflow = (WORKFLOWS / "quality.yml").read_text()

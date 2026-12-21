@@ -17,7 +17,10 @@ class BrowserStabilityTests(unittest.TestCase):
             };
             const root = {
                 isConnected: true,
-                querySelectorAll: () => [],
+                // A visible image can be inserted during the final two paints.
+                querySelectorAll: () => frame === 6 ? [{
+                    complete: false, getBoundingClientRect: () => ({ top: 0, bottom: 10, left: 0, right: 10 }),
+                }] : [],
                 getAnimations() {
                     assert.equal(painted, frame, 'style read before paint');
                     return frame === 3 ? [{
@@ -28,6 +31,8 @@ class BrowserStabilityTests(unittest.TestCase):
             globalThis.document = { querySelector: () => root, fonts: { status: 'loaded' } };
             await waitForPaint({ waitForFunction: async probe => {
                 assert.equal(await probe(), false, 'a late transition is still running');
+                globalThis.innerWidth = globalThis.innerHeight = 100;
+                assert.equal(await probe(), false, 'a visible image is still loading');
                 assert.equal(await probe(), true);
             } });
         """], cwd=Path(__file__).resolve().parents[1], check=True)

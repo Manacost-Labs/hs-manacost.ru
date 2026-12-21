@@ -13,7 +13,7 @@ QUERY = """query($number:Int!) {
     pullRequest(number:$number) {
       createdAt mergedAt mergeCommit {oid}
       commits(first:1) { nodes {commit {committedDate}} }
-      timelineItems(last:1,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT]) {
+      timelineItems(first:1,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT]) {
         nodes {... on AddedToMergeQueueEvent {createdAt}}
       }
     }
