@@ -11,26 +11,61 @@ import time
 
 SERVER = Path("/etc/cron.d/hs-manacost-healthcheck")
 HEALTH = Path("/var/log/hs-manacost-healthcheck.log")
+PROC = Path("/proc")
+SYSTEM_SLICE = Path("/sys/fs/cgroup/system.slice")
+
+# Host admission keeps 7 GiB for production in addition to the job budget.
+# Full check runs three make targets at once. PHPStan and unknown jobs keep
+# the previous 16 GiB host threshold. These are admission budgets, not quotas.
+JOB_GIB = {"focused": 1, "check": 5, "code-quality": 9}
 
 
-def busy(available_gib, memory_full, io_full, queue, utilization):
-    # One observed PHPStan burst (~9 GiB) plus a production reserve.
+def busy(available_gib, memory_full, io_full, queue, utilization, goal="code-quality"):
+    if queue > 0 or utilization >= 75:
+        return "FPM"
     # PSI thresholds are rounded daily p95s, in percent over 60 seconds.
-    return (available_gib < 16 or memory_full >= 1.5 or io_full >= 19
-            or queue > 0 or utilization >= 75)
+    if memory_full >= 1.5:
+        return "memory pressure"
+    if io_full >= 19:
+        return "I/O pressure"
+    required = 7 + JOB_GIB.get(goal, 9)
+    if available_gib < required:
+        return f"available memory below {required} GiB"
+    return None
+
+
+def pressure(path, kind):
+    for line in path.read_text().splitlines():
+        if line.startswith(kind + " "):
+            return dict(item.split("=") for item in line.split()[1:])
+    raise ValueError(f"missing {kind} pressure")
 
 
 def psi(resource):
-    for line in Path("/proc/pressure", resource).read_text().splitlines():
-        if line.startswith("full "):
-            return float(dict(item.split("=") for item in line.split()[1:])["avg60"])
-    raise ValueError("missing full PSI")
+    return float(pressure(PROC / "pressure" / resource, "full")["avg60"])
+
+
+def focused_io(avg60):
+    # A burst in another service can leave the host average elevated.
+    # Require recovery now plus low stalls in all three site services.
+    if not 19 <= avg60 < 30:
+        return avg60
+    try:
+        recent = float(pressure(PROC / "pressure/io", "full")["avg10"])
+        if not 0 <= recent < 19:
+            return avg60
+        for service in ("php-fpm84", "mariadb", "nginx"):
+            stalls = pressure(SYSTEM_SLICE / f"{service}.service/io.pressure", "some")
+            if not all(0 <= float(stalls[key]) < 5 for key in ("avg10", "avg60")):
+                return avg60
+        return recent
+    except (OSError, KeyError, ValueError):
+        return avg60
 
 
 def short_on_memory(scope, root, goal):
-    # The PHPStan peak was measured for code-quality only. A child scope may
-    # show "max" even when systemd applies MemoryHigh on an ancestor.
-    if goal != "code-quality":
+    # A child scope may show "max" even when systemd applies MemoryHigh on an ancestor.
+    if goal not in JOB_GIB:
         return False
     while scope != root and root in scope.parents:
         for name in ("memory.high", "memory.max"):
@@ -38,7 +73,10 @@ def short_on_memory(scope, root, goal):
             if not limit.is_file():
                 continue
             value = limit.read_text().strip()
-            if value != "max" and int(value) - int((scope / "memory.current").read_text()) < 9 * 2**30:
+            if value == "max":
+                continue
+            remaining = int(value) - int((scope / "memory.current").read_text())
+            if remaining < JOB_GIB[goal] * 2**30:
                 return True
         scope = scope.parent
     return False
@@ -90,27 +128,30 @@ def local_cpus(allowed):
 
 def saturated(goal):
     if cpu_busy():
-        return True
+        return "CPU"
     # A missing log must not remove independent host or ancestor safeguards.
     try:
         queue, utilization = fpm_status()
     except (OSError, KeyError, ValueError):
         print("FPM unavailable. Checking host and cgroup pressure", file=sys.stderr)
-        queue, utilization = 0, 0
+        queue, utilization = 0, None
     try:
         root = Path("/sys/fs/cgroup")
         relative = Path("/proc/self/cgroup").read_text().strip().removeprefix("0::/")
         if short_on_memory((root / relative).resolve(), root, goal):
-            return True
+            return "cgroup memory"
     except (OSError, ValueError):
         print("Cgroup counters unavailable", file=sys.stderr)
     try:
-        available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
+        available = next(int(line.split()[1]) for line in (PROC / "meminfo").read_text().splitlines()
                          if line.startswith("MemAvailable:"))
-        return busy(available / 1048576, psi("memory"), psi("io"), queue, utilization)
+        io_full = psi("io")
+        if goal == "focused" and not queue and utilization is not None and utilization < 25:
+            io_full = focused_io(io_full)
+        return busy(available / 1048576, psi("memory"), io_full, queue, utilization or 0, goal)
     except (OSError, KeyError, ValueError, StopIteration):
         print("Host counters unavailable. Keeping FPM check", file=sys.stderr)
-        return queue > 0 or utilization >= 75
+        return "FPM" if queue > 0 or (utilization or 0) >= 75 else None
 
 
 def lock_file(path):
@@ -128,8 +169,10 @@ def focused_check(common, checkout, legacy, prefix):
     slot = lock_file(Path(common) / "hs-local-focused.lock")
     locks = checkout, slot, legacy
     try:
-        if not admit("check", *locks, quick=quick):
+        if not admit("focused", *locks, quick=quick):
             return False
+        if SERVER.exists() and hasattr(os, "sched_getaffinity") and shutil.which("taskset"):
+            prefix = prefix + ["taskset", "-c", str(min(os.sched_getaffinity(0)))]
         status = subprocess.call(prefix + ["python3", "-B", str(quick), "--preflight"], pass_fds=locks)
         if status not in (0, 77):
             sys.exit(status if status > 0 else 128 - status)
@@ -178,22 +221,23 @@ def main(argv):
             sys.exit(status if status > 0 else 128 - status)
         # Re-evaluate the larger PHPStan reserve before the second gate.
         # Keep our turn while healthy and yield all locks under pressure.
-        if SERVER.exists() and saturated("code-quality"):
-            defer(*locks)
+        if SERVER.exists() and (reason := saturated("code-quality")):
+            defer(*locks, goal="code-quality", reason=reason)
             admit("code-quality", *locks)
     command = prefix + commands[-1]
     os.execvp(command[0], command)
 
 
-def defer(checkout, slot, legacy):
+def defer(checkout, slot, legacy, *, goal, reason):
     for lock in (legacy, slot, checkout):
         fcntl.flock(lock, fcntl.LOCK_UN)
-    print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
-    time.sleep(30)
+    delay = 5 if goal == "focused" else 10
+    print(f"Deferring {goal} for {delay} s ({reason})", file=sys.stderr, flush=True)
+    time.sleep(delay)
 
 
 def admit(goal, checkout, slot, legacy, *, quick=None):
-    lane = "focused" if quick else lane_for(goal)
+    lane = "focused" if goal == "focused" else lane_for(goal)
     started = time.monotonic()
     print(f"Waiting for the shared {lane} slot", file=sys.stderr, flush=True)
     while True:
@@ -205,9 +249,9 @@ def admit(goal, checkout, slot, legacy, *, quick=None):
             return False
         fcntl.flock(slot, fcntl.LOCK_EX)
         fcntl.flock(legacy, fcntl.LOCK_SH)
-        if not SERVER.exists() or not saturated(goal):
+        if not SERVER.exists() or not (reason := saturated(goal)):
             break
-        defer(checkout, slot, legacy)
+        defer(checkout, slot, legacy, goal=goal, reason=reason)
     print(f"Admitted to {lane} after {time.monotonic() - started:.2f} s", file=sys.stderr, flush=True)
     return True
 

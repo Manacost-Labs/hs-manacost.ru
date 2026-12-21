@@ -341,6 +341,7 @@ assets = {
     "hs-bg-video/video.css", "hs-bg-video/video.js",
     "hs-card-library/library.css", "hs-card-library/library.js", "hs-card-library/versions.js",
     "hs-card-tile/tile.css", "hs-expansions/expansions.css",
+    "hs-expansions/patches.css", "hs-expansions/patches.js",
     "hs-matchups/matchups.css", "hs-matchups/matchups.js", "hs-meta/meta.css",
 }
 backup, deployed = map(Path, sys.argv[1:])

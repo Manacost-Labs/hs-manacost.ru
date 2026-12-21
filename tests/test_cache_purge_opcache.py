@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from ops.ci.quality_plan import PAGE_ASSETS
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/manacost-cache-purge.php"
@@ -68,7 +70,7 @@ rsync() {
 """ + sync + "\n" + purge
         # Simulate the installed owner in the disposable, unprivileged checkout.
         script = script.replace('0, grp.getgrnam("koloda").gr_gid', 'os.getuid(), os.getgid()')
-        skip_wait = ("stable", "tile-css", "page-js", "patch-data")
+        skip_wait = ("stable", "static-assets", "patch-data")
         for scenario in (*skip_wait, "recent", "changed", "added", "deleted", "symlink",
                          "missing", "find-error", "comparison-error", "public-script",
                          "asset-added", "asset-deleted", "asset-link", "hardlink", "asset-directory",
@@ -90,25 +92,28 @@ rsync() {
                 relative = "mu-plugins/hs-card-tile/tile.css"
                 if scenario in ("patch-data", "patch-php"):
                     relative = "mu-plugins/hs-expansions/patches/37.2.2.json"
-                elif scenario == "page-js":
-                    relative = "mu-plugins/hs-card-library/versions.js"
                 elif scenario == "nested":
                     relative = "mu-plugins/hs-card-tile/nested/tile.css"
                 elif scenario == "other-plugin":
                     relative = "plugins/example/hs-card-tile/tile.css"
                 elif scenario == "unknown-css":
                     relative = "mu-plugins/hs-card-tile/other.css"
-                old = site / "wp-content" / relative
-                new = workspace / "wordpress" / relative
-                for asset in (old, new):
-                    asset.parent.mkdir(parents=True)
-                    asset.write_bytes(b"old")
+                paths = [relative]
+                if scenario == "static-assets":
+                    # Check all page assets alongside the shared tile in one deployment.
+                    paths.extend(f"mu-plugins/hs-{page}/{name}"
+                                 for page, files in PAGE_ASSETS.items() for name in files)
+                for path in paths:
+                    old = site / "wp-content" / path
+                    new = workspace / "wordpress" / path
+                    for asset in (old, new):
+                        asset.parent.mkdir(parents=True, exist_ok=True)
+                    old.write_bytes(b"old")
+                    new.write_bytes(b"old" if scenario == "stable" else b"new")
+                    os.utime(new, ns=(old.stat().st_atime_ns, old.stat().st_mtime_ns))
                 # Model checkout modes independently of the test runner's umask.
                 for path in root.rglob("*"):
                     path.chmod(0o755 if path.is_dir() else 0o644)
-                if scenario != "stable":
-                    new.write_bytes(b"new")
-                    os.utime(new, ns=(old.stat().st_atime_ns, old.stat().st_mtime_ns))
                 if scenario == "changed":
                     candidate = workspace / "wordpress/plugins/example/test.php"
                     candidate.write_bytes(b"new")
@@ -202,9 +207,10 @@ rsync() {
                 if scenario == "patch-data":
                     self.assertEqual(old.read_bytes(), new.read_bytes())
                     self.assertEqual((root / "backup/wp-content" / relative).read_bytes(), b'[{"name":"old"}]')
-                if scenario in ("tile-css", "page-js"):
-                    self.assertEqual(old.read_bytes(), b"new")
-                    self.assertEqual((root / "backup/wp-content" / relative).read_bytes(), b"old")
+                if scenario == "static-assets":
+                    for path in paths:
+                        self.assertEqual((site / "wp-content" / path).read_bytes(), b"new", path)
+                        self.assertEqual((root / "backup/wp-content" / path).read_bytes(), b"old", path)
                 if scenario == "changed":
                     self.assertEqual(plugin.read_bytes(), b"new")
 
