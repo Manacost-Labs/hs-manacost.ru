@@ -222,3 +222,233 @@ class Rapid(unittest.TestCase):
 
             with patch("subprocess.run", side_effect=run):
                 release.transfer(release.REMOTE, target, listing)
+
+    def test_selective_assets(self):
+        index = {
+            "carddef_a": [["a", "GameObject", "A"]],
+            "carddef_b": [["b", "GameObject", "B"]],
+            "other": [["c", "GameObject", "A"]],
+        }
+        from bundle_cache import definitions
+
+        self.assertEqual(definitions(index, {"A"}), {"carddef_a"})
+
+    def test_cold_start_avoids_full_download(self):
+        from unittest.mock import patch
+
+        import dispatch
+
+        with (
+            TemporaryDirectory() as root,
+            patch.object(dispatch, "ROOT", Path(root)),
+            patch.object(dispatch, "SESSION", Path(root) / "session"),
+            patch.object(dispatch, "cli", return_value="FAST_INIT FAST_READY") as cli,
+            patch.object(dispatch, "upload_runtime"),
+        ):
+            dispatch.warm()
+            self.assertFalse(
+                any(
+                    dispatch.OB / "bootstrap.py" in c.args
+                    or "/content/.hsr-access" in c.args
+                    for c in cli.call_args_list
+                )
+            )
+
+    def test_lost_session_reallocates_once(self):
+        from unittest.mock import patch
+
+        import dispatch
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(dispatch, "ROOT", Path(tmp)),
+            patch.object(dispatch, "SESSION", Path(tmp) / "session"),
+        ):
+            request = Path(tmp) / "request"
+            request.write_bytes(b"job")
+            dispatch.SESSION.write_text("hsrapid123456789abc")
+            with (
+                patch.object(
+                    dispatch,
+                    "submit",
+                    side_effect=[
+                        dispatch.SessionLost(),
+                        "COMPLETE " + dispatch.digest(request) + " " + "0" * 64 + " 2",
+                    ],
+                ),
+                patch.object(dispatch, "warm") as warm,
+                patch.object(dispatch, "cli"),
+                patch.object(dispatch, "receive") as receive,
+            ):
+                dispatch.transfer(request, Path(tmp) / "out.zip", {"A": {}})
+                warm.assert_called_once_with({"A": {}})
+                receive.assert_called_once()
+
+    def test_schedule_requires_timezone_and_starts_early(self):
+        from unittest.mock import patch
+
+        import dispatch
+
+        with patch("subprocess.run") as run:
+            with self.assertRaises(ValueError):
+                dispatch.schedule("2090-03-01T22:00:00")
+            dispatch.schedule("2090-03-01T22:00:00+03:00")
+            self.assertIn(
+                "--on-calendar=2090-03-01 18:45:00 UTC", run.call_args.args[0]
+            )
+
+    def test_bundle_integrity_and_offline_reuse(self):
+        import hashlib
+        from unittest.mock import MagicMock, patch
+
+        from bundle_cache import fetch
+
+        raw = b"unity"
+        name = "a.unity3d"
+        entries = {name: [len(raw), hashlib.sha256(raw).hexdigest()]}
+        with (
+            TemporaryDirectory() as root,
+            patch.dict(
+                sys.modules,
+                {"requests": MagicMock(), "urllib3.exceptions": MagicMock()},
+            ),
+            patch("requests.get") as get,
+            patch("time.sleep"),
+        ):
+            response = MagicMock(status_code=200)
+            get.return_value.__enter__.return_value = response
+            response.raw.read.side_effect = [b"bogus", raw]
+            fetch(Path(root), name, entries)
+            fetch(Path(root), name, entries)
+            self.assertEqual(get.call_count, 2)
+            self.assertEqual((Path(root) / name).read_bytes(), raw)
+            (Path(root) / name).unlink()
+            response.status_code = 403
+            with self.assertRaises(RuntimeError):
+                fetch(Path(root), name, entries)
+            self.assertFalse((Path(root) / name).exists())
+
+    def test_prepared_worker_consumed_once(self):
+        from unittest.mock import Mock, patch
+
+        import hs_standby
+
+        process = Mock()
+        process.poll.return_value = None
+        with patch.object(hs_standby, "ready", process):
+            hs_standby.consume(Path("/content/job"), 1)
+            hs_standby.consume(Path("/content/job2"), 1)
+            process.communicate.assert_called_once_with(b"/content/job\n", timeout=90)
+
+    def test_runtime_transfer_retries_only_missing_piece(self):
+        import hashlib
+        from unittest.mock import patch
+
+        import dispatch
+
+        raw = bytes(range(251)) * 31
+        uploads = {}
+        failed = []
+
+        def send(action, source, target, **kwargs):
+            if target.endswith(".1") and not failed:
+                failed.append(target)
+                raise ConnectionError
+            self.assertNotIn(target, uploads)
+            uploads[target] = source.read_bytes()
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(dispatch, "cli", side_effect=send),
+            patch("time.sleep"),
+        ):
+            path = Path(tmp) / "runtime.tar"
+            path.write_bytes(raw)
+            dispatch.send_runtime(path)
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(
+            uploads.pop("/content/runtime.sha256").decode(),
+            hashlib.sha256(raw).hexdigest(),
+        )
+        self.assertEqual(b"".join(uploads[k] for k in sorted(uploads)), raw)
+
+    def test_patch_window_does_not_close_manual_replacement(self):
+        from unittest.mock import patch
+
+        import dispatch
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            session = root / "session"
+
+            def replace(_):
+                dispatch.stop()
+                session.write_text("manual")
+
+            with (
+                patch.object(dispatch, "ROOT", root),
+                patch.object(dispatch, "SESSION", session),
+                patch.object(
+                    dispatch,
+                    "warm",
+                    side_effect=lambda: session.write_text("scheduled"),
+                ),
+                patch.object(dispatch, "cli") as cli,
+                patch("time.sleep", side_effect=replace),
+                patch("time.time", return_value=10),
+                (root / "lock").open("a") as lock,
+            ):
+                dispatch.window(lock, 100)
+                self.assertEqual(session.read_text(), "manual")
+                cli.assert_called_once_with("stop", timeout=90)
+
+    def test_expired_window_does_not_keep_gpu(self):
+        from unittest.mock import patch
+
+        import dispatch
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(dispatch, "ROOT", Path(tmp)),
+            patch("time.time", return_value=125),
+        ):
+            marker = Path(tmp) / "window"
+            marker.write_text("126 scheduled")
+            self.assertTrue(dispatch.in_window())
+            marker.write_text("125 scheduled")
+            self.assertFalse(dispatch.in_window())
+
+    def test_colab_lost_runtime_and_missing_file_are_distinct(self):
+        import subprocess
+        from unittest.mock import patch
+
+        import dispatch
+
+        name = "hsrapid123456789abc"
+
+        def error(text):
+            return subprocess.CompletedProcess([], 1, stdout=text, stderr="")
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(dispatch, "SESSION", Path(tmp) / "session"),
+            patch("subprocess.run") as run,
+        ):
+            dispatch.SESSION.write_text(name)
+            run.return_value = error(
+                f"[colab] Session '{name}' appears to be lost (404/401). Cleaning up."
+            )
+            with self.assertRaises(dispatch.SessionLost):
+                dispatch.cli("exec")
+            failure = error(
+                "[colab] Upload failed: File or directory not found: /content/file"
+            )
+            run.side_effect = [failure, error(f"[colab] Session '{name}' not found.")]
+            with self.assertRaises(dispatch.SessionLost):
+                dispatch.cli("upload")
+            run.side_effect = [
+                failure,
+                subprocess.CompletedProcess([], 0, stdout="IDLE", stderr=""),
+            ]
+            with self.assertRaisesRegex(RuntimeError, "upload failed"):
+                dispatch.cli("upload")
