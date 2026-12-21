@@ -240,6 +240,10 @@ import assert from 'node:assert/strict';
 import { deleteUploadFixture } from './ops/performance/delete-upload-fixture.mjs';
 for (const scenario of ['lost-delete', 'denied-delete', 'failed-verify']) {
   const calls = [];
+  globalThis.setTimeout = (callback, ms) => {
+    calls.push(ms);
+    return setImmediate(callback);
+  };
   const rest = async (route, method = 'GET') => {
     calls.push(method);
     if (method === 'DELETE') {
@@ -251,7 +255,8 @@ for (const scenario of ['lost-delete', 'denied-delete', 'failed-verify']) {
   };
   let caught;
   try { await deleteUploadFixture(rest, 123); } catch (error) { caught = error; }
-  assert.deepEqual(calls, scenario === 'lost-delete' ? ['DELETE', 'GET'] : ['DELETE', 'GET', 'GET', 'GET', 'GET', 'GET']);
+  assert.deepEqual(calls, scenario === 'lost-delete' ? ['DELETE', 'GET']
+    : ['DELETE', 'GET', 1500, 'GET', 1500, 'GET', 1500, 'GET', 1500, 'GET']);
   if (scenario === 'lost-delete') assert.equal(caught, undefined);
   else {
     assert.equal(caught.name, 'UploadFixtureCleanupError');

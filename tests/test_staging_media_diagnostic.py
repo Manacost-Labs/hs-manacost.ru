@@ -14,6 +14,11 @@ class IsolatedMediaDiagnosticTests(unittest.TestCase):
             ["node", "--input-type=module", "-e", r'''
 import assert from 'node:assert/strict';
 import { deleteUploadFixture } from './ops/performance/delete-upload-fixture.mjs';
+const delays = [];
+globalThis.setTimeout = (callback, ms) => {
+  delays.push(ms);
+  return setImmediate(callback);
+};
 for (const deleted of [true, false]) {
   const calls = [];
   const rest = async (route, method = 'GET') => {
@@ -28,12 +33,14 @@ for (const deleted of [true, false]) {
   const expectedCalls = [['media/123?force=true', 'DELETE']];
   for (let i = 0; i < (deleted ? 1 : 5); i++) expectedCalls.push(['media/123?context=edit', 'GET']);
   assert.deepEqual(calls, expectedCalls);
+  assert.deepEqual(delays.splice(0), deleted ? [] : [1500, 1500, 1500, 1500]);
 }
 let requests = 0;
 await assert.rejects(deleteUploadFixture(async () => { requests++; }, '../posts/1'), /Invalid/);
 assert.equal(requests, 0);
 await assert.rejects(deleteUploadFixture(async (_route, method) => method === 'DELETE'
   ? {status: 200, data: {deleted: true}} : {status: 200}, 123), /absence was not confirmed/);
+assert.deepEqual(delays, [1500, 1500, 1500, 1500]);
 '''], cwd=ROOT, capture_output=True, text=True, timeout=20,
         )
         self.assertEqual(0, result.returncode, result.stderr)
