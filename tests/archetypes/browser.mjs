@@ -513,8 +513,9 @@ check(await page.locator('#hs-archetypes .hs-alg-tile__cost:empty').count() === 
 check(await builds.first().locator('.deck-image--cards .hs-alg-tile').first().evaluate(row => {
 	const art = row.querySelector('.hs-alg-tile__art');
 	const name = row.querySelector('.hs-alg-tile__name');
-	const ratio = art.offsetWidth / art.offsetHeight;
-	return art.src.includes('/v1/tiles/') && ratio >= 4 && ratio <= 4.9 && getComputedStyle(art).objectFit === 'cover' &&
+	const share = art.offsetWidth / row.clientWidth;
+	return art.src.includes('/v1/tiles/') && share >= .58 && share <= .66 &&
+		art.offsetHeight === row.clientHeight && getComputedStyle(art).objectFit === 'cover' &&
 		name.clientHeight >= name.scrollHeight && name.getBoundingClientRect().right <= row.getBoundingClientRect().right;
 }), 'Compact deck rows preserve the panoramic portrait and keep the label inside the row');
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
@@ -629,13 +630,16 @@ async function checkDeckSeams(screen, list) {
 	const sample = await screen.context().newPage();
 	await sample.setContent('<meta name="viewport" content="width=device-width">' + await list.evaluate(ul => {
 		const copy = ul.cloneNode(false);
-		const row = ul.firstElementChild.cloneNode(true);
+		copy.style.width = 'min(100%, 328px)';
+		const row = ul.querySelector('.hs-alg-tile__count').closest('li').cloneNode(true);
 		row.querySelector('.hs-alg-tile__name').textContent = '';
 		const art = row.querySelector('img.hs-alg-tile__art');
 		art.loading = 'eager';
 		art.style.removeProperty('visibility');
 		art.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="59"><rect width="90" height="59" fill="white"/><rect x="90" width="166" height="59" fill="red"/></svg>');
-		copy.append(row, row.cloneNode(true));
+		const single = row.cloneNode(true);
+		single.querySelector('.hs-alg-tile__count').remove();
+		copy.append(row, single);
 		return copy.outerHTML;
 	}));
 	await sample.addStyleTag({ content: readFileSync('wordpress/mu-plugins/hs-card-tile/tile.css', 'utf8') });
@@ -646,15 +650,21 @@ async function checkDeckSeams(screen, list) {
 		const ctx = document.createElement('canvas').getContext('2d');
 		ctx.canvas.width = image.width;
 		ctx.drawImage(image, 0, 0);
-		const art = ul.querySelector('img');
 		const pixel = (x, y) => ctx.getImageData(x, y, 1, 1).data;
-		const y = ul.firstElementChild.offsetHeight;
-		const left = art.getBoundingClientRect().left - ul.getBoundingClientRect().left;
-		return pixel(60, y)[0] < 50 && pixel(left + art.width * .32, y / 2)[0] < 50 &&
-			pixel(left + art.width * .65, y / 2)[0] > 180;
+		const height = ul.firstElementChild.offsetHeight;
+		return pixel(60, height)[0] < 50 && [...ul.children].every(row => {
+			const y = row.offsetTop - ul.offsetTop + height / 2;
+			const end = (row.querySelector('.hs-alg-tile__count')?.getBoundingClientRect().left ??
+				row.getBoundingClientRect().right) - ul.getBoundingClientRect().left;
+			// A wide fade, no white band and the bright end of the picture clear of the counter.
+			const artEnd = row.querySelector('img').getBoundingClientRect().right - ul.getBoundingClientRect().left;
+			return Math.abs(artEnd - end) <= 1 && pixel(end - row.clientWidth * .4, y)[0] < 50 &&
+				pixel(end - row.clientWidth * .32, y)[0] > 55 && pixel(end - 5, y)[0] > 210 &&
+				pixel(end - row.clientWidth * .32, y)[1] < 50;
+		});
 	}, Array.from(png));
 	await sample.close();
-	check(clean, 'No white seams between deck rows or before the visible illustration');
+	check(clean, 'Wide art without white seams, with and without a copy count');
 }
 const deckRowsFit = list => {
 	const rows = [...list.querySelectorAll('.hs-alg-tile')];

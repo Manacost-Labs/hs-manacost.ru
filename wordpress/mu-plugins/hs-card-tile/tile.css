@@ -156,7 +156,7 @@
 	right: 0;
 	display: block;
 	/* Some 256px strips have a white band through column 88. Crop from the left on narrow rows. */
-	width: min(68%, 116px);
+	width: min(62%, 224px);
 	max-width: none;
 	height: 100%;
 	margin: 0;
@@ -165,8 +165,13 @@
 	border: 0;
 	border-radius: 0;
 	pointer-events: none;
-	-webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 60%);
-	mask-image: linear-gradient(90deg, transparent 38%, #000 60%);
+	-webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 74%);
+	mask-image: linear-gradient(90deg, transparent 38%, #000 74%);
+}
+
+/* Keep the portrait visible beside the count or star. */
+:is(#hs-card-tile, body) .hs-alg-tile__count + .hs-alg-tile__art {
+	margin-right: var(--hs-tile-count);
 }
 
 /* A missing strip falls back to the library crop or the original square. */
@@ -179,10 +184,6 @@
 	:is(#hs-card-tile, body) a.hs-alg-tile {
 		height: 32px;
 		--hs-tile-line: 14px;
-	}
-
-	:is(#hs-card-tile, body) .hs-alg-tile__art {
-		width: min(68%, 134px);
 	}
 }
 
