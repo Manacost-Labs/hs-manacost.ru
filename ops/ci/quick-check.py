@@ -32,7 +32,8 @@ def checks(paths):
         elif path in plan.ARCHIVE_FILES:
             modules.update(("tests.test_seo_audit_fixes", "tests.test_seo_article"))
         elif plan.PATCH_CARDS.fullmatch(path) and Path(path).is_file():
-            modules.update(("tests.test_expansions", "tests.test_category_archive"))
+            modules.update(("tests.test_expansions", "tests.test_category_archive",
+                            "tests.test_patch_card_text", "tests.test_patch_news.PageCandidate"))
         elif path == plan.TILE_STYLE and Path(path).is_file():
             modules.update("tests.test_" + page.replace("-", "_") for page in plan.TILE_PAGES)
         elif asset := re.fullmatch(r"(?:wordpress/mu-plugins/hs-|tests/)([a-z-]+)/(?:[a-z0-9.-]+\.(?:css|js)|browser\.mjs)", path):
