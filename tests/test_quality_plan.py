@@ -170,7 +170,7 @@ class MergeGroupProofTests(unittest.TestCase):
                     "head_sha": self.sha, "head_branch": f"gh-readonly-queue/main/pr-699-{self.base}",
                     "repository": {"full_name": repo}, "head_repository": {"full_name": repo},
                     "created_at": (now - timedelta(minutes=10)).isoformat(), "updated_at": now.isoformat()}
-        # Model the completed steps of run 50676295991 independently of the planner.
+        # Derive the executed steps from the workflow, including paired jobs.
         steps = {
             f"plan ({self.sha})": ["Select suites and check prior coverage", "Prepare verified WP-CLI"],
             "check": ["Check repository"],
@@ -184,6 +184,12 @@ class MergeGroupProofTests(unittest.TestCase):
         for name, condition in re.findall(r"^      - name: (.+)\n        if: (matrix\.suite == .+)$", workflow, re.MULTILINE):
             for suite in re.findall(r"matrix\.suite == '([^']+)'", condition):
                 steps.setdefault(f"wordpress-integration ({suite})", []).append(name)
+        for runner, companion in plan.PAIRS.items():
+            condition = f"fromJSON(needs.plan.outputs.pairs)[matrix.suite] == '{companion}'"
+            self.assertEqual(1, workflow.count(condition))
+            members = steps[f"wordpress-integration ({runner})"]
+            members.append("Isolate the next WordPress fixture")
+            members.extend(steps.pop(f"wordpress-integration ({companion})"))
         self.jobs = [
             {"id": i, "run_id": 45, "run_attempt": 1, "head_sha": self.sha, "head_branch": self.run["head_branch"],
              "workflow_name": "Quality", "name": name, "status": "completed",
@@ -244,7 +250,10 @@ class MergeGroupProofTests(unittest.TestCase):
         full_jobs = pr_jobs[:1] + [dict(j, run_id=46, head_sha=self.head, head_branch="feature")
                                    for j in self.jobs[1:]]
         self.assertEqual(((), False, True), check(paths=["shared.php"], jobs=full_jobs))
-        self.assertEqual(self.full, check(paths=["ops/ci/quality_plan.py"], jobs=full_jobs))
+        for ci in ("ops/ci/quality_plan.py", ".github/workflows/quality.yml"):
+            self.assertEqual(((), False, True), check(paths=[ci], jobs=full_jobs))
+            self.assertEqual(self.full, check(paths=[ci], jobs=pr_jobs))
+            self.assertEqual(self.full, check(paths=[ci], jobs=full_jobs, same=False))
         self.assertEqual(self.full, check(paths=["shared.php"]))
         for wrong in [dict(GROUP_BASE=self.head), dict(GROUP_TARGET="refs/heads/dev"),
                       dict(GITHUB_REF="refs/heads/feature"), dict(GITHUB_RUN_ATTEMPT="2")]:
@@ -260,7 +269,8 @@ class MergeGroupProofTests(unittest.TestCase):
 
         # A compact queue receipt alone never proves coverage on main.
         compact = [j for j in self.jobs if not j["name"].startswith("wordpress-integration")]
-        compact[0]["steps"] = [step("Select suites and check prior coverage"), step("Confirm verified PR coverage")]
+        compact[0]["steps"] = [step("Select suites and check prior coverage"), step("Confirm verified PR coverage"),
+                                     step("Recheck release controls")]
         compact.append(dict(self.jobs[-1], name="wordpress-integration (${{ matrix.suite }})",
                             conclusion="skipped", steps=[]))
         docs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in compact]
@@ -278,6 +288,10 @@ class MergeGroupProofTests(unittest.TestCase):
                 job["steps"] = [step("Audit locked PHP dependencies")]
         self.results = {"total_count": len(compact), "jobs": compact}
         self.assertEqual(((), False, True), check(self.env))
+        ci = [".github/workflows/quality.yml"]
+        self.assertEqual(((), False, True), check(self.env, paths=ci, jobs=full_jobs))
+        with patch.dict(compact[0], steps=compact[0]["steps"][:-1]):
+            self.assertEqual(self.full, check(self.env, paths=ci, jobs=full_jobs))
         self.assertEqual(self.full, check(self.env, jobs=pr_jobs[:-1]))
         self.assertEqual(self.full, check(self.env, same=False))
         with patch.dict(compact[0], steps=compact[0]["steps"][:1]):
@@ -294,14 +308,16 @@ class MergeGroupProofTests(unittest.TestCase):
         self.assertEqual((remaining, False, True), self.push())
         self.assertEqual(self.full, self.push(same_tree=False))
 
-    def test_push_must_be_first_attempt_on_main_with_matching_base_and_unchanged_ci(self):
+    def test_push_must_be_first_attempt_on_main_and_ci_requires_queue_evidence(self):
         for env in [{"GITHUB_REF": "refs/heads/other"}, {"BEFORE": self.head},
                     {"GITHUB_SHA": self.head}, {"GITHUB_RUN_ATTEMPT": "2"}, {"GITHUB_RUN_ATTEMPT": ""}]:
             with self.subTest(env=env):
                 self.assertEqual(self.full, self.push(**env))
         for path in [".github/workflows/quality.yml", ".github/actions/action.yml", "ops/ci/quality_plan.py"]:
             self.paths = ["docs/guide.md", path]
-            self.assertEqual(self.full, self.push())
+            self.assertEqual(((), False, True), self.push())
+            with patch.dict(self.listing, total_count=0, workflow_runs=[]):
+                self.assertEqual(self.full, self.push())
 
     def test_wrong_or_stale_run_cannot_fall_back_to_green_pr(self):
         for wrong in [

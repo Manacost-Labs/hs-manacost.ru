@@ -3,7 +3,12 @@
 heavy_goals := check test reader-test code-quality quality-extended quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
 local_goals := $(or $(MAKECMDGOALS),check)
 ifeq ($(GITHUB_ACTIONS)$(HS_LOCAL_SLOT),)
-ifneq ($(filter $(heavy_goals),$(local_goals)),)
+ifeq ($(local_goals),integration)
+# Each line runs and tears down a complete disposable stack. Let other
+# worktrees enter the same lock before starting the next stack.
+integration: private SHELL := /usr/bin/env
+integration: private .SHELLFLAGS := python3 ops/code-quality/local-queue.py /bin/sh -c
+else ifneq ($(filter $(heavy_goals),$(local_goals)),)
 queue_local := 1
 endif
 endif

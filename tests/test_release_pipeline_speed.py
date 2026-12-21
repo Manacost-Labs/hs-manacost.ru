@@ -6,7 +6,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from ops.ci.quality_plan import SUITES
+from ops.ci.quality_plan import SUITES, batches
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -361,12 +361,25 @@ class PipelineCapacityTests(unittest.TestCase):
         for service in ("web-v2", "articles-mcp"):
             self.assertIn(f"npm audit --prefix services/{service} --package-lock-only --audit-level=high", step)
         self.assertLess(job.index("Refresh npm advisories"), job.index("actions/upload-artifact"))
+        script = textwrap.dedent(step.split("run: |\n", 1)[1])
+        for failure in ("none", "web-v2", "articles-mcp"):
+            result = subprocess.run(
+                ["bash", "-ec", 'npm() { [[ "$3" != "services/$FAIL" ]]; }\n' + script],
+                env={"FAIL": failure}, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode == 0, failure == "none", result.stderr)
 
-    def test_every_integration_suite_runs_in_its_own_parallel_job(self) -> None:
+
+    def test_every_integration_suite_has_a_dedicated_step(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
         self.assertIn("suite: ${{ fromJSON(needs.plan.outputs.suites) }}", job)
         suites = SUITES
+        full = batches(suites)
+        self.assertLess(len(full), len(suites))
+        self.assertCountEqual([name for batch in full.values() for name in batch], suites)
+        for batch in full.values():
+            if len(batch) == 2:
+                self.assertEqual({batch[1]: (batch[1],)}, batches((batch[1],)))
         self.assertIn("fail-fast: false", job)
         commands = {
             "behaviour": "Run isolated WordPress behaviour tests",

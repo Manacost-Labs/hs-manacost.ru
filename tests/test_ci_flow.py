@@ -1,24 +1,38 @@
-import unittest
-
+import io
 import runpy
+import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-checks = runpy.run_path(str(Path(__file__).resolve().parents[1] / "ops/ci/quick-check.py"))["checks"]
+quick = runpy.run_path(str(Path(__file__).resolve().parents[1] / "ops/ci/quick-check.py"))
+checks = quick["checks"]
 
 
 class QuickCheckTests(unittest.TestCase):
-    def test_selects_related_tests_once_and_falls_back_to_full_for_unknown(self):
+    def test_selects_related_tests_once_and_rejects_unknown_paths(self):
         names = checks(["ops/ci/quality_plan.py", "tests/test_quality_plan.py"])
         self.assertIn("tests.test_quality_plan", names)
         self.assertIn("tests.test_release_pipeline_speed", names)
         self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(["tests.test_ci_flow"], checks(["ops/ci/quick-check.py"]))
         self.assertEqual([], checks(["docs/runbooks/check.md"]))
         self.assertEqual(["tests.test_bg_video"], checks(["wordpress/mu-plugins/hs-bg-video/video.css",
                                                           "wordpress/mu-plugins/hs-bg-video/video.js"]))
         self.assertIsNone(checks(["wordpress/mu-plugins/hs-card-tile/tile.css"]))
-        for paths in (["Makefile", "tests/test_quality_plan.py"], [], ["tests/test_unknown.py"],
+        for paths in (["Makefile", "tests/test_quality_plan.py"], ["tests/test_unknown.py"],
                       ["tests/deleted/file.php"], ["-v"]):
             self.assertIsNone(checks(paths))
+
+    def test_empty_and_unmapped_diffs_never_launch_the_full_gate(self):
+        with patch("subprocess.run") as run:
+            with patch("subprocess.check_output", side_effect=[b"base\n", b"", b"", b""]):
+                with patch("sys.stdout", new_callable=io.StringIO) as output:
+                    quick["main"]()
+                self.assertIn("No tests run", output.getvalue())
+            with patch("subprocess.check_output", side_effect=[b"base\n", b"", b"README.md\0", b"unknown\0"]):
+                with self.assertRaisesRegex(SystemExit, "make check"):
+                    quick["main"]()
+            run.assert_not_called()
 
 
 class DurationTests(unittest.TestCase):
@@ -34,7 +48,6 @@ class DurationTests(unittest.TestCase):
             durations(events)
 
     def test_successful_environment_job_is_not_a_release_receipt(self):
-        from unittest.mock import patch
         from ops.ci import lead_time
         sha = "a"*40
         record = {"id": 1, "ref": "main", "sha": sha, "environment": "production"}

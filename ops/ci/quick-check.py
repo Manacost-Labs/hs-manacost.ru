@@ -6,13 +6,13 @@ from pathlib import Path
 
 
 def checks(paths):
-    if not paths:
-        return None
     modules = set()
     for path in paths:
         if path == "README.md" or path.startswith("docs/") and path.endswith(".md"):
             continue
-        if path in ("ops/ci/quality_plan.py", ".github/workflows/quality.yml"):
+        if path == "ops/ci/quick-check.py":
+            modules.add("tests.test_ci_flow")
+        elif path in ("ops/ci/quality_plan.py", ".github/workflows/quality.yml"):
             modules.update(("tests.test_quality_plan", "tests.test_release_pipeline_speed"))
         elif path == "ops/ci/release_queue.py":
             modules.add("tests.test_release_queue")
@@ -37,10 +37,13 @@ def main():
     paths = [git("diff", "--name-only", "--no-renames", "-z", base, "--"),
              git("ls-files", "--others", "--exclude-standard", "-z")]
     changed = [p for group in paths for p in group.split("\0") if p]
+    if not changed:
+        print("No changes since the merge base with origin/main. No tests run.")
+        return
     modules = checks(changed)
     if modules is None:
-        subprocess.run(["make", "check"], check=True)
-    elif modules:
+        sys.exit("Quick checks do not cover all changed paths. Run a focused test now and make check before push.")
+    if modules:
         for path in changed:
             if path.endswith(".js"):
                 subprocess.run(["node", "--check", path], check=True)
