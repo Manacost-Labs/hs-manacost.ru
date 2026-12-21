@@ -54,14 +54,23 @@ jobs:
       - name: Select suites and check prior coverage
         id: plan
         env:
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          GH_TOKEN: ${{ (github.event_name == 'push' || github.event_name == 'merge_group') && github.token || '' }}
           BEFORE: ${{ github.event.before }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_TARGET: ${{ github.event.merge_group.base_ref }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: python3 ops/ci/quality_plan.py
-      - name: Confirm exact PR tree
-        if: github.event_name == 'pull_request' && steps.plan.outputs.exact == 'true'
+      - name: Confirm exact PR tree for main
+        if: >-
+          github.event_name == 'pull_request' && steps.plan.outputs.exact == 'true' &&
+          github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
         run: echo "The tested PR merge tree equals its head tree."
+      - name: Confirm verified PR coverage
+        if: github.event_name == 'merge_group' && steps.plan.outputs.reuse == 'true'
+        run: git diff --check "$GROUP_BASE" HEAD --
+        env:
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
       # Populate once before fan-out. Every consumer verifies the PHAR again.
       - uses: actions/cache@v4
         if: steps.plan.outputs.integration == 'true'
@@ -513,4 +522,8 @@ jobs:
             .plan.result == "success" and
             (if .plan.outputs.docs == "true" then
               $event == "pull_request" and (del(.plan) | all(.[]; .result == "skipped"))
+            elif .plan.outputs.reuse == "true" then
+              $event == "merge_group" and .plan.outputs.integration == "false" and
+              .check.result == "skipped" and .["wordpress-integration"].result == "skipped" and
+              .["code-quality"].result == "success" and .["reader-package"].result == "success"
             else all(.[]; .result == "success") end)' <<<"$RESULTS"

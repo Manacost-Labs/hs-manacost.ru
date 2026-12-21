@@ -64,9 +64,24 @@ class QualityPlanTests(unittest.TestCase):
             git("init", "-q")
             git("config", "user.name", "CI")
             git("config", "user.email", "ci@example.invalid")
+            page = "wordpress/mu-plugins/hs-bg-video/video.js"
+            script = Path(repo) / page
+            script.parent.mkdir(parents=True)
+            script.write_text("let x = 1;")
             (Path(repo) / "shared").write_text("shared")
             git("add", ".")
             git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            script.write_text("let x = 2;")
+            git("commit", "-qam", "page")
+            suites = plan.select([page])
+            with patch.object(plan, "ROOT", Path(repo)):
+                self.assertIn("visual-2", suites)
+                self.assertTrue(plan.isolated_assets(base, [page], suites))
+                script.unlink()
+                script.symlink_to("shared")
+                git("commit", "-qam", "link")
+                self.assertFalse(plan.isolated_assets(base, [page], suites))
             base = git("rev-parse", "HEAD")
             (Path(repo) / "docs").mkdir()
             git("mv", "shared", "docs/new.md")
@@ -81,28 +96,6 @@ class QualityPlanTests(unittest.TestCase):
                 git("add", ".")
                 git("commit", "--amend", "--no-edit", "-q")
                 self.assertEqual((base, head, False), plan.parents())
-
-    def test_reuse_requires_the_same_repo_base_head_and_every_green_job(self):
-        base, head, repo = "a" * 40, "b" * 40, "owner/repo"
-        run = dict(id=45, event="pull_request", path=".github/workflows/quality.yml",
-                   head_repository={"full_name": repo}, status="completed", conclusion="success", head_sha=head)
-        names = ["check", "code-quality", "reader-package", "quality-ready"] + [f"wordpress-integration ({s})" for s in plan.SUITES]
-        jobs = [dict(name=name, conclusion="success") for name in names]
-        jobs.append(dict(name=f"plan ({base})", conclusion="success",
-                         steps=[dict(name="Confirm exact PR tree", conclusion="success")]))
-
-        def reuse(candidate=run, results=jobs):
-            with patch.object(plan, "api", side_effect=[{"workflow_runs": [candidate]}, {"jobs": results}]):
-                return plan.reusable(repo, base, head)
-        self.assertTrue(reuse())
-        for wrong in [dict(head_sha=base), dict(conclusion="failure"), dict(event="push"),
-                      dict(path="other.yml"), dict(head_repository={"full_name": "fork/repo"})]:
-            self.assertFalse(reuse(dict(run, **wrong)))
-        self.assertFalse(reuse(results=jobs[1:]))
-        self.assertFalse(reuse(results=jobs[:-2] + jobs[-1:]))
-        self.assertFalse(reuse(results=[dict(jobs[0], conclusion="skipped"), *jobs[1:]]))
-        self.assertFalse(reuse(results=jobs[:-1] + [dict(jobs[-1], name=f"plan ({head})")]))
-        self.assertFalse(reuse(results=jobs[:-1] + [dict(jobs[-1], steps=[])]))
 
     def test_partial_or_mismatched_merges_cannot_skip_main(self):
         env = dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", BEFORE="base",
@@ -154,44 +147,6 @@ class QualityPlanTests(unittest.TestCase):
             check.assert_not_called()
             self.assertEqual((plan.SUITES, False, False), plan.safe_plan({"GITHUB_SHA": "merge"}))
             check.assert_called_once()
-
-    def test_twenty_exact_merges_complete_each_matrix_once(self):
-        for i in range(20):
-            base, head, repo = f"{i:040x}", f"{i+100:040x}", "org/repo"
-            paths = [["AGENTS.md"], ["wordpress/mu-plugins/hs-bg-video.php"],
-                     ["wordpress/mu-plugins/hs-meta.php"], ["unknown"]][i % 4]
-            selected = plan.select(paths)
-            jobs = [dict(name=name, conclusion="success") for name in
-                    ["check", "code-quality", "reader-package", "quality-ready",
-                     *(f"wordpress-integration ({s})" for s in selected)]]
-            jobs.append(dict(name=f"plan ({base})", conclusion="success",
-                             steps=[dict(name="Confirm exact PR tree", conclusion="success")]))
-            run = dict(id=i+1, event="pull_request", path=".github/workflows/quality.yml",
-                       head_repository={"full_name": repo}, status="completed", conclusion="success", head_sha=head)
-
-            def main(results):
-                with patch.object(plan, "parents", return_value=(base, head, True)), \
-                     patch.object(plan, "changes", return_value=paths), \
-                     patch.object(plan, "api", side_effect=[{"total_count": 0, "workflow_runs": []},
-                                                          {"workflow_runs": [run]}, {"jobs": results}]):
-                    return plan.plan(dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main",
-                                          GITHUB_SHA="d" * 40, GITHUB_RUN_ATTEMPT="1",
-                                          GITHUB_REPOSITORY=repo, BEFORE=base))
-
-            remaining, exact, reuse = main(jobs)
-            self.assertTrue(reuse)
-            self.assertFalse(exact)
-            self.assertCountEqual((*selected, *remaining), plan.SUITES)
-            for missing in (0, 1, 2, 3, 4, -1):
-                incomplete = jobs.copy()
-                incomplete.pop(missing)
-                self.assertEqual((plan.SUITES, False, False), main(incomplete))
-
-    def test_merge_group_always_checks_the_combined_tree(self):
-        with patch.object(plan, "parents", return_value=("base", "head", True)), \
-             patch.object(plan, "reusable", side_effect=AssertionError):
-            self.assertEqual((plan.SUITES, False, False), plan.plan({"GITHUB_EVENT_NAME": "merge_group"}))
-
 
 class MergeGroupProofTests(unittest.TestCase):
     full = (plan.SUITES, False, False)
@@ -251,8 +206,76 @@ class MergeGroupProofTests(unittest.TestCase):
              patch.object(plan, "reusable", return_value=True):
             return plan.safe_plan(dict(self.env, **env))
 
+    def test_queue_and_main_require_exact_pr_checks_for_the_same_tree(self):
+        group = dict(self.env, GITHUB_EVENT_NAME="merge_group", GROUP_BASE=self.base,
+                     GROUP_TARGET="refs/heads/main", GITHUB_REF="refs/heads/" + self.run["head_branch"])
+        pr = dict(self.run, id=46, event="pull_request", head_sha=self.head, head_branch="feature")
+        path = "wordpress/mu-plugins/hs-bg-video/video.css"
+        pr_jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in self.jobs
+                   if not j["name"].startswith("wordpress-integration") or j["name"] in {
+                       f"wordpress-integration ({s})" for s in ("behaviour", "visual-1", "visual-2", "bg-video")}]
+        def step(name):
+            return dict(name=name, status="completed", conclusion="success")
+
+        pr_jobs[0].update(name=f"plan ({self.base})", steps=pr_jobs[0]["steps"] + [step("Confirm exact PR tree for main")])
+
+        def check(env=group, paths=(path,), same=True, jobs=None, latest=None):
+            jobs = pr_jobs if jobs is None else jobs
+            evidence = [{"total_count": 1, "workflow_runs": [pr]}, {"total_count": len(jobs), "jobs": jobs},
+                        latest or pr]
+            if env is self.env:
+                evidence = [self.listing, self.results, *evidence, self.latest]
+            raw = ":100644 100644 1234567 abcdef0 M\0" + path + "\0"
+            with patch.object(plan, "git", side_effect=lambda *a: raw if "--raw" in a else self.sha), \
+                 patch.object(plan, "parents", return_value=(self.base, self.head, same)), \
+                 patch.object(plan, "changes", return_value=paths), \
+                 patch.object(plan, "api", side_effect=evidence):
+                return plan.safe_plan(env)
+
+        self.assertEqual(((), False, True), check())
+        full_jobs = pr_jobs[:1] + [dict(j, run_id=46, head_sha=self.head, head_branch="feature")
+                                   for j in self.jobs[1:]]
+        self.assertEqual(((), False, True), check(paths=["shared.php"], jobs=full_jobs))
+        self.assertEqual(self.full, check(paths=["ops/ci/quality_plan.py"], jobs=full_jobs))
+        self.assertEqual(self.full, check(paths=["shared.php"]))
+        for wrong in [dict(GROUP_BASE=self.head), dict(GROUP_TARGET="refs/heads/dev"),
+                      dict(GITHUB_REF="refs/heads/feature"), dict(GITHUB_RUN_ATTEMPT="2")]:
+            self.assertEqual(self.full, check(dict(group, **wrong)))
+        self.assertEqual(self.full, check(same=False))
+        self.assertEqual(self.full, check(latest=dict(pr, run_attempt=2)))
+        self.assertEqual(self.full, check(paths=[path, "wordpress/mu-plugins/hs-bg-video/page.php"]))
+        for job in pr_jobs:
+            with self.subTest(missing=job["name"]):
+                self.assertEqual(self.full, check(jobs=[j for j in pr_jobs if j is not job]))
+        with patch.dict(pr_jobs[0], steps=pr_jobs[0]["steps"][:-1]):
+            self.assertEqual(self.full, check())
+
+        # A compact queue receipt alone never proves coverage on main.
+        compact = [j for j in self.jobs if not j["name"].startswith("wordpress-integration")]
+        compact[0]["steps"] = [step("Select suites and check prior coverage"), step("Confirm verified PR coverage")]
+        compact.append(dict(self.jobs[-1], name="wordpress-integration (${{ matrix.suite }})",
+                            conclusion="skipped", steps=[]))
+        docs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in compact]
+        docs[0] = pr_jobs[0].copy()
+        docs[0]["steps"] = [s for s in pr_jobs[0]["steps"] if s["name"] != "Prepare verified WP-CLI"]
+        for job in docs[1:]:
+            if job["name"] != "quality-ready":
+                job.update(conclusion="skipped", steps=[])
+        self.assertEqual(((), False, True), check(paths=["docs/guide.md"], jobs=docs))
+        self.assertEqual(self.full, check(jobs=docs))
+        for job in compact:
+            if job["name"] == "check":
+                job.update(conclusion="skipped", steps=[])
+            if job["name"] == "code-quality":
+                job["steps"] = [step("Audit locked PHP dependencies")]
+        self.results = {"total_count": len(compact), "jobs": compact}
+        self.assertEqual(((), False, True), check(self.env))
+        self.assertEqual(self.full, check(self.env, jobs=pr_jobs[:-1]))
+        self.assertEqual(self.full, check(self.env, same=False))
+        with patch.dict(compact[0], steps=compact[0]["steps"][:1]):
+            self.assertEqual(self.full, check(self.env))
+
     def test_exact_merge_group_covers_all_suites_even_when_pr_tree_differs(self):
-        self.assertEqual(42, len(self.jobs))
         for same_tree in (True, False):
             self.assertEqual(((), False, True), self.push(same_tree))
 

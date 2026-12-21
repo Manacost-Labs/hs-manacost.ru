@@ -101,7 +101,7 @@ def select(paths):
                    and any(fnmatch.fnmatchcase(path, p) for p in r["patterns"])]
         if not matches:
             return SUITES
-        if path.startswith("wordpress/") and path.endswith((".css", ".php")):
+        if path.startswith("wordpress/") and path.endswith((".css", ".js", ".php")):
             selected.update(("visual-1", "visual-2"))
         for rule in matches:
             selected.update(OWNERS[rule["owner"]])
@@ -140,22 +140,39 @@ def successful(item):
     return item["status"] == "completed" and item["conclusion"] == "success"
 
 
-def queue_jobs_passed(run, results):
+def jobs_passed(run, results, base, suites, compact):
+    pr = run["event"] == "pull_request"
+    plan_steps = {"Select suites and check prior coverage"}
     required = {
-        f"plan ({run['head_sha']})": {"Select suites and check prior coverage", "Prepare verified WP-CLI"},
-        "check": {"Check repository"},
-        "code-quality": {"Check first-party WordPress code quality", "Audit locked PHP dependencies",
-                         "Build WordPress change impact report"},
-        "reader-package": {"Test and package the locked Reader dependencies"},
+        f"plan ({base if pr else run['head_sha']})": plan_steps,
         "quality-ready": {"Require every selected check to succeed"},
-        **{f"wordpress-integration ({suite})": {step} for suite, step in SUITE_STEPS.items()},
     }
-    required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
+    skipped = {"mutation"}
+    if pr:
+        plan_steps.add("Confirm exact PR tree for main")
+    if compact:
+        plan_steps.add("Confirm verified PR coverage")
+    if not pr or suites:
+        required["code-quality"] = {"Audit locked PHP dependencies"}
+        required["reader-package"] = {"Test and package the locked Reader dependencies"}
+    else:
+        skipped.update(("code-quality", "reader-package"))
+    if suites:
+        plan_steps.add("Prepare verified WP-CLI")
+        required["check"] = {"Check repository"}
+        required["code-quality"].update(("Check first-party WordPress code quality",
+                                         "Build WordPress change impact report"))
+        for suite in suites:
+            required[f"wordpress-integration ({suite})"] = {SUITE_STEPS[suite]}
+        if "reader-shell" in suites:
+            required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
+    else:
+        skipped.update(("check", "wordpress-integration (${{ matrix.suite }})"))
     jobs = results["jobs"]
     if not (isinstance(jobs, list) and type(results["total_count"]) is int
-            and results["total_count"] == len(jobs) == len(required) + 1
+            and results["total_count"] == len(jobs) == len(required) + len(skipped)
             and len({j["id"] for j in jobs}) == len(jobs)
-            and {j["name"] for j in jobs} == required.keys() | {"mutation"}):
+            and {j["name"] for j in jobs} == required.keys() | skipped):
         return False
     for job in jobs:
         if not (type(job["id"]) is int and job["id"] > 0
@@ -164,7 +181,7 @@ def queue_jobs_passed(run, results):
                 and job["workflow_name"] == run["name"] and job["head_sha"] == run["head_sha"]
                 and job["head_branch"] == run["head_branch"]):
             return False
-        if job["name"] == "mutation":  # Dispatch only.
+        if job["name"] in skipped:
             if job["status"] != "completed" or job["conclusion"] != "skipped":
                 return False
             continue
@@ -177,10 +194,10 @@ def queue_jobs_passed(run, results):
     return True
 
 
-def queue_coverage(repo, base, sha):
+def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, paths=None):
     """Only a confirmed absence (None) permits the separate PR proof."""
     root = f"repos/{repo}/actions"
-    listing = api(f"{root}/workflows/quality.yml/runs?event=merge_group&head_sha={sha}&per_page=1")
+    listing = api(f"{root}/workflows/quality.yml/runs?event={event}&head_sha={sha}&per_page=1")
     count, runs = listing["total_count"], listing["workflow_runs"]
     if type(count) is not int or not isinstance(runs, list) or count != len(runs):
         return False
@@ -189,12 +206,13 @@ def queue_coverage(repo, base, sha):
     if count != 1 or not all(re.fullmatch("[0-9a-f]{40}", value) for value in (base, sha)):
         return False
     run = runs[0]
-    if not (type(run["id"]) is int and run["id"] > 0 and run["event"] == "merge_group"
+    if not (type(run["id"]) is int and run["id"] > 0 and run["event"] == event
             and run["name"] == "Quality" and run["path"] == ".github/workflows/quality.yml"
             and type(run["workflow_id"]) is int and run["workflow_id"] == QUALITY_WORKFLOW_ID
             and run["repository"]["full_name"] == repo
             and run["head_repository"]["full_name"] == repo and run["head_sha"] == sha
-            and re.fullmatch(rf"gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", run["head_branch"])
+            and (event == "pull_request" or re.fullmatch(
+                rf"gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", run["head_branch"]))
             and type(run["run_attempt"]) is int and run["run_attempt"] == 1 and successful(run)):
         return False
     now = datetime.now(timezone.utc)
@@ -204,7 +222,13 @@ def queue_coverage(repo, base, sha):
     # Pin the jobs to this attempt and re-read the current run after fetching
     # them. Never combine successful jobs across partial reruns.
     endpoint = f"{root}/runs/{run['id']}"
-    if not queue_jobs_passed(run, api(f"{endpoint}/attempts/1/jobs?per_page=100")):
+    results = api(f"{endpoint}/attempts/1/jobs?per_page=100")
+    compact = event == "merge_group" and any(
+        job["name"] == "check" and job["conclusion"] == "skipped" for job in results["jobs"])
+    if not jobs_passed(run, results, base, () if compact else suites, compact):
+        return False
+    # The queue receipt is not a substitute for PR evidence. Verify both on main.
+    if compact and not (head and complete_pr(repo, base, head, paths)):
         return False
     latest = api(endpoint)
     return all(type(latest[key]) is type(run[key]) and latest[key] == run[key] for key in (
@@ -214,25 +238,32 @@ def queue_coverage(repo, base, sha):
 
 
 def reusable(repo, base, head, suites=SUITES):
-    # The PR event SHA is a synthetic merge. A green run for head_sha alone
-    # does not identify either the base or the tree the runner checked out.
-    runs = api(f"repos/{repo}/actions/workflows/quality.yml/runs?event=pull_request&head_sha={head}&per_page=1")
-    if not runs["workflow_runs"]:
+    return coverage(repo, base, head, "pull_request", suites) is True
+
+
+def isolated_assets(base, paths, suites):
+    # Only modifications to regular files on one page. No symlinks,
+    # additions, deletions, editor scripts or changes to shared components.
+    modules = set()
+    for path in paths:
+        match = re.fullmatch(r"wordpress/mu-plugins/hs-([a-z-]+)/[a-z0-9.-]+\.(?:css|js)", path)
+        if not match or match[1] not in suites or path.endswith("/editor.js"):
+            return False
+        modules.add(match[1])
+    if len(modules) != 1:
         return False
-    run = runs["workflow_runs"][0]
-    if not (run["event"] == "pull_request" and run["path"] == ".github/workflows/quality.yml"
-            and run["head_repository"]["full_name"] == repo and run["head_sha"] == head
-            and run["status"] == "completed" and run["conclusion"] == "success"):
+    raw = git("diff", "--raw", "--no-renames", "-z", base, "HEAD", "--").split("\0")
+    return (raw[1::2] == list(paths) and raw[-1] == ""
+            and all(row.startswith(":100644 100644 ") and row.endswith(" M") for row in raw[:-1:2]))
+
+
+def complete_pr(repo, base, head, paths):
+    if not paths or any(p.startswith((".github/", "ops/ci/")) for p in paths):
         return False
-    jobs = api(f"repos/{repo}/actions/runs/{int(run['id'])}/jobs?filter=latest&per_page=100")["jobs"]
-    passed = {job["name"]: job for job in jobs if job["conclusion"] == "success"}
-    expected = {"check", "code-quality", "reader-package", "quality-ready",
-                *(f"wordpress-integration ({s})" for s in suites)}
-    proof = passed.get(f"plan ({base})", {})
-    return expected <= passed.keys() and any(
-        step["name"] == "Confirm exact PR tree" and step["conclusion"] == "success"
-        for step in proof.get("steps", [])
-    )
+    suites = select(paths)
+    if suites and suites != SUITES and not isolated_assets(base, paths, suites):
+        return False
+    return reusable(repo, base, head, suites)
 
 
 def squash_head(repo, sha, before):
@@ -256,6 +287,13 @@ def plan(env):
     base, head, same_tree = parents()
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
         return select(changes(base)), same_tree, False
+    if event == "merge_group":
+        if (same_tree and base and env.get("GITHUB_RUN_ATTEMPT") == "1"
+                and env.get("GROUP_TARGET") == "refs/heads/main" and env.get("GROUP_BASE") == base
+                and re.fullmatch(rf"refs/heads/gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", env["GITHUB_REF"])
+                and complete_pr(env["GITHUB_REPOSITORY"], base, head, changes(base))):
+            return (), False, True
+        return FULL
     if (event != "push" or env["GITHUB_REF"] != "refs/heads/main" or env.get("GITHUB_RUN_ATTEMPT") != "1"
             or not env.get("GITHUB_SHA") or not env.get("BEFORE")):
         return FULL
@@ -268,7 +306,7 @@ def plan(env):
     if base:
         # A merge queue tests the actual merge commit, even if its second
         # parent's tree differs. A PR run can only prove the latter tree.
-        queued = queue_coverage(repo, base, sha)
+        queued = coverage(repo, base, sha, head=head if same_tree else None, paths=paths)
         if queued is not None:
             return ((), False, True) if queued else FULL
         if not same_tree:

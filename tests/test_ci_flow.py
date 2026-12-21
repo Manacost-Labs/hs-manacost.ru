@@ -13,6 +13,9 @@ class QuickCheckTests(unittest.TestCase):
         self.assertIn("tests.test_release_pipeline_speed", names)
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual([], checks(["docs/runbooks/check.md"]))
+        self.assertEqual(["tests.test_bg_video"], checks(["wordpress/mu-plugins/hs-bg-video/video.css",
+                                                          "wordpress/mu-plugins/hs-bg-video/video.js"]))
+        self.assertIsNone(checks(["wordpress/mu-plugins/hs-card-tile/tile.css"]))
         for paths in (["Makefile", "tests/test_quality_plan.py"], [], ["tests/test_unknown.py"],
                       ["tests/deleted/file.php"], ["-v"]):
             self.assertIsNone(checks(paths))
