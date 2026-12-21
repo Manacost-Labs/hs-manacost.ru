@@ -169,6 +169,16 @@ def write_row(conn, row, insert):
 
 
 def transfer(src, dst, listing):
+    if src == REMOTE:
+        # Keep directory ownership with the caller so cleanup after COMMIT can
+        # unlink files downloaded by the privileged rclone wrapper.
+        for key in listing.read_text().splitlines():
+            cid, _, filename = key.partition("/")
+            require(
+                re.fullmatch("[a-zA-Z0-9_]{2,40}", cid) and filename in SIZES,
+                "invalid key",
+            )
+            (dst / cid).mkdir(exist_ok=True)
     subprocess.run(
         [
             "sudo",

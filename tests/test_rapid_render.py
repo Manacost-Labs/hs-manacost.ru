@@ -202,3 +202,23 @@ class Rapid(unittest.TestCase):
             ):
                 dispatch.receive(target, hashlib.sha256(b"ok").hexdigest(), download)
             self.assertEqual(target.read_bytes(), b"ok")
+
+    def test_inbound_transfer_prepares_user_owned_directories(self):
+        from unittest.mock import patch
+
+        import release
+
+        with TemporaryDirectory() as root:
+            folder = Path(root)
+            listing = folder / "keys"
+            listing.write_text("AA/normal.webp\nAA/normal_512.webp\nBB/normal.webp\n")
+            target = folder / "check"
+            target.mkdir()
+
+            def run(*args, **kwargs):
+                for cid in ("AA", "BB"):
+                    self.assertTrue((target / cid).is_dir())
+                    (target / cid / "normal.webp").touch()
+
+            with patch("subprocess.run", side_effect=run):
+                release.transfer(release.REMOTE, target, listing)
