@@ -37,13 +37,16 @@ class QuickCheckTests(unittest.TestCase):
         page = "wordpress/mu-plugins/hs-bg-video/video.js"
         raw = f":100644 100644 1234567 abcdef0 M\0{page}\0"
         env = dict(PR_BASE="base", PR_HEAD="pr", GITHUB_SHA="merge", GITHUB_EVENT_NAME="pull_request")
-        for dirty, end, result in [("", "merge", 0), ("?? new.php", "merge", 77), ("", "new", 1)]:
-            with patch.dict(os.environ, env), patch.object(plan, "parents", return_value=("base", "pr", True)), \
-                    patch.object(plan, "git", side_effect=["merge", page, raw, dirty, "", end, ""]), \
+        cases = [(True, "", "merge", 0), (True, "?? new.php", "merge", 77), (True, "", "new", 1),
+                 (False, "", "merge", 0), (False, "", "stale", 77)]
+        for hosted, dirty, end, result in cases:
+            ancestry = [] if hosted else ["base", "older" if end == "stale" else "base"]
+            with patch.dict(os.environ, env if hosted else {}, clear=True), patch.object(plan, "parents", return_value=("base", "pr", True)), \
+                    patch.object(plan, "git", side_effect=["merge", *ancestry, page, raw, dirty, "", end, ""]), \
                     patch("subprocess.run") as run:
-                self.assertEqual(quick["preflight"](True), result)
+                self.assertEqual(quick["preflight"](hosted), result)
                 commands = [call.args[0] for call in run.call_args_list]
-                if dirty:
+                if result == 77:
                     self.assertFalse(commands)
                 else:
                     self.assertEqual(["node", "--check", page], commands[0])
