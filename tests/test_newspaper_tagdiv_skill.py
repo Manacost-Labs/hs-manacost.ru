@@ -1,8 +1,10 @@
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +31,7 @@ class NewspaperTagdivSkillTests(unittest.TestCase):
             if filename != "SKILL.md":
                 self.assertIn("https://forum.tagdiv.com/", content, filename)
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_audit_catches_move_out_of_vendor_and_untracked_cyrillic_asset(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
@@ -50,6 +53,7 @@ class NewspaperTagdivSkillTests(unittest.TestCase):
             self.assertIn(original, report["protected_groups"]["composer"])
             self.assertEqual([asset], report["minified_without_source"])
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_audit_rejects_staged_parent_theme_change_in_strict_mode(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)

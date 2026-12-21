@@ -1,10 +1,12 @@
 import json
+import os
 import subprocess
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +63,7 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
             }
             self.assertEqual(canonical, copy)
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_git_impact_includes_deletions_and_keeps_revision_pairs_isolated(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
