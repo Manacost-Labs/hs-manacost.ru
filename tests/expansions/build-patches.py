@@ -43,7 +43,13 @@ def snapshot(folder, build):
 
 def initial_text(raw):
     # Some HSJSON builds concatenate the active and exhausted states after a counter.
-    return re.split(r'(?<=</i>)\d+(?=[А-ЯЁ<\[])', raw.split('@')[0], maxsplit=1)[0]
+    raw = re.split(r'(?<=</i>)\d+(?=[А-ЯЁ<\[])', raw.split('@')[0], maxsplit=1)[0]
+    # A bare zero can also introduce a second copy with a different ending.
+    # Require the opening phrase to repeat so ordinary numbers survive.
+    first, separator, _ = raw.partition('0' + raw[:16])
+    if separator and first.rstrip().endswith(('.', '!', '?', ')')):
+        return first
+    return raw
 
 
 def clean_text(raw):
@@ -74,11 +80,12 @@ def fields(row, mode):
     return dict(name=row['name'], text=text, **{k: row[k] for k in keys if k in row})
 
 
-def changes(before, after):
+def changes(before, after, legacy_ids=()):
     result = []
     for mode, key in sorted(before.keys() | after.keys()):
         old, new = before.get((mode, key)), after.get((mode, key))
-        if old != new:
+        # Keep published embeds even if state cleanup erased the only difference.
+        if old != new or key in legacy_ids:
             result.append(dict(id=key, mode=mode, before=old, after=new))
     result.sort(key=lambda c: (not (c['before'] and c['after']), c['mode'], (c['after'] or c['before'])['name']))
     return result
@@ -123,6 +130,9 @@ def assign_renders(cards, before, after, current, index, jobs):
         original = change['before']
         for side, (_, rows, by_dbf) in [('before', before), ('after', after)]:
             if not change[side]:
+                continue
+            if side == 'after' and change[side] == original:
+                change[side] = change['before']
                 continue
             change[side] = dict(change[side])
             for golden in (False, True):
@@ -189,9 +199,9 @@ def build_archive(folder):
         cards = []
         if build:
             after = snapshot(folder, int(build))
-            cards = changes(before[0], after[0])
-            assign_renders(cards, before, after, current, index, jobs)
             excluded = set(WORDING.get(version, []))
+            cards = changes(before[0], after[0], excluded)
+            assign_renders(cards, before, after, current, index, jobs)
             if excluded:
                 legacy[version] = {c['id']: c for c in cards if c['id'] in excluded}
                 if legacy[version].keys() != excluded:
