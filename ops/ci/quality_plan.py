@@ -537,6 +537,10 @@ def plan(env):
     if base:
         if not same_tree:
             return FULL
+        # Without a queue run accept the PR run on the terms the queue used.
+        repeat = pr_rechecks(repo, before, head, paths)
+        if repeat is not False:
+            return repeat, False, True
     else:
         head = squash_head(repo, sha, before)
         if not head:

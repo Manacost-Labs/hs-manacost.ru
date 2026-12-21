@@ -1,4 +1,4 @@
-"""One-shot operator approvals for the protected GitHub queue. No checkout or payload execution."""
+"""Merge approved pull requests one at a time, each on top of the released main. No checkout or payload execution."""
 import argparse
 import fcntl
 import json
@@ -6,10 +6,12 @@ import os
 import re
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 
 REPO = "Manacost-Labs/hs-manacost.ru"
 ROOT = Path("/var/lib/hs-manacost-queue")
+QUALITY = 343715176
 QUERY = """query($number:Int!) {
   repository(owner:"Manacost-Labs",name:"hs-manacost.ru") {
     pullRequest(number:$number) {
@@ -39,13 +41,45 @@ def read_pr(number):
     return request("graphql", "-f", "query=" + QUERY, "-F", f"number={number}")["data"]["repository"]["pullRequest"]
 
 
-def enqueue(node, sha):
-    mutation = """mutation($id:ID!, $sha:GitObjectID!) {
-      enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}) { mergeQueueEntry { id } }
-    }"""
-    data = request("graphql", "-f", "query=" + mutation, "-f", "id=" + node, "-f", "sha=" + sha)
-    if not data["data"]["enqueuePullRequest"]["mergeQueueEntry"]["id"]:
-        raise RuntimeError("Queue entry missing")
+def merge(number, sha):
+    # GitHub compares the head and, by the strict ruleset, the base in the same operation.
+    result = request("-X", "PUT", f"repos/{REPO}/pulls/{number}/merge", "-f", "sha=" + sha, "-f", "merge_method=merge")
+    if result.get("merged") is not True:
+        raise RuntimeError("Merge not confirmed")
+    return result["sha"]
+
+
+def timestamp(run):
+    return datetime.fromisoformat(run["updated_at"]).timestamp()
+
+
+def settled_main():
+    """Return the SHA of main and the time of its failed release, or None while checks or a release run."""
+    sha = api("commits/main")["sha"]
+    runs = api(f"actions/workflows/quality.yml/runs?event=push&branch=main&head_sha={sha}&per_page=1")["workflow_runs"]
+    if len(runs) != 1:
+        return None
+    run = runs[0]
+    if not (run["workflow_id"] == QUALITY and run["event"] == "push" and run["head_branch"] == "main"
+            and run["head_sha"] == sha and run["status"] == "completed"):
+        return None
+    # quality-retry.yml repeats a failure twice.
+    if run["conclusion"] == "failure" and run["run_attempt"] < 3:
+        return None
+    # The completion event needs a moment to create the promotion run.
+    if time.time() - timestamp(run) < 120:
+        return None
+    releases = api("actions/workflows/promote-production.yml/runs?per_page=30")["workflow_runs"]
+    if any(release["status"] != "completed" for release in releases):
+        return None
+    latest = next((release for release in releases if release["head_sha"] == sha), run)
+    released = latest is not run and run["conclusion"] == latest["conclusion"] == "success"
+    return sha, 0 if released else timestamp(latest)
+
+
+def behind(main, sha):
+    result = api(f"compare/{main}...{sha}?per_page=1")
+    return result["behind_by"] != 0 or result["merge_base_commit"]["sha"] != main
 
 
 def matches(pr, number, sha):
@@ -68,13 +102,13 @@ def green(pr):
             and (pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"] or {}).get("state") == "SUCCESS")
 
 
-def quality(pr):
+def quality(pr, main):
     sha = pr["headRefOid"]
     runs = api(f"actions/workflows/quality.yml/runs?event=pull_request&head_sha={sha}&per_page=1")
     if len(runs["workflow_runs"]) != 1:
         return False
     run = runs["workflow_runs"][0]
-    if not (run["workflow_id"] == 343715176 and run["event"] == "pull_request"
+    if not (run["workflow_id"] == QUALITY and run["event"] == "pull_request"
             and run["head_sha"] == sha and run["head_branch"] == pr["headRefName"]
             and run["head_repository"]["full_name"] == REPO and run["path"] == ".github/workflows/quality.yml"
             and run["status"] == "completed" and run["conclusion"] == "success"
@@ -84,7 +118,12 @@ def quality(pr):
     endpoint = f"actions/runs/{int(run['id'])}"
     result = api(endpoint + "/jobs?filter=latest&per_page=100")
     gate = [job for job in result["jobs"] if job["name"] == "quality-ready"]
-    if result["total_count"] != len(result["jobs"]) or len(gate) != 1:
+    # The planning job is named after the base which these checks were merged with.
+    plan = [job for job in result["jobs"] if job["name"] == f"plan ({main})"]
+    if result["total_count"] != len(result["jobs"]) or len(gate) != 1 or len(plan) != 1:
+        return False
+    if not (plan[0]["run_id"] == run["id"] and plan[0]["head_sha"] == sha
+            and plan[0]["status"] == "completed" and plan[0]["conclusion"] == "success"):
         return False
     job = gate[0]
     if not (job["run_id"] == run["id"] and job["head_sha"] == sha and job["run_attempt"] == run["run_attempt"]
@@ -113,34 +152,47 @@ def drain():
     tickets = [json.loads(p.read_text()) for p in ROOT.glob("*.json")]
     if not tickets or paused():
         return
-    sent = 0
+    state = settled_main()
+    if state is None:
+        print("Main or a release is still in progress. Approved PRs wait.")
+        return
+    main, failed = state
     for ticket in sorted(tickets, key=lambda x: (x["priority"], x["created"])):
         number, sha = int(ticket["number"]), ticket["sha"]
         path = ROOT / f"{number}.json"
         if not 0 <= time.time() - ticket["created"] < 86400:
             path.unlink()
             continue
+        # After a failed release only a PR approved in the light of it may follow.
+        if ticket["created"] <= failed:
+            print(f"The release of main failed. Inspect production, then approve #{number} again.")
+            continue
         pr = read_pr(number)
         if not eligible(pr, number, sha):
             path.unlink()
             continue
-        if not green(pr) or not quality(pr):
+        if behind(main, sha):
+            path.unlink()
+            print(f"#{number} is behind main. Update it, then check, review and approve the new head.")
+            continue
+        if not green(pr) or not quality(pr, main):
             continue
         current = read_pr(number)
         if not eligible(current, number, sha):
             path.unlink()
             continue
-        if not green(current) or paused():
+        if not green(current):
             continue
+        if paused() or settled_main() != state:
+            return
         # Treat ambiguous transport failures as consumed. Never blindly replay a release.
         path.unlink()
         if not 0 <= time.time() - ticket["created"] < 86400:
             continue
-        enqueue(current["id"], sha)
-        print(f"Queued #{number} at {sha} after {time.time() - ticket['created']:.1f}s")
-        sent += 1
-        if sent == 5:
-            break
+        merged = merge(number, sha)
+        print(f"Merged #{number} at {sha} as {merged} after {time.time() - ticket['created']:.1f}s")
+        # The next PR needs this one in its base and in production.
+        return
 
 
 def main():
@@ -178,10 +230,12 @@ def main():
             request("graphql", "-f", "query=" + mutation, "-f", "id=" + pr["id"], "-f", "sha=" + args.sha)
             print("Branch updated. Review the new head before approving.")
         elif args.action == "approve" and eligible(pr, args.number, args.sha):
+            if behind(api("commits/main")["sha"], args.sha):
+                parser.error("PR is behind main. Update it, then check and review the new head")
             save(args.number, args.sha, args.priority)
             drain()
             if path.exists():
-                print("Awaiting green checks or operator action")
+                print("Awaiting green checks, the current release or operator action")
         else:
             parser.error("PR, label, base, head or merge state does not match")
 

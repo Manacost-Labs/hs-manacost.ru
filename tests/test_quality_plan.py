@@ -388,6 +388,26 @@ class MergeGroupProofTests(unittest.TestCase):
         self.assertEqual(((), False, True), check(self.env, paths=ci, jobs=full_jobs))
         with patch.dict(compact[0], steps=compact[0]["steps"][:-1]):
             self.assertEqual(self.full, check(self.env, paths=ci, jobs=full_jobs))
+
+        # Without a queue run main accepts the PR run on the same terms, except for CI changes.
+        def main(paths=(path,), same=True, jobs=None):
+            absent = {"total_count": 0, "workflow_runs": []}
+            jobs = pr_jobs if jobs is None else jobs
+            runs = {"total_count": 1, "workflow_runs": [pr]}
+            evidence = {"event=merge_group": absent, "event=pull_request": runs,
+                        "/attempts/1/jobs": {"total_count": len(jobs), "jobs": jobs}, "/runs/46": pr}
+            raw = "".join(f":100644 100644 1234567 abcdef0 M\0{file}\0" for file in paths)
+            with patch.object(plan, "git", side_effect=lambda *a: raw if "--raw" in a else self.sha), \
+                 patch.object(plan, "parents", return_value=(self.base, self.head, same)), \
+                 patch.object(plan, "changes", return_value=paths), \
+                 patch.object(plan, "api", side_effect=lambda e: next(v for k, v in evidence.items() if k in e)):
+                return plan.safe_plan(self.env)
+
+        self.assertEqual(((), False, True), main())
+        self.assertEqual(((), False, True), main(paths=["shared.php"], jobs=full_jobs))
+        self.assertEqual(self.full, main(same=False))
+        self.assertEqual(self.full, main(jobs=pr_jobs[:-1]))
+        self.assertEqual(self.full, main(paths=ci, jobs=full_jobs))
         self.assertEqual(self.full, check(self.env, jobs=pr_jobs[:-1]))
         self.assertEqual(self.full, check(self.env, same=False))
         with patch.dict(compact[0], steps=compact[0]["steps"][:1]):

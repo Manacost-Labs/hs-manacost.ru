@@ -53,7 +53,7 @@ def main():
     pr = response["data"]["repository"]["pullRequest"]
     queued = pr["timelineItems"]["nodes"]
     events = dict(start=args.started_at, commit=pr["commits"]["nodes"][0]["commit"]["committedDate"],
-                  pr=pr["createdAt"], queue=queued[0]["createdAt"] if queued else None, merge=pr["mergedAt"],
+                  pr=pr["createdAt"], **({"queue": queued[0]["createdAt"]} if queued else {}), merge=pr["mergedAt"],
                   production=production(pr["mergeCommit"]["oid"]) if pr["mergedAt"] else None)
     print(json.dumps(dict(events=events, seconds=durations(events)), indent=2))
 
