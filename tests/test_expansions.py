@@ -143,6 +143,21 @@ class ExpansionsTest(unittest.TestCase):
 
 
 class PatchArchiveTest(unittest.TestCase):
+    def test_archive_years(self):
+        import json
+        history = json.loads((PLUGIN / 'patches/history.json').read_text())
+        self.assertEqual(len(history), 283)
+        dates = [entry[0] for entry in history.values()]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        self.assertEqual({int(date[:4]) for date in dates}, set(range(2014, 2026)))
+        self.assertEqual(history['1.0.0.4944'][0], '2014-03-11')
+        for build, (_, slug, art, width, height, count) in history.items():
+            self.assertRegex(build, r'^\d+\.\d+\.\d+\.\d+$')
+            if slug:
+                self.assertRegex(slug, r'^[a-z0-9-]+$')
+            self.assertTrue((PLUGIN / art).is_file())
+            self.assertGreater(min(width, height), 0)
+
     def test_patch_data(self):
         import json
         directory = PLUGIN / 'patches'
@@ -173,6 +188,29 @@ class PatchArchiveTest(unittest.TestCase):
                             self.assertRegex(render, r'^(?:[a-f0-9]{16}|api:[a-zA-Z0-9_]+:g?[a-f0-9]{12}(?:#frame404)?)$')
                     self.assertNotEqual(card['before'], card['after'])
                     self.assertRegex(card['id'], '^[a-zA-Z0-9_]+$')
+        import hashlib
+        history = json.loads((directory / 'history.json').read_text())
+        for version, entry in history.items():
+            path = directory / (version + '.json')
+            self.assertEqual(path.exists(), bool(entry[-1]), version)
+            if not entry[-1]:
+                continue
+            cards = json.loads(path.read_text())
+            self.assertEqual(len(cards), entry[-1])
+            self.assertEqual(len(set(card['id'] for card in cards)), len(cards))
+            for card in cards:
+                for side in filter(None, (card['before'], card['after'])):
+                    render = side.pop('render')
+                    if render.startswith('api:'):
+                        self.assertTrue(render.startswith('api:' + card['id'] + ':'))
+                    else:
+                        assets.add(render + '.webp')
+                        raw = (directory / 'cards' / (render + '.webp')).read_bytes()
+                        self.assertEqual(hashlib.sha256(raw).hexdigest()[:16], render)
+                self.assertNotEqual(card['before'], card['after'], (version, card['id']))
+            if version == '1.2.0.6485':
+                buzzard = next(c for c in cards if c['id'] == 'CS2_237')
+                self.assertEqual([buzzard[k]['cost'] for k in ('before', 'after')], [2, 5])
         for rows in json.loads((directory / 'wording.json').read_text()).values():
             for card in rows.values():
                 for side in filter(None, (card['before'], card['after'])):

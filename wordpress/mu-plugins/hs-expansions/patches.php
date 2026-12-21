@@ -25,6 +25,60 @@ final class HS_Patch_Archive {
 	}
 
 	/**
+	 * Use the full build number for early patches that shared the same version.
+	 * Dates and build IDs from https://hearthstone.wiki.gg/wiki/Patches.
+	 *
+	 * @return array<string,array{string,string,string,int,int,int}>
+	 */
+	private static function history(): array {
+		static $history = null;
+		if ( null === $history ) {
+			$history = wp_json_file_decode( __DIR__ . '/patches/history.json', array( 'associative' => true ) ) ?? array();
+		}
+		return $history;
+	}
+
+	/**
+	 * Use the same destinations for the visible tiles and schema, including
+	 * previous builds where we have reports but no verified card images.
+	 *
+	 * @return array<string,array{date:string,url:string,link:string,label:string,name:string,count:int,cover:array{string,int,int},modes:list<string>}>
+	 */
+	private static function releases(): array {
+		static $releases = null;
+		if ( null !== $releases ) {
+			return $releases;
+		}
+		$releases = array();
+		foreach ( self::catalog() as $version => $entry ) {
+			$releases[ $version ] = $entry + array(
+				'name'  => $version,
+				'link'  => $entry['article'] ? home_url( '/' . $entry['article'] ) : '#patch-' . $version,
+				'label' => $entry['article'] ? 'Исправления' : 'Патч',
+			);
+		}
+		$versions = array();
+		foreach ( array_keys( self::history() ) as $build ) {
+			$versions[ $build ] = substr( $build, 0, (int) strrpos( $build, '.' ) );
+		}
+		$counts = array_count_values( $versions );
+		foreach ( self::history() as $build => list( $date, $slug, $image, $width, $height, $count ) ) {
+			$report             = $slug ? home_url( '/' . $slug . '/' ) : 'https://hearthstone.wiki.gg/wiki/Patch_' . $build;
+			$releases[ $build ] = array(
+				'name'  => $counts[ $versions[ $build ] ] > 1 ? $build : (string) preg_replace( '/\.0$/', '', $versions[ $build ] ),
+				'date'  => $date,
+				'url'   => $report,
+				'link'  => $count ? '#patch-' . $build : $report,
+				'label' => $count ? 'Патч' : ( $slug ? 'Статья' : 'Wiki ↗' ),
+				'count' => $count,
+				'cover' => array( $image, $width, $height ),
+				'modes' => array( 'hs' ),
+			);
+		}
+		return $releases;
+	}
+
+	/**
 	 * Ordered list of the releases visible on this page.
 	 *
 	 * @param string $id Graph node id.
@@ -32,12 +86,12 @@ final class HS_Patch_Archive {
 	 */
 	public static function schema( string $id ): array {
 		$items = array();
-		foreach ( self::catalog() as $version => $entry ) {
+		foreach ( self::releases() as $version => $entry ) {
 			$items[] = array(
 				'@type'    => 'ListItem',
 				'position' => count( $items ) + 1,
 				'name'     => 'Патч ' . $version,
-				'url'      => $entry['article'] ? home_url( '/' . $entry['article'] ) : HS_Expansions_Page::url( 'patches' ) . '#patch-' . $version,
+				'url'      => $entry['count'] ? HS_Expansions_Page::url( 'patches' ) . $entry['link'] : $entry['link'],
 			);
 		}
 		return array(
@@ -71,7 +125,7 @@ final class HS_Patch_Archive {
 		static $versions = array();
 		$version         = $attributes['version'] ?? '';
 		$card            = $attributes['card'] ?? '';
-		if ( empty( self::catalog()[ $version ]['count'] ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $card ) ) {
+		if ( ( empty( self::catalog()[ $version ]['count'] ) && empty( self::history()[ $version ][5] ) ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $card ) ) {
 			return '';
 		}
 		if ( ! isset( $versions[ $version ] ) ) {
@@ -94,23 +148,29 @@ final class HS_Patch_Archive {
 
 	/** Use the same card markup, shading and motion as the two galleries. */
 	private static function tiles(): string {
-		$html  = '<ul class="hs-exp-grid" role="list" aria-label="Патчи за 2026 год">';
+		$years = array();
 		$index = 0;
-		foreach ( self::catalog() as $version => $entry ) {
-			$link  = $entry['article'] ? home_url( '/' . $entry['article'] ) : '#patch-' . $version;
-			$tile  = array(
+		foreach ( self::releases() as $version => $entry ) {
+			$tile           = array(
 				'slug'  => $version,
-				'name'  => $version,
+				'name'  => $entry['name'],
 				'image' => $entry['cover'][0],
 				'art'   => array( $entry['cover'][1], $entry['cover'][2] ),
 				'logo'  => null,
-				'label' => $entry['article'] ? 'Исправления' : 'Патч',
+				'label' => $entry['label'],
 				'date'  => $entry['date'],
 			);
-			$html .= HS_Expansions_Render::card( $tile, $link, $index < 3 );
+			$year           = substr( $entry['date'], 0, 4 );
+			$years[ $year ] = ( $years[ $year ] ?? '' ) . HS_Expansions_Render::card( $tile, $entry['link'], $index < 3 );
 			++$index;
 		}
-		return $html . '</ul>';
+		$nav    = '';
+		$groups = '';
+		foreach ( $years as $year => $cards ) {
+			$nav    .= '<li><a href="#year-' . (int) $year . '">' . (int) $year . '</a></li>';
+			$groups .= '<ul class="hs-exp-grid" id="year-' . (int) $year . '" role="list" aria-label="Патчи за ' . (int) $year . ' год">' . $cards . '</ul>';
+		}
+		return '<div class="hp-gallery"><nav class="hs-exp-years" aria-label="Годы"><ul role="list">' . $nav . '</ul></nav>' . $groups . '</div>';
 	}
 
 	/** Render notes and links even if optional comparison files cannot load. */
@@ -122,7 +182,7 @@ final class HS_Patch_Archive {
 			'arena'    => 'Арена',
 		);
 		$copy   = current_user_can( 'manage_options' ) ? ' data-copy="1"' : '';
-		$html   = '<div id="hs-patches" class="hs-tools" data-revision="' . (int) filemtime( __DIR__ . '/patches/index.json' ) . '"' . $copy . ' data-base="' . esc_url( plugin_dir_url( __FILE__ ) . 'patches/' ) . '">';
+		$html   = '<div id="hs-patches" class="hs-tools" data-revision="' . max( (int) filemtime( __DIR__ . '/patches/index.json' ), (int) filemtime( __DIR__ . '/patches/history.json' ) ) . '"' . $copy . ' data-base="' . esc_url( plugin_dir_url( __FILE__ ) . 'patches/' ) . '">';
 		$html  .= self::tiles();
 		$html  .= '<div class="hp-controls" hidden><button type="button" class="hp-back">← Все патчи</button><div data-hs-modes role="group" aria-label="Режим">';
 		$html  .= HS_Tool_Controls::mode_buttons( $labels );
@@ -141,13 +201,13 @@ final class HS_Patch_Archive {
 			$html .= self::option( 'tribes', $slug, $info[0], $file );
 		}
 		$html .= '</template>';
-		foreach ( self::catalog() as $version => $entry ) {
-			if ( $entry['article'] ) {
+		foreach ( self::releases() as $version => $entry ) {
+			if ( ! $entry['count'] ) {
 				continue;
 			}
 			$html .= '<details id="patch-' . esc_attr( $version ) . '" data-version="' . esc_attr( $version ) . '" data-modes="' . esc_attr( implode( ' ', $entry['modes'] ) ) . '" data-count="' . (int) $entry['count'] . '">';
 			$html .= '<summary>Патч ' . esc_html( $version ) . '</summary>';
-			$html .= '<a class="hp-original" href="' . esc_url( $entry['url'] ) . '">Blizzard · ' . esc_html( $version ) . '</a><div class="hp-cards"></div></details>';
+			$html .= '<a class="hp-original" href="' . esc_url( $entry['url'] ) . '">О патче · ' . esc_html( $version ) . '</a><div class="hp-cards"></div></details>';
 		}
 		return $html . '</div>';
 	}

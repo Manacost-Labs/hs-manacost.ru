@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"SCH_141","standard":true,"classes":["paladin","priest"],"tribes":["none"],"before":{"name":"Настоятельница Алура","text":"Резонанс: применяет заклинание из колоды (по возможности выбирая целью это существо).","attack":3,"health":6,"cost":4,"render":"b382c32176326527"},"after":{"name":"Настоятельница Алура","text":"Резонанс: применяет заклинание из колоды (по возможности выбирая целью это существо).","attack":3,"health":6,"cost":5,"render":"d298550c2e60981b"}},
+{"mode":"hs","id":"BAR_080","standard":false,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Темный охотник Вол'джин","text":"Боевой клич: выбранное существо меняется местами со случайным существом в руке его владельца.","attack":3,"health":6,"cost":5,"render":"api:BAR_080:4fcff0b9275c#frame404"}}
+]

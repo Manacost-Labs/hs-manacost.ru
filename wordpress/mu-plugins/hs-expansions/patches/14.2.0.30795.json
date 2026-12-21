@@ -1,0 +1,3 @@
+[
+{"mode":"hs","id":"DAL_800","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Зейл, Темный Плащ","text":"Вы начинаете матч с одной из колод ЗЛА Зейла!","attack":3,"health":2,"cost":2,"render":"api:DAL_800:023422ad226c#frame404"}}
+]

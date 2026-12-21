@@ -1,0 +1,3 @@
+[
+{"mode":"hs","id":"TSC_032","standard":false,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Мастер клинка Окани","text":"Боевой клич: вы тайно выбираете эффект и отменяете следующее существо или заклинание, разыгранное оппонентом, пока это существо в игре.","attack":2,"health":6,"cost":4,"render":"api:TSC_032:90cbfb193208#frame404"}}
+]

@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"TTN_742","standard":true,"classes":["neutral"],"tribes":["none"],"before":{"name":"Небесный проекционист","text":"Боевой клич: выберите ваше существо. Вы кладете в руку его временную копию.","attack":3,"health":2,"cost":2,"render":"b903f9381d9c08e2"},"after":{"name":"Небесный проекционист","text":"Боевой клич: выберите ваше существо. Вы кладете в руку его временную копию.","attack":3,"health":3,"cost":3,"render":"5896c111e804188b"}},
+{"id":"BG29_870","mode":"bg","before":{"name":"Драконий Смерточешуй","text":"Чародейство: активирует «Боевой клич» вашего существа.","attack":8,"health":3,"techLevel":5,"render":"api:BG29_870:ef1d2a5f8c02","gold":{"name":"Драконий Смерточешуй","text":"Чародейство: дважды активирует «Боевой клич» вашего существа.","attack":16,"health":6,"techLevel":5,"render":"api:BG29_870_G:gdc9554f81eaa"}},"after":null,"tribes":["dragon","naga"]}
+]

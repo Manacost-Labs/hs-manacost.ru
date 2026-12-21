@@ -1,0 +1,6 @@
+[
+{"mode":"hs","id":"TLC_106","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Вестница гибели Умбра","text":"Боевой клич: активирует «Предсмертные хрипы» 5 ваших существ, погибших в течение матча.","attack":6,"health":6,"cost":7,"render":"api:TLC_106:99e1b5354134#frame404"}},
+{"mode":"hs","id":"EDR_950","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Зоркая дозорная","text":"Боевой клич: Вы берете карту. Она стоит на (1) меньше до конца хода. (Сейчас назову!)","attack":2,"health":3,"cost":3,"render":"api:EDR_950:b3ff845cae57#frame404"}},
+{"mode":"hs","id":"TLC_252","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Растворяющий слизнюк","text":"Боевой клич: уничтожает ваше существо. Выплевывает кости с его атакой и здоровьем в вашу руку.","attack":3,"health":3,"cost":3,"render":"api:TLC_252:5381bd3fe73c#frame404"}},
+{"mode":"hs","id":"TLC_468","standard":true,"classes":["neutral"],"tribes":["elemental"],"before":null,"after":{"name":"Сгусток смолы","text":"Яд. Провокация. Предсмертный хрип: призывает сгусток 1/2 с «Ядом» и сгусток 1/2 с «Провокацией».","attack":2,"health":4,"cost":4,"render":"71ccc1dfe71af701"}}
+]

@@ -1,0 +1,5 @@
+[
+{"mode":"hs","id":"CS2_106","standard":true,"classes":["warrior"],"tribes":[],"before":{"name":"Огненная секира","text":"","attack":3,"durability":2,"cost":2,"render":"905970ed23c49b70"},"after":{"name":"Огненная секира","text":"","attack":3,"durability":2,"cost":3,"render":"7b16eccd03345e8f"}},
+{"mode":"hs","id":"ICC_054","standard":true,"classes":["druid"],"tribes":[],"before":{"name":"Ползучая чума","text":"Призывает скарабея 1/5 с «Провокацией». Если у противника больше существ, эффект повторяется.","cost":5,"render":"835029ce20109ef7"},"after":{"name":"Ползучая чума","text":"Призывает скарабея 1/5 с «Провокацией». Если у противника больше существ, эффект повторяется.","cost":6,"render":"0343b564a4b49309"}},
+{"mode":"hs","id":"EX1_246","standard":true,"classes":["shaman"],"tribes":[],"before":{"name":"Сглаз","text":"Превращает выбранное существо в лягушку 0/1 с «Провокацией».","cost":3,"render":"4038bf1701b9b540"},"after":{"name":"Сглаз","text":"Превращает выбранное существо в лягушку 0/1 с «Провокацией».","cost":4,"render":"19115bd7f2db941c"}}
+]

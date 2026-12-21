@@ -1,0 +1,3 @@
+[
+{"mode":"hs","id":"BT_495","standard":false,"classes":["demonhunter"],"tribes":["none"],"before":null,"after":{"name":"Мастер глефы","text":"Боевой клич: если ваш герой атаковал на этом ходу, наносит 4 ед. урона.","attack":6,"health":4,"cost":5,"render":"api:BT_495:32c231000088#frame404"}}
+]

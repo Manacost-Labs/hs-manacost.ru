@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"LOOT_149","standard":true,"classes":["neutral"],"tribes":["beast"],"before":{"name":"Коридорный ужас","text":"Стоит на (1) меньше за каждое существо, которое погибает, пока эта карта у вас в руке.","attack":5,"health":5,"cost":7,"render":"76ec93409796b37b"},"after":{"name":"Коридорный ужас","text":"Стоит на (1) меньше за каждое существо, которое погибает, пока эта карта у вас в руке.","attack":2,"health":5,"cost":7,"render":"e6db22df41664b3f"}},
+{"mode":"hs","id":"ICC_705","standard":true,"classes":["neutral"],"tribes":["none"],"before":{"name":"Костяная кобыла","text":"Боевой клич: ваше выбранное существо получает +4/+4 и «Провокацию».","attack":5,"health":5,"cost":7,"render":"9dc9a7fd871a6d34"},"after":{"name":"Костяная кобыла","text":"Боевой клич: ваше выбранное существо получает +4/+4 и «Провокацию».","attack":5,"health":5,"cost":8,"render":"87176d9369a7c1c9"}}
+]

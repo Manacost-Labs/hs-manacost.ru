@@ -1,0 +1,3 @@
+[
+{"mode":"hs","id":"DRG_402","standard":true,"classes":["neutral"],"tribes":["demon"],"before":null,"after":{"name":"Сатроварр","text":"Боевой клич: выберите ваше существо. Вы кладете его копию в руку, в колоду и на поле боя.","attack":5,"health":5,"cost":9,"render":"api:DRG_402:3025b6f856bf#frame404"}}
+]

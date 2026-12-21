@@ -1,0 +1,12 @@
+[
+{"mode":"hs","id":"EX1_190","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Вайтмейн","text":"Боевой клич: призывает всех ваших существ, погибших на этом ходу.","attack":6,"health":8,"cost":7,"render":"627a4f12d6e90a54"}},
+{"mode":"hs","id":"EX1_187","standard":true,"classes":["neutral"],"tribes":["elemental"],"before":null,"after":{"name":"Волшебная пожирательница","text":"Когда вы применяете заклинание, получает +2/+2.","attack":5,"health":5,"cost":8,"render":"3fbfa6f202913d38"}},
+{"mode":"hs","id":"EX1_183","standard":true,"classes":["druid"],"tribes":[],"before":null,"after":{"name":"Дар дикой природы","text":"Ваши существа получают +2/+2 и «Провокацию».","cost":8,"render":"api:EX1_183:4dece459a897#frame404"}},
+{"mode":"hs","id":"EX1_188","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Кодюх из Степей","text":"Боевой клич: призывает случайного зверя.","attack":4,"health":4,"cost":7,"render":"889bb798a916b27d"}},
+{"mode":"hs","id":"EX1_184","standard":true,"classes":["paladin"],"tribes":[],"before":null,"after":{"name":"Праведность","text":"Ваши существа получают «Божественный щит».","cost":5,"render":"api:EX1_184:3518570fd294#frame404"}},
+{"mode":"hs","id":"EX1_191","standard":true,"classes":["rogue"],"tribes":["none"],"before":null,"after":{"name":"Разносчик чумы","text":"Боевой клич: ваше выбранное существо получает «Яд».","attack":3,"health":3,"cost":4,"render":"5faf89c4dc22941e"}},
+{"mode":"hs","id":"EX1_189","standard":true,"classes":["neutral"],"tribes":["dragon"],"before":null,"after":{"name":"Светик","text":"Боевой клич: вы кладете в руку случайное легендарное существо.","attack":3,"health":2,"cost":3,"render":"66587d8deeeec1b7"}},
+{"mode":"hs","id":"EX1_192","standard":true,"classes":["priest"],"tribes":[],"before":null,"after":{"name":"Сияние","text":"Восстанавливает 5 ед. здоровья вашему герою.","cost":1,"render":"api:EX1_192:7fe209233599#frame404"}},
+{"mode":"hs","id":"EX1_185","standard":true,"classes":["warlock"],"tribes":["demon"],"before":null,"after":{"name":"Стенолом","text":"Провокация Другие ваши демоны получают +1 к атаке.","attack":5,"health":8,"cost":7,"render":"a9c0f66517156fff"}},
+{"mode":"hs","id":"EX1_186","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Шпионка ШРУ","text":"Боевой клич: уничтожает случайный секрет противника.","attack":5,"health":4,"cost":4,"render":"api:EX1_186:b596746acc55#frame404"}}
+]
