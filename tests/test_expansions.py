@@ -173,6 +173,12 @@ class PatchArchiveTest(unittest.TestCase):
                             self.assertRegex(render, r'^(?:[a-f0-9]{16}|api:[a-zA-Z0-9_]+:g?[a-f0-9]{12}(?:#frame404)?)$')
                     self.assertNotEqual(card['before'], card['after'])
                     self.assertRegex(card['id'], '^[a-zA-Z0-9_]+$')
+        for rows in json.loads((directory / 'wording.json').read_text()).values():
+            for card in rows.values():
+                for side in filter(None, (card['before'], card['after'])):
+                    for face in filter(None, (side, side.get('gold'))):
+                        if not face['render'].startswith('api:'):
+                            assets.add(face['render'] + '.webp')
         folder = directory / 'cards'
         files = {f.name for f in folder.glob('*.webp')}
         self.assertEqual(len(assets - files), 0, sorted(assets - files)[:5])
@@ -185,7 +191,26 @@ class PatchArchiveTest(unittest.TestCase):
             self.assertEqual(int.from_bytes(header[4:8], 'little') + 8, path.stat().st_size, filename)
             self.assertEqual(header[8:16], b'WEBPVP8X', filename)
             self.assertEqual(int.from_bytes(header[24:27], 'little') + 1, 448, filename)
+        import hashlib
+        fixes = json.loads((ROOT / 'tests/expansions/render-fixes.json').read_text())
+        for key in fixes.values():
+            self.assertEqual(hashlib.sha256((folder / (key + '.webp')).read_bytes()).hexdigest()[:16], key)
         latest = json.loads((directory / '37.2.2.json').read_text())
+        release = json.loads((directory / '37.2.json').read_text())
+        self.assertEqual({c['id'] for c in release if c['mode'] == 'hs'},
+                         {f'BE_EVENT_{i}' for i in range(104, 109)})
+        self.assertFalse({'BG36_704', 'BG36_308', 'BG27_556'} & {c['id'] for c in release})
+        hammer = next(c for c in latest if c['id'] == 'BE_349')
+        self.assertTrue(hammer['standard'])
+        self.assertIn('2/2', hammer['before']['text'])
+        self.assertIn('2/1', hammer['after']['text'])
+        self.assertTrue(hammer['classes'])
+        self.assertTrue(all(hammer[side]['render'] in fixes.values() for side in ('before', 'after')))
+        locations = json.loads((directory / '35.6.2.json').read_text())
+        fortress = next(c for c in locations if c['id'] == 'TIME_446')
+        self.assertIn(fortress['after']['render'], fixes.values())
+        self.assertIn('(0)', fortress['before']['text'])
+        self.assertIn('(1)', fortress['after']['text'])
         sylvar = next(c for c in latest if c['id'] == 'BG32_235')
         self.assertEqual((sylvar['before']['attack'], sylvar['after']['health']), (2, 5))
         self.assertEqual(sylvar['after']['gold']['health'], 10)

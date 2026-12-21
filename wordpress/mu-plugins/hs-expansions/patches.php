@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
+
 /** The native disclosure list doubles as the script-free archive. */
 final class HS_Patch_Archive {
 	/**
@@ -55,6 +57,9 @@ final class HS_Patch_Archive {
 		$base = plugin_dir_url( __FILE__ );
 		wp_enqueue_script( 'hs-patches', $base . 'patches.js', array(), (string) filemtime( __DIR__ . '/patches.js' ), true );
 		wp_enqueue_style( 'hs-patches', $base . 'patches.css', $dependencies, (string) filemtime( __DIR__ . '/patches.css' ) );
+		if ( $dependencies ) {
+			do_action( 'hs_enqueue_tool_controls', 'hs-patches' );
+		}
 	}
 
 	/**
@@ -74,6 +79,11 @@ final class HS_Patch_Archive {
 			$versions[ $version ] = array_column( $rows ?? array(), null, 'id' );
 		}
 		$item = $versions[ $version ][ $card ] ?? null;
+		if ( ! $item ) {
+			// Preserve already published embeds for translation-only differences.
+			$legacy = wp_json_file_decode( __DIR__ . '/patches/wording.json', array( 'associative' => true ) );
+			$item   = $legacy[ $version ][ $card ] ?? null;
+		}
 		if ( ! $item ) {
 			return '';
 		}
@@ -106,18 +116,31 @@ final class HS_Patch_Archive {
 	/** Render notes and links even if optional comparison files cannot load. */
 	public static function render(): string {
 		$labels = array(
-			'bg'    => 'Поля сражений',
-			'hs'    => 'Hearthstone',
-			'arena' => 'Арена',
+			'standard' => 'Стандартный',
+			'wild'     => 'Вольный',
+			'bg'       => 'Поля сражений',
+			'arena'    => 'Арена',
 		);
 		$copy   = current_user_can( 'manage_options' ) ? ' data-copy="1"' : '';
-		$html   = '<div id="hs-patches"' . $copy . ' data-base="' . esc_url( plugin_dir_url( __FILE__ ) . 'patches/' ) . '">';
+		$html   = '<div id="hs-patches" class="hs-tools" data-revision="' . (int) filemtime( __DIR__ . '/patches/index.json' ) . '"' . $copy . ' data-base="' . esc_url( plugin_dir_url( __FILE__ ) . 'patches/' ) . '">';
 		$html  .= self::tiles();
-		$html  .= '<div class="hp-controls" hidden><button type="button" class="hp-back">← Все патчи</button><div role="group" aria-label="Режим">';
-		foreach ( array( 'all' => 'Все режимы' ) + $labels as $key => $label ) {
-			$html .= '<button type="button" data-mode="' . esc_attr( $key ) . '" aria-pressed="' . ( 'all' === $key ? 'true' : 'false' ) . '">' . esc_html( $label ) . '</button>';
+		$html  .= '<div class="hp-controls" hidden><button type="button" class="hp-back">← Все патчи</button><div data-hs-modes role="group" aria-label="Режим">';
+		$html  .= HS_Tool_Controls::mode_buttons( $labels );
+		$html  .= '</div><button type="button" class="hp-find" aria-expanded="false">Поиск</button></div>';
+		$html  .= '<template class="hp-options">';
+		foreach ( HS_Card_Library_Data::CLASSES as $slug => $info ) {
+			$file  = 'neutral' === $slug ? 'hs-arena-card-tiers/neutral.webp' : 'hs-arena-legendaries/classes/' . $slug . '.webp';
+			$html .= self::option( 'classes', $slug, $info[1], $file );
 		}
-		$html .= '</div><button type="button" class="hp-find" aria-expanded="false">Поиск</button></div>';
+		$tribes = HS_Card_Library_Data::TRIBES + array(
+			'draenei' => array( 'Дренеи' ),
+			'totem'   => array( 'Тотемы' ),
+		);
+		foreach ( $tribes as $slug => $info ) {
+			$file  = in_array( $slug, array( 'none', 'draenei', 'totem' ), true ) ? '' : 'hs-bg-timewarp/assets/tribe-' . $slug . '.webp';
+			$html .= self::option( 'tribes', $slug, $info[0], $file );
+		}
+		$html .= '</template>';
 		foreach ( self::catalog() as $version => $entry ) {
 			if ( $entry['article'] ) {
 				continue;
@@ -127,5 +150,18 @@ final class HS_Patch_Archive {
 			$html .= '<a class="hp-original" href="' . esc_url( $entry['url'] ) . '">Blizzard · ' . esc_html( $version ) . '</a><div class="hp-cards"></div></details>';
 		}
 		return $html . '</div>';
+	}
+
+	/**
+	 * Reuse the library's icons without loading them on the tile gallery.
+	 *
+	 * @param string $field Filter field.
+	 * @param string $key   Value in the historical snapshot.
+	 * @param string $label Accessible Russian name.
+	 * @param string $file  Optional icon relative to mu-plugins.
+	 */
+	private static function option( string $field, string $key, string $label, string $file ): string {
+		$icon = $file ? '<img loading="lazy" src="' . esc_url( content_url( 'mu-plugins/' . $file ) ) . '" width="32" height="32" alt="">' : esc_html( $label );
+		return '<button type="button" data-field="' . esc_attr( $field ) . '" value="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . $icon . '</button>';
 	}
 }

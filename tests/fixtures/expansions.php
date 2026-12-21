@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 define('ABSPATH', '/');
+require_once dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-card-library/data.php';
+function content_url($path) { return 'https://fixture.invalid/wp-content/' . $path; }
 
 $options = [];
 $purged = [];
@@ -326,6 +328,7 @@ $GLOBALS['patch_admin'] = true;
 check(str_contains(HS_Patch_Archive::render(), 'data-copy'), 'Administrator can copy the shortcode');
 $GLOBALS['patch_admin'] = false;
 $shortcode = $GLOBALS['shortcodes']['hs_patch'];
+check(str_contains($shortcode(['version'=>'37.2','card'=>'SW_113']), 'data-change='), 'Keep translation-only article embeds');
 check(str_contains($shortcode(['version'=>'37.2.2','card'=>'BG32_235']), 'data-change='), 'Snapshot embed');
 check($shortcode(['version'=>'../page','card'=>'BG32_235']) === '' && $shortcode(['version'=>'37.2.2','card'=>'missing']) === '', 'Reject unknown versions and cards');
 check(substr_count($archive, '<h1') === 1 && str_contains($archive, 'Патчи Hearthstone'), 'Single archive heading');

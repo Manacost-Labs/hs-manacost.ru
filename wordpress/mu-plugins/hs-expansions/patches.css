@@ -24,11 +24,28 @@
 #hs-patches .hs-exp-card__art[width="512"] {object-position:center 25%}
 #hs-patches .hs-exp-card__title {font-size:clamp(28px,4.2vw,52px);font-variant-numeric:tabular-nums}
 #hs-patches .hs-exp-card__name {margin:0}
-#hs-patches .hp-mode {display:none}
 #hs-patches .hp-back {border:none;color:var(--exp-link);padding-inline:4px;margin-right:auto}
 #hs-expansions .hp-banner h1 {scroll-margin-top:100px}
 #hs-patches .hp-controls {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
-#hs-patches .hp-controls [role=group] {display:flex;flex-wrap:wrap;gap:6px;margin-right:auto}
+#hs-patches .hp-controls [data-hs-modes] {margin-right:auto}
+#hs-patches [data-hs-mode]:disabled {opacity:.55;cursor:default}
+#hs-patches [data-hs-mode]:enabled:not([aria-current]):hover {background:var(--hs-filter-hover);color:white}
+#hs-patches [data-hs-mode="arena"]::before {content:"";width:26px;height:26px;background:url("../hs-assets/previews/clear-items-modeid-arena.webp") center/contain no-repeat}
+#hs-patches .hp-icons {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:0 0 10px}
+#hs-patches .hp-icons button {display:grid;place-items:center;min-width:44px;padding:4px 6px;border-color:transparent}
+#hs-patches .hp-icons button:hover {border-color:var(--hs-filter-focus)}
+#hs-patches .hp-icons button[aria-pressed=true] {background:var(--hs-tool-panel);box-shadow:inset 0 0 0 2px var(--hs-tool-current)}
+#hs-patches .hp-icons img {display:block;width:32px;height:32px;object-fit:contain;margin:0;border-radius:50%}
+#hs-patches .hp-grid .hp-change {content-visibility:auto;contain-intrinsic-block-size:auto 354px}
+@media (max-width:900px) {
+	#hs-patches .hp-controls [data-hs-modes] {order:1;width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+	#hs-patches .hp-controls [data-hs-mode] {padding-inline:3px;font-size:14px;line-height:1.2}
+}
+@media (max-width:600px) {
+	#hs-patches .hp-icons {max-width:284px;margin-inline:auto;gap:2px}
+	#hs-patches .hp-controls [data-hs-modes] {grid-template-columns:repeat(2,minmax(0,1fr))}
+	#hs-patches .hp-controls [data-hs-mode] {font-size:13px;gap:4px}
+}
 #hs-patches.hp-ready :is(summary,.hp-original) {display:none}
 #hs-patches .hp-release {display:block;padding:18px 22px;background:#08263c;color:#fff;font-weight:700;border-radius:8px;text-decoration:none}
 #hs-patches .hp-search {margin:0 0 12px}
@@ -59,11 +76,8 @@ html[data-hs-theme="dark"] :is(#hs-patches,.hp-article) dialog {color-scheme:dar
 @media(max-width:700px){
 	#hs-expansions .hp-banner .td-container {min-height:78px}
 	#hs-expansions .hp-banner a:not([hidden]) {font-size:13px;padding:0 10px}
-	#hs-patches .hp-controls select {flex:1;min-width:0;font-size:13px;padding:4px}
-	#hs-patches .hp-controls .hp-mode {display:block;flex:1.55}
 	#hs-patches .hp-controls .hp-find {padding-inline:7px;font-size:13px}
 	#hs-patches .hp-change {padding:12px 0}
-	#hs-patches .hp-controls [role=group] {display:none}
 }
 :is(#hs-patches,.hp-article) .hp-actions {display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
 :is(#hs-patches,.hp-article) .hp-note {display:flex;flex-wrap:wrap;gap:4px 18px;font:500 13px/1.6 system-ui,sans-serif;color:var(--exp-muted);margin:14px 0}
@@ -86,3 +100,10 @@ html[data-hs-theme="dark"] .hp-article {--exp-line:#343b40;--exp-muted:#bac5cd;-
 @container (max-width:330px) {
 	#hs-patches .hp-copy {position:static;align-self:end;margin:-8px 0 0}
 }
+
+:is(#hs-patches,.hp-article) .hp-timewarp {position:relative;display:block;margin:auto}
+:is(#hs-patches,.hp-article) dialog .hp-timewarp {width:min(78vw,448px,42dvh)}
+:is(#hs-patches,.hp-article) dialog .hp-timewarp img {width:100%}
+:is(#hs-patches,.hp-article) :is(dialog,.hp-face) .hp-timewarp img.hp-coin {position:absolute;top:24%;left:10%;width:21%;height:auto;aspect-ratio:1;object-fit:contain}
+:is(#hs-patches,.hp-article) .hp-cheaper {filter:drop-shadow(0 0 2px #3aff34) drop-shadow(0 0 3px #30ff24)}
+:is(#hs-patches,.hp-article) .hp-pricier {filter:drop-shadow(0 0 2px red) drop-shadow(0 0 3px red)}

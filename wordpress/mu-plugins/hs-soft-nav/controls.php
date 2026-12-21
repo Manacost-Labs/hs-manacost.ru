@@ -42,6 +42,19 @@ final class HS_Tool_Controls {
 	}
 
 	/**
+	 * Client-side lists use the same mode strip without navigating to a URL.
+	 *
+	 * @param array<string,string> $labels Ordered mode keys and labels.
+	 */
+	public static function mode_buttons( array $labels ): string {
+		$html = '';
+		foreach ( $labels as $key => $label ) {
+			$html .= '<button type="button" data-hs-mode="' . esc_attr( $key ) . '" aria-pressed="false">' . esc_html( $label ) . '</button>';
+		}
+		return $html;
+	}
+
+	/**
 	 * Render a labelled text filter. The caller supplies URLs including retained filters.
 	 *
 	 * @param string                                    $key     Navigation key.
