@@ -15,7 +15,7 @@ function cpuCounters() {
 
 // Each sample covers the full sequence. Use the worst frame of every sample,
 // then the median across samples. Functional and attribution checks throw immediately.
-export async function frameBudget(measure, limits, count = 3) {
+export async function frameBudget(measure, limits, count = 3, { stopOnMajority = false } = {}) {
     assert(Number.isSafeInteger(count) && count >= 3 && count % 2 === 1, 'Expected odd sample count >= 3');
     const samples = [];
     for (let index = 1; index <= count; index++) {
@@ -30,6 +30,15 @@ export async function frameBudget(measure, limits, count = 3) {
             assert(Number.isFinite(sample[metric]) && sample[metric] >= 0, 'Invalid ' + metric);
         }
         samples.push(sample);
+        // A strict majority of the planned count fixes the verdict for that metric,
+        // even if every remaining run would fail. Keep the full series on failure.
+        if (stopOnMajority && index < count && index > count / 2 && Object.entries(limits).every(
+            ([metric, limit]) => samples.filter(value => value[metric] <= limit).length > count / 2
+        )) {
+            console.log('Frame maxima (ms)', samples);
+            console.log(`Passing majority for every budget after ${index} of ${count} planned samples`);
+            return;
+        }
     }
     console.log('Frame maxima (ms)', samples);
     for (const [metric, limit] of Object.entries(limits)) {

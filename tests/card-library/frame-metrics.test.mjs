@@ -32,6 +32,31 @@ test('eleven full runs keep the worst frame, including blocking without JS', asy
 	await assert.rejects(frameBudget(async index => index === 11 ? tab(NaN) : idle, limits, 11), /Invalid tabBlocking/);
 });
 
+test('only stop once every metric has a passing majority of the planned runs', async () => {
+	const replay = async (values, expected) => {
+		let calls = 0;
+		try {
+			await frameBudget(async i => {
+				calls++;
+				return values[i - 1];
+			}, limits, 11, { stopOnMajority: true });
+		} finally {
+			assert.equal(calls, expected);
+		}
+	};
+	await replay(Array(11).fill(idle), 6);
+	await replay([tab(11), tab(0, script(60)), tab(11), ...Array(8).fill(idle)], 8);
+	await assert.rejects(replay([tab(11), ...Array(5).fill(idle), tab(NaN)], 7), /Invalid tabBlocking/);
+	// First CI attempts, including frames where the renderer attributed no script.
+	for (const [peaks, median] of [
+		[[14, 13, 12, 19, 17, 9, 31, 9, 26, 16, 23], 16],
+		[[10, 21.3, 11.4, 10.4, 13.9, 15.4, 17.1, 8.8, 22.1, 4.5, 0], 11.4],
+	]) {
+		await assert.rejects(replay(peaks.map(value => tab(value)), 11),
+			{ message: 'tabBlocking median ' + median + ' ms exceeds 10 ms' });
+	}
+});
+
 test('slider: replay #701, preserve scripts, blocking, rendering and unknowns', async () => {
 	const quiet = { duration: 64, render: 16, blocking: 0, scripts: [] };
 	const noise = frameMetrics([], [quiet]);
