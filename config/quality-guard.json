@@ -6,7 +6,9 @@
     "tokens": {
       "from_css": [
         "wordpress/mu-plugins/hs-manacost-reader/ui.css",
-        "wordpress/mu-plugins/hs-manacost-reader/reader.css"
+        "wordpress/mu-plugins/hs-manacost-reader/reader.css",
+        "wordpress/mu-plugins/hs-soft-nav/tools.css",
+        "wordpress/mu-plugins/hs-card-tile/tile.css"
       ]
     },
     "token_sources": [
@@ -16,6 +18,128 @@
       ".mc-reader-ui"
     ],
     "registry": [
+      {
+        "name": "GameFilters",
+        "source": "wordpress/mu-plugins/hs-soft-nav/controls.php",
+        "tokens": [
+          "--hs-filter-current",
+          "--hs-filter-panel",
+          "--hs-filter-accent"
+        ],
+        "states": [
+          "link",
+          "selected",
+          "focus",
+          "loading"
+        ],
+        "keywords": [
+          "режим",
+          "режима",
+          "режимы",
+          "переключатель",
+          "формат",
+          "фильтр",
+          "фильтры",
+          "ранг",
+          "период",
+          "мета",
+          "матчапы"
+        ],
+        "stories": [
+          "tests/fixtures/tool-ui.php",
+          "docs/tool-ui-system.md"
+        ]
+      },
+      {
+        "name": "GameControls",
+        "source": "wordpress/mu-plugins/hs-soft-nav/tools.css",
+        "tokens": [
+          "--hs-filter-text",
+          "--hs-filter-focus",
+          "--hs-motion-control",
+          "--hs-motion-ease"
+        ],
+        "states": [
+          "light",
+          "dark",
+          "reduced-motion",
+          "forced-colors"
+        ],
+        "keywords": [
+          "анимация",
+          "анимации",
+          "переходы",
+          "спрайт",
+          "спрайты",
+          "иконки",
+          "фокус",
+          "компактная панель"
+        ],
+        "stories": [
+          "tests/fixtures/tool-ui.php",
+          "docs/tool-ui-system.md"
+        ]
+      },
+      {
+        "name": "DeckView",
+        "source": "wordpress/mu-plugins/hs-card-tile/deck.php",
+        "tokens": [
+          "--hs-filter-current",
+          "--hs-filter-accent",
+          "--hs-motion-control"
+        ],
+        "states": [
+          "deckview",
+          "cards",
+          "list",
+          "missing-art"
+        ],
+        "keywords": [
+          "колода",
+          "колоды",
+          "колод",
+          "вид",
+          "плитки колод",
+          "список",
+          "архетипы",
+          "лента",
+          "библиотека"
+        ],
+        "stories": [
+          "tests/fixtures/tool-ui.php",
+          "docs/tool-ui-system.md"
+        ]
+      },
+      {
+        "name": "CardTile",
+        "source": "wordpress/mu-plugins/hs-card-tile/tile.php",
+        "tokens": [
+          "--hs-tile-count",
+          "--hs-tile-gem"
+        ],
+        "states": [
+          "default",
+          "narrow",
+          "missing-art",
+          "unknown-cost",
+          "note"
+        ],
+        "keywords": [
+          "плитка",
+          "плитки",
+          "плиточки",
+          "плиточка",
+          "карты",
+          "карт",
+          "арена",
+          "мана",
+          "состав колоды"
+        ],
+        "stories": [
+          "tests/fixtures/tool-ui.php",
+          "docs/tool-ui-system.md"
+        ]
+      },
       {
         "name": "ReaderButton",
         "source": "wordpress/mu-plugins/hs-manacost-reader/ui.css",

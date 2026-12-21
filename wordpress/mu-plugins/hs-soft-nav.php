@@ -25,6 +25,7 @@ final class HS_Soft_Nav {
 		// Before the pages enqueue their scripts (priority 10).
 		add_action( 'wp_enqueue_scripts', array( self::class, 'register_script' ), 1 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'tool_styles' ), 100 );
+		add_action( 'hs_enqueue_tool_controls', array( self::class, 'enqueue_controls' ) );
 		// A switch must answer the first tap, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
@@ -51,11 +52,20 @@ final class HS_Soft_Nav {
 		);
 		foreach ( $handles as $handle ) {
 			if ( wp_style_is( $handle, 'enqueued' ) ) {
-				$file = 'hs-soft-nav/tools.css';
-				wp_enqueue_style( 'hs-tool-controls', plugin_dir_url( __FILE__ ) . $file, array( $handle ), (string) filemtime( __DIR__ . '/' . $file ) );
+				self::enqueue_controls( $handle );
 				return;
 			}
 		}
+	}
+
+	/**
+	 * New tools may opt in directly, including those enqueued by shortcodes.
+	 *
+	 * @param string $handle Registered stylesheet of the owning tool.
+	 */
+	public static function enqueue_controls( string $handle ): void {
+		$file = 'hs-soft-nav/tools.css';
+		wp_enqueue_style( 'hs-tool-controls', plugin_dir_url( __FILE__ ) . $file, array( $handle ), (string) filemtime( __DIR__ . '/' . $file ) );
 	}
 
 	/** The script, registered for the pages that depend on it. */

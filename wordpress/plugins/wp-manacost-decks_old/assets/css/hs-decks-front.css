@@ -1153,9 +1153,14 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
    Feed filters v2: поиск + период + сортировка, режимы и классы чипами,
    редкие фильтры в раскрывающейся панели. Только серверная лента.
    ===================================================================== */
+/* The selected view must remain readable while a cached page loads without tools.css. */
+.hs-decks-view-switch,
+.hs-view-toggle,
+.hs-decks-container-server {
+    --hs-feed-navy: #063b51;
+}
 .hs-decks-container-server {
     --hs-feed-ink: #102a36;
-    --hs-feed-navy: #063b51;
     --hs-feed-blue: #0b6f87;
     --hs-feed-gold: #a67c2d;
     --hs-feed-wash: #eef3f5;
@@ -1302,7 +1307,9 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     color: var(--hs-feed-ink);
     font: 600 13px/1.1 var(--hs-feed-font);
     white-space: nowrap;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition-property: background-color, border-color, color;
+    transition-duration: var(--hs-motion-control);
+    transition-timing-function: var(--hs-motion-ease);
 }
 .hs-decks-filters-server .hs-chip--class .hs-chip-body {
     padding-left: 5px;
@@ -1331,33 +1338,12 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     outline-offset: 2px;
 }
 .hs-decks-filters-server .hs-filter-chips--modes .hs-chip-row {
-    display: inline-flex;
-    flex-wrap: wrap;
-    max-width: 100%;
-    gap: 4px;
     justify-self: start;
-    padding: 4px;
-    border-radius: 10px;
-    background: var(--hs-tool-panel, #082a42);
 }
 .hs-decks-filters-server .hs-filter-chips--modes .hs-chip-body {
-    min-height: 44px;
-    padding: 0 12px;
-    border-color: transparent;
-    background: transparent;
-    color: #fff;
-}
-.hs-decks-filters-server .hs-filter-chips--modes .hs-chip:hover .hs-chip-body {
-    background: #24536c;
-}
-.hs-decks-container-server .hs-decks-filters-server .hs-filter-chips--modes .hs-chip input:checked + .hs-chip-body {
-    background: var(--hs-tool-current, #ffca5f);
-    color: var(--hs-tool-panel, #082a42);
-    border-color: transparent;
-}
-.hs-decks-filters-server .hs-filter-chips--modes .hs-chip input:focus-visible + .hs-chip-body {
-    outline-color: #fff;
-    outline-offset: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* Нижняя строка: панель доп. фильтров, итог, действия. */
@@ -2037,34 +2023,99 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 .deck-card .deck-list-row {
     display: none;
 }
-.hs-decks-filters-server .hs-view-toggle {
+/* Older feed markup has only .hs-view-toggle. Both versions use the same controls. */
+:is(.hs-decks-view-switch, .hs-view-toggle) {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--hs-feed-line);
+    padding: 3px;
+    border: 1px solid var(--hs-filter-border);
     border-radius: 8px;
-    background: var(--hs-feed-field);
+    background: var(--hs-filter-panel);
+    color: var(--hs-filter-text);
 }
-.hs-decks-filters-server .hs-view-btn {
+@media (scripting: none) {
+    .hs-decks-filters-server #hs-advanced-toggle,
+    .hs-decks-filters-server .hs-active-filters,
+    .hs-decks-filters-server .hs-tags-filter,
+    .hs-decks-filters-server .hs-filters-actions,
+    .hs-decks-filters-server .hs-filter-chips--styles,
+    :is(.hs-decks-view-switch, .hs-view-toggle) {
+        display: none;
+    }
+    .hs-decks-filters-server .hs-filter-summary {
+        display: block;
+        margin-top: 8px;
+        overflow-wrap: anywhere;
+    }
+    .hs-decks-filters-server noscript .hs-filter-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+    .hs-decks-filters-server noscript .hs-filter-toggle {
+        min-height: 44px;
+        background: var(--hs-filter-current, var(--hs-feed-navy));
+        color: #fff;
+    }
+}
+:is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
     display: inline-flex;
+    flex: 1 1 auto;
     align-items: center;
-    gap: 6px;
-    min-height: 34px;
-    padding: 0 10px;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 4px;
     background: transparent;
-    color: var(--hs-feed-muted);
-    font: 700 13px/1 var(--hs-feed-font);
+    color: inherit;
+    font: 700 13px/1.2 var(--hs-feed-font, var(--td_default_google_font_1, "Open Sans", Arial, sans-serif));
+    white-space: normal;
+    overflow-wrap: anywhere;
     cursor: pointer;
+    transition: background-color var(--hs-motion-control) var(--hs-motion-ease);
 }
-.hs-decks-filters-server .hs-view-btn[aria-pressed="true"] {
-    background: var(--hs-feed-navy);
-    color: #ffffff;
+:is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="false"]:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
 }
-.hs-decks-filters-server .hs-view-btn:focus-visible {
-    outline: 2px solid var(--hs-feed-focus);
-    outline-offset: 2px;
+:is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="true"] {
+    background: var(--hs-filter-current, var(--hs-feed-navy));
+    color: #fff;
+    box-shadow: inset 0 -3px var(--hs-filter-accent);
+}
+:is(#hs-card-library, #hs-archetypes, body) :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}
+@media (max-width: 480px), (pointer: coarse) {
+    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
+        min-height: 44px;
+    }
+}
+@media (max-width: 480px) {
+    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
+        flex-direction: column;
+        gap: 2px;
+        padding-inline: 4px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
+        transition: none;
+    }
+}
+@media (forced-colors: active) {
+    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn[aria-pressed="true"] {
+        background: Highlight;
+        color: HighlightText;
+        text-decoration: underline;
+    }
 }
 .hs-decks-container-server.hs-view-list .hs-decks-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2355,9 +2406,6 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     background: var(--mc-card-blue);
 }
 @media (max-width: 768px) {
-    .hs-decks-filters-server .hs-view-toggle {
-        order: 3;
-    }
     :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-list .deck-card .deck-list-row {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "main" "cards" "curve";
@@ -2389,18 +2437,6 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
         border-left: 0;
     }
 }
-@media (pointer: coarse) {
-    .hs-decks-filters-server .hs-view-btn {
-        min-height: 44px;
-    }
-}
-@media (forced-colors: active) {
-    .hs-decks-filters-server .hs-view-btn[aria-pressed="true"] {
-        background: Highlight;
-        color: HighlightText;
-    }
-}
-
 /* Deckview shares one grid across the feed, archetypes and the card library. */
 .hs-decks-container-server.hs-view-deckview .hs-decks-grid {
     grid-template-columns: repeat(var(--hs-deckview-columns, 1), minmax(0, 1fr));
@@ -2440,7 +2476,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     object-fit: contain;
 }
 
-/* Keep larger touch targets on phones and tablets. */
+/* In the wider grid, reduce space around the list. The tile owns the row height. */
 @media (min-width: 1020px) and (pointer: fine) {
     .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image--cards {
         margin-top: 8px;
@@ -2481,15 +2517,4 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     display: block !important;
     min-width: 0;
     font-style: normal !important;
-}
-@media (max-width: 480px) {
-    :is(#hs-card-library, #hs-archetypes, body) .hs-decks-view-switch .hs-view-btn,
-    .hs-decks-filters-server .hs-view-toggle .hs-view-btn {
-        min-height: 44px;
-        padding-inline: 8px;
-        font-size: 13px;
-    }
-    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn svg {
-        display: none;
-    }
 }

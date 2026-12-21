@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
+
 /**
  * Every value is escaped while the markup is built. Filters are links, tables are real tables: the pages
  * work without the script, which only sorts tables in place and copies deck codes. A section without data
@@ -46,7 +48,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		$query = self::query();
 		$links = '' === $query ? $selection : $selection + array( 'q' => $query );
 		// The switches stay in place on a script swap; the view below them is replaced with a cross-fade.
-		$nav  = '<div class="hs-arch-tools">' . self::format_switch( $format, $links )
+		$nav  = '<div class="hs-arch-tools" data-hs-modes>' . self::format_switch( $format, $links )
 			. self::search( $format, $selection, $query ) . '</div>' . self::switcher( $format, $links );
 		$html = '';
 		if ( array() === HS_Archetypes_Data::items( $format ) ) {
@@ -131,13 +133,11 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	 * @param array{rank: string, period: string, class: string, sort: string, order: string, q?: string} $selection Filters kept across formats.
 	 */
 	private static function format_switch( string $format, array $selection ): string {
-		$html = '<nav class="hs-arch-formats" aria-label="Формат"><ul>';
-		foreach ( HS_Archetypes_Data::FORMATS as $value => $option ) {
-			$html .= $value === $format
-				? '<li><span aria-current="page">' . esc_html( $option[1] ) . '</span></li>'
-				: '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $value, $selection ) ) . '">' . esc_html( $option[1] ) . '</a></li>';
+		$links = array();
+		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $value ) {
+			$links[ $value ] = $value === $format ? '' : HS_Archetypes_Page::list_url( $value, $selection );
 		}
-		return $html . '</ul></nav>';
+		return '<nav class="hs-arch-formats" aria-label="Формат"><ul>' . HS_Tool_Controls::modes( $links, $format ) . '</ul></nav>';
 	}
 
 	/**

@@ -35,20 +35,155 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	--arch-navy: var(--hs-tool-heading);
 }
 
-#hs-archetypes .hs-arch-tools,
-#hs-card-library .hscl-modes,
-:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] ul,
-#hs-assemble .hsa-bar .hsa-tabs {
+/* The active filter has one persistent accent, independent of the moving indicator. */
+:root {
+	--hs-filter-current: #09384f;
+	--hs-filter-accent: #ffcb60;
+	--hs-filter-hover: #24536c;
+	--hs-filter-focus: #17708d;
+	--hs-motion-control: 145ms;
+	--hs-motion-ease: cubic-bezier(.2,.7,.2,1);
+	--hs-filter-panel: #eff5f8;
+	--hs-filter-text: #092b40;
+	--hs-filter-border: #c6d6df;
+}
+html[data-hs-theme="dark"] {
+	--hs-filter-current: #0e4a66;
+	--hs-filter-focus: #85d8f6;
+	--hs-filter-panel: #193444;
+	--hs-filter-text: #e7eef4;
+	--hs-filter-border: #3a5263;
+}
+
+/* Standalone tools opt in with .hs-tools, even when no legacy page stylesheet is present. */
+.hs-tools [data-hs-swap-nav],
+.hs-tools [data-hs-swap-nav] ul,
+.hs-tools [data-hs-modes] ul {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	min-width: 0;
+	gap: 2px;
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.hs-tools [data-hs-swap-nav] { gap: 4px 12px; }
+.hs-tools [data-hs-swap-nav] ul { margin-block: 2px; }
+
+.hs-tools [data-hs-swap-nav] li > a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding-inline: 12px;
+	color: var(--hs-filter-text);
+	border-radius: var(--hs-tool-radius);
+	background: var(--hs-filter-panel);
+	font-weight: 700;
+	text-decoration: none;
+}
+
+.hs-tools [data-hs-swap-nav] li > a:not([aria-current]):hover {
+	background: var(--hs-filter-hover);
+	color: #fff;
+}
+
+.hs-tools [data-hs-swap-nav] li > a:focus-visible {
+	outline: 3px solid var(--hs-filter-focus);
+	outline-offset: 1px;
+}
+
+/* Every format panel uses the same keys, including one-option and reordered lists. */
+/* Cached pages can still have mode links without the shared attributes. */
+#hs-card-library .hscl-modes:not([data-hs-modes]),
+#hs-assemble .hsa-tabs:not([data-hs-modes]),
+#hs-archetypes .hs-arch-tools:not([data-hs-modes]),
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 	width: fit-content;
 	max-width: 100%;
 	box-sizing: border-box;
+	gap: 2px;
+	padding: 3px;
+	background: var(--hs-filter-panel);
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 8px;
+}
+
+#hs-card-library .hscl-modes li > a:not([data-hs-mode]),
+#hs-assemble .hsa-tabs > a:not([data-hs-mode]),
+#hs-archetypes .hs-arch-formats li > :is(a, span),
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] [data-hs-mode] {
+	display: inline-flex;
+	position: relative;
+	z-index: 1;
+	align-items: center;
+	justify-content: center;
 	gap: 6px;
-	background: var(--hs-tool-panel);
-	border-radius: 10px;
-	padding: 5px;
+	min-height: 44px;
+	padding: 4px 10px;
+	box-sizing: border-box;
+	background: transparent;
+	color: var(--hs-filter-text);
+	font-size: 15px;
+	font-weight: 700;
+	border: 0;
+	border-radius: var(--hs-tool-radius);
+	text-decoration: none;
+}
+
+[data-hs-modes] [data-hs-mode="standart"],
+[data-hs-modes] [data-hs-mode="standard"] { --hs-mode-position: 0%; }
+[data-hs-modes] [data-hs-mode="volnyj"],
+[data-hs-modes] [data-hs-mode="wild"] { --hs-mode-position: 50%; }
+[data-hs-modes] [data-hs-mode="bg"] { --hs-mode-position: 100%; }
+
+[data-hs-modes] :is([data-hs-mode="standard"], [data-hs-mode="standart"], [data-hs-mode="wild"], [data-hs-mode="volnyj"], [data-hs-mode="bg"])::before {
+	content: "";
+	width: 26px;
+	height: 26px;
+	flex: none;
+	background: url("modes.webp") var(--hs-mode-position) 50% / 300% 100% no-repeat;
+	pointer-events: none;
+}
+
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] label:hover input:not(:checked) + [data-hs-mode],
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] a[data-hs-mode]:not([aria-current]):hover {
+	background: var(--hs-filter-hover);
+	color: #fff;
+}
+
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] input:focus-visible + [data-hs-mode],
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] a[data-hs-mode]:focus-visible {
+	outline: 3px solid var(--hs-filter-focus);
+	outline-offset: 1px;
+}
+
+/* A short list of native options can share the space instead of leaving a single option on a new line. */
+@media (max-width: 480px) {
+	:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes]:has(> label) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		width: 100%;
+	}
+
+	:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes]:has(> label:nth-child(3):last-child) {
+		grid-template-columns: auto repeat(2, minmax(0, 1fr));
+	}
+
+	:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] label [data-hs-mode] {
+		padding-inline: 3px;
+		gap: 3px;
+		font-size: 13px;
+		text-align: center;
+	}
+
+	:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes]:has(> label:nth-child(3):last-child) [data-hs-mode] {
+		flex-direction: column;
+	}
 }
 
 #hs-assemble .hsa-bar .hsa-tabs {
@@ -56,7 +191,8 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 }
 
 #hs-archetypes .hs-arch-tools {
-	width: min(100%, 672px);
+	width: min(100%, 760px);
+	gap: 12px;
 }
 
 #hs-archetypes .hs-arch-tools .hs-arch-formats,
@@ -74,65 +210,41 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	border-radius: var(--hs-tool-radius);
 }
 
-#hs-archetypes .hs-arch-tools .hs-arch-formats li > :is(a, span),
-#hs-card-library .hscl-modes li > a,
-:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] li > a,
-#hs-assemble .hsa-bar .hsa-tabs a {
-	display: inline-flex;
-	position: relative;
-	z-index: 1;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	min-height: 44px;
-	padding: 4px 10px;
-	box-sizing: border-box;
-	background: transparent;
-	color: #fff;
-	font-size: 15px;
-	font-weight: 700;
-	border: 0;
+/* A compact group uses its own available width, including a narrow desktop column. */
+.hs-tools .hs-mode-strip {
+	container: hs-modes / inline-size;
+}
+
+@container hs-modes (max-width: 460px) {
+	:is(#hs-assemble, .hs-tools) .hs-mode-strip [data-hs-modes] {
+		width: 100%;
+		flex-wrap: nowrap;
+	}
+
+	:is(#hs-assemble, .hs-tools) .hs-mode-strip [data-hs-modes] > [data-hs-mode] {
+		flex: 1 1 0;
+		flex-direction: column;
+		min-width: 0;
+		padding: 4px 2px;
+		font-size: 13px;
+		line-height: 1.15;
+		text-align: center;
+		overflow-wrap: anywhere;
+		align-self: stretch;
+		gap: 2px;
+	}
+}
+
+:is(#hs-meta, #hs-matchups) nav .hs-swap-bar {
+	background: var(--hs-filter-panel);
 	border-radius: var(--hs-tool-radius);
-	text-decoration: none;
-}
-
-:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups)
-:is(.hs-arch-tools, .hscl-modes, [data-hs-swap-nav="format"]) li > :is(a, span)::before {
-	content: "";
-	width: 26px;
-	height: 26px;
-	background: center / contain no-repeat url("../../plugins/wp-manacost-decks_old/assets/images/formats/standard.webp");
-}
-
-:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups)
-:is(.hs-arch-tools, .hscl-modes, [data-hs-swap-nav="format"]) li:nth-child(2) > :is(a, span)::before {
-	background-image: url("../../plugins/wp-manacost-decks_old/assets/images/formats/wild.webp");
-}
-
-#hs-card-library .hscl-modes li > a:not([aria-current]):hover,
-#hs-archetypes .hs-arch-tools .hs-arch-formats a:not([aria-current]):hover {
-	background: #24536c;
-	color: #fff;
-}
-
-#hs-card-library .hscl-modes li:nth-child(3) > a::before {
-	background-image: url("../hs-assets/images/play-icon-battlegrounds.png");
-}
-
-#hs-archetypes .hs-arch-tools .hs-arch-formats li > [aria-current],
-#hs-card-library .hscl-modes li > a[aria-current],
-#hs-card-library .hscl-kinds li > a[aria-current],
-:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] li > a[aria-current],
-#hs-assemble .hsa-bar .hsa-tabs a[aria-current] {
-	background: var(--hs-tool-current);
-	color: var(--hs-tool-panel);
 	box-shadow: none;
 }
 
 /* The slider moves before the response. Only the confirmed link gets an underline. */
 #hs-archetypes .hs-arch-tools .hs-arch-ind,
-#hs-card-library .hscl-modes .hscl-tabbar {
-	background: #24536c;
+#hs-card-library :is(.hscl-modes, .hscl-kinds) .hscl-tabbar {
+	background: var(--hs-filter-border);
 }
 
 #hs-archetypes .hs-arch-switch {
@@ -221,7 +333,7 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 }
 
 @media (max-width: 520px) {
-	#hs-card-library .hscl-modes li > a,
+	#hs-card-library .hscl-modes li > a:not([data-hs-mode]),
 	#hs-archetypes .hs-arch-tools .hs-arch-formats li > :is(a, span) {
 		font-size: 14px;
 		padding-inline: 6px;
@@ -234,6 +346,8 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	}
 
 	#hs-card-library .hscl-modes li > a {
+		width: 100%;
+		overflow-wrap: anywhere;
 		flex-direction: column;
 		gap: 2px;
 		height: 100%;
@@ -304,12 +418,6 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	background: repeating-linear-gradient(to bottom, var(--hs-tool-tint) 0 32px, transparent 32px 44px);
 }
 
-:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups)
-:is(.hs-arch-tools, .hscl-modes, [data-hs-swap-nav="format"]) a:focus-visible {
-	outline: 2px solid #fff;
-	outline-offset: 1px;
-}
-
 /* The same filled selection for plain links, radio groups and the animated swap layer. */
 :is(#hs-meta, #hs-matchups) :is(.hm-controls, .mu-filters) {
 	display: flex;
@@ -365,8 +473,6 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	z-index: 1;
 }
 
-:is(#hs-meta, #hs-matchups) nav ul:not(.has-swap-bar) a[aria-current],
-:is(#hs-meta, #hs-matchups) nav .hs-swap-bar,
 #hs-arena-card-tiers .hs-ctl-switch .hs-swap-bar,
 #hs-arena-card-tiers .hs-ctl-switch ul:not(.has-swap-bar) a[aria-current],
 #hs-arena-card-tiers .hs-ctl-seg input:checked + span,
@@ -387,7 +493,6 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	box-shadow: none;
 }
 
-:is(#hs-meta, #hs-matchups) [data-hs-swap-nav] li a[aria-current],
 #hs-arena-card-tiers .hs-ctl-switch ul.has-swap-bar a[aria-current="page"] {
 	color: var(--hs-tool-panel);
 	text-decoration: none;
@@ -451,7 +556,6 @@ body .hs-cat.hs-arch-head .hs-cat-head__in,
 	border-radius: var(--hs-tool-radius);
 }
 
-#hs-assemble .hsa-tabs::before,
 #hs-meta caption::after,
 #hs-arena-card-tiers .hs-ctl-band::after,
 #hs-arena-card-tiers .hs-ctl-h2::after,
@@ -500,36 +604,13 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	:root { --hs-motion-control: 0s; }
 	#hs-card-library .hscl-icons a img,
 	#hs-archetypes .hs-arch-classes a {
 		transition: none;
 	}
 }
 
-/* The active filter has one persistent accent, independent of the moving indicator. */
-:is(#hs-card-library, #hs-archetypes, #hs-meta, #hs-matchups, #hs-assemble) {
-	--hs-filter-current: #09384f;
-	--hs-filter-panel: #eff5f8;
-	--hs-filter-text: #092b40;
-	--hs-filter-border: #c6d6df;
-}
-html[data-hs-theme="dark"] :is(#hs-card-library, #hs-archetypes, #hs-meta, #hs-matchups, #hs-assemble) {
-	--hs-filter-current: #0e4a66;
-	--hs-filter-panel: #193444;
-	--hs-filter-text: #e7eef4;
-	--hs-filter-border: #3a5263;
-}
-#hs-archetypes .hs-arch-tools,
-#hs-card-library .hscl-modes,
-:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] ul,
-#hs-assemble .hsa-bar .hsa-tabs {
-	background: var(--hs-filter-panel);
-	border: 1px solid var(--hs-filter-border);
-	border-radius: 8px;
-	padding: 3px;
-	gap: 2px;
-}
-#hs-archetypes .hs-arch-tools { width: min(100%, 760px); gap: 12px; }
 #hs-archetypes .hs-arch-switch__group {
 	border-color: var(--hs-filter-border);
 	padding: 3px;
@@ -541,32 +622,26 @@ html[data-hs-theme="dark"] :is(#hs-card-library, #hs-archetypes, #hs-meta, #hs-m
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	min-height: 40px;
 	border-radius: 4px;
 }
 #hs-archetypes :is(.hs-arch-tools, .hs-arch-switch, .hs-arch-classes) a:focus-visible {
-	outline: 3px solid #17708d;
+	outline: 3px solid var(--hs-filter-focus);
 	outline-offset: 1px;
 }
 #hs-archetypes .hs-arch-tools .hs-arch-search { max-width: 420px; }
 #hs-archetypes .hs-arch-tools .hs-arch-search input { height: 44px; font-size: 16px; }
-#hs-archetypes .hs-arch-tools .hs-arch-formats li > :is(a, span),
-#hs-card-library .hscl-modes li > a,
-:is(#hs-meta, #hs-matchups) [data-hs-swap-nav="format"] li > a,
-#hs-assemble .hsa-bar .hsa-tabs a {
-	color: var(--hs-filter-text);
-	min-height: 40px;
-}
-#hs-archetypes .hs-arch-tools .hs-arch-formats li > [aria-current],
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] input:checked + [data-hs-mode],
+#hs-card-library .hscl-modes li > a[aria-current]:not([data-hs-mode]),
+#hs-assemble .hsa-tabs > a[aria-current]:not([data-hs-mode]),
+#hs-archetypes .hs-arch-formats li > [aria-current],
+:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] [data-hs-mode][aria-current],
 #hs-archetypes .hs-arch-switch li > [aria-current],
 #hs-archetypes .hs-arch-classes a[aria-current],
-#hs-card-library .hscl-modes li > a[aria-current],
 #hs-card-library .hscl-kinds li > a[aria-current],
-:is(#hs-meta, #hs-matchups) [data-hs-swap-nav] li > a[aria-current],
-#hs-assemble .hsa-bar .hsa-tabs a[aria-current] {
+:is(#hs-meta, #hs-matchups, .hs-tools) [data-hs-swap-nav] li > a[aria-current] {
 	background: var(--hs-filter-current);
 	color: #fff;
-	box-shadow: inset 0 -3px 0 #ffcb60;
+	box-shadow: inset 0 -3px 0 var(--hs-filter-accent);
 }
 #hs-archetypes .hs-arch-classes a[aria-current] .hs-arch-classes__all {
 	border-color: #fff;
@@ -592,5 +667,24 @@ html[data-hs-theme="dark"] :is(#hs-card-library, #hs-archetypes, #hs-meta, #hs-m
 	.hscl-root .hs-cat .hs-cat-head .hs-cat-head__title {
 		font-size: 21px;
 		line-height: 1.15;
+	}
+}
+
+/* Windows high contrast suppresses backgrounds and inset shadows. Keep focus independent of selection. */
+@media (forced-colors: active) {
+	#hs-archetypes .hs-arch-classes a[aria-current],
+	#hs-meta .hm-controls [data-hs-swap-nav="class"] li a[aria-current] {
+		border-bottom: 3px solid Highlight;
+	}
+	:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] input:checked + [data-hs-mode],
+	:is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] [data-hs-mode][aria-current],
+	:is(#hs-meta, #hs-matchups, .hs-tools) [data-hs-swap-nav] li > a[aria-current],
+	#hs-archetypes .hs-arch-switch li > [aria-current],
+	#hs-assemble .hsa-tabs > a[aria-current],
+	#hs-archetypes .hs-arch-formats li > [aria-current],
+	#hs-card-library .hscl-modes li > a[aria-current],
+	#hs-card-library .hscl-kinds li > a[aria-current] {
+		text-decoration: underline double;
+		text-underline-offset: 3px;
 	}
 }

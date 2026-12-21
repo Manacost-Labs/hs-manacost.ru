@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
+
 /** A bounded window of opponent columns on desktop, one ranked list on mobile. */
 final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	/**
@@ -38,39 +40,31 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,string> $args Filters.
 	 */
 	private static function controls( string $format, array $args ): string {
-		$sets = array(
-			'format' => array(
-				'Формат',
-				array(
-					'standard' => 'Стандарт',
-					'wild'     => 'Вольный',
-				),
-			),
-			'rank'   => array( 'Ранг матчапов', 'wild' === $format ? array( 'legend' => 'Легенда' ) : HS_Matchups_Data::RANKS ),
-		);
-		$html = '<div class="mu-filters" data-hs-swap-scale>';
-		foreach ( $sets as $key => list( $label, $choices ) ) {
-			$html .= '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>' . esc_html( $label ) . '</strong><ul>';
-			foreach ( $choices as $value => $text ) {
-				$value  = (string) $value;
-				$active = ( 'format' === $key ? $format : $args[ $key ] ) === $value;
-				$target = 'format' === $key ? $value : $format;
-				$next   = $args;
-				if ( ! $active ) {
-					$next['group']     = '1';
-					$next['row_group'] = '1';
-					if ( 'format' === $key ) {
-						$next['rank'] = 'legend';
-						$next['deck'] = '';
-					} else {
-						$next[ $key ] = $value;
-					}
-				}
-				$html .= '<li><a href="' . esc_url( HS_Matchups_Page::url( $target, $next ) ) . '"' . ( $active ? ' aria-current="true"' : '' ) . '>' . esc_html( $text ) . '</a></li>';
+		$links = array();
+		foreach ( array( 'standard', 'wild' ) as $target ) {
+			$next = $args;
+			if ( $target !== $format ) {
+				$next['group']     = '1';
+				$next['row_group'] = '1';
+				$next['rank']      = 'legend';
+				$next['deck']      = '';
 			}
-			$html .= '</ul></nav>';
+			$links[ $target ] = HS_Matchups_Page::url( $target, $next );
 		}
-		return $html . '</div>';
+		$ranks   = 'wild' === $format ? array( 'legend' => 'Легенда' ) : HS_Matchups_Data::RANKS;
+		$options = array();
+		foreach ( $ranks as $value => $label ) {
+			$next = $args;
+			if ( (string) $value !== $args['rank'] ) {
+				$next['group']     = '1';
+				$next['row_group'] = '1';
+				$next['rank']      = (string) $value;
+			}
+			$options[ $value ] = array( $label, HS_Matchups_Page::url( $format, $next ) );
+		}
+		return '<div class="mu-filters" data-hs-swap-scale>'
+			. HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( $links, $format, false, 'true' ) )
+			. HS_Tool_Controls::filter( 'rank', 'Ранг матчапов', $options, $args['rank'], 'true' ) . '</div>';
 	}
 
 	/**

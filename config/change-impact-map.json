@@ -230,7 +230,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/plugins/hs-tooltip/hs-smart-tooltip.php", "wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
+      "patterns": ["wordpress/plugins/hs-tooltip/hs-smart-tooltip.php", "wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "tests/support/mode-contrast.mjs", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
       "owner": "public-card-library",
       "classified": true,
       "risk": "high",
@@ -250,7 +250,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_meta tests.test_archetypes tests.test_site_header -v", "bash ops/integration/meta.sh", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-archetypes.php", "wordpress/mu-plugins/hs-archetypes/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_archetypes.py", "tests/fixtures/archetypes.php", "tests/fixtures/archetypes/**", "tests/archetypes/**", "ops/integration/archetypes.sh", "docs/runbooks/archetypes.md"],
+      "patterns": ["wordpress/mu-plugins/hs-archetypes.php", "wordpress/mu-plugins/hs-archetypes/**", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_archetypes.py", "tests/fixtures/archetypes.php", "tests/fixtures/archetypes/**", "tests/archetypes/**", "tests/support/mode-contrast.mjs", "ops/integration/archetypes.sh", "docs/runbooks/archetypes.md"],
       "owner": "public-archetype-statistics",
       "classified": true,
       "risk": "high",
@@ -300,14 +300,14 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-soft-nav.php", "wordpress/mu-plugins/hs-soft-nav/**", "tests/test_soft_nav.py", "tests/fixtures/soft-nav.php"],
+      "patterns": ["wordpress/mu-plugins/hs-soft-nav.php", "wordpress/mu-plugins/hs-soft-nav/**", "tests/test_soft_nav.py", "tests/fixtures/soft-nav.php", "tests/test_tool_ui.py", "tests/fixtures/tool-ui.php", "ops/build-tool-sprite.mjs", "config/tool-ui-design-contract.json", "docs/tool-ui-system.md"],
       "owner": "public-tool-soft-navigation",
       "classified": true,
       "risk": "high",
       "surfaces": ["frontend", "seo", "cache", "performance", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
       "skills": ["wp-plugin-development", "wordpress-plugin-dev", "wordpress-runtime-stack", "wp-performance", "wordpress-responsive-experience", "wordpress-accessibility", "playwright"],
-      "checks": ["make code-quality", "python3 -m unittest tests.test_soft_nav tests.test_arena_card_tiers tests.test_bg_heroes tests.test_bg_timewarp -v", "bash ops/integration/arena-card-tiers.sh", "bash ops/integration/bg-heroes.sh", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh ci"]
+      "checks": ["make code-quality", "python3 -m unittest tests.test_tool_ui tests.test_soft_nav tests.test_arena_card_tiers tests.test_bg_heroes tests.test_bg_timewarp -v", "bash ops/integration/arena-card-tiers.sh", "bash ops/integration/bg-heroes.sh", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-arena-card-tiers.php", "wordpress/mu-plugins/hs-arena-card-tiers/**", "tests/test_arena_card_tiers.py", "tests/fixtures/arena-card-tiers.php", "tests/fixtures/arena-card-tiers/**", "tests/arena-card-tiers/**", "ops/arena-card-tiers/**", "ops/integration/arena-card-tiers.sh", "config/integrations/arena-card-tiers.json", "docs/runbooks/arena-card-tiers.md"],

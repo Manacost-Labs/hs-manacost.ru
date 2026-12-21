@@ -965,7 +965,7 @@
 
 	const STYLE = '.has-swap-bar{position:relative}'
 		+ '.hs-swap-bar{position:absolute;top:0;left:0;z-index:0;box-sizing:border-box;pointer-events:none}'
-		+ '.hs-swap-bar.is-moving{transition:transform .2s cubic-bezier(.2,.8,.2,1),width .2s cubic-bezier(.2,.8,.2,1),height .2s cubic-bezier(.2,.8,.2,1)}'
+		+ '.hs-swap-bar.is-moving{transition-property:transform,width,height;transition-duration:var(--hs-motion-control,145ms);transition-timing-function:var(--hs-motion-ease,cubic-bezier(.2,.7,.2,1))}'
 		+ '.hs-swap.is-loading{cursor:progress}'
 		+ '.hs-swap-status{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}'
 		+ '.hs-swap.is-loading .hs-swap-bar{animation:hs-swap-wait .6s ease-in-out infinite alternate}'

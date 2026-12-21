@@ -114,6 +114,17 @@ hs_integration_assert(
 );
 
 $feed_html = do_shortcode('[hs_decks deck="16"]');
+hs_integration_assert(
+    (bool) preg_match('#<form [^>]*id="hs-decks-filter-form"[^>]*method="get"[^>]*>(.*?)</form>#s', $feed_html, $filter_form)
+        && (bool) preg_match('#<noscript>\s*<button [^>]*type="submit"[^>]*>Применить фильтры</button>\s*</noscript>#', $filter_form[1])
+        && !str_contains($filter_form[1], 'name="hs_page"'),
+    'Without scripts, applying the chosen deck filters must start at the first page'
+);
+hs_integration_assert(
+    wp_style_is('hs-tool-controls', 'enqueued')
+        && in_array('hs-decks-front', wp_styles()->registered['hs-tool-controls']->deps, true),
+    'The deck filter controls must load after the feed stylesheet'
+);
 foreach (array(
     'id="hs-decks-filter-form"',
     'id="deck-search"',
@@ -130,6 +141,7 @@ foreach (array(
     'id="hs-filters-count"',
     'type="radio" name="hs_class" value=""',
     'type="radio" name="hs_mode" value=""',
+    'class="hs-chip-row" data-hs-modes',
     'id="decks-grid"',
     'id="hs-load-more"',
 ) as $feed_contract) {
@@ -306,6 +318,7 @@ hs_integration_assert(
 hs_integration_assert(
     (bool) preg_match('#class="hs-style-chip hs-budget-chip" data-dust="7000" aria-pressed="false"#', $feed_filtered_html)
         && (bool) preg_match('#class="hs-style-chip hs-budget-chip active" data-dust="7000" aria-pressed="true"#', $feed_budget_html)
+        && str_contains($feed_budget_html, '<noscript><span class="hs-filter-summary">Пыль до 7 000</span></noscript>')
         && strpos($feed_budget_html, 'data-clear="dust"') === false,
     'budget toggle does not follow the dust filter'
 );
@@ -329,8 +342,22 @@ hs_integration_assert(
         && strpos($feed_filtered_html, 'data-clear="games"><span>Игр от 20</span>') !== false
         && strpos($feed_filtered_html, 'data-clear="tag" data-value="mill-tag"><span>Тег: милл</span>') !== false
         && strpos($feed_filtered_html, 'data-clear="dust"><span>Пыль до 9 000</span>') !== false
-        && strpos($feed_filtered_html, 'Тег: комбо') === false,
+        && (bool) preg_match('#<noscript><span class="hs-filter-summary">[^<]*Стример: PizzaHS[^<]*Тег: милл[^<]*</span></noscript>#u', $feed_filtered_html)
+        && str_contains($feed_filtered_html, '<noscript><a class="hs-filter-link" href="?">Сбросить фильтры</a></noscript>')
+        && str_contains($feed_filtered_html, 'Тег: комбо')
+        && !str_contains($feed_filtered_html, 'data-clear="tag" data-value="kombo"'),
     'active row must list hidden filters only'
+);
+
+// A clean class path would reapply that class on the next GET, including on reset.
+$feed_route_class = static fn() => 'voin';
+add_filter('hs_decks_route_class', $feed_route_class, 99);
+$feed_class_html = do_shortcode('[hs_decks deck="16"]');
+remove_filter('hs_decks_route_class', $feed_route_class, 99);
+hs_integration_assert(
+    (bool) preg_match('#<form [^>]*id="hs-decks-filter-form"[^>]*action="/hearthstone-top-decks/"#', $feed_class_html)
+        && str_contains($feed_class_html, '<noscript><a class="hs-filter-link" href="/hearthstone-top-decks/">Сбросить фильтры</a></noscript>'),
+    'Class feed reset and native submission must drop the class path'
 );
 
 // Auto tags: style from the title and archetype, Reno from a singleton list, budget from dust.
@@ -564,6 +591,8 @@ foreach (array(true, false) as $feed_transliteration_enabled) {
     hs_integration_assert(
         strpos($feed_combo, 'data-deck-id="' . $feed_deck_ids[3] . '"') !== false
             && strpos($feed_combo, 'data-tag="kombo" aria-pressed="true"') !== false
+            && str_contains($feed_combo, '<noscript><span class="hs-filter-summary">Тег: комбо</span></noscript>')
+            && !str_contains($feed_combo, 'data-clear="tag" data-value="kombo"')
             && strpos($feed_combo, 'id="hs-tags-value" value="kombo"') !== false,
         'Cyrillic links to a Latin slug must preserve the active style and the next request'
     );
@@ -644,6 +673,12 @@ update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
 $list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
 $feed_with_tiles = $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
 remove_filter('hs_deck_card_cost', $catalog_cost, 20);
+$feed_tiles = new ReflectionMethod($feed_manager, 'render_feed_tiles');
+hs_integration_assert(
+    $feed_tiles->invoke($feed_manager, array(), 'Empty') === ''
+        && $feed_tiles->invoke($feed_manager, array('cards' => array(array('dbf_id' => 1000)), 'incomplete' => true), 'Partial') === '',
+    'Empty or incomplete tile lists must not hide the saved cover'
+);
 hs_integration_assert(
     str_contains($feed_with_tiles, '<span class="hs-alg-tile__cost">0</span><span class="hs-alg-tile__name">Карта А</span>'),
     'A zero-cost card is missing its mana in Pictures'
@@ -651,6 +686,8 @@ hs_integration_assert(
 hs_integration_assert(
     str_contains($feed_with_tiles, 'class="deck-image deck-image--cards"')
         && substr_count($feed_with_tiles, 'class="hs-alg-tile__name"') === count($list_main_cards)
+        && substr_count($feed_with_tiles, '<li class="hs-card-tooltip" data-image="') === count($list_main_cards)
+        && str_contains($feed_with_tiles, 'data-image-raw="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/LIST_D.png"')
         && str_contains($feed_with_tiles, 'data-card="LIST_D"')
         && str_contains($feed_with_tiles, 'src="https://art.hearthstonejson.com/v1/tiles/LIST_D.webp"')
         && str_contains($feed_with_tiles, 'data-fallback="https://art.hearthstonejson.com/v1/256x/LIST_D.jpg"')
@@ -698,11 +735,13 @@ hs_integration_assert(
         && strpos($list_row, '9 600<span class="screen-reader-text"> пыли</span>') !== false,
     'list view row misses streamer, dust or copy button'
 );
+preg_match_all('/class="hs-view-btn" data-view="([^"]+)" aria-pressed="([^"]+)"/', $feed_html, $view_buttons);
 hs_integration_assert(
-    strpos($feed_html, '<div class="hs-view-toggle" role="group" aria-label="Вид ленты">') !== false
+    str_contains($feed_html, 'class="hs-view-toggle hs-decks-view-switch" role="group" aria-label="Вид ленты"')
         && str_contains($feed_html, 'hs-decks-container-server hs-view-deckview')
-        && str_contains($feed_html, 'data-view="deckview" aria-pressed="true"')
-        && str_contains($feed_html, 'data-view="cards" aria-pressed="false"')
+        && $view_buttons[1] === ['deckview', 'cards', 'list']
+        && $view_buttons[2] === ['true', 'false', 'false']
+        && !str_contains($feed_html, 'data-hs-arch-view')
         && str_contains($feed_html, 'hs-decks-feed-view-v2'),
     'feed has no view toggle or early view script'
 );

@@ -169,7 +169,7 @@ function check(bool $condition, string $message): void {
     }
 }
 
-require __DIR__ . '/../../wordpress/mu-plugins/hs-card-tile/tile.php';
+require __DIR__ . '/../../wordpress/mu-plugins/hs-card-tile.php';
 foreach (['values', 'parse', 'data', 'names', 'matchups', 'assets', 'sync', 'render-parts', 'render-sections', 'render-detail', 'render', 'page', 'seo-sitemap', 'seo', 'links', 'decks-adapter'] as $file) {
     require __DIR__ . '/../../wordpress/mu-plugins/hs-archetypes/' . $file . '.php';
 }
@@ -674,13 +674,21 @@ check(in_array($first_build['code'], array_column($containing, 'code'), true), '
 check(isset($containing[0]['class']) && !isset($containing[0]['path']), 'Card lookup keeps class and no local deck permalink');
 $feed = static function ($html, $args) {
     check(!isset($args['posts']) && !empty($args['rows'][0]['cards_html']) && str_contains($args['rows'][0]['cards_html'], 'hs-alg-tile'), 'Library uses decoded API decks with card tiles');
+    $tiles = $args['rows'][0]['cards_html'];
+    check(str_contains($tiles, 'class="hs-card-tooltip" data-image="') && str_contains($tiles, 'data-image-raw="')
+        && str_contains($tiles, 'href="/library/known/"') && !str_contains($tiles, 'data-hs-lightbox') && str_contains($tiles, 'loading="lazy"'),
+        'Each imported build uses linked lazy tiles with preview fallbacks');
     check(str_contains($args['rows'][0]['permalink'], '/archetypes/'), 'No links to local deck posts');
     return '<div data-hs-decks-embed></div>';
 };
+add_filter('hs_deck_card_path', static fn($path, $dbf) => $dbf > 0 ? '/library/known/' : $path, 10, 2);
 add_filter('hs_decks_embed', $feed);
 $embed = HS_Archetypes_Render::card_builds($first_build['cards'][0][0]);
-check(str_contains($embed, 'data-hs-decks-embed') && str_contains($embed, 'Картинки') && str_contains($embed, 'Список'), 'Library uses the shared feed and both views');
-unset($GLOBALS['hooks']['hs_decks_embed']);
+check(str_contains($embed, 'data-hs-decks-embed'), 'Library uses the shared feed');
+preg_match_all('/data-view="([^"]+)" data-hs-arch-view="\1" aria-pressed="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/s', $embed, $buttons);
+check(['deckview', 'cards', 'list'] === $buttons[1] && ['true', 'false', 'false'] === $buttons[2]
+    && ['Deckview', 'Картинки', 'Список'] === $buttons[3], 'Embedded choices match the feed order and select only Deckview');
+unset($GLOBALS['hooks']['hs_decks_embed'], $GLOBALS['hooks']['hs_deck_card_path']);
 check([] === HS_Archetypes_Links::for_card(99999999), 'Unplayed cards have no suggested decks');
 check(isset($GLOBALS['actions']['hs_archetypes_lookup_updated'][0]) && false === $autoload[HS_Archetypes_Links::LOOKUP], 'The deck card lookup is stored apart and tells the feed to rebuild');
 $GLOBALS['actions']['hs_archetypes_lookup_updated'] = [];

@@ -151,6 +151,11 @@ assert(await page.evaluate(() => window.sameDocument));
 
 const plain = await localPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
 await plain.goto('/meta/');
+const currentPanels = await plain.locator('#hs-meta .hm-controls nav [aria-current]').evaluateAll(links =>
+	links.map(link => getComputedStyle(link).backgroundColor)
+);
+assert(currentPanels.length >= 3 && currentPanels.every(color => color === 'rgb(9, 56, 79)'),
+	'The same selection colour applies before any navigation script runs');
 await plain.setViewportSize({ width: 390, height: 844 });
 await plain.locator('#hs-meta .hm-controls details > summary').click();
 await plain.locator('#hs-meta a[href="/meta/?min=100"]').click();

@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
+
 require_once __DIR__ . '/render-controls.php';
 
 /**
@@ -125,17 +127,12 @@ final class HS_Card_Library_Render {
 	 * @param string $active standard, wild or bg.
 	 */
 	public static function modes( string $active ): string {
-		$modes = array(
-			'standard' => array( 'Стандарт', HS_Card_Library_Page::PATH ),
-			'wild'     => array( 'Вольный', HS_Card_Library_Page::WILD_PATH ),
-			'bg'       => array( 'Поля сражений', HS_Card_Library_Page::BG_PATH ),
+		$links = array(
+			'standard' => home_url( HS_Card_Library_Page::PATH ),
+			'wild'     => home_url( HS_Card_Library_Page::WILD_PATH ),
+			'bg'       => home_url( HS_Card_Library_Page::BG_PATH ),
 		);
-		$html  = '<nav class="hscl-modes" aria-label="Раздел библиотеки"><ul>';
-		foreach ( $modes as $mode => list( $label, $path ) ) {
-			$current = $mode === $active ? ' aria-current="page"' : '';
-			$html   .= '<li><a href="' . esc_url( home_url( $path ) ) . '"' . $current . '>' . esc_html( $label ) . '</a></li>';
-		}
-		return $html . '</ul></nav>';
+		return '<nav class="hscl-modes" data-hs-modes aria-label="Раздел библиотеки"><ul>' . HS_Tool_Controls::modes( $links, $active ) . '</ul></nav>';
 	}
 
 	/**

@@ -15,7 +15,7 @@ function wp_register_script( $handle, $src, $deps, $ver, $args ) { $GLOBALS['scr
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
 
 function wp_style_is( $handle, $status ) { return in_array( $handle, $GLOBALS['styles'], true ); }
-function wp_enqueue_style( $handle, $src, $deps, $version ) { $GLOBALS['loaded'][] = $handle; }
+function wp_enqueue_style( $handle, $src, $deps, $version ) { $GLOBALS['loaded'][] = $handle; $GLOBALS['deps'] = $deps; }
 
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-soft-nav.php';
 
@@ -44,17 +44,12 @@ check( array() === $GLOBALS['loaded'], 'No tool styles on unrelated pages' );
 $GLOBALS['styles'] = array( 'hs-archetypes', 'hs-card-library' );
 HS_Soft_Nav::tool_styles();
 check( array( 'hs-tool-controls' ) === $GLOBALS['loaded'], 'Shared controls load once' );
+foreach ( $GLOBALS['hooks']['hs_enqueue_tool_controls'] ?? array() as $listener ) {
+	$listener[0]( 'hs-shortcode-tool' );
+}
+check( array( 'hs-shortcode-tool' ) === $GLOBALS['deps'], 'A shortcode can enqueue shared controls after its own style' );
 
-require_once dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-soft-nav/controls.php';
 require_once dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-card-tile.php';
-
-$modes = HS_Tool_Controls::modes( array( 'standard' => '', 'wild' => '/w/?q=a&x=b' ), 'standard' );
-check( str_contains( $modes, '<span data-hs-mode="standard" aria-current="page">' ) && str_contains( $modes, 'href="/w/?q=a&amp;x=b"' ), 'Current text and escaped URL' );
-$inline = HS_Tool_Controls::modes( array( 'wild' => '/w/', 'unknown' => '/evil' ), 'wild', true );
-check( str_contains( $inline, 'data-format="wild"' ) && ! str_contains( $inline, '/evil' ), 'Only available inline choices' );
-$rank = HS_Tool_Controls::filter( 'rank', 'Ранг <tier>', array( 'legend' => array( 'Легенда <1>', '/m/' ), 1 => array( 'Топ', '/m/r/' ) ), '1', 'true' );
-check( str_contains( $rank, 'data-hs-swap-nav="rank"' ) && str_contains( $rank, 'aria-label="Ранг &lt;tier&gt;"' ), 'Swap and accessible name' );
-check( str_contains( $rank, 'Легенда &lt;1&gt;' ) && str_contains( $rank, 'aria-current="true">Топ</a>' ), 'Numeric choices and escaped text' );
 
 $feed = hs_deck_view_switch();
 check( str_contains( $feed, 'data-view="deckview" aria-pressed="true"' ) && ! str_contains( $feed, 'data-hs-arch-view' ), 'Feed starts in Deckview' );

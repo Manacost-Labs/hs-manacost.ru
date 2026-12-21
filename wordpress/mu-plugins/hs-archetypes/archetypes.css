@@ -165,26 +165,6 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	margin-bottom: 8px;
 }
 
-#hs-archetypes .hs-arch-formats li > :is(a, span) {
-	display: inline-block;
-	padding: 8px 14px;
-	border-radius: 4px;
-	background: var(--arch-subtle);
-	color: var(--arch-ink);
-	font-size: 16px;
-	font-weight: 700;
-	text-decoration: none;
-}
-
-#hs-archetypes .hs-arch-formats a:hover {
-	background: var(--arch-line);
-}
-
-#hs-archetypes .hs-arch-formats [aria-current] {
-	background: var(--arch-navy);
-	color: #fff;
-}
-
 /* Rank and period: two compact segmented groups; their names are read by screen readers only. */
 #hs-archetypes .hs-arch-switch {
 	display: flex;
@@ -223,11 +203,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	background: var(--arch-subtle);
 }
 
-#hs-archetypes .hs-arch-switch [aria-current] {
-	color: #fff;
-	font-weight: 700;
-	background: var(--arch-navy);
-}
+#hs-archetypes .hs-arch-switch [aria-current] { font-weight: 700; }
 
 /* ---------- Class filter: crests ---------- */
 
@@ -254,11 +230,6 @@ html[data-hs-theme="dark"] #hs-archetypes {
 #hs-archetypes .hs-arch-classes a:hover {
 	background: var(--arch-subtle);
 	color: var(--arch-ink);
-}
-
-#hs-archetypes .hs-arch-classes a[aria-current] {
-	background: var(--arch-navy);
-	color: #fff;
 }
 
 #hs-archetypes .hs-arch-classes img {
@@ -769,48 +740,9 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	color: var(--arch-muted);
 }
 
-/* Sort and view buttons: flat, the pressed one navy. Shown once the script can use them. */
-#hs-archetypes .hs-arch-view-toggle {
-	display: inline-flex;
-	margin: 0 0 10px;
-	border: 1px solid var(--arch-line);
-	border-radius: 4px;
-	background: var(--arch-surface);
-}
-
+/* The feed supplies the shared view switch styles once builds are embedded. */
 #hs-archetypes:not(.is-enhanced) :is(.hs-arch-view-toggle, .hs-arch-unfold) {
 	visibility: hidden;
-}
-
-#hs-archetypes .hs-arch-view-toggle button {
-	min-height: 36px;
-	padding: 6px 12px;
-	border: 0;
-	border-radius: 0;
-	background: none;
-	color: var(--arch-muted);
-	font: inherit;
-	font-size: 13.5px;
-	font-weight: 700;
-	cursor: pointer;
-}
-
-#hs-archetypes .hs-arch-view-toggle button + button {
-	border-left: 1px solid var(--arch-line);
-}
-
-#hs-archetypes .hs-arch-view-toggle button:hover {
-	background: var(--arch-subtle);
-	color: var(--arch-ink);
-}
-
-#hs-archetypes .hs-arch-view-toggle button[aria-pressed="true"] {
-	background: var(--arch-navy);
-	color: #fff;
-}
-
-html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-pressed="true"] {
-	background: #2d4f63;
 }
 
 /* Heat grid: the colour grows with the distance from 50 %; the games count stays quiet. */
@@ -963,10 +895,6 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	background: none;
 }
 
-#hs-archetypes .hs-arch-section__head .hs-arch-view-toggle {
-	margin: 0;
-}
-
 #hs-archetypes .hs-arch-builds .hs-decks-grid {
 	display: grid;
 	gap: 10px;
@@ -1006,12 +934,6 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card.is-staged {
 		contain-intrinsic-size: none 260px;
 	}
-}
-
-#hs-archetypes .hs-arch-view-toggle .hs-view-btn {
-	display: inline-flex;
-	gap: 6px;
-	align-items: center;
 }
 
 /* ---------- Related: archetype rows ---------- */
@@ -1144,7 +1066,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 #hs-archetypes.is-enhanced :is(.hs-arch-formats, .hs-arch-switch__group) li > :is(a, span) {
 	position: relative;
 	z-index: 1;
-	transition: background-color 140ms ease, color 140ms ease;
+	transition: background-color var(--hs-motion-control) var(--hs-motion-ease), color var(--hs-motion-control) var(--hs-motion-ease);
 }
 
 /* span.hs-arch-ind outranks the option rules (:is(a, span)) that pad the options. */
@@ -1160,7 +1082,7 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	clip-path: inset(0 round 12% / 25%);
 	pointer-events: none;
 	transform-origin: 0 0;
-	transition: transform 145ms cubic-bezier(0.2, 0.7, 0.2, 1);
+	transition: transform var(--hs-motion-control) var(--hs-motion-ease);
 }
 
 /* The new view fades in through the Web Animations API (archetypes.js), skipped for reduced motion. */
@@ -1476,25 +1398,11 @@ html[data-hs-theme="dark"] #hs-archetypes .hs-arch-view-toggle button[aria-press
 	border-radius: 4px;
 	min-height: 36px;
 }
-#hs-archetypes .hs-arch-switch ul li > [aria-current],
-#hs-archetypes .hs-arch-classes li a[aria-current] {
-	background: #0b3a52;
-	color: #fff;
-	border-color: transparent;
-	box-shadow: 0 1px 2px rgb(11 58 82 / 20%), 0 3px 8px rgb(11 58 82 / 14%);
-}
-#hs-archetypes .hs-arch-classes li a[aria-current] { box-shadow: inset 0 -3px #ffca5f, 0 1px 2px rgb(11 58 82 / 20%); }
-#hs-archetypes .hs-arch-classes li a[aria-current] .hs-arch-classes__share { color: #ffd57a; }
+#hs-archetypes .hs-arch-switch ul li > [aria-current] { border-color: transparent; }
+#hs-archetypes .hs-arch-classes li a[aria-current] .hs-arch-classes__share { color: var(--hs-filter-accent); }
 #hs-archetypes .hs-arch-classes a { min-height: 44px; }
 #hs-archetypes .hs-arch-switch a:focus-visible,
 #hs-archetypes .hs-arch-classes a:focus-visible { outline: 2px solid var(--arch-ink); outline-offset: -2px; }
-html[data-hs-theme="dark"] #hs-archetypes .hs-arch-switch ul li > [aria-current],
-html[data-hs-theme="dark"] #hs-archetypes .hs-arch-classes li a[aria-current] {
-	background: #8fb6cc;
-	color: #0c1a22;
-}
-html[data-hs-theme="dark"] #hs-archetypes .hs-arch-classes li a[aria-current] .hs-arch-classes__all { color: inherit; }
-html[data-hs-theme="dark"] #hs-archetypes .hs-arch-classes li a[aria-current] .hs-arch-classes__share { color: #3d2a00; }
 @media (max-width: 767px), (pointer: coarse) {
 	#hs-archetypes .hs-arch-switch li > :is(a, span) { min-height: 44px; }
 }
