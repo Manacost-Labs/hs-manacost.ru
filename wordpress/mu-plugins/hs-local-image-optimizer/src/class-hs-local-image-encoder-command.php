@@ -15,14 +15,15 @@ final class HS_Local_Image_Encoder_Command {
 	 * Build an argv list for cwebp. Returning an array lets proc_open execute
 	 * the encoder without a shell, so filenames cannot become shell syntax.
 	 *
-	 * @param string                              $binary      Path to cwebp.
-	 * @param string                              $source      Source image.
-	 * @param string                              $destination Candidate file to write.
-	 * @param array{quality: int, lossless: bool} $settings    Profile WebP settings.
+	 * @param string                              $binary          Path to cwebp.
+	 * @param string                              $source          Source image.
+	 * @param string                              $destination     Candidate file to write.
+	 * @param array{quality: int, lossless: bool} $settings        Profile WebP settings.
+	 * @param int                                 $lossless_method Lossless effort: 4 is fast, 6 searches exhaustively.
 	 *
 	 * @return list<string>
 	 */
-	public static function webp( string $binary, string $source, string $destination, array $settings ): array {
+	public static function webp( string $binary, string $source, string $destination, array $settings, int $lossless_method = 4 ): array {
 		$quality = max( 1, min( 100, (int) $settings['quality'] ) );
 		$command = array(
 			$binary,
@@ -30,7 +31,7 @@ final class HS_Local_Image_Encoder_Command {
 			'-mt',
 			'-m',
 			// Lossless method 4 avoids the exhaustive search while retaining pixel fidelity.
-			$settings['lossless'] ? '4' : '6',
+			$settings['lossless'] ? (string) $lossless_method : '6',
 		);
 
 		if ( $settings['lossless'] ) {
