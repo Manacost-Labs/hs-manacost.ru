@@ -23,6 +23,10 @@ Practical rules:
 - use `wp_unslash()` before sanitizing when needed
 - use prepared statements for SQL; avoid interpolating user input into queries
 
+At the final sink use `esc_html()` for text, `esc_attr()` for an attribute and `esc_url()` for a displayed link. For intentional HTML use `wp_kses()` with the component's allowed elements and attributes. A JSON data attribute needs both `wp_json_encode()` and attribute escaping. For inline script data protect the script boundary and test quotes, Cyrillic and closing tags. Preserve the stored editor source.
+
+For `wp_ajax_nopriv_*` trace the guest path separately. Test that changing the target object never grants access to a draft or another user's data. A guest nonce cannot carry a user's identity. Keep public handlers narrowly scoped and bounded.
+
 Common review guidance:
 
 - https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/

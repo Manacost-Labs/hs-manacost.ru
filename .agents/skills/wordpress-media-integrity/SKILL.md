@@ -10,7 +10,7 @@ Preserve the original attachment and prove every transition from WordPress uploa
 ## Start here
 
 1. Use `hs-manacost-project`, `wordpress-article-editor` when editor insertion is involved, and `wordpress-runtime-stack` for cache/S3/proxy behavior.
-2. Run `scripts/media-pipeline-status.sh` for a non-secret server snapshot.
+2. For authorized host inspection use `.agents/skills/wordpress-media-integrity/scripts/media-pipeline-status.sh` from the repository root. Timer state and installed encoders alone cannot prove object integrity.
 3. Read [media-pipeline.md](references/media-pipeline.md) before changing optimization or delivery.
 4. Read [recovery.md](references/recovery.md) before repairing, replacing or deleting any object.
 

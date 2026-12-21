@@ -5,10 +5,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hs-manacost-project/scripts"))
+from hs_passive_html import fetch, parse_target
+sys.path.pop(0)
+
 
 
 PLAYEROK_BANNER = "/site-media/primary-mark/"
@@ -24,11 +30,14 @@ class MeasurementParser(HTMLParser):
         self.trackers: list[dict[str, str]] = []
         self.images: list[tuple[str, str]] = []
         self.href = ""
+        self.umami = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # Like a browser, keep the first occurrence of a duplicate attribute.
         values = {name.lower(): value or "" for name, value in reversed(attrs)}
-        if tag.lower() == "script" and ("plausible" in values.get("src", "") or values.get("data-domain")):
+        if tag == "script" and urlsplit(values.get("src", "")).path == "/mcv/script.js":
+            self.umami += 1
+        elif tag.lower() == "script" and ("plausible" in values.get("src", "") or values.get("data-domain")):
             self.trackers.append(values)
         elif tag.lower() == "img" and values.get("src"):
             self.images.append((values["src"], self.href))
@@ -63,13 +72,6 @@ def is_obsolete(src: str, forbidden: str) -> bool:
     return src == forbidden or src.partition("?")[0].partition("#")[0] == forbidden
 
 
-def fetch(url: str, timeout: float) -> tuple[int, str, dict[str, str], str]:
-    request = Request(url, headers={"User-Agent": "hs-manacost-ads-audit/1.0"})
-    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - explicit audit URL.
-        body = response.read(5_000_000).decode("utf-8", errors="replace")
-        return response.status, response.geturl(), dict(response.headers.items()), body
-
-
 def audit(
     role: str,
     requested_url: str,
@@ -100,6 +102,8 @@ def audit(
     if forbidden_banner and any(is_obsolete(src, forbidden_banner) for src, _ in parser.images):
         errors.append(f"obsolete banner is present: {forbidden_banner}")
 
+    if parser.umami > (1 if role == "primary" else 0):
+        errors.append("unexpected Umami tracker count for this host")
     if role in {"ci", "staging"}:
         if parser.trackers:
             errors.append("isolated CI must not load a live Plausible tracker")
@@ -119,18 +123,12 @@ def audit(
             for name in ("Age", "Cache-Control", "CF-Cache-Status", "X-Cache", "X-Proxy-Region")
             if headers.get(name)
         },
+        "umami_count": parser.umami,
         "tracker_count": len(parser.trackers),
         "playerok_links": playerok_links,
         "errors": errors,
         "warnings": [],
     }
-
-
-def parse_target(value: str) -> tuple[str, str]:
-    role, separator, url = value.partition("=")
-    if not separator or role not in {"primary", "mirror", "ci"} or not url.startswith(("http://", "https://")):
-        raise argparse.ArgumentTypeError("target must be primary|mirror|ci=https://...")
-    return role, url
 
 
 def main() -> int:

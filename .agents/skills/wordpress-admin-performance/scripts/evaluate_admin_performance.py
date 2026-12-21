@@ -4,16 +4,17 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
 
 REQUIRED_METRICS = {
-    "ttfb_ms",
-    "interactive_ms",
-    "sql_queries",
-    "peak_memory_mb",
-    "long_tasks",
+    "ttfb_ms": "ms",
+    "interactive_ms": "ms",
+    "sql_queries": "count",
+    "peak_memory_mb": "MB",
+    "long_tasks": "count",
 }
 MAX_BUDGETS = {
     "ttfb_ms": 1500.0,
@@ -56,7 +57,7 @@ def require_string(report: dict[str, Any], key: str) -> str:
 
 
 def validate_context(report: dict[str, Any]) -> None:
-    if report.get("schema_version") != 1:
+    if type(report.get("schema_version")) is not int or report["schema_version"] != 1:
         fail("schema_version must be 1")
     environment = require_string(report, "environment")
     if environment not in ALLOWED_ENVIRONMENTS:
@@ -91,11 +92,13 @@ def evaluate_metrics(report: dict[str, Any]) -> tuple[list[dict[str, Any]], list
             fail(f"metric names must be unique: {name}")
         names.add(name)
         unit = require_string(raw_metric, "unit")
+        if name in REQUIRED_METRICS and unit != REQUIRED_METRICS[name]:
+            fail(f"{name}.unit must be {REQUIRED_METRICS[name]}")
 
         values: dict[str, float] = {}
         for field in ("before", "after", "budget"):
             raw_value = raw_metric.get(field)
-            if not is_number(raw_value) or float(raw_value) < 0:
+            if not is_number(raw_value) or not math.isfinite(raw_value) or raw_value < 0:
                 fail(f"{name}.{field} must be a non-negative number")
             values[field] = float(raw_value)
 
@@ -115,7 +118,7 @@ def evaluate_metrics(report: dict[str, Any]) -> tuple[list[dict[str, Any]], list
 
         normalized.append({"name": name, "unit": unit, **values})
 
-    missing = sorted(REQUIRED_METRICS - names)
+    missing = sorted(REQUIRED_METRICS.keys() - names)
     if missing:
         fail(f"missing required metrics: {', '.join(missing)}")
     return normalized, reasons
@@ -156,7 +159,7 @@ def main() -> int:
     try:
         report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
         result = evaluate(report)
-    except (OSError, json.JSONDecodeError, ValueError) as error:
+    except (OSError, OverflowError, ValueError) as error:
         print(json.dumps({"status": "INVALID", "error": str(error)}, ensure_ascii=False))
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))

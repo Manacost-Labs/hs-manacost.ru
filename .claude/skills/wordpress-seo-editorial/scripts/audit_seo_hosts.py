@@ -5,10 +5,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import sys
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hs-manacost-project/scripts"))
+from hs_passive_html import fetch, parse_target
+sys.path.pop(0)
+
 
 
 PRIMARY_HOST = "hs-manacost.ru"
@@ -32,7 +39,7 @@ class SeoParser(HTMLParser):
         self._schema = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        values = {name.lower(): value or "" for name, value in attrs}
+        values = {name.lower(): value or "" for name, value in reversed(attrs)}
         if tag.lower() == "link" and "canonical" in values.get("rel", "").lower().split():
             self.canonicals.append(values.get("href", ""))
         elif tag.lower() == "meta" and values.get("name", "").lower() in {"robots", "googlebot"}:
@@ -63,11 +70,10 @@ class SeoParser(HTMLParser):
             self.schemas[-1] += data
 
 
-def fetch(url: str, timeout: float) -> tuple[int, str, dict[str, str], str]:
-    request = Request(url, headers={"User-Agent": "hs-manacost-seo-audit/1.0"})
-    with urlopen(request, timeout=timeout) as response:  # noqa: S310 - explicit audit URL.
-        body = response.read(5_000_000).decode("utf-8", errors="replace")
-        return response.status, response.geturl(), dict(response.headers.items()), body
+def normalized_path(path: str) -> str:
+    # Preserve reserved escapes such as %2F while comparing UTF-8 slugs.
+    encoded = quote(path or "/", safe="/%:@!$&'()*+,;=")
+    return re.sub(r"%[a-fA-F0-9]{2}", lambda match: match.group().upper(), encoded)
 
 
 def audit(role: str, requested_url: str, timeout: float) -> dict[str, Any]:
@@ -76,7 +82,17 @@ def audit(role: str, requested_url: str, timeout: float) -> dict[str, Any]:
     parser.feed(body)
     errors: list[str] = []
     warnings: list[str] = []
-    robots = " ".join(parser.robots + [headers.get("X-Robots-Tag", "")]).lower()
+    headers = {key.lower(): value for key, value in headers.items()}
+    policy = headers.get("x-robots-tag", "").lower()
+    general = " ".join(line for line in policy.splitlines() if not re.match(r"^\s*[\w*-]+\s*:", line))
+    http_directives = set(re.split(r"[,\s]+", general))
+    robots = " ".join(parser.robots + [policy]).lower()
+    # An agent-specific ban matters even when written as "googlebot:noindex".
+    # Only unscoped HTTP headers above prove protection for every crawler.
+    directives = set(re.split(r"[:,\s]+", robots))
+    final = urlsplit(final_url)
+    if final_url != requested_url:
+        errors.append("unexpected redirect, audit the final page directly")
 
     if status != 200:
         errors.append(f"unexpected HTTP status {status}")
@@ -87,8 +103,12 @@ def audit(role: str, requested_url: str, timeout: float) -> dict[str, Any]:
     if role in {"primary", "mirror"}:
         if len(parser.canonicals) != 1:
             errors.append(f"expected exactly one canonical, found {len(parser.canonicals)}")
-        elif urlparse(parser.canonicals[0]).hostname != PRIMARY_HOST:
-            errors.append(f"canonical must use {PRIMARY_HOST}")
+        else:
+            canonical = urlsplit(parser.canonicals[0])
+            if canonical.scheme != "https" or canonical.netloc.lower() != PRIMARY_HOST:
+                errors.append(f"canonical must use https://{PRIMARY_HOST}")
+            if normalized_path(canonical.path) != normalized_path(final.path) or canonical.fragment or canonical.query:
+                errors.append("canonical must match the clean document path")
     elif len(parser.canonicals) > 1:
         errors.append(f"staging must not emit multiple canonicals, found {len(parser.canonicals)}")
 
@@ -96,16 +116,18 @@ def audit(role: str, requested_url: str, timeout: float) -> dict[str, Any]:
         missing_social = sorted(SOCIAL_PROPERTIES - {key for key, value in parser.social.items() if value.strip()})
         if missing_social:
             errors.append(f"missing social preview tags: {', '.join(missing_social)}")
-        elif role == "primary" and urlparse(parser.social["og:url"]).hostname != PRIMARY_HOST:
+        elif role == "primary" and urlsplit(parser.social["og:url"]).hostname != PRIMARY_HOST:
             errors.append(f"og:url must use {PRIMARY_HOST}")
 
-    if role == "primary" and "noindex" in robots:
+    if role == "primary" and directives.intersection({"noindex", "none"}):
         errors.append("primary unexpectedly contains noindex")
-    if role in {"mirror", "staging"} and "noindex" not in robots:
-        errors.append(f"{role} must contain noindex in meta or HTTP header")
-    if role == "staging" and ("nofollow" not in robots or "noarchive" not in robots):
+    if role in {"mirror", "staging", "ci"} and "noindex" not in http_directives:
+        errors.append(f"{role} requires an HTTP noindex directive")
+    if role == "mirror" and directives.intersection({"nofollow", "none"}):
+        errors.append("mirror must allow following links")
+    if role in {"staging", "ci"} and not {"nofollow", "noarchive"} <= http_directives:
         errors.append("staging must contain nofollow and noarchive")
-    if role == "mirror" and headers.get("X-Manacost-Mirror", "").lower() != "active":
+    if role == "mirror" and headers.get("x-manacost-mirror", "").lower() != "active":
         errors.append("mirror marker header is missing")
 
     invalid_schema = 0
@@ -131,13 +153,6 @@ def audit(role: str, requested_url: str, timeout: float) -> dict[str, Any]:
         "errors": errors,
         "warnings": warnings,
     }
-
-
-def parse_target(value: str) -> tuple[str, str]:
-    role, separator, url = value.partition("=")
-    if not separator or role not in {"primary", "mirror", "staging"} or not url.startswith(("http://", "https://")):
-        raise argparse.ArgumentTypeError("target must be primary|mirror|staging=https://...")
-    return role, url
 
 
 def main() -> int:

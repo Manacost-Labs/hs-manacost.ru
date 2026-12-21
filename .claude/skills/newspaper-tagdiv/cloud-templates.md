@@ -6,13 +6,13 @@ Official documentation: [Cloud Library plugin](https://forum.tagdiv.com/tagdiv-c
 
 - Cloud Templates are WordPress content plus tagDiv metadata, not ordinary PHP template files.
 - Record the template ID, type, global/individual assignment, and current revision before changing it.
-- Duplicate a production template before structural experiments.
+- Check [runtime ownership](../newspaper-cloud-templates/SKILL.md) before assuming a Cloud Library installation. For experiments use a synthetic template on disposable CI. Never duplicate a live template as a test.
 - Do not bulk search/replace serialized content or IDs.
 - Keep header, footer, single, category, author, search, tag, archive, attachment, and 404 assignments explicit.
 
 ## Safe workflow
 
-1. Reproduce the intended change on staging.
+1. Reproduce in isolated CI only if the matching licensed component and fixture exist. Report missing dependencies explicitly.
 2. Identify whether the template is global or assigned to individual posts/categories.
 3. Export or otherwise preserve the current template revision before major work.
 4. Change one structural concern at a time in Composer.

@@ -7,6 +7,10 @@ description: Audit and verify hs-manacost WordPress articles, archives, media re
 
 Prove that stored editorial intent, rendered HTML and delivery across hosts agree. Prefer reporting exact affected posts over silently rewriting content.
 
+## Locate the first changed representation
+
+Compare the stored revision, filtered content in CI, complete anonymous HTML and hydrated DOM. Record only object ID, stage, field or selector, expected and observed fingerprints. If the stored tag changed use [the shortcode workflow](../wordpress-shortcode-roundtrip/SKILL.md). For an intact tag with no output check registration and access. If only a fragment link fails use [the anchor workflow](../wordpress-article-anchors/SKILL.md). If only one warm edge differs keep the article untouched and trace [cache delivery](../wordpress-runtime-stack/references/cache-layers.md).
+
 ## Required context
 
 1. Use `hs-manacost-project`, `wordpress-article-editor` and `wordpress-media-integrity` when images are involved.

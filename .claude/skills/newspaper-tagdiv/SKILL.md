@@ -9,18 +9,18 @@ Protect the production publishing surface while changing Newspaper 12.7.3 and it
 
 ## Project invariants
 
-- Work only in `/srv/projects/wordpress/hs-manacost.ru`.
+- Work only in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`.
 - The active theme is `wordpress/themes/Newspaper_new` (Newspaper 12.7.3).
 - Prefer a scoped MU-plugin, public hook, Cloud Template, or child-theme override over editing vendor code.
 - Never edit production runtime first. Test in isolated CI, verify, then promote the exact tested commit.
-- Preserve `.ru` as canonical, `.com` as the noindex mirror, and `test` as noindex.
+- Preserve `.ru` as canonical, `.com` as the noindex mirror, and disposable CI as noindex. The former permanent test host is retired.
 - Preserve article view counting, S3 media URLs, ads, cache invalidation, editor workflows, and both RU proxy paths.
 - Do not update the theme and tagDiv plugin family as an incidental part of another change.
 
 ## Required workflow
 
 1. Run `python3 .agents/skills/newspaper-tagdiv/scripts/audit_newspaper_change.py --repo . --base HEAD --include-untracked` before editing to see the protected surface.
-2. Read only the relevant guide:
+2. For template resolution use [newspaper_cloud](../newspaper-cloud-templates/SKILL.md). For missing, repeated or misordered posts use [newspaper_loop](../newspaper-query-loop/SKILL.md). For other questions read only the relevant guide:
    - ownership, update survival, visual regression, and rollback: [change-safety.md](change-safety.md)
    - Composer pages and editor behavior: [composer.md](composer.md)
    - Cloud Templates and assignment: [cloud-templates.md](cloud-templates.md)

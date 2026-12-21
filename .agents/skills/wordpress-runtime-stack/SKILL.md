@@ -9,7 +9,7 @@ Operate the installed cache, optimization, SEO and security plugins as a layered
 
 ## Project invariants
 
-- Work from `/srv/projects/wordpress/hs-manacost.ru`; inspect production read-only and test source changes in isolated CI first.
+- Work from the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; inspect production read-only and test source changes in isolated CI first.
 - The active stack includes WP Rocket page cache, Redis object cache, Cloudflare integration, custom production proxy paths, Perfmatters optimizations, All in One SEO, Wordfence and Redirection.
 - Custom MU-plugins, especially `manacost-cache-purge`, domain mirror rules, media/S3 integration and view counting are part of runtime behavior even though they are not ordinary plugins.
 - Keep `hs-manacost.ru` canonical and indexable, `hs-manacost.com` a noindex mirror, and `test.hs-manacost.ru` offline. Keep disposable CI fixtures noindex.

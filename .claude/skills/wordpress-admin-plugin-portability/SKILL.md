@@ -5,7 +5,7 @@ description: Build WordPress admin settings and first-party plugins in hs-manaco
 
 # Portable admin plugins
 
-Use this skill when a request combines a new admin feature or plugin with future use on `kolodahearthstone.com`. The sites have separate repositories, production WordPress installations, databases and staging environments. They do not share options or deployed plugin files.
+Use this skill when a request combines a new admin feature or plugin with future use on `kolodahearthstone.com`. The sites have separate repositories, production WordPress installations, databases and verification environments. HS uses disposable CI. Obtain the current target workflow from its own repository before any cross-site action. They do not share options or deployed plugin files.
 
 ## Before building
 
@@ -25,7 +25,7 @@ Use this skill when a request combines a new admin feature or plugin with future
 
 1. Verify the source plugin in hs-manacost CI, then record the reviewed source commit and a deterministic tree digest. Existing `hs-tooltip` has a pinned copy in Koloda's `config/shared-plugin-lock.json`. Add each new shared plugin to the lock and confirm that Koloda's verifier checks **every** entry; upgrade any legacy verifier that checks only `hs-tooltip` before relying on it.
 2. Copy only reviewed plugin source into Koloda's source repository, without runtime files or secrets. Review the diff for Newspaper-only hooks, source-domain assumptions, admin capabilities, asset scope and collisions with existing Koloda plugins. Check compatibility with Blocksy and WordPress 6.9.7.
-3. Activate and test on `test.kolodahearthstone.com` through Koloda's release path. Verify the admin screen with the intended role, save/validation/errors, keyboard/mobile, frontend impact and performance. Keep the source and target releases independently reversible.
+3. Use only the authorized verification target in Koloda’s current release path. Test missing dependent MU helpers and unmapped attachment IDs before enabling any feature on the target. Verify the admin screen with the intended role, save/validation/errors, keyboard/mobile, frontend impact and performance. Keep the source and target releases independently reversible.
 4. For each allowed setting, export a redacted manifest of **names, types and intended transformations** first. Use a protected backup and a dry run before importing values on Koloda staging. Compare expected and stored values there without printing secrets. Transfer only the exact reviewed keys; never import the source database or theme options wholesale.
 5. Promote the target's staging-verified SHA through its own production workflow. Verify `kolodahearthstone.com`, its legacy redirect, origin and regional proxies. Record the source SHA, target SHA, option allowlist and rollback in the handoff.
 

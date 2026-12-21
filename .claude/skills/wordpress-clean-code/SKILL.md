@@ -30,7 +30,7 @@ Read [php-wordpress.md](references/php-wordpress.md) for implementation rules. R
 
 ## Static-analysis policy
 
-- Analyze only first-party code. The current automated scope is `wordpress/mu-plugins`.
+- Analyze only first-party code. The default PHPStan scope is `wordpress/mu-plugins` excluding bundled vendor trees. Compare the changed files with `.scope.source_roots` in `config/wordpress-contracts.json`. First-party regular plugins there need focused tests even when the default analyzer did not visit them.
 - Treat `composer.lock` as part of the security boundary and install with `composer install`.
 - Do not add blanket exclusions, broad `ignoreErrors`, disabled rules, or inline suppressions to make a gate green.
 - Keep the legacy PHPStan baseline frozen. Fix a touched finding when practical; never baseline a new finding.

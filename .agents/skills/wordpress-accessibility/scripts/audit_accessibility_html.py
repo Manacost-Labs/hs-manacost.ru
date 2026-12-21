@@ -15,21 +15,38 @@ class AuditParser(HTMLParser):
         self.errors: list[str] = []
         self.heading_levels: list[int] = []
         self.html_has_lang = False
-        self.inputs: list[tuple[str, dict[str, str]]] = []
+        self.inputs: list[tuple[str, dict[str, str], bool]] = []
         self.label_fors: set[str] = set()
+        self.ids: set[str] = set()
+        self.implicit_label = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {key: value or "" for key, value in attrs}
+        element_id = values.get("id")
+        if element_id:
+            if element_id in self.ids:
+                self.errors.append("duplicate id in document")
+            self.ids.add(element_id)
         if tag == "html":
             self.html_has_lang = bool(values.get("lang", "").strip())
         elif tag == "img" and "alt" not in values:
             self.errors.append("image missing alt attribute")
         elif tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
             self.heading_levels.append(int(tag[1]))
-        elif tag == "label" and values.get("for"):
-            self.label_fors.add(values["for"])
+        elif tag == "label":
+            self.implicit_label = "for" not in values
+            if values.get("for"):
+                self.label_fors.add(values["for"])
         elif tag in {"input", "select", "textarea"}:
-            self.inputs.append((tag, values))
+            if tag == "input" and values.get("type", "").lower() == "hidden":
+                return
+            self.inputs.append((tag, values, self.implicit_label))
+            self.implicit_label = False
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "label":
+            self.implicit_label = False
+
     def finish(self) -> list[str]:
         if not self.html_has_lang:
             self.errors.append("html element missing lang")
@@ -38,13 +55,15 @@ class AuditParser(HTMLParser):
         for previous, current in zip(self.heading_levels, self.heading_levels[1:]):
             if current > previous + 1:
                 self.errors.append(f"heading level skips from h{previous} to h{current}")
-        for tag, values in self.inputs:
-            if values.get("type") == "hidden":
-                continue
+        for tag, values, wrapped in self.inputs:
+            labelled_by = values.get("aria-labelledby", "").split()
+            if any(target not in self.ids for target in labelled_by):
+                self.errors.append(f"{tag} references a missing aria-labelledby target")
             field_id = values.get("id")
             named = bool(
-                values.get("aria-label")
-                or values.get("aria-labelledby")
+                wrapped
+                or values.get("aria-label", "").strip()
+                or labelled_by
                 or (field_id and field_id in self.label_fors)
             )
             if not named:
