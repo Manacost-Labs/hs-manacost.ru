@@ -673,13 +673,15 @@ class QueueTests(unittest.TestCase):
         self.assertIn("RESULTS: ${{ toJSON(needs) }}", gate)
         script = textwrap.dedent(gate.split("        run: |\n", 1)[1])
         names = ["plan", "code-quality", "check", "reader-package", "wordpress-integration"]
-        for docs, reuse in ((True, False), (False, False), (False, True)):
+        for docs, reuse, integration in ((True, False, False), (False, False, True),
+                                          (False, True, False), (False, True, True)):
             jobs = {k: {"result": "skipped" if docs and k != "plan" else "success"} for k in names}
             if reuse:
-                for key in ("check", "wordpress-integration"):
-                    jobs[key]["result"] = "skipped"
+                jobs["check"]["result"] = "skipped"
+                if not integration:
+                    jobs["wordpress-integration"]["result"] = "skipped"
             jobs["plan"]["outputs"] = {"docs": str(docs).lower(), "reuse": str(reuse).lower(),
-                                       "integration": str(not (docs or reuse)).lower()}
+                                       "integration": str(integration).lower()}
             def allowed(event="pull_request"):
                 return subprocess.run(["bash", "-ec", script], env={"RESULTS": json.dumps(jobs),
                     "GITHUB_EVENT_NAME": event}, capture_output=True).returncode == 0

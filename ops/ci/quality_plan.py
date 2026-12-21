@@ -162,7 +162,7 @@ def successful(item):
     return item["status"] == "completed" and item["conclusion"] == "success"
 
 
-def jobs_passed(run, results, base, suites, compact):
+def jobs_passed(run, results, base, suites, compact, failed=()):
     pr = run["event"] == "pull_request"
     plan_steps = {"Select suites and check prior coverage"}
     required = {
@@ -181,9 +181,12 @@ def jobs_passed(run, results, base, suites, compact):
         skipped.update(("code-quality", "reader-package"))
     if suites:
         plan_steps.add("Prepare verified WP-CLI")
-        required["check"] = {"Check repository"}
-        required["code-quality"].update(("Check first-party WordPress code quality",
-                                         "Build WordPress change impact report"))
+        if not compact:
+            required["check"] = {"Check repository"}
+            required["code-quality"].update(("Check first-party WordPress code quality",
+                                             "Build WordPress change impact report"))
+        else:
+            skipped.add("check")
         for runner, batch in batches(suites).items():
             steps = {SUITE_STEPS[s] for s in batch}
             if len(batch) > 1:
@@ -210,6 +213,10 @@ def jobs_passed(run, results, base, suites, compact):
             if job["status"] != "completed" or job["conclusion"] != "skipped":
                 return False
             continue
+        if job["name"] in failed:
+            if job["status"] != "completed" or job["conclusion"] != "failure":
+                return False
+            continue
         if not successful(job):
             return False
         for name in required[job["name"]]:
@@ -219,8 +226,18 @@ def jobs_passed(run, results, base, suites, compact):
     return True
 
 
-def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, paths=None):
-    """Only a confirmed absence (None) permits the separate PR proof."""
+def failed_batches(run, original, base, suites):
+    """Only a failed integration and its dependent gate qualify for a targeted rerun."""
+    failed = {j["name"] for j in original["jobs"] if j["conclusion"] == "failure"}
+    groups = {f"wordpress-integration ({runner})": batch for runner, batch in batches(suites).items()}
+    if not (failed & groups.keys() and failed - groups.keys() == {"quality-ready"}
+            and jobs_passed(dict(run, run_attempt=1), original, base, suites, False, failed)):
+        return False
+    return tuple(s for name, batch in groups.items() if name in failed for s in batch)
+
+
+def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, paths=None, *, allow_retry=False):
+    """Return suites to repeat, False for invalid evidence, None only for a missing run."""
     root = f"repos/{repo}/actions"
     listing = api(f"{root}/workflows/quality.yml/runs?event={event}&head_sha={sha}&per_page=1")
     count, runs = listing["total_count"], listing["workflow_runs"]
@@ -238,7 +255,8 @@ def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, pat
             and run["head_repository"]["full_name"] == repo and run["head_sha"] == sha
             and (event == "pull_request" or re.fullmatch(
                 rf"gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", run["head_branch"]))
-            and type(run["run_attempt"]) is int and run["run_attempt"] == 1 and successful(run)):
+            and type(run["run_attempt"]) is int and successful(run)
+            and (run["run_attempt"] == 1 or (allow_retry and event == "pull_request" and run["run_attempt"] == 2))):
         return False
     now = datetime.now(timezone.utc)
     if not (now - timedelta(days=1) <= datetime.fromisoformat(run["created_at"])
@@ -247,23 +265,38 @@ def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, pat
     # Pin the jobs to this attempt and re-read the current run after fetching
     # them. Never combine successful jobs across partial reruns.
     endpoint = f"{root}/runs/{run['id']}"
-    results = api(f"{endpoint}/attempts/1/jobs?per_page=100")
+    attempt = run["run_attempt"]
+    results = api(f"{endpoint}/attempts/{attempt}/jobs?per_page=100")
     compact = event == "merge_group" and any(
-        job["name"] == "check" and job["conclusion"] == "skipped" for job in results["jobs"])
-    if not jobs_passed(run, results, base, () if compact else suites, compact):
+        job["name"] == f"plan ({sha})" and any(
+            step["name"] == "Confirm verified PR coverage" and successful(step) for step in job["steps"]
+        ) for job in results["jobs"])
+    if compact:
+        # Reconstruct the expected queue matrix independently on main.
+        if not head:
+            return False
+        suites = pr_rechecks(repo, base, head, paths)
+        if suites is False:
+            return False
+    if not jobs_passed(run, results, base, suites, compact):
         return False
-    # The queue receipt is not a substitute for PR evidence. Verify both on main.
-    if compact and not (head and complete_pr(repo, base, head, paths)):
-        return False
+    repeat = ()
+    if attempt == 2:
+        # The current attempt must prove *all* steps on its own. The first
+        # attempt can only add work, never supply a missing successful step.
+        original = api(f"{endpoint}/attempts/1/jobs?per_page=100")
+        repeat = failed_batches(run, original, base, suites)
     latest = api(endpoint)
-    return all(type(latest[key]) is type(run[key]) and latest[key] == run[key] for key in (
+    if not all(type(latest[key]) is type(run[key]) and latest[key] == run[key] for key in (
         "id", "run_attempt", "event", "name", "path", "workflow_id", "head_sha", "head_branch",
         "status", "conclusion", "created_at", "updated_at", "repository", "head_repository",
-    ))
+    )):
+        return False
+    return repeat
 
 
 def reusable(repo, base, head, suites=SUITES):
-    return coverage(repo, base, head, "pull_request", suites) is True
+    return coverage(repo, base, head, "pull_request", suites) == ()
 
 
 # Public assets enqueued by the page controllers. Do not infer this from
@@ -296,13 +329,14 @@ def isolated_assets(base, paths, suites):
             and all(row.startswith(":100644 100644 ") and row.endswith(" M") for row in raw[:-1:2]))
 
 
-def complete_pr(repo, base, head, paths):
+def pr_rechecks(repo, base, head, paths):
     if not paths:
         return False
     suites = select(paths)
     if suites and suites != SUITES and not isolated_assets(base, paths, suites):
         return False
-    return reusable(repo, base, head, suites)
+    repeat = coverage(repo, base, head, "pull_request", suites, allow_retry=True)
+    return repeat if isinstance(repeat, tuple) else False
 
 
 def squash_head(repo, sha, before):
@@ -329,9 +363,10 @@ def plan(env):
     if event == "merge_group":
         if (same_tree and base and env.get("GITHUB_RUN_ATTEMPT") == "1"
                 and env.get("GROUP_TARGET") == "refs/heads/main" and env.get("GROUP_BASE") == base
-                and re.fullmatch(rf"refs/heads/gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", env["GITHUB_REF"])
-                and complete_pr(env["GITHUB_REPOSITORY"], base, head, changes(base))):
-            return (), False, True
+                and re.fullmatch(rf"refs/heads/gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", env["GITHUB_REF"])):
+            repeat = pr_rechecks(env["GITHUB_REPOSITORY"], base, head, changes(base))
+            if repeat is not False:
+                return repeat, False, True
         return FULL
     if (event != "push" or env["GITHUB_REF"] != "refs/heads/main" or env.get("GITHUB_RUN_ATTEMPT") != "1"
             or not env.get("GITHUB_SHA") or not env.get("BEFORE")):
@@ -345,7 +380,7 @@ def plan(env):
         # parent's tree differs. A PR run can only prove the latter tree.
         queued = coverage(repo, base, sha, head=head if same_tree else None, paths=paths)
         if queued is not None:
-            return ((), False, True) if queued else FULL
+            return ((), False, True) if queued == () else FULL
     # CI changes need a verified queue run for the *actual* push SHA.
     # No direct PR or squash fallback, even if a PR has complete coverage.
     if any(p.startswith((".github/", "ops/ci/")) for p in paths):
