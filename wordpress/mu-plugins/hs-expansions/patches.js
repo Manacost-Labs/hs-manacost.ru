@@ -217,7 +217,7 @@
 		const names = cards.map(c => [c.before,c.after].filter(Boolean).map(side => normalize(side.name)));
 		function group(field, label) {
 			const choices = new Set(cards.flatMap(c => c[field] || []));
-			if (!choices.size) return;
+			if (choices.size < 2) return;
 			const bar = node('div','hp-icons');
 			bar.setAttribute('role','group');
 			bar.setAttribute('aria-label',label);
@@ -328,7 +328,7 @@
 		find.hidden = true;
 		sourceLink.href = row.querySelector('.hp-original').href;
 		sourceLink.textContent = 'О патче ↗';
-		sourceLink.title = 'Открыть описание патча ' + version + ' на сайте Blizzard';
+		sourceLink.title = 'Открыть описание патча ' + version;
 		sourceLink.hidden = false;
 		const controller = new AbortController();
 		pending.set(row,controller);
@@ -346,6 +346,8 @@
 			const all = cache.get(version);
 			const available = new Set(all.map(cardMode));
 			for (const btn of modes) btn.hidden = !available.has(btn.dataset.hsMode);
+			// The first releases predate the split into Standard and Wild.
+			controls.querySelector('[data-hs-modes]').hidden = available.size < 2;
 			const target = all.find(c => c.id === focus?.id);
 			if (target) selectMode(cardMode(target));
 			else if (!available.has(mode)) selectMode(available.has('standard') ? 'standard' : cardMode(all[0]));
@@ -378,13 +380,14 @@
 		if (!row) {
 			heading.textContent = title;
 			const years = Array.from(gallery.querySelectorAll('.hs-exp-grid'));
-			const year = years.find(group => '#' + group.id === hash) || years[0];
+			const origin = previous && gallery.querySelector('a[href="#' + previous.id + '"]');
+			const year = years.find(group => '#' + group.id === hash) || origin?.closest('.hs-exp-grid') || years[0];
 			for (const group of years) group.hidden = group !== year;
 			for (const link of gallery.querySelectorAll('.hs-exp-years a')) {
 				if (link.hash === '#' + year.id) link.setAttribute('aria-current','true');
 				else link.removeAttribute('aria-current');
 			}
-			if (previous) gallery.querySelector('a[href="#' + previous.id + '"]')?.focus();
+			if (origin && year.contains(origin)) origin.focus();
 			return;
 		}
 		heading.textContent = 'Патч ' + row.dataset.version;
@@ -392,7 +395,7 @@
 		row.open = true;
 		focus = id ? {row,id,gold:variant === 'gold'} : null;
 		const supported = row.dataset.modes.split(' ');
-		for (const btn of modes) btn.hidden = true;
+		controls.querySelector('[data-hs-modes]').hidden = true;
 		selectMode(supported.includes('bg') ? 'bg' : 'standard');
 		load(row);
 		back.focus({preventScroll:true});

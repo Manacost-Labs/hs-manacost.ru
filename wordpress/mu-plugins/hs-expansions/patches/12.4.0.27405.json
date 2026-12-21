@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"EX1_181","standard":true,"classes":["warlock"],"tribes":[],"before":null,"after":{"name":"Зов Бездны","text":"Вы кладете в руку случайного демона.","cost":1,"render":"api:EX1_181:819587a1a9d9#frame404"}},
+{"mode":"hs","id":"EX1_180","standard":true,"classes":["mage"],"tribes":[],"before":null,"after":{"name":"Фолиант интеллекта","text":"Вы кладете в руку случайное заклинание мага.","cost":1,"render":"api:EX1_180:e430888d612a#frame404"}}
+]

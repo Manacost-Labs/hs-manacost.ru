@@ -334,7 +334,8 @@ check($shortcode(['version'=>'../page','card'=>'BG32_235']) === '' && $shortcode
 check(substr_count($archive, '<h1') === 1 && str_contains($archive, 'Патчи Hearthstone'), 'Single archive heading');
 check(substr_count($archive, '<li class="hs-exp-card') === 326 && substr_count($archive, 'class="hs-exp-card__shade"') === 326, 'Native season tiles with hover shade');
 check(str_contains($archive, 'href="#patch-37.2.2"') && str_contains($archive, 'patches/tiles/37.2.2.jpg'), 'Actual release artwork');
-check(substr_count($archive, 'data-version=') === 24 && str_contains($archive, '24323167'), 'All releases with source links');
+check(str_contains($shortcode(['version'=>'1.2.0.6485','card'=>'CS2_237']), 'data-change='), 'Historic article embeds');
+check(substr_count($archive, 'data-version=') > 160 && str_contains($archive, '24323167'), 'All releases with source links');
 check(HS_Expansions_Seo::canonical('') === 'https://hs-manacost.ru/patches/', 'Archive canonical');
 $social = HS_Expansions_Seo::social([]);
 check($social['og:url'] === 'https://hs-manacost.ru/patches/' && $social['twitter:card'] === 'summary_large_image' && str_contains($social['og:description'], 'Поля'), 'Patch social cards');

@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"FP1_029","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Танцующие клинки","text":"Предсмертный хрип: противник берет карту.","attack":4,"health":4,"cost":3,"render":"api:FP1_029:8700a83585d2#frame404"}},
+{"mode":"hs","id":"FP1_019","standard":true,"classes":["druid"],"tribes":[],"before":null,"after":{"name":"Ядовитые семена","text":"Уничтожает всех существ и призывает вместо них древней 2/2.","cost":4,"render":"api:FP1_019:10e36246b2cf#frame404"}}
+]

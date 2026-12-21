@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"BT_006","standard":true,"classes":["mage"],"tribes":[],"before":{"name":"Прилив сил","text":"Заполняет вашу руку заклинаниями мага. В конце вашего хода вы их сбрасываете.","cost":1,"render":"658a431c1531ba2a"},"after":{"name":"Прилив сил","text":"Заполняет вашу руку заклинаниями мага. В конце вашего хода вы их сбрасываете.","cost":2,"render":"2d4294fbde70f761"}},
+{"mode":"hs","id":"DMF_074","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Сайлас Новолуний","text":"Боевой клич: выберите направление смещения всех существ.","attack":4,"health":4,"cost":7,"render":"api:DMF_074:4281ea77e46e#frame404"}}
+]

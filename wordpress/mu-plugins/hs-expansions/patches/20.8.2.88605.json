@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"SCH_242","standard":true,"classes":["druid"],"tribes":["none"],"before":{"name":"Бормотун","text":"Резонанс: призывает бормотуна.","attack":1,"health":1,"cost":1,"render":"36354d710c7c2f2e"},"after":{"name":"Бормотун","text":"Резонанс: призывает бормотуна.","attack":1,"health":1,"cost":2,"render":"5b40fc65d77a4cf9"}},
+{"mode":"hs","id":"BT_252","standard":true,"classes":["priest"],"tribes":[],"before":{"name":"Обновление","text":"Восстанавливает 3 ед. здоровья. Вы раскапываете заклинание.","cost":1,"render":"88cfd223a9fa93be"},"after":{"name":"Обновление","text":"Восстанавливает 3 ед. здоровья. Вы раскапываете заклинание.","cost":2,"render":"ac2215426d3c06f0"}}
+]

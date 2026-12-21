@@ -1,0 +1,4 @@
+[
+{"mode":"hs","id":"CFM_325","standard":true,"classes":["neutral"],"tribes":["pirate"],"before":{"name":"Мелкий буканьер","text":"Получает +2 к атаке, пока у вас в руках есть оружие.","attack":1,"health":2,"cost":1,"render":"62122a964de42f04"},"after":{"name":"Мелкий буканьер","text":"Получает +2 к атаке, пока у вас в руках есть оружие.","attack":1,"health":1,"cost":1,"render":"e4674a37b92ee458"}},
+{"mode":"hs","id":"KAR_063","standard":true,"classes":["shaman"],"tribes":[],"before":{"name":"Призрачные когти","text":"Получает +2 к атаке, если у вас есть бонус к урону от заклинаний.","attack":1,"durability":3,"cost":1,"render":"12c0a5d6548ad364"},"after":{"name":"Призрачные когти","text":"Получает +2 к атаке, если у вас есть бонус к урону от заклинаний.","attack":1,"durability":3,"cost":2,"render":"8ca891e4f592e626"}}
+]

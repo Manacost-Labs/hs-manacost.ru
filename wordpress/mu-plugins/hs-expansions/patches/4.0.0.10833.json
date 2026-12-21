@@ -1,0 +1,9 @@
+[
+{"mode":"hs","id":"LOE_061","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Анубисат-часовой","text":"Предсмертный хрип: ваше случайное существо получает +3/+3.","attack":4,"health":4,"cost":5,"render":"api:LOE_061:83270933eefd#frame404"}},
+{"mode":"hs","id":"LOE_092","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Великий вор Рафаам","text":"Боевой клич: вы раскапываете могущественный артефакт.","attack":7,"health":8,"cost":9,"render":"api:LOE_092:c19cec13c72a#frame404"}},
+{"mode":"hs","id":"LOEA10_3","standard":true,"classes":["neutral"],"tribes":["murloc"],"before":null,"after":{"name":"Малый Плавник","text":"","attack":1,"health":1,"cost":0,"render":"api:LOEA10_3:48322875d5ce#frame404"}},
+{"mode":"hs","id":"LOE_119","standard":true,"classes":["mage"],"tribes":["none"],"before":null,"after":{"name":"Оживленные доспехи","text":"Ваш герой получает только 1 ед. урона от любого источника.","attack":4,"health":4,"cost":4,"render":"api:LOE_119:9eb01f39137a#frame404"}},
+{"mode":"hs","id":"LOE_104","standard":true,"classes":["priest"],"tribes":[],"before":null,"after":{"name":"Погребение","text":"Выберите существо противника. Вы замешиваете его в свою колоду.","cost":6,"render":"api:LOE_104:14dd4d966746#frame404"}},
+{"mode":"hs","id":"LOE_076","standard":true,"classes":["neutral"],"tribes":["murloc"],"before":null,"after":{"name":"Сэр Финли Мрргглтон","text":"Боевой клич: вы раскапываете новую базовую силу героя.","attack":1,"health":3,"cost":1,"render":"api:LOE_076:d38cd4d5f1b7#frame404"}},
+{"mode":"hs","id":"LOE_022","standard":true,"classes":["warrior"],"tribes":["beast"],"before":null,"after":{"name":"Яростная макака","text":"Провокация","attack":3,"health":4,"cost":3,"render":"api:LOE_022:90affb07364e#frame404"}}
+]

@@ -263,14 +263,21 @@ for (const [slug, band] of [['kataklizm', 'cataclysm'], ['exo-beskonechnosti', '
 await page.route('https://api.hs-manacost.ru/**', route => route.abort());
 
 const archiveResponse = await page.goto(base + '/patches/');
-check(archiveResponse.status() === 200 && await page.locator('#hs-patches details').count() === 24, 'Only client patches have comparisons');
+check(archiveResponse.status() === 200 && await page.locator('#hs-patches details').count() > 160, 'Only client patches have comparisons');
 const archive = page.locator('#hs-patches');
 const tiles = archive.locator('.hs-exp-card__in');
 check(await tiles.count() === 326 && await archive.locator('.hs-exp-card__in:visible').count() === 43 && !await archive.locator('.hp-controls').isVisible(), 'Tile gallery first');
 await archive.getByRole('link',{name:'2014',exact:true}).click();
 check(await archive.locator('.hs-exp-card__in:visible').count() === 14 && await archive.locator('a[href$="Patch_1.0.0.4944"]').isVisible(), 'Opening year of release');
+await archive.locator('a[href="#patch-1.2.0.6485"]').click();
+await archive.locator('details[open] .hp-change').first().waitFor();
+check(await archive.locator('details[open] .hp-change').count() === 2 && !await archive.locator('[data-hs-modes]').isVisible(), 'Two comparisons before formats existed');
+await archive.locator('.hp-back').click();
 await archive.getByRole('link',{name:'2025',exact:true}).click();
-check((await archive.locator('.hs-exp-card__in:visible').first().getAttribute('href')).startsWith(base + '/obnovlenie-34-2-2-'), 'Historical Manacost article');
+await archive.locator('.hs-exp-card__in:visible').first().click();
+await archive.locator('details[open] .hp-change').first().waitFor();
+check((await page.locator('#hp-source').getAttribute('href')).startsWith(base + '/obnovlenie-34-2-2-'), 'Historical Manacost article');
+await archive.locator('.hp-back').click();
 await archive.getByRole('link',{name:'2026',exact:true}).click();
 await tiles.first().hover();
 await page.waitForTimeout(360);

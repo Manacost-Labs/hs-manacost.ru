@@ -1,0 +1,18 @@
+[
+{"id":"BG28_897","mode":"bg","before":null,"after":{"name":"Банан в меню","text":"Существо получает +2/+2.","techLevel":1,"cost":1,"render":"api:BG28_897:5ea288a903c9"},"tribes":[]},
+{"id":"BG28_504","mode":"bg","before":null,"after":{"name":"Вербовка новобранца","text":"Вы получаете случайное существо из таверны 1-го уровня.","techLevel":1,"cost":2,"render":"api:BG28_504:052ecf8a3727"},"tribes":[]},
+{"id":"BG28_518","mode":"bg","before":null,"after":{"name":"Выбор шеф-повара","text":"Выберите существо. Вы получаете другое существо того же типа.","techLevel":2,"cost":2,"render":"api:BG28_518:94f0560a3ccf"},"tribes":[]},
+{"id":"EBG_Spell_014","mode":"bg","before":null,"after":{"name":"Заостренная стрела","text":"Существо получает +4 к атаке.","techLevel":1,"cost":1,"render":"api:EBG_Spell_014:3871ba3505fc"},"tribes":[]},
+{"id":"BG28_512","mode":"bg","before":null,"after":{"name":"Зачарованное лассо","text":"Вы крадете случайное существо из таверны.","techLevel":1,"cost":2,"render":"api:BG28_512:ab9f152277e7"},"tribes":[]},
+{"id":"BG28_830","mode":"bg","before":null,"after":{"name":"Золотое прикосновение","text":"Делает случайное существо в таверне золотым.","techLevel":5,"cost":5,"render":"api:BG28_830:9948d7431ffa"},"tribes":[]},
+{"id":"BG28_810","mode":"bg","before":null,"after":{"name":"Монетка таверны","text":"Вы получаете 1 золотой.","techLevel":1,"cost":1,"render":"api:BG28_810:409a3c4e5e61"},"tribes":[]},
+{"id":"BG28_805","mode":"bg","before":null,"after":{"name":"Нефтяной фонтан","text":"Увеличивает максимальное количество золота на 1.","techLevel":2,"cost":3,"render":"api:BG28_805:29d75615ceb2"},"tribes":[]},
+{"id":"BG28_573","mode":"bg","before":null,"after":{"name":"Перехват инициативы","text":"Начало боя: здоровье случайного существа противника становится равно 1.","techLevel":5,"cost":3,"render":"api:BG28_573:69099d6ce4e1"},"tribes":[]},
+{"id":"BG28_521","mode":"bg","before":null,"after":{"name":"Планарный телескоп","text":"Вы раскапываете существо самого распространенного в вашей армии типа.","techLevel":3,"cost":4,"render":"api:BG28_521:2eba7de78473"},"tribes":[]},
+{"id":"EBG_Spell_038","mode":"bg","before":null,"after":{"name":"Потерянный посох Хамуула","text":"Выберите существо. Обновляет таверну и заполняет ее существами того же типа.","techLevel":6,"cost":2,"render":"api:EBG_Spell_038:7a606d56f0b6"},"tribes":[]},
+{"id":"BG28_884","mode":"bg","before":null,"after":{"name":"Самоуверенность","text":"Если вы победите в следующем бою, то получите 3 золотых. В случае ничьей — 1.","techLevel":3,"cost":1,"render":"api:BG28_884:352907fa625b"},"tribes":[]},
+{"id":"BG28_500","mode":"bg","before":null,"after":{"name":"Склад доспехов","text":"Ваша броня становится равна 5.","techLevel":5,"cost":3,"render":"api:BG28_500:89663336ee7c"},"tribes":[]},
+{"id":"EBG_Spell_037","mode":"bg","before":null,"after":{"name":"Сорванная маска","text":"Вы раскапываете новую силу героя.","techLevel":5,"cost":3,"render":"api:EBG_Spell_037:9bd165de3bb1"},"tribes":[]},
+{"id":"BG28_606","mode":"bg","before":null,"after":{"name":"Сюрприз Злобной Чешуи","text":"Вы получаете 3 случайных чародейских заклинания.","techLevel":4,"cost":2,"render":"api:BG28_606:12cf2d965302"},"tribes":[]},
+{"id":"BG28_571","mode":"bg","before":null,"after":{"name":"Торопливые раскопки","text":"Вы получаете 1 золотой. Это заклинание покупается за здоровье, а не за золото.","techLevel":2,"cost":3,"render":"api:BG28_571:7ff064888c30"},"tribes":[]}
+]

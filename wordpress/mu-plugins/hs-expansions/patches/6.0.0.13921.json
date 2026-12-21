@@ -1,0 +1,8 @@
+[
+{"mode":"hs","id":"KAR_033","standard":true,"classes":["neutral"],"tribes":["dragon"],"before":null,"after":{"name":"Книгозмей","text":"Боевой клич: уничтожает существо противника с атакой 3 или меньше, если у вас в руке есть дракон.","attack":3,"health":6,"cost":6,"render":"api:KAR_033:bf92298cba36#frame404"}},
+{"mode":"hs","id":"KAR_300","standard":true,"classes":["druid"],"tribes":["beast"],"before":null,"after":{"name":"Колдовской ворон","text":"","attack":2,"health":2,"cost":1,"render":"api:KAR_300:893830382c1e#frame404"}},
+{"mode":"hs","id":"KAR_011","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Напыщенный актер","text":"Провокация","attack":3,"health":2,"cost":2,"render":"api:KAR_011:f00546889768#frame404"}},
+{"mode":"hs","id":"KAR_094","standard":true,"classes":["rogue"],"tribes":["none"],"before":null,"after":{"name":"Острая вилка","text":"Предсмертный хрип: вы кладете в руку оружие 3/2.","attack":3,"health":2,"cost":3,"render":"api:KAR_094:a8001700729c#frame404"}},
+{"mode":"hs","id":"KAR_029","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Руническое яйцо","text":"Предсмертный хрип: вы берете карту.","attack":0,"health":2,"cost":1,"render":"api:KAR_029:37c95d7ba225#frame404"}},
+{"mode":"hs","id":"KAR_097","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Хранитель Медив","text":"Боевой клич: снаряжает вас Атиешем, великим посохом Хранителя.","attack":7,"health":7,"cost":8,"render":"api:KAR_097:c30957c3b400#frame404"}}
+]

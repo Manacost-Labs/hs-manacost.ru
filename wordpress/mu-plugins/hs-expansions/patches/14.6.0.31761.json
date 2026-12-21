@@ -1,0 +1,6 @@
+[
+{"mode":"hs","id":"EX1_183","standard":true,"classes":["druid"],"tribes":[],"before":null,"after":{"name":"Дар дикой природы","text":"Ваши существа получают +2/+2 и «Провокацию».","cost":8,"render":"api:EX1_183:4dece459a897#frame404"}},
+{"mode":"hs","id":"EX1_184","standard":true,"classes":["paladin"],"tribes":[],"before":null,"after":{"name":"Праведность","text":"Ваши существа получают «Божественный щит».","cost":5,"render":"api:EX1_184:3518570fd294#frame404"}},
+{"mode":"hs","id":"EX1_192","standard":true,"classes":["priest"],"tribes":[],"before":null,"after":{"name":"Сияние","text":"Восстанавливает 5 ед. здоровья вашему герою.","cost":1,"render":"api:EX1_192:7fe209233599#frame404"}},
+{"mode":"hs","id":"EX1_186","standard":true,"classes":["neutral"],"tribes":["none"],"before":null,"after":{"name":"Шпионка ШРУ","text":"Боевой клич: уничтожает случайный секрет противника.","attack":5,"health":4,"cost":4,"render":"api:EX1_186:b596746acc55#frame404"}}
+]
