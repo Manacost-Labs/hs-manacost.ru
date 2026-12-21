@@ -93,6 +93,30 @@ http {{
         self.assertEqual(self.hit(FILTER, ip="192.0.2.2"), 200)
         self.assertEqual(self.hit("/library/card-123/"), 200)
 
+    def test_filter_sweep_recovers_and_isolates_clients(self):
+        for i in range(11):
+            self.assertEqual(self.hit(f"/battleground/?tier={i}"), 200)
+        self.assertEqual(self.hit("/library/?cost=3", "Googlebot", method="HEAD"), 429)
+        self.assertEqual(self.hit(FILTER, ip="2001:db8::1"), 200)
+        self.assertEqual(self.hit(FILTER, method="POST"), 200)
+        self.assertEqual(self.hit("/library/card-1/"), 200)
+        self.assertEqual(self.hit("/article/?page=2"), 200)
+        time.sleep(2.1)
+        self.assertEqual(self.hit(FILTER), 200)
+        self.assertEqual(self.hit(FILTER), 429)
+
+    def test_sustained_catalog_reads_across_routes(self):
+        # Stay within the existing short burst limit by spacing the batches.
+        for batch in range(3):
+            if batch:
+                time.sleep(2.3)
+            for i in range(18):
+                self.assertEqual(self.hit(f"/library/card-{batch}-{i}/"), 200)
+        statuses = [self.hit(f"/deck/{i}/") for i in range(8)]
+        self.assertIn(429, statuses)
+        self.assertEqual(self.hit("/robots.txt"), 200)
+        self.assertEqual(self.hit("/deck/1/", ip="192.0.2.2"), 200)
+
     def test_mirror_and_collectors(self):
         for ua in ("KeenableBot", "meta-externalagent", "ReflectionBot", "ShapBot",
                    "ElevenLabsCrawler", "CogBot"):
