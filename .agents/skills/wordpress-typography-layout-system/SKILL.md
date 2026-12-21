@@ -9,7 +9,7 @@ Create one coherent visual system for long-form Russian editorial content, not a
 
 ## Required workflow
 
-1. Audit computed styles on anonymous production-like pages and authenticated/editor surfaces. Inspect runtime additions, especially the anonymous homepage style tagged `manacost-font-trim`; do not assume Newspaper or wp-admin settings are the final font source.
+1. Audit computed styles on anonymous production-like pages and authenticated/editor surfaces. Check that the retired anonymous homepage override `manacost-font-trim` stays absent; do not assume Newspaper or wp-admin settings are the final font source.
 2. Inventory semantic type roles, font families and weights, line heights, container widths, article measure, columns, gaps, spacing, alignment, icons, ads, embeds, and component states. Use real long Cyrillic titles and body copy.
 3. Read the focused references for the surface being changed, then create or update a redacted contract based on `config/typography-layout-contract.json`. Validate it:
 

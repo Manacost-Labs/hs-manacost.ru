@@ -18,6 +18,8 @@ PROTECTED_PREFIXES = {
 }
 
 RELATED_FILES = {
+    "wordpress/mu-plugins/hs-admin-newspaper-filesystem.php",
+    "wordpress/mu-plugins/hs-admin-theme-update-guard.php",
     "wordpress/mu-plugins/hs-admin-ajax-guard.php",
     "wordpress/mu-plugins/hs-admin-load-trim.php",
     "wordpress/mu-plugins/hs-lcp-background-preload.php",
@@ -29,22 +31,23 @@ RELATED_FILES = {
 
 
 def git_paths(repo: Path, args: argparse.Namespace) -> list[str]:
-    command = ["git", "-C", str(repo), "diff", "--name-only"]
+    command = ["git", "-C", str(repo), "diff", "--name-only", "--no-renames", "-z"]
     if args.staged:
         command.append("--cached")
     elif args.base:
-        command.append(args.base)
+        command.extend(["--end-of-options", args.base])
     command.append("--")
     result = subprocess.run(command, check=True, capture_output=True, text=True)
-    paths = {line.strip() for line in result.stdout.splitlines() if line.strip()}
+    paths = set(result.stdout.split("\0"))
     if args.include_untracked:
         untracked = subprocess.run(
-            ["git", "-C", str(repo), "ls-files", "--others", "--exclude-standard"],
+            ["git", "-C", str(repo), "ls-files", "-z", "--others", "--exclude-standard"],
             check=True,
             capture_output=True,
             text=True,
         )
-        paths.update(line.strip() for line in untracked.stdout.splitlines() if line.strip())
+        paths.update(untracked.stdout.split("\0"))
+    paths.discard("")
     return sorted(paths)
 
 
@@ -53,7 +56,13 @@ def analyze(paths: list[str]) -> dict[str, object]:
         name: [path for path in paths if path.startswith(prefix)]
         for name, prefix in PROTECTED_PREFIXES.items()
     }
-    related = sorted(path for path in paths if path in RELATED_FILES)
+    related = sorted(
+        path for path in paths
+        if path in RELATED_FILES or path.startswith((
+            "wordpress/mu-plugins/hs-manacost-category-archive/",
+            "wordpress/mu-plugins/hs-manacost-site-header/",
+        ))
+    )
     protected = sorted({path for values in groups.values() for path in values})
     direct_vendor_change = bool(protected)
     theme_and_plugins = bool(groups["theme"] and any(groups[name] for name in groups if name != "theme"))
@@ -86,7 +95,7 @@ def analyze(paths: list[str]) -> dict[str, object]:
         "required_checks": [
             "make check",
             "ai-security-check staged",
-            "staging deploy and smoke-check",
+            "isolated CI and ./ops/smoke-check.sh ci",
             "desktop/mobile browser verification",
             "Composer save and public render when affected",
         ] if protected or related else [],

@@ -13,6 +13,25 @@ Think from the requester inward:
 
 A correct origin response does not prove a correct public response. A stale browser response does not prove the origin is stale.
 
+## Locate a stale or private response
+
+| Observation | Next check |
+|---|---|
+| Editor sees a new title, guest still sees the old one | Compare the stored revision, filtered content, guest origin HTML, then each edge. Record UTC, host, path, device, cache state, Age and a hash of the same stable fragment. Exclude timestamps, nonces and rotating ads. |
+| Guest returning after a comment sees personalized output | Check `hs-edge-cache-guard.php` and WP Rocket rejection rules. Run `python3 -B -m unittest tests.test_edge_cache_guard`. Compare ordinary guest, rejected cookie and link preview user agent. In CI prove an unrelated guest never receives the private variant. |
+| Theme setting changed twice in quick succession | Trace `update_option_td_011` to `manacost-cache-purge/theme-options.php`. A real change invalidates public caches without OPcache, an unchanged value does nothing and a throttled change schedules `manacost_cache_async_purge` with `deferred_change`. Check queued and completed work separately. |
+| Markup is fresh but an asset is stale | Compare the HTML asset URL, content hash, negotiation headers and validators. Verify cache-busting and exact invalidated URLs on both domains before touching page caches. |
+
+Check the theme-option branches locally with PHP stubs from the repository root
+
+```bash
+python3 -B -m unittest tests.test_cache_purge_opcache.CachePurgeOpcacheTest.test_newspaper_theme_option_changes_invalidate_every_public_cache_layer \
+  tests.test_cache_purge_opcache.CachePurgeOpcacheTest.test_unchanged_newspaper_theme_options_do_not_purge \
+  tests.test_cache_purge_opcache.CachePurgeOpcacheTest.test_throttled_theme_option_change_is_deferred_instead_of_dropped
+```
+
+These tests exercise dispatch and scheduling. They cannot establish that an external edge accepted a purge.
+
 ## Targeted content purge
 
 For a changed article:

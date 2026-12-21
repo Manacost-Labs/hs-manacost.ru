@@ -32,9 +32,7 @@ Exit codes are `0` for `PASS`, `1` for `BLOCKED`, and `2` for invalid evidence. 
 
 1. Add or update the behavioral and budget regression test.
 2. Run `make check` and the staged security scan.
-3. Merge through a focused PR and wait for Quality.
-4. Verify the exact SHA in disposable CI.
-5. Run the same operator journey and attach non-secret before/after evidence.
-6. Promote only that staging-verified SHA with an explicit rollback.
+3. Before merge repeat the operator journey in disposable CI and attach the before/after evidence for the current candidate.
+4. For authorized delivery follow [the release workflow](../../wordpress-release-manager/SKILL.md) for queue, main Quality, automatic promotion and rollback.
 
 Production smoke checks confirm availability and correctness; they are not permission to run load tests or expose profiling data.

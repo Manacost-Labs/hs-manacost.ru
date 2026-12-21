@@ -111,6 +111,23 @@ class HSManacostProjectSkillTests(unittest.TestCase):
         self.assertNotIn("wrangler", self.selected_skills("cloudflare"))
         self.assertIn("wrangler", self.selected_skills("cloudflare_worker"))
 
+    def test_workflows_select_only_the_affected_specialist(self) -> None:
+        baseline = self.selected_skills("wordpress", "newspaper_tagdiv")
+        routes = {
+            "newspaper_cloud": ("newspaper-cloud-templates", "newspaper-tagdiv"),
+            "newspaper_loop": ("newspaper-query-loop", "newspaper-tagdiv"),
+            "shortcode_roundtrip": ("wordpress-shortcode-roundtrip", "wordpress-article-editor"),
+            "shared_tool_ui": ("wordpress-shared-tool-ui", "wordpress-responsive-experience"),
+        }
+        specialists = {skill for skill, _ in routes.values()}
+        self.assertTrue(specialists.isdisjoint(baseline))
+        for route, (skill, prerequisite) in routes.items():
+            with self.subTest(route=route):
+                plan = self.selected_skills("wordpress", route)
+                self.assertEqual({skill}, specialists.intersection(plan))
+                self.assertLess(plan.index(prerequisite), plan.index(skill))
+                self.assertNotIn("wordpress-release-manager", plan)
+
     def test_snapshot_rejects_unknown_route_without_partial_plan(self) -> None:
         result = subprocess.run(
             [str(SKILL / "scripts/context-snapshot.sh"), "release", "unknown-route"],

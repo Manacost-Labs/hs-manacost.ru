@@ -12,4 +12,6 @@
 
 Every release requires security scanning of the staged diff and a rollback whose commands/targets are known before promotion.
 
+Keep the reviewed PR head, combined queue revision and resulting main push separate in the report. Record each check against the revision it actually exercised. For a skills-only slice, include the selector, audit and synchronized-copy results. A local handoff neither enqueues the PR nor verifies deployment.
+
 The main push Quality SHA, production promotion SHA and recorded deployed SHA must be identical. Treat mismatch as a failed release.

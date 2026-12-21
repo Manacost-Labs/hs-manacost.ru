@@ -1,6 +1,6 @@
 # WP-CLI doctor (`wp doctor`)
 
-Use this for quick “production readiness” checks.
+Use the [WP-CLI Doctor command reference](https://github.com/wp-cli/doctor-command). Review local checks and their side effects before running them. Package installation changes the environment and requires separate scope.
 
 ## Install (if missing)
 
@@ -13,8 +13,9 @@ Docs:
 
 ## Recommended usage
 
-- `wp doctor check`
-- `wp doctor list` (to see available checks)
+1. `wp doctor list` shows the names available in this installation.
+2. Select a listed check, e.g. `wp doctor check autoload-options-size`. An empty selection exits with an error.
+3. For an approved complete run use `wp doctor check --all`. Add `--spotlight` to filter the output. Record the command, selected checks and exit status. Missing packages or skipped checks leave a verification gap.
 
 Especially relevant to performance:
 

@@ -9,7 +9,7 @@ Change the editorial workspace without losing drafts, silently rewriting article
 
 ## Project invariants
 
-- Work only in `/srv/projects/wordpress/hs-manacost.ru`; use Git and verify in CI before production.
+- Work only in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; use Git and verify in CI before production.
 - Target WordPress 6.9.7 and the committed plugin/theme versions. Verify version-sensitive APIs against source.
 - Classic Editor and TinyMCE are the current primary writing path. Keep Gutenberg compatibility where the affected post type or extension supports it.
 - Preserve autosave, revision history, preview, status transitions, scheduled publishing and the exact stored `post_content` unless an explicit migration is requested.
@@ -23,6 +23,7 @@ Change the editorial workspace without losing drafts, silently rewriting article
 3. Read the relevant guide:
    - Installed editor components and ownership: [editor-stack.md](references/editor-stack.md)
    - Supported Classic Editor, TinyMCE and Gutenberg extension points: [extensions.md](references/extensions.md)
+   - Lost attributes, gallery and restricted nested markup: [shortcode round trip](../wordpress-shortcode-roundtrip/SKILL.md)
    - Article markup, shortcode and S3/media safety: [media-content.md](references/media-content.md)
    - Cross-plugin compatibility and scope: [compatibility.md](references/compatibility.md)
    - Editorial regression matrix: [testing.md](references/testing.md)

@@ -88,6 +88,21 @@ class CrosscuttingAISkillTests(unittest.TestCase):
             }
         )
         self.assertEqual({"result": "READY", "errors": []}, ready)
+        manifest = {
+            "subject": "CI post 1", "target": "isolated-ci", "checks": checks,
+            "rollback": {"revision": "2", "commit": "0123456789abcdef0123456789abcdef01234567"},
+        }
+        for change in ({"evidence": None}, {"evidence": []}, {"status": "fail", "blocking": False},
+                       {"status": "not_applicable", "reason": None}, {"blocking": "false"}):
+            with self.subTest(change=change):
+                invalid = {**checks, "seo_hosts": {**checks["seo_hosts"], **change}}
+                self.assertEqual("BLOCKED", gate.evaluate({**manifest, "checks": invalid})["result"])
+        self.assertEqual("BLOCKED", gate.evaluate({**manifest, "subject": None})["result"])
+        for revision, expected in ((2, "READY"), (True, "BLOCKED"), (0, "BLOCKED")):
+            rollback = {**manifest["rollback"], "revision": revision}
+            self.assertEqual(expected, gate.evaluate({**manifest, "rollback": rollback})["result"])
+        checks["optional"] = {"status": "fail", "blocking": False, "evidence": "small crop"}
+        self.assertEqual("READY_WITH_NOTES", gate.evaluate(manifest)["result"])
 
     def test_accessibility_auditor_detects_structural_errors(self) -> None:
         accessibility = load_script(
@@ -96,6 +111,11 @@ class CrosscuttingAISkillTests(unittest.TestCase):
         )
         good = '<html lang="ru"><h1>Материал</h1><label for="q">Поиск</label><input id="q"><img alt="" src="x"></html>'
         self.assertEqual([], accessibility.audit(good))
+        wrapped = '<html lang="ru"><h1>Текст</h1><label>Поиск<input></label>'
+        self.assertEqual([], accessibility.audit(wrapped))
+        self.assertTrue(accessibility.audit(wrapped + '<input aria-labelledby="absent">'))
+        self.assertTrue(accessibility.audit(good + '<h2 id="q">Итог</h2>'))
+        self.assertTrue(accessibility.audit(good + '<input aria-label="   ">'))
         errors = accessibility.audit("<html><h1>A</h1><h3>B</h3><input><img src='x'></html>")
         self.assertTrue(any("lang" in item for item in errors))
         self.assertTrue(any("heading level" in item for item in errors))
@@ -124,6 +144,10 @@ class CrosscuttingAISkillTests(unittest.TestCase):
             "disable_switch": {"flag": "TELEGRAM_ALERTS_ENABLED"},
         }
         self.assertEqual([], integrations.validate(contract))
+        for key, value in (("timeout_seconds", float("inf")), ("timeout_seconds", float("nan")),
+                           ("authentication", {"token": "synthetic_value_for_test"}), ("endpoints", [])):
+            with self.subTest(key=key, value=value):
+                self.assertTrue(integrations.validate({**contract, key: value}))
         contract["retry"]["max_attempts"] = True
         self.assertTrue(any("positive integer" in item for item in integrations.validate(contract)))
         contract["retry"]["max_attempts"] = 3

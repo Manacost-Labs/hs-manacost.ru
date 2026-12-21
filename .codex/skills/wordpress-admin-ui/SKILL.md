@@ -7,9 +7,13 @@ description: Design, build, review, and improve secure, fast, accessible WordPre
 
 Build task-focused administration screens that feel native to WordPress and remain usable on a phone. Treat usability, permissions, data integrity, accessibility, and perceived performance as one feature.
 
+## When a role loses a menu item
+
+Check `wordpress/mu-plugins/hs-roles.php` and `hs-roles/` before changing the page capability. Compare menu registration, the slug allowlist, direct screen access and the write handler separately. Use an account with the intended role, one with an explicit denial and a multi-role account. Verify hidden controls cannot be invoked by direct URL or bulk action. Run `python3 -B -m unittest tests.test_hs_roles tests.test_feedback` for local role and handler contracts. In CI repeat a save with an expired nonce and confirm neither storage nor selection changed.
+
 ## Project invariants
 
-- Work only in `/srv/projects/wordpress/hs-manacost.ru`; never treat `/var/www` as source.
+- Work only in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; never treat `/var/www` as source.
 - Target the installed WordPress 6.9.7 APIs and verify version-sensitive behavior against committed or CI core.
 - Preserve existing editor workflows, roles, media/S3 behavior, caching, article counters, and Newspaper integrations.
 - Use `newspaper-tagdiv` as well when the change touches tagDiv Composer, Newspaper panels, Cloud Templates, theme CSS, blocks, or modules.

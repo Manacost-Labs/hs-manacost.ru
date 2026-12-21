@@ -50,6 +50,10 @@ See:
 
 ### 2) Hooks and lifecycle (activation/deactivation/uninstall)
 
+For an MU component, start with the top-level PHP loader. Trace `require_once` into its directory and list each hook, priority, accepted arguments and required plugin state. Activation callbacks do not run for MU plugins. Keep setup versioned and safe to repeat, including when a dependency loads later or is absent. See `wordpress/mu-plugins/hs-roles.php` and `hs-roles/migration.php` for an existing pattern. Exercise first load, repeat load and a custom role via `python3 -B -m unittest tests.test_hs_roles` plus the isolated site flow.
+
+For ordinary plugins:
+
 Activation hooks are fragile; follow guardrails:
 
 - register activation/deactivation hooks at top-level, not inside other hooks

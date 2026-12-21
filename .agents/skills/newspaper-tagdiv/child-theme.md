@@ -20,7 +20,7 @@ tagDiv recommends Cloud Templates for many layout changes. For current Newspaper
 1. Inventory direct customizations currently inside `Newspaper_new` and the tagDiv plugins.
 2. Classify each as Cloud Template, hook/MU-plugin, supported child override, or unavoidable vendor patch.
 3. Move one behavior at a time with regression coverage.
-4. Activate a child theme only on staging after homepage, article, category, search, Composer, mobile, and SEO checks pass.
+4. Test activation only in disposable CI and require homepage, article, category, search, Composer, mobile, and SEO checks to pass.
 5. Promote separately from any Newspaper/tagDiv version update.
 
 Until that migration is completed, `Newspaper_new` remains the active tracked theme and direct changes require the strict audit and explicit justification.
