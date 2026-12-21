@@ -45,12 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          # diff --check needs both revisions offline after checkout drops credentials.
           fetch-depth: 2
           persist-credentials: false
-          sparse-checkout: |
-            ops/ci
-            config
-            docs
       - name: Select suites and check prior coverage
         id: plan
         env:

@@ -97,6 +97,14 @@ class QualityPlanTests(unittest.TestCase):
                 git("commit", "--amend", "--no-edit", "-q")
                 self.assertEqual((base, head, False), plan.parents())
 
+    def test_shared_editor_and_admin_assets_never_qualify_as_public_page_changes(self):
+        for file in ("article-images/image-toolbar.js", "article-images/insert-size.js",
+                     "article-images/toolbar.css", "hearthpulse-users/admin.css", "bg-games/editor.js"):
+            path = "wordpress/mu-plugins/hs-" + file
+            raw = f":100644 100644 1234567 abcdef0 M\0{path}\0"
+            with self.subTest(file=file), patch.object(plan, "git", return_value=raw):
+                self.assertFalse(plan.isolated_assets("base", [path], plan.select([path])))
+
     def test_partial_or_mismatched_merges_cannot_skip_main(self):
         env = dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", BEFORE="base",
                    GITHUB_SHA="d" * 40, GITHUB_RUN_ATTEMPT="1",

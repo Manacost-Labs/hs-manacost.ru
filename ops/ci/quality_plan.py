@@ -241,16 +241,30 @@ def reusable(repo, base, head, suites=SUITES):
     return coverage(repo, base, head, "pull_request", suites) is True
 
 
+# Public assets enqueued by the page controllers. Do not infer this from
+# the folder name: several MU modules also register editor and admin scripts.
+PAGE_ASSETS = {
+    "archetypes": {"archetypes.css", "archetypes.js"},
+    "arena-card-tiers": {"card-tiers.css", "card-tiers.js"},
+    "arena-class-tiers": {"tiers.css", "tiers.js"},
+    "arena-legendaries": {"legendaries.css", "legendaries.js"},
+    "assemble": {"assemble.css", "assemble.js"},
+    "bg-heroes": {"heroes.css", "heroes.js"},
+    "bg-timewarp": {"timewarp.css", "timewarp.js"},
+    "bg-video": {"video.css", "video.js"},
+    "card-library": {"library.css", "library.js", "versions.js"},
+    "expansions": {"expansions.css"},
+    "matchups": {"matchups.css", "matchups.js"},
+    "meta": {"meta.css"},
+}
+
+
 def isolated_assets(base, paths, suites):
-    # Only modifications to regular files on one page. No symlinks,
-    # additions, deletions, editor scripts or changes to shared components.
-    modules = set()
-    for path in paths:
-        match = re.fullmatch(r"wordpress/mu-plugins/hs-([a-z-]+)/[a-z0-9.-]+\.(?:css|js)", path)
-        if not match or match[1] not in suites or path.endswith("/editor.js"):
-            return False
-        modules.add(match[1])
-    if len(modules) != 1:
+    # Only modifications to regular files on one page, never links or renames.
+    for module, files in PAGE_ASSETS.items():
+        if module in suites and set(paths) <= {f"wordpress/mu-plugins/hs-{module}/{name}" for name in files}:
+            break
+    else:
         return False
     raw = git("diff", "--raw", "--no-renames", "-z", base, "HEAD", "--").split("\0")
     return (raw[1::2] == list(paths) and raw[-1] == ""
