@@ -33,7 +33,8 @@ case "${1:-}" in
         ;;
     site)
         if [[ $2 == "$version" ]] && verified_image "$image"; then
-            tar -xf "$image" -C "$3" --strip-components=1 wordpress
+            # OPcache skips files with the reproducible archive timestamp (epoch zero).
+            tar -xmf "$image" -C "$3" --strip-components=1 wordpress
             echo "Restored verified WordPress $version seed"
         else
             wp core download --version="$2" --skip-content --path="$3" --quiet
