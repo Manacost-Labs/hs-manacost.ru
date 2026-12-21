@@ -360,8 +360,7 @@
 			return;
 		}
 		header.querySelectorAll('a[href]').forEach((link) => {
-			const path = new URL(link.href, location.href);
-			const here = path.origin === location.origin ? path.pathname + path.search : '';
+			const here = link.origin === location.origin ? link.pathname + link.search : '';
 			if (here === previous) {
 				link.removeAttribute('aria-current');
 			} else if (here === next) {
@@ -545,7 +544,8 @@
 			}
 			const offset = (y) => Math.floor((y - geo.top) / geo.row) - FIRST_ROWS;
 			const lead = Math.max(0, offset(view) - 2);
-			const tail = offset(view + window.innerHeight * 1.5);
+			// Leave three rows below the fold. The next batch follows immediately after focus is restored.
+			const tail = offset(view + window.innerHeight) + 3;
 			// Enough batches to cover the view on a tall screen too (each is still parsed in a frame of its own).
 			const most = Math.max(MAX_FIRST, Math.ceil((window.innerHeight / geo.row + 4) / ROWS_PER_FRAME));
 			let low = 0;
@@ -749,6 +749,11 @@
 		const pushAddress = () => remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
 		if (rest.steps.length && ticket === generation && push) {
 			pushAddress();
+			// Give URL-dependent styles a paint before measuring the switcher and restoring focus.
+			await next();
+			if (!element.isConnected) {
+				return;
+			}
 		}
 		// Reads first (layout is clean right after the paint), writes after.
 		const off = scrolled && ticket === generation && Math.abs(window.scrollY - options.scroll) > 1;
