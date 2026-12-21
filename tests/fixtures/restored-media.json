@@ -1895,5 +1895,33 @@
     "height": 235,
     "mime": "image/jpeg",
     "sha256": "2fe0f675b6be62a1a912354f9da36298402b25a711d518fa1f7bf8629748147a"
+  },
+  {
+    "path": "2015/02/Огненный-шар.png",
+    "width": 307,
+    "height": 405,
+    "mime": "image/png",
+    "sha256": "9c5b846c66e5ab22b6c5d1f5ea9716a5f0e83bc53e154b6295382b00bb7053b6"
+  },
+  {
+    "path": "2015/02/Заступница-синдорай.png",
+    "width": 307,
+    "height": 417,
+    "mime": "image/png",
+    "sha256": "f4bd78c972adeed42ac9ef37fb3d04b8c9e1a286eab791994d7da2d0f0892672"
+  },
+  {
+    "path": "2015/02/Друид-когтя.png",
+    "width": 307,
+    "height": 415,
+    "mime": "image/png",
+    "sha256": "7a7527e74ff84f2e01af8deb41760eb148ae96d813e00eafa59cc13c6d5fc8d1"
+  },
+  {
+    "path": "2015/02/Огненный-бес.png",
+    "width": 307,
+    "height": 417,
+    "mime": "image/png",
+    "sha256": "10b63171d3b2ed6d7e5b2739239338c606b141990a1935d723935b64bf46884c"
   }
 ]

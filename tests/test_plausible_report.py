@@ -1,9 +1,12 @@
+import contextlib
+import io
 import sqlite3
+from unittest.mock import patch
 import unittest
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from ops.analytics.plausible_report import report_query
+from ops.analytics.plausible_report import main, report_query
 
 
 class PlausibleReportTest(unittest.TestCase):
@@ -13,7 +16,7 @@ class PlausibleReportTest(unittest.TestCase):
         self.db.execute("ATTACH ':memory:' AS plausible_events_db")
         self.db.execute("""CREATE TABLE plausible_events_db.sessions_v2 (
             site_id, hostname, start, sign, acquisition_channel, referrer_source,
-            screen_size, browser, browser_version, is_bounce, duration, pageviews, events
+            screen_size, browser, browser_version, is_bounce, duration, pageviews, events, entry_page
         )""")
         self.db.create_function("toDate", 2, lambda start, zone:
             datetime.fromisoformat(start).astimezone(ZoneInfo(zone)).date().isoformat())
@@ -22,9 +25,9 @@ class PlausibleReportTest(unittest.TestCase):
         row = dict(site_id=1, hostname="hs-manacost.ru", start="2026-12-19T21:00:00+00:00",
                    sign=1, acquisition_channel="Direct", referrer_source="", screen_size="Desktop",
                    browser="Chrome", browser_version="147.0", is_bounce=1, duration=0,
-                   pageviews=1, events=1)
+                   pageviews=1, events=1, entry_page="/")
         row.update(changes)
-        self.db.execute("INSERT INTO plausible_events_db.sessions_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        self.db.execute("INSERT INTO plausible_events_db.sessions_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         tuple(row.values()))
 
     def report(self):
@@ -52,3 +55,41 @@ class PlausibleReportTest(unittest.TestCase):
         self.visit(pageviews=0)
         self.assertEqual(self.report(), [("2026-12-20", 1, 0, 1, 3, 0, 3),
                                          ("2026-12-21", 1, 1, 0, 1, 1, 0)])
+
+    def test_breakdown_preserves_ambiguous_and_updated_visits(self):
+        for section in ("library", "deck", "archetypes", "battleground", "arena"):
+            self.visit(entry_page=f"/{section}/item")
+        self.visit(entry_page="/deck/")
+        self.visit(entry_page="/deck-other/item")
+        self.visit(entry_page="/article")
+        self.visit(entry_page="/library/item", browser_version="152.0")
+        self.visit(entry_page="/library/item", events=2)
+        self.visit(entry_page="/deck/updated")
+        self.visit(entry_page="/deck/updated", sign=-1)
+        self.visit(entry_page="/deck/updated", events=3, pageviews=3)
+        day = date(2026, 12, 20)
+        result = self.db.execute(report_query(day, day, breakdown=True))
+        self.assertEqual(result.fetchall(), [(day.isoformat(), 11, 8, 3, 13, 8, 5, 5, 3, 1, 6, 8)])
+
+    @patch("ops.analytics.plausible_report.subprocess.run")
+    def test_recent_uses_completed_moscow_days_across_year_boundary(self, run):
+        for day in ("2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"):
+            self.visit(start=day + "T12:00:00+00:00")
+        run.return_value.returncode = 9
+        with patch("ops.analytics.plausible_report.datetime", wraps=datetime) as clock:
+            clock.now.side_effect = lambda zone: datetime.fromisoformat(
+                "2026-12-31T21:05:00+00:00").astimezone(zone)
+            self.assertEqual(main(["--recent", "2", "--breakdown"]), 9)
+        command = run.call_args.args[0]
+        self.assertIn("--readonly=1", command)
+        rows = self.db.execute(command[command.index("--query") + 1])
+        self.assertIn("conservative_visits", [field[0] for field in rows.description])
+        self.assertEqual([row[0] for row in rows], ["2026-12-30", "2026-12-31"])
+
+    @patch("ops.analytics.plausible_report.subprocess.run")
+    def test_invalid_windows_never_query_clickhouse(self, run):
+        for args in (["--recent", "0"], ["--recent", "367"], ["--recent", "1", "2026-01-01"],
+                     ["2026-01-02", "2026-01-01"]):
+            with self.subTest(args=args), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(args)
+        run.assert_not_called()

@@ -32,6 +32,29 @@ if (HS_Manacost_Archive_Media::repair($markup, 1449) !== $expected
     || HS_Manacost_Archive_Media::repair('<img src="' . $prefix . rawurlencode('Колода-мага.jpg') . '">', 1449) !== '<img src="' . $good . '">') {
     throw new RuntimeException('Unexpected archive media replacement.');
 }
+// Missing 2015 card thumbnails must resolve only in the reviewed articles.
+foreach ([
+    'Огненный-шар-227x300.png' => [11893, 14119, 16647, 18176, 19385, 61691],
+    'Заступница-синдорай-221x300.png' => [810, 16875],
+    'Друид-когтя-198x300.png' => [42944],
+    'Огненный-бес-221x300.png' => [18528],
+] as $filename => $articles) {
+    $source = '<img src="' . $prefix . rawurlencode($filename) . '">';
+    $fixed = $prefix . preg_replace('/-\d+x300\.png$/', '.png', $filename);
+    if (!str_contains($filename, '198x300')) {
+        $size = str_contains($filename, '227x300') ? 271 : 263;
+        $secondary = preg_replace('/-\d+x300\.png$/', "-{$size}x357.png", $filename);
+        $source = str_replace('">', '" srcset="' . $prefix . $secondary . ' ' . $size . 'w">', $source);
+    }
+    foreach ($articles as $article) {
+        $image = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($source, $article));
+        if (!$image->next_tag("IMG") || $image->get_attribute("srcset") !== null
+            || $image->get_attribute("src") !== $fixed
+            || HS_Manacost_Archive_Media::repair($source, 1449) !== $source) {
+            throw new RuntimeException("Unexpected legacy card image for article $article.");
+        }
+    }
+}
 $id = wp_insert_post(['import_id' => 1449, 'post_status' => 'publish', 'post_type' => 'post',
     'post_title' => 'Тест изображения', 'post_content' => $markup], true);
 if ($id !== 1449 || HS_Manacost_Archive_Media::content($markup) !== $markup) {
