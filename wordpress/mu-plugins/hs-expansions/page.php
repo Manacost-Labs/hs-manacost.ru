@@ -369,7 +369,12 @@ final class HS_Expansions_Page {
 	/** Preload of the page's header art, the largest image of the first screen. */
 	public static function head(): void {
 		$page = self::current_page();
-		$art  = '' === $page ? null : HS_Expansions_Render::band_art( $page );
+		if ( 'patches' === $page && self::patch() ) {
+			$cover = HS_Patch_Archive::current()['cover'][0];
+			echo '<link rel="preload" as="image" href="' . esc_url( plugin_dir_url( __FILE__ ) . $cover ) . '" fetchpriority="high">' . "\n";
+			return;
+		}
+		$art = '' === $page ? null : HS_Expansions_Render::band_art( $page );
 		if ( null === $art ) {
 			return;
 		}
