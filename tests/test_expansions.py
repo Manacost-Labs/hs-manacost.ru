@@ -127,7 +127,10 @@ class ExpansionsTest(unittest.TestCase):
         self.assertIn("get_footer();", template)
 
     def test_no_script_and_no_remote_assets(self):
-        self.assertEqual(sorted(p.suffix for p in PLUGIN.glob("*.js")), [])
+        self.assertEqual(sorted(p.name for p in PLUGIN.glob("*.js")), ["patches.js"])
+        page = (PLUGIN / 'page.php').read_text()
+        self.assertIn("has_shortcode( $post->post_content, 'hs_patch' )", page)
+        self.assertIn("HS_Patch_Archive::assets( array( 'hs-expansions' ) )", page)
         for source in PLUGIN.glob("*.php"):
             text = source.read_text(encoding="utf-8")
             self.assertNotRegex(text, r"wp_remote_|curl_|file_get_contents\(\s*['\"]https?:", source.name)
@@ -136,6 +139,56 @@ class ExpansionsTest(unittest.TestCase):
             self.assertIsNone(found, f"{source.name}: remote asset host {found and found.group(0)}")
         css = (PLUGIN / "expansions.css").read_text(encoding="utf-8")
         self.assertNotIn("url(", css)
+
+
+
+class PatchArchiveTest(unittest.TestCase):
+    def test_patch_data(self):
+        import json
+        directory = PLUGIN / 'patches'
+        catalog = json.loads((directory / 'index.json').read_text())
+        self.assertEqual(len(catalog), 43)
+        assets = set()
+        self.assertEqual(list(catalog), sorted(catalog, key=lambda v: catalog[v]['date'], reverse=True))
+        for version, entry in catalog.items():
+            self.assertRegex(version, r'^\d+\.\d+(\.\d+)?$')
+            self.assertTrue(entry['modes'])
+            self.assertEqual('arena' in entry['modes'], bool(entry['arena']), version)
+            self.assertRegex(entry['url'], r'^https://(hearthstone\.blizzard\.com/en-us/news/|us\.forums\.blizzard\.com/en/hearthstone/t/)')
+            if entry['count']:
+                cards = json.loads((directory / (version + '.json')).read_text())
+                self.assertEqual(len(cards), entry['count'])
+                for card in cards:
+                    self.assertIn(card['mode'], entry['modes'])
+                    for side in filter(None, (card['before'], card['after'])):
+                        if card['mode'] == 'hs':
+                            self.assertNotIn('gold', side)
+                        for face in (side, side.get('gold', {})):
+                            self.assertNotRegex(face.get('text', ''), r'&|\|4\(|\[d\]|\{\d+\}')
+                    for side in filter(None, (card['before'], card['after'])):
+                        for face in filter(None, (side, side.get('gold'))):
+                            render = face.pop('render')
+                            if not render.startswith('api:'):
+                                assets.add(render + '.webp')
+                            self.assertRegex(render, r'^(?:[a-f0-9]{16}|api:[a-zA-Z0-9_]+:g?[a-f0-9]{12}(?:#frame404)?)$')
+                    self.assertNotEqual(card['before'], card['after'])
+                    self.assertRegex(card['id'], '^[a-zA-Z0-9_]+$')
+        folder = directory / 'cards'
+        files = {f.name for f in folder.glob('*.webp')}
+        self.assertEqual(len(assets - files), 0, sorted(assets - files)[:5])
+        self.assertEqual(len(files - assets), 0, sorted(files - assets)[:5])
+        for filename in assets:
+            path = folder / filename
+            with path.open('rb') as image:
+                header = image.read(30)
+            self.assertEqual(header[:4], b'RIFF', filename)
+            self.assertEqual(int.from_bytes(header[4:8], 'little') + 8, path.stat().st_size, filename)
+            self.assertEqual(header[8:16], b'WEBPVP8X', filename)
+            self.assertEqual(int.from_bytes(header[24:27], 'little') + 1, 448, filename)
+        latest = json.loads((directory / '37.2.2.json').read_text())
+        sylvar = next(c for c in latest if c['id'] == 'BG32_235')
+        self.assertEqual((sylvar['before']['attack'], sylvar['after']['health']), (2, 5))
+        self.assertEqual(sylvar['after']['gold']['health'], 10)
 
 
 if __name__ == "__main__":

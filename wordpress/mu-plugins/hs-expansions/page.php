@@ -21,6 +21,7 @@ final class HS_Expansions_Page {
 	public const PATHS          = array(
 		'sets'    => self::PATH,
 		'seasons' => self::SEASONS_PATH,
+		'patches' => '/patches/',
 	);
 	public const DISABLE_OPTION = 'hs_expansions_disabled';
 
@@ -49,6 +50,8 @@ final class HS_Expansions_Page {
 
 	/** Hook registration. */
 	public static function register(): void {
+		require_once __DIR__ . '/patches.php';
+		add_shortcode( 'hs_patch', array( HS_Patch_Archive::class, 'shortcode' ) );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -208,6 +211,11 @@ final class HS_Expansions_Page {
 			wp_safe_redirect( $path . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
+		if ( 'patches' === $page ) {
+			self::$body = HS_Expansions_Render::patches_page();
+			status_header( 200 );
+			return;
+		}
 		self::$body = 'seasons' === $page ? HS_Expansions_Render::seasons_page( self::tag_links() ) : HS_Expansions_Render::page( self::tag_links() );
 		status_header( 200 );
 	}
@@ -277,10 +285,17 @@ final class HS_Expansions_Page {
 		self::$links = null;
 	}
 
-	/** Scoped styles on the page only; the page needs no script. */
+	/** Scoped styles on the page only; only the archive has controls. */
 	public static function enqueue(): void {
 		if ( ! self::current() ) {
+			$post = get_queried_object();
+			if ( $post instanceof WP_Post && is_singular() && has_shortcode( $post->post_content, 'hs_patch' ) ) {
+				HS_Patch_Archive::assets();
+			}
 			return;
+		}
+		if ( 'patches' === self::current_page() ) {
+			HS_Patch_Archive::assets( array( 'hs-expansions' ) );
 		}
 		$time = filemtime( __DIR__ . '/expansions.css' );
 		wp_enqueue_style( 'hs-expansions', plugin_dir_url( __FILE__ ) . 'expansions.css', array(), self::VERSION . '.' . ( false === $time ? '0' : (string) $time ) );
@@ -354,6 +369,7 @@ final class HS_Expansions_Page {
 			return $exclusions;
 		}
 		$exclusions[] = '/wp-content/mu-plugins/hs-expansions/expansions.css';
+		$exclusions[] = '/wp-content/mu-plugins/hs-expansions/patches.css';
 		return array_values( array_unique( $exclusions ) );
 	}
 

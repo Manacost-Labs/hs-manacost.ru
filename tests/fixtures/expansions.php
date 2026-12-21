@@ -23,14 +23,18 @@ class WP_Term { public function __construct(public int $term_id, public string $
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
 /** Hook doubles record the callback, priority and accepted arguments, as core would use them. */
 function add_filter($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hooks'][$hook][] = [$callback, $priority, $args]; return true; }
+function current_user_can($permission) { return $permission === 'manage_options' && !empty($GLOBALS['patch_admin']); }
+function add_shortcode($tag, $callback) { $GLOBALS['shortcodes'][$tag] = $callback; }
+function wp_json_encode($data) { return json_encode($data); }
 function add_action($hook, $callback, $priority = 10, $args = 1) { return add_filter($hook, $callback, $priority, $args); }
 // Like core: existing entities are not encoded twice.
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false); }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false); }
-function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8', false) : ''; }
+function esc_url($url) { return preg_match('~^(https://|/|#)~', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8', false) : ''; }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function wp_json_file_decode($path, $options) { return json_decode(file_get_contents($path), $options["associative"]); }
 function wp_unslash($value) { return $value; }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 /** Tags of the site double: slug => [id, post count]. get_terms answers like core with slug and hide_empty. */
@@ -139,7 +143,7 @@ foreach ($sets as $set) {
     }
 }
 check(count(glob($base . 'art/*.webp')) === 40 + 16 && count(glob($base . 'logos/*.webp')) === 39 && count(glob($base . 'icons/*')) === 2 && count(glob($base . 'mini/*.webp')) === 18 && count(glob($base . 'mini-logos/*.webp')) === 18, 'No orphaned image files');
-check(count(glob($base . '*/*')) === 56 + 39 + 2 + 18 + 18 + count(glob($base . 'band/*.webp')), 'Nothing else in the image folders');
+check(count(glob($base . '*/*')) === count(glob($base . 'patches/*.json')) + (int) is_dir($base . 'patches/cards') + (int) is_dir($base . 'patches/tiles') + 56 + 39 + 2 + 18 + 18 + count(glob($base . 'band/*.webp')), 'Nothing else in the image folders');
 // Header art: every band key has its files at the recorded sizes, 3:1; every set, mini-set and season tag has a band.
 $bandFiles = 0;
 foreach (HS_Expansions_Band::BANDS as $key => [$sw, $sh, $lw, $lh]) {
@@ -292,10 +296,53 @@ HS_Expansions_Page::head();
 check(trim((string) ob_get_clean()) === '<link rel="preload" as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp" imagesrcset="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-700.webp 700w, https://fixture.invalid/wp-content/mu-plugins/hs-expansions/band/reign-of-the-black-empire-1400.webp 1400w" imagesizes="(max-width: 640px) 100vw, 820px" fetchpriority="high">', 'The header art is preloaded');
 check(in_array('/wp-content/mu-plugins/hs-expansions/expansions.css', HS_Expansions_Page::exclude_style([]), true), 'Styles stay whole under used-CSS optimizers');
 
+check(HS_Expansions_Page::page_for('/patches/') === 'patches', 'Patch archive route');
+$_SERVER['REQUEST_URI'] = '/patches/';
+$wp_query->vars['hs_expansions'] = 'patches';
+HS_Expansions_Page::forget();
+HS_Expansions_Page::prepare();
+$archive = HS_Expansions_Page::body();
+$covers = array_column(HS_Patch_Archive::catalog(), 'cover');
+check(count(array_unique(array_column($covers, 0))) === 43, 'Distinct covers for all tiles');
+foreach (HS_Patch_Archive::catalog() as $version => $patch) {
+    [$file, $width, $height] = $patch['cover'];
+    $size = getimagesize($base . $file);
+    check(is_array($size) && [$size[0], $size[1]] === [$width, $height], 'Original patch illustration: ' . $file);
+    if (preg_match('~^patches/tiles/[0-9]~', $file)) {
+        check(pathinfo($file, PATHINFO_FILENAME) === $version, 'Blizzard banner belongs to this release');
+    }
+}
+check(HS_Patch_Archive::catalog()['37.2']['cover'][0] === 'patches/tiles/BG37_HERO_300.jpg', 'Season 15 launches with Vanessa');
+$list = HS_Patch_Archive::schema('archive');
+foreach (array_values(HS_Patch_Archive::catalog()) as $index => $patch) {
+    if (str_contains($patch['url'], 'forums.blizzard.com')) {
+        $article = home_url('/' . $patch['article']);
+        check(str_contains($archive, 'href="' . $article . '"') && $list['itemListElement'][$index]['url'] === $article, 'Server hotfix links directly to the Manacost article');
+    }
+}
+check(!str_contains($archive, '#patch-37.2.1'), 'No empty hotfix detail panel');
+check(!str_contains($archive, 'data-copy'), 'Guest has no copy UI');
+$GLOBALS['patch_admin'] = true;
+check(str_contains(HS_Patch_Archive::render(), 'data-copy'), 'Administrator can copy the shortcode');
+$GLOBALS['patch_admin'] = false;
+$shortcode = $GLOBALS['shortcodes']['hs_patch'];
+check(str_contains($shortcode(['version'=>'37.2.2','card'=>'BG32_235']), 'data-change='), 'Snapshot embed');
+check($shortcode(['version'=>'../page','card'=>'BG32_235']) === '' && $shortcode(['version'=>'37.2.2','card'=>'missing']) === '', 'Reject unknown versions and cards');
+check(substr_count($archive, '<h1') === 1 && str_contains($archive, 'Патчи Hearthstone'), 'Single archive heading');
+check(substr_count($archive, '<li class="hs-exp-card') === 43 && substr_count($archive, 'class="hs-exp-card__shade"') === 43, 'Native season tiles with hover shade');
+check(str_contains($archive, 'href="#patch-37.2.2"') && str_contains($archive, 'patches/tiles/37.2.2.jpg'), 'Actual release artwork');
+check(substr_count($archive, 'data-version=') === 24 && str_contains($archive, '24323167'), 'All releases with source links');
+check(HS_Expansions_Seo::canonical('') === 'https://hs-manacost.ru/patches/', 'Archive canonical');
+$social = HS_Expansions_Seo::social([]);
+check($social['og:url'] === 'https://hs-manacost.ru/patches/' && $social['twitter:card'] === 'summary_large_image' && str_contains($social['og:description'], 'Поля'), 'Patch social cards');
+check(HS_Expansions_Seo::item_list('archive', 'patches')['numberOfItems'] === 43, 'Only actual patches in schema');
+$_SERVER['REQUEST_URI'] = '/expansions/';
+$wp_query->vars['hs_expansions'] = 'sets';
+HS_Expansions_Page::forget();
 // ---------- Cache purge ----------
 $GLOBALS['purged'] = [];
 HS_Expansions_Page::tag_changed(2409);
-check($GLOBALS['purged'] === [['https://hs-manacost.ru/expansions/', 'https://hs-manacost.com/expansions/', 'https://hs-manacost.ru/battleground/seasons/', 'https://hs-manacost.com/battleground/seasons/']], 'Editing a set tag purges both pages on both hosts');
+check($GLOBALS['purged'] === [['https://hs-manacost.ru/expansions/', 'https://hs-manacost.com/expansions/', 'https://hs-manacost.ru/battleground/seasons/', 'https://hs-manacost.com/battleground/seasons/', 'https://hs-manacost.ru/patches/', 'https://hs-manacost.com/patches/']], 'Editing a set tag purges the archive pages on both hosts');
 $GLOBALS['tags']['kolody-ungoro'] = [1966, 36];
 $GLOBALS['purged'] = [];
 HS_Expansions_Page::tag_changed(1966);
