@@ -98,6 +98,21 @@ with open(sys.argv[1]) as f:
                 self.assertIn("RUN_VISUAL=1", run.stdout)
             self.assertEqual("local-queue.py" in run.stdout, not ci)
 
+    def test_integration_yields_the_slot_between_suites_and_stops_on_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "ops/code-quality").mkdir(parents=True)
+            (root / "Makefile").write_bytes((ROOT / "Makefile").read_bytes())
+            # Record each admission without Docker or any access to a site.
+            (root / "ops/code-quality/local-queue.py").write_text(
+                "import sys\nwith open('admissions','a') as f: print(sys.argv[-1],file=f)\n"
+                "sys.exit(1 if 'api-gallery.sh' in sys.argv[-1] else 0)\n")
+            run = subprocess.run(["make", "integration"], cwd=temp, env={"PATH": os.environ["PATH"]},
+                                 capture_output=True, timeout=5)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertEqual(["ops/integration/run.sh", "ops/integration/api-gallery.sh"],
+                             (root / "admissions").read_text().splitlines())
+
     def test_pressure_decision_uses_load_instead_of_swap_occupancy(self):
         self.assertFalse(queue.busy(30, 0.1, 10, 0, 6))
         for sample in [(30, 0, 1, 1, 6), (30, 0, 1, 0, 75), (30, 2, 1, 0, 3),

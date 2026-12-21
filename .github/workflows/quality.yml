@@ -6,6 +6,8 @@ on:
   pull_request:
   merge_group:
     types: [checks_requested]
+  schedule:
+    - cron: '37 2 * * *'
   workflow_dispatch:
     inputs:
       editor_media_series:
@@ -39,6 +41,7 @@ jobs:
       pull-requests: read
     outputs:
       suites: ${{ steps.plan.outputs.suites }}
+      pairs: ${{ steps.plan.outputs.pairs }}
       integration: ${{ steps.plan.outputs.integration }}
       reuse: ${{ steps.plan.outputs.reuse }}
       docs: ${{ steps.plan.outputs.docs }}
@@ -68,6 +71,10 @@ jobs:
         run: git diff --check "$GROUP_BASE" HEAD --
         env:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+      # Run release-specific checks on each reused tree without an API token.
+      - name: Recheck release controls
+        if: steps.plan.outputs.reuse == 'true'
+        run: python3 -B -m unittest tests.test_quality_plan tests.test_release_pipeline_speed tests.test_release_queue
       # Populate once before fan-out. Every consumer verifies the PHAR again.
       - uses: actions/cache@v4
         if: steps.plan.outputs.integration == 'true'
@@ -123,6 +130,7 @@ jobs:
         env:
           CHANGE_IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
+          set -o pipefail
           mkdir -p .artifacts/change-impact
           make change-impact | tee .artifacts/change-impact/report.md
           cat .artifacts/change-impact/report.md >> "$GITHUB_STEP_SUMMARY"
@@ -206,8 +214,12 @@ jobs:
       - name: Refresh npm advisories on main
         if: github.event_name == 'push'
         run: |
-          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high
-          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high
+          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high &
+          web=$!
+          status=0
+          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high || status=$?
+          wait "$web" || status=$?
+          exit "$status"
       - name: Test and package the locked Reader dependencies
         id: package
         run: |
@@ -248,8 +260,7 @@ jobs:
       fail-fast: false
       max-parallel: 14
       matrix:
-        # Each suite starts and stops its own disposable stack, so the suites
-        # run on separate machines in parallel instead of one after another.
+        # Short pairs share downloads but start separate disposable stacks.
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     steps:
       - uses: actions/checkout@v5
@@ -263,9 +274,17 @@ jobs:
         with:
           path: ${{ runner.temp }}/wp-cli.phar
           key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
+      - name: Restore pinned WordPress seed
+        if: matrix.suite != 'reader-shell'
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/wp-seed.tar
+          key: wp-seed-v1-${{ runner.arch }}-${{ hashFiles('ops/integration/wp-seed.sh', 'ops/integration/compose.yml', 'ops/integration/uploads.ini', 'ops/ci/prepare-wp-cli.sh', '.github/workflows/prepare-ci.yml') }}
       - name: Install pinned WP-CLI
         if: matrix.suite != 'reader-shell'
         run: |
+          bash ops/integration/wp-seed.sh cli
           bash ops/ci/prepare-wp-cli.sh
           sudo install -m 0755 "$RUNNER_TEMP/wp-cli.phar" /usr/local/bin/wp
           wp --version
@@ -347,12 +366,6 @@ jobs:
       - name: Check Battlegrounds games feed, game page and minion layers
         if: matrix.suite == 'bg-games'
         run: bash ops/integration/bg-games.sh
-      - name: Check Battlegrounds strategy pages and embeds
-        if: matrix.suite == 'bg-strategies'
-        run: bash ops/integration/bg-strategies.sh
-      - name: Check advertising slots and partner visibility
-        if: matrix.suite == 'ad-slots'
-        run: bash ops/integration/ad-slots.sh
       - name: Check the editor toolbar and timewarp card tools
         if: matrix.suite == 'editor-toolbar'
         run: bash ops/integration/editor-toolbar.sh
@@ -362,9 +375,6 @@ jobs:
       - name: Check Battlegrounds videos page, covers and click-to-play player
         if: matrix.suite == 'bg-video'
         run: bash ops/integration/bg-video.sh
-      - name: Check Battlegrounds timewarp tier list, filters and table
-        if: matrix.suite == 'bg-timewarp'
-        run: bash ops/integration/bg-timewarp.sh
       - name: Check Battlegrounds heroes tier list, hero window, filters and table
         if: matrix.suite == 'bg-heroes'
         run: bash ops/integration/bg-heroes.sh
@@ -386,9 +396,6 @@ jobs:
       - name: Check Arena legendary groups page, filters and card preview
         if: matrix.suite == 'arena-legendaries'
         run: bash ops/integration/arena-legendaries.sh
-      - name: Check Arena class tier list, charts, trend and table
-        if: matrix.suite == 'arena-class-tiers'
-        run: bash ops/integration/arena-class-tiers.sh
       - name: Check Arena card tier list pages, filters, sorting and card preview
         if: matrix.suite == 'arena-card-tiers'
         run: bash ops/integration/arena-card-tiers.sh --functional
@@ -398,30 +405,47 @@ jobs:
       - name: Check Hearthstone expansions page, cards, hover and widths
         if: matrix.suite == 'expansions'
         run: bash ops/integration/expansions.sh
-      - name: Check header menu picture tiles, keyboard, tablet and mobile sheet
-        if: matrix.suite == 'nav-menu'
-        run: bash ops/integration/nav-menu.sh
       - name: Check the new site header (option on and off) on desktop and phone
         if: matrix.suite == 'site-header'
         run: bash ops/integration/site-header.sh
-      - name: Check section promo blocks in the editor, the saved article and the published page
-        if: matrix.suite == 'page-promos'
-        run: bash ops/integration/page-promos.sh
       - name: Check the image panel, saved pictures and phone layouts
         if: matrix.suite == 'article-images'
         run: bash ops/integration/article-images.sh
       - name: Check the roles screen, the «Автор» workspace and the hidden deck pool
         if: matrix.suite == 'hs-roles'
         run: bash ops/integration/hs-roles.sh
-      - name: Check the read-only HearthPulse users screen, its filters and the editor refusal
-        if: matrix.suite == 'hearthpulse-users'
-        run: bash ops/integration/hearthpulse-users.sh
-      - name: Check the article image frame on uploads and a published article
-        if: matrix.suite == 'image-frame'
-        run: bash ops/integration/image-frame.sh
       - name: Check the shortcode gallery, every live preview and that it writes nothing
         if: matrix.suite == 'shortcodes-gallery'
         run: bash ops/integration/shortcodes-gallery.sh
+      # The first command has torn down its DB. Move the entire disposable
+      # directory aside before creating new files and credentials for the next.
+      - name: Isolate the next WordPress fixture
+        if: fromJSON(needs.plan.outputs.pairs)[matrix.suite]
+        run: mv .artifacts/integration .artifacts/first-integration
+      - name: Check Battlegrounds timewarp tier list, filters and table
+        if: matrix.suite == 'bg-timewarp' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'bg-timewarp'
+        run: bash ops/integration/bg-timewarp.sh
+      - name: Check Battlegrounds strategy pages and embeds
+        if: matrix.suite == 'bg-strategies' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'bg-strategies'
+        run: bash ops/integration/bg-strategies.sh
+      - name: Check Arena class tier list, charts, trend and table
+        if: matrix.suite == 'arena-class-tiers' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'arena-class-tiers'
+        run: bash ops/integration/arena-class-tiers.sh
+      - name: Check the article image frame on uploads and a published article
+        if: matrix.suite == 'image-frame' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'image-frame'
+        run: bash ops/integration/image-frame.sh
+      - name: Check section promo blocks in the editor, the saved article and the published page
+        if: matrix.suite == 'page-promos' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'page-promos'
+        run: bash ops/integration/page-promos.sh
+      - name: Check header menu picture tiles, keyboard, tablet and mobile sheet
+        if: matrix.suite == 'nav-menu' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'nav-menu'
+        run: bash ops/integration/nav-menu.sh
+      - name: Check the read-only HearthPulse users screen, its filters and the editor refusal
+        if: matrix.suite == 'hearthpulse-users' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'hearthpulse-users'
+        run: bash ops/integration/hearthpulse-users.sh
+      - name: Check advertising slots and partner visibility
+        if: matrix.suite == 'ad-slots' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'ad-slots'
+        run: bash ops/integration/ad-slots.sh
       - name: Upload performance reports
         if: always() && (matrix.suite == 'admin-perf' || matrix.suite == 'editor-media' || matrix.suite == 'frontend-perf')
         uses: actions/upload-artifact@v4
