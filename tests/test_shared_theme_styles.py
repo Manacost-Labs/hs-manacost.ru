@@ -61,6 +61,8 @@ class SharedThemeStylesTest(unittest.TestCase):
         function is_customize_preview() { return false; }
         function wp_doing_ajax() { return false; }
         function is_user_logged_in() { return $GLOBALS['logged']; }
+        function is_singular($type) { return $type === 'hs_deck' && $GLOBALS['deck']; }
+        function post_password_required() { return $GLOBALS['protected']; }
         function wp_parse_url($url, $part) { return parse_url($url, $part); }
         function esc_attr($v) { return $v; }
         function esc_url($v) { return $v; }
@@ -72,11 +74,22 @@ class SharedThemeStylesTest(unittest.TestCase):
             $styles = (object) ['registered' => [$handle => (object) ['ver' => $entry['version']]]];
             $render = fn() => Manacost_Shared_Theme_Styles::inline_critical_rules('<link original>', $handle, $href, 'all');
             $logged = false;
-            foreach (['/post/', '/?x=1', '/', '/battleground/games/', '/hearthstone-top-decks/'] as $path) {
+            $protected = false;
+            $permalink = '/deck/harold-warlock-19/';
+            foreach (['/post/', '/?x=1', '/', '/battleground/games/', '/hearthstone-top-decks/',
+                      $permalink, $permalink.'?x=1', $permalink.'embed/', '/deck/'] as $path) {
                 $_SERVER['REQUEST_URI'] = $path;
+                $deck = str_starts_with($path, '/deck/');
                 $out[$handle][$path] = $render();
             }
-            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/'] as $path) {
+            $_SERVER['REQUEST_URI'] = $permalink;
+            $deck = false;
+            $out[$handle]['not-a-deck'] = $render();
+            $deck = true;
+            $protected = true;
+            $out[$handle]['protected'] = $render();
+            $protected = false;
+            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/', $permalink] as $path) {
                 $_SERVER['REQUEST_URI'] = $path;
                 $logged = true;
                 $out[$handle]['logged'.$path] = $render();
@@ -93,10 +106,16 @@ class SharedThemeStylesTest(unittest.TestCase):
             for handle, renders in json.loads(result.stdout).items():
                 for path, html in renders.items():
                     with self.subTest(mode=mode, handle=handle, path=path):
-                        if mode == 'default' and handle != 'td-theme' and path in ('/', '/battleground/games/', '/hearthstone-top-decks/'):
+                        if mode == 'default' and handle != 'td-theme' and path in (
+                            '/', '/battleground/games/', '/hearthstone-top-decks/', '/deck/harold-warlock-19/'
+                        ):
                             self.assertIn(f'<style id="{handle}-critical-css">', html)
-                            self.assertIn('media="print"', html)
-                            self.assertIn('fetchpriority="low"', html)
+                            if path.startswith('/deck/') and handle == 'td-standard-pack-framework-front-style':
+                                self.assertIn('media="print, (min-width: 768px)"', html)
+                                self.assertNotIn('fetchpriority="low"', html)
+                            else:
+                                self.assertIn('media="print"', html)
+                                self.assertIn('fetchpriority="low"', html)
                             self.assertIn("this.media='all'", html)
                             self.assertIn('<noscript><link original></noscript>', html)
                         else:
