@@ -268,7 +268,15 @@ final class HS_Patch_Archive {
 		$cards = self::cards( $version );
 		$html .= '<section data-version="' . esc_attr( $version ) . '" class="hp-cards">';
 		$html .= '<script type="application/json" id="hp-snapshot">' . wp_json_encode( $cards, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE ) . '</script>';
-		$html .= '<ul class="hp-list">';
+		return $html . self::card_list( $cards ) . '</section></div>';
+	}
+
+	/** Accessible fallback when JavaScript is unavailable.
+	 *
+	 * @param array<int,array<string,mixed>> $cards Current snapshot.
+	 */
+	private static function card_list( array $cards ): string {
+		$html = '<ul class="hp-list">';
 		foreach ( $cards as $card ) {
 			$name  = $card['after']['name'] ?? $card['before']['name'];
 			$html .= '<li id="card-' . esc_attr( $card['id'] ) . '"><details><summary>' . esc_html( $name ) . '</summary>';
@@ -294,8 +302,7 @@ final class HS_Patch_Archive {
 			}
 			$html .= '</details></li>';
 		}
-		$html .= '</ul></section>';
-		return $html . '</div>';
+		return $html . '</ul>';
 	}
 
 	/**
