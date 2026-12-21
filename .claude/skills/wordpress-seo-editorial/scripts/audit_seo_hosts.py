@@ -87,7 +87,9 @@ def audit(role: str, requested_url: str, timeout: float) -> dict[str, Any]:
     general = " ".join(line for line in policy.splitlines() if not re.match(r"^\s*[\w*-]+\s*:", line))
     http_directives = set(re.split(r"[,\s]+", general))
     robots = " ".join(parser.robots + [policy]).lower()
-    directives = set(re.split(r"[,\s]+", robots))
+    # An agent-specific ban matters even when written as "googlebot:noindex".
+    # Only unscoped HTTP headers above prove protection for every crawler.
+    directives = set(re.split(r"[:,\s]+", robots))
     final = urlsplit(final_url)
     if final_url != requested_url:
         errors.append("unexpected redirect, audit the final page directly")

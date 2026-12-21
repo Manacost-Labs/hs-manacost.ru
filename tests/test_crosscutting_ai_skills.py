@@ -113,6 +113,8 @@ class CrosscuttingAISkillTests(unittest.TestCase):
         self.assertEqual([], accessibility.audit(good))
         wrapped = '<html lang="ru"><h1>Текст</h1><label>Поиск<input></label>'
         self.assertEqual([], accessibility.audit(wrapped))
+        dangling = wrapped.replace('<input>', '<input aria-labelledby="absent">')
+        self.assertIn("input references a missing aria-labelledby target", accessibility.audit(dangling))
         self.assertTrue(accessibility.audit(wrapped + '<input aria-labelledby="absent">'))
         self.assertTrue(accessibility.audit(good + '<h2 id="q">Итог</h2>'))
         self.assertTrue(accessibility.audit(good + '<input aria-label="   ">'))

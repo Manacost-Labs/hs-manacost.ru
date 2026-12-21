@@ -162,6 +162,9 @@ class MarketingAISkillTests(unittest.TestCase):
             '<meta name="robots" content="noindex, follow"><meta property="og:title" content="Статья">'
             '<meta property="og:image" content="/cover.jpg"><meta property="og:url" content="' + canonical + '">'
         )
+        primary = html.format(canonical).replace("noindex, follow", "index, follow")
+        with patch.object(seo, "fetch", return_value=(200, canonical, {"X-Robots-Tag": "googlebot:noindex"}, primary)):
+            self.assertIn("primary unexpectedly contains noindex", seo.audit("primary", canonical, 1)["errors"])
         for final, href, policy, valid in (
             (url, canonical, "noindex, follow", True),
             (url, canonical.replace("https:", "http:"), "noindex", False),
@@ -170,6 +173,7 @@ class MarketingAISkillTests(unittest.TestCase):
             (url, canonical, "noindex, nofollow", False),
             (url, canonical, "x-noindex", False),
             (url, canonical, "googlebot: noindex", False),
+            (url, canonical, "noindex, follow\ngooglebot:nofollow", False),
             (url, canonical.replace("article/", "article%2F"), "noindex", False),
             (url, canonical, "", False),
         ):

@@ -15,7 +15,7 @@ class AuditParser(HTMLParser):
         self.errors: list[str] = []
         self.heading_levels: list[int] = []
         self.html_has_lang = False
-        self.inputs: list[tuple[str, dict[str, str]]] = []
+        self.inputs: list[tuple[str, dict[str, str], bool]] = []
         self.label_fors: set[str] = set()
         self.ids: set[str] = set()
         self.implicit_label = False
@@ -40,8 +40,7 @@ class AuditParser(HTMLParser):
         elif tag in {"input", "select", "textarea"}:
             if tag == "input" and values.get("type", "").lower() == "hidden":
                 return
-            if not self.implicit_label:
-                self.inputs.append((tag, values))
+            self.inputs.append((tag, values, self.implicit_label))
             self.implicit_label = False
 
     def handle_endtag(self, tag: str) -> None:
@@ -56,13 +55,14 @@ class AuditParser(HTMLParser):
         for previous, current in zip(self.heading_levels, self.heading_levels[1:]):
             if current > previous + 1:
                 self.errors.append(f"heading level skips from h{previous} to h{current}")
-        for tag, values in self.inputs:
+        for tag, values, wrapped in self.inputs:
             labelled_by = values.get("aria-labelledby", "").split()
             if any(target not in self.ids for target in labelled_by):
                 self.errors.append(f"{tag} references a missing aria-labelledby target")
             field_id = values.get("id")
             named = bool(
-                values.get("aria-label", "").strip()
+                wrapped
+                or values.get("aria-label", "").strip()
                 or labelled_by
                 or (field_id and field_id in self.label_fors)
             )
