@@ -11,30 +11,36 @@
 defined( 'ABSPATH' ) || exit;
 
 return array(
-	810   => array(
+	810    => array(
+		'2015/02/Жонглер-кинжалами-221x300.png'   => '2015/02/Жонглер-кинжалами.png',
+		'2015/02/Жонглер-кинжалами-263x357.png'   => '',
 		'2015/02/Заступница-синдорай-221x300.png' => '2015/02/Заступница-синдорай.png',
 		'2015/02/Заступница-синдорай-263x357.png' => '',
 	),
-	1449  => array(
+	1449   => array(
 		'2015/02/Колода-мага-394x357.jpg' => '',
 		'2015/02/Колода-мага.jpg'         => '2015/02/Колода-мага-532x483.jpg',
 	),
-	4973  => array(
+	4665   => array(
+		'2015/02/Жонглер-кинжалами-221x300.png' => '2015/02/Жонглер-кинжалами.png',
+		'2015/02/Жонглер-кинжалами-263x357.png' => '',
+	),
+	4973   => array(
 		'2015/03/1-boss-hs-manacost-1024x239.jpg' => '',
 		'2015/03/1-boss-hs-manacost-300x70.jpg'   => '',
 	),
-	5174  => array(
+	5174   => array(
 		'2015/03/6XGh2TR-265x357.png' => '',
 		'2015/03/6XGh2TR-358x483.png' => '',
 		'2015/03/6XGh2TR.png'         => '2015/03/6XGh2TR-223x300.png',
 	),
-	5548  => array(
+	5548   => array(
 		'2015/03/Top-Koloda-Hearthstone.-Warlock-04600-263x300.jpg'  => '',
 		'2015/03/Top-Koloda-Hearthstone.-Warlock-04600-313x357.jpg'  => '',
 		'2015/03/Top-Koloda-Hearthstone.-Warlock-04600-424x483.jpg'  => '',
 		'2015/03/Top-Koloda-Hearthstone.-Warlock-04600-898x1024.jpg' => '',
 	),
-	6235  => array(
+	6235   => array(
 		'2015/03/Top-Koloda-Hearthstone.-Druid-09520-263x300.jpg'  => '',
 		'2015/03/Top-Koloda-Hearthstone.-Druid-09520-313x357.jpg'  => '',
 		'2015/03/Top-Koloda-Hearthstone.-Druid-09520-424x483.jpg'  => '',
@@ -44,62 +50,81 @@ return array(
 		'2015/03/Top-Koloda-Hearthstone.-Rogue-04260-424x483.jpg'  => '',
 		'2015/03/Top-Koloda-Hearthstone.-Rogue-04260-898x1024.jpg' => '',
 	),
-	6569  => array(
+	6569   => array(
 		'2015/03/AlAkir-218x300.jpg' => '',
 		'2015/03/AlAkir-260x357.jpg' => '',
 		'2015/03/AlAkir.jpg'         => false,
 	),
-	6981  => array(
+	6981   => array(
 		'2015/03/Мажордом-Экзекутус-198x300.png' => '',
 	),
-	10214 => array(
+	10214  => array(
 		'2015/02/гулдан-316x357.png' => '',
 	),
-	11893 => array(
+	10691  => array(
+		'2015/02/Зубцевик-198x300.png' => '2015/02/Зубцевик.png',
+	),
+	10738  => array(
+		'2015/02/Жонглер-кинжалами-221x300.png' => '2015/02/Жонглер-кинжалами.png',
+		'2015/02/Жонглер-кинжалами-263x357.png' => '',
+	),
+	11893  => array(
 		'2015/02/Огненный-шар-227x300.png' => '2015/02/Огненный-шар.png',
 		'2015/02/Огненный-шар-271x357.png' => '',
 	),
-	12336 => array(
+	12336  => array(
 		'2015/02/Элементаль-огня-263x357.png'           => '',
 		'2015/02/Элементаль-огня.png'                   => '2015/02/Элементаль-огня-221x300.png',
 		'2015/06/6GER9KL07HPL1416425117573-198x70.jpg'  => '',
 		'2015/06/6GER9KL07HPL1416425117573-300x107.jpg' => '',
 	),
-	13032 => array(
+	12884  => array(
+		'2015/02/Дворф-Черного-Железа-221x300.png' => '2015/02/Дворф-Черного-Железа.png',
+		'2015/02/Дворф-Черного-Железа-263x357.png' => '',
+	),
+	13032  => array(
 		'2015/07/пират-198x111.jpg' => '',
 		'2015/07/пират-635x357.jpg' => '',
 		'2015/07/пират-859x483.jpg' => '',
 		'2015/07/пират.jpg'         => '2015/07/пират-300x169.jpg',
 	),
-	14119 => array(
+	13315  => array(
+		'2015/02/Жонглер-кинжалами-221x300.png' => '2015/02/Жонглер-кинжалами.png',
+		'2015/02/Жонглер-кинжалами-263x357.png' => '',
+	),
+	13464  => array(
+		'2015/02/Жонглер-кинжалами-221x300.png' => '2015/02/Жонглер-кинжалами.png',
+		'2015/02/Жонглер-кинжалами-263x357.png' => '',
+	),
+	14119  => array(
 		'2015/02/Огненный-шар-227x300.png' => '2015/02/Огненный-шар.png',
 		'2015/02/Огненный-шар-271x357.png' => '',
 	),
-	15359 => array(
+	15359  => array(
 		'2015/08/AT_006.png' => '2015/08/AT_006-198x300.png',
 		'2015/08/AT_013.png' => '2015/08/AT_013-198x300.png',
 		'2015/08/AT_070.png' => '2015/08/AT_070-198x300.png',
 		'2015/08/AT_083.png' => '2015/08/AT_083-198x300.png',
 	),
-	16188 => array(
+	16188  => array(
 		'2015/08/CS2_101t-277x420.png' => '',
 	),
-	16647 => array(
+	16647  => array(
 		'2015/02/Огненный-шар-227x300.png' => '2015/02/Огненный-шар.png',
 		'2015/02/Огненный-шар-271x357.png' => '',
 	),
-	16875 => array(
+	16875  => array(
 		'2015/02/Заступница-синдорай-221x300.png' => '2015/02/Заступница-синдорай.png',
 		'2015/02/Заступница-синдорай-263x357.png' => '',
 	),
-	17217 => array(
+	17217  => array(
 		'2015/09/153-1068x1058.jpg' => '',
 		'2015/09/153-198x196.jpg'   => '',
 		'2015/09/153-300x297.jpg'   => '',
 		'2015/09/153-424x420.jpg'   => '',
 		'2015/09/153-696x689.jpg'   => '',
 	),
-	17659 => array(
+	17659  => array(
 		'2015/02/Жажда-крови-269x357.png' => '',
 		'2015/02/Жажда-крови.png'         => '2015/02/Жажда-крови-226x300.png',
 		'2015/09/banana-198x116.jpg'      => '',
@@ -107,11 +132,11 @@ return array(
 		'2015/09/banana-717x420.jpg'      => '',
 		'2015/09/banana.jpg'              => '2015/09/banana-300x176.jpg',
 	),
-	17862 => array(
+	17862  => array(
 		'2015/09/tb_mechwar_boss1-217x300.png' => '',
 		'2015/09/tb_mechwar_boss1.png'         => '2015/09/tb_mechwar_boss1-198x273.png',
 	),
-	17925 => array(
+	17925  => array(
 		'2015/10/Колода-Секрет-Паладина-1068x1058.jpg' => '',
 		'2015/10/Колода-Секрет-Паладина-198x196.jpg'   => '',
 		'2015/10/Колода-Секрет-Паладина-300x297.jpg'   => '',
@@ -128,53 +153,61 @@ return array(
 		'2015/10/Колода-Фриз-Мага-424x420.jpg'         => '',
 		'2015/10/Колода-Фриз-Мага-696x689.jpg'         => '',
 	),
-	17988 => array(
+	17988  => array(
 		'2015/10/Колоды-от-ШтанУдачи-198x263.jpg' => '',
 		'2015/10/Колоды-от-ШтанУдачи-225x300.jpg' => '',
 		'2015/10/Колоды-от-ШтанУдачи-316x420.jpg' => '',
 		'2015/10/Колоды-от-ШтанУдачи-696x926.jpg' => '',
 	),
-	18174 => array(
+	18174  => array(
 		'2015/02/Элементаль-огня-263x357.png' => '',
 		'2015/02/Элементаль-огня.png'         => '2015/02/Элементаль-огня-221x300.png',
 	),
-	18176 => array(
+	18176  => array(
 		'2015/02/Огненный-шар-227x300.png' => '2015/02/Огненный-шар.png',
 		'2015/02/Огненный-шар-271x357.png' => '',
 	),
-	18217 => array(
+	18217  => array(
 		'2015/10/Midrange-Totem-Shaman-1068x1234.jpg' => '',
 		'2015/10/Midrange-Totem-Shaman-198x229.jpg'   => '',
 		'2015/10/Midrange-Totem-Shaman-260x300.jpg'   => '',
 		'2015/10/Midrange-Totem-Shaman-363x420.jpg'   => '',
 		'2015/10/Midrange-Totem-Shaman-696x804.jpg'   => '',
 	),
-	18528 => array(
+	18288  => array(
+		'2015/02/Жонглер-кинжалами-221x300.png' => '2015/02/Жонглер-кинжалами.png',
+		'2015/02/Жонглер-кинжалами-263x357.png' => '',
+	),
+	18528  => array(
 		'2015/02/Огненный-бес-221x300.png' => '2015/02/Огненный-бес.png',
 		'2015/02/Огненный-бес-263x357.png' => '',
 	),
-	19385 => array(
+	18583  => array(
+		'2015/05/Paladinicon-198x198.png' => '2015/05/Paladinicon.png',
+		'2015/05/Paladinicon-210x210.png' => '',
+	),
+	19385  => array(
 		'2015/02/Огненный-шар-227x300.png' => '2015/02/Огненный-шар.png',
 		'2015/02/Огненный-шар-271x357.png' => '',
 	),
-	20982 => array(
+	20982  => array(
 		'2015/11/WcnNGiMHTxI-198x261.jpg' => '2015/11/WcnNGiMHTxI-227x300.jpg',
 		'2015/11/WcnNGiMHTxI-318x420.jpg' => '',
 		'2015/11/WcnNGiMHTxI.jpg'         => '2015/11/WcnNGiMHTxI-227x300.jpg',
 	),
-	33588 => array(
+	33588  => array(
 		'2016/04/nzoth-rogue-293x300.jpg' => '',
 		'2016/04/nzoth-rogue-356x364.jpg' => '',
 		'2016/04/nzoth-rogue-411x420.jpg' => '',
 		'2016/04/nzoth-rogue-696x712.jpg' => '',
 	),
-	34330 => array(
+	34330  => array(
 		'2016/05/Маназмей-new-277x420.png' => '',
 	),
-	34656 => array(
+	34656  => array(
 		'2016/05/малкорок-277x420.png' => '',
 	),
-	35594 => array(
+	35594  => array(
 		'2016/06/top-1-koloda-eu-hearthstone-1068x1005.jpg' => '',
 		'2016/06/top-1-koloda-eu-hearthstone-198x186.jpg' => '',
 		'2016/06/top-1-koloda-eu-hearthstone-300x282.jpg' => '',
@@ -184,10 +217,10 @@ return array(
 		'2016/06/top-1-legend-hearthstone-696x415.jpg'    => '',
 		'2016/06/top-1-legend-hearthstone-705x420.jpg'    => '',
 	),
-	36114 => array(
+	36114  => array(
 		'2015/08/CS2_101t-277x420.png' => '',
 	),
-	36470 => array(
+	36470  => array(
 		'2016/07/Рамп-ДруидTop-Koloda-Hearthstone.-Druid-10920-1068x1234.jpg' => '',
 		'2016/07/Рамп-ДруидTop-Koloda-Hearthstone.-Druid-10920-260x300.jpg'   => '',
 		'2016/07/Рамп-ДруидTop-Koloda-Hearthstone.-Druid-10920-363x420.jpg'   => '',
@@ -198,7 +231,7 @@ return array(
 		'2016/07/Фриз-МагTop-Koloda-Hearthstone.-Mage-07400-363x420.jpg'      => '',
 		'2016/07/Фриз-МагTop-Koloda-Hearthstone.-Mage-07400-696x804.jpg'      => '',
 	),
-	38110 => array(
+	38110  => array(
 		'2016/07/8980a98b693a2f28014dbef85cb7ec79-1068x1234.jpg'      => '',
 		'2016/07/8980a98b693a2f28014dbef85cb7ec79-260x300.jpg'        => '',
 		'2016/07/8980a98b693a2f28014dbef85cb7ec79-363x420.jpg'        => '',
@@ -212,23 +245,23 @@ return array(
 		'2016/07/Top-Koloda-Hearthstone.-Warlock-13820-606x420.jpg'   => '',
 		'2016/07/Top-Koloda-Hearthstone.-Warlock-13820-696x483.jpg'   => '',
 	),
-	38279 => array(
+	38279  => array(
 		'2016/07/Top-Koloda-Hearthstone.-Mage-08340-1068x1058.jpg' => '',
 		'2016/07/Top-Koloda-Hearthstone.-Mage-08340-198x196.jpg'   => '',
 		'2016/07/Top-Koloda-Hearthstone.-Mage-08340-300x297.jpg'   => '',
 		'2016/07/Top-Koloda-Hearthstone.-Mage-08340-424x420.jpg'   => '',
 		'2016/07/Top-Koloda-Hearthstone.-Mage-08340-696x689.jpg'   => '',
 	),
-	39190 => array(
+	39190  => array(
 		'2016/08/new_card_pogibel_durakov-198x272.png' => '',
 		'2016/08/new_card_pogibel_durakov-218x300.png' => '',
 		'2016/08/new_card_pogibel_durakov-305x420.png' => '',
 	),
-	40964 => array(
+	40964  => array(
 		'2016/08/manastorm-217x300-198x274.png' => '',
 		'2016/08/manastorm-217x300.png'         => '',
 	),
-	41061 => array(
+	41061  => array(
 		'2016/08/8.-Паладин-на-драконах-от-StrifeCro-1068x1234.jpg' => '',
 		'2016/08/8.-Паладин-на-драконах-от-StrifeCro-198x229.jpg'   => '',
 		'2016/08/8.-Паладин-на-драконах-от-StrifeCro-260x300.jpg'   => '',
@@ -236,11 +269,11 @@ return array(
 		'2016/08/8.-Паладин-на-драконах-от-StrifeCro-696x804.jpg'   => '',
 		'2016/08/8.-Паладин-на-драконах-от-StrifeCro-768x888.jpg'   => '',
 	),
-	41278 => array(
+	41278  => array(
 		'2016/09/atiesh-1-198x283.png' => '',
 		'2016/09/atiesh-1-210x300.png' => '',
 	),
-	41349 => array(
+	41349  => array(
 		'2016/09/a7-1068x601.jpg'    => '',
 		'2016/09/a7-198x111.jpg'     => '',
 		'2016/09/a7-300x169.jpg'     => '',
@@ -251,16 +284,16 @@ return array(
 		'2016/09/ierarhi-696x56.png' => '',
 		'2016/09/ierarhi-768x62.png' => '',
 	),
-	42169 => array(
+	42169  => array(
 		'2016/09/thijs-420x420.jpg' => '',
 		'2016/09/thijs-696x696.jpg' => '',
 		'2016/09/thijs-768x768.jpg' => '',
 		'2016/09/thijs.jpg'         => '',
 	),
-	42484 => array(
+	42484  => array(
 		'2016/05/малкорок-277x420.png' => '',
 	),
-	42726 => array(
+	42726  => array(
 		'2016/09/top_koloda_volnogo_ramp_druid-1068x1058.jpg' => '',
 		'2016/09/top_koloda_volnogo_ramp_druid-198x196.jpg'   => '',
 		'2016/09/top_koloda_volnogo_ramp_druid-300x297.jpg'   => '',
@@ -268,10 +301,10 @@ return array(
 		'2016/09/top_koloda_volnogo_ramp_druid-696x689.jpg'   => '',
 		'2016/09/top_koloda_volnogo_ramp_druid-768x761.jpg'   => '',
 	),
-	42944 => array(
+	42944  => array(
 		'2015/02/Друид-когтя-198x300.png' => '2015/02/Друид-когтя.png',
 	),
-	43186 => array(
+	43186  => array(
 		'2016/09/disco-1068x601.jpg' => '',
 		'2016/09/disco-198x111.jpg'  => '',
 		'2016/09/disco-300x169.jpg'  => '',
@@ -279,29 +312,33 @@ return array(
 		'2016/09/disco-747x420.jpg'  => '',
 		'2016/09/disco-768x432.jpg'  => '',
 	),
-	43454 => array(
+	43454  => array(
 		'2016/10/murlok-198x242.jpg' => '',
 		'2016/10/murlok-246x300.jpg' => '',
 		'2016/10/murlok-344x420.jpg' => '',
 	),
-	46312 => array(
+	46312  => array(
 		'2016/12/ДонХанЧо-198x300.png' => '',
 	),
-	47599 => array(
+	47599  => array(
 		'2016/12/vladichica-besov-art-198x76.jpg'  => '',
 		'2016/12/vladichica-besov-art-300x115.jpg' => '',
 	),
-	48738 => array(
+	48738  => array(
 		'2016/12/priest-art-198x102.jpg' => '',
 		'2016/12/priest-art-300x155.jpg' => '',
 		'2016/12/priest-art-696x359.jpg' => '',
 		'2016/12/priest-art-768x396.jpg' => '',
 		'2016/12/priest-art-815x420.jpg' => '',
 	),
-	48790 => array(
+	48790  => array(
 		'2016/12/ДонХанЧо-198x300.png' => '',
 	),
-	54159 => array(
+	49225  => array(
+		'2015/02/Земной-шок-227x300.png' => '2015/02/Земной-шок.png',
+		'2015/02/Земной-шок-271x357.png' => '',
+	),
+	54159  => array(
 		'2017/02/193-1068x1058.jpg'      => '',
 		'2017/02/193-198x196.jpg'        => '',
 		'2017/02/193-300x297.jpg'        => '',
@@ -326,7 +363,11 @@ return array(
 		'2017/02/Колода-Контроль-Воина-на-драконах-от-Tempo-Storm-696x689.jpg' => '',
 		'2017/02/Колода-Контроль-Воина-на-драконах-от-Tempo-Storm-768x761.jpg' => '',
 	),
-	60122 => array(
+	54710  => array(
+		'2015/05/Paladinicon-198x198.png' => '2015/05/Paladinicon.png',
+		'2015/05/Paladinicon-210x210.png' => '',
+	),
+	60122  => array(
 		'2017/05/kontrol-mag-1068x1080.jpg' => '',
 		'2017/05/kontrol-mag-297x300.jpg'   => '',
 		'2017/05/kontrol-mag-416x420.jpg'   => '',
@@ -339,7 +380,7 @@ return array(
 		'2017/05/kvest-roga-696x821.jpg'    => '',
 		'2017/05/kvest-roga-768x906.jpg'    => '',
 	),
-	60517 => array(
+	60517  => array(
 		'2017/05/evolv-shaman-1068x1259.jpg'  => '',
 		'2017/05/evolv-shaman-198x233.jpg'    => '',
 		'2017/05/evolv-shaman-254x300.jpg'    => '',
@@ -353,13 +394,13 @@ return array(
 		'2017/05/murlok-shaman-696x821.jpg'   => '',
 		'2017/05/murlok-shaman-768x906.jpg'   => '',
 	),
-	60681 => array(
+	60681  => array(
 		'2017/05/piros-pyros-pyros-198x63.jpg'  => '',
 		'2017/05/piros-pyros-pyros-300x96.jpg'  => '',
 		'2017/05/piros-pyros-pyros-696x223.jpg' => '',
 		'2017/05/piros-pyros-pyros-768x246.jpg' => '',
 	),
-	60835 => array(
+	60835  => array(
 		'2017/05/armorsmith-master-broni-198x63.jpg'    => '',
 		'2017/05/armorsmith-master-broni-300x96.jpg'    => '',
 		'2017/05/armorsmith-master-broni-696x223.jpg'   => '',
@@ -377,23 +418,60 @@ return array(
 		'2017/05/Озерный-охотник-198x300.png'           => '',
 		'2017/05/Эволюция-198x300.png'                  => '',
 	),
-	61691 => array(
+	61681  => array(
+		'2015/05/Paladinicon-198x198.png' => '2015/05/Paladinicon.png',
+		'2015/05/Paladinicon-210x210.png' => '',
+	),
+	61691  => array(
 		'2015/02/Огненный-шар-227x300.png' => '2015/02/Огненный-шар.png',
 		'2015/02/Огненный-шар-271x357.png' => '',
 	),
-	69298 => array(
+	69298  => array(
 		'2017/10/кв-198x258.jpg'  => '',
 		'2017/10/кв-230x300.jpg'  => '',
 		'2017/10/кв-322x420.jpg'  => '',
 		'2017/10/кв-696x908.jpg'  => '',
 		'2017/10/кв-768x1002.jpg' => '',
 	),
-	72510 => array(
+	72510  => array(
 		'2017/12/SAVJZ’S-kvest-prist-1068x1195.jpg' => '',
 		'2017/12/SAVJZ’S-kvest-prist-198x221.jpg'   => '',
 		'2017/12/SAVJZ’S-kvest-prist-268x300.jpg'   => '',
 		'2017/12/SAVJZ’S-kvest-prist-375x420.jpg'   => '',
 		'2017/12/SAVJZ’S-kvest-prist-696x779.jpg'   => '',
 		'2017/12/SAVJZ’S-kvest-prist-768x859.jpg'   => '',
+	),
+
+	104519 => array(
+		'2015/05/Paladinicon-198x198.png' => '2015/05/Paladinicon.png',
+		'2015/05/Paladinicon-210x210.png' => '',
+	),
+	135364 => array(
+		'2019/11/2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f-217x300.png' => '2019/11/2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f.png',
+		'2019/11/2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f-187x258.png' => '',
+		'2019/11/2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f-272x376.png' => '',
+		'2019/11/2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f-304x420.png' => '',
+		'2019/11/5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9-217x300.png' => '2019/11/5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9.png',
+		'2019/11/5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9-187x258.png' => '',
+		'2019/11/5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9-272x376.png' => '',
+		'2019/11/5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9-304x420.png' => '',
+	),
+	136517 => array(
+		'2019/12/natisk_dragons_den_2-300x152.jpg'  => '2019/12/natisk_dragons_den_2.jpg',
+		'2019/12/natisk_dragons_den_2-1068x542.jpg' => '',
+		'2019/12/natisk_dragons_den_2-258x131.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-376x191.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-696x353.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-768x390.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-827x420.jpg'  => '',
+	),
+	137238 => array(
+		'2019/12/natisk_dragons_den_2-300x152.jpg'  => '2019/12/natisk_dragons_den_2.jpg',
+		'2019/12/natisk_dragons_den_2-1068x542.jpg' => '',
+		'2019/12/natisk_dragons_den_2-258x131.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-376x191.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-696x353.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-768x390.jpg'  => '',
+		'2019/12/natisk_dragons_den_2-827x420.jpg'  => '',
 	),
 );
