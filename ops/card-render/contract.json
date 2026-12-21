@@ -1,0 +1,16 @@
+{
+  "name": "hs-card-render",
+  "owner": "Manacost editorial operations",
+  "purpose": "Prepare Russian card renders and publish approved normal batches",
+  "direction": "outbound",
+  "endpoints": ["Colab CLI", "Hugging Face assets", "hs-cards PostgreSQL", "api.hs-manacost.ru renders S3"],
+  "authentication": "existing server CLI session, private bootstrap and service configuration",
+  "data_classes": ["public card art and text", "batch identifiers"],
+  "timeout_seconds": 1245,
+  "retry": {"max_attempts": 3, "policy": "backoff for transient execution and verified download; never blindly repeat allocation or publication"},
+  "idempotency": "SHA-256 job, per-card completion marker, reviewed snapshot and object journal",
+  "rate_limit": "single local dispatcher, up to four lanes, stop on quota refusal",
+  "observability": "job digest, count, cache hits, elapsed seconds, object verification",
+  "degradation": "leave queue on disk; no automatic API promotion",
+  "disable_switch": "operator stops the owned runtime using dispatch.py stop and suspends dispatch"
+}
