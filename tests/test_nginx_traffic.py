@@ -102,6 +102,21 @@ http {{
             self.assertEqual(self.hit("/article/", ua), 200)
         self.assertEqual(self.hit("/article/", "Browser", "hs-manacost.com"), 200)
 
+    def test_mirror_catalog_budget(self):
+        for host, ip in (("hs-manacost.com", "192.0.2.5"), ("www.hs-manacost.com", "2001:db8::5")):
+            paths = ["/library/", "/deck/", "/meta/", "/matchups/", "/archetypes/",
+                     "/deck-archetype/", "/battleground/", "/%6cibrary/"]
+            statuses = [self.hit(paths[i % len(paths)] + str(i) + "/", "Browser", host, ip)
+                        for i in range(24)]
+            self.assertEqual(statuses[:20], [200] * 20)
+            self.assertEqual(statuses[-1], 429)
+            self.assertEqual(self.hit(FILTER, "Googlebot", host, ip, "HEAD"), 429)
+            self.assertEqual(self.hit("/library/", host=host, ip="192.0.2.7"), 200)
+            self.assertEqual(self.hit("/library/", ip=ip), 200)
+            self.assertEqual(self.hit("/library/", host=host, ip=ip, method="POST"), 200)
+            for path in ("/article/", "/robots.txt", "/sitemap.xml", "/wp-login.php"):
+                self.assertEqual(self.hit(path, host=host, ip=ip), 200)
+
     def test_rotating_login_sources(self):
         for prefix in ("192.0.2.", "2001:db8:0:1::"):
             burst = [self.hit("/wp-login.php", ip=prefix + str(i), method="POST")
