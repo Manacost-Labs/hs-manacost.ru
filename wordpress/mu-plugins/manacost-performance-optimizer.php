@@ -11,6 +11,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/manacost-performance-optimizer/thumbnail-loading.php';
+require_once __DIR__ . '/manacost-performance-optimizer/listing-images.php';
 
 /** Optimizes listing images and guest-only page assets without changing private pages. */
 final class Manacost_Performance_Optimizer {
@@ -128,6 +129,8 @@ final class Manacost_Performance_Optimizer {
 	/** Starts the guest pipeline or the signed-in listing-image buffer. */
 	public static function start(): void {
 		if ( self::should_optimize() ) {
+			Manacost_Listing_Images::register_deck_feed();
+
 			if (
 				ob_start( array( __CLASS__, 'optimize_html' ) )
 				&& self::feature_enabled( 'MANACOST_MOBILE_LITE_ENABLED', true )
@@ -216,38 +219,17 @@ final class Manacost_Performance_Optimizer {
 	 * @param string $html Buffered Rocket output.
 	 */
 	public static function filter_rocket_images( string $html ): string {
-		return self::should_optimize() ? self::restore_image_sizes( $html ) : $html;
+		return self::should_optimize() ? self::restore_image_sizes( $html, is_page( 'hearthstone-top-decks' ) ) : $html;
 	}
 
 	/**
-	 * WP Rocket strips native lazy loading from excluded thumbnails and moves
-	 * deck sizes to JS. Without native lazy loading, "auto" can mean 100vw.
-	 * Deck list portraits are hidden until the reader picks the list view;
-	 * without loading="lazy" phones download hundreds of them for nothing.
+	 * Restore native loading after Rocket processes listing images.
 	 *
-	 * @param string $html Public page after Rocket LazyLoad.
+	 * @param string $html      Public page after Rocket LazyLoad.
+	 * @param bool   $deck_feed Whether the page contains the public deck feed.
 	 */
-	public static function restore_image_sizes( string $html ): string {
-		if ( ! str_contains( $html, 'hs-cat-row__img' ) && ! str_contains( $html, 'manacost-native-thumbnail ' ) && ! str_contains( $html, 'deck-img-clickable' ) && ! str_contains( $html, 'deck-list-card-img' ) ) {
-			return $html;
-		}
-
-		$tags = new WP_HTML_Tag_Processor( $html );
-		while ( $tags->next_tag( array( 'tag_name' => 'IMG' ) ) ) {
-			if ( null !== $tags->get_attribute( 'loading' ) || 'high' === $tags->get_attribute( 'fetchpriority' ) ) {
-				continue;
-			}
-			if ( $tags->has_class( 'deck-img-clickable' ) && null !== $tags->get_attribute( 'data-lazy-srcset' ) ) {
-				$sizes = $tags->get_attribute( 'data-lazy-sizes' );
-				if ( is_string( $sizes ) && str_starts_with( $sizes, 'auto, ' ) ) {
-					$tags->set_attribute( 'data-lazy-sizes', substr( $sizes, 6 ) );
-				}
-			} elseif ( '1' === $tags->get_attribute( 'data-no-lazy' ) && ( $tags->has_class( 'hs-cat-row__img' ) || $tags->has_class( 'manacost-native-thumbnail' ) || $tags->has_class( 'deck-list-card-img' ) ) ) {
-				$tags->set_attribute( 'loading', 'lazy' );
-			}
-		}
-
-		return $tags->get_updated_html();
+	public static function restore_image_sizes( string $html, bool $deck_feed = false ): string {
+		return Manacost_Listing_Images::restore_image_sizes( $html, $deck_feed );
 	}
 
 	/**

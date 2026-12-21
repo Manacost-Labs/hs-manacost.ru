@@ -33,7 +33,7 @@ class ThumbnailLoadingTest(unittest.TestCase):
         setup = ""
         expression = "Manacost_Thumbnail_Loading::optimize_html($html)"
         if context is not None:
-            for function in ['is_admin', 'is_user_logged_in', 'wp_doing_ajax', 'is_feed', 'is_preview', 'is_robots', 'is_trackback', 'is_front_page', 'is_home']:
+            for function in ['is_admin', 'is_user_logged_in', 'wp_doing_ajax', 'is_feed', 'is_preview', 'is_robots', 'is_trackback', 'is_page', 'is_front_page', 'is_home']:
                 setup += f"function {function}() {{ return {json.dumps(context.get(function, False))}; }}"
             setup += "function home_url() { return " + json.dumps('https://' + context.get('host', 'hs-manacost.ru')) + "; }"
             setup += "function wp_parse_url($u,$c=-1){return parse_url($u,$c);}function wp_unslash($u){return stripslashes($u);}function sanitize_text_field($u){return trim(strip_tags($u));}"
