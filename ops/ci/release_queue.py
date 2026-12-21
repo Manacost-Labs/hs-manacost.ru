@@ -49,32 +49,55 @@ def merge(number, sha):
     return result["sha"]
 
 
-def timestamp(run):
-    return datetime.fromisoformat(run["updated_at"]).timestamp()
+def timestamp(value):
+    return datetime.fromisoformat(value).timestamp()
+
+
+def deployed(sha):
+    """Return whether the newest recorded release is a successful one of this SHA, and when it was recorded."""
+    records = api("deployments?environment=production&per_page=100")
+    # The job environment adds records of its own, which carry a branch name.
+    latest = next((record for record in records if record["ref"] == record["sha"]), None)
+    if latest is None:
+        return False, 0
+    statuses = api(f"deployments/{int(latest['id'])}/statuses?per_page=100")
+    return (latest["sha"] == sha and any(status["state"] == "success" for status in statuses),
+            timestamp(latest["created_at"]))
 
 
 def settled_main():
-    """Return the SHA of main and the time of its failed release, or None while checks or a release run."""
-    sha = api("commits/main")["sha"]
+    """Return the SHA of main and the time of its failed release, or None while checks or a release run.
+
+    A rollback also counts as a failed release of main.
+    """
+    commit = api("commits/main")
+    sha, now = commit["sha"], time.time()
     runs = api(f"actions/workflows/quality.yml/runs?event=push&branch=main&head_sha={sha}&per_page=1")["workflow_runs"]
-    if len(runs) != 1:
+    if runs:
+        run = runs[0]
+        if not (run["workflow_id"] == QUALITY and run["event"] == "push" and run["head_branch"] == "main"
+                and run["head_sha"] == sha and run["status"] == "completed"):
+            return None
+        finished, passed = timestamp(run["updated_at"]), run["conclusion"] == "success"
+        # The completion event needs a moment to create the promotion run. quality-retry.yml
+        # repeats a failure twice, but an hour without a new attempt means it will not.
+        if now - finished < (3600 if run["conclusion"] == "failure" and run["run_attempt"] < 3 else 120):
+            return None
+    else:
+        # No checks an hour after the push, for example because of a lost event.
+        finished, passed = timestamp(commit["commit"]["committer"]["date"]) + 3600, False
+        if now < finished:
+            return None
+    promotions = api("actions/workflows/promote-production.yml/runs?per_page=30")["workflow_runs"]
+    if any(promotion["status"] != "completed" for promotion in promotions):
         return None
-    run = runs[0]
-    if not (run["workflow_id"] == QUALITY and run["event"] == "push" and run["head_branch"] == "main"
-            and run["head_sha"] == sha and run["status"] == "completed"):
-        return None
-    # quality-retry.yml repeats a failure twice.
-    if run["conclusion"] == "failure" and run["run_attempt"] < 3:
-        return None
-    # The completion event needs a moment to create the promotion run.
-    if time.time() - timestamp(run) < 120:
-        return None
-    releases = api("actions/workflows/promote-production.yml/runs?per_page=30")["workflow_runs"]
-    if any(release["status"] != "completed" for release in releases):
-        return None
-    latest = next((release for release in releases if release["head_sha"] == sha), run)
-    released = latest is not run and run["conclusion"] == latest["conclusion"] == "success"
-    return sha, 0 if released else timestamp(latest)
+    current, recorded = deployed(sha)
+    if passed and current:
+        return sha, 0
+    # Manual runs carry the tip of main too, whatever revision they deploy.
+    ended = [timestamp(item["updated_at"]) for item in promotions
+             if item["head_sha"] == sha and item["conclusion"] != "skipped"]
+    return sha, max(finished, recorded, *ended)
 
 
 def behind(main, sha):
@@ -165,7 +188,7 @@ def drain():
             continue
         # After a failed release only a PR approved in the light of it may follow.
         if ticket["created"] <= failed:
-            print(f"The release of main failed. Inspect production, then approve #{number} again.")
+            print(f"Main failed or was rolled back. Inspect production, then approve #{number} again.")
             continue
         pr = read_pr(number)
         if not eligible(pr, number, sha):

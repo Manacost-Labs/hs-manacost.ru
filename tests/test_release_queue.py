@@ -3,6 +3,7 @@ import json
 import tempfile
 import time
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -25,6 +26,8 @@ MAIN = "a" * 40
 MAIN_RUN = dict(id=303, workflow_id=343715176, event="push", head_branch="main", head_sha=MAIN, status="completed",
                 conclusion="success", run_attempt=1, updated_at="2026-01-01T10:00:00Z")
 RELEASE = dict(status="completed", conclusion="success", head_sha=MAIN, updated_at="2026-01-01T10:05:00Z")
+RECORD = dict(id=7, ref=MAIN, sha=MAIN, created_at="2026-01-01T10:03:00Z")
+ENVIRONMENT = dict(id=8, ref="main", sha=MAIN, created_at="2026-01-01T10:02:00Z")
 PLAN = dict(run_id=202, run_attempt=1, head_sha=SHA, name=f"plan ({MAIN})", status="completed", conclusion="success")
 JOB = dict(run_id=202, run_attempt=1, head_sha=SHA, name="quality-ready", status="completed", conclusion="success")
 
@@ -45,8 +48,10 @@ class QueueTests(unittest.TestCase):
         self.run = copy.deepcopy(RUN)
         self.job = copy.deepcopy(JOB)
         self.plan = copy.deepcopy(PLAN)
-        self.main = MAIN
+        self.main, self.committed = MAIN, "2026-01-01T09:50:00Z"
         self.main_run = dict(MAIN_RUN)
+        self.records = [ENVIRONMENT, RECORD]
+        self.statuses = ["inactive", "success", "in_progress"]
         self.releases = [dict(RELEASE)]
         self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
 
@@ -56,14 +61,18 @@ class QueueTests(unittest.TestCase):
         if "jobs" in path:
             return {"jobs": [self.job, self.plan], "total_count": 2}
         if path == "commits/main":
-            return {"sha": self.main}
+            return {"sha": self.main, "commit": {"committer": {"date": self.committed}}}
+        if path.startswith("deployments?"):
+            return self.records
+        if path == "deployments/7/statuses?per_page=100":
+            return [{"state": state} for state in self.statuses]
         if path.startswith("compare/"):
             self.assertEqual(f"compare/{self.main}...{SHA}?per_page=1", path)
             return self.compared
         if "promote-production.yml" in path:
             return {"workflow_runs": self.releases}
         if "event=push" in path:
-            return {"workflow_runs": [self.main_run]}
+            return {"workflow_runs": [self.main_run] if self.main_run else []}
         if "workflows" in path:
             return {"workflow_runs": [self.run]}
         return self.run
@@ -141,9 +150,10 @@ class QueueTests(unittest.TestCase):
 
     def test_waits_while_main_is_checked_or_released(self):
         now = datetime.now(timezone.utc).isoformat()
+        recent = datetime.fromtimestamp(time.time() - 300, timezone.utc).isoformat()
         for run, releases in ((dict(status="in_progress", conclusion=None), [RELEASE]),
                               (dict(head_sha="d" * 40), [RELEASE]),
-                              (dict(conclusion="failure", run_attempt=2), [RELEASE]),
+                              (dict(conclusion="failure", run_attempt=2, updated_at=recent), [RELEASE]),
                               (dict(updated_at=now), []),
                               ({}, [dict(RELEASE, status="in_progress", conclusion=None)]),
                               ({}, [RELEASE, dict(RELEASE, status="queued", conclusion=None, head_sha="d" * 40)])):
@@ -156,16 +166,29 @@ class QueueTests(unittest.TestCase):
         queue.drain()
         self.submit.assert_called_once_with(123, SHA)
 
-    def test_failed_release_admits_only_a_pr_approved_afterwards(self):
-        failed_at = datetime.fromtimestamp(time.time() - 300, timezone.utc).isoformat()
-        failures = ((dict(conclusion="failure", run_attempt=3, updated_at=failed_at), []),
-                    ({}, [dict(RELEASE, conclusion="failure", updated_at=failed_at), RELEASE]),
-                    (dict(updated_at=failed_at), []))
-        for run, releases in failures:
-            with self.subTest(run=run, releases=releases):
+    def test_failed_or_rolled_back_release_admits_only_a_pr_approved_afterwards(self):
+        def ago(seconds):
+            return datetime.fromtimestamp(time.time() - seconds, timezone.utc).isoformat()
+        failed, older = dict(RELEASE, conclusion="failure", updated_at=ago(300)), dict(RECORD, sha="d"*40, ref="d"*40)
+        # A successful manual run may have deployed another revision.
+        rollback = dict(RELEASE, updated_at=ago(300))
+        cases = dict(
+            quality=(dict(conclusion="failure", run_attempt=3, updated_at=ago(300)), [], [older], ["success"]),
+            quality_after_release=(dict(conclusion="failure", run_attempt=3, updated_at=ago(300)), [RELEASE], [RECORD], ["success"]),
+            retry_never_started=(dict(conclusion="failure", updated_at=ago(3700)), [], [older], ["success"]),
+            promotion=({}, [failed], [RECORD], ["failure"]),
+            no_promotion=(dict(updated_at=ago(300)), [], [older], ["success"]),
+            unfinished_record=({}, [failed], [RECORD], ["in_progress"]),
+            rollback=({}, [rollback, RELEASE], [older, RECORD], ["success"]),
+            failed_rollback=({}, [failed, RELEASE], [older, RECORD], ["failure"]),
+            no_records=(dict(updated_at=ago(300)), [], [ENVIRONMENT], ["success"]))
+        for name, (run, releases, records, statuses) in cases.items():
+            with self.subTest(name):
                 self.submit.reset_mock()
                 self.main_run, self.releases = dict(MAIN_RUN, **run), releases
-                with patch.object(queue.time, "time", return_value=time.time() - 600):
+                self.records, self.statuses = records, statuses
+                earlier = time.time() - (3800 if name == "retry_never_started" else 600)
+                with patch.object(queue.time, "time", return_value=earlier):
                     ticket = queue.save(123, SHA, "P2")
                 queue.drain()
                 self.submit.assert_not_called()
@@ -174,11 +197,45 @@ class QueueTests(unittest.TestCase):
                 queue.drain()
                 self.submit.assert_called_once_with(123, SHA)
 
+    def test_skipped_nightly_promotion_does_not_undo_a_release(self):
+        self.releases = [dict(RELEASE, conclusion="skipped", updated_at="2999-01-01T00:00:00Z"), RELEASE]
+        self.assertEqual((MAIN, 0), queue.settled_main())
+        # Neither it nor another revision's run postpones a failure either.
+        self.statuses = ["failure"]
+        self.releases = [dict(RELEASE, conclusion=result, head_sha=sha, updated_at=at) for result, sha, at in (
+            ("skipped", MAIN, "2999-01-01T00:00:00Z"), ("success", "d" * 40, "2999-01-01T00:00:00Z"),
+            ("failure", MAIN, "2026-01-01T10:09:00Z"))]
+        self.assertEqual((MAIN, queue.timestamp("2026-01-01T10:09:00Z")), queue.settled_main())
+
+    def test_main_without_checks_waits_an_hour_and_then_needs_a_new_approval(self):
+        self.main_run, self.releases, self.records = None, [], []
+        for minutes, state in ((59, None), (61, (MAIN, unittest.mock.ANY))):
+            self.committed = datetime.fromtimestamp(time.time() - minutes * 60, timezone.utc).isoformat()
+            self.assertEqual(state, queue.settled_main())
+        self.assertGreater(queue.settled_main()[1], time.time() - 120)
+        self.releases = [dict(RELEASE, status="in_progress", conclusion=None)]
+        self.assertIsNone(queue.settled_main())
+
+    def test_pause_or_a_new_blocker_during_the_checks_stops_the_merge(self):
+        with patch.object(queue, "paused", side_effect=[False, True]):
+            queue.drain()
+        self.read.side_effect = [PR, dict(PR, mergeStateStatus="BLOCKED")]
+        queue.drain()
+        self.submit.assert_not_called()
+        self.assertTrue(self.ticket.exists())
+
+    def test_rerun_started_during_the_checks_voids_them(self):
+        first = copy.deepcopy(self.run)
+        self.run = dict(self.run, status="in_progress", conclusion=None)
+        reply = self.response
+        self.api.side_effect = lambda path: {"workflow_runs": [first]} if "event=pull_request" in path else reply(path)
+        self.assertFalse(queue.quality(PR, MAIN))
+
     def test_one_merge_per_drain_and_an_outdated_branch_loses_its_approval(self):
         self.read.side_effect = lambda n: dict(PR, number=n)
-        self.run["pull_requests"] = [{"number": 124, "base": {"ref": "main"}}]
         queue.save(124, SHA, "P0")
-        queue.drain()
+        with patch.object(queue, "quality", return_value=True):
+            queue.drain()
         self.submit.assert_called_once_with(124, SHA)
         self.assertTrue(self.ticket.exists())
         for compared in ({"behind_by": 1, "merge_base_commit": {"sha": "d" * 40}},
