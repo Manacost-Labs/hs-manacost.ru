@@ -51,6 +51,7 @@ final class HS_Expansions_Page {
 	/** Hook registration. */
 	public static function register(): void {
 		require_once __DIR__ . '/patches.php';
+		add_filter( 'hs_manacost_lightbox_should_enqueue', array( HS_Patch_Archive::class, 'lightbox' ) );
 		add_shortcode( 'hs_patch', array( HS_Patch_Archive::class, 'shortcode' ) );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
@@ -102,6 +103,9 @@ final class HS_Expansions_Page {
 	 * @param string $path Request path without the query string.
 	 */
 	public static function page_for( string $path ): string {
+		if ( '' !== HS_Patch_Archive::version( $path ) ) {
+			return 'patches';
+		}
 		foreach ( self::PATHS as $page => $canonical ) {
 			if ( rtrim( $canonical, '/' ) === $path || $canonical === $path ) {
 				return $page;
@@ -125,7 +129,21 @@ final class HS_Expansions_Page {
 	 * @param string $page sets (default) or seasons.
 	 */
 	public static function url( string $page = 'sets' ): string {
-		return home_url( self::PATHS[ $page ] ?? self::PATH );
+		return home_url( self::path( $page ) );
+	}
+
+	/** Canonical path, including a validated release when requested.
+	 *
+	 * @param string $page Page key.
+	 */
+	private static function path( string $page ): string {
+		$version = 'patches' === $page ? self::patch() : '';
+		return '' !== $version ? '/patches/' . $version . '/' : ( self::PATHS[ $page ] ?? self::PATH );
+	}
+
+	/** Current release or the archive root. */
+	public static function patch(): string {
+		return HS_Patch_Archive::version( self::request_path() );
 	}
 
 	/**
@@ -204,7 +222,7 @@ final class HS_Expansions_Page {
 			return;
 		}
 		$page = self::current_page();
-		$path = self::PATHS[ $page ];
+		$path = self::path( $page );
 		if ( self::request_path() !== $path ) {
 			// Campaign tags (utm, yclid, gclid) survive the redirect.
 			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
