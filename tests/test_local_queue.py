@@ -73,13 +73,16 @@ class LocalQueueTests(unittest.TestCase):
         # Inspect actual inherited locks from the child, using a linked checkout.
         probe = """
 import fcntl, sys
-for path in sys.argv[1:4]:
+for path in sys.argv[1:5]:
     with open(path, 'a') as f:
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             print('free')
         except BlockingIOError:
             print('busy')
+# A modern peer can share the legacy lock. An old exclusive peer cannot.
+with open(sys.argv[4], 'a') as f:
+    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
 sys.exit(17)
 """
         runner = ("import runpy,sys; q=runpy.run_path(sys.argv[1]); "
@@ -94,8 +97,8 @@ sys.exit(17)
             common = root / ".git"
             private = Path(subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"],
                                                    cwd=linked, text=True).strip())
-            locks = [common / "hs-local-checks.lock", common / "hs-local-preflight.lock",
-                     private / "hs-worktree.lock"]
+            locks = [common / "hs-local-suites.lock", common / "hs-local-preflight.lock",
+                     private / "hs-worktree.lock", common / "hs-local-checks.lock"]
             for goal in ("check", "code-quality", "visual", "ops/integration/run.sh"):
                 with self.subTest(goal=goal):
                     result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable,
@@ -103,7 +106,7 @@ sys.exit(17)
                                             text=True, capture_output=True)
                     self.assertEqual(result.returncode, 17, result.stderr)
                     lanes = ["free", "busy"] if goal in ("check", "code-quality") else ["busy", "free"]
-                    self.assertEqual(result.stdout.splitlines(), lanes + ["busy"])
+                    self.assertEqual(result.stdout.splitlines(), lanes + ["busy", "busy"])
                     for lock in locks:
                         with lock.open() as handle:
                             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

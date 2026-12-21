@@ -120,7 +120,7 @@ def lock_file(path):
 def main(argv):
     started = time.monotonic()
     goal = argv[-1]
-    lane = "preflight" if goal in ("check", "code-quality") else "checks"
+    lane = "preflight" if goal in ("check", "code-quality") else "suites"
     common, private = subprocess.check_output(
         ["git", "rev-parse", "--git-common-dir", "--absolute-git-dir"], text=True
     ).splitlines()
@@ -128,12 +128,17 @@ def main(argv):
     # while waiting for its dependencies, node_modules or fixtures to be free.
     checkout = lock_file(Path(private) / "hs-worktree.lock")
     slot = lock_file(Path(common) / f"hs-local-{lane}.lock")
+    # Older checkouts take this lock exclusively for every job, including
+    # PHPStan. Two PHPStan processes must never count the same memory reserve.
+    legacy = lock_file(Path(common) / "hs-local-checks.lock")
     print(f"Waiting for the shared {lane} slot", file=sys.stderr, flush=True)
     while True:
         fcntl.flock(checkout, fcntl.LOCK_EX)
         fcntl.flock(slot, fcntl.LOCK_EX)
+        fcntl.flock(legacy, fcntl.LOCK_SH)
         if not SERVER.exists() or not saturated(goal):
             break
+        fcntl.flock(legacy, fcntl.LOCK_UN)
         fcntl.flock(slot, fcntl.LOCK_UN)
         fcntl.flock(checkout, fcntl.LOCK_UN)
         print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
@@ -145,6 +150,7 @@ def main(argv):
         os.nice(15 - os.nice(0))
     if shutil.which("ionice"):
         argv = ["ionice", "-c", "3", *argv]
+    os.set_inheritable(legacy, True)
     os.set_inheritable(checkout, True)
     os.set_inheritable(slot, True)
     os.execvp(argv[0], argv)
