@@ -257,6 +257,10 @@ def main():
                 parser.error("PR is behind main. Update it, then check and review the new head")
             save(args.number, args.sha, args.priority)
             drain()
+            state = settled_main() if path.exists() else None
+            if state and state[1]:
+                print("Warning: main failed or was rolled back. The next merge ships main with it. "
+                      f"Unless this PR repairs main, run: revoke {args.number}")
             if path.exists():
                 print("Awaiting green checks, the current release or operator action")
         else:

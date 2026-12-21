@@ -269,6 +269,18 @@ class QueueTests(unittest.TestCase):
             queue.main()
         self.submit.assert_called_once_with(123, SHA)
 
+    def test_approval_warns_when_main_is_not_what_production_runs(self):
+        argv = ["release_queue.py", "approve", "123", SHA, "--reviewed"]
+        self.api.side_effect = lambda path: ({"total_count": 1, "variables": [
+            {"name": "MANACOST_AUTO_PROMOTE", "value": "false"}]} if "variables" in path else self.response(path))
+        for statuses, warned in ((["success"], False), (["failure"], True)):
+            self.statuses = statuses
+            with self.subTest(statuses=statuses), patch("sys.argv", argv), patch("builtins.print") as output:
+                queue.main()
+            self.assertEqual(warned, any("rolled back" in str(call) for call in output.call_args_list))
+            self.submit.assert_not_called()
+            self.assertTrue(self.ticket.exists())
+
     def test_merge_pins_the_head_and_requires_confirmation(self):
         patch.stopall()
         for response, ok in (({"merged": True, "sha": "b" * 40}, True), ({"merged": False}, False), ({}, False)):
