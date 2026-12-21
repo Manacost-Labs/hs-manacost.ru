@@ -736,16 +736,17 @@
 			document.title = part.title;
 		}
 		syncMeta(part.meta);
-		// After the first paint (layout done, reads are cheap): bars, header marks, focus, fade in; then the rest of long
-		// tables a batch per frame; then history, and in a task of its own the page script on the whole new part (so its
-		// hash or query rewrite lands on the new entry). A history entry added before the first paint makes Chrome lay
-		// the whole new part out inside this task.
+		// Commit history after the first paint, before filling the table. Changing the document URL makes
+		// Chrome revisit links and images, which is costly once hundreds of offscreen rows have been inserted.
 		// A newer click does not leave this part half built: while it is in the page it takes all its rows and its page
 		// script. Only the history entry, scroll, read-out and fade belong to the newest choice (a newer swap or stay()
 		// sees to them).
 		await next();
 		if (!element.isConnected) {
 			return;
+		}
+		if (ticket === generation && push) {
+			remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
 		}
 		// Reads first (layout is clean right after the paint), writes after.
 		const off = scrolled && ticket === generation && Math.abs(window.scrollY - options.scroll) > 1;
@@ -829,9 +830,6 @@
 		}
 		element.style.overflowAnchor = '';
 		if (ticket === generation) {
-			if (push) {
-				remember('pushState', { hsSwap: key, hsScroll: window.scrollY }, address);
-			}
 			announce(part.title || document.title);
 		}
 		await task();

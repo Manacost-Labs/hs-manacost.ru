@@ -598,7 +598,7 @@ await page.waitForFunction(() => !document.querySelector('dialog[open].hs-lightb
 // Embedded decks send no feed views and keep the feed paging off.
 const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const tapPage = await touch.newPage();
-await tapPage.route(/art\.hearthstonejson\.com\/v1\/tiles\//, route => route.abort());
+await tapPage.route(/art\.hearthstonejson\.com\/v1\/(?:tiles|256x)\//, route => route.abort());
 const feedViews = [];
 tapPage.on('request', request => { if (/admin-ajax\.php/.test(request.url()) && /deck_view/.test(request.postData() || '')) feedViews.push(request.postData()); });
 await tapPage.goto(`${base}/archetypes/${fixture.top.slug}/`);
@@ -621,9 +621,12 @@ for (const [screen, width, height] of [[page, 1366, 768], [page, 540, 720], [tap
 await page.setViewportSize({ width: 1440, height: 1000 });
 const tapTile = tapPage.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first();
 await tapTile.scrollIntoViewIfNeeded();
-await tapPage.waitForTimeout(400);
-const broken = await tapPage.evaluate(() => [...document.querySelectorAll('#hs-archetypes img.hs-alg-tile__art')].filter(img => img.complete && img.naturalWidth === 0 && getComputedStyle(img).visibility !== 'hidden').length);
-check(broken === 0 && await tapTile.locator('.hs-alg-tile__name').isVisible(), 'Unreachable tile art leaves no broken image');
+// A failed strip retries once. Wait for the visible card to finish both attempts, even on a busy runner.
+await tapPage.waitForFunction(img => img.complete && !img.naturalWidth && img.src.includes('/256x/')
+	&& getComputedStyle(img).visibility === 'hidden', await tapTile.locator('img.hs-alg-tile__art').elementHandle());
+await tapPage.waitForFunction(() => [...document.querySelectorAll('#hs-archetypes img.hs-alg-tile__art')]
+	.every(img => !img.complete || img.naturalWidth || getComputedStyle(img).visibility === 'hidden'));
+check(await tapTile.locator('.hs-alg-tile__name').isVisible(), 'Unreachable tile art leaves no broken image');
 await tapTile.tap();
 await tapPage.waitForFunction(() => !!document.querySelector('dialog[open].hs-lightbox'), null, { timeout: 15000 });
 check(!await tapPage.evaluate(() => !!document.querySelector('.hs-tooltip-box.is-visible')), 'A tap opens the lightbox and no tooltip');
