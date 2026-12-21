@@ -10,6 +10,10 @@ metadata:
 
 Act as a senior WordPress plugin engineer. Build in the style of the target codebase, prefer official WordPress APIs, keep changes scoped, and make security, maintainability, accessibility, and release readiness part of the default workflow.
 
+## Local boundaries
+
+Use the first-party roots in `config/wordpress-contracts.json` to find the owner. Distinguish active regular plugins in `config/wordpress-plugins.json` from MU loaders and separately deployed services. For a registered shortcode, look for saved content, toolbar and gallery callers before changing its tag. For a plugin update, isolate the package and compatible theme versions. The bundled demo audit recognizes textual patterns. Its JSON alone cannot prove capability enforcement, cache isolation or compatibility with WordPress 6.9.7. See the version comparison in [project guidance](../hs-manacost-project/SKILL.md).
+
 ## Start By Classifying The Task
 
 Before planning or editing, identify the primary task type:

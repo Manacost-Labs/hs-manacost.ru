@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -25,15 +26,23 @@ REQUIRED = {
     "degradation",
     "disable_switch",
 }
-SECRET_PATTERN = re.compile(r"(token|secret|password|private[_ -]?key)\s*[:=]\s*['\"]?[A-Za-z0-9_+/=-]{12,}", re.I)
+SECRET_PATTERN = re.compile(r"(token|secret|password|private[_ -]?key)[\"']?\s*[:=]\s*['\"]?[A-Za-z0-9_+/=-]{12,}", re.I)
 
 
 def validate(contract: dict[str, Any]) -> list[str]:
+    if not isinstance(contract, dict):
+        return ["contract must be an object"]
     errors = [f"missing field: {name}" for name in sorted(REQUIRED - contract.keys())]
-    if contract.get("direction") not in {"inbound", "outbound", "bidirectional"}:
+    for name in ("endpoints", "data_classes"):
+        items = contract.get(name)
+        if not isinstance(items, list) or not items or not all(isinstance(item, str) and item.strip() for item in items):
+            errors.append(f"{name} must be a non-empty list of names")
+    if contract.get("direction") not in ("inbound", "outbound", "bidirectional"):
         errors.append("direction must be inbound, outbound, or bidirectional")
     timeout = contract.get("timeout_seconds")
-    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0 or (
+        isinstance(timeout, float) and not math.isfinite(timeout)
+    ):
         errors.append("timeout_seconds must be positive")
     retry = contract.get("retry")
     attempts = retry.get("max_attempts") if isinstance(retry, dict) else None

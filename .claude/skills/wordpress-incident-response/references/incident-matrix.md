@@ -13,4 +13,6 @@
 | one region fails | origin and each proxy health endpoint | regional proxy/network | changing WordPress data |
 | slow site | DNS/connect/TTFB, PHP, SQL, cache hit, image weight | first slow layer | speculative optimization |
 
-Use timestamps and exact URLs. A later layer cannot repair an earlier failed layer.
+For a 503 collect the route class, UTC window, edge status, upstream status and request duration. Compare a public document with the affected route. `ops/nginx/wordfence-503-attribution-http.conf` distinguishes views and other paths. A failed view request does not establish a document outage. Correlate with FPM queue and WAF evidence before attribution. Never replay a hit or paid redirect as a probe.
+
+Use timestamps and redacted URL paths. A later layer cannot repair an earlier failed layer.

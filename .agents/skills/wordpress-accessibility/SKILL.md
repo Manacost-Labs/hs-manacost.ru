@@ -18,6 +18,8 @@ Treat accessibility as functional behavior, not a visual afterthought. Pair this
 python3 .agents/skills/wordpress-accessibility/scripts/audit_accessibility_html.py saved-page.html
 ```
 
+   The offline parser checks duplicate IDs, label associations and unresolved `aria-labelledby` references for form controls. A structural association may still have no useful accessible name. Inspect the browser accessibility tree after a modal opens or a list is replaced. Test focus restoration when the initiating node was removed and ensure keyboard users can reach the update.
+
 5. Test at 320, 768, 1024 and 1440 CSS pixels, 200% zoom, and phone orientation changes. Require no trapped focus, hidden focused controls, clipped actions, horizontal page scroll or white gutters.
 6. Test wp-admin with the least privileged supported role. Verify notices are announced, field errors identify the field and resolution, tables have a usable phone representation, and destructive actions require a clear confirmation.
 7. Record automated violations, manual keyboard path, viewport/zoom, screenshots and remaining limitations. Automated scans do not replace manual checks.

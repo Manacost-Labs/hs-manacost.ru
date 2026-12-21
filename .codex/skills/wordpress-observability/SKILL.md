@@ -10,7 +10,7 @@ Collect decision-ready signals without exposing secrets or mutating the system. 
 ## Start here
 
 1. Use `hs-manacost-project`; add `wordpress-runtime-stack` for cache/runtime and `wordpress-media-integrity` for media.
-2. Run `scripts/read-only-health.sh` for a safe local snapshot. Add `--probe` only when external HTTP checks are appropriate.
+2. For authorized host diagnostics run `.agents/skills/wordpress-observability/scripts/read-only-health.sh` from the repository root. It reports the checkout SHA and local timer states. A configured region has no measured status yet. The optional `--probe` invokes production smoke checks and needs that scope.
 3. Read [signals.md](references/signals.md) to select measurements.
 4. Read [health-report.md](references/health-report.md) before presenting conclusions.
 

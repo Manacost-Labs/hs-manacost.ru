@@ -21,6 +21,10 @@ Adapted from `courtneyr-dev/wp-release-audit-method` for a standalone project in
 - Describe a private security issue only as: “A separate security issue was identified and responsibly disclosed through a private channel; details withheld.”
 - Label every tool or skill as used, staged, or merely available.
 
+## Revising an existing report
+
+Keep one reviewed record. Match each conclusion to a revision, command, timestamp and redacted artifact. On a rerun replace the obsolete conclusion wherever it appears, preserve other contributors’ notes and record any unresolved disagreement. Keep separate rows for the PR, merge group, main Quality and deployed SHA. A local fixture, a completed job and a verified public route establish different facts. If live checks are outside scope, mark the route unverified.
+
 ## Coworker handoff
 
 Deliver one self-contained document with:

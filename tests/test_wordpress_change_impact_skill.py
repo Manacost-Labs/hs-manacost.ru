@@ -1,8 +1,12 @@
 import json
+import os
 import subprocess
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +62,42 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
                 if path.is_file()
             }
             self.assertEqual(canonical, copy)
+
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
+    def test_git_impact_includes_deletions_and_keeps_revision_pairs_isolated(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            script = repo / ANALYZER.relative_to(ROOT)
+            script.parent.mkdir(parents=True)
+            shutil.copy(ANALYZER, script)
+            (repo / "config").mkdir()
+            for name in ("change-impact-map.json", "wordpress-contracts.json"):
+                shutil.copy(ROOT / "config" / name, repo / "config")
+            owner = "wordpress/mu-plugins/hs-admin-performance-probe.php"
+            (repo / owner).parent.mkdir(parents=True)
+            (repo / owner).write_text("<?php\n")
+
+            def git(*args: str) -> str:
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=t@example.invalid", *args],
+                    cwd=repo, text=True,
+                ).strip()
+
+            git("init", "-q")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            git("rm", owner)
+            git("commit", "-qm", "remove probe")
+            unknown = "wordpress/mu-plugins/новое.php"
+            (repo / unknown).parent.mkdir(parents=True, exist_ok=True)
+            (repo / unknown).write_text("<?php\n")
+            cmd = [str(script), "--base", "HEAD~1"]
+            pair = subprocess.run([*cmd, "--head", git("rev-parse", "HEAD")], capture_output=True, text=True)
+            self.assertEqual(0, pair.returncode, pair.stdout)
+            self.assertIn("make admin-performance", json.loads(pair.stdout)["checks"])
+            working = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(1, working.returncode, working.stdout)
+            self.assertEqual([unknown], json.loads(working.stdout)["unclassified_first_party"])
 
     def test_analyzer_maps_admin_change_to_required_checks_and_contracts(self) -> None:
         result = analyze("wordpress/mu-plugins/hs-admin-performance-probe.php")

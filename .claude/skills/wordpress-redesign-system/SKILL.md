@@ -9,6 +9,8 @@ Create a recognizable Manacost product, not a generic AI template. Pair this ski
 
 ## Required workflow
 
+For a change to an existing game control, start with the [approved shared patterns](../wordpress-shared-tool-ui/SKILL.md). Keep the existing direction when the request only fixes interaction or sizing. For a redesign, compare each proposal on the same long headline, empty state, ad placement and constrained column.
+
 1. Audit the current product before proposing visuals. Capture the actual audience, page jobs, navigation, editorial hierarchy, real Cyrillic content, longest titles, images, ads, embeds, deck widgets, empty/error states, mobile constraints, analytics and SEO contracts.
 2. Write a compact problem brief. Separate business goals, reader tasks, editorial tasks and aesthetic preferences. Do not treat “modern” or “clean” as an actionable direction.
 3. Propose two or three materially different art directions. For each, provide a thesis, type system, palette, layout logic, signature element, risks and a small wireframe. Reject any direction that could be reused unchanged for an unrelated media site.
