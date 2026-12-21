@@ -602,6 +602,39 @@ await tapPage.route(/art\.hearthstonejson\.com\/v1\/(?:tiles|256x)\//, route => 
 const feedViews = [];
 tapPage.on('request', request => { if (/admin-ajax\.php/.test(request.url()) && /deck_view/.test(request.postData() || '')) feedViews.push(request.postData()); });
 await tapPage.goto(`${base}/archetypes/${fixture.top.slug}/`);
+// Some 256×59 strips have a white band through column 88. Check the painted pixels
+// against the dark tile itself, including the seam between two rows on a white page.
+async function checkDeckSeams(screen, list) {
+	const sample = await screen.context().newPage();
+	await sample.setContent('<meta name="viewport" content="width=device-width">' + await list.evaluate(ul => {
+		const copy = ul.cloneNode(false);
+		const row = ul.firstElementChild.cloneNode(true);
+		row.querySelector('.hs-alg-tile__name').textContent = '';
+		const art = row.querySelector('img.hs-alg-tile__art');
+		art.loading = 'eager';
+		art.style.removeProperty('visibility');
+		art.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="59"><rect width="90" height="59" fill="white"/><rect x="90" width="166" height="59" fill="red"/></svg>');
+		copy.append(row, row.cloneNode(true));
+		return copy.outerHTML;
+	}));
+	await sample.addStyleTag({ content: readFileSync('wordpress/mu-plugins/hs-card-tile/tile.css', 'utf8') });
+	const deck = sample.locator('ul.hs-alg-tiles');
+	const png = await deck.screenshot({ animations: 'disabled' });
+	const clean = await deck.evaluate(async (ul, data) => {
+		const image = await createImageBitmap(new Blob([new Uint8Array(data)], { type: 'image/png' }));
+		const ctx = document.createElement('canvas').getContext('2d');
+		ctx.canvas.width = image.width;
+		ctx.drawImage(image, 0, 0);
+		const art = ul.querySelector('img');
+		const pixel = (x, y) => ctx.getImageData(x, y, 1, 1).data;
+		const y = ul.firstElementChild.offsetHeight;
+		const left = art.getBoundingClientRect().left - ul.getBoundingClientRect().left;
+		return pixel(60, y)[0] < 50 && pixel(left + art.width * .32, y / 2)[0] < 50 &&
+			pixel(left + art.width * .65, y / 2)[0] > 180;
+	}, Array.from(png));
+	await sample.close();
+	check(clean, 'No white seams between deck rows or before the visible illustration');
+}
 const deckRowsFit = list => {
 	const rows = [...list.querySelectorAll('.hs-alg-tile')];
 	const touch = matchMedia('(pointer: coarse)').matches;
@@ -616,6 +649,7 @@ for (const [screen, width, height] of [[page, 1366, 768], [page, 540, 720], [tap
 	await screen.setViewportSize({ width, height });
 	const list = screen.locator('#hs-arch-decks .deck-image--cards .hs-alg-tiles').first();
 	await list.scrollIntoViewIfNeeded();
+	if (width === 1366 || width === 390) await checkDeckSeams(screen, list);
 	check(await list.evaluate(deckRowsFit) && await overflow(screen) <= 0, 'Dense, legible deck without horizontal overflow at ' + width);
 }
 await page.setViewportSize({ width: 1440, height: 1000 });
