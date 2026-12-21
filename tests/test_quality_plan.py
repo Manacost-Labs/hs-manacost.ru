@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 import tempfile
@@ -114,6 +115,7 @@ class QualityPlanTests(unittest.TestCase):
                               old if "base:" + path in a else after):
                 self.assertEqual(allowed, plan.isolated_assets("base", [path], suites))
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_diff_includes_removed_side_of_renames(self):
         with tempfile.TemporaryDirectory() as repo:
             def git(*args):
@@ -405,6 +407,7 @@ class MergeGroupProofTests(unittest.TestCase):
             self.assertEqual({"matchups", "site-header", "nav-menu"}, set(check()[0]))
             self.assertEqual(self.full, check(self.env))
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_one_intervening_merge_rechecks_both_changes_and_main_rebuilds_the_proof(self):
         video = "wordpress/mu-plugins/hs-bg-video/video.css"
         meta = "wordpress/mu-plugins/hs-meta/meta.css"
