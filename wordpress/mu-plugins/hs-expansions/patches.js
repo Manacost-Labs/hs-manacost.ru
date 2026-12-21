@@ -47,9 +47,13 @@
 		const card = node('button','hp-face');
 		card.type = 'button';
 		const title = caption + ' · ' + data.name;
-		const description = Object.entries(fields).filter(([key]) => key !== 'name' && data[key] != null)
-			.map(([key,label]) => label + ' ' + data[key]).join('. ');
-		card.setAttribute('aria-label','Увеличить. ' + title + '. ' + description);
+		function describe(side, heading) {
+			const description = Object.entries(fields).filter(([key]) => key !== 'name' && side[key] != null)
+				.map(([key,label]) => label + ' ' + side[key]).join('. ');
+			return heading + ' · ' + side.name + '. ' + description;
+		}
+		const alt = describe(data, caption);
+		card.setAttribute('aria-label','Увеличить. ' + alt);
 		const image = node('img','');
 		image.alt = '';
 		image.loading = 'lazy';
@@ -67,7 +71,7 @@
 			const large = image.cloneNode();
 			large.loading = 'eager';
 			const label = node('p','',title);
-			large.alt = card.getAttribute('aria-label').replace('Увеличить. ','');
+			large.alt = alt;
 			label.setAttribute('aria-live','polite');
 			const actions = node('div','hp-actions');
 			if (other) {
@@ -75,7 +79,7 @@
 				const swap = button(otherCaption, () => {
 					original = !original;
 					large.src = original ? image.src : source(other);
-					large.alt = original ? card.getAttribute('aria-label').replace('Увеличить. ','') : other.name + '. ' + other.text;
+					large.alt = original ? alt : describe(other, otherCaption);
 					label.textContent = original ? title : otherCaption + ' · ' + other.name;
 					swap.textContent = original ? otherCaption : caption;
 				});

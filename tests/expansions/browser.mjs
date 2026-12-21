@@ -293,6 +293,10 @@ await golden.last().evaluate(img => img.decode());
 check(await golden.first().getAttribute('src') !== await golden.last().getAttribute('src'), 'Separate pre- and post-patch golden renders');
 await archive.locator('.hp-pair button').last().click();
 check(await archive.getByRole('dialog').isVisible(), 'Enlarged golden comparison');
+for (const [action, health] of [['Было', 8], ['Стало', 10]]) {
+	await archive.getByRole('dialog').getByRole('button', {name: action, exact: true}).click();
+	check((await archive.locator('dialog img').getAttribute('alt')).includes('Здоровье ' + health), 'Accessible golden stats after switching to ' + action);
+}
 await page.keyboard.press('Escape');
 check(!await archive.getByRole('dialog').isVisible(), 'Escape dismisses the card');
 await archive.getByRole('button', {name:'Обычная', exact:true}).click();
