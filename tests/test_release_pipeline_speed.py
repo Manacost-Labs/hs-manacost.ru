@@ -486,13 +486,18 @@ class PipelineCapacityTests(unittest.TestCase):
         code_quality = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
         self.assertIn("MAKEFLAGS: --jobs=4 --output-sync=target", check)
         script = textwrap.dedent(workflow_step(check.split("\n  reader-package:", 1)[0], "Check repository").split("run: |\n", 1)[1])
+        php = textwrap.dedent(workflow_step(code_quality, "Check first-party WordPress code quality").split("run: |\n", 1)[1])
         for focused, command in (("true", "python3 -B ops/ci/quick-check.py --pr"),
-                                 ("false", "make check"), ("", "make check")):
+                                 ("false", "make -o php-lint check"), ("", "make -o php-lint check")):
             harness = 'make() { echo make "$@"; }; python3() { echo python3 "$@"; return 19; }\n'
             result = subprocess.run(["bash", "-ec", harness + script], env={"FOCUSED": focused},
                                     capture_output=True, text=True)
             self.assertEqual(command, result.stdout.strip())
             self.assertEqual(19 if focused == "true" else 0, result.returncode)
+            lint = subprocess.run(["bash", "-ec", harness + php], env={"FOCUSED": focused},
+                                  capture_output=True, text=True, check=True)
+            self.assertEqual("make code-quality" if focused == "true" else "make code-quality php-lint",
+                             lint.stdout.strip())
         self.assertNotIn("make code-quality", check)
         for target in ("make code-quality", "make quality-audit", "make change-impact"):
             self.assertIn(target, code_quality)
@@ -506,6 +511,7 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text()
         self.assertIn("./ops/smoke-check.sh ci", quality)
         package = quality.split("  reader-package:\n")[1].split("  mutation:\n")[0]
+        self.assertNotIn("needs:", package.split("    steps:")[0])
         self.assertLess(package.index("npm ci --prefix services/reader"), package.index("node --test services/reader/test/*.test.js"))
         self.assertLess(package.index("node --test"), package.index("tar --sort=name"))
         self.assertNotIn("make reader-test", package)  # needs the check job's nginx and PHP
@@ -629,6 +635,15 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertNotIn("tools: wp-cli", job)
         self.assertLess(job.index("Install pinned WP-CLI"), job.index("ops/integration/run.sh"))
 
+    def test_integration_prefetch_uses_the_actual_pinned_images_before_checkout(self):
+        matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n")[1]
+        step = matrix.split("actions/checkout@", 1)[0]
+        self.assertIn("if: matrix.suite != 'reader-shell'", step)
+        inputs = (ROOT / "ops/integration/compose.yml").read_text() + (ROOT / "ops/integration/start.sh").read_text()
+        pins = r"[a-z0-9./:-]+@sha256:[0-9a-f]{64}"
+        self.assertEqual(4, len(re.findall(pins, inputs)))
+        self.assertCountEqual(re.findall(pins, inputs), re.findall(pins, step))
+
     def test_only_the_host_browser_suite_installs_host_browsers(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         step = workflow_step(quality, "Install reader regression browser")
@@ -676,14 +691,18 @@ class QueueTests(unittest.TestCase):
     def test_merge_queue_check_fails_on_any_skipped_cancelled_or_failed_prerequisite(self):
         workflow = (WORKFLOWS / "quality.yml").read_text()
         gate = workflow.split("\n  quality-ready:\n", 1)[1]
-        self.assertIn("needs: [plan, code-quality, check, reader-package, wordpress-integration]", gate)
+        self.assertIn("needs: [plan, code-quality, check, reader-package, reader-pr, wordpress-integration]", gate)
         self.assertIn("if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')", gate)
         self.assertIn("RESULTS: ${{ toJSON(needs) }}", gate)
         script = textwrap.dedent(gate.split("        run: |\n", 1)[1])
-        names = ["plan", "code-quality", "check", "reader-package", "wordpress-integration"]
-        for docs, reuse, integration in ((True, False, False), (False, False, True),
-                                          (False, True, False), (False, True, True)):
+        names = ["plan", "code-quality", "check", "reader-package", "reader-pr", "wordpress-integration"]
+        for event, docs, reuse, integration in (
+            ("pull_request", True, False, False), ("pull_request", False, False, True),
+            ("merge_group", False, False, True), ("merge_group", False, True, False),
+            ("merge_group", False, True, True),
+        ):
             jobs = {k: {"result": "skipped" if docs and k != "plan" else "success"} for k in names}
+            jobs["reader-package" if event == "pull_request" else "reader-pr"]["result"] = "skipped"
             if reuse:
                 jobs["check"]["result"] = "skipped"
                 if not integration:
@@ -693,13 +712,13 @@ class QueueTests(unittest.TestCase):
             def allowed(event="pull_request"):
                 return subprocess.run(["bash", "-ec", script], env={"RESULTS": json.dumps(jobs),
                     "GITHUB_EVENT_NAME": event}, capture_output=True).returncode == 0
-            self.assertEqual(not reuse, allowed())
-            self.assertEqual(not docs, allowed("merge_group"))
+            self.assertTrue(allowed(event))
+            self.assertFalse(allowed("merge_group" if event == "pull_request" else "pull_request"))
             for key in names:
                 expected = jobs[key]["result"]
                 for state in ("failure", "cancelled", "skipped", "success", ""):
                     jobs[key]["result"] = state
-                    self.assertEqual(expected == state, allowed("merge_group" if reuse else "pull_request"), (docs, key, state))
+                    self.assertEqual(expected == state, allowed(event), (docs, key, state))
                 jobs[key]["result"] = expected
 
 if __name__ == "__main__":

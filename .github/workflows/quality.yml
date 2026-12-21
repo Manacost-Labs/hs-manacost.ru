@@ -149,7 +149,14 @@ jobs:
         if: needs.plan.outputs.reuse != 'true'
         env:
           CODE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: make code-quality
+          FOCUSED: ${{ needs.plan.outputs.focused }}
+        run: |
+          # Keep the PHP 8.2 lint pass off the runner executing the Python suite.
+          if [[ "$FOCUSED" == true ]]; then
+            make code-quality
+          else
+            make code-quality php-lint
+          fi
       # Advisory data changes independently of the tested tree. Audit every run.
       - name: Audit locked PHP dependencies
         run: make quality-audit
@@ -237,15 +244,16 @@ jobs:
           if [[ "$FOCUSED" == true ]]; then
             python3 -B ops/ci/quick-check.py --pr
           else
-            make check
+            # code-quality owns php-lint on every full run.
+            make -o php-lint check
           fi
 
+  # Every queue and main run needs a fresh package, regardless of the plan.
   reader-package:
-    needs: plan
-    if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    steps:
+    steps: &reader-steps
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -272,6 +280,14 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 30
+
+  # Only PRs need to wait for the docs-only decision.
+  reader-pr:
+    needs: plan
+    if: github.event_name == 'pull_request' && needs.plan.outputs.docs != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps: *reader-steps
 
   mutation:
     if: github.event_name == 'workflow_dispatch' && inputs.mutation
@@ -300,6 +316,21 @@ jobs:
         # Short pairs share downloads but start separate disposable stacks.
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     steps:
+      # Warm the ephemeral runner during checkout and tool installation. This
+      # is best effort only. start.sh still checks every digest and retries
+      # missing pulls before building any fixture.
+      - name: Prefetch pinned integration images
+        if: matrix.suite != 'reader-shell'
+        run: |
+          images=(
+            mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+            mariadb:10.11@sha256:ce66c7be32a03aabe7241d0a10993a2db827ef652a35d25727d92a832ac8ef73
+            wordpress:php8.2-apache@sha256:eb3f6cc56445dadea9c5cc6442fb60fbacfc433b2d253a96b6d8ffd4c5b2c0cf
+            wordpress:cli-php8.2@sha256:837d55d02196b5f4c92d236317c6d089ab1471348b31d1708888d444a0390979
+          )
+          for image in "${images[@]}"; do
+            docker pull --quiet "$image" </dev/null >/dev/null 2>&1 &
+          done
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -565,7 +596,7 @@ jobs:
 
   # Stable required status for PRs and GitHub merge queues, independent of matrix size.
   quality-ready:
-    needs: [plan, code-quality, check, reader-package, wordpress-integration]
+    needs: [plan, code-quality, check, reader-package, reader-pr, wordpress-integration]
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ubuntu-latest
     permissions: {}
@@ -576,8 +607,9 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -e --arg event "$GITHUB_EVENT_NAME" '
-            keys == ["check","code-quality","plan","reader-package","wordpress-integration"] and
+            keys == ["check","code-quality","plan","reader-package","reader-pr","wordpress-integration"] and
             .plan.result == "success" and
+            .[if $event == "pull_request" then "reader-package" else "reader-pr" end].result == "skipped" and
             (if .plan.outputs.docs == "true" then
               $event == "pull_request" and (del(.plan) | all(.[]; .result == "skipped"))
             elif .plan.outputs.reuse == "true" then
@@ -585,4 +617,6 @@ jobs:
               ((.plan.outputs.integration == "false" and .["wordpress-integration"].result == "skipped") or
                (.plan.outputs.integration == "true" and .["wordpress-integration"].result == "success")) and
               .["code-quality"].result == "success" and .["reader-package"].result == "success"
-            else all(.[]; .result == "success") end)' <<<"$RESULTS"
+            else .check.result == "success" and .["code-quality"].result == "success" and
+              .["wordpress-integration"].result == "success" and
+              .[if $event == "pull_request" then "reader-pr" else "reader-package" end].result == "success" end)' <<<"$RESULTS"

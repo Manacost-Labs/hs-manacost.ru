@@ -79,6 +79,9 @@ def batches(suites):
 # Include consumers of shared PHP classes, fixtures and static artwork.
 ARENA = ("arena-legendaries", "arena-class-tiers", "arena-card-tiers")
 PATCH_CARDS = re.compile(r"wordpress/mu-plugins/hs-expansions/patches/[0-9]+(?:\.[0-9]+){1,3}\.json")
+PATCH_VIEWER = {"wordpress/mu-plugins/hs-expansions/patches.css",
+                "wordpress/mu-plugins/hs-expansions/patches.js"}
+PATCH_SUITES = tuple(s for s in SUITES if s in {*CORE, "expansions", "visual-1", "visual-2"})
 ARCHIVE = "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"
 ARCHIVE_FILES = {ARCHIVE, "tests/fixtures/seo-recovery.php"}
 ARCHIVE_SUITES = tuple(s for s in SUITES if s in {*CORE, "ad-slots", "visual-1", "visual-2"})
@@ -130,6 +133,15 @@ def docs_only(paths):
 
 
 def select(paths, base=None):
+    # The archive and [hs_patch] embeds both run in the expansions browser.
+    # The library reads its own wiki data. Shared renderers and imports still
+    # use the broader owner map, even in a mixed change.
+    if base and paths:
+        changed = set(paths)
+        viewer = bool(changed & PATCH_VIEWER) and changed <= PATCH_VIEWER | {"tests/expansions/browser.mjs"}
+        snapshot = len(paths) == 1 and PATCH_CARDS.fullmatch(paths[0])
+        if (viewer or snapshot) and isolated_assets(base, paths, PATCH_SUITES):
+            return PATCH_SUITES
     if ARCHIVE in paths:
         if base and isolated_assets(base, paths, ARCHIVE_SUITES):
             return ARCHIVE_SUITES
@@ -201,7 +213,7 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
         f"plan ({base if pr else run['head_sha']})": plan_steps,
         "quality-ready": {"Require every selected check to succeed"},
     }
-    skipped = {"mutation", "npm-advisories"}
+    skipped = {"mutation", "npm-advisories", "reader-package" if pr else "reader-pr"}
     if pr:
         plan_steps.add("Confirm exact PR tree for main")
     if compact:
@@ -210,9 +222,9 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
         plan_steps.add("Check combined changes")
     if not pr or suites:
         required["code-quality"] = {"Audit locked PHP dependencies"}
-        required["reader-package"] = {"Test and package the locked Reader dependencies"}
+        required["reader-pr" if pr else "reader-package"] = {"Test and package the locked Reader dependencies"}
     else:
-        skipped.update(("code-quality", "reader-package"))
+        skipped.update(("code-quality", "reader-pr"))
     if suites:
         plan_steps.add("Prepare verified WP-CLI")
         if not compact:
