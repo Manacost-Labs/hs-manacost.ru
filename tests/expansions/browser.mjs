@@ -1,5 +1,6 @@
 // Hearthstone expansions page in a real browser: route, SEO tags, cards and tag links, hover and keyboard
 // states, reduced motion, year links, dark theme and widths.
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -257,6 +258,109 @@ for (const [slug, band] of [['kataklizm', 'cataclysm'], ['exo-beskonechnosti', '
 		await page.screenshot({ path: `${shots}/tag-kataklizm.png` });
 	}
 }
+
+// Patch data is local, so the controls and comparisons must work without third-party images.
+await page.route('https://api.hs-manacost.ru/**', route => route.abort());
+
+const archiveResponse = await page.goto(base + '/patches/');
+check(archiveResponse.status() === 200 && await page.locator('#hs-patches details').count() === 24, 'Only client patches have comparisons');
+const archive = page.locator('#hs-patches');
+const tiles = archive.locator('.hs-exp-card__in');
+check(await tiles.count() === 43 && !await archive.locator('.hp-controls').isVisible(), 'Tile gallery first');
+await tiles.first().hover();
+await page.waitForTimeout(360);
+check(await tiles.first().locator('.hs-exp-card__shade').evaluate(el => getComputedStyle(el).opacity === '1'), 'Native tile shade');
+check(await tiles.first().locator('.hs-exp-card__logo').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a > 1), 'Version grows on hover');
+await tiles.first().click();
+const search = archive.getByRole('searchbox');
+await archive.locator('.hp-find').click();
+const first = archive.locator('.hp-change').first();
+await first.waitFor();
+check((await page.title()).includes('Патчи Hearthstone') && await page.locator('h1').count() === 1, 'Archive title and heading');
+check(await archive.locator('.hp-copy').count() === 0, 'No editorial controls for visitors');
+check(await archive.locator('details:visible').count() === 1 && await archive.locator('.hp-note:visible, .hp-panel p:visible').count() === 0, 'One selected patch, no copy above cards');
+check((await page.locator('#hp-source').getAttribute('href')).includes('24323167'), 'Banner opens the selected Blizzard release');
+await first.locator('.hp-face img').evaluateAll(async images => Promise.all(images.map(img => img.decode())));
+check(await first.locator('.hp-face img').count() === 2, 'Two complete historical renders');
+await archive.getByRole('button', {name:'Ещё карты'}).click();
+check(await archive.locator('.hp-change').count() === 24, 'Load more in batches');
+await search.fill('Сильвар-серфер');
+check(await archive.locator('.hp-change').count() === 1 && (await archive.locator('.hp-face').first().getAttribute('aria-label')).includes('Атака 2') && (await archive.locator('.hp-face').last().getAttribute('aria-label')).includes('Атака 3'), 'Russian patch search and verified stats');
+await archive.getByRole('button', {name: 'Золотая', exact: true}).press('Enter');
+check((await archive.locator('.hp-face').first().getAttribute('aria-label')).includes('Здоровье 8') && (await archive.locator('.hp-face').last().getAttribute('aria-label')).includes('Здоровье 10'), 'Golden stats come from their own snapshot');
+const golden = archive.locator('.hp-pair img');
+await golden.last().evaluate(img => img.decode());
+check(await golden.first().getAttribute('src') !== await golden.last().getAttribute('src'), 'Separate pre- and post-patch golden renders');
+await archive.locator('.hp-pair button').last().click();
+check(await archive.getByRole('dialog').isVisible(), 'Enlarged golden comparison');
+await page.keyboard.press('Escape');
+check(!await archive.getByRole('dialog').isVisible(), 'Escape dismisses the card');
+await archive.getByRole('button', {name:'Обычная', exact:true}).click();
+check(await archive.locator('.hp-versions button[aria-pressed=true]').innerText() === 'Обычная' && !(await archive.locator('.hp-pair').innerText()).includes('Описание'), 'Switch back without text placeholders');
+await search.fill('Нет такой карты 0000');
+check(await archive.getByText('Карт не найдено').isVisible(), 'Empty search');
+await search.fill('');
+for (const width of [320, 375, 390, 568, 768, 900, 1024, 1440]) {
+	await page.setViewportSize({width, height: 900});
+	check(await overflow(page) <= 0, 'Patch archive fits at ' + width);
+}
+await page.setViewportSize({width:320,height:780});
+await archive.getByRole('combobox',{name:'Режим'}).selectOption('bg');
+check(await archive.locator('.hp-change[data-game=hs]').count() === 0 && await overflow(page) <= 0, 'Mobile mode picker');
+await page.setViewportSize({width:1440,height:900});
+await archive.locator('[data-mode="hs"]').click();
+check(await archive.locator('.hp-change[data-game=hs]').count() > 0 && await archive.locator('.hp-change[data-game=bg]').count() === 0, 'Constructed filter');
+await archive.locator('[data-mode="arena"]').click();
+check(await archive.locator('.hp-change').count() === 0 && await archive.locator('details[open] .hp-release').first().isVisible(), 'Arena links to the official changes');
+await archive.locator('[data-mode="bg"]').click();
+await archive.locator('.hp-back').click();
+await tiles.first().waitFor();
+check(await tiles.first().evaluate(el => el === document.activeElement), 'Return to selected tile');
+const fixes = archive.locator('.hs-exp-card__in[href*="/obnovlenie-"]');
+check(await fixes.count() === 19, 'Every server hotfix has a Manacost destination');
+const hotfix = fixes.first();
+const destination = await hotfix.getAttribute('href');
+check(destination.startsWith(base + '/obnovlenie-37-2-1-'), 'Latest hotfix links to its own article');
+await page.route(destination, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>@view-transition { navigation: auto; }</style><p>37.2.1</p>' }), { times: 1 });
+await hotfix.click();
+await page.waitForURL(destination);
+await page.evaluate(() => document.activeViewTransition?.finished);
+await page.goto(base + '/patches/');
+await tiles.first().waitFor();
+await page.route('**/patches/34.4.2.json', route => route.fulfill({status: 503}), {times: 1});
+await archive.locator('a[href="#patch-34.4.2"]').click();
+await archive.getByRole('button', {name: /Повторить/}).click();
+await archive.locator('[data-version="34.4.2"] .hp-change').first().waitFor();
+check(await archive.locator('details[open]').count() === 1, 'Only the selected patch remains expanded');
+await page.goto(base + '/patches/#patch-37.2.2/BG37_035/gold');
+await archive.locator('.hp-versions button:last-child[aria-pressed=true]').first().waitFor();
+check(await search.inputValue() === 'Бесстрашная авантюристка', 'Shared link selects card and golden version');
+await page.goto(fixture.article);
+const article = page.locator('.hp-article .hp-grid').first();
+await article.waitFor();
+check(await article.locator('.hp-change').count() === 4, 'Adjacent shortcodes share one grid');
+for (const [width, columns] of [[320,1],[390,1],[620,2],[740,2],[990,3],[1200,4]]) {
+	await article.evaluate((grid, w) => { grid.parentElement.style.cssText = 'width:'+w+'px;max-width:none'; },width);
+	const count = await article.evaluate(grid => new Set(Array.from(grid.children, el => el.offsetLeft)).size);
+	check(count === columns && await article.evaluate(grid => grid.scrollWidth <= grid.clientWidth), 'Article columns at ' + width);
+}
+const card = article.locator('.hp-face').first();
+await card.press('Enter');
+await page.getByRole('button',{name:'Стало',exact:true}).click();
+check((await page.locator('dialog p').innerText()).startsWith('Стало'), 'Article lightbox switches snapshots');
+await page.keyboard.press('Escape');
+check(await card.evaluate(el => document.activeElement === el), 'Article lightbox restores focus');
+await page.unroute('https://api.hs-manacost.ru/**');
+await loginToAdmin(page,base,env.WP_TEST_ADMIN_USER,env.WP_TEST_ADMIN_PASSWORD);
+await page.goto(base + '/patches/');
+await tiles.first().click();
+await context.grantPermissions(['clipboard-write','clipboard-read'],{origin:base});
+await archive.locator('.hp-find').click();
+await archive.getByRole('searchbox').fill('Сильвар-серфер');
+await archive.locator('.hp-copy').click();
+check(await page.evaluate(() => navigator.clipboard.readText()) === '[hs_patch version="37.2.2" card="BG32_235"]', 'Copy exact shortcode for article');
+
+
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
 writeFileSync('.artifacts/expansions/report.json', JSON.stringify(report, null, 2));
