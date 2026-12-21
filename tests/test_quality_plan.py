@@ -297,6 +297,52 @@ class MergeGroupProofTests(unittest.TestCase):
         with patch.dict(compact[0], steps=compact[0]["steps"][:1]):
             self.assertEqual(self.full, check(self.env))
 
+    def test_queue_rechecks_failed_pr_batches_and_main_requires_their_success(self):
+        group = dict(self.env, GITHUB_EVENT_NAME="merge_group", GROUP_BASE=self.base,
+                     GROUP_TARGET="refs/heads/main", GITHUB_REF="refs/heads/" + self.run["head_branch"])
+        pr = dict(self.run, id=46, event="pull_request", head_sha=self.head, head_branch="feature", run_attempt=2)
+        jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature", run_attempt=2) for j in self.jobs]
+        def step(name):
+            return dict(name=name, status="completed", conclusion="success")
+
+        jobs[0].update(name=f"plan ({self.base})", steps=jobs[0]["steps"] + [step("Confirm exact PR tree for main")])
+        failed = {"wordpress-integration (matchups)", "quality-ready"}
+        original = [dict(j, run_attempt=1, conclusion="failure" if j["name"] in failed else j["conclusion"])
+                    for j in jobs]
+        queue = [j.copy() for j in self.jobs if not j["name"].startswith("wordpress-integration")
+                 or j["name"] in failed]
+        queue[0]["steps"] = queue[0]["steps"] + [step("Confirm verified PR coverage"), step("Recheck release controls")]
+        for job in queue:
+            if job["name"] == "check":
+                job.update(conclusion="skipped", steps=[])
+            if job["name"] == "code-quality":
+                job["steps"] = [step("Audit locked PHP dependencies")]
+
+        def check(env=group, latest=pr):
+            responses = [dict(total_count=1, workflow_runs=[pr]), dict(total_count=len(jobs), jobs=jobs),
+                         dict(total_count=len(original), jobs=original), latest]
+            if env is self.env:
+                responses = [self.listing, dict(total_count=len(queue), jobs=queue), *responses, self.latest]
+            with patch.object(plan, "git", return_value=self.sha), \
+                 patch.object(plan, "parents", return_value=(self.base, self.head, True)), \
+                 patch.object(plan, "changes", return_value=["shared.php"]), \
+                 patch.object(plan, "api", side_effect=responses):
+                return plan.safe_plan(env)
+
+        self.assertEqual((("matchups",), False, True), check())
+        self.assertEqual(((), False, True), check(self.env))
+        self.assertEqual(self.full, check(latest=dict(pr, run_attempt=3)))
+        with patch.dict(queue[-1], conclusion="skipped"):
+            self.assertEqual(self.full, check(self.env))
+        for job, wrong in [(original[0], {"conclusion": "failure"}), (original[-1], {"run_attempt": 2}),
+                           (jobs[-1], {"run_attempt": 1}), (jobs[-1], {"steps": []})]:
+            with self.subTest(wrong=wrong), patch.dict(job, wrong):
+                self.assertEqual(self.full, check())
+        paired = next(j for j in original if j["name"] == "wordpress-integration (site-header)")
+        with patch.dict(paired, conclusion="failure"):
+            self.assertEqual({"matchups", "site-header", "nav-menu"}, set(check()[0]))
+            self.assertEqual(self.full, check(self.env))
+
     def test_exact_merge_group_covers_all_suites_even_when_pr_tree_differs(self):
         for same_tree in (True, False):
             self.assertEqual(((), False, True), self.push(same_tree))
