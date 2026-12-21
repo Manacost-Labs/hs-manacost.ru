@@ -113,6 +113,19 @@ class QualityPlanTests(unittest.TestCase):
         self.assertEqual(plan.SUITES, plan.select(paths))
         self.assertEqual(plan.SUITES, plan.select(paths + ["shared.php"], "base"))
 
+    def test_patch_viewer_with_its_browser_regression_runs_only_consumers(self):
+        js = "wordpress/mu-plugins/hs-expansions/patches.js"
+        css = js.replace(".js", ".css")
+        expected = {"expansions", "behaviour", "visual-1", "visual-2"}
+        for changed in ([js], [css], [js, css], ["tests/expansions/browser.mjs", js]):
+            raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in changed)
+            with patch.object(plan, "git", return_value=raw):
+                self.assertEqual(expected, set(plan.select(changed, "base")))
+            with patch.object(plan, "git", return_value=raw.replace(" M", " A")):
+                self.assertIn("card-library", plan.select(changed, "base"))
+        for other in ("patches.php", "expansions.css", "patches/index.json"):
+            self.assertIn("card-library", plan.select([js, js.replace("patches.js", other)], "base"))
+
     def test_single_patch_card_rename_keeps_browser_and_visual_coverage(self):
         path = "wordpress/mu-plugins/hs-expansions/patches/1.1.0.6024.json"
         old = '[{"id":"FP1_031","after":{"name":"Барон Ривендер"}},{"id":"FP1_004","after":{"name":"Безумный ученый"}}]'
@@ -127,6 +140,7 @@ class QualityPlanTests(unittest.TestCase):
             with patch.object(plan, "git", side_effect=lambda *a: raw if "--raw" in a else
                               old if "base:" + path in a else after):
                 self.assertEqual(allowed, plan.isolated_assets("base", [path], suites))
+                self.assertEqual(allowed, "card-library" not in plan.select([path], "base"))
 
     @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_diff_includes_removed_side_of_renames(self):
@@ -249,6 +263,7 @@ class MergeGroupProofTests(unittest.TestCase):
             "code-quality": ["Check first-party WordPress code quality", "Audit locked PHP dependencies",
                              "Build WordPress change impact report"],
             "reader-package": ["Test and package the locked Reader dependencies"],
+            "reader-pr": [],
             "quality-ready": ["Require every selected check to succeed"],
             "mutation": [],
             "npm-advisories": [],
@@ -275,6 +290,10 @@ class MergeGroupProofTests(unittest.TestCase):
         self.latest = self.run.copy()
         self.paths = ["docs/guide.md"]
 
+    def pr_jobs(self):
+        names = {"reader-package": "reader-pr", "reader-pr": "reader-package"}
+        return [dict(j, name=names.get(j["name"], j["name"])) for j in self.jobs]
+
     def api(self, endpoint):
         root = f"repos/{self.env['GITHUB_REPOSITORY']}/actions"
         if endpoint == f"{root}/workflows/quality.yml/runs?event=merge_group&head_sha={self.sha}&per_page=1":
@@ -298,7 +317,7 @@ class MergeGroupProofTests(unittest.TestCase):
                      GROUP_TARGET="refs/heads/main", GITHUB_REF="refs/heads/" + self.run["head_branch"])
         pr = dict(self.run, id=46, event="pull_request", head_sha=self.head, head_branch="feature")
         path = "wordpress/mu-plugins/hs-bg-video/video.css"
-        pr_jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in self.jobs
+        pr_jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in self.pr_jobs()
                    if not j["name"].startswith("wordpress-integration") or j["name"] in {
                        f"wordpress-integration ({s})" for s in ("behaviour", "visual-1", "visual-2", "bg-video")}]
         def step(name):
@@ -324,7 +343,7 @@ class MergeGroupProofTests(unittest.TestCase):
         self.assertEqual(((), False, True), check(paths=paired))
         self.assertEqual(self.full, check(paths=paired, jobs=pr_jobs[:-1]))
         full_jobs = pr_jobs[:1] + [dict(j, run_id=46, head_sha=self.head, head_branch="feature")
-                                   for j in self.jobs[1:]]
+                                   for j in self.pr_jobs()[1:]]
         self.assertEqual(((), False, True), check(paths=["shared.php"], jobs=full_jobs))
         for ci in ("ops/ci/quality_plan.py", ".github/workflows/quality.yml"):
             self.assertEqual(((), False, True), check(paths=[ci], jobs=full_jobs))
@@ -378,7 +397,7 @@ class MergeGroupProofTests(unittest.TestCase):
         group = dict(self.env, GITHUB_EVENT_NAME="merge_group", GROUP_BASE=self.base,
                      GROUP_TARGET="refs/heads/main", GITHUB_REF="refs/heads/" + self.run["head_branch"])
         pr = dict(self.run, id=46, event="pull_request", head_sha=self.head, head_branch="feature", run_attempt=2)
-        jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature", run_attempt=2) for j in self.jobs]
+        jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature", run_attempt=2) for j in self.pr_jobs()]
         def step(name):
             return dict(name=name, status="completed", conclusion="success")
 
@@ -423,6 +442,7 @@ class MergeGroupProofTests(unittest.TestCase):
     @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_one_intervening_merge_rechecks_both_changes_and_main_rebuilds_the_proof(self):
         video = "wordpress/mu-plugins/hs-bg-video/video.css"
+        viewer = "wordpress/mu-plugins/hs-expansions/patches.js"
         meta = "wordpress/mu-plugins/hs-meta/meta.css"
         common = {"behaviour", "visual-1", "visual-2"}
         video_suites = common | {"bg-video"}
@@ -432,7 +452,7 @@ class MergeGroupProofTests(unittest.TestCase):
             pr = event == "pull_request"
             branch = "feature" if pr else f"gh-readonly-queue/main/pr-{identifier}-{base}"
             run = dict(self.run, id=identifier, event=event, head_sha=sha, head_branch=branch)
-            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in self.jobs
+            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in (self.pr_jobs() if pr else self.jobs)
                     if not job["name"].startswith("wordpress-integration") or job["name"] in {
                         f"wordpress-integration ({suite})" for suite in suites}]
             steps = ["Select suites and check prior coverage"]
@@ -468,7 +488,7 @@ class MergeGroupProofTests(unittest.TestCase):
             git("init", "-q")
             git("config", "user.name", "CI")
             git("config", "user.email", "ci@example.invalid")
-            for path in (video, meta, "docs/page.md", plan.TILE_STYLE, "ops/ci/tools.py",
+            for path in (video, viewer, meta, "docs/page.md", plan.TILE_STYLE, "ops/ci/tools.py",
                          "wordpress/mu-plugins/hs-matchups/matchups.js", "config/change-impact-map.json"):
                 file = root / path
                 file.parent.mkdir(parents=True, exist_ok=True)
@@ -489,6 +509,7 @@ class MergeGroupProofTests(unittest.TestCase):
                     return plan.safe_plan(env)
 
             for previous, expected in [(video, video_suites | meta_suites), ("docs/new.md", meta_suites),
+                                       (viewer, meta_suites | {"expansions"}),
                                        ("docs/link.md", None), ("wordpress/mu-plugins/hs-bg-video/video.js", None),
                                        (plan.TILE_STYLE, None), ("ops/ci/tools.py", None),
                                        ("wordpress/mu-plugins/hs-matchups/matchups.js", None)]:
@@ -509,7 +530,8 @@ class MergeGroupProofTests(unittest.TestCase):
                 group = dict(push, GITHUB_EVENT_NAME="merge_group", GROUP_BASE=base, GROUP_TARGET="refs/heads/main",
                              GITHUB_REF=f"refs/heads/gh-readonly-queue/main/pr-4-{base}")
                 responses = {}
-                prior_jobs = proof(1, "pull_request", prior, old, video_suites if previous == video else set())
+                prior_suites = {video: video_suites, viewer: common | {"expansions"}}.get(previous, set())
+                prior_jobs = proof(1, "pull_request", prior, old, prior_suites)
                 previous_jobs = proof(2, "merge_group", base, old, set() if expected else plan.SUITES)
                 current_jobs = proof(3, "pull_request", head, old, meta_suites)
                 queue_jobs = proof(4, "merge_group", sha, base, expected or meta_suites)
@@ -607,7 +629,7 @@ class MergeGroupProofTests(unittest.TestCase):
             with self.subTest(wrong=wrong), patch.dict(job, wrong):
                 self.assertEqual(self.full, self.push())
         for job in self.jobs:
-            if job["name"] in ("mutation", "npm-advisories"):
+            if job["name"] in ("mutation", "npm-advisories", "reader-pr"):
                 continue
             for wrong in [{"name": "unknown"}, {"conclusion": "skipped"}, {"steps": []},
                           {"steps": [dict(s, conclusion="skipped") for s in job["steps"]]}]:

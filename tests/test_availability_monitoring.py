@@ -764,6 +764,7 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
         # Record the actual curl boundary. Even an HTTP 200 must fail on a partial transfer.
         runner = r'''
             exec 3>&1 >/dev/null
+            sleep() { printf 'sleep %s\n' "$*" >&3; }
             curl() {
                 printf '%s\t' "$@" >&3
                 printf '\n' >&3
@@ -813,6 +814,9 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
                             capture_output=True, text=True, timeout=5)
                         self.assertNotEqual(result.returncode, 0, result.stderr)
                         calls = result.stdout.splitlines()
+                        if script == "ops/smoke-check.sh":
+                            self.assertEqual(result.returncode, 28, result.stderr)
+                            self.assertEqual(calls.pop(1), "sleep 2")
                         self.assertEqual(len(calls), count, result.stderr)
                         for line in calls:
                             args = line.rstrip("\t").split("\t")

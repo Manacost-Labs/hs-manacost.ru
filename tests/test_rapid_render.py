@@ -85,10 +85,11 @@ class Rapid(unittest.TestCase):
 
     def test_disconnect_resume_and_integrity(self):
         import hashlib
+        from unittest.mock import call, patch
 
         import dispatch
 
-        with TemporaryDirectory() as root:
+        with TemporaryDirectory() as root, patch("time.sleep") as delay:
             data = b"transport"
             target = Path(root) / "out.zip"
             attempts = iter([b"partial", data])
@@ -97,9 +98,12 @@ class Rapid(unittest.TestCase):
                 hashlib.sha256(data).hexdigest(),
                 lambda p: p.write_bytes(next(attempts)),
             )
+            delay.assert_called_once_with(1)
             self.assertEqual(target.read_bytes(), data)
+            delay.reset_mock()
             with self.assertRaises(RuntimeError):
                 dispatch.receive(target, "0" * 64, lambda p: p.write_bytes(data))
+            self.assertEqual(delay.call_args_list, [call(1), call(2)])
             self.assertEqual(target.read_bytes(), data)
 
     def test_cache_separates_edits_and_reuses_identical_inputs(self):
@@ -195,12 +199,14 @@ class Rapid(unittest.TestCase):
 
             with (
                 patch.object(dispatch, "SESSION", session),
+                patch("time.sleep") as delay,
                 patch(
                     "subprocess.run",
                     return_value=CompletedProcess([], 1, "", "503 Service Unavailable"),
                 ),
             ):
                 dispatch.receive(target, hashlib.sha256(b"ok").hexdigest(), download)
+            delay.assert_called_once_with(1)
             self.assertEqual(target.read_bytes(), b"ok")
 
     def test_inbound_transfer_prepares_user_owned_directories(self):
