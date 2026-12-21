@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,6 +13,100 @@ SMOKE_SH = ROOT / "ops/smoke-check.sh"
 
 
 class SmokeNovosibirskRetryTest(unittest.TestCase):
+    def production(self, failure="", maintenance="false"):
+        # Replace curl at the process boundary. Hold the first origin request
+        # until an edge starts, so serial execution fails without timing races.
+        fixture = r"""
+curl() {
+  local ip headers body url status=200 region
+  while (( $# )); do
+    case "$1" in
+      --resolve) ip=${2##*:} ;;
+      --dump-header) headers=$2 ;;
+      --output) body=$2 ;;
+      https://*) url=$1 ;;
+    esac
+    shift
+  done
+  echo "$ip $url $headers $body" >> "$log"
+  case "$ip" in
+    151.80.21.140)
+      for ((i=0; i<100; i++)); do
+        [[ -e "$log.edge" ]] && break
+        sleep .02
+      done
+      [[ -e "$log.edge" ]] || return 9 ;;
+    91.198.220.213) region=ru-moscow; touch "$log.edge" ;;
+    186.246.28.244) region=ru-novosibirsk ;;
+    *) return 8 ;;
+  esac
+  : > "$headers"
+  : > "$body"
+  if [[ "$url" == https://hs-manacost.com/* && "$failure" != mirror ]]; then
+    printf 'X-Manacost-Mirror: active\nX-Robots-Tag: noindex\n' >> "$headers"
+  fi
+  case "$url" in
+    */_proxy_health)
+      if [[ "$failure" == region && "$region" == ru-moscow ]]; then region=wrong; fi
+      echo "X-Proxy-Region: $region" >> "$headers" ;;
+    */icon-*.png)
+      echo 'Content-Type: image/png' >> "$headers"
+      cp "public/pwa-icons/${url##*/}" "$body" ;;
+    *.jpg) echo 'Content-Type: image/jpeg' >> "$headers" ;;
+    */wp-content) status=301 ;;
+    */__manacost_header_check_missing__/) status=404 ;;
+    https://hs-manacost.ru/)
+      if [[ "$failure" == transport && "$ip" == 151.80.21.140 ]]; then return 60; fi
+      echo '<script src="/mcv/script.js" data-auto-track="false"></script><script id="manacost-umami-pageview"></script>' > "$body" ;;
+  esac
+  printf %s "$status"
+}
+source ops/smoke-check.sh production
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "calls"
+            work = Path(tmp) / "tmp"
+            work.mkdir()
+            result = subprocess.run(
+                ["bash", "-c", fixture], cwd=ROOT, timeout=15, text=True, capture_output=True,
+                env={"PATH": os.defpath, "log": str(log), "TMPDIR": str(work), "failure": failure,
+                     "MANACOST_SKIP_NOVOSIBIRSK": maintenance},
+            )
+            self.assertEqual(list(work.iterdir()), [])
+            return result, [line.split() for line in log.read_text().splitlines()]
+
+    def test_parallel_routes_keep_all_checks_and_private_responses(self):
+        for maintenance, total in (("false", 64), ("true", 42)):
+            with self.subTest(maintenance=maintenance):
+                result, calls = self.production(maintenance=maintenance)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.count("OK: "), total)
+                self.assertEqual(len(calls), total)
+                ips = {"151.80.21.140", "91.198.220.213"}
+                if maintenance == "false":
+                    ips.add("186.246.28.244")
+                self.assertEqual({call[0] for call in calls}, ips)
+                for ip in ips:
+                    for domain in ("hs-manacost.ru", "hs-manacost.com"):
+                        paths = [url.removeprefix("https://" + domain) for addr, url, *_ in calls
+                                 if addr == ip and url.startswith("https://" + domain)]
+                        health = [] if ip == "151.80.21.140" else ["/_proxy_health"]
+                        self.assertEqual(paths, health + ["/", "/wp-content/uploads/2026/07/728x90.jpg",
+                                                         "/pwa-icons/icon-192.png", "/pwa-icons/icon-512.png"]
+                                         + ["/", "/__manacost_header_check_missing__/", "/wp-content"] * 2)
+                for column in (2, 3):
+                    self.assertEqual(len({call[column] for call in calls}), len(ips))
+
+    def test_worker_failure_blocks_success_and_other_workers_finish(self):
+        for failure, expected in (("transport", 60), ("region", 1), ("mirror", 1)):
+            with self.subTest(failure=failure):
+                result, calls = self.production(failure)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertNotIn("Smoke checks passed", result.stdout)
+                self.assertIn("FAIL:", result.stderr)
+                self.assertTrue(any(ip == "186.246.28.244" and url.endswith("/wp-content")
+                                    for ip, url, *_ in calls))
+
     def test_only_the_production_novosibirsk_timeout_retry_gets_a_longer_budget(self) -> None:
         completed = subprocess.run(["bash", "-n", str(SMOKE_SH)], capture_output=True, text=True, check=False)
         self.assertEqual(completed.returncode, 0, completed.stderr)

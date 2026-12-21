@@ -19,10 +19,10 @@ Do not run commands that display all options/constants or configuration values. 
 1. Confirm the plugin is active and identify whether its source is WordPress.org, commercial or project-owned.
 2. Read the vendor changelog and compatibility requirements from the official source.
 3. Record current version and exact rollback artifact without committing licenses or credentials.
-4. Update one plugin or tightly coupled family in source/staging; update lock/manifest metadata consistently.
+4. Update one regular plugin in source and keep the manifest consistent.
 5. Run code/security checks and the plugin-owned scenarios from `testing.md`.
 6. Use isolated CI and compare cold/warm, editor/admin and public behavior.
-7. Promote the exact tested commit. Roll back to the recorded version if acceptance checks fail.
+7. Follow `wordpress-release-manager` for authorized promotion or rollback. If acceptance fails, report the failure and confirm rollback authority before acting.
 
 Do not use `wp plugin update --all`, deactivate-all, reset commands or production-first experiments.
 

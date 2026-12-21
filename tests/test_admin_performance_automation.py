@@ -271,13 +271,23 @@ console.log('PASS');
 
     def test_ci_measures_disposable_wordpress_without_staging_credentials(self):
         workflow = (ROOT / ".github/workflows/quality.yml").read_text()
-        self.assertIn("RUN_PERFORMANCE: '1'", workflow)
-        self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", workflow)
-        self.assertIn("HS_INTEGRATION_EDITOR_MEDIA: 'true'", workflow)
-        self.assertIn("inputs.editor_media_series", workflow)
-        self.assertIn("name: admin-performance-reports", workflow)
+        steps = workflow.split("\n      - name: ")
+        upload = next(step for step in steps if "name: ${{ matrix.suite }}-reports" in step)
+        self.assertIn("always()", upload)
+        self.assertIn("path: .artifacts/admin-performance/reports/", upload)
+        self.assertIn("if-no-files-found: error", upload)
+        for stage in ("admin-perf", "editor-media", "frontend-perf"):
+            selector = f"matrix.suite == '{stage}'"
+            self.assertIn(selector, upload)
+            job = next(step for step in steps if f"HS_INTEGRATION_STAGE: '{stage}'" in step)
+            self.assertIn(selector, job)
+            self.assertIn("run: ops/integration/run.sh", job)
+            if stage == "admin-perf":
+                self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", job)
+            if stage == "editor-media":
+                self.assertIn("HS_INTEGRATION_EDITOR_MEDIA: 'true'", job)
+                self.assertIn("inputs.editor_media_series", job)
         self.assertNotIn("secrets.STAGING_", workflow)
-        self.assertIn("if-no-files-found: error", workflow.split("name: admin-performance-reports")[1].split("retention-days:")[0])
 
     def test_report_builder_uses_medians_and_approved_budgets(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

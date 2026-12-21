@@ -1,48 +1,35 @@
 # Task routing
 
-Use `config/ai-skills.json` as the machine-readable source. This guide explains selection; it does not replace the registry.
+Use `config/ai-skills.json` for membership. Run the snapshot with the relevant route names. Each skill appears once, including overlaps with the project and code baselines. The selector lists skills, grants no authority and does not infer extra surfaces from a diff. Apply the impact report and specialist prerequisites too.
 
-| Task signal | Required specialist route |
+```bash
+.agents/skills/hs-manacost-project/scripts/context-snapshot.sh --code wordpress wordpress_article_editor
+.agents/skills/hs-manacost-project/scripts/context-snapshot.sh wordpress seo seo_schema
+.agents/skills/hs-manacost-project/scripts/context-snapshot.sh release
+```
+
+Start WordPress work with `wordpress`, then add only rows matching the task. Use `--code` for code/config changes. For a read-only impact assessment use `change_impact`. For first-party lint, refactoring or static analysis add `code_quality`.
+
+| Task | Routes and conditions |
 |---|---|
-| Any project task | `hs-manacost-project` |
-| General WordPress/PHP ownership | `wordpress`, then the exact WP specialization |
-| First-party code, refactor, lint or static analysis | `code_quality`, then the owning WordPress specialization |
-| Classic/TinyMCE/Gutenberg article editing | `wordpress_article_editor` |
-| wp-admin screen/form/list/settings | `wordpress_admin_ui` |
-| Slow wp-admin/editor/list/media/AJAX or admin performance budget | `wordpress_admin_performance` |
-| Newspaper/tagDiv/theme template | `newspaper_tagdiv` |
-| WP Rocket/Redis/Cloudflare/Perfmatters/AIOSEO/Wordfence/Redirection | `wordpress_runtime_stack` |
-| Plugin/MU-plugin or hooks | `plugin_development` |
-| REST/AJAX API | `rest_api`, plus admin/security route when applicable |
-| WP-CLI/database/operational inspection | `wordpress_operations` |
-| Mobile adaptation, breakpoint, overflow, touch or desktop/mobile parity, typography, fonts, Cyrillic, grid, containers, spacing or article measure | `responsive_frontend` |
-| Frontend UI/CSS work | `frontend_design` |
-| SEO/canonical/schema/sitemap | `seo` |
-| Cache/performance/Core Web Vitals | `performance` and usually `wordpress_runtime_stack` |
-| Production failure | `incident`, then the owning functional route |
-| Missing/wrong/heavy image, duplicate filename, WebP/AVIF/S3 | `media_integrity` |
-| Database/postmeta/options/serialized bulk change | `database_migration` |
-| PR, CI verification, production promotion or rollback | `release` |
-| Health, latency, cron, queue, backup or capacity report | `observability` |
-| Article/link/shortcode/media/canonical audit | `content_integrity` |
-| Pipeline/nginx/proxy/deployment | `infrastructure` |
+| Plugins, hooks, AJAX, cron | `plugin_development`. Add `rest_api` for WordPress REST endpoints and `wordpress_operations` for WP-CLI. |
+| Admin screens, forms, lists, settings | `wordpress_admin_ui`. Add `portable_admin_plugin` for transfers and `wordpress_admin_performance` for slow editor/admin paths. |
+| Editor, autosave, revisions, shortcodes | `wordpress_article_editor`. Add `newspaper_tagdiv` when the theme, Composer, Cloud Templates, modules or theme CSS are involved. |
+| Editorial imports, anchors, publication | `deck_article_import` or `article_anchors` as applicable. Require `editorial_publish_gate` before publishing, scheduling or republishing. |
+| Published pages, links, shortcodes, images | `content_integrity`. Add `media_integrity` for missing, heavy, overwritten, duplicate, WebP/AVIF or S3 images. |
+| SEO | `seo` plus the affected `seo_page`, `seo_schema`, `seo_images` or `seo_sitemap`. |
+| Frontend, responsive layout, fonts, Cyrillic, spacing, zoom | `responsive_frontend` for parity and layout, `accessibility` for keyboard, focus, names or contrast. Pair accessibility with `wordpress_admin_ui` or `newspaper_tagdiv` for the affected surface. |
+| Visual direction, design system, major templates | `frontend_design` for design work, `wordpress_redesign` for the full redesign. Use `web_quality_audit` for a full quality audit. |
+| HearthPulse page or tool | `hearthpulse_page_port`. |
+| Banners, Playerok, Plausible, counters | `ads_analytics`. Add `performance` for browser timings, cache performance or Core Web Vitals. |
+| Cookies, forms, comments, retention, exports | `privacy_consent`. Include `wordpress_admin_ui` for forms or internal screens. |
+| API, webhook, Telegram, OAuth, S3, embeds | `external_integrations`. Add `rest_api` for WordPress REST and `privacy_consent` for personal data. |
+| WP Rocket, Redis, Cloudflare, proxies, Perfmatters, AIOSEO, Wordfence, Redirection, plugin updates | `wordpress_runtime_stack`. |
+| Cloudflare platform, WAF, DNS or cache | `cloudflare`. Use `cloudflare_worker` for Worker code and `bot_protection` for Turnstile. Include `wrangler` for CLI operations. |
+| Database, options, postmeta or bulk writes | `database_migration`. Read the data safety guide before any write. |
+| WordPress core | `wordpress_core_upgrade` for upgrades. Add `wordpress_69_compatibility` only when auditing the 6.9 release notes or compatibility. |
+| Outage, DNS/TLS, 5xx, regional regression | `incident` and the affected subsystem. Use `observability` for health, latency, cron, capacity or post-release reports. |
+| PR or CI verification | `release`. Use `infrastructure` for pipeline, nginx, proxy or deployment configuration. Include Cloudflare only when affected. |
+| Production rollout, rollback or formal handoff | `production_launch` for rollout and rollback planning, `release_handoff` for audit or SRE evidence. |
 
-All code changes also load the baseline skills in `baseline_for_code_changes`. Do not omit testing, security, review or Git workflow because a specialist skill already mentions them.
-
-## Context selection
-
-1. Load this project skill.
-2. Load one primary route and only directly coupled specializations.
-3. Read current source plus one local implementation example.
-4. Read external documentation only for version-sensitive APIs; prefer official primary sources.
-5. Add broader context only when evidence shows the issue crosses a boundary.
-
-Examples:
-
-- “Add an editor button”: project + article editor + admin UI; add Newspaper only if rendering/template code changes.
-- “Editor takes four seconds to open”: project + admin performance + admin UI + backend performance and observability; compare the same role, data size and cache state.
-- “Images stale in Moscow”: project + media integrity + runtime stack + incident; do not load editor UI unless uploads themselves fail.
-- “Change article layout”: project + Newspaper + responsive + typography/layout; add SEO if headings/schema/canonical output changes.
-- “Migrate post metadata”: project + database migration + WP operations + plugin development; read data/migration rules before any write.
-
-When two rules conflict, follow system/developer/user scope first, then the nearest `AGENTS.md`, then project skills. Surface unresolved product or data ambiguity instead of silently choosing.
+Read each selected skill once and open only relevant references. Preserve security, privacy, accessibility and verification gates when combining routes.

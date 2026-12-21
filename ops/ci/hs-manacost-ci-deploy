@@ -150,12 +150,14 @@ mkdir -p "$backup_root/wp-content/plugins" "$backup_root/wp-content/themes"
 
 backup_path() {
   local relative_path="$1"
+  managed_trees+=("$relative_path")
   if [[ -e "$target_root/$relative_path" ]]; then
     mkdir -p "$backup_root/$(dirname "$relative_path")"
     cp -a "$target_root/$relative_path" "$backup_root/$relative_path"
   fi
 }
 
+managed_trees=()
 backup_path 'wp-content/mu-plugins'
 backup_path 'wp-content/themes/Newspaper_new'
 backup_path 'pwa-icons'
@@ -163,6 +165,24 @@ for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue
   backup_path "wp-content/plugins/$(basename "$plugin_dir")"
 done
+
+# A quick retry after an interrupted deployment can have identical bytes
+# on disk while FPM still serves older code. Check ctime before rsync
+# replaces the files, since checkout mtimes may be arbitrarily old.
+stable_before_sync() {
+  local tree suspect
+  for tree in "${managed_trees[@]}"; do
+    [[ -d "$target_root/$tree" && -d "$backup_root/$tree" ]] || return 1
+    suspect=$(find "$target_root/$tree" \
+      \( -newerct '65 seconds ago' -o ! -type d ! -type f \) -print -quit) || return 1
+    [[ -z "$suspect" ]] || return 1
+  done
+}
+
+fpm_unchanged=false
+if stable_before_sync; then
+  fpm_unchanged=true
+fi
 
 sync_owned_tree() {
   local source="$1"
@@ -184,6 +204,9 @@ for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue
   plugin_name="$(basename "$plugin_dir")"
   plugin_target="$target_root/wp-content/plugins/$plugin_name"
+  if [[ "${fpm_unchanged:-false}" == true && ! -d "$backup_root/wp-content/plugins/$plugin_name" ]]; then
+    fpm_unchanged=false
+  fi
   if [[ "$plugin_name" != hs-tooltip ]]; then
     sync_owned_tree "$plugin_dir" "$plugin_target"
     continue
@@ -229,10 +252,27 @@ sync_owned_tree "$workspace_real/wordpress/themes/Newspaper_new" "$target_root/w
 
 for public_file in "$workspace_real"/public/*; do
   [[ -f "$public_file" ]] || continue
+  # Only known static root assets are outside the backed-up trees.
+  case "${public_file##*/}" in
+    favicon.ico|google*.html|yandex_*.html|llms.txt|manifest.webmanifest|offline.html|service-worker.js) ;;
+    *) fpm_unchanged=false ;;
+  esac
   install -o "$code_owner" -g koloda -m 0644 "$public_file" "$target_root/$(basename "$public_file")"
 done
 # Sync only the owned directory; never delete files from the WordPress root.
 sync_owned_tree "$workspace_real/public/pwa-icons" "$target_root/pwa-icons"
+
+# Compare the actual deployment to this run's backup, including removed
+# files and non-.php includes. Keep unconditional rsync replacement and
+# permission hardening even when all the bytes turn out to be identical.
+if [[ "${fpm_unchanged:-false}" == true ]]; then
+  for tree in "${managed_trees[@]}"; do
+    if ! timeout 5 diff --brief --recursive --no-dereference "$backup_root/$tree" "$target_root/$tree" >/dev/null; then
+      fpm_unchanged=false
+      break
+    fi
+  done
+fi
 
 run_wp() {
   runuser -u koloda -- env \
@@ -296,8 +336,12 @@ if [[ "$environment" == production ]]; then
   if (( collect_rc == 0 && origin_rc == 0 && asset_rc == 0 && verify_rc == 0 )); then
     # FPM timestamp revalidation is 60 s. CLI opcache_reset does not
     # refresh FPM bytecode. Count asset checks toward the 65 s window.
-    remaining=$((65 - (SECONDS - production_start)))
-    if (( remaining > 0 )); then sleep "$remaining"; fi
+    if [[ "${fpm_unchanged:-false}" == true ]]; then
+      echo 'FPM wait skipped: stable deployment trees are byte-identical.' >&2
+    else
+      remaining=$((65 - (SECONDS - production_start)))
+      if (( remaining > 0 )); then sleep "$remaining"; fi
+    fi
     # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.
     run_wp eval '
       $results = Manacost_Cache_Purge::run_async_purge( "ci_deploy" );

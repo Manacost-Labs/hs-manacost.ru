@@ -340,7 +340,8 @@ class PipelineCapacityTests(unittest.TestCase):
     def test_dependency_audit_runs_even_when_reusing_pr_quality(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
-        self.assertNotIn("if:", job.split("    steps:", 1)[0])
+        self.assertEqual(["if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'"],
+                         [line.strip() for line in job.split("    steps:", 1)[0].splitlines() if "if:" in line])
         audit = workflow_step(job, "Audit locked PHP dependencies")
         self.assertIn("run: make quality-audit", audit)
         self.assertNotIn("if:", audit)
@@ -352,7 +353,8 @@ class PipelineCapacityTests(unittest.TestCase):
     def test_main_refreshes_both_npm_advisory_checks_even_on_reuse(self):
         quality = (WORKFLOWS / "quality.yml").read_text()
         job = quality.split("\n  reader-package:\n", 1)[1].split("\n  mutation:\n", 1)[0]
-        self.assertNotIn("needs:", job)
+        self.assertIn("needs: plan", job)
+        self.assertIn("if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'\n", job)
         step = workflow_step(job, "Refresh npm advisories on main")
         self.assertIn("if: github.event_name == 'push'\n", step)
         self.assertNotIn("continue-on-error", step)
@@ -368,6 +370,9 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("fail-fast: false", job)
         commands = {
             "behaviour": "Run isolated WordPress behaviour tests",
+            "admin-perf": "Measure admin screens and SQL",
+            "editor-media": "Check editor saves and media uploads",
+            "frontend-perf": "Measure mobile frontend and layout",
             "visual-1": "Run isolated WordPress visual regression tests",
             "visual-2": "Run isolated WordPress visual regression tests",
             "reader-shell": "make reader-browser-test",
@@ -432,8 +437,14 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         behaviour = workflow_step(quality, "Run isolated WordPress behaviour tests")
         visual = workflow_step(quality, "Run isolated WordPress visual regression tests")
-        self.assertIn("RUN_PERFORMANCE: '1'", behaviour)
-        self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", behaviour)
+        for stage, name in (("behaviour", "Run isolated WordPress behaviour tests"),
+                            ("admin-perf", "Measure admin screens and SQL"),
+                            ("editor-media", "Check editor saves and media uploads"),
+                            ("frontend-perf", "Measure mobile frontend and layout")):
+            step = workflow_step(quality, name)
+            self.assertIn(f"HS_INTEGRATION_STAGE: '{stage}'", step)
+            self.assertIn("run: ops/integration/run.sh", step)
+        self.assertIn("HS_ADMIN_PERF_SAMPLES: '7'", workflow_step(quality, "Measure admin screens and SQL"))
         self.assertIn("--env HS_ADMIN_PERF_SAMPLES", (ROOT / "ops/integration/run.sh").read_text())
         self.assertNotIn("RUN_VISUAL", behaviour)
         self.assertIn("RUN_VISUAL: '1'", visual)
@@ -444,7 +455,7 @@ class PipelineCapacityTests(unittest.TestCase):
         early_exit = script.index('if [[ "${HS_INTEGRATION_FIXTURES_ONLY:-0}" == "1" ]]')
         self.assertLess(script.index("wordpress-tests.php"), early_exit)
         self.assertLess(script.index("Search fixtures removed"), early_exit)
-        self.assertLess(early_exit, script.index("media-upload.mjs"))
+        self.assertLess(early_exit, script.rindex("    run_media_upload"))
         self.assertLess(early_exit, script.index("tests/editor-ai/run.sh"))
 
     def test_visual_suite_is_split_across_two_machines(self) -> None:
@@ -649,12 +660,21 @@ class QueueTests(unittest.TestCase):
         self.assertIn("if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')", gate)
         self.assertIn("RESULTS: ${{ toJSON(needs) }}", gate)
         script = textwrap.dedent(gate.split("        run: |\n", 1)[1])
-        for state in ("success", "failure", "cancelled", "skipped", ""):
-            jobs = {str(i): {"result": "success"} for i in range(5)}
-            jobs["4"]["result"] = state
-            result = subprocess.run(["bash", "-ec", script], env={"RESULTS": json.dumps(jobs)},
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode == 0, state == "success", result.stderr)
+        names = ["plan", "code-quality", "check", "reader-package", "wordpress-integration"]
+        for docs in (True, False):
+            jobs = {k: {"result": "skipped" if docs and k != "plan" else "success"} for k in names}
+            jobs["plan"]["outputs"] = {"docs": str(docs).lower()}
+            def allowed(event="pull_request"):
+                return subprocess.run(["bash", "-ec", script], env={"RESULTS": json.dumps(jobs),
+                    "GITHUB_EVENT_NAME": event}, capture_output=True).returncode == 0
+            self.assertTrue(allowed())
+            self.assertEqual(not docs, allowed("merge_group"))
+            for key in names:
+                expected = jobs[key]["result"]
+                for state in ("failure", "cancelled", "skipped", "success", ""):
+                    jobs[key]["result"] = state
+                    self.assertEqual(expected == state, allowed(), (docs, key, state))
+                jobs[key]["result"] = expected
 
     def test_twenty_out_of_order_success_events_only_allow_current_main(self):
         self.assertIn("  queue: max\n", (WORKFLOWS / "promote-production.yml").read_text())

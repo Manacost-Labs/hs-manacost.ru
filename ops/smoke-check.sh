@@ -15,7 +15,7 @@ edge_regions=('ru-moscow' 'ru-novosibirsk')
 skip_novosibirsk="${MANACOST_SKIP_NOVOSIBIRSK:-false}"
 image_path='/wp-content/uploads/2026/07/728x90.jpg'
 temporary_directory="$(mktemp -d)"
-trap 'rm -rf "$temporary_directory"' EXIT
+trap 'wait; rm -rf "$temporary_directory"' EXIT
 
 case "$skip_novosibirsk" in
   true|false) ;;
@@ -72,10 +72,6 @@ request() {
       curl_args+=(--connect-timeout 12 --max-time 50)
     fi
     sleep 2
-  elif [[ "$curl_exit" != 0 ]]; then
-    return "$curl_exit"
-  fi
-  if [[ "$curl_exit" != 0 ]]; then
     : > "$headers_file"
     : > "$body_file"
     curl_exit=0
@@ -178,32 +174,24 @@ PY
   done
 }
 
-check_production_domain() {
-  local domain="$1"
-  request "$domain" "$origin_ip" '/' '200' true
-  request "$domain" "$origin_ip" "$image_path" '200' true
-  check_pwa_icons "$domain" "$origin_ip" true
-
-  for index in "${!edge_ips[@]}"; do
-    if skip_edge_for_maintenance "${edge_regions[$index]}"; then
-      continue
+check_production_route() {
+  local ip="$1" region="$2" domain insecure=false _attempt
+  local temporary_directory="$temporary_directory/$region"
+  mkdir "$temporary_directory"
+  for domain in hs-manacost.ru hs-manacost.com; do
+    if [[ "$ip" == "$origin_ip" ]]; then
+      insecure=true
+      request "$domain" "$ip" '/' '200' true
+    else
+      check_edge "$domain" "$ip" "$region" '200'
     fi
-    check_edge "$domain" "${edge_ips[$index]}" "${edge_regions[$index]}" '200'
-    request "$domain" "${edge_ips[$index]}" "$image_path" '200'
-    if [[ "$(header_value 'Content-Type')" != image/* ]]; then
-      echo "FAIL: $domain via ${edge_ips[$index]} did not return an image content type" >&2
+    request "$domain" "$ip" "$image_path" '200' "$insecure"
+    if [[ "$ip" != "$origin_ip" && "$(header_value 'Content-Type')" != image/* ]]; then
+      echo "FAIL: $domain via $ip did not return an image content type" >&2
       return 1
     fi
-    check_pwa_icons "$domain" "${edge_ips[$index]}"
-  done
+    check_pwa_icons "$domain" "$ip" "$insecure"
 
-  local ip insecure _attempt
-  for ip in "$origin_ip" "${edge_ips[@]}"; do
-    if [[ "$skip_novosibirsk" == true && "$ip" == "${edge_ips[1]}" ]]; then
-      continue
-    fi
-    insecure=false
-    [[ "$ip" == "$origin_ip" ]] && insecure=true
     for _attempt in 1 2; do
       request "$domain" "$ip" '/' '200' "$insecure"
       assert_umami_pageview_tag "$domain"
@@ -211,6 +199,26 @@ check_production_domain() {
       request "$domain" "$ip" '/wp-content' '301' "$insecure"
     done
   done
+}
+
+check_production() {
+  # One worker per route (at most three). Keep repeated requests on each
+  # route sequential so the second pass still exercises warm responses.
+  local ip region pid status=0 index=0
+  local -a regions=(origin "${edge_regions[@]}") workers=()
+  for ip in "$origin_ip" "${edge_ips[@]}"; do
+    region="${regions[index]}"
+    index=$((index + 1))
+    if skip_edge_for_maintenance "$region"; then
+      continue
+    fi
+    check_production_route "$ip" "$region" &
+    workers+=("$!")
+  done
+  for pid in "${workers[@]}"; do
+    wait "$pid" || status=$?
+  done
+  return "$status"
 }
 
 assert_umami_pageview_tag() {
@@ -251,8 +259,7 @@ if [[ "$mode" == ci || "$mode" == all ]]; then
 fi
 
 if [[ "$mode" == production || "$mode" == all ]]; then
-  check_production_domain 'hs-manacost.ru'
-  check_production_domain 'hs-manacost.com'
+  check_production
 fi
 
 echo "Smoke checks passed: $mode"

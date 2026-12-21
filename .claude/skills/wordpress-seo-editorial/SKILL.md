@@ -30,7 +30,7 @@ Read [references/host-policy.md](references/host-policy.md) before changing cano
 - Domain/canonical/noindex mirror behavior: `wordpress/mu-plugins/manacost-domain-mirror.php`.
 - AIOSEO runtime settings and editorial post metadata: production data, not Git source. Inspect read-only and change through supported WordPress/AIOSEO APIs.
 - AIOSEO social previews and the `/archetypes/` index title/description: apply with `ops/seo/social-and-archetypes.php` (`mode=dry_run|apply|rollback backup=<file>`), never by editing the option JSON.
-- Verify that the retired hostname rejects TLS and returns HTTP 410. Test WordPress robots behavior in CI.
+- Check the retired host policy against the committed nginx configuration. Test WordPress robots behavior in isolated CI without contacting the retired host.
 - Theme presentation: use `newspaper-tagdiv`; do not patch the Newspaper parent theme for metadata ownership.
 
 ## Deterministic host audit

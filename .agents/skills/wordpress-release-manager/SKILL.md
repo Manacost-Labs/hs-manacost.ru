@@ -7,24 +7,25 @@ description: Plan, gate, deploy, verify, promote, and roll back hs-manacost Word
 
 Promote only the exact commit proven by main Quality. Make release state understandable and rollback executable before production changes.
 
-## Required context
+## Select the scope
 
-1. Use `hs-manacost-project`, `agent-ci-cd-and-automation`, `agent-shipping-and-launch` and the specialist skill for the changed subsystem.
-2. Read [release-gates.md](references/release-gates.md) to select mandatory checks.
-3. Read [rollback.md](references/rollback.md) before requesting production promotion.
+Start with `hs-manacost-project` and the affected subsystem. Use `infrastructure` for pipeline changes, `production_launch` for rollout planning and `release_handoff` for a formal audit or SRE handoff. Read [release-gates.md](references/release-gates.md) for required checks and [rollback.md](references/rollback.md) before release. The permanent `test.hs-manacost.ru` site is retired. Verify user flows on disposable CI fixtures.
 
-## Release workflow
+## Candidate and PR
 
-1. Confirm a clean source tree and create a short branch from current `main`.
-2. State affected domains, users, data/cache/SEO/security impact and acceptance evidence.
-3. Add or update the smallest regression check before implementation.
-4. Keep code, data migration, proxy/DNS configuration and dependency update as separate reviewable changes when their rollback differs.
-5. Run `make check`, security validation and specialist gates such as `make integration` or `make visual`.
-6. Commit and push an atomic change, open a PR and require green GitHub checks.
-7. Merge only with production release authorization. Verify task-specific flows in the PR on isolated CI. The permanent test.hs-manacost.ru site is retired.
-8. Successful push Quality on main triggers `Promote production` automatically for that exact SHA. Verify the run, attempt and Reader package. Never promote PR artifacts.
-9. For approved rollback or hotfix, follow `docs/operations/ci-release.md`. Set `MANACOST_AUTO_PROMOTE=false`, cancel pending promotions, wait for active runs and select a compatible verified SHA with a retained artifact. Restore automatic promotion only after verification and repair of main.
-10. Verify `.ru`, `.com`, origin, Moscow and Novosibirsk after promotion. Record deployed SHA and observation result.
+1. Confirm the repository, base, current main, worktree status, overlapping PRs and active deployments. Record affected users, domains, data, cache, SEO, security and rollback targets. Keep changes with distinct rollbacks separate.
+2. Use a short branch and the smallest reproducing test while iterating. One integrator assembles the candidate and runs `make check`, staged security validation and all applicable specialist gates once per candidate. Respect the shared Make queue. Include `make integration` and `make visual` when required.
+3. Commit, push to a branch and open a PR only as authorized. Record the full head SHA and base. Verify the commit matches the tested tree. Run independent checks and required fresh-context reviews in parallel against that SHA. Start PR CI alongside review when push is authorized and all pre-push requirements are met. Track results through native watches.
+4. Any head change, including a rebase or review fix, invalidates the old decision. Recheck scope and repeat the gates and reviews on the new candidate. Re-evaluate the diff and affected checks when the base changes. Missing, stale, failed, cancelled or timed-out evidence blocks release.
+
+## Merge queue and production
+
+1. Require explicit production authorization covering this project, component and change. A review, green CI, or permission to push a PR grants no release authority. Without it, report the verified state and stop before enqueue, auto-merge or merge.
+2. Re-read the PR immediately before acting. Require the expected repository and main target, current head equal to the reviewed SHA, all required approvals and reviews on that SHA, no blockers, and passing required checks including GitHub Actions `quality-ready`. Resolve competing integrations and active deployments through the configured queues. Keep one integration owner.
+3. Once authorized and green, automatically enqueue that exact PR head once in the configured merge queue. Require a server-side expected-head constraint set to the full reviewed SHA. If already queued, watch it. If the SHA cannot be pinned, the queue is unavailable or the head changes, stop the enqueue attempt. Never bypass branch protection, enable unattended merge on a moving head or push directly to main.
+4. Require a fresh `quality-ready` for the combined `merge_group` SHA whenever the group changes. PR and group checks deploy nothing. After merge, identify the resulting main push SHA separately. Only the pipeline may reuse earlier checks.
+5. Successful main push Quality triggers `Promote production` automatically for that exact SHA. Monitor the existing run, attempt and Reader package. Never promote PR artifacts or start a duplicate deployment. Confirm the recorded production SHA and verify `.ru`, `.com`, origin, Moscow and Novosibirsk. A queued or skipped run is no proof of deployment.
+6. For an explicitly authorized rollback or hotfix follow `docs/operations/ci-release.md`. Set `MANACOST_AUTO_PROMOTE=false`, cancel pending promotions, wait for active runs and select a compatible main Quality SHA with a retained Reader artifact and matching installed helpers. Restore automatic promotion only after verification and repair of main.
 
 ## Plugin/theme releases
 
