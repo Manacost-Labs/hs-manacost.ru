@@ -6,7 +6,7 @@ deptrac:
   # PHP 8 provides DateTimeImmutable. Deptrac sees the conditional PHP <5.5
   # declaration as a vendor dependency even though class_exists skips it.
   exclude_files:
-    - '/wordpress/plugins/download-monitor/src/Polyfill/DateTimeImmutable/DateTimeImmutable\.php$'
+    - '#^download-monitor/src/Polyfill/DateTimeImmutable/DateTimeImmutable\.php$#'
   layers:
     - name: FirstParty
       collectors:
