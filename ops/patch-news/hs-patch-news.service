@@ -1,0 +1,12 @@
+[Unit]
+Description=Hearthstone News to local T3 Code
+After=t3-ssh-server.service
+Requisite=t3-ssh-server.service
+
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=%h/.local/share/hs-patch-news
+ExecStart=/usr/bin/python3 -B patch_news.py --run --t3 %h/.local/share/hs-patch-news/t3
+TimeoutStartSec=150
+NoNewPrivileges=yes

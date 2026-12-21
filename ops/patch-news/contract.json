@@ -1,0 +1,16 @@
+{
+  "name": "hs-patch-news",
+  "owner": "Manacost editorial operations",
+  "purpose": "Detect new official patch notes and start an isolated editorial T3 thread",
+  "direction": "outbound",
+  "endpoints": ["hearthstone.blizzard.com/en-us/api/blog/articleList/", "local T3 CLI"],
+  "authentication": "public HTTPS and existing user service identity",
+  "data_classes": ["public patch identifiers", "local thread identifiers"],
+  "timeout_seconds": 150,
+  "retry": {"max_attempts": 1, "policy": "next timer tick for read errors only, reconcile ambiguous launches manually"},
+  "idempotency": "SQLite reservation per Blizzard ID and normalized version before starting T3",
+  "rate_limit": "one read and at most one thread per five minutes; no immediate retry on 429",
+  "observability": "user journal with status and IDs only",
+  "degradation": "no WordPress writes; keep local journal and stop on unknown delivery",
+  "disable_switch": "systemctl --user disable --now hs-patch-news.timer"
+}
