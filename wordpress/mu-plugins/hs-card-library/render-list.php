@@ -269,7 +269,6 @@ final class HS_Card_Library_Render_List {
 				array(
 					'href'     => home_url( HS_Card_Library_Page::card_path( $card ) ),
 					'lightbox' => false,
-					...self::row_art( $card ),
 					'eager'    => $index < HS_Card_Library_Render::EAGER,
 				)
 			) . '</th>';
@@ -283,26 +282,6 @@ final class HS_Card_Library_Render_List {
 			$html .= '</tr>';
 		}
 		return $html . '</tbody></table></div>';
-	}
-
-	/**
-	 * Use the portrait visible in the card preview instead of an already trimmed strip.
-	 *
-	 * @param array<string, mixed> $card Card row.
-	 * @return array<string, string>
-	 */
-	private static function row_art( array $card ): array {
-		$strip = HS_Card_Library_Art::tile( (string) $card['id'] )[0];
-		if ( 'MINION' === $card['type'] && class_exists( 'HS_Card_Renders' ) ) {
-			$portrait = HS_Card_Renders::url( (string) $card['id'] );
-			if ( '' !== $portrait ) {
-				return array(
-					'art'      => $portrait,
-					'fallback' => $strip,
-				);
-			}
-		}
-		return array( 'art' => $strip );
 	}
 
 	/**

@@ -572,12 +572,22 @@ const tile = page.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first(
 const tileBox = await tile.evaluate(node => { const style = getComputedStyle(node); return { height: node.getBoundingClientRect().height, display: style.display, gem: getComputedStyle(node.querySelector('.hs-alg-tile__cost')).backgroundColor }; });
 check(tileBox.display === 'flex' && tileBox.height >= 34 && tileBox.height <= 48 && tileBox.gem !== 'rgba(0, 0, 0, 0)', 'Tiles take the shared tile style: ' + JSON.stringify(tileBox));
 await tile.scrollIntoViewIfNeeded();
+const sharedTile = node => {
+	const style = getComputedStyle(node);
+	return node.classList.contains('hs-card-tooltip') && style.display === 'flex' && style.fontStyle === 'normal' &&
+		style.backgroundColor === 'rgb(25, 33, 44)' && style.borderWidth === '1px' && node.clientHeight === 32;
+};
 for (const target of [tile, page.locator('.hs-arch-table--cards .hs-alg-tile').first()]) {
 	await target.hover();
+	check(await target.evaluate(sharedTile), 'Mouse preview preserves the shared tile');
 	await page.locator('.hs-tooltip-box.is-visible').first().waitFor();
 	await page.keyboard.press('Escape');
 	await page.locator('.hs-tooltip-box.is-visible').first().waitFor({state: 'hidden'});
 }
+await tile.focus();
+await page.keyboard.press('Tab');
+check(await page.locator('#hs-arch-mulligan .hs-alg-tile:focus-visible').evaluate(sharedTile), 'Keyboard preview preserves the shared tile');
+await page.keyboard.press('Escape');
 await tile.click();
 await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
 check(await page.locator('#image-modal:visible').count() === 0 && new URL(page.url()).pathname === `/archetypes/${fixture.top.slug}/`, 'A tile opens the full card in the site lightbox, not a new page');

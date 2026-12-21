@@ -618,6 +618,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-select select option {
 }
 
 #hs-arena-card-tiers .hs-ctl-table tbody th {
+	padding-block: 3px;
 	font-weight: 400;
 }
 
@@ -675,76 +676,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-select select option {
 	color: #8c9196;
 	-webkit-text-stroke-color: #3b3f43;
 	text-shadow: 0 1px 0 #3b3f43;
-}
-
-/* A deck-list tile: cost in a rarity gem, name over the card art fading in from the right. */
-#hs-arena-card-tiers a.hs-ctl-tile {
-	position: relative;
-	display: flex;
-	flex: 1 1 auto;
-	align-items: stretch;
-	min-width: 0;
-	height: 32px;
-	border: 1px solid rgba(0, 0, 0, .55);
-	border-radius: 4px;
-	background: #1c1f24;
-	color: #fff;
-	text-decoration: none;
-	overflow: hidden;
-}
-
-#hs-arena-card-tiers a.hs-ctl-tile:hover {
-	border-color: var(--ctl-gold);
-	color: #fff;
-	text-decoration: none;
-}
-
-#hs-arena-card-tiers .hs-ctl-tile b {
-	position: relative;
-	z-index: 1;
-	display: grid;
-	flex: 0 0 28px;
-	place-items: center;
-	background: var(--ctl-gem, #5d636b);
-	color: #fff;
-	font-size: 16px;
-	font-weight: 800;
-	text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
-}
-
-#hs-arena-card-tiers .hs-ctl-tile--rare { --ctl-gem: #1f5fa8; }
-#hs-arena-card-tiers .hs-ctl-tile--epic { --ctl-gem: #7536a8; }
-#hs-arena-card-tiers .hs-ctl-tile--legendary { --ctl-gem: #b35c00; }
-
-#hs-arena-card-tiers .hs-ctl-tile > span {
-	position: relative;
-	z-index: 1;
-	flex: 1 1 auto;
-	align-self: center;
-	min-width: 0;
-	padding: 0 8px;
-	overflow: hidden;
-	font-size: 14px;
-	font-weight: 700;
-	line-height: 1.2;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	text-shadow: 0 0 3px #000, 0 1px 2px #000;
-}
-
-#hs-arena-card-tiers .hs-ctl-tile img {
-	position: absolute;
-	top: 0;
-	right: 0;
-	width: auto;
-	max-width: none;
-	height: 100%;
-	margin: 0;
-	aspect-ratio: 256 / 59;
-	object-fit: cover;
-	pointer-events: none;
-	-webkit-mask-image: linear-gradient(90deg, transparent 36%, #000 64%);
-	mask-image: linear-gradient(90deg, transparent 36%, #000 64%);
 }
 
 /* ---------- Class overview ---------- */
@@ -1066,17 +997,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 		line-height: 24px;
 	}
 
-	#hs-arena-card-tiers .hs-ctl-tile > span {
-		padding: 0 4px 0 6px;
-		white-space: normal;
-		overflow-wrap: anywhere;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-height: 15px;
-		font-size: 13px;
-	}
-
 	#hs-arena-card-tiers .hs-ctl-cc {
 		gap: 4px;
 	}
@@ -1147,15 +1067,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 		width: 140px;
 		min-width: 140px;
 		max-width: 140px;
-	}
-
-	#hs-arena-card-tiers .hs-ctl-tile > span {
-		-webkit-line-clamp: 3;
-	}
-
-	#hs-arena-card-tiers a.hs-ctl-tile {
-		height: auto;
-		min-height: 32px;
 	}
 }
 

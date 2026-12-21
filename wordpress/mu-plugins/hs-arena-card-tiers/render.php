@@ -17,7 +17,6 @@ final class HS_Arena_Card_Tiers_Render {
 	public const ART_HOST = 'https://art.hearthstonejson.com';
 
 	private const RENDER = self::ART_HOST . '/v1/render/latest/ruRU/';
-	public const TILE    = self::ART_HOST . '/v1/tiles/';
 
 	/** Rows whose tile art loads at once: the first screen. The rest is lazy. */
 	private const EAGER = 8;
