@@ -262,6 +262,38 @@ print(sys.argv[-1])
         for sample in [(11, 0, 1, 1, 6), (11, 0, 1, 0, 75), (11, 2, 1, 0, 3), (11, 0, 20, 0, 3)]:
             self.assertTrue(queue.busy(*sample, "focused"))
 
+    def test_only_a_recovered_disk_with_idle_site_services_can_release_a_short_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for service in ("php-fpm84", "mariadb", "nginx"):
+                directory = root / (service + ".service")
+                directory.mkdir()
+                (directory / "io.pressure").write_text("some avg10=1.2 avg60=2.3 avg300=6.9 total=725\n")
+            (root / "meminfo").write_text("MemAvailable: 20971520 kB\n")
+            (root / "pressure").mkdir()
+            (root / "pressure/memory").write_text("full avg10=0.1 avg60=0.2")
+            io = root / "pressure/io"
+            io.write_text("full avg10=11.4 avg60=24.2")
+            with mock.patch.object(queue, "SYSTEM_SLICE", root), mock.patch.object(queue, "PROC", root), \
+                    mock.patch.object(queue, "cpu_busy", return_value=False), \
+                    mock.patch.object(queue, "short_on_memory", return_value=False), \
+                    mock.patch.object(queue, "fpm_status", return_value=(0, 3)) as fpm:
+                self.assertFalse(queue.saturated("focused"))
+                for goal in ("check", "code-quality", "visual"):
+                    self.assertTrue(queue.saturated(goal))
+                fpm.side_effect = ValueError("stale")
+                self.assertTrue(queue.saturated("focused"))
+                fpm.side_effect = None
+                for stats in ("full avg10=21 avg60=24.2", "full avg10=1 avg60=33"):
+                    io.write_text(stats)
+                    self.assertTrue(queue.saturated("focused"))
+                io.write_text("full avg10=11.4 avg60=24.2")
+                nginx = root / "nginx.service/io.pressure"
+                nginx.write_text("some avg10=6 avg60=2")
+                self.assertTrue(queue.saturated("focused"))
+                nginx.unlink()
+                self.assertTrue(queue.saturated("focused"))
+
     def test_pressure_yields_every_lock_and_rechecks_after_a_short_pause(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

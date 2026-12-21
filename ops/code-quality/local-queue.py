@@ -11,6 +11,8 @@ import time
 
 SERVER = Path("/etc/cron.d/hs-manacost-healthcheck")
 HEALTH = Path("/var/log/hs-manacost-healthcheck.log")
+PROC = Path("/proc")
+SYSTEM_SLICE = Path("/sys/fs/cgroup/system.slice")
 
 # Host admission keeps 7 GiB for production in addition to the job budget.
 # Full check runs three make targets at once. PHPStan and unknown jobs keep
@@ -32,11 +34,33 @@ def busy(available_gib, memory_full, io_full, queue, utilization, goal="code-qua
     return None
 
 
+def pressure(path, kind):
+    for line in path.read_text().splitlines():
+        if line.startswith(kind + " "):
+            return dict(item.split("=") for item in line.split()[1:])
+    raise ValueError(f"missing {kind} pressure")
+
+
 def psi(resource):
-    for line in Path("/proc/pressure", resource).read_text().splitlines():
-        if line.startswith("full "):
-            return float(dict(item.split("=") for item in line.split()[1:])["avg60"])
-    raise ValueError("missing full PSI")
+    return float(pressure(PROC / "pressure" / resource, "full")["avg60"])
+
+
+def focused_io(avg60):
+    # A burst in another service can leave the host average elevated.
+    # Require recovery now plus low stalls in all three site services.
+    if not 19 <= avg60 < 30:
+        return avg60
+    try:
+        recent = float(pressure(PROC / "pressure/io", "full")["avg10"])
+        if not 0 <= recent < 19:
+            return avg60
+        for service in ("php-fpm84", "mariadb", "nginx"):
+            stalls = pressure(SYSTEM_SLICE / f"{service}.service/io.pressure", "some")
+            if not all(0 <= float(stalls[key]) < 5 for key in ("avg10", "avg60")):
+                return avg60
+        return recent
+    except (OSError, KeyError, ValueError):
+        return avg60
 
 
 def short_on_memory(scope, root, goal):
@@ -110,7 +134,7 @@ def saturated(goal):
         queue, utilization = fpm_status()
     except (OSError, KeyError, ValueError):
         print("FPM unavailable. Checking host and cgroup pressure", file=sys.stderr)
-        queue, utilization = 0, 0
+        queue, utilization = 0, None
     try:
         root = Path("/sys/fs/cgroup")
         relative = Path("/proc/self/cgroup").read_text().strip().removeprefix("0::/")
@@ -119,12 +143,15 @@ def saturated(goal):
     except (OSError, ValueError):
         print("Cgroup counters unavailable", file=sys.stderr)
     try:
-        available = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines()
+        available = next(int(line.split()[1]) for line in (PROC / "meminfo").read_text().splitlines()
                          if line.startswith("MemAvailable:"))
-        return busy(available / 1048576, psi("memory"), psi("io"), queue, utilization, goal)
+        io_full = psi("io")
+        if goal == "focused" and not queue and utilization is not None and utilization < 25:
+            io_full = focused_io(io_full)
+        return busy(available / 1048576, psi("memory"), io_full, queue, utilization or 0, goal)
     except (OSError, KeyError, ValueError, StopIteration):
         print("Host counters unavailable. Keeping FPM check", file=sys.stderr)
-        return "FPM" if queue > 0 or utilization >= 75 else None
+        return "FPM" if queue > 0 or (utilization or 0) >= 75 else None
 
 
 def lock_file(path):
