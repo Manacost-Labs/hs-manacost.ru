@@ -260,8 +260,8 @@ const costs = await panel.locator('.hs-alg-tile__cost').evaluateAll(nodes => nod
 // The shared deck-list tile (hs-card-tile): rare #215e9a, epic #7144a0, a 32 px cost box.
 check(costs.join('|') === '2/rgb(33, 94, 154)/32|2/rgb(33, 94, 154)/32|4/rgb(113, 68, 160)/32', 'Rarity and mana match the legendary group tiles: ' + costs.join('|'));
 check((await panel.locator('.hs-alg-tile__name').allTextContents()).join('|') === 'Гематург|Кровь вампира|Кровавое отродье', 'Included cards in cost order');
-// The strips come from the card library's art store (the square art until the job keeps the strip).
-check(await panel.locator('a[data-hs-lightbox][rel="nofollow"] img.hs-alg-tile__art').evaluateAll(imgs => imgs.filter(img => /\/v1\/256x\/[A-Za-z0-9_]+\.jpg$|\/hs-card-library\/art\/t\//.test(img.src) && !img.hasAttribute('data-fallback')).length) === 3, 'Card art and full renders are linked');
+// Use the shared framed strips with the library crop as backup.
+check(await panel.locator('a[data-hs-lightbox][rel="nofollow"] img.hs-alg-tile__art').evaluateAll(imgs => imgs.filter(img => /\/v1\/tiles\/[A-Za-z0-9_]+\.webp$|\/hs-card-library\/art\/u\//.test(img.src) && !!img.dataset.fallback).length) === 3, 'Card art and full renders are linked');
 await hub.getByRole('link', { name: /Охотник на демонов/ }).first().press('Enter');
 await hub.getByRole('heading', { name: 'Охотник на демонов' }).waitFor({ timeout: 5000 });
 check(await hub.getByRole('heading', { name: 'Охотник на демонов' }).isVisible(), 'Keyboard changes class');

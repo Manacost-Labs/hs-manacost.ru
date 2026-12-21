@@ -52,9 +52,9 @@
 		const elements = [...body.rows];
 		const rows = [];
 		const read = (element) => {
-			const tile = element.querySelector('.hs-ctl-tile');
-			const label = tile ? tile.querySelector(':scope > span') : null;
-			const name = label ? (label.firstChild ? label.firstChild.textContent : label.textContent) : '';
+			const tile = element.querySelector('.hs-alg-tile');
+			const label = tile ? tile.querySelector('.hs-alg-tile__name') : null;
+			const name = label ? label.textContent : '';
 			const match = tile ? ID.exec(tile.getAttribute('href') || '') : null;
 			const values = {};
 			[...element.cells].slice(2).forEach((cell, index) => {
@@ -385,7 +385,7 @@
 		root.append(preview);
 
 		let anchor = null;
-		const tileOf = (target) => (target instanceof Element ? target.closest('#hs-arena-card-tiers .hs-ctl-tile') : null);
+		const tileOf = (target) => (target instanceof Element ? target.closest('#hs-arena-card-tiers .hs-alg-tile') : null);
 
 		function hide() {
 			anchor = null;

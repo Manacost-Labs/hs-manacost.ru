@@ -570,14 +570,24 @@ check(cardNames.length > 10 && cardNames.includes('Озарение') && !cardNa
 check(await page.locator('#hs-arch-mulligan .hs-arch-mull li > .hs-alg-tile + .hs-arch-mull__n').count() >= 2 && await page.locator('#hs-arch-mulligan .hs-arch-table--cards tbody th .hs-alg-tile').count() > 10, 'Mulligan lists and the card table use card tiles, the numbers outside them');
 const tile = page.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first();
 const tileBox = await tile.evaluate(node => { const style = getComputedStyle(node); return { height: node.getBoundingClientRect().height, display: style.display, gem: getComputedStyle(node.querySelector('.hs-alg-tile__cost')).backgroundColor }; });
-check(tileBox.display === 'flex' && tileBox.height >= 34 && tileBox.height <= 48 && tileBox.gem !== 'rgba(0, 0, 0, 0)', 'Tiles take the shared tile style: ' + JSON.stringify(tileBox));
+check(tileBox.display === 'flex' && tileBox.height === 28 && tileBox.gem !== 'rgba(0, 0, 0, 0)', 'Tiles take the shared tile style: ' + JSON.stringify(tileBox));
 await tile.scrollIntoViewIfNeeded();
+const sharedTile = node => {
+	const style = getComputedStyle(node);
+	return node.classList.contains('hs-card-tooltip') && style.display === 'flex' && style.fontStyle === 'normal' &&
+		style.backgroundColor === 'rgb(25, 33, 44)' && style.borderWidth === '1px' && node.clientHeight === 26;
+};
 for (const target of [tile, page.locator('.hs-arch-table--cards .hs-alg-tile').first()]) {
 	await target.hover();
+	check(await target.evaluate(sharedTile), 'Mouse preview preserves the shared tile');
 	await page.locator('.hs-tooltip-box.is-visible').first().waitFor();
 	await page.keyboard.press('Escape');
 	await page.locator('.hs-tooltip-box.is-visible').first().waitFor({state: 'hidden'});
 }
+await tile.focus();
+await page.keyboard.press('Tab');
+check(await page.locator('#hs-arch-mulligan .hs-alg-tile:focus-visible').evaluate(sharedTile), 'Keyboard preview preserves the shared tile');
+await page.keyboard.press('Escape');
 await tile.click();
 await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
 check(await page.locator('#image-modal:visible').count() === 0 && new URL(page.url()).pathname === `/archetypes/${fixture.top.slug}/`, 'A tile opens the full card in the site lightbox, not a new page');
@@ -588,15 +598,35 @@ await page.waitForFunction(() => !document.querySelector('dialog[open].hs-lightb
 // Embedded decks send no feed views and keep the feed paging off.
 const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 const tapPage = await touch.newPage();
-await tapPage.route(/art\.hearthstonejson\.com\/v1\/tiles\//, route => route.abort());
+await tapPage.route(/art\.hearthstonejson\.com\/v1\/(?:tiles|256x)\//, route => route.abort());
 const feedViews = [];
 tapPage.on('request', request => { if (/admin-ajax\.php/.test(request.url()) && /deck_view/.test(request.postData() || '')) feedViews.push(request.postData()); });
 await tapPage.goto(`${base}/archetypes/${fixture.top.slug}/`);
+const deckRowsFit = list => {
+	const rows = [...list.querySelectorAll('.hs-alg-tile')];
+	const touch = matchMedia('(pointer: coarse)').matches;
+	return rows.length >= 10 && list.offsetHeight <= rows.length * (touch ? 33 : 29) &&
+		rows.every(row => {
+			const name = row.querySelector('.hs-alg-tile__name');
+			return row.offsetHeight === (touch ? 32 : 28) && name.offsetHeight <= row.clientHeight &&
+				parseFloat(getComputedStyle(name).fontSize) >= 13;
+		});
+};
+for (const [screen, width, height] of [[page, 1366, 768], [page, 540, 720], [tapPage, 768, 1024], [tapPage, 320, 640], [tapPage, 390, 844]]) {
+	await screen.setViewportSize({ width, height });
+	const list = screen.locator('#hs-arch-decks .deck-image--cards .hs-alg-tiles').first();
+	await list.scrollIntoViewIfNeeded();
+	check(await list.evaluate(deckRowsFit) && await overflow(screen) <= 0, 'Dense, legible deck without horizontal overflow at ' + width);
+}
+await page.setViewportSize({ width: 1440, height: 1000 });
 const tapTile = tapPage.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first();
 await tapTile.scrollIntoViewIfNeeded();
-await tapPage.waitForTimeout(400);
-const broken = await tapPage.evaluate(() => [...document.querySelectorAll('#hs-archetypes img.hs-alg-tile__art')].filter(img => img.complete && img.naturalWidth === 0 && getComputedStyle(img).visibility !== 'hidden').length);
-check(broken === 0 && await tapTile.locator('.hs-alg-tile__name').isVisible(), 'Unreachable tile art leaves no broken image');
+// A failed strip retries once. Wait for the visible card to finish both attempts, even on a busy runner.
+await tapPage.waitForFunction(img => img.complete && !img.naturalWidth && img.src.includes('/256x/')
+	&& getComputedStyle(img).visibility === 'hidden', await tapTile.locator('img.hs-alg-tile__art').elementHandle());
+await tapPage.waitForFunction(() => [...document.querySelectorAll('#hs-archetypes img.hs-alg-tile__art')]
+	.every(img => !img.complete || img.naturalWidth || getComputedStyle(img).visibility === 'hidden'));
+check(await tapTile.locator('.hs-alg-tile__name').isVisible(), 'Unreachable tile art leaves no broken image');
 await tapTile.tap();
 await tapPage.waitForFunction(() => !!document.querySelector('dialog[open].hs-lightbox'), null, { timeout: 15000 });
 check(!await tapPage.evaluate(() => !!document.querySelector('.hs-tooltip-box.is-visible')), 'A tap opens the lightbox and no tooltip');

@@ -531,7 +531,6 @@ final class HS_Card_Library_Render_Card {
 		// A list of cards to go to: deck-list tiles leading to each card's page.
 		$tiles = '';
 		foreach ( array_slice( $found, 0, 12 ) as $other ) {
-			$art    = HS_Card_Library_Art::tile( (string) $other['id'] );
 			$tiles .= '<li' . HS_Card_Library_Render::preview( $other ) . '>' . HS_Card_Tile::html(
 				(string) $other['id'],
 				(string) $other['name'],
@@ -541,8 +540,6 @@ final class HS_Card_Library_Render_Card {
 				array(
 					'href'     => home_url( HS_Card_Library_Page::card_path( $other ) ),
 					'lightbox' => false,
-					'art'      => $art[0],
-					'fallback' => $art[1],
 				)
 			) . '</li>';
 		}

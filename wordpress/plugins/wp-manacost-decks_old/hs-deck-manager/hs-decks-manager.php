@@ -737,7 +737,7 @@ class HS_Decks_Manager {
         foreach ($list['cards'] as $card) {
             $path = apply_filters('hs_deck_card_path', '', (int) $card['dbf_id']);
             $args = $path === '' ? array() : array('href' => $path, 'lightbox' => false);
-            $args['deck'] = true;
+
             $tiles .= '<li class="hs-card-tooltip" data-image="' . esc_url($card['raw_image']) . '">'
                 . hs_card_tile($card['asset_id'], $card['name'], $card['cost'], $card['rarity'], $card['count'], $args)
                 . '</li>';

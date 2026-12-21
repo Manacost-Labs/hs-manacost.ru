@@ -63,7 +63,7 @@ final class Manacost_Shared_Theme_Styles {
 	 * The subset is only used for the exact sheet version it was generated from;
 	 * any other version keeps the original blocking stylesheet.
 	 *
-	 * Keep the base theme blocking. On guest landing pages, let the lead image
+	 * Keep the base theme blocking. On measured guest pages, let the lead image
 	 * take priority over the two large framework sheets. An explicit setting
 	 * still selects the original site-wide preload mode or disables both modes.
 	 *
@@ -91,10 +91,16 @@ final class Manacost_Shared_Theme_Styles {
 			return $tag;
 		}
 
-		$link = defined( 'MANACOST_CRITICAL_THEME_CSS' )
-			? "<link rel=\"preload\" as=\"style\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.rel='stylesheet'\" />"
+		if ( defined( 'MANACOST_CRITICAL_THEME_CSS' ) ) {
+			$link = "<link rel=\"preload\" as=\"style\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.rel='stylesheet'\" />";
+		} else {
+			// Delaying Standard Pack on wide deck layouts competes with the cover download.
+			$loading = 'td-standard-pack-framework-front-style' === $handle && is_singular( 'hs_deck' )
+				? 'media="print, (min-width: 768px)"'
+				: 'media="print" fetchpriority="low"';
 			// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- Replaces the already enqueued style_loader_tag in place.
-			: "<link rel=\"stylesheet\" media=\"print\" fetchpriority=\"low\" id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.media='all'\" />";
+			$link = "<link rel=\"stylesheet\" {$loading} id=\"%1\$s-css\" href=\"%3\$s\" onload=\"this.onload=null;this.media='all'\" />";
+		}
 
 		return sprintf(
 			"<style id=\"%1\$s-critical-css\">%2\$s</style>\n" . $link . "\n<noscript>%4\$s</noscript>\n",
@@ -129,9 +135,12 @@ final class Manacost_Shared_Theme_Styles {
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact comparison only, never reflected.
 		$uri = $_SERVER['REQUEST_URI'] ?? '';
-		return in_array( $handle, array( 'td-standard-pack-framework-front-style', 'td-legacy-framework-front-style' ), true )
-			&& in_array( $uri, array( '/', '/hearthstone-top-decks/', '/battleground/games/' ), true )
-			&& ! is_user_logged_in();
+		if ( ! in_array( $handle, array( 'td-standard-pack-framework-front-style', 'td-legacy-framework-front-style' ), true ) || is_user_logged_in() ) {
+			return false;
+		}
+
+		return in_array( $uri, array( '/', '/hearthstone-top-decks/', '/battleground/games/' ), true )
+			|| ( preg_match( '#^/deck/[^/?]+/$#D', $uri ) && is_singular( 'hs_deck' ) && ! post_password_required() );
 	}
 
 	/**

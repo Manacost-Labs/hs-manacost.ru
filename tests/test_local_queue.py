@@ -69,25 +69,85 @@ class LocalQueueTests(unittest.TestCase):
                 with mock.patch.object(queue, "psi", return_value=25):
                     self.assertTrue(queue.saturated("check"))
 
-    def test_shared_lock_held_for_entire_command_and_released_after_failure(self):
+    def test_checks_can_overlap_docker_but_never_share_a_lane_or_worktree(self):
+        # Inspect actual inherited locks from the child, using a linked checkout.
+        probe = """
+import fcntl, sys
+for path in sys.argv[1:5]:
+    with open(path, 'a') as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            print('free')
+        except BlockingIOError:
+            print('busy')
+# A modern peer can share the legacy lock. An old exclusive peer cannot.
+with open(sys.argv[4], 'a') as f:
+    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+sys.exit(17)
+"""
+        runner = ("import runpy,sys; q=runpy.run_path(sys.argv[1]); "
+                  "q['main'].__globals__['SERVER']=q['Path']('absent'); q['main'](sys.argv[2:])")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            lock = root / ".git/hs-local-checks.lock"
-            probe = """import fcntl, sys
-with open(sys.argv[1]) as f:
-    try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        sys.exit(17)
-"""
-            # Run the real locking path, with no dependency on the host's health.
-            runner = "import runpy,sys; q=runpy.run_path(sys.argv[1]); q['main'].__globals__['SERVER']=q['Path']('absent'); q['main'](sys.argv[2:])"
-            result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable, "-c", probe, lock],
-                                    cwd=root, timeout=5)
-            self.assertEqual(result.returncode, 17)
-            with lock.open() as handle:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            # Never inherit a hook's Git directory, index, config or signing setup.
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            subprocess.run(["git", "-c", "user.name=CI", "-c", "user.email=ci@example.invalid",
+                            "commit", "-qm", "base", "--allow-empty"], cwd=root, env=env, check=True)
+            linked = root / "linked"
+            subprocess.run(["git", "worktree", "add", "-q", "--detach", linked], cwd=root, env=env, check=True)
+            common = root / ".git"
+            private = Path(subprocess.check_output(["git", "rev-parse", "--absolute-git-dir"],
+                                                   cwd=linked, env=env, text=True).strip())
+            locks = [common / "hs-local-suites.lock", common / "hs-local-preflight.lock",
+                     private / "hs-worktree.lock", common / "hs-local-checks.lock"]
+            for goal in ("check", "code-quality", "visual", "ops/integration/run.sh"):
+                with self.subTest(goal=goal):
+                    result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable,
+                                             "-c", probe, *locks, goal], cwd=linked, env=env, timeout=5,
+                                            text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 17, result.stderr)
+                    lanes = ["free", "busy"] if goal in ("check", "code-quality") else ["busy", "free"]
+                    self.assertEqual(result.stdout.splitlines(), lanes + ["busy", "busy"])
+                    for lock in locks:
+                        with lock.open() as handle:
+                            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_combined_preflight_keeps_its_turn_and_stops_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            (root / "Makefile").write_bytes((ROOT / "Makefile").read_bytes())
+            script = root / "ops/code-quality/local-queue.py"
+            script.parent.mkdir(parents=True)
+            # Record actual health checks and the queue process holding the turn.
+            script.write_text(f"""
+import os, runpy, sys
+main = runpy.run_path({str(SCRIPT)!r})['main']
+def healthy(goal):
+    with open('guards', 'a') as log:
+        print(os.getpid(), goal, file=log)
+    return False
+main.__globals__.update(SERVER=main.__globals__['Path']('.'), saturated=healthy)
+main(sys.argv[1:])
+""")
+            stub = root / "gate"
+            stub.write_text("#!/bin/sh\nfor goal do :; done\necho $goal >> calls\ntest \"$goal\" != \"$FAIL\"\n")
+            stub.chmod(0o700)
+            for failure in ("", "check", "code-quality"):
+                result = subprocess.run(["make", "check", "code-quality", "MAKE_COMMAND=./gate"],
+                                        cwd=root, env=dict(env, FAIL=failure), text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode == 0, not failure, result.stderr)
+                calls = root / "calls"
+                expected = ["check"] if failure == "check" else ["check", "code-quality"]
+                self.assertEqual(calls.read_text().splitlines(), expected)
+                calls.unlink()
+                guards = root / "guards"
+                pids, goals = zip(*(line.split() for line in guards.read_text().splitlines()))
+                self.assertEqual(list(goals), expected)
+                self.assertEqual(len(set(pids)), 1)
+                guards.unlink()
 
     def test_queue_is_local_and_leaves_the_test_recipes_intact(self):
         for ci in ("", "true"):
