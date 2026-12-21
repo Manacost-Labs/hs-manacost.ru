@@ -198,7 +198,10 @@ final class HS_Expansions_Seo {
 				$trail[] = array( $category->name, (string) get_category_link( $category ) );
 			}
 		}
-		$trail[] = array( self::META[ $page ]['crumb'] ?? '', HS_Expansions_Page::url( $page ) );
+		if ( 'patches' === $page && HS_Expansions_Page::patch() ) {
+			$trail[] = array( 'Патчи', home_url( '/patches/' ) );
+		}
+		$trail[] = array( 'patches' === $page ? self::meta()['crumb'] : ( self::META[ $page ]['crumb'] ?? '' ), HS_Expansions_Page::url( $page ) );
 		$items   = array();
 		foreach ( $trail as $index => list( $name, $item ) ) {
 			$items[] = array(
@@ -365,7 +368,20 @@ final class HS_Expansions_Seo {
 	 */
 	private static function meta(): array {
 		$page = HS_Expansions_Page::current_page();
-		return self::META[ '' === $page ? 'sets' : $page ];
+		$meta = self::META[ '' === $page ? 'sets' : $page ];
+		if ( 'patches' === $page && HS_Expansions_Page::patch() ) {
+			$entry = HS_Patch_Archive::current();
+			$names = array();
+			foreach ( array_slice( HS_Patch_Archive::cards( HS_Expansions_Page::patch() ), 0, 3 ) as $card ) {
+				$names[] = $card['after']['name'] ?? $card['before']['name'];
+			}
+			$meta['crumb']       = 'Патч ' . $entry['name'];
+			$meta['name']        = $meta['crumb'] . ' Hearthstone';
+			$meta['title']       = $meta['name'] . ' — изменения карт | Манакост';
+			$meta['description'] = $meta['name'] . ' от ' . HS_Expansions_Data::day( $entry['date'] ) . '. Изменения карт: ' . implode( ', ', $names ) . '. Сравнение версий до и после обновления.';
+			$meta['image_alt']   = $meta['name'];
+		}
+		return $meta;
 	}
 
 	/**
@@ -374,6 +390,14 @@ final class HS_Expansions_Seo {
 	 * @return array{url: string, width: int, height: int}|null
 	 */
 	public static function share_image(): ?array {
+		if ( 'patches' === HS_Expansions_Page::current_page() && HS_Expansions_Page::patch() ) {
+			list( $image, $width, $height ) = HS_Patch_Archive::current()['cover'];
+			return array(
+				'url'    => plugin_dir_url( __FILE__ ) . $image,
+				'width'  => $width,
+				'height' => $height,
+			);
+		}
 		$name = self::meta()['share'];
 		$file = __DIR__ . '/' . $name;
 		if ( ! is_file( $file ) ) {

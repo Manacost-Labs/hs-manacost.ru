@@ -173,12 +173,19 @@ final class HS_Expansions_Render {
 
 	/** Patch archive in the same frame as the seasons. */
 	public static function patches_page(): string {
-		$art  = self::band_art( 'patches' );
-		$head = '<header class="hp-banner"><div class="td-container">';
-		if ( $art ) {
-			$head .= '<img src="' . esc_url( $art['src'] ) . '" srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '" alt="" fetchpriority="high"' . self::NOW . '>';
+		$entry = HS_Patch_Archive::current();
+		$head  = '<header class="hp-banner"><div class="td-container">';
+		if ( $entry ) {
+			$head .= '<img src="' . esc_url( plugin_dir_url( __FILE__ ) . $entry['cover'][0] ) . '" alt="" fetchpriority="high"' . self::NOW . '>';
+			$head .= '<div><h1>Патч <strong>' . esc_html( $entry['name'] ) . '</strong></h1><time datetime="' . esc_attr( $entry['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $entry['date'] ) ) . '</time></div>';
+		} else {
+			$art = self::band_art( 'patches' );
+			if ( $art ) {
+				$head .= '<img src="' . esc_url( $art['src'] ) . '" srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '" alt="" fetchpriority="high"' . self::NOW . '>';
+			}
+			$head .= '<h1>Патчи Hearthstone</h1>';
 		}
-		$head .= '<h1>Патчи Hearthstone</h1><a id="hp-source" hidden target="_blank" rel="noopener"></a></div></header>';
+		$head .= '</div></header>';
 		return self::frame( HS_Patch_Archive::render(), $head );
 	}
 

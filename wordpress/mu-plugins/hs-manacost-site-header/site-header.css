@@ -1223,14 +1223,6 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 }
 
-/* Phones and tablets: the Telegram strip under the header (manacost-boosty-icon.php) repeats the Telegram link of the
-   panel and pushes the page down by about 40px; the new header does without it. Desktop keeps it. */
-@media (max-width: 1018px) {
-	body.hs-hdr2 .manacost-telegram-news {
-		display: none;
-	}
-}
-
 /* Tablets show the theme's logo row above the bar; the bar does not repeat the logo. */
 @media (min-width: 768px) and (max-width: 1018px) {
 	.hs-hdr .hs-hdr__logo {

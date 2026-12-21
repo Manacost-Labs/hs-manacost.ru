@@ -29,7 +29,8 @@ wp_set_post_tags( $post, array( 'kataklizm', 'exo-beskonechnosti', '15-sezon-pol
 foreach ( get_posts( array( 'tag' => 'temnaya-imperiya', 'numberposts' => -1, 'post_status' => 'any', 'fields' => 'ids' ) ) as $other ) {
 	wp_remove_object_terms( $other, 'temnaya-imperiya', 'post_tag' );
 }
-$markup  = implode( "\n\n", array_map( static fn( $id ) => '[hs_patch version="37.2.2" card="' . $id . '"]', array( 'BG37_035', 'BG32_172', 'BG32_235', 'BG37_314' ) ) );
+$markup  = implode( ' ', array_map( static fn( $id ) => '[hs_patch version="37.2.2" card="' . $id . '"]', array( 'BG37_035', 'BG32_172', 'BG32_235', 'BG37_314' ) ) );
+$markup .= "\n\n" . '[hs_patch version="37.0.2" card="BG36_853"]' . "\n\n" . '[hs_patch version="37.0.2" card="BG36_362"]';
 $article = wp_insert_post(
 	array(
 		'post_title'   => 'Integration patch shortcodes',

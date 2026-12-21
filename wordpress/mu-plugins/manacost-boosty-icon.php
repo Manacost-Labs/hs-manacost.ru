@@ -41,18 +41,44 @@ HTML;
 }
 
 /**
- * Puts the Telegram strip under the Newspaper header (above the deck feed banner and the partner
- * block), or before the main content when both are missing.
+ * Find the end of Newspaper's nested header before any page-specific banner.
+ * Only walk the header. Comments and raw script/style text may contain literal divs.
+ *
+ * @param string $html Rendered public-page markup.
+ */
+function manacost_header_end( string $html ): int {
+	if ( ! preg_match( '~<div\b[^>]*\bclass=["\'][^"\']*\btd-header-wrap\b[^"\']*["\'][^>]*>~i', $html, $header, PREG_OFFSET_CAPTURE ) ) {
+		return 0;
+	}
+
+	$offset = $header[0][1] + strlen( $header[0][0] );
+	$depth  = 1;
+	$token  = '~<!--.*?-->|<(script|style|textarea|title)\b[^>]*>.*?</\1\s*>|</?div(?=[\s>])(?:[^>"\']++|"[^"]*"|\'[^\']*\')*>~is';
+	while ( preg_match( $token, $html, $match, PREG_OFFSET_CAPTURE, $offset ) ) {
+		list( $tag, $position ) = $match[0];
+		$offset                 = $position + strlen( $tag );
+		if ( 0 === stripos( $tag, '<div' ) ) {
+			++$depth;
+		} elseif ( 0 === stripos( $tag, '</div' ) && 0 === --$depth ) {
+			return $offset;
+		}
+	}
+	return 0;
+}
+
+/**
+ * Insert the strip once, with a fallback for templates without the theme header.
  *
  * @param string $html Rendered public-page markup.
  * @return string
  */
 function manacost_insert_telegram_news_strip( string $html ): string {
-	$header_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-header-wrap\b[^"\']*(?:["\'])[^>]*>.*?)(<(?:aside\b[^>]*\bclass=(?:["\'])[^"\']*\bsite-partnership|section\b[^>]*\bclass=(?:["\'])[^"\']*\bhs-decks-top)\b[^"\']*(?:["\'])[^>]*>)/is';
-	$injected       = preg_replace( $header_pattern, '$1' . manacost_telegram_news_strip_markup() . '$2', $html, 1 );
-
-	if ( is_string( $injected ) && $injected !== $html ) {
-		return $injected;
+	if ( str_contains( $html, '<aside class="manacost-telegram-news ' ) ) {
+		return $html;
+	}
+	$end = manacost_header_end( $html );
+	if ( $end ) {
+		return substr_replace( $html, manacost_telegram_news_strip_markup(), $end, 0 );
 	}
 
 	$main_pattern = '/(<div\b[^>]*\bclass=(?:["\'])[^"\']*\btd-main-content-wrap\b[^"\']*(?:["\'])[^>]*>)/i';
