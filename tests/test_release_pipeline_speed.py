@@ -667,6 +667,22 @@ class PipelineCapacityTests(unittest.TestCase):
 
 
 class QueueTests(unittest.TestCase):
+    def test_release_signal_can_run_while_the_production_runner_is_busy(self):
+        def destinations(workflow):
+            labels = re.findall(r"runs-on: \[([^\]]+)\]", (WORKFLOWS / workflow).read_text())
+            return [{item.strip().lower() for item in row.split(",")} for row in labels]
+
+        shared = {"self-hosted", "linux", "x64"}
+        production = shared | {"hs-manacost-production"}
+        available = shared | {"hs-manacost-admin-perf"}
+        signal, = destinations("release-signal.yml")
+        self.assertTrue(signal <= available)
+        self.assertFalse(signal <= production)
+        verify, deploy = destinations("promote-production.yml")
+        for job in (verify, deploy):
+            self.assertTrue(job <= production)
+            self.assertFalse(job <= available)
+
     def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
         cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
