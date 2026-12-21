@@ -163,6 +163,9 @@ final class Redirected extends RuntimeException {}
 final class Manacost_Domain_Mirror {
     public static function is_mirror(): bool { return (bool) ($GLOBALS['mirror'] ?? false); }
 }
+function is_user_logged_in() { return !empty($GLOBALS['logged_in']); }
+function is_preview() { return false; }
+$_SERVER['REQUEST_METHOD'] = 'GET';
 function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
 function check(bool $condition, string $message): void {
     if (!$condition) {
@@ -619,6 +622,28 @@ check('/library/ebyssian-122871/' === HS_Card_Library_Page::card_path($std), 'Ca
 check('301 /library/' === redirect('/library/standard/'), '/library/standard/ redirects to /library/');
 check('301 /library/' === redirect('/library'), 'Trailing slash');
 check('301 /library/?class=mage' === redirect('/library/standard/?class=mage'), 'Query survives redirects');
+foreach ([
+    '/library/?view=grid&rank=legend&page=1&sort=popular&q=' => '/library/',
+    '/library/standard/?view=table&class=mage' => '/library/?class=mage&view=table',
+    '/library/?page=2&reverse=1&cost=0&sort=cost&set=CORE' => '/library/?cost=0&set=core&sort=cost&reverse=1&page=2',
+    '/library/wild/?period=patch&rank=diamond' => '/library/wild/?rank=diamond&period=patch',
+    '/library/battlegrounds/minions/?tribe=beast&sort=tier&tier=2' => '/library/battlegrounds/minions/?tier=2&tribe=beast',
+    '/library/?class=mage&q=one+two' => '/library/?q=one%20two&class=mage',
+] as $variant => $target) {
+    check('301 ' . $target === redirect($variant), 'Canonical library filters in one redirect: ' . $variant);
+    check('' === redirect($target), 'Stable library URL: ' . $target);
+}
+foreach (['preview=true', '_wpnonce=abc', 'utm_source=x', 'window=patch', 'tier=2', 'class[]=mage', 'class=mage&class=rogue', 'q=%ZZ', 'q=%FF', 'q=' . str_repeat('a', 59) . '+xx', 'q=' . str_repeat('a', 2100)] as $extra) {
+    check('' === redirect('/library/?view=grid&' . $extra), 'Leave ambiguous or private query alone: ' . substr($extra, 0, 20));
+}
+$_SERVER['REQUEST_METHOD'] = 'POST';
+check('' === redirect('/library/?page=1'), 'No redirect on POST');
+$_SERVER['REQUEST_METHOD'] = 'HEAD';
+check('301 /library/' === redirect('/library/?page=1'), 'HEAD matches GET');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$GLOBALS['logged_in'] = true;
+check('' === redirect('/library/?page=1'), 'Skip authenticated requests');
+$GLOBALS['logged_in'] = false;
 check('301 /library/ebyssian-122871/' === redirect('/library/CATA_553/'), 'Game id redirects to the card');
 check('301 /library/ebyssian-122871/' === redirect('/library/wild/ebyssian-122871/'), 'Wild alias redirects to the single card page');
 check('301 /library/ebyssian-122871/' === redirect('/library/standard/122871/'), 'Bare dbf redirects');
@@ -720,7 +745,7 @@ check(!str_contains($table, 'hscl-table__class') && !str_contains($table, 'hscl-
 check(str_contains($table, 'aria-sort="descending"') && str_contains($table, 'reverse=1'), 'Active sort toggles direction');
 $asc_table = (string) request('/library/?sort=copies&reverse=1&view=table');
 check(str_contains($asc_table, 'aria-sort="ascending"') && str_contains($asc_table, 'sort=copies'), 'Copies sort can be reversed');
-$one_class = (string) request('/library/?view=table&class=mage');
+$one_class = (string) request('/library/?class=mage&view=table');
 check(!str_contains($one_class, 'hscl-table__class') && !str_contains($one_class, 'hscl-crest'), 'With a class filter the class column is dropped');
 $search = (string) request('/library/?q=' . rawurlencode('абисс'));
 check(1 === substr_count($search, 'class="hscl-card"') && str_contains($search, 'Абиссиан'), 'Search by Russian name, case-insensitive');
@@ -794,7 +819,7 @@ $warps = (string) request($warpPath);
 check(str_contains($warps, 'hscl-icons--tribe') && str_contains($warps, 'tribe-dragon.webp') && !str_contains($warps, '<select name="tribe"') && str_contains($warps, 'hscl-icons--tier') && str_contains($warps, 'Уровень таверны') && str_contains($warps, 'page=2'), 'Timewarped tribe icons, tier and pagination');
 check(str_contains($warps, 'class="hscl-density"') && str_contains($warps, 'class="hscl-kinds"') && 1 === preg_match('#class="hscl-kinds".*?aria-current="page"[^>]*>Хрономальные существа<#su', $warps), 'Timewarped list keeps the density slider and its own kind tab');
 check(str_contains($warps, 'data-hs-lightbox') && str_contains($warps, '/bgs/latest/ruRU/512x/BG37_Giant_400.png') && str_contains($warps, $warpCard), 'Full BG render and separate card page link');
-$filtered = (string) request($warpPath . '?tier=5&tribe=dragon&q=' . rawurlencode('компаньон'));
+$filtered = (string) request($warpPath . '?q=' . rawurlencode('компаньон') . '&tier=5&tribe=dragon');
 check(1 === substr_count($filtered, 'class="hscl-card"') && str_contains($filtered, $warpCard) && !HS_Card_Library_Meta::indexable() && 'https://hs-manacost.ru' . $warpPath === HS_Card_Library_Seo::canonical(''), 'Combined search and filters with clean canonical');
 check(!str_contains((string) request($warpPath . '?tier=3'), $warpCard) && !str_contains((string) request($warpPath . '?tribe=mech'), $warpCard), 'Both filters exclude mismatched minions');
 $detail = (string) request($warpCard);
@@ -806,7 +831,7 @@ check(str_contains((string) request('/library/battlegrounds/minions/?tribe=beast
 check(1 === preg_match('~<h2 class="hscl-tier"><img [^>]+/tier1.webp"[^>]*>Уровень таверны 1</h2>~u', $minions), 'Minions grouped by tavern tier with a badge');
 $seen = [];
 foreach ([[3], [3, 5], [5], [5, 0]] as $index => $expected) {
-    $sorted = (string) request($warpPath . '?sort=tier&page=' . ($index + 1));
+    $sorted = (string) request($warpPath . '?sort=tier' . ($index ? '&page=' . ($index + 1) : ''));
     preg_match_all('~<h2 class="hscl-tier">(?:<img [^>]+>Уровень таверны (\d)|Без уровня)</h2>~u', $sorted, $headings);
     check(array_map('intval', $headings[1]) === $expected, 'Each page repeats the continuing tier and keeps unranked cards last');
     preg_match_all('~class="hscl-card__link" href="([^"]+)"~', $sorted, $links);
@@ -1084,7 +1109,7 @@ foreach (['standard','wild'] as $mode) {
         check(in_array($event['id'], $resultIds, true), 'Missing EVENT in ' . $mode);
     }
 }
-check(str_contains(request('/library/?q=Чародейская'), 'Чародейская печать'), 'Arcane Seal in search');
+check(str_contains(request('/library/?q=' . rawurlencode('Чародейская')), 'Чародейская печать'), 'Arcane Seal in search');
 request(HS_Card_Library_Page::card_path(HS_Card_Library_Snapshot::card(132663)));
 $tags = HS_Card_Library_Seo::social([]);
 $preview = HS_Card_Renders::url('BE_EVENT_106', 512);

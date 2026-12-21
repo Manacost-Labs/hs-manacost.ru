@@ -337,16 +337,34 @@ final class HS_Card_Library_Page {
 		if ( null === $route ) {
 			return;
 		}
-		if ( self::request_path() !== $route['path'] ) {
-			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
+		$raw   = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare original bytes before a same-site safe redirect.
+		$query = $raw;
+		if ( '' !== $raw && self::public_list( $route ) ) {
+			$route['view'] = self::PATH === $route['path'] ? 'list' : $route['view'];
+			$selection     = HS_Card_Library_Filters::selection( $route, wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only listing filters.
+			$query         = HS_Card_Library_Filters::normalize_query( $selection, $raw );
+		}
+		if ( self::request_path() !== $route['path'] || $raw !== $query ) {
 			wp_safe_redirect( $route['path'] . ( '' === $query ? '' : '?' . $query ), 301 );
 			exit;
 		}
-		self::$body = HS_Card_Library_Render::page( $route, self::selection() );
+		self::$body = HS_Card_Library_Render::page( $route, $selection ?? self::selection() );
 		status_header( 200 );
 		if ( ! self::is_clean() ) {
 			header( 'X-Robots-Tag: noindex, follow' );
 		}
+	}
+
+	/**
+	 * Only anonymous reads of lists and their standard-format alias can change query strings.
+	 *
+	 * @param array<string, mixed> $route Library route.
+	 */
+	private static function public_list( array $route ): bool {
+		return ( self::PATH === $route['path'] || in_array( $route['view'], array( 'list', 'kind' ), true ) )
+			&& in_array( $_SERVER['REQUEST_METHOD'] ?? '', array( 'GET', 'HEAD' ), true )
+			&& ! isset( $_SERVER['HTTP_AUTHORIZATION'] )
+			&& ! is_user_logged_in() && ! is_preview();
 	}
 
 	/**
