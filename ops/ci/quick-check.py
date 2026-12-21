@@ -4,6 +4,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __name__ == "__main__":
+    from quality_plan import PATCH_CARDS, TILE_PAGES, TILE_STYLE
+else:
+    from ops.ci.quality_plan import PATCH_CARDS, TILE_PAGES, TILE_STYLE
+
 
 def checks(paths):
     modules = set()
@@ -16,7 +21,12 @@ def checks(paths):
             modules.update(("tests.test_quality_plan", "tests.test_release_pipeline_speed"))
         elif path == "ops/ci/release_queue.py":
             modules.add("tests.test_release_queue")
-        elif asset := re.fullmatch(r"wordpress/mu-plugins/hs-([a-z-]+)/[a-z0-9.-]+\.(?:css|js)", path):
+        elif PATCH_CARDS.fullmatch(path) and Path(path).is_file():
+            modules.update(("tests.test_expansions", "tests.test_category_archive"))
+        elif path == TILE_STYLE and Path(path).is_file():
+            modules.add("tests.test_tool_ui")
+            modules.update("tests.test_" + page.replace("-", "_") for page in TILE_PAGES)
+        elif asset := re.fullmatch(r"(?:wordpress/mu-plugins/hs-|tests/)([a-z-]+)/(?:[a-z0-9.-]+\.(?:css|js)|browser\.mjs)", path):
             module = asset[1].replace("-", "_")
             if not Path(f"tests/test_{module}.py").is_file() or not Path(path).is_file():
                 return None
@@ -45,7 +55,7 @@ def main():
         sys.exit("Quick checks do not cover all changed paths. Run a focused test now and make check before push.")
     if modules:
         for path in changed:
-            if path.endswith(".js"):
+            if path.endswith((".js", ".mjs")):
                 subprocess.run(["node", "--check", path], check=True)
         subprocess.run([sys.executable, "-B", "-m", "unittest", *modules], check=True)
     else:

@@ -78,6 +78,9 @@ def batches(suites):
 # broad fallback rules, which are deliberately not a source of exclusions.
 # Include consumers of shared PHP classes, fixtures and static artwork.
 ARENA = ("arena-legendaries", "arena-class-tiers", "arena-card-tiers")
+PATCH_CARDS = re.compile(r"wordpress/mu-plugins/hs-expansions/patches/[0-9]+(?:\.[0-9]+){1,3}\.json")
+TILE_STYLE = "wordpress/mu-plugins/hs-card-tile/tile.css"
+TILE_PAGES = ("archetypes", "arena-card-tiers", "arena-legendaries", "card-library")
 STATISTICS = ("archetypes", "meta", "matchups", "site-header")
 OWNERS = {
     "public-bg-games-feed": ("bg-games", "bg-heroes", "bg-video", "bg-strategies", "ad-slots"),
@@ -114,6 +117,10 @@ def select(paths):
                 or path.startswith(("docs/", ".agents/skills/", ".codex/skills/", ".claude/skills/"))
                 and path.endswith(".md")):
             continue
+        # Only the stylesheet has a closed set of consumers. Keep PHP shared.
+        if path == TILE_STYLE:
+            selected.update(ARENA + STATISTICS + ("card-library", "expansions", "visual-1", "visual-2"))
+            continue
         if (not path.startswith(("tests/", "wordpress/mu-plugins/"))
                 or path.startswith("wordpress/mu-plugins/hs-card-tile")
                 or path == "tests/bg-games/head-plugin.php"):
@@ -122,7 +129,7 @@ def select(paths):
                    and any(fnmatch.fnmatchcase(path, p) for p in r["patterns"])]
         if not matches:
             return SUITES
-        if path.startswith("wordpress/") and path.endswith((".css", ".js", ".php")):
+        if PATCH_CARDS.fullmatch(path) or (path.startswith("wordpress/") and path.endswith((".css", ".js", ".php"))):
             selected.update(("visual-1", "visual-2"))
         for rule in matches:
             selected.update(OWNERS[rule["owner"]])
@@ -168,7 +175,7 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
         f"plan ({base if pr else run['head_sha']})": plan_steps,
         "quality-ready": {"Require every selected check to succeed"},
     }
-    skipped = {"mutation"}
+    skipped = {"mutation", "npm-advisories"}
     if pr:
         plan_steps.add("Confirm exact PR tree for main")
     if compact:
@@ -310,22 +317,49 @@ PAGE_ASSETS = {
     "bg-timewarp": {"timewarp.css", "timewarp.js"},
     "bg-video": {"video.css", "video.js"},
     "card-library": {"library.css", "library.js", "versions.js"},
-    "expansions": {"expansions.css"},
+    "expansions": {"expansions.css", "patches.css", "patches.js"},
     "matchups": {"matchups.css", "matchups.js"},
     "meta": {"meta.css"},
 }
 
 
+def one_card_rename(base, path):
+    # Compare raw Git blobs, not parsed values (which may hide duplicate keys).
+    # All bytes outside one plain name must match, including IDs and artwork.
+    name = re.compile(r'"name":"([^"\\<>&\x00-\x1f]{1,120})"')
+    before, after = (git("show", f"{rev}:{path}") for rev in (base, "HEAD"))
+    old, new = name.split(before), name.split(after)
+    # Even positions are unchanged context, odd positions are the names.
+    return (old[::2] == new[::2] and
+            sum(a != b for a, b in zip(old[1::2], new[1::2])) == 1)
+
+
 def isolated_assets(base, paths, suites):
-    # Only modifications to regular files on one page, never links or renames.
-    for module, files in PAGE_ASSETS.items():
-        if module in suites and set(paths) <= {f"wordpress/mu-plugins/hs-{module}/{name}" for name in files}:
-            break
-    else:
-        return False
     raw = git("diff", "--raw", "--no-renames", "-z", base, "HEAD", "--").split("\0")
-    return (raw[1::2] == list(paths) and raw[-1] == ""
-            and all(row.startswith(":100644 100644 ") and row.endswith(" M") for row in raw[:-1:2]))
+    if (raw[1::2] != list(paths) or raw[-1] != ""
+            or not all(row.startswith(":100644 100644 ") and row.endswith(" M") for row in raw[:-1:2])):
+        return False
+    if len(paths) == 1 and PATCH_CARDS.fullmatch(paths[0]):
+        return "expansions" in suites and one_card_rename(base, paths[0])
+
+    # A companion test must belong to the changed page and run in this PR.
+    # Treat the shared stylesheet separately and require all four consumers.
+    changed = set(paths)
+    if TILE_STYLE in changed:
+        owners = TILE_PAGES
+        assets = {TILE_STYLE}
+    else:
+        owners = [page for page, files in PAGE_ASSETS.items()
+                  if any(f"wordpress/mu-plugins/hs-{page}/{name}" in changed for name in files)]
+        if len(owners) != 1:
+            return False
+        page = owners[0]
+        assets = {f"wordpress/mu-plugins/hs-{page}/{name}" for name in PAGE_ASSETS[page]}
+    for page in owners:
+        if page not in suites:
+            return False
+        assets.update((f"tests/{page}/browser.mjs", f"tests/test_{page.replace('-', '_')}.py"))
+    return changed <= assets
 
 
 def pr_rechecks(repo, base, head, paths):

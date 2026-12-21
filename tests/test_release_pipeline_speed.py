@@ -352,15 +352,15 @@ class PipelineCapacityTests(unittest.TestCase):
 
     def test_main_refreshes_both_npm_advisory_checks_even_on_reuse(self):
         quality = (WORKFLOWS / "quality.yml").read_text()
-        job = quality.split("\n  reader-package:\n", 1)[1].split("\n  mutation:\n", 1)[0]
-        self.assertIn("needs: plan", job)
-        self.assertIn("if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'\n", job)
+        job = quality.split("\n  npm-advisories:\n", 1)[1].split("\n  code-quality:\n", 1)[0]
+        self.assertNotIn("needs:", job)
+        self.assertIn("if: github.event_name == 'push'\n", job.split("    steps:")[0])
         step = workflow_step(job, "Refresh npm advisories on main")
-        self.assertIn("if: github.event_name == 'push'\n", step)
+        self.assertNotIn("if:", step)
         self.assertNotIn("continue-on-error", step)
         for service in ("web-v2", "articles-mcp"):
             self.assertIn(f"npm audit --prefix services/{service} --package-lock-only --audit-level=high", step)
-        self.assertLess(job.index("Refresh npm advisories"), job.index("actions/upload-artifact"))
+        self.assertNotIn("continue-on-error", job)
         script = textwrap.dedent(step.split("run: |\n", 1)[1])
         for failure in ("none", "web-v2", "articles-mcp"):
             result = subprocess.run(
