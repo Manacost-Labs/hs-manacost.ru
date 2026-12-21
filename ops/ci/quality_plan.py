@@ -53,6 +53,28 @@ SUITE_STEPS = {
 }
 SUITES = tuple(SUITE_STEPS)
 FULL = SUITES, False, False
+# Share setup and image layers only. Both commands still own fresh Compose stacks.
+PAIRS = {
+    "bg-video": "bg-timewarp",
+    "bg-games": "bg-strategies",
+    "arena-legendaries": "arena-class-tiers",
+    "article-images": "image-frame",
+    "assemble": "page-promos",
+    "site-header": "nav-menu",
+    "hs-roles": "hearthpulse-users",
+    "expansions": "ad-slots",
+}
+
+
+def batches(suites):
+    # Small PRs can run all selected commands concurrently. Keep the two
+    # waves of a full run balanced by dispatching pairs before short singles.
+    if suites != SUITES:
+        return {s: (s,) for s in suites}
+    groups = {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
+    return dict(sorted(groups.items(), key=lambda item: item[0] not in SUITES[:14] and len(item[1]) == 1))
+
+
 # Only isolated owners qualify. The impact map also contains shared owners and
 # broad fallback rules, which are deliberately not a source of exclusions.
 # Include consumers of shared PHP classes, fixtures and static artwork.
@@ -151,7 +173,7 @@ def jobs_passed(run, results, base, suites, compact):
     if pr:
         plan_steps.add("Confirm exact PR tree for main")
     if compact:
-        plan_steps.add("Confirm verified PR coverage")
+        plan_steps.update(("Confirm verified PR coverage", "Recheck release controls"))
     if not pr or suites:
         required["code-quality"] = {"Audit locked PHP dependencies"}
         required["reader-package"] = {"Test and package the locked Reader dependencies"}
@@ -162,8 +184,11 @@ def jobs_passed(run, results, base, suites, compact):
         required["check"] = {"Check repository"}
         required["code-quality"].update(("Check first-party WordPress code quality",
                                          "Build WordPress change impact report"))
-        for suite in suites:
-            required[f"wordpress-integration ({suite})"] = {SUITE_STEPS[suite]}
+        for runner, batch in batches(suites).items():
+            steps = {SUITE_STEPS[s] for s in batch}
+            if len(batch) > 1:
+                steps.add("Isolate the next WordPress fixture")
+            required[f"wordpress-integration ({runner})"] = steps
         if "reader-shell" in suites:
             required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
     else:
@@ -272,7 +297,7 @@ def isolated_assets(base, paths, suites):
 
 
 def complete_pr(repo, base, head, paths):
-    if not paths or any(p.startswith((".github/", "ops/ci/")) for p in paths):
+    if not paths:
         return False
     suites = select(paths)
     if suites and suites != SUITES and not isolated_assets(base, paths, suites):
@@ -315,14 +340,17 @@ def plan(env):
     if base and base != before:
         return FULL
     paths = changes(before)
-    if any(p.startswith((".github/", "ops/ci/")) for p in paths):
-        return FULL
     if base:
         # A merge queue tests the actual merge commit, even if its second
         # parent's tree differs. A PR run can only prove the latter tree.
         queued = coverage(repo, base, sha, head=head if same_tree else None, paths=paths)
         if queued is not None:
             return ((), False, True) if queued else FULL
+    # CI changes need a verified queue run for the *actual* push SHA.
+    # No direct PR or squash fallback, even if a PR has complete coverage.
+    if any(p.startswith((".github/", "ops/ci/")) for p in paths):
+        return FULL
+    if base:
         if not same_tree:
             return FULL
     else:
@@ -355,6 +383,9 @@ if __name__ == "__main__":
         # Keep a valid, non-empty matrix even when the job is skipped.
         print(f"docs={json.dumps(docs)}", file=output)
         print(f"integration={json.dumps(bool(suites))}", file=output)
-        print(f"suites={json.dumps(suites or SUITES)}", file=output)
+        groups = batches(suites)
+        pairs = {host: batch[1] for host, batch in groups.items() if len(batch) == 2}
+        print(f"suites={json.dumps(list(groups) or ['behaviour'])}", file=output)
+        print(f"pairs={json.dumps(pairs)}", file=output)
         print(f"exact={json.dumps(exact)}", file=output)
         print(f"reuse={json.dumps(reuse)}", file=output)
