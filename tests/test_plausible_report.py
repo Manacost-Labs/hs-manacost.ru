@@ -1,0 +1,54 @@
+import sqlite3
+import unittest
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from ops.analytics.plausible_report import report_query
+
+
+class PlausibleReportTest(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.db.execute("ATTACH ':memory:' AS plausible_events_db")
+        self.db.execute("""CREATE TABLE plausible_events_db.sessions_v2 (
+            site_id, hostname, start, sign, acquisition_channel, referrer_source,
+            screen_size, browser, browser_version, is_bounce, duration, pageviews, events
+        )""")
+        self.db.create_function("toDate", 2, lambda start, zone:
+            datetime.fromisoformat(start).astimezone(ZoneInfo(zone)).date().isoformat())
+
+    def visit(self, **changes):
+        row = dict(site_id=1, hostname="hs-manacost.ru", start="2026-12-19T21:00:00+00:00",
+                   sign=1, acquisition_channel="Direct", referrer_source="", screen_size="Desktop",
+                   browser="Chrome", browser_version="147.0", is_bounce=1, duration=0,
+                   pageviews=1, events=1)
+        row.update(changes)
+        self.db.execute("INSERT INTO plausible_events_db.sessions_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        tuple(row.values()))
+
+    def report(self):
+        return self.db.execute(report_query(date(2026, 12, 20), date(2026, 12, 21))).fetchall()
+
+    def test_only_exact_profile_is_removed(self):
+        for major in range(147, 152):
+            self.visit(browser_version=f"{major}.0")
+        for change in (dict(browser_version="146.0"), dict(browser_version="152.0"),
+                       dict(browser_version="149.1"), dict(browser="Edge"), dict(screen_size="Mobile"),
+                       dict(acquisition_channel="Paid Search"), dict(referrer_source="Google"),
+                       dict(is_bounce=0), dict(duration=1), dict(events=2), dict(pageviews=2)):
+            self.visit(**change)
+        self.assertEqual(self.report(), [("2026-12-20", 16, 5, 11, 17, 5, 12)])
+
+    def test_updated_session_date_boundaries_and_host_scope(self):
+        self.visit()
+        self.visit(sign=-1)
+        self.visit(pageviews=3, events=3, duration=80, is_bounce=0)
+        self.visit(hostname="hs-manacost.com", start="2026-12-20T21:00:00+00:00")
+        self.visit(start="2026-12-19T20:59:59+00:00")
+        self.visit(start="2026-12-21T21:00:00+00:00")
+        self.visit(hostname="example.org")
+        self.visit(site_id=2)
+        self.visit(pageviews=0)
+        self.assertEqual(self.report(), [("2026-12-20", 1, 0, 1, 3, 0, 3),
+                                         ("2026-12-21", 1, 1, 0, 1, 1, 0)])
