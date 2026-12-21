@@ -273,7 +273,9 @@ async function checkStickyMatrix() {
             const pinned = [corner, column].every(el => el.getBoundingClientRect().top === top) &&
                 [corner, row].every(el => el.getBoundingClientRect().left === left);
             return {
-                pinned, moved: start.top - end.top === 200 && start.left - end.left === box.scrollLeft,
+                // DOMRect coordinates can differ by a fraction of a CSS pixel after scrolling.
+                pinned, moved: box.scrollTop === 200 && Math.abs(start.top - end.top - box.scrollTop) < 0.001 &&
+                    Math.abs(start.left - end.left - box.scrollLeft) < 0.001,
                 x: box.scrollLeft, sticky: [...table.querySelectorAll('th')].filter(el => getComputedStyle(el).position === 'sticky').length,
             };
         }, width);
