@@ -27,7 +27,9 @@ class QuickCheckTests(unittest.TestCase):
         self.assertTrue({"tests.test_archetypes", "tests.test_card_library", "tests.test_fixture_browser",
                          "tests.test_arena_card_tiers", "tests.test_tool_ui"} <= set(checks(card)))
         patch = "wordpress/mu-plugins/hs-expansions/patches/"
-        self.assertIn("tests.test_expansions", checks([patch + "1.1.0.6024.json"]))
+        earlier = checks([patch + "1.1.0.6024.json"])
+        self.assertIn("tests.test_expansions", earlier)
+        self.assertNotIn("tests.test_patch_news.PageCandidate", earlier)
         self.assertIn("tests.test_patch_card_text", checks([patch + "36.6.json"]))
         self.assertIn("tests.test_patch_news.PageCandidate", checks([patch + "37.2.2.json"]))
         for paths in (["Makefile", "tests/test_quality_plan.py"], ["tests/test_unknown.py"],
