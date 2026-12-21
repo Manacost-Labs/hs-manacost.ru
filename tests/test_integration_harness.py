@@ -157,6 +157,29 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
             assert.equal(attempts, 2);
         """], cwd=ROOT, check=True)
 
+    def test_one_setup_container_stops_at_first_error_and_keeps_rewrite_output_clean(self):
+        source = (ROOT / "ops/integration/start.sh").read_text()
+        setup = source.split(
+            'find "$SITE_DIR/wp-content/mu-plugins" -type f -exec chmod 0644 {} +\n')[1]
+        self.fake("wp", '''echo "$1" >> calls
+test "$1" != "$FAIL" || exit 23
+echo "$1"''')
+        self.fake("docker", '''echo container >> calls
+case "$*" in
+    "run --rm -T --entrypoint sh cli "*) shift 6; exec sh "$@" ;;
+    *) exit 20 ;;
+esac''')
+        for fail in ("", "option"):
+            result = subprocess.run(["bash", "-euc", 'compose=(docker); SITE_DIR=.; RUNTIME_DIR=.; WP_TEST_PORT=8888\n' + setup],
+                                    cwd=self.directory, env=dict(self.env, FAIL=fail), text=True, capture_output=True)
+            self.assertEqual(23 if fail else 0, result.returncode, result.stderr)
+            calls = self.directory / "calls"
+            expected = ["container", "theme", "plugin", "option"]
+            self.assertEqual(expected if fail else expected + ["rewrite", "eval"], calls.read_text().splitlines())
+            calls.unlink()
+            if not fail:
+                self.assertEqual("eval\n", (self.directory / ".htaccess").read_text())
+
     def test_image_downloads_overlap_and_fail_before_fixture_creation(self):
         start = (ROOT / "ops/integration/start.sh").read_text()
         block = start.split('    pull="$ROOT_DIR/ops/integration/pull-images.sh"\n')[1].split('\nfi\n')[0]

@@ -57,6 +57,20 @@ class QuickCheckTests(unittest.TestCase):
                     self.assertIn("tests.test_bg_video", commands[1])
                     self.assertEqual(["make", "contract-check"], commands[2])
 
+    def test_local_documentation_checks_whitespace_without_running_unrelated_tests(self):
+        plan = quick["plan"]
+        path = "docs/operations/ci-release.md"
+        for change, expected in (("000000 100644 A", 0), ("100644 100644 M", 0),
+                                 ("100644 000000 D", 77), ("000000 120000 A", 77)):
+            before, after, status = change.split()
+            raw = f":{before} {after} 1234567 abcdef0 {status}\0{path}\0"
+            with patch.dict(os.environ, {}, clear=True), patch.object(plan, "git", side_effect=[
+                    "tip", "base", "base", path, raw, "", "", "tip", ""]) as git, patch("subprocess.run") as run:
+                self.assertEqual(expected, quick["preflight"](False))
+                if expected == 0:
+                    git.assert_any_call("diff", "--check", "base", "tip", "--")
+                run.assert_not_called()
+
     def test_empty_and_unmapped_diffs_never_launch_the_full_gate(self):
         with patch("subprocess.run") as run:
             with patch("subprocess.check_output", side_effect=[b"base\n", b"", b"", b""]):

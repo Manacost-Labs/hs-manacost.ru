@@ -50,14 +50,15 @@ class LocalQueueTests(unittest.TestCase):
             (scope / 'memory.high').write_text('max')
             (group / 'memory.high').write_text(str(16 * gib))
             (group / 'memory.current').write_text(str(8 * gib))
-            self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
+            self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
             self.assertFalse(queue.short_on_memory(scope, root, 'check'))
             (group / 'memory.current').write_text(str(14 * gib))
             self.assertTrue(queue.short_on_memory(scope, root, 'check'))
+            self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
             self.assertFalse(queue.short_on_memory(scope, root, 'focused'))
             (group / 'memory.current').write_text(str(6 * gib))
             self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
-            (group / 'memory.max').write_text(str(14 * gib))
+            (group / 'memory.max').write_text(str(10 * gib))
             self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
 
     def test_stale_fpm_cannot_skip_slice_or_host_pressure(self):
@@ -250,12 +251,13 @@ print(sys.argv[-1])
     def test_pressure_decision_uses_load_instead_of_swap_occupancy(self):
         self.assertFalse(queue.busy(30, 0.1, 10, 0, 6))
         for sample in [(30, 0, 1, 1, 6), (30, 0, 1, 0, 75), (30, 2, 1, 0, 3),
-                       (30, 0, 20, 0, 3), (12, 0, 1, 0, 3)]:
+                       (30, 0, 20, 0, 3), (11, 0, 1, 0, 3)]:
             self.assertTrue(queue.busy(*sample))
 
-    def test_small_check_can_run_during_a_quiet_gap_without_admitting_phpstan(self):
+    def test_memory_admission_separates_short_checks_serial_phpstan_and_other_jobs(self):
         for goal, available, blocked in (("focused", 11, False), ("check", 11, True),
-                                         ("check", 13, False), ("code-quality", 13, True),
+                                         ("check", 13, False), ("code-quality", 13, False),
+                                         ("code-quality", 11, True), ("visual", 13, True),
                                          ("focused", 7, True)):
             with self.subTest(goal=goal, available=available):
                 self.assertEqual(bool(queue.busy(available, 0.4, 8, 0, 6, goal)), blocked)

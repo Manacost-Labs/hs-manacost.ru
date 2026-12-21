@@ -14,7 +14,7 @@ else:
 def checks(paths):
     modules = set()
     for path in paths:
-        if path == "README.md" or path.startswith("docs/") and path.endswith(".md"):
+        if plan.documentation(path):
             continue
         # Cross-page contracts and the live-host guard live outside page modules.
         if path.startswith("tests/"):
@@ -81,15 +81,22 @@ def preflight(hosted):
             return 77
     changed = plan.changes(base)
     suites = plan.select(changed, base)
-    if (not suites or suites == plan.SUITES or not plan.isolated_assets(base, changed, suites)
-            or plan.git("status", "--porcelain", "--untracked-files=normal")):
+    if not hosted and plan.docs_only(changed):
+        if plan.regular_changes(base, head, allow_docs=True) != changed:
+            return 77
+        modules = []
+    elif suites and suites != plan.SUITES and plan.isolated_assets(base, changed, suites):
+        modules = checks(changed)
+        if not modules:
+            return 77
+    else:
         return 77
-    modules = checks(changed)
-    if not modules:
+    if plan.git("status", "--porcelain", "--untracked-files=normal"):
         return 77
     plan.git("diff", "--check", base, head, "--")
-    run_checks(changed, modules)
-    subprocess.run(["make", "contract-check"], check=True)
+    if modules:
+        run_checks(changed, modules)
+        subprocess.run(["make", "contract-check"], check=True)
     if head != plan.git("rev-parse", "HEAD").strip() or plan.git("status", "--porcelain"):
         return 1
     print(f"Focused checks passed for {head} ({len(modules)} modules).")

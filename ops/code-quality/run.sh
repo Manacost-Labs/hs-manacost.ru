@@ -26,6 +26,14 @@ fi
 
 ops/code-quality/check-baseline-ratchet.py --base "$base_ref"
 
+# Bound the local coordinator and its single worker. Hosted CI stays parallel.
+phpstan=(vendor/bin/phpstan analyse --no-progress)
+if [[ -z "${GITHUB_ACTIONS:-}" ]]; then
+    phpstan+=(--configuration=ops/code-quality/phpstan-local.neon --memory-limit=2G)
+else
+    phpstan+=(--configuration=phpstan.neon.dist)
+fi
+
 mapfile -t changed_php < <(
     {
         git diff --diff-filter=ACMR --name-only "$base_ref" -- wordpress/mu-plugins
@@ -38,10 +46,10 @@ if (( ${#changed_php[@]} > 0 )); then
     vendor/bin/phpcs --standard=phpcs.xml.dist "${changed_php[@]}"
     vendor/bin/phpcs --standard=phpcompat.xml.dist "${changed_php[@]}"
     vendor/bin/phpcs --standard=phpcs-strict.xml.dist "${changed_php[@]}"
-    vendor/bin/phpstan analyse --configuration=phpstan.neon.dist --level=7 --no-progress "${changed_php[@]}"
+    "${phpstan[@]}" --level=7 "${changed_php[@]}"
     ops/code-quality/check-php-structure.py --base "$base_ref" "${changed_php[@]}"
 else
     echo "WPCS and PHP compatibility: no changed first-party PHP files"
 fi
 
-vendor/bin/phpstan analyse --configuration=phpstan.neon.dist --no-progress
+"${phpstan[@]}"

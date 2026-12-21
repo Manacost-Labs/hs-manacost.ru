@@ -15,9 +15,9 @@ PROC = Path("/proc")
 SYSTEM_SLICE = Path("/sys/fs/cgroup/system.slice")
 
 # Host admission keeps 7 GiB for production in addition to the job budget.
-# Full check runs three make targets at once. PHPStan and unknown jobs keep
-# the previous 16 GiB host threshold. These are admission budgets, not quotas.
-JOB_GIB = {"focused": 1, "check": 5, "code-quality": 9}
+# Local PHPStan uses one worker and a 2 GiB limit per process in run.sh.
+# Allow an extra GiB for native allocations. Other suites still need 16 GiB.
+JOB_GIB = {"focused": 1, "check": 5, "code-quality": 5}
 
 
 def busy(available_gib, memory_full, io_full, queue, utilization, goal="code-quality"):
@@ -219,7 +219,7 @@ def main(argv):
         status = subprocess.call(prefix + commands[0], pass_fds=locks)
         if status:
             sys.exit(status if status > 0 else 128 - status)
-        # Re-evaluate the larger PHPStan reserve before the second gate.
+        # Re-evaluate pressure before the second gate.
         # Keep our turn while healthy and yield all locks under pressure.
         if SERVER.exists() and (reason := saturated("code-quality")):
             defer(*locks, goal="code-quality", reason=reason)

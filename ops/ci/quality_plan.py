@@ -106,8 +106,27 @@ OWNERS = {
 }
 
 
+# Repository tests read these guides as input. They need the normal check
+# even when bundled with an otherwise isolated page change.
+TESTED_GUIDES = {
+    "docs/admin-ui-pattern-library.md",
+    "docs/operations/availability-monitoring.md",
+    "docs/operations/stability-phase2.md",
+    "docs/operations/wordfence-503-attribution.md",
+    "docs/runbooks/roles.md",
+    "docs/runbooks/tag-pages-seo.md",
+}
+
+
+def documentation(path):
+    return path == "README.md" or (
+        path.startswith("docs/") and path.endswith(".md")
+        and path not in TESTED_GUIDES and "uploads" not in Path(path).parts
+    )
+
+
 def docs_only(paths):
-    return bool(paths) and all(p == "README.md" or p.startswith("docs/") and p.endswith(".md") for p in paths)
+    return bool(paths) and all(map(documentation, paths))
 
 
 def select(paths, base=None):
@@ -369,9 +388,8 @@ def regular_changes(base, end, *, allow_docs=False):
     paths = raw[1::2]
     if not paths or raw[-1] or len(raw) % 2 == 0:
         return []
-    additions = allow_docs and docs_only(paths)
-    for row in raw[:-1:2]:
-        if additions and row.startswith(":000000 100644 ") and row.endswith(" A"):
+    for row, path in zip(raw[:-1:2], paths):
+        if allow_docs and documentation(path) and row.startswith(":000000 100644 ") and row.endswith(" A"):
             continue
         if not (row.startswith(":100644 100644 ") and row.endswith(" M")):
             return []
@@ -379,10 +397,13 @@ def regular_changes(base, end, *, allow_docs=False):
 
 
 def isolated_assets(base, paths, suites, end="HEAD"):
-    if ARCHIVE in paths and not set(paths) <= ARCHIVE_FILES:
+    code = [path for path in paths if not documentation(path)]
+    if not code or (ARCHIVE in code and not set(code) <= ARCHIVE_FILES):
         return False
-    if not paths or regular_changes(base, end) != list(paths):
+    # Validate the entire raw diff before ignoring a companion guide.
+    if regular_changes(base, end, allow_docs=True) != list(paths):
         return False
+    paths = code
     if len(paths) == 1 and PATCH_CARDS.fullmatch(paths[0]):
         return "expansions" in suites and one_card_rename(base, paths[0])
 
