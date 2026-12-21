@@ -3,11 +3,12 @@
 import fcntl
 import hashlib
 import json
-import os
 import runpy
 import sys
 import time
 from pathlib import Path
+
+import hs_standby
 
 
 def run_batch():
@@ -27,17 +28,12 @@ def run_batch():
     with (job / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         (job / "plan.json").write_text(json.dumps(payload))
-        env = dict(
-            os.environ,
-            HS_GL_BACKEND="egl",
-            HS_DATA="/content/hs-assets/OSX",
-            __EGL_VENDOR_LIBRARY_FILENAMES="/content/nvidia.json",
-            OPENBLAS_NUM_THREADS="1",
-            OMP_NUM_THREADS="1",
-        )
+        env = hs_standby.environment()
         if not (job / "out.zip").exists():
+            hs_standby.consume(job, len(payload["cards"]))
             supervise = runpy.run_path(str(worker))["supervise"]
             supervise([sys.executable, worker, job], stage, env, 1150)
+        hs_standby.prepare(stage)
         with (job / "out.zip").open("rb") as f:
             print(
                 "COMPLETE",
@@ -48,3 +44,4 @@ def run_batch():
 
 
 run_batch()
+print("BUNDLES", len(list(Path("/content/hs-assets/OSX").glob("*.unity3d"))))

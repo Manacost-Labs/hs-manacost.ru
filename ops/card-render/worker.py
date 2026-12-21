@@ -84,9 +84,24 @@ def install_portraits(module, batch):
 
 
 def render(job, ids):
+    from bundle_cache import install
     from hsr import card
 
+    install(card, ids)
+
+    if job is None:
+        import select
+
+        card.cards()
+        if not select.select([sys.stdin], [], [], 900)[0]:
+            return
+        path = sys.stdin.readline().strip()
+        if not path:
+            return
+        job = Path(path)
     payload = json.loads((job / "plan.json").read_bytes())
+    if not ids:
+        ids = list(payload["cards"])
     card.cards().update(payload["cards"])
     install_portraits(card, payload["cards"])
     renderer = card.CardRenderer(time=0)
@@ -142,7 +157,9 @@ def batch(job):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2:
+    if sys.argv[1] == "--standby":
+        render(None, [])
+    elif len(sys.argv) > 2:
         render(Path(sys.argv[1]), sys.argv[2:])
     else:
         batch(Path(sys.argv[1]))

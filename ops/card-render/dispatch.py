@@ -9,11 +9,15 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import tarfile
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
+from bundle_cache import COMMON, definitions, inventory, prefetch, valid
 from rapid import (
     FULL,
     HERE,
@@ -32,8 +36,6 @@ ROOT = FULL.parents[1] / "rapid"
 CLI = Path.home() / ".local/bin/colab"
 SESSION = ROOT / "session"
 ASSETS = {
-    OB
-    / "bootstrap.py": "64b1cdefa7f7d12ed263da0218bb394d299e5e433262ecd9637db90edd760f64",
     OB / "code.tgz": "a1bb13ba59e6a27e9713e3a094910c6bf5acf6833843d97dc36d1506218e6bfb",
     FULL
     / "init.py": "b30d8ff430eb6575a859f3b108a16af8f944b40ab46498e5f6130d1475618675",
@@ -69,6 +71,10 @@ def receive(target, expected, download):
     raise RuntimeError("download failed checksum, retry same job")
 
 
+class SessionLost(RuntimeError):
+    pass
+
+
 def cli(action, *args, timeout=180):
     session = SESSION.read_text()
     require(re.fullmatch("hsrapid[a-f0-9]{12}", session), "invalid session")
@@ -81,7 +87,7 @@ def cli(action, *args, timeout=180):
     )
     if result.returncode:
         if action in ("exec", "upload", "download") and any(
-            msg in result.stderr
+            msg in result.stderr + result.stdout
             for msg in (
                 "ReadTimeout",
                 "Connection reset",
@@ -91,9 +97,11 @@ def cli(action, *args, timeout=180):
             )
         ):
             raise ConnectionError("transient Colab error")
-        if action == "stop" and f"Session '{session}' not found." in result.stderr:
-            return ""
-        if action == "new" and "Allocation refused" in result.stderr:
+        if f"Session '{session}' not found." in result.stdout + result.stderr:
+            if action == "stop":
+                return ""
+            raise SessionLost("Colab session expired")
+        if action == "new" and "Allocation refused" in result.stderr + result.stdout:
             SESSION.unlink()
             raise RuntimeError("Colab GPU allocation refused; queue retained")
         # Never echo kernel output or provider responses containing credentials.
@@ -105,33 +113,142 @@ def execute(path, timeout):
     return cli("exec", "-f", path, "--timeout", str(timeout), timeout=timeout + 45)
 
 
-def stop():
+def stop(*, replacing=False):
     if SESSION.exists():
         cli("stop", timeout=90)
         SESSION.unlink()
+    if not replacing:
+        (ROOT / "window").unlink(missing_ok=True)
 
 
-def warm():
+def pack():
+    entries = inventory(ROOT / "inventory.json")
+    cache = ROOT / "seed"
+    cache.mkdir(exist_ok=True)
+    names = {n for n in COMMON if entries[n][0] <= 131072}
+    names.update(n for n in entries if n.startswith("carddef_"))
+    prefetch(cache, names, entries)
+    print("packed", len(names))
+
+
+def upload_runtime(ids):
+    entries = inventory(ROOT / "inventory.json")
+    with tarfile.open(ROOT / "runtime.tar", "w") as archive:
+        for path in [
+            *ASSETS,
+            HERE / "worker.py",
+            HERE / "bundle_cache.py",
+            HERE / "hs_standby.py",
+            ROOT / "inventory.json",
+        ]:
+            archive.add(path, "ob-code.tgz" if path.name == "code.tgz" else path.name)
+        if not ids:
+            archive.addfile(tarfile.TarInfo("standby"))
+        remaining = 8 * 1024**2
+        names = COMMON.copy()
+        if ids and (ROOT / "seed").exists():
+            with tarfile.open(OB / "code.tgz") as source:
+                names.update(
+                    definitions(
+                        json.load(source.extractfile("index/bundles.json")), set(ids)
+                    )
+                    & entries.keys()
+                )
+        for name in sorted(names, key=lambda n: (entries[n][0], n)):
+            path = ROOT / "seed" / name
+            if (
+                path.exists()
+                and entries[name][0] <= remaining
+                and valid(path.read_bytes(), entries[name])
+            ):
+                archive.add(path, "hs-assets/OSX/" + name)
+                remaining -= entries[name][0]
+    send_runtime(ROOT / "runtime.tar")
+
+
+def send_runtime(path):
+    def send(piece):
+        for attempt in range(3):
+            try:
+                cli("upload", piece, "/content/" + piece.name, timeout=60)
+                return
+            except (ConnectionError, subprocess.TimeoutExpired):
+                if attempt == 2:
+                    raise
+                time.sleep(2**attempt)
+
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        raw = path.read_bytes()
+        pieces = [Path(tmp) / "runtime.sha256"]
+        pieces[0].write_text(hashlib.sha256(raw).hexdigest())
+        for i in range(4):
+            part = Path(tmp) / f"runtime.{i}"
+            part.write_bytes(raw[i * len(raw) // 4 : (i + 1) * len(raw) // 4])
+            pieces.append(part)
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(send, pieces))
+
+
+def warm(ids=()):
     require(not SESSION.exists(), "use the existing session or close it first")
+    if not ids:
+        (ROOT / "window").unlink(missing_ok=True)
     SESSION.write_text("hsrapid" + secrets.token_hex(6))
     cli("new", "--gpu", "T4", "--high-mem", timeout=120)
     try:
-        cli("upload", Path.home() / ".cache/huggingface/token", "/content/.hsr-access")
-        require(
-            "OB_READY 4364" in execute(OB / "bootstrap.py", 1200), "asset bootstrap"
-        )
-        with tarfile.open(ROOT / "runtime.tar", "w") as archive:
-            for path in [*ASSETS, HERE / "worker.py"]:
-                if path.name != "bootstrap.py":
-                    archive.add(
-                        path, "ob-code.tgz" if path.name == "code.tgz" else path.name
-                    )
-        cli("upload", ROOT / "runtime.tar", "/content/runtime.tar")
-        require("INIT_OK" in execute(HERE / "start.py", 240), "renderer init")
+        with ThreadPoolExecutor(2) as pool:
+            upload = pool.submit(upload_runtime, ids)
+            require(
+                "FAST_READY" in execute(HERE / "bootstrap.py", 180), "environment setup"
+            )
+            upload.result()
+        require("FAST_INIT" in execute(HERE / "start.py", 240), "renderer init")
     except BaseException:
         stop()
         raise
     print("READY", SESSION.read_text(), flush=True)
+
+
+def submit(request):
+    for attempt in range(3):
+        try:
+            cli("upload", request, "/content/rapid.json")
+            return execute(HERE / "remote.py", 1200)
+        except (ConnectionError, subprocess.TimeoutExpired):
+            if attempt == 2:
+                raise
+            time.sleep(2**attempt)
+
+
+def transfer(request, archive, remote):
+    key = digest(request)
+    for attempt in range(2):
+        if not SESSION.exists():
+            warm(remote)
+        try:
+            result = submit(request)
+            match = re.search(
+                r"^COMPLETE " + key + r" ([0-9a-f]{64}) ([0-9.]+)$",
+                result,
+                re.MULTILINE,
+            )
+            require(match, "incomplete remote batch, retry same job")
+            print("remote seconds", match[2], flush=True)
+            receive(
+                archive,
+                match[1],
+                lambda tmp: cli(
+                    "download", f"/content/{key}/out.zip", tmp, timeout=300
+                ),
+            )
+            break
+        except SessionLost:
+            stop(replacing=True)
+            if attempt:
+                raise
+    match = re.search(r"^BUNDLES ([0-9]+)$", result, re.MULTILINE)
+    if match:
+        print("bundles", match[1], flush=True)
 
 
 def cache_key(card):
@@ -213,34 +330,8 @@ def run(job, payload):
         remote = json.loads(request.read_bytes())["cards"]
         print("GPU", len(remote), "cached", len(cards) - len(remote), flush=True)
         if remote:
-            key = digest(request)
             if not archive.exists():
-                if not SESSION.exists():
-                    warm()
-                for attempt in range(3):
-                    try:
-                        cli("upload", request, "/content/rapid.json")
-                        result = execute(HERE / "remote.py", 1200)
-                        break
-                    except (ConnectionError, subprocess.TimeoutExpired):
-                        if attempt == 2:
-                            raise
-                        time.sleep(2**attempt)
-                match = re.search(
-                    r"^COMPLETE " + key + r" ([0-9a-f]{64}) ([0-9.]+)$",
-                    result,
-                    re.MULTILINE,
-                )
-                require(match, "incomplete remote batch, retry same job")
-                print("remote seconds", match[2], flush=True)
-                receive(
-                    archive,
-                    match[1],
-                    lambda tmp: cli(
-                        "download", f"/content/{key}/out.zip", tmp, timeout=300
-                    ),
-                )
-            import tempfile
+                transfer(request, archive, remote)
 
             with tempfile.TemporaryDirectory(dir=job) as directory:
                 part = Path(directory) / "part"
@@ -280,11 +371,73 @@ def run(job, payload):
     print("verified", len(cards), job, flush=True)
 
 
+def schedule(patch_time):
+    patch = datetime.fromisoformat(patch_time)
+    require(patch.tzinfo is not None, "patch time needs an explicit UTC offset")
+    start = int(patch.timestamp()) - 900
+    require(start > time.time(), "less than 15 minutes left, use warm now")
+    unit = f"hs-card-warm-{start}"
+    subprocess.run(
+        [
+            "systemd-run",
+            "--user",
+            "--collect",
+            "--unit",
+            unit,
+            "--on-calendar="
+            + datetime.fromtimestamp(start, timezone.utc).strftime(
+                "%Y-%m-%d %H:%M:%S UTC"
+            ),
+            sys.executable,
+            str(HERE / "dispatch.py"),
+            "window",
+            str(start + 8100),
+        ],
+        check=True,
+        timeout=15,
+    )
+
+
+def window(lock, deadline):
+    require(0 < deadline - time.time() <= 8100, "expired or invalid patch window")
+    warm()
+    marker = ROOT / "window"
+    owner = f"{deadline} {SESSION.read_text()}"
+    marker.write_text(owner)
+    fcntl.flock(lock, fcntl.LOCK_UN)
+    try:
+        time.sleep(max(0, deadline - time.time()))
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if marker.exists() and marker.read_text() == owner:
+            stop()
+
+
+def in_window():
+    marker = ROOT / "window"
+    if not marker.exists():
+        return False
+    deadline, _, owner = marker.read_text().partition(" ")
+    return deadline.isdecimal() and int(deadline) > time.time() and bool(owner)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["prepare", "run", "warm", "stop", "resume"])
+    parser.add_argument(
+        "action",
+        choices=[
+            "prepare",
+            "run",
+            "warm",
+            "stop",
+            "resume",
+            "pack",
+            "schedule",
+            "window",
+        ],
+    )
     parser.add_argument("input", nargs="?")
-    parser.add_argument("--lanes", type=int, choices=[1, 2, 3, 4], default=2)
+    parser.add_argument("--lanes", type=int, choices=[1, 2, 3, 4], default=4)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--article", action="store_true")
     parser.add_argument("--keep-warm", action="store_true")
@@ -297,6 +450,12 @@ def main():
         return stop()
     for path, sha in ASSETS.items():
         require(digest(path) == sha, f"asset drift {path.name}")
+    if args.action == "schedule":
+        return schedule(args.input)
+    if args.action == "window":
+        return window(lock, int(args.input))
+    if args.action == "pack":
+        return pack()
     if args.action == "warm":
         return warm()
     require(args.input, "supply JSON file or resume key")
@@ -342,7 +501,7 @@ def main():
         run(job, payload)
         print("elapsed seconds", round(time.monotonic() - start, 2))
     finally:
-        if not args.keep_warm:
+        if not args.keep_warm and not in_window():
             stop()
 
 
