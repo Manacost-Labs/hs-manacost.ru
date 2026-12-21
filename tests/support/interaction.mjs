@@ -4,20 +4,26 @@ export async function waitForPaint(page, selector) {
     await page.waitForFunction(async selector => {
         const root = document.querySelector(selector);
         if (!root) return false;
-        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        // A rAF callback still runs before layout. Read animations and image boxes
+        // in the following task so the probe doesn't force a pending style/layout pass.
+        const afterPaint = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
         await document.fonts.ready;
-        await frame();
-        const animations = root.getAnimations({ subtree: true }).filter(animation =>
+        await afterPaint();
+        const running = () => root.getAnimations({ subtree: true }).filter(animation =>
             animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime));
-        await Promise.allSettled(animations.map(animation => animation.finished));
+        const animations = running();
+        if (animations.length) {
+            await Promise.allSettled(animations.map(animation => animation.finished));
+            await afterPaint();
+        }
         for (const image of root.querySelectorAll('img[src]')) {
             if (image.complete) continue;
             const box = image.getBoundingClientRect();
             if (box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth) return false;
         }
-        await frame();
-        await frame();
-        return root.isConnected && document.fonts.status === 'loaded';
+        await afterPaint();
+        await afterPaint();
+        return root.isConnected && document.fonts.status === 'loaded' && running().length === 0;
     }, selector);
 }
 

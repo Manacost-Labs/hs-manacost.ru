@@ -1,3 +1,5 @@
 # GitHub Copilot instructions for hs-manacost.ru
 
-Read `AGENTS.md` in the current worktree before acting. Start with `hs-manacost-project` and its context snapshot. Select only applicable routes from `config/ai-skills.json`. Follow the project verification and release rules. A PR alone grants no authority to enqueue, merge or deploy.
+Прочитайте `AGENTS.md` текущего worktree, начните с `hs-manacost-project` и его `context-snapshot.sh`. Выберите нужные маршруты из `config/ai-skills.json`.
+
+В пределах постоянного разрешения владельца от 2026-12-21 в `AGENTS.md` самостоятельно доводите обычное порученное изменение hs-manacost.ru через один PR, проверки и независимое ревью точного SHA, очередь и автовыкладку до проверки production. Дожидайтесь завершения без повторных вопросов. Соблюдайте исключения, ограничения задачи и отзыв разрешения.

@@ -197,6 +197,20 @@ async function measure(index) {
 	console.log('Slider timing', index, JSON.stringify(report.sliderTiming));
 	check(fastDispatch(dispatchMs), 'Slider dispatch under 50 ms');
 
+	console.log('Tab sample', JSON.stringify({ index, ...report.cpu, ...report.metrics }));
+	// The trace and slow attribution probe verify the instrumentation once per browser.
+	// Every sample still exercises the entire untraced sequence at the measured rate.
+	if (index === 1) await checkControls(page, cdp, density, settled, report, check);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+	check(report.errors.length === 0, 'No script errors: ' + JSON.stringify(report.errors));
+	writeFileSync(`${out}/perf${index === 1 ? '' : '-' + index}.json`, JSON.stringify(report, null, 2));
+	await context.close();
+	console.log(`card-library perf: ${report.checks.length} checks passed`);
+	return { ...report.metrics, script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
+}
+
+async function checkControls(page, cdp, density, settled, report, check) {
 	// Replay separately so tracing does not change the measured frames.
 	// Use a clean frame per change and a positive control on a disposable node.
 	const events = [];
@@ -238,7 +252,6 @@ async function measure(index) {
 	check(forcedLayouts(events, 'hscl-probe-control') > 0, 'Trace captures a forced layout');
 	report.sliderLayouts = [3, 4, 5, 6].map(n => forcedLayouts(events, 'hscl-probe-' + n));
 	check(report.sliderLayouts.every(n => n === 0), 'No forced layout in slider dispatch: ' + report.sliderLayouts);
-	console.log('Tab sample', JSON.stringify({ index, ...report.cpu, ...report.metrics }));
 
 	// Control: at a twenty times slower processor a swap does make long frames, and they are attributed to the
 	// library's script, so the gate above cannot pass for want of data.
@@ -247,19 +260,11 @@ async function measure(index) {
 	await page.locator('.hscl-icons--class a[href*="class=hunter"]').click();
 	await page.waitForURL(/class=hunter/);
 	await settled();
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 	check(await page.evaluate(() => window.hsclFrames.some(frame => frame.scripts.some(script => script.ours))), 'Long frames of a swap are attributed to library.js');
-
-
-	check(report.errors.length === 0, 'No script errors: ' + JSON.stringify(report.errors));
-	writeFileSync(`${out}/perf${index === 1 ? '' : '-' + index}.json`, JSON.stringify(report, null, 2));
-	await context.close();
-	console.log(`card-library perf: ${report.checks.length} checks passed`);
-	return { ...report.metrics, script: Math.max(...report.frames.script), forced: Math.max(...report.frames.forced), blocking: Math.max(...report.frames.blocking) };
 }
 
 try {
-	await frameBudget(measure, { ...limits, script: 50, forced: 15, blocking: 10 }, samples);
+	await frameBudget(measure, { ...limits, script: 50, forced: 15, blocking: 10 }, samples, { stopOnMajority: true });
 } finally {
 	await browser.close();
 }

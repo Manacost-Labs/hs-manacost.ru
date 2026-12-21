@@ -53,6 +53,13 @@ echo "Source inventory"
 jq -r '"- Active plugins: \(.plugins | length) (see config/wordpress-plugins.json)"' "$plugins_config"
 printf '%s\n' "- MU-plugins: $(find "$repo_root/wordpress/mu-plugins" -maxdepth 1 -type f -name '*.php' | wc -l | tr -d ' ')"
 echo
+# Read the current worktree's rules so corrections and revocations appear immediately.
+awk '
+  /^## / { show = ($0 == "## Правила проекта по умолчанию") }
+  show && NF { print; if ($0 !~ /^## /) found = 1 }
+  END { exit !found }
+' "$repo_root/AGENTS.md" || { echo "Missing project defaults in AGENTS.md" >&2; exit 1; }
+echo
 echo "Required project skills"
 printf '%s\n' "$skills"
 echo

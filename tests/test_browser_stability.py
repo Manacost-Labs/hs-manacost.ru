@@ -5,6 +5,33 @@ import unittest
 
 
 class BrowserStabilityTests(unittest.TestCase):
+    def test_paint_wait_checks_layout_after_paint_and_rechecks_late_transitions(self):
+        subprocess.run(["node", "--input-type=module", "-e", """
+            import assert from 'node:assert/strict';
+            import { waitForPaint } from './tests/support/interaction.mjs';
+            let frame = 0, painted = 0;
+            globalThis.requestAnimationFrame = callback => {
+                frame++;
+                callback();
+                queueMicrotask(() => { painted = frame; });
+            };
+            const root = {
+                isConnected: true,
+                querySelectorAll: () => [],
+                getAnimations() {
+                    assert.equal(painted, frame, 'style read before paint');
+                    return frame === 3 ? [{
+                        playState: 'running', effect: { getComputedTiming: () => ({ endTime: 150 }) },
+                    }] : [];
+                },
+            };
+            globalThis.document = { querySelector: () => root, fonts: { status: 'loaded' } };
+            await waitForPaint({ waitForFunction: async probe => {
+                assert.equal(await probe(), false, 'a late transition is still running');
+                assert.equal(await probe(), true);
+            } });
+        """], cwd=Path(__file__).resolve().parents[1], check=True)
+
     def test_interaction_keeps_overlapping_and_unattributed_frames(self):
         subprocess.run(["node", "--input-type=module", "-e", """
             import assert from 'node:assert/strict';
