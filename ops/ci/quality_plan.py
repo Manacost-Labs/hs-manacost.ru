@@ -154,12 +154,12 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, timeout=30).decode(errors="surrogateescape")
 
 
-def parents():
-    fields = git("show", "-s", "--format=%P", "HEAD").split()
+def parents(rev="HEAD"):
+    fields = git("show", "-s", "--format=%P", rev).split()
     if len(fields) != 2:
         return None, None, False
     base, head = fields
-    return base, head, git("rev-parse", "HEAD^{tree}") == git("rev-parse", "HEAD^2^{tree}")
+    return base, head, git("rev-parse", rev + "^{tree}") == git("rev-parse", head + "^{tree}")
 
 
 def changes(base):
@@ -187,6 +187,8 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
         plan_steps.add("Confirm exact PR tree for main")
     if compact:
         plan_steps.update(("Confirm verified PR coverage", "Recheck release controls"))
+    elif not pr and suites != SUITES:
+        plan_steps.add("Check combined changes")
     if not pr or suites:
         required["code-quality"] = {"Audit locked PHP dependencies"}
         required["reader-package"] = {"Test and package the locked Reader dependencies"}
@@ -249,7 +251,8 @@ def failed_batches(run, original, base, suites):
     return tuple(s for name, batch in groups.items() if name in failed for s in batch)
 
 
-def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, paths=None, *, allow_retry=False):
+def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, paths=None, *,
+             allow_retry=False, combined_head=None):
     """Return suites to repeat, False for invalid evidence, None only for a missing run."""
     root = f"repos/{repo}/actions"
     listing = api(f"{root}/workflows/quality.yml/runs?event={event}&head_sha={sha}&per_page=1")
@@ -280,15 +283,21 @@ def coverage(repo, base, sha, event="merge_group", suites=SUITES, head=None, pat
     endpoint = f"{root}/runs/{run['id']}"
     attempt = run["run_attempt"]
     results = api(f"{endpoint}/attempts/{attempt}/jobs?per_page=100")
-    compact = event == "merge_group" and any(
-        job["name"] == f"plan ({sha})" and any(
-            step["name"] == "Confirm verified PR coverage" and successful(step) for step in job["steps"]
-        ) for job in results["jobs"])
+    markers = {step["name"] for job in results["jobs"]
+               if event == "merge_group" and job["name"] == f"plan ({sha})"
+               for step in job["steps"] if successful(step)}
+    compact = "Confirm verified PR coverage" in markers
     if compact:
         # Reconstruct the expected queue matrix independently on main.
-        if not head:
+        if not head or "Check combined changes" in markers:
             return False
-        suites = pr_rechecks(repo, base, head, paths)
+        suites = pr_rechecks(repo, base, head, paths, sha)
+        if suites is False:
+            return False
+    elif "Check combined changes" in markers:
+        if not combined_head:
+            return False
+        suites = combined_suites(repo, base, combined_head)
         if suites is False:
             return False
     if not jobs_passed(run, results, base, suites, compact):
@@ -328,6 +337,8 @@ PAGE_ASSETS = {
     "matchups": {"matchups.css", "matchups.js"},
     "meta": {"meta.css"},
 }
+PAGE_PATHS = {page: {f"wordpress/mu-plugins/hs-{page}/{name}" for name in files}
+              for page, files in PAGE_ASSETS.items()}
 
 
 def one_card_rename(base, path):
@@ -353,12 +364,24 @@ def archive_exception(base):
     return bool(found and guard.match(body) and short == start + signature + guard.sub("", body, count=1))
 
 
-def isolated_assets(base, paths, suites):
+def regular_changes(base, end, *, allow_docs=False):
+    raw = git("diff", "--raw", "--no-renames", "--ignore-submodules=none", "-z", base, end, "--").split("\0")
+    paths = raw[1::2]
+    if not paths or raw[-1] or len(raw) % 2 == 0:
+        return []
+    additions = allow_docs and docs_only(paths)
+    for row in raw[:-1:2]:
+        if additions and row.startswith(":000000 100644 ") and row.endswith(" A"):
+            continue
+        if not (row.startswith(":100644 100644 ") and row.endswith(" M")):
+            return []
+    return paths
+
+
+def isolated_assets(base, paths, suites, end="HEAD"):
     if ARCHIVE in paths and not set(paths) <= ARCHIVE_FILES:
         return False
-    raw = git("diff", "--raw", "--no-renames", "-z", base, "HEAD", "--").split("\0")
-    if (raw[1::2] != list(paths) or raw[-1] != ""
-            or not all(row.startswith(":100644 100644 ") and row.endswith(" M") for row in raw[:-1:2])):
+    if not paths or regular_changes(base, end) != list(paths):
         return False
     if len(paths) == 1 and PATCH_CARDS.fullmatch(paths[0]):
         return "expansions" in suites and one_card_rename(base, paths[0])
@@ -372,12 +395,10 @@ def isolated_assets(base, paths, suites):
         owners = TILE_PAGES
         assets = {TILE_STYLE}
     else:
-        owners = [page for page, files in PAGE_ASSETS.items()
-                  if any(f"wordpress/mu-plugins/hs-{page}/{name}" in changed for name in files)]
+        owners = [page for page, files in PAGE_PATHS.items() if files & changed]
         if len(owners) != 1:
             return False
-        page = owners[0]
-        assets = {f"wordpress/mu-plugins/hs-{page}/{name}" for name in PAGE_ASSETS[page]}
+        assets = PAGE_PATHS[owners[0]].copy()
     for page in owners:
         if page not in suites:
             return False
@@ -385,14 +406,49 @@ def isolated_assets(base, paths, suites):
     return changed <= assets
 
 
-def pr_rechecks(repo, base, head, paths):
+def pr_rechecks(repo, base, head, paths, end="HEAD"):
     if not paths:
         return False
     suites = select(paths, base)
-    if suites and suites != SUITES and not isolated_assets(base, paths, suites):
+    if suites and suites != SUITES and not isolated_assets(base, paths, suites, end):
         return False
     repeat = coverage(repo, base, head, "pull_request", suites, allow_retry=True)
     return repeat if isinstance(repeat, tuple) else False
+
+
+def page_suites(paths):
+    # Exclude even companion tests and shared assets on this path.
+    changed = set(paths)
+    for page, files in PAGE_PATHS.items():
+        if changed and changed <= files:
+            suites = select(paths)
+            return suites if page in suites and suites != SUITES else False
+    return False
+
+
+def combined_suites(repo, base, head):
+    # Exactly one intervening merge, with a tree identical to its PR. The
+    # current PR must branch directly from the old main. Depth three suffices.
+    old, prior, exact = parents(base)
+    if not exact or git("show", "-s", "--format=%P", head).split() != [old]:
+        return False
+    suites = page_suites(regular_changes(old, head))
+    prior_paths = regular_changes(old, base, allow_docs=True)
+    prior_suites = () if docs_only(prior_paths) else page_suites(prior_paths)
+    if not suites or prior_suites is False:
+        return False
+    if (set(suites) & set(prior_suites)) - {*CORE, "visual-1", "visual-2"}:
+        return False
+    # Rebuild the clean merge offline. Reject conflicts, extra edits or
+    # dropped changes even when all reported paths look independent.
+    if git("merge-tree", "--write-tree", base, head) != git("rev-parse", "HEAD^{tree}"):
+        return False
+    # Never follow a chain of combined groups. Only the outer main lookup
+    # supplies combined_head. A compact predecessor also needs its own PR.
+    if (not reusable(repo, old, head, suites)
+            or coverage(repo, old, base, head=prior, paths=prior_paths) != ()):
+        return False
+    return tuple(s for s in SUITES if s in suites or s in prior_suites)
 
 
 def squash_head(repo, sha, before):
@@ -417,9 +473,12 @@ def plan(env):
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
         return select(changes(base), base), same_tree, False
     if event == "merge_group":
-        if (same_tree and base and env.get("GITHUB_RUN_ATTEMPT") == "1"
+        if (base and env.get("GITHUB_RUN_ATTEMPT") == "1"
                 and env.get("GROUP_TARGET") == "refs/heads/main" and env.get("GROUP_BASE") == base
                 and re.fullmatch(rf"refs/heads/gh-readonly-queue/main/pr-[1-9][0-9]*-{base}", env["GITHUB_REF"])):
+            if not same_tree:
+                suites = combined_suites(env["GITHUB_REPOSITORY"], base, head)
+                return (suites, False, False) if suites else FULL
             repeat = pr_rechecks(env["GITHUB_REPOSITORY"], base, head, changes(base))
             if repeat is not False:
                 return repeat, False, True
@@ -434,7 +493,8 @@ def plan(env):
     if base:
         # A merge queue tests the actual merge commit, even if its second
         # parent's tree differs. A PR run can only prove the latter tree.
-        queued = coverage(repo, base, sha, head=head if same_tree else None, paths=paths)
+        queued = coverage(repo, base, sha, head=head if same_tree else None, paths=paths,
+                          combined_head=None if same_tree else head)
         if queued is not None:
             return ((), False, True) if queued == () else FULL
     # CI changes need a verified queue run for the *actual* push SHA.
@@ -467,6 +527,7 @@ def safe_plan(env):
 if __name__ == "__main__":
     suites, exact, reuse = safe_plan(os.environ)
     docs = os.environ["GITHUB_EVENT_NAME"] == "pull_request" and not suites and not reuse
+    combined = os.environ["GITHUB_EVENT_NAME"] == "merge_group" and not reuse and suites != SUITES
     if docs:
         git("diff", "--check", os.environ["PR_BASE"], "HEAD", "--")
     focused = (exact and suites and suites != SUITES
@@ -475,6 +536,7 @@ if __name__ == "__main__":
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         # Keep a valid, non-empty matrix even when the job is skipped.
         print(f"focused={json.dumps(bool(focused))}", file=output)
+        print(f"combined={json.dumps(combined)}", file=output)
         print(f"docs={json.dumps(docs)}", file=output)
         print(f"integration={json.dumps(bool(suites))}", file=output)
         groups = batches(suites)
