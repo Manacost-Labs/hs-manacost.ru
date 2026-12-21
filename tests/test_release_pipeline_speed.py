@@ -485,7 +485,14 @@ class PipelineCapacityTests(unittest.TestCase):
         check = quality.split("\n  check:\n", 1)[1].split("\n  mutation:\n", 1)[0]
         code_quality = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
         self.assertIn("MAKEFLAGS: --jobs=4 --output-sync=target", check)
-        self.assertIn("run: make check", check)
+        script = textwrap.dedent(workflow_step(check.split("\n  reader-package:", 1)[0], "Check repository").split("run: |\n", 1)[1])
+        for focused, command in (("true", "python3 -B ops/ci/quick-check.py --pr"),
+                                 ("false", "make check"), ("", "make check")):
+            harness = 'make() { echo make "$@"; }; python3() { echo python3 "$@"; return 19; }\n'
+            result = subprocess.run(["bash", "-ec", harness + script], env={"FOCUSED": focused},
+                                    capture_output=True, text=True)
+            self.assertEqual(command, result.stdout.strip())
+            self.assertEqual(19 if focused == "true" else 0, result.returncode)
         self.assertNotIn("make code-quality", check)
         for target in ("make code-quality", "make quality-audit", "make change-impact"):
             self.assertIn(target, code_quality)

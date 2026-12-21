@@ -45,6 +45,7 @@ jobs:
       integration: ${{ steps.plan.outputs.integration }}
       reuse: ${{ steps.plan.outputs.reuse }}
       docs: ${{ steps.plan.outputs.docs }}
+      focused: ${{ steps.plan.outputs.focused }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -168,23 +169,27 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ needs.plan.outputs.focused == 'true' && 2 || 0 }}
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
           tools: composer
       - name: Identify PHP toolchain
+        if: needs.plan.outputs.focused != 'true'
         id: php-cache
         run: |
           echo "php=$(php -r 'echo PHP_VERSION;')" >> "$GITHUB_OUTPUT"
           echo "composer=$(composer --no-plugins --version --no-ansi | awk 'NR == 1 {print $3}')" >> "$GITHUB_OUTPUT"
       - name: Cache Composer distribution archives
+        if: needs.plan.outputs.focused != 'true'
         # Only code-quality publishes this shared key on a cold run.
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/composer-cache/files
           key: composer-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ steps.php-cache.outputs.composer }}-${{ hashFiles('composer.lock') }}
       - name: Install locked PHP quality tools
+        if: needs.plan.outputs.focused != 'true'
         env:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
@@ -192,20 +197,25 @@ jobs:
         with:
           node-version: '22.22.2'
       - name: Identify Node toolchain
+        if: needs.plan.outputs.focused != 'true'
         id: node-cache
         run: |
           echo "node=$(node --version)" >> "$GITHUB_OUTPUT"
           echo "npm=$(npm --version)" >> "$GITHUB_OUTPUT"
       - name: Cache locked npm downloads for make check
+        if: needs.plan.outputs.focused != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.npm/_cacache
           key: npm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json', 'services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
       - name: Install frontend build dependencies
+        if: needs.plan.outputs.focused != 'true'
         run: npm ci --ignore-scripts
       - name: Install reader test dependencies
+        if: needs.plan.outputs.focused != 'true'
         run: npm ci --prefix services/reader --ignore-scripts
       - name: Install isolated media routing test dependency
+        if: needs.plan.outputs.focused != 'true'
         run: |
           # Unrelated vendor feeds on the hosted image may be unavailable.
           sources=/etc/apt/sources.list.d/ubuntu.sources
@@ -217,7 +227,15 @@ jobs:
         env:
           # The `check` prerequisites are independent; run them side by side.
           MAKEFLAGS: --jobs=4 --output-sync=target
-        run: make check
+          FOCUSED: ${{ needs.plan.outputs.focused }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$FOCUSED" == true ]]; then
+            python3 -B ops/ci/quick-check.py --pr
+          else
+            make check
+          fi
 
   reader-package:
     needs: plan

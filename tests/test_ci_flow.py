@@ -1,4 +1,5 @@
 import io
+import os
 import runpy
 import unittest
 from pathlib import Path
@@ -18,6 +19,9 @@ class QuickCheckTests(unittest.TestCase):
         self.assertEqual([], checks(["docs/runbooks/check.md"]))
         self.assertEqual(["tests.test_bg_video"], checks(["wordpress/mu-plugins/hs-bg-video/video.css",
                                                           "wordpress/mu-plugins/hs-bg-video/video.js"]))
+        archive = ["tests/fixtures/seo-recovery.php",
+                   "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"]
+        self.assertIn("tests.test_seo_audit_fixes", checks(archive))
         card = ["wordpress/mu-plugins/hs-card-tile/tile.css", "tests/archetypes/browser.mjs"]
         self.assertTrue({"tests.test_archetypes", "tests.test_card_library",
                          "tests.test_arena_card_tiers", "tests.test_tool_ui"} <= set(checks(card)))
@@ -26,6 +30,24 @@ class QuickCheckTests(unittest.TestCase):
         for paths in (["Makefile", "tests/test_quality_plan.py"], ["tests/test_unknown.py"],
                       ["tests/deleted/file.php"], ["-v"]):
             self.assertIsNone(checks(paths))
+
+    def test_preflight_rechecks_the_checkout_and_fails_on_drift(self):
+        plan = quick["plan"]
+        page = "wordpress/mu-plugins/hs-bg-video/video.js"
+        raw = f":100644 100644 1234567 abcdef0 M\0{page}\0"
+        env = dict(PR_BASE="base", PR_HEAD="pr", GITHUB_SHA="merge", GITHUB_EVENT_NAME="pull_request")
+        for dirty, end, result in [("", "merge", 0), ("?? new.php", "merge", 77), ("", "new", 1)]:
+            with patch.dict(os.environ, env), patch.object(plan, "parents", return_value=("base", "pr", True)), \
+                    patch.object(plan, "git", side_effect=["merge", page, raw, dirty, "", end, ""]), \
+                    patch("subprocess.run") as run:
+                self.assertEqual(quick["preflight"](True), result)
+                commands = [call.args[0] for call in run.call_args_list]
+                if dirty:
+                    self.assertFalse(commands)
+                else:
+                    self.assertEqual(["node", "--check", page], commands[0])
+                    self.assertIn("tests.test_bg_video", commands[1])
+                    self.assertEqual(["make", "contract-check"], commands[2])
 
     def test_empty_and_unmapped_diffs_never_launch_the_full_gate(self):
         with patch("subprocess.run") as run:
