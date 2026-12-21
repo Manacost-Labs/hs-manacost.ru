@@ -245,6 +245,18 @@ final class HS_Local_Image_Optimizer_WordPress {
 	}
 
 	/**
+	 * Only metadata-confirmed derivatives are eligible for the crop shortcut.
+	 *
+	 * @param string                                                                      $attached_file Primary file.
+	 * @param array{sizes?: array<string, array{file?: string}>, original_image?: string} $metadata Attachment metadata.
+	 * @return array<int, string>
+	 */
+	private static function subsize_names( string $attached_file, array $metadata ): array {
+		$names = array_column( $metadata['sizes'] ?? array(), 'file' );
+		return array_diff( $names, array( basename( $attached_file ), basename( $metadata['original_image'] ?? '' ) ) );
+	}
+
+	/**
 	 * Create optimized sidecars for one attachment.
 	 *
 	 * @param int $attachment_id Attachment post ID.
@@ -288,7 +300,13 @@ final class HS_Local_Image_Optimizer_WordPress {
 			}
 
 			// One batch per attachment: the worker encodes its files in parallel.
-			$processed = $worker->process_many( $sources, array( 'post_type' => $parent_post_type ) );
+			$processed = $worker->process_many(
+				$sources,
+				array(
+					'post_type' => $parent_post_type,
+					'subsizes'  => self::subsize_names( $attached_file, $metadata ),
+				)
+			);
 			foreach ( $files as $file ) {
 				$results[ basename( $file ) ] = $processed[ $file ] ?? array( 'status' => 'failed_source_path' );
 			}

@@ -98,6 +98,8 @@ class EncoderCommandTest(unittest.TestCase):
         self.assertEqual(lossy[lossy.index("-m") + 1], "6")
         self.assertIn("-sharp_yuv", lossy)
         self.assertIn("-lossless", lossless)
+        self.assertEqual(lossless[lossless.index("-m") + 1], "4")
+        self.assertEqual(lossless[lossless.index("-q") + 1], "100")
         # AVIF quality settings are deliberately untouched.
         self.assertEqual(avif[avif.index("--speed") + 1], "4")
         self.assertEqual(avif[avif.index("--min") + 1], "24")
@@ -223,6 +225,35 @@ class TransparencyProfileTest(unittest.TestCase):
 
 
 class WorkerBatchTest(unittest.TestCase):
+    def test_only_confirmed_deck_jpeg_crops_avoid_unproductive_encoding(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            crop = root / "koloda-warrior-640x360.jpg"
+            original = root / "deck-original-640x360.jpg"
+            photo = root / "photo-640x360.jpg"
+            small = root / "deck-small-80x60.jpg"
+            for path in (crop, original, photo):
+                fake_jpeg(path, 640, 360, 20000)
+            fake_jpeg(small, 80, 60, 20000)
+            before = digest(crop)
+            results = run_php(
+                f"""
+                {WP_STUBS}
+                require {json.dumps(str(BRIDGE))};
+                $worker = new HS_Local_Image_Worker('/missing/webp', '/missing/avif');
+                $sources = {json.dumps([str(p) for p in (crop, original, photo, small)])};
+                $context = ['subsizes' => array_map('basename', [$sources[0], $sources[2], $sources[3]])];
+                $out = array_values($worker->process_many($sources, $context));
+                $out[] = $worker->process($sources[0]);
+                echo json_encode($out);
+                """
+            )
+            self.assertEqual(results[0]["status"], "skipped_deck_crop")
+            for result in results[1:]:
+                self.assertEqual(result["webp"]["status"], "failed_missing_binary")
+            self.assertEqual(digest(crop), before)
+            self.assertFalse(Path(str(crop) + ".webp").exists())
+
     def test_batch_encodes_in_parallel_without_touching_sources(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -310,6 +341,28 @@ class QueueSafetyTest(unittest.TestCase):
             ]);
             """
         )
+
+    def test_attachment_keeps_primary_and_original_even_if_also_listed_as_sizes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            names = ["deck-scaled.jpg", "deck.jpg", "deck-640x360.jpg"]
+            for name in names:
+                fake_jpeg(root / name, 640, 360, 20000)
+            metadata = {"original_image": names[1], "sizes": {name: {"file": name} for name in names}}
+            result = run_php(
+                f"""
+                {WP_STUBS}
+                function get_attached_file($id, $unfiltered = false) {{ return {json.dumps(str(root / names[0]))}; }}
+                function wp_get_attachment_metadata($id) {{ return json_decode({json.dumps(json.dumps(metadata))}, true); }}
+                require {json.dumps(str(BRIDGE))};
+                HS_Local_Image_Optimizer_WordPress::process_attachment(42, 4);
+                echo $GLOBALS['meta']['_hs_local_image_optimizer_result'];
+                """
+            )
+            # Invalid JPEG payloads expose any attempted encode, even without cwebp installed.
+            for name in names[:2]:
+                self.assertTrue(result["files"][name]["webp"]["status"].startswith("failed_"))
+            self.assertEqual(result["files"][names[2]]["status"], "skipped_deck_crop")
 
     def test_busy_worker_never_consumes_the_failure_budget(self) -> None:
         state = self.run_bridge(

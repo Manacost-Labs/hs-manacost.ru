@@ -1362,14 +1362,14 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 579
+        "line": 597
       },
       {
         "name": "_hs_local_image_optimizer_pipeline",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 580
+        "line": 598
       },
       {
         "name": "_hs_local_image_optimizer_queued_at",
@@ -1383,14 +1383,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 508
+        "line": 526
       },
       {
         "name": "_hs_local_image_optimizer_queued_at",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 511
+        "line": 529
       },
       {
         "name": "_hs_local_image_optimizer_requeues",
@@ -1411,14 +1411,14 @@
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 583
+        "line": 601
       },
       {
         "name": "_hs_local_image_optimizer_result",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 581
+        "line": 599
       },
       {
         "name": "_hs_local_image_optimizer_stats",
@@ -3758,56 +3758,56 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 351
+        "line": 369
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "add_option",
-        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 439
-      },
-      {
-        "name": "hs_local_image_optimizer_worker_lock",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 443
-      },
-      {
-        "name": "hs_local_image_optimizer_worker_lock",
-        "resolved": true,
-        "api": "delete_option",
-        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 447
-      },
-      {
-        "name": "hs_local_image_optimizer_worker_lock",
-        "resolved": true,
-        "api": "add_option",
-        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 448
-      },
-      {
-        "name": "hs_local_image_optimizer_worker_lock",
-        "resolved": true,
-        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
         "line": 457
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
+        "line": 461
+      },
+      {
+        "name": "hs_local_image_optimizer_worker_lock",
+        "resolved": true,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 459
+        "line": 465
+      },
+      {
+        "name": "hs_local_image_optimizer_worker_lock",
+        "resolved": true,
+        "api": "add_option",
+        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
+        "line": 466
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 481
+        "line": 475
+      },
+      {
+        "name": "hs_local_image_optimizer_worker_lock",
+        "resolved": true,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
+        "line": 477
+      },
+      {
+        "name": "hs_local_image_optimizer_worker_lock",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
+        "line": 499
       },
       {
         "name": "hs_manacost_site_header",
@@ -6251,7 +6251,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 569
+        "line": 587
       },
       {
         "name": "hs_local_image_optimizer_requeue_lost",

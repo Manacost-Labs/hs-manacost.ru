@@ -29,7 +29,8 @@ final class HS_Local_Image_Encoder_Command {
 			'-quiet',
 			'-mt',
 			'-m',
-			'6',
+			// Lossless method 4 avoids the exhaustive search while retaining pixel fidelity.
+			$settings['lossless'] ? '4' : '6',
 		);
 
 		if ( $settings['lossless'] ) {
