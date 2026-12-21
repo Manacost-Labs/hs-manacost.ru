@@ -201,7 +201,43 @@ final class HS_Card_Library_Filters {
 			$changes['reverse'] = '';
 		}
 		$next  = array_merge( $selection, $changes );
-		$args  = self::active( $next );
+		$query = self::query_string( $next );
+		return home_url( $path ) . ( '' === $query ? '' : '?' . $query );
+	}
+
+	/**
+	 * Normalize only unambiguous public filters. PHP may collapse repeated keys or rewrite names.
+	 *
+	 * @param array<string, mixed> $selection Validated list selection.
+	 * @param string               $raw       Original query string.
+	 */
+	public static function normalize_query( array $selection, string $raw ): string {
+		if ( strlen( $raw ) > 2048 || preg_match( '/%(?![0-9a-f]{2})|[;#]/i', $raw ) ) {
+			return $raw;
+		}
+		$filters = array_diff_key( $selection, array_flip( array( 'window', 'default_sort' ) ) );
+		$pairs   = explode( '&', $raw );
+		if ( count( $pairs ) > count( $filters ) ) {
+			return $raw;
+		}
+		foreach ( $pairs as $pair ) {
+			$parts = explode( '=', $pair, 2 );
+			$key   = $parts[0];
+			if ( ! isset( $filters[ $key ], $parts[1] ) || ( 'q' === $key && urldecode( $parts[1] ) !== $filters[ $key ] ) ) {
+				return $raw;
+			}
+			unset( $filters[ $key ] );
+		}
+		return self::query_string( $selection );
+	}
+
+	/**
+	 * Use the same filter order for incoming requests and generated links.
+	 *
+	 * @param array<string, mixed> $selection Validated list selection.
+	 */
+	private static function query_string( array $selection ): string {
+		$args  = self::active( $selection );
 		$order = array( 'q', 'class', 'cost', 'rarity', 'type', 'set', 'tier', 'tribe', 'group', 'chronum', 'pool', 'rank', 'period', 'sort', 'reverse', 'view', 'page' );
 		$query = array();
 		foreach ( $order as $key ) {
@@ -209,8 +245,7 @@ final class HS_Card_Library_Filters {
 				$query[ $key ] = (string) $args[ $key ];
 			}
 		}
-		$url = home_url( $path );
-		return array() === $query ? $url : $url . '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
+		return http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
 	}
 
 	/**
