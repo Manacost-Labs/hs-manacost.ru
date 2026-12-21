@@ -31,56 +31,75 @@ skip_edge_for_maintenance() {
   return 1
 }
 
-request() {
-  local domain="$1"
-  local ip="$2"
-  local path="$3"
-  local expected_status="$4"
-  local insecure="${5:-false}"
-  local headers_file="$temporary_directory/headers"
-  local body_file="$temporary_directory/body"
-  local curl_args=(
-    --noproxy '*'
-    --silent
-    --show-error
-    --connect-timeout 7
-    --max-time 25
-    --resolve "$domain:443:$ip"
-    --dump-header "$headers_file"
-    --output "$body_file"
-    --write-out '%{http_code}'
-  )
-
+# Each worker owns a sequential curl batch. --next resets transfer options
+# but keeps the connection pool. --fail-early stops at a transport error,
+# so a timeout can resume at that URL without replaying successful requests.
+fetch_batch() {
+  local domain="$1" ip="$2" insecure="$3" retry="$4"
   local probe_socket=/run/manacost-moscow-probe/https.sock
-  local -a route=()
+  local -a options=(--noproxy '*' --compressed --silent --show-error
+    --resolve "$domain:443:$ip" --write-out '%{http_code}\n')
+  local -a args=(--disable --fail-early)
+  local i connect maximum
   if [[ "$ip" == '194.67.92.242' && -S "$probe_socket" && -w "$probe_socket" ]]; then
-    route=(--unix-socket "$probe_socket")
-    if [[ "$path" == '/_proxy_health' ]]; then
-      echo "Probing $domain on ru-moscow from ru-novosibirsk"
-    fi
+    options+=(--unix-socket "$probe_socket")
+    echo "Probing $domain on ru-moscow from ru-novosibirsk"
   fi
-
   if [[ "$insecure" == true ]]; then
-    curl_args+=(--insecure)
+    options+=(--insecure)
   fi
 
-  local status curl_exit=0
-  status="$(curl "${curl_args[@]}" "${route[@]}" "https://$domain$path")" || curl_exit=$?
-  if [[ "$curl_exit" == 28 ]]; then
-    echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 2 s" >&2
-    if [[ "$domain" == hs-manacost.ru && "$ip" == 186.246.28.244 ]]; then
-      curl_args+=(--connect-timeout 12 --max-time 50)
+  for ((i=next_request; i<${#paths[@]}; i++)); do
+    connect=7 maximum=25
+    if (( i != next_request )); then
+      args+=(--next)
+    elif [[ "$retry" == true && "$domain" == hs-manacost.ru && "$ip" == 186.246.28.244 ]]; then
+      connect=12 maximum=50
     fi
+    args+=("${options[@]}" --connect-timeout "$connect" --max-time "$maximum"
+      --dump-header "$worker_dir/$i/headers" --output "$worker_dir/$i/body"
+      "https://$domain${paths[i]}")
+  done
+
+  batch_exit=0
+  curl "${args[@]}" > "$worker_dir/status" || batch_exit=$?
+  mapfile -t -O "$next_request" statuses < "$worker_dir/status"
+  if (( batch_exit == 0 && ${#statuses[@]} != ${#paths[@]} )); then
+    echo "FAIL: $domain via $ip incomplete curl status report" >&2
+    return 1
+  fi
+}
+
+request() {
+  local domain="$1" ip="$2" path="$3" expected_status="$4" insecure="${5:-false}"
+  # A standalone probe uses the same transport and timeout policy.
+  if [[ ! -v worker_dir ]]; then
+    local worker_dir="$temporary_directory" next_request=0 batch_exit=0
+    local -a paths=("$path") statuses=()
+    local temporary_directory
+    mkdir -p "$worker_dir/0"
+  fi
+  if [[ "${paths[next_request]}" != "$path" ]]; then
+    echo "FAIL: unexpected smoke request order for $domain via $ip$path" >&2
+    return 1
+  fi
+  temporary_directory="$worker_dir/$next_request"
+  if (( next_request == 0 )); then
+    fetch_batch "$domain" "$ip" "$insecure" false
+  fi
+  if (( batch_exit == 28 && next_request + 1 >= ${#statuses[@]} )); then
+    echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 2 s" >&2
     sleep 2
-    : > "$headers_file"
-    : > "$body_file"
-    curl_exit=0
-    status="$(curl "${curl_args[@]}" "${route[@]}" "https://$domain$path")" || curl_exit=$?
+    : > "$temporary_directory/headers"
+    : > "$temporary_directory/body"
+    fetch_batch "$domain" "$ip" "$insecure" true
   fi
-  if [[ "$curl_exit" != 0 ]]; then
-    echo "FAIL: $domain via $ip$path curl exit $curl_exit" >&2
-    return "$curl_exit"
+  if (( batch_exit != 0 && next_request + 1 >= ${#statuses[@]} )); then
+    echo "FAIL: $domain via $ip$path curl exit $batch_exit" >&2
+    return "$batch_exit"
   fi
+  local status="${statuses[next_request]}"
+  next_request=$((next_request + 1))
   if [[ "$status" != "$expected_status" ]]; then
     echo "FAIL: $domain via $ip$path returned $status, expected $expected_status" >&2
     return 1
@@ -175,36 +194,44 @@ PY
 }
 
 check_production_route() {
-  local ip="$1" region="$2" domain insecure=false _attempt
-  local temporary_directory="$temporary_directory/$region"
-  mkdir "$temporary_directory"
-  for domain in hs-manacost.ru hs-manacost.com; do
-    if [[ "$ip" == "$origin_ip" ]]; then
-      insecure=true
-      request "$domain" "$ip" '/' '200' true
-    else
-      check_edge "$domain" "$ip" "$region" '200'
-    fi
-    request "$domain" "$ip" "$image_path" '200' "$insecure"
-    if [[ "$ip" != "$origin_ip" && "$(header_value 'Content-Type')" != image/* ]]; then
-      echo "FAIL: $domain via $ip did not return an image content type" >&2
-      return 1
-    fi
-    check_pwa_icons "$domain" "$ip" "$insecure"
+  local ip="$1" region="$2" domain="$3" insecure=false _attempt
+  local worker_dir="$temporary_directory/$region-$domain" temporary_directory
+  local next_request=0 batch_exit=0
+  local -a paths=() statuses=()
+  if [[ "$ip" != "$origin_ip" ]]; then
+    paths+=('/_proxy_health')
+  fi
+  paths+=('/' "$image_path" '/pwa-icons/icon-192.png' '/pwa-icons/icon-512.png')
+  for _attempt in 1 2; do
+    paths+=('/' '/__manacost_header_check_missing__/' '/wp-content')
+  done
+  local -a indices=("${!paths[@]}")
+  mkdir -p "${indices[@]/#/"$worker_dir/"}"
 
-    for _attempt in 1 2; do
-      request "$domain" "$ip" '/' '200' "$insecure"
-      assert_umami_pageview_tag "$domain"
-      request "$domain" "$ip" '/__manacost_header_check_missing__/' '404' "$insecure"
-      request "$domain" "$ip" '/wp-content' '301' "$insecure"
-    done
+  if [[ "$ip" == "$origin_ip" ]]; then
+    insecure=true
+    request "$domain" "$ip" '/' '200' true
+  else
+    check_edge "$domain" "$ip" "$region" '200'
+  fi
+  request "$domain" "$ip" "$image_path" '200' "$insecure"
+  if [[ "$ip" != "$origin_ip" && "$(header_value 'Content-Type')" != image/* ]]; then
+    echo "FAIL: $domain via $ip did not return an image content type" >&2
+    return 1
+  fi
+  check_pwa_icons "$domain" "$ip" "$insecure"
+
+  for _attempt in 1 2; do
+    request "$domain" "$ip" '/' '200' "$insecure"
+    assert_umami_pageview_tag "$domain"
+    request "$domain" "$ip" '/__manacost_header_check_missing__/' '404' "$insecure"
+    request "$domain" "$ip" '/wp-content' '301' "$insecure"
   done
 }
 
 check_production() {
-  # One worker per route (at most three). Keep repeated requests on each
-  # route sequential so the second pass still exercises warm responses.
-  local ip region pid status=0 index=0
+  # At most six workers. Each domain and route warms up in order.
+  local ip region domain pid status=0 index=0
   local -a regions=(origin "${edge_regions[@]}") workers=()
   for ip in "$origin_ip" "${edge_ips[@]}"; do
     region="${regions[index]}"
@@ -212,8 +239,10 @@ check_production() {
     if skip_edge_for_maintenance "$region"; then
       continue
     fi
-    check_production_route "$ip" "$region" &
-    workers+=("$!")
+    for domain in hs-manacost.ru hs-manacost.com; do
+      check_production_route "$ip" "$region" "$domain" &
+      workers+=("$!")
+    done
   done
   for pid in "${workers[@]}"; do
     wait "$pid" || status=$?
