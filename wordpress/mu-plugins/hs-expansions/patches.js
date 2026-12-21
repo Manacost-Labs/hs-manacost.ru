@@ -266,7 +266,8 @@
 		const filters = node('div','hp-filters');
 		const active = new Map();
 		const boxes = new Map();
-		const normalize = value => value.toLowerCase().trim().replaceAll('ё','е');
+		// Some archived Russian names use a Latin C, including VAC_413. Fold it only for search.
+		const normalize = value => value.toLowerCase().trim().replaceAll('ё','е').replaceAll('c','с');
 		const names = cards.map(c => [c.before,c.after].filter(Boolean).map(side => normalize(side.name)));
 		function group(field, label) {
 			const choices = new Set(cards.flatMap(c => c[field] || []));
