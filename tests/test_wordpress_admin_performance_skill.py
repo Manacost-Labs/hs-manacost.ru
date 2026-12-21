@@ -153,6 +153,19 @@ class WordPressAdminPerformanceSkillTests(unittest.TestCase):
                 any("interactive_ms" in reason for reason in reasons)
             )
 
+    def test_invalid_units_and_nonfinite_timings_cannot_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "timings.json"
+            for change in ({"unit": "seconds"}, {"after": float("nan")}, {"budget": float("inf")}):
+                with self.subTest(change=change):
+                    data = evidence()
+                    cast(list[dict[str, object]], data["metrics"])[0].update(change)
+                    report.write_text(json.dumps(data))
+                    result = subprocess.run([str(SKILL / "scripts/evaluate_admin_performance.py"), str(report)],
+                                            capture_output=True, text=True)
+                    self.assertEqual(2, result.returncode, result.stdout)
+                    self.assertEqual("INVALID", json.loads(result.stdout)["status"])
+
     def test_evaluator_rejects_unsafe_or_incomparable_evidence(self) -> None:
         evaluator = SKILL / "scripts/evaluate_admin_performance.py"
         failed_functional_check = evidence()

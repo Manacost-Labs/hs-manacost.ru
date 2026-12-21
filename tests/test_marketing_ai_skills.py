@@ -1,3 +1,4 @@
+import argparse
 import contextlib
 import importlib.util
 import io
@@ -151,6 +152,82 @@ class MarketingAISkillTests(unittest.TestCase):
                 ["missing social preview tags: og:image"],
                 seo.audit("primary", "https://hs-manacost.ru/article/", 1)["errors"],
             )
+
+    def test_mirror_audit_checks_page_identity_and_http_policy(self):
+        seo = load_script("seo", SKILLS / "wordpress-seo-editorial/scripts/audit_seo_hosts.py")
+        url = "https://hs-manacost.com/article/"
+        canonical = "https://hs-manacost.ru/article/"
+        html = (
+            '<title>Статья</title><link rel="canonical" href="{}">'
+            '<meta name="robots" content="noindex, follow"><meta property="og:title" content="Статья">'
+            '<meta property="og:image" content="/cover.jpg"><meta property="og:url" content="' + canonical + '">'
+        )
+        primary = html.format(canonical).replace("noindex, follow", "index, follow")
+        with patch.object(seo, "fetch", return_value=(200, canonical, {"X-Robots-Tag": "googlebot:noindex"}, primary)):
+            self.assertIn("primary unexpectedly contains noindex", seo.audit("primary", canonical, 1)["errors"])
+        for final, href, policy, valid in (
+            (url, canonical, "noindex, follow", True),
+            (url, canonical.replace("https:", "http:"), "noindex", False),
+            (url, "https://hs-manacost.ru/", "noindex", False),
+            (canonical, canonical, "noindex", False),
+            (url, canonical, "noindex, nofollow", False),
+            (url, canonical, "x-noindex", False),
+            (url, canonical, "googlebot: noindex", False),
+            (url, canonical, "noindex, follow\ngooglebot:nofollow", False),
+            (url, canonical.replace("article/", "article%2F"), "noindex", False),
+            (url, canonical, "", False),
+        ):
+            headers = {"X-Robots-Tag": policy, "X-Manacost-Mirror": "active"}
+            if valid:
+                headers = {key.lower(): value for key, value in headers.items()}
+            with self.subTest(final=final, href=href, policy=policy), patch.object(
+                seo, "fetch", return_value=(200, final, headers, html.format(href))
+            ):
+                self.assertEqual(valid, not seo.audit("mirror", url, 1)["errors"])
+
+    def test_passive_targets_are_bound_to_their_roles(self):
+        for skill, script in (("seo-editorial", "seo_hosts"), ("ads-analytics", "ads_analytics")):
+            module = load_script(script, SKILLS / f"wordpress-{skill}/scripts/audit_{script}.py")
+            local = "http://127.0.0.1:8888/article/"
+            self.assertEqual(("ci", local), module.parse_target("ci=" + local))
+            for invalid in ("ci=https://hs-manacost.ru/", "primary=https://hs-manacost.com/",
+                            "mirror=https://hs-manacost.com@localhost/", "ci=https://test.hs-manacost.ru/",
+                            "primary=https://hs-manacost.ru/reklama-otchet/" + "0" * 24 + "/",
+                            "ci=http://localhost:bad/", "ci=http://127.0.0.1:8888/ad-go/1000000001/"):
+                with self.subTest(script=script, invalid=invalid), self.assertRaises(argparse.ArgumentTypeError):
+                    module.parse_target(invalid)
+
+    def test_passive_html_refuses_redirects_and_truncated_bodies(self):
+        transport = load_script("transport", SKILLS / "hs-manacost-project/scripts/hs_passive_html.py")
+        url = "https://hs-manacost.ru/"
+        handler = transport.NoRedirect()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "", {}, url + "ad-go/1/"))
+        with patch.object(transport, "build_opener") as build, patch.object(transport, "MAX_HTML_BYTES", 4):
+            response = build.return_value.open.return_value.__enter__.return_value
+            response.read.return_value = b"abcde"
+            with self.assertRaisesRegex(ValueError, "too large"):
+                transport.fetch(url, 1)
+            build.assert_called_once_with(transport.NoRedirect)
+            response.read.assert_called_once_with(5)
+
+    def test_ci_requires_global_http_protection(self):
+        seo = load_script("seo_ci", SKILLS / "wordpress-seo-editorial/scripts/audit_seo_hosts.py")
+        url = "http://127.0.0.1:8888/"
+        html = '<title>CI</title><meta name="robots" content="noindex, nofollow, noarchive">'
+        for policy, valid in (("noindex", False), ("noindex, nofollow, noarchive", True),
+                              ("googlebot: noindex, nofollow, noarchive", False)):
+            with self.subTest(policy=policy), patch.object(
+                seo, "fetch", return_value=(200, url, {"X-Robots-Tag": policy}, html)
+            ):
+                self.assertEqual(valid, not seo.audit("ci", url, 1)["errors"])
+
+    def test_ads_rejects_umami_in_ci_and_on_mirror(self):
+        markup = ('<a href="/ad-go/1000000001/"><img src="/site-media/primary-mark/"></a>'
+                  '<script src="https://hs-manacost.ru/mcv/script.js" data-auto-track="false"></script>')
+        for role, host, trackers in (("ci", "localhost", 0), ("mirror", "hs-manacost.com", 1)):
+            with self.subTest(role=role):
+                self.assertTrue(self.run_ads(markup, role=role, host=host, trackers=trackers)["errors"])
+        self.assertEqual([], self.run_ads(markup)["errors"])
 
     def run_ads(self, markup, *options, role="primary", host="hs-manacost.ru", trackers=1):
         ads = load_script(

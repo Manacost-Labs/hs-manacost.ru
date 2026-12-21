@@ -15,6 +15,10 @@ Start WordPress work with `wordpress`, then add only rows matching the task. Use
 | Plugins, hooks, AJAX, cron | `plugin_development`. Add `rest_api` for WordPress REST endpoints and `wordpress_operations` for WP-CLI. |
 | Admin screens, forms, lists, settings | `wordpress_admin_ui`. Add `portable_admin_plugin` for transfers and `wordpress_admin_performance` for slow editor/admin paths. |
 | Editor, autosave, revisions, shortcodes | `wordpress_article_editor`. Add `newspaper_tagdiv` when the theme, Composer, Cloud Templates, modules or theme CSS are involved. |
+| Composer opens the wrong header or single, Cloud assignment disappears | `newspaper_cloud` → `newspaper-cloud-templates`. Add `database_migration` for option or meta writes. |
+| Duplicate cards, missing posts, AJAX page two, archive ordering | `newspaper_loop` → `newspaper-query-loop`. Add `wordpress_runtime_stack` if only warm results differ. |
+| TinyMCE alters a nested tag, restricted gallery preview, legacy VIP markup | `shortcode_roundtrip` → `wordpress-shortcode-roundtrip`. For a link destination alone use `article_anchors`. |
+| Existing game mode filters, tiles, deck switches or soft navigation | `shared_tool_ui` → `wordpress-shared-tool-ui`. Add `responsive_frontend` for UI implementation and `hearthpulse_page_port` only for ports. |
 | Editorial imports, anchors, publication | `deck_article_import` or `article_anchors` as applicable. Require `editorial_publish_gate` before publishing, scheduling or republishing. |
 | Published pages, links, shortcodes, images | `content_integrity`. Add `media_integrity` for missing, heavy, overwritten, duplicate, WebP/AVIF or S3 images. |
 | SEO | `seo` plus the affected `seo_page`, `seo_schema`, `seo_images` or `seo_sitemap`. |

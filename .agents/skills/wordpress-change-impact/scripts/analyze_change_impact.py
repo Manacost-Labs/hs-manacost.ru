@@ -36,37 +36,22 @@ def normalize_path(raw_path: str) -> str:
     return path.as_posix().removeprefix("./")
 
 
-def git_paths(base: str, head: str) -> list[str]:
-    command = ["git", "diff", "--name-only", "--diff-filter=ACMR", base, head, "--"]
-    result = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True)
-    if result.returncode != 0:
-        fail(result.stderr.strip() or "git diff failed")
-    paths = [normalize_path(line) for line in result.stdout.splitlines() if line.strip()]
-    if head == "HEAD":
-        working_tree = subprocess.run(
-            ["git", "diff", "--name-only", "--diff-filter=ACMR", "HEAD", "--"],
-            cwd=ROOT,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if working_tree.returncode != 0:
-            fail(working_tree.stderr.strip() or "working tree diff failed")
-        paths.extend(
-            normalize_path(line)
-            for line in working_tree.stdout.splitlines()
-            if line.strip()
-        )
-    untracked = subprocess.run(
-        ["git", "ls-files", "--others", "--exclude-standard"],
-        cwd=ROOT,
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if untracked.returncode == 0:
-        paths.extend(normalize_path(line) for line in untracked.stdout.splitlines() if line.strip())
-    return sorted(set(paths))
+def git_paths(base: str, head: str | None) -> list[str]:
+    # Show both owners of a rename. NUL separation preserves Unicode and whitespace.
+    diff = ["diff", "--name-only", "--no-renames", "-z", "--end-of-options"]
+    commands = [[*diff, base, head or "HEAD", "--"]]
+    if head is None:
+        commands.extend([
+            [*diff, "HEAD", "--"],
+            ["ls-files", "-z", "--others", "--exclude-standard"],
+        ])
+    paths: set[str] = set()
+    for command in commands:
+        result = subprocess.run(["git", *command], cwd=ROOT, capture_output=True, text=True)
+        if result.returncode:
+            fail(result.stderr.strip() or "git path discovery failed")
+        paths.update(path for path in result.stdout.split("\0") if path)
+    return sorted(paths)
 
 
 def string_list(value: object, path: str) -> list[str]:
@@ -214,9 +199,9 @@ def render_markdown(report: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="origin/main")
-    parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--head", help="compare revisions only, excluding all local edits")
     parser.add_argument("--format", choices=("json", "markdown"), default="json")
-    parser.add_argument("--paths", nargs="*")
+    parser.add_argument("--paths", nargs="+")
     args = parser.parse_args()
     try:
         paths = (

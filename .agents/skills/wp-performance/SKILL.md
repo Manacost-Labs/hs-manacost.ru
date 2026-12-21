@@ -41,6 +41,8 @@ Read:
 
 ### 1) Generate a backend-only performance report (deterministic)
 
+The inspector runs WP-CLI. Apply [target checks](../wp-wpcli-and-ops/SKILL.md) before invoking it. With source-only access, inspect the owner and run local fixtures. Separate request time from PHP bootstrap, SQL time, object cache misses and external calls. Compare the same host, path, user role, cache state, sample count and data volume. A cached guest document cannot establish an improvement to an authenticated editor request.
+
 Run:
 
 - `node .agents/skills/wp-performance/scripts/perf_inspect.mjs --path=<path> [--url=<url>]`
@@ -56,7 +58,7 @@ This detects:
 
 If you have WP-CLI access, prefer:
 
-- `wp doctor check`
+- `wp doctor list`, then `wp doctor check autoload-options-size` if listed. Run `wp doctor check --all` only when the entire configured set is appropriate in the selected environment.
 
 It catches common production foot-guns (autoload bloat, SAVEQUERIES/WP_DEBUG, plugin counts, updates).
 
@@ -127,7 +129,7 @@ Reference: https://make.wordpress.org/core/2025/11/18/wordpress-6-9-frontend-per
 ## Verification
 
 - Baseline vs after numbers are captured (same environment, same URL/route).
-- `wp doctor check` is clean (or improved) when applicable.
+- The same named `wp doctor check` run is clean (or improved) when applicable.
 - No new PHP errors or warnings in logs.
 - No cache flush is required for correctness (cache flush should be last resort).
 

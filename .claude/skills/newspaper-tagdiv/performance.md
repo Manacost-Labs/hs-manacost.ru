@@ -25,6 +25,6 @@ Use this file with the official WordPress `wp-performance` skill and measured br
 ## Required evidence
 
 - Before/after URL, environment, viewport, cache state, and measurement tool.
-- Staging origin plus public/proxy behavior when infrastructure is involved.
+- Measure CI locally. For an authorized delivery investigation record the same path on origin and each proxy with matching device, host and cache state. Use [the cache decision table](../wordpress-runtime-stack/references/cache-layers.md).
 - Browser console/network and PHP error log free of new issues.
 - No regression in article images, ads, canonical tags, or Composer save flows.

@@ -16,6 +16,8 @@ Turn a diff into a deterministic verification plan before editing or release. Do
 .agents/skills/wordpress-change-impact/scripts/analyze_change_impact.py --base origin/main --format markdown
 ```
 
+Use `--paths <path> ...` to classify planned changes before files exist. Without `--head`, the base-to-HEAD paths are combined with tracked working changes and untracked nonignored files. For an isolated commit comparison supply both `--base "$BASE_SHA" --head "$HEAD_SHA"`. Renames include old and new paths, deletions keep the original owner. Compare the contract inventory on both revisions when a registration disappears. A deleted hook may no longer be present in the current inventory.
+
 3. Read [impact-model.md](references/impact-model.md) when a path is unclassified, spans several owners or changes a WordPress contract.
 4. Load every skill listed by the report before editing the affected surface.
 5. Add the listed checks to the implementation plan. A report may require more checks after code inspection; it never reduces project baselines.

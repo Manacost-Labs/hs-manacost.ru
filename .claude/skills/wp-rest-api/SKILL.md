@@ -7,6 +7,10 @@ metadata:
 
 # WP REST API
 
+## Local example and negative cases
+
+Read `wordpress/mu-plugins/hs-manacost-feedback/store.php` from `register_route` to `submit`. The public POST to `hs-feedback/v1/messages` intentionally permits guests. Trace field limits, timing, consent and throttling separately from capability-protected file reads in `admin.php`. Run `python3 -B -m unittest tests.test_feedback` for field and source contracts. In isolated CI suppress outgoing messages and verify invalid input, a valid submission, retries, restricted retrieval and unchanged storage on rejection. For collections derive pagination limits from the registered schema. Check the last page, excessive limits and the edit context as another user. Never include contact fields or raw request bodies in test output.
+
 ## When to use
 
 Use this skill when you need to:

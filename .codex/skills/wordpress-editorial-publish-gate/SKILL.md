@@ -20,7 +20,7 @@ Require one compact evidence bundle before an editorial release. Pair this skill
 python3 .agents/skills/wordpress-editorial-publish-gate/scripts/evaluate_publish_gate.py evidence.json
 ```
 
-7. Publish only when every blocking check is `pass`. A `not_applicable` result must include a reason. Preserve the evidence and rollback revision in the PR or release handoff without personal data or secrets.
+7. Require `READY` and the applicable publication authority. Inspect the JSON result because `READY_WITH_NOTES` also exits zero. Resolve notes before publication. A `not_applicable` result must include a reason. Preserve the evidence and rollback revision in the PR or release handoff without personal data or secrets.
 
 Read [references/evidence-contract.md](references/evidence-contract.md) when building the manifest or deciding whether evidence is sufficient.
 

@@ -42,7 +42,9 @@ Read:
 
 ### 1) Inspect WP-CLI and site targeting (deterministic)
 
-Run the inspector:
+In this repository `wordpress/` is a source subtree. The inspector executes WP-CLI, checks installation and reads `siteurl` and `home`. Use it only with an explicitly identified, authorized installation and path. For isolated tests verify the database and URL belong to the disposable fixture before bootstrap. Review local WP-CLI configuration and aliases first. MU plugins can still run with `--skip-plugins`. Redact paths and host details before sharing output. For source-only work inspect `config/site.json` and `ops/integration/start.sh` instead.
+
+Run the inspector in that context:
 
 - `node .agents/skills/wp-wpcli-and-ops/scripts/wpcli_inspect.mjs --path=<path> [--url=<url>]`
 
