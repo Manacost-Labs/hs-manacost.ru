@@ -52,6 +52,37 @@ try {
     hs_integration_assert(str_contains($reader_output, 'data-lazy-sizes="(max-width: 767px) calc(100vw - 28px), 560px"'), 'Rocket deck lost its explicit slot width');
     hs_integration_assert(str_ends_with($reader_output, $reader_untouched), 'priority, unrelated or scripted markup changed');
     hs_integration_assert(Manacost_Performance_Optimizer::restore_image_sizes($reader_output) === $reader_output, 'image correction not idempotent');
+    // Rocket strips loading="lazy" from excluded tile art. The hidden view must stay idle.
+    $strip = '<img class="hs-alg-tile__art" src="card.webp" data-fallback="backup.webp">';
+    $other_strips = '<img class="hs-alg-tile__art" loading="eager" src="first.webp">'
+        . '<img class="hs-alg-tile__art" src="placeholder.svg" data-lazy-src="other.webp">';
+    $fixed = Manacost_Performance_Optimizer::restore_image_sizes($strip . $other_strips, true);
+    $tile = new WP_HTML_Tag_Processor($fixed);
+    hs_integration_assert($tile->next_tag('IMG') && 'lazy' === $tile->get_attribute('loading')
+        && 'card.webp' === $tile->get_attribute('src') && 'backup.webp' === $tile->get_attribute('data-fallback'),
+        'hidden deck art must stay lazy with a working fallback');
+    hs_integration_assert(str_ends_with($fixed, $other_strips) && Manacost_Performance_Optimizer::restore_image_sizes($strip) === $strip,
+        'eager, JS-managed and non-feed strips stay untouched');
+    $banner = '<img class="hs-decks-head__art" fetchpriority="high" src="banner.webp">';
+    $preview = '<img class="deck-img-clickable" src="deck.jpg" loading="eager" fetchpriority="high" srcset="small.jpg 696w, deck.jpg 1920w">';
+    $hint = '<link rel="preload" data-rocket-preload as="image" href="/wp-content/uploads/2026/12/deck-abcdef123456.jpg.webp" imagesrcset="old.jpg 768w">';
+    $keep = '<link rel="preload" as="image" href="partner.webp"><link rel="preload" data-rocket-preload as="font" href="font.woff2">';
+    $feed = '<head>' . $hint . $keep . '</head>' . $banner . $preview;
+    $optimized = Manacost_Listing_Images::prioritize_deck_banner($feed);
+    $links = new WP_HTML_Tag_Processor($optimized);
+    hs_integration_assert($links->next_tag('LINK') && 'not all' === $links->get_attribute('media')
+        && str_contains($optimized, $keep) && str_contains($optimized, $banner),
+        'only the stale Rocket deck preload should be suppressed');
+    $cover = new WP_HTML_Tag_Processor($optimized);
+    hs_integration_assert($cover->next_tag(['class_name' => 'deck-img-clickable']) && null === $cover->get_attribute('fetchpriority')
+        && 'lazy' === $cover->get_attribute('loading') && 'small.jpg 696w, deck.jpg 1920w' === $cover->get_attribute('srcset'),
+        'below-fold cover must no longer compete with the feed banner');
+    hs_integration_assert(Manacost_Listing_Images::prioritize_deck_banner($hint . $preview) === $hint . $preview,
+        'no banner on class pages, leave the first preview alone');
+    $excluded_preview = '<img class="deck-img-clickable" src="first.jpg">';
+    $restored = new WP_HTML_Tag_Processor(Manacost_Performance_Optimizer::restore_image_sizes($excluded_preview, true));
+    hs_integration_assert($restored->next_tag('IMG') && 'lazy' === $restored->get_attribute('loading'),
+        'a current preview excluded by Rocket must still use native lazy loading');
     $reader_small = '<span class="entry-thumb td-thumb-css rocket-lazyload" data-bg="/card-696x353.png"></span>';
     $reader_large = '<span class="entry-thumb td-thumb-css rocket-lazyload" data-bg="/card-1068x542.png"></span>';
     $reader_card = '<a class="td-image-wrap">' . $reader_large . '</a>';

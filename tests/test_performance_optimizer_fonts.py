@@ -75,6 +75,7 @@ class PerformanceOptimizerFontsTest(unittest.TestCase):
         function is_preview() {{ return false; }}
         function is_robots() {{ return false; }}
         function is_trackback() {{ return false; }}
+        function is_page($slug) {{ return false; }}
         function is_front_page() {{ return {json.dumps(front_page)}; }}
         function is_home() {{ return {json.dumps(front_page)}; }}
         function is_paged() {{ return {json.dumps(paged)}; }}

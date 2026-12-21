@@ -11,6 +11,52 @@ OPTIMIZER = ROOT / "wordpress/mu-plugins/manacost-performance-optimizer.php"
 
 
 class PerformanceOptimizerTest(unittest.TestCase):
+    def test_guest_feed_skips_rocket_copies_only_for_card_strips(self):
+        script = r'''
+        define('ABSPATH', '/');
+        function add_action(...$args) {}
+        function add_filter($hook, $callback) { $GLOBALS['filters'][$hook][] = $callback; }
+        function apply_filters($hook, $value) {
+            foreach ($GLOBALS['filters'][$hook] ?? [] as $callback) $value = $callback($value);
+            return $value;
+        }
+        function wpm_apply_filters_typed($type, $hook, $value) { return $value; }
+        function is_page($slug) { return $slug === $GLOBALS['argv'][3]; }
+        function is_admin() { return false; }
+        function is_user_logged_in() { return 'editor' === $GLOBALS['argv'][4]; }
+        function wp_doing_ajax() { return false; }
+        function is_feed() { return false; }
+        function is_preview() { return false; }
+        function is_robots() { return false; }
+        function is_trackback() { return false; }
+        function is_front_page() { return false; }
+        function is_home() { return false; }
+        function home_url() { return 'https://hs-manacost.ru'; }
+        function wp_parse_url($url, $part) { return parse_url($url, $part); }
+        function esc_url($v) { return $v; }
+        function absint($v) { return abs((int) $v); }
+        require $argv[1];
+        require $argv[2];
+        Manacost_Performance_Optimizer::start();
+        if (ob_get_level()) ob_end_clean();
+        $rocket = new WP_Rocket\Dependencies\RocketLazyload\Image();
+        $tile = '<img class="hs-alg-tile__art" src="card.webp" loading="lazy" data-fallback="backup.webp">';
+        $other = '<img class="deck-img-clickable" src="preview.jpg" loading="lazy">';
+        echo json_encode([$rocket->lazyloadImages($tile, $tile, false), $rocket->lazyloadImages($other, $other, false)]);
+        '''
+        rocket = ROOT / "wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php"
+        for page, user in [('hearthstone-top-decks', 'guest'), ('library', 'guest'), ('hearthstone-top-decks', 'editor')]:
+            with self.subTest(page=page, user=user):
+                tile, preview = json.loads(subprocess.check_output(['php', '-r', script, OPTIMIZER, rocket, page, user]))
+                self.assertIn('data-lazy-src="preview.jpg"', preview)
+                if page == 'hearthstone-top-decks' and user == 'guest':
+                    self.assertNotIn('<noscript>', tile)
+                    self.assertNotIn('data-lazy-src', tile)
+                    self.assertIn('src="card.webp"', tile)
+                    self.assertIn('data-fallback="backup.webp"', tile)
+                else:
+                    self.assertIn('data-lazy-src="card.webp"', tile)
+
     def test_guest_first_screen_assets(self):
         script = r'''
         define('ABSPATH', '/');
@@ -104,6 +150,7 @@ class PerformanceOptimizerTest(unittest.TestCase):
         function is_preview() { return false; }
         function is_robots() { return false; }
         function is_trackback() { return false; }
+        function is_page($slug) { return false; }
         function is_front_page() { return 'blog' !== $GLOBALS['argv'][2]; }
         function is_home() { return true; }
         function is_paged() { return 'paged' === $GLOBALS['argv'][2]; }
