@@ -57,6 +57,43 @@ class QualityPlanTests(unittest.TestCase):
         for owner, suites in plan.OWNERS.items():
             self.assertFalse(set(suites) - set(plan.SUITES), owner)
 
+    def test_asset_and_its_own_regression_keep_targeted_coverage(self):
+        tile = "wordpress/mu-plugins/hs-card-tile/tile.css"
+        page = "wordpress/mu-plugins/hs-archetypes/archetypes.css"
+        browser = "tests/archetypes/browser.mjs"
+        for files in ([page, browser], [page, "tests/test_archetypes.py"], [tile, browser]):
+            suites = plan.select(files)
+            self.assertLess(len(suites), len(plan.SUITES))
+            self.assertTrue({"archetypes", "behaviour", "visual-1", "visual-2"} <= set(suites))
+            if tile in files:
+                self.assertTrue({"card-library-perf", "arena-card-tiers-perf", "arena-legendaries",
+                                 "arena-class-tiers", "site-header"} <= set(suites))
+            raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in files)
+            with patch.object(plan, "git", return_value=raw):
+                self.assertTrue(plan.isolated_assets("base", files, suites))
+            with patch.object(plan, "git", return_value=raw.replace(" M", " A")):
+                self.assertFalse(plan.isolated_assets("base", files, suites))
+        for files in ([browser], [page, "tests/meta/browser.mjs"], [tile, page],
+                      [page, "tests/archetypes/setup.php"], [tile, "wordpress/mu-plugins/hs-card-tile/tile.php"]):
+            raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in files)
+            with patch.object(plan, "git", return_value=raw):
+                self.assertFalse(plan.isolated_assets("base", files, plan.select(files)))
+
+    def test_single_patch_card_rename_keeps_browser_and_visual_coverage(self):
+        path = "wordpress/mu-plugins/hs-expansions/patches/1.1.0.6024.json"
+        old = '[{"id":"FP1_031","after":{"name":"Барон Ривендер"}},{"id":"FP1_004","after":{"name":"Безумный ученый"}}]'
+        new = old.replace("Барон Ривендер", "Барон Ривендер II", 1)
+        self.assertNotEqual(old, new)
+        suites = plan.select([path])
+        raw = f":100644 100644 1234567 abcdef0 M\0{path}\0"
+        self.assertTrue({"expansions", "card-library", "visual-1", "visual-2"} <= set(suites) < set(plan.SUITES))
+        for after, allowed in ((new, True), (new.replace("FP1_031", "OTHER"), False),
+                               (new.replace('Безумный ученый', 'Учёный'), False),
+                               (new.replace(' II', '<br>'), False)):
+            with patch.object(plan, "git", side_effect=lambda *a: raw if "--raw" in a else
+                              old if "base:" + path in a else after):
+                self.assertEqual(allowed, plan.isolated_assets("base", [path], suites))
+
     def test_diff_includes_removed_side_of_renames(self):
         with tempfile.TemporaryDirectory() as repo:
             def git(*args):
@@ -179,6 +216,7 @@ class MergeGroupProofTests(unittest.TestCase):
             "reader-package": ["Test and package the locked Reader dependencies"],
             "quality-ready": ["Require every selected check to succeed"],
             "mutation": [],
+            "npm-advisories": [],
         }
         workflow = (plan.ROOT / self.run["path"]).read_text()
         for name, condition in re.findall(r"^      - name: (.+)\n        if: (matrix\.suite == .+)$", workflow, re.MULTILINE):
@@ -239,7 +277,7 @@ class MergeGroupProofTests(unittest.TestCase):
                         latest or pr]
             if env is self.env:
                 evidence = [self.listing, self.results, *evidence, self.latest]
-            raw = ":100644 100644 1234567 abcdef0 M\0" + path + "\0"
+            raw = "".join(f":100644 100644 1234567 abcdef0 M\0{file}\0" for file in paths)
             with patch.object(plan, "git", side_effect=lambda *a: raw if "--raw" in a else self.sha), \
                  patch.object(plan, "parents", return_value=(self.base, self.head, same)), \
                  patch.object(plan, "changes", return_value=paths), \
@@ -247,6 +285,9 @@ class MergeGroupProofTests(unittest.TestCase):
                 return plan.safe_plan(env)
 
         self.assertEqual(((), False, True), check())
+        paired = [path, "tests/bg-video/browser.mjs"]
+        self.assertEqual(((), False, True), check(paths=paired))
+        self.assertEqual(self.full, check(paths=paired, jobs=pr_jobs[:-1]))
         full_jobs = pr_jobs[:1] + [dict(j, run_id=46, head_sha=self.head, head_branch="feature")
                                    for j in self.jobs[1:]]
         self.assertEqual(((), False, True), check(paths=["shared.php"], jobs=full_jobs))
@@ -288,6 +329,7 @@ class MergeGroupProofTests(unittest.TestCase):
                 job["steps"] = [step("Audit locked PHP dependencies")]
         self.results = {"total_count": len(compact), "jobs": compact}
         self.assertEqual(((), False, True), check(self.env))
+        self.assertEqual(((), False, True), check(self.env, paths=paired))
         ci = [".github/workflows/quality.yml"]
         self.assertEqual(((), False, True), check(self.env, paths=ci, jobs=full_jobs))
         with patch.dict(compact[0], steps=compact[0]["steps"][:-1]):
@@ -404,7 +446,7 @@ class MergeGroupProofTests(unittest.TestCase):
             with self.subTest(wrong=wrong), patch.dict(job, wrong):
                 self.assertEqual(self.full, self.push())
         for job in self.jobs:
-            if job["name"] == "mutation":
+            if job["name"] in ("mutation", "npm-advisories"):
                 continue
             for wrong in [{"name": "unknown"}, {"conclusion": "skipped"}, {"steps": []},
                           {"steps": [dict(s, conclusion="skipped") for s in job["steps"]]}]:

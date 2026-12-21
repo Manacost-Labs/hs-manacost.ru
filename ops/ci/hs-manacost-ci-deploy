@@ -173,8 +173,9 @@ stable_before_sync() {
   local tree suspect
   for tree in "${managed_trees[@]}"; do
     [[ -d "$target_root/$tree" && -d "$backup_root/$tree" ]] || return 1
+    # A backup cannot preserve hard links to files outside the copied tree.
     suspect=$(find "$target_root/$tree" \
-      \( -newerct '65 seconds ago' -o ! -type d ! -type f \) -print -quit) || return 1
+      \( -newerct '65 seconds ago' -o ! -type d \( ! -type f -o -links +1 \) \) -print -quit) || return 1
     [[ -z "$suspect" ]] || return 1
   done
 }
@@ -262,15 +263,70 @@ done
 # Sync only the owned directory; never delete files from the WordPress root.
 sync_owned_tree "$workspace_real/public/pwa-icons" "$target_root/pwa-icons"
 
+# Only the installed wrapper owns these exceptions (quality_plan.PAGE_ASSETS
+# plus the shared card tile). Never import code from the runner as root.
+mu_fpm_unchanged() {
+  timeout 5 /usr/bin/python3 -I - "$backup_root/wp-content/mu-plugins" "$target_root/wp-content/mu-plugins" <<'PY'
+import filecmp
+import os
+from pathlib import Path
+import stat
+import sys
+
+assets = {
+    "hs-archetypes/archetypes.css", "hs-archetypes/archetypes.js",
+    "hs-arena-card-tiers/card-tiers.css", "hs-arena-card-tiers/card-tiers.js",
+    "hs-arena-class-tiers/tiers.css", "hs-arena-class-tiers/tiers.js",
+    "hs-arena-legendaries/legendaries.css", "hs-arena-legendaries/legendaries.js",
+    "hs-assemble/assemble.css", "hs-assemble/assemble.js",
+    "hs-bg-heroes/heroes.css", "hs-bg-heroes/heroes.js",
+    "hs-bg-timewarp/timewarp.css", "hs-bg-timewarp/timewarp.js",
+    "hs-bg-video/video.css", "hs-bg-video/video.js",
+    "hs-card-library/library.css", "hs-card-library/library.js", "hs-card-library/versions.js",
+    "hs-card-tile/tile.css", "hs-expansions/expansions.css",
+    "hs-matchups/matchups.css", "hs-matchups/matchups.js", "hs-meta/meta.css",
+}
+backup, deployed = map(Path, sys.argv[1:])
+
+
+def unchanged(relative):
+    old, new = backup / relative, deployed / relative
+    before, after = old.lstat(), new.lstat()
+    if stat.S_ISDIR(before.st_mode) and stat.S_ISDIR(after.st_mode):
+        names = set(os.listdir(old))
+        return names == set(os.listdir(new)) and all(unchanged(relative / name) for name in names)
+    if not stat.S_ISREG(before.st_mode) or not stat.S_ISREG(after.st_mode):
+        return False
+    if (before.st_mode ^ after.st_mode) & 0o111:
+        return False
+    if filecmp.cmp(old, new, shallow=False):
+        return True
+    if str(relative) not in assets:
+        return False
+    for path, info in ((old, before), (new, after)):
+        if info.st_mode & 0o111 or info.st_nlink != 1 or info.st_size > 1024 * 1024:
+            return False
+        data = path.read_bytes()
+        if b"<?" in data or b"\0" in data:
+            return False
+    return True
+
+
+sys.exit(0 if unchanged(Path()) else 1)
+PY
+}
+
 # Compare the actual deployment to this run's backup, including removed
 # files and non-.php includes. Keep unconditional rsync replacement and
 # permission hardening even when all the bytes turn out to be identical.
 if [[ "${fpm_unchanged:-false}" == true ]]; then
   for tree in "${managed_trees[@]}"; do
-    if ! timeout 5 diff --brief --recursive --no-dereference "$backup_root/$tree" "$target_root/$tree" >/dev/null; then
+    if [[ "$tree" == wp-content/mu-plugins ]]; then
+      mu_fpm_unchanged || fpm_unchanged=false
+    elif ! timeout 5 diff --brief --recursive --no-dereference "$backup_root/$tree" "$target_root/$tree" >/dev/null; then
       fpm_unchanged=false
-      break
     fi
+    [[ "$fpm_unchanged" == true ]] || break
   done
 fi
 
@@ -337,7 +393,7 @@ if [[ "$environment" == production ]]; then
     # FPM timestamp revalidation is 60 s. CLI opcache_reset does not
     # refresh FPM bytecode. Count asset checks toward the 65 s window.
     if [[ "${fpm_unchanged:-false}" == true ]]; then
-      echo 'FPM wait skipped: stable deployment trees are byte-identical.' >&2
+      echo 'FPM wait skipped: stable trees have no changes outside known page assets.' >&2
     else
       remaining=$((65 - (SECONDS - production_start)))
       if (( remaining > 0 )); then sleep "$remaining"; fi

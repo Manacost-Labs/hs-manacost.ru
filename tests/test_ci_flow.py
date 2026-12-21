@@ -18,7 +18,11 @@ class QuickCheckTests(unittest.TestCase):
         self.assertEqual([], checks(["docs/runbooks/check.md"]))
         self.assertEqual(["tests.test_bg_video"], checks(["wordpress/mu-plugins/hs-bg-video/video.css",
                                                           "wordpress/mu-plugins/hs-bg-video/video.js"]))
-        self.assertIsNone(checks(["wordpress/mu-plugins/hs-card-tile/tile.css"]))
+        card = ["wordpress/mu-plugins/hs-card-tile/tile.css", "tests/archetypes/browser.mjs"]
+        self.assertTrue({"tests.test_archetypes", "tests.test_card_library",
+                         "tests.test_arena_card_tiers", "tests.test_tool_ui"} <= set(checks(card)))
+        self.assertIn("tests.test_expansions", checks([
+            "wordpress/mu-plugins/hs-expansions/patches/1.1.0.6024.json"]))
         for paths in (["Makefile", "tests/test_quality_plan.py"], ["tests/test_unknown.py"],
                       ["tests/deleted/file.php"], ["-v"]):
             self.assertIsNone(checks(paths))

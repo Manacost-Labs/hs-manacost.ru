@@ -28,7 +28,7 @@ EXPECTED_NON_OPCACHE_STEPS = {
 
 
 class CachePurgeOpcacheTest(unittest.TestCase):
-    def test_only_stable_unchanged_deployments_can_skip_the_fpm_window(self):
+    def test_only_stable_deployments_with_unchanged_fpm_code_skip_the_window(self):
         source = DEPLOY_SCRIPT.read_text()
         # Exercise the real backup, sync and purge decision in disposable roots.
         sync = source[source.index("backup_path() {"):source.index("\nrun_wp() {")]
@@ -43,9 +43,20 @@ code_owner=root
 workspace_real=$PWD/workspace
 target_root=$PWD/site
 backup_root=$PWD/backup
+skip_novosibirsk=false
+exec 3>&1
 sleep() { echo "delay $1"; }
-run_wp() { echo purge; }
-python3() { [[ "$3" == collect ]]; }
+run_wp() {
+  if [[ "$2" == *::ci_assets* ]]; then echo assets; else echo purge; fi
+}
+python3() {
+  case "$3" in
+    collect) echo W10= ;;
+    origin) echo origin >&3 ;;
+    verify) echo verify >&3; echo 1 ;;
+    *) exit 99 ;;
+  esac
+}
 install() { cp "${@: -2:1}" "${@: -1}"; }
 rsync() {
   local args=() arg
@@ -55,8 +66,12 @@ rsync() {
   command rsync "${args[@]}"
 }
 """ + sync + "\n" + purge
-        for scenario in ("stable", "recent", "changed", "added", "deleted", "symlink",
-                         "missing", "find-error", "comparison-error", "public-script"):
+        skip_wait = ("stable", "tile-css", "page-js")
+        for scenario in (*skip_wait, "recent", "changed", "added", "deleted", "symlink",
+                         "missing", "find-error", "comparison-error", "public-script",
+                         "asset-added", "asset-deleted", "asset-link", "hardlink", "asset-directory",
+                         "nested", "other-plugin", "unknown-css", "mixed", "executable", "php-tag",
+                         "asset-comparison-error"):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 workspace = root / "workspace"
@@ -70,6 +85,23 @@ rsync() {
                 (site / "pwa-icons").mkdir()
                 (workspace / "public/service-worker.js").write_bytes(b"static")
                 plugin = site / "wp-content/plugins/example/test.php"
+                relative = "mu-plugins/hs-card-tile/tile.css"
+                if scenario == "page-js":
+                    relative = "mu-plugins/hs-card-library/versions.js"
+                elif scenario == "nested":
+                    relative = "mu-plugins/hs-card-tile/nested/tile.css"
+                elif scenario == "other-plugin":
+                    relative = "plugins/example/hs-card-tile/tile.css"
+                elif scenario == "unknown-css":
+                    relative = "mu-plugins/hs-card-tile/other.css"
+                old = site / "wp-content" / relative
+                new = workspace / "wordpress" / relative
+                for asset in (old, new):
+                    asset.parent.mkdir(parents=True)
+                    asset.write_bytes(b"old")
+                if scenario != "stable":
+                    new.write_bytes(b"new")
+                    os.utime(new, ns=(old.stat().st_atime_ns, old.stat().st_mtime_ns))
                 if scenario == "changed":
                     candidate = workspace / "wordpress/plugins/example/test.php"
                     candidate.write_bytes(b"new")
@@ -85,19 +117,51 @@ rsync() {
                     shutil.rmtree(site / "wp-content/mu-plugins")
                 elif scenario == "public-script":
                     (workspace / "public/test.php").write_bytes(b"new")
+                elif scenario == "asset-added":
+                    old.unlink()
+                elif scenario == "asset-deleted":
+                    new.unlink()
+                elif scenario == "asset-link":
+                    old.unlink()
+                    old.symlink_to(plugin)
+                elif scenario == "hardlink":
+                    os.link(old, root / "outside.php")
+                elif scenario == "asset-directory":
+                    for asset in (old, new):
+                        content = asset.read_bytes()
+                        asset.unlink()
+                        asset.mkdir()
+                        (asset / "hidden.php").write_bytes(content)
+                elif scenario == "mixed":
+                    drift = old.parent / "runtime.inc"
+                    drift.write_bytes(b"old")
+                    replacement = new.parent / drift.name
+                    replacement.write_bytes(b"new")
+                    os.utime(replacement, ns=(drift.stat().st_atime_ns, drift.stat().st_mtime_ns))
+                elif scenario == "executable":
+                    new.chmod(0o755)
+                elif scenario == "php-tag":
+                    new.write_bytes(b"/* <?= 1 ?> */")
                 # ctime cannot be backdated. Advance only the observation cutoff.
                 probe = script if scenario == "recent" else script.replace("65 seconds ago", "tomorrow")
                 if scenario in ("find-error", "comparison-error"):
                     failing_tool = root / ("find" if scenario == "find-error" else "diff")
                     failing_tool.write_text("#!/bin/sh\nexit 2\n")
                     failing_tool.chmod(0o700)
+                elif scenario == "asset-comparison-error":
+                    # Fail only the MU comparison. All other comparisons still succeed.
+                    probe = probe.replace("/usr/bin/python3 -I - ", "/bin/false ")
                 result = subprocess.run(
                     ["bash", "-c", probe], cwd=root, env={"PATH": tmp + os.pathsep + os.defpath},
                     text=True, capture_output=True, timeout=10,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = [line for line in result.stdout.splitlines() if not line.startswith("Deployed ")]
-                self.assertEqual(calls, ["purge"] if scenario == "stable" else ["delay 65", "purge"])
+                wait = [] if scenario in skip_wait else ["delay 65"]
+                self.assertEqual(calls, ["origin", "assets", "verify", *wait, "purge"])
+                if scenario in ("tile-css", "page-js"):
+                    self.assertEqual(old.read_bytes(), b"new")
+                    self.assertEqual((root / "backup/wp-content" / relative).read_bytes(), b"old")
                 if scenario == "changed":
                     self.assertEqual(plugin.read_bytes(), b"new")
 

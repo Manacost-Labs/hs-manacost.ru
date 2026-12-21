@@ -85,7 +85,31 @@ jobs:
         if: steps.plan.outputs.integration == 'true'
         run: bash ops/ci/prepare-wp-cli.sh
 
-  # Runs beside `check`; neither depends on the other's output.
+  # Fresh advisory data is independent of the test plan and Reader package.
+  npm-advisories:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /services/web-v2/package*.json
+            /services/articles-mcp/package*.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+      - name: Refresh npm advisories on main
+        run: |
+          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high &
+          web=$!
+          status=0
+          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high || status=$?
+          wait "$web" || status=$?
+          exit "$status"
+
   code-quality:
     needs: plan
     if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
@@ -204,22 +228,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          sparse-checkout: |
+            services/reader
+            ops/reader
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.2'
           cache: npm
           cache-dependency-path: services/reader/package-lock.json
-      # The sources are immutable, the advisory databases are not. This job
-      # runs on every main push, even when make check is reused.
-      - name: Refresh npm advisories on main
-        if: github.event_name == 'push'
-        run: |
-          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high &
-          web=$!
-          status=0
-          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high || status=$?
-          wait "$web" || status=$?
-          exit "$status"
       - name: Test and package the locked Reader dependencies
         id: package
         run: |
