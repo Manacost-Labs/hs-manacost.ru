@@ -21,15 +21,15 @@
 	function updateHeading(current, next) {
 		const link = current.firstElementChild;
 		const incoming = next.firstElementChild;
-		if (!link.firstElementChild.isEqualNode(incoming.firstElementChild)) {
-			link.replaceWith(incoming);
-		} else {
-			if (link.getAttribute('href') !== incoming.getAttribute('href')) link.setAttribute('href', incoming.getAttribute('href'));
-			if (link.lastChild.data !== incoming.lastChild.data) link.lastChild.data = incoming.lastChild.data;
-		}
-		const stats = current.querySelector('small');
-		const incomingStats = next.querySelector('small');
-		if (!stats.isEqualNode(incomingStats)) stats.replaceWith(incomingStats);
+		const crest = link.firstElementChild;
+		if (!crest.isEqualNode(incoming.firstElementChild)) crest.replaceWith(incoming.firstElementChild);
+		const href = incoming.getAttribute('href');
+		if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+		if (link.lastChild.data !== incoming.lastChild.data) link.lastChild.data = incoming.lastChild.data;
+		// The column's accessible label precedes the figure and stays in place.
+		const stats = link.nextElementSibling.lastChild;
+		const text = incoming.nextElementSibling.lastChild.data;
+		if (stats.data !== text) stats.data = text;
 	}
 
 	// A full window has at most 20 × 10 values. Retain the sticky layers, links and unchanged cells.
