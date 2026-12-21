@@ -25,6 +25,30 @@ final class HS_Patch_Archive {
 	}
 
 	/**
+	 * Use the full build number for early patches that shared the same version.
+	 * Dates and build IDs from https://hearthstone.wiki.gg/wiki/Patches.
+	 *
+	 * @return array<string,array{string,string,string,int,int}>
+	 */
+	private static function history(): array {
+		static $history = null;
+		if ( null === $history ) {
+			$history = wp_json_file_decode( __DIR__ . '/patches/history.json', array( 'associative' => true ) ) ?? array();
+		}
+		return $history;
+	}
+
+	/**
+	 * Link directly to the coverage when there is no verified image comparison.
+	 *
+	 * @param string $build Full version.
+	 * @param string $slug  Published Manacost article slug, when available.
+	 */
+	private static function report_link( string $build, string $slug ): string {
+		return $slug ? home_url( '/' . $slug . '/' ) : 'https://hearthstone.wiki.gg/wiki/Patch_' . $build;
+	}
+
+	/**
 	 * Ordered list of the releases visible on this page.
 	 *
 	 * @param string $id Graph node id.
@@ -38,6 +62,14 @@ final class HS_Patch_Archive {
 				'position' => count( $items ) + 1,
 				'name'     => 'Патч ' . $version,
 				'url'      => $entry['article'] ? home_url( '/' . $entry['article'] ) : HS_Expansions_Page::url( 'patches' ) . '#patch-' . $version,
+			);
+		}
+		foreach ( self::history() as $build => $release ) {
+			$items[] = array(
+				'@type'    => 'ListItem',
+				'position' => count( $items ) + 1,
+				'name'     => 'Патч ' . $build,
+				'url'      => self::report_link( $build, $release[1] ),
 			);
 		}
 		return array(
@@ -94,11 +126,11 @@ final class HS_Patch_Archive {
 
 	/** Use the same card markup, shading and motion as the two galleries. */
 	private static function tiles(): string {
-		$html  = '<ul class="hs-exp-grid" role="list" aria-label="Патчи за 2026 год">';
+		$years = array();
 		$index = 0;
 		foreach ( self::catalog() as $version => $entry ) {
-			$link  = $entry['article'] ? home_url( '/' . $entry['article'] ) : '#patch-' . $version;
-			$tile  = array(
+			$link           = $entry['article'] ? home_url( '/' . $entry['article'] ) : '#patch-' . $version;
+			$tile           = array(
 				'slug'  => $version,
 				'name'  => $version,
 				'image' => $entry['cover'][0],
@@ -107,10 +139,35 @@ final class HS_Patch_Archive {
 				'label' => $entry['article'] ? 'Исправления' : 'Патч',
 				'date'  => $entry['date'],
 			);
-			$html .= HS_Expansions_Render::card( $tile, $link, $index < 3 );
+			$year           = substr( $entry['date'], 0, 4 );
+			$years[ $year ] = ( $years[ $year ] ?? '' ) . HS_Expansions_Render::card( $tile, $link, $index < 3 );
 			++$index;
 		}
-		return $html . '</ul>';
+		$versions = array();
+		foreach ( array_keys( self::history() ) as $build ) {
+			$versions[ $build ] = substr( $build, 0, (int) strrpos( $build, '.' ) );
+		}
+		$counts = array_count_values( $versions );
+		foreach ( self::history() as $build => list( $date, $slug, $image, $width, $height ) ) {
+			$year           = substr( $date, 0, 4 );
+			$tile           = array(
+				'slug'  => $build,
+				'name'  => $counts[ $versions[ $build ] ] > 1 ? $build : preg_replace( '/\.0$/', '', $versions[ $build ] ),
+				'image' => $image,
+				'art'   => array( $width, $height ),
+				'logo'  => null,
+				'label' => $slug ? 'Статья' : 'Wiki ↗',
+				'date'  => $date,
+			);
+			$years[ $year ] = ( $years[ $year ] ?? '' ) . HS_Expansions_Render::card( $tile, self::report_link( $build, $slug ), false );
+		}
+		$nav    = '';
+		$groups = '';
+		foreach ( $years as $year => $cards ) {
+			$nav    .= '<li><a href="#year-' . (int) $year . '">' . (int) $year . '</a></li>';
+			$groups .= '<ul class="hs-exp-grid" id="year-' . (int) $year . '" role="list" aria-label="Патчи за ' . (int) $year . ' год">' . $cards . '</ul>';
+		}
+		return '<div class="hp-gallery"><nav class="hs-exp-years" aria-label="Годы"><ul role="list">' . $nav . '</ul></nav>' . $groups . '</div>';
 	}
 
 	/** Render notes and links even if optional comparison files cannot load. */

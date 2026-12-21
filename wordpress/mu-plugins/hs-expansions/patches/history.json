@@ -1,0 +1,1983 @@
+{
+  "34.2.2.233025": [
+    "2025-12-12",
+    "obnovlenie-34-2-2-uzhe-v-igre-11-baffov-standarta-balans-polej-srazhenij",
+    "patches/tiles/TIME_861.jpg",
+    512,
+    512
+  ],
+  "34.2.0.231720": [
+    "2025-12-02",
+    "obnovlenie-34-2-12-j-sezon-polej-srazhenij-geroi-sagi-na-arene",
+    "patches/tiles/TIME_EVENT_998.jpg",
+    512,
+    512
+  ],
+  "34.0.2.231191": [
+    "2025-11-13",
+    "obnovlenie-34-0-2-uzhe-v-igre-balans-standarta-volnogo-i-polej-srazhenij",
+    "patches/tiles/FIR_959.jpg",
+    512,
+    512
+  ],
+  "34.0.0.229984": [
+    "2025-10-28",
+    "obnovlenie-34-0-skvoz-potoki-vremeni-novyj-sezon-areny",
+    "patches/tiles/TIME_005.jpg",
+    512,
+    512
+  ],
+  "33.6.2.229543": [
+    "2025-10-09",
+    "obnovlenie-33-6-2-uzhe-v-igre-anomalii-na-polyax-srazhenij",
+    "patches/tiles/BG20_303.jpg",
+    512,
+    512
+  ],
+  "33.6.0.229238": [
+    "2025-10-03",
+    "",
+    "art/the-lost-city-of-ungoro.webp",
+    520,
+    320
+  ],
+  "33.6.0.228587": [
+    "2025-09-29",
+    "obnovlenie-33-6-kompanony-na-polyax-srazhenij-predreliznye-karty-v-standarte",
+    "patches/tiles/TIME_038.jpg",
+    512,
+    512
+  ],
+  "33.4.2.228373": [
+    "2025-09-17",
+    "obnovlenie-33-4-2-uzhe-v-igre-9-baffov-standarta-i-40-izmenenij-polej-srazhenij",
+    "patches/tiles/DINO_407.jpg",
+    512,
+    512
+  ],
+  "33.4.0.226928": [
+    "2025-09-02",
+    "obnovlenie-33-4-den-pererozhdeniya-novyj-sezon-areny-balans-polej-srazhenij",
+    "patches/tiles/DINO_401.jpg",
+    512,
+    512
+  ],
+  "33.2.2.226642": [
+    "2025-08-19",
+    "obnovlenie-33-2-2-uzhe-v-igre-2-nerfa-standarta-i-bolee-30-izmenenij-polej-srazhenij",
+    "patches/tiles/FIR_907.jpg",
+    512,
+    512
+  ],
+  "33.2.0.226021": [
+    "2025-08-07",
+    "",
+    "art/the-lost-city-of-ungoro.webp",
+    520,
+    320
+  ],
+  "33.2.0.225406": [
+    "2025-08-05",
+    "obnovlenie-33-2-hearthstone",
+    "patches/tiles/TLC_EVENT_402.jpg",
+    512,
+    512
+  ],
+  "33.0.3.225000": [
+    "2025-07-17",
+    "obnovlenie-33-0-3-uzhe-v-igre-balans-standarta-polej-srazhenij-i-areny",
+    "patches/tiles/TLC_257.jpg",
+    512,
+    512
+  ],
+  "33.0.0.223542": [
+    "2025-07-01",
+    "obnovlenie-33-0-zateryannyj-gorod-ungoro-novyj-sezon-areny",
+    "patches/tiles/TLC_100.jpg",
+    512,
+    512
+  ],
+  "32.4.2.223184": [
+    "2025-06-12",
+    "obnovlenie-32-4-2-anomalii-na-polyax-srazhenij-legendarnaya-cepochka-zadanij",
+    "patches/tiles/BG26_137.jpg",
+    512,
+    512
+  ],
+  "32.4.0.221908": [
+    "2025-06-02",
+    "obnovlenie-32-4-revork-areny-besplatnye-karty",
+    "patches/tiles/TLC_106.jpg",
+    512,
+    512
+  ],
+  "32.2.4.221850": [
+    "2025-05-22",
+    "obnovlenie-32-2-4-bolee-60-izmenenij-standarta-volnogo-i-polej-srazhenij",
+    "patches/tiles/EDR_846.jpg",
+    512,
+    512
+  ],
+  "32.2.2.221175": [
+    "2025-05-13",
+    "obnovlenie-32-2-2-tleyushhee-drevo-zhizni-uzhe-v-igre-balansnye-izmeneniya-polej-srazhenij",
+    "patches/tiles/BG21_018.jpg",
+    512,
+    512
+  ],
+  "32.2.0.219846": [
+    "2025-04-29",
+    "obnovlenie-32-2-novyj-sezon-polej-srazhenij-tizer-mini-nabora-ugli-dreva-zhizni",
+    "patches/tiles/FIR_951.jpg",
+    512,
+    512
+  ],
+  "32.0.3.219197": [
+    "2025-04-04",
+    "obnovlenie-32-0-3-balans-standarta-polej-srazhenij-i-areny",
+    "patches/tiles/GDB_142.jpg",
+    512,
+    512
+  ],
+  "32.0.0.217964": [
+    "2025-03-18",
+    "obnovlenie-32-0-obyatiya-izumrudnogo-sna-rotaciya-standarta-i-areny",
+    "patches/tiles/CFM_344.jpg",
+    512,
+    512
+  ],
+  "31.6.2.217489": [
+    "2025-02-27",
+    "obnovlenie-31-6-2-bolshie-izmeneniya-balansa-polej-srazhenij",
+    "patches/tiles/BG21_037.jpg",
+    512,
+    512
+  ],
+  "31.6.0.216423": [
+    "2025-02-18",
+    "obnovlenie-31-6-anomalii-na-polyax-srazhenij-2-besplatnye-karty-novyj-sezon-areny",
+    "art/the-great-dark-beyond.webp",
+    800,
+    492
+  ],
+  "31.4.2.216149": [
+    "2025-02-04",
+    "obnovlenie-31-4-2-izmeneniya-balansa-standarta-polej-srazhenij-i-areny",
+    "patches/tiles/BG20_401.jpg",
+    512,
+    512
+  ],
+  "31.4.0.214839": [
+    "2025-01-21",
+    "obnovlenie-31-4-geroi-starcraft-nerf-standarta-novaya-karta-dlya-areny",
+    "patches/tiles/GDB_448.jpg",
+    512,
+    512
+  ],
+  "31.2.2.213852": [
+    "2024-12-17",
+    "obnovlenie-31-2-2-uzhe-v-igre-izmeneniya-balansa-dlya-standarta-volnogo-i-polej-srazhenij",
+    "patches/tiles/GDB_472.jpg",
+    512,
+    512
+  ],
+  "31.2.0.213490": [
+    "2024-12-10",
+    "",
+    "art/the-great-dark-beyond.webp",
+    800,
+    492
+  ],
+  "31.2.0.212197": [
+    "2024-12-03",
+    "obnovlenie-31-2-bolshoe-obnovlenie-polej-srazhenij-novyj-sezon-areny-vozvrashhenie-tvista",
+    "patches/tiles/BG31_BOB.jpg",
+    512,
+    512
+  ],
+  "31.0.3.212031": [
+    "2024-11-21",
+    "obnovlenie-31-0-3-uzhe-v-igre-nerfy-i-baffy-hearthstone-i-polej-srazhenij",
+    "patches/tiles/GDB_120.jpg",
+    512,
+    512
+  ],
+  "31.0.0.210640": [
+    "2024-11-04",
+    "",
+    "art/perils-in-paradise.webp",
+    800,
+    492
+  ],
+  "31.0.0.210009": [
+    "2024-10-29",
+    "obnovleniye-31-0-hearthstone-velikaya-zapredelnaya-tjma",
+    "patches/tiles/GDB_117.jpg",
+    512,
+    512
+  ],
+  "30.6.2.209698": [
+    "2024-10-17",
+    "obnovlenie-30-6-2-uzhe-v-igre-10-nerfov-i-2-baffa-hearthstone-i-mnozhestvo-izmenenij-polej-srazhenij",
+    "patches/tiles/MIS_026.jpg",
+    512,
+    512
+  ],
+  "30.6.0.208591": [
+    "2024-10-10",
+    "obnovlenie-30-6-renatal-i-2-novye-karty-v-standarte-polya-srazhenij-i-novyj-sezon-areny",
+    "patches/tiles/CORE_MAW_011.jpg",
+    512,
+    512
+  ],
+  "30.4.3.208182": [
+    "2024-09-26",
+    "obnovlenie-30-4-3-uzhe-v-igre-3-izmeneniya-standarta-i-mnozhestvo-pravok-polej-srazhenij",
+    "patches/tiles/WORK_063.jpg",
+    512,
+    512
+  ],
+  "30.4.2.207468": [
+    "2024-09-25",
+    "",
+    "art/perils-in-paradise.webp",
+    800,
+    492
+  ],
+  "30.4.0.206605": [
+    "2024-09-10",
+    "obnovlenie-30-4-vyezdnaya-turfirma-novyj-sezon-areny-vozvrashhenie-igrovyx-polej",
+    "patches/tiles/WORK_013.jpg",
+    512,
+    512
+  ],
+  "30.2.2.206433": [
+    "2024-08-29",
+    "obnovlenie-30-2-2-uzhe-v-igre-balans-standarta-volnogo-i-polej-srazhenij",
+    "patches/tiles/ETC_395.jpg",
+    512,
+    512
+  ],
+  "30.2.0.205267": [
+    "2024-08-20",
+    "opisanie-obnovleniya-30-2-aksessuary-na-polyax-srazhenij-novyj-sezon-areny-geroicheskaya-potasovka",
+    "patches/tiles/BG21_000.jpg",
+    512,
+    512
+  ],
+  "30.0.3.205031": [
+    "2024-08-08",
+    "obnovlenie-30-0-3-uzhe-v-igre-balans-standarta-i-polej-srazhenij",
+    "patches/tiles/VAC_413.jpg",
+    512,
+    512
+  ],
+  "30.0.0.204283": [
+    "2024-07-29",
+    "",
+    "patches/tiles/VAC_420.jpg",
+    512,
+    512
+  ],
+  "30.0.0.203120": [
+    "2024-07-16",
+    "obnovlenie-30-0-predreliz-razdora-v-tropikax-izmeneniya-standarta-i-polej-srazhenij-novyj-sezon-areny",
+    "patches/tiles/VAC_321.jpg",
+    512,
+    512
+  ],
+  "29.6.2.202360": [
+    "2024-06-27",
+    "obnovlenie-29-6-2-hearthstone",
+    "patches/tiles/WW_0700.jpg",
+    512,
+    512
+  ],
+  "29.6.0.201392": [
+    "2024-06-18",
+    "",
+    "art/whizbangs-workshop.webp",
+    800,
+    492
+  ],
+  "29.6.0.201108": [
+    "2024-06-17",
+    "obnovlenie-29-6-novaya-legendarnaya-karta-genn-i-baku-v-standarte-kompanony-na-polyax-srazhenij",
+    "patches/tiles/CORE_GIL_692.jpg",
+    512,
+    512
+  ],
+  "29.4.2.200097": [
+    "2024-05-23",
+    "obnovlenie-29-4-2-uzhe-v-igre-balans-standarta-i-polej-srazhenij-izmeneniya-ezhenedelnyx-zadanij",
+    "patches/tiles/BG21_006.jpg",
+    512,
+    512
+  ],
+  "29.4.0.199503": [
+    "2024-05-17",
+    "",
+    "patches/tiles/TB_BaconShop_HERO_95.jpg",
+    512,
+    512
+  ],
+  "29.4.0.198933": [
+    "2024-05-14",
+    "obnovlenie-29-4-vyxod-mini-nabora-balans-standarta-unikalnye-geroi-v-tviste",
+    "patches/tiles/DEEP_020.jpg",
+    512,
+    512
+  ],
+  "29.2.2.198711": [
+    "2024-04-26",
+    "",
+    "art/whizbangs-workshop.webp",
+    800,
+    492
+  ],
+  "29.2.2.198608": [
+    "2024-04-25",
+    "obnovlenie-29-2-2-balans-hearthstone-polya-srajenij",
+    "patches/tiles/ETC_386.jpg",
+    512,
+    512
+  ],
+  "29.2.0.198037": [
+    "2024-04-16",
+    "obnovlenie-29-2-duety-na-polyax-srazhenij-balans-standarta-novyj-sezon-areny",
+    "patches/tiles/WW_357.jpg",
+    512,
+    512
+  ],
+  "29.0.3.197064": [
+    "2024-03-28",
+    "obnovlenie-29-0-3-uzhe-v-igre-10-izmenenij-standarta-i-balans-polej-srazhenij",
+    "patches/tiles/TOY_806.jpg",
+    512,
+    512
+  ],
+  "29.0.0.195635": [
+    "2024-03-11",
+    "obnovlenie-29-0-uzhe-v-igre-predreliz-masterskoj-chudastera-balansnye-izmeneniya-novyj-sezon-areny",
+    "patches/tiles/AT_132.jpg",
+    512,
+    512
+  ],
+  "28.6.3.195316": [
+    "2024-03-02",
+    "servernoe-obnovlenie-28-6-3-balans-polej-srazhenij-i-areny",
+    "patches/tiles/BG28_168.jpg",
+    512,
+    512
+  ],
+  "28.6.2.194648": [
+    "2024-02-22",
+    "obnovlenie-28-6-2-uzhe-v-igre-15-nerfov-i-baffov-standarta-i-balans-polej-srazhenij",
+    "patches/tiles/TSC_934.jpg",
+    512,
+    512
+  ],
+  "28.6.0.193541": [
+    "2024-02-13",
+    "obnovlenie-28-6-zadaniya-polya-srajenij-godovschina-igry",
+    "patches/tiles/CORE_GIFT_01.jpg",
+    512,
+    512
+  ],
+  "28.4.1.193128": [
+    "2024-01-29",
+    "obnovlenie-28-4-1-uzhe-v-igre-10-nerfov-standarta-i-balans-polej-srazhenij",
+    "patches/tiles/BG26_159.jpg",
+    512,
+    512
+  ],
+  "28.4.0.192896": [
+    "2024-01-24",
+    "",
+    "art/showdown-in-the-badlands.webp",
+    528,
+    325
+  ],
+  "28.4.0.192412": [
+    "2024-01-18",
+    "obnovlenie-28-4-pogruzhenie-v-podzeme-novye-sezony-areny-i-tvista-lunnyj-novyj-god",
+    "patches/tiles/CORE_GVG_021.jpg",
+    512,
+    512
+  ],
+  "28.2.3.191554": [
+    "2023-12-19",
+    "obnovlenie-28-2-3-uzhe-v-igre-krupnye-izmeneniya-standarta-i-polej-srazhenij",
+    "patches/tiles/TTN_415.jpg",
+    512,
+    512
+  ],
+  "28.2.1.190920": [
+    "2023-12-08",
+    "obnovlenie-28-2-1-3-nerfa-i-11-baffov-standarta",
+    "patches/tiles/RLK_604.jpg",
+    512,
+    512
+  ],
+  "28.2.0.190416": [
+    "2023-12-05",
+    "obnovlenie-28-2-6-j-sezon-na-polyax-srazhenij-zimnij-pokrov-i-novaya-sistema-progressa-novichkov",
+    "patches/tiles/BG20_104.jpg",
+    512,
+    512
+  ],
+  "28.0.3.190145": [
+    "2023-11-28",
+    "obnovlenie-28-0-3-balansnye-izmeneniya-standarta-i-polej-srazhenij",
+    "patches/tiles/BG20_206.jpg",
+    512,
+    512
+  ],
+  "28.0.0.189384": [
+    "2023-11-10",
+    "",
+    "art/titans.webp",
+    528,
+    325
+  ],
+  "28.0.0.189017": [
+    "2023-11-07",
+    "obnovlenie-28-0-predreliz-bitvy-v-besplodnyx-zemlyax-novye-sezony-areny-i-duelej",
+    "patches/tiles/WW_010.jpg",
+    512,
+    512
+  ],
+  "27.6.2.188645": [
+    "2023-10-26",
+    "obnovlenie-27-6-2-6-nerfov-standarta-balans-na-polyax-srazhenij-i-v-duelyax",
+    "patches/tiles/ETC_541.jpg",
+    512,
+    512
+  ],
+  "27.6.0.187190": [
+    "2023-10-17",
+    "obnovlenie-27-6-uzhe-v-igre-novaya-karta-standarta-novinki-polej-srazhenij-tykvovin",
+    "patches/tiles/CORE_UNG_963.jpg",
+    512,
+    512
+  ],
+  "27.4.2.186852": [
+    "2023-09-28",
+    "obnovlenie-27-4-2-balansnye-izmeneniya-standarta-volnogo-tvista-polej-srazhenij-i-duelej",
+    "patches/tiles/BAR_860.jpg",
+    512,
+    512
+  ],
+  "27.4.0.185749": [
+    "2023-09-19",
+    "obnovlenie-27-4-padenie-ulduara-anomalii-povsyudu-novye-sezony-duelej-i-areny",
+    "patches/tiles/YOG_500.jpg",
+    512,
+    512
+  ],
+  "27.2.2.185054": [
+    "2023-09-06",
+    "",
+    "patches/tiles/AT_012.jpg",
+    512,
+    512
+  ],
+  "27.2.2.184727": [
+    "2023-08-30",
+    "obnovlenie-27-2-2-izmeneniya-balansa-dlya-standarta-polej-srazhenij-i-duelej",
+    "patches/tiles/CFM_685.jpg",
+    512,
+    512
+  ],
+  "27.2.0.183876": [
+    "2023-08-22",
+    "obnovlenie-27-2-anomalii-polej-srazhenij-peshhery-vremeni-reliz-tvista-balans-standarta",
+    "patches/tiles/AT_036.jpg",
+    512,
+    512
+  ],
+  "27.0.3.183433": [
+    "2023-08-10",
+    "",
+    "patches/tiles/TTN_481.jpg",
+    512,
+    512
+  ],
+  "27.0.3.182995": [
+    "2023-08-08",
+    "obnovlenie-27-0-3-nerf-2-kart-standarta",
+    "patches/tiles/TTN_730.jpg",
+    512,
+    512
+  ],
+  "27.0.0.181554": [
+    "2023-07-25",
+    "obnovlenie-27-0-podgotovka-k-titanam-novye-nagrady-polej-srazhenij-novye-sezony-areny-i-duelej",
+    "patches/tiles/TTN_071.jpg",
+    512,
+    512
+  ],
+  "26.6.2.180614": [
+    "2023-07-06",
+    "obnovlenie-26-6-2-balans-standarta-polej-srazhenij-tvista-i-duelej",
+    "patches/tiles/BG20_201.jpg",
+    512,
+    512
+  ],
+  "26.6.0.179020": [
+    "2023-06-27",
+    "obnovlenie-26-6-uzhe-v-igre-novaya-karta-standarta-zapusk-tvista-novinki-polej-srazhenij",
+    "patches/tiles/TTN_090.jpg",
+    512,
+    512
+  ],
+  "26.4.3.178555": [
+    "2023-06-15",
+    "obnovlenie-26-4-3-uzhe-v-igre-balans-v-standarte-na-polyax-srazhenij-i-v-duelyax",
+    "patches/tiles/ETC_425.jpg",
+    512,
+    512
+  ],
+  "26.4.0.175913": [
+    "2023-05-31",
+    "obnovlenie-26-4-audiopokalipsis-novinki-polej-srazhenij-vozvrashhenie-diablo",
+    "patches/tiles/JAM_019.jpg",
+    512,
+    512
+  ],
+  "26.2.2.176014": [
+    "2023-05-19",
+    "obnovlenie-26-2-2-uzhe-v-igre-balans-v-standarte-na-polyax-srazhenij-i-v-duelyax",
+    "patches/tiles/RLK_225.jpg",
+    512,
+    512
+  ],
+  "26.2.0.174258": [
+    "2023-05-09",
+    "obnovlenie-26-2-4-j-sezon-na-polyax-srazhenij-i-geroicheskij-potasovochnyj-cex",
+    "patches/tiles/BG20_101.jpg",
+    512,
+    512
+  ],
+  "26.0.4.173781": [
+    "2023-04-27",
+    "obnovlenie-26-0-4-uzhe-v-igre-balans-standarta-volnogo-i-polej-srazhenij",
+    "patches/tiles/CORE_DMF_733.jpg",
+    512,
+    512
+  ],
+  "26.0.2.172421": [
+    "2023-04-14",
+    "obnovlenie-26-0-2-nerf-3-kart-standarta-balans-polej-srazhenij",
+    "patches/tiles/BG25_165.jpg",
+    512,
+    512
+  ],
+  "26.0.0.170824": [
+    "2023-04-04",
+    "obnovlenie-26-0-festival-legend-god-volka",
+    "patches/tiles/CORE_BOT_103.jpg",
+    512,
+    512
+  ],
+  "25.6.2.170126": [
+    "2023-03-24",
+    "obnovlenie-25-6-2-balans-polya-srazhenij",
+    "patches/tiles/BG25_104.jpg",
+    512,
+    512
+  ],
+  "25.6.0.168788": [
+    "2023-03-14",
+    "obnovlenie-25-6-novaya-karta-standarta-kompanony-i-novinki-polej-srazhenij",
+    "patches/tiles/ETC_080.jpg",
+    512,
+    512
+  ],
+  "25.4.3.168129": [
+    "2023-03-03",
+    "opisanie-obnovleniya-25-4-3",
+    "patches/tiles/BG20_106.jpg",
+    512,
+    512
+  ],
+  "25.4.0.165029": [
+    "2023-02-14",
+    "obnovlenie-25-4-vozvrashhenie-v-naksramas-novyj-geroj-polej-srazhenij-i-final-naemnikov",
+    "patches/tiles/NX2_023.jpg",
+    512,
+    512
+  ],
+  "25.2.2.163976": [
+    "2023-01-26",
+    "obnovlenie-25-2-2-bolee-40-izmenenij-balansa-v-standarte-i-na-polyax-srazhenij",
+    "patches/tiles/REV_316.jpg",
+    512,
+    512
+  ],
+  "25.2.0.162867": [
+    "2023-01-18",
+    "obnovlenie-25-2-nezhit-polya-srazhenij",
+    "patches/tiles/BG_FP1_031.jpg",
+    512,
+    512
+  ],
+  "25.0.4.162171": [
+    "2023-01-05",
+    "",
+    "art/march-of-the-lich-king.webp",
+    528,
+    325
+  ],
+  "25.0.4.160910": [
+    "2022-12-19",
+    "obnovlenie-25-0-4-uzhe-v-igre-11-nerfov-i-9-baffov-hearthstone-i-izmeneniya-na-polyax-srazhenij-i-v-duelyax",
+    "patches/tiles/REV_940.jpg",
+    512,
+    512
+  ],
+  "25.0.3.160183": [
+    "2022-12-09",
+    "obnovlenie-25-0-3-nerf-2-kart-standarta",
+    "patches/tiles/RLK_825.jpg",
+    512,
+    512
+  ],
+  "25.0.0.159202": [
+    "2022-11-30",
+    "",
+    "art/murder-at-castle-nathria.webp",
+    528,
+    325
+  ],
+  "25.0.0.158725": [
+    "2022-11-29",
+    "obnovlenie-25-0-marsh-korolya-licha-novyj-geroj-na-polyax-srazhenij-rycar-smerti-v-duelyax-i-mnogoe-drugoe",
+    "patches/tiles/RLK_071.jpg",
+    512,
+    512
+  ],
+  "24.6.2.155409": [
+    "2022-11-10",
+    "obnovlenie-24-6-2-balans-polej-srazhenij-i-areny",
+    "patches/tiles/BG23_362.jpg",
+    512,
+    512
+  ],
+  "24.6.0.154818": [
+    "2022-11-02",
+    "",
+    "art/murder-at-castle-nathria.webp",
+    528,
+    325
+  ],
+  "24.6.0.154203": [
+    "2022-11-01",
+    "obnovlenie-24-6-rycari-ledyanogo-trona-i-novaya-karta-v-standarte-izmeneniya-naemnikov-i-polej-srazhenij",
+    "patches/tiles/CORE_ICC_204.jpg",
+    512,
+    512
+  ],
+  "24.4.3.152904": [
+    "2022-10-13",
+    "balance-patch-standart-polya-srazhenij-oktyabr-2022",
+    "patches/tiles/REV_238.jpg",
+    512,
+    512
+  ],
+  "24.4.0.150659": [
+    "2022-09-27",
+    "opisaniye-obnovlenya-mininabor-zamok-nafriya",
+    "patches/tiles/MAW_011.jpg",
+    512,
+    512
+  ],
+  "24.2.2.149417": [
+    "2022-09-09",
+    "balance-patch-standart-polya-srazhenij-sentyabr-2022",
+    "patches/tiles/REV_021.jpg",
+    512,
+    512
+  ],
+  "24.2.0.148526": [
+    "2022-09-02",
+    "",
+    "art/murder-at-castle-nathria.webp",
+    528,
+    325
+  ],
+  "24.2.0.148211": [
+    "2022-08-30",
+    "obnovleniye-24-2-novyj-sezon-polej-srazhenij-izmeneniya-naemnikov-i-volnyj-potasovochnyj-cex",
+    "patches/tiles/BG_DAL_575.jpg",
+    512,
+    512
+  ],
+  "24.0.3.147348": [
+    "2022-08-16",
+    "balance-patch-standart-polya-srazhenij-avgust-2022",
+    "patches/tiles/DED_510.jpg",
+    512,
+    512
+  ],
+  "24.0.0.145077": [
+    "2022-07-26",
+    "obnovlenie-24-0-vyxodit-zavtra-novyj-geroj-baff-drakonov-polej-srazhenij-i-drugie-novinki",
+    "patches/tiles/REV_011.jpg",
+    512,
+    512
+  ],
+  "23.6.2.144772": [
+    "2022-07-15",
+    "",
+    "art/voyage-to-the-sunken-city.webp",
+    528,
+    325
+  ],
+  "23.6.2.144666": [
+    "2022-07-15",
+    "",
+    "art/voyage-to-the-sunken-city.webp",
+    528,
+    325
+  ],
+  "23.6.2.143410": [
+    "2022-07-11",
+    "",
+    "patches/tiles/BG21_027.jpg",
+    512,
+    512
+  ],
+  "23.6.0.142295": [
+    "2022-06-27",
+    "obnovlenie-polej-srajenij-princ-renatal",
+    "patches/tiles/BGS_029.jpg",
+    512,
+    512
+  ],
+  "23.4.3.141643": [
+    "2022-06-16",
+    "obnovlenie-balansa-tron-prilivov",
+    "patches/tiles/AV_267.jpg",
+    512,
+    512
+  ],
+  "23.4.0.139963": [
+    "2022-06-01",
+    "obnovlenie-tron-prilivov",
+    "patches/tiles/TID_709.jpg",
+    512,
+    512
+  ],
+  "23.2.2.139719": [
+    "2022-05-20",
+    "",
+    "art/voyage-to-the-sunken-city.webp",
+    528,
+    325
+  ],
+  "23.2.2.139522": [
+    "2022-05-19",
+    "nerfy-standart-polya-srazhenij-may",
+    "patches/tiles/CORE_GIL_598.jpg",
+    512,
+    512
+  ],
+  "23.2.0.138759": [
+    "2022-05-11",
+    "",
+    "patches/tiles/BG21_HERO_000.jpg",
+    512,
+    512
+  ],
+  "23.2.0.137922": [
+    "2022-05-10",
+    "obnovlenie-23-2-nagi-na-polyax-srazhenij-novoe-sobytie-naemnikov-i-potasovochnyj-cex",
+    "patches/tiles/CORE_LOE_077.jpg",
+    512,
+    512
+  ],
+  "23.0.3.137436": [
+    "2022-04-26",
+    "nerf-kazakusan-standart",
+    "patches/tiles/BG22_001.jpg",
+    512,
+    512
+  ],
+  "23.0.0.135540": [
+    "2022-04-05",
+    "hearthstone-obnovlenie-god-gidry-2022-otmena-nerfov",
+    "patches/tiles/CORE_DAL_609.jpg",
+    512,
+    512
+  ],
+  "22.6.0.134558": [
+    "2022-03-22",
+    "",
+    "art/fractured-in-alterac-valley.webp",
+    527,
+    324
+  ],
+  "22.6.0.133923": [
+    "2022-03-17",
+    "obnovlenie-hearthstone-mart-2022",
+    "patches/tiles/ONY_028.jpg",
+    512,
+    512
+  ],
+  "22.4.3.133122": [
+    "2022-03-03",
+    "nerf-kazakusan-polya-srazhenij",
+    "patches/tiles/CORE_EX1_110.jpg",
+    512,
+    512
+  ],
+  "22.4.0.131660": [
+    "2022-02-15",
+    "obnovlenie-22-4-novye-karty-standarta-novinki-polej-srazhenij-i-naemnikov-rotaciya-areny",
+    "patches/tiles/ONY_004.jpg",
+    512,
+    512
+  ],
+  "22.2.2.131337": [
+    "2022-02-08",
+    "rebalans-kompanonov-polej-srazhenij-patch",
+    "patches/tiles/BG20_304.jpg",
+    512,
+    512
+  ],
+  "22.2.0.130051": [
+    "2022-01-25",
+    "obnovlenie-22-2-nerfy-standarta-krupnye-izmeneniya-polej-srazhenij-duelej-i-naemnikov",
+    "patches/tiles/BGS_018.jpg",
+    512,
+    512
+  ],
+  "22.0.2.128654": [
+    "2021-12-20",
+    "obnovlenie-22-0-2-pervie-izmeneniya-alterac",
+    "patches/tiles/AV_200.jpg",
+    512,
+    512
+  ],
+  "22.0.0.127581": [
+    "2021-12-06",
+    "",
+    "patches/tiles/BG20_HERO_666.jpg",
+    512,
+    512
+  ],
+  "22.0.0.126807": [
+    "2021-11-30",
+    "obnovlenie-razdelenie-alterakom",
+    "patches/tiles/AV_141t.jpg",
+    512,
+    512
+  ],
+  "21.8.0.126451": [
+    "2021-11-16",
+    "obnovlenie-21-8-vybor-frakcii-novyj-geroj-polej-srazhenij-balans-vsex-rezhimov",
+    "patches/tiles/AV_100.jpg",
+    512,
+    512
+  ],
+  "21.6.0.124497": [
+    "2021-11-02",
+    "miniset-hearthstone",
+    "patches/tiles/DED_006.jpg",
+    512,
+    512
+  ],
+  "21.4.4.121569": [
+    "2021-10-21",
+    "obnovlenie-polej-srazhenij-nerfy-oktyabrya",
+    "art/united-in-stormwind.webp",
+    527,
+    324
+  ],
+  "21.4.0.95431": [
+    "2021-10-12",
+    "",
+    "patches/tiles/UNG_852.jpg",
+    512,
+    512
+  ],
+  "21.4.0.94969": [
+    "2021-10-01",
+    "",
+    "art/united-in-stormwind.webp",
+    527,
+    324
+  ],
+  "21.3.0.93849": [
+    "2021-09-21",
+    "obnovlenie-21-3-izmemeniya-standart-i-polya-srazhenij",
+    "patches/tiles/BAR_547.jpg",
+    512,
+    512
+  ],
+  "21.2.0.93227": [
+    "2021-09-16",
+    "",
+    "art/united-in-stormwind.webp",
+    527,
+    324
+  ],
+  "21.2.0.91456": [
+    "2021-08-31",
+    "obnovlenie-hearthstone-polya-sragenij-nerfy-chernoknizhnika",
+    "patches/tiles/GVG_021.jpg",
+    512,
+    512
+  ],
+  "21.0.3.91040": [
+    "2021-08-17",
+    "obnovlenie-21-0-3-nerf-8-kart-izmeneniya-polej-srazhenij-i-areny",
+    "patches/tiles/DMF_230.jpg",
+    512,
+    512
+  ],
+  "21.0.0.88998": [
+    "2021-07-27",
+    "obnovlenie-splochennye-shtormgradom",
+    "patches/tiles/SW_024.jpg",
+    512,
+    512
+  ],
+  "20.8.2.88605": [
+    "2021-07-15",
+    "patch-nerf-zhreca-i-druida",
+    "patches/tiles/SCH_242.jpg",
+    512,
+    512
+  ],
+  "20.8.0.86601": [
+    "2021-07-02",
+    "obnovlenie-polya-sragenij-july",
+    "patches/tiles/SW_079.jpg",
+    512,
+    512
+  ],
+  "20.4.2.86314": [
+    "2021-06-16",
+    "obnovleniya-uzhe-segodnya",
+    "art/forged-in-the-barrens.webp",
+    527,
+    324
+  ],
+  "20.4.0.84593": [
+    "2021-06-03",
+    "obnovleniya-20-4-mini-set-nerf-paladina-izmeneniya-polej-srazhenij-i-drugoe-zavtra",
+    "patches/tiles/WC_006.jpg",
+    512,
+    512
+  ],
+  "20.2.2.82994": [
+    "2021-05-12",
+    "obnovlenie-netf-baff-kart",
+    "art/forged-in-the-barrens.webp",
+    527,
+    324
+  ],
+  "20.2.2.83143": [
+    "2021-05-12",
+    "",
+    "patches/tiles/DMF_534.jpg",
+    512,
+    512
+  ],
+  "20.2.0.81706": [
+    "2021-05-04",
+    "obnovlenie-svinobrazy-polya-srazhenij",
+    "patches/tiles/LOOT_542.jpg",
+    512,
+    512
+  ],
+  "20.0.2.79904": [
+    "2021-04-13",
+    "nerf-zakalennie-stepyami",
+    "patches/tiles/SCH_351.jpg",
+    512,
+    512
+  ],
+  "20.0.0.77662": [
+    "2021-03-25",
+    "obnovlenie-god-grifona-zakalennye-stepyami",
+    "patches/tiles/BAR_038.jpg",
+    512,
+    512
+  ],
+  "19.6.0.74257": [
+    "2021-02-19",
+    "prepatch-uzhe-v-igre",
+    "patches/tiles/BAR_080.jpg",
+    512,
+    512
+  ],
+  "19.4.1.73652": [
+    "2021-02-05",
+    "",
+    "art/madness-at-the-darkmoon-faire.webp",
+    527,
+    324
+  ],
+  "19.4.1.72661": [
+    "2021-01-28",
+    "patch-19-4-1",
+    "patches/tiles/YOP_006.jpg",
+    512,
+    512
+  ],
+  "19.4.0.71603": [
+    "2021-01-21",
+    "",
+    "patches/tiles/YOP_017.jpg",
+    512,
+    512
+  ],
+  "19.4.0.71003": [
+    "2021-01-21",
+    "obnovlenie-gonki-novoluniya-polya-srazhenij-dueli",
+    "patches/tiles/YOP_004.jpg",
+    512,
+    512
+  ],
+  "19.2.1.70986": [
+    "2021-01-08",
+    "",
+    "art/madness-at-the-darkmoon-faire.webp",
+    527,
+    324
+  ],
+  "19.2.1.70828": [
+    "2021-01-08",
+    "",
+    "patches/tiles/EX1_613.jpg",
+    512,
+    512
+  ],
+  "19.2.0.68600": [
+    "2020-12-15",
+    "",
+    "patches/tiles/EX1_577.jpg",
+    512,
+    512
+  ],
+  "19.0.0.66927": [
+    "2020-11-13",
+    "",
+    "art/scholomance-academy.webp",
+    527,
+    324
+  ],
+  "19.0.0.65614": [
+    "2020-11-12",
+    "",
+    "patches/tiles/DMF_002.jpg",
+    512,
+    512
+  ],
+  "18.6.1.65000": [
+    "2020-11-05",
+    "patch-18-6-1",
+    "patches/tiles/BOT_445.jpg",
+    512,
+    512
+  ],
+  "18.6.0.63160": [
+    "2020-10-22",
+    "obnovlenie-18-6-online",
+    "patches/tiles/DMF_074.jpg",
+    512,
+    512
+  ],
+  "18.4.2.62331": [
+    "2020-10-15",
+    "obnovlenie-18-4-2-online",
+    "patches/tiles/OG_221.jpg",
+    512,
+    512
+  ],
+  "18.4.0.60352": [
+    "2020-09-29",
+    "patch-18-4",
+    "patches/tiles/DAL_742.jpg",
+    512,
+    512
+  ],
+  "18.2.0.58638": [
+    "2020-09-09",
+    "",
+    "art/scholomance-academy.webp",
+    527,
+    324
+  ],
+  "18.2.0.58213": [
+    "2020-09-08",
+    "obnovlenie-18-2-uzhe-v-igre",
+    "patches/tiles/EX1_559.jpg",
+    512,
+    512
+  ],
+  "18.0.2.56359": [
+    "2020-08-18",
+    "patch-18-0-2-v-igre",
+    "patches/tiles/SCH_159.jpg",
+    512,
+    512
+  ],
+  "18.0.0.54613": [
+    "2020-07-30",
+    "obnovlenie-18-0-hearthstone",
+    "patches/tiles/SCH_126.jpg",
+    512,
+    512
+  ],
+  "17.6.0.53261": [
+    "2020-07-14",
+    "opisanie-obnovleniya-17-6-dlya-hearthstone",
+    "patches/tiles/BT_187.jpg",
+    512,
+    512
+  ],
+  "17.4.1.51510": [
+    "2020-06-18",
+    "",
+    "patches/tiles/EX1_531.jpg",
+    512,
+    512
+  ],
+  "17.4.0.49534": [
+    "2020-06-09",
+    "",
+    "patches/tiles/CS2_146.jpg",
+    512,
+    512
+  ],
+  "17.2.2.48705": [
+    "2020-05-21",
+    "",
+    "art/ashes-of-outland.webp",
+    527,
+    324
+  ],
+  "17.2.1.48313": [
+    "2020-05-18",
+    "",
+    "patches/tiles/BT_188.jpg",
+    512,
+    512
+  ],
+  "17.2.0.47374": [
+    "2020-05-12",
+    "tri-novie-geroi-polya-srazhenija",
+    "patches/tiles/TB_BaconShop_HERO_60.jpg",
+    512,
+    512
+  ],
+  "17.0.2.45932": [
+    "2020-04-20",
+    "",
+    "patches/tiles/BT_937.jpg",
+    512,
+    512
+  ],
+  "17.0.0.45310": [
+    "2020-04-09",
+    "",
+    "patches/tiles/BT_934.jpg",
+    512,
+    512
+  ],
+  "17.0.0.44582": [
+    "2020-03-30",
+    "",
+    "art/galakronds-awakening.webp",
+    527,
+    324
+  ],
+  "17.0.0.44222": [
+    "2020-03-26",
+    "",
+    "patches/tiles/BT_019.jpg",
+    512,
+    512
+  ],
+  "16.6.0.43246": [
+    "2020-03-17",
+    "",
+    "patches/tiles/BT_255.jpg",
+    512,
+    512
+  ],
+  "16.4.0.42174": [
+    "2020-02-26",
+    "",
+    "patches/tiles/FB_Champs_ULD_169.jpg",
+    512,
+    512
+  ],
+  "16.2.3.40734": [
+    "2020-02-06",
+    "",
+    "art/galakronds-awakening.webp",
+    527,
+    324
+  ],
+  "16.2.0.39954": [
+    "2020-01-21",
+    "pervaya-glava-novogo-priklyucheniya-probuzhdenie-galakronda-uzhe-v-igre",
+    "patches/tiles/DRG_235.jpg",
+    512,
+    512
+  ],
+  "16.0.8.39282": [
+    "2020-01-09",
+    "nerfi-standarta-i-izmeneniem-polej-srazhenij",
+    "patches/tiles/DRG_025.jpg",
+    512,
+    512
+  ],
+  "16.0.5.38377": [
+    "2019-12-19",
+    "",
+    "patches/tiles/DAL_575.jpg",
+    512,
+    512
+  ],
+  "16.0.3.38203": [
+    "2019-12-12",
+    "",
+    "art/descent-of-dragons.webp",
+    527,
+    324
+  ],
+  "16.0.0.38034": [
+    "2019-12-11",
+    "",
+    "art/descent-of-dragons.webp",
+    527,
+    324
+  ],
+  "16.0.0.37060": [
+    "2019-12-05",
+    "",
+    "patches/tiles/DRG_026.jpg",
+    512,
+    512
+  ],
+  "15.6.2.36393": [
+    "2019-11-11",
+    "obnovlenie-15-6-2-izmeneniya-na-polyax-srazhenij-ispravlenie-bagov-i-plany-na-budushhee",
+    "art/saviors-of-uldum.webp",
+    523,
+    322
+  ],
+  "15.6.0.35747": [
+    "2019-11-05",
+    "obnovlenie-dlya-hearthstone-15-6-gotovimsya-ustoyat-pered-natiskom-drakonov",
+    "patches/tiles/DRG_402.jpg",
+    512,
+    512
+  ],
+  "15.4.0.35057": [
+    "2019-10-12",
+    "",
+    "art/saviors-of-uldum.webp",
+    523,
+    322
+  ],
+  "15.4.0.34670": [
+    "2019-10-08",
+    "",
+    "patches/tiles/WE1_022.jpg",
+    512,
+    512
+  ],
+  "15.2.2.34104": [
+    "2019-09-17",
+    "",
+    "art/saviors-of-uldum.webp",
+    523,
+    322
+  ],
+  "15.2.0.33717": [
+    "2019-09-10",
+    "",
+    "patches/tiles/EX1_244.jpg",
+    512,
+    512
+  ],
+  "15.0.4.33402": [
+    "2019-08-26",
+    "",
+    "patches/tiles/KAR_114.jpg",
+    512,
+    512
+  ],
+  "15.0.2.33157": [
+    "2019-08-14",
+    "",
+    "patches/tiles/EX1_557.jpg",
+    512,
+    512
+  ],
+  "15.0.0.32708": [
+    "2019-08-01",
+    "",
+    "patches/tiles/ULD_003.jpg",
+    512,
+    512
+  ],
+  "14.6.0.31761": [
+    "2019-07-01",
+    "",
+    "patches/tiles/EX1_189.jpg",
+    512,
+    512
+  ],
+  "14.4.3.31532": [
+    "2019-06-11",
+    "",
+    "art/rise-of-shadows.webp",
+    523,
+    322
+  ],
+  "14.4.4.31353": [
+    "2019-06-03",
+    "",
+    "art/rise-of-shadows.webp",
+    523,
+    322
+  ],
+  "14.4.0.31268": [
+    "2019-06-03",
+    "",
+    "patches/tiles/BOT_433.jpg",
+    512,
+    512
+  ],
+  "14.2.2.31022": [
+    "2019-05-22",
+    "",
+    "patches/tiles/DAL_736.jpg",
+    512,
+    512
+  ],
+  "14.2.0.30795": [
+    "2019-05-14",
+    "",
+    "patches/tiles/DAL_726.jpg",
+    512,
+    512
+  ],
+  "14.0.0.30103": [
+    "2019-04-09",
+    "",
+    "art/rise-of-shadows.webp",
+    523,
+    322
+  ],
+  "14.0.0.29933": [
+    "2019-04-04",
+    "",
+    "patches/tiles/DAL_064.jpg",
+    512,
+    512
+  ],
+  "13.4.0.29349": [
+    "2019-03-14",
+    "",
+    "art/rastakhans-rumble.webp",
+    523,
+    322
+  ],
+  "13.2.0.28855": [
+    "2019-02-05",
+    "fevralskie-nerfy-delimsya-kolodami",
+    "patches/tiles/EX1_565.jpg",
+    512,
+    512
+  ],
+  "13.0.9.28556": [
+    "2019-01-24",
+    "",
+    "art/rastakhans-rumble.webp",
+    523,
+    322
+  ],
+  "13.0.3.28329": [
+    "2018-12-19",
+    "",
+    "patches/tiles/CS2_013.jpg",
+    512,
+    512
+  ],
+  "13.0.3.28242": [
+    "2018-12-14",
+    "",
+    "art/rastakhans-rumble.webp",
+    523,
+    322
+  ],
+  "13.0.3.28116": [
+    "2018-12-06",
+    "",
+    "art/rastakhans-rumble.webp",
+    523,
+    322
+  ],
+  "13.0.0.27845": [
+    "2018-11-29",
+    "obnovlenie-13-0-rastaxanovy-igrishha-izmenenie-mexanik-i-laddera",
+    "patches/tiles/TRL_085.jpg",
+    512,
+    512
+  ],
+  "12.4.0.27641": [
+    "2018-11-06",
+    "",
+    "art/the-boomsday-project.webp",
+    523,
+    322
+  ],
+  "12.4.0.27405": [
+    "2018-11-05",
+    "obnovlenie-dlya-hearthstone-5-noyabrya",
+    "patches/tiles/EX1_179.jpg",
+    512,
+    512
+  ],
+  "12.2.0.27358": [
+    "2018-10-18",
+    "",
+    "patches/tiles/AT_045.jpg",
+    512,
+    512
+  ],
+  "12.2.0.27059": [
+    "2018-10-06",
+    "",
+    "art/the-boomsday-project.webp",
+    523,
+    322
+  ],
+  "12.2.0.26996": [
+    "2018-10-02",
+    "obnovlenie-12-2-2-oktyabrya-tykvovin",
+    "patches/tiles/NEW1_030.jpg",
+    512,
+    512
+  ],
+  "12.0.0.25770": [
+    "2018-08-02",
+    "obnovlenie-12-0-proekt-bumnogo-dnya",
+    "patches/tiles/BOT_034.jpg",
+    512,
+    512
+  ],
+  "11.4.0.25252": [
+    "2018-07-10",
+    "",
+    "patches/tiles/GIL_571.jpg",
+    512,
+    512
+  ],
+  "11.2.0.24769": [
+    "2018-06-06",
+    "patch-11-2-taverny-vremeni",
+    "patches/tiles/GIL_820.jpg",
+    512,
+    512
+  ],
+  "11.1.1.24589": [
+    "2018-05-22",
+    "",
+    "patches/tiles/LOE_038.jpg",
+    512,
+    512
+  ],
+  "11.1.0.24377": [
+    "2018-05-08",
+    "",
+    "art/the-witchwood.webp",
+    523,
+    322
+  ],
+  "11.0.0.24118": [
+    "2018-04-25",
+    "",
+    "patches/tiles/OG_207.jpg",
+    512,
+    512
+  ],
+  "11.0.0.23966": [
+    "2018-04-10",
+    "obnovleniye-vedmin-les",
+    "patches/tiles/GIL_128.jpg",
+    512,
+    512
+  ],
+  "10.4.0.23576": [
+    "2018-03-11",
+    "",
+    "art/kobolds-and-catacombs.webp",
+    523,
+    322
+  ],
+  "10.2.0.23321": [
+    "2018-03-07",
+    "",
+    "art/kobolds-and-catacombs.webp",
+    523,
+    322
+  ],
+  "10.2.0.23180": [
+    "2018-02-06",
+    "",
+    "patches/tiles/ICC_705.jpg",
+    512,
+    512
+  ],
+  "10.0.0.22611": [
+    "2017-12-06",
+    "",
+    "patches/tiles/LOOT_165.jpg",
+    512,
+    512
+  ],
+  "9.4.0.22115": [
+    "2017-11-06",
+    "",
+    "patches/tiles/LOOT_357.jpg",
+    512,
+    512
+  ],
+  "9.2.0.22017": [
+    "2017-10-18",
+    "",
+    "art/knights-of-the-frozen-throne.webp",
+    523,
+    322
+  ],
+  "9.2.0.21517": [
+    "2017-10-17",
+    "",
+    "art/knights-of-the-frozen-throne.webp",
+    523,
+    322
+  ],
+  "9.1.0.20970": [
+    "2017-09-18",
+    "",
+    "patches/tiles/CS2_106.jpg",
+    512,
+    512
+  ],
+  "9.0.0.20457": [
+    "2017-08-08",
+    "",
+    "patches/tiles/ICC_204.jpg",
+    512,
+    512
+  ],
+  "8.4.0.20022": [
+    "2017-07-10",
+    "",
+    "art/journey-to-ungoro.webp",
+    525,
+    323
+  ],
+  "8.3.0.19759": [
+    "2017-06-28",
+    "",
+    "patches/tiles/UNG_067.jpg",
+    512,
+    512
+  ],
+  "8.2.2.19776": [
+    "2017-06-21",
+    "",
+    "art/journey-to-ungoro.webp",
+    525,
+    323
+  ],
+  "8.2.2.19632": [
+    "2017-06-13",
+    "",
+    "art/journey-to-ungoro.webp",
+    525,
+    323
+  ],
+  "8.2.0.19506": [
+    "2017-06-01",
+    "",
+    "patches/tiles/CFM_690.jpg",
+    512,
+    512
+  ],
+  "8.0.4.18792": [
+    "2017-04-22",
+    "",
+    "art/journey-to-ungoro.webp",
+    525,
+    323
+  ],
+  "8.0.0.18336": [
+    "2017-04-04",
+    "",
+    "patches/tiles/UNG_015.jpg",
+    512,
+    512
+  ],
+  "7.1.1.17994": [
+    "2017-03-09",
+    "",
+    "art/mean-streets-of-gadgetzan.webp",
+    525,
+    323
+  ],
+  "7.1.0.17720": [
+    "2017-02-28",
+    "",
+    "patches/tiles/CFM_325.jpg",
+    512,
+    512
+  ],
+  "7.0.0.17470": [
+    "2017-01-26",
+    "",
+    "art/mean-streets-of-gadgetzan.webp",
+    525,
+    323
+  ],
+  "7.0.0.16214": [
+    "2017-01-07",
+    "",
+    "art/mean-streets-of-gadgetzan.webp",
+    525,
+    323
+  ],
+  "7.0.0.16065": [
+    "2017-01-04",
+    "",
+    "art/mean-streets-of-gadgetzan.webp",
+    525,
+    323
+  ],
+  "7.0.0.15590": [
+    "2016-11-29",
+    "obnovlenie-hearthstone-7-0-0",
+    "patches/tiles/CFM_020.jpg",
+    512,
+    512
+  ],
+  "6.2.0.15300": [
+    "2016-11-08",
+    "",
+    "art/one-night-in-karazhan.webp",
+    525,
+    323
+  ],
+  "6.2.0.15181": [
+    "2016-10-20",
+    "obnovlenie-6-2-hearthstone",
+    "patches/tiles/EX1_103.jpg",
+    512,
+    512
+  ],
+  "6.1.3.14830": [
+    "2016-10-03",
+    "",
+    "patches/tiles/CS2_188.jpg",
+    512,
+    512
+  ],
+  "6.1.1.14406": [
+    "2016-09-15",
+    "",
+    "art/one-night-in-karazhan.webp",
+    525,
+    323
+  ],
+  "6.1.1.14366": [
+    "2016-09-15",
+    "",
+    "patches/tiles/AT_054.jpg",
+    512,
+    512
+  ],
+  "6.0.0.13921": [
+    "2016-08-09",
+    "",
+    "patches/tiles/KAR_044.jpg",
+    512,
+    512
+  ],
+  "5.2.2.13807": [
+    "2016-07-26",
+    "obnovlenie-hearthstone-5-2-2",
+    "art/whispers-of-the-old-gods.webp",
+    525,
+    323
+  ],
+  "5.2.0.13740": [
+    "2016-07-15",
+    "",
+    "art/whispers-of-the-old-gods.webp",
+    525,
+    323
+  ],
+  "5.2.0.13714": [
+    "2016-07-14",
+    "",
+    "art/whispers-of-the-old-gods.webp",
+    525,
+    323
+  ],
+  "5.2.0.13619": [
+    "2016-07-12",
+    "obnovlenie-hearthstone-morgl",
+    "patches/tiles/OG_300.jpg",
+    512,
+    512
+  ],
+  "5.0.0.13030": [
+    "2016-06-01",
+    "",
+    "art/whispers-of-the-old-gods.webp",
+    525,
+    323
+  ],
+  "5.0.0.12574": [
+    "2016-04-24",
+    "",
+    "patches/tiles/OG_042.jpg",
+    512,
+    512
+  ],
+  "4.3.0.12266": [
+    "2016-04-14",
+    "",
+    "art/league-of-explorers.webp",
+    525,
+    323
+  ],
+  "4.2.0.12051": [
+    "2016-03-14",
+    "",
+    "patches/tiles/EX1_383.jpg",
+    512,
+    512
+  ],
+  "4.1.0.11461": [
+    "2015-12-04",
+    "",
+    "art/league-of-explorers.webp",
+    525,
+    323
+  ],
+  "4.1.0.10956": [
+    "2015-12-04",
+    "",
+    "patches/tiles/LOE_053.jpg",
+    512,
+    512
+  ],
+  "4.0.0.10833": [
+    "2015-11-10",
+    "obnovlenie-hearthstone-40010833",
+    "patches/tiles/LOE_011.jpg",
+    512,
+    512
+  ],
+  "3.2.0.10604": [
+    "2015-10-20",
+    "",
+    "patches/tiles/EX1_084.jpg",
+    512,
+    512
+  ],
+  "3.1.0.10357": [
+    "2015-09-29",
+    "obnovlenie-3-1-0-0-i-informaciya-po-novoj-potasovke",
+    "patches/tiles/AT_063.jpg",
+    512,
+    512
+  ],
+  "3.0.0.9786": [
+    "2015-08-18",
+    "",
+    "patches/tiles/AT_009.jpg",
+    512,
+    512
+  ],
+  "2.8.0.9554": [
+    "2015-07-29",
+    "",
+    "patches/tiles/EX1_578.jpg",
+    512,
+    512
+  ],
+  "2.7.0.9166": [
+    "2015-06-15",
+    "obnovlenie-2-7-0-9166-rezhim-potasovka-novye-geroi-i-rubashki",
+    "art/blackrock-mountain.webp",
+    525,
+    323
+  ],
+  "2.6.0.8834": [
+    "2015-05-14",
+    "",
+    "art/blackrock-mountain.webp",
+    525,
+    323
+  ],
+  "2.5.0.8416": [
+    "2015-04-14",
+    "",
+    "art/blackrock-mountain.webp",
+    525,
+    323
+  ],
+  "2.4.0.8311": [
+    "2015-03-31",
+    "",
+    "patches/tiles/BRM_027.jpg",
+    512,
+    512
+  ],
+  "2.3.0.8108": [
+    "2015-03-19",
+    "",
+    "patches/tiles/GVG_004.jpg",
+    512,
+    512
+  ],
+  "2.2.0.8036": [
+    "2015-02-26",
+    "",
+    "art/goblins-vs-gnomes.webp",
+    525,
+    323
+  ],
+  "2.2.0.7835": [
+    "2015-02-25",
+    "",
+    "patches/tiles/EX1_062.jpg",
+    512,
+    512
+  ],
+  "2.1.0.7785": [
+    "2015-02-09",
+    "",
+    "art/goblins-vs-gnomes.webp",
+    525,
+    323
+  ],
+  "2.1.0.7628": [
+    "2015-01-29",
+    "",
+    "patches/tiles/EX1_091.jpg",
+    512,
+    512
+  ],
+  "2.0.0.7234": [
+    "2014-12-04",
+    "",
+    "patches/tiles/GVG_007.jpg",
+    512,
+    512
+  ],
+  "1.3.0.6898": [
+    "2014-10-29",
+    "",
+    "art/naxxramas.webp",
+    525,
+    323
+  ],
+  "1.2.0.6485": [
+    "2014-09-22",
+    "",
+    "patches/tiles/EX1_116.jpg",
+    512,
+    512
+  ],
+  "1.1.0.6284": [
+    "2014-08-18",
+    "",
+    "art/naxxramas.webp",
+    525,
+    323
+  ],
+  "1.1.0.6187": [
+    "2014-08-06",
+    "",
+    "art/naxxramas.webp",
+    525,
+    323
+  ],
+  "1.1.0.6141": [
+    "2014-07-31",
+    "",
+    "art/naxxramas.webp",
+    525,
+    323
+  ],
+  "1.1.0.6024": [
+    "2014-07-22",
+    "",
+    "patches/tiles/FP1_010.jpg",
+    512,
+    512
+  ],
+  "1.0.0.5834": [
+    "2014-06-30",
+    "",
+    "../hs-page-promos/art/hero-lineup-820.webp",
+    820,
+    315
+  ],
+  "1.0.0.5506": [
+    "2014-05-28",
+    "",
+    "../hs-page-promos/art/hero-lineup-820.webp",
+    820,
+    315
+  ],
+  "1.0.0.5435": [
+    "2014-05-21",
+    "",
+    "../hs-page-promos/art/hero-lineup-820.webp",
+    820,
+    315
+  ],
+  "1.0.0.5314": [
+    "2014-05-08",
+    "",
+    "patches/tiles/EX1_538.jpg",
+    512,
+    512
+  ],
+  "1.0.0.5170": [
+    "2014-04-10",
+    "",
+    "patches/tiles/EX1_137.jpg",
+    512,
+    512
+  ],
+  "1.0.0.4973": [
+    "2014-03-13",
+    "",
+    "../hs-page-promos/art/hero-lineup-820.webp",
+    820,
+    315
+  ],
+  "1.0.0.4944": [
+    "2014-03-11",
+    "",
+    "patches/tiles/EX1_002.jpg",
+    512,
+    512
+  ]
+}

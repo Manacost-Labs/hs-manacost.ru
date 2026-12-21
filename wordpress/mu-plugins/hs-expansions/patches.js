@@ -16,7 +16,7 @@
 	host.append(zoom);
 
 	zoom.onclick = event => { if (event.target === zoom) zoom.close(); };
-	const gallery = root.querySelector('.hs-exp-grid');
+	const gallery = root.querySelector('.hp-gallery');
 	const base = location.protocol === 'file:' ? root.dataset.base : new URL(root.dataset.base,location.href).pathname;
 	const modes = root.querySelectorAll('[data-hs-mode]');
 	const fields = {techLevel: 'Уровень', cost: 'Стоимость', attack: 'Атака', health: 'Здоровье', durability: 'Прочность', name: 'Название', text: 'Описание'};
@@ -127,6 +127,7 @@
 		const name = (item.after || item.before).name;
 		box.setAttribute('aria-label',name);
 		box.dataset.game = item.mode;
+		if (!item.before || !item.after) box.classList.add('hp-single');
 		const pair = node('div','hp-pair');
 		const versions = node('div','hp-versions');
 		versions.setAttribute('role','group');
@@ -303,8 +304,9 @@
 	const cache = new Map();
 	const pending = new WeakMap();
 	let focus;
-	function matches(card, key) {
-		return key === 'bg' ? card.mode === 'bg' : card.mode === 'hs' && (key === 'wild' || card.standard);
+	function cardMode(card) {
+		if (card.mode !== 'hs') return card.mode;
+		return card.standard ? 'standard' : 'wild';
 	}
 	function selectMode(key) {
 		mode = key;
@@ -328,14 +330,6 @@
 		sourceLink.textContent = 'О патче ↗';
 		sourceLink.title = 'Открыть описание патча ' + version + ' на сайте Blizzard';
 		sourceLink.hidden = false;
-		if (mode === 'arena' || !Number(row.dataset.count)) {
-			const link = row.querySelector('.hp-original').cloneNode(true);
-			link.className = 'hp-release';
-			link.textContent = (mode === 'arena' ? 'Арена' : 'Исправления') + ' · ' + version + ' ↗';
-			sourceLink.hidden = true;
-			block.append(link);
-			return;
-		}
 		const controller = new AbortController();
 		pending.set(row,controller);
 		const timer = setTimeout(() => controller.abort(),12000);
@@ -350,13 +344,12 @@
 			}
 			if (!row.open || pending.get(row) !== controller) return;
 			const all = cache.get(version);
-			for (const btn of modes) {
-				if (btn.dataset.hsMode !== 'arena') btn.disabled = !all.some(c => matches(c,btn.dataset.hsMode));
-			}
+			const available = new Set(all.map(cardMode));
+			for (const btn of modes) btn.hidden = !available.has(btn.dataset.hsMode);
 			const target = all.find(c => c.id === focus?.id);
-			if (target) selectMode(target.mode === 'bg' ? 'bg' : target.standard ? 'standard' : 'wild');
-			if (!all.some(c => matches(c,mode))) selectMode(all.some(c => matches(c,'standard')) ? 'standard' : 'wild');
-			show(block,all.filter(c => matches(c,mode)),focus);
+			if (target) selectMode(cardMode(target));
+			else if (!available.has(mode)) selectMode(available.has('standard') ? 'standard' : cardMode(all[0]));
+			show(block,all.filter(c => cardMode(c) === mode),focus);
 			focus = null;
 
 		} catch {
@@ -384,6 +377,13 @@
 		sourceLink.hidden = !row;
 		if (!row) {
 			heading.textContent = title;
+			const years = Array.from(gallery.querySelectorAll('.hs-exp-grid'));
+			const year = years.find(group => '#' + group.id === hash) || years[0];
+			for (const group of years) group.hidden = group !== year;
+			for (const link of gallery.querySelectorAll('.hs-exp-years a')) {
+				if (link.hash === '#' + year.id) link.setAttribute('aria-current','true');
+				else link.removeAttribute('aria-current');
+			}
 			if (previous) gallery.querySelector('a[href="#' + previous.id + '"]')?.focus();
 			return;
 		}
@@ -392,10 +392,7 @@
 		row.open = true;
 		focus = id ? {row,id,gold:variant === 'gold'} : null;
 		const supported = row.dataset.modes.split(' ');
-		for (const btn of modes) {
-			const key = btn.dataset.hsMode;
-			btn.disabled = !supported.includes(['standard','wild'].includes(key) ? 'hs' : key);
-		}
+		for (const btn of modes) btn.hidden = true;
 		selectMode(supported.includes('bg') ? 'bg' : 'standard');
 		load(row);
 		back.focus({preventScroll:true});
@@ -415,10 +412,10 @@
 		}
 	};
 	gallery.addEventListener('click', event => {
-		const link = event.target.closest('a[href^="#patch-"]');
+		const link = event.target.closest('a[href^="#patch-"],a[href^="#year-"]');
 		if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 		event.preventDefault();
-		history.pushState({patchTile:true},'',link.hash);
+		history.pushState({patchTile:link.hash.startsWith('#patch-')},'',link.hash);
 		fromHash();
 	});
 	window.addEventListener('hashchange',fromHash);

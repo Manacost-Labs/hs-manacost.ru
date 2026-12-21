@@ -7534,7 +7534,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-expansions/patches.php",
-        "line": 124
+        "line": 181
       },
       {
         "name": "manage_options",

@@ -143,6 +143,21 @@ class ExpansionsTest(unittest.TestCase):
 
 
 class PatchArchiveTest(unittest.TestCase):
+    def test_archive_years(self):
+        import json
+        history = json.loads((PLUGIN / 'patches/history.json').read_text())
+        self.assertEqual(len(history), 283)
+        dates = [entry[0] for entry in history.values()]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        self.assertEqual({int(date[:4]) for date in dates}, set(range(2014, 2026)))
+        self.assertEqual(history['1.0.0.4944'][0], '2014-03-11')
+        for build, (_, slug, art, width, height) in history.items():
+            self.assertRegex(build, r'^\d+\.\d+\.\d+\.\d+$')
+            if slug:
+                self.assertRegex(slug, r'^[a-z0-9-]+$')
+            self.assertTrue((PLUGIN / art).is_file())
+            self.assertGreater(min(width, height), 0)
+
     def test_patch_data(self):
         import json
         directory = PLUGIN / 'patches'
