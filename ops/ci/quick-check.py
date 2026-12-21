@@ -16,6 +16,13 @@ def checks(paths):
     for path in paths:
         if path == "README.md" or path.startswith("docs/") and path.endswith(".md"):
             continue
+        # Cross-page contracts and the live-host guard live outside page modules.
+        if path.startswith("tests/"):
+            modules.add("tests.test_fixture_browser")
+        if path.endswith(".css"):
+            modules.update(("tests.test_css_charset", "tests.test_tool_ui"))
+        if path.endswith(".js"):
+            modules.add("tests.test_soft_nav")
         if path == "ops/ci/quick-check.py":
             modules.add("tests.test_ci_flow")
         elif path in ("ops/ci/quality_plan.py", ".github/workflows/quality.yml"):
@@ -27,7 +34,6 @@ def checks(paths):
         elif plan.PATCH_CARDS.fullmatch(path) and Path(path).is_file():
             modules.update(("tests.test_expansions", "tests.test_category_archive"))
         elif path == plan.TILE_STYLE and Path(path).is_file():
-            modules.add("tests.test_tool_ui")
             modules.update("tests.test_" + page.replace("-", "_") for page in plan.TILE_PAGES)
         elif asset := re.fullmatch(r"(?:wordpress/mu-plugins/hs-|tests/)([a-z-]+)/(?:[a-z0-9.-]+\.(?:css|js)|browser\.mjs)", path):
             module = asset[1].replace("-", "_")

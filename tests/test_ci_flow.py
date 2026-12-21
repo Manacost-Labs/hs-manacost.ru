@@ -17,13 +17,14 @@ class QuickCheckTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(["tests.test_ci_flow"], checks(["ops/ci/quick-check.py"]))
         self.assertEqual([], checks(["docs/runbooks/check.md"]))
-        self.assertEqual(["tests.test_bg_video"], checks(["wordpress/mu-plugins/hs-bg-video/video.css",
-                                                          "wordpress/mu-plugins/hs-bg-video/video.js"]))
+        self.assertEqual({"tests.test_archetypes", "tests.test_css_charset", "tests.test_tool_ui"},
+                         set(checks(["wordpress/mu-plugins/hs-archetypes/archetypes.css"])))
+        self.assertIn("tests.test_soft_nav", checks(["wordpress/mu-plugins/hs-bg-heroes/heroes.js"]))
         archive = ["tests/fixtures/seo-recovery.php",
                    "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"]
-        self.assertIn("tests.test_seo_audit_fixes", checks(archive))
+        self.assertTrue({"tests.test_fixture_browser", "tests.test_seo_audit_fixes"} <= set(checks(archive)))
         card = ["wordpress/mu-plugins/hs-card-tile/tile.css", "tests/archetypes/browser.mjs"]
-        self.assertTrue({"tests.test_archetypes", "tests.test_card_library",
+        self.assertTrue({"tests.test_archetypes", "tests.test_card_library", "tests.test_fixture_browser",
                          "tests.test_arena_card_tiers", "tests.test_tool_ui"} <= set(checks(card)))
         self.assertIn("tests.test_expansions", checks([
             "wordpress/mu-plugins/hs-expansions/patches/1.1.0.6024.json"]))
