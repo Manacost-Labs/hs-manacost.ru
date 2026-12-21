@@ -26,7 +26,7 @@ const sizes = async () => {
 	}
 };
 async function metadata(suffix = '') {
-	assert.equal(await page.locator('.manacost-telegram-news').count(), 0);
+	assert.equal(await page.locator('.td-header-wrap + .manacost-telegram-news:visible').count(), 1);
 	assert.ok(await app.locator('.hs-cat-head__art').evaluate(async img => {
 		await img.decode();
 		return img.currentSrc.includes('/hs-bg-strategies/banner/') && img.naturalWidth > 0;

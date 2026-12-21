@@ -4206,7 +4206,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/manacost-boosty-icon.php",
-        "line": 207
+        "line": 233
       },
       {
         "name": "page_on_front",

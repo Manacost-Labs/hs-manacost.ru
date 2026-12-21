@@ -288,6 +288,7 @@ const search = archive.getByRole('searchbox');
 await archive.locator('.hp-find').click();
 const first = archive.locator('.hp-change').first();
 await first.waitFor();
+check(await page.locator('.td-header-wrap + .manacost-telegram-news:visible').count() === 1 && await page.locator('.manacost-telegram-news').count() === 1 && await page.locator('#hs-expansions .manacost-telegram-news').count() === 0, 'One Telegram strip under the site menu and outside patch content');
 check((await page.title()).includes('37.2.2') && await page.locator('h1').count() === 1, 'Patch title and heading');
 check(await archive.locator('.hp-copy').count() === 0, 'No editorial controls for visitors');
 check(await archive.locator('.hp-cards:visible').count() === 1 && await archive.locator('.hp-note:visible, .hp-panel p:visible').count() === 0, 'One selected patch, no copy above cards');
