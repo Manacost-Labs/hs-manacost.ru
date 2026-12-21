@@ -38,8 +38,8 @@ final class HS_Local_Image_Worker {
 	/**
 	 * Encode the sidecars of one source.
 	 *
-	 * @param string                                                                        $source  Source image path.
-	 * @param array{mime?: string, filename?: string, post_type?: string, has_alpha?: bool} $context Attachment context used to select the quality profile.
+	 * @param string                                                                                                       $source  Source image path.
+	 * @param array{mime?: string, filename?: string, post_type?: string, has_alpha?: bool, subsizes?: array<int, string>} $context Attachment context used to select the quality profile.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -53,8 +53,8 @@ final class HS_Local_Image_Worker {
 	 * and published afterwards, WebP first, because a published WebP is the
 	 * size baseline an AVIF candidate has to beat.
 	 *
-	 * @param array<int, string>                                                            $sources Source image paths.
-	 * @param array{mime?: string, filename?: string, post_type?: string, has_alpha?: bool} $context Attachment context used to select the quality profile.
+	 * @param array<int, string>                                                                                           $sources Source image paths.
+	 * @param array{mime?: string, filename?: string, post_type?: string, has_alpha?: bool, subsizes?: array<int, string>} $context Attachment context used to select the quality profile.
 	 *
 	 * @return array<string, array<string, mixed>> Results keyed by source path.
 	 */
@@ -123,10 +123,38 @@ final class HS_Local_Image_Worker {
 	}
 
 	/**
+	 * Fixed crops where WebP q90 never saved 5% in the December deck sample.
+	 * Keep small previews, proportionally resized images and other sizes eligible.
+	 *
+	 * @param int $width  Actual JPEG width.
+	 * @param int $height Actual JPEG height.
+	 */
+	private static function is_deck_crop( int $width, int $height ): bool {
+		$crops = array(
+			'218x150',
+			'265x198',
+			'324x160',
+			'324x235',
+			'324x400',
+			'356x220',
+			'356x364',
+			'485x360',
+			'533x261',
+			'534x462',
+			'640x360',
+			'696x385',
+			'741x486',
+			'960x360',
+			'1068x580',
+		);
+		return in_array( $width . 'x' . $height, $crops, true );
+	}
+
+	/**
 	 * Validate one source and prepare the encoder commands it still needs.
 	 *
-	 * @param string                                                                        $source  Source image path.
-	 * @param array{mime?: string, filename?: string, post_type?: string, has_alpha?: bool} $context Attachment context used to select the quality profile.
+	 * @param string                                                                                                       $source  Source image path.
+	 * @param array{mime?: string, filename?: string, post_type?: string, has_alpha?: bool, subsizes?: array<int, string>} $context Attachment context used to select the quality profile.
 	 *
 	 * @return Plan|string A plan, or the final status when the source cannot be processed.
 	 */
@@ -153,7 +181,14 @@ final class HS_Local_Image_Worker {
 		}
 
 		$profile = HS_Local_Image_Profile_Selector::select( $context );
-		$plan    = array( 'profile' => $profile );
+		if ( 'deck' === $profile['name'] && IMAGETYPE_JPEG === $image_info[2]
+			&& in_array( basename( $source ), $context['subsizes'] ?? array(), true )
+			&& ! file_exists( $source . '.webp' )
+			&& self::is_deck_crop( $image_info[0], $image_info[1] ) ) {
+			return 'skipped_deck_crop';
+		}
+
+		$plan = array( 'profile' => $profile );
 
 		$webp_destination = $source . '.webp';
 		if ( ! $this->is_current( $source, $webp_destination ) ) {
