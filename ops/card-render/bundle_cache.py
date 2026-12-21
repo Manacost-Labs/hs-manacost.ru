@@ -167,7 +167,9 @@ def install(card, ids):
     guids = set()
     for cid in ids:
         try:
-            guids.add(card.carddef(cid)["m_PortraitTexturePath"].split(":")[-1])
+            guid = card.carddef(cid)["m_PortraitTexturePath"].split(":")[-1]
+            if guid:
+                guids.add(guid)
         except KeyError:
             continue
     prefetch(

@@ -86,8 +86,27 @@ def cli(action, *args, timeout=180):
         timeout=timeout,
     )
     if result.returncode:
+        output = result.stdout + "\n" + result.stderr
+        if f"Session '{session}' not found." in output or (
+            action == "exec"
+            and f"Session '{session}' appears to be lost (404/401). Cleaning up."
+            in output
+        ):
+            if action == "stop":
+                return ""
+            raise SessionLost("Colab session expired")
+        if action in ("upload", "download") and any(
+            message in output
+            for message in (
+                "File or directory not found:",
+                "401 Client Error",
+                "404 Client Error",
+            )
+        ):
+            # A missing file alone never warrants another GPU assignment.
+            cli("status", timeout=30)
         if action in ("exec", "upload", "download") and any(
-            msg in result.stderr + result.stdout
+            msg in output
             for msg in (
                 "ReadTimeout",
                 "Connection reset",
@@ -97,10 +116,6 @@ def cli(action, *args, timeout=180):
             )
         ):
             raise ConnectionError("transient Colab error")
-        if f"Session '{session}' not found." in result.stdout + result.stderr:
-            if action == "stop":
-                return ""
-            raise SessionLost("Colab session expired")
         if action == "new" and "Allocation refused" in result.stderr + result.stdout:
             SESSION.unlink()
             raise RuntimeError("Colab GPU allocation refused; queue retained")

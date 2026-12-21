@@ -417,3 +417,38 @@ class Rapid(unittest.TestCase):
             self.assertTrue(dispatch.in_window())
             marker.write_text("125 scheduled")
             self.assertFalse(dispatch.in_window())
+
+    def test_colab_lost_runtime_and_missing_file_are_distinct(self):
+        import subprocess
+        from unittest.mock import patch
+
+        import dispatch
+
+        name = "hsrapid123456789abc"
+
+        def error(text):
+            return subprocess.CompletedProcess([], 1, stdout=text, stderr="")
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(dispatch, "SESSION", Path(tmp) / "session"),
+            patch("subprocess.run") as run,
+        ):
+            dispatch.SESSION.write_text(name)
+            run.return_value = error(
+                f"[colab] Session '{name}' appears to be lost (404/401). Cleaning up."
+            )
+            with self.assertRaises(dispatch.SessionLost):
+                dispatch.cli("exec")
+            failure = error(
+                "[colab] Upload failed: File or directory not found: /content/file"
+            )
+            run.side_effect = [failure, error(f"[colab] Session '{name}' not found.")]
+            with self.assertRaises(dispatch.SessionLost):
+                dispatch.cli("upload")
+            run.side_effect = [
+                failure,
+                subprocess.CompletedProcess([], 0, stdout="IDLE", stderr=""),
+            ]
+            with self.assertRaisesRegex(RuntimeError, "upload failed"):
+                dispatch.cli("upload")
