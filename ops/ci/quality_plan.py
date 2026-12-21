@@ -120,7 +120,8 @@ TESTED_GUIDES = {
 
 def documentation(path):
     return path == "README.md" or (
-        path.startswith("docs/") and path.endswith(".md") and path not in TESTED_GUIDES
+        path.startswith("docs/") and path.endswith(".md")
+        and path not in TESTED_GUIDES and "uploads" not in Path(path).parts
     )
 
 
