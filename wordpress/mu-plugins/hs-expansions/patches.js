@@ -18,9 +18,9 @@
 	zoom.onclick = event => { if (event.target === zoom) zoom.close(); };
 	const gallery = root.querySelector('.hs-exp-grid');
 	const base = location.protocol === 'file:' ? root.dataset.base : new URL(root.dataset.base,location.href).pathname;
-	const modes = root.querySelectorAll('[data-mode]');
+	const modes = root.querySelectorAll('[data-hs-mode]');
 	const fields = {techLevel: 'Уровень', cost: 'Стоимость', attack: 'Атака', health: 'Здоровье', durability: 'Прочность', name: 'Название', text: 'Описание'};
-	let mode = 'all';
+	let mode;
 	const node = (tag, cls, text) => {
 		const el = document.createElement(tag);
 		el.className = cls;
@@ -43,7 +43,7 @@
 			? 'https://api.hs-manacost.ru/v1/renders/' + api[1] + '/' + (api[2] ? 'golden' : 'normal') + '_512.webp?v=' + api[3]
 			: base + 'cards/' + data.render + '.webp';
 	}
-	function face(data, caption, other, otherCaption, link) {
+	function face(data, caption, other, otherCaption, link, timewarp, priority) {
 		const card = node('button','hp-face');
 		card.type = 'button';
 		const title = caption + ' · ' + data.name;
@@ -56,17 +56,31 @@
 		card.setAttribute('aria-label','Увеличить. ' + alt);
 		const image = node('img','');
 		image.alt = '';
-		image.loading = 'lazy';
+		image.loading = priority ? 'eager' : 'lazy';
+		if (priority) image.fetchPriority = 'high';
+		image.decoding = 'async';
 		image.referrerPolicy = 'no-referrer';
 		image.onerror = () => {
-			const retry = button('↻', () => retry.replaceWith(face(data,caption,other,otherCaption,link)));
+			const retry = button('↻', () => retry.replaceWith(face(data,caption,other,otherCaption,link,timewarp)));
 			retry.className = 'hp-retry';
 			retry.title = 'Загрузить ещё раз. ' + title;
 			retry.setAttribute('aria-label',retry.title);
 			card.replaceWith(retry);
 		};
 		image.src = source(data);
-		card.append(image);
+		function picture(img, side, heading) {
+			if (!timewarp || ![1,2,3].includes(side.cost)) return img;
+			const wrap = node('span','hp-timewarp');
+			const coin = node('img','hp-coin');
+			coin.alt = '';
+			coin.src = base + '../../hs-bg-timewarp/assets/chronum-' + side.cost + '.webp';
+			if (heading === 'Стало' && data.cost !== other.cost) {
+				coin.classList.add(side.cost < Math.max(other.cost,data.cost) ? 'hp-cheaper' : 'hp-pricier');
+			}
+			wrap.append(img,coin);
+			return wrap;
+		}
+		card.append(picture(image,data,caption));
 		card.onclick = () => {
 			const large = image.cloneNode();
 			large.loading = 'eager';
@@ -79,6 +93,7 @@
 				const swap = button(otherCaption, () => {
 					original = !original;
 					large.src = original ? image.src : source(other);
+					zoom.firstElementChild.replaceWith(picture(large,original ? data : other,original ? caption : otherCaption));
 					large.alt = original ? alt : describe(other, otherCaption);
 					label.textContent = original ? title : otherCaption + ' · ' + other.name;
 					swap.textContent = original ? otherCaption : caption;
@@ -87,7 +102,7 @@
 			}
 			if (link) actions.append(clipboard('Ссылка','Скопировать ссылку на сравнение',link));
 			actions.append(close);
-			zoom.replaceChildren(large,label,legend(),actions);
+			zoom.replaceChildren(picture(large,data,caption),label,legend(),actions);
 			zoom.showModal();
 		};
 		return card;
@@ -107,7 +122,7 @@
 		copy.setAttribute('aria-live','polite');
 		return copy;
 	}
-	function comparison(item, version) {
+	function comparison(item, version, priority = false) {
 		const box = node('article','hp-change');
 		const name = (item.after || item.before).name;
 		box.setAttribute('aria-label',name);
@@ -138,11 +153,11 @@
 			const link = version && location.protocol !== 'file:' ?
 				location.origin + location.pathname + '#patch-' + version + '/' + item.id + (gold ? '/gold' : '') : '';
 			if (old && now) {
-				const before = face(old,'Было',now,'Стало',link);
-				const after = face(now,'Стало',old,'Было',link);
+				const before = face(old,'Было',now,'Стало',link,item.timewarp,priority);
+				const after = face(now,'Стало',old,'Было',link,item.timewarp,priority);
 				next.append(before,node('span','hp-arrow','➜'),after);
 			} else {
-				next.append(face(now || old,now ? 'Добавлено' : 'Убрано',null,null,link));
+				next.append(face(now || old,now ? 'Добавлено' : 'Убрано',null,null,link,item.timewarp,priority));
 			}
 			if (!old || !now) {
 				const status = node('span',now ? 'hp-added' : 'hp-removed',now ? '+' : '−');
@@ -159,7 +174,7 @@
 		const note = node('div','hp-note');
 		note.append(node('span','','Было → Стало'), node('span','hp-up','Усиление'),
 			node('span','hp-down','Ослабление или новый текст'),node('span','hp-title','Новое название'));
-		note.title = 'Сравнение русских сборок, включая изменения перевода. Нажмите на карту, чтобы увеличить.';
+		note.title = 'Нажмите на карту, чтобы увеличить.';
 		return note;
 	}
 	// Classic Editor can separate consecutive shortcodes with whitespace or a line break.
@@ -182,6 +197,8 @@
 		entry.remove();
 	}
 	if (!archive) return;
+	const options = archive.querySelector('.hp-options').content;
+	let observer;
 	function show(block, cards, focus) {
 		const version = block.closest('details').dataset.version;
 		const toolbar = node('div','hp-search');
@@ -192,7 +209,38 @@
 		const count = node('span','');
 		count.setAttribute('role','status');
 		const grid = node('div','hp-grid');
-		const more = button('Ещё карты',append);
+		const filters = node('div','hp-filters');
+		const active = new Map();
+		const boxes = new Map();
+		const normalize = value => value.toLowerCase().trim().replaceAll('ё','е');
+		const names = cards.map(c => [c.before,c.after].filter(Boolean).map(side => normalize(side.name)));
+		function group(field, label) {
+			const choices = new Set(cards.flatMap(c => c[field] || []));
+			if (!choices.size) return;
+			const bar = node('div','hp-icons');
+			bar.setAttribute('role','group');
+			bar.setAttribute('aria-label',label);
+			const all = button('Все', () => select(all));
+			all.value = '';
+			all.setAttribute('aria-pressed','true');
+			bar.append(all);
+			function select(btn) {
+				const next = btn.value === active.get(field) ? all : btn;
+				for (const item of bar.children) item.setAttribute('aria-pressed',String(item === next));
+				active.set(field,next.value);
+				search();
+			}
+			for (const option of options.querySelectorAll('[data-field="' + field + '"]')) {
+				if (!choices.has(option.value)) continue;
+				const btn = option.cloneNode(true);
+				btn.setAttribute('aria-pressed','false');
+				btn.onclick = () => select(btn);
+				bar.append(btn);
+			}
+			filters.append(bar);
+		}
+		group('classes','Класс');
+		group('tribes','Тип существа');
 		toolbar.append(input);
 		toolbar.hidden = !focus;
 		find.hidden = false;
@@ -205,19 +253,33 @@
 				search();
 			} else input.focus();
 		};
-		block.replaceChildren(toolbar,count,grid,more);
-		let results, offset;
+		block.replaceChildren(filters,toolbar,count,grid);
+		let results;
 		function append() {
-			for (const item of results.slice(offset,offset+12)) grid.append(comparison(item,version));
-			offset += 12;
-			more.hidden = offset >= results.length;
+			const start = grid.childElementCount;
+			const batch = document.createDocumentFragment();
+			for (const item of results.slice(start,start + (observer ? 6 : results.length))) {
+				if (!boxes.has(item)) boxes.set(item,comparison(item,version,item === results[0]));
+				batch.append(boxes.get(item));
+			}
+			grid.append(batch);
+			observer?.disconnect();
+			if (grid.childElementCount < results.length) observer.observe(grid.lastElementChild);
+		}
+		if ('IntersectionObserver' in window) {
+			observer = new IntersectionObserver(entries => {
+				if (grid.isConnected && entries.some(e => e.isIntersecting && e.target === grid.lastElementChild)) append();
+			},{rootMargin:'800px'});
 		}
 		function search() {
-			const term = input.value.toLowerCase().trim().replaceAll('ё','е');
-			results = cards.filter(item => [item.before,item.after].some(side => side && side.name.toLowerCase().replaceAll('ё','е').includes(term)));
+			const term = normalize(input.value);
+			const hero = active.get('classes');
+			const tribe = active.get('tribes');
+			results = cards.filter((item,i) => (!hero || item.classes.includes(hero))
+				&& (!tribe || item.tribes.includes(tribe) || (tribe !== 'none' && item.tribes.includes('all')))
+				&& (!term || names[i].some(name => name.includes(term))));
 			count.textContent = results.length ? '' : 'Карт не найдено';
 			grid.replaceChildren();
-			offset = 0;
 			append();
 		}
 		input.oninput = search;
@@ -225,18 +287,14 @@
 		if (target) input.value = (target.after || target.before).name;
 		search();
 		if (target) {
-			const box = grid.children[results.indexOf(target)];
+			while (!boxes.has(target) && grid.childElementCount < results.length) append();
+			const box = boxes.get(target);
 			if (focus.gold) box?.querySelector('.hp-versions button:last-child')?.click();
 			box?.scrollIntoView({block:'center'});
 		}
 	}
 	const find = archive.querySelector('.hp-find');
 	const sourceLink = document.getElementById('hp-source');
-	const mobileMode = node('select','hp-mode');
-	mobileMode.setAttribute('aria-label','Режим');
-	for (const btn of modes) mobileMode.add(new Option(btn.textContent,btn.dataset.mode));
-	mobileMode.onchange = () => filter(mobileMode.value);
-	find.before(mobileMode);
 	const controls = archive.querySelector('.hp-controls');
 	const back = controls.querySelector('.hp-back');
 	const heading = document.querySelector('.hp-banner h1');
@@ -245,7 +303,21 @@
 	const cache = new Map();
 	const pending = new WeakMap();
 	let focus;
+	function matches(card, key) {
+		return key === 'bg' ? card.mode === 'bg' : card.mode === 'hs' && (key === 'wild' || card.standard);
+	}
+	function selectMode(key) {
+		mode = key;
+		for (const btn of modes) {
+			const active = btn.dataset.hsMode === key;
+			btn.setAttribute('aria-pressed',String(active));
+			if (active) btn.setAttribute('aria-current','true');
+			else btn.removeAttribute('aria-current');
+		}
+	}
 	async function load(row) {
+		observer?.disconnect();
+		find.onclick = null;
 		const block = row.querySelector('.hp-cards');
 		const version = row.dataset.version;
 		pending.get(row)?.abort();
@@ -270,18 +342,22 @@
 		block.textContent = 'Загрузка карт…';
 		try {
 			if (!cache.has(version)) {
-				const response = await fetch(base + version + '.json', {signal: controller.signal, credentials: 'omit'});
+				const response = await fetch(base + version + '.json?v=' + archive.dataset.revision, {signal: controller.signal, credentials: 'omit'});
 				if (!response.ok) throw Error();
 				const cards = await response.json();
 				if (!Array.isArray(cards) || cards.length !== Number(row.dataset.count)) throw Error();
 				cache.set(version,cards);
 			}
 			if (!row.open || pending.get(row) !== controller) return;
-			const cards = cache.get(version).filter(c => mode === 'all' || c.mode === mode);
-			if (cards.length) {
-				show(block,cards,focus?.row === row ? focus : null);
-				focus = null;
+			const all = cache.get(version);
+			for (const btn of modes) {
+				if (btn.dataset.hsMode !== 'arena') btn.disabled = !all.some(c => matches(c,btn.dataset.hsMode));
 			}
+			const target = all.find(c => c.id === focus?.id);
+			if (target) selectMode(target.mode === 'bg' ? 'bg' : target.standard ? 'standard' : 'wild');
+			if (!all.some(c => matches(c,mode))) selectMode(all.some(c => matches(c,'standard')) ? 'standard' : 'wild');
+			show(block,all.filter(c => matches(c,mode)),focus);
+			focus = null;
 
 		} catch {
 			if (row.open && pending.get(row) === controller) block.replaceChildren(button('Не удалось загрузить карты. Повторить', () => load(row)));
@@ -289,17 +365,13 @@
 			clearTimeout(timer);
 		}
 	}
-	function filter(next) {
-		mode = next;
-		mobileMode.value = mode;
-		for (const btn of modes) btn.setAttribute('aria-pressed',String(btn.dataset.mode === mode));
-		load(selected);
-	}
 	function fromHash() {
 		const [hash,id,variant] = location.hash.split('/');
 		const row = rows.find(item => '#' + item.id === hash);
 		const previous = selected;
 		if (previous) {
+			observer?.disconnect();
+			find.onclick = null;
 			pending.get(previous)?.abort();
 			pending.delete(previous);
 			previous.querySelector('.hp-cards').replaceChildren();
@@ -320,17 +392,21 @@
 		row.open = true;
 		focus = id ? {row,id,gold:variant === 'gold'} : null;
 		const supported = row.dataset.modes.split(' ');
-		for (const [index,btn] of modes.entries()) {
-			btn.hidden = btn.dataset.mode === 'all' ? supported.length === 1 : !supported.includes(btn.dataset.mode);
-			mobileMode.options[index].disabled = btn.hidden;
-			mobileMode.options[index].hidden = btn.hidden;
+		for (const btn of modes) {
+			const key = btn.dataset.hsMode;
+			btn.disabled = !supported.includes(['standard','wild'].includes(key) ? 'hs' : key);
 		}
-		mobileMode.hidden = supported.length < 2;
-		filter(supported.length === 1 ? supported[0] : 'all');
+		selectMode(supported.includes('bg') ? 'bg' : 'standard');
+		load(row);
 		back.focus({preventScroll:true});
 		if (!id) heading.scrollIntoView({block:'start'});
 	}
-	for (const btn of modes) btn.onclick = () => filter(btn.dataset.mode);
+	for (const btn of modes) btn.onclick = () => {
+		if (btn.dataset.hsMode === mode) return;
+		focus = null;
+		selectMode(btn.dataset.hsMode);
+		load(selected);
+	};
 	back.onclick = () => {
 		if (history.state?.patchTile) history.back();
 		else {

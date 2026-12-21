@@ -112,6 +112,11 @@ def highlights(old, new):
 RESOLVED = json.loads(Path(__file__).with_name('render-text.json').read_text())
 
 
+# Content-addressed Colab corrections. Avoid serving cached images from
+# before the white text and location frame fixes under their old URLs.
+FIXES = json.loads(Path(__file__).with_name('render-fixes.json').read_text())
+
+
 def assign_renders(cards, before, after, current, index, jobs):
     # Work on copies so the next patch still compares the original snapshots.
     for change in cards:
@@ -143,13 +148,35 @@ def assign_renders(cards, before, after, current, index, jobs):
                     data['text_ru'] = initial_text(RESOLVED.get(key, data['text_ru']))
                     if re.search(r'\{\d+\}', data['text_ru']):
                         raise ValueError(f'Unresolved card text: {cid}')
+                    key = FIXES.get(key, key)
                     jobs[key] = spec
                     face['render'] = key
 
 
+# Wording, progress counters and template-only differences reviewed against
+# the English CardDefs and patch notes. Keep existing article embeds working.
+WORDING = json.loads(Path(__file__).with_name('wording.json').read_text())
+STANDARD = {'CORE', 'EVENT', 'EMERALD_DREAM', 'THE_LOST_CITY', 'TIME_TRAVEL',
+            'CATACLYSM', 'ESCAPEFROM_VIOLET_HOLD', 'BE'}
+ROTATED = {'WHIZBANGS_WORKSHOP', 'ISLAND_VACATION', 'SPACE'}
+
+
+def filters(change, before, after, version):
+    rows = [snapshot[1][change['id']] for side, snapshot in [('before', before), ('after', after)] if change[side]]
+    if change['mode'] == 'hs':
+        sets = STANDARD | ROTATED if int(version.split('.')[0]) < 35 else STANDARD
+        change['standard'] = any(row['set'] in sets for row in rows)
+        change['classes'] = sorted({key.lower() for row in rows for key in row.get('classes') or [row['cardClass']]})
+    races = {race.lower() for row in rows if row['type'] == 'MINION'
+             for race in row.get('races') or [row.get('race', 'NONE')]}
+    change['tribes'] = sorted('mech' if key == 'mechanical' else key for key in races)
+    if any(row.get('battlegroundsTimewarpCard') and row['type'] == 'MINION' for row in rows):
+        change['timewarp'] = True
+
+
 def build_archive(folder):
     before = snapshot(folder, 233025)
-    catalog, jobs, index = {}, {}, {}
+    catalog, jobs, index, legacy = {}, {}, {}, {}
     for filename in ('renders.json', 'bg-renders.json'):
         index.update(json.loads((OUT.parents[1] / 'hs-card-library' / filename).read_text()))
     current = snapshot(folder, 260747)[1]
@@ -164,6 +191,14 @@ def build_archive(folder):
             after = snapshot(folder, int(build))
             cards = changes(before[0], after[0])
             assign_renders(cards, before, after, current, index, jobs)
+            excluded = set(WORDING.get(version, []))
+            if excluded:
+                legacy[version] = {c['id']: c for c in cards if c['id'] in excluded}
+                if legacy[version].keys() != excluded:
+                    raise ValueError(f'Unknown wording exception: {version}')
+                cards = [c for c in cards if c['id'] not in excluded]
+            for change in cards:
+                filters(change, before, after, version)
             before = after
         if cards:
             output = OUT / (version + '.json')
@@ -179,6 +214,7 @@ def build_archive(folder):
             raise ValueError(f'Invalid Manacost article: {version}')
         catalog[version] = dict(date=date, url=url, article=article, modes=sorted(tags), summary=summary, arena=arena, count=len(cards),
                                 cover=[image, int(width), int(height)])
+    (OUT / 'wording.json').write_text(json.dumps(legacy, ensure_ascii=False, indent=2) + '\n')
     (folder / 'render-jobs.json').write_text(json.dumps(list(jobs.items()), ensure_ascii=False))
     (OUT / 'index.json').write_text(json.dumps(dict(reversed(catalog.items())), ensure_ascii=False, indent=2) + '\n')
 
