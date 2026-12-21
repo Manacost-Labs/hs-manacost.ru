@@ -1,0 +1,48 @@
+name: Report nightly Quality failures
+
+on:
+  workflow_run:
+    workflows: [Quality]
+    types: [completed]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: nightly-alert
+  cancel-in-progress: false
+
+jobs:
+  report:
+    # Frame budgets run only at night, so nobody waits for this result.
+    # One open issue carries the state. Assigning it sends the owner a notice.
+    if: >-
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Open, update or close the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          open=$(gh issue list --state open --label nightly-quality --limit 1 --json number --jq '.[0].number // empty')
+          if [[ "$CONCLUSION" == success ]]; then
+            if [[ -n "$open" ]]; then
+              gh issue close "$open" --comment "Ночная проверка снова прошла: $RUN_URL"
+            fi
+            exit 0
+          fi
+          text="Ночная проверка Quality не прошла ($CONCLUSION) на $SHA. Проверенная версия уже может быть на сайте. Запуск: $RUN_URL"
+          if [[ -n "$open" ]]; then
+            gh issue comment "$open" --body "$text"
+          else
+            gh label create nightly-quality --force --description 'Сбой ночной проверки'
+            gh issue create --title 'Ночная проверка Quality не прошла' --body "$text" \
+              --label nightly-quality --assignee Zulut30
+          fi

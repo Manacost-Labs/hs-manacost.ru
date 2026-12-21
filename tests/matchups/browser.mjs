@@ -22,6 +22,7 @@ const nav = key => '[data-hs-swap-nav="' + key + '"]';
 const rows = page.locator('#hs-matchups tbody tr');
 const painted = () => waitForPaint(page, '[data-hs-swap="matchups"]');
 const cd = await context.newCDPSession(page);
+const RATE = Number(process.env.HS_PERF_CPU || 4);
 const throttle = rate => cd.send('Emulation.setCPUThrottlingRate', { rate });
 const snapshot = async name => {
     await page.locator('#hs-matchups').evaluate(el => el.scrollIntoView());
@@ -99,7 +100,7 @@ async function performanceGate() {
         await route.fulfill({response, body});
     }, {times: 1});
     await page.goto(url);
-    await throttle(4);
+    await throttle(RATE);
     await observeFrames();
     const control = await hoverSweep(true);
     assert(control.some(f => f.blocking > 10 && f.script > 50 &&
@@ -117,7 +118,7 @@ async function performanceGate() {
         await page.mouse.move(0, 0);
         await page.goto(url);
         await page.evaluate(() => { window.marker = 1; });
-        await throttle(4);
+        await throttle(RATE);
         await painted();
         await observeFrames();
         await swap(nav('rank') + ' a:not([aria-current])'); // Warm up the shared navigator.

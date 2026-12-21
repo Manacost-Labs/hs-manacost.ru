@@ -51,7 +51,10 @@ SUITE_STEPS = {
     "nav-menu": "Check header menu picture tiles, keyboard, tablet and mobile sheet",
     "page-promos": "Check section promo blocks in the editor, the saved article and the published page",
 }
-SUITES = tuple(SUITE_STEPS)
+# Frame budgets depend on the runner's speed. They never gate a release: only
+# the nightly and manual runs measure them. See HS_TIME_BUDGETS in quality.yml.
+NIGHTLY = ("arena-card-tiers-perf", "card-library-perf")
+SUITES = tuple(s for s in SUITE_STEPS if s not in NIGHTLY)
 FULL = SUITES, False, False
 # Share setup and image layers only. Both commands still own fresh Compose stacks.
 PAIRS = {
@@ -66,13 +69,9 @@ PAIRS = {
 }
 
 
-# Suites of the card pages. Small changes that these pages never load leave
-# them to the nightly full run in quality.yml.
-CARD_SUITES = ("arena-card-tiers-perf", "card-library", "card-library-perf")
-
-
 def wide(suites):
-    return set(SUITES) - set(suites) <= set(CARD_SUITES)
+    # Small changes may leave the slow card library to the nightly run.
+    return set(SUITES) - set(suites) <= {"card-library"}
 
 
 def batches(suites):
@@ -83,14 +82,12 @@ def batches(suites):
     return {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
 
 
-# Admin screens, or pages and widgets that return early on card pages.
+# Admin screens, or pages and widgets that return early on library pages.
 UNRELATED_OWNERS = {
     "admin-navigation", "advertising-rates", "archive-guide-layout", "editor-ai-tools", "editor-article-cards",
     "editor-card-changes", "homepage-editorial-visibility", "homepage-newspaper-thumbnail-fallback",
     "public-about-page", "public-article-cover-loading", "public-feedback", "wp-admin-media",
 }
-DECK_PLUGIN = "wordpress/plugins/wp-manacost-decks_old/"
-
 
 # Only isolated owners qualify. The impact map also contains shared owners and
 # broad fallback rules, which are deliberately not a source of exclusions.
@@ -125,8 +122,6 @@ OWNERS = {
     "editor-article-images": ("article-images", "image-frame", "shortcodes-gallery"),
     "article-image-frame": ("article-images", "image-frame", "shortcodes-gallery"),
 }
-PAGE_BUDGETS = {"public-card-library": ("card-library-perf",),
-                "public-arena-card-tiers-page": ("arena-card-tiers-perf",)}
 
 
 # Repository tests read these guides as input. They need the normal check
@@ -160,34 +155,28 @@ def inert(path):
 
 
 def unrelated(paths, base, end="HEAD"):
-    """Return the card page suites which a small change cannot affect."""
+    """Tell whether a small change cannot affect the card library."""
     rules = [r for r in json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
              if r["owner"] in UNRELATED_OWNERS]
-    skip = set(CARD_SUITES)
     for path in paths:
         if inert(path) or documentation(path):
             continue
-        if path.startswith((DECK_PLUGIN, "tests/fixtures/deck-", "tests/card-library/")):
-            # The library fixture activates this plugin, the Arena one doesn't.
-            skip &= {"arena-card-tiers-perf"}
-        elif not (path.startswith(("tests/", "wordpress/mu-plugins/")) and any(
+        if not (path.startswith(("tests/", "wordpress/mu-plugins/")) and any(
                 fnmatch.fnmatchcase(path, p) for r in rules for p in r["patterns"])):
-            return set()
+            return False
     rows = git("diff", "--numstat", "--no-renames", "-z", base, end, "--").rstrip("\0").split("\0")
     counts = [row.split("\t", 2) for row in rows]
     if [row[2] for row in counts] != list(paths) or len(paths) > 10:
-        return set()
-    if any("-" in row[:2] for row in counts) or sum(int(n) for row in counts for n in row[:2]) > 200:
-        return set()
-    return skip
+        return False
+    return (not any("-" in row[:2] for row in counts)
+            and sum(int(n) for row in counts for n in row[:2]) <= 200)
 
 
 def select(paths, base=None, end="HEAD"):
     suites = owned(paths, base, end)
-    if suites != SUITES or not base or not paths:
-        return suites
-    skip = unrelated(paths, base, end)
-    return tuple(s for s in SUITES if s not in skip)
+    if suites == SUITES and base and paths and unrelated(paths, base, end):
+        return tuple(s for s in SUITES if s != "card-library")
+    return suites
 
 
 def owned(paths, base=None, end="HEAD"):
@@ -223,7 +212,7 @@ def owned(paths, base=None, end="HEAD"):
             selected.update(("card-library", "frontend-perf"))
         # Only the stylesheet has a closed set of consumers. Keep PHP shared.
         if path == TILE_STYLE:
-            selected.update(ARENA + STATISTICS + CARD_SUITES + ("expansions", "visual-1", "visual-2"))
+            selected.update(ARENA + STATISTICS + ("card-library", "expansions", "visual-1", "visual-2"))
             continue
         if (not path.startswith(("tests/", "wordpress/mu-plugins/"))
                 or path.startswith("wordpress/mu-plugins/hs-card-tile")
@@ -237,9 +226,6 @@ def owned(paths, base=None, end="HEAD"):
             selected.update(("visual-1", "visual-2"))
         for rule in matches:
             selected.update(OWNERS[rule["owner"]])
-            # Frame budgets measure one page. Other data consumers need only
-            # its functional suite.
-            selected.update(PAGE_BUDGETS.get(rule["owner"], ()))
             if rule["owner"] in ("editor-article-images", "article-image-frame"):
                 selected.add("editor-media")
             if rule["owner"] == "hearthpulse-users-admin":
@@ -574,6 +560,8 @@ def squash_head(repo, sha, before):
 
 def plan(env):
     event = env["GITHUB_EVENT_NAME"]
+    if event in ("schedule", "workflow_dispatch"):
+        return tuple(SUITE_STEPS), False, False
     base, head, same_tree = parents()
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
         return select(changes(base), base), same_tree, False

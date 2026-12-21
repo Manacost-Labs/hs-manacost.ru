@@ -295,9 +295,11 @@ The integration run:
 - repeats the pages on a hidden site;
 - measures frames in a container of its own with two CPUs (`tests/archetypes/perf.mjs`, as the card
   library's): every deck view switch at 4× CPU throttling (`HS_PERF_CPU`) and the lightbox open at 1×
-  leave no long animation frame of their own with more than 10 ms blocking; a 20× run of the switch
-  must show such frames (positive control). The swap gate of `browser.mjs` stays at 4× in its 1-CPU
-  container. The lightbox's open forces one style pass of the whole page (`showModal`), about 50–90 ms
+  leave no long animation frame of their own with more than 10 ms blocking in the median of three
+  rounds; a 20× run of the switch must show such frames (positive control). The swap gate of
+  `browser.mjs` allows one slow swap of six in its 1-CPU container. Pull requests record these times
+  without judging them (`HS_TIME_BUDGETS=report`, see [ci-release.md](../operations/ci-release.md)).
+  The lightbox's open forces one style pass of the whole page (`showModal`), about 50–90 ms
   at 4×: a cost of the shared `hs-manacost-lightbox`, not of these pages.
 
 It stores screenshots, the raw HTML and the report in `.artifacts/archetypes/`.

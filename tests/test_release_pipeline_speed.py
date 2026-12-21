@@ -6,7 +6,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from ops.ci.quality_plan import SUITES, batches
+from ops.ci.quality_plan import SUITES, SUITE_STEPS, batches
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -335,7 +335,7 @@ class PipelineCapacityTests(unittest.TestCase):
     def test_workflow_and_planner_have_identical_suite_names(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         conditions = set(re.findall(r"matrix\.suite\s*==\s*'([^']+)'", quality))
-        self.assertCountEqual(SUITES, conditions)
+        self.assertCountEqual(SUITE_STEPS, conditions)
 
     def test_dependency_audit_runs_even_when_reusing_pr_quality(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
@@ -373,7 +373,7 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
         self.assertIn("suite: ${{ fromJSON(needs.plan.outputs.suites) }}", job)
-        suites = SUITES
+        suites = tuple(SUITE_STEPS)
         full = batches(suites)
         self.assertLess(len(full), len(suites))
         self.assertCountEqual([name for batch in full.values() for name in batch], suites)
@@ -688,12 +688,49 @@ class QueueTests(unittest.TestCase):
         cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
         # A full run fits in one wave with check, code-quality and Reader.
         # The Team plan allows 60 jobs, so the rest of the queue keeps almost half of them.
-        self.assertLessEqual(len(batches(SUITES)), cap)
+        self.assertLessEqual(len(batches(tuple(SUITE_STEPS))), cap)
         self.assertLessEqual(cap, 28)
         self.assertEqual(len(set(SUITES)), len(SUITES))
         first = list(batches(SUITES))[:cap]
-        self.assertTrue({"arena-card-tiers-perf", "card-library", "arena-legendaries", "expansions",
+        self.assertTrue({"card-library", "arena-legendaries", "expansions",
                          "archetypes", "frontend-perf", "reader-shell"}.issubset(first), first)
+
+    def test_time_budgets_judge_only_nightly_and_manual_runs(self):
+        job = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1].split("    steps:", 1)[0]
+        self.assertIn("HS_TIME_BUDGETS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
+                      " && 'enforce' || 'report' }}", job)
+        # Every container that judges time must receive the mode, else a pull request is judged again.
+        for path in sorted((ROOT / "ops/integration").glob("*.sh")):
+            source = re.sub(r"\\\n\s*", " ", path.read_text())
+            for line in source.splitlines():
+                scripts = re.findall(r"node (tests/[\w./-]+\.mjs)", line)
+                if any(re.search(r"frameBudget|judgesTime", (ROOT / script).read_text()) for script in scripts):
+                    self.assertIn("-e HS_TIME_BUDGETS ", line, path.name)
+
+    def test_nightly_failure_opens_one_issue_and_a_green_night_closes_it(self):
+        workflow = (WORKFLOWS / "nightly-alert.yml").read_text()
+        self.assertIn("workflows: [Quality]", workflow)
+        self.assertIn("github.event.workflow_run.event == 'schedule'", workflow)
+        script = textwrap.dedent(workflow.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "gh").write_text('#!/bin/bash\n[[ "$1 $2" == "issue list" ]] && { printf %s "$OPEN"; exit; }\n'
+                                     'echo "$1 $2 $3" >>"$LOG"\n')
+            (root / "gh").chmod(0o755)
+            for conclusion, opened, expected in (
+                ("failure", "", ["label create nightly-quality", "issue create --title"]),
+                ("timed_out", "7", ["issue comment 7"]),
+                ("success", "7", ["issue close 7"]),
+                ("success", "", []),
+            ):
+                with self.subTest(conclusion=conclusion, opened=opened):
+                    log = root / "log"
+                    log.write_text("")
+                    result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={
+                        "PATH": f"{root}:/usr/bin:/bin", "LOG": str(log), "OPEN": opened,
+                        "CONCLUSION": conclusion, "RUN_URL": "https://example.invalid/1", "SHA": "a" * 40})
+                    self.assertEqual(0, result.returncode, result.stderr)
+                    self.assertEqual(expected, log.read_text().splitlines())
 
     def test_only_updates_of_one_pr_share_a_cancellation_group(self):
         workflow = (WORKFLOWS / "quality.yml").read_text()

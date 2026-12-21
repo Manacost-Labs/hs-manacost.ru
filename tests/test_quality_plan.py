@@ -58,9 +58,6 @@ class QualityPlanTests(unittest.TestCase):
             with self.subTest(path=path):
                 picked = set(plan.select([path]))
                 self.assertTrue(suites <= picked < set(plan.SUITES), picked)
-                # Frame budgets follow the measured page, not every consumer of its data.
-                for module in ("arena-card-tiers", "card-library"):
-                    self.assertEqual(f"/hs-{module}/" in path, module + "-perf" in picked)
         for owner, suites in plan.OWNERS.items():
             self.assertFalse(set(suites) - set(plan.SUITES), owner)
 
@@ -74,20 +71,32 @@ class QualityPlanTests(unittest.TestCase):
                      "config/admin-performance-budgets.json", "ops/performance/collect.mjs"):
             self.assertEqual(plan.SUITES, plan.select(["ops/nginx/mirror.conf", path]), path)
 
-    def test_small_unrelated_fix_leaves_card_page_suites_to_the_nightly_run(self):
-        cards = {"arena-card-tiers-perf", "card-library", "card-library-perf"}
+    def test_frame_budget_suites_run_only_at_night_or_on_request(self):
+        nightly = {"arena-card-tiers-perf", "card-library-perf"}
+        self.assertEqual(nightly, set(plan.NIGHTLY))
+        self.assertEqual(set(plan.SUITE_STEPS) - nightly, set(plan.SUITES))
+        for event in ("schedule", "workflow_dispatch"):
+            suites, exact, reuse = plan.plan({"GITHUB_EVENT_NAME": event})
+            self.assertEqual((set(plan.SUITE_STEPS), False, False), (set(suites), exact, reuse))
+            self.assertEqual(set(suites), {s for batch in plan.batches(suites).values() for s in batch})
+        for event in ("pull_request", "merge_group", "push"):
+            with patch.object(plan, "parents", return_value=(None, None, False)):
+                self.assertEqual(plan.FULL, plan.plan({"GITHUB_EVENT_NAME": event, "GITHUB_REF": "refs/heads/x"}))
+        self.assertTrue(nightly.isdisjoint(plan.FULL[0]))
+        for path in ("wordpress/mu-plugins/hs-card-library/library.js", "tests/card-library/perf.mjs",
+                     "wordpress/mu-plugins/hs-arena-card-tiers/card-tiers.js", plan.TILE_STYLE, "ops/ci/quality_plan.py"):
+            self.assertTrue(nightly.isdisjoint(plan.select([path])), path)
+
+    def test_small_unrelated_fix_leaves_the_card_library_to_the_nightly_run(self):
         about, deck = "wordpress/mu-plugins/hs-manacost-about/render.php", "wordpress/plugins/wp-manacost-decks_old/a.js"
         def skipped(*paths, stat="5\t3"):
             raw = "".join(f"{stat}\t{path}\0" for path in paths)
             with patch.object(plan, "git", return_value=raw):
                 return set(plan.SUITES) - set(plan.select(list(paths), "base"))
 
-        self.assertEqual(cards, skipped(about, "tests/fixtures/about.php", "tests/test_about.py", "docs/a.md"))
-        # The Arena fixture doesn't activate the deck plugin, the library does.
-        self.assertEqual({"arena-card-tiers-perf"}, skipped(deck))
-        for other in (about, "tests/card-library/browser.mjs", "tests/fixtures/deck-feed-index-integration.php"):
-            self.assertEqual({"arena-card-tiers-perf"}, skipped(deck, other))
-        for shared in ("wordpress/mu-plugins/hs-soft-nav/soft-nav.js", "wordpress/mu-plugins/hs-card-tile.php",
+        self.assertEqual({"card-library"}, skipped(about, "tests/fixtures/about.php", "tests/test_about.py", "docs/a.md"))
+        # The library fixture activates the deck plugin.
+        for shared in (deck, "tests/card-library/browser.mjs", "tests/fixtures/deck-feed-index-integration.php", "wordpress/mu-plugins/hs-soft-nav/soft-nav.js", "wordpress/mu-plugins/hs-card-tile.php",
                        "wordpress/mu-plugins/hs-manacost-lightbox/lightbox.js", "wordpress/plugins/hs-tooltip/a.css",
                        "wordpress/mu-plugins/hs-manacost-category-archive/archive.php", "ops/ci/quality_plan.py",
                        "tests/support/frame-budget.mjs", "wordpress/mu-plugins/unknown.php", "wordpress/themes/a.css"):
@@ -144,14 +153,14 @@ class QualityPlanTests(unittest.TestCase):
                 self.assertEqual(plan.SUITES, plan.select([about, shared], base, renamed))
                 self.assertEqual(plan.SUITES, plan.select([about], base, renamed))
                 # The diff ends at the commit under test, not at the checkout.
-                self.assertTrue(set(plan.CARD_SUITES).isdisjoint(plan.select([about], renamed, fixed)))
+                self.assertNotIn("card-library", plan.select([about], renamed, fixed))
                 self.assertEqual(plan.SUITES, plan.select([about], renamed))
 
     def test_trimmed_full_run_keeps_shared_runners(self):
-        suites = tuple(s for s in plan.SUITES if s not in plan.CARD_SUITES)
+        suites = tuple(s for s in plan.SUITES if s != "card-library")
         groups = plan.batches(suites)
         self.assertCountEqual(suites, [s for batch in groups.values() for s in batch])
-        self.assertEqual(len(plan.batches(plan.SUITES)) - 3, len(groups))
+        self.assertEqual(len(plan.batches(plan.SUITES)) - 1, len(groups))
         self.assertEqual(("expansions",), plan.batches(("behaviour", "expansions", "ad-slots"))["expansions"])
 
     def test_asset_and_its_own_regression_keep_targeted_coverage(self):
@@ -164,7 +173,7 @@ class QualityPlanTests(unittest.TestCase):
             self.assertLess(len(suites), len(plan.SUITES))
             self.assertTrue({"archetypes", "behaviour", "visual-1", "visual-2"} <= set(suites))
             if tile in files:
-                self.assertTrue({"card-library-perf", "arena-card-tiers-perf", "arena-legendaries",
+                self.assertTrue({"card-library", "arena-card-tiers", "arena-legendaries",
                                  "arena-class-tiers", "site-header"} <= set(suites))
             raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in files)
             with patch.object(plan, "git", return_value=raw):
@@ -298,7 +307,7 @@ class QualityPlanTests(unittest.TestCase):
                  patch.object(plan, "api", return_value={"total_count": 0, "workflow_runs": []}), \
                  patch.object(plan, "reusable", return_value=True):
                 self.assertEqual((() if reuse else plan.SUITES, False, reuse), plan.plan(env))
-                self.assertEqual((plan.SUITES, False, False),
+                self.assertEqual((tuple(plan.SUITE_STEPS), False, False),
                                  plan.plan(dict(env, GITHUB_EVENT_NAME="workflow_dispatch")))
 
     def test_squash_reuse_requires_a_unique_same_repo_pr_and_identical_tree(self):
@@ -363,6 +372,8 @@ class MergeGroupProofTests(unittest.TestCase):
         for name, condition in re.findall(r"^      - name: (.+)\n        if: (matrix\.suite == .+)$", workflow, re.MULTILINE):
             for suite in re.findall(r"matrix\.suite == '([^']+)'", condition):
                 steps.setdefault(f"wordpress-integration ({suite})", []).append(name)
+        for suite in plan.NIGHTLY:
+            del steps[f"wordpress-integration ({suite})"]
         for runner, companion in plan.PAIRS.items():
             condition = f"fromJSON(needs.plan.outputs.pairs)[matrix.suite] == '{companion}'"
             self.assertEqual(1, workflow.count(condition))
@@ -449,8 +460,8 @@ class MergeGroupProofTests(unittest.TestCase):
         self.assertEqual(self.full, check(paths=nginx, jobs=[j for j in core_jobs if j["name"] != "check"]))
         # A trimmed run is reused with all of its pairs, and main rebuilds the same proof.
         about = ["wordpress/mu-plugins/hs-manacost-about/render.php"]
-        trimmed = [j for j in full_jobs if j["name"] not in {f"wordpress-integration ({s})" for s in plan.CARD_SUITES}]
-        with patch.object(plan, "unrelated", return_value=set(plan.CARD_SUITES)):
+        trimmed = [j for j in full_jobs if j["name"] != "wordpress-integration (card-library)"]
+        with patch.object(plan, "unrelated", return_value=True):
             self.assertEqual(((), False, True), check(paths=about, jobs=trimmed))
             self.assertEqual(self.full, check(paths=about, jobs=trimmed[:-1]))
             self.assertEqual(self.full, check(paths=about, jobs=trimmed, same=False))
@@ -490,7 +501,7 @@ class MergeGroupProofTests(unittest.TestCase):
         self.assertEqual(((), False, True), check(self.env, paths=paired))
         ci = [".github/workflows/quality.yml"]
         self.assertEqual(((), False, True), check(self.env, paths=ci, jobs=full_jobs))
-        with patch.object(plan, "unrelated", return_value=set(plan.CARD_SUITES)):
+        with patch.object(plan, "unrelated", return_value=True):
             self.assertEqual(((), False, True), check(self.env, paths=about, jobs=trimmed))
             self.assertEqual(self.full, check(self.env, paths=about, jobs=trimmed[:-1]))
         with patch.dict(compact[0], steps=compact[0]["steps"][:-1]):
