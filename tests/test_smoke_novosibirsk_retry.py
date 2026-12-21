@@ -14,32 +14,57 @@ SMOKE_SH = ROOT / "ops/smoke-check.sh"
 
 class SmokeNovosibirskRetryTest(unittest.TestCase):
     def production(self, failure="", maintenance="false"):
-        # Replace curl at the process boundary. Hold the first origin request
-        # until an edge starts, so serial execution fails without timing races.
+        # Replace curl at the process boundary. Require both domains on each
+        # route to start before either can finish its first request.
         fixture = r"""
-curl() {
-  local ip headers body url status=200 region
+curl() (
+  [[ " $* " == *" --fail-early "* && " $* " != *" --parallel "* ]] || return 7
+  local -a args=()
+  local arg
+  for arg in "$@" --next; do
+    if [[ "$arg" == --next ]]; then
+      transfer "${args[@]}" || return $?
+      args=()
+    else
+      args+=("$arg")
+    fi
+  done
+)
+transfer() {
+  local ip headers body url status=200 region insecure=false compressed=false host bypass i
   while (( $# )); do
     case "$1" in
-      --resolve) ip=${2##*:} ;;
+      --resolve) ip=${2##*:}; host=${2%:*} ;;
+      --compressed) compressed=true ;;
+      --noproxy) bypass=$2 ;;
+      --insecure|-k) insecure=true ;;
       --dump-header) headers=$2 ;;
       --output) body=$2 ;;
       https://*) url=$1 ;;
     esac
     shift
   done
-  echo "$ip $url $headers $body" >> "$log"
+  [[ "$url" == "https://${host%:443}/"* && "$bypass" == '*' && "$compressed" == true ]] || return 7
+  echo "$ip $url $headers $body $BASHPID $insecure" >> "$log"
   case "$ip" in
-    151.80.21.140)
-      for ((i=0; i<100; i++)); do
-        [[ -e "$log.edge" ]] && break
-        sleep .02
-      done
-      [[ -e "$log.edge" ]] || return 9 ;;
-    91.198.220.213) region=ru-moscow; touch "$log.edge" ;;
+    151.80.21.140) region=origin ;;
+    91.198.220.213) region=ru-moscow ;;
     186.246.28.244) region=ru-novosibirsk ;;
     *) return 8 ;;
   esac
+  touch "$log.$ip.${host%:443}"
+  for ((i=0; i<100; i++)); do
+    [[ -e "$log.$ip.hs-manacost.ru" && -e "$log.$ip.hs-manacost.com" && -e "$log.91.198.220.213.hs-manacost.ru" ]] && break
+    sleep .02
+  done
+  (( i < 100 )) || return 9
+  if [[ "$ip" == 186.246.28.244 && "$url" == https://hs-manacost.ru/pwa-icons/icon-512.png ]]; then
+    if [[ "$failure" == timeout || ( "$failure" == recover && ! -e "$log.failed" ) ]]; then
+      touch "$log.failed"
+      printf '200\n'
+      return 28
+    fi
+  fi
   : > "$headers"
   : > "$body"
   if [[ "$url" == https://hs-manacost.com/* && "$failure" != mirror ]]; then
@@ -56,11 +81,12 @@ curl() {
     */wp-content) status=301 ;;
     */__manacost_header_check_missing__/) status=404 ;;
     https://hs-manacost.ru/)
-      if [[ "$failure" == transport && "$ip" == 151.80.21.140 ]]; then return 60; fi
+      if [[ "$failure" == transport && "$ip" == 151.80.21.140 ]]; then printf '000\n'; return 60; fi
       echo '<script src="/mcv/script.js" data-auto-track="false"></script><script id="manacost-umami-pageview"></script>' > "$body" ;;
   esac
-  printf %s "$status"
+  printf '%s\n' "$status"
 }
+sleep() { [[ "$1" == 2 ]] || command sleep "$@"; }
 source ops/smoke-check.sh production
 """
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,8 +120,24 @@ source ops/smoke-check.sh production
                         self.assertEqual(paths, health + ["/", "/wp-content/uploads/2026/07/728x90.jpg",
                                                          "/pwa-icons/icon-192.png", "/pwa-icons/icon-512.png"]
                                          + ["/", "/__manacost_header_check_missing__/", "/wp-content"] * 2)
+                        worker = [call for call in calls if call[0] == ip and call[1].startswith("https://" + domain)]
+                        self.assertEqual({call[5] for call in worker}, {"true" if ip == "151.80.21.140" else "false"})
+                        self.assertEqual(len({call[4] for call in worker}), 1)
                 for column in (2, 3):
-                    self.assertEqual(len({call[column] for call in calls}), len(ips))
+                    self.assertEqual(len({call[column] for call in calls}), total)
+
+    def test_mid_batch_timeout_retries_only_the_failed_request(self):
+        for failure, expected in (("recover", 0), ("timeout", 28)):
+            with self.subTest(failure=failure):
+                result, calls = self.production(failure)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertEqual(result.stderr.count("RETRY:"), 1)
+                paths = [url.removeprefix("https://hs-manacost.ru") for ip, url, *_ in calls
+                         if ip == "186.246.28.244" and url.startswith("https://hs-manacost.ru/")]
+                self.assertEqual(paths[4:6], ["/pwa-icons/icon-512.png"] * 2)
+                self.assertEqual(paths[6:], [] if expected else
+                                 ["/", "/__manacost_header_check_missing__/", "/wp-content"] * 2)
+                self.assertEqual(result.stdout.count("OK: "), 57 if expected else 64)
 
     def test_worker_failure_blocks_success_and_other_workers_finish(self):
         for failure, expected in (("transport", 60), ("region", 1), ("mirror", 1)):
@@ -116,9 +158,10 @@ source ops/smoke-check.sh production
         self.assertTrue(marker)
         probe = functions + r"""
 sleep() { :; }
+log="$temporary_directory/calls"
 curl() {
-  printf '%q ' "$@" >> "$temporary_directory/calls"
-  echo >> "$temporary_directory/calls"
+  printf '%q ' "$@" >> "$log"
+  echo >> "$log"
   if [[ ! -e "$temporary_directory/first" ]]; then
     touch "$temporary_directory/first"
     return 28
@@ -126,7 +169,7 @@ curl() {
   printf 200
 }
 request "$2" "$3" /_proxy_health 200 >/dev/null
-cat "$temporary_directory/calls"
+cat "$log"
 """
         for domain, ip, retry in (
             ("hs-manacost.ru", "186.246.28.244", ("12", "50")),
