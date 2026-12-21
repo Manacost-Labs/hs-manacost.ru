@@ -66,12 +66,14 @@ rsync() {
   command rsync "${args[@]}"
 }
 """ + sync + "\n" + purge
-        skip_wait = ("stable", "tile-css", "page-js")
+        # Simulate the installed owner in the disposable, unprivileged checkout.
+        script = script.replace('0, grp.getgrnam("koloda").gr_gid', 'os.getuid(), os.getgid()')
+        skip_wait = ("stable", "tile-css", "page-js", "patch-data")
         for scenario in (*skip_wait, "recent", "changed", "added", "deleted", "symlink",
                          "missing", "find-error", "comparison-error", "public-script",
                          "asset-added", "asset-deleted", "asset-link", "hardlink", "asset-directory",
                          "nested", "other-plugin", "unknown-css", "mixed", "executable", "php-tag",
-                         "asset-comparison-error"):
+                         "asset-comparison-error", "unsafe-mode", "untrusted-name", "patch-php", "transfer-error"):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 workspace = root / "workspace"
@@ -86,7 +88,9 @@ rsync() {
                 (workspace / "public/service-worker.js").write_bytes(b"static")
                 plugin = site / "wp-content/plugins/example/test.php"
                 relative = "mu-plugins/hs-card-tile/tile.css"
-                if scenario == "page-js":
+                if scenario in ("patch-data", "patch-php"):
+                    relative = "mu-plugins/hs-expansions/patches/37.2.2.json"
+                elif scenario == "page-js":
                     relative = "mu-plugins/hs-card-library/versions.js"
                 elif scenario == "nested":
                     relative = "mu-plugins/hs-card-tile/nested/tile.css"
@@ -99,6 +103,9 @@ rsync() {
                 for asset in (old, new):
                     asset.parent.mkdir(parents=True)
                     asset.write_bytes(b"old")
+                # Model checkout modes independently of the test runner's umask.
+                for path in root.rglob("*"):
+                    path.chmod(0o755 if path.is_dir() else 0o644)
                 if scenario != "stable":
                     new.write_bytes(b"new")
                     os.utime(new, ns=(old.stat().st_atime_ns, old.stat().st_mtime_ns))
@@ -142,6 +149,19 @@ rsync() {
                     new.chmod(0o755)
                 elif scenario == "php-tag":
                     new.write_bytes(b"/* <?= 1 ?> */")
+                elif scenario == "patch-data":
+                    old.write_bytes(b'[{"name":"old"}]')
+                    new.write_bytes(b'[{"name":"new"}]')
+                elif scenario == "patch-php":
+                    new.write_bytes(b'["<?php"]')
+                elif scenario == "unsafe-mode":
+                    new.write_bytes(b"old")
+                    plugin.chmod(0o666)
+                elif scenario == "untrusted-name":
+                    for base, content in ((site / "wp-content", b"before"), (workspace / "wordpress", b"after")):
+                        (base / "mu-plugins/one\ntwo").write_bytes(content)
+                untouched = site / "wp-content/mu-plugins/test.php"
+                original_inode = untouched.stat().st_ino if untouched.exists() else None
                 # ctime cannot be backdated. Advance only the observation cutoff.
                 probe = script if scenario == "recent" else script.replace("65 seconds ago", "tomorrow")
                 if scenario in ("find-error", "comparison-error"):
@@ -151,14 +171,37 @@ rsync() {
                 elif scenario == "asset-comparison-error":
                     # Fail only the MU comparison. All other comparisons still succeed.
                     probe = probe.replace("/usr/bin/python3 -I - ", "/bin/false ")
+                elif scenario == "transfer-error":
+                    probe = probe.replace('command rsync ', 'if [[ "$*" == *--files-from=* ]]; then return 23; fi\n  command rsync ')
                 result = subprocess.run(
                     ["bash", "-c", probe], cwd=root, env={"PATH": tmp + os.pathsep + os.defpath},
                     text=True, capture_output=True, timeout=10,
                 )
+                if scenario == "transfer-error":
+                    self.assertEqual(result.returncode, 23, result.stderr)
+                    self.assertNotIn("purge", result.stdout)
+                    continue
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = [line for line in result.stdout.splitlines() if not line.startswith("Deployed ")]
                 wait = [] if scenario in skip_wait else ["delay 65"]
                 self.assertEqual(calls, ["origin", "assets", "verify", *wait, "purge"])
+                if scenario in skip_wait:
+                    self.assertEqual(untouched.stat().st_ino, original_inode)
+                    snapshot = root / "backup/wp-content/mu-plugins/test.php"
+                    self.assertFalse(untouched.samefile(snapshot))
+                    self.assertEqual(snapshot.read_bytes(), b"old")
+                if scenario == "unsafe-mode":
+                    self.assertFalse(plugin.stat().st_mode & 0o022)
+                if scenario == "untrusted-name":
+                    self.assertEqual((untouched.parent / "one\ntwo").read_bytes(), b"after")
+                if scenario == "hardlink":
+                    self.assertFalse(old.samefile(root / "outside.php"))
+                    self.assertEqual((root / "outside.php").read_bytes(), b"old")
+                if scenario == "deleted":
+                    self.assertFalse((site / "wp-content/themes/Newspaper_new/stale.inc").exists())
+                if scenario == "patch-data":
+                    self.assertEqual(old.read_bytes(), new.read_bytes())
+                    self.assertEqual((root / "backup/wp-content" / relative).read_bytes(), b'[{"name":"old"}]')
                 if scenario in ("tile-css", "page-js"):
                     self.assertEqual(old.read_bytes(), b"new")
                     self.assertEqual((root / "backup/wp-content" / relative).read_bytes(), b"old")

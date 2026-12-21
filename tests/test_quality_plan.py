@@ -1,3 +1,4 @@
+import os
 import re
 import subprocess
 import tempfile
@@ -114,6 +115,7 @@ class QualityPlanTests(unittest.TestCase):
                               old if "base:" + path in a else after):
                 self.assertEqual(allowed, plan.isolated_assets("base", [path], suites))
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_diff_includes_removed_side_of_renames(self):
         with tempfile.TemporaryDirectory() as repo:
             def git(*args):
@@ -404,6 +406,132 @@ class MergeGroupProofTests(unittest.TestCase):
         with patch.dict(paired, conclusion="failure"):
             self.assertEqual({"matchups", "site-header", "nav-menu"}, set(check()[0]))
             self.assertEqual(self.full, check(self.env))
+
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
+    def test_one_intervening_merge_rechecks_both_changes_and_main_rebuilds_the_proof(self):
+        video = "wordpress/mu-plugins/hs-bg-video/video.css"
+        meta = "wordpress/mu-plugins/hs-meta/meta.css"
+        common = {"behaviour", "visual-1", "visual-2"}
+        video_suites = common | {"bg-video"}
+        meta_suites = common | {"archetypes", "meta", "matchups", "site-header"}
+
+        def proof(identifier, event, sha, base, suites):
+            pr = event == "pull_request"
+            branch = "feature" if pr else f"gh-readonly-queue/main/pr-{identifier}-{base}"
+            run = dict(self.run, id=identifier, event=event, head_sha=sha, head_branch=branch)
+            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in self.jobs
+                    if not job["name"].startswith("wordpress-integration") or job["name"] in {
+                        f"wordpress-integration ({suite})" for suite in suites}]
+            steps = ["Select suites and check prior coverage"]
+            if suites:
+                steps.append("Prepare verified WP-CLI")
+            if pr:
+                steps.append("Confirm exact PR tree for main")
+            elif not suites:
+                steps.extend(["Confirm verified PR coverage", "Recheck release controls"])
+            elif suites != plan.SUITES:
+                steps.append("Check combined changes")
+            jobs[0].update(name=f"plan ({base if pr else sha})", steps=[
+                dict(name=s, status="completed", conclusion="success") for s in steps])
+            if not suites:
+                for job in jobs[1:]:
+                    if job["name"] == "check" or pr and job["name"] != "quality-ready":
+                        job.update(conclusion="skipped", steps=[])
+                jobs.append(dict(jobs[-1], id=100, name="wordpress-integration (${{ matrix.suite }})",
+                                 conclusion="skipped", steps=[]))
+            root = f"repos/{self.env['GITHUB_REPOSITORY']}/actions"
+            responses[f"{root}/workflows/quality.yml/runs?event={event}&head_sha={sha}&per_page=1"] = dict(
+                total_count=1, workflow_runs=[run])
+            responses[f"{root}/runs/{identifier}/attempts/1/jobs?per_page=100"] = dict(total_count=len(jobs), jobs=jobs)
+            responses[f"{root}/runs/{identifier}"] = run.copy()
+            return jobs
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", directory, *args], text=True).strip()
+
+            git("init", "-q")
+            git("config", "user.name", "CI")
+            git("config", "user.email", "ci@example.invalid")
+            for path in (video, meta, "docs/page.md", plan.TILE_STYLE, "ops/ci/tools.py",
+                         "wordpress/mu-plugins/hs-matchups/matchups.js", "config/change-impact-map.json"):
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes((plan.ROOT / path).read_bytes() if path.startswith("config/") else b"initial\n")
+            git("add", ".")
+            git("commit", "-qm", "base")
+            old = git("rev-parse", "HEAD")
+            (root / meta).write_text("new meta\n")
+            git("commit", "-qam", "current PR")
+            head = git("rev-parse", "HEAD")
+
+            def check(env, checkout=root):
+                def api(endpoint):
+                    self.assertIn(endpoint, responses)
+                    return responses[endpoint]
+
+                with patch.object(plan, "ROOT", checkout), patch.object(plan, "api", side_effect=api):
+                    return plan.safe_plan(env)
+
+            for previous, expected in [(video, video_suites | meta_suites), ("docs/new.md", meta_suites),
+                                       ("docs/link.md", None), ("wordpress/mu-plugins/hs-bg-video/video.js", None),
+                                       (plan.TILE_STYLE, None), ("ops/ci/tools.py", None),
+                                       ("wordpress/mu-plugins/hs-matchups/matchups.js", None)]:
+                git("checkout", "-q", "--detach", old)
+                if previous == "docs/link.md":
+                    (root / previous).symlink_to("page.md")
+                else:
+                    (root / previous).write_text("previous task\n")
+                git("add", "--", previous)
+                git("commit", "-qam", "previous PR")
+                prior = git("rev-parse", "HEAD")
+                git("checkout", "-q", "--detach", old)
+                git("merge", "-q", "--no-ff", prior, "-m", "previous merge")
+                base = git("rev-parse", "HEAD")
+                git("merge", "-q", "--no-ff", head, "-m", "combined")
+                sha = git("rev-parse", "HEAD")
+                push = dict(self.env, BEFORE=base, GITHUB_SHA=sha)
+                group = dict(push, GITHUB_EVENT_NAME="merge_group", GROUP_BASE=base, GROUP_TARGET="refs/heads/main",
+                             GITHUB_REF=f"refs/heads/gh-readonly-queue/main/pr-4-{base}")
+                responses = {}
+                prior_jobs = proof(1, "pull_request", prior, old, video_suites if previous == video else set())
+                previous_jobs = proof(2, "merge_group", base, old, set() if expected else plan.SUITES)
+                current_jobs = proof(3, "pull_request", head, old, meta_suites)
+                queue_jobs = proof(4, "merge_group", sha, base, expected or meta_suites)
+                if not expected:
+                    self.assertEqual(self.full, check(group), previous)
+                    self.assertEqual(self.full, check(push), previous)
+                    continue
+                suites, exact, reuse = check(group)
+                self.assertEqual((expected, False, False), (set(suites), exact, reuse))
+                self.assertEqual(((), False, True), check(push))
+                if previous == video:
+                    git("branch", "candidate", sha)
+                    with tempfile.TemporaryDirectory() as clone:
+                        git("clone", "-q", "--no-local", "--depth=3", "-b", "candidate", directory, clone)
+                        self.assertEqual((suites, False, False), check(group, Path(clone)))
+                        self.assertEqual(((), False, True), check(push, Path(clone)))
+                for jobs in (prior_jobs, previous_jobs, current_jobs, queue_jobs):
+                    with patch.dict(jobs[0], steps=jobs[0]["steps"][:-1]):
+                        if jobs is not queue_jobs:
+                            self.assertEqual(self.full, check(group))
+                        self.assertEqual(self.full, check(push))
+                with patch.dict(queue_jobs[-1], conclusion="skipped"):
+                    self.assertEqual(self.full, check(push))
+                for endpoint, latest in responses.items():
+                    if endpoint.endswith(("/runs/2", "/runs/3")):
+                        with patch.dict(latest, run_attempt=2):
+                            self.assertEqual(self.full, check(group))
+                            self.assertEqual(self.full, check(push))
+                self.assertEqual(self.full, check(dict(group, GITHUB_RUN_ATTEMPT="2")))
+                proof(2, "merge_group", base, old, plan.SUITES)
+                self.assertEqual((suites, False, False), check(group))
+                self.assertEqual(((), False, True), check(push))
+                (root / meta).write_text("unreviewed resolution\n")
+                git("commit", "-qam", "combined", "--amend")
+                self.assertEqual(self.full, check(dict(group, GITHUB_SHA=git("rev-parse", "HEAD"))))
 
     def test_exact_merge_group_covers_all_suites_even_when_pr_tree_differs(self):
         for same_tree in (True, False):

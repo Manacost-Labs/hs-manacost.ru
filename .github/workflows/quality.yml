@@ -49,8 +49,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # diff --check needs both revisions offline after checkout drops credentials.
-          fetch-depth: 2
+          # Queue and main can verify one intervening merge offline.
+          fetch-depth: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && 3 || 2 }}
           persist-credentials: false
       - name: Select suites and check prior coverage
         id: plan
@@ -72,6 +72,9 @@ jobs:
         run: git diff --check "$GROUP_BASE" HEAD --
         env:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+      - name: Check combined changes
+        if: steps.plan.outputs.combined == 'true'
+        run: git diff --check HEAD^1^1 HEAD --
       # Run release-specific checks on each reused tree without an API token.
       - name: Recheck release controls
         if: steps.plan.outputs.reuse == 'true'
