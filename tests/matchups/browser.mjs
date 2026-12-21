@@ -231,8 +231,12 @@ async function checkUpdates() {
     assert(await mage.evaluate(el => el.isConnected), 'Rank keeps the same archetype crest');
     assert.equal(await rows.first().locator('small').textContent(), '18,0% · 53,0%');
     assert.match(await page.locator(nav('format') + ' [aria-current]').getAttribute('href'), /rank=diamond/);
+    const opponent = await page.locator('thead a').first().elementHandle();
+    const label = await page.locator('thead .mu-sr').first().elementHandle();
     await swap(nav('group') + ' a:not([aria-current])');
     assert(await mage.evaluate(el => el.isConnected), 'Opponent paging keeps the row crest');
+    assert(await opponent.evaluate(el => el.isConnected), 'Keep the link when the opponent and crest change');
+    assert(await label.evaluate(el => el.isConnected), 'Keep the accessible label when popularity changes');
     assert.equal(await page.locator('thead a').first().textContent(), 'Агро Охотник на демонов');
     await checkServerView();
     const nextColumn = nav('group') + ' a[aria-label^="Далее"]';
@@ -248,6 +252,38 @@ async function checkUpdates() {
     await checkServerView();
     await swap(nav('format') + ' a:not([aria-current])');
     await checkServerView();
+}
+
+async function checkStickyMatrix() {
+    const scroll = page.locator('.mu-scroll');
+    for (const width of [1068, 940, 939, 820]) {
+        const state = await scroll.evaluate((box, width) => {
+            box.style.maxWidth = width + 'px';
+            const table = box.querySelector('table');
+            const corner = table.rows[0].cells[0];
+            const column = table.rows[0].cells[5];
+            const row = table.rows[8].cells[0];
+            const value = table.rows[8].cells[5];
+            box.scrollTo(0, 0);
+            const left = box.getBoundingClientRect().left;
+            const top = box.getBoundingClientRect().top + box.clientTop;
+            const start = value.getBoundingClientRect();
+            box.scrollTo(100, 200);
+            const end = value.getBoundingClientRect();
+            const pinned = [corner, column].every(el => el.getBoundingClientRect().top === top) &&
+                [corner, row].every(el => el.getBoundingClientRect().left === left);
+            return {
+                // DOMRect coordinates can differ by a fraction of a CSS pixel after scrolling.
+                pinned, moved: box.scrollTop === 200 && Math.abs(start.top - end.top - box.scrollTop) < 0.001 &&
+                    Math.abs(start.left - end.left - box.scrollLeft) < 0.001,
+                x: box.scrollLeft, sticky: [...table.querySelectorAll('th')].filter(el => getComputedStyle(el).position === 'sticky').length,
+            };
+        }, width);
+        assert.equal(state.x, Math.min(100, Math.max(940 - width, 0)));
+        assert(state.pinned && state.moved, 'Row labels and column headings stay aligned at ' + width);
+        if (!state.x) assert(state.sticky <= 1, 'Avoid individual sticky cells when the full matrix fits');
+    }
+    await scroll.evaluate(box => { box.style.maxWidth = ''; box.scrollTo(0, 0); });
 }
 
 async function functional() {
@@ -286,12 +322,7 @@ async function functional() {
     await page.keyboard.press('ArrowRight');
     await page.waitForSelector('#hs-matchups thead th:nth-child(4).mu-lit');
     assert(await rows.nth(1).locator('td').nth(2).evaluate(td => td === document.activeElement));
-    assert(await page.locator('.mu-scroll').evaluate(box => {
-        box.scrollTop = 200;
-        const top = box.querySelector('thead th').getBoundingClientRect().top - box.getBoundingClientRect().top;
-        return box.scrollTop === 200 && top >= 0 && top < 5;
-    }));
-    await page.locator('.mu-scroll').evaluate(box => { box.scrollTop = 0; });
+    await checkStickyMatrix();
     for (const width of [1440, 1100, 1024, 1023, 768, 720, 600, 390, 350, 320]) {
         await page.setViewportSize({width, height: 900});
         assert.equal(await page.locator('.mu-wide').isVisible(), width >= 1024);

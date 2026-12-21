@@ -7,16 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
+
 /** No network reads during page rendering. */
 final class HS_Assemble_Render {
 	/** Original Blizzard announcement illustration already shipped with the expansion gallery. */
 	public const BANNER = 'hs-expansions/band/reign-of-the-black-empire-';
 
-	private const ART     = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
-	private const FORMATS = array(
-		'standard' => 'Стандарт',
-		'wild'     => 'Вольный',
-	);
+	private const ART = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
 
 	/** Whether the default selection is populated on the primary host. */
 	public static function indexable(): bool {
@@ -86,19 +84,18 @@ final class HS_Assemble_Render {
 	 * @param string $date   Date of the local snapshot.
 	 */
 	private static function navigation( string $format, string $date ): string {
-		$links = '';
+		$links = array();
 		$lists = '';
-		foreach ( self::FORMATS as $key => $label ) {
+		foreach ( array( 'standard', 'wild' ) as $key ) {
 			$cards = self::cards( $key );
 			if ( ! $cards ) {
 				continue;
 			}
-			$active = $key === $format;
-			$url    = 'standard' === $key ? HS_Assemble_Page::url() : add_query_arg( 'format', $key, HS_Assemble_Page::url() );
-			$links .= '<a data-format="' . esc_attr( $key ) . '" href="' . esc_url( $url ) . '"'
-				. ( $active ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
-			$lists .= '<div class="hsa-gallery" data-list="' . esc_attr( $key ) . '"' . ( $active ? '' : ' hidden' ) . '>';
-			$index  = 0;
+			$active        = $key === $format;
+			$url           = 'standard' === $key ? HS_Assemble_Page::url() : add_query_arg( 'format', $key, HS_Assemble_Page::url() );
+			$links[ $key ] = $url;
+			$lists        .= '<div class="hsa-gallery" data-list="' . esc_attr( $key ) . '"' . ( $active ? '' : ' hidden' ) . '>';
+			$index         = 0;
 			foreach ( $cards as $ref => $item ) {
 				// Only the first mobile row loads immediately. Other rows keep their space until near the viewport.
 				$first = $active && '' === $date && $index < 2;
@@ -110,7 +107,7 @@ final class HS_Assemble_Render {
 			}
 			$lists .= '</div>';
 		}
-		return '<div class="hsa-bar"><nav class="hsa-tabs" aria-label="Формат">' . $links . '</nav>'
+		return '<div class="hsa-bar"><nav class="hsa-tabs" data-hs-modes aria-label="Формат">' . HS_Tool_Controls::modes( $links, $format, true ) . '</nav>'
 			. '<button type="button" id="hsa-back" hidden></button><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
 			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists . '</section>';
 	}

@@ -1,5 +1,6 @@
 // Archetype statistics in a real browser: routes, SEO head, format and slice switches, class filter, sorting,
 // detail navigation, deck code copy, keyboard, widths from 320 to 1440 px, dark theme, 404s and legacy redirects.
+import { chooseWithKeyboard } from '../support/mode-contrast.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -144,10 +145,11 @@ check(await page.locator('.hs-arch-tools').evaluate(panel => {
 	return getComputedStyle(current).backgroundColor === 'rgb(9, 56, 79)' &&
 		Math.abs(current.getBoundingClientRect().top - input.getBoundingClientRect().top) < 6;
 }), 'Format and search share one desktop row with a navy selection');
-// Format switch.
+// The slider reaches an unselected link before a slow keyboard navigation finishes.
 await page.goto(`${base}/archetypes/`);
 swaps = await swapsOf(page);
-await page.locator('#hs-archetypes .hs-arch-formats').getByRole('link', { name: 'Вольный', exact: true }).click();
+const wildLink = page.locator('#hs-archetypes .hs-arch-formats').getByRole('link', { name: 'Вольный', exact: true });
+await chooseWithKeyboard(page, wildLink, '.hs-arch-formats .hs-arch-ind');
 await afterSwap(page, swaps);
 check(page.url() === `${base}/archetypes/wild/` && await rows(page).count() === fixture.wild && (await page.locator('h1').textContent()).includes('Вольного'), 'Wild list with its own masthead');
 check((await page.title()).startsWith('Архетипы Вольного формата'), 'The document title follows the swap');
@@ -517,12 +519,31 @@ check(await builds.first().locator('.deck-image--cards .hs-alg-tile').first().ev
 }), 'Compact deck rows preserve the panoramic portrait and keep the label inside the row');
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
 check(await builds.first().locator('.deck-meta .deck-mode').textContent() === 'Стандарт' && /%/.test(await builds.first().locator('.deck-stat-winrate-value').textContent()), 'Build cards show the format and winrate');
-check((await page.locator('#hs-arch-decks .hs-view-btn').allTextContents()).join('|') === 'Картинки|Список|Deckview', 'The view switch has the feed labels');
+const viewSwitch = page.getByRole('group', { name: 'Вид колод', exact: true });
+check((await viewSwitch.getByRole('button').allTextContents()).join('|') === 'Deckview|Картинки|Список', 'The view switch has the feed order and labels');
+// The full feed can temporarily load without the common palette during deployment.
+check(await viewSwitch.evaluate(group => {
+	return [group.className, 'hs-view-toggle'].every(classes => {
+		const copy = group.cloneNode(true);
+		copy.className = classes;
+		copy.style.setProperty('--hs-filter-current', 'initial');
+		group.after(copy);
+		const selected = getComputedStyle(copy.querySelector('[aria-pressed="true"]'));
+		const other = getComputedStyle(copy.querySelector('[aria-pressed="false"]'));
+		const readable = selected.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+			selected.backgroundColor !== selected.color && selected.backgroundColor !== other.backgroundColor;
+		copy.remove();
+		return readable;
+	});
+}), 'Selected view stays legible when the shared colour is unavailable');
 await page.locator('#hs-arch-decks .deck-code-field .copy-code-btn').first().click();
 await page.locator('#hs-arch-decks .copy-code-btn.copy-success').first().waitFor();
 check((await page.evaluate(() => navigator.clipboard.readText())).startsWith('AAE'), 'Deck code is on the clipboard');
 // The frame budget of the view switch and the lightbox is measured in a container of its own: tests/archetypes/perf.mjs.
-await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
+const listButton = viewSwitch.getByRole('button', { name: 'Список' });
+await listButton.press('Enter');
+check(await listButton.evaluate(button => button === document.activeElement && button.getAttribute('aria-pressed') === 'true'
+	&& getComputedStyle(button).outlineStyle !== 'none'), 'Keyboard selection remains focused and visibly pressed');
 // The cards switch one per frame from the next frame on (archetypes.js); wait for the first one.
 await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .hs-arch-builds .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').first().isVisible() && await page.locator('#hs-arch-decks .deck-list-row .deck-list-curve').count() >= 2 && !(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible()), 'The list view shows feed rows with a mana curve');
@@ -666,6 +687,8 @@ await tapPage.waitForFunction(() => !!document.querySelector('dialog[open].hs-li
 check(!await tapPage.evaluate(() => !!document.querySelector('.hs-tooltip-box.is-visible')), 'A tap opens the lightbox and no tooltip');
 await tapPage.keyboard.press('Escape');
 const embedded = await tapPage.locator('#hs-arch-decks .deck-card').count();
+check(await tapPage.locator('#hs-arch-decks .hs-view-btn').evaluateAll(buttons => buttons.length === 3 && buttons.every(button =>
+	button.offsetHeight >= 44 && button.offsetWidth >= 44 && button.scrollWidth <= button.clientWidth)), 'All deck view buttons fit their touch targets');
 await tapPage.locator('#hs-arch-decks').scrollIntoViewIfNeeded();
 await tapPage.waitForTimeout(400);
 const paged = await tapPage.evaluate(() => document.querySelectorAll('#hs-archetypes .deck-card[style*="display"]').length);
@@ -762,6 +785,25 @@ for (const width of [320, 390]) {
 	check(await page.locator('.hs-arch-switch__group').first().locator('li').evaluateAll(items =>
 		items.length !== 4 || items[2].offsetTop === items[3].offsetTop
 	), `The last rank is not alone at ${width}px`);
+	check(await page.locator('#hs-archetypes .hs-arch-switch li > :is(a, span)').evaluateAll(items =>
+		items.length > 0 && items.every(item => item.offsetHeight >= 44)
+	), `Rank and period controls retain phone touch targets at ${width}px`);
+	// A cached page can load new styles before its HTML gets the shared mode attributes.
+	check(await page.locator('#hs-archetypes .hs-arch-tools').evaluate(panel => {
+		// A soft navigation refreshes the list items but keeps the cached panel.
+		return [false, true].every(refreshed => {
+			const cached = panel.cloneNode(true);
+			cached.removeAttribute('data-hs-modes');
+			if (!refreshed) cached.querySelectorAll('[data-hs-mode]').forEach(item => item.removeAttribute('data-hs-mode'));
+			panel.after(cached);
+			const links = [...cached.querySelectorAll('.hs-arch-formats li > :is(a, span)')];
+			const selected = cached.querySelector('.hs-arch-formats [aria-current]');
+			const usable = links.length > 0 && links.every(link => link.offsetHeight >= 44) &&
+				getComputedStyle(selected).backgroundColor === getComputedStyle(panel.querySelector('.hs-arch-formats [aria-current]')).backgroundColor;
+			cached.remove();
+			return usable;
+		});
+	}), `Cached format controls retain phone touch targets at ${width}px`);
 	const strip = await page.locator('#hs-archetypes .hs-arch-classes ul').evaluate(list => list.getBoundingClientRect().height);
 	check(strip <= (width < 360 ? 340 : 290), `Class strip is compact at ${width}px: ${Math.round(strip)}px`);
 	const crests = await page.locator('#hs-archetypes .hs-arch-classes a').evaluateAll(links => links.map(link => [link.querySelector('img, .hs-arch-classes__all')?.getBoundingClientRect().width || 0, link.getAttribute('title') || link.textContent.trim()]));
@@ -885,9 +927,13 @@ for (const width of [1280, 390]) {
 	await night.setViewportSize({ width, height: 900 });
 	check(await night.locator('.hs-arch-classes a[aria-current] .hs-arch-classes__all').evaluate(el => {
 		const link = getComputedStyle(el.closest('a'));
-		return link.backgroundColor === 'rgb(143, 182, 204)' && link.color === 'rgb(12, 26, 34)' &&
+		const selection = getComputedStyle(document.querySelector('.hs-arch-formats [aria-current]'));
+		return link.backgroundColor === selection.backgroundColor && link.color === selection.color &&
+			link.backgroundColor === 'rgb(14, 74, 102)' && link.color === 'rgb(255, 255, 255)' &&
+			[...document.querySelectorAll('.hs-arch-switch [aria-current]')].every(item =>
+				getComputedStyle(item).backgroundColor === selection.backgroundColor && getComputedStyle(item).color === selection.color) &&
 			getComputedStyle(el).color === link.color && getComputedStyle(el, '::before').color === link.color;
-	}), 'Active All label and grid inherit dark ink at ' + width);
+	}), 'Rank, period and class share the selected format palette at ' + width);
 }
 await dark.close();
 
@@ -900,6 +946,9 @@ let calmSwaps = await swapsOf(still);
 await still.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Неделя', exact: true }).click();
 await afterSwap(still, calmSwaps);
 check(await still.evaluate(() => ['.hs-arch-view', '.hs-arch-ind'].every(selector => getComputedStyle(document.querySelector('#hs-archetypes ' + selector)).transitionDuration.split(',').every(value => parseFloat(value) === 0)) && document.getAnimations().length === 0), 'Reduced motion swaps without animation');
+await still.goto(`${base}/archetypes/${fixture.top.slug}/`);
+check(await still.locator('#hs-arch-decks .hs-view-btn').evaluateAll(buttons => buttons.length === 3 && buttons.every(button =>
+	getComputedStyle(button).transitionDuration.split(',').every(value => parseFloat(value) === 0))), 'Deck view controls respect reduced motion');
 await calm.close();
 
 // Without JavaScript every filter is a plain link to a server-rendered page.
@@ -914,6 +963,7 @@ await bare.waitForURL(/class=druid/, { waitUntil: 'domcontentloaded' });
 check(/class=druid/.test(bare.url()) && await bare.locator('#hs-archetypes .hs-arch-table tbody tr').count() >= 1, 'Without JavaScript the class filter loads the filtered page');
 await bare.goto(`${base}/archetypes/${fixture.top.slug}/`);
 const codeField = bare.locator('#hs-arch-decks .deck-code-input').first();
+check(!await bare.locator('#hs-arch-decks .hs-decks-view-switch').isVisible(), 'The deck switch stays hidden without JavaScript');
 check(await codeField.isVisible() && /^AA[A-Za-z0-9+/=]{20,}$/.test(await codeField.inputValue()) && await codeField.getAttribute('readonly') !== null, 'Without JavaScript every build shows its deck code');
 await plain.close();
 

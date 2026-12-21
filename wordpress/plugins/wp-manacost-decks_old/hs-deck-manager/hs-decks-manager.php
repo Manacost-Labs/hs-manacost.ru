@@ -92,7 +92,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-20.deck-portraits';
+    const FEED_MARKUP_VERSION = '2026-12-21.shared-deck-tiles';
 
     public function __construct() {
         // --- Общие хуки (фронт + админка) ---
@@ -730,20 +730,15 @@ class HS_Decks_Manager {
 
     /** Use the saved picture instead of showing an incomplete set of cards. */
     private function render_feed_tiles(array $list, string $title): string {
-        if (empty($list['cards']) || !empty($list['incomplete']) || !function_exists('hs_card_tile')) {
+        if (empty($list['cards']) || !empty($list['incomplete']) || !function_exists('hs_deck_tiles')) {
             return '';
         }
-        $tiles = '';
-        foreach ($list['cards'] as $card) {
-            $path = apply_filters('hs_deck_card_path', '', (int) $card['dbf_id']);
-            $args = $path === '' ? array() : array('href' => $path, 'lightbox' => false);
+        return $this->render_tile_image(hs_deck_tiles($list['cards'], $title));
+    }
 
-            $tiles .= '<li class="hs-card-tooltip" data-image="' . esc_url($card['raw_image']) . '">'
-                . hs_card_tile($card['asset_id'], $card['name'], $card['cost'], $card['rarity'], $card['count'], $args)
-                . '</li>';
-        }
-        return '<div class="deck-image deck-image--cards"><ul class="hs-alg-tiles hs-arch-tiles" aria-label="'
-            . esc_attr('Карты колоды ' . $title) . '">' . $tiles . '</ul></div>';
+    /** An empty list must not hide the saved cover. */
+    private function render_tile_image(string $tiles): string {
+        return $tiles !== '' ? '<div class="deck-image deck-image--cards">' . $tiles . '</div>' : '';
     }
 
     /**
@@ -980,7 +975,7 @@ class HS_Decks_Manager {
             . $this->render_deck_chip('deck-mode', $this->get_deck_mode_icon_url(array($mode[0])), $mode[1])
             . '</div></div>'
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the caller's escaped card list.
-            . ($cards !== '' ? '<div class="deck-image deck-image--cards">' . $cards . '</div>' : '')
+            . $this->render_tile_image($cards)
             . '<div class="deck-code-field">'
             . $copy_button . '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($code) . '"></noscript>'
             . '</div>';
@@ -2564,17 +2559,28 @@ class HS_Decks_Manager {
         if ($filters['winrate_min'] > 0) {
             $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, '.', ''), '0'), '.') . '%');
         }
-        if ($filters['dust_max'] > (int) $budget_dust) {
-            $chips[] = array('dust', '', 'Пыль до ' . number_format((int) $filters['dust_max'], 0, ',', ' '));
+        // With scripts off the style and budget buttons are unavailable. Keep their values in the summary.
+        $summary = array_column($chips, 2);
+        if ($filters['dust_max'] > 0) {
+            $dust = 'Пыль до ' . number_format((int) $filters['dust_max'], 0, ',', ' ');
+            $summary[] = $dust;
+            if ($filters['dust_max'] > (int) $budget_dust) {
+                $chips[] = array('dust', '', $dust);
+            }
         }
         foreach ($filters['tags'] as $tag_slug) {
-            if (in_array($tag_slug, $style_slugs, true)) {
-                continue;
+            $tag = 'Тег: ' . ($tag_names[$tag_slug] ?? $tag_slug);
+            $summary[] = $tag;
+            if (!in_array($tag_slug, $style_slugs, true)) {
+                $chips[] = array('tag', $tag_slug, $tag);
             }
-            $chips[] = array('tag', $tag_slug, 'Тег: ' . (isset($tag_names[$tag_slug]) ? $tag_names[$tag_slug] : $tag_slug));
+        }
+        if (count($filters['tags']) > 1) {
+            $summary[] = $filters['tags_mode'] === 'all' ? 'Все выбранные теги' : 'Любой из выбранных тегов';
         }
 
-        $html = '<div class="hs-active-filters" id="hs-active-filters" role="group" aria-label="Выбранные фильтры"' . (empty($chips) ? ' hidden' : '') . '>';
+        $html = $summary ? '<noscript><span class="hs-filter-summary">' . esc_html(implode(' · ', $summary)) . '</span></noscript>' : '';
+        $html .= '<div class="hs-active-filters" id="hs-active-filters" role="group" aria-label="Выбранные фильтры"' . (empty($chips) ? ' hidden' : '') . '>';
         foreach ($chips as $chip) {
             $html .= '<button type="button" class="hs-active-chip" data-clear="' . esc_attr($chip[0]) . '"'
                 . ($chip[1] !== '' ? ' data-value="' . esc_attr($chip[1]) . '"' : '') . '>'
@@ -3225,6 +3231,9 @@ class HS_Decks_Manager {
                 hs_card_tile_enqueue();
             }
 
+            // Only the full feed has mode filters. A random deck row needs no control styles.
+            do_action('hs_enqueue_tool_controls', 'hs-decks-front');
+
             usort($modes, static function ($left, $right) {
                 return (int) $right->count <=> (int) $left->count;
             });
@@ -3249,14 +3258,17 @@ class HS_Decks_Manager {
             list($style_tags, $tags) = self::split_style_tags($tags);
             $budget_dust = class_exists('Unified_HS_Auto_Tags') ? Unified_HS_Auto_Tags::BUDGET_DUST : 7000;
             $budget_active = $filters['dust_max'] > 0 && $filters['dust_max'] <= $budget_dust;
+            // On a class landing the path itself selects a class. A native GET must be able to clear it.
+            $filter_action = '' !== (string) apply_filters('hs_decks_route_class', '')
+                ? wp_make_link_relative($this->get_decks_feed_url()) : '?';
 
             ob_start();
             ?>
             <div class="hs-decks-container hs-decks-container-server hs-view-deckview">
                 <script>try{const v=localStorage.getItem('hs-decks-feed-view-v2');if(v==='list'||v==='cards')document.currentScript.parentNode.classList.replace('hs-view-deckview','hs-view-'+v);}catch(e){}</script>
                 <?php do_action('hs_decks_feed_before', $filters + array('updated' => $feed['updated'] ?? 0), $atts); ?>
-                <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" role="search" aria-label="Фильтры колод">
-                    <input type="hidden" name="hs_page" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
+                <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" action="<?php echo esc_url($filter_action); ?>" role="search" aria-label="Фильтры колод">
+                    <input type="hidden" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">
                     <input type="hidden" name="hs_tags" id="hs-tags-value" value="<?php echo esc_attr(implode(',', $filters['tags'])); ?>">
                     <input type="hidden" name="hs_tags_mode" id="hs-tags-mode-value" value="<?php echo esc_attr($filters['tags_mode']); ?>">
 
@@ -3295,12 +3307,12 @@ class HS_Decks_Manager {
                         </label>
                     </div>
 
-                    <div class="hs-filter-chips hs-filter-chips--modes" role="radiogroup" aria-labelledby="hs-filter-mode-label">
+                    <div class="hs-filter-chips hs-filter-chips--modes hs-tools" role="radiogroup" aria-labelledby="hs-filter-mode-label">
                         <span class="hs-filter-chips-label" id="hs-filter-mode-label">Режим</span>
-                        <div class="hs-chip-row">
-                            <label class="hs-chip"><input type="radio" name="hs_mode" value=""<?php checked($filters['mode'], ''); ?>><span class="hs-chip-body">Все</span></label>
+                        <div class="hs-chip-row" data-hs-modes>
+                            <label class="hs-chip"><input type="radio" name="hs_mode" value=""<?php checked($filters['mode'], ''); ?>><span class="hs-chip-body" data-hs-mode="">Все</span></label>
                             <?php foreach ($modes as $mode): ?>
-                            <label class="hs-chip"><input type="radio" name="hs_mode" value="<?php echo esc_attr($mode->slug); ?>"<?php checked($filters['mode'], $mode->slug); ?>><span class="hs-chip-body"><?php echo esc_html($mode->name); ?></span></label>
+                            <label class="hs-chip"><input type="radio" name="hs_mode" value="<?php echo esc_attr($mode->slug); ?>"<?php checked($filters['mode'], $mode->slug); ?>><span class="hs-chip-body" data-hs-mode="<?php echo esc_attr($mode->slug); ?>"><?php echo esc_html($mode->name); ?></span></label>
                             <?php endforeach; ?>
                         </div>
                     </div>
@@ -3328,17 +3340,17 @@ class HS_Decks_Manager {
                     </div>
 
                     <div class="hs-filters-footer">
+                        <noscript><button type="submit" class="hs-filter-toggle">Применить фильтры</button></noscript>
+                        <noscript><a class="hs-filter-link" href="<?php echo esc_url($filter_action); ?>">Сбросить фильтры</a></noscript>
                         <button type="button" class="hs-filter-toggle<?php echo $advanced_active ? ' active' : ''; ?>" id="hs-advanced-toggle" aria-expanded="<?php echo $advanced_active ? 'true' : 'false'; ?>" aria-controls="hs-advanced-filters">
                             <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h7M13 4h1M2 12h1M7 12h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="11" cy="4" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
                             <span>Ещё фильтры</span>
                             <span class="hs-filter-badge" id="hs-advanced-count"<?php echo $advanced_active ? '' : ' hidden'; ?>><?php echo esc_html($advanced_active); ?></span>
                         </button>
                         <p class="hs-filters-summary" id="hs-filters-count" aria-live="polite"><?php echo esc_html('Найдено: ' . self::format_deck_count($feed['total'])); ?></p>
-                        <div class="hs-view-toggle" role="group" aria-label="Вид ленты">
-                            <button type="button" class="hs-view-btn" data-view="deckview" aria-pressed="true"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Deckview</span></button>
-                            <button type="button" class="hs-view-btn" data-view="cards" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="2" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="9" width="5" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Картинки</span></button>
-                            <button type="button" class="hs-view-btn" data-view="list" aria-pressed="false"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Список</span></button>
-                        </div>
+                        <?php if (function_exists('hs_deck_view_switch')) {
+                            echo hs_deck_view_switch(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
+                        } ?>
                         <div class="hs-filters-actions">
                             <button type="button" class="hs-filter-link" onclick="document.getElementById('help-modal').style.display='flex'">Помощь</button>
                             <button type="button" class="hs-filter-link hs-filter-reset" id="hs-filter-reset">Сбросить</button>

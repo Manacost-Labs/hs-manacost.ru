@@ -261,7 +261,7 @@ html[data-hs-theme="dark"] #hs-meta {
 	#hs-meta .hm-controls nav[data-hs-swap-nav="class"] li { flex: none; scroll-snap-align: start; }
 	#hs-meta .hm-controls nav[data-hs-swap-nav="class"] a:focus-visible { outline-offset: -3px; }
 	#hs-meta .hm-controls nav[data-hs-swap-nav="class"] a[aria-current]:focus-visible {
-		outline-color: var(--f-sel-fg);
+		outline-color: currentColor;
 	}
 	#hs-meta nav a { padding-inline: 6px; }
 	#hs-meta tbody tr:not(.hs-swap-spacer) { column-gap: 4px; }
@@ -301,11 +301,6 @@ html[data-hs-theme="dark"] #hs-meta {
 #hs-meta table thead th[aria-sort] { box-shadow: inset 0 -3px var(--hm-gold); }
 #hs-meta table thead a:focus-visible { outline-color: #ffce68; }
 
-#hs-meta .hm-controls nav[data-hs-swap-nav="rank"] [aria-current] {
-	background: var(--hm-tint);
-	border-radius: 4px;
-}
-
 @media (max-width: 1018px) {
 	#hs-meta .hm-sort { margin-bottom: 12px; }
 	#hs-meta .hm-sort summary { border-radius: 4px; }
@@ -318,14 +313,7 @@ html[data-hs-theme="dark"] #hs-meta {
 
 /* Format is a single choice. Rank and period may wrap independently. */
 #hs-meta .hm-controls {
-	--f-sel-bg: #0b3a52;
-	--f-sel-fg: #fff;
-	--f-shadow: 0 1px 2px rgb(11 58 82 / 20%), 0 3px 8px rgb(11 58 82 / 14%);
 	row-gap: 8px;
-}
-html[data-hs-theme="dark"] #hs-meta .hm-controls {
-	--f-sel-bg: #8fb6cc;
-	--f-sel-fg: #0c1a22;
 }
 #hs-meta .hm-controls nav { border: 0; padding-block: 4px; }
 #hs-meta .hm-controls nav ul { gap: 4px; }
@@ -337,23 +325,10 @@ html[data-hs-theme="dark"] #hs-meta .hm-controls {
 	font-weight: 600;
 	text-decoration: none;
 }
-#hs-meta .hm-controls nav[data-hs-swap-nav="format"] ul {
-	padding: 4px;
-	border-radius: 4px;
-	background: var(--hm-tint);
-}
 #hs-meta .hm-controls nav[data-hs-swap-nav="format"] a { border-color: transparent; }
 #hs-meta .hm-controls nav[data-hs-swap-nav="class"] a { min-height: 44px; padding: 4px; }
 #hs-meta .hm-controls nav a:hover { background: var(--hm-tint); border-color: var(--hm-muted); }
-#hs-meta .hm-controls nav[data-hs-swap-nav] a[aria-current] {
-	background: var(--f-sel-bg);
-	color: var(--f-sel-fg);
-	border-color: transparent;
-	box-shadow: var(--f-shadow);
-}
-#hs-meta .hm-controls nav[data-hs-swap-nav="class"] a[aria-current] {
-	box-shadow: inset 0 -3px #ffca5f, var(--f-shadow);
-}
+#hs-meta .hm-controls nav[data-hs-swap-nav] a[aria-current] { border-color: transparent; }
 #hs-meta .hm-controls nav .hs-swap-bar { box-shadow: none; }
 #hs-meta .hm-controls nav a:focus-visible { outline: 2px solid var(--hm-rule); outline-offset: 2px; }
 @media (max-width: 767px), (pointer: coarse) {

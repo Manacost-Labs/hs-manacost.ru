@@ -99,7 +99,7 @@ html[data-hs-theme="dark"] #hs-card-library {
 	padding: 9px 14px;
 	border-radius: 4px;
 	background: var(--hscl-subtle);
-	transition: background-color 140ms ease, color 140ms ease;
+	transition: background-color var(--hs-motion-control) var(--hs-motion-ease), color var(--hs-motion-control) var(--hs-motion-ease);
 	color: var(--hscl-ink);
 	font-weight: 700;
 	white-space: nowrap;
@@ -129,11 +129,6 @@ html[data-hs-theme="dark"] #hs-card-library {
 	background: var(--hscl-line);
 }
 
-#hs-card-library :is(.hscl-modes, .hscl-kinds) a[aria-current] {
-	background: #0b3a52;
-	color: #fff;
-}
-
 #hs-card-library .hscl-icons__all {
 	--f-i-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M216-528q-30 0-51-22-21-21-21-50v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-30 0-51-21-21-21-21-51v-144q0-30 21-51 21-21 51-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm384-384q-29 0-50-22-22-21-22-50v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 29-21 50-21 22-51 22zm0 384q-29 0-50-21-22-21-22-51v-144q0-30 22-51 21-21 50-21h144q30 0 51 21 21 21 21 51v144q0 30-21 51-21 21-51 21zm-384-456h144v-144h-144zm384 0h144v-144h-144zm0 384h144v-144h-144zm-384 0h144v-144h-144zm384-384zm0 240zm-240 0zm0-240z'/%3E%3C/svg%3E");
 }
@@ -141,13 +136,11 @@ html[data-hs-theme="dark"] #hs-card-library {
 	width: 100%;
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	background: var(--hscl-subtle);
-	border-radius: 4px;
-	padding: 4px;
+	padding: 0;
 	gap: 4px;
 }
 #hs-card-library .hscl-modes li { min-width: 0; }
-#hs-card-library nav.hscl-modes ul li > a {
+#hs-card-library nav.hscl-modes[data-hs-modes] ul li > a {
 	display: grid;
 	width: 100%;
 	grid-template-columns: auto minmax(0, 1fr);
@@ -161,10 +154,10 @@ html[data-hs-theme="dark"] #hs-card-library {
 	line-height: 1.25;
 	white-space: normal;
 }
-#hs-card-library .hscl-modes li:first-child { --mode-title: "Карты текущей ротации"; }
-#hs-card-library .hscl-modes li:nth-child(2) { --mode-title: "Все наборы игры"; }
-#hs-card-library .hscl-modes li:nth-child(3) { --mode-title: "Отдельный режим"; }
-#hs-card-library nav.hscl-modes ul li > a::before {
+#hs-card-library .hscl-modes [data-hs-mode="standard"] { --mode-title: "Карты текущей ротации"; }
+#hs-card-library .hscl-modes [data-hs-mode="wild"] { --mode-title: "Все наборы игры"; }
+#hs-card-library .hscl-modes [data-hs-mode="bg"] { --mode-title: "Отдельный режим"; }
+#hs-card-library nav.hscl-modes ul li > a[data-hs-mode]::before {
 	content: "";
 	grid-row: 1 / 3;
 	width: 26px;
@@ -177,16 +170,11 @@ html[data-hs-theme="dark"] #hs-card-library {
 	font-size: 12px;
 	font-weight: 500;
 }
-#hs-card-library nav.hscl-modes li > a:not([aria-current]):hover {
-	background: #24536c;
-	color: #fff;
-}
-#hs-card-library .hscl-modes a[aria-current],
 #hs-card-library .hscl-icons li a[aria-current] { border-bottom-color: #ffca5f; }
 @media (max-width: 767px), (pointer: coarse) {
 	.hscl-js #hs-card-library .hscl-modes,
 	#hs-card-library .hscl-modes { width: 100%; }
-	#hs-card-library nav.hscl-modes ul li > a {
+	#hs-card-library nav.hscl-modes[data-hs-modes] ul li > a {
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
@@ -200,7 +188,7 @@ html[data-hs-theme="dark"] #hs-card-library {
 	}
 	#hs-card-library nav.hscl-modes ul { padding: 0; gap: 2px; }
 	#hs-card-library nav.hscl-modes ul li > a::after { content: none; }
-	#hs-card-library nav.hscl-modes ul li > a::before { width: 22px; height: 22px; }
+	#hs-card-library nav.hscl-modes ul li > a[data-hs-mode]::before { width: 22px; height: 22px; }
 }
 
 /* ---------- Text ---------- */
@@ -1746,7 +1734,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	pointer-events: none;
 	width: 1px;
 	transform-origin: 0 0;
-	transition: transform 145ms cubic-bezier(.2, .65, .25, 1);
+	transition: transform var(--hs-motion-control) var(--hs-motion-ease);
 }
 
 #hs-card-library .hscl-fade {
@@ -2017,31 +2005,8 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	margin: 0;
 }
 
-#hs-card-library .hs-arch-view-toggle {
+#hs-card-library:not(:where(.hscl-decks-ready *)) .hs-arch-view-toggle {
 	display: none;
-}
-
-#hs-card-library:where(.hscl-decks-ready *) .hs-arch-view-toggle {
-	display: flex;
-}
-
-#hs-card-library .hs-arch-view-toggle .hs-view-btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 10px;
-	border: 1px solid var(--hscl-line);
-	color: var(--hscl-ink);
-	background: var(--hscl-subtle);
-	font: inherit;
-	font-size: 14px;
-	font-weight: 700;
-	cursor: pointer;
-}
-
-#hs-card-library .hs-arch-view-toggle .hs-view-btn[aria-pressed="true"] {
-	background: #0b3a52;
-	color: #fff;
 }
 
 #hs-card-library .hscl-decks {

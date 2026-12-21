@@ -57,7 +57,7 @@
 	overflow: hidden;
 	box-sizing: border-box;
 	isolation: isolate;
-	transition: border-color .15s ease;
+	transition: border-color var(--hs-motion-control, 145ms) var(--hs-motion-ease, cubic-bezier(.2,.7,.2,1));
 }
 
 :is(#hs-card-tile, body) a.hs-alg-tile:is(:hover, :focus-visible) {

@@ -65,6 +65,25 @@ class DeckListViewCssTest(unittest.TestCase):
         stripe = declarations(self.decks.get(".deck-card:not(.deck-shortcode):not(.hs-decks-ad-card)::before", []))
         self.assertNotIn("border-left", stripe)
 
+    def test_deck_switch_wraps_in_narrow_containers(self):
+        css = DECKS_CSS.read_text(encoding="utf-8")
+        group = r":is\(\.hs-decks-view-switch, \.hs-view-toggle\)"
+        self.assertRegex(css, group + r"\s*\{[^{}]*flex-wrap: wrap;[^{}]*max-width: 100%")
+        self.assertRegex(css, r"@media \(max-width: 480px\), \(pointer: coarse\)\s*\{\s*"
+                         + group + r" \.hs-view-btn\s*\{[^{}]*min-height: 44px")
+        self.assertRegex(css, r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*"
+                         + group + r" \.hs-view-btn\s*\{[^{}]*transition: none")
+
+    def test_feed_leaves_card_height_to_the_common_tile(self):
+        for selector in self.decks:
+            if ".hs-alg-tile" in selector:
+                self.assertFalse({"height", "min-height", "max-height"} & declarations(self.decks[selector]).keys(), selector)
+
+    def test_tooltip_does_not_collapse_tile_rows(self):
+        row = declarations(self.decks[".deck-image--cards .hs-arch-tiles > li.hs-card-tooltip"])
+        self.assertEqual(row["display"], "block !important")
+        self.assertEqual(row["min-width"], "0")
+
     def test_badge_paints_above_rarity_ring(self):
         art = declarations(self.decks[".deck-card .deck-list-card-art"])
         ring = declarations(self.decks[".deck-card .deck-list-card-art::before"])

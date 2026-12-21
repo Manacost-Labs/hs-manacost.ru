@@ -7,10 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// During the staged rollout, this loader may arrive before deck.php.
-if ( is_file( __DIR__ . '/deck.php' ) ) {
-	require_once __DIR__ . '/deck.php';
-}
+require_once __DIR__ . '/deck.php';
 
 /**
  * One card tile (see HS_Card_Tile::html()).

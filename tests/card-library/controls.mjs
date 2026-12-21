@@ -22,8 +22,30 @@ const desktop = await open(false, 1440);
 await desktop.goto(base + '/library/wild/?class=mage&sort=name');
 assert.deepEqual(await desktop.locator('.hscl-modes a').evaluateAll(links => links.map(link => {
 	const icon = getComputedStyle(link, '::before');
-	return icon.maskImage === 'none' && icon.backgroundImage.split('/').pop().split('"')[0].split('?')[0];
-})), ['standard.webp', 'wild.webp', 'play-icon-battlegrounds.png']);
+	return [link.dataset.hsMode, icon.backgroundImage.split('/').pop().split('"')[0].split('?')[0], icon.backgroundPositionX];
+})), [['standard', 'modes.webp', '0%'], ['wild', 'modes.webp', '50%'], ['bg', 'modes.webp', '100%']]);
+assert.equal(await desktop.evaluate(() => performance.getEntriesByType('resource').filter(entry =>
+	new URL(entry.name).pathname.endsWith('/hs-soft-nav/modes.webp') && entry.decodedBodySize > 0
+).length), 1, 'Mode artwork loads once for all choices');
+assert(await desktop.locator('.hscl-modes a').evaluateAll(links => links.every(link =>
+	getComputedStyle(link).display === 'grid' && getComputedStyle(link, '::after').content !== 'none'
+)), 'The desktop description has its own row beside the sprite');
+// Cached HTML has the original ARIA selection but no sprite attributes.
+assert.ok(await desktop.locator('.hscl-modes').evaluate(nav => {
+	const cached = nav.cloneNode(true);
+	cached.removeAttribute('data-hs-modes');
+	cached.querySelectorAll('[data-hs-mode]').forEach(link => link.removeAttribute('data-hs-mode'));
+	nav.after(cached);
+	const selected = getComputedStyle(cached.querySelector('a[aria-current]')).backgroundColor;
+	const other = getComputedStyle(cached.querySelector('a:not([aria-current])')).backgroundColor;
+	cached.remove();
+	return selected !== other;
+}), 'Earlier page markup still distinguishes the selected format');
+await desktop.emulateMedia({ forcedColors: 'active' });
+assert.deepEqual(await desktop.locator('.hscl-modes a').evaluateAll(links =>
+	links.map(link => getComputedStyle(link).textDecorationLine.includes('underline'))
+), [false, true, false], 'Selection remains visible without panel colours or shadows');
+await desktop.emulateMedia({ forcedColors: 'none' });
 await desktop.evaluate(() => { window.samePage = true; });
 await desktop.locator('.hscl-modes a').first().press('ArrowRight');
 assert.equal(await desktop.locator('.hscl-modes a:focus').textContent(), 'Вольный');

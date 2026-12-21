@@ -1,5 +1,6 @@
 // Card library in a real browser: modes, redirects, the old-attachment trap, SEO head, filters, search, table,
 // card pages, Battlegrounds kinds, keyboard, widths 320–1440, dark theme. Saves page HTML for the port audit.
+import { chooseWithKeyboard } from '../support/mode-contrast.mjs';
 import { expect } from '@playwright/test';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -52,6 +53,7 @@ async function desktopPage({ grid = false } = {}) {
 	return tab;
 }
 let page = await desktopPage({ grid: true });
+const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
 
 // Standard landing.
 let response = await page.goto(`${base}/library/`);
@@ -84,6 +86,10 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 check(await page.locator('.hscl-grid img').first().evaluate(img => /^https:\/\/api\.(?:hs-manacost\.ru\/v1\/renders\/\w+\/normal_256\.webp\?v=[0-9a-f]{12}(?:#frame404)?|[^?]+\.png\?v=[0-9a-f]{10})$/.test(img.currentSrc || img.src)), 'Grid art carries a stable version key');
 await save(page, 'library');
 
+await chooseWithKeyboard(page, page.locator('.hscl-modes a', { hasText: 'Вольный' }), '.hscl-modes .hscl-tabbar');
+await page.waitForURL(`${base}/library/wild/`);
+await settled();
+
 // Trap: /library/wild/ resolves to an old attachment in WordPress; the library answers instead.
 response = await page.goto(`${base}/library/wild/`);
 check(response.status() === 200 && page.url() === `${base}/library/wild/`, '/library/wild/ answers 200 despite the attachment');
@@ -97,7 +103,6 @@ check(page.url() === `${base}/library/?class=mage`, 'Redirects keep the filters'
 
 // Filters apply without a reload: the page keeps its window state, the address and title follow, history works.
 const marked = () => page.evaluate(() => window.hsclMarker === 1);
-const settled = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-hscl-busy') && !document.querySelector('#hs-card-library.hscl-loading, #hs-card-library .hscl-enter'));
 const freshTitle = async url => { const other = await context.newPage(); await other.goto(url); const t = await other.title(); await other.close(); return t; };
 // A foreground tab may stop receiving animation frames. Results still have to arrive.
 {
@@ -603,7 +608,6 @@ check((await page.locator('h1').textContent()).includes('Вольного') && a
 check(await page.title() === await freshTitle(`${base}/library/wild/`), 'Tab title follows');
 await page.waitForTimeout(300);
 const bar = await page.evaluate(() => { const b = document.querySelector('.hscl-modes .hscl-tabbar').getBoundingClientRect(); const a = document.querySelector('.hscl-modes a[aria-current]').getBoundingClientRect(); return [Math.abs(b.left - a.left), Math.abs(b.width - a.width), Math.abs(b.height - a.height), Math.abs(b.bottom - a.bottom)]; });
-check(await page.locator('.hscl-modes .hscl-tabbar').evaluate(el => getComputedStyle(el).backgroundColor === 'rgb(36, 83, 108)'), 'Sliding highlight keeps white pending labels readable');
 check(bar.every(d => d < 1.5), 'The selection fills the current tab: ' + bar.join(','));
 await page.screenshot({ path: `${shots}/wild-after-tab.png`, animations: 'disabled' });
 // Slow answers show the loading state over the old list.
@@ -1332,7 +1336,9 @@ await page.waitForURL(/sort=impact/);
 await settled();
 check(await marked() && await page.locator('.hscl-card').count() > 0, 'Battlegrounds sort applies without a reload');
 check((await head(page)).robots.includes('noindex'), 'The sorted list updates robots in place');
-await page.locator('.hscl-kinds a', { hasText: 'Заклинания таверны' }).click();
+await page.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; });
+await chooseWithKeyboard(page, page.locator('.hscl-kinds a', { hasText: 'Заклинания таверны' }), '.hscl-kinds .hscl-tabbar');
+await page.evaluate(() => { delete document.documentElement.dataset.hsTheme; });
 await page.waitForURL(/\/battlegrounds\/spells\//);
 await settled();
 check(await marked() && await page.locator('.hscl-kinds [aria-current="page"]').textContent() === 'Заклинания таверны', 'Battlegrounds kind tabs switch without a reload');
@@ -1496,6 +1502,22 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 	for (const width of widths) {
 		await viewport.setViewportSize({ width, height: 900 });
 		await viewport.goto(`${base}${path}`);
+		if (path === '/library/' && width <= 390) {
+			check(await viewport.locator('.hscl-modes').evaluate(nav => {
+				const cached = nav.cloneNode(true);
+				cached.removeAttribute('data-hs-modes');
+				cached.querySelectorAll('[data-hs-mode]').forEach(item => item.removeAttribute('data-hs-mode'));
+				nav.after(cached);
+				const fits = [...cached.querySelectorAll('li > a')].every(link => {
+					const box = link.getBoundingClientRect();
+					const column = link.parentElement.getBoundingClientRect();
+					return box.left >= column.left - 1 && box.right <= column.right + 1 &&
+						link.scrollWidth <= link.clientWidth + 1 && box.height >= 44;
+				});
+				cached.remove();
+				return fits;
+			}), 'Cached format labels fit their columns at ' + width);
+		}
 		if (path === '/library/' && width === 390) {
 			// The narrow masthead must not rewrap the period when the web font replaces Arial.
 			const cyrillic = readFileSync('wordpress/mu-plugins/manacost-performance-optimizer/fonts/open-sans-400-cyrillic-v44.woff2');
