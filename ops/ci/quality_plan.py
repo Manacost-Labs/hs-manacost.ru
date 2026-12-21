@@ -132,7 +132,7 @@ def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
 
-def select(paths, base=None):
+def select(paths, base=None, end="HEAD"):
     # The archive and [hs_patch] embeds both run in the expansions browser.
     # The library reads its own wiki data. Shared renderers and imports still
     # use the broader owner map, even in a mixed change.
@@ -140,7 +140,7 @@ def select(paths, base=None):
         changed = set(paths)
         viewer = bool(changed & PATCH_VIEWER) and changed <= PATCH_VIEWER | {"tests/expansions/browser.mjs"}
         snapshot = len(paths) == 1 and PATCH_CARDS.fullmatch(paths[0])
-        if (viewer or snapshot) and isolated_assets(base, paths, PATCH_SUITES):
+        if (viewer or snapshot) and isolated_assets(base, paths, PATCH_SUITES, end):
             return PATCH_SUITES
     if ARCHIVE in paths:
         if base and isolated_assets(base, paths, ARCHIVE_SUITES):
@@ -442,19 +442,19 @@ def isolated_assets(base, paths, suites, end="HEAD"):
 def pr_rechecks(repo, base, head, paths, end="HEAD"):
     if not paths:
         return False
-    suites = select(paths, base)
+    suites = select(paths, base, end)
     if suites and suites != SUITES and not isolated_assets(base, paths, suites, end):
         return False
     repeat = coverage(repo, base, head, "pull_request", suites, allow_retry=True)
     return repeat if isinstance(repeat, tuple) else False
 
 
-def page_suites(paths):
+def page_suites(paths, base, end):
     # Exclude even companion tests and shared assets on this path.
     changed = set(paths)
     for page, files in PAGE_PATHS.items():
         if changed and changed <= files:
-            suites = select(paths)
+            suites = select(paths, base, end)
             return suites if page in suites and suites != SUITES else False
     return False
 
@@ -465,9 +465,9 @@ def combined_suites(repo, base, head):
     old, prior, exact = parents(base)
     if not exact or git("show", "-s", "--format=%P", head).split() != [old]:
         return False
-    suites = page_suites(regular_changes(old, head))
+    suites = page_suites(regular_changes(old, head), old, head)
     prior_paths = regular_changes(old, base, allow_docs=True)
-    prior_suites = () if docs_only(prior_paths) else page_suites(prior_paths)
+    prior_suites = () if docs_only(prior_paths) else page_suites(prior_paths, old, base)
     if not suites or prior_suites is False:
         return False
     if (set(suites) & set(prior_suites)) - {*CORE, "visual-1", "visual-2"}:

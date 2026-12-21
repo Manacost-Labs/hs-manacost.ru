@@ -442,6 +442,7 @@ class MergeGroupProofTests(unittest.TestCase):
     @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_one_intervening_merge_rechecks_both_changes_and_main_rebuilds_the_proof(self):
         video = "wordpress/mu-plugins/hs-bg-video/video.css"
+        viewer = "wordpress/mu-plugins/hs-expansions/patches.js"
         meta = "wordpress/mu-plugins/hs-meta/meta.css"
         common = {"behaviour", "visual-1", "visual-2"}
         video_suites = common | {"bg-video"}
@@ -487,7 +488,7 @@ class MergeGroupProofTests(unittest.TestCase):
             git("init", "-q")
             git("config", "user.name", "CI")
             git("config", "user.email", "ci@example.invalid")
-            for path in (video, meta, "docs/page.md", plan.TILE_STYLE, "ops/ci/tools.py",
+            for path in (video, viewer, meta, "docs/page.md", plan.TILE_STYLE, "ops/ci/tools.py",
                          "wordpress/mu-plugins/hs-matchups/matchups.js", "config/change-impact-map.json"):
                 file = root / path
                 file.parent.mkdir(parents=True, exist_ok=True)
@@ -508,6 +509,7 @@ class MergeGroupProofTests(unittest.TestCase):
                     return plan.safe_plan(env)
 
             for previous, expected in [(video, video_suites | meta_suites), ("docs/new.md", meta_suites),
+                                       (viewer, meta_suites | {"expansions"}),
                                        ("docs/link.md", None), ("wordpress/mu-plugins/hs-bg-video/video.js", None),
                                        (plan.TILE_STYLE, None), ("ops/ci/tools.py", None),
                                        ("wordpress/mu-plugins/hs-matchups/matchups.js", None)]:
@@ -528,7 +530,8 @@ class MergeGroupProofTests(unittest.TestCase):
                 group = dict(push, GITHUB_EVENT_NAME="merge_group", GROUP_BASE=base, GROUP_TARGET="refs/heads/main",
                              GITHUB_REF=f"refs/heads/gh-readonly-queue/main/pr-4-{base}")
                 responses = {}
-                prior_jobs = proof(1, "pull_request", prior, old, video_suites if previous == video else set())
+                prior_suites = {video: video_suites, viewer: common | {"expansions"}}.get(previous, set())
+                prior_jobs = proof(1, "pull_request", prior, old, prior_suites)
                 previous_jobs = proof(2, "merge_group", base, old, set() if expected else plan.SUITES)
                 current_jobs = proof(3, "pull_request", head, old, meta_suites)
                 queue_jobs = proof(4, "merge_group", sha, base, expected or meta_suites)
