@@ -18,8 +18,16 @@ ifeq ($(queue_local),1)
 .PHONY: $(local_goals)
 .NOTPARALLEL:
 $(local_goals): export HS_LOCAL_GOAL = $@
+ifeq ($(local_goals),check code-quality)
+# Run both gates in order without losing our turn after the first one.
+code-quality: check
+check:
+	@python3 ops/code-quality/local-queue.py $(MAKE_COMMAND) --jobs=3 --output-sync=target HS_LOCAL_SLOT=1 check \
+		--then $(MAKE_COMMAND) HS_LOCAL_SLOT=1 HS_LOCAL_GOAL=code-quality code-quality
+else
 $(local_goals):
 	@python3 ops/code-quality/local-queue.py $(MAKE_COMMAND) $(if $(filter check,$@),--jobs=3 --output-sync=target) HS_LOCAL_SLOT=1 "$$HS_LOCAL_GOAL"
+endif
 else
 .PHONY: check composer-validate code-quality php-lint test lightbox-test lightbox-browser-test image-frame-test image-frame-browser-test reader-test reader-browser-test reader-css-check web-v2-check web-v2-browser-test shell-check skill-audit contracts contract-check change-impact integration visual admin-performance plugin-audit
 

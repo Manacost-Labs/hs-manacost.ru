@@ -117,10 +117,19 @@ def lock_file(path):
     return os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
 
 
+def lane_for(goal):
+    return "preflight" if goal in ("check", "code-quality") else "suites"
+
+
 def main(argv):
-    started = time.monotonic()
-    goal = argv[-1]
-    lane = "preflight" if goal in ("check", "code-quality") else "suites"
+    commands = [argv]
+    if "--then" in argv:
+        split = argv.index("--then")
+        commands = [argv[:split], argv[split + 1:]]
+        if not all(commands) or [cmd[-1] for cmd in commands] != ["check", "code-quality"]:
+            raise ValueError("Only check and code-quality may share one turn")
+    goal = commands[0][-1]
+    lane = lane_for(goal)
     common, private = subprocess.check_output(
         ["git", "rev-parse", "--git-common-dir", "--absolute-git-dir"], text=True
     ).splitlines()
@@ -131,6 +140,38 @@ def main(argv):
     # Older checkouts take this lock exclusively for every job, including
     # PHPStan. Two PHPStan processes must never count the same memory reserve.
     legacy = lock_file(Path(common) / "hs-local-checks.lock")
+    locks = (checkout, slot, legacy)
+    admit(goal, *locks)
+    if SERVER.exists() and hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(0, local_cpus(os.sched_getaffinity(0)))
+    if os.nice(0) < 15:
+        os.nice(15 - os.nice(0))
+    prefix = ["ionice", "-c", "3"] if shutil.which("ionice") else []
+    for lock in locks:
+        os.set_inheritable(lock, True)
+    if len(commands) == 2:
+        status = subprocess.call(prefix + commands[0], pass_fds=locks)
+        if status:
+            sys.exit(status if status > 0 else 128 - status)
+        # Re-evaluate the larger PHPStan reserve before the second gate.
+        # Keep our turn while healthy and yield all locks under pressure.
+        if SERVER.exists() and saturated("code-quality"):
+            defer(*locks)
+            admit("code-quality", *locks)
+    command = prefix + commands[-1]
+    os.execvp(command[0], command)
+
+
+def defer(checkout, slot, legacy):
+    for lock in (legacy, slot, checkout):
+        fcntl.flock(lock, fcntl.LOCK_UN)
+    print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
+    time.sleep(30)
+
+
+def admit(goal, checkout, slot, legacy):
+    lane = lane_for(goal)
+    started = time.monotonic()
     print(f"Waiting for the shared {lane} slot", file=sys.stderr, flush=True)
     while True:
         fcntl.flock(checkout, fcntl.LOCK_EX)
@@ -138,22 +179,8 @@ def main(argv):
         fcntl.flock(legacy, fcntl.LOCK_SH)
         if not SERVER.exists() or not saturated(goal):
             break
-        fcntl.flock(legacy, fcntl.LOCK_UN)
-        fcntl.flock(slot, fcntl.LOCK_UN)
-        fcntl.flock(checkout, fcntl.LOCK_UN)
-        print("Production under pressure. Deferring this check for 30 s", file=sys.stderr, flush=True)
-        time.sleep(30)
+        defer(checkout, slot, legacy)
     print(f"Admitted to {lane} after {time.monotonic() - started:.2f} s", file=sys.stderr, flush=True)
-    if SERVER.exists() and hasattr(os, "sched_setaffinity"):
-        os.sched_setaffinity(0, local_cpus(os.sched_getaffinity(0)))
-    if os.nice(0) < 15:
-        os.nice(15 - os.nice(0))
-    if shutil.which("ionice"):
-        argv = ["ionice", "-c", "3", *argv]
-    os.set_inheritable(legacy, True)
-    os.set_inheritable(checkout, True)
-    os.set_inheritable(slot, True)
-    os.execvp(argv[0], argv)
 
 
 if __name__ == "__main__":

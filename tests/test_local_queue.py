@@ -113,6 +113,42 @@ sys.exit(17)
                         with lock.open() as handle:
                             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
+    def test_combined_preflight_keeps_its_turn_and_stops_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            (root / "Makefile").write_bytes((ROOT / "Makefile").read_bytes())
+            script = root / "ops/code-quality/local-queue.py"
+            script.parent.mkdir(parents=True)
+            # Record actual health checks and the queue process holding the turn.
+            script.write_text(f"""
+import os, runpy, sys
+main = runpy.run_path({str(SCRIPT)!r})['main']
+def healthy(goal):
+    with open('guards', 'a') as log:
+        print(os.getpid(), goal, file=log)
+    return False
+main.__globals__.update(SERVER=main.__globals__['Path']('.'), saturated=healthy)
+main(sys.argv[1:])
+""")
+            stub = root / "gate"
+            stub.write_text("#!/bin/sh\nfor goal do :; done\necho $goal >> calls\ntest \"$goal\" != \"$FAIL\"\n")
+            stub.chmod(0o700)
+            for failure in ("", "check", "code-quality"):
+                result = subprocess.run(["make", "check", "code-quality", "MAKE_COMMAND=./gate"],
+                                        cwd=root, env=dict(env, FAIL=failure), text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode == 0, not failure, result.stderr)
+                calls = root / "calls"
+                expected = ["check"] if failure == "check" else ["check", "code-quality"]
+                self.assertEqual(calls.read_text().splitlines(), expected)
+                calls.unlink()
+                guards = root / "guards"
+                pids, goals = zip(*(line.split() for line in guards.read_text().splitlines()))
+                self.assertEqual(list(goals), expected)
+                self.assertEqual(len(set(pids)), 1)
+                guards.unlink()
+
     def test_queue_is_local_and_leaves_the_test_recipes_intact(self):
         for ci in ("", "true"):
             run = subprocess.run(["make", "-n", "visual"], cwd=ROOT, check=True,
