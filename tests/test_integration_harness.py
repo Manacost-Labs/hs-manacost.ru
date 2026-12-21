@@ -1,4 +1,5 @@
 import hashlib
+import os
 import re
 import subprocess
 import tarfile
@@ -77,6 +78,7 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
         phar.write_bytes(b"verified")
         core = self.directory / "wp-load.php"
         core.write_text("clean")
+        os.utime(core, (0, 0))  # Seed tar uses --mtime=@0.
         with tarfile.open(image, "w") as archive:
             archive.add(core, "wordpress/wp-load.php")
             archive.add(phar, "wp-cli.phar")
@@ -94,6 +96,7 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
             result = self.invoke(script, "site", "6.9.7", site)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual("clean", (site / "wp-load.php").read_text())
+            self.assertGreater((site / "wp-load.php").stat().st_mtime, 0)
             (site / "wp-load.php").unlink()
             self.assertFalse((site / "wp-cli.phar").exists())
         self.assertFalse((self.directory / "downloads").exists())
