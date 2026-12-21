@@ -16,6 +16,12 @@
 	list-style: none;
 }
 
+/* Keep the page out of deck seams without painting behind mulligan stats or library columns. */
+:is(#hs-card-tile, body) .hs-alg-tiles.hs-arch-tiles {
+	background: #0b1017;
+	border-radius: 3px;
+}
+
 :is(#hs-card-tile, body) .hs-alg-tiles li {
 	min-width: 0;
 	margin: 0;
@@ -149,18 +155,18 @@
 	top: 0;
 	right: 0;
 	display: block;
-	/* Hide the solid left band baked into the game strips. */
+	/* Some 256px strips have a white band through column 88. Crop from the left on narrow rows. */
 	width: min(68%, 116px);
 	max-width: none;
 	height: 100%;
 	margin: 0;
 	object-fit: cover;
-	object-position: center;
+	object-position: right center;
 	border: 0;
 	border-radius: 0;
 	pointer-events: none;
-	-webkit-mask-image: linear-gradient(90deg, transparent 24%, #000 60%);
-	mask-image: linear-gradient(90deg, transparent 24%, #000 60%);
+	-webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 60%);
+	mask-image: linear-gradient(90deg, transparent 38%, #000 60%);
 }
 
 /* A missing strip falls back to the library crop or the original square. */
