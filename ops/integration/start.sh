@@ -25,7 +25,7 @@ mkdir -p "$RUNTIME_DIR"
 rm -rf "$SITE_DIR"
 mkdir -p "$SITE_DIR/wp-content/mu-plugins" "$SITE_DIR/wp-content/plugins" "$SITE_DIR/wp-content/themes"
 
-wp core download --version=6.9.7 --skip-content --path="$SITE_DIR" --quiet
+bash "$ROOT_DIR/ops/integration/wp-seed.sh" site 6.9.7 "$SITE_DIR"
 for plugin in classic-editor hs-manacost-inline-deck hs-parses-graphs-wp wp-kolodahearthstone-spoilers wp-manacost-decks_old; do
     cp -a "$ROOT_DIR/wordpress/plugins/$plugin" "$SITE_DIR/wp-content/plugins/$plugin"
 done
