@@ -31,10 +31,31 @@ The 10 GiB temporary MariaDB data directory is RAM-backed, with a 12 GiB memory
 limit; ensure headroom before running. Production is never the restore target.
 
 Install only the backup and restore-drill timers after verification. The installer requires a clean committed checkout, waits for existing jobs to
-finish, copies the three scripts into the owned runtime directory and records
+finish, copies the four helpers into the owned runtime directory and records
 the exact source revision. Services run those copies, independently of subsequent
 checkout changes. Do not replace unrelated offload units. The snapshot is not
 complete until the full listing/copy/check and manifest publication succeed.
+
+## Google Drive archive
+
+When `HS_S3_BACKUP_REMOTE` starts with `archive_drive:` or
+`HS_S3_BACKUP_RCLONE_CONFIG` is set, `s3-snapshot.sh` hands over to
+`drive_media_archive.py`. Media is packed into tar shards of up to 2 GiB with
+checksums and offsets. Unchanged shards are reused. A changed shard is uploaded
+under a temporary name and verified before the previous one moves to
+`versions/<timestamp>`. Manifests are published last, after a sample from Drive
+matches the source. The rclone config must be a root-owned 0600 file. Host Python
+needs `boto3` (see `HS_S3_PYTHON_BIN`). The restore drill reads its sample
+from the same archive.
+
+## Restore drill timing
+
+The drill reads the dump path straight from a daily core snapshot. Other
+snapshot layouts fall back to listing all files, which took four hours on
+2026-12-21. Import starts only after the final MariaDB process answers a query on
+the target database. The image starts a temporary server first, and that server
+already answers ping. On 2026-12-21 the installed service completed in 2 minutes
+23 seconds.
 
 ## Observed evidence, 2026-10-12
 
