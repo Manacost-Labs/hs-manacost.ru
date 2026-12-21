@@ -544,7 +544,8 @@ jobs:
             (if .plan.outputs.docs == "true" then
               $event == "pull_request" and (del(.plan) | all(.[]; .result == "skipped"))
             elif .plan.outputs.reuse == "true" then
-              $event == "merge_group" and .plan.outputs.integration == "false" and
-              .check.result == "skipped" and .["wordpress-integration"].result == "skipped" and
+              $event == "merge_group" and .check.result == "skipped" and
+              ((.plan.outputs.integration == "false" and .["wordpress-integration"].result == "skipped") or
+               (.plan.outputs.integration == "true" and .["wordpress-integration"].result == "success")) and
               .["code-quality"].result == "success" and .["reader-package"].result == "success"
             else all(.[]; .result == "success") end)' <<<"$RESULTS"
