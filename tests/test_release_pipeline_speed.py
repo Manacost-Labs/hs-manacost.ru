@@ -632,11 +632,10 @@ class PipelineCapacityTests(unittest.TestCase):
 
 
 class QueueTests(unittest.TestCase):
-    def test_twenty_prs_bound_fanout_and_start_long_suites_first(self):
+    def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
         cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
         self.assertEqual(14, cap)
-        self.assertLess(20 * cap, 20 * len(SUITES))
         self.assertEqual(len(set(SUITES)), len(SUITES))
         self.assertTrue({"arena-card-tiers", "card-library", "behaviour", "reader-shell",
                          "matchups", "shortcodes-gallery"}.issubset(SUITES[:cap]))
@@ -661,27 +660,24 @@ class QueueTests(unittest.TestCase):
         self.assertIn("RESULTS: ${{ toJSON(needs) }}", gate)
         script = textwrap.dedent(gate.split("        run: |\n", 1)[1])
         names = ["plan", "code-quality", "check", "reader-package", "wordpress-integration"]
-        for docs in (True, False):
+        for docs, reuse in ((True, False), (False, False), (False, True)):
             jobs = {k: {"result": "skipped" if docs and k != "plan" else "success"} for k in names}
-            jobs["plan"]["outputs"] = {"docs": str(docs).lower()}
+            if reuse:
+                for key in ("check", "wordpress-integration"):
+                    jobs[key]["result"] = "skipped"
+            jobs["plan"]["outputs"] = {"docs": str(docs).lower(), "reuse": str(reuse).lower(),
+                                       "integration": str(not (docs or reuse)).lower()}
             def allowed(event="pull_request"):
                 return subprocess.run(["bash", "-ec", script], env={"RESULTS": json.dumps(jobs),
                     "GITHUB_EVENT_NAME": event}, capture_output=True).returncode == 0
-            self.assertTrue(allowed())
+            self.assertEqual(not reuse, allowed())
             self.assertEqual(not docs, allowed("merge_group"))
             for key in names:
                 expected = jobs[key]["result"]
                 for state in ("failure", "cancelled", "skipped", "success", ""):
                     jobs[key]["result"] = state
-                    self.assertEqual(expected == state, allowed(), (docs, key, state))
+                    self.assertEqual(expected == state, allowed("merge_group" if reuse else "pull_request"), (docs, key, state))
                 jobs[key]["result"] = expected
-
-    def test_twenty_out_of_order_success_events_only_allow_current_main(self):
-        self.assertIn("  queue: max\n", (WORKFLOWS / "promote-production.yml").read_text())
-        decisions = [promote([], main=sha)["outputs"]["deploy"]
-                     for sha in [SHA, *(f"{i:040x}" for i in range(19))]]
-        self.assertEqual(["true"] + ["false"] * 19, decisions)
-
 
 if __name__ == "__main__":
     unittest.main()

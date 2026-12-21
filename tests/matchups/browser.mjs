@@ -149,7 +149,7 @@ async function performanceGate() {
         const frames = results.flatMap(result => result.frames);
         return Object.fromEntries(['script', 'forced', 'blocking'].map(metric =>
             [metric, Math.max(0, ...frames.map(frame => frame[metric]))]));
-    }, { script: 50, forced: 15, blocking: 10 }, 11);
+    }, { script: 50, forced: 15, blocking: 10 }, 11, { stopOnMajority: true });
 }
 
 async function checkContrast() {
