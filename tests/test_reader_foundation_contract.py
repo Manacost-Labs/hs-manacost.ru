@@ -1,6 +1,8 @@
 """Keep the standalone reader security suite in every canonical quality gate."""
 
 import json
+import os
+import subprocess
 from pathlib import Path
 import unittest
 
@@ -10,10 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ReaderFoundationContractTests(unittest.TestCase):
     def test_canonical_check_includes_reader_suite(self):
-        makefile = (ROOT / "Makefile").read_text()
-        check = next(line for line in makefile.splitlines() if line.startswith("check:"))
-        self.assertIn("reader-test", check)
-        self.assertIn("node --test services/reader/test/*.test.js", makefile)
+        plan = subprocess.check_output(
+            ["make", "-n", "check"], cwd=ROOT, text=True,
+            env={"PATH": os.environ["PATH"], "GITHUB_ACTIONS": "true"},
+        )
+        self.assertIn("node --test services/reader/test/*.test.js", plan.splitlines())
 
     def test_every_quality_gate_provisions_node_before_running(self):
         # Promote production deploys only a Quality-verified SHA and runs no gate.
