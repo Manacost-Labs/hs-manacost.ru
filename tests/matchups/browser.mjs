@@ -1,5 +1,5 @@
 import { frameBudget } from '../support/frame-budget.mjs';
-import { interactionFrames, waitForPaint } from '../support/interaction.mjs';
+import { clickForSwap, interactionFrames, waitForPaint } from '../support/interaction.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
@@ -29,13 +29,8 @@ const snapshot = async name => {
     await page.screenshot({path: out + name + '.png'});
 };
 async function swap(selector) {
-    const n = await page.evaluate(sel => {
-        const count = performance.getEntriesByName('hs-soft-nav:end').length;
-        performance.mark('swap:start');
-        document.querySelector(sel).click();
-        return count;
-    }, selector);
-    await page.waitForFunction(count => performance.getEntriesByName('hs-soft-nav:end').length > count, n, {timeout: 6000});
+    // Select the first alternative in the pager, as with querySelector.
+    await page.locator(selector).first().evaluate(clickForSwap, 6000);
     assert.equal(await page.evaluate(() => window.marker), 1);
 }
 async function observeFrames() {

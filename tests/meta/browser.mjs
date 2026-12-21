@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { frameBudget } from '../support/frame-budget.mjs';
+import { clickForSwap, interactionFrames, waitForPaint } from '../support/interaction.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
@@ -25,11 +27,14 @@ const toggle = page.locator('#hs-meta .hm-controls details > summary');
 const marks = () => performance.getEntriesByName('hs-soft-nav:end').length;
 async function swap(link, input = 'pointer') {
 	const url = await link.evaluate(a => a.href);
-	const before = await page.evaluate(marks);
-	if (input === 'keyboard') await link.press('Enter');
-	else if (input === 'measure') await link.evaluate(a => a.click());
-	else await link.click();
-	await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, before);
+	if (input === 'measure') {
+		await link.evaluate(clickForSwap);
+	} else {
+		const before = await page.evaluate(marks);
+		if (input === 'keyboard') await link.press('Enter');
+		else await link.click();
+		await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, before);
+	}
 	assert.equal(page.url(), url);
 	assert(await page.evaluate(() => window.sameDocument));
 }
@@ -174,14 +179,12 @@ const warriors = plain.locator('#hs-meta tbody a[href$="-warrior/"] picture img'
 assert(await warriors.evaluateAll(images => new Set(images.map(image => image.src)).size >= 2), 'distinct Warrior art');
 await plain.context().close();
 
-// Measure real uncached navigations and the first paint after each swap, including the browser's rendering work.
+// Measure uncached navigations through the final paint, including rendering without script attribution.
 await page.setViewportSize({ width: 1440, height: 900 });
-await page.goto('/meta/');
-await page.waitForTimeout(500);
+const painted = () => waitForPaint(page, '[data-hs-swap="meta"]');
 const cdp = await page.context().newCDPSession(page);
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-assert(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')));
-await page.evaluate(() => {
+const limits = { script: 50, forced: 15, blocking: 10 };
+const observe = () => {
 	window.sameDocument = true;
 	window.framesSeen = [];
 	new PerformanceObserver(list => {
@@ -194,6 +197,13 @@ await page.evaluate(() => {
 			});
 		}
 	}).observe({ type: 'long-animation-frame' });
+};
+await page.goto('/meta/');
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await painted();
+assert(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')));
+await page.evaluate(observe);
+await page.evaluate(() => {
 	requestAnimationFrame(() => {
 		const probe = document.body.appendChild(document.createElement('div'));
 		probe.style.cssText = 'position:absolute;visibility:hidden;width:1px';
@@ -203,29 +213,41 @@ await page.evaluate(() => {
 		probe.remove();
 	});
 });
-const overBudget = frame => frame.script > 50 || frame.forced > 15 || frame.blocking > 10;
 const control = await (await page.waitForFunction(() =>
 	window.framesSeen.find(f => f.script > 50 && f.forced > 15 && f.blocking > 10)
 )).jsonValue();
-for (const metric of ['script', 'forced', 'blocking']) {
-	assert(overBudget({ [metric]: control[metric] }), 'positive control trips the ' + metric + ' gate alone');
+for (const [metric, limit] of Object.entries(limits)) {
+	assert(control[metric] > limit, 'positive control trips the ' + metric + ' gate alone');
 }
-// Warm one rank, then dispatch clicks without pointer movement, scrolling or header hover.
-await swap(nav('rank', 'rank=all'), 'measure');
-await page.waitForTimeout(400);
-const swaps = [];
-for (const link of [nav('rank', 'rank=legend'), nav('period', 'period=week'), sort('games'), nav('class', 'class=druid'), nav('format', '/meta/wild/')]) {
-	await swap(link, 'measure');
-	await page.waitForTimeout(400);
-	swaps.push(await page.evaluate(() => {
-		const start = performance.getEntriesByName('hs-soft-nav:start').at(-1);
-		const end = performance.getEntriesByName('hs-soft-nav:end').at(-1);
-		if (start.detail.key !== 'meta' || end.detail.href !== location.href || start.startTime >= end.startTime) throw Error('missing swap marks');
-		return { href: location.href, frames: framesSeen.filter(f => f.end >= start.startTime && f.start <= end.startTime + 50) };
-	}));
-}
-writeFileSync(out + '/report.json', JSON.stringify({ control, swaps, errors }, null, 2));
-assert.deepEqual(swaps.flatMap(s => s.frames.filter(overBudget)), []);
-assert.deepEqual(errors, []);
-console.log('PASS meta navigation, layout, SSR and LoAF at 4x', JSON.stringify({ control, swaps }));
+// Each sample starts from a new document with an empty soft-nav cache.
+// A single noisy frame is reported. Repeated budget violations block release.
+const samples = [];
+await frameBudget(async () => {
+	await page.goto('/meta/');
+	await painted();
+	await page.evaluate(observe);
+	await swap(nav('rank', 'rank=all'), 'measure');
+	await painted();
+	const swaps = [];
+	for (const link of [nav('rank', 'rank=legend'), nav('period', 'period=week'), sort('games'), nav('class', 'class=druid'), nav('format', '/meta/wild/')]) {
+		await swap(link, 'measure');
+		await painted();
+		const result = await page.evaluate(() => {
+			const click = performance.getEntriesByName('swap:start').at(-1);
+			const start = performance.getEntriesByName('hs-soft-nav:start').at(-1);
+			const end = performance.getEntriesByName('hs-soft-nav:end').at(-1);
+			if (start.detail.key !== 'meta' || end.detail.href !== location.href ||
+				click.startTime > start.startTime || start.startTime >= end.startTime) throw Error('missing swap marks');
+			return { href: location.href, from: click.startTime, frames: framesSeen };
+		});
+		swaps.push({ href: result.href, frames: interactionFrames(result.frames, result.from) });
+	}
+	samples.push(swaps);
+	writeFileSync(out + '/report.json', JSON.stringify({ control, swaps, samples, errors }, null, 2));
+	assert.deepEqual(errors, []);
+	const frames = swaps.flatMap(swap => swap.frames);
+	return Object.fromEntries(Object.keys(limits).map(metric =>
+		[metric, Math.max(0, ...frames.map(frame => frame[metric]))]));
+}, limits);
+console.log('PASS meta navigation, layout, SSR and LoAF at 4x');
 await browser.close();

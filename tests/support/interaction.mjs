@@ -16,15 +16,37 @@ export async function waitForPaint(page, selector) {
             await Promise.allSettled(animations.map(animation => animation.finished));
             await afterPaint();
         }
+        // Late transitions can insert images while the observer drains.
+        await afterPaint();
+        await afterPaint();
         for (const image of root.querySelectorAll('img[src]')) {
             if (image.complete) continue;
             const box = image.getBoundingClientRect();
             if (box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth) return false;
         }
-        await afterPaint();
-        await afterPaint();
         return root.isConnected && document.fonts.status === 'loaded' && running().length === 0;
     }, selector);
+}
+
+// Run inside the page. Listen before dispatch, so Playwright doesn't have to
+// query the render thread every frame during a throttled navigation.
+export function clickForSwap(link, timeout = 10000) {
+    return new Promise((resolve, reject) => {
+        const target = link.href;
+        const observer = new PerformanceObserver(list => {
+            if (!list.getEntriesByName('hs-soft-nav:end').some(mark => mark.detail?.href === target)) return;
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve();
+        });
+        observer.observe({ type: 'mark' });
+        const timer = setTimeout(() => {
+            observer.disconnect();
+            reject(new Error('Missing hs-soft-nav:end after click'));
+        }, timeout);
+        performance.mark('swap:start');
+        link.click();
+    });
 }
 
 // The frame handling a click can start before its listener or performance mark.

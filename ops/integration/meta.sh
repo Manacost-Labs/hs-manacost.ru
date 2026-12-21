@@ -56,12 +56,12 @@ audit /meta/ hidden staging
 cli option update blog_public 1 --quiet
 # On a busy many-core host Chromium can spend the quota across many threads and stall until its next period.
 # Optionally bind the same two-CPU budget to two local CPUs. Keep CI portable across different host CPU IDs.
-affinity=()
+affinity=("$(integration_perf_cpus 2)")
 if [[ -n ${HS_META_CPUSET:-} ]]; then
     [[ "$HS_META_CPUSET" =~ ^[0-9]+,[0-9]+$ ]] || exit 2
-    affinity=("--cpuset-cpus=$HS_META_CPUSET")
+    affinity=(--cpus=2 "--cpuset-cpus=$HS_META_CPUSET")
 fi
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=2 "${affinity[@]}" --memory=1g --pids-limit=256 \
+"${docker_command[@]}" run --rm --network host --ipc=host "${affinity[@]}" --memory=1g --pids-limit=256 \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/meta/browser.mjs

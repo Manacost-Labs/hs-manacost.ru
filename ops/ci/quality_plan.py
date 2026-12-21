@@ -14,40 +14,40 @@ CORE = ("behaviour",)
 # Keep long suites in the first wave. A successful matrix job alone doesn't
 # prove its conditional test step ran. Match the names in quality.yml.
 SUITE_STEPS = {
-    "arena-card-tiers": "Check Arena card tier list pages, filters, sorting and card preview",
-    "card-library": "Check card library modes, filters, card pages, SEO head and port audit",
     "arena-card-tiers-perf": "Measure arena-card-tiers frame budgets on an independent fixture",
-    "card-library-perf": "Measure card-library frame budgets on an independent fixture",
-    "behaviour": "Run isolated WordPress behaviour tests",
+    "card-library": "Check card library modes, filters, card pages, SEO head and port audit",
+    "arena-legendaries": "Check Arena legendary groups page, filters and card preview",
+    "expansions": "Check Hearthstone expansions page, cards, hover and widths",
+    "archetypes": "Check archetype statistics lists, detail pages, filters and sorting",
     "frontend-perf": "Measure mobile frontend and layout",
-    "admin-perf": "Measure admin screens and SQL",
-    "editor-media": "Check editor saves and media uploads",
-    "visual-1": "Run isolated WordPress visual regression tests",
     "visual-2": "Run isolated WordPress visual regression tests",
     "reader-shell": "Check reader shell with Newspaper and synthetic identity",
-    "matchups": "Check matchup snapshots, filters, mobile layout and frame budgets",
-    "shortcodes-gallery": "Check the shortcode gallery, every live preview and that it writes nothing",
-    "api-gallery": "Check native API galleries and reader ratings with full TagDiv",
-    "archetypes": "Check archetype statistics lists, detail pages, filters and sorting",
-    "card-changes": "Check card changes shortcodes, editor dialog and lightbox",
-    "editor-toolbar": "Check the editor toolbar and timewarp card tools",
-    "expansions": "Check Hearthstone expansions page, cards, hover and widths",
-    "arena-class-tiers": "Check Arena class tier list, charts, trend and table",
-    "bg-video": "Check Battlegrounds videos page, covers and click-to-play player",
-    "ad-slots": "Check advertising slots and partner visibility",
-    "article-cards": "Check article picker, permissions and editor round-trip",
-    "arena-legendaries": "Check Arena legendary groups page, filters and card preview",
-    "bg-strategies": "Check Battlegrounds strategy pages and embeds",
-    "bg-heroes": "Check Battlegrounds heroes tier list, hero window, filters and table",
-    "image-frame": "Check the article image frame on uploads and a published article",
     "bg-games": "Check Battlegrounds games feed, game page and minion layers",
+    "shortcodes-gallery": "Check the shortcode gallery, every live preview and that it writes nothing",
+    "bg-video": "Check Battlegrounds videos page, covers and click-to-play player",
+    "card-library-perf": "Measure card-library frame budgets on an independent fixture",
+    "api-gallery": "Check native API galleries and reader ratings with full TagDiv",
+    "article-images": "Check the image panel, saved pictures and phone layouts",
+    "behaviour": "Run isolated WordPress behaviour tests",
+    "card-changes": "Check card changes shortcodes, editor dialog and lightbox",
+    "visual-1": "Run isolated WordPress visual regression tests",
+    "admin-perf": "Measure admin screens and SQL",
+    "arena-card-tiers": "Check Arena card tier list pages, filters, sorting and card preview",
+    "site-header": "Check the new site header (option on and off) on desktop and phone",
+    "editor-toolbar": "Check the editor toolbar and timewarp card tools",
+    "hs-roles": "Check the roles screen, the «Автор» workspace and the hidden deck pool",
+    "editor-media": "Check editor saves and media uploads",
+    "matchups": "Check matchup snapshots, filters, mobile layout and frame budgets",
+    "bg-heroes": "Check Battlegrounds heroes tier list, hero window, filters and table",
+    "assemble": "Check Assemble and its expansion banner",
+    "article-cards": "Check article picker, permissions and editor round-trip",
+    "meta": "Meta table and filter performance",
+    "arena-class-tiers": "Check Arena class tier list, charts, trend and table",
+    "ad-slots": "Check advertising slots and partner visibility",
+    "bg-strategies": "Check Battlegrounds strategy pages and embeds",
+    "image-frame": "Check the article image frame on uploads and a published article",
     "hearthpulse-users": "Check the read-only HearthPulse users screen, its filters and the editor refusal",
     "bg-timewarp": "Check Battlegrounds timewarp tier list, filters and table",
-    "hs-roles": "Check the roles screen, the «Автор» workspace and the hidden deck pool",
-    "site-header": "Check the new site header (option on and off) on desktop and phone",
-    "meta": "Meta table and filter performance",
-    "article-images": "Check the image panel, saved pictures and phone layouts",
-    "assemble": "Check Assemble and its expansion banner",
     "nav-menu": "Check header menu picture tiles, keyboard, tablet and mobile sheet",
     "page-promos": "Check section promo blocks in the editor, the saved article and the published page",
 }
@@ -67,12 +67,11 @@ PAIRS = {
 
 
 def batches(suites):
-    # Small PRs can run all selected commands concurrently. Keep the two
-    # waves of a full run balanced by dispatching pairs before short singles.
+    # Full runs follow measured job durations, including both halves of pairs.
+    # Small PRs run the selected commands independently.
     if suites != SUITES:
         return {s: (s,) for s in suites}
-    groups = {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
-    return dict(sorted(groups.items(), key=lambda item: item[0] not in SUITES[:14] and len(item[1]) == 1))
+    return {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
 
 
 # Only isolated owners qualify. The impact map also contains shared owners and
