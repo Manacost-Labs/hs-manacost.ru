@@ -157,6 +157,7 @@ backup_path() {
   fi
 }
 
+backup_start=$SECONDS
 managed_trees=()
 backup_path 'wp-content/mu-plugins'
 backup_path 'wp-content/themes/Newspaper_new'
@@ -165,6 +166,9 @@ for plugin_dir in "$workspace_real"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue
   backup_path "wp-content/plugins/$(basename "$plugin_dir")"
 done
+
+sync_start=$SECONDS
+echo "WordPress backup_seconds=$((sync_start - backup_start))" >&2
 
 # A quick retry after an interrupted deployment can have identical bytes
 # on disk while FPM still serves older code. Check ctime before rsync
@@ -175,7 +179,7 @@ stable_before_sync() {
     [[ -d "$target_root/$tree" && -d "$backup_root/$tree" ]] || return 1
     # A backup cannot preserve hard links to files outside the copied tree.
     suspect=$(find "$target_root/$tree" \
-      \( -newerct '65 seconds ago' -o ! -type d \( ! -type f -o -links +1 \) \) -print -quit) || return 1
+      \( -newerct '65 seconds ago' -o ! -type d \( ! -type f -o -links +1 -o -perm /022 \) \) -print -quit) || return 1
     [[ -z "$suspect" ]] || return 1
   done
 }
@@ -184,6 +188,46 @@ fpm_unchanged=false
 if stable_before_sync; then
   fpm_unchanged=true
 fi
+
+# Only retain independent, root-owned code files that already match the
+# payload byte for byte. Never infer equality from a checkout timestamp.
+changed_files() {
+  timeout 12 /usr/bin/python3 -I - "$1" "$2" <<'PYTHON'
+import filecmp
+import grp
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+
+source, destination = map(Path, sys.argv[1:])
+owner = (0, grp.getgrnam("koloda").gr_gid)
+
+
+def compare(relative):
+    src, dst = source / relative, destination / relative
+    a, b = src.lstat(), dst.lstat()
+    if (b.st_uid, b.st_gid) != owner or os.listxattr(dst, follow_symlinks=False):
+        sys.exit(1)
+    if a.st_mode == b.st_mode == (stat.S_IFDIR | 0o755):
+        names = set(os.listdir(src))
+        if names != set(os.listdir(dst)):
+            sys.exit(1)
+        for name in names:
+            compare(relative / name)
+        return
+    if a.st_mode != (stat.S_IFREG | 0o644) or a.st_mode != b.st_mode or b.st_nlink != 1:
+        sys.exit(1)
+    if not filecmp.cmp(src, dst, shallow=False):
+        if not re.fullmatch(r"[a-zA-Z0-9._/-]+", str(relative)):
+            sys.exit(1)
+        print(relative)
+
+
+compare(Path())
+PYTHON
+}
 
 sync_owned_tree() {
   local source="$1"
@@ -195,6 +239,17 @@ sync_owned_tree() {
     # Replace managed bytes even if an old destination matches size and mtime.
     mode=go-w,ug-s
     production_flags=(--ignore-times --no-links --no-devices --no-specials)
+    # Runtime exclusions (hs-tooltip) always use the full, protected sync.
+    # A partial list from a failed comparison must never reach rsync.
+    local changes
+    if (( $# == 0 )) && [[ -d "$destination" ]] && changes=$(changed_files "$source" "$destination"); then
+      if [[ -n "$changes" ]]; then
+        rsync -a --files-from=- --no-implied-dirs --omit-dir-times --safe-links \
+          --chown="$code_owner:koloda" --chmod="$mode" "${production_flags[@]}" "$source/" "$destination/" <<< "$changes" || return $?
+        printf 'Delta: %d changed file(s) in %s\n' "$(wc -l <<< "$changes")" "${destination##*/}" >&2
+      fi
+      return 0
+    fi
   fi
   mkdir -p "$destination"
   rsync -a --delete-delay --safe-links --chown="$code_owner:koloda" --chmod="$mode" "${production_flags[@]}" "$@" "$source/" "$destination/"
@@ -266,10 +321,12 @@ sync_owned_tree "$workspace_real/public/pwa-icons" "$target_root/pwa-icons"
 # Only the installed wrapper owns these exceptions (quality_plan.PAGE_ASSETS
 # plus the shared card tile). Never import code from the runner as root.
 mu_fpm_unchanged() {
-  timeout 5 /usr/bin/python3 -I - "$backup_root/wp-content/mu-plugins" "$target_root/wp-content/mu-plugins" <<'PY'
+  timeout 15 /usr/bin/python3 -I - "$backup_root/wp-content/mu-plugins" "$target_root/wp-content/mu-plugins" <<'PY'
 import filecmp
+import json
 import os
 from pathlib import Path
+import re
 import stat
 import sys
 
@@ -301,13 +358,16 @@ def unchanged(relative):
         return False
     if filecmp.cmp(old, new, shallow=False):
         return True
-    if str(relative) not in assets:
+    patch = re.fullmatch(r"hs-expansions/patches/[0-9]+(?:\.[0-9]+){1,3}\.json", str(relative))
+    if not patch and str(relative) not in assets:
         return False
     for path, info in ((old, before), (new, after)):
         if info.st_mode & 0o111 or info.st_nlink != 1 or info.st_size > 1024 * 1024:
             return False
         data = path.read_bytes()
         if b"<?" in data or b"\0" in data:
+            return False
+        if patch and not isinstance(json.loads(data.decode("utf-8")), list):
             return False
     return True
 
@@ -317,8 +377,7 @@ PY
 }
 
 # Compare the actual deployment to this run's backup, including removed
-# files and non-.php includes. Keep unconditional rsync replacement and
-# permission hardening even when all the bytes turn out to be identical.
+# files and non-.php includes, independently of the transfer decision.
 if [[ "${fpm_unchanged:-false}" == true ]]; then
   for tree in "${managed_trees[@]}"; do
     if [[ "$tree" == wp-content/mu-plugins ]]; then
@@ -341,6 +400,7 @@ run_wp() {
 		/usr/local/bin/wp --path="$target_root" "$@"
 }
 
+echo "WordPress sync_and_comparison_seconds=$((SECONDS - sync_start))" >&2
 run_wp core is-installed
 run_wp theme is-active Newspaper_new
 run_wp cache flush
@@ -393,7 +453,7 @@ if [[ "$environment" == production ]]; then
     # FPM timestamp revalidation is 60 s. CLI opcache_reset does not
     # refresh FPM bytecode. Count asset checks toward the 65 s window.
     if [[ "${fpm_unchanged:-false}" == true ]]; then
-      echo 'FPM wait skipped: stable trees have no changes outside known page assets.' >&2
+      echo 'FPM wait skipped: stable trees have no changes outside known assets or patch data.' >&2
     else
       remaining=$((65 - (SECONDS - production_start)))
       if (( remaining > 0 )); then sleep "$remaining"; fi
