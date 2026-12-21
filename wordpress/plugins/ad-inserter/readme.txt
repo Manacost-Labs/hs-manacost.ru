@@ -4,9 +4,9 @@ Contributors: adinserter, spacetime
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=LHGZEMRTR7WB4
 Tags: ads, adsense, amp, ad rotation, ad manager
 Requires at least: 5.0
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.8.15
+Stable tag: 2.8.22
 License: GPLv3
 
 Manage Google AdSense ads, banners, ad rotation, sticky widgets, AMP ads, ads.txt, tracking, header and footer code, PHP code, global custom fields
@@ -67,6 +67,7 @@ It's all about the [settings](https://adinserter.pro/documentation).
 *   Insert Google Analytics, Matomo (Piwik) or any other tracking code
 *   Insert images, HTML, CSS, Javascript or PHP code
 *   Insert into Ajax, RSS and REST requests
+*   Insert with Gutenbeg blocks
 *   Code generator for banners and placeholders
 *   AdSense code generator
 *   Support to detect, hide or replace blank AdSense blocks
@@ -361,6 +362,58 @@ If you are not happy to reveal this information and you have opted in, simply di
 
 == Changelog ==
 
+= 2.8.22 =
+- Security fix for Cross Site Scripting (XSS) (credits to Dthangws)
+- Fix for limits and cookie client side check code
+- Fix for PDF reports when wp_content is not in root WP folder (Pro only)
+- Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.21 =
+- Security fix for Cross Site Scripting (XSS) (credits to Filip Kowalski)
+- Security fix for Stored Cross-Site Scripting via Global Custom Fields (credits to Klaudia Gackowska)
+- Security fix for Stored Cross-Site Scripting via Output-Buffering Marker Injection via Guest Comment (credits to Maciej Komorowski)
+- Security fix for Content Injection (credits to Siyang Wu)
+- Updated MaxMind library (Pro only)
+- Updated tcpdf library (Pro only)
+- Fixes for compatibility with PHP 8.5
+- Fixes for WPML translated taxonomy conditions
+- Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.20 =
+- Security fix for arbitrary shortcode execution (credits to Kuba)
+- Security fix for cross Site Scripting (XSS) (credits to Md. Moniruzzaman Prodhan)
+- Security fix for cross Site Scripting (XSS) (credits to nh4tvd)
+- Security fix for cross Site Scripting (XSS) (credits to yzx001)
+- Security fix for cross Site Scripting (XSS) (credits to Deva Parekh)
+- Fixes for compatibility with WordPress 7.2
+- Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.19 =
+- Security fix for cross-site scripting (credits to momopon1415)
+- Security fix for access check for global custom fields (credits to Jakub Herman)
+- Security fix for sensitive information disclosure (credits to Michal Kanas (Thor) - ELZA a.s.)
+- Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.18 =
+- Fix for dynamic blocks using W3 Total Cache fragment caching
+- Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.17 =
+- Security fix for insecure direct object reference (credits to nightward)
+- Security fix for missing authorization to block visibility (credits to Jack Pas (Dark.))
+- Security fix for missing authorization to unauthenticated header/footer code disclosure (credits to Evan)
+- Added support for sticky blocks
+- Added support for sticky parameter in block shortcodes
+- Added support for encoded url data shortcode
+- Added support to select individual capability for global custom field page access
+- Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.16 =
+- Fix for reflected cross-site scripting (credits to darkmode)
+- Added support for Gutenberg blocks
+- Lists button renamed to Conditions
+- Few minor bug fixes, cosmetic changes and code improvements
+
 = 2.8.15 =
 - Optimized AdSense API code
 - Few minor bug fixes, cosmetic changes and code improvements
@@ -397,40 +450,63 @@ If you are not happy to reveal this information and you have opted in, simply di
 = 2.8.6 =
 - Few minor bug fixes, cosmetic changes and code improvements
 
-= 2.8.5 =
-- Support for individual virtual ads.txt files on multisite sites
-- Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.4 =
-- Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.3 =
-- Added support to override dynamic blocks setting for each rotation
-- Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.2 =
-- Fix for ad blocking detection with AdBlock
-- Added support for any post tag list check
-- Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.1 =
-- Updated depercated backend jQuery code
-- Fix for reflected cross-site scripting (XSS)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.0 =
-- Replaced placeholder image generator service - changed to dummyimage.com
-- Fix for false ad blocking detection when using external scripts
-- Security fix for potential cross site scripting (Pro only)
-- Added support to show rotation options in the list of blocks
-- Added support for custom reports for clients (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
 = Earlier versions =
 
 For the changelog of earlier versions, please refer to the separate changelog.txt file.
 
 == Upgrade Notice ==
+
+= 2.8.22 =
+Security fix for Cross Site Scripting (XSS) (credits to Dthangws);
+Fix for limits and cookie client side check code;
+Fix for PDF reports when wp_content is not in root WP folder (Pro only);
+Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.21 =
+Security fix for Cross Site Scripting (XSS) (credits to Filip Kowalski);
+Security fix for Stored Cross-Site Scripting via Global Custom Fields (credits to Klaudia Gackowska);
+Security fix for Stored Cross-Site Scripting via Output-Buffering Marker Injection via Guest Comment (credits to Maciej Komorowski);
+Security fix for Content Injection (credits to Siyang Wu);
+Updated MaxMind library (Pro only);
+Updated tcpdf library (Pro only);
+Fixes for compatibility with PHP 8.5;
+Fixes for WPML translated taxonomy conditions;
+Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.20 =
+Security fix for arbitrary shortcode execution (credits to Kuba);
+Security fix for cross Site Scripting (XSS) (credits to Md. Moniruzzaman Prodhan);
+Security fix for cross Site Scripting (XSS) (credits to nh4tvd);
+Security fix for cross Site Scripting (XSS) (credits to yzx001);
+Security fix for cross Site Scripting (XSS) (credits to Deva Parekh);
+Fixes for compatibility with WordPress 7.2;
+Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.19 =
+Security fix for cross-site scripting (credits to momopon1415);
+Security fix for access check for global custom fields (credits to Jakub Herman);
+Security fix for sensitive information disclosure (credits to Michal Kanas (Thor) - ELZA a.s.);
+Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.18 =
+Fix for dynamic blocks using W3 Total Cache fragment caching;
+Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.17 =
+Security fix for insecure direct object reference (credits to nightward);
+Security fix for missing authorization to block visibility (credits to Jack Pas (Dark.));
+Security fix for missing authorization to unauthenticated header/footer code disclosure (credits to Evan);
+Added support for sticky blocks;
+Added support for sticky parameter in block shortcodes;
+Added support for encoded url data shortcode;
+Added support to select individual capability for global custom field page access;
+Few minor bug fixes, cosmetic changes and code improvements
+
+= 2.8.16 =
+Fix for reflected cross-site scripting (credits to darkmode);
+Added support for Gutenberg blocks;
+Lists button renamed to Conditions;
+Few minor bug fixes, cosmetic changes and code improvements
 
 = 2.8.15 =
 Optimized AdSense API code;
@@ -467,31 +543,3 @@ Few minor bug fixes, cosmetic changes and code improvements
 
 = 2.8.6 =
 Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.5 =
-Support for individual virtual ads.txt files on multisite sites;
-Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.4 =
-Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.3 =
-Added support to override dynamic blocks setting for each rotation;
-Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.2 =
-Fix for ad blocking detection with AdBlock;
-Added support for any post tag list check;
-Few minor bug fixes, cosmetic changes and code improvements;
-
-= 2.8.1 =
-Updated depercated backend jQuery code;
-Fix for reflected cross-site scripting (XSS);
-Few minor bug fixes, cosmetic changes and code improvements
-
-= 2.8.0 =
-Replaced placeholder image generator service - changed to dummyimage.com;
-Fix for false ad blocking detection when using external scripts;
-Security fix for potential cross site scripting (Pro only);
-Added support to show rotation options;
-Added support for custom reports(Pro only)

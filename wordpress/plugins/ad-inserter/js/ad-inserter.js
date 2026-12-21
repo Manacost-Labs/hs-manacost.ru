@@ -1,4 +1,4 @@
-var javascript_version = "2.8.15";
+var javascript_version = "2.8.22";
 var ignore_key = true;
 var start = 1;
 var end = 16;

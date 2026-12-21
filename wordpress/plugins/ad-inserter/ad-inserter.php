@@ -5,14 +5,14 @@
 
 /*
 Plugin Name: Ad Inserter
-Version: 2.8.15
+Version: 2.8.22
 Description: Ad management with many advanced advertising features to insert ads at optimal positions
 Author: Igor Funa
 Author URI: http://igorfuna.com/
 Plugin URI: https://adinserter.pro/documentation
 Text Domain: ad-inserter
 Domain Path: /languages
-Requires at least: 5.0
+Requires at least: 6.0
 Requires PHP: 7.4
 License: GPLv3
 */
@@ -20,6 +20,58 @@ License: GPLv3
 /*
 
 Change Log
+
+Ad Inserter 2.8.22 - 2026-12-05
+- Security fix for Cross Site Scripting (XSS) (credits to Dthangws)
+- Fix for limits and cookie client side check code
+- Fix for PDF reports when wp_content is not in root WP folder (Pro only)
+- Few minor bug fixes, cosmetic changes and code improvements
+
+Ad Inserter 2.8.21 - 2026-11-17
+- Security fix for Cross Site Scripting (XSS) (credits to Filip Kowalski)
+- Security fix for Stored Cross-Site Scripting via Global Custom Fields (credits to Klaudia Gackowska)
+- Security fix for Stored Cross-Site Scripting via Output-Buffering Marker Injection via Guest Comment (credits to Maciej Komorowski)
+- Security fix for Content Injection (credits to Siyang Wu)
+- Updated MaxMind library (Pro only)
+- Updated tcpdf library (Pro only)
+- Fixes for compatibility with PHP 8.5
+- Fixes for WPML translated taxonomy conditions
+- Few minor bug fixes, cosmetic changes and code improvements
+
+Ad Inserter 2.8.20 - 2026-10-27
+- Security fix for arbitrary shortcode execution (credits to Kuba)
+- Security fix for cross Site Scripting (XSS) (credits to Md. Moniruzzaman Prodhan)
+- Security fix for cross Site Scripting (XSS) (credits to nh4tvd)
+- Security fix for cross Site Scripting (XSS) (credits to yzx001)
+- Security fix for cross Site Scripting (XSS) (credits to Deva Parekh)
+- Fixes for compatibility with WordPress 7.2
+- Few minor bug fixes, cosmetic changes and code improvements
+
+Ad Inserter 2.8.19 - 2026-09-18
+- Security fix for cross-site scripting (credits to momopon1415)
+- Security fix for access check for global custom fields (credits to Jakub Herman)
+- Security fix for sensitive information disclosure (credits to Michal Kanas (Thor) - ELZA a.s.)
+- Few minor bug fixes, cosmetic changes and code improvements
+
+Ad Inserter 2.8.18 - 2026-07-11
+- Fix for dynamic blocks using W3 Total Cache fragment caching
+- Few minor bug fixes, cosmetic changes and code improvements
+
+Ad Inserter 2.8.17 - 2026-06-26
+- Security fix for insecure direct object reference (credits to nightward)
+- Security fix for missing authorization to block visibility (credits to Jack Pas (Dark.))
+- Security fix for missing authorization to unauthenticated header/footer code disclosure (credits to Evan)
+- Added support for sticky blocks
+- Added support for sticky parameter in block shortcodes
+- Added support for encoded url data shortcode
+- Added support to select individual capability for global custom field page access
+- Few minor bug fixes, cosmetic changes and code improvements
+
+Ad Inserter 2.8.16 - 2026-05-26
+- Fix for reflected cross-site scripting (credits to darkmode)
+- Added support for Gutenberg blocks
+- Lists button renamed to Conditions
+- Few minor bug fixes, cosmetic changes and code improvements
 
 Ad Inserter 2.8.15 - 2026-04-12
 - Optimized AdSense API code
@@ -42,393 +94,6 @@ Ad Inserter 2.8.11 - 2026-02-08
 
 Ad Inserter 2.8.10 - 2026-01-25
 - Added support for global custom fields
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.9 - 2025-11-30
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.8 - 2025-10-28
-- Security fix for potential cross site scripting
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.7 - 2025-09-26
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.6 - 2025-08-30
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.5 - 2025-07-26
-- Support for individual virtual ads.txt files on multisite sites
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.4 - 2025-06-22
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.3 - 2025-05-25
-- Added support to override dynamic blocks setting for each rotation
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.2 - 2025-04-12
-- Fix for ad blocking detection with AdBlock
-- Added support for any post tag list check
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.1 - 2025-02-12
-- Updated depercated backend jQuery code
-- Fix for reflected cross-site scripting (XSS)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.8.0 - 2025-01-21
-- Replaced placeholder image generator service - changed to dummyimage.com
-- Fix for false ad blocking detection when using external scripts
-- Security fix for potential cross site scripting (Pro only)
-- Added support to show rotation options in the list of blocks
-- Added support for custom reports for clients (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.39 - 2024-12-17
-- Improved frontend code
-- Fix for warning "Function _load_textdomain_just_in_time was called incorrectly"
-- Updated Maxmind library (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.38 - 2024-10-03
-- Security fix for potential cross site scripting
-
-Ad Inserter 2.7.37 - 2024-09-16
-- Removed deprecated setting Wait for jQuery
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.36 - 2024-08-11
-- Added support for WPML languages in the taxonomy list
-- Added support to disable caching for LiteSpeed Cache and WP Fastest Cache plugins
-- Added support to define the minimal block height for the close button to appear (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.35 - 2024-04-23
-- Added support for "Simple History – user activity log, audit tool" plugin
-- Added support for external tracking for Google Tag Manager code (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.34 - 2024-03-14
-- Added support for ^ character to invert viewports in the VIEWPORT separator
-- Added support for index parameter for counter shortcodes
-- Changed text for content marker
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.33 - 2024-01-03
-- Changed widget class name
-- Added option to define maximum number of list selection items
-- Fix for Amazon external script causing false ad blocking detection
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.32 - 2023-10-29
-- Added experimental support for REST requests
-- Added support for data shortcode for url parameters
-- Added option for shortcodes to ignore category, tag, taxonomy and post ID lists
-- Added support for background parallax ads (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.31 - 2023-09-11
-- Security fix for some data revealed via remote debugging data
-- Added support to remove ad label when no code is inserted
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.30 - 2023-07-15
-- Improved debugging
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.29 - 2023-06-03
-- Added support for shortcode for reusable blocks by name
-- Added support to force using get_queried_object function to get post id
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.28 - 2023-04-12
-- Added support for shortcode for reusable blocks
-- Fix for PDF reports when site_url is different from home_url (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.27 - 2023-03-29
-- Fix for ad blocking detection external script trying to download a file
-
-Ad Inserter 2.7.26 - 2023-03-20
-- Improved compatibility with PHP 8.2
-- Security fix for deserialization
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.25 - 2023-02-19
-- Improved theme compatibility for sticky widgets with CSS mode
-- Improved tracking for Google Analytics (Pro only)
-- Added information bar when Wait for jQuery is enabled
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.24 - 2023-01-18
-- Added CSS Push mode for sticky widgets
-- Added support for sticky ads (push mode) inside post/page content (Pro only)
-- Added support for frontend JavaScript code in external file
-- Added support for multiple activations of rotation groups
-- Added support for %N@M format for filter counting
-- Added support to prepend and append code to rotation option codes
-- Added hook for click on the close button (Pro only)
-- Improved front-end code
-- Fix for client-side device detection on AMP pages
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.23 - 2022-12-20
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.22 - 2022-11-30
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.21 - 2022-10-25
-- Added support for Ad Inserter menu position
-- Added support for random paragraph ranges
-- Added support for default waiting time for user interaction (Pro only)
-- Improved front-end code
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.20 - 2022-10-02
-- Fix for front-end translation
-
-Ad Inserter 2.7.19 - 2022-09-16
-- Added constant to disable AdSense API
-- Fix for rotation code editor
-- Fix for advaced click tracker for banners (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.18 - 2022-09-01
-- Added support to hide ad label when unfilled AdSense block is hidden
-- Simplified AdSense API authorization process
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.17 - 2022-07-06
-- Fixed bug for url parameters check
-- Added support for reCaptcha v3 score check (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.16 - 2022-06-23
-- Added support for adb redirection page with url queries
-- Added support for tcf-no-google shortcut
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.15 - 2022-06-01
-- Added filter hooks for ad labels
-- Added support for constants
-- Added support for rotation option index attribute
-- Added shortcodes for block number and block name
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.14 - 2022-04-28
-- Added support for demo settings
-- Added support for background transparency
-- Added support for background for sticky ads (Pro only)
-- Added support for statistics for check options (Pro only)
-- Added support for individual rotation option statistics (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.13 - 2022-04-02
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.12 - 2022-03-09
-- Security fix for settings page save url
-- Added support to disable ad blocking detection for specific devices
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.11 - 2022-01-28
-- Security fix for sites using constants to prevent file editing or unfiltered HTML
-- Added filters before the options are saved
-- Added support for a shortcode for comma separated list of categories with quotes (for Google Ad Manager)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.10 - 2022-01-19
-- Security fix for XSS (Reported by Krzysztof Zajac via WPScan)
-- Added support to detect and replace blank AdSense blocks
-- Added support to load and save plugins settings to a file (Pro only)
-- Added support for parallax ads (Pro only)
-- Few fixes
-
-Ad Inserter 2.7.9 - 2022-01-05
-- Bug fix for timed rotations
-- Bug fix for tr_TR translation
-- Improved checks for cookies
-- Improved compatibility with PHP 8.1
-- Added separate list for cookies
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.8 - 2021-12-01
-- Bug fix for paragraph counting and clearance
-- Bug fix for undefined constant error
-
-Ad Inserter 2.7.7 - 2021-11-30
-- Few bug fixes
-
-Ad Inserter 2.7.6 - 2021-11-28
-- Improved compatibility with PHP 8
-- Added translation for tr_TR
-- Added support to wait for an interaction before the block is loaded (Pro only)
-- Added support to delay insertion of the block (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.5 - 2021-10-20
-- Added support for fallback block for limits (Pro only)
-- Added support to optimize rotation shares by CTR (Pro only)
-- Added support to animate out sticky ads (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.4 - 2021-09-16
-- Updated Google API
-- Improved labels for AdSense Auto ads
-- Added external tracking support for WP username (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.3 - 2021-08-10
-- Improved ad blocking detection
-- Improved compatibility with PHP 8
-- Improved check for update server accessibility (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.2 - 2021-07-05
-- Added shortcuts for TCF v2 consent cookie checks
-- Added support for adinserter shortcode to get post ID
-- Improved ad blocking detection
-- Changed internal IP to country database (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.1 - 2021-06-16
-- Improved ad blocking detection
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.7.0 - 2021-05-30
-- Added support to list range of post IDs
-- Added support for browser language in client lists
-- Added support for client-side checks for filter hook ai_block_insertion_check
-- Added support for remote plugin managenent (Pro only)
-- Added support for scheduling check shortcode (Pro only)
-- Added support for daily scheduling time (Pro onlyl)
-- Added support for css attribute in check options (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.27 - 2021-05-29
-- Added support for scheduled rotation
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.26 - 2021-05-27
-- Few bug fixes (Pro only)
-
-Ad Inserter 2.6.25 - 2021-05-24
-- Added support for block names in adinserter shortcode block attributes
-- Added support for browser language in client list (experimental)
-- Added support for client-side checks for filter hook ai_block_insertion_check (experimental)
-- Added support for remote plugin managenent (Pro only, experimental)
-- Added support for default custom field values
-- Added support for scheduled rotation (experimental)
-- Added support for scheduling check shortcode (Pro only, experimental)
-- Added support for daily scheduling time (Pro only, experimental)
-- Added support for css attribute in check options (Pro only, experimental)
-- Added support to list range of post IDs
-- Improved ad blocking detection
-- Reduced layout shift when using CHECK shortcodes
-- Fix for expanded shortcodes in the rotate code generator
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.24 - 2021-04-19
-- Added support for consent attribute for code generator for AdSense and Amazon AMP ads
-- Added support for random number shortcode
-- Added support for && and !! operators in client-side client list checks
-- Added scheduling time on blocks list (Pro only)
-- Improved undismissible message when ad blocking is detected
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.23 - 2021-03-17
-- Reduced layout shift when using lists and client-side dynamic blocks
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.22 - 2021-02-17
-- Various security fixes
-- Updated AdSense API authorization process
-- Reduced layout shift when using client-side device detection
-- Added option to block IP addresses for click fraud protection (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.21 - 2021-01-24
-- Improved compatibility with PHP 8
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.20 - 2021-01-06
-- Added support for alt text and lazy loading for banner code generator
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.19 - 2020-12-16
-- Improved code to reduce layout shift when using client-side device detection
-- Added translation for es_ES
-- Added translation for fr_FR
-- Added translation for it_IT
-- Improved compatibility with PHP 8
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.18 - 2020-11-21
-- Added support to change Dynamic blocks setting for adinserter PHP function call
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.17 - 2020-10-31
-- Fix for ADINSERTER shortcodes in block codes
-- Fix for double client-side insertions when using geolocation (Pro only)
-
-Ad Inserter 2.6.16 - 2020-10-20
-- Added support for ad blocking detection action every n pageviews
-- Added support to individually disable pageview or click tracking (Pro only)
-- Changed IAB TCF v2 cookie check name from euconsent-v2 to tcf-v2 (euconsent-v2 will still work)
-- Fix for category check on category pages
-- Fix for issues with Safari browser
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.15 - 2020-10-02
-- No ad blocking detection actions for crawlers and bots
-- Fix for processing Ad Inserter shortcodes inside HTML tags
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.14 - 2020-09-07
-- Added support to insert [embed] shortcodes
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.13 - 2020-08-26
-- Few minor bug fixes
-
-Ad Inserter 2.6.12 - 2020-08-23
-- Support for PHP 7.4
-- Improved ad blocking detection
-- Added options to delay client-side insertions at HTML element
-- Added support to check for multiple cookie values (needed for IAB TCF 2.0)
-- Added filter hooks for block processing
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.11 - 2020-07-23
-- Added support for IAB Transparency & Consent Framework 2.0
-- Added support for taxonomy for primary category
-- Added support for taxonomy for post meta data
-- Added support to invert contain/do not contain text condition for paragraph counting
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.10 - 2020-06-25
-- Added user taxonomy items for logged-in and not logged-in users
-- Added option to define tab setup delay (for the plugin settings page)
-- Added option to insert unique ad rotation options when block is inserted more than once
-- Added support for client-side device detection for AMP pages (for method Show)
-- Added support for code generator for Amazon AMP ads
-- Added support for custom tracking events (Pro only)
-- Few minor bug fixes, cosmetic changes and code improvements
-
-Ad Inserter 2.6.9 - 2020-05-22
-- Added option for paragraph counting to search only tag attributes for text
-- Added option to embed block Javascript code (to be loaded with Ajax calls)
-- Added support to prevent duplicate insertions when the_content filter is called more than once (experimental)
-- Added support for the client list to check for partial user agent strings
-- Added support for check of cookie object properties
-- Improved ad blocking detection
-- Viewports no longer need to be in descending width order
-- Added option to protect inserted block content (Pro only)
-- Added support for adb scripts path filter hook (Pro only)
-- Added support to export statistics data to CSV file (Pro only)
 - Few minor bug fixes, cosmetic changes and code improvements
 
 */
@@ -586,7 +251,7 @@ function ai_toolbar_menu_items () {
     $automatic_insertion = $obj->get_automatic_insertion();
     if ($block == 0 || !$obj->get_disable_insertion () && ($automatic_insertion == AI_AUTOMATIC_INSERTION_BEFORE_PARAGRAPH || $automatic_insertion == AI_AUTOMATIC_INSERTION_AFTER_PARAGRAPH)) {
 
-      $block_tags             = trim ($block_object [$block]->get_paragraph_tags ());
+      $block_tags             = esc_html (trim ($block_object [$block]->get_paragraph_tags ()));
       $direction              = $block_object [$block]->get_direction_type() == AI_DIRECTION_FROM_TOP ? 't' : 'b';
       $paragraph_min_words    = intval ($obj->get_minimum_paragraph_words());
       $paragraph_max_words    = intval ($obj->get_maximum_paragraph_words());
@@ -594,9 +259,9 @@ function ai_toolbar_menu_items () {
       $paragraph_text         = trim (html_entity_decode ($obj->get_paragraph_text()));
       $inside_blockquote      = $obj->get_count_inside_blockquote ();
       $count_inside_type      = $obj->get_count_inside ();
-      $count_inside_elements  = $obj->get_count_inside_elements ();
+      $count_inside_elements  = esc_html ($obj->get_count_inside_elements ());
       $that_contain_type      = $obj->get_count_inside_elements_contain ();
-      $that_contain_text      = trim (html_entity_decode ($obj->get_count_inside_elements_text ()));
+      $that_contain_text      = esc_attr (trim (html_entity_decode ($obj->get_count_inside_elements_text ())));
 
       if ($block_tags != '') {
         $found = false;
@@ -996,13 +661,18 @@ function remove_debug_parameters_from_url ($url = false) {
         AI_URL_DEBUG_AD_BLOCKING_STATUS,
         AI_URL_DEBUG_COUNTRY,
         AI_URL_DEBUG_IP_ADDRESS,
+        AI_URL_DEBUG_META,
+        AI_URL_DEBUG_TRANSLATION,
+        AI_URL_DEBUG_TRACKING,
 
+        AI_URL_DEBUG_DISABLE_HTML_CODE,
         AI_URL_DEBUG_DISABLE_CSS_CODE,
         AI_URL_DEBUG_DISABLE_JS_CODE,
         AI_URL_DEBUG_DISABLE_PHP_PROCESSING,
         AI_URL_DEBUG_DISABLE_BLOCK_INSERTIONS,
         AI_URL_DEBUG_DISABLE_HEADER_CODE,
         AI_URL_DEBUG_DISABLE_FOOTER_CODE,
+        AI_URL_DEBUG_NO_JQUERY,
       );
 
       if (defined ('AI_ADBLOCKING_DETECTION') && AI_ADBLOCKING_DETECTION) {
@@ -1014,7 +684,7 @@ function remove_debug_parameters_from_url ($url = false) {
 }
 
 function set_url_parameter ($parameter, $value) {
-  return add_query_arg ($parameter, $value, remove_debug_parameters_from_url ());
+  return add_query_arg ($parameter, $value, esc_url (remove_debug_parameters_from_url ()));
 }
 
 function number_of_words (&$content) {
@@ -1166,6 +836,8 @@ function ai_buffering_end () {
 
     $body = preg_replace ('/<!-- ' . AI_CONTENT_MARKER . " (\d+) -->\n/", '', $body);
 
+    $body = str_replace (array (AI_MARKER_START, AI_MARKER_END), '', $body);
+
     if (isset ($ai_db_options_extract [HTML_ELEMENT_HOOK_BLOCKS][$ai_wp_data [AI_WP_PAGE_TYPE]]) && class_exists ('DOMDocument')) {
 
       $php_version = explode ('.', PHP_VERSION);
@@ -1285,40 +957,42 @@ function ai_buffering_end () {
                 break;
             }
 
-            switch ($insertion_position) {
-              case 'before':
-              case 'replace-element':
-                $tag_string = "<{$tag}";
-                break;
-              case 'after':
-                if (in_array ($tag, $no_closing_tag)) $tag_string = '>'; else $tag_string = "</{$tag}>";
-                break;
-              case 'prepend':
-              case 'replace-content':
-                $tag_string = "<{$tag}[^>]*>";
-                break;
-              case 'append':
-                $tag_string = "</{$tag}>";
-                break;
-            }
+            if (preg_match ('/^[a-zA-Z][a-zA-Z0-9-]*\z/', $tag) === 1) {
+              switch ($insertion_position) {
+                case 'before':
+                case 'replace-element':
+                  $tag_string = "<{$tag}";
+                  break;
+                case 'after':
+                  if (in_array ($tag, $no_closing_tag)) $tag_string = '>'; else $tag_string = "</{$tag}>";
+                  break;
+                case 'prepend':
+                case 'replace-content':
+                  $tag_string = "<{$tag}[^>]*>";
+                  break;
+                case 'append':
+                  $tag_string = "</{$tag}>";
+                  break;
+              }
 
-            preg_match_all ("#{$tag_string}#i", $content_before, $tag_matches);
+              preg_match_all ("#{$tag_string}#i", $content_before, $tag_matches);
 
-            switch ($insertion_position) {
-              case 'before':
-              case 'replace-element':
-                $insertions []= array ($tag_string, count ($tag_matches [0]) + 1);
-                break;
-              case 'after':
-                $insertions []= array ($tag_string, count ($tag_matches [0]));
-                break;
-              case 'replace-content':
-              case 'prepend':
-                $insertions []= array ($tag_string, count ($tag_matches [0]));
-                break;
-              case 'append':
-                $insertions []= array ($tag_string, count ($tag_matches [0]) + 1);
-                break;
+              switch ($insertion_position) {
+                case 'before':
+                case 'replace-element':
+                  $insertions []= array ($tag_string, count ($tag_matches [0]) + 1);
+                  break;
+                case 'after':
+                  $insertions []= array ($tag_string, count ($tag_matches [0]));
+                  break;
+                case 'replace-content':
+                case 'prepend':
+                  $insertions []= array ($tag_string, count ($tag_matches [0]));
+                  break;
+                case 'append':
+                  $insertions []= array ($tag_string, count ($tag_matches [0]) + 1);
+                  break;
+              }
             }
 
             continue;
@@ -1357,7 +1031,8 @@ function ai_buffering_end () {
         foreach ($insertions as $insertion) {
           $tag          = $insertion [0];
           $tag_counter  = $insertion [1];
-          preg_match_all ("#$tag#i", $body, $org_tag_matches, PREG_OFFSET_CAPTURE);
+//          preg_match_all ("#$tag#i", $body, $org_tag_matches, PREG_OFFSET_CAPTURE);
+          preg_match_all ('#'.preg_quote ($tag, '#').'#i', $body, $org_tag_matches, PREG_OFFSET_CAPTURE);
           if (isset ($org_tag_matches [0][$tag_counter - 1])) {
 
             switch ($insertion_position) {
@@ -1388,7 +1063,8 @@ function ai_buffering_end () {
             foreach ($insertions2 as $insertion) {
               $tag          = $insertion [0];
               $tag_counter  = $insertion [1];
-              preg_match_all ("#$tag#i", $body, $org_tag_matches, PREG_OFFSET_CAPTURE);
+//              preg_match_all ("#$tag#i", $body, $org_tag_matches, PREG_OFFSET_CAPTURE);
+              preg_match_all ('#'.preg_quote ($tag, '#').'#i', $body, $org_tag_matches, PREG_OFFSET_CAPTURE);
               if (isset ($org_tag_matches [0][$tag_counter - 1])) {
 
                 switch ($insertion_position) {
@@ -1448,9 +1124,11 @@ function ai_buffering_end () {
         $ai_db_options_extract [$action . CUSTOM_HOOK_BLOCKS][$ai_wp_data [AI_WP_PAGE_TYPE]] = array ($block);
 
         foreach ($insertion_offsets as $index => $insertion_offset) {
-          if ($multibyte)
+          if ($multibyte) {
             $new_content .= mb_substr ($body, $current_offset, $insertion_offset - $current_offset);
+          } else {
               $new_content .= substr ($body, $current_offset, $insertion_offset - $current_offset);
+            }
 
           switch ($insertion_position) {
             case 'replace-content':
@@ -1728,6 +1406,12 @@ function ai_wp_hook () {
   set_page_type ();
   set_user ();
 
+  // Disable processing log if user is not administrator
+  if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0 && ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR) == 0) {
+     $ai_wp_data [AI_WP_DEBUGGING] &= ~AI_DEBUG_PROCESSING;
+     $ai_processing_log = array ();
+  }
+
   ai_http_header ();
 
   if (defined ('AI_NO_JQUERY')) {
@@ -1749,6 +1433,12 @@ function ai_wp_hook () {
     add_action ('admin_bar_menu', 'ai_toolbar', 9920);
 
   $url_debugging = get_remote_debugging () || ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR) != 0 || defined ('AI_DEBUGGING_DEMO');
+
+  if (defined ('AI_DEBUGGING_DEMO')) {
+    unset ($_GET [AI_URL_DEBUG_PROCESSING]);
+    unset ($_GET [AI_URL_DEBUG_PROCESSING_FE]);
+    unset ($_GET [AI_URL_DEBUG_CODE]);
+  }
 
   if (!is_admin() || defined ('DOING_AJAX') || defined ('AI_DEBUGGING_DEMO')) {
     if (isset ($_GET [AI_URL_DEBUG]) && $_GET [AI_URL_DEBUG] == 0) {
@@ -3199,8 +2889,10 @@ function ai_adb_external_scripts () {
     $code .= '<object id="ai-adb-qu" data="https://secure.quantserve.com/quant.js" style="position:absolute; z-index: -100; top: -1000px; left: -1000px; visibility: hidden;"></object>' . "\n";
   }
   if (!defined ('AI_ADB_NO_DUMMYIMAGE')) {
-//    $code .= '<object id="ai-adb-di" data="https://dummyimage.com/468x60/0044FF/969697.png?text=banner-ads" style="position:absolute; z-index: -100; top: -1000px; left: -1000px; visibility: hidden;"></object>' . "\n";
     $code .= '<img id="ai-adb-di" src="https://dummyimage.com/468x60/0044FF/969697.png?text=banner-ads" style="position:absolute; z-index: -100; top: -1000px; left: -1000px; visibility: hidden;">' . "\n";
+  }
+  if (!defined ('AI_ADB_NO_AI_FUNCTIONS')) {
+    $code .= '<object id="ai-adb-fu" data="'.plugins_url ('js/ai-functions.min.js',  __FILE__).'" style="position:absolute; z-index: -100; top: -1000px; left: -1000px; visibility: hidden;"></object>' . "\n";
   }
 
   return $code;
@@ -3231,6 +2923,7 @@ function add_footer_inline_scripts () {
   global $ai_wp_data, $wp_version;
 
   if (get_disable_js_code ()) return;
+  if (is_rest ()) return;
 
   $adb_code = defined ('AI_ADBLOCKING_DETECTION') && AI_ADBLOCKING_DETECTION && $ai_wp_data [AI_ADB_DETECTION] && !isset ($ai_wp_data [AI_ADB_SHORTCODE_DISABLED]) && !$ai_wp_data [AI_WP_AMP_PAGE];
 
@@ -3280,6 +2973,10 @@ function add_footer_inline_scripts () {
     $wait_for_jquery = get_wait_for_jquery () && !$ai_wp_data [AI_WP_AMP_PAGE];
 
     ob_start ();
+
+    if (!defined ('AI_NO_CODE_HASH_CHECKS')) {
+      echo "const ai_code_hashes = [", !empty ($ai_wp_data [AI_CODE_HASHES]) ? "'".implode ("', '", $ai_wp_data [AI_CODE_HASHES])."'" : '', "];\n";
+    }
 
     if ($ai_wp_data [AI_FRONTEND_JS_DEBUGGING]) {
       $js_code = "";
@@ -3498,11 +3195,11 @@ function add_footer_inline_scripts () {
   }
 
   if (!$inline_js) {
-    if ($ai_wp_data [AI_FRONTEND_JS_DEBUGGING] || !file_exists (AD_INSERTER_PLUGIN_DIR."js/ai-functions.min.js")) {
-      $script = 'ai-functions.js';
-    } else $script = 'ai-functions.min.js';
+    if ($ai_wp_data [AI_FRONTEND_JS_DEBUGGING] || !file_exists (AD_INSERTER_PLUGIN_DIR."js/cs-functions.min.js")) {
+      $script = 'cs-functions.js';
+    } else $script = 'cs-functions.min.js';
 
-    echo '<script async id="ai-functions" src="', plugins_url ('js/' . $script,  __FILE__ ), "?ver=", AD_INSERTER_VERSION . ($ai_wp_data [AI_FRONTEND_JS_DEBUGGING] ? '-'.time () : ''), '"></script>', "\n";
+    echo '<script async id="cs-functions" src="', plugins_url ('js/' . $script,  __FILE__ ), "?ver=", AD_INSERTER_VERSION . ($ai_wp_data [AI_FRONTEND_JS_DEBUGGING] ? '-'.time () : ''), '"></script>', "\n";
   }
 }
 
@@ -3510,37 +3207,17 @@ function ai_admin_notice_hook () {
   global $current_screen, $ai_db_options, $ai_wp_data, $ai_db_options_extract;
   global $ai_settings_page, $hook_suffix;
 
-//  $sidebar_widgets = wp_get_sidebars_widgets();
-//  $sidebars_with_deprecated_widgets = array ();
-
-//  foreach ($sidebar_widgets as $sidebar_widget_index => $sidebar_widget) {
-//    if (is_array ($sidebar_widget))
-//      foreach ($sidebar_widget as $widget) {
-//        if (preg_match ("/ai_widget([\d]+)/", $widget, $widget_number)) {
-//          if (isset ($widget_number [1]) && is_numeric ($widget_number [1])) {
-//            $is_widget = $ai_db_options [$widget_number [1]][AI_OPTION_AUTOMATIC_INSERTION] == AD_SELECT_WIDGET;
-//          } else $is_widget = false;
-//          $sidebar_name = $GLOBALS ['wp_registered_sidebars'][$sidebar_widget_index]['name'];
-//          if ($is_widget && $sidebar_name != "")
-//            $sidebars_with_deprecated_widgets [$sidebar_widget_index] = $sidebar_name;
-//        }
-//      }
-//  }
-
-//  if (!empty ($sidebars_with_deprecated_widgets)) {
-//    echo "<div class='notice notice-warning'><p><strong>Warning</strong>: You are using deprecated Ad Inserter widgets in the following sidebars: ",
-//    implode (", ", $sidebars_with_deprecated_widgets),
-//    ". Please replace them with the new 'Ad Inserter' code block widget. See <a href='https://wordpress.org/plugins/ad-inserter/faq/' target='_blank'>FAQ</a> for details.</p></div>";
-//  }
-
   if (function_exists ('ai_admin_notices')) ai_admin_notices (); else {
     if (/*$hook_suffix == $ai_settings_page &&*/ is_super_admin () && !wp_is_mobile () && isset ($ai_wp_data [AI_DAYS_SINCE_INSTAL])) {
-
       if (isset ($ai_db_options_extract [AI_EXTRACT_USED_BLOCKS]) && is_string ($ai_db_options_extract [AI_EXTRACT_USED_BLOCKS]) && strlen ($ai_db_options_extract [AI_EXTRACT_USED_BLOCKS]) != 0) {
         $used_blocks = count (unserialize ($ai_db_options_extract [AI_EXTRACT_USED_BLOCKS]));
       } else $used_blocks = 0;
 
       $notice_option = get_option ('ai-notice-review');
+
+      if (file_exists (AD_INSERTER_PLUGIN_DIR."includes/js/ai-load.js") && !defined ('AI_WEBSITES')) {
+        $notice_option = 'no';
+      }
 
       if ($notice_option === false && $ai_wp_data [AI_DAYS_SINCE_INSTAL] > 20) $notice_option = 'later';
 
@@ -3725,11 +3402,13 @@ function ai_all_capabilities () {
     }
   }
 
-  return array_values (array_unique ($all_caps));
+  $capabilities = array_values (array_unique ($all_caps));
+  sort ($capabilities);
+  return $capabilities;
 }
 
 //function ai_all_capabilities_including_users () {
-//  $caps = ai_all_registered_capabilities ();
+//  $caps = ai_all_capabilities ();
 
 //  $users = get_users (['fields' => 'ID']);
 
@@ -3915,15 +3594,20 @@ function ai_meta_box_callback ($post) {
    '<a href="https://adinserter.pro/documentation/individual-post-and-page-exceptions" style="text-decoration: none; box-shadow: 0 0 0;" target="_blank">Ad Inserter ' . __('Individual Exceptions', 'ad-inserter') . '</a>.</p>');
 }
 
-function ai_save_meta_box_data_hook ($post_id) {
+function ai_save_post_hook ($post_id, $post, $update) {
+  // If this is an autosave, our form has not been submitted, so we don't want to do anything.
+  if (defined ('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
+
+//  if ($post->post_type === 'post' || $post->post_type === 'page') {
+//    // Update post ids with gutenberg blocks
+//    ai_get_post_ids_with_blocks ();
+//  }
+
   // Check if our nonce is set.
   if (!isset ($_POST ['adinserter_meta_box_nonce'])) return;
 
   // Verify that the nonce is valid.
   if (!wp_verify_nonce ($_POST ['adinserter_meta_box_nonce'], 'adinserter_meta_box')) return;
-
-  // If this is an autosave, our form has not been submitted, so we don't want to do anything.
-  if (defined ('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
 
   // Check the user's permissions.
   if (isset ($_POST ['post_type'])) {
@@ -3951,6 +3635,158 @@ function ai_save_meta_box_data_hook ($post_id) {
 function ai_widgets_init_hook () {
   if (is_multisite() && !is_main_site () && !multisite_widgets_enabled ()) return;
   register_widget ('ai_widget'); // AI widget PHP class name
+}
+
+function ai_register_php_only_gutenberg_blocks () {
+  global $block_object;
+
+  $ai_block_data = array ();
+  for ($ai_block = 1; $ai_block <= 96; $ai_block ++) {
+    $name_attributes = $block_object [$ai_block]->get_disable_insertion () ? _x('PAUSED', 'block', 'ad-inserter') . ' ' : '';
+
+    $ai_block_data [] = array (
+      'value'         => $ai_block,
+      'name'          => $block_object [$ai_block]->get_ad_name (),
+      'attributes'    => $name_attributes,
+      'label'         => $ai_block . ' - ' . $block_object [$ai_block]->get_ad_name () . ($name_attributes != '' ? ' - ' . $name_attributes : ''),
+      'paused'        => $block_object [$ai_block]->get_disable_insertion (),
+      'widget'        => $block_object [$ai_block]->get_enable_widget (),
+      'sticky'        => $block_object [$ai_block]->get_sticky (),
+      'sticky-height' => trim ($block_object [$ai_block]->get_sticky_height ()),
+    );
+  }
+  if (ai_show_processing_log ()) {
+    $ai_block_data [] = array (
+      'value'         => 97,
+      'name'          => __('Processing log', 'ad-inserter'),
+      'attributes'    => '',
+      'label'         => __('Processing log', 'ad-inserter'),
+      'paused'        => false,
+      'widget'        => true,
+      'sticky'        => false,
+      'sticky-height' => 0,
+    );
+  }
+  if (ai_show_debugging_tools ()) {
+    $ai_block_data [] = array (
+      'value'         => 98,
+      'name'          => __('Debugging tools', 'ad-inserter'),
+      'attributes'    => '',
+      'label'         => __('Debugging tools', 'ad-inserter'),
+      'paused'        => false,
+      'widget'        => true,
+      'sticky'        => false,
+      'sticky-height' => 0,
+    );
+  }
+
+  wp_register_style (
+    'ai-block-editor-style',
+    plugins_url ('css/ai-block-editor.css', __FILE__ ),
+    ['wp-edit-blocks'],  // depends on core block editor styles
+    AD_INSERTER_VERSION
+  );
+
+  wp_register_script (
+    'ai-block-editor-script',
+    plugins_url ('js/ai-block-editor.js', __FILE__),
+    ['wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components'],
+    AD_INSERTER_VERSION,
+    true
+  );
+
+  if (defined ('AI_SAFE_MODE')) {
+    $url_parameters = '&ai-safe-mode';
+  } else $url_parameters = '';
+
+  wp_localize_script ('ai-block-editor-script', 'aiData', [
+    'blockData'       => $ai_block_data,
+    'adInserterName'  => AD_INSERTER_NAME,
+    'aiPage'          => admin_url (get_menu_position () == AI_SETTINGS_SUBMENU ? 'options-general.php?page=ad-inserter.php' : 'admin.php?page=ad-inserter.php'),
+    'urlParameters'   => $url_parameters,
+    'block'           => __('Block', 'ad-inserter'),
+    'blockNum'        => __('block', 'ad-inserter'),
+    'enabled'         => __('Enabled', 'ad-inserter'),
+    'sticky'          => __('Sticky', 'ad-inserter'),
+    'stickyHeight'    => __('Sticky height', 'ad-inserter'),
+    'settings'        => __('Settings', 'ad-inserter'),
+    'blockSettings'   => __('Click to open block settings in a new tab', 'ad-inserter'),
+  ]);
+
+  register_block_type (
+    AI_GUTENBERG_BLOCK,
+    array (
+      'title'         => AD_INSERTER_NAME,
+      'icon'          => 'layout',
+      'description'   => __('Insert code block', 'ad-inserter'),
+      'category'      => 'text',
+//      "supports" => array (
+//        "position" => array (
+//          "sticky"=> true
+//        )
+//      ),
+      'editor_script' => 'ai-block-editor-script',
+      'editor_style'  => 'ai-block-editor-style',
+      'attributes'    => array (
+        'blockNumber'    => array (
+            'type'    => 'integer',
+            'enum'    => array_column ($ai_block_data, 'value'),
+            'default' => 1,
+        ),
+        'enabled' => array (
+            'type'    => 'boolean',
+            'default' => true,
+        ),
+        'sticky' => array (
+            'type'    => 'boolean',
+            'default' => false,
+        ),
+        'stickyHeight'    => array (
+            'type'    => 'integer',
+            'default' => 0,
+        ),
+      ),
+      'render_callback' => function ($attributes) {
+        global $block_object, $ai_wp_data;
+
+        $block = (int) $attributes ['blockNumber'];
+        if ($block >= 1 && $block <= 96) {
+          if ($attributes ['enabled'] && $block_object [(int) $attributes ['blockNumber']]->get_enable_widget ()) {
+            if ($attributes ['sticky']) {
+              $ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY'] = $attributes ['stickyHeight'];
+            }
+            $code = adinserter_gutenberg ((int) $attributes ['blockNumber']);
+            unset ($ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY']);
+          } else $code = '';
+
+          return $code;
+        }
+        else {
+          switch ($block) {
+            case 97:
+              ob_start ();
+              echo "<pre>\n";
+              ai_write_debug_info ();
+              echo "</pre>\n";
+              $code = ob_get_clean ();
+              break;
+            case 98:
+              ob_start ();
+              ai_write_debugging_tools ();
+              $code = ob_get_clean ();
+              break;
+          }
+
+          if ($attributes ['sticky']) {
+            $code = '<div style="position: sticky; top: calc(' . ((int) get_sticky_widget_margin ()) .'px + var(--wp-admin--admin-bar--height, 0px)); align-self: flex-start;">'."\n" . $code . '</div>'."\n" . '<div style="height: ' . (int) $attributes ['stickyHeight'] . 'px;"></div>'."\n";
+          }
+
+          return $code;
+        }
+      }
+    )
+  );
+
 }
 
 function get_page_type_debug_info ($text = '') {
@@ -4087,6 +3923,8 @@ function ai_http_header () {
 function ai_wp_head_hook () {
   global $block_object, $ai_wp_data, $ai_total_plugin_time/*, $ai_front_translations*/;
 
+  if (is_rest ()) return;
+
   if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0) {
     ai_log ("HEAD HOOK START");
     $ai_processing_time_active = $ai_wp_data [AI_PROCESSING_TIME];
@@ -4171,8 +4009,8 @@ function ai_wp_head_hook () {
     }
   }
 
-  if (!$ai_wp_data [AI_CODE_FOR_IFRAME]) {
-    if ($ai_wp_data [AI_WP_DEBUGGING] != 0 && isset ($_GET ['ai-debug-code']) && !defined ('AI_DEBUGGING_DEMO')) {
+  if (!$ai_wp_data [AI_CODE_FOR_IFRAME] && !is_rest ()) {
+    if ((current_user_can ('manage_options') || get_remote_debugging ()) && $ai_wp_data [AI_WP_DEBUGGING] != 0 && isset ($_GET ['ai-debug-code']) && !defined ('AI_DEBUGGING_DEMO')) {
       if (is_numeric ($_GET ['ai-debug-code']) && $_GET ['ai-debug-code'] >= 1 && $_GET ['ai-debug-code'] <= 96) {
         $obj = $block_object [(int) $_GET ['ai-debug-code']];
         $block_name = $obj->number . ' &nbsp; ' . $obj->get_ad_name ();
@@ -4203,7 +4041,7 @@ function ai_wp_head_hook () {
 ';
     }
 
-    if (!get_disable_header_code () && isset ($_GET ['ai-debug-code']) && !defined ('AI_DEBUGGING_DEMO')) {
+    if (!get_disable_header_code () && (current_user_can ('manage_options') || get_remote_debugging ()) && $ai_wp_data [AI_WP_DEBUGGING] != 0 && isset ($_GET ['ai-debug-code']) && !defined ('AI_DEBUGGING_DEMO')) {
 //      $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "  jQuery('body').prepend (\"" . get_code_debug_block (' ' . __('Header code', 'ad-inserter') . ' ' . ($header->get_enable_manual () ? '' : ' ' . _x('DISABLED', 'Header code', 'ad-inserter')), '&lt;head&gt;...&lt;/head&gt;', strlen ($header_code) . ' ' . _n('character inserted', 'characters inserted', strlen ($header_code), 'ad-inserter') . ' ', $header->ai_getCode (), $header_code, true) . "\");
       $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "document.querySelector ('body').insertAdjacentHTML ('afterbegin', \"" . get_code_debug_block (' ' . __('Header code', 'ad-inserter') . ' ' . ($header->get_enable_manual () ? '' : ' ' . _x('DISABLED', 'Header code', 'ad-inserter')), '&lt;head&gt;...&lt;/head&gt;', strlen ($header_code) . ' ' . _n('character inserted', 'characters inserted', strlen ($header_code), 'ad-inserter') . ' ', $header->ai_getCode (), $header_code, true) . "\");
 ";
@@ -4217,19 +4055,16 @@ function ai_wp_head_hook () {
     if (defined ('AI_ADBLOCKING_DETECTION') && AI_ADBLOCKING_DETECTION) {
       // No scripts on AMP pages
       if (($ai_wp_data [AI_WP_DEBUGGING] & (AI_DEBUG_AD_BLOCKING_STATUS | AI_DEBUG_POSITIONS | AI_DEBUG_BLOCKS)) != 0 && $ai_wp_data [AI_ADB_DETECTION]) {
-//        $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "  jQuery('body').prepend (\"" . get_adb_status_debug_info () . "\");
         $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "document.querySelector ('body').insertAdjacentHTML ('afterbegin', \"" . get_adb_status_debug_info () . "\");
 ";
       }
     }
 
     if (($ai_wp_data [AI_WP_DEBUGGING] & (AI_DEBUG_AD_BLOCKING_STATUS | AI_DEBUG_BLOCKS)) != 0) {
-//      $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "  jQuery('body').prepend (\"<section id='ai-iab-tcf-bar' class='".AI_DEBUG_STATUS_CLASS."' style='cursor: pointer; display: none;' title='". __('Click to delete the cookie for the consents', 'ad-inserter') ."'><span id='ai-iab-tcf-status'>IAB TCF 2.0</span></section>\");
       $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "document.querySelector ('body').insertAdjacentHTML ('afterbegin', \"<section id='ai-iab-tcf-bar' class='".AI_DEBUG_STATUS_CLASS."' style='cursor: pointer; display: none;' title='". __('Click to delete the cookie for the consents', 'ad-inserter') ."'><span id='ai-iab-tcf-status'>IAB TCF 2.0</span></section>\");
 ";
 
       if (!$ai_wp_data [AI_UNFILTERED_HTML]) {
-//        $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "  jQuery('body').prepend (\"<section class='".AI_DEBUG_STATUS_CLASS." status-error'>".__('UNFILTERED HTML DISABLED', 'ad-inserter')."</section>\");
         $ai_wp_data [AI_FOOTER_JS_CODE_DOM_READY] .= "document.querySelector ('body').insertAdjacentHTML ('afterbegin', \"<section class='".AI_DEBUG_STATUS_CLASS." status-error'>".__('UNFILTERED HTML DISABLED', 'ad-inserter')."</section>\");
 ";
       }
@@ -4254,6 +4089,8 @@ function ai_wp_head_hook () {
 
 function ai_amp_head_hook () {
   global $block_object, $ai_wp_data, $ai_total_plugin_time;
+
+  if (is_rest ()) return;
 
   if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0) {
     ai_log ("AMP HEAD HOOK START");
@@ -4418,6 +4255,8 @@ function ai_wp_footer_hook_end_buffering () {
 function ai_wp_footer_hook () {
   global $block_object, $ai_wp_data, $ad_inserter_globals, $ai_total_plugin_time;
 
+  if (is_rest ()) return;
+
   if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0) {
     ai_log ("FOOTER HOOK START");
     $ai_processing_time_active = $ai_wp_data [AI_PROCESSING_TIME];
@@ -4474,13 +4313,13 @@ function ai_wp_footer_hook () {
       }
   }
 
-  if (!$ai_wp_data [AI_CODE_FOR_IFRAME]) {
-    if (!get_disable_footer_code () && isset ($_GET ['ai-debug-code']) && !defined ('AI_DEBUGGING_DEMO')) {
+  if (!$ai_wp_data [AI_CODE_FOR_IFRAME] && !is_rest ()) {
+    if (!get_disable_footer_code () && (current_user_can ('manage_options') || get_remote_debugging ()) && $ai_wp_data [AI_WP_DEBUGGING] != 0 && isset ($_GET ['ai-debug-code']) && !defined ('AI_DEBUGGING_DEMO')) {
       echo get_code_debug_block (' ' . __('Footer code', 'ad-inserter') . ' ' . ($footer->get_enable_manual () ? '' : ' ' . _x('DISABLED', 'Footer code', 'ad-inserter')), '...&lt;/body&gt;', strlen ($footer_code).' ' . _n('character inserted', 'characters inserted', strlen ($footer_code), 'ad-inserter'), $footer->ai_getCode (), $footer_code);
     }
 
     if (!get_disable_js_code () &&
-        (get_remote_debugging () || ($ai_wp_data [AI_WP_USER] & AI_USER_LOGGED_IN) != 0) &&
+        (get_remote_debugging () || ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR) != 0) &&
         (($ai_wp_data [AI_WP_DEBUGGING] & (AI_DEBUG_POSITIONS | AI_DEBUG_BLOCKS)) != 0 || (isset ($_GET [AI_URL_DEBUG_PROCESSING_FE]) && $_GET [AI_URL_DEBUG_PROCESSING_FE] != 0))) {
 
 
@@ -4526,7 +4365,7 @@ function ai_wp_footer_hook () {
   }
 
   if (!$ai_wp_data [AI_CODE_FOR_IFRAME]) {
-    if ((get_remote_debugging () || ($ai_wp_data [AI_WP_USER] & AI_USER_LOGGED_IN) != 0)) {
+    if ((get_remote_debugging () || ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR) != 0)) {
       if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0 && isset ($_GET [AI_URL_DEBUG_PROCESSING_FE]) && $_GET [AI_URL_DEBUG_PROCESSING_FE] != 0) {
         echo "\n<pre class='ai-processing-log'>\n\n";
         ai_write_debug_info (true);
@@ -4586,7 +4425,7 @@ function ai_amp_footer_hook () {
     echo get_page_type_debug_info ('AMP ') , "\n";
   }
 
-  if ((get_remote_debugging () || ($ai_wp_data [AI_WP_USER] & AI_USER_LOGGED_IN) != 0) &&
+  if ((get_remote_debugging () || ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR) != 0) &&
       ($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0 &&
       isset ($_GET [AI_URL_DEBUG_PROCESSING_FE]) && $_GET [AI_URL_DEBUG_PROCESSING_FE] != 0) {
     echo "\n<pre class='ai-processing-log'>\n\n";
@@ -4603,9 +4442,85 @@ function ai_amp_footer_hook () {
   }
 }
 
+function ai_show_debugging_tools () {
+  global $ai_wp_data, $ad_inserter_globals;
+
+  $global_name = implode ('_', array (
+    'AI',
+    'STATUS')
+  );
+
+  return ($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0 && (get_remote_debugging () || (isset ($ad_inserter_globals [$global_name]) && $ad_inserter_globals [$global_name] == 1) || ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR) != 0 || defined ('AI_DEBUGGING_DEMO'));
+}
+
+function ai_show_processing_log () {
+  global $ai_wp_data, $ad_inserter_globals;
+
+  $global_name = implode ('_', array (
+    'AI',
+    'STATUS')
+  );
+
+  return ($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0 && (get_remote_debugging () || (isset ($ad_inserter_globals [$global_name]) && $ad_inserter_globals [$global_name] == 1) || ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR) != 0);
+}
+
+
+function ai_write_taxonomies_info () {
+  $category_data = get_the_category();
+  $categories = array ();
+  foreach ($category_data as $category) {
+    $categories []= $category->name . ' ('.$category->slug.')';
+  }
+  echo 'CATEGORIES:              ', implode (', ', $categories), "\n";
+
+  $category_data = get_categories ();
+  $categories = array ();
+  foreach ($category_data as $category) {
+    if (ai_post_is_in_child_categories ($category->slug)) {
+      $categories []= $category->name . ' ('.$category->slug.')';
+    }
+  }
+  echo 'PARENT CATEGORIES:       ', implode (', ', $categories), "\n";
+  echo 'PRIMARY CATEGORY:        ', ai_primary_category (), "\n";
+  $tag_data = wp_get_post_tags (get_the_ID());
+  $tags = array ();
+  foreach ($tag_data as $tag) {
+    $tags []= $tag->name . ' ('.$tag->slug.')';
+  }
+  echo 'TAGS:                    ', implode (', ', $tags), "\n";
+
+  $taxonomies = array ();
+  $taxonomy_names = get_post_taxonomies ();
+  foreach ($taxonomy_names as $taxonomy_name) {
+    $terms = get_the_terms (0, $taxonomy_name);
+    if (is_array ($terms)) {
+      foreach ($terms as $term) {
+        $taxonomies [] = strtolower ($term->taxonomy) . ':' . strtolower ($term->slug);
+      }
+    }
+  }
+  echo 'TAXONOMIES:              ', implode (', ', $taxonomies), "\n";
+
+  $taxonomy_data = get_taxonomies ();
+  $taxonomies = array ();
+  foreach ($taxonomy_data as $taxonomy) {
+    $terms = get_terms ($taxonomy);
+    foreach ($terms as $term) {
+      if (ai_post_is_in_child_taxonomies ($taxonomy, $term->slug)) {
+        $taxonomies []= $term->name . ' ('.$taxonomy.':'.$term->slug.')';
+      }
+    }
+  }
+  echo 'PARENT TAXONOMIES:       ', implode (', ', $taxonomies), "\n";
+}
+
 function ai_write_debug_info ($write_processing_log = false) {
   global $block_object, $ai_last_time, $ai_total_plugin_time, $ai_total_block_php_time, $ai_total_hook_php_time, $ai_processing_log, $ai_db_options_extract, $ai_wp_data, $ai_db_options, $block_insertion_log,
          $ai_custom_hooks, $version_string, $subversion_string, $filter_hooks, $wpdb;
+
+  if (!ai_show_processing_log ()) {
+    return;
+  }
 
   ob_start ();
 
@@ -4723,54 +4638,38 @@ function ai_write_debug_info ($write_processing_log = false) {
 //  $author_name  = get_the_author_meta ('first_name') . " " . get_the_author_meta ('last_name');
 
 
-      $category_data = get_the_category();
-      $categories = array ();
-      foreach ($category_data as $category) {
-        $categories []= $category->name . ' ('.$category->slug.')';
-      }
-      echo 'CATEGORIES:              ', implode (', ', $categories), "\n";
 
-      $category_data = get_categories ();
-      $categories = array ();
-      foreach ($category_data as $category) {
-        if (ai_post_is_in_child_categories ($category->slug)) {
-          $categories []= $category->name . ' ('.$category->slug.')';
+      $default_lang = apply_filters ('wpml_default_language', null);
+      if (!empty ($default_lang)) {
+        // WPML
+        echo 'WPML DEFAULT LANGUAGE:   ', $default_lang, "\n";
+
+        $language_code = apply_filters(
+          'wpml_element_language_code',
+          null,
+          [
+            'element_id'   => get_the_ID (),
+            'element_type' => get_post_type ()
+          ]
+        );
+
+        if ($language_code != $default_lang) {
+          do_action ('wpml_switch_language', $default_lang);
+
+          echo '----------------------', "\n";
+          ai_write_taxonomies_info ();
+          echo '----------------------', "\n";
+
+          do_action ('wpml_switch_language', null); // restore the current language
+
+          echo 'WPML CURRENT LANGUAGE:   ', $language_code, "\n";
         }
       }
-      echo 'PARENT CATEGORIES:       ', implode (', ', $categories), "\n";
-      echo 'PRIMARY CATEGORY:        ', ai_primary_category (), "\n";
-      $tag_data = wp_get_post_tags (get_the_ID());
-      $tags = array ();
-      foreach ($tag_data as $tag) {
-        $tags []= $tag->name . ' ('.$tag->slug.')';
-      }
-      echo 'TAGS:                    ', implode (', ', $tags), "\n";
 
-      $taxonomies = array ();
-      $taxonomy_names = get_post_taxonomies ();
-      foreach ($taxonomy_names as $taxonomy_name) {
-        $terms = get_the_terms (0, $taxonomy_name);
-        if (is_array ($terms)) {
-          foreach ($terms as $term) {
-            $taxonomies [] = strtolower ($term->taxonomy) . ':' . strtolower ($term->slug);
-          }
-        }
-      }
-      echo 'TAXONOMIES:              ', implode (', ', $taxonomies), "\n";
 
-      $taxonomy_data = get_taxonomies ();
-      $taxonomies = array ();
-      foreach ($taxonomy_data as $taxonomy) {
-        $terms = get_terms ($taxonomy);
-        foreach ($terms as $term) {
-          if (ai_post_is_in_child_taxonomies ($taxonomy, $term->slug)) {
-            $taxonomies []= $term->name . ' ('.$taxonomy.':'.$term->slug.')';
-          }
-        }
-      }
-      echo 'PARENT TAXONOMIES:       ', implode (', ', $taxonomies), "\n";
+      ai_write_taxonomies_info ();
 
-      if (isset ($_GET [AI_URL_DEBUG_META])) {
+      if (isset ($_GET [AI_URL_DEBUG_META]) && ($ai_wp_data [AI_WP_USER] & AI_USER_ADMINISTRATOR)) {
         $post_meta = get_post_meta (get_the_ID());
         $meta_string = array ();
         foreach ($post_meta as $key => $post_meta_field) {
@@ -5410,7 +5309,9 @@ function ai_shutdown_hook () {
 
   if (function_exists ('ai_system_output')) ai_system_output ();
 
-  if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0 && (get_remote_debugging () || (isset ($ad_inserter_globals [$global_name]) && $ad_inserter_globals [$global_name] == 1) || ($ai_wp_data [AI_WP_USER] & AI_USER_LOGGED_IN) != 0)) {
+//  if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0 && (get_remote_debugging () || (isset ($ad_inserter_globals [$global_name]) && $ad_inserter_globals [$global_name] == 1) || ($ai_wp_data [AI_WP_USER] & AI_USER_LOGGED_IN) != 0)) {
+  if (ai_show_processing_log ()) {
+
     if ($ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_HOMEPAGE ||
         $ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_STATIC ||
         $ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_POST ||
@@ -7031,6 +6932,7 @@ function ai_write_settings_string () {
   }
 }
 
+
 function ai_ajax () {
   global $ai_wp_data;
 
@@ -7056,6 +6958,10 @@ function ai_ajax () {
       }
       if (isset ($_GET ["hide-debug-labels"]) && $_GET ["hide-debug-labels"] == 1) {
         $block->hide_debug_labels = true;
+      }
+      set_user ();
+      if (!$block->check_page_types_lists_users ()) {
+        wp_die ();
       }
       if ($block->get_iframe ())
         echo $block->get_iframe_page ();
@@ -7331,6 +7237,10 @@ function ai_ajax_backend () {
     if ($active < 1 || $active > 96) $active = 1;
 
     code_block_list ($start, $end, $search_text, $show_all_blocks, $active);
+
+    if ($show_all_blocks) {
+      ai_update_post_ids_with_blocks ();
+    }
   }
 
   elseif (isset ($_GET ["adsense-list"])) {
@@ -7466,30 +7376,33 @@ function ai_generate_extract (&$settings) {
   }
 
   // Get blocks used in sidebar widgets
-  $sidebar_widgets = wp_get_sidebars_widgets();
-  // 'widget_' + registered AI widget name
-  $widget_options = get_option ('widget_ai_widget');
 
-  $widget_blocks = array ();
-  foreach ($sidebar_widgets as $sidebar_index => $sidebar_widget) {
-    if (is_array ($sidebar_widget) && isset ($GLOBALS ['wp_registered_sidebars'][$sidebar_index]['name'])) {
-      $sidebar_name = $GLOBALS ['wp_registered_sidebars'][$sidebar_index]['name'];
-      if ($sidebar_name != "") {
-        foreach ($sidebar_widget as $widget) {
-          if (preg_match ("/ai_widget-([\d]+)/", $widget, $widget_id)) {
-            if (isset ($widget_id [1]) && is_numeric ($widget_id [1])) {
-              $widget_option = $widget_options [$widget_id [1]];
-              $widget_block = $widget_option ['block'];
-              if ($widget_block >= 1 && $widget_block <= 96) {
-                $widget_blocks [] = $widget_block;
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-  $widget_blocks = array_unique ($widget_blocks);
+//  $sidebar_widgets = wp_get_sidebars_widgets();
+//  // 'widget_' + registered AI widget name
+//  $widget_options = get_option ('widget_ai_widget');
+
+//  $widget_blocks = array ();
+//  foreach ($sidebar_widgets as $sidebar_index => $sidebar_widget) {
+//    if (is_array ($sidebar_widget) && isset ($GLOBALS ['wp_registered_sidebars'][$sidebar_index]['name'])) {
+//      $sidebar_name = $GLOBALS ['wp_registered_sidebars'][$sidebar_index]['name'];
+//      if ($sidebar_name != "") {
+//        foreach ($sidebar_widget as $widget) {
+//          if (preg_match ("/ai_widget-([\d]+)/", $widget, $widget_id)) {
+//            if (isset ($widget_id [1]) && is_numeric ($widget_id [1])) {
+//              $widget_option = $widget_options [$widget_id [1]];
+//              $widget_block = $widget_option ['block'];
+//              if ($widget_block >= 1 && $widget_block <= 96) {
+//                $widget_blocks [] = $widget_block;
+//              }
+//            }
+//          }
+//        }
+//      }
+//    }
+//  }
+//  $widget_blocks = array_unique ($widget_blocks);
+
+  $widget_blocks = array_keys (array_filter (get_sidebar_widgets ()));
 
   // Generate extracted data
   $active_blocks = array ();
@@ -7509,6 +7422,20 @@ function ai_generate_extract (&$settings) {
   $ai_wp_data [AI_ANIMATION]                 = false;
   $ai_wp_data [AI_LAZY_LOADING]              = false;
   $ai_wp_data [AI_GEOLOCATION]               = false;
+
+  // Extract blocks used as fallbacks
+  $fallback_blocks = array ();
+  for ($block = 1; $block <= 96; $block ++) {
+
+    if (!isset ($settings [$block])) continue;
+
+    $obj->number = $block;
+    $obj->wp_options = $settings [$block];
+
+    if (intval ($obj->get_scheduling_fallback ()) >= 1) $fallback_blocks [] = intval ($obj->get_scheduling_fallback ());
+    elseif (intval ($obj->get_limits_fallback ()) >= 1) $fallback_blocks [] = intval ($obj->get_limits_fallback ());
+    elseif (intval ($obj->get_adb_block_replacement ()) >= 1) $fallback_blocks [] = intval ($obj->get_adb_block_replacement ());
+  }
 
   for ($block = 1; $block <= 96; $block ++) {
 
@@ -7619,7 +7546,8 @@ function ai_generate_extract (&$settings) {
     $manual_widget       = $obj->get_enable_widget()     == AI_ENABLED;
     $manual_shortcode    = $obj->get_enable_manual()     == AI_ENABLED;
     $manual_php_function = $obj->get_enable_php_call()   == AI_ENABLED;
-    if ($enabled_insertion && ($automatic || ($manual_widget && in_array ($block, $widget_blocks)) || $manual_shortcode || $manual_php_function)) {
+    // Block may habve disabled automatic insertion but be used as a fallback block
+    if ($enabled_insertion && ($automatic || ($manual_widget && in_array ($block, $widget_blocks)) || $manual_shortcode || $manual_php_function || in_array ($block, $fallback_blocks))) {
       $active_blocks []= $block;
 
       $obj->extract_features ();
@@ -8389,8 +8317,6 @@ function ai_settings () {
                   }
               }
             }
-
-          delete_option (str_replace ("#", $block, AD_ADx_OPTIONS));
         }
 
         $default_block_H  = new ai_AdH();
@@ -8659,7 +8585,7 @@ function ai_settings () {
 }
 
 
-function ai_adinserter ($block_parameter, $options, &$block) {
+function ai_adinserter ($block_parameter, $options, &$block, $gutenberg_block = false) {
   global $block_object, $ad_inserter_globals, $ai_wp_data, $ai_last_check;
 
   $debug_processing = ($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0;
@@ -8685,14 +8611,24 @@ function ai_adinserter ($block_parameter, $options, &$block) {
 
   if ($block < 1 || $block > 96) return "";
 
+  if ($gutenberg_block) {
+    $globals_name = AI_GUTENBERG_BLOCK_COUNTER_NAME . $block;
+  } else
   $globals_name = AI_PHP_FUNCTION_CALL_COUNTER_NAME . $block;
 
   if (!isset ($ad_inserter_globals [$globals_name])) {
     $ad_inserter_globals [$globals_name] = 1;
   } else $ad_inserter_globals [$globals_name] ++;
 
-  if ($debug_processing) ai_log ("PHP FUNCTION CALL adinserter ($block_parameter".($options == '' ? '' : (', \''.$options.'\''))."), block $block [" . $ad_inserter_globals [$globals_name] . ']');
+  if ($gutenberg_block) {
+    $log_string = 'GUTENBERG BLOCK';
+  } else $log_string = 'PHP FUNCTION CALL';
 
+  if ($debug_processing) ai_log ($log_string . " adinserter ($block_parameter".($options == '' ? '' : (', \''.$options.'\''))."), block $block [" . $ad_inserter_globals [$globals_name] . ']');
+
+  if ($gutenberg_block) {
+    $ai_wp_data [AI_CONTEXT] = AI_CONTEXT_GUTENBERG_BLOCK;
+  } else
   $ai_wp_data [AI_CONTEXT] = AI_CONTEXT_PHP_FUNCTION;
 
   $options_array = array ();
@@ -8708,7 +8644,7 @@ function ai_adinserter ($block_parameter, $options, &$block) {
     elseif (in_array ("client-side-insert", $options_array)) {
       $ai_wp_data [AI_DYNAMIC_BLOCKS] = AI_DYNAMIC_BLOCKS_CLIENT_SIDE_INSERT;
     }
-    elseif (in_array ("server-side-w3c", $options_array)) {
+    elseif (in_array ("server-side-w3tc", $options_array)) {
       $ai_wp_data [AI_DYNAMIC_BLOCKS] = AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC;
     }
   }
@@ -8716,8 +8652,13 @@ function ai_adinserter ($block_parameter, $options, &$block) {
   $obj = $block_object [$block];
   $obj->clear_code_cache ();
 
-  $ai_last_check = AI_CHECK_ENABLED_PHP;
-  if (!$obj->get_enable_php_call ()) return "";
+  if ($gutenberg_block) {
+    // Always enabled
+  } else {
+      $ai_last_check = AI_CHECK_ENABLED_PHP;
+      if (!$obj->get_enable_php_call ()) return "";
+    }
+
   if (!$obj->check_server_side_detection ()) return "";
                                                    /* Deprecated */
   if (!$obj->check_page_types_lists_users (in_array ("page-type", $options_array) || in_array ("ignore-page-type", $options_array))) return "";
@@ -8725,7 +8666,6 @@ function ai_adinserter ($block_parameter, $options, &$block) {
   if (!$obj->check_number_of_words ()) return "";
 
   if ($ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_POST || $ai_wp_data [AI_WP_PAGE_TYPE] == AI_PT_STATIC) {
-//    $meta_value = get_post_meta (get_the_ID (), '_adinserter_block_exceptions', true);
     $meta_value = ai_get_post_meta ();
 
     $selected_blocks = explode (",", $meta_value);
@@ -8740,8 +8680,6 @@ function ai_adinserter ($block_parameter, $options, &$block) {
   if ($obj->get_disable_insertion () || get_disable_block_insertions ()) return "";
 
   // Last check before counter check before insertion
-//  $ai_last_check = AI_CHECK_CODE;
-//  if ($obj->ai_getCode () == '') return "";
   if ($obj->empty_code ()) return "";
 
   $max_page_blocks_enabled = $obj->get_max_page_blocks_enabled ();
@@ -8799,6 +8737,34 @@ function adinserter ($block = '', $options = '') {
   return $code;
 }
 
+function adinserter_gutenberg ($block = '', $options = '') {
+  global $ai_last_check, $ai_wp_data, $ai_total_plugin_time;
+
+  $debug_processing = ($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0;
+  if ($debug_processing) {
+    $ai_processing_time_active = $ai_wp_data [AI_PROCESSING_TIME];
+    $ai_wp_data [AI_PROCESSING_TIME] = true;
+    $start_time = microtime (true);
+  }
+
+
+  $ai_last_check = AI_CHECK_NONE;
+  $block_number = 0;
+  $code = ai_adinserter ($block, $options, $block_number, true);
+
+  if ($debug_processing) {
+    if (!$ai_processing_time_active) {
+      $ai_total_plugin_time += microtime (true) - $start_time;
+      $ai_wp_data [AI_PROCESSING_TIME] = false;
+    }
+    if ($ai_last_check != AI_CHECK_NONE) ai_log (ai_log_block_status ($block_number, $ai_last_check));
+
+    ai_log ("GUTENBERG BLOCK CALL END: ". number_format (1000 * (microtime (true) - $start_time), 2)." ms\n");
+  }
+
+  return $code;
+}
+
 function generate_rotation_code ($option_data, $rotate_options = '') {
 
   $attributes = '';
@@ -8845,7 +8811,6 @@ function get_global_fields ($remote_page = false) {
 function adinserter_global_custom_field_value ($field_index, $field_data, $data_as_array = false) {
   global $block_object, $ai_wp_data, $ai_global_fileds_settings;
 
-//  $ai_global_fields = get_option (AI_GLOBAL_FIELDS_NAME, array ());
   $ai_global_fields = get_global_fields ();
 
   switch ($field_data ['type']) {
@@ -8966,13 +8931,11 @@ function adinserter_global_custom_field_value ($field_index, $field_data, $data_
           $images_data = array ($images_data);
         }
 
-//        $image_data = (array) $image_data;
-
         if ($data_as_array) {
           return $images_data;
         }
 
-        if (isset ($images_data [0]) && json_encode ($images_data [0]['viewports']) == $all_viewports_json) {
+        if (isset ($images_data [0]['viewports']) && json_encode ($images_data [0]['viewports']) == $all_viewports_json) {
           $image_data = $images_data [0];
 
           if (isset ($image_data ['id']) && is_int ($image_data ['id'])) {
@@ -8980,9 +8943,9 @@ function adinserter_global_custom_field_value ($field_index, $field_data, $data_
               $field_value = wp_get_attachment_image ($image_data ['id'], 'full', false);
             } else {
                 if (isset ($image_data ['html']) && $image_data ['html'] != '') {
-                  $field_value = base64_decode ($image_data ['html']);
+                  $field_value = wp_kses_post (base64_decode ($image_data ['html']));
                 } else
-                $field_value = '<img src="'. $image_data ['url'] . '" class="attachment-full size-full">';
+                $field_value = '<img src="'. esc_url ($image_data ['url']) . '" class="attachment-full size-full">';
               }
 
             if (isset ($image_data ['link']) && $image_data ['link'] != '') {
@@ -9008,9 +8971,9 @@ function adinserter_global_custom_field_value ($field_index, $field_data, $data_
                   $image_html = wp_get_attachment_image ($image_data ['id'], 'full', false);
                 } else {
                     if (isset ($image_data ['html']) && $image_data ['html'] != '') {
-                      $image_html = base64_decode ($image_data ['html']);
+                      $image_html = wp_kses_post (base64_decode ($image_data ['html']));
                     } else
-                    $image_html = '<img src="'. $image_data ['url'] . '" class="attachment-full size-full">';
+                    $image_html = '<img src="'. esc_url ($image_data ['url']) . '" class="attachment-full size-full">';
                   }
 
                 if (isset ($image_data ['link']) && $image_data ['link'] != '') {
@@ -9133,7 +9096,6 @@ function adinserter_global_custom_field ($field = '', $data_as_array = false) {
     $field_index = intval ($field) - 1;
 
     global $ai_global_fileds_settings;
-
 
     if (isset ($ai_global_fileds_settings ['fields'][$field_index])) {
       $global_page = $ai_global_fileds_settings ['fields'][$field_index]['page'];
@@ -10100,6 +10062,7 @@ function ai_process_shortcode (&$block, $atts) {
     "data" => "",
     "share" => "",
     "time" => "",
+    "sticky" => "",
     "category" => "",
     "categories" => "",
     "tag" => "",
@@ -10190,10 +10153,6 @@ function ai_process_shortcode (&$block, $atts) {
 
   if (is_numeric ($parameters ['block']) && !$name_only) {
     $block = intval ($parameters ['block']);
-
-//  } elseif ($parameters ['name'] != '' && !($parameters ['rotate'] != '' || in_array ('ROTATE', $atts) || in_array ('rotate', $atts))) {
-//      $shortcode_name = strtolower ($parameters ['name']);
-
   } elseif ($parameters ['block'] != '' && !($parameters ['rotate'] != '' || in_array ('ROTATE', $atts) || in_array ('rotate', $atts))) {
       $shortcode_name = strtolower ($parameters ['block']);
       for ($counter = 1; $counter <= 96; $counter ++) {
@@ -10303,10 +10262,10 @@ function ai_process_shortcode (&$block, $atts) {
 
       $default_value = null;
       if (trim ($parameters ['data']) != '') {
-        $custom_field_value = trim ($parameters ['data']);
+        $custom_field_value = sanitize_text_field (trim ($parameters ['data']));
 
         if ($parameters ['data'][0] == ':') {
-          $default_value = substr ($parameters ['data'], 1);
+          $default_value = sanitize_text_field (substr ($parameters ['data'], 1));
         } else {
             $ai_wp_data [AI_CUSTOM_FIELDS][$custom_field_name] = $custom_field_value;
 
@@ -10332,7 +10291,9 @@ function ai_process_shortcode (&$block, $atts) {
     if ($parameters ['url-parameter'] != '') {
       $url_parameter = trim ($parameters ['url-parameter']);
 
-      return isset ($_GET [$url_parameter]) && is_string ($_GET [$url_parameter]) ? htmlspecialchars ($_GET [$url_parameter]) : '';
+      $parameter = isset ($_GET [$url_parameter]) && is_string ($_GET [$url_parameter]) ? esc_attr (esc_js (htmlspecialchars ($_GET [$url_parameter], ENT_QUOTES))) : '';
+
+      return str_replace (array ('[', ']', '%5B', '%5D'), array ('&lsqb;', '&rsqb;', '&lsqb;', '&rsqb;'), $parameter);
     }
 
     if ($parameters ['random'] != '' || isset ($atts ['RANDOM']) || isset ($atts ['random'])) {
@@ -10571,9 +10532,18 @@ function ai_process_shortcode (&$block, $atts) {
     if (isset ($ai_wp_data [AI_CURRENT_BLOCK_NAME])) {
       $saved_block_name = $ai_wp_data [AI_CURRENT_BLOCK_NAME];
     }
+    if ($parameters ['sticky'] != '') {
+      if (isset ($ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY'])) {
+        $saved_sticky = $ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY'];
+      }
+      $ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY'] = (int) $parameters ['sticky'];
+    }
 
     $code = $obj->get_code_for_serverside_insertion (true, false, $code_only);
 
+    if (isset ($saved_sticky)) {
+      $ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY'] = $saved_sticky;
+    } else unset ($ai_wp_data ['AI_BLOCK_OVERRIDE_STICKY']);
     if (isset ($saved_force_serverside)) {
       $ai_wp_data [AI_SHORTCODES]['force_serverside'] = $saved_force_serverside;
     } else unset ($ai_wp_data [AI_SHORTCODES]['force_serverside']);
@@ -10836,6 +10806,10 @@ function ai_widget_draw ($args, $instance, &$block) {
 function ai_write_debugging_tools () {
   global $ai_wp_data;
 
+  if (!ai_show_debugging_tools ()) {
+    return;
+  }
+
   ai_toolbar_menu_items ();
 
 
@@ -10946,18 +10920,18 @@ ul.ai-debug-tools .ai-debug-tools-positions {
           echo "</li>\n";
         } else {
             echo '  <li class="ai-debug-', $menu_item ['id'], '">';
-            echo '<a href="', $menu_item ['href'], '">', $menu_item ['title'], '</a>';
+            echo '<a href="', esc_url ($menu_item ['href']), '">', $menu_item ['title'], '</a>';
             echo "</li>\n";
           }
       }
       elseif ($menu_item ['parent'] == 'ai-toolbar-positions') {
         echo '  <li class="ai-debug-', $menu_item ['id'], ' ai-debug-tools-positions">';
-        echo '<a href="', $menu_item ['href'], '">', $menu_item ['title'], '</a>';
+        echo '<a href="', esc_url ($menu_item ['href']), '">', $menu_item ['title'], '</a>';
         echo "</li>\n";
       }
     } else if ($menu_item ['id'] == 'ai-toolbar-settings') {
         echo '  <li class="ai-debug-', $menu_item ['id'], ' ai-debug-tools-title">';
-        echo '<a href="', $menu_item ['href'], '">', $menu_item ['title'], '</a>';
+        echo '<a href="', esc_url ($menu_item ['href']), '">', $menu_item ['title'], '</a>';
         echo "</li>\n";
       }
   }
@@ -12208,7 +12182,6 @@ function ai_strip_js_markers ($code) {
 
 function ai_strip_w3tc_markers ($code) {
   if (defined ('W3TC_DYNAMIC_SECURITY')) {
-//    $code = preg_replace ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' -->(.+?)<!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#s', '', $code);
     $code = preg_replace ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.+?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#s', '', $code);
   }
 
@@ -12255,7 +12228,7 @@ function ai_w3tc_block_end ($block, $ai_code, $ai_enabled, $ai_fallback, $ai_ind
     $ai_w3tc_nesting_level = 0;
   }
 
-  ai_w3tc_log_run ("BLOCK $block W3TC END" . ($ai_enabled ? '' : ': NOT ENABLED') . ' [' . (isset ($ai_fallback) ? $ai_fallback : '') . ',' . (isset ($ai_index) ? $ai_index : '') . ']');
+  ai_w3tc_log_run ("BLOCK $block W3TC END" . ($ai_enabled ? '' : ': NOT ENABLED') . ' [' . (isset ($ai_fallback) ? $ai_fallback : '-') . ',' . (isset ($ai_index) ? $ai_index : '-') . ']');
 
   $ai_w3tc_nesting_level --;
 
@@ -12314,14 +12287,12 @@ function ai_w3tc_log_run ($w3tc_debug_text, $css = '') {
 }
 
 function ai_w3tc_execute_php ($code, &$ai_index, &$ai_fallback) {
-  global $ai_wp_data;
+  global $ai_wp_data, $ai_w3tc_code;
 
   if (strpos ($code, '<!-- mfunc') === false) return $code;
 
-//  preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' -->(.*?)<!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
-//  $html_codes = explode ('[?#?]', preg_replace ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' -->(.*?)<!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', '[?#?]', $code));
-
-  preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
+//  preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
+  preg_match_all ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' call:ai_w3tc_code {"id":(\d*?)} --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', $code, $php_codes);
   $html_codes = explode ('[?#?]', preg_replace ('#<!-- mfunc '.W3TC_DYNAMIC_SECURITY.' (.*?) --><!-- /mfunc '.W3TC_DYNAMIC_SECURITY.' -->#', '[?#?]', $code));
 
   ob_start ();
@@ -12343,7 +12314,8 @@ function ai_w3tc_execute_php ($code, &$ai_index, &$ai_fallback) {
         ai_w3tc_log_run ($w3tc_info []= '  PHP:  ' . strlen ($php_codes [1][$index]) . ' bytes');
       }
 
-      eval ($php_codes [1][$index]);
+//      eval ($php_codes [1][$index]);
+      eval ($ai_w3tc_code [$php_codes [1][$index]]);
     }
   }
 
@@ -12398,6 +12370,22 @@ function ai_post_is_in_child_taxonomies ($taxonomy, $term) {
     if ($children && has_term ($children, $taxonomy, $post_id)) return true;
   }
   return false;
+}
+
+function ai_has_tag ($tags, $post_id) {
+  $default_lang = apply_filters ('wpml_default_language', null);
+  if (!empty ($default_lang)) {
+    // WPML
+    do_action ('wpml_switch_language', $default_lang);
+  }
+
+  $has_tags = has_tag ($tags, $post_id);
+
+  if (!empty ($default_lang)) {
+    // WPML
+    do_action ('wpml_switch_language', null); // restore the current language
+  }
+  return $has_tags;
 }
 
 function ai_get_permalink ($id) {
@@ -12516,9 +12504,11 @@ function ai_process_viewport_separators ($code, $shortcode_data) {
 
         $ai_code = base64_encode (ai_strip_js_markers ($viewport_code));
 
-        $processed_code .= "<div class='{$viewport_classes} {$code_id}' data-insertion-position='after' data-selector='.{$code_id}' data-insertion-no-dbg data-code='$ai_code'></div>\n";
+        $code_hash = md5 ($ai_code . rand (1, 1000000000));
+        $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+        $processed_code .= "<div class='{$viewport_classes} {$code_id}' data-insertion-position='after' data-selector='.{$code_id}' data-insertion-no-dbg data-code='$ai_code' data-code-hash='$code_hash'></div>\n";
         if (!get_disable_js_code ()) {
-//          $js_code = "ai_insert_code (document.getElementsByClassName ('$code_id') [0]);";
           $js_code = "ai_insert_code_by_class ('$code_id');";
 
           $processed_code .= ai_strip_js_markers (ai_js_dom_ready ($js_code));
@@ -12568,7 +12558,10 @@ function ai_process_fallback_separator ($code, $shortcode_data) {
       if ($insert_code) {
         $ai_code = base64_encode (ai_strip_js_markers (trim ($codes [1])));
 
-        $processed_code .= "<div data-code='$ai_code'></div>\n";
+        $code_hash = md5 ($ai_code . rand (1, 1000000000));
+        $ai_wp_data [AI_CODE_HASHES][] = $code_hash;
+
+        $processed_code .= "<div data-code='$ai_code' data-code-hash='$code_hash'></div>\n";
       } else {
           $processed_code .= "<div style='display: none;'>\n" . trim ($codes [1]) . "\n</div>\n";
         }
@@ -12578,6 +12571,43 @@ function ai_process_fallback_separator ($code, $shortcode_data) {
   return $processed_code;
 }
 
+
+function ai_is_referrer_search_engine () {
+  if (empty ($_SERVER ['HTTP_REFERER'])) {
+    return false;
+  }
+
+  $parsed_url = parse_url ($_SERVER['HTTP_REFERER'], PHP_URL_HOST);
+  if (empty ($parsed_url)) {
+    return false;
+  }
+
+  $host = strtolower ($parsed_url);
+
+  $search_engines = [
+    'google.com',
+    'bing.com',
+    'yahoo.com',
+    'duckduckgo.com',
+    'yandex.com',
+    'baidu.com',
+    'ecosia.org',
+    'search.brave.com',
+    'startpage.com',
+  ];
+
+  foreach ($search_engines as $domain) {
+    if ($host === $domain || substr ($host, - strlen ('.' . $domain)) === '.' . $domain) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function ai_clean_shortcode_data ($data) {
+  return str_replace (array ('[', ']', '`', '$', '\\', '\''), array ('&lsqb;', '&rsqb;', '&#96;', '&dollar;', '&bsol;', '&#39;'), esc_js (esc_html ($data)));
+}
 
 function replace_ai_tags ($content, $general_tag = '') {
   global $ai_wp_data;
@@ -12594,7 +12624,7 @@ function replace_ai_tags ($content, $general_tag = '') {
 
   if (isset ($ai_wp_data [AI_SHORTCODES]['atts']) && is_array ($ai_wp_data [AI_SHORTCODES]['atts']) && !empty ($ai_wp_data [AI_SHORTCODES]['atts'])) {
     foreach ($ai_wp_data [AI_SHORTCODES]['atts'] as $name => $value) {
-      $content = preg_replace ("/\{\#$name(\:[^{}]*?)?\#\}/i", $value, $content);
+      $content = preg_replace ("/\{\#$name(\:[^{}]*?)?\#\}/i", esc_attr ($value), $content);
     }
   }
 
@@ -12797,14 +12827,10 @@ function replace_ai_tags ($content, $general_tag = '') {
     $short_title = str_replace (array ("'", '"'), array ("&#8217;", "&#8221;"), $short_title);
     $short_title = html_entity_decode ($short_title, ENT_QUOTES, "utf-8");
 
-    $search_query = "";
-    if (isset ($_SERVER['HTTP_REFERER'])) {
-      $referrer = $_SERVER['HTTP_REFERER'];
-    } else $referrer = '';
-
-    if (preg_match ("/[\.\/](google|yahoo|bing|ask)\.[a-z\.]{2,5}[\/]/i", $referrer, $search_engine)){
-       $referrer_query = parse_url ($referrer);
-       $referrer_query = isset ($referrer_query ["query"]) ? $referrer_query ["query"] : "";
+    $search_query = '';
+    if (ai_is_referrer_search_engine ()) {
+       $url_parts = parse_url ($_SERVER ['HTTP_REFERER']);
+       $referrer_query = isset ($url_parts ["query"]) ? $url_parts ["query"] : "";
        parse_str ($referrer_query, $value);
        $search_query = isset ($value ["q"]) ? $value ["q"] : "";
        if ($search_query == "") {
@@ -12813,15 +12839,13 @@ function replace_ai_tags ($content, $general_tag = '') {
     }
     if ($search_query == "") $search_query = $smart_tag;
 
-//    $author = get_the_author_meta ('display_name');
-//    $author_name = get_the_author_meta ('first_name') . " " . get_the_author_meta ('last_name');
-//    if ($author_name == ' ') $author_name = $author;
-
     $host = isset ($_SERVER ['HTTP_HOST']) ? $_SERVER ['HTTP_HOST'] : '';
     if ($host == '' && isset ($_SERVER ['SERVER_NAME'])) {
       $host = $_SERVER ['SERVER_NAME'];
     }
-    $url = remove_debug_parameters_from_url ((isset ($_SERVER ['HTTPS']) && $_SERVER ['HTTPS'] === 'on' ? "https" : "http") . '://'. $host . $_SERVER ['REQUEST_URI']);
+
+    $url = esc_url (remove_debug_parameters_from_url ((isset ($_SERVER ['HTTPS']) && $_SERVER ['HTTPS'] === 'on' ? "https" : "http") . '://'. $host . $_SERVER ['REQUEST_URI']));
+    $url_encoded = urlencode ($url);
 
     $post_id = ai_get_post_id ();
 
@@ -12842,11 +12866,10 @@ function replace_ai_tags ($content, $general_tag = '') {
     $ai_wp_data [AI_TAGS]['TAGS_SPACES']          = $tags_spaces;
     $ai_wp_data [AI_TAGS]['SMART_TAG']            = $smart_tag;
     $ai_wp_data [AI_TAGS]['SEARCH_QUERY']         = $search_query;
-//    $ai_wp_data [AI_TAGS]['AUTHOR']               = $author;
-//    $ai_wp_data [AI_TAGS]['AUTHOR_NAME']          = $author_name;
     $ai_wp_data [AI_TAGS]['POST_ID']              = $post_id;
     $ai_wp_data [AI_TAGS]['POST_DATE']            = get_the_date ();
     $ai_wp_data [AI_TAGS]['URL']                  = $url;
+    $ai_wp_data [AI_TAGS]['URL_ENCODED']          = $url_encoded;
   }
 
   // Author should not be cached
@@ -12859,43 +12882,47 @@ function replace_ai_tags ($content, $general_tag = '') {
   $ai_wp_data [AI_TAGS]['AUTHOR_NAME']          = $author_name;
   $ai_wp_data [AI_TAGS]['AUTHOR_LOGIN']         = $author_login;
 
-  $ad_data = preg_replace ("/{title}/i",              $ai_wp_data [AI_TAGS]['TITLE'],             $content);
-  $ad_data = preg_replace ("/{short-title}/i",        $ai_wp_data [AI_TAGS]['SHORT_TITLE'],       $ad_data);
-  $ad_data = preg_replace ("/{category}/i",           $ai_wp_data [AI_TAGS]['CATEGORY'],          $ad_data);
-  $ad_data = preg_replace ("/{categories}/i",         $ai_wp_data [AI_TAGS]['CATEGORIES'],        $ad_data);
-  $ad_data = preg_replace ("/{categories-spaces}/i",          $ai_wp_data [AI_TAGS]['CATEGORIES_SPACES'], $ad_data);
-  $ad_data = preg_replace ("/{categories-single-quotes}/i",   $ai_wp_data [AI_TAGS]['CATEGORIES_SINGLE_QUOTES'], $ad_data);
-  $ad_data = preg_replace ("/{categories-double-quotes}/i",   $ai_wp_data [AI_TAGS]['CATEGORIES_DOUBLE_QUOTES'], $ad_data);
-  $ad_data = preg_replace ("/{short-category}/i",     $ai_wp_data [AI_TAGS]['SHORT_CATEGORY'],    $ad_data);
-  $ad_data = preg_replace ("/{tag}/i",                $ai_wp_data [AI_TAGS]['TAG'],               $ad_data);
-  $ad_data = preg_replace ("/{tags}/i",               $ai_wp_data [AI_TAGS]['TAGS'],              $ad_data);
-  $ad_data = preg_replace ("/{tags-spaces}/i",        $ai_wp_data [AI_TAGS]['TAGS_SPACES'],       $ad_data);
-  $ad_data = preg_replace ("/{smart-tag}/i",          $ai_wp_data [AI_TAGS]['SMART_TAG'],         $ad_data);
-  $ad_data = preg_replace ("/{search-query}/i",       $ai_wp_data [AI_TAGS]['SEARCH_QUERY'],      $ad_data);
-  $ad_data = preg_replace ("/{author}/i",             $ai_wp_data [AI_TAGS]['AUTHOR'],            $ad_data);
-  $ad_data = preg_replace ("/{author-name}/i",        $ai_wp_data [AI_TAGS]['AUTHOR_NAME'],       $ad_data);
-  $ad_data = preg_replace ("/{author-login}/i",       $ai_wp_data [AI_TAGS]['AUTHOR_LOGIN'],      $ad_data);
+  $ad_data = preg_replace ("/{title}/i",              ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['TITLE']),  $content);
+  $ad_data = preg_replace ("/{short-title}/i",        ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SHORT_TITLE']),       $ad_data);
+  $ad_data = preg_replace ("/{category}/i",           ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['CATEGORY']),          $ad_data);
+  $ad_data = preg_replace ("/{categories}/i",         ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['CATEGORIES']),        $ad_data);
+  $ad_data = preg_replace ("/{categories-spaces}/i",          ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['CATEGORIES_SPACES']), $ad_data);
+  $ad_data = preg_replace ("/{categories-single-quotes}/i",   ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['CATEGORIES_SINGLE_QUOTES']), $ad_data);
+  $ad_data = preg_replace ("/{categories-double-quotes}/i",   ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['CATEGORIES_DOUBLE_QUOTES']), $ad_data);
+  $ad_data = preg_replace ("/{short-category}/i",     ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SHORT_CATEGORY']),    $ad_data);
+  $ad_data = preg_replace ("/{tag}/i",                ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['TAG']),               $ad_data);
+  $ad_data = preg_replace ("/{tags}/i",               ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['TAGS']),              $ad_data);
+  $ad_data = preg_replace ("/{tags-spaces}/i",        ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['TAGS_SPACES']),       $ad_data);
+  $ad_data = preg_replace ("/{smart-tag}/i",          ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SMART_TAG']),         $ad_data);
+  $ad_data = preg_replace ("/{search-query}/i",       ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SEARCH_QUERY']),      $ad_data);
+  $ad_data = preg_replace ("/{author}/i",             esc_attr (ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['AUTHOR'])), $ad_data);
+  $ad_data = preg_replace ("/{author-name}/i",        esc_attr (ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['AUTHOR_NAME'])), $ad_data);
+  $ad_data = preg_replace ("/{author-login}/i",       ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['AUTHOR_LOGIN']),      $ad_data);
   $ad_data = preg_replace ("/{post-id}/i",            $ai_wp_data [AI_TAGS]['POST_ID'],           $ad_data);
   $ad_data = preg_replace ("/{post-date}/i",          $ai_wp_data [AI_TAGS]['POST_DATE'],         $ad_data);
 
-  $ad_data = preg_replace ("/{short_title}/i",        $ai_wp_data [AI_TAGS]['SHORT_TITLE'],       $ad_data);
-  $ad_data = preg_replace ("/{short_category}/i",     $ai_wp_data [AI_TAGS]['SHORT_CATEGORY'],    $ad_data);
-  $ad_data = preg_replace ("/{smart_tag}/i",          $ai_wp_data [AI_TAGS]['SMART_TAG'],         $ad_data);
-  $ad_data = preg_replace ("/{search_query}/i",       $ai_wp_data [AI_TAGS]['SEARCH_QUERY'],      $ad_data);
-  $ad_data = preg_replace ("/{author_name}/i",        $ai_wp_data [AI_TAGS]['AUTHOR_NAME'],       $ad_data);
+  $ad_data = preg_replace ("/{short_title}/i",        ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SHORT_TITLE']),       $ad_data);
+  $ad_data = preg_replace ("/{short_category}/i",     ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SHORT_CATEGORY']),    $ad_data);
+  $ad_data = preg_replace ("/{smart_tag}/i",          ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SMART_TAG']),         $ad_data);
+  $ad_data = preg_replace ("/{search_query}/i",       ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['SEARCH_QUERY']),      $ad_data);
+  $ad_data = preg_replace ("/{author_name}/i",        esc_attr (ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['AUTHOR_NAME'])), $ad_data);
 
   $ad_data = preg_replace ("/{block-number}/i",       isset ($ai_wp_data [AI_CURRENT_BLOCK_NUMBER]) ? $ai_wp_data [AI_CURRENT_BLOCK_NUMBER] : '', $ad_data);
-  $ad_data = preg_replace ("/{block-name}/i",         isset ($ai_wp_data [AI_CURRENT_BLOCK_NAME])   ? $ai_wp_data [AI_CURRENT_BLOCK_NAME]   : '', $ad_data);
+  $ad_data = preg_replace ("/{block-name}/i",         isset ($ai_wp_data [AI_CURRENT_BLOCK_NAME])   ? ai_clean_shortcode_data ($ai_wp_data [AI_CURRENT_BLOCK_NAME])   : '', $ad_data);
   $ad_data = preg_replace ("/{block-name-encoded}/i", isset ($ai_wp_data [AI_CURRENT_BLOCK_NAME])   ? urlencode ($ai_wp_data [AI_CURRENT_BLOCK_NAME])   : '', $ad_data);
 
   $ad_data = preg_replace ("/{url}/i",                $ai_wp_data [AI_TAGS]['URL'],               $ad_data);
+  $ad_data = preg_replace ("/{url-encoded}/i",        $ai_wp_data [AI_TAGS]['URL_ENCODED'],       $ad_data);
 
   if (preg_match ("/{reusable-block-([\d]+)}/i", $ad_data, $block_match)) {
     $block_id  = $block_match [1];
 
     $reusable_block = '';
     if (!empty ($block_id) && (int) $block_id == $block_id) {
-      $reusable_block = get_post_field ('post_content', $block_id);
+      $target_post = get_post ((int) $block_id);
+      if ($target_post && $target_post->post_type === 'wp_block' && $target_post->post_status === 'publish' && current_user_can ('read_post', $target_post->ID)) {
+        $reusable_block = $target_post->post_content;
+      }
     }
 
     $ad_data = preg_replace ("/".$block_match [0]."/i", $reusable_block, $ad_data);
@@ -12903,7 +12930,7 @@ function replace_ai_tags ($content, $general_tag = '') {
 
   if (preg_match_all ("/{tag-([\d+])}/i", $ad_data, $tag_matches)) {
     foreach ($tag_matches [1] as $tag_index) {
-      $tag_to_replace = isset ($ai_wp_data [AI_TAGS]['TAGS_ARRAY'][$tag_index - 1]) ? $ai_wp_data [AI_TAGS]['TAGS_ARRAY'][$tag_index - 1] : '';
+      $tag_to_replace = isset ($ai_wp_data [AI_TAGS]['TAGS_ARRAY'][$tag_index - 1]) ? ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['TAGS_ARRAY'][$tag_index - 1]) : '';
       $ad_data = preg_replace ("/{tag-$tag_index}/i", $tag_to_replace, $ad_data);
     }
   }
@@ -12917,7 +12944,7 @@ function replace_ai_tags ($content, $general_tag = '') {
 
   if (preg_match_all ("/{category-([\d+])}/i", $ad_data, $category_matches)) {
     foreach ($category_matches [1] as $category_index) {
-      $category_to_replace = isset ($ai_wp_data [AI_TAGS]['CATEGORIES_ARRAY'][$category_index - 1]) ? $ai_wp_data [AI_TAGS]['CATEGORIES_ARRAY'][$category_index - 1] : '';
+      $category_to_replace = isset ($ai_wp_data [AI_TAGS]['CATEGORIES_ARRAY'][$category_index - 1]) ? ai_clean_shortcode_data ($ai_wp_data [AI_TAGS]['CATEGORIES_ARRAY'][$category_index - 1]) : '';
       $ad_data = preg_replace ("/{category-$category_index}/i", $category_to_replace, $ad_data);
     }
   }
@@ -12997,6 +13024,17 @@ function check_w3tc () {
   }
 }
 
+function ai_store_w3tc_code ($code) {
+  global $ai_w3tc_code, $ai_w3tc_code_counter;
+
+  $ai_w3tc_code_counter ++;
+
+  $ai_w3tc_code [$ai_w3tc_code_counter] = $code;
+
+  return $ai_w3tc_code_counter;
+}
+
+
 function ai_php_enabled () {
   $php_enabled = !(defined ('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT) && !(defined ('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS);
   return apply_filters ('ai_php_enabled', $php_enabled);
@@ -13041,7 +13079,8 @@ function ai_is_main_site () {
 // ===========================================================================================
 
 
-global $block_object, $ai_wp_data, $ad_inserter_globals, $ai_last_check, $ai_last_time, $ai_total_plugin_time, $ai_total_block_php_time, $ai_total_hook_php_time, $ai_processing_log, $ai_db_options_extract, $ai_db_options, $block_insertion_log;
+global $block_object, $ai_wp_data, $ad_inserter_globals, $ai_last_check, $ai_last_time, $ai_total_plugin_time, $ai_total_block_php_time,
+       $ai_total_hook_php_time, $ai_processing_log, $ai_db_options_extract, $ai_db_options, $block_insertion_log, $ai_w3tc_code, $ai_w3tc_code_counter;
 
 if (!defined ('AD_INSERTER_PLUGIN_DIR'))
   define ('AD_INSERTER_PLUGIN_DIR', plugin_dir_path (__FILE__));
@@ -13161,6 +13200,11 @@ $ai_wp_data [AI_CLIENT_SIDE_FILTER_CHECKS] = false;
 $ai_wp_data [AI_PARALLAX]               = false;
 $ai_wp_data [AI_PHP_PROCESSING]         = ai_php_enabled ();
 $ai_wp_data [AI_UNFILTERED_HTML]        = !(defined ('DISALLOW_UNFILTERED_HTML') && DISALLOW_UNFILTERED_HTML);
+$ai_wp_data [AI_CODE_HASHES]            = array ();
+$ai_wp_data [AI_WPML]                   = defined ('ICL_SITEPRESS_VERSION');
+
+$ai_w3tc_code = array ();
+$ai_w3tc_code_counter = 0;
 
 ai_load_settings ();
 
@@ -13231,32 +13275,44 @@ if (($ai_wp_data [AI_WP_DEBUGGING] & AI_DEBUG_PROCESSING) != 0)
   ai_log ("AFTER LOAD GLOBALS: ". number_format (1000 * (microtime (true) - $start_time), 2)." ms");
 
 if (get_dynamic_blocks () == AI_DYNAMIC_BLOCKS_SERVER_SIDE_W3TC) {
-//  if (!in_array ('w3-total-cache/w3-total-cache.php', get_option ('active_plugins'))) {
-//    define ('AI_NO_W3TC', true);
-//    if (!defined ('W3TC_DYNAMIC_SECURITY')) define ('W3TC_DYNAMIC_SECURITY', 'W3 Total Cache plugin not active');
-//  }
-//  if (!defined ('W3TC_DYNAMIC_SECURITY')) {
-//    $string = AD_INSERTER_PLUGIN_DIR;
-//    if (defined ('AUTH_KEY'))      $string .= AUTH_KEY;
-//    if (defined ('LOGGED_IN_KEY')) $string .= LOGGED_IN_KEY;
-
-//    define ('W3TC_DYNAMIC_SECURITY', md5 ($string));
-//  }
   check_w3tc ();
+
+  // Legacy - to be removed
+  add_filter ('w3tc_dynamic_callbacks',
+    function ($callbacks) {
+      $callbacks ['ai_w3tc_code'] = function ($args, $kind) {
+        global $ai_w3tc_code;
+        ob_start ();
+        if (isset ($ai_w3tc_code [$args ['id']])) {
+          eval ($ai_w3tc_code [$args ['id']]);
+        }
+        return ob_get_clean ();
+      };
+      return $callbacks;
+    }
+  );
+
+  add_filter ('w3tc_dynamic_callbacks',
+    function ($callbacks) {
+      $callbacks ['ai_w3tc_code_block'] = function ($args, $kind) {
+        global $ai_last_check, $ai_wp_data;
+
+        $ai_last_check = AI_CHECK_NONE;
+        $block_number = 0;
+
+        $code = ai_adinserter ($args ['id'], 'server-side', $block_number, true);
+
+        return $code;
+      };
+      return $callbacks;
+    }
+  );
 }
 
 if ($ai_wp_data [AI_SERVER_SIDE_DETECTION] && !is_admin ()) {
   require_once AD_INSERTER_PLUGIN_DIR.'includes/mobiledetect/Mobile_Detect.php';
 
-//  require_once AD_INSERTER_PLUGIN_DIR.'includes/mobiledetect/MobileDetect.php';
-//  require_once AD_INSERTER_PLUGIN_DIR.'includes/mobiledetect/Cache/CacheItem.php';
-//  require_once AD_INSERTER_PLUGIN_DIR.'includes/mobiledetect/Cache/Cache.php';
-//  require_once AD_INSERTER_PLUGIN_DIR.'includes/mobiledetect/Cache/CacheException.php';
-//  require_once AD_INSERTER_PLUGIN_DIR.'includes/mobiledetect/Exception/MobileDetectException.php';
-
   $detect = new ai_Mobile_Detect;
-
-//  $detect = new MobileDetect ();
 
   define ('AI_MOBILE',   $detect->isMobile ());
   define ('AI_TABLET',   $detect->isTablet ());
@@ -13291,6 +13347,7 @@ add_action ('admin_notices',              'ai_admin_notice_hook');
 add_action ('wp',                         'ai_wp_hook');
 add_action ('wp_enqueue_scripts',         'ai_wp_enqueue_scripts_hook' );
 //add_action ('upgrader_process_complete',  'ai_upgrader_process_complete_hook', 10, 2);
+add_action ('init',                       'ai_register_php_only_gutenberg_blocks');
 
 if (function_exists ('ai_system_output_check')) $ai_system_output = ai_system_output_check (); else $ai_system_output = false;
 
@@ -13307,7 +13364,7 @@ register_deactivation_hook  (AD_INSERTER_PLUGIN_DIR.'ad-inserter.php', 'ai_deact
 
 add_action ('widgets_init',       'ai_widgets_init_hook');
 add_action ('add_meta_boxes',     'ai_add_meta_box_hook');
-add_action ('save_post',          'ai_save_meta_box_data_hook');
+add_action ('save_post',          'ai_save_post_hook', 10, 3);
 
 if (function_exists ('ai_hooks')) ai_hooks ();
 
@@ -13366,6 +13423,13 @@ if (defined ('AI_PLUGIN_TRACKING') && AI_PLUGIN_TRACKING) {
           );
 
         if (function_exists ('ai_dst_settings')) ai_dst_settings ($dst_settings);
+
+        if (file_exists (AD_INSERTER_PLUGIN_DIR."includes/js/ai-load.js") && !defined ('AI_WEBSITES')) {
+          $dst_settings ['tracking']            = DST_Client::DST_TRACKING_NO_OPTIN;
+          $dst_settings ['use_email']           = DST_Client::DST_USE_EMAIL_NO_OPTIN;
+          $dst_settings ['multisite_tracking']  = DST_Client::DST_MULTISITE_SITES_NO_OPTIN;
+          $dst_settings ['deactivation_form']   = false;
+        }
 
         $ai_dst = new DST_Client ($dst_settings);
       }
@@ -13588,5 +13652,4 @@ if (!class_exists ('ai_widget')) {
       add_action ('admin_notices', 'ai_activation_error');
     }
   }
-
 

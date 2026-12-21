@@ -15,7 +15,7 @@
     { "slug": "wp-manacost-decks_old", "version": "2.0.4", "production_status": "active" }
   ],
   "active_external_plugins": [
-    { "slug": "ad-inserter", "version": "2.8.15", "source": "wordpress.org" },
+    { "slug": "ad-inserter", "version": "2.8.22", "source": "wordpress.org" },
     { "slug": "ads-txt", "version": "1.4.6", "source": "wordpress.org" },
     { "slug": "advanced-editor-tools", "version": "5.9.2", "source": "wordpress.org", "installed_slug": "tinymce-advanced" },
     { "slug": "all-in-one-seo-pack", "version": "4.9.8", "source": "wordpress.org" },
