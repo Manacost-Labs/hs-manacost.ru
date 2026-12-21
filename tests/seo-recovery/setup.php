@@ -55,6 +55,34 @@ foreach ([
         }
     }
 }
+// The remaining candidates must retain the original image, including lazy loading.
+foreach ([
+    ['2015/02/Дворф-Черного-Железа.png', [12884], ['221x300', '263x357']],
+    ['2015/02/Жонглер-кинжалами.png', [810, 4665, 10738, 13315, 13464, 18288], ['221x300', '263x357']],
+    ['2015/02/Земной-шок.png', [49225], ['227x300', '271x357']],
+    ['2015/02/Зубцевик.png', [10691], ['198x300']],
+    ['2015/05/Paladinicon.png', [18583, 54710, 61681, 104519], ['198x198', '210x210']],
+    ['2019/11/2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f.png', [135364], ['217x300', '187x258', '272x376', '304x420']],
+    ['2019/11/5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9.png', [135364], ['217x300', '187x258', '272x376', '304x420']],
+    ['2019/12/natisk_dragons_den_2.jpg', [136517, 137238], ['300x152', '1068x542', '258x131', '376x191', '696x353', '768x390', '827x420']],
+] as [$file, $articles, $sizes]) {
+    $original = '/wp-content/uploads/' . $file;
+    $variants = [];
+    foreach ($sizes as $size) {
+        $url = substr($original, 0, -4) . '-' . $size . substr($original, -4);
+        $variants[] = $url . ' ' . (int) $size . 'w';
+    }
+    $src = explode(' ', $variants[0])[0];
+    $source = '<img data-lazy-src="' . $src . '" data-lazy-srcset="' . implode(', ', $variants) . ', ' . $original . ' 900w">';
+    foreach ($articles as $article) {
+        $image = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($source, $article));
+        if (!$image->next_tag('IMG') || $image->get_attribute('data-lazy-src') !== $original
+            || $image->get_attribute('data-lazy-srcset') !== $original . ' 900w'
+            || HS_Manacost_Archive_Media::repair($source, 1449) !== $source) {
+            throw new RuntimeException("Unexpected archive image in article $article.");
+        }
+    }
+}
 $id = wp_insert_post(['import_id' => 1449, 'post_status' => 'publish', 'post_type' => 'post',
     'post_title' => 'Тест изображения', 'post_content' => $markup], true);
 if ($id !== 1449 || HS_Manacost_Archive_Media::content($markup) !== $markup) {

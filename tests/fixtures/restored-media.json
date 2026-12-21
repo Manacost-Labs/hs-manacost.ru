@@ -1923,5 +1923,61 @@
     "height": 417,
     "mime": "image/png",
     "sha256": "10b63171d3b2ed6d7e5b2739239338c606b141990a1935d723935b64bf46884c"
+  },
+  {
+    "path": "2015/02/Дворф-Черного-Железа.png",
+    "width": 307,
+    "height": 417,
+    "mime": "image/png",
+    "sha256": "930072deb5c8581931b372e22bd4d5e5bd31036070431c4eadeaf5d8b9eb0b97"
+  },
+  {
+    "path": "2015/02/Жонглер-кинжалами.png",
+    "width": 307,
+    "height": 417,
+    "mime": "image/png",
+    "sha256": "f7b2fd92c0c5c3d906472082681956de5db194a197f1e1aa5479094152b024d1"
+  },
+  {
+    "path": "2015/02/Земной-шок.png",
+    "width": 307,
+    "height": 405,
+    "mime": "image/png",
+    "sha256": "a67e2be77aabb07d32abf95e16ccb9df1b46a073487c12e7ba058614111259f0"
+  },
+  {
+    "path": "2015/02/Зубцевик.png",
+    "width": 200,
+    "height": 303,
+    "mime": "image/png",
+    "sha256": "08df4324fd3585280dfbf5acd83f0681454eeb0e5cec6b0e29f282de6b9332f2"
+  },
+  {
+    "path": "2015/05/Paladinicon.png",
+    "width": 256,
+    "height": 256,
+    "mime": "image/png",
+    "sha256": "49afcfb2c9e1cbdf6e83f69e6c0d1f7f98482f0f4e8cdf416aeffc0dad63934a"
+  },
+  {
+    "path": "2019/11/2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f.png",
+    "width": 375,
+    "height": 518,
+    "mime": "image/png",
+    "sha256": "2e4eee24e1f76c4c38bad49d0578e470f73eab360f9135a154eaea2226d55f9f"
+  },
+  {
+    "path": "2019/11/5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9.png",
+    "width": 375,
+    "height": 518,
+    "mime": "image/png",
+    "sha256": "5651127f1321c6bb94a809e433bdbc2e4ddeca6ddba4ce1dc51d51c07833ece9"
+  },
+  {
+    "path": "2019/12/natisk_dragons_den_2.jpg",
+    "width": 1176,
+    "height": 597,
+    "mime": "image/jpeg",
+    "sha256": "e9af52f01d21c680bff7fbfdbf18e1c5b94ecda6d694afdc856108bbce9a7965"
   }
 ]
