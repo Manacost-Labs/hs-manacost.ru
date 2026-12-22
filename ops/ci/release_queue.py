@@ -81,13 +81,13 @@ def settled_main():
         finished, passed = timestamp(run["updated_at"]), run["conclusion"] == "success"
         # The completion event needs a moment to create the promotion run. quality-retry.yml
         # repeats a failure twice, but an hour without a new attempt means it will not.
-        if now - finished < (3600 if run["conclusion"] == "failure" and run["run_attempt"] < 3 else 120):
-            return None
+        # An approval given during this wait doesn't know the outcome either.
+        finished += 3600 if run["conclusion"] == "failure" and run["run_attempt"] < 3 else 120
     else:
         # No checks an hour after the push, for example because of a lost event.
         finished, passed = timestamp(commit["commit"]["committer"]["date"]) + 3600, False
-        if now < finished:
-            return None
+    if now < finished:
+        return None
     promotions = api("actions/workflows/promote-production.yml/runs?per_page=30")["workflow_runs"]
     if any(promotion["status"] != "completed" for promotion in promotions):
         return None

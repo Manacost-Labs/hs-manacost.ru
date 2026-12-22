@@ -197,6 +197,23 @@ class QueueTests(unittest.TestCase):
                 queue.drain()
                 self.submit.assert_called_once_with(123, SHA)
 
+    def test_approval_given_before_the_outcome_is_known_does_not_survive_a_failure(self):
+        now = time.time()
+        def ago(seconds):
+            return datetime.fromtimestamp(now - seconds, timezone.utc).isoformat()
+        for run, saved, releases in ((dict(conclusion="failure", run_attempt=3, updated_at=ago(200)), 140, []),
+                                     (dict(conclusion="failure", updated_at=ago(3700)), 3100, []),
+                                     (dict(updated_at=ago(200)), 110,
+                                      [dict(RELEASE, conclusion="failure", updated_at=ago(130))])):
+            with self.subTest(run=run):
+                self.main_run = dict(MAIN_RUN, **run)
+                self.releases, self.statuses = releases, ["failure"]
+                with patch.object(queue.time, "time", return_value=now - saved):
+                    ticket = queue.save(123, SHA, "P2")
+                queue.drain()
+                self.submit.assert_not_called()
+                self.assertTrue(ticket.exists())
+
     def test_skipped_nightly_promotion_does_not_undo_a_release(self):
         self.releases = [dict(RELEASE, conclusion="skipped", updated_at="2999-01-01T00:00:00Z"), RELEASE]
         self.assertEqual((MAIN, 0), queue.settled_main())
