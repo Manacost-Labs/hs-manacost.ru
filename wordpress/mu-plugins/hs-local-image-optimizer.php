@@ -76,6 +76,9 @@ final class HS_Local_Image_Optimizer_WordPress {
 	private const MAX_REQUEUES   = 3;
 	private const RECOVERY_BATCH = 20;
 
+	// Bounds the sweep to recent uploads; older ones need an explicit backfill run.
+	private const MISSED_WINDOW = 2592000;
+
 	/**
 	 * Register WordPress integration hooks.
 	 */
@@ -192,8 +195,9 @@ final class HS_Local_Image_Optimizer_WordPress {
 
 	/**
 	 * Re-queue attachments whose job disappeared without a result, for example
-	 * because its PHP process was killed. Runs only while the queue is idle, so
-	 * a job that is merely waiting is never duplicated.
+	 * because its PHP process was killed, and queue recent uploads that never had
+	 * a job. Runs only while the queue is idle, so a job that is merely waiting is
+	 * never duplicated.
 	 */
 	public static function requeue_lost_attachments(): void {
 		global $wpdb;
@@ -242,6 +246,45 @@ final class HS_Local_Image_Optimizer_WordPress {
 			self::log( 'requeue id=' . $attachment_id . ' reason=job_lost' );
 			self::queue_attachment( $attachment_id );
 		}
+
+		foreach ( self::missed_attachments( $now ) as $attachment_id ) {
+			self::log( 'requeue id=' . $attachment_id . ' reason=never_queued' );
+			self::queue_attachment( $attachment_id );
+		}
+	}
+
+	/**
+	 * Recent uploads that never reached the queue. Scripts that insert attachments
+	 * without generating metadata do not fire the hook this pipeline listens to.
+	 *
+	 * @param int $now Current timestamp.
+	 * @return array<int, int> Attachment post IDs.
+	 */
+	private static function missed_attachments( int $now ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded hourly maintenance read of live queue state; the date range uses the type_status_date index.
+		$attachment_ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT posts.ID
+				FROM {$wpdb->posts} posts
+				LEFT JOIN {$wpdb->postmeta} seen
+					ON seen.post_id = posts.ID AND seen.meta_key IN ( %s, %s )
+				WHERE posts.post_type = 'attachment'
+					AND posts.post_status = 'inherit'
+					AND posts.post_mime_type IN ( 'image/jpeg', 'image/png' )
+					AND posts.post_date BETWEEN %s AND %s
+					AND seen.meta_id IS NULL
+				LIMIT %d",
+				self::QUEUED_META,
+				self::FINISHED_META,
+				(string) wp_date( 'Y-m-d H:i:s', $now - self::MISSED_WINDOW ),
+				(string) wp_date( 'Y-m-d H:i:s', $now - self::LOST_AFTER ),
+				self::RECOVERY_BATCH
+			)
+		);
+
+		return array_map( 'intval', $attachment_ids );
 	}
 
 	/**
@@ -276,10 +319,12 @@ final class HS_Local_Image_Optimizer_WordPress {
 		try {
 			$attached_file = get_attached_file( $attachment_id, true );
 			$metadata      = wp_get_attachment_metadata( $attachment_id );
-			if ( ! is_string( $attached_file ) || ! is_array( $metadata ) ) {
+			if ( ! is_string( $attached_file ) ) {
 				self::finish( $attachment_id, array( 'status' => 'failed_attachment_data' ) );
 				return;
 			}
+			// Imports may store no metadata: the uploaded file itself still counts.
+			$metadata = is_array( $metadata ) ? $metadata : array();
 
 			$parent_id        = (int) wp_get_post_parent_id( $attachment_id );
 			$parent_post_type = $parent_id > 0 ? (string) get_post_type( $parent_id ) : '';
@@ -338,11 +383,11 @@ final class HS_Local_Image_Optimizer_WordPress {
 	public static function delete_sidecars( int $attachment_id ): void {
 		$attached_file = get_attached_file( $attachment_id, true );
 		$metadata      = wp_get_attachment_metadata( $attachment_id );
-		if ( ! is_string( $attached_file ) || ! is_array( $metadata ) ) {
+		if ( ! is_string( $attached_file ) ) {
 			return;
 		}
 
-		foreach ( HS_Local_Image_Attachment_Files::collect( $attached_file, $metadata ) as $file ) {
+		foreach ( HS_Local_Image_Attachment_Files::collect( $attached_file, is_array( $metadata ) ? $metadata : array() ) as $file ) {
 			foreach ( array( $file . '.webp', $file . '.avif' ) as $sidecar ) {
 				if ( is_file( $sidecar ) ) {
 					wp_delete_file( $sidecar );
