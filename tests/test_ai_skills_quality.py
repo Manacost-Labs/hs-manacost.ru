@@ -194,6 +194,7 @@ class AISkillsQualityTests(unittest.TestCase):
             ("Вызовите `HS_Last::gone()`.", "unknown member"),
             ("Флаг `HS_S3_DELETE_LOCAL`.", ""),
             ("Страницы `docs/**.md`.", "missing repository path"),
+            ("Модули `wordpress/mu-plugins/hs-**/page.php` и `wordpress/mu-plugins/***`.", ""),
             ("Запустите `make check`.", ""),
             ("Запустите `make web-v2-check`.", ""),
             ("```sh\nmake gone\n```", "unknown make target"),

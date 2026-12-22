@@ -161,8 +161,8 @@ class RepositoryFacts:
             return all(self.has_path(target[: braces.start()] + option + target[braces.end() :])
                        for option in braces.group(1).split(","))
         if "*" in target:
-            # pathlib refuses "**" next to other characters, for example docs/**.md.
-            return any(self.root.glob(re.sub(r"\*{2}(?=[^/*])", "*", target.rstrip("/"))))
+            # pathlib accepts "**" only as a whole folder name, so docs/**.md is read as docs/*.md.
+            return any(self.root.glob(re.sub(r"(?<=[^/])\*{2,}|\*{2,}(?=[^/])", "*", target.rstrip("/"))))
         return (self.root / target).exists()
 
     def has_member(self, name: str, member: str, seen: frozenset[str] = frozenset()) -> bool:

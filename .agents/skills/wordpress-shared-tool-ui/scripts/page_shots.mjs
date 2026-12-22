@@ -49,7 +49,17 @@ for ( const view of VIEWS ) {
 			const answer = await page.goto( url.href, { waitUntil: 'load', timeout: 45000 } );
 			// Первое движение мыши запускает отложенные скрипты WP Rocket.
 			await page.mouse.move( 200, 300 );
-			await page.waitForTimeout( 2500 );
+			await page.waitForTimeout( 1500 );
+			// Прокрутка догружает ленивые картинки. Фон закрытого меню темы иначе наезжает на полный снимок.
+			await page.evaluate( async () => {
+				for ( let top = 0; top < document.body.scrollHeight; top += innerHeight ) {
+					scrollTo( { top, behavior: 'instant' } );
+					await new Promise( ( next ) => setTimeout( next, 150 ) );
+				}
+				scrollTo( { top: 0, behavior: 'instant' } );
+			} );
+			await page.addStyleTag( { content: '.td-menu-background,.td-search-background{display:none!important}' } );
+			await page.waitForTimeout( 1000 );
 			await page.screenshot( { path: join( folder, name ), fullPage: true } );
 			console.log( `${ answer.status() } ${ join( folder, name ) }` );
 		} catch ( error ) {

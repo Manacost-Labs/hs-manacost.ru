@@ -54,7 +54,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Кабинет, профиль, комментарии | [DESIGN.md](../DESIGN.md) и `.mc-reader-ui` | `/account/` |
 | Экран админки | [Шаблоны админки](admin-ui-pattern-library.md) | «Настройки → Сервисы сайта» |
 
-Линия секции (золото 56px, дальше синий) и плоская кнопка вне шапки раздела общего класса пока не имеют. Возьмите правила и токены обеих тем из [promo.css](../wordpress/mu-plugins/hs-page-promos/promo.css), значения не меняйте.
+Линия секции (3px, первые 56px золотые, дальше синяя) и плоская кнопка вне шапки раздела общего класса пока не имеют. Возьмите цвета и токены обеих тем из [promo.css](../wordpress/mu-plugins/hs-page-promos/promo.css), у плашки там своя высота линии, 4px.
 
 Для форматов ключами служат `standard`, `wild`, `bg`. При замене исходной графики выполните `node ops/build-tool-sprite.mjs` после установки зависимостей `services/reader`. Порядок входов и позиции в CSS должны совпасть. В форме ленты сохранены исходные значения `standart` и `volnyj`. Индекс кнопки в DOM не определяет её значок.
 
