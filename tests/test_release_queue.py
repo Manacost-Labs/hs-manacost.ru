@@ -270,13 +270,19 @@ class QueueTests(unittest.TestCase):
         self.api.side_effect = lambda path: {"workflow_runs": [first]} if "event=pull_request" in path else reply(path)
         self.assertFalse(queue.quality(PR, MAIN))
 
-    def test_one_merge_per_drain(self):
+    def test_one_merge_per_drain_and_the_next_branch_follows_it(self):
         self.read.side_effect = lambda n: dict(PR, number=n)
         queue.save(124, SHA, "P0")
+        def merge(number, sha):
+            # GitHub may show the old main for a moment, so the branch gets the merge which it just returned.
+            self.api.side_effect = lambda path: {"sha": MAIN} if path == "commits/main" else self.response(path)
+            self.main = "b" * 40
+            return self.main
+        self.submit.side_effect = merge
         with patch.object(queue, "quality", return_value=True):
             queue.drain()
         self.submit.assert_called_once_with(124, SHA)
-        self.assertTrue(self.ticket.exists())
+        self.assertEqual(UPDATED, self.approval()["sha"])
 
     def test_approval_follows_an_unchanged_diff_onto_the_new_main(self):
         created = self.approval()["created"]
@@ -343,7 +349,8 @@ class QueueTests(unittest.TestCase):
         threads = dict(reviewThreads={"nodes": [{"isResolved": False}], "pageInfo": {"hasNextPage": False}})
         for first, confirmed, waits in ((rollup("PENDING"), False, True), (rollup("EXPECTED"), False, True),
                                         (rollup(None), False, True), ({}, True, True), ({}, False, False),
-                                        (rollup("FAILURE"), True, False), (threads, True, False),
+                                        (dict(mergeStateStatus="UNKNOWN"), False, True),
+                                        (rollup("FAILURE"), True, False), (rollup("ERROR"), True, False), (threads, True, False),
                                         (dict(mergeStateStatus="BLOCKED"), True, False)):
             with self.subTest(first=first, confirmed=confirmed), patch.object(queue, "quality", return_value=confirmed):
                 self.two_approvals(first)
@@ -394,10 +401,20 @@ class QueueTests(unittest.TestCase):
         with patch.object(queue, "settled_main", return_value=(MAIN, time.time() + 60)):
             queue.drain()
         failed = self.approval()
-        # The same main was released after all.
-        queue.drain()
-        self.assertEqual(UPDATED, self.approval()["sha"])
+        # The same main was released after all, and another PR ships right away.
         self.main = "d" * 40
+        with patch.object(queue, "settled_main", return_value=(MAIN, 0)), \
+                patch.object(queue, "merge_next", return_value=self.main):
+            queue.drain()
+        self.assertEqual(UPDATED, self.approval()["sha"])
+        # The repair failed too and was then released by a second run.
+        queue.save(**failed)
+        self.main_run = dict(MAIN_RUN, head_sha=self.main)
+        with patch.object(queue, "settled_main", side_effect=[(self.main, time.time() + 60), (self.main, 0)]):
+            queue.drain()
+            self.assertEqual(MAIN, self.approval()["failed"])
+            queue.drain()
+        self.assertIsNone(self.approval())
         queue.save(**failed)
         with patch("sys.argv", ["release_queue.py", "update", "123", SHA]):
             queue.main()
@@ -412,10 +429,14 @@ class QueueTests(unittest.TestCase):
     def test_delayed_head_of_an_own_update_keeps_the_approval(self):
         self.fall_behind()
         queue.drain()
-        self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
-        # GitHub still shows the head from before the update.
-        queue.drain()
-        self.assertEqual(UPDATED, self.approval()["sha"])
+        # GitHub still shows the head from before the update, and the next PR keeps waiting.
+        queue.save(124, OTHER, "P3")
+        self.read.side_effect = lambda n: PR if n == 123 else dict(PR, number=n, headRefOid=OTHER, headRefName="other")
+        with patch.object(queue, "behind", return_value=True):
+            queue.drain()
+        self.assertEqual([UPDATED, OTHER], [self.approval(n)["sha"] for n in (123, 124)])
+        self.read.side_effect = None
+        (self.root / "124.json").unlink()
         self.request.assert_called_once()
         self.read.return_value = dict(PR, headRefOid="f" * 40)
         queue.drain()

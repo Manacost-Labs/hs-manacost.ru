@@ -239,14 +239,16 @@ def drain():
         return update_next(0)
     main, failed = state
     for ticket in tickets():
-        # Remember what these approvals did not know about, even after a repair ships.
+        # Remember the first failure which an approval did not know about, unless that main ships after all.
         if ticket["created"] <= failed:
-            save(**{**ticket, "failed": main})
-    merge_next(main, failed)
-    update_next(failed)
+            save(**{"failed": main, **ticket})
+        elif ticket.get("failed") == main:
+            save(**{key: value for key, value in ticket.items() if key != "failed"})
+    update_next(failed, merge_next(main, failed))
 
 
 def merge_next(main, failed):
+    """Merge the first ready PR and return the new main."""
     for ticket in tickets():
         number, sha = ticket["number"], ticket["sha"]
         # After a failed release only a PR approved in the light of it may follow.
@@ -260,7 +262,7 @@ def merge_next(main, failed):
         if not pr or not green(pr):
             continue
         if paused() or settled_main() != (main, failed):
-            return
+            return None
         # Treat ambiguous transport failures as consumed. Never blindly replay a release.
         (ROOT / f"{number}.json").unlink()
         if not 0 <= time.time() - ticket["created"] < 86400:
@@ -268,12 +270,13 @@ def merge_next(main, failed):
         merged = merge(number, sha)
         print(f"Merged #{number} at {sha} as {merged} after {time.time() - ticket['created']:.1f}s")
         # The next PR needs this one in its base and in production.
-        return
+        return merged
+    return None
 
 
-def update_next(failed):
+def update_next(failed, main=None):
     """Put the next approved PR on top of main, so that its checks run during the current release."""
-    main = api("commits/main")["sha"]
+    main = main or api("commits/main")["sha"]
     for ticket in tickets():
         number, sha = ticket["number"], ticket["sha"]
         if ticket["created"] <= failed:
@@ -282,13 +285,16 @@ def update_next(failed):
             drop(number, "main failed after it and was repaired since. Approve the PR again.")
             continue
         pr = approved(ticket)
+        if not pr and (ROOT / f"{number}.json").exists():
+            # GitHub is about to show the head from our own update.
+            return
         # A PR which its author has to repair first doesn't hold the others.
         if not pr or not undisputed(pr) or checks(pr) in ("FAILURE", "ERROR"):
             continue
         if behind(main, sha):
             if paused() or update(pr, main):
                 return
-        elif checks(pr) == "SUCCESS" and not (green(pr) and quality(pr, main)):
+        elif checks(pr) == "SUCCESS" and pr["mergeStateStatus"] != "UNKNOWN" and not (green(pr) and quality(pr, main)):
             print(f"#{number} is green, but GitHub or its checks don't confirm it for this main. Run them again.")
         else:
             # This one goes first. Its merge would outdate the others again.
@@ -312,13 +318,14 @@ def update(pr, main):
         return False
     head = merged["sha"]
     path.unlink(missing_ok=True)
-    print(f"#{number} is now {head}, updated from {sha}.")
+    print(f"#{number} is now {head}. An approval of {sha} no longer counts.")
     if [parent["sha"] for parent in merged["parents"]] != [sha, main] or changes(main, head) != reviewed:
         print("Its changes differ from the reviewed ones. Check, review and approve the new head.")
         return False
     print("Its changes are the same. The review stands, the checks run again.")
     if ticket.get("sha") == sha and ticket.get("failed", main) == main:
         save(number, head, ticket["priority"], ticket["created"], previous=sha)
+        print("The approval moved to the new head.")
     return True
 
 
