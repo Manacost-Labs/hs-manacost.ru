@@ -1,6 +1,6 @@
 ---
 name: wordpress-clean-code
-description: Enforce clean, secure, maintainable first-party WordPress code in hs-manacost.ru. Use for every PHP, JavaScript, CSS, MU-plugin, hook, REST/AJAX, cron, WP-CLI, theme integration, refactor, review, or static-analysis change; pair with newspaper-tagdiv whenever Newspaper or tagDiv behavior is involved.
+description: Keep first-party WordPress code clean, secure and maintainable. Use for every PHP, JavaScript, CSS, hook, REST/AJAX, cron or WP-CLI change, refactor, review and static-analysis fix.
 ---
 
 # WordPress Clean Code

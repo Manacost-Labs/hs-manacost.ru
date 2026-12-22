@@ -1,6 +1,6 @@
 ---
 name: wordpress-typography-layout-system
-description: Define, implement, audit, and test the typography, font loading, containers, grids, spacing, and vertical rhythm of hs-manacost.ru WordPress and Newspaper/tagDiv interfaces. Use for font or text changes, redesigns, headings, article readability, layout width, columns, gaps, alignment, responsive spacing, CLS, or visual consistency.
+description: Define and test fonts, font loading, containers, grids, spacing and vertical rhythm. Use for text and heading changes, readability, layout width, columns, gaps, alignment and layout shift.
 ---
 
 # WordPress Typography and Layout System

@@ -1,6 +1,6 @@
 ---
 name: wordpress-ads-analytics
-description: Protect advertising and measurement behavior for hs-manacost.ru when changing or diagnosing Playerok and other banners, ad slots, Plausible and Umami tracking, article read events, Newspaper view counters, cache invalidation, mirror delivery, or regional proxy differences. Use for stale ads, missing or duplicated analytics, wrong view counts, and cross-region inconsistencies on the primary and mirror hosts or in isolated CI.
+description: Protect banners, ad slots, Playerok, Plausible, Umami, read events and view counters. Use for stale ads, missing or doubled analytics, wrong view counts and differences between hosts or regions.
 ---
 
 # WordPress Ads Analytics

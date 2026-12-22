@@ -1,6 +1,6 @@
 ---
 name: wordpress-article-anchors
-description: Add and verify editorial hyperlinks, section anchors, tables of contents, and clickable text or images in WordPress articles on Manacost and KolodaHearthstone. Use for article navigation and linked media while preserving editor markup, shortcodes, accessibility, and existing inbound links.
+description: Add and verify links, section anchors, tables of contents and clickable text or images in articles. Use for article navigation while keeping editor markup, shortcodes and old inbound links.
 ---
 
 # Якоря, текстовые ссылки и кликабельные изображения

@@ -1,6 +1,6 @@
 ---
 name: wordpress-admin-performance
-description: Measure, diagnose, improve, and regression-test authenticated WordPress administration performance for hs-manacost.ru. Use when wp-admin, the article editor, media library, list tables, settings pages, AJAX/REST actions, autosave, search, filtering, saving, or bulk actions feel slow; when admin work degrades with large datasets; or when an admin UI change needs performance budgets and before/after evidence.
+description: "Measure and fix slow wp-admin: editor, media library, list tables, settings, AJAX and REST actions, autosave and saving. Use for slowness reports and before/after budgets of admin changes."
 ---
 
 # WordPress Admin Performance

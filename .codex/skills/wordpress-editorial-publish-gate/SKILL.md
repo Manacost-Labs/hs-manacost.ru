@@ -1,6 +1,6 @@
 ---
 name: wordpress-editorial-publish-gate
-description: Run the hs-manacost.ru pre-publication gate for WordPress articles and landing pages, including stored content, preview, links, images and S3, shortcodes, SEO, advertising, analytics, accessibility, mobile rendering, cache behavior, and rollback evidence. Use before publishing, scheduling, republishing, or approving editorial material in isolated CI or production.
+description: "Pre-publication gate for an article or landing page: stored content, links, images, shortcodes, SEO, ads, accessibility, mobile and cache. Use before publishing, scheduling, republishing or approving material."
 ---
 
 # WordPress Editorial Publish Gate

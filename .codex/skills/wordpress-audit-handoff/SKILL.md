@@ -1,6 +1,6 @@
 ---
 name: wordpress-audit-handoff
-description: Produce a self-contained WordPress audit, release-readiness, or SRE handoff from verified evidence. Use when packaging hs-manacost.ru testing findings, CI results, plugin/core compatibility evidence, rollout gates, monitoring, rollback, or confidential security acknowledgments for another operator or stakeholder.
+description: Package verified evidence into a self-contained audit, release-readiness or SRE handoff. Use to hand test findings, compatibility, rollout gates, monitoring and rollback to another operator.
 ---
 
 # WordPress Audit Handoff

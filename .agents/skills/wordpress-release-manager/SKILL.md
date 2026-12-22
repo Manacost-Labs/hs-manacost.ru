@@ -1,6 +1,6 @@
 ---
 name: wordpress-release-manager
-description: Plan, gate, deploy, verify, promote, and roll back hs-manacost WordPress releases across GitHub, isolated CI, hs-manacost.ru, hs-manacost.com, origin, Cloudflare, and Moscow/Novosibirsk proxies. Use for pull requests, CI verifications, production promotions, configuration releases, hotfixes, plugin/theme updates, and release readiness decisions.
+description: Plan, gate, merge, deploy, verify and roll back hs-manacost releases. Use for pull requests, CI results, release approvals, production promotion, hotfixes, plugin or theme updates and release readiness.
 ---
 
 # WordPress Release Manager

@@ -1,6 +1,6 @@
 ---
 name: wp-project-triage
-description: "Use when you need a deterministic inspection of a WordPress repository (plugin/theme/block theme/WP core/Gutenberg/full site) including tooling/tests/version hints, and a structured JSON report to guide workflows and guardrails."
+description: "Inspect a WordPress repository with a script and get a JSON report: kind of project, tooling, tests and versions. Use before choosing a workflow or guardrails."
 metadata:
   compatibility: "Targets WordPress 7.0+ (PHP 7.4.0+). Filesystem-based agent with bash + node. Some workflows require WP-CLI."
 ---

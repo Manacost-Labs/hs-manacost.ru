@@ -1,16 +1,6 @@
 ---
 name: playwright
-description: >-
-  Operate Playwright for browser automation end to end: author and debug E2E
-  test suites (robust locators, network interception and mocking, parallel
-  workers, accessibility snapshot checks), wire them into CI, and drive
-  headless browsing and scraping with an extract, validate, and save loop. Use
-  when writing, running, fixing, or scraping with Playwright, when a Playwright
-  CI failure or JSON report needs triage, or when the bundled pwrun script
-  should analyze a run. Do not use for QA strategy or test framework selection
-  (use the project's test-driven-development route), for frontend component or
-  architecture design (use agent-frontend-ui-engineering), or to bypass any
-  access control, anti-bot challenge, WAF, or rate limit.
+description: Write, run, debug and triage Playwright browser tests, screenshots and scraping, locally and in CI. Use for E2E checks and failed browser jobs. Never to bypass access control, bot challenges, WAF or rate limits.
 license: MIT
 metadata:
   compatibility: "Playwright 1.40+; aria snapshots require 1.49+; pwrun requires Python 3.8+."

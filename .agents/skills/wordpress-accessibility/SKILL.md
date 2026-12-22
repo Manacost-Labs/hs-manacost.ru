@@ -1,6 +1,6 @@
 ---
 name: wordpress-accessibility
-description: Design, review, and test accessible WordPress frontend, Newspaper/tagDiv, article editor, and wp-admin interfaces for hs-manacost.ru. Use for navigation, forms, dialogs, tables, media, keyboard behavior, focus, headings, contrast, zoom, responsive layout, screen-reader names, error states, and WCAG-oriented regression checks on desktop and mobile.
+description: Design, review and test accessible frontend, editor and wp-admin interfaces. Use for keyboard and focus, dialogs, forms, menus, tables, contrast, zoom, headings, screen-reader names and WCAG checks.
 ---
 
 # WordPress Accessibility
