@@ -383,10 +383,9 @@ class MarketingAISkillTests(unittest.TestCase):
 
         for name in (*self.CUSTOM_SKILLS, *self.EXTERNAL_SKILLS):
             canonical = skill_files(SKILLS / name)
-            for agent_directory in (".codex", ".claude"):
-                synchronized = ROOT / agent_directory / "skills" / name
-                copy = skill_files(synchronized)
-                self.assertEqual(canonical, copy)
+            synchronized = ROOT / ".claude/skills" / name
+            copy = skill_files(synchronized)
+            self.assertEqual(canonical, copy)
 
 
 if __name__ == "__main__":

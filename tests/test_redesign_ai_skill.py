@@ -158,9 +158,8 @@ class RedesignAISkillTests(unittest.TestCase):
             "wordpress-redesign-system", registry["task_routes"]["frontend_design"]
         )
         canonical = skill_files(SKILL)
-        for agent_directory in (".codex", ".claude"):
-            synchronized = ROOT / agent_directory / "skills/wordpress-redesign-system"
-            self.assertEqual(canonical, skill_files(synchronized))
+        synchronized = ROOT / ".claude/skills/wordpress-redesign-system"
+        self.assertEqual(canonical, skill_files(synchronized))
 
     def test_project_rules_require_the_redesign_route(self) -> None:
         routing = (

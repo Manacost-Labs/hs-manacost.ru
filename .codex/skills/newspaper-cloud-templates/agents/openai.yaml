@@ -1,4 +1,0 @@
-interface:
-  display_name: "Newspaper · выбор шаблона"
-  short_description: "Найти назначение Cloud и реально выбранный шаблон"
-  default_prompt: "Разбери через $newspaper-cloud-templates, почему статья показывает другой шаблон."

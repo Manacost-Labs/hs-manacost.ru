@@ -201,9 +201,8 @@ class ResponsiveTypographySkillTests(unittest.TestCase):
             self.assertEqual("project", registered[name]["source"])
             self.assertIn(name, task_routes[route])
             canonical = skill_files(SKILLS / name)
-            for agent_directory in (".codex", ".claude"):
-                synchronized = ROOT / agent_directory / "skills" / name
-                self.assertEqual(canonical, skill_files(synchronized))
+            synchronized = ROOT / ".claude/skills" / name
+            self.assertEqual(canonical, skill_files(synchronized))
 
         redesign = task_routes["wordpress_redesign"]
         self.assertIn("wordpress-responsive-experience", redesign)

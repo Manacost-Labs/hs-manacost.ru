@@ -30,7 +30,7 @@ Use this skill to quickly understand what kind of WordPress repo you’re in and
    A standard `wp-content/` takes precedence when present. Scans prioritize plugin entrypoints
    and MU sources. If a scan is truncated, verify missing signals in the target directory.
 
-A missing core hint is normal here. Check `config/site.json` and `ops/integration/start.sh` for the intended version. Use `config/wordpress-plugins.json` for active regular plugins and follow the root PHP loaders under `wordpress/mu-plugins/` to the implementation. A nested example, fixture or vendor header in a scan is insufficient evidence of activation.
+A missing core hint is normal here. The intended version is in `config/site.json`, and `bash ops/integration/wp-seed.sh version` prints the one CI installs. Use `config/wordpress-plugins.json` for active regular plugins and follow the root PHP loaders under `wordpress/mu-plugins/` to the implementation. A nested example, fixture or vendor header in a scan is insufficient evidence of activation.
 
 ## Verification
 

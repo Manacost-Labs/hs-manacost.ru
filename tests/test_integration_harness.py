@@ -81,7 +81,7 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
         self.assertEqual(version, configs["ai-skills.json"]["compatibility"]["wordpress_core"])
         copies = [path for folder in ("ops", ".github", ".agents/skills") for path in (ROOT / folder).rglob("*")
                   if path.suffix in {".sh", ".yml", ".mjs", ".md"} and path.name not in {"wp-seed.sh", "upstream.md"}
-                  and version in path.read_text(encoding="utf-8")]
+                  and re.search(rf"(?<![\d.]){re.escape(version)}(?![\d.]*\d)", path.read_text(encoding="utf-8"))]
         self.assertEqual([], copies)
 
     def test_seed_restores_only_pinned_core_and_cli_and_rejects_replaced_images(self):

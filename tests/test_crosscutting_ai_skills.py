@@ -170,9 +170,8 @@ class CrosscuttingAISkillTests(unittest.TestCase):
             self.assertEqual("project", registered[name]["source"])
             self.assertIn(name, registry["task_routes"][route])
             canonical = skill_files(SKILLS / name)
-            for agent_directory in (".codex", ".claude"):
-                synchronized = ROOT / agent_directory / "skills" / name
-                self.assertEqual(canonical, skill_files(synchronized))
+            synchronized = ROOT / ".claude/skills" / name
+            self.assertEqual(canonical, skill_files(synchronized))
 
     def test_project_routing_mentions_all_new_skills(self) -> None:
         routing = (

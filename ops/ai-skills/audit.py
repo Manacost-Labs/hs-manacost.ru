@@ -297,14 +297,14 @@ def audit_claude_settings(repo_root: Path, needed: set[str], result: AuditResult
 
 
 def audit_sync(repo_root: Path, canonical: Path, result: AuditResult) -> None:
-    canonical_files = comparable_files(canonical)
-    for agent_dir in (".codex", ".claude"):
-        synchronized = repo_root / agent_dir / "skills"
-        if not synchronized.is_dir():
-            result.error(f"{synchronized}: synchronized skill directory is missing")
-            continue
-        if canonical_files != comparable_files(synchronized):
-            result.error(f"{synchronized}: skills are not synchronized with .agents/skills")
+    synchronized = repo_root / ".claude/skills"
+    if not synchronized.is_dir():
+        result.error(f"{synchronized}: synchronized skill directory is missing")
+    elif comparable_files(canonical) != comparable_files(synchronized):
+        result.error(f"{synchronized}: skills are not synchronized with .agents/skills")
+    duplicate = repo_root / ".codex/skills"
+    if duplicate.exists():
+        result.error(f"{duplicate}: Codex already reads .agents/skills; a copy lists every skill twice")
 
 
 def audit(repo_root: Path, skill_digests: list[str] | None = None) -> AuditResult:

@@ -168,14 +168,13 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
             for path in skill.rglob("*")
             if path.is_file() and "__pycache__" not in path.parts
         }
-        for agent_directory in (".codex", ".claude"):
-            synchronized = ROOT / agent_directory / "skills" / skill_name
-            copy = {
-                path.relative_to(synchronized): path.read_bytes()
-                for path in synchronized.rglob("*")
-                if path.is_file() and "__pycache__" not in path.parts
-            }
-            self.assertEqual(canonical, copy)
+        synchronized = ROOT / ".claude/skills" / skill_name
+        copy = {
+            path.relative_to(synchronized): path.read_bytes()
+            for path in synchronized.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts
+        }
+        self.assertEqual(canonical, copy)
 
     def test_newspaper_skill_has_update_safe_change_contract(self) -> None:
         skill = SKILLS / "newspaper-tagdiv"

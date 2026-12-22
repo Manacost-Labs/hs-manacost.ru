@@ -1,4 +1,0 @@
-interface:
-  display_name: "Игровые компоненты Manacost"
-  short_description: "Найти общий контрол и проверить его потребителей"
-  default_prompt: "Используй $wordpress-shared-tool-ui для фильтров меты и матчапов с навигацией назад."

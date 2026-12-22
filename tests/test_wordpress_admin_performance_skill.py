@@ -108,14 +108,13 @@ class WordPressAdminPerformanceSkillTests(unittest.TestCase):
             for path in SKILL.rglob("*")
             if path.is_file() and "__pycache__" not in path.parts
         }
-        for agent_directory in (".codex", ".claude"):
-            synchronized = ROOT / agent_directory / "skills/wordpress-admin-performance"
-            copy = {
-                path.relative_to(synchronized): path.read_bytes()
-                for path in synchronized.rglob("*")
-                if path.is_file() and "__pycache__" not in path.parts
-            }
-            self.assertEqual(canonical, copy)
+        synchronized = ROOT / ".claude/skills/wordpress-admin-performance"
+        copy = {
+            path.relative_to(synchronized): path.read_bytes()
+            for path in synchronized.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts
+        }
+        self.assertEqual(canonical, copy)
 
     def test_evaluator_accepts_complete_evidence_and_blocks_regression(self) -> None:
         evaluator = SKILL / "scripts/evaluate_admin_performance.py"

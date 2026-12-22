@@ -86,14 +86,13 @@ class SpecializedWordPressSkillTests(unittest.TestCase):
                 for path in canonical.rglob("*")
                 if path.is_file() and "__pycache__" not in path.parts
             }
-            for agent_directory in (".codex", ".claude"):
-                synchronized = ROOT / agent_directory / "skills" / skill_name
-                synchronized_files = {
-                    path.relative_to(synchronized): path.read_bytes()
-                    for path in synchronized.rglob("*")
-                    if path.is_file() and "__pycache__" not in path.parts
-                }
-                self.assertEqual(canonical_files, synchronized_files)
+            synchronized = ROOT / ".claude/skills" / skill_name
+            synchronized_files = {
+                path.relative_to(synchronized): path.read_bytes()
+                for path in synchronized.rglob("*")
+                if path.is_file() and "__pycache__" not in path.parts
+            }
+            self.assertEqual(canonical_files, synchronized_files)
 
     def _assert_complete_skill(
         self, skill: Path, required_paths: tuple[str, ...]

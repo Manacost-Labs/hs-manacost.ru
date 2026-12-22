@@ -55,14 +55,13 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
             for path in SKILL.rglob("*")
             if path.is_file() and "__pycache__" not in path.parts
         }
-        for agent_directory in (".codex", ".claude"):
-            synchronized = ROOT / agent_directory / "skills/wordpress-change-impact"
-            copy = {
-                path.relative_to(synchronized): path.read_bytes()
-                for path in synchronized.rglob("*")
-                if path.is_file() and "__pycache__" not in path.parts
-            }
-            self.assertEqual(canonical, copy)
+        synchronized = ROOT / ".claude/skills/wordpress-change-impact"
+        copy = {
+            path.relative_to(synchronized): path.read_bytes()
+            for path in synchronized.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts
+        }
+        self.assertEqual(canonical, copy)
 
     @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_git_impact_includes_deletions_and_keeps_revision_pairs_isolated(self) -> None:

@@ -198,8 +198,9 @@ def owned(paths, base=None, end="HEAD"):
     rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
     selected = set(CORE)
     for path in paths:
-        if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json"}
-                or path.startswith(("docs/", ".agents/skills/", ".codex/skills/", ".claude/skills/"))
+        if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json",
+                     ".claude/settings.json", ".codex/config.toml"}
+                or path.startswith(("docs/", ".agents/skills/", ".claude/skills/"))
                 and path.endswith(".md")) or inert(path):
             continue
         # Reader CI runs this script. Nothing else in the fixtures does.
