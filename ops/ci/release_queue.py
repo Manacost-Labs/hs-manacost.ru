@@ -1,10 +1,12 @@
 """Merge approved pull requests one at a time, each on top of the released main. No checkout or payload execution."""
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import re
 import subprocess
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -105,6 +107,29 @@ def behind(main, sha):
     return result["behind_by"] != 0 or result["merge_base_commit"]["sha"] != main
 
 
+def changes(main, sha):
+    """Return a digest of what the branch changes since it left main.
+
+    Line positions and blob names of text move together with main, so they don't count. The text around a change does.
+    """
+    digest, index = hashlib.sha256(), b""
+    # A vendor update makes a diff of tens of megabytes. Keep it out of memory.
+    with tempfile.TemporaryFile() as diff:
+        subprocess.run(["/usr/bin/gh", "api", f"repos/{REPO}/compare/{main}...{sha}",
+                        "-H", "Accept: application/vnd.github.diff"], stdout=diff, timeout=60, check=True)
+        diff.seek(0)
+        for line in diff:
+            # Lines of a file start with a space, a sign or a backslash and never look like a header.
+            if index and not line.startswith(b"--- "):
+                # No text follows, so only the blob names tell what a binary file became.
+                digest.update(index)
+            index = line if line.startswith(b"index ") else b""
+            if not index:
+                digest.update(re.sub(rb"^@@ -\d+(,\d+)? \+\d+(,\d+)? @@", rb"@@ -\1 +\2 @@", line))
+        digest.update(index)
+    return digest.digest()
+
+
 def matches(pr, number, sha):
     return (pr["number"] == number and pr["state"] == "OPEN" and pr["isDraft"] is False
             and pr["isCrossRepository"] is False and pr["headRepository"]["nameWithOwner"] == REPO
@@ -117,12 +142,18 @@ def eligible(pr, number, sha):
             and any(label["name"] == "ready-for-production" for label in pr["labels"]["nodes"]))
 
 
-def green(pr):
+def undisputed(pr):
     threads = pr["reviewThreads"]
-    return (pr["mergeStateStatus"] == "CLEAN" and pr["reviewDecision"] in (None, "APPROVED")
-            and threads["pageInfo"]["hasNextPage"] is False
-            and all(thread["isResolved"] is True for thread in threads["nodes"])
-            and (pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"] or {}).get("state") == "SUCCESS")
+    return (pr["reviewDecision"] in (None, "APPROVED") and threads["pageInfo"]["hasNextPage"] is False
+            and all(thread["isResolved"] is True for thread in threads["nodes"]))
+
+
+def checks(pr):
+    return (pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"] or {}).get("state")
+
+
+def green(pr):
+    return pr["mergeStateStatus"] == "CLEAN" and undisputed(pr) and checks(pr) == "SUCCESS"
 
 
 def quality(pr, main):
@@ -156,13 +187,41 @@ def quality(pr, main):
     return all(run[key] == latest[key] for key in ("id", "run_attempt", "head_sha", "status", "conclusion"))
 
 
-def save(number, sha, priority):
+def save(number, sha, priority, created=None, **notes):
     path = ROOT / f"{number}.json"
-    ticket = dict(number=number, sha=sha, priority=priority, created=time.time())
+    ticket = dict(number=number, sha=sha, priority=priority, created=created or time.time(), **notes)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(ticket))
     tmp.replace(path)
     return path
+
+
+def drop(number, reason):
+    (ROOT / f"{number}.json").unlink()
+    print(f"#{number} lost its approval: {reason}")
+
+
+def tickets():
+    """Return the valid approvals in the order of their turn."""
+    valid = []
+    for ticket in [json.loads(path.read_text()) for path in ROOT.glob("*.json")]:
+        if 0 <= time.time() - ticket["created"] < 86400:
+            valid.append(ticket)
+        else:
+            drop(ticket["number"], "it is older than a day.")
+    return sorted(valid, key=lambda ticket: (ticket["priority"], ticket["created"]))
+
+
+def approved(ticket):
+    """Return the PR if the approval still covers its head."""
+    number, sha = ticket["number"], ticket["sha"]
+    pr = read_pr(number)
+    if eligible(pr, number, sha):
+        return pr
+    # GitHub shows the head from our own update with a delay.
+    if "previous" not in ticket or not eligible(pr, number, ticket["previous"]):
+        drop(number, "the head, the label or the PR itself has changed. Check, review and approve it again.")
+    return None
 
 
 def paused():
@@ -172,50 +231,102 @@ def paused():
 
 
 def drain():
-    tickets = [json.loads(p.read_text()) for p in ROOT.glob("*.json")]
-    if not tickets or paused():
+    if not tickets() or paused():
         return
     state = settled_main()
     if state is None:
         print("Main or a release is still in progress. Approved PRs wait.")
-        return
+        return update_next(0)
     main, failed = state
-    for ticket in sorted(tickets, key=lambda x: (x["priority"], x["created"])):
-        number, sha = int(ticket["number"]), ticket["sha"]
-        path = ROOT / f"{number}.json"
-        if not 0 <= time.time() - ticket["created"] < 86400:
-            path.unlink()
-            continue
+    for ticket in tickets():
+        # Remember the first failure which an approval did not know about, unless that main ships after all.
+        if ticket["created"] <= failed:
+            save(**{"failed": main, **ticket})
+        elif ticket.get("failed") == main:
+            save(**{key: value for key, value in ticket.items() if key != "failed"})
+    update_next(failed, merge_next(main, failed))
+
+
+def merge_next(main, failed):
+    """Merge the first ready PR and return the new main."""
+    for ticket in tickets():
+        number, sha = ticket["number"], ticket["sha"]
         # After a failed release only a PR approved in the light of it may follow.
         if ticket["created"] <= failed:
             print(f"Main failed or was rolled back. Inspect production, then approve #{number} again.")
             continue
-        pr = read_pr(number)
-        if not eligible(pr, number, sha):
-            path.unlink()
+        pr = approved(ticket)
+        if not pr or behind(main, sha) or not green(pr) or not quality(pr, main):
             continue
-        if behind(main, sha):
-            path.unlink()
-            print(f"#{number} is behind main. Update it, then check, review and approve the new head.")
+        pr = approved(ticket)
+        if not pr or not green(pr):
             continue
-        if not green(pr) or not quality(pr, main):
-            continue
-        current = read_pr(number)
-        if not eligible(current, number, sha):
-            path.unlink()
-            continue
-        if not green(current):
-            continue
-        if paused() or settled_main() != state:
-            return
+        if paused() or settled_main() != (main, failed):
+            return None
         # Treat ambiguous transport failures as consumed. Never blindly replay a release.
-        path.unlink()
+        (ROOT / f"{number}.json").unlink()
         if not 0 <= time.time() - ticket["created"] < 86400:
             continue
         merged = merge(number, sha)
         print(f"Merged #{number} at {sha} as {merged} after {time.time() - ticket['created']:.1f}s")
         # The next PR needs this one in its base and in production.
-        return
+        return merged
+    return None
+
+
+def update_next(failed, main=None):
+    """Put the next approved PR on top of main, so that its checks run during the current release."""
+    main = main or api("commits/main")["sha"]
+    for ticket in tickets():
+        number, sha = ticket["number"], ticket["sha"]
+        if ticket["created"] <= failed:
+            continue
+        if ticket.get("failed", main) != main:
+            drop(number, "main failed after it and was repaired since. Approve the PR again.")
+            continue
+        pr = approved(ticket)
+        if not pr and (ROOT / f"{number}.json").exists():
+            # GitHub is about to show the head from our own update.
+            return
+        # A PR which its author has to repair first doesn't hold the others.
+        if not pr or not undisputed(pr) or checks(pr) in ("FAILURE", "ERROR"):
+            continue
+        if behind(main, sha):
+            if paused() or update(pr, main):
+                return
+        elif checks(pr) == "SUCCESS" and pr["mergeStateStatus"] != "UNKNOWN" and not (green(pr) and quality(pr, main)):
+            print(f"#{number} is green, but GitHub or its checks don't confirm it for this main. Run them again.")
+        else:
+            # This one goes first. Its merge would outdate the others again.
+            return
+
+
+def update(pr, main):
+    """Merge main into the branch. An approval follows only when the PR still changes exactly the same."""
+    number, sha = pr["number"], pr["headRefOid"]
+    path = ROOT / f"{number}.json"
+    ticket = json.loads(path.read_text()) if path.exists() else {}
+    reviewed = changes(main, sha)
+    try:
+        # Unlike the update button, this merges the given main and returns the exact commit.
+        merged = request("-X", "POST", f"repos/{REPO}/merges", "-f", "base=" + pr["headRefName"], "-f", "head=" + main)
+    except subprocess.CalledProcessError as error:
+        if not re.search(rb'"status":\s*"409"', error.output or b""):
+            raise
+        path.unlink(missing_ok=True)
+        print(f"#{number} conflicts with main. Resolve it, then check, review and approve the new head.")
+        return False
+    head = merged["sha"]
+    path.unlink(missing_ok=True)
+    print(f"#{number} is now {head}. An approval of {sha} no longer counts.")
+    if [parent["sha"] for parent in merged["parents"]] != [sha, main] or changes(main, head) != reviewed:
+        print("Its changes differ from the reviewed ones. Check, review and approve the new head.")
+        return False
+    print("Its changes are the same. The review stands, the checks run again.")
+    if ticket.get("sha") == sha and ticket.get("failed", main) == main:
+        save(number, head, ticket["priority"], ticket["created"], previous=sha)
+        print("The approval moved to the new head.")
+    return True
 
 
 def main():
@@ -245,18 +356,15 @@ def main():
         if not re.fullmatch("[a-f0-9]{40}", args.sha):
             parser.error("Supply the full reviewed commit SHA")
         pr = read_pr(args.number)
-        if args.action == "update" and matches(pr, args.number, args.sha) and pr["mergeStateStatus"] == "BEHIND":
-            path.unlink(missing_ok=True)
-            mutation = """mutation($id:ID!, $sha:GitObjectID!) {
-              updatePullRequestBranch(input:{pullRequestId:$id,expectedHeadOid:$sha,updateMethod:MERGE}) {
-                pullRequest { headRefOid }
-              }
-            }"""
-            request("graphql", "-f", "query=" + mutation, "-f", "id=" + pr["id"], "-f", "sha=" + args.sha)
-            print("Branch updated. Review the new head before approving.")
+        if args.action == "update" and matches(pr, args.number, args.sha):
+            main = api("commits/main")["sha"]
+            if not behind(main, args.sha):
+                parser.error("PR already contains main")
+            if not update(pr, main):
+                raise SystemExit(1)
         elif args.action == "approve" and eligible(pr, args.number, args.sha):
-            if behind(api("commits/main")["sha"], args.sha):
-                parser.error("PR is behind main. Update it, then check and review the new head")
+            if pr["mergeStateStatus"] == "DIRTY":
+                parser.error("PR conflicts with main. Resolve it, then check and review the new head")
             state = settled_main()
             if state and state[1] and not args.main_inspected:
                 parser.error("Main failed or was rolled back, and the next merge ships it again. "

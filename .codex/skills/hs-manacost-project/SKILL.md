@@ -27,7 +27,7 @@ For upgrades or uncertain API behavior, use the [version and upstream comparison
 
 - Add only affected surfaces. For example, use `wordpress-article-editor` with admin UI for editing, `wordpress-admin-performance` for a slow editor, and `wordpress-runtime-stack` for a cache failure. Add theme checks when rendering changes. Never bypass a challenge or commit browser authentication state.
 - Capture the failure or acceptance scenario first. Use the narrowest extension point and nearest test while iterating. Never patch a generated cache, backup, upload or vendor runtime copy as source.
-- Handle small edits solo. One integrator runs [the full gates](references/verification.md) once per assembled candidate before push. Start required independent reviews as soon as the commit is ready and run authorized PR CI alongside them. A changed SHA needs fresh checks and reviews.
+- Handle small edits solo. One integrator runs [the full gates](references/verification.md) once per assembled candidate before push. Start required independent reviews as soon as the commit is ready and run authorized PR CI alongside them. A changed SHA needs fresh checks and reviews. The one exception is an update from main made by the release service with an unchanged diff: the review stands and CI runs again.
 - По `wordpress-release-manager` применяйте постоянное разрешение владельца от 2026-12-21 только в границах `AGENTS.md` и текущего поручения. Обычное порученное изменение hs-manacost.ru доведите без повторных вопросов через один PR, проверки и независимое ревью точного SHA, очередь и автовыкладку до проверки production. Учитывайте отзыв и ограничения. См. [delivery-and-incidents.md](references/delivery-and-incidents.md).
 
 ## Data and production safety
