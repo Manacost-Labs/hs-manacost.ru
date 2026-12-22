@@ -8,6 +8,14 @@
 - Use `$wpdb->prepare()` for variable SQL and bound/paginated queries for lists.
 - Escape at output time with the context-specific function: `esc_html()`, `esc_attr()`, `esc_url()`, `wp_kses_post()`, or JSON helpers.
 
+## Attack surface
+
+- Outgoing requests to an address that a user, a post or a remote response can influence: allow only known hosts over HTTPS and call `wp_safe_remote_get()` or `wp_safe_remote_post()`. They reject loopback, link-local and private addresses and check redirects. `wp_remote_get()`, cURL and Python or Node clients do not, so add the same checks there.
+- Public endpoints: cap the body size and count, limit the rate per client, and answer repeated or abusive requests cheaply. A public `permission_callback` is a decision to justify, not a default.
+- LLM calls: text from a post, page or file can carry instructions, so enforce permissions in code, never in the prompt. Keep secrets and other users' data out of the prompt. Cap tokens, retries and requests. Validate and escape the answer like user input.
+- Secrets: a key that reached Git, a log or a chat is compromised. Tell the owner so that it is revoked and reissued first. Revoke a live key or rewrite pushed history only with explicit permission. Never log tokens or personal data.
+- New packages: check the exact name, maintainer and install scripts, commit the lockfile, and install with `npm ci` or `composer install`.
+
 ## Structure
 
 - Keep bootstrap files declarative: constants, includes, and hook registration.

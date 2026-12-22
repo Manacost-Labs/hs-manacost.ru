@@ -1,6 +1,6 @@
 # Task routing
 
-Use `config/ai-skills.json` for membership. Run the snapshot with the relevant route names. Each skill appears once, including overlaps with the project and code baselines. The selector lists skills, grants no authority and does not infer extra surfaces from a diff. Apply the impact report and specialist prerequisites too.
+Use `config/ai-skills.json` for membership. Run the snapshot with the relevant route names. Order in a route is priority: the first two skills are required, the rest are supporting and are read when the edit touches their subject. Each skill appears once, including overlaps with the project and code baselines. The selector lists skills, grants no authority and does not infer extra surfaces from a diff. Apply the impact report and specialist prerequisites too.
 
 ```bash
 .agents/skills/hs-manacost-project/scripts/context-snapshot.sh --code wordpress wordpress_article_editor
@@ -36,4 +36,4 @@ Start WordPress work with `wordpress`, then add only rows matching the task. Use
 | PR or CI verification | `release`. Use `infrastructure` for pipeline, nginx, proxy or deployment configuration. Include Cloudflare only when affected. |
 | Production rollout, rollback or formal handoff | `production_launch` for rollout and rollback planning, `release_handoff` for audit or SRE evidence. |
 
-Read each selected skill once and open only relevant references. Preserve security, privacy, accessibility and verification gates when combining routes.
+Read each required skill once and open only relevant references. The general guides in `supporting_for_code_changes` stay supporting unless a route or an impact rule puts them in its first two. Their baseline rules live in `wordpress-clean-code` and `AGENTS.md`. Preserve security, privacy, accessibility and verification gates when combining routes.

@@ -25,14 +25,19 @@ if [[ ${1:-} == --code ]]; then
 fi
 
 # Preserve baseline and route order. Reject typos before printing any plan.
+# The first two skills of a route are read before editing, the rest on demand.
 skills="$(jq -er --argjson code "$code" --args '
+  def unique_in_order: reduce .[] as $skill ([]; if index($skill) then . else . + [$skill] end);
   .task_routes as $routes |
-  .baseline_for_project_tasks +
-  (if $code then .baseline_for_code_changes else [] end) +
-  [ $ARGS.positional[] as $name |
-    ($routes[$name] // error("Unknown task route: " + $name))[] ] |
-  reduce .[] as $skill ([]; if index($skill) then . else . + [$skill] end) |
-  .[] | "- " + .
+  [ $ARGS.positional[] as $name | $routes[$name] // error("Unknown task route: " + $name) ] as $chosen |
+  (.baseline_for_project_tasks +
+   (if $code then .baseline_for_code_changes else [] end) +
+   [ $chosen[][:2][] ] | unique_in_order) as $required |
+  ([ $chosen[][2:][] ] + (if $code then .supporting_for_code_changes else [] end) |
+   unique_in_order - $required) as $supporting |
+  "Required project skills", ($required[] | "- " + .),
+  (if $supporting == [] then empty else
+    "", "Supporting skills, read when the edit touches their subject", ($supporting[] | "- " + .) end)
 ' -- "$@" < "$skills_config")"
 
 branch="$(git -C "$repo_root" branch --show-current)"
@@ -60,7 +65,6 @@ awk '
   END { exit !found }
 ' "$repo_root/AGENTS.md" || { echo "Missing project defaults in AGENTS.md" >&2; exit 1; }
 echo
-echo "Required project skills"
 printf '%s\n' "$skills"
 echo
 echo "Select skills with context-snapshot.sh [--code] [route ...] from config/ai-skills.json."

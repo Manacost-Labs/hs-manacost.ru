@@ -80,11 +80,34 @@ class HSManacostProjectSkillTests(unittest.TestCase):
             self.assertIn("config/ai-skills.json", content)
             self.assertIn("hs-manacost-project", content)
 
-    def selected_skills(self, *args: str) -> list[str]:
+    def skill_plan(self, *args: str) -> tuple[list[str], list[str]]:
         script = SKILL / "scripts/context-snapshot.sh"
         output = subprocess.check_output([str(script), *args], cwd=ROOT, text=True)
-        section = output.split("Required project skills\n", 1)[1]
-        return [line[2:] for line in section.splitlines() if line.startswith("- ")]
+        required, _, supporting = output.split("Required project skills\n", 1)[1].partition("\nSupporting skills")
+        return tuple([line[2:] for line in part.splitlines() if line.startswith("- ")]
+                     for part in (required, supporting))
+
+    def selected_skills(self, *args: str) -> list[str]:
+        required, supporting = self.skill_plan(*args)
+        return required + supporting
+
+    def test_only_the_first_two_skills_of_a_route_are_required(self) -> None:
+        registry = json.loads((ROOT / "config/ai-skills.json").read_text(encoding="utf-8"))
+        baseline = registry["baseline_for_project_tasks"] + registry["baseline_for_code_changes"]
+        for route, members in registry["task_routes"].items():
+            with self.subTest(route=route):
+                required, supporting = self.skill_plan("--code", route)
+                self.assertEqual(list(dict.fromkeys(baseline + members[:2])), required)
+                self.assertTrue(set(required).isdisjoint(supporting))
+                self.assertEqual({*baseline, *members, *registry["supporting_for_code_changes"]},
+                                 {*required, *supporting})
+        # A skill required by one route stays required when another route only supports it.
+        required, supporting = self.skill_plan("responsive_frontend", "accessibility")
+        self.assertIn("playwright", required)
+        self.assertNotIn("playwright", supporting)
+        self.assertEqual((["hs-manacost-project", "wordpress-release-manager"], []), self.skill_plan("release"))
+        output = subprocess.check_output([str(SKILL / "scripts/context-snapshot.sh"), "release"], cwd=ROOT, text=True)
+        self.assertNotIn("Supporting skills", output)
 
     def test_snapshot_selects_only_relevant_release_skills(self) -> None:
         self.assertEqual(

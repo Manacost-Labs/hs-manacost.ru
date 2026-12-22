@@ -68,6 +68,7 @@ class AISkillsQualityTests(unittest.TestCase):
             ({"routed-global": "name-only"}, True),
             ({"unrouted-local": "off"}, True),
             ({"impact-only": "off"}, True),
+            ({"guide": "off"}, True),
             ({"ours": "on", "unrelated": "user-invocable-only"}, False),
         )
         with TemporaryDirectory() as directory:
@@ -77,6 +78,7 @@ class AISkillsQualityTests(unittest.TestCase):
             (root / "config/ai-skills.json").write_text(json.dumps({
                 "project_local": [{"name": "ours"}, {"name": "unrouted-local"}],
                 "task_routes": {"review": ["ours", "routed-global"]},
+                "supporting_for_code_changes": ["guide"],
             }), encoding="utf-8")
             (root / "config/change-impact-map.json").write_text(json.dumps({
                 "rules": [{"skills": ["impact-only"]}, {"patterns": ["docs/**"]}],

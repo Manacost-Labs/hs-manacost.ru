@@ -228,6 +228,7 @@ def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult,
 
     used = set(registry.get("baseline_for_project_tasks", []))
     used.update(registry.get("baseline_for_code_changes", []))
+    used.update(registry.get("supporting_for_code_changes", []))
     routes = registry.get("task_routes", {})
     if not isinstance(routes, dict):
         result.error(f"{registry_path}: task_routes must be an object")
