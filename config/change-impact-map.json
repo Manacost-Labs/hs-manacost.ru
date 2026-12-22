@@ -25,7 +25,10 @@
     "agent-code-review-and-quality": "you review a diff or prepare one for review",
     "agent-code-simplification": "you refactor without changing behaviour",
     "agent-security-and-hardening": "the edit adds input, a public endpoint, an outgoing request, a login, an LLM call or a dependency",
-    "agent-git-workflow-and-versioning": "you split, reorder or repair commits and branches"
+    "agent-git-workflow-and-versioning": "you split, reorder or repair commits and branches",
+    "agent-ci-cd-and-automation": "the edit changes a workflow, a quality gate or a deployment step",
+    "agent-performance-optimization": "you need measurements or a budget before and after the edit",
+    "agent-shipping-and-launch": "the edit needs a rollout, monitoring or rollback plan"
   },
   "rules": [
     {

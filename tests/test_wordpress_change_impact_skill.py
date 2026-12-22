@@ -156,6 +156,16 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
             self.assertEqual("", analyzer.when_to_read("not-installed", {}))
             self.assertEqual("when needed", analyzer.when_to_read("example", {"skill_hints": {"example": "needed"}}))
 
+    def test_every_supporting_skill_says_when_to_open_it(self) -> None:
+        impact = json.loads((ROOT / "config/change-impact-map.json").read_text(encoding="utf-8"))
+        supporting = set(impact["defaults"]["supporting_skills"])
+        for rule in impact["rules"]:
+            supporting.update(rule.get("skills", [])[2:])
+        silent = {name for name in supporting
+                  if name not in impact["skill_hints"] and not (ROOT / ".agents/skills" / name / "SKILL.md").is_file()}
+        self.assertEqual(set(), silent)
+        self.assertTrue(all(impact["skill_hints"].values()))
+
     def test_personal_data_and_editor_surfaces_lead_with_their_owner(self) -> None:
         for path, expected in {
             "wordpress/mu-plugins/hs-manacost-jobs.php": {"wordpress-privacy-consent"},
@@ -172,7 +182,6 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
         impact = json.loads((ROOT / "config/change-impact-map.json").read_text(encoding="utf-8"))
         named = [rule for rule in impact["rules"] if "agent-security-and-hardening" in rule.get("skills", [])]
         self.assertTrue(named)
-        self.assertEqual(set(impact["defaults"]["supporting_skills"]), set(impact["skill_hints"]))
         for rule in named:
             self.assertIn("agent-security-and-hardening", rule["skills"][:2], rule["owner"])
 
