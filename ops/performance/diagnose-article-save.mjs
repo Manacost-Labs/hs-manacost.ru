@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { launchFixtureBrowser } from '../../tests/support/fixture-browser.cjs';
+import { judgesTime } from '../../tests/support/frame-budget.mjs';
 import { fixtureContext, integrationOrigin } from './integration-fixture.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -273,6 +274,6 @@ if (failure || (includeMedia && mediaSamples.length !== (batchOnly ? 1 : 15)) ||
 }
 const responses = samples.map(sample => sample.response_ms).sort((a, b) => a - b);
 process.stdout.write(`Article save response: median ${responses[2]} ms, p95 ${responses[4]} ms; fixture cleaned\n`);
-if (responses[4] > 1500) {
+if (judgesTime() && responses[4] > 1500) {
   throw new Error(`Article save p95 ${responses[4]} ms exceeds the 1500 ms budget`);
 }

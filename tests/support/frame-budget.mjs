@@ -13,10 +13,14 @@ function cpuCounters() {
     } catch { return null; } // No cgroup v2 on some developer machines.
 }
 
+// 'report' records time without judging it. Local, nightly and manual runs judge.
+export const judgesTime = () => process.env.HS_TIME_BUDGETS !== 'report';
+
 // Each sample covers the full sequence. Use the worst frame of every sample,
 // then the median across samples. Functional and attribution checks throw immediately.
 export async function frameBudget(measure, limits, count = 3, { stopOnMajority = false } = {}) {
     assert(Number.isSafeInteger(count) && count >= 3 && count % 2 === 1, 'Expected odd sample count >= 3');
+    const judge = judgesTime();
     const samples = [];
     for (let index = 1; index <= count; index++) {
         const before = cpuCounters();
@@ -30,6 +34,10 @@ export async function frameBudget(measure, limits, count = 3, { stopOnMajority =
             assert(Number.isFinite(sample[metric]) && sample[metric] >= 0, 'Invalid ' + metric);
         }
         samples.push(sample);
+        if (!judge) {
+            console.log('Frame maxima (ms), recorded only', sample, 'limits', limits);
+            return;
+        }
         // A strict majority of the planned count fixes the verdict for that metric,
         // even if every remaining run would fail. Keep the full series on failure.
         if (stopOnMajority && index < count && index > count / 2 && Object.entries(limits).every(

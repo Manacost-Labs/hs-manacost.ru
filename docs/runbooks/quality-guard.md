@@ -133,8 +133,9 @@ browser container, including timeout paths.
 The plan job reads the two parents of the checked-out GitHub merge and compares
 its tree to the PR head tree. The PR diff uses the first parent, includes
 deletions and counts both sides of renames. Only explicitly mapped module owners
-in `ops/ci/quality_plan.py` and Markdown under `docs/` can narrow the matrix.
-The core is behaviour, both visual shards and reader-shell. Module suites and
+in `ops/ci/quality_plan.py`, files the WordPress fixture never reads (`inert`),
+`ops/smoke-check.sh` and Markdown under `docs/` can narrow the matrix.
+The core is behaviour. Page code adds both visual shards. Module suites and
 their consumers are additive. Shared navigation, header, Data API, CI, unknown
 paths and missing diff evidence run all suites. Both static jobs always run on PRs.
 
