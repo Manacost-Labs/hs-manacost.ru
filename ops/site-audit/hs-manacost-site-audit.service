@@ -1,0 +1,21 @@
+[Unit]
+Description=Read-only Manacost inventory snapshot
+After=mariadb.service
+
+[Service]
+Type=oneshot
+Group=hs-manacost-runner
+StateDirectory=hs-site-audit
+StateDirectoryMode=0750
+UMask=0027
+ExecStart=/usr/bin/python3 -I /usr/local/lib/hs-site-audit/ops/site-audit/collect.py
+TimeoutStartSec=5min
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_DAC_READ_SEARCH

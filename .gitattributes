@@ -13,14 +13,14 @@
 # CRLF/LF choices. First-party plugin source continues to use Git defaults.
 wordpress/plugins/ad-inserter/** -text
 wordpress/plugins/ads-txt/** -text
-wordpress/plugins/all-in-one-seo-pack/** -text
 wordpress/plugins/cackle/** -text
 wordpress/plugins/classic-editor/** -text
 wordpress/plugins/cloudflare/** -text
 wordpress/plugins/cyr2lat/** -text
+# Download Monitor includes upstream CRLF and trailing spaces. Preserve the package verbatim.
+wordpress/plugins/download-monitor/** -text -whitespace
 wordpress/plugins/members/** -text
 wordpress/plugins/perfmatters/** -text
-wordpress/plugins/redirection/** -text
 wordpress/plugins/redis-cache/** -text
 wordpress/plugins/manacost-shortcodes/** -text
 wordpress/plugins/td-composer/** -text

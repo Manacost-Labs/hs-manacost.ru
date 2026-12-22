@@ -1,0 +1,1 @@
+* * * * * root flock -n /tmp/hs-manacost-admin-monitor.lock /usr/local/sbin/hs-manacost-admin-monitor >/dev/null 2>&1

@@ -29,6 +29,7 @@ class PluginInventoryTests(unittest.TestCase):
             )
 
         inactive_production_plugins = {
+            "all-in-one-seo-pack",
             "cackle",
             "hs-deck",
             "hs-deck-manager",
@@ -36,10 +37,40 @@ class PluginInventoryTests(unittest.TestCase):
             "kolodahs-manacost-sync",
             "maintenance",
             "query-monitor",
+            "redirection",
             "td-cloud-library",
             "td-mobile-plugin",
         }
         self.assertTrue(inactive_production_plugins.isdisjoint(actual))
+
+    def test_both_inventories_match_installed_versions(self) -> None:
+        inventory = json.loads((ROOT / "config/wordpress-plugins.json").read_text())
+        groups = json.loads((ROOT / "config/plugins.json").read_text())
+        custom = groups["custom_plugins_in_repository"]
+        for plugin in custom:
+            self.assertEqual("active", plugin["production_status"], plugin["slug"])
+
+        installed = {}
+        for directory in (ROOT / "wordpress/plugins").iterdir():
+            if not directory.is_dir():
+                continue
+            versions = []
+            for entrypoint in directory.glob("*.php"):
+                with entrypoint.open("rb") as source:
+                    header = source.read(8192).decode("utf-8", errors="replace")
+                if re.search(r"^[ \t/*#@]*Plugin Name:", header, re.I | re.M):
+                    version = re.search(r"^[ \t/*#@]*Version:[ \t]*(\S+)", header, re.I | re.M)
+                    self.assertIsNotNone(version, entrypoint)
+                    versions.append(version.group(1))
+            self.assertEqual(1, len(versions), directory)
+            installed[directory.name] = versions[0]
+
+        self.assertTrue({"indexpilot", "download-monitor"} <= installed.keys())
+        for entries in (inventory["plugins"], custom + groups["active_external_plugins"]):
+            self.assertCountEqual(
+                [(p.get("installed_slug", p["slug"]), p["version"].partition(" (")[0]) for p in entries],
+                installed.items(),
+            )
 
     def test_ad_inserter_security_release_matches_both_inventories(self) -> None:
         entrypoint = ROOT / "wordpress/plugins/ad-inserter/ad-inserter.php"
@@ -75,7 +106,7 @@ class PluginInventoryTests(unittest.TestCase):
         failures = []
         for path in (ROOT / "wordpress/plugins").rglob("*"):
             relative = path.relative_to(ROOT / "wordpress/plugins")
-            if forbidden_parts.intersection(relative.parts):
+            if path.is_symlink() or forbidden_parts.intersection(relative.parts):
                 failures.append(str(relative))
             if path.is_file() and (
                 path.name.startswith(".env")
