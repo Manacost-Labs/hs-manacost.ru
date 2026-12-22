@@ -269,17 +269,30 @@ class QueueTests(unittest.TestCase):
             queue.main()
         self.submit.assert_called_once_with(123, SHA)
 
-    def test_approval_warns_when_main_is_not_what_production_runs(self):
+    def test_failed_or_rolled_back_main_needs_an_explicit_inspection(self):
+        self.ticket.unlink()
         argv = ["release_queue.py", "approve", "123", SHA, "--reviewed"]
-        self.api.side_effect = lambda path: ({"total_count": 1, "variables": [
-            {"name": "MANACOST_AUTO_PROMOTE", "value": "false"}]} if "variables" in path else self.response(path))
-        for statuses, warned in ((["success"], False), (["failure"], True)):
-            self.statuses = statuses
-            with self.subTest(statuses=statuses), patch("sys.argv", argv), patch("builtins.print") as output:
-                queue.main()
-            self.assertEqual(warned, any("rolled back" in str(call) for call in output.call_args_list))
-            self.submit.assert_not_called()
-            self.assertTrue(self.ticket.exists())
+        self.statuses = ["failure"]
+        with patch("sys.argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit):
+            queue.main()
+        self.assertFalse(self.ticket.exists())
+        self.submit.assert_not_called()
+        with patch("sys.argv", argv + ["--main-inspected"]):
+            queue.main()
+        self.submit.assert_called_once_with(123, SHA)
+
+    def test_unknown_state_of_main_leaves_no_approval_behind(self):
+        self.ticket.unlink()
+        reply = self.response
+        def fail(path):
+            if path.startswith("deployments"):
+                raise TimeoutError
+            return reply(path)
+        self.api.side_effect = fail
+        with patch("sys.argv", ["release_queue.py", "approve", "123", SHA, "--reviewed"]), self.assertRaises(TimeoutError):
+            queue.main()
+        self.assertFalse(self.ticket.exists())
+        self.submit.assert_not_called()
 
     def test_merge_pins_the_head_and_requires_confirmation(self):
         patch.stopall()

@@ -230,6 +230,8 @@ def main():
         if action == "approve":
             sub.add_argument("--priority", choices=("P0", "P1", "P2", "P3"), default="P2")
             sub.add_argument("--reviewed", required=True, action="store_true")
+            sub.add_argument("--main-inspected", action="store_true",
+                             help="production was checked after the failed release or rollback of main")
     args = parser.parse_args()
     os.umask(0o077)
     with (ROOT / "lock").open("a") as lock:
@@ -255,12 +257,12 @@ def main():
         elif args.action == "approve" and eligible(pr, args.number, args.sha):
             if behind(api("commits/main")["sha"], args.sha):
                 parser.error("PR is behind main. Update it, then check and review the new head")
+            state = settled_main()
+            if state and state[1] and not args.main_inspected:
+                parser.error("Main failed or was rolled back, and the next merge ships it again. "
+                             "Inspect production, then approve the repair with --main-inspected")
             save(args.number, args.sha, args.priority)
             drain()
-            state = settled_main() if path.exists() else None
-            if state and state[1]:
-                print("Warning: main failed or was rolled back. The next merge ships main with it. "
-                      f"Unless this PR repairs main, run: revoke {args.number}")
             if path.exists():
                 print("Awaiting green checks, the current release or operator action")
         else:
