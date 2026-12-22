@@ -18,8 +18,10 @@ def run(module):
         result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", module, "-v"],
                                 cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 errors="replace", timeout=TIMEOUT, env=ENV)
-    except subprocess.TimeoutExpired:
-        return 0, False, f"{module} did not finish in {TIMEOUT} seconds"
+    except subprocess.TimeoutExpired as error:
+        # Python hands back the partial output as bytes, even in text mode.
+        shown = error.output.decode(errors="replace") if isinstance(error.output, bytes) else error.output or ""
+        return 0, False, f"{shown}\n{module} did not finish in {TIMEOUT} seconds"
     counts = re.findall(r"^Ran (\d+) tests? in", result.stdout, re.M)
     # A module that lost its tests must fail, not pass silently.
     count = int(counts[-1]) if counts else 0
