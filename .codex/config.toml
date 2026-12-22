@@ -1,0 +1,4 @@
+# Codex reads the project skills from .agents/skills. Every visible skill costs one line in its list.
+# At 2000 tokens the last global skills were dropped. The names alone are enough to choose a skill.
+[skills]
+max_context_tokens = 3000

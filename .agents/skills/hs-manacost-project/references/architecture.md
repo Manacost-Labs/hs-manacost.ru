@@ -22,7 +22,7 @@ Read current paths, versions and domain policy from `config/site.json`; read net
 - `ops`: deployment, smoke checks, nginx source configuration and AI skill synchronization.
 - `config`: non-secret project inventory and policy. It does not contain runtime plugin settings or credentials.
 - `tests`: repository policy and regression checks.
-- `.agents/skills`: canonical project skill source; `.codex/skills` and `.claude/skills` are generated synchronized copies.
+- `.agents/skills`: canonical project skill source; Codex reads it directly, `.claude/skills` is a generated synchronized copy.
 
 ## Request path
 

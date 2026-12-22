@@ -1,4 +1,0 @@
-interface:
-  display_name: "Newspaper · ленты и блоки"
-  short_description: "Разобрать пропуски и повторы в выдаче Newspaper"
-  default_prompt: "Примени $newspaper-query-loop к повторяющимся карточкам второй страницы рубрики."

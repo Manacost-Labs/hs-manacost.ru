@@ -166,14 +166,13 @@ class HSManacostProjectSkillTests(unittest.TestCase):
             for path in SKILL.rglob("*")
             if path.is_file() and "__pycache__" not in path.parts
         }
-        for agent_directory in (".codex", ".claude"):
-            synchronized = ROOT / agent_directory / "skills/hs-manacost-project"
-            synchronized_files = {
-                path.relative_to(synchronized): path.read_bytes()
-                for path in synchronized.rglob("*")
-                if path.is_file() and "__pycache__" not in path.parts
-            }
-            self.assertEqual(canonical, synchronized_files)
+        synchronized = ROOT / ".claude/skills/hs-manacost-project"
+        synchronized_files = {
+            path.relative_to(synchronized): path.read_bytes()
+            for path in synchronized.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts
+        }
+        self.assertEqual(canonical, synchronized_files)
 
 
 if __name__ == "__main__":

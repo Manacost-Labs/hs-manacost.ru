@@ -1,4 +1,0 @@
-interface:
-  display_name: "Сохранность шорткодов"
-  short_description: "Проверить сохранение, предпросмотр и доступ к шорткоду"
-  default_prompt: "Проверь через $wordpress-shortcode-roundtrip сохранение вложенного VIP-фрагмента из TinyMCE."

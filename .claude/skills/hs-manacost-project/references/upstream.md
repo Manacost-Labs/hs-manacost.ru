@@ -4,7 +4,8 @@
 
 ```bash
 jq '.runtime' config/site.json
-rg -n 'wp-seed.sh.*site|image: wordpress:' ops/integration/{start.sh,compose.yml}
+bash ops/integration/wp-seed.sh version
+rg -n 'image: wordpress:' ops/integration/compose.yml
 rg '^Version:' wordpress/themes/Newspaper_new/style.css
 jq -r '.plugins[] | select(.slug | startswith("td-")) | [.slug,.version] | @tsv' config/wordpress-plugins.json
 jq -r '.project_local[] | select(.source_commit) | [.name,.source,.source_commit] | @tsv' config/ai-skills.json

@@ -48,11 +48,10 @@ class WordPressAdminUISkillTests(unittest.TestCase):
 
     def test_skill_is_synchronized_for_supported_agents(self) -> None:
         canonical = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        for agent_directory in (".codex", ".claude"):
-            synchronized = (
-                ROOT / agent_directory / "skills/wordpress-admin-ui/SKILL.md"
-            ).read_text(encoding="utf-8")
-            self.assertEqual(canonical, synchronized)
+        synchronized = (
+            ROOT / ".claude/skills/wordpress-admin-ui/SKILL.md"
+        ).read_text(encoding="utf-8")
+        self.assertEqual(canonical, synchronized)
 
 
 if __name__ == "__main__":

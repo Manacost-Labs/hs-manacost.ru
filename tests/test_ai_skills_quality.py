@@ -2,6 +2,7 @@ import importlib.util
 import runpy
 import json
 import sys
+import tomllib
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -45,6 +46,24 @@ class AISkillsQualityTests(unittest.TestCase):
                 auditor.audit_registry(root, [], result, evidence)
                 self.assertEqual(bool(result.errors), not present)
                 self.assertFalse(result.warnings)
+
+    def test_codex_reads_one_copy_and_lists_every_skill(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for folder in (".agents", ".claude"):
+                (root / folder / "skills/example").mkdir(parents=True)
+                (root / folder / "skills/example/SKILL.md").write_text("same", encoding="utf-8")
+            auditor = load_auditor()
+            for duplicate in (False, True):
+                if duplicate:
+                    (root / ".codex/skills").mkdir(parents=True)
+                result = auditor.AuditResult()
+                auditor.audit_sync(root, root / ".agents/skills", result)
+                self.assertEqual(duplicate, any("twice" in error for error in result.errors), result.errors)
+                self.assertEqual(int(duplicate), len(result.errors))
+        config = tomllib.loads((ROOT / ".codex/config.toml").read_text(encoding="utf-8"))
+        # 135 project and global names need about 2270 tokens in Codex 0.177.
+        self.assertGreaterEqual(config["skills"]["max_context_tokens"], 3000)
 
     def test_descriptions_stay_short_enough_to_be_listed(self) -> None:
         with TemporaryDirectory() as directory:

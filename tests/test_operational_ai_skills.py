@@ -123,14 +123,13 @@ class OperationalAISkillTests(unittest.TestCase):
                 for path in (SKILLS / name).rglob("*")
                 if path.is_file() and "__pycache__" not in path.parts
             }
-            for agent_directory in (".codex", ".claude"):
-                synchronized = ROOT / agent_directory / "skills" / name
-                copy = {
-                    path.relative_to(synchronized): path.read_bytes()
-                    for path in synchronized.rglob("*")
-                    if path.is_file() and "__pycache__" not in path.parts
-                }
-                self.assertEqual(canonical, copy)
+            synchronized = ROOT / ".claude/skills" / name
+            copy = {
+                path.relative_to(synchronized): path.read_bytes()
+                for path in synchronized.rglob("*")
+                if path.is_file() and "__pycache__" not in path.parts
+            }
+            self.assertEqual(canonical, copy)
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ class QualityPlanTests(unittest.TestCase):
                          set(plan.select(["docs/guide.md", "wordpress/mu-plugins/hs-bg-video/view.css"])))
         self.assertEqual({"behaviour", "bg-video"}, set(plan.select(["tests/bg-video/sample.php"])))
         self.assertEqual(core, set(plan.select(["AGENTS.md", "config/ai-skills.json",
-            ".agents/skills/a/SKILL.md", ".codex/skills/a/SKILL.md", ".claude/skills/a/SKILL.md"])))
+            ".agents/skills/a/SKILL.md", ".claude/skills/a/SKILL.md", ".claude/settings.json", ".codex/config.toml"])))
         self.assertEqual(plan.SUITES, plan.select([".agents/skills/a/scripts/verify.py"]))
         self.assertEqual(core | {"visual-1", "visual-2", "bg-video", "expansions", "card-library", "assemble"}, set(plan.select([
             "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
