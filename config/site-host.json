@@ -49,6 +49,7 @@
   "/etc/systemd/system/hs-manacost-mirror-monitor.timer": "ab0cd4ed2cdb65c2b37ce92821b065880300ca308014e15974911f112e8e4d5f",
   "/etc/systemd/system/hs-manacost-origin-firewall.service": "f79d4905b4a31618f7763e3f7351b4fb511e78c066d3ef00d0c4ccef47081dec",
   "/etc/systemd/system/hs-manacost-queue.service": "ac90be75db8c26dccf169de0bf6d62288cf5476d5a0be5e1101d700998c7f5f6",
+  "/etc/systemd/system/hs-manacost-queue.timer": "1adee6d9c5929694016ee99ef205783951f4c06d01f399f5a1b8b11734599c53",
   "/etc/systemd/system/hs-manacost-restore-drill.service": "0cb466d9debd0f7e55d28a7d51951568007bada271e0ab5db8277e551f699eea",
   "/etc/systemd/system/hs-manacost-restore-drill.timer": "fae24d772b6d29f8f12f68a59ec370fe8149eb5ad1f6b080756ec1420df58233",
   "/etc/systemd/system/hs-manacost-rocket-config.service": "078d30206e6464c0643114bba3f247817455338905d8efa65ce91a8a485de230",
