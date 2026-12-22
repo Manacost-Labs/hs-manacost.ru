@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,8 @@ MAX_BUDGETS = {
     "peak_memory_mb": 160.0,
     "long_tasks": 4.0,
 }
+# Set HS_TIME_BUDGETS=report to record these without blocking on a slow runner.
+TIME_METRICS = {"ttfb_ms", "interactive_ms", "long_tasks"}
 REQUIRED_CHECKS = {"behavior", "permissions", "desktop", "mobile", "error_path"}
 ALLOWED_ENVIRONMENTS = {"local", "integration", "staging"}
 ALLOWED_CACHE_STATES = {"cold", "warm"}
@@ -141,6 +144,10 @@ def evaluate(report: object) -> dict[str, Any]:
     reject_sensitive_keys(report)
     validate_context(report)
     metrics, reasons = evaluate_metrics(report)
+    advisories: list[str] = []
+    if os.environ.get("HS_TIME_BUDGETS") == "report":
+        advisories = [r for r in reasons if r.split(":")[0] in TIME_METRICS]
+        reasons = [r for r in reasons if r not in advisories]
     reasons.extend(evaluate_checks(report))
     return {
         "status": "BLOCKED" if reasons else "PASS",
@@ -149,6 +156,7 @@ def evaluate(report: object) -> dict[str, Any]:
         "sample_count": report["sample_count"],
         "metrics": metrics,
         "reasons": reasons,
+        "advisories": advisories,
     }
 
 

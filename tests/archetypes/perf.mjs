@@ -9,7 +9,9 @@
 // hover and hit testing of the whole page stay out and what is measured is the action. A frame is the action's
 // when archetypes.js or the site lightbox ran in it, a job mark of archetypes.js (the switch marks every step)
 // or of this test (the lightbox open) falls inside it, or it starts within 50 ms after such a mark. No frame of
-// an action may block for more than 10 ms beyond the 50 ms a long animation frame already discounts.
+// an action may block for more than 10 ms beyond the 50 ms a long animation frame already discounts. As on the
+// other tool pages, each action is judged by the median of three rounds: one slow runner frame is reported only.
+import { frameBudget } from '../support/frame-budget.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -79,38 +81,49 @@ for (const view of ['list', 'cards']) {
 await page.waitForTimeout(400);
 
 const cdp = await context.newCDPSession(page);
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
-await page.waitForTimeout(300);
-const actions = [];
-for (const view of ['list', 'cards', 'list', 'cards']) {
-	const since = await switchTo(view);
-	await settled();
-	await page.waitForTimeout(400);
-	actions.push({ action: 'view:' + view, ...(await framesSince(since)) });
-}
-// The lightbox: a card tile of the mulligan opens the 512 px card in the site dialog. The dialog belongs to the
-// site lightbox (hs-manacost-lightbox), whose open forces one style pass of the whole document (showModal makes
-// the page inert): it keeps the budget it had in browser.mjs, at the unthrottled processor.
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 const tile = page.locator('#hs-arch-mulligan .hs-arch-mull .hs-alg-tile').first();
-await tile.scrollIntoViewIfNeeded();
-await page.waitForTimeout(300);
-const opened = await tile.evaluate(link => {
-	const now = performance.now();
-	performance.mark('hs-arch:job');
-	link.click();
-	return now;
-});
-await page.waitForFunction(() => document.querySelector('dialog[open].hs-lightbox'), null, { timeout: 15000 });
-await page.waitForTimeout(400);
-actions.push({ action: 'lightbox', ...(await framesSince(opened)) });
-await page.keyboard.press('Escape');
-await page.waitForFunction(() => !document.querySelector('dialog[open].hs-lightbox'));
+const measureActions = async () => {
+	const actions = [];
+	await page.locator('#hs-arch-decks').scrollIntoViewIfNeeded();
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+	await page.waitForTimeout(300);
+	for (const view of ['list', 'cards', 'list', 'cards']) {
+		const since = await switchTo(view);
+		await settled();
+		await page.waitForTimeout(400);
+		actions.push({ action: 'view:' + view, ...(await framesSince(since)) });
+	}
+	// The lightbox: a card tile of the mulligan opens the 512 px card in the site dialog. The dialog belongs to the
+	// site lightbox (hs-manacost-lightbox), whose open forces one style pass of the whole document (showModal makes
+	// the page inert): it keeps the budget it had in browser.mjs, at the unthrottled processor.
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+	await tile.scrollIntoViewIfNeeded();
+	await page.waitForTimeout(300);
+	const opened = await tile.evaluate(link => {
+		const now = performance.now();
+		performance.mark('hs-arch:job');
+		link.click();
+		return now;
+	});
+	await page.waitForFunction(() => document.querySelector('dialog[open].hs-lightbox'), null, { timeout: 15000 });
+	await page.waitForTimeout(400);
+	actions.push({ action: 'lightbox', ...(await framesSince(opened)) });
+	await page.keyboard.press('Escape');
+	await page.waitForFunction(() => !document.querySelector('dialog[open].hs-lightbox'));
+	return actions.map(item => ({ action: item.action, marks: item.marks, blocking: Math.max(0, ...item.ours.map(frame => frame.blocking)), frames: item.ours.filter(frame => frame.duration > 50), others: item.others }));
+};
 
-report.actions = actions.map(item => ({ action: item.action, marks: item.marks, blocking: Math.max(0, ...item.ours.map(frame => frame.blocking)), frames: item.ours.filter(frame => frame.duration > 50), others: item.others }));
-console.log(`archetypes actions (switches at ${RATE}×, lightbox at 1×): ` + JSON.stringify(report.actions.map(item => [item.action, item.marks, item.blocking, item.frames.map(frame => [frame.duration, frame.blocking, frame.layout])])));
-check(report.actions.every(item => item.marks > 0), 'Every action left its job marks: ' + JSON.stringify(report.actions.map(item => [item.action, item.marks])));
-check(Math.max(...report.actions.map(item => item.blocking)) <= 10, `No frame of a view switch (at ${RATE}× CPU) or of the lightbox blocks for more than 10 ms past the long-frame threshold: ` + JSON.stringify(report.actions));
+report.samples = [];
+const limits = { 'view:list': 10, 'view:cards': 10, lightbox: 10 };
+await frameBudget(async () => {
+	const actions = await measureActions();
+	report.samples.push(actions);
+	writeFileSync(`${out}/perf.json`, JSON.stringify(report, null, 2));
+	console.log(`archetypes actions (switches at ${RATE}×, lightbox at 1×): ` + JSON.stringify(actions.map(item => [item.action, item.marks, item.blocking, item.frames.map(frame => [frame.duration, frame.blocking, frame.layout])])));
+	check(actions.every(item => item.marks > 0), 'Every action left its job marks: ' + JSON.stringify(actions.map(item => [item.action, item.marks])));
+	return Object.fromEntries(Object.keys(limits).map(name => [name, Math.max(...actions.filter(item => item.action === name).map(item => item.blocking))]));
+}, limits);
+report.checks.push('No action blocks a frame for more than 10 ms past the long-frame threshold in the median of three rounds');
 
 // Control: at a twenty times slower processor the same switch makes long frames, and they are counted as the
 // switch's, so the gate above cannot pass for want of data.

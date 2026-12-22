@@ -87,7 +87,7 @@ fi
         throw new RuntimeException("Disposable WordPress fixture required.");
     }'
 perf=("${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256
-    --env CI --env HS_ADMIN_PERF_SAMPLES --env HS_ADMIN_PERF_EXTRA_SCREENS=1 --env HS_MEDIA_TEST_DISPOSABLE=1
+    --env CI --env HS_TIME_BUDGETS --env HS_ADMIN_PERF_SAMPLES --env HS_ADMIN_PERF_EXTRA_SCREENS=1 --env HS_MEDIA_TEST_DISPOSABLE=1
     --env HS_INTEGRATION_EDITOR_MEDIA --env HS_INTEGRATION_EDITOR_BATCH_ONLY
     --env-file "$runtime_env" -v "$ROOT_DIR:/work" -w /work "$playwright_image" node)
 failed=0

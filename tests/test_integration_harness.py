@@ -124,6 +124,16 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
             let calls = 0;
             await assert.rejects(frameBudget(async () => { calls++; throw Error('control'); }, {script: 50}), /control/);
             assert.equal(calls, 1);
+
+            // Pull requests record one round. Broken measurements and page checks still fail.
+            process.env.HS_TIME_BUDGETS = 'report';
+            calls = 0;
+            await frameBudget(async () => { calls++; return {script: 900}; }, {script: 50}, 11);
+            assert.equal(calls, 1);
+            await assert.rejects(test([NaN]), /Invalid script/);
+            await assert.rejects(frameBudget(async () => { throw Error('control'); }, {script: 50}), /control/);
+            process.env.HS_TIME_BUDGETS = 'enforce';
+            await assert.rejects(test([51, 51, 51]), /script median 51/);
         """], cwd=ROOT, check=True)
 
     def test_only_login_navigation_timeout_is_retried(self):

@@ -313,10 +313,17 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 17
+      max-parallel: 28
       matrix:
         # Short pairs share downloads but start separate disposable stacks.
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
+    env:
+      # Time on hosted runners depends on the machine. Pull requests, the queue
+      # and main record it. The nightly and manual runs judge it.
+      HS_TIME_BUDGETS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'enforce' || 'report' }}
+      # Private repositories get two cores instead of four, shared with the
+      # WordPress stand. Slow the page down half as much to keep the limits.
+      HS_PERF_CPU: '2'
     steps:
       # Warm the ephemeral runner during checkout and tool installation. This
       # is best effort only. start.sh still checks every digest and retries

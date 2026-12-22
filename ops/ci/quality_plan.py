@@ -51,7 +51,10 @@ SUITE_STEPS = {
     "nav-menu": "Check header menu picture tiles, keyboard, tablet and mobile sheet",
     "page-promos": "Check section promo blocks in the editor, the saved article and the published page",
 }
-SUITES = tuple(SUITE_STEPS)
+# Frame budgets depend on the runner's speed. They never gate a release: only
+# the nightly and manual runs measure them. See HS_TIME_BUDGETS in quality.yml.
+NIGHTLY = ("arena-card-tiers-perf", "card-library-perf")
+SUITES = tuple(s for s in SUITE_STEPS if s not in NIGHTLY)
 FULL = SUITES, False, False
 # Share setup and image layers only. Both commands still own fresh Compose stacks.
 PAIRS = {
@@ -66,13 +69,25 @@ PAIRS = {
 }
 
 
+def wide(suites):
+    # Small changes may leave the slow card library to the nightly run.
+    return set(SUITES) - set(suites) <= {"card-library"}
+
+
 def batches(suites):
     # Full runs follow measured job durations, including both halves of pairs.
     # Small PRs run the selected commands independently.
-    if suites != SUITES:
+    if not wide(suites):
         return {s: (s,) for s in suites}
     return {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
 
+
+# Admin screens, or pages and widgets that return early on library pages.
+UNRELATED_OWNERS = {
+    "admin-navigation", "advertising-rates", "archive-guide-layout", "editor-ai-tools", "editor-article-cards",
+    "editor-card-changes", "homepage-editorial-visibility", "homepage-newspaper-thumbnail-fallback",
+    "public-about-page", "public-article-cover-loading", "public-feedback", "wp-admin-media",
+}
 
 # Only isolated owners qualify. The impact map also contains shared owners and
 # broad fallback rules, which are deliberately not a source of exclusions.
@@ -132,7 +147,39 @@ def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
 
+def inert(path):
+    # No integration script reads these. The check job runs their tests, and
+    # nginx files are validated again on the server that applies them.
+    return (path == "config/wordpress-contracts.json" or path.startswith(("ops/nginx/", "ops/monitoring/"))
+            or bool(re.fullmatch(r"tests/test_\w+\.py", path)))
+
+
+def unrelated(paths, base, end="HEAD"):
+    """Tell whether a small change cannot affect the card library."""
+    rules = [r for r in json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
+             if r["owner"] in UNRELATED_OWNERS]
+    for path in paths:
+        if inert(path) or documentation(path):
+            continue
+        if not (path.startswith(("tests/", "wordpress/mu-plugins/")) and any(
+                fnmatch.fnmatchcase(path, p) for r in rules for p in r["patterns"])):
+            return False
+    rows = git("diff", "--numstat", "--no-renames", "-z", base, end, "--").rstrip("\0").split("\0")
+    counts = [row.split("\t", 2) for row in rows]
+    if [row[2] for row in counts] != list(paths) or len(paths) > 10:
+        return False
+    return (not any("-" in row[:2] for row in counts)
+            and sum(int(n) for row in counts for n in row[:2]) <= 200)
+
+
 def select(paths, base=None, end="HEAD"):
+    suites = owned(paths, base, end)
+    if suites == SUITES and base and paths and unrelated(paths, base, end):
+        return tuple(s for s in SUITES if s != "card-library")
+    return suites
+
+
+def owned(paths, base=None, end="HEAD"):
     # The archive and [hs_patch] embeds both run in the expansions browser.
     # The library reads its own wiki data. Shared renderers and imports still
     # use the broader owner map, even in a mixed change.
@@ -153,8 +200,16 @@ def select(paths, base=None, end="HEAD"):
     for path in paths:
         if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json"}
                 or path.startswith(("docs/", ".agents/skills/", ".codex/skills/", ".claude/skills/"))
-                and path.endswith(".md")):
+                and path.endswith(".md")) or inert(path):
             continue
+        # Reader CI runs this script. Nothing else in the fixtures does.
+        if path == "ops/smoke-check.sh":
+            selected.add("reader-shell")
+            continue
+        # The mobile layout suite seeds its pages from these files.
+        if path == "tests/card-library/support.mjs" or not path.endswith(".mjs") and path.startswith((
+                "tests/card-library/", "tests/fixtures/card-library/", "tests/fixtures/bg-timewarp/")):
+            selected.update(("card-library", "frontend-perf"))
         # Only the stylesheet has a closed set of consumers. Keep PHP shared.
         if path == TILE_STYLE:
             selected.update(ARENA + STATISTICS + ("card-library", "expansions", "visual-1", "visual-2"))
@@ -175,9 +230,6 @@ def select(paths, base=None, end="HEAD"):
                 selected.add("editor-media")
             if rule["owner"] == "hearthpulse-users-admin":
                 selected.add("admin-perf")
-    for module in ("arena-card-tiers", "card-library"):
-        if module in selected:
-            selected.add(module + "-perf")
     return tuple(s for s in SUITES if s in selected) if paths else SUITES
 
 
@@ -439,11 +491,17 @@ def isolated_assets(base, paths, suites, end="HEAD"):
     return changed <= assets
 
 
+def ships_no_page_code(paths):
+    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or documentation(path)
+               for path in paths)
+
+
 def pr_rechecks(repo, base, head, paths, end="HEAD"):
     if not paths:
         return False
     suites = select(paths, base, end)
-    if suites and suites != SUITES and not isolated_assets(base, paths, suites, end):
+    if (suites and not wide(suites) and not ships_no_page_code(paths)
+            and not isolated_assets(base, paths, suites, end)):
         return False
     repeat = coverage(repo, base, head, "pull_request", suites, allow_retry=True)
     return repeat if isinstance(repeat, tuple) else False
@@ -548,6 +606,8 @@ def plan(env):
 
 
 def safe_plan(env):
+    if env.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+        return tuple(SUITE_STEPS), False, False
     try:
         if git("rev-parse", "HEAD").strip() != env["GITHUB_SHA"]:
             return FULL

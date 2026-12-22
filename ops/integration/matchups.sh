@@ -43,7 +43,7 @@ grep -q 'Нет данных' "$out/initial.html"
 grep -q 'noindex' "$out/initial.html"
 "${cli[@]}" eval-file /var/www/html/.integration/matchups-setup.php
 "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
-    -v "$ROOT_DIR:/work" -w /work \
+    -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -e HS_TIME_BUDGETS -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/matchups/browser.mjs
 audit=.agents/skills/hearthpulse-page-port/scripts/audit_port_page.py
