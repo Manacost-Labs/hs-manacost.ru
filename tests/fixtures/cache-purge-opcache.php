@@ -282,11 +282,15 @@ switch ( $scenario ) {
 	case 'images_all_edges':
 	case 'images_dead_edge':
 	case 'images_dead_edge_last_attempt':
+	case 'images_rejected':
+	case 'images_untargeted':
 		$GLOBALS['fixture']['allow_schedule'] = true;
-		$GLOBALS['fixture']['dead_edge'] = 'images_all_edges' !== $scenario;
+		$GLOBALS['fixture']['dead_edge'] = str_starts_with( $scenario, 'images_dead_edge' );
+		$GLOBALS['fixture']['reverse_should_fail'] = 'images_rejected' === $scenario;
+		$GLOBALS['fixture']['targeted_unsupported'] = 'images_untargeted' === $scenario;
 		$attempt = 'images_dead_edge_last_attempt' === $scenario ? 2 : 0;
 		Manacost_Cache_Purge::purge_images( [ '/wp-content/uploads/2026/12/a.jpg' ], $attempt );
-		if ( 'images_dead_edge' === $scenario ) {
+		if ( in_array( $scenario, [ 'images_dead_edge', 'images_rejected' ], true ) ) {
 			Manacost_Cache_Purge::purge_images( [ '/wp-content/uploads/2026/12/b.jpg' ], 0 );
 		}
 		break;

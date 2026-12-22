@@ -474,6 +474,9 @@ class QueueSafetyTest(unittest.TestCase):
                 'cover-300.jpg' => ['webp' => ['status' => 'skipped_up_to_date'], 'avif' => ['status' => 'failed_exit']],
                 'cover-150.jpg' => ['webp' => ['status' => 'skipped_not_smaller'], 'avif' => ['status' => 'skipped_profile']],
             ];
+            // The archive backfill runs jobs directly, without a queue mark.
+            $finish->invoke(null, 41, ['status' => 'processed', 'files' => $files]);
+            $GLOBALS['meta']['_hs_local_image_optimizer_queued_at'] = time();
             // One broken size must not hide the sidecars that visitors already need.
             $finish->invoke(null, 42, ['status' => 'failed_retries', 'files' => $files]);
             $finish->invoke(null, 43, ['status' => 'processed', 'files' => ['cover-150.jpg' => $files['cover-150.jpg']]]);

@@ -34,9 +34,10 @@ recovered images from London and 26 of 31 from Novosibirsk; Moscow does not cach
 uploads. When the optimizer finishes an attachment, `manacost_cache_purge_images`
 removes only its image URLs from every configured edge. It runs 3 minutes later:
 `open_file_cache` on the origin remembers a missing sidecar for up to 120 s. An
-unreachable edge is skipped for 10 minutes and retried hourly, three attempts in
-total. Browsers may still keep their own copy for up to 7 days. The archive
-backfill does not use this hook and keeps its own purge step below.
+unreachable edge is skipped for 10 minutes; a failed batch is repeated hourly,
+three attempts in total. Browsers may still keep their own copy for up to 7 days. The archive
+backfill runs jobs directly, without a queue mark, so it does not schedule these
+purges and keeps its own purge step below.
 
 To check an edge, send a GET with Chrome's full image header
 `image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8`: a short Accept

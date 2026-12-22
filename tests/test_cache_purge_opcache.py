@@ -304,7 +304,10 @@ rsync() {
                     self.assertEqual(result["remote_posts"], [])
 
     def test_ready_sidecars_schedule_a_purge_of_only_their_own_urls(self) -> None:
-        events = self.run_scenario("images_ready")["scheduled_events"]
+        result = self.run_scenario("images_ready")
+        events = result["scheduled_events"]
+        for hook in ("hs_local_image_optimizer_sidecars_ready", "manacost_cache_purge_images"):
+            self.assertIn([hook, 10, 2], result["registered_actions"])
 
         # The origin remembers a missing sidecar for up to 120 s; purging earlier
         # would let an edge cache the original again.
@@ -323,8 +326,8 @@ rsync() {
 
         self.assertEqual(result["remote_posts"], ["https://dead.fixture/purge", "https://edge.fixture/purge"])
         self.assertEqual(
-            {request["body"]["urls"] for request in result["remote_post_args"]},
-            {"/wp-content/uploads/2026/12/a.jpg"},
+            [request["body"] for request in result["remote_post_args"]],
+            [{"token": "fixture-token", "cluster": "0", "urls": "/wp-content/uploads/2026/12/a.jpg"}] * 2,
         )
         self.assertEqual(result["scheduled_events"], [])
         self.assertTrue(result["local_cache_marker_exists"])
@@ -341,6 +344,15 @@ rsync() {
             [args for _, _, args in result["scheduled_events"]],
             [[["/wp-content/uploads/2026/12/a.jpg"], 1], [["/wp-content/uploads/2026/12/b.jpg"], 1]],
         )
+
+    def test_rejected_batch_is_retried_without_skipping_the_edge_for_others(self) -> None:
+        result = self.run_scenario("images_rejected")
+
+        self.assertEqual(len(result["remote_posts"]), 4)
+        self.assertEqual([args[1] for _, _, args in result["scheduled_events"]], [1, 1])
+
+    def test_edge_that_does_not_confirm_a_targeted_purge_is_retried(self) -> None:
+        self.assertEqual(len(self.run_scenario("images_untargeted")["scheduled_events"]), 1)
 
     def test_image_purge_retries_are_bounded(self) -> None:
         self.assertEqual(self.run_scenario("images_dead_edge_last_attempt")["scheduled_events"], [])

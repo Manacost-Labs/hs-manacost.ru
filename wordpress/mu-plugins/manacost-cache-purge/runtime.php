@@ -115,9 +115,19 @@ trait Manacost_Cache_Purge_Runtime {
 				$failed = true;
 				continue;
 			}
-			if ( ! self::purge_images_on_edge( $endpoint, $config, $paths ) ) {
+			try {
+				$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
+			} catch ( RuntimeException $error ) {
+				$response = null;
+			}
+			if ( null === $response || is_wp_error( $response ) ) {
 				$failed = true;
 				set_transient( $down_key, 1, 10 * MINUTE_IN_SECONDS );
+				continue;
+			}
+			$body = json_decode( wp_remote_retrieve_body( $response ), true );
+			if ( 200 !== wp_remote_retrieve_response_code( $response ) || empty( $body['ok'] ) || 'targeted' !== ( $body['mode'] ?? '' ) ) {
+				$failed = true;
 			}
 		}
 
@@ -125,29 +135,6 @@ trait Manacost_Cache_Purge_Runtime {
 		if ( $failed && $attempt < 2 ) {
 			self::schedule_image_purge_batch( $paths, $attempt + 1, HOUR_IN_SECONDS );
 		}
-	}
-
-	/**
-	 * Sends one targeted image purge and confirms that the edge accepted it.
-	 *
-	 * @param string             $endpoint Purge endpoint.
-	 * @param array              $config   Proxy configuration.
-	 * @param array<int, string> $paths    Validated image paths.
-	 * @phpstan-param array{endpoints:array<int,string>,token:string,host:string,tls_host:string} $config
-	 * @return bool Whether the edge confirmed a targeted purge.
-	 */
-	private static function purge_images_on_edge( string $endpoint, array $config, array $paths ): bool {
-		try {
-			$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
-		} catch ( RuntimeException $error ) {
-			return false;
-		}
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return false;
-		}
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-
-		return is_array( $body ) && ! empty( $body['ok'] ) && 'targeted' === ( $body['mode'] ?? '' );
 	}
 
 	/**

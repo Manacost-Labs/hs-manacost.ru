@@ -673,7 +673,9 @@ final class HS_Local_Image_Optimizer_WordPress {
 				}
 			}
 		}
-		if ( $ready ) {
+		// The archive backfill runs jobs directly, thousands a night, without
+		// queueing them; its runbook purges the edges once per activated year.
+		if ( $ready && get_post_meta( $attachment_id, self::QUEUED_META, true ) ) {
 			do_action( 'hs_local_image_optimizer_sidecars_ready', $attachment_id, $ready );
 		}
 	}
