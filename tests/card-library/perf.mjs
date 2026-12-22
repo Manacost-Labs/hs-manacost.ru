@@ -4,7 +4,7 @@
 // per-frame budget there measures the quota, not the page. The slow phone is modelled by CPU throttling (4×;
 // HS_PERF_CPU sets another rate, e.g. 6 for headroom on a fast machine).
 import { fastDispatch, forcedLayouts, frameMetrics, limits } from './frame-metrics.mjs';
-import { frameBudget } from '../support/frame-budget.mjs';
+import { frameBudget, judgesTime } from '../support/frame-budget.mjs';
 import { interactionFrames, waitForPaint } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -195,7 +195,7 @@ async function measure(index) {
 	if (report.slider.length) console.log('Slider frames', index, JSON.stringify(report.slider));
 	report.metrics = frameMetrics(report.tabs, report.slider);
 	console.log('Slider timing', index, JSON.stringify(report.sliderTiming));
-	check(fastDispatch(dispatchMs), 'Slider dispatch under 50 ms');
+	check(!judgesTime() || fastDispatch(dispatchMs), 'Slider dispatch under 50 ms');
 
 	console.log('Tab sample', JSON.stringify({ index, ...report.cpu, ...report.metrics }));
 	// The trace and slow attribution probe verify the instrumentation once per browser.

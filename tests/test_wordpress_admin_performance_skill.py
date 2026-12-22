@@ -153,6 +153,28 @@ class WordPressAdminPerformanceSkillTests(unittest.TestCase):
                 any("interactive_ms" in reason for reason in reasons)
             )
 
+    def test_report_mode_records_slow_timings_but_blocks_everything_else(self) -> None:
+        evaluator = SKILL / "scripts/evaluate_admin_performance.py"
+        for metric, mode, status in (("interactive_ms", "report", "PASS"), ("long_tasks", "report", "PASS"),
+                                     ("interactive_ms", "enforce", "BLOCKED"), ("sql_queries", "report", "BLOCKED"),
+                                     ("peak_memory_mb", "report", "BLOCKED"), ("checks", "report", "BLOCKED")):
+            with self.subTest(metric=metric, mode=mode), tempfile.TemporaryDirectory() as directory:
+                data = evidence()
+                if metric == "checks":
+                    cast(dict[str, bool], data["functional_checks"])["mobile"] = False
+                for row in cast(list[dict[str, object]], data["metrics"]):
+                    if row["name"] == metric:
+                        row["after"] = cast(float, row["budget"]) + 1
+                report = Path(directory) / "report.json"
+                report.write_text(json.dumps(data))
+                result = subprocess.run([str(evaluator), str(report)], capture_output=True, text=True,
+                                        env={"PATH": "/usr/bin:/bin", "HS_TIME_BUDGETS": mode})
+                output = json.loads(result.stdout)
+                self.assertEqual(status, output["status"], result.stdout)
+                self.assertEqual(status != "PASS", bool(result.returncode))
+                if status == "PASS":
+                    self.assertTrue(any(metric in reason for reason in output["advisories"]))
+
     def test_invalid_units_and_nonfinite_timings_cannot_pass(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "timings.json"

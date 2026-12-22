@@ -183,6 +183,7 @@ await plain.context().close();
 await page.setViewportSize({ width: 1440, height: 900 });
 const painted = () => waitForPaint(page, '[data-hs-swap="meta"]');
 const cdp = await page.context().newCDPSession(page);
+const RATE = Number(process.env.HS_PERF_CPU || 4);
 const limits = { script: 50, forced: 15, blocking: 10 };
 const observe = () => {
 	window.sameDocument = true;
@@ -199,7 +200,7 @@ const observe = () => {
 	}).observe({ type: 'long-animation-frame' });
 };
 await page.goto('/meta/');
-await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 await painted();
 assert(await page.evaluate(() => PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')));
 await page.evaluate(observe);
@@ -249,5 +250,5 @@ await frameBudget(async () => {
 	return Object.fromEntries(Object.keys(limits).map(metric =>
 		[metric, Math.max(0, ...frames.map(frame => frame[metric]))]));
 }, limits);
-console.log('PASS meta navigation, layout, SSR and LoAF at 4x');
+console.log(`PASS meta navigation, layout, SSR and LoAF at ${RATE}x`);
 await browser.close();
