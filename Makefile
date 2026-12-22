@@ -102,12 +102,14 @@ quality-query-monitor:
 
 # xargs spawns outside the make jobserver. Cap it when sharing the local slot.
 lint_workers := $(if $(filter check,$(HS_LOCAL_GOAL)),4,"$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)")
+# CI passes PHP_LINT_BASE for a pull request whose base was linted in full.
+lint_files = $(if $(PHP_LINT_BASE),git rev-parse --verify --quiet '$(PHP_LINT_BASE)^{commit}' >/dev/null || exit 1; git diff --diff-filter=d --name-only -z $(PHP_LINT_BASE) HEAD -- 'wordpress/*.php' 'config/*.php',find wordpress config -type f -name '*.php' -print0)
 php-lint:
-	@find wordpress config -type f -name '*.php' -print0 | xargs -0 -n 1 -P $(lint_workers) php -l >/dev/null
+	@$(lint_files) | xargs -0 -r -n 1 -P $(lint_workers) php -l >/dev/null
 	@echo "PHP syntax: OK"
 
 test:
-	@python3 -m unittest discover -s tests -v
+	@python3 ops/ci/run-tests.py
 
 reader-test:
 	@for source in services/reader/*.js; do node --check "$$source" || exit; done

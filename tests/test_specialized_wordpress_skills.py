@@ -84,14 +84,14 @@ class SpecializedWordPressSkillTests(unittest.TestCase):
             canonical_files = {
                 path.relative_to(canonical): path.read_bytes()
                 for path in canonical.rglob("*")
-                if path.is_file()
+                if path.is_file() and "__pycache__" not in path.parts
             }
             for agent_directory in (".codex", ".claude"):
                 synchronized = ROOT / agent_directory / "skills" / skill_name
                 synchronized_files = {
                     path.relative_to(synchronized): path.read_bytes()
                     for path in synchronized.rglob("*")
-                    if path.is_file()
+                    if path.is_file() and "__pycache__" not in path.parts
                 }
                 self.assertEqual(canonical_files, synchronized_files)
 

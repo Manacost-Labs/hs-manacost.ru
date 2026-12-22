@@ -1,6 +1,9 @@
 import json
+import os
 import re
+import runpy
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -508,13 +511,129 @@ class PipelineCapacityTests(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertEqual(command, result.stdout.strip())
             self.assertEqual(19 if focused == "true" else 0, result.returncode)
-            lint = subprocess.run(["bash", "-ec", harness + php], env={"FOCUSED": focused},
-                                  capture_output=True, text=True, check=True)
-            self.assertEqual("make code-quality" if focused == "true" else "make code-quality php-lint",
-                             lint.stdout.strip())
+        for scope, command in (("full", "make code-quality php-lint"), ("", "make code-quality php-lint"),
+                               ("changed", "make code-quality php-lint PHP_LINT_BASE=HEAD^1"),
+                               ("none", "No file read by the PHP tools has changed.")):
+            result = subprocess.run(["bash", "-ec", harness + php], env={"PHP_SCOPE": scope},
+                                    capture_output=True, text=True, check=True)
+            self.assertEqual(command, result.stdout.strip())
         self.assertNotIn("make code-quality", check)
         for target in ("make code-quality", "make quality-audit", "make change-impact"):
             self.assertIn(target, code_quality)
+
+    def test_php_analysis_shrinks_only_for_pull_requests_and_fails_open_to_full(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
+        select = textwrap.dedent(workflow_step(job, "Select PHP checks for this change").split("run: |\n", 1)[1])
+        for event, base, helper, expected in (
+            ("pull_request", "main", "echo none", "none"), ("pull_request", "main", "echo changed", "changed"),
+            ("pull_request", "main", "echo none; return 1", "full"), ("pull_request", "feature", "echo none", "full"),
+            ("push", "", "echo none", "full"), ("merge_group", "main", "echo none", "full"),
+            ("schedule", "", "echo none", "full"), ("workflow_dispatch", "", "echo none", "full"),
+        ):
+            with self.subTest(event=event, base=base, helper=helper), tempfile.NamedTemporaryFile("r") as output:
+                subprocess.run(["bash", "-ec", f"python3() {{ {helper}; }}\n{select}"], check=True, capture_output=True,
+                               env={"GITHUB_EVENT_NAME": event, "GITHUB_BASE_REF": base, "GITHUB_OUTPUT": output.name})
+                self.assertEqual(f"scope={expected}\n", output.read())
+        self.assertIn("python3 ops/ci/php-scope.py HEAD^1)", select)
+        self.assertIn("\n          PHP_SCOPE: ${{ steps.php-scope.outputs.scope }}\n",
+                      workflow_step(job, "Check first-party WordPress code quality"))
+        self.assertIn("steps.php-scope.outputs.scope != 'none'", workflow_step(job, "Install locked PHP quality tools"))
+        # The planner accepts this job as evidence only when the step itself ran.
+        self.assertNotIn("php-scope", workflow_step(job, "Check first-party WordPress code quality").split("env:")[0])
+        for name in ("code-quality", "check"):
+            header = quality.split(f"\n  {name}:\n", 1)[1].split("    steps:", 1)[0]
+            self.assertRegex(header, r"timeout-minutes: \d+")
+
+    def test_php_scope_treats_unknown_files_as_a_full_analysis(self) -> None:
+        source = runpy.run_path(str(ROOT / "ops/ci/php-scope.py"))
+        scope = source["scope"]
+        plugin = "wordpress/mu-plugins/"
+        for expected, paths in (
+            ("none", ["tests/test_about.py", "docs/a.md", plugin + "x/style.css", plugin + "x/app.js"]),
+            ("none", [plugin + "hs-expansions/patches/36.2.json", "ops/nginx/a.conf", "ops/ci/release_queue.py"]),
+            ("changed", [plugin + "x.php", plugin + "x/style.css", "config/wordpress-contracts.json"]),
+            ("changed", ["tests/phpunit/MetaKeyCacheTest.php"]),
+            ("full", []), ("full", ["composer.lock"]), ("full", ["phpstan-baseline.neon"]), ("full", ["Makefile"]),
+            ("full", ["config/rector-quality.php"]), ("full", ["config/rector-baseline.json"]),
+            ("full", ["config/deptrac-quality.yaml", plugin + "x.php"]), ("full", ["phpcs.xml.dist"]),
+            ("full", ["composer.json"]), ("full", ["config/phpunit.xml"]), ("full", ["tests/phpunit/cases.json"]),
+            ("full", ["ops/ci/php-scope.py"]), ("full", ["ops/ci/tool.php"]),
+            ("full", ["ops/code-quality/rector-ratchet.py"]), ("full", [".github/workflows/quality.yml"]),
+        ):
+            with self.subTest(paths=paths):
+                self.assertEqual(expected, scope([("M", path) for path in paths]))
+        for status in ("D", "T", "R100"):
+            self.assertEqual("full", scope([("A", "docs/a.md"), (status, plugin + "x/style.css")]))
+
+    def test_php_scope_and_changed_lint_read_the_real_diff(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "MAKE"))},
+                   "GITHUB_ACTIONS": "true", "GIT_CONFIG_GLOBAL": os.devnull}
+
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.test", *args], cwd=root,
+                               env=env, check=True, capture_output=True)
+
+            def commit(path, text):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text)
+                git("add", "-A")
+                git("commit", "-qm", path)
+                return subprocess.check_output([sys.executable, str(ROOT / "ops/ci/php-scope.py"), "HEAD^1"],
+                                               cwd=root, env=env, text=True).strip() if path != "Makefile" else ""
+
+            def lint(base):
+                return subprocess.run(["make", "php-lint", f"PHP_LINT_BASE={base}"], cwd=root, env=env,
+                                      capture_output=True, text=True).returncode
+
+            git("init", "-q")
+            commit("Makefile", (ROOT / "Makefile").read_text())
+            self.assertEqual("none", commit("wordpress/mu-plugins/имя файла.css", "a{}"))
+            self.assertEqual(0, lint("HEAD^1"))
+            self.assertEqual("changed", commit("wordpress/mu-plugins/deep/имя файла.php", "<?php if (\n"))
+            self.assertNotEqual(0, lint("HEAD^1"))
+            self.assertEqual("changed", commit("wordpress/mu-plugins/deep/имя файла.php", "<?php\n"))
+            self.assertEqual(0, lint("HEAD^1"))
+            for area in ("plugins/x/x.php", "themes/x/x.php"):
+                commit(f"wordpress/{area}", "<?php\n")
+                self.assertEqual("changed", commit(f"wordpress/{area}", "<?php if (\n"))
+                self.assertNotEqual(0, lint("HEAD^1"), area)
+            self.assertNotEqual(0, lint("missing"), "an unreadable base must not pass as an empty diff")
+
+    def test_parallel_runner_reports_failures_and_modules_without_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "ops/ci").mkdir(parents=True)
+            (root / "tests").mkdir()
+            runner = root / "ops/ci/run-tests.py"
+            runner.write_bytes((ROOT / "ops/ci/run-tests.py").read_bytes())
+            case = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): self.assertTrue({})\n"
+
+            def run(**modules):
+                for old in (root / "tests").glob("test_*.py"):
+                    old.unlink()
+                for name, text in modules.items():
+                    (root / "tests" / f"test_{name}.py").write_text(text)
+                return subprocess.run([sys.executable, str(runner)], capture_output=True, text=True)
+
+            passed = run(a=case.format(True), b=case.format(True))
+            self.assertEqual(0, passed.returncode)
+            self.assertIn("Ran 2 tests in 2 modules", passed.stdout)
+            skipped = run(a="import unittest\n@unittest.skip('no nginx')\n" + case.format(True).split("\n", 1)[1])
+            self.assertIn("skipped 'no nginx'", skipped.stdout)
+            runner.write_text(runner.read_text().replace("TIMEOUT = 600", "TIMEOUT = 1"))
+            hung = run(a="import time\nprint('last step', flush=True)\ntime.sleep(5)\n")
+            self.assertIn("last step", hung.stdout)
+            self.assertEqual(1, hung.returncode)
+            self.assertIn("test_a.py did not finish", hung.stdout)
+            runner.write_bytes((ROOT / "ops/ci/run-tests.py").read_bytes())
+            for broken in (case.format(False), "import missing_module\n", "", "raise SystemExit(0)\n"):
+                failed = run(a=case.format(True), b=broken)
+                self.assertEqual(1, failed.returncode, broken)
+                self.assertIn("FAILED: test_b.py", failed.stdout)
+            self.assertEqual(1, run().returncode)
 
     def test_release_uses_ci_package_and_never_rebuilds_on_production(self):
         production = (WORKFLOWS / "promote-production.yml").read_text()
@@ -676,7 +795,7 @@ class PipelineCapacityTests(unittest.TestCase):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         lint = makefile.split("\nphp-lint:\n", 1)[1].split("\n\n", 1)[0]
         # PHP before 8.3 lints only the first file given to `php -l`.
-        self.assertIn("xargs -0 -n 1 -P", lint)
+        self.assertIn("xargs -0 -r -n 1 -P", lint)
         self.assertIn("php -l", lint)
 
 

@@ -118,6 +118,7 @@ jobs:
     needs: plan
     if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
@@ -142,8 +143,20 @@ jobs:
         with:
           path: ${{ runner.temp }}/composer-cache/files
           key: composer-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ steps.php-cache.outputs.composer }}-${{ hashFiles('composer.lock') }}
-      - name: Install locked PHP quality tools
+      - name: Select PHP checks for this change
         if: needs.plan.outputs.reuse != 'true'
+        id: php-scope
+        run: |
+          # Main already passed the full analysis. A pull request to it repeats
+          # that only for files the PHP tools read. Any doubt runs everything.
+          scope=full
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_BASE_REF" == main ]]; then
+            scope=$(python3 ops/ci/php-scope.py HEAD^1) || scope=full
+          fi
+          echo "PHP checks: $scope"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+      - name: Install locked PHP quality tools
+        if: needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none'
         env:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
@@ -151,14 +164,14 @@ jobs:
         if: needs.plan.outputs.reuse != 'true'
         env:
           CODE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-          FOCUSED: ${{ needs.plan.outputs.focused }}
+          PHP_SCOPE: ${{ steps.php-scope.outputs.scope }}
         run: |
           # Keep the PHP 8.2 lint pass off the runner executing the Python suite.
-          if [[ "$FOCUSED" == true ]]; then
-            make code-quality
-          else
-            make code-quality php-lint
-          fi
+          case "$PHP_SCOPE" in
+            none) echo "No file read by the PHP tools has changed." ;;
+            changed) make code-quality php-lint PHP_LINT_BASE=HEAD^1 ;;
+            *) make code-quality php-lint ;;
+          esac
       # Advisory data changes independently of the tested tree. Audit every run.
       - name: Audit locked PHP dependencies
         run: make quality-audit
@@ -178,6 +191,7 @@ jobs:
       npm_config_prefer_offline: 'true'
     if: needs.plan.outputs.reuse != 'true' && needs.plan.outputs.docs != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
