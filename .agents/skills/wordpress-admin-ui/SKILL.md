@@ -14,7 +14,7 @@ Check `wordpress/mu-plugins/hs-roles.php` and `hs-roles/` before changing the pa
 ## Project invariants
 
 - Work only in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; never treat `/var/www` as source.
-- Target the installed WordPress 6.9.7 APIs and verify version-sensitive behavior against committed or CI core.
+- Target the APIs of the WordPress version in `config/site.json` and verify version-sensitive behavior against committed or CI core.
 - Preserve existing editor workflows, roles, media/S3 behavior, caching, article counters, and Newspaper integrations.
 - Use `newspaper-tagdiv` as well when the change touches tagDiv Composer, Newspaper panels, Cloud Templates, theme CSS, blocks, or modules.
 - Test in isolated CI first. Promote only the exact commit that passed CI checks.

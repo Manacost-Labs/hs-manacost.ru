@@ -138,7 +138,7 @@ The site's lightbox still groups native galleries and ignores star buttons.
 Run `python3 -m unittest tests.test_api_gallery`, `make code-quality`,
 `make contracts`, `make check`, `make integration`, `make visual` and the staged
 secret scan. `ops/integration/api-gallery.sh` refuses an active owned stack,
-creates a disposable WP 6.9.7 with full TagDiv, mocks only provider transport,
+creates a disposable WordPress with full TagDiv, mocks only provider transport,
 tests real media/SQL and browser flows, then removes its own stack.
 Evidence is in `.artifacts/api-gallery`.
 

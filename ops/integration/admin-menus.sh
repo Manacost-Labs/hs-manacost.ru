@@ -51,7 +51,8 @@ chmod 0777 "$site/wp-content/wp-rocket-config"
 # Production runs in Russian, and the widths are measured with Russian labels. The pinned core
 # pack is unpacked directly: WordPress's upgrader cannot replace the bind-mounted languages folder.
 # Without network the suite still runs (core labels then stay English; assertions use slugs and classes).
-if curl -fsSL --retry 2 -o "$out/ru_RU.zip" 'https://downloads.wordpress.org/translation/core/6.9.7/ru_RU.zip' \
+wp_version=$(bash ops/integration/wp-seed.sh version)
+if curl -fsSL --retry 2 -o "$out/ru_RU.zip" "https://downloads.wordpress.org/translation/core/$wp_version/ru_RU.zip" \
     && python3 -m zipfile -e "$out/ru_RU.zip" "$site/wp-content/languages/"; then
     chmod -R a+rX "$site/wp-content/languages"
     "${compose[@]}" run --rm -T cli option update WPLANG ru_RU --quiet

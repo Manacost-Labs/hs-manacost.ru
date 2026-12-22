@@ -33,6 +33,6 @@
 
 ## Compatibility
 
-- Support PHP 8.2-8.4 and the committed WordPress 6.9.7 runtime.
+- Support PHP 8.2-8.4 and the WordPress version in `config/site.json`.
 - Feature-detect optional plugin/theme APIs and fail gracefully when the dependency is absent.
 - Preserve Classic Editor, Newspaper/tagDiv, S3 media, view counters, canonical hosts, cache purge, and proxy behavior when a change crosses those contracts.

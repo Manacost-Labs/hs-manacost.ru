@@ -14,7 +14,7 @@ In `wordpress/mu-plugins/hs-admin-meta-key-cache.php` trace the bounded name lis
 ## Project boundaries
 
 - Work in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; treat `/var/www` as runtime only.
-- Target WordPress 6.9.7, PHP-FPM 8.4, MariaDB 10.11 and the committed Newspaper integrations.
+- Target the WordPress version in `config/site.json`, PHP-FPM 8.4, MariaDB 10.11 and the committed Newspaper integrations.
 - Use `wordpress-admin-ui` for UX, `wp-performance` for backend profiling, `wordpress-observability` for runtime signals, and `wordpress-article-editor` when editor behavior is involved.
 - Test changes in disposable CI. Do not load-test production, enable `SAVEQUERIES`, install profilers, expose timing details, or flush caches there without explicit authorization.
 - Never improve a number by weakening capabilities, nonces, Wordfence, autosave, revisions, view counting, S3 correctness, accessibility, or cache correctness.

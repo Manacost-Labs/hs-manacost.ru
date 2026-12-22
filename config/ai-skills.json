@@ -1,7 +1,7 @@
 {
   "version": 12,
   "compatibility": {
-    "wordpress_core": "6.9.7",
+    "wordpress_core": "6.9.12",
     "php_fpm": "8.4",
     "newspaper": "12.7.3",
     "note": "Official WordPress agent skills target WordPress 7.0+. Verify version-sensitive APIs against the installed core and committed source."

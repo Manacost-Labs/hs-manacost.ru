@@ -59,7 +59,7 @@ Use this order:
 
 ## Version compatibility
 
-The project currently runs WordPress 6.9.7, while the installed official WordPress agent skills target WordPress 7.0+. Their general security and architecture guidance applies, but every version-sensitive API must be verified against the installed core and theme/plugin source before use.
+The project runs the WordPress version in `config/site.json`, while the installed official WordPress agent skills target WordPress 7.0+. Their general security and architecture guidance applies, but every version-sensitive API must be verified against the installed core and theme/plugin source before use.
 
 Official tagDiv documentation is linked inside each guide. Treat forum replies as secondary; prefer the documentation pages and the exact source version committed in this repository.
 
