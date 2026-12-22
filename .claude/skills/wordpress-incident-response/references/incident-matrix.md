@@ -1,18 +1,19 @@
-# Incident matrix
+# С чего начать
 
-| Symptom | First comparison | Likely owner | Do not start with |
+| Признак | Первое сравнение | Частая причина на этом сайте | Скилл |
 |---|---|---|---|
-| `DNS_PROBE` / no resolution | authoritative DNS, public resolvers, DNSSEC | registrar or Cloudflare DNS | changing origin application |
-| TLS or redirect loop | certificate/SNI, redirect chain, host headers | Cloudflare/Nginx/domain mirror | disabling HTTPS |
-| 502/504 | proxy versus origin, PHP-FPM state, upstream timing | proxy/Nginx/PHP-FPM | rebooting all nodes |
-| WordPress fatal/blank page | PHP status, redacted error log, last deployment | plugin/theme/PHP | deactivate-all |
-| images missing | HTML URL, content type, origin/S3/sidecar existence | media pipeline/S3/Nginx | deleting local uploads |
-| wrong image | attachment metadata, object checksum, duplicate-name history | media integrity | overwriting the object again |
-| stale page/banner | origin cold/warm versus each edge | WP Rocket/Cloudflare/proxy | global cache purge |
-| admin only failure | authenticated bypass, nonce, WAF, PHP | WordPress/Wordfence/cache policy | weakening public security |
-| one region fails | origin and each proxy health endpoint | regional proxy/network | changing WordPress data |
-| slow site | DNS/connect/TTFB, PHP, SQL, cache hit, image weight | first slow layer | speculative optimization |
+| Домен не находится | ответ DNS для России и Европы: они разные намеренно | настройка Geo DNS | — |
+| Не открывается в одной стране | тот же адрес через Лондон, Москву, Новосибирск и origin | узел или его канал до origin | `wordpress-runtime-stack` |
+| 502, 504 | узел против origin, очередь PHP-FPM в healthcheck | исчерпаны соединения nginx или воркеры PHP | `wordpress-observability` |
+| 503 | есть ли `Retry-After`, строка в 5xx-attribution | правило Wordfence | `wordpress-runtime-stack` |
+| Белая страница, 500 | последняя выкладка, журнал ошибок PHP | код последнего выпуска или обновлённый плагин | `wordpress-release-manager` |
+| 404 на новом файле или странице | origin против узла | узел запомнил 404 до выкладки | `wordpress-runtime-stack` |
+| Страница старая | origin холодный и тёплый, затем каждый узел | не выполнен или отброшен фоновый сброс | `wordpress-runtime-stack` |
+| Нет картинок | адрес в HTML, тип ответа, есть ли исходник и копия в S3 | выгрузка в S3 или копии WebP/AVIF | `wordpress-media-integrity` |
+| Не та картинка | метаданные вложения, SHA-256, история имени | повтор имени файла | `wordpress-media-integrity` |
+| Не сохраняется статья | вкладка сети в редакторе, nonce, Wordfence | WAF или медленный обработчик сохранения | `wordpress-article-editor` |
+| Медленно всем | TTFB origin, FPM, медленные запросы, боты | нагрузка или фоновые задачи на том же сервере | `wp-performance` |
+| Медленно в админке | отдельный действующий экран | — | `wordpress-admin-performance` |
+| Пропала страница модуля | когда был последний успешный обмен данными | источник Data API недоступен, данные устарели | `wordpress-external-integrations` |
 
-For a 503 collect the route class, UTC window, edge status, upstream status and request duration. Compare a public document with the affected route. `ops/nginx/wordfence-503-attribution-http.conf` distinguishes views and other paths. A failed view request does not establish a document outage. Correlate with FPM queue and WAF evidence before attribution. Never replay a hit or paid redirect as a probe.
-
-Use timestamps and redacted URL paths. A later layer cannot repair an earlier failed layer.
+Сбой позднего слоя не объясняет ошибку раннего: если origin отвечает неверно, узлы проверять рано.

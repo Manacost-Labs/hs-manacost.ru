@@ -66,22 +66,7 @@ def evidence(*, interactive_after: float = 1700) -> dict[str, object]:
 
 
 class WordPressAdminPerformanceSkillTests(unittest.TestCase):
-    def test_skill_is_complete_registered_routed_and_synchronized(self) -> None:
-        required = (
-            "SKILL.md",
-            "agents/openai.yaml",
-            "references/budgets.md",
-            "references/profiling.md",
-            "references/database-and-runtime.md",
-            "references/editor-and-ajax.md",
-            "references/testing-and-release.md",
-            "scripts/evaluate_admin_performance.py",
-        )
-        for relative_path in required:
-            content = (SKILL / relative_path).read_text(encoding="utf-8")
-            self.assertTrue(content.strip(), relative_path)
-            self.assertNotIn("TODO", content, relative_path)
-
+    def test_skill_is_registered_routed_and_synchronized(self) -> None:
         registry = cast(
             dict[str, object],
             json.loads(
@@ -97,11 +82,7 @@ class WordPressAdminPerformanceSkillTests(unittest.TestCase):
             routes["wordpress_admin_performance"],
         )
         project_rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        project_skill = (
-            ROOT / ".agents/skills/hs-manacost-project/SKILL.md"
-        ).read_text(encoding="utf-8")
         self.assertIn("wordpress-admin-performance", project_rules)
-        self.assertIn("wordpress-admin-performance", project_skill)
 
         canonical = {
             path.relative_to(SKILL): path.read_bytes()

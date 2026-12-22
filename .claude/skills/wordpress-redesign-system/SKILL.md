@@ -1,54 +1,31 @@
 ---
 name: wordpress-redesign-system
-description: Plan, design, build and review redesigns of public pages, templates, header, navigation or wp-admin. Use for visual direction, information architecture, tokens, component states, motion and design critique.
+description: Plan and run a redesign when the owner asks for a different look of a page, template, header, navigation or shared component. Use for 2–3 directions, the design contract and tokens. For work in the current look use wordpress-shared-tool-ui.
 ---
 
-# WordPress Redesign System
+# Новый вид страницы
 
-Create a recognizable Manacost product, not a generic AI template. Pair this skill with `hs-manacost-project`, `frontend-design`, `agent-frontend-ui-engineering`, `newspaper-tagdiv`, `wordpress-responsive-experience`, `wordpress-typography-layout-system`, `wordpress-accessibility`, `playwright`, and the performance/SEO skills for affected pages.
+Этот скилл нужен, когда владелец просит другой дизайн или когда общий компонент меняется для всего сайта. Новая страница в текущем стиле собирается по [wordpress-shared-tool-ui](../wordpress-shared-tool-ui/SKILL.md).
 
-## Required workflow
+## Порядок
 
-For a change to an existing game control, start with the [approved shared patterns](../wordpress-shared-tool-ui/SKILL.md). Keep the existing direction when the request only fixes interaction or sizing. For a redesign, compare each proposal on the same long headline, empty state, ad placement and constrained column.
+1. **Снимите то, что есть**, на телефоне, компьютере и в тёмной теме. Запишите, зачем читатель приходит на страницу, что ему мешает и какие слова владельца это описывают.
+2. **Сделайте 2–3 направления** на настоящем содержимом страницы: реальные русские заголовки, карты, реклама, пустое состояние. Показывайте картинками рядом, а не описанием. Общие черты сайта остаются во всех: синяя шапка с артом, золото и тёмно-синий, шрифты темы, общие плитки и панель выбора.
+3. **Дождитесь выбора владельца.** До него код сайта не меняется. Направление, которое подошло бы любому другому медиа, не показывайте.
+4. **Запишите выбор** в design contract по [образцу](references/design-contract.md). Для общих элементов это `config/tool-ui-design-contract.json`.
 
-1. Audit the current product before proposing visuals. Capture the actual audience, page jobs, navigation, editorial hierarchy, real Cyrillic content, longest titles, images, ads, embeds, deck widgets, empty/error states, mobile constraints, analytics and SEO contracts.
-2. Write a compact problem brief. Separate business goals, reader tasks, editorial tasks and aesthetic preferences. Do not treat “modern” or “clean” as an actionable direction.
-3. Propose two or three materially different art directions. For each, provide a thesis, type system, palette, layout logic, signature element, risks and a small wireframe. Reject any direction that could be reused unchanged for an unrelated media site.
-4. Obtain approval for one direction before implementing a broad visual change unless the user already selected an explicit direction. Record the decision and rejected alternatives.
-5. Create a redacted JSON design contract following [references/design-contract.md](references/design-contract.md), then validate it:
+   ```bash
+   python3 .agents/skills/wordpress-redesign-system/scripts/validate_redesign_contract.py config/tool-ui-design-contract.json
+   ```
 
-```bash
-python3 .agents/skills/wordpress-redesign-system/scripts/validate_redesign_contract.py redesign-contract.json
-```
+5. **Меняйте владельца компонента**, тогда обновятся все страницы сразу. Найдите их поиском из [проверок компонентов](../wordpress-shared-tool-ui/references/component-checks.md). Старый вид удаляется тем же PR.
+6. **Обновите [реестр](../../../docs/tool-ui-system.md)** и поисковые слова в `config/quality-guard.json`, чтобы следующая страница взяла новый вид.
+7. **Сравните снимки до и после** вместе с владельцем. Эталоны `tests/visual` обновляются после просмотра каждого отличия, а не потому, что тест упал.
 
-6. Build an inventory of reusable patterns and states using [references/component-system.md](references/component-system.md). Define tokens once; do not scatter raw color, spacing, radius, shadow, type or motion values across selectors. Validate the project responsive and typography/layout contracts before implementing shared geometry or type.
-7. Select an update-safe Newspaper ownership layer with [references/newspaper-implementation.md](references/newspaper-implementation.md). Implement one vertical slice at a time in isolated CI: navigation, homepage, article, taxonomy/search, then secondary surfaces.
-8. Validate every slice with real content and the [references/acceptance-matrix.md](references/acceptance-matrix.md). Compare screenshots at 320, 390, 768, 1024 and 1440 px; test 200% zoom, keyboard, reduced motion, slow images, missing images, loading, empty, error and authenticated states.
-9. Review the result twice: first for task clarity and hierarchy, then for craft. Remove visual noise, inconsistent tokens, accidental novelty, generic card grids and decoration that does not encode content.
-10. Release only the exact CI-tested commit. Preserve a source rollback and the previous Cloud Template assignments; never use cache clearing as the rollback plan.
+## Что владелец уже отклонял
 
-## Design quality bar
+Самостоятельно придуманный стиль для одного раздела, «таблетки» и чипы, залитые ярлыки, глянец, крупные тени, сильные градиенты, стрелки-символы, лишний текст на страницах с данными. Одобрен вариант А: плотная панель, тёмно-синяя выбранная кнопка с золотой чертой.
 
-- Make the hero and homepage hierarchy reflect Hearthstone editorial work rather than a reusable marketing template.
-- Use typography, density and image treatment deliberately for long Russian titles and frequent editorial scanning.
-- Сначала покажите материал и главное действие. Разделяйте группы свободным пространством. Добавляйте рамки, панели, подсказки и виджеты только когда они помогают найти, понять или сделать что-то нужное. Сохраните необходимые подписи и доступные элементы управления.
-- Treat copy, loading, empty, error and destructive confirmations as part of the design.
-- Keep `hs-manacost.ru` canonical, `hs-manacost.com` a functional noindex mirror, `test.hs-manacost.ru` offline, and analytics disabled in isolated CI.
-- Preserve ad slots, view counting, S3 media, shortcodes, comments, embeds, structured data and proxy delivery.
+## Обязательно сохраняется
 
-## Evidence required
-
-- Current-state audit and approved direction.
-- Validated design contract and component/state inventory.
-- Before/after screenshots with real content, not lorem ipsum.
-- Keyboard/axe results, zoom/overflow evidence and reduced-motion behavior.
-- Сравните холодную и повторную загрузку, изображения и CLS. На реальном телефоне и компьютере пройдите тот же путь до и после правки. Отметьте время до начала чтения, задержку отклика и рывки прокрутки. Отдельно укажите, где была доступна лишь эмуляция.
-- Newspaper strict audit, integration tests, visual regression review and rollback commit/template assignment.
-
-## Hard stops
-
-- Do not begin a broad redesign from a single vague adjective or an unapproved generic mockup.
-- Do not edit the Newspaper parent theme, tagDiv vendor packages, generated CSS, minified output, cache or uploads as source.
-- Do not update visual baselines merely because a diff exists; inspect and approve each intended difference.
-- Do not hide content, controls, ads or focus states to obtain a cleaner screenshot or synthetic performance score.
-- Do not disable zoom, use hover-only actions, rely on color alone, or accept horizontal white gutters on mobile.
+Рекламные места и их порядок, счётчики, адреса, `hs-manacost.ru` как каноникал, доступность с клавиатуры, zoom и скорость. Откат — предыдущий коммит, а для страниц Composer ещё и записанная ревизия.

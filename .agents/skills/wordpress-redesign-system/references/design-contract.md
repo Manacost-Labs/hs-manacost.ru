@@ -11,7 +11,7 @@ Required top-level sections:
 - `responsive`: required viewports, zoom level, container logic and overflow policy.
 - `quality`: accessibility, performance, SEO, media, ads and analytics invariants.
 - `implementation`: supported Newspaper ownership layer, vertical slices and dependencies.
-- `rollout`: staging evidence, approval owner, rollback commit and template assignment restore.
+- `rollout`: isolated CI evidence, approval owner, rollback commit and template assignment restore.
 
 Use concrete values. “Modern typography”, “fast”, “accessible” and “mobile friendly” are not contracts. Name the font roles, tokens, measurable budgets, keyboard journeys and exact page templates.
 

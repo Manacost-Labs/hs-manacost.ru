@@ -1,4 +1,4 @@
 interface:
   display_name: "WordPress SEO Editorial"
-  short_description: "Защищает SEO-контракты редакции и зеркала"
-  default_prompt: "Use $wordpress-seo-editorial to audit this WordPress editorial or SEO change across the primary, mirror, and isolated CI fixtures."
+  short_description: "SEO сайта через IndexPilot и зеркало .com"
+  default_prompt: "Используй $wordpress-seo-editorial, чтобы проверить или изменить SEO страницы через IndexPilot на hs-manacost.ru и зеркале."

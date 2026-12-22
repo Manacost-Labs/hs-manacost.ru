@@ -3,53 +3,34 @@ name: wordpress-typography-layout-system
 description: Define and test fonts, font loading, containers, grids, spacing and vertical rhythm. Use for text and heading changes, readability, layout width, columns, gaps, alignment and layout shift.
 ---
 
-# WordPress Typography and Layout System
+# Шрифты, отступы, сетка
 
-Create one coherent visual system for long-form Russian editorial content, not a collection of page-specific values. Pair this skill with `hs-manacost-project`, `newspaper-tagdiv`, `wordpress-responsive-experience`, `wordpress-accessibility`, `wordpress-redesign-system`, `playwright`, and `web-perf` when relevant.
+Новых шрифтов и размеров странице не нужно. Возьмите роль из таблицы и значение из шкалы.
 
-## Required workflow
+## Шрифты сайта
 
-1. Audit computed styles on anonymous production-like pages and authenticated/editor surfaces. Check that the retired anonymous homepage override `manacost-font-trim` stays absent; do not assume Newspaper or wp-admin settings are the final font source.
-2. Inventory semantic type roles, font families and weights, line heights, container widths, article measure, columns, gaps, spacing, alignment, icons, ads, embeds, and component states. Use real long Cyrillic titles and body copy.
-3. Read the focused references for the surface being changed, then create or update a redacted contract based on `config/typography-layout-contract.json`. Validate it:
+| Где | Семейство |
+|---|---|
+| Текст, подписи | `var(--td_default_google_font_1, 'Open Sans', sans-serif)` |
+| Заголовки, шапки разделов, кнопки, числа | `var(--td_default_google_font_2, 'Roboto', sans-serif)` |
+| Отдельные блоки главной | Merriweather 300 |
+| Кабинет и комментарии читателя | свой набор по [DESIGN.md](../../../DESIGN.md) |
+
+- Семейства подключает Newspaper через Google Fonts, WP Rocket хранит их локально. На главной поверх добавлены лёгкие файлы из `wordpress/mu-plugins/manacost-performance-optimizer/fonts`, проверка `tests.test_performance_optimizer_fonts`.
+- Прежний `manacost-font-trim` удалён после [поломки шрифтов у гостей](../../../docs/operations/2026-09-07-guest-font-repair.md). Гость и вошедший читатель получают разный HTML, поэтому сравнивайте вычисленный шрифт у обоих и на самом заголовке, а не на его родителе.
+- Новый файл шрифта требует лицензии, кириллицы с `Ё` и согласия владельца.
+
+## Шкалы
+
+Значения хранит `config/typography-layout-contract.json`: отступы 4, 8, 12, 16, 24, 32, 48, 64 px, строка статьи 55–75 знаков. В плотных панелях инструментов приняты ещё 13 и 15 px, они записаны в `config/tool-ui-design-contract.json`. Внутри группы отступ меньше, чем между группами. Ширины контейнера в [скилле про экраны](../wordpress-responsive-experience/SKILL.md).
+
+## Порядок
+
+1. Найдите, кто задаёт значение сейчас: `td_011`, шорткод Composer, MU-плагин или встроенный стиль WP Rocket.
+2. Измените его у владельца. Роль, которая повторяется на нескольких страницах, живёт в общем компоненте.
+3. Проверьте 320 и 1440 px, 200% zoom, заголовок в три строки, кавычки, тире, `Ё`, названия вроде «Un'Goro» и код колоды.
+4. Измерьте сдвиг макета с холодным кешем. Готово, когда CLS не выше 0,1, а картинкам и рекламе заранее отведено место.
 
 ```bash
 python3 .agents/skills/wordpress-typography-layout-system/scripts/validate_visual_system.py config/typography-layout-contract.json
 ```
-
-4. Assign each value to a semantic role and a supported owner. Prefer Newspaper Website Manager/Composer or Cloud Template settings when stable; otherwise use a scoped first-party MU plugin or child theme. Follow [references/newspaper-ownership.md](references/newspaper-ownership.md).
-5. Implement shared tokens before page exceptions. Keep the spacing scale, type scale, line-height policy, grid, and containers from the contract; document any deliberate exception next to its user need.
-6. Validate font files, license, Cyrillic coverage, fallbacks, `font-display`, weight budget, preload scope, and computed rendering using [references/font-loading.md](references/font-loading.md) and [references/cyrillic-quality.md](references/cyrillic-quality.md).
-7. Test the required responsive widths and 200% zoom. Inspect visual rhythm, wrapping, article readability, truncation, alignment, overflow, font swap, layout shifts, and long/short/empty states.
-8. Measure CLS and font payload before and after. Review visual diffs rather than automatically accepting new baselines.
-9. Verify the `.ru` canonical, `.com` noindex mirror, and noindex staging remain behaviorally consistent. Release only the exact CI-tested commit.
-
-## System rules
-
-- Use semantic roles from [references/typography-roles.md](references/typography-roles.md), not selectors as the design vocabulary.
-- Preserve a readable article measure and deliberate editorial hierarchy; do not make every heading large or bold.
-- Use the approved spacing scale and vertical rhythm in [references/spacing-vertical-rhythm.md](references/spacing-vertical-rhythm.md).
-- Respect the Newspaper container grid in [references/container-grid-system.md](references/container-grid-system.md); do not compensate for one breakpoint with arbitrary negative margins.
-- Use system fonts or licensed local assets with proven Cyrillic coverage. External remote fonts require explicit approval and privacy/performance review.
-- Preload only a font used immediately above the fold. Avoid synthetic weights and duplicate formats.
-- Keep font fallback metrics close enough to avoid visible CLS; reserve media and ad geometry independently.
-- Avoid global `!important`. If an existing runtime override makes it necessary, narrow the selector and document why the owner cannot be changed.
-
-## Hard stops
-
-- Do not edit Newspaper parent/theme vendor files, generated CSS, cache, minified output, or uploaded font files as source.
-- Do not introduce an unlicensed font, missing Cyrillic glyphs, arbitrary one-off spacing, or a second competing token system.
-- Do not approve a type change from a design screenshot alone; verify computed styles and real browser font loading.
-- Do not hide overflow globally or reduce zoom to conceal a broken grid.
-- Do not update visual baselines until every intended difference has been inspected.
-
-## Evidence required
-
-- Valid visual-system contract and ownership map.
-- Computed-style evidence for anonymous and authenticated surfaces, including `manacost-font-trim` review.
-- Cyrillic specimen, fallback/font-loading evidence, payload and CLS comparison.
-- Screenshots at 320, 390, 768, 1024, and 1440 px plus 200% zoom.
-- Article, homepage, category, editor/admin, ad, embed, slow-image, missing-image, and long-title results.
-- Staging smoke evidence and rollback source/template assignment.
-
-Use [references/acceptance-matrix.md](references/acceptance-matrix.md) as the final gate.

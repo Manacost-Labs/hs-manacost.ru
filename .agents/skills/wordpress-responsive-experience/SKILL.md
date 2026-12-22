@@ -3,48 +3,42 @@ name: wordpress-responsive-experience
 description: Adapt and test interfaces from 320 to 1440 px without losing content or behavior. Use for the mobile version, breakpoints, navigation, cards, ads, embeds, overflow, touch targets and zoom.
 ---
 
-# WordPress Responsive Experience
+# Телефон и компьютер
 
-Preserve functional parity across screen sizes while adapting hierarchy and geometry to the device. Pair this skill with `hs-manacost-project`, `newspaper-tagdiv`, `wordpress-accessibility`, `wordpress-typography-layout-system`, `playwright`, and the performance/SEO skills selected by `config/ai-skills.json`.
+Одна страница для всех экранов. На телефоне меняются порядок, плотность и число колонок, а содержимое, действия, реклама и просмотры остаются. Разметка с сервера одна, отдельной мобильной темы на сайте нет.
 
-## Required workflow
+## Геометрия сайта
 
-1. Audit the real page before editing. Record its content, actions, navigation, ads, analytics, view counting, embeds, images, states, Newspaper template ownership, server-side mobile branches, cache variants, and longest real Russian content.
-2. Read [references/parity-contract.md](references/parity-contract.md) and create or update a redacted contract based on `config/responsive-experience-contract.json`. Validate it:
+| Ширина окна | Контейнер Newspaper |
+|---|---|
+| от 1141 px | 1068 px |
+| 1019–1140 px | 980 px |
+| 768–1018 px | 740 px |
+| до 767 px | вся ширина с полями 20 px |
+
+- Число колонок считает сам контейнер: `repeat(auto-fit, minmax(min(100%, var(--tile-min)), 1fr))`. Медиазапрос добавляется там, где ломается содержимое.
+- Области нажатия от 44 px. Утверждённые исключения: плитка карты 32 px на сенсорном экране, смена вида колод 36 px на компьютере.
+- Широкая таблица, код колоды и встроенное видео прокручиваются внутри своей обёртки.
+- Общие мобильные поправки темы лежат в `manacost-mobile-layout`, компонент хранит свои рядом с собой.
+
+## Порядок
+
+1. Снимите страницу до правки скриптом из [главного скилла фронтенда](../wordpress-shared-tool-ui/SKILL.md).
+2. Исправьте причину: ширину элемента, `min-width: 0` у колонки сетки, перенос подписи. `overflow-x: hidden` на странице прячет дефект вместе с содержимым.
+3. Проверьте 320, 390, 768, 1024, 1440 px и обе стороны границ 767/768, 1018/1019, 1140/1141. Готово, когда на каждой ширине этот вызов в консоли пуст
+
+   ```js
+   ( () => {
+     const clipped = ( el ) => el.parentElement && el.parentElement !== document.body && ( getComputedStyle( el.parentElement ).overflowX !== 'visible' || clipped( el.parentElement ) );
+     return [ ...document.querySelectorAll( 'body *' ) ].filter( ( el ) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && ! clipped( el ) ).map( ( el ) => el.className || el.tagName );
+   } )()
+   ```
+
+4. Проверьте на настоящем содержимом: самый длинный русский заголовок, одну карточку в последнем ряду, пустую выдачу, картинку, которая не загрузилась, рекламу и её отсутствие, 200% zoom, альбомную ориентацию, панель администратора сверху.
+5. Для новой общей страницы дополните проход `responsive overflow sweep` в `tests/visual/wordpress.spec.ts`.
+
+Правила совместимости двух видов хранит `config/responsive-experience-contract.json`. Меняете ширины или состав — обновите его и проверьте
 
 ```bash
 python3 .agents/skills/wordpress-responsive-experience/scripts/validate_responsive_contract.py config/responsive-experience-contract.json
 ```
-
-3. Choose an update-safe ownership layer using [references/newspaper-mobile-surfaces.md](references/newspaper-mobile-surfaces.md). Do not edit the Newspaper parent theme, tagDiv vendor packages, generated CSS, cache, uploads, or minified output as source.
-4. Implement the smallest vertical slice. Keep the same information and capabilities; change order, density, grouping, disclosure, and component geometry only when the user task benefits.
-5. Exercise the real-content cases in [references/content-test-cases.md](references/content-test-cases.md). Include long Cyrillic titles, missing and slow images, ads, embeds, authenticated admin bar, empty/error/loading states, and touch-only use.
-6. Run the viewport matrix at 320, 390, 768, 1024, and 1440 px plus intermediate widths. Test portrait and landscape, keyboard, touch, reduced motion, 200% zoom, browser text enlargement, and back/forward navigation.
-   Include both sides of Newspaper boundaries at 767/768, 1018/1019 and 1140/1141 px. Record document scroll width, the overflowing element’s bounding rectangle and its nearest scroll container. Distinguish an intentionally scrollable table from page overflow. Repeat after ads, webfonts and soft navigation settle.
-
-7. Inspect every screenshot and overflow report. A horizontal white gutter, clipped control, hidden focus ring, accidental layout jump, or unreachable action fails the change.
-8. Verify `hs-manacost.ru`, the functional `hs-manacost.com` noindex mirror, and the fully noindex CI fixture keep their canonical, analytics, view-count, ad, media, and cache contracts.
-9. Release only the exact commit verified in isolated CI. Keep the previous template assignment or source commit as rollback.
-
-## Implementation rules
-
-- Treat desktop and mobile as one product with functional parity, not identical pixels.
-- Prefer intrinsic layout, `min()`, `max()`, `clamp()`, grid/flex wrapping, logical properties, and container-aware components over device-name media queries.
-- Use breakpoints where content fails, while respecting Newspaper boundaries documented in [references/responsive-patterns.md](references/responsive-patterns.md).
-- Keep touch targets at least 44 by 44 CSS px unless a larger native control contains the target.
-- Reserve image, ad, embed, and asynchronous module space to prevent CLS.
-- Wrap tables, code, deck strings, and third-party embeds locally; never force page-level horizontal scrolling.
-- Keep viewport zoom enabled. Do not use `user-scalable=no` or a restrictive `maximum-scale`.
-- Do not fork markup by user agent unless the cache key and parity contract are explicit and tested.
-- Do not hide content, controls, ads, headings, or navigation merely to make a mobile screenshot cleaner.
-
-## Evidence required
-
-- Valid contract and ownership decision.
-- Before/after screenshots at all required widths with real content.
-- Automated responsive overflow sweep and inspected visual diffs.
-- Keyboard, touch, 200% zoom, landscape, slow/missing image, and authenticated-state results.
-- Cold/warm performance and CLS comparison for affected pages.
-- Staging smoke evidence and explicit confirmation that production was not changed unless promotion was separately authorized.
-
-Use [references/acceptance-matrix.md](references/acceptance-matrix.md) as the final gate.

@@ -1,38 +1,41 @@
 ---
 name: wordpress-external-integrations
-description: "Design, change and recover integrations: Telegram bots, APIs, webhooks, OAuth, embeds, S3 and publishing services. Use for credentials, timeouts, retries, idempotency, queues, failure isolation and shutdown."
+description: "Внешние сервисы hs-manacost.ru: Data API колод и статистики, OpenRouter и Anthropic в редакторе, Firestone, YouTube, S3, почта, вебхуки, OAuth, Telegram. Новый обмен данными, пустая или старая страница, ошибка ключа, 429."
 ---
 
-# WordPress External Integrations
+# Внешние сервисы
 
-Make external dependencies bounded, observable and safe to disable. Pair this skill with `hs-manacost-project`, `wordpress-privacy-consent`, `wordpress-runtime-stack`, and the relevant API, Cloudflare, media or release skill.
+Страница и сохранение статьи работают, даже когда чужой сервис лежит. Данные приходят фоновой задачей, посетителю показывается последний удачный снимок.
 
-## Workflow
+## Сначала готовое
 
-1. Create or update an integration contract using [references/contract-schema.md](references/contract-schema.md). Record owner, purpose, data classes, endpoints, authentication type, timeout, retry policy, idempotency, rate limits, observability, degradation and disable switch.
-2. Resolve the source boundary. Keep credentials only in the approved secret store/environment; commit names and setup contracts, never values, fingerprints, cookies, private keys or OAuth tokens.
-3. Validate inbound requests with signature, timestamp/replay protection, schema and bounded body size. Authorize the resulting WordPress action separately.
-4. Bound outbound calls with connect/read timeouts, safe retry rules, idempotency keys where supported and strict response validation. Never retry an unsafe write blindly.
-5. Keep slow or optional providers off the page-render and editor-save critical path. Queue work when appropriate and expose retry/dead-letter state without leaking payloads.
-6. Test success, timeout, DNS/TLS failure, 401/403, 429 with `Retry-After`, 5xx, malformed response, duplicate delivery, recovery and provider disablement in isolated CI.
-7. Verify observability and regional behavior using [references/failure-matrix.md](references/failure-matrix.md). Report correlation IDs and aggregate outcomes with credentials and personal data redacted.
+| Нужно | Берём |
+|---|---|
+| Данные колод, карт, арены, полей сражений | `Manacost_Koloda_API::get()` из `wordpress/mu-plugins/manacost-koloda-api.php`: адреса, срок свежести, запасной ответ. [koloda-api.md](../../../docs/runbooks/koloda-api.md) |
+| Страница со снимком и фоновой синхронизацией | `wordpress/mu-plugins/hs-matchups/`, `wordpress/mu-plugins/hs-meta/` |
+| Нейросеть в редакторе | `wordpress/mu-plugins/hs-editor-ai/`, [editor-ai.md](../../../docs/runbooks/editor-ai.md) |
+| Письмо редакции о новой заявке | `wordpress/mu-plugins/hs-manacost-feedback/store.php`: заявка сохраняется до отправки, в письме только ссылка в админку. Отправки в Telegram в коде сайта пока нет |
+| Входящий вебхук | `wordpress/mu-plugins/hs-manacost-firestone-webhook.php`, [firestone-match-webhook.md](../../../docs/runbooks/firestone-match-webhook.md) |
+| Экран настроек и ключей | раздел «Настройки → Сервисы сайта», `hs-admin-settings-hub` |
+| Описание обмена | `config/integrations/*.json`, схема в [contract-schema.md](references/contract-schema.md) |
 
-Validate a redacted machine-readable contract with:
+Новый адрес Data API добавляется в список разрешённых внутри общего клиента. Второй HTTP-клиент к тому же сервису не нужен.
 
-```bash
-python3 .agents/skills/wordpress-external-integrations/scripts/validate_integration_contract.py contract.json
-```
+## Порядок
 
-## Project-specific rules
+1. Прочитайте живой ответ сервиса: поля, пустые значения, редкие случаи, срок обновления. Документация сервиса часто отстаёт.
+2. Опишите обмен в `config/integrations/<имя>.json` и проверьте:
+   `python3 .agents/skills/wordpress-external-integrations/scripts/validate_integration_contract.py config/integrations/<имя>.json`.
+3. Проверяйте ответ до записи. Пустой, короткий или более старый набор не заменяет последний удачный.
+4. Ограничьте время ответа, размер и число повторов. При 429 ждите `Retry-After`. Запись без ключа повтора повторно не отправляется.
+5. Проверьте на подставных ответах: таймаут, 401, 429, 500, не JSON, повтор доставки, выключенный сервис, восстановление.
+6. Покажите читателю возраст данных, если снимок устарел. После первой синхронизации обновите узлы доставки по `wordpress-runtime-stack`.
 
-- Telegram notifications contain a minimal summary and authenticated admin link; delivery failure must not lose or reject the underlying application/content action.
-- S3 writes require content integrity and retrievable object verification before any local cleanup.
-- Analytics proxy failure must not break article rendering. Mirror delivery must not double-submit events or webhooks.
-- OAuth callback and webhook URLs must use the intended public host and remain consistent with provider configuration; staging credentials/callbacks stay isolated.
+Готово, когда при выключенном сервисе страница, публикация и форма работают, а после восстановления данные обновились один раз.
 
-## Hard stops
+## Границы
 
-- Do not print, commit, paste into PRs, or encode secrets in URLs or client-side bundles.
-- Do not disable TLS verification, signature checking, WAF, Turnstile or permission callbacks.
-- Do not test destructive provider actions or real Telegram recipients without explicit scope.
-- Do not couple publishing, form persistence or page rendering to an optional provider's immediate success.
+- Ключи лежат в защищённых файлах сервера или настройках. В репозитории, ответе и журнале только имена переменных. Репозиторий публичный.
+- Сообщения настоящим людям, платные запросы и чужие данные — только по поручению владельца.
+- Источник данных страницы читателю не называется, если владелец не просил: см. `hearthpulse-page-port`.
+- Проверки TLS, подписи, прав и WAF остаются включёнными и на время отладки.

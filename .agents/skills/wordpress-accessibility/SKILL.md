@@ -3,32 +3,33 @@ name: wordpress-accessibility
 description: Design, review and test accessible frontend, editor and wp-admin interfaces. Use for keyboard and focus, dialogs, forms, menus, tables, contrast, zoom, headings, screen-reader names and WCAG checks.
 ---
 
-# WordPress Accessibility
+# Доступность
 
-Treat accessibility as functional behavior, not a visual afterthought. Pair this skill with `hs-manacost-project`, `wordpress-admin-ui` or `newspaper-tagdiv`, and `playwright` for browser evidence.
+Проверяется действие целиком: найти, выбрать, отправить, понять ответ и вернуться. Используйте настоящие `button`, `a`, `table`, `dialog` и поля с подписью. ARIA добавляет только недостающее имя или состояние.
 
-## Workflow
+## Что уже решено на сайте
 
-1. Identify the user journey and component states: initial, loading, empty, validation error, success, disabled, modal open/closed and session expiry.
-2. Preserve semantic HTML and native controls. Use ARIA only to provide a missing accessible name, relationship, state or live announcement.
-3. Follow [references/test-matrix.md](references/test-matrix.md) for keyboard, focus, headings, landmarks, names, errors, contrast, zoom, reduced motion and touch targets.
-4. Run the passive HTML auditor for fast structural findings, then test the actual hydrated page with Playwright/axe and manual keyboard use:
+| Элемент | Готовое решение |
+|---|---|
+| Выбор режима и фильтры | `HS_Tool_Controls`: `aria-current`, видимый фокус, режим высокой контрастности |
+| Смена части страницы | `hs-soft-nav` возвращает фокус и читает новый заголовок вслух |
+| Просмотр картинки | `hs-manacost-lightbox`: `dialog`, фокус на «Закрыть», возврат фокуса |
+| Меню на телефоне | `hs-manacost-nav-menu/header.js` |
+| Диалог, сообщение, таблица в админке | [шаблоны админки](../../../docs/admin-ui-pattern-library.md) |
+
+Своё решение для этих случаев обычно теряет фокус или имя кнопки. Расширьте готовое.
+
+## Проверка
+
+1. Пройдите действие с клавиатуры: Tab, Shift+Tab, Enter, Space, Escape. Фокус виден, не пропадает под липкой шапкой и возвращается туда, откуда открыли окно, даже если исходный элемент заменён.
+2. Откройте дерево доступности в браузере после смены фильтра, открытия окна и ошибки. У значков без подписи есть имя, у выбранного пункта состояние.
+3. Проверьте контраст в обеих темах. Золото `#e2ac40` на белом не проходит для текста, на нём пишут тёмным.
+4. Увеличьте до 200% на 320, 768 и 1440 px. Ничего не обрезано.
+5. В форме ошибка называет поле и способ исправить, а введённое сохраняется.
+6. Проверьте уменьшенное движение и замену наведению на сенсорном экране.
+
+Быстрый разбор сохранённой страницы находит повторы id, поля без подписи и битые ссылки ARIA. Он не заменяет шаги выше.
 
 ```bash
 python3 .agents/skills/wordpress-accessibility/scripts/audit_accessibility_html.py saved-page.html
 ```
-
-   The offline parser checks duplicate IDs, label associations and unresolved `aria-labelledby` references for form controls. A structural association may still have no useful accessible name. Inspect the browser accessibility tree after a modal opens or a list is replaced. Test focus restoration when the initiating node was removed and ensure keyboard users can reach the update.
-
-5. Test at 320, 768, 1024 and 1440 CSS pixels, 200% zoom, and phone orientation changes. Require no trapped focus, hidden focused controls, clipped actions, horizontal page scroll or white gutters.
-6. Test wp-admin with the least privileged supported role. Verify notices are announced, field errors identify the field and resolution, tables have a usable phone representation, and destructive actions require a clear confirmation.
-7. Record automated violations, manual keyboard path, viewport/zoom, screenshots and remaining limitations. Automated scans do not replace manual checks.
-
-Read [references/newspaper-admin-patterns.md](references/newspaper-admin-patterns.md) before changing Newspaper navigation, article layouts, Composer blocks, editor panels or admin tables.
-
-## Hard stops
-
-- Do not disable user zoom or use viewport rules that prevent scaling.
-- Do not use color, hover, placeholder text, icons, position or animation as the only carrier of meaning.
-- Do not add positive `tabindex`, keyboard-only shortcuts without alternatives, or focus removal without a visible replacement.
-- Do not accept an axe score alone as proof that the workflow is usable.

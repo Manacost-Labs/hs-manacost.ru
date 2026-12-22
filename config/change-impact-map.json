@@ -48,7 +48,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wp-plugin-development", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "wp-plugin-development", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assets tests.test_footer", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -68,7 +68,7 @@
       "risk": "medium",
       "surfaces": ["wp-admin", "frontend", "ads", "analytics", "cache", "database", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-admin-ui", "wordpress-ads-analytics", "wp-plugin-development", "wordpress-database-migrations", "wordpress-accessibility", "wordpress-responsive-experience"],
+      "skills": ["wordpress-admin-ui", "wordpress-ads-analytics", "wordpress-shared-tool-ui", "wp-plugin-development", "wordpress-database-migrations", "wordpress-accessibility", "wordpress-responsive-experience"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_ad_slots", "./ops/smoke-check.sh ci"]
     },
     {
@@ -78,7 +78,7 @@
       "risk": "high",
       "surfaces": ["frontend", "rest-api", "database", "performance", "cache", "newspaper", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wp-rest-api", "wp-performance", "newspaper-tagdiv", "wordpress-accessibility", "wordpress-responsive-experience"],
+      "skills": ["wp-rest-api", "wp-performance", "wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-accessibility", "wordpress-responsive-experience"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_search", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -88,8 +88,18 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "visual-regression", "cache"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
       "checks": ["make code-quality", "python3 -m unittest tests.test_site_header tests.test_nav_menu", "bash ops/integration/site-header.sh", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh ci"]
+    },
+    {
+      "patterns": ["wordpress/mu-plugins/hs-manacost-ad-slots/public.css", "wordpress/mu-plugins/hs-manacost-ad-slots/showcase.css", "wordpress/mu-plugins/hs-manacost-feedback/feedback.css", "wordpress/mu-plugins/hs-manacost-jobs/jobs.css", "wordpress/mu-plugins/hs-manacost-reader/article-favorite.css", "wordpress/mu-plugins/hs-manacost-reader/comments.css", "wordpress/mu-plugins/hs-manacost-reader/public-profile.css", "wordpress/mu-plugins/hs-manacost-search/search.css", "wordpress/mu-plugins/hs-manacost-seo-audit/feed-head.css", "wordpress/mu-plugins/manacost-partner-placements/*.css"],
+      "owner": "public-stylesheets",
+      "classified": true,
+      "risk": "medium",
+      "surfaces": ["frontend", "responsive-ui"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-shared-tool-ui", "wordpress-responsive-experience"],
+      "checks": ["make code-quality", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-manacost-nav-menu.php", "wordpress/mu-plugins/hs-manacost-nav-menu/**", "tests/test_nav_menu.py", "tests/fixtures/nav_menu.php", "tests/fixtures/nav_header.cjs", "tests/nav-menu/**", "ops/integration/nav-menu.sh"],
@@ -98,7 +108,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "visual-regression"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-redesign-system", "wp-plugin-development"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_nav_menu", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -108,7 +118,7 @@
       "risk": "medium",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-redesign-system", "wordpress-accessibility", "wordpress-seo-editorial", "wp-plugin-development", "playwright"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-redesign-system", "wordpress-accessibility", "wordpress-seo-editorial", "wp-plugin-development", "playwright"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_category_archive", "./ops/smoke-check.sh ci"]
     },
     {
@@ -118,7 +128,7 @@
       "risk": "high",
       "surfaces": ["wp-admin", "frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-privacy-consent", "wordpress-admin-ui", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-privacy-consent", "wordpress-admin-ui", "wordpress-shared-tool-ui", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "bash ops/integration/jobs.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -128,7 +138,7 @@
       "risk": "low",
       "surfaces": ["frontend", "layout", "responsive-ui", "accessibility", "cache"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
+      "skills": ["wordpress-shared-tool-ui", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_old_guide_layout", "./ops/smoke-check.sh ci"]
     },
     {
@@ -138,7 +148,7 @@
       "risk": "medium",
       "surfaces": ["frontend", "newspaper", "layout", "responsive-ui", "accessibility", "cache"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_about", "./ops/smoke-check.sh ci"]
     },
     {
@@ -148,7 +158,7 @@
       "risk": "medium",
       "surfaces": ["frontend", "newspaper", "layout", "responsive-ui", "accessibility", "cache"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_footer", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -158,7 +168,7 @@
       "risk": "high",
       "surfaces": ["wp-admin", "frontend", "rest-api", "newspaper", "security", "privacy", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-admin-ui", "wp-plugin-development", "wp-rest-api", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright", "wordpress-plugin-dev"],
+      "skills": ["agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-shared-tool-ui", "wordpress-admin-ui", "wp-plugin-development", "wp-rest-api", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_feedback", "bash ops/integration/feedback.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -198,7 +208,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "ads", "cache", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-ads-analytics", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-ads-analytics", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_feed", "./ops/smoke-check.sh ci"]
     },
     {
@@ -208,7 +218,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wp-rest-api", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "wp-rest-api", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_assemble tests.test_koloda_api -v", "bash ops/integration/assemble.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -218,7 +228,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_timewarp tests.test_koloda_api -v", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -228,7 +238,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_strategies -v", "bash ops/integration/bg-strategies.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -238,7 +248,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -248,7 +258,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_card_library tests.test_koloda_api -v", "bash ops/integration/card-library.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -258,7 +268,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_meta tests.test_archetypes tests.test_site_header -v", "bash ops/integration/meta.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -268,7 +278,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_archetypes tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/archetypes.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -278,7 +288,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "hearthpulse-page-port", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_matchups tests.test_koloda_api tests.test_site_header -v", "bash ops/integration/matchups.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -288,7 +298,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_games tests.test_koloda_api -v", "bash ops/integration/bg-games.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -298,7 +308,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "media", "external-api", "privacy", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_video -v", "bash ops/integration/bg-video.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -308,7 +318,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -318,7 +328,7 @@
       "risk": "high",
       "surfaces": ["frontend", "seo", "cache", "performance", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wp-plugin-development", "wordpress-runtime-stack", "wp-performance", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "wp-plugin-development", "wordpress-runtime-stack", "wp-performance", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "python3 -m unittest tests.test_tool_ui tests.test_soft_nav tests.test_arena_card_tiers tests.test_bg_heroes tests.test_bg_timewarp -v", "bash ops/integration/arena-card-tiers.sh", "bash ops/integration/bg-heroes.sh", "bash ops/integration/bg-timewarp.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -328,7 +338,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_card_tiers tests.test_koloda_api -v", "bash ops/integration/arena-card-tiers.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -338,7 +348,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "media", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_expansions tests.test_category_archive -v", "bash ops/integration/expansions.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -348,7 +358,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "wordpress-plugin-dev"],
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_class_tiers tests.test_koloda_api -v", "bash ops/integration/arena-class-tiers.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -358,7 +368,7 @@
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "external-api", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
+      "skills": ["wordpress-article-editor", "wordpress-shared-tool-ui", "wordpress-admin-ui", "wp-plugin-development", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "bash ops/integration/article-cards.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -368,7 +378,7 @@
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "layout", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
+      "skills": ["wordpress-article-editor", "wordpress-shared-tool-ui", "wordpress-admin-ui", "wp-plugin-development", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
       "checks": ["make code-quality", "python3 -m unittest tests.test_article_images -v", "bash ops/integration/article-images.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -378,7 +388,7 @@
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "cache", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
+      "skills": ["wordpress-article-editor", "wordpress-shared-tool-ui", "wordpress-admin-ui", "wp-plugin-development", "wordpress-responsive-experience", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
       "checks": ["make code-quality", "make integration", "python3 -m unittest tests.test_page_promos -v", "bash ops/integration/page-promos.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -388,7 +398,7 @@
       "risk": "high",
       "surfaces": ["editor", "admin", "frontend", "external-api", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
-      "skills": ["wordpress-article-editor", "wordpress-admin-ui", "wp-plugin-development", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
+      "skills": ["wordpress-article-editor", "wordpress-shared-tool-ui", "wordpress-admin-ui", "wp-plugin-development", "wordpress-external-integrations", "wordpress-privacy-consent", "wordpress-accessibility", "newspaper-tagdiv", "playwright"],
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "bash ops/integration/card-changes.sh", "./ops/smoke-check.sh ci"]
     },
     {
@@ -494,6 +504,7 @@
       ],
       "skills": [
         "wordpress-article-editor",
+        "wordpress-shared-tool-ui",
         "wordpress-admin-ui",
         "wp-plugin-development",
         "wordpress-external-integrations",
@@ -573,7 +584,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "cache", "performance"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-runtime-stack", "wordpress-typography-layout-system", "wp-plugin-development", "wp-performance", "playwright"],
+      "skills": ["newspaper-tagdiv", "wordpress-shared-tool-ui", "wordpress-runtime-stack", "wordpress-typography-layout-system", "wp-plugin-development", "wp-performance", "playwright"],
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -653,7 +664,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "wp-performance", "playwright"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "wp-performance", "playwright"],
       "checks": ["make lightbox-test", "make lightbox-browser-test", "make code-quality", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -663,7 +674,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "performance", "media"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-media-integrity", "wp-plugin-development", "wp-performance", "playwright"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-media-integrity", "wp-plugin-development", "wp-performance", "playwright"],
       "checks": ["make image-frame-test", "make image-frame-browser-test", "make code-quality", "make contracts", "bash ops/integration/image-frame.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -823,7 +834,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility", "ads"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-ads-analytics", "wp-plugin-development"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-ads-analytics", "wp-plugin-development"],
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -833,7 +844,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-redesign-system", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-redesign-system", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development"],
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -843,7 +854,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "wp-plugin-development"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "wp-plugin-development"],
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -853,7 +864,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wp-plugin-development", "playwright"],
       "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -863,7 +874,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui", "accessibility"],
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-ads-analytics", "wp-plugin-development", "playwright"],
+      "skills": ["wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-accessibility", "wordpress-ads-analytics", "wp-plugin-development", "playwright"],
       "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
@@ -913,7 +924,7 @@
       "risk": "high",
       "surfaces": ["frontend", "newspaper", "responsive-ui"],
       "domains": ["hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
-      "skills": ["newspaper-tagdiv", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "wordpress-redesign-system"],
+      "skills": ["newspaper-tagdiv", "wordpress-shared-tool-ui", "wordpress-responsive-experience", "wordpress-typography-layout-system", "wordpress-accessibility", "wordpress-redesign-system"],
       "checks": ["make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {

@@ -1,38 +1,40 @@
 ---
 name: wordpress-editorial-publish-gate
-description: "Pre-publication gate for an article or landing page: stored content, links, images, shortcodes, SEO, ads, accessibility, mobile and cache. Use before publishing, scheduling, republishing or approving material."
+description: "Допуск статьи или страницы hs-manacost.ru перед публикацией, отложенной публикацией и повторным выпуском: текст, ссылки, картинки, шорткоды, SEO, реклама, телефон, кеш, откат."
 ---
 
-# WordPress Editorial Publish Gate
+# Допуск к публикации
 
-Require one compact evidence bundle before an editorial release. Pair this skill with `hs-manacost-project`, `wordpress-article-editor`, `wordpress-content-integrity`, `wordpress-media-integrity`, `wordpress-seo-editorial`, and the specialist skill for every changed surface.
+Публикация нужна отдельным поручением. Допуск отвечает на вопрос «можно ли», а не публикует.
 
-## Workflow
+## Порядок
 
-1. Identify the post ID, content type, author, target host, intended state, canonical URL, primary category, representative image, ad slots, and rollback revision.
-2. Use staging for any active action. Verify draft save, autosave, revision restore, preview, schedule/publish transition, and unchanged `post_content` after a no-op save.
-3. Inspect stored values and the rendered preview. Check links, shortcodes, embeds, captions, image dimensions/MIME/alt text, responsive variants, and S3 object availability.
-4. Apply the host contract: `.ru` is canonical/indexable, `.com` is a functional `noindex, follow` mirror with `.ru` canonical, and staging is fully noindex.
-5. Verify keyboard/mobile presentation, the current banner, staging analytics suppression, and targeted cache invalidation. Never create production views, paid clicks, or analytics events for a gate.
-6. Record every check in a gate manifest following [references/gate-matrix.md](references/gate-matrix.md). Run the deterministic evaluator:
+1. Назовите запись, тип, рубрику, адрес, желаемый статус и дату по Москве, ревизию для отката.
+2. Проверьте черновик по таблице [gate-matrix.md](references/gate-matrix.md): что смотреть и какой командой. Для статьи с колодами сначала пройдите `hearthstone-deck-article`, для патчноута — общий скилл `patchnote-template`.
+3. Автосохранение, ревизии и отложенную публикацию проверяйте на стенде. На production не создавайте пробных статей, просмотров, кликов и событий.
+4. Запишите результат в JSON и проверьте:
 
 ```bash
 python3 .agents/skills/wordpress-editorial-publish-gate/scripts/evaluate_publish_gate.py evidence.json
 ```
 
-7. Require `READY` and the applicable publication authority. Inspect the JSON result because `READY_WITH_NOTES` also exits zero. Resolve notes before publication. A `not_applicable` result must include a reason. Preserve the evidence and rollback revision in the PR or release handoff without personal data or secrets.
+5. `READY` — все обязательные проверки пройдены и откат известен. `BLOCKED` — чего-то нет. `READY_WITH_NOTES` тоже завершается с кодом 0: прочитайте замечания и решите их до публикации.
+6. После публикации откройте статью гостем на `.ru` и `.com`, проверьте обложку в ленте и карту сайта.
 
-Read [references/evidence-contract.md](references/evidence-contract.md) when building the manifest or deciding whether evidence is sufficient.
+Снимок экрана не доказывает сохранённый текст, S3, canonical и число просмотров.
 
-## Result states
+## Файл с результатом
 
-- `READY`: every blocking check passed and rollback evidence exists.
-- `BLOCKED`: a required check failed, is missing, or lacks evidence.
-- `READY_WITH_NOTES`: only non-blocking observations remain; do not use this state to waive a required check.
+```json
+{
+  "subject": "post 123",
+  "target": "isolated-ci",
+  "checks": {
+    "editor_save_revision": {"status": "pass", "evidence": "ревизия 456 восстановлена, хеш текста прежний"},
+    "ads_analytics": {"status": "not_applicable", "evidence": "страница без рекламы", "reason": "лендинг без рекламных мест"}
+  },
+  "rollback": {"revision": "456", "commit": "<полный SHA>"}
+}
+```
 
-## Hard stops
-
-- Do not publish from an unverified preview or from cached HTML alone.
-- Do not accept screenshots as proof of stored content, S3 integrity, canonical output, analytics request count, or cache correctness.
-- Do not replace original media, rewrite production data, purge all caches, or publish a disposable test article on production.
-- Do not weaken `.com` or staging noindex policy to make a check pass.
+`evidence` — что именно увидели и где, слова «проверено» мало. `status`: `pass`, `fail`, `not_applicable` с причиной. Дополнительное замечание помечается `"blocking": false`, для проверок из таблицы это запрещено. Личных данных, закрытых текстов и ключей в файле нет. Скрипт проверяет полноту, а не правдивость.

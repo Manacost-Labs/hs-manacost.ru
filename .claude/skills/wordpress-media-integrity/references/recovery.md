@@ -1,16 +1,10 @@
-# Media recovery
+# Вернуть потерянную или чужую картинку
 
-## Recovery decision
+1. Остановите новые записи по этому пути и запишите текущие SHA-256.
+2. Найдите все статьи, где стоит этот адрес: один файл часто используется в нескольких.
+3. Ищите исходник по порядку: основное хранилище S3, запасное `ovh:hs-manacost-backups-3az/media-offload`, копии сервера, крупные размеры того же вложения.
+4. Скачайте кандидата во временную папку. Проверьте настоящий тип, размеры, открывается ли он, SHA-256.
+5. Подтвердите, что это та самая картинка: дата загрузки, подпись, текст статьи. Похожая карта — не доказательство.
+6. Верните исходник, дождитесь копий и выгрузки, затем снимите адрес с узлов.
 
-1. Freeze mutations for the affected path and record current hashes.
-2. Resolve every post/attachment referencing the path; one file can affect multiple old articles.
-3. Search independent S3 backup/object versions, host backups and attachment derivatives for a historical candidate.
-4. Restore candidates to a temporary location and validate magic MIME, dimensions, decoding and SHA256.
-5. Map the recovered file to the exact historical attachment/post before publication.
-6. Restore the source first, regenerate sidecars with `hs-local-image-optimizer`, verify offload, then target-purge affected URLs.
-
-Do not infer correctness from a plausible card image or filename. If no verified historical source exists, report the unresolved attachments instead of silently substituting content.
-
-## Deletion gate
-
-Local originals may be removed only when an approved storage policy explicitly allows it and a restore drill proves the exact object plus metadata are recoverable. The current safe default is to preserve sources and treat S3 offload as delivery/capacity infrastructure, not permission to delete originals.
+Исходник не нашёлся — сообщите список статей. Молча подставлять похожую картинку нельзя.

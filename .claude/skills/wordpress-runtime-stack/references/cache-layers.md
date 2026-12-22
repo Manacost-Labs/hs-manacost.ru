@@ -1,63 +1,48 @@
-# Cache layers and invalidation
+# Кеш: где искать и чем сбрасывать
 
-## Request path
+## Что происходит при сохранении записи
 
-Think from the requester inward:
+`Manacost_Cache_Purge` ставит фоновую задачу, и она сбрасывает **всё**: WP Rocket, локальные папки, Perfmatters, версию HTML на узлах, Cloudflare. Redis не трогает.
 
-1. Browser cache.
-2. Public/regional proxy and Cloudflare edge behavior.
-3. Web server/PHP delivery.
-4. WP Rocket page cache and optimized assets.
-5. WordPress plus Redis object cache.
-6. Database, S3/media and other sources of truth.
+- Повторный сброс чаще одного раза в 30 секунд отбрасывается. Откладываются, а не теряются, только изменения настроек темы и рекламных мест.
+- Раз в 12 часов полный сброс повторяется сам.
+- Колоды при правке метаданных сбрасываются не чаще одного раза в 2 минуты и сохраняют собранные CSS и JS.
 
-A correct origin response does not prove a correct public response. A stale browser response does not prove the origin is stale.
+Поэтому «после публикации страница старая» — это обычно незавершённая фоновая задача, отброшенный повтор или узел, который не принял сброс. Проверьте очередь `manacost_cache_async_purge` раньше, чем сбрасывать вручную.
 
-## Locate a stale or private response
+## Точечные сбросы
 
-| Observation | Next check |
+| Что изменилось | Чем сбросить |
 |---|---|
-| Editor sees a new title, guest still sees the old one | Compare the stored revision, filtered content, guest origin HTML, then each edge. Record UTC, host, path, device, cache state, Age and a hash of the same stable fragment. Exclude timestamps, nonces and rotating ads. |
-| Guest returning after a comment sees personalized output | Check `hs-edge-cache-guard.php` and WP Rocket rejection rules. Run `python3 -B -m unittest tests.test_edge_cache_guard`. Compare ordinary guest, rejected cookie and link preview user agent. In CI prove an unrelated guest never receives the private variant. |
-| Theme setting changed twice in quick succession | Trace `update_option_td_011` to `manacost-cache-purge/theme-options.php`. A real change invalidates public caches without OPcache, an unchanged value does nothing and a throttled change schedules `manacost_cache_async_purge` with `deferred_change`. Check queued and completed work separately. |
-| Markup is fresh but an asset is stale | Compare the HTML asset URL, content hash, negotiation headers and validators. Verify cache-busting and exact invalidated URLs on both domains before touching page caches. |
+| Лента `/hearthstone-top-decks/` | сбрасывается сама при правке колоды, на обоих доменах |
+| Файлы выкладки CSS и JS | `ci_assets` при выкладке, до 10 путей; адрес с `?ver=` обновляется сам |
+| Копии WebP и AVIF после загрузки картинки | `purge_images` через 3 минуты, до трёх попыток |
+| Страница модуля с данными | сброс делает синхронизация модуля, но только в WP Rocket; до узлов он не доходит |
 
-Check the theme-option branches locally with PHP stubs from the repository root
+Пустой список адресов на узлах означает полный сброс. Перед вызовом проверяйте, что список не пуст.
+
+## Известные ловушки
+
+| Признак | Причина и действие |
+|---|---|
+| Новый раздел открыт пустым и `noindex` | Узел сохранил страницу до первой синхронизации. Запустите синхронизацию сразу после выкладки, затем обновите версию HTML на узлах. |
+| Файл отдаёт 404 только в Европе | Адрес запросили до выкладки, и узел запомнил 404. Сброс через endpoint такую запись не убирает: нужен новый `?ver=` или удаление файла кеша на узле по отдельному поручению. |
+| `robots.txt` старый | Узлы хранят его год. Правду показывает origin. |
+| Картинка тяжёлая в Лондоне и Новосибирске | Узел запомнил оригинал до появления WebP. Проверяйте запросом GET с заголовком `Accept` как у Chrome, см. [media-negotiation.md](../../../../docs/performance/media-negotiation.md). |
+| Из Москвы файл обрывается на 16 КБ | Сбой канала от origin. Проверяйте изнутри России, выкладку не перезапускайте. |
+| Сразу после выкладки старый PHP | OPcache обновляется до 65 секунд, см. [ci-release.md](../../../../docs/operations/ci-release.md). |
+| Гость видит чужие данные из формы комментария | Проверьте `HS_Edge_Cache_Guard` и тест `tests/test_edge_cache_guard.py`. |
+
+## Как сравнить слои
+
+Адреса узлов и origin лежат в `config/network.json`; Лондон (`57.129.183.118`) там пока не указан. Один и тот же адрес запрашивается через каждый узел с `curl --resolve`, для origin — с заголовком `Host`.
+
+Сравнивайте код ответа, `x-proxy-cache`, `age`, canonical, robots и отпечаток одного и того же фрагмента текста. Время, nonce и реклама меняются в каждом ответе. Уникальный параметр в адресе создаёт отдельную запись в кеше, поэтому свежий ответ с ним не доказывает, что обычный адрес тоже свежий.
+
+## Проверки без сети
 
 ```bash
-python3 -B -m unittest tests.test_cache_purge_opcache.CachePurgeOpcacheTest.test_newspaper_theme_option_changes_invalidate_every_public_cache_layer \
-  tests.test_cache_purge_opcache.CachePurgeOpcacheTest.test_unchanged_newspaper_theme_options_do_not_purge \
-  tests.test_cache_purge_opcache.CachePurgeOpcacheTest.test_throttled_theme_option_change_is_deferred_instead_of_dropped
+python3 -B -m unittest tests.test_cache_purge_opcache tests.test_edge_cache_guard
 ```
 
-These tests exercise dispatch and scheduling. They cannot establish that an external edge accepted a purge.
-
-## Targeted content purge
-
-For a changed article:
-
-1. Confirm the database/source update succeeded and the uncached origin can produce the intended result.
-2. Let `manacost-cache-purge` and WP Rocket invalidate the article and known dependent archives.
-3. Purge the exact HTML URLs from Cloudflare and configured regional proxy caches when their normal integration did not do so.
-4. Purge/version only affected asset URLs if the issue is an asset, not article HTML.
-5. Warm the canonical public URL and required archive URLs through the intended public paths.
-6. Compare a cold miss and subsequent warm hit on origin/public/proxy routes.
-
-Do not flush Redis for an ordinary post update. Clear a narrow object group/key only after proving that object data is stale; use a full flush only for a separately authorized incident with understood impact.
-
-## Safe diagnostics
-
-- Use unique query values only to distinguish browser/proxy observations; do not assume they bypass every configured cache.
-- Compare status, final URL, cache-related response headers, age, content hash and canonical/robots output.
-- Test anonymous and authenticated/editor requests separately. Preview, login, cart-like personalization, AJAX and REST writes must bypass public page cache appropriately.
-- Avoid copying secret cookies or authorization headers into logs or tickets.
-
-## Official references
-
-- [WP Rocket cache preloading](https://docs.wp-rocket.me/article/8-preload-cache)
-- [WP Rocket cache lifespan](https://docs.wp-rocket.me/article/78-how-often-is-the-cache-updated)
-- [WP Rocket programmatic cache clearing](https://docs.wp-rocket.me/article/1801-how-to-programmatically-clear-the-cache-and-optimizations)
-- [Cloudflare cache purge](https://developers.cloudflare.com/cache/how-to/purge-cache/)
-- [Cloudflare single-file purge](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-single-file/)
-
-Prefer URL/tag/host-level purge when available. Purge Everything has a large performance and availability blast radius and is not a default troubleshooting step.
+Они проверяют, что сброс поставлен и разбит правильно. Принял ли его узел, показывает только запрос через этот узел.

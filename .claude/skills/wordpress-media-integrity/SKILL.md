@@ -1,52 +1,33 @@
 ---
 name: wordpress-media-integrity
-description: "Audit, repair and change the image pipeline: uploads, metadata, WebP/AVIF copies, S3 offload, Nginx negotiation and regional caches. Use for missing, wrong, overwritten, heavy or stale images."
+description: "Картинки hs-manacost.ru: загрузка, копии WebP и AVIF, выгрузка в S3, выдача nginx и узлов. Для пропавших, чужих, перезаписанных, тяжёлых и устаревших картинок и правок оптимизатора."
 ---
 
-# WordPress Media Integrity
+# Картинки
 
-Preserve the original attachment and prove every transition from WordPress upload to visitor response. Never optimize by overwriting a source image.
+Исходный файл не меняется никогда. Экономия достигается соседними копиями `.webp` и `.avif`, а не перезаписью.
 
-## Start here
+Устройство цепочки: [media-pipeline.md](references/media-pipeline.md). Потерянный или чужой файл: [recovery.md](references/recovery.md).
 
-1. Use `hs-manacost-project`, `wordpress-article-editor` when editor insertion is involved, and `wordpress-runtime-stack` for cache/S3/proxy behavior.
-2. For authorized host inspection use `.agents/skills/wordpress-media-integrity/scripts/media-pipeline-status.sh` from the repository root. Timer state and installed encoders alone cannot prove object integrity.
-3. Read [media-pipeline.md](references/media-pipeline.md) before changing optimization or delivery.
-4. Read [recovery.md](references/recovery.md) before repairing, replacing or deleting any object.
+## Порядок
 
-## Integrity workflow
+1. Запишите ID вложения, запись, `_wp_attached_file`, точный адрес и что видит читатель.
+2. Посмотрите состояние: `.agents/skills/wordpress-media-integrity/scripts/media-pipeline-status.sh`.
+3. Пройдите цепочку и найдите первое расхождение: метаданные → исходник на диске или в S3 → копии рядом → выдача origin → узел → HTML. Сверяйте тип файла, размеры и SHA-256: имя ничего не доказывает.
+4. Запрос к узлу делайте методом GET с заголовком Chrome: `image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8`. HEAD и короткий `Accept` попадают в другую запись кеша.
+5. Исправьте владельца звена и проверьте на стенде: `python3 -B -m unittest tests.test_media_upload_accelerator`, затем `make integration`.
+6. Проверьте старый и новый браузер, `.ru` и `.com`, Лондон и Новосибирск. Москва картинки не хранит.
 
-1. Capture attachment ID, parent post, `_wp_attached_file`, `_wp_attachment_metadata`, visible URL and the exact broken request.
-2. Inventory the source, every WordPress size, adjacent `.webp`/`.avif`, legacy `uploads-webpc` variant and S3 object without modifying them.
-3. Record byte size, dimensions, MIME, modification time and SHA256 for each available representation. Do not compare only filenames.
-4. Verify duplicate uploads with the same filename produce a unique WordPress path; test this in the isolated integration stack.
-5. Identify the first mismatch: database metadata, local source, optimized sidecar, S3 copy, Nginx negotiation, cache or HTML reference.
-6. Reproduce in disposable CI; keep originals byte-for-byte unchanged and generate candidates atomically.
-7. Verify modern and legacy `Accept` requests, `.ru`, `.com`, origin, Moscow and Novosibirsk. Confirm content type, dimensions and checksum of the intended representation.
-8. Purge only affected image/article URLs, then repeat cold/warm checks.
-9. Run `make integration`, applicable visual tests, `make check`, security check and CI smoke checks.
+Готово, когда читатель получает нужную картинку в нужном формате через каждый узел, а SHA-256 исходника не изменился.
 
-## Existing optimizer contract
+## Что важно помнить
 
-- `/srv/projects/wordpress/hs-local-image-optimizer` owns local compression and must remain an independent source repository.
-- It supports JPEG/PNG attachments and writes adjacent WebP/AVIF sidecar files; the source image is never replaced.
-- Deck graphics use high-quality WebP; opaque PNG graphics add 4:4:4 AVIF; PNG with real transparency uses lossless WebP; editorial photos/art may add AVIF.
-- A candidate is published atomically only when dimensions match and required savings are achieved.
-- Imagify auto-optimization is disabled only for attachments owned by the local pipeline; `uploads-webpc` remains a legacy delivery fallback.
-- `hs-manacost-s3-offload.timer` independently verifies/copies uploads and optimized variants to OVH Object Storage every five minutes.
-- Do not edit the optimizer repository when it has unrelated uncommitted changes. Coordinate a separate branch and release when its behavior must change.
+- **Исходника на диске может не быть.** Через 7 дней после выгрузки проверенные файлы удаляются с сервера: в S3 лежат две копии с тем же SHA-256. Пропажа на диске — норма, пропажа в обоих хранилищах — авария.
+- Оптимизатор лежит в этом репозитории: `wordpress/mu-plugins/hs-local-image-optimizer/`. Соседний репозиторий с тем же именем старый.
+- Копии появляются через несколько минут после загрузки. Через 3 минуты после них адреса картинки сами снимаются с узлов.
+- Две загрузки с одним именем дают разные пути: `manacost-media-unique-filenames.php`.
+- Рендеры карт лежат на внешних хостах и к этой цепочке не относятся.
 
-## Hard stops
+## Только по поручению владельца
 
-- Never overwrite, recompress in place or delete the source image to save space.
-- Never use filename equality as proof that two objects contain the same image; use SHA256 plus dimensions/MIME.
-- Never delete local media until S3 verification and tested restoration prove every required file/sidecar is recoverable.
-- Never regenerate all thumbnails or sidecars on production without a bounded batch, CPU/IO limits and rollback.
-- Never change Nginx content negotiation without testing AVIF, WebP and original fallbacks and rotating the relevant cache namespace.
-- Never expose S3 credentials, rclone configuration or signed URLs.
-
-## Completion evidence
-
-Report affected attachments/posts, inventory counts, checksum/dimension results, optimizer and offload state, recovered source/version, modern/legacy request results, cache scope, CI/proxy verification, commit/PR and rollback.
-
-Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.
+Удаление файлов и объектов, перегенерация архива, замена картинки в опубликованной статье, правка nginx и настроек S3. Массовая обработка идёт партиями с пределом нагрузки: образец — `ops/media/backfill-run.sh`.

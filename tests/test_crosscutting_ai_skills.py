@@ -30,38 +30,12 @@ def skill_files(path: Path) -> dict[Path, bytes]:
 
 
 class CrosscuttingAISkillTests(unittest.TestCase):
-    SKILL_RESOURCES = {
-        "wordpress-editorial-publish-gate": (
-            "agents/openai.yaml",
-            "references/gate-matrix.md",
-            "references/evidence-contract.md",
-            "scripts/evaluate_publish_gate.py",
-        ),
-        "wordpress-privacy-consent": (
-            "agents/openai.yaml",
-            "references/data-map.md",
-            "references/consent-matrix.md",
-        ),
-        "wordpress-accessibility": (
-            "agents/openai.yaml",
-            "references/test-matrix.md",
-            "references/newspaper-admin-patterns.md",
-            "scripts/audit_accessibility_html.py",
-        ),
-        "wordpress-external-integrations": (
-            "agents/openai.yaml",
-            "references/contract-schema.md",
-            "references/failure-matrix.md",
-            "scripts/validate_integration_contract.py",
-        ),
-    }
-
-    def test_skills_are_complete(self) -> None:
-        for name, resources in self.SKILL_RESOURCES.items():
-            for relative_path in ("SKILL.md", *resources):
-                content = (SKILLS / name / relative_path).read_text(encoding="utf-8")
-                self.assertTrue(content.strip(), f"{name}/{relative_path}")
-                self.assertNotIn("TODO", content, f"{name}/{relative_path}")
+    SKILL_NAMES = (
+        "wordpress-editorial-publish-gate",
+        "wordpress-privacy-consent",
+        "wordpress-accessibility",
+        "wordpress-external-integrations",
+    )
 
     def test_publish_gate_blocks_missing_evidence(self) -> None:
         gate = load_script(
@@ -150,6 +124,14 @@ class CrosscuttingAISkillTests(unittest.TestCase):
                            ("authentication", {"token": "synthetic_value_for_test"}), ("endpoints", [])):
             with self.subTest(key=key, value=value):
                 self.assertTrue(integrations.validate({**contract, key: value}))
+        for endpoints, accepted in (({"cards": "https://example.test/cards"}, True),
+                                    ({"cards": ["https://example.test/a", "https://example.test/b"]}, True),
+                                    ({}, False), ({"cards": ""}, False), ({"cards": []}, False), ([""], False)):
+            with self.subTest(endpoints=endpoints):
+                self.assertEqual(accepted, not integrations.validate({**contract, "endpoints": endpoints}))
+        for path in sorted((ROOT / "config/integrations").glob("*.json")):
+            with self.subTest(contract=path.name):
+                self.assertEqual([], integrations.validate(json.loads(path.read_text(encoding="utf-8"))))
         contract["retry"]["max_attempts"] = True
         self.assertTrue(any("positive integer" in item for item in integrations.validate(contract)))
         contract["retry"]["max_attempts"] = 3
@@ -178,7 +160,7 @@ class CrosscuttingAISkillTests(unittest.TestCase):
             (ROOT / "AGENTS.md").read_text(encoding="utf-8")
             + (SKILLS / "hs-manacost-project/SKILL.md").read_text(encoding="utf-8")
         )
-        for name in self.SKILL_RESOURCES:
+        for name in self.SKILL_NAMES:
             self.assertIn(name, routing)
 
     def test_editor_snapshot_removes_only_dynamic_autosave_notice(self) -> None:

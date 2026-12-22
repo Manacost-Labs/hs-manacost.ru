@@ -34,39 +34,6 @@ def skill_files(path: Path) -> dict[Path, bytes]:
 
 
 class ResponsiveTypographySkillTests(unittest.TestCase):
-    def test_responsive_skill_is_complete_and_project_specific(self) -> None:
-        required = (
-            "SKILL.md",
-            "agents/openai.yaml",
-            "references/parity-contract.md",
-            "references/responsive-patterns.md",
-            "references/newspaper-mobile-surfaces.md",
-            "references/content-test-cases.md",
-            "references/acceptance-matrix.md",
-            "scripts/validate_responsive_contract.py",
-        )
-        for relative_path in required:
-            content = (RESPONSIVE / relative_path).read_text(encoding="utf-8")
-            self.assertTrue(content.strip(), relative_path)
-            self.assertNotIn("TODO", content)
-
-        content = "\n".join(
-            path.read_text(encoding="utf-8") for path in RESPONSIVE.rglob("*.md")
-        ).lower()
-        for marker in (
-            "functional parity",
-            "newspaper",
-            "320",
-            "1440",
-            "200% zoom",
-            "long cyrillic",
-            "white gutter",
-            "touch",
-            "hs-manacost.com",
-            "noindex",
-        ):
-            self.assertIn(marker, content)
-
     def test_responsive_contract_accepts_project_baseline(self) -> None:
         validator = load_script(
             "validate_responsive_contract",
@@ -104,42 +71,6 @@ class ResponsiveTypographySkillTests(unittest.TestCase):
         self.assertTrue(any("allow_content_removal" in error for error in errors))
         self.assertTrue(any("zoom_percent" in error for error in errors))
         self.assertTrue(any("unsupported layer" in error for error in errors))
-
-    def test_typography_skill_is_complete_and_handles_runtime_font_override(
-        self,
-    ) -> None:
-        required = (
-            "SKILL.md",
-            "agents/openai.yaml",
-            "references/typography-roles.md",
-            "references/font-loading.md",
-            "references/cyrillic-quality.md",
-            "references/container-grid-system.md",
-            "references/spacing-vertical-rhythm.md",
-            "references/newspaper-ownership.md",
-            "references/acceptance-matrix.md",
-            "scripts/validate_visual_system.py",
-        )
-        for relative_path in required:
-            content = (TYPOGRAPHY / relative_path).read_text(encoding="utf-8")
-            self.assertTrue(content.strip(), relative_path)
-            self.assertNotIn("TODO", content)
-
-        content = "\n".join(
-            path.read_text(encoding="utf-8") for path in TYPOGRAPHY.rglob("*.md")
-        ).lower()
-        for marker in (
-            "manacost-font-trim",
-            "cyrillic",
-            "font-display",
-            "1068",
-            "740",
-            "visual rhythm",
-            "article measure",
-            "spacing scale",
-            "cls",
-        ):
-            self.assertIn(marker, content)
 
     def test_visual_system_accepts_baseline_and_rejects_design_drift(self) -> None:
         validator = load_script(

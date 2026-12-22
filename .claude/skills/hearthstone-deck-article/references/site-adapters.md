@@ -14,18 +14,18 @@
 - Источник колоды: `_deck_source_url`; автор/источник в карточке: `_deck_streamer`; пыль: `_dust_cost`. Не записывать придуманные wins/winrate/games.
 - `Unified_HS_Deckstring_Helper::assign_terms_from_code()` назначает `deck_class` и `deck_mode`. Проверить итоговые terms; не брать противоречащий коду формат из картинки/API.
 
-Штатный `POST /wp-json/manacost/v1/decks` принимает `title` и `deck_code`, а также `status`, `publish_to_feed`, `hide_from_feed`, `exclude_from_random`, `archived`, `source_url`, `streamer`, `dust_cost`. Нужна реальная авторизация/capability импорта; nonce не заменяет права.
+Штатный `POST /wp-json/manacost/v1/decks` принимает `title` и `deck_code`, а также `status`, `publish_to_feed`, `hide_from_feed`, `exclude_from_random`, `archived`, `source_url`, `streamer`, `dust_cost`. Нужна реальная авторизация/capability импорта; nonce не заменяет права. Без поля `status` запись сразу **публикуется**: всегда передавать `status=draft`. Английский заголовок может быть заменён русским по словарю архетипов.
 
 `dedupe_by_deck_code=true` обновляет совпавшую запись и **сохраняет прежний выбор видимости**, игнорируя новые `hide_from_feed`/`publish_to_feed`. Поэтому не использовать такую дедупликацию для превращения чужой видимой колоды в скрытую. Повторный собственный batch продолжать по сохранённым ID. Если запись создаётся прямыми WordPress APIs, сохранить те же контракты и штатные hooks; не писать SQL вместо API.
 
 Создать запись в `draft`, установить перечисленные поля и attachment, проверить скрытие и только затем при необходимости сделать колоду `publish` для штатного читательского встраивания. Статья при этом остаётся `draft`.
 
-Канонический домен — `.ru`; `hs-manacost.com` является noindex-зеркалом, staging изолирован. Для редакторской ссылки на изображение колоды доступен `[hs_deck_link image_id="ATTACHMENT_ID" code="DECKSTRING"]Текст[/hs_deck_link]` из **Manacost: inline deck images**; метаданные attachment могут также хранить код. Это не замена карточке `[hs_deck]`, если пользователь просил полные карточки.
+Канонический домен — `.ru`; `hs-manacost.com` является noindex-зеркалом, постоянного тестового сайта нет. Для редакторской ссылки на изображение колоды доступен `[hs_deck_link image_id="ATTACHMENT_ID" code="DECKSTRING"]Текст[/hs_deck_link]` из **Manacost: inline deck images**; метаданные attachment могут также хранить код. Это не замена карточке `[hs_deck]`, если пользователь просил полные карточки.
 
 ## kolodahearthstone.com
 
 - Source: `/srv/projects/wordpress/kolodahearthstone.com`; сначала `kolodahearthstone-project`.
-- Активный плагин: `wordpress/plugins/wp-kolodahearthstone-decks/kolodahearthstone-decks.php`, тема Blocksy.
+- Активный плагин: `kolodahearthstone.com/wordpress/plugins/wp-kolodahearthstone-decks/kolodahearthstone-decks.php`, тема Blocksy.
 - Тип записи: `hs_deck`; код: **`_hs_deck_code`**, а не `_deck_code`.
 - Изображение: штатный `_thumbnail_id`; встраивание: `[hs_deck id="POST_ID"]`.
 - Одиночный шорткод уже выводит собственный заголовок: учитывать его при добавлении внешнего заголовка в статье.

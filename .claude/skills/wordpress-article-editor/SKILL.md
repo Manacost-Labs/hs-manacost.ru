@@ -1,65 +1,52 @@
 ---
 name: wordpress-article-editor
-description: "Build, debug and review the article editor: TinyMCE, Gutenberg, meta boxes, autosave, revisions, article media, shortcodes, preview and publishing. Use for hs-editor-workspace and its integrations."
+description: "Редактор статей hs-manacost.ru: кнопки и панели TinyMCE, вставка карт, карточек, баннеров и картинок, автосохранение, ревизии, предпросмотр, публикация. Для правки редактора, новой кнопки и жалоб «не сохраняется», «съедает разметку»."
 ---
 
-# WordPress Article Editor
+# Редактор статей
 
-Change the editorial workspace without losing drafts, silently rewriting article markup, or breaking the published result. Treat Classic Editor, TinyMCE, optional Gutenberg compatibility, Newspaper, metadata, media and custom editorial plugins as one workflow.
+Авторы пишут в классическом редакторе (TinyMCE). Блочный редактор не используется, но наши диалоги проверяют `use_block_editor_for_post()` и не ломаются в нём.
 
-## Project invariants
+Главное обещание: статья, открытая и сохранённая без правок, остаётся такой же байт в байт.
 
-- Work only in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; use Git and verify in CI before production.
-- Target the WordPress version in `config/site.json` and the committed plugin/theme versions. Verify version-sensitive APIs against source.
-- Classic Editor and TinyMCE are the current primary writing path. Keep Gutenberg compatibility where the affected post type or extension supports it.
-- Preserve autosave, revision history, preview, status transitions, scheduled publishing and the exact stored `post_content` unless an explicit migration is requested.
-- Preserve Newspaper/tagDiv rendering, S3 media offload, unique filenames, article views, advertisements and cache invalidation.
-- Use `wordpress-admin-ui` for every editor interface change. Also use `newspaper-tagdiv` when Newspaper, tagDiv Composer, Cloud Templates, theme CSS, blocks or modules are involved.
+## Где что меняется
 
-## Required workflow
+| Часть редактора | Владелец |
+|---|---|
+| Рабочее место, вкладки Tooltip, скрытые панели | `wordpress/mu-plugins/hs-editor-workspace.php`; включено только учёткам из `hs_ew_rollout_user_ids()` |
+| Ряды кнопок, меню «Вставить», значки игры, черновой просмотр | `wordpress/mu-plugins/hs-editor-toolbar.php` и папка рядом |
+| Карточка статьи, компоненты Manacost | `wordpress/mu-plugins/hs-article-cards/`, [article-cards.md](../../../docs/runbooks/article-cards.md) |
+| Изменения карт «до → после» | `wordpress/mu-plugins/hs-card-changes/`, [card-changes.md](../../../docs/runbooks/card-changes.md) |
+| Баннер раздела | `wordpress/mu-plugins/hs-page-promos/`, [page-promos.md](../../../docs/runbooks/page-promos.md) |
+| Картинка в тексте: место, размер, рамка | `hs-article-images`, `hs-article-image-frame`, [article-images.md](../../../docs/runbooks/article-images.md) |
+| Помощник на нейросети | `wordpress/mu-plugins/hs-editor-ai/`, [editor-ai.md](../../../docs/runbooks/editor-ai.md) |
+| Колода в тексте, галерея шорткодов | `wordpress/plugins/hs-manacost-inline-deck`, `wordpress/plugins/manacost-shortcodes/gallery` |
+| Подсказки карт, спойлеры, закрытые фрагменты | `hs-tooltip`, `wp-kolodahearthstone-spoilers`, `koloda-vip-locker` |
+| SEO-панель | IndexPilot и `hs-indexpilot-editorial` |
+| Загрузка картинок | скилл `wordpress-media-integrity` |
 
-1. Identify the affected screen, post type, editor mode, roles, rollout rules and save path. Inspect `hs-editor-workspace`, relevant regular/MU-plugins and loaded hooks before editing.
-2. Reproduce the complete baseline: open an existing draft, edit, autosave, save draft, preview, restore a revision and publish or update. Record the stored markup and metadata that must remain stable.
-3. Read the relevant guide:
-   - Installed editor components and ownership: [editor-stack.md](references/editor-stack.md)
-   - Supported Classic Editor, TinyMCE and Gutenberg extension points: [extensions.md](references/extensions.md)
-   - Lost attributes, gallery and restricted nested markup: [shortcode round trip](../wordpress-shortcode-roundtrip/SKILL.md)
-   - Article markup, shortcode and S3/media safety: [media-content.md](references/media-content.md)
-   - Cross-plugin compatibility and scope: [compatibility.md](references/compatibility.md)
-   - Editorial regression matrix: [testing.md](references/testing.md)
-4. Choose the smallest public extension point. Prefer a scoped MU-plugin or site plugin over parent-theme, tagDiv or vendor edits.
-5. Add a failing regression test or a reproducible browser scenario before behavioral code. Capture desktop and mobile baselines for visual changes.
-6. Implement with capability checks, purpose-specific nonces, typed validation, late escaping and assets restricted to the owned editor screen.
-7. Verify both the saved database representation and frontend result. Never infer content integrity from the editor preview alone.
-8. Run `make check`, the security check, CI verification and the relevant CI browser flows. Promote only the exact tested commit.
+Кнопки нет в редакторе — сначала смотрите `DROPPED` в `hs-editor-toolbar.php`: лишние убраны осознанно, часть по просьбе владельца.
 
-## Data integrity rules
+## Порядок
 
-- Never disable autosave or revisions to simplify a feature or hide a conflict.
-- Never run blind search/replace over `post_content`, serialized metadata or tagDiv data. Any migration needs a backup, dry run, counted diff, rollback and post-migration validation.
-- Preserve registered shortcode names, attributes, inner content and intentional HTML. Unknown shortcodes must round-trip unchanged.
-- Do not normalize whitespace or HTML across an entire article merely because TinyMCE and Gutenberg serialize differently.
-- Use WordPress attachment APIs for uploads. Keep attachment metadata, alt text, captions, parent relation, generated sizes, unique filenames and S3 object mapping consistent.
-- An image upload is not complete until the attachment saves, the S3 URL works anonymously, editor preview works and the published image works through the production proxy paths.
-- Keep destructive actions explicit and recoverable. Do not remove a legacy editor control until existing content using it has been inventoried.
+1. Назовите экран, тип записи, роль и учётку. Помните про раскатку: администратор и автор могут видеть разное.
+2. Снимите исходное состояние на стенде: сырой `post_content`, метаданные, автосохранение, ревизия, предпросмотр.
+3. Расширяйте владельца из таблицы. Диалог вставки берите у `hs-article-cards` (`components-dialog.php`, `dialog-focus.js`), кнопку кладите в готовое меню «Вставить».
+4. Пишите проверку, которая сейчас падает, затем код. Меню и выбор в TinyMCE в тестах открывают помощники `tests/support/editor-menus.mjs`.
+5. Пройдите цепочку: правка → автосохранение → черновик → предпросмотр → восстановление ревизии → публикация. Сверьте сохранённый текст и страницу на сайте.
+6. Для вложенных тегов и закрытых фрагментов добавьте `wordpress-shortcode-roundtrip`, для экранов настроек — `wordpress-admin-ui`, для шаблона статьи — `newspaper-tagdiv`.
 
-## Extension rules
+Готово, когда сохранение без правок не меняет текст, новая кнопка видна нужной роли ровно один раз, а вставленное одинаково выглядит в редакторе и на сайте.
 
-- For Classic Editor/TinyMCE buttons, extend the existing toolbar and editor APIs; do not patch TinyMCE files or replace the editor instance.
-- For Gutenberg, use public block-editor packages and plugin slots such as a document settings panel; do not depend on undocumented DOM structure.
-- Save handlers must ignore autosaves and revisions when appropriate, verify the current post and capability, and avoid recursive `save_post` updates.
-- Keep PHP rendering authoritative for shortcodes and previews. JavaScript enhancements must fail without losing the text being edited.
-- Respect the existing limited rollout in `hs-editor-workspace`; widening it to more users or post types is a separate behavior change that needs explicit approval and tests.
-- Keep AIOSEO, WP Rocket, tooltip, separator, inline-deck and spoiler controls available when their owning plugins are active. Avoid duplicate panels and duplicate toolbar buttons.
+## Ловушки
 
-## Hard stops
+- Обработчик сохранения пропускает автосохранения и ревизии, проверяет nonce и право на эту запись, отсутствие поля не считает пустым значением и не вызывает сам себя.
+- Чужие и неизвестные шорткоды остаются как есть. Имена и атрибуты существующих шорткодов не меняются: они стоят в старых статьях.
+- Галерея вставляется через `[gallery]`. Большой блок готового HTML подвешивает редактор.
+- Адреса значков в `hs-editor-toolbar/game-icons/` уже стоят в статьях, файлы не переименовываются.
+- Изменение размера окна возвращает фокус в TinyMCE. Проверка фокуса сразу после открытия диалога даёт случайные падения.
+- Встроенная панель TinyMCE у картинки прячется после прокрутки. В тестах выберите узел ещё раз.
+- Ошибка сети при вставке сохраняет введённый текст и выбор в диалоге.
+- Черновик, закрытый текст и ключи не отдаются через REST и AJAX без проверки прав на сервере.
 
-- Do not edit production content or production runtime as the first test.
-- Do not modify the parent Newspaper theme or `td-*` plugins before exhausting supported extension points and running the Newspaper audit.
-- Do not expose unpublished text, media or metadata through REST/AJAX without a server-side capability check.
-- Do not globally dequeue admin scripts or styles to fix one slow editor screen.
-- Do not ship if text disappears after mode switching, save creates malformed markup, preview differs materially from frontend, media is inaccessible, or revisions cannot restore the prior article.
-
-## Completion report
-
-Report which editor modes and roles were tested, the draft/autosave/revision/publish results, content and shortcode integrity, media/S3 result, mobile and keyboard behavior, CI evidence and any compatibility limitation.
+Массовая правка сохранённых статей — это уже `wordpress-database-migrations`.

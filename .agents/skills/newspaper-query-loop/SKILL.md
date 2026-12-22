@@ -9,6 +9,7 @@ description: Найти, где исчезает или повторяется �
 
 | Где впервые расходятся ID | Где проверять |
 |---|---|
+| Записи нет ни в одном блоке | Сначала намеренное скрытие: метаполя `_hs_link_only` (`hs-link-only-posts.php`) и `_hs_show_on_homepage` (`hs-homepage-visibility.php`), служебная метка `home`. Состав блоков меняют ещё фильтры `td_data_source_blocks_query_args` в `hs-related-tag-tabs.php` (10), `hs-homepage-visibility.php` (20) и `hs-page-feeds.php` (30, убирает уже показанное выше). |
 | Рубрика или тег уже в основном запросе | `wordpress/mu-plugins/hs-manacost-category-archive/archive.php` подключает шаблон после Composer. `tdb_category_template_query_overwrite` предотвращает вычитание featured grid из списка без такой сетки. Проверьте обычный порядок и `popular`, наличие `post_views_count`, числовую сортировку и вторичный порядок по дате. Не переносите фильтр на feed и вторичные запросы. |
 | Блок Composer | От сохранённого ID через [Theme API](../newspaper-tagdiv/theme-api.md) дойдите до `render` и `inner`. Например, в `wordpress/plugins/td-standard-pack/Newspaper/includes/shortcodes/td_block_1.php` запрос готовит родитель, а `inner` выбирает модули 4 и 6. Проверьте первую и последующие позиции, число колонок и другой блок с тем же модулем. |
 | ID верны, карточка пуста | Проверьте [контракт модуля](../newspaper-tagdiv/modules.md), thumbnail, srcset, права на содержимое, обрезку заголовка и фактическую ширину колонки. Не запускайте запрос заново из модуля. |

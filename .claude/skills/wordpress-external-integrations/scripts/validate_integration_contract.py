@@ -29,14 +29,27 @@ REQUIRED = {
 SECRET_PATTERN = re.compile(r"(token|secret|password|private[_ -]?key)[\"']?\s*[:=]\s*['\"]?[A-Za-z0-9_+/=-]{12,}", re.I)
 
 
+def _names(value: Any) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(item, str) and item.strip() for item in value)
+
+
+def _endpoints(value: Any) -> bool:
+    """A list of addresses, or an object that names each address or list of addresses."""
+    if not isinstance(value, dict):
+        return _names(value)
+    return bool(value) and all(
+        name.strip() and (_names(item) or (isinstance(item, str) and bool(item.strip()))) for name, item in value.items()
+    )
+
+
 def validate(contract: dict[str, Any]) -> list[str]:
     if not isinstance(contract, dict):
         return ["contract must be an object"]
     errors = [f"missing field: {name}" for name in sorted(REQUIRED - contract.keys())]
-    for name in ("endpoints", "data_classes"):
-        items = contract.get(name)
-        if not isinstance(items, list) or not items or not all(isinstance(item, str) and item.strip() for item in items):
-            errors.append(f"{name} must be a non-empty list of names")
+    if not _endpoints(contract.get("endpoints")):
+        errors.append("endpoints must be a non-empty list or object of addresses")
+    if not _names(contract.get("data_classes")):
+        errors.append("data_classes must be a non-empty list of names")
     if contract.get("direction") not in ("inbound", "outbound", "bidirectional"):
         errors.append("direction must be inbound, outbound, or bidirectional")
     timeout = contract.get("timeout_seconds")
