@@ -1,6 +1,6 @@
 ---
 name: wordpress-observability
-description: Measure and report health, availability, latency, errors, capacity, cron, queues, PHP-FPM, MariaDB, WordPress, cache, S3 offload, image optimization, backups, Cloudflare, and regional proxies for hs-manacost.ru. Use for health reports, monitoring design, performance diagnosis, capacity alerts, SLOs, post-release observation, and recurring operational checks.
+description: Measure and report availability, latency, errors, capacity, cron, queues, PHP-FPM, MariaDB, cache, S3, backups and proxies. Use for health reports, monitoring, alerts, SLOs and post-release observation.
 ---
 
 # WordPress Observability

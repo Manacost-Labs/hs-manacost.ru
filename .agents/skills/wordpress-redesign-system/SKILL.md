@@ -1,6 +1,6 @@
 ---
 name: wordpress-redesign-system
-description: Plan, design, implement, review, and release distinctive production-quality redesigns for hs-manacost.ru WordPress and Newspaper/tagDiv surfaces. Use for visual direction, information architecture, design systems, tokens, typography, page templates, headers, navigation, article/category/search layouts, responsive behavior, component states, motion, design critique, and staged redesign rollouts on frontend, editor, or wp-admin.
+description: Plan, design, build and review redesigns of public pages, templates, header, navigation or wp-admin. Use for visual direction, information architecture, tokens, component states, motion and design critique.
 ---
 
 # WordPress Redesign System

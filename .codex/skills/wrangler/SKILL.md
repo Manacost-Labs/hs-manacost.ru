@@ -1,6 +1,6 @@
 ---
 name: wrangler
-description: Use Cloudflare Wrangler to develop, validate, deploy, observe, and roll back Workers and their KV, R2, D1, Vectorize, Hyperdrive, AI, Queue, Workflow, Pipeline, Container, Pages, and Secrets Store bindings. Use before writing or running Wrangler commands, changing wrangler.jsonc, managing environments or secrets, or troubleshooting a Worker deployment.
+description: Develop, deploy, observe and roll back Cloudflare Workers with Wrangler, including KV, R2, D1, Queues, Pages and secrets. Use before any Wrangler command or wrangler.jsonc change.
 ---
 
 # Wrangler CLI

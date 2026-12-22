@@ -20,6 +20,8 @@ NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GIT_SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 MARKDOWN_LINK_PATTERN = re.compile(r"(?<!!)\[[^]]*]\(([^)]+)\)")
 MAX_SKILL_LINES = 500
+# Agents list every description at session start and drop the ones over budget.
+MAX_DESCRIPTION_CHARS = 240
 GLOBAL_SKILL_ROOTS = (Path.home() / ".agents/skills", Path("/opt/ai-agent-resources/skills"))
 
 
@@ -248,6 +250,8 @@ def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult,
     if unused := sorted(registered_names - used):
         result.error(f"{registry_path}: registered but unrouted skills: {', '.join(unused)}")
 
+    audit_claude_settings(repo_root, used | registered_names, result)
+
     external = sorted(used - registered_names)
     if not external:
         return
@@ -270,6 +274,25 @@ def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult,
         result.error(
             f"{registry_path}: routed global skills are unavailable: {', '.join(missing_external)}"
         )
+
+
+def audit_claude_settings(repo_root: Path, needed: set[str], result: AuditResult) -> None:
+    """The project hides unrelated global skills from Claude Code, never its own."""
+    path = repo_root / ".claude/settings.json"
+    if not path.is_file():
+        return
+    try:
+        impact_map = repo_root / "config/change-impact-map.json"
+        if impact_map.is_file():
+            rules = json.loads(impact_map.read_text(encoding="utf-8"))["rules"]
+            needed = needed.union(*(rule.get("skills", []) for rule in rules))
+        overrides = json.loads(path.read_text(encoding="utf-8")).get("skillOverrides", {})
+        hidden = sorted(name for name, mode in overrides.items() if mode != "on" and name in needed)
+    except (OSError, ValueError, AttributeError, KeyError) as exc:
+        result.error(f"{path}: cannot check hidden skills: {exc}")
+        return
+    if hidden:
+        result.error(f"{path}: hides skills the project uses: {', '.join(hidden)}")
 
 
 def audit_sync(repo_root: Path, canonical: Path, result: AuditResult) -> None:
@@ -303,8 +326,13 @@ def audit(repo_root: Path, skill_digests: list[str] | None = None) -> AuditResul
             result.error(f"{skill_path}: name must use lowercase hyphen-case")
         if not description:
             result.error(f"{skill_path}: description is required")
-        elif len(description) > 1024 or "<" in description or ">" in description:
+        elif "<" in description or ">" in description:
             result.error(f"{skill_path}: description violates skill metadata limits")
+        elif len(description) > MAX_DESCRIPTION_CHARS:
+            result.error(
+                f"{skill_path}: description has {len(description)} characters, "
+                f"the limit is {MAX_DESCRIPTION_CHARS}"
+            )
         if len(body.strip()) < 100:
             result.error(f"{skill_path}: instruction body is too small to be actionable")
         line_count = len(skill_path.read_text(encoding="utf-8").splitlines())

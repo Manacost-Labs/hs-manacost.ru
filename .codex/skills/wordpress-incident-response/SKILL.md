@@ -1,6 +1,6 @@
 ---
 name: wordpress-incident-response
-description: Diagnose, contain, recover, and document incidents affecting hs-manacost.ru, hs-manacost.com, WordPress, PHP-FPM, MariaDB, DNS, TLS, Cloudflare, regional proxies, S3 media, cache, cron, or image delivery. Use for outages, DNS errors, blank pages, broken images, stale content, failed publishing, regional failures, elevated latency, or production regressions.
+description: Diagnose, contain and recover production incidents. Use for outages, DNS, TLS or 5xx errors, blank pages, broken images, stale content, failed publishing, regional failures and sudden slowness.
 ---
 
 # WordPress Incident Response

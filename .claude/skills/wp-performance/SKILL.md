@@ -1,6 +1,6 @@
 ---
 name: wp-performance
-description: "Use when investigating or improving WordPress performance (backend-only agent): profiling and measurement (WP-CLI profile/doctor, Server-Timing, Query Monitor via REST headers), database/query optimization, autoloaded options, object caching, cron, HTTP API calls, and safe verification."
+description: "Investigate backend WordPress speed: WP-CLI profile and doctor, Server-Timing, Query Monitor, slow queries, autoloaded options, object cache, cron and outgoing HTTP calls, with safe verification."
 metadata:
   compatibility: "Targets WordPress 7.0+ (PHP 7.4.0+). Backend-only agent; prefers WP-CLI (doctor/profile) when available."
 ---

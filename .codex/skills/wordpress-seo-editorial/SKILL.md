@@ -1,6 +1,6 @@
 ---
 name: wordpress-seo-editorial
-description: Protect the hs-manacost.ru editorial SEO contract when creating, editing, publishing, auditing, or migrating WordPress articles, categories, landing pages, metadata, schema, canonical URLs, robots directives, sitemaps, internal links, and images. Use for SEO/editorial work across hs-manacost.ru, its noindex hs-manacost.com mirror, and isolated noindex CI fixtures.
+description: "Protect SEO of articles, categories and landing pages: titles, schema, canonical, robots, sitemaps, internal links and images. Use for SEO work on hs-manacost.ru and its noindex mirror hs-manacost.com."
 ---
 
 # WordPress SEO Editorial

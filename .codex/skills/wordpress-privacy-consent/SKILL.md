@@ -1,6 +1,6 @@
 ---
 name: wordpress-privacy-consent
-description: Protect privacy, consent, and personal-data handling on hs-manacost.ru WordPress flows involving Plausible, cookies, comments, forms, recruitment, Telegram notifications, embeds, anti-spam, logs, exports, retention, and deletion. Use when creating, changing, auditing, or debugging any user-input or tracking surface on the primary, mirror, or CI fixture.
+description: Protect personal data and consent in analytics, cookies, comments, forms, Telegram notices, embeds, anti-spam, logs, exports, retention and deletion. Use for any change to user input or tracking.
 ---
 
 # WordPress Privacy Consent

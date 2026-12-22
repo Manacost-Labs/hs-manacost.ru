@@ -1,6 +1,6 @@
 ---
 name: wordpress-change-impact
-description: Analyze Git changes in hs-manacost.ru and map them to affected WordPress contracts, admin/editor/media/cache/SEO/analytics/infrastructure surfaces, domains, mandatory AI skills, tests, release gates, and manual-review requirements. Use before implementing or reviewing first-party code, theme, plugin, CI, nginx, proxy, configuration, or contract changes and before deciding which project checks are sufficient.
+description: Map a Git diff to affected contracts, surfaces, domains, required skills, checks and release gates. Use before implementing or reviewing first-party code, theme, plugin, CI, nginx, proxy or configuration changes.
 ---
 
 # WordPress Change Impact

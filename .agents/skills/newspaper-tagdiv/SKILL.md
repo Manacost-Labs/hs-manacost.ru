@@ -1,6 +1,6 @@
 ---
 name: newspaper-tagdiv
-description: Safely develop, review, update, debug, and optimize the tagDiv Newspaper theme and its coupled plugins in the hs-manacost.ru repository. Use for any change touching Newspaper_new, tagDiv Composer, tagDiv Standard Pack, Cloud Library templates, tagDiv blocks/modules/API, theme CSS, child-theme overrides, header/footer/single/category/search templates, or Newspaper-specific MU-plugin compatibility.
+description: Develop, update, debug and review the Newspaper theme and tagDiv plugins. Use for any change to Newspaper_new, Composer, Cloud templates, blocks, theme CSS, header, footer or single, category and search templates.
 ---
 
 # Newspaper + tagDiv

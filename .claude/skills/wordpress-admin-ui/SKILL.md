@@ -1,6 +1,6 @@
 ---
 name: wordpress-admin-ui
-description: Design, build, review, and improve secure, fast, accessible WordPress administration interfaces for hs-manacost.ru. Use for wp-admin pages, plugin settings, dashboards, list tables, filters, forms, media fields, notices, bulk actions, modals, editor sidebars, AJAX or REST-backed admin workflows, responsive admin screens, and any request to make an internal interface more convenient or visually professional.
+description: "Build and improve secure, fast, accessible wp-admin screens: settings, dashboards, list tables, filters, forms, media fields, notices, bulk actions, modals and editor panels."
 ---
 
 # WordPress Admin UI

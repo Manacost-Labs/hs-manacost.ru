@@ -1,6 +1,6 @@
 ---
 name: wordpress-database-migrations
-description: Design, test, execute, verify, and roll back safe WordPress data migrations for hs-manacost.ru. Use for changes to posts, postmeta, options, attachment metadata, URLs/domains, custom tables, capabilities, cron state, serialized data, bulk editorial content, or schema/data contracts across staging and production.
+description: Design, test, run, verify and roll back WordPress data migrations. Use for changes to posts, postmeta, options, attachments, URLs, custom tables, serialized data, cron state or bulk content.
 ---
 
 # WordPress Database Migrations

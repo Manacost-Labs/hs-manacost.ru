@@ -1,6 +1,6 @@
 ---
 name: wordpress-content-integrity
-description: Audit and verify hs-manacost WordPress articles, archives, media references, shortcodes, embeds, links, metadata, counters, canonical tags, robots rules, sitemap presence, mirror behavior, and editorial rendering. Use before or after publishing, domain changes, media recovery, bulk edits, migrations, cache incidents, or reports of broken/incorrect content.
+description: Audit articles, archives, media references, shortcodes, embeds, links, metadata and mirror output. Use around publishing, bulk edits, migrations, cache incidents and reports of broken or wrong content.
 ---
 
 # WordPress Content Integrity

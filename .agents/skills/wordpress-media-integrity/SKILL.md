@@ -1,6 +1,6 @@
 ---
 name: wordpress-media-integrity
-description: Audit, debug, recover, migrate, and safely change the hs-manacost WordPress image pipeline across uploads, attachment metadata, duplicate filenames, hs-local-image-optimizer, WebP/AVIF sidecars, Imagify compatibility, uploads-webpc, OVH S3 offload, Nginx negotiation, cache, mirror, CI, and regional proxies. Use for missing, wrong, overwritten, heavy, stale, or regionally unavailable images.
+description: "Audit, repair and change the image pipeline: uploads, metadata, WebP/AVIF copies, S3 offload, Nginx negotiation and regional caches. Use for missing, wrong, overwritten, heavy or stale images."
 ---
 
 # WordPress Media Integrity

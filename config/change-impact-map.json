@@ -985,7 +985,7 @@
       "checks": ["make code-quality"]
     },
     {
-      "patterns": [".agents/skills/**", ".codex/skills/**", ".claude/skills/**", "config/ai-skills.json", "AGENTS.md"],
+      "patterns": [".agents/skills/**", ".codex/skills/**", ".claude/skills/**", ".claude/settings.json", "config/ai-skills.json", "AGENTS.md"],
       "owner": "ai-workflow",
       "classified": true,
       "risk": "medium",

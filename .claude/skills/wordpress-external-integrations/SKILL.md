@@ -1,6 +1,6 @@
 ---
 name: wordpress-external-integrations
-description: Design, change, audit, and recover external integrations used by hs-manacost.ru WordPress, including Telegram bots, APIs, webhooks, OAuth callbacks, embeds, analytics proxies, S3, and third-party publishing. Use for credentials, contracts, timeouts, retries, idempotency, signatures, queues, monitoring, failure isolation, regional delivery, and safe disablement.
+description: "Design, change and recover integrations: Telegram bots, APIs, webhooks, OAuth, embeds, S3 and publishing services. Use for credentials, timeouts, retries, idempotency, queues, failure isolation and shutdown."
 ---
 
 # WordPress External Integrations

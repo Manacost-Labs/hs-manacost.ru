@@ -1,6 +1,6 @@
 ---
 name: wordpress-article-editor
-description: Safely build, change, debug, and review the hs-manacost.ru article editing experience. Use for Classic Editor, TinyMCE, Gutenberg, editor meta boxes and sidebars, autosave and revisions, article media, S3 uploads, editorial shortcodes, preview and publish flows, or changes to hs-editor-workspace and its integrations.
+description: "Build, debug and review the article editor: TinyMCE, Gutenberg, meta boxes, autosave, revisions, article media, shortcodes, preview and publishing. Use for hs-editor-workspace and its integrations."
 ---
 
 # WordPress Article Editor

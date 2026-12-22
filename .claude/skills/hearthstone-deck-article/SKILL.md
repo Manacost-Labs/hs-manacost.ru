@@ -1,6 +1,6 @@
 ---
 name: hearthstone-deck-article
-description: Extract Hearthstone decks and codes from a supplied URL, article, text, or file; render parchment images without deck-name headings, import decks, and assemble an ordered WordPress draft on Manacost or KolodaHearthstone. Use for editorial deck collections, not unrelated plugin development.
+description: Turn a URL, article, text or file with Hearthstone deck codes into an ordered WordPress draft with rendered deck images on Manacost or KolodaHearthstone. Use for deck collections, not plugin work.
 ---
 
 # Колоды из источника в статью

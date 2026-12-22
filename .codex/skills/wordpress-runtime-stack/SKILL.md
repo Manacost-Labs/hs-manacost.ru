@@ -1,6 +1,6 @@
 ---
 name: wordpress-runtime-stack
-description: Safely operate, change, update, debug, and validate the active hs-manacost.ru WordPress runtime plugin stack. Use for WP Rocket, Redis, Cloudflare, proxy cache, Perfmatters, All in One SEO, Wordfence, Redirection, plugin compatibility, cache purge, WAF incidents, SEO runtime settings, plugin updates, or rollback planning.
+description: "Operate and debug the active plugin stack: WP Rocket, Redis, Cloudflare, proxy cache, Perfmatters, SEO plugin, Wordfence and Redirection. Use for cache purges, WAF incidents, compatibility and plugin updates."
 ---
 
 # WordPress Runtime Stack

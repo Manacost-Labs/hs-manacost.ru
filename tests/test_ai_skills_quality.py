@@ -46,6 +46,57 @@ class AISkillsQualityTests(unittest.TestCase):
                 self.assertEqual(bool(result.errors), not present)
                 self.assertFalse(result.warnings)
 
+    def test_descriptions_stay_short_enough_to_be_listed(self) -> None:
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            skill = root / ".agents/skills/example/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            auditor = load_auditor()
+            # 47 skills of this length still fit the budget in .claude/settings.json.
+            self.assertLessEqual(auditor.MAX_DESCRIPTION_CHARS, 240)
+            for length, refused in ((auditor.MAX_DESCRIPTION_CHARS, False),
+                                    (auditor.MAX_DESCRIPTION_CHARS + 1, True)):
+                skill.write_text(f"---\nname: example\ndescription: {'a' * length}\n---\n{'Body. ' * 30}",
+                                 encoding="utf-8")
+                errors = auditor.audit(root).errors
+                self.assertEqual(refused, any("description has" in error for error in errors), errors)
+
+    def test_claude_settings_never_hide_a_skill_the_project_uses(self) -> None:
+        cases = (
+            ({"ours": "user-invocable-only"}, True),
+            ({"routed-global": "off"}, True),
+            ({"routed-global": "name-only"}, True),
+            ({"unrouted-local": "off"}, True),
+            ({"impact-only": "off"}, True),
+            ({"ours": "on", "unrelated": "user-invocable-only"}, False),
+        )
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / ".claude").mkdir()
+            (root / "config/ai-skills.json").write_text(json.dumps({
+                "project_local": [{"name": "ours"}, {"name": "unrouted-local"}],
+                "task_routes": {"review": ["ours", "routed-global"]},
+            }), encoding="utf-8")
+            (root / "config/change-impact-map.json").write_text(json.dumps({
+                "rules": [{"skills": ["impact-only"]}, {"patterns": ["docs/**"]}],
+            }), encoding="utf-8")
+            auditor = load_auditor()
+            settings = root / ".claude/settings.json"
+
+            def errors() -> list[str]:
+                result = auditor.AuditResult()
+                auditor.audit_registry(root, [], result)
+                return [error for error in result.errors if str(settings) in error]
+
+            self.assertEqual([], errors())
+            for overrides, refused in cases:
+                settings.write_text(json.dumps({"skillOverrides": overrides}), encoding="utf-8")
+                self.assertEqual(refused, bool(errors()), overrides)
+            for broken in ("{", "[]", '{"skillOverrides": []}'):
+                settings.write_text(broken, encoding="utf-8")
+                self.assertTrue(errors(), broken)
+
     def test_routes_must_be_unique_even_when_order_changes(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)

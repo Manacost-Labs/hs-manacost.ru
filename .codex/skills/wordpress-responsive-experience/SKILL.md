@@ -1,6 +1,6 @@
 ---
 name: wordpress-responsive-experience
-description: Design, implement, audit, and test responsive WordPress and Newspaper/tagDiv interfaces for hs-manacost.ru without losing desktop content or behavior. Use for mobile adaptation, breakpoint changes, navigation, cards, articles, ads, embeds, overflow, touch targets, viewport zoom, device-specific rendering, or visual regressions across 320–1440 px.
+description: Adapt and test interfaces from 320 to 1440 px without losing content or behavior. Use for the mobile version, breakpoints, navigation, cards, ads, embeds, overflow, touch targets and zoom.
 ---
 
 # WordPress Responsive Experience
