@@ -10,7 +10,7 @@ declare(strict_types=1);
 /**
  * Encodes sidecars while preserving every source image byte-for-byte.
  *
- * @phpstan-type Encode array{candidate: string, command: list<string>}
+ * @phpstan-type Encode array{candidate: string, command: list<string>, thorough?: list<string>}
  * @phpstan-type Profile array{name: string, webp: array{enabled: bool, quality: int, lossless: bool}, avif: array{enabled: bool, quantizer: int}, minimum_saving_percent: int}
  * @phpstan-type Plan array{profile: Profile, webp?: Encode, avif?: Encode}
  */
@@ -91,6 +91,7 @@ final class HS_Local_Image_Worker {
 			$this->timeout_seconds,
 			$this->niceness
 		);
+		$processes = array_merge( $processes, $this->run_thorough( $plans, $processes ) );
 
 		foreach ( $plans as $source => $plan ) {
 			$minimum_saving             = $plan['profile']['minimum_saving_percent'];
@@ -120,6 +121,33 @@ final class HS_Local_Image_Worker {
 		}
 
 		return $results;
+	}
+
+	/**
+	 * Encode again, exhaustively, the lossless candidates that missed the required
+	 * saving. Method 4 is about ten times cheaper, but on some large screenshots it
+	 * produces nearly twice the bytes of method 6.
+	 *
+	 * @param array<string, Plan>                 $plans     Plans keyed by source path.
+	 * @param array<string, array<string, mixed>> $processes Encoder results keyed by format and source.
+	 *
+	 * @return array<string, array<string, mixed>> Results replacing those of the fast encodes.
+	 */
+	private function run_thorough( array $plans, array $processes ): array {
+		$commands = array();
+		foreach ( $plans as $source => $plan ) {
+			$key = 'webp:' . $source;
+			if ( ! isset( $plan['webp']['thorough'] ) || 'success' !== $processes[ $key ]['status'] || ! is_file( $plan['webp']['candidate'] ) ) {
+				continue;
+			}
+
+			$largest_useful = filesize( $source ) * ( 100 - $plan['profile']['minimum_saving_percent'] ) / 100;
+			if ( filesize( $plan['webp']['candidate'] ) > $largest_useful ) {
+				$commands[ $key ] = $plan['webp']['thorough'];
+			}
+		}
+
+		return HS_Local_Image_Process_Runner::run_many( $commands, $this->concurrency, $this->timeout_seconds, $this->niceness );
 	}
 
 	/**
@@ -202,6 +230,9 @@ final class HS_Local_Image_Worker {
 					$profile['webp']
 				),
 			);
+			if ( $profile['webp']['lossless'] ) {
+				$plan['webp']['thorough'] = HS_Local_Image_Encoder_Command::webp( $this->cwebp_binary, $source, $candidate, $profile['webp'], 6 );
+			}
 		}
 
 		$avif_destination = $source . '.avif';
