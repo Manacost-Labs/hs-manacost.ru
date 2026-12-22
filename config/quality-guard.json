@@ -316,6 +316,35 @@
         ]
       },
       {
+        "name": "ArticleComponent",
+        "source": "wordpress/mu-plugins/hs-article-cards/components.css",
+        "tokens": [
+          "--ui-primary",
+          "--ui-border-strong"
+        ],
+        "states": [
+          "table",
+          "tabs",
+          "spoiler",
+          "steps",
+          "callout",
+          "quote",
+          "author",
+          "divider"
+        ],
+        "keywords": [
+          "блок в статье",
+          "таблица в статье",
+          "вкладки в статье",
+          "спойлер",
+          "врезка с кнопкой",
+          "шаги"
+        ],
+        "stories": [
+          "docs/runbooks/article-cards.md"
+        ]
+      },
+      {
         "name": "SiteMenu",
         "source": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
         "tokens": [],

@@ -27,8 +27,9 @@ FENCE_PATTERN = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)
 REPO_PATH_PATTERN = re.compile(
     r"(?<![\w./-])((?:wordpress|ops|docs|config|tests|services|\.agents|\.github)/[\w./*{},@-]+)([<$]?)")
 MODULE_FILE_PATTERN = re.compile(r"^((?:hs|manacost)-[\w-]+(?:\.php|/[\w./-]*))$")
-SYMBOL_PATTERN = re.compile(r"\b((?:HS|Manacost)_[A-Z]\w*)(?:::\$?(\w+))?")
-MAKE_PATTERN = re.compile(r"(?<![\w-])make ([a-z][a-z-]+)")
+# Constants such as HS_S3_DELETE_LOCAL carry no lower-case letter and are not classes.
+SYMBOL_PATTERN = re.compile(r"\b((?:HS|Manacost)_(?=[A-Z]\w*[a-z])[A-Z]\w*)(?:::\$?(\w+))?")
+MAKE_PATTERN = re.compile(r"(?<![\w-])make ([a-z][a-z0-9-]+)")
 SKILL_NAME_PATTERN = re.compile(r"^(?:wordpress|newspaper|hearthpulse|hearthstone)-[a-z0-9-]+$")
 # Plugins that guides still name although production does not run them: plugin slug => wording.
 RETIRED_PLUGINS = {
@@ -144,7 +145,7 @@ class RepositoryFacts:
     @classmethod
     def load(cls, root: Path, skills: set[str]) -> RepositoryFacts:
         makefile = root / "Makefile"
-        targets = set(re.findall(r"(?m)^([a-z][a-z-]*):", makefile.read_text(encoding="utf-8"))) if makefile.is_file() else set()
+        targets = set(re.findall(r"(?m)^([a-z][a-z0-9-]*):", makefile.read_text(encoding="utf-8"))) if makefile.is_file() else set()
         inventory = root / "config/wordpress-plugins.json"
         plugins = {item["slug"] for item in json.loads(inventory.read_text(encoding="utf-8"))["plugins"]} if inventory.is_file() else set()
         classes: dict[str, str] = {}
@@ -160,8 +161,19 @@ class RepositoryFacts:
             return all(self.has_path(target[: braces.start()] + option + target[braces.end() :])
                        for option in braces.group(1).split(","))
         if "*" in target:
-            return any(self.root.glob(target.rstrip("/")))
+            # pathlib refuses "**" next to other characters, for example docs/**.md.
+            return any(self.root.glob(re.sub(r"\*{2}(?=[^/*])", "*", target.rstrip("/"))))
         return (self.root / target).exists()
+
+    def has_member(self, name: str, member: str, seen: frozenset[str] = frozenset()) -> bool:
+        """Look in the class, then in the traits it uses and the classes it extends."""
+        source = self.classes.get(name, "")
+        if re.search(rf"\b{re.escape(member)}\b", source):
+            return True
+        seen |= {name}
+        return any(self.has_member(other, member, seen)
+                   for line in re.findall(r"(?m)\bextends (\w+)|^\s+use ([\w\s,]+)[;{]", source)
+                   for other in re.findall(r"\w+", " ".join(line)) if other not in seen)
 
     def has_module_file(self, target: str) -> bool:
         return any(any((self.root / "wordpress").glob(f"{place}/{target.rstrip('/')}"))
@@ -184,7 +196,7 @@ def audit_guide_facts(guide: Path, facts: RepositoryFacts, result: AuditResult) 
         for name, member in SYMBOL_PATTERN.findall(code):
             if name not in facts.classes:
                 result.error(f"{label}: unknown class: {name}")
-            elif member and not re.search(rf"\b{re.escape(member)}\b", facts.classes[name]):
+            elif member and not facts.has_member(name, member):
                 result.error(f"{label}: unknown member: {name}::{member}")
     for code in spans:
         if MODULE_FILE_PATTERN.fullmatch(code) and not facts.has_module_file(code):

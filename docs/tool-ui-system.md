@@ -48,10 +48,13 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Карта при наведении | Класс `hs-card-tooltip` с `data-image`. На своей странице подключите ассеты `hs-tooltip`, как [библиотека](../wordpress/mu-plugins/hs-card-library/page.php) | `/library/` |
 | Реклама раздела в статье | Окно «Баннер раздела», [hs-page-promos](runbooks/page-promos.md) | Любая статья с баннером |
 | Карточка статьи, изменение карты, галерея, картинка в тексте | [article-cards](runbooks/article-cards.md), [card-changes](runbooks/card-changes.md), [api-gallery](runbooks/api-gallery.md), [article-images](runbooks/article-images.md) | Меню «Вставить» в редакторе |
+| Блок внутри статьи: таблица, вкладки, спойлер, шаги, список, врезка с кнопкой, цитата, автор, разделитель | Разметка `hs-article-component` с классами `hs-v-*` из [components.css](../wordpress/mu-plugins/hs-article-cards/components.css). Свой шорткод подключает её через `HS_Article_Cards_Render::component_assets()`, порядок в [article-cards](runbooks/article-cards.md) | Кнопка «Компонент Manacost» в редакторе |
 | Золотая кнопка с припиской | `hs-cat-head__btn` и `hs-cat-head__note` в шапке раздела | Шапка VIP-раздела |
 | Знаки Twitch, YouTube, Boosty | `hs_reader_platform_icon()` | Профиль читателя |
 | Кабинет, профиль, комментарии | [DESIGN.md](../DESIGN.md) и `.mc-reader-ui` | `/account/` |
 | Экран админки | [Шаблоны админки](admin-ui-pattern-library.md) | «Настройки → Сервисы сайта» |
+
+Линия секции (золото 56px, дальше синий) и плоская кнопка вне шапки раздела общего класса пока не имеют. Возьмите правила и токены обеих тем из [promo.css](../wordpress/mu-plugins/hs-page-promos/promo.css), значения не меняйте.
 
 Для форматов ключами служат `standard`, `wild`, `bg`. При замене исходной графики выполните `node ops/build-tool-sprite.mjs` после установки зависимостей `services/reader`. Порядок входов и позиции в CSS должны совпасть. В форме ленты сохранены исходные значения `standart` и `volnyj`. Индекс кнопки в DOM не определяет её значок.
 

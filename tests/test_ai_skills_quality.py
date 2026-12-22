@@ -188,7 +188,14 @@ class AISkillsQualityTests(unittest.TestCase):
             ("Вызовите `HS_Real::html()`.", ""),
             ("Вызовите `HS_Real::gone()`.", "unknown member"),
             ("Наследуйте `HS_Gone`.", "unknown class"),
+            ("Вызовите `HS_Real::from_trait()`.", ""),
+            ("Вызовите `HS_Child::from_trait()`.", ""),
+            ("Вызовите `HS_Child::gone()`.", "unknown member"),
+            ("Вызовите `HS_Last::gone()`.", "unknown member"),
+            ("Флаг `HS_S3_DELETE_LOCAL`.", ""),
+            ("Страницы `docs/**.md`.", "missing repository path"),
             ("Запустите `make check`.", ""),
+            ("Запустите `make web-v2-check`.", ""),
             ("```sh\nmake gone\n```", "unknown make target"),
             ("Возьмите `wordpress-real`.", ""),
             ("Возьмите `wordpress-gone`.", "unknown skill"),
@@ -199,11 +206,13 @@ class AISkillsQualityTests(unittest.TestCase):
             root = Path(directory)
             module = root / "wordpress/mu-plugins/hs-real"
             module.mkdir(parents=True)
-            (module / "page.php").write_text("<?php\nfinal class HS_Real {\n public static function html() {}\n}\n")
+            (module / "page.php").write_text("<?php\nfinal class HS_Real {\n\tuse HS_Parts;\n public static function html() {}\n}\n")
+            (module / "parts.php").write_text("<?php\ntrait HS_Parts {\n public static function from_trait() {}\n}\n")
+            (module / "child.php").write_text("<?php\nclass HS_Child extends HS_Real {\n}\nclass HS_Last extends HS_Child {\n}\n")
             (module / "data.php").write_text("<?php\n")
             (root / "config").mkdir()
             (root / "config/wordpress-plugins.json").write_text('{"plugins": [{"slug": "wp-rocket"}]}')
-            (root / "Makefile").write_text("check: test\n\t@true\n")
+            (root / "Makefile").write_text("check: test\n\t@true\nweb-v2-check:\n\t@true\n")
             facts = auditor.RepositoryFacts.load(root, {"wordpress-real"})
             guide = root / "guide.md"
             for text, problem in cases:

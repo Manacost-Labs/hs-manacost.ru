@@ -13,7 +13,7 @@ description: "SEO hs-manacost.ru: заголовки и описания стр�
 |---|---|
 | Заголовок и описание одной записи | поля IndexPilot в самой записи (`_indexpilot_title`, `_indexpilot_noindex`) |
 | Шаблон для рубрик, меток, типов | опция `indexpilot_settings`; переменные сайта добавляет `indexpilot_register_variables` |
-| Страница модуля в коде | фильтры `indexpilot_title`, `indexpilot_description`, `indexpilot_canonical`, `indexpilot_robots`, `indexpilot_schema_graph`, `indexpilot_breadcrumbs`; образец — `wordpress/mu-plugins/hs-matchups/page.php` |
+| Страница модуля в коде | фильтры `indexpilot_title`, `indexpilot_description`, `indexpilot_canonical`, `indexpilot_robots`, `indexpilot_schema_graph`, `indexpilot_breadcrumbs`; образец — `wordpress/mu-plugins/hs-matchups/seo.php` |
 | Метки и рубрики | `wordpress/mu-plugins/hs-manacost-category-archive/seo.php`, правила в [tag-pages-seo.md](../../../docs/runbooks/tag-pages-seo.md) |
 | Старые адреса, вложения, колоды, ленты | `wordpress/mu-plugins/hs-manacost-seo-audit/` |
 | Перенаправление одного адреса | правила IndexPilot в базе; массовые — обратимый скрипт в `ops/seo/` |

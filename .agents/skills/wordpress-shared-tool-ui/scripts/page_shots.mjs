@@ -43,7 +43,8 @@ for ( const view of VIEWS ) {
 			const allowed = request.url() === url.href || asset || ART.includes( target.host );
 			return 'GET' === request.method() && allowed ? route.continue() : route.abort();
 		} );
-		const name = `${ url.pathname.replace( /^\/|\/$/g, '' ).replace( /[^\w-]+/g, '-' ) || 'home' }-${ view.tag }.png`;
+		const mirror = url.host === HOSTS[ 1 ] ? 'com-' : '';
+		const name = `${ mirror }${ url.pathname.replace( /^\/|\/$/g, '' ).replace( /[^\w-]+/g, '-' ) || 'home' }-${ view.tag }.png`;
 		try {
 			const answer = await page.goto( url.href, { waitUntil: 'load', timeout: 45000 } );
 			// Первое движение мыши запускает отложенные скрипты WP Rocket.

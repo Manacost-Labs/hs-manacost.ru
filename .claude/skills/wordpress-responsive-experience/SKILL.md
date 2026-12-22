@@ -30,7 +30,7 @@ description: Adapt and test interfaces from 320 to 1440 px without losing conten
    ```js
    ( () => {
      const clipped = ( el ) => el.parentElement && el.parentElement !== document.body && ( getComputedStyle( el.parentElement ).overflowX !== 'visible' || clipped( el.parentElement ) );
-     return [ ...document.querySelectorAll( 'body *' ) ].filter( ( el ) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && ! clipped( el ) ).map( ( el ) => el.className || el.tagName );
+     return [ ...document.querySelectorAll( 'body *' ) ].filter( ( el ) => el.checkVisibility( { visibilityProperty: true } ) && el.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && ! clipped( el ) ).map( ( el ) => el.className || el.tagName );
    } )()
    ```
 
