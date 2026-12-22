@@ -51,7 +51,7 @@ Hearthpulse. [Настройка OAuth и выпуск](docs/runbooks/mcp-oauth.
 
 Первым для любой задачи используется проектный skill `hs-manacost-project`. Его read-only команда `.agents/skills/hs-manacost-project/scripts/context-snapshot.sh` выдаёт компактный актуальный контекст без секретов: Git-состояние, домены, версии, активный стек и обязательный маршрут дальнейшей работы. `CLAUDE.md` и `.github/copilot-instructions.md` направляют Claude Code и GitHub Copilot к тем же каноническим правилам.
 
-Базовый quality gate включает тестирование, code review, упрощение, security-проверку и Git-процесс. Для UI автоматически добавляются дизайн, доступность и browser testing; для SEO — техническое SEO и профильные проверки; для производительности — измерения Core Web Vitals до и после изменения. Проектные `wordpress-article-editor` и `wordpress-runtime-stack` отдельно закрепляют безопасную работу с редактором статей и активным стеком WP Rocket/Redis/Cloudflare/Perfmatters/AIOSEO/Wordfence/Redirection.
+До правки обязательны базовые скиллы и первые два скилла затронутого маршрута. Остальные скиллы маршрута и общие руководства по тестам, ревью, упрощению, безопасности и Git выводятся как вспомогательные и открываются, когда правка касается их темы. Проверки из карты влияния обязательны все. Проектные `wordpress-article-editor` и `wordpress-runtime-stack` отдельно закрепляют безопасную работу с редактором статей и активным стеком WP Rocket/Redis/Cloudflare/Perfmatters/AIOSEO/Wordfence/Redirection.
 
 ## Обычный процесс изменений
 

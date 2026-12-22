@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import subprocess
@@ -120,6 +121,60 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
             "wordpress/mu-plugins/unclassified-feature.php",
             cast(list[str], report["unclassified_first_party"]),
         )
+
+    def test_reports_the_owning_skills_as_required_and_keeps_the_rest_visible(self) -> None:
+        impact = json.loads((ROOT / "config/change-impact-map.json").read_text(encoding="utf-8"))
+        base = set(impact["defaults"]["skills"])
+        rules = {rule["owner"]: rule for rule in impact["rules"]}
+        meta, shared = rules["public-meta-statistics"]["skills"], rules["first-party-generic"]["skills"]
+        report = json.loads(analyze("wordpress/mu-plugins/hs-meta/assets/meta.css").stdout)
+        self.assertEqual(base | {*meta[:2], *shared[:2]}, set(report["skills"]))
+        self.assertEqual({*impact["defaults"]["supporting_skills"], *meta, *shared} - set(report["skills"]),
+                         set(report["supporting_skills"]))
+        # Another changed surface can turn a supporting skill into a required one.
+        wider = json.loads(analyze("wordpress/mu-plugins/hs-meta/assets/meta.css",
+                                   "config/responsive-experience-contract.json").stdout)
+        self.assertIn("wordpress-responsive-experience", report["supporting_skills"])
+        self.assertIn("wordpress-responsive-experience", wider["skills"])
+        self.assertNotIn("wordpress-responsive-experience", wider["supporting_skills"])
+        markdown = analyze("wordpress/mu-plugins/hs-meta/assets/meta.css", output_format="markdown").stdout
+        required, supporting = markdown.split("## Supporting skills", 1)
+        self.assertIn("- `newspaper-tagdiv`\n", required)
+        self.assertRegex(supporting, r"- `wordpress-responsive-experience`: \w+")
+        self.assertRegex(supporting, r"- `agent-security-and-hardening`: when the edit adds input")
+
+    def test_supporting_skill_hint_reads_the_description(self) -> None:
+        spec = importlib.util.spec_from_file_location("impact_analyzer", ANALYZER)
+        analyzer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(analyzer)
+        with tempfile.TemporaryDirectory() as directory, patch.object(analyzer, "ROOT", Path(directory)):
+            skill = Path(directory) / ".agents/skills/example/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            for written, expected in (('"Quoted: text."', "Quoted: text."), ("Plain text.", "Plain text.")):
+                skill.write_text(f"---\nname: example\ndescription: {written}\n---\n", encoding="utf-8")
+                self.assertEqual(expected, analyzer.when_to_read("example", {}))
+            self.assertEqual("", analyzer.when_to_read("not-installed", {}))
+            self.assertEqual("when needed", analyzer.when_to_read("example", {"skill_hints": {"example": "needed"}}))
+
+    def test_personal_data_and_editor_surfaces_lead_with_their_owner(self) -> None:
+        for path, expected in {
+            "wordpress/mu-plugins/hs-manacost-jobs.php": {"wordpress-privacy-consent"},
+            "wordpress/mu-plugins/hs-manacost-feedback.php": {"wordpress-privacy-consent", "agent-security-and-hardening"},
+            "wordpress/mu-plugins/hs-editor-workspace.php": {"wordpress-article-editor"},
+            "wordpress/mu-plugins/hs-manacost-s3-offload.php": {"wordpress-media-integrity", "wordpress-runtime-stack"},
+            "wordpress/mu-plugins/hs-page-feeds.php": {"newspaper-tagdiv"},
+            "ops/articles-mcp/nginx.conf": {"agent-security-and-hardening"},
+        }.items():
+            with self.subTest(path=path):
+                self.assertLessEqual(expected, set(json.loads(analyze(path).stdout)["skills"]))
+
+    def test_security_guide_is_required_wherever_a_rule_names_it(self) -> None:
+        impact = json.loads((ROOT / "config/change-impact-map.json").read_text(encoding="utf-8"))
+        named = [rule for rule in impact["rules"] if "agent-security-and-hardening" in rule.get("skills", [])]
+        self.assertTrue(named)
+        self.assertEqual(set(impact["defaults"]["supporting_skills"]), set(impact["skill_hints"]))
+        for rule in named:
+            self.assertIn("agent-security-and-hardening", rule["skills"][:2], rule["owner"])
 
     def test_dashboard_deck_widget_has_explicit_admin_owner(self) -> None:
         result = analyze("wordpress/mu-plugins/hs-dashboard-latest-decks.php")

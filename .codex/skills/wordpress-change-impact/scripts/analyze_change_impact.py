@@ -15,6 +15,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[4]
 MAP_PATH = ROOT / "config/change-impact-map.json"
 CONTRACTS_PATH = ROOT / "config/wordpress-contracts.json"
+# Order inside a skill list is priority. The first ones are read before editing.
+LEAD_SKILLS = 2
 RISK_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 
@@ -89,6 +91,19 @@ def matching_contracts(paths: set[str]) -> tuple[list[dict[str, str]], int]:
     return all_contracts[:100], max(0, len(all_contracts) - 100)
 
 
+def when_to_read(name: str, config: dict[str, Any]) -> str:
+    """Tell the reader when a supporting skill is worth opening."""
+    hints = config.get("skill_hints", {})
+    if name in hints:
+        return f"when {hints[name]}"
+    path = ROOT / ".agents/skills" / name / "SKILL.md"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines()[1:10]:
+            if line.startswith("description: "):
+                return line.removeprefix("description: ").strip("\"'")
+    return ""
+
+
 def analyze(paths: list[str], config: dict[str, Any]) -> dict[str, Any]:
     if config.get("schema_version") != 1:
         fail("change impact map schema_version must be 1")
@@ -102,6 +117,7 @@ def analyze(paths: list[str], config: dict[str, Any]) -> dict[str, Any]:
         fail("invalid default risk")
     domains = set(string_list(defaults.get("domains"), "defaults.domains"))
     skills = set(string_list(defaults.get("skills"), "defaults.skills"))
+    supporting = set(string_list(defaults.get("supporting_skills", []), "defaults.supporting_skills"))
     checks = set(string_list(defaults.get("checks"), "defaults.checks"))
     surfaces: set[str] = set()
     owners: set[str] = set()
@@ -127,7 +143,9 @@ def analyze(paths: list[str], config: dict[str, Any]) -> dict[str, Any]:
             owner = str(raw_rule.get("owner", "unowned"))
             owners.add(owner)
             domains.update(string_list(raw_rule.get("domains", []), "rule.domains"))
-            skills.update(string_list(raw_rule.get("skills", []), "rule.skills"))
+            rule_skills = string_list(raw_rule.get("skills", []), "rule.skills")
+            skills.update(rule_skills[:LEAD_SKILLS])
+            supporting.update(rule_skills[LEAD_SKILLS:])
             checks.update(string_list(raw_rule.get("checks", []), "rule.checks"))
             surfaces.update(string_list(raw_rule.get("surfaces", []), "rule.surfaces"))
         if not classified:
@@ -157,6 +175,7 @@ def analyze(paths: list[str], config: dict[str, Any]) -> dict[str, Any]:
         "surfaces": sorted(surfaces),
         "domains": sorted(domains),
         "skills": sorted(skills),
+        "supporting_skills": {name: when_to_read(name, config) for name in sorted(supporting - skills)},
         "checks": sorted(checks),
         "contracts": contracts,
         "truncated_contract_count": truncated_contracts,
@@ -178,11 +197,15 @@ def render_markdown(report: dict[str, Any]) -> str:
         ("Surfaces", "surfaces"),
         ("Domains", "domains"),
         ("Required skills", "skills"),
+        ("Supporting skills, read when the edit touches their subject", "supporting_skills"),
         ("Required checks", "checks"),
     ):
         lines.extend(("", f"## {title}", ""))
         values = report[key]
-        lines.extend(f"- `{value}`" for value in values) if values else lines.append("- None")
+        hints = values if isinstance(values, dict) else {}
+        lines.extend(f"- `{value}`" + (f": {hints[value]}" if hints.get(value) else "") for value in values)
+        if not values:
+            lines.append("- None")
     if report["contracts"]:
         lines.extend(("", "## Affected WordPress contracts", ""))
         for contract in report["contracts"]:

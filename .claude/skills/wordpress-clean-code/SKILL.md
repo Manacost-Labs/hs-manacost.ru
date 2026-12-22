@@ -13,7 +13,7 @@ Keep new code simple and verifiable without rewriting legacy, vendor, commercial
 2. Add a failing behavioral test or reproducible check. Preserve runtime behavior during refactors.
 3. Change the smallest first-party extension point. Keep orchestration, validation, persistence, and rendering separable.
 4. Treat request, option, meta, REST, AJAX, shortcode, upload, remote response, and LLM data as untrusted.
-5. Require capability and nonce checks for browser writes; sanitize and validate input; prepare SQL; escape output for its exact context.
+5. Require capability and nonce checks for browser writes; sanitize and validate input; prepare SQL; escape output for its exact context. For outgoing requests, public endpoints, LLM calls, secrets and new packages apply «Attack surface» in [php-wordpress.md](references/php-wordpress.md).
 6. Run WPCS, PHPCompatibilityWP, and PHPStan through `make code-quality`. Do not edit generated caches, vendor packages, commercial plugins, or the Newspaper parent theme to satisfy a tool.
 7. Review for correctness, clarity, coupling, security, performance, and rollback. Run `make check` and the project security check before commit.
 

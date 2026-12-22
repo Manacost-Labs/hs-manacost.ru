@@ -9,6 +9,8 @@
 
 The final risk is the highest matching rule. Path rules accumulate skills, surfaces, domains and checks rather than allowing a later rule to erase an earlier requirement.
 
+Order in a rule's `skills` is priority. The first two are required reading, the rest are supporting. Put the skill that owns the changed surface first and `agent-security-and-hardening` in the first two wherever the rule names it. A checks list has no such split: every listed check applies.
+
 ## Classification
 
 First-party PHP under `wordpress/mu-plugins` must match an owning rule in `config/change-impact-map.json`. The generic first-party rule provides baseline checks but deliberately remains unclassified. Add a narrow rule when introducing a new subsystem.

@@ -206,16 +206,19 @@ class RepositoryPolicyTests(unittest.TestCase):
 
     def test_required_ai_skills_are_pinned(self) -> None:
         registry = json.loads((ROOT / "config/ai-skills.json").read_text(encoding="utf-8"))
-        baseline = set(registry["baseline_for_code_changes"])
-        self.assertTrue(
-            {
-                "agent-test-driven-development",
-                "agent-code-review-and-quality",
-                "agent-code-simplification",
-                "agent-security-and-hardening",
-                "agent-git-workflow-and-versioning",
-            }.issubset(baseline)
-        )
+        impact = json.loads((ROOT / "config/change-impact-map.json").read_text(encoding="utf-8"))["defaults"]
+        required = {"wordpress-change-impact", "wordpress-clean-code"}
+        self.assertEqual(required, set(registry["baseline_for_code_changes"]))
+        self.assertEqual(required | set(registry["baseline_for_project_tasks"]), set(impact["skills"]))
+        guides = {
+            "agent-test-driven-development",
+            "agent-code-review-and-quality",
+            "agent-code-simplification",
+            "agent-security-and-hardening",
+            "agent-git-workflow-and-versioning",
+        }
+        self.assertEqual(guides, set(registry["supporting_for_code_changes"]))
+        self.assertEqual(guides, set(impact["supporting_skills"]))
         routes = registry["task_routes"]
         self.assertIn("seo-technical", routes["seo"])
         self.assertIn("web-quality-core-web-vitals", routes["performance"])
