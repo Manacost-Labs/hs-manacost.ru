@@ -55,6 +55,13 @@ def verified_check():
     return int(datetime.fromisoformat(stamp).timestamp())
 
 
+def skill_digests(root):
+    """Stat global entrypoints without copying their content into the runner."""
+    return sorted(hashlib.sha256(path.name.encode()).hexdigest()
+                  for path in root.iterdir()
+                  if re.fullmatch(r'[a-z0-9-]+', path.name) and (path / 'SKILL.md').is_file())
+
+
 def collect():
     wp = ['/usr/local/bin/wp', '--path=' + SITE, '--skip-plugins', '--skip-themes']
     plugins = json.loads(wordpress(*wp, 'plugin', 'list', '--status=active', '--skip-update-check',
@@ -66,7 +73,9 @@ def collect():
         raise ValueError
     settings = json.loads(wordpress('/usr/bin/python3', '-I', str(BASE / 'ops/site-settings/check.py'),
                                     '--export'))
-    return dict(check_time=verified_check(), host=host(), plugins=active, theme=theme, settings=settings)
+    return dict(check_time=verified_check(), host=host(),
+                skill_digests=skill_digests(Path('/opt/ai-agent-resources/skills')),
+                plugins=active, theme=theme, settings=settings)
 
 
 if __name__ == '__main__':

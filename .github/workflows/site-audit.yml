@@ -40,7 +40,7 @@ jobs:
           retention-days: 7
       - name: Verify skills
         if: always()
-        run: python3 ops/ai-skills/audit.py
+        run: python3 -I ops/ai-skills/audit.py --origin
       - name: Check backup and restore timestamps
         if: always()
         run: |

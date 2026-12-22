@@ -1,4 +1,5 @@
 import importlib.util
+import runpy
 import json
 import sys
 import unittest
@@ -21,6 +22,30 @@ def load_auditor():
 
 
 class AISkillsQualityTests(unittest.TestCase):
+    def test_origin_requires_exact_skill_evidence_without_catalog_access(self) -> None:
+        auditor = load_auditor()
+        auditor.GLOBAL_SKILL_ROOTS = ()
+        collector = runpy.run_path(str(ROOT / "ops/site-audit/collect.py"))
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "config/ai-skills.json").write_text(json.dumps({
+                "project_local": [], "task_routes": {"review": ["agent-review"]},
+            }))
+            shared = root / "shared"
+            (shared / "review").mkdir(parents=True)
+            (shared / "review/SKILL.md").touch()
+            (shared / "agent-review").mkdir()
+            for present in (False, True):
+                if present:
+                    (shared / "agent-review/SKILL.md").touch()
+                evidence = collector["skill_digests"](shared)
+                self.assertNotIn("review", json.dumps(evidence))
+                result = auditor.AuditResult()
+                auditor.audit_registry(root, [], result, evidence)
+                self.assertEqual(bool(result.errors), not present)
+                self.assertFalse(result.warnings)
+
     def test_routes_must_be_unique_even_when_order_changes(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)

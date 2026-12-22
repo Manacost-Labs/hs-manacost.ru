@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import re
@@ -181,7 +182,8 @@ def comparable_files(root: Path) -> dict[Path, bytes]:
     return comparable
 
 
-def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult) -> None:
+def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult,
+                   skill_digests: list[str] | None = None) -> None:
     registry_path = repo_root / "config/ai-skills.json"
     try:
         registry: dict[str, Any] = json.loads(registry_path.read_text(encoding="utf-8"))
@@ -249,17 +251,21 @@ def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult)
     external = sorted(used - registered_names)
     if not external:
         return
-    roots = [root for root in GLOBAL_SKILL_ROOTS if root.is_dir()]
-    if not roots:
-        result.warning(f"{registry_path}: no global skill catalogs installed, external routes unchecked")
-        return
+    if skill_digests is not None:
+        missing_external = [name for name in external
+                            if hashlib.sha256(name.encode()).hexdigest() not in skill_digests]
+    else:
+        roots = [root for root in GLOBAL_SKILL_ROOTS if root.is_dir()]
+        if not roots:
+            result.warning(f"{registry_path}: no global skill catalogs installed, external routes unchecked")
+            return
 
-    missing_external = [
-        name
-        for name in external
-        if not NAME_PATTERN.fullmatch(name)
-        or not any((root / name / "SKILL.md").is_file() for root in roots)
-    ]
+        missing_external = [
+            name
+            for name in external
+            if not NAME_PATTERN.fullmatch(name)
+            or not any((root / name / "SKILL.md").is_file() for root in roots)
+        ]
     if missing_external:
         result.error(
             f"{registry_path}: routed global skills are unavailable: {', '.join(missing_external)}"
@@ -277,7 +283,7 @@ def audit_sync(repo_root: Path, canonical: Path, result: AuditResult) -> None:
             result.error(f"{synchronized}: skills are not synchronized with .agents/skills")
 
 
-def audit(repo_root: Path) -> AuditResult:
+def audit(repo_root: Path, skill_digests: list[str] | None = None) -> AuditResult:
     result = AuditResult()
     canonical = repo_root / ".agents/skills"
     skill_dirs = sorted(path for path in canonical.iterdir() if path.is_dir())
@@ -311,7 +317,7 @@ def audit(repo_root: Path) -> AuditResult:
         audit_markdown_links(skill_dir, result)
         audit_scripts(skill_dir, result)
 
-    audit_registry(repo_root, skill_dirs, result)
+    audit_registry(repo_root, skill_dirs, result, skill_digests)
     audit_sync(repo_root, canonical, result)
     return result
 
@@ -325,9 +331,21 @@ def main() -> int:
         help="repository root",
     )
     parser.add_argument("--json", action="store_true", help="emit machine-readable output")
+    parser.add_argument("--origin", action="store_true", help="verify global routes against the origin collector")
     args = parser.parse_args()
 
-    result = audit(args.repo.resolve())
+    evidence = None
+    if args.origin:
+        try:
+            report = Path("/var/lib/hs-site-audit/report.json")
+            evidence = json.loads(report.read_text())["skill_digests"]
+            if not isinstance(evidence, list) or not evidence or not all(
+                isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) for value in evidence
+            ):
+                raise ValueError
+        except (OSError, KeyError, TypeError, ValueError):
+            parser.error("Missing or invalid origin skill inventory. Check the installed collector.")
+    result = audit(args.repo.resolve(), evidence)
     payload = {
         "skills": result.skills,
         "scripts": result.scripts,
