@@ -1,0 +1,16 @@
+# hs-manacost.ru performance tuning for the 64GB Ryzen 9700X origin.
+# Keep conservative: improve WordPress/MySQL cache-miss latency without trading durability.
+[mysqld]
+innodb_buffer_pool_size = 8G
+innodb_buffer_pool_dump_at_shutdown = ON
+innodb_buffer_pool_load_at_startup = ON
+innodb_io_capacity = 1000
+innodb_io_capacity_max = 4000
+
+tmp_table_size = 128M
+max_heap_table_size = 128M
+table_open_cache = 8000
+
+slow_query_log = ON
+long_query_time = 1
+log_slow_query_file = /var/log/mysql/mariadb-slow.log

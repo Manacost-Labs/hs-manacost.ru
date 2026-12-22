@@ -1,0 +1,1 @@
+* * * * * koloda flock -n /tmp/hs-manacost-action-scheduler.lock nice -n 10 ionice -c2 -n7 timeout 90 /usr/local/sbin/hs-manacost-action-scheduler-runner >/dev/null 2>&1

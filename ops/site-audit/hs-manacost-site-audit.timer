@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh Manacost inventory every six hours
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:37:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
