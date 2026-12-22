@@ -25,7 +25,7 @@ define(
 	'MANACOST_REVERSE_PROXY_PURGE_ENDPOINTS',
 	$regional_config_scenario
 		? 'https://194.67.92.242/purge https://186.246.28.244/purge'
-		: 'https://edge.fixture/purge'
+		: ( str_starts_with( $scenario, 'images' ) ? 'https://dead.fixture/purge https://edge.fixture/purge' : 'https://edge.fixture/purge' )
 );
 if ( 'reverse_config_novosibirsk_maintenance' === $scenario ) {
 	putenv( 'MANACOST_SKIP_NOVOSIBIRSK=true' );
@@ -55,6 +55,8 @@ $GLOBALS['fixture'] = [
 	'posts' => [],
 	'reverse_endpoints' => [],
 	'targeted_unsupported' => false,
+	'dead_edge' => false,
+	'transients' => [],
 	'ci_assets_error' => null,
 ];
 
@@ -64,15 +66,16 @@ function add_action( string $hook, $callback, int $priority = 10, int $accepted_
 function add_filter( ...$args ): void {}
 function do_action( string $action, ...$args ): void { $GLOBALS['fixture']['actions'][] = $action; }
 function wp_installing(): bool { return false; }
-function get_transient( string $key ): bool { return $GLOBALS['fixture']['transient_active']; }
-function set_transient( ...$args ): bool { return true; }
+function get_transient( string $key ) { return $GLOBALS['fixture']['transients'][ $key ] ?? $GLOBALS['fixture']['transient_active']; }
+function set_transient( string $key, $value, int $ttl = 0 ): bool { $GLOBALS['fixture']['transients'][ $key ] = $value; return true; }
+function wp_get_upload_dir(): array { return [ 'basedir' => '/srv/site/wp-content/uploads', 'baseurl' => 'https://example.test/wp-content/uploads' ]; }
 function wp_schedule_single_event( ...$args ): bool { return false; }
 function as_has_scheduled_action( ...$args ): bool { return false; }
 function as_schedule_single_action( int $timestamp, string $hook, array $args = [], string $group = '', bool $unique = false ): int {
 	if ( ! $GLOBALS['fixture']['allow_schedule'] ) {
 		return 0;
 	}
-	$GLOBALS['fixture']['scheduled_events'][] = [ $timestamp, $hook, $args ];
+	$GLOBALS['fixture']['scheduled_events'][] = [ $timestamp - time(), $hook, $args ];
 	return 1;
 }
 function wp_next_scheduled( ...$args ): bool { return false; }
@@ -84,6 +87,7 @@ function get_post_type( int $post_id ): string|false { return isset( $GLOBALS['f
 function update_option( string $key, $value, bool $autoload = false ): bool { $GLOBALS['fixture']['options'][ $key ] = $value; return true; }
 function home_url( string $path = '' ): string { return 'https://example.test' . $path; }
 function wp_parse_url( string $url, int $component = -1 ) { return parse_url( $url, $component ); }
+function trailingslashit( string $path ): string { return rtrim( $path, '/' ) . '/'; }
 function esc_url_raw( string $url ): string { return $url; }
 function wp_json_encode( $value ): string { return json_encode( $value, JSON_THROW_ON_ERROR ); }
 function wp_cache_flush(): bool { $GLOBALS['fixture']['object_cache']++; return true; }
@@ -100,6 +104,9 @@ function wp_remote_post( string $url, array $args ): array {
 	}
 	if ( $GLOBALS['fixture']['reverse_should_fail'] ) {
 		return [ 'code' => 502, 'body' => '{"ok":false,"error":"fixture failure"}' ];
+	}
+	if ( $GLOBALS['fixture']['dead_edge'] && str_contains( $url, 'dead.fixture' ) ) {
+		throw new RuntimeException( 'Reverse proxy request failed' );
 	}
 	if ( isset( $args['body']['urls'] ) && ! $GLOBALS['fixture']['targeted_unsupported'] ) {
 		return [ 'code' => 200, 'body' => '{"ok":true,"mode":"targeted","removed":1}' ];
@@ -260,6 +267,31 @@ switch ( $scenario ) {
 		} catch ( RuntimeException $error ) {
 			$GLOBALS['fixture']['ci_assets_error'] = $error->getMessage();
 		}
+		break;
+	case 'images_ready':
+		$GLOBALS['fixture']['allow_schedule'] = true;
+		$uploads = '/srv/site/wp-content/uploads/2026/12/';
+		Manacost_Cache_Purge::schedule_image_purge(
+			42,
+			array_merge(
+				array_map( static fn( int $size ): string => "{$uploads}cover-{$size}.jpg", range( 1, 10 ) ),
+				[ $uploads . 'Квест-Воин.png', $uploads . 'x/../../../wp-config.png', $uploads . 'all*.png', '/srv/site/private.png' ]
+			)
+		);
+		break;
+	case 'images_all_edges':
+	case 'images_dead_edge':
+	case 'images_dead_edge_last_attempt':
+		$GLOBALS['fixture']['allow_schedule'] = true;
+		$GLOBALS['fixture']['dead_edge'] = 'images_all_edges' !== $scenario;
+		$attempt = 'images_dead_edge_last_attempt' === $scenario ? 2 : 0;
+		Manacost_Cache_Purge::purge_images( [ '/wp-content/uploads/2026/12/a.jpg' ], $attempt );
+		if ( 'images_dead_edge' === $scenario ) {
+			Manacost_Cache_Purge::purge_images( [ '/wp-content/uploads/2026/12/b.jpg' ], 0 );
+		}
+		break;
+	case 'images_unsafe':
+		Manacost_Cache_Purge::purge_images( [ '/', '/wp-content/uploads/../a.jpg', '/wp-content/uploads/a.php' ], 0 );
 		break;
 	case 'manual':
 		$method = new ReflectionMethod( Manacost_Cache_Purge::class, 'purge_all' );

@@ -7,6 +7,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// Registered next to the methods, so a deployment never exposes one without the other.
+add_action( 'hs_local_image_optimizer_sidecars_ready', array( 'Manacost_Cache_Purge', 'schedule_image_purge' ), 10, 2 );
+add_action( 'manacost_cache_purge_images', array( 'Manacost_Cache_Purge', 'purge_images' ), 10, 2 );
+
 /**
  * Provides bounded filesystem and remote cache invalidation operations.
  */
@@ -48,6 +52,135 @@ trait Manacost_Cache_Purge_Runtime {
 				throw new RuntimeException( 'Targeted edge purge failed' );
 			}
 		}
+	}
+
+	/**
+	 * Schedules a purge of images whose WebP/AVIF sidecars have just been created.
+	 *
+	 * Edges cache whatever format they fetched first, so a visitor who opened an
+	 * image before its sidecars existed leaves the heavy original there for weeks.
+	 *
+	 * @param int                $attachment_id Attachment post ID.
+	 * @param array<int, string> $files         Absolute source files that have sidecars.
+	 * @return void
+	 */
+	public static function schedule_image_purge( int $attachment_id, array $files ): void {
+		unset( $attachment_id );
+
+		$uploads = wp_get_upload_dir();
+		$base    = trailingslashit( $uploads['basedir'] );
+		$prefix  = trailingslashit( (string) wp_parse_url( $uploads['baseurl'], PHP_URL_PATH ) );
+		$paths   = array();
+		foreach ( $files as $file ) {
+			if ( str_starts_with( $file, $base ) ) {
+				$paths[] = $prefix . substr( $file, strlen( $base ) );
+			}
+		}
+
+		$config = self::reverse_proxy_config();
+		if ( empty( $config['endpoints'] ) || empty( $config['token'] ) ) {
+			return;
+		}
+
+		// Nginx on the origin remembers a missing sidecar for up to 120 seconds
+		// (open_file_cache). An earlier purge would cache the original again.
+		foreach ( array_chunk( self::safe_image_paths( $paths ), 10 ) as $batch ) {
+			self::schedule_image_purge_batch( $batch, 0, 3 * MINUTE_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Removes only the given images from every regional edge.
+	 *
+	 * An unreachable edge does not stop the others. The batch is repeated a
+	 * bounded number of times; repeating it on a healthy edge is harmless.
+	 *
+	 * @param array<int, string> $paths   Site-relative image paths.
+	 * @param int                $attempt Retry number.
+	 * @return void
+	 */
+	public static function purge_images( array $paths, int $attempt = 0 ): void {
+		$paths  = self::safe_image_paths( $paths );
+		$config = self::reverse_proxy_config();
+		// An empty URL list would be a full purge.
+		if ( ! $paths || empty( $config['endpoints'] ) || empty( $config['token'] ) ) {
+			return;
+		}
+
+		$failed = false;
+		foreach ( $config['endpoints'] as $endpoint ) {
+			// A burst of uploads must not wait for the same dead edge every time.
+			$down_key = 'manacost_edge_down_' . md5( $endpoint );
+			if ( get_transient( $down_key ) ) {
+				$failed = true;
+				continue;
+			}
+			if ( ! self::purge_images_on_edge( $endpoint, $config, $paths ) ) {
+				$failed = true;
+				set_transient( $down_key, 1, 10 * MINUTE_IN_SECONDS );
+			}
+		}
+
+		// Three attempts in total.
+		if ( $failed && $attempt < 2 ) {
+			self::schedule_image_purge_batch( $paths, $attempt + 1, HOUR_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Sends one targeted image purge and confirms that the edge accepted it.
+	 *
+	 * @param string             $endpoint Purge endpoint.
+	 * @param array              $config   Proxy configuration.
+	 * @param array<int, string> $paths    Validated image paths.
+	 * @phpstan-param array{endpoints:array<int,string>,token:string,host:string,tls_host:string} $config
+	 * @return bool Whether the edge confirmed a targeted purge.
+	 */
+	private static function purge_images_on_edge( string $endpoint, array $config, array $paths ): bool {
+		try {
+			$response = self::post_reverse_proxy_purge( $endpoint, $config, '0', implode( "\n", $paths ) );
+		} catch ( RuntimeException $error ) {
+			return false;
+		}
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+		return is_array( $body ) && ! empty( $body['ok'] ) && 'targeted' === ( $body['mode'] ?? '' );
+	}
+
+	/**
+	 * Schedules one batch in the background.
+	 *
+	 * @param array<int, string> $paths   Validated image paths.
+	 * @param int                $attempt Retry number.
+	 * @param int                $delay   Delay in seconds.
+	 * @return void
+	 */
+	private static function schedule_image_purge_batch( array $paths, int $attempt, int $delay ): void {
+		if ( function_exists( 'as_schedule_single_action' ) ) {
+			as_schedule_single_action( time() + $delay, 'manacost_cache_purge_images', array( $paths, $attempt ), 'manacost-cache' );
+			return;
+		}
+
+		wp_schedule_single_event( time() + $delay, 'manacost_cache_purge_images', array( $paths, $attempt ) );
+	}
+
+	/**
+	 * Keeps only JPEG/PNG uploads. Names stay decoded, as in the edge cache key.
+	 *
+	 * @param array<int, string> $paths Site-relative paths.
+	 * @return array<int, string> Safe paths.
+	 */
+	private static function safe_image_paths( array $paths ): array {
+		return array_values(
+			array_filter(
+				$paths,
+				static fn ( string $path ): bool => ! str_contains( $path, '..' )
+					&& 1 === preg_match( '~^/wp-content/uploads/[^\x00-\x20\x7F?#*\\\\]+\.(?:jpe?g|png)$~iD', $path )
+			)
+		);
 	}
 
 	/**
@@ -163,6 +296,7 @@ trait Manacost_Cache_Purge_Runtime {
 	 * @param array  $config Proxy configuration.
 	 * @param string $cluster Cluster selector.
 	 * @param string $urls Newline-separated site-relative paths for a targeted purge.
+	 * @phpstan-param array{endpoints:array<int,string>,token:string,host:string,tls_host:string} $config
 	 * @return array<string,string> Form fields.
 	 */
 	private static function reverse_proxy_purge_fields( array $config, string $cluster, string $urls ): array {

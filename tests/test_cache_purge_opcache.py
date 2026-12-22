@@ -303,6 +303,52 @@ rsync() {
                 if scenario != "ci_assets_untargeted_edge":
                     self.assertEqual(result["remote_posts"], [])
 
+    def test_ready_sidecars_schedule_a_purge_of_only_their_own_urls(self) -> None:
+        events = self.run_scenario("images_ready")["scheduled_events"]
+
+        # The origin remembers a missing sidecar for up to 120 s; purging earlier
+        # would let an edge cache the original again.
+        self.assertTrue(all(delay > 120 for delay, _, _ in events))
+        self.assertEqual({hook for _, hook, _ in events}, {"manacost_cache_purge_images"})
+        batches = [args[0] for _, _, args in events]
+        self.assertTrue(all(len(batch) <= 10 for batch in batches))
+        self.assertEqual(
+            sum(batches, []),
+            [f"/wp-content/uploads/2026/12/cover-{size}.jpg" for size in range(1, 11)]
+            + ["/wp-content/uploads/2026/12/Квест-Воин.png"],
+        )
+
+    def test_image_purge_reaches_every_edge_without_other_purges(self) -> None:
+        result = self.run_scenario("images_all_edges")
+
+        self.assertEqual(result["remote_posts"], ["https://dead.fixture/purge", "https://edge.fixture/purge"])
+        self.assertEqual(
+            {request["body"]["urls"] for request in result["remote_post_args"]},
+            {"/wp-content/uploads/2026/12/a.jpg"},
+        )
+        self.assertEqual(result["scheduled_events"], [])
+        self.assertTrue(result["local_cache_marker_exists"])
+
+    def test_unreachable_edge_does_not_block_the_others_and_is_retried(self) -> None:
+        result = self.run_scenario("images_dead_edge")
+
+        # The second purge does not wait for the edge that has just failed.
+        self.assertEqual(
+            result["remote_posts"],
+            ["https://dead.fixture/purge", "https://edge.fixture/purge", "https://edge.fixture/purge"],
+        )
+        self.assertEqual(
+            [args for _, _, args in result["scheduled_events"]],
+            [[["/wp-content/uploads/2026/12/a.jpg"], 1], [["/wp-content/uploads/2026/12/b.jpg"], 1]],
+        )
+
+    def test_image_purge_retries_are_bounded(self) -> None:
+        self.assertEqual(self.run_scenario("images_dead_edge_last_attempt")["scheduled_events"], [])
+
+    def test_image_purge_never_sends_an_empty_or_unsafe_list(self) -> None:
+        # A request without URLs would purge the whole edge cache.
+        self.assertEqual(self.run_scenario("images_unsafe")["remote_posts"], [])
+
     def test_ip_proxy_endpoints_keep_hostname_verification_when_pinned_to_an_edge(self) -> None:
         runtime = (ROOT / "wordpress/mu-plugins/manacost-cache-purge/runtime.php").read_text(encoding="utf-8")
 

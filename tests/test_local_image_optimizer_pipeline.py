@@ -28,7 +28,7 @@ $GLOBALS['options'] = []; $GLOBALS['meta'] = []; $GLOBALS['scheduled'] = []; $GL
 function add_filter(...$args) {}
 function add_action(...$args) {}
 function is_admin() { return false; }
-function do_action(...$args) {}
+function do_action(...$args) { $GLOBALS['actions'][] = $args; }
 function apply_filters($hook, $value, ...$args) { return $value; }
 function get_post_type($id) { return 'attachment'; }
 function get_post_mime_type($id) { return 'image/jpeg'; }
@@ -463,6 +463,30 @@ class QueueSafetyTest(unittest.TestCase):
             self.assertEqual(state["files"][source.name]["webp"]["status"], "skipped_up_to_date")
             self.assertFalse(sidecar.exists())
             self.assertTrue(source.exists())
+
+    def test_ready_sidecars_are_announced_for_cache_invalidation(self) -> None:
+        state = self.run_bridge(
+            """
+            $GLOBALS['attached_file'] = '/uploads/2026/12/cover.jpg';
+            $finish = new ReflectionMethod('HS_Local_Image_Optimizer_WordPress', 'finish');
+            $files = [
+                'cover.jpg' => ['webp' => ['status' => 'published'], 'avif' => ['status' => 'published']],
+                'cover-300.jpg' => ['webp' => ['status' => 'skipped_up_to_date'], 'avif' => ['status' => 'failed_exit']],
+                'cover-150.jpg' => ['webp' => ['status' => 'skipped_not_smaller'], 'avif' => ['status' => 'skipped_profile']],
+            ];
+            // One broken size must not hide the sidecars that visitors already need.
+            $finish->invoke(null, 42, ['status' => 'failed_retries', 'files' => $files]);
+            $finish->invoke(null, 43, ['status' => 'processed', 'files' => ['cover-150.jpg' => $files['cover-150.jpg']]]);
+            $GLOBALS['meta']['ready'] = array_values(array_filter(
+                $GLOBALS['actions'], fn($a) => 'hs_local_image_optimizer_sidecars_ready' === $a[0]
+            ));
+            """
+        )
+
+        self.assertEqual(
+            state["meta"]["ready"],
+            [["hs_local_image_optimizer_sidecars_ready", 42, ["/uploads/2026/12/cover.jpg", "/uploads/2026/12/cover-300.jpg"]]],
+        )
 
     def test_busy_worker_never_consumes_the_failure_budget(self) -> None:
         state = self.run_bridge(

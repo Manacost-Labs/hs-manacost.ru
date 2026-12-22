@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Cache Purge
  * Description: Adds an admin-bar button to purge WordPress, cache plugins, local cache folders, object cache, OPcache and Cloudflare.
- * Version: 1.1.8
+ * Version: 1.1.9
  * Author: Manacost
  *
  * @package ManacostCachePurge
