@@ -441,13 +441,20 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertIn(f"{suite}-setup.php", source[:start])
             self.assertIn(f"tests/{suite}/browser.mjs", source[start:middle])
             self.assertIn(f"tests/{suite}/perf.mjs", source[middle:end])
-            # Its page checks aren't about time. The functional mode must run them once.
-            for mode, expected in (("--functional", "report"), ("--perf", ""), ("--all", "")):
-                setup = source[middle:source.index('"${docker_command[@]}" run', middle)]
-                result = subprocess.run(["bash", "-euc", f'mode={mode}\n{setup}\nprintf %s "${{budgets[*]}}"'],
-                                        capture_output=True, text=True)
-                self.assertEqual("-e HS_TIME_BUDGETS" + ("=" + expected if expected else ""), result.stdout, result.stderr)
-            self.assertNotIn("--functional", source[source.index('"${docker_command[@]}" run', middle):end])
+            # Its page checks aren't about time. Run the browser part with a stub Docker in every mode.
+            stub = "docker_command=(echo) compose=(echo) ROOT_DIR=/r; integration_perf_cpus() { echo cpus; }\n"
+            for mode, browser, budgets in (("--functional", 1, "-e HS_TIME_BUDGETS=report -v"),
+                                           ("--perf", 0, "-e HS_TIME_BUDGETS -v"), ("--all", 1, "-e HS_TIME_BUDGETS -v")):
+                with self.subTest(suite=suite, mode=mode):
+                    result = subprocess.run(["bash", "-euc", f"mode={mode}\n{stub}{source[start:end]}\necho end"],
+                                            capture_output=True, text=True)
+                    self.assertEqual(0, result.returncode, result.stderr)
+                    self.assertEqual(browser, result.stdout.count(f"tests/{suite}/browser.mjs"))
+                    perf, = [line for line in result.stdout.splitlines() if f"tests/{suite}/perf.mjs" in line]
+                    self.assertIn(budgets, perf)
+                    # The database check and the way to the SEO audit stay in every mode.
+                    self.assertEqual(1, result.stdout.count(f"{suite}-verify.php"))
+                    self.assertEqual("end", result.stdout.splitlines()[-1])
             self.assertIn(f"{suite}-verify.php", source[middle:end])
             self.assertIn("audit_port_page.py", source[end:])
             self.assertIn('mode=${1:---all}', source)
