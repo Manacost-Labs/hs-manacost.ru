@@ -1,5 +1,8 @@
 import copy
+import itertools
 import json
+import os
+import subprocess
 import tempfile
 import time
 import unittest
@@ -22,7 +25,7 @@ RUN = dict(id=202, workflow_id=343715176, event="pull_request", head_sha=SHA,
            head_repository={"full_name": "Manacost-Labs/hs-manacost.ru"},
            path=".github/workflows/quality.yml", head_branch="feat", status="completed",
            conclusion="success", run_attempt=1, pull_requests=[{"number": 123, "base": {"ref": "main"}}])
-MAIN = "a" * 40
+MAIN, UPDATED = "a" * 40, "9" * 40
 MAIN_RUN = dict(id=303, workflow_id=343715176, event="push", head_branch="main", head_sha=MAIN, status="completed",
                 conclusion="success", run_attempt=1, updated_at="2026-01-01T10:00:00Z")
 RELEASE = dict(status="completed", conclusion="success", head_sha=MAIN, updated_at="2026-01-01T10:05:00Z")
@@ -54,6 +57,23 @@ class QueueTests(unittest.TestCase):
         self.statuses = ["inactive", "success", "in_progress"]
         self.releases = [dict(RELEASE)]
         self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
+        self.diffs = {SHA: "reviewed", UPDATED: "reviewed"}
+        self.changes = patch.object(queue, "changes", side_effect=lambda main, sha: self.diffs[sha]).start()
+        self.updated = None
+        self.request = patch.object(queue, "request", side_effect=self.update).start()
+
+    def update(self, *args):
+        self.assertEqual(("-X", "POST", f"repos/{queue.REPO}/merges", "-f", "base=feat", "-f", "head=" + self.main), args)
+        if isinstance(self.updated, Exception):
+            raise self.updated
+        return self.updated or {"sha": UPDATED, "parents": [{"sha": SHA}, {"sha": self.main}]}
+
+    def fall_behind(self):
+        self.compared = {"behind_by": 1, "merge_base_commit": {"sha": "d" * 40}}
+
+    def approval(self, number=123):
+        path = self.root / f"{number}.json"
+        return json.loads(path.read_text()) if path.exists() else None
 
     def response(self, path):
         if "variables" in path:
@@ -236,7 +256,7 @@ class QueueTests(unittest.TestCase):
     def test_pause_or_a_new_blocker_during_the_checks_stops_the_merge(self):
         with patch.object(queue, "paused", side_effect=[False, True]):
             queue.drain()
-        self.read.side_effect = [PR, dict(PR, mergeStateStatus="BLOCKED")]
+        self.read.side_effect = itertools.chain([PR], itertools.repeat(dict(PR, mergeStateStatus="BLOCKED")))
         queue.drain()
         self.submit.assert_not_called()
         self.assertTrue(self.ticket.exists())
@@ -248,21 +268,89 @@ class QueueTests(unittest.TestCase):
         self.api.side_effect = lambda path: {"workflow_runs": [first]} if "event=pull_request" in path else reply(path)
         self.assertFalse(queue.quality(PR, MAIN))
 
-    def test_one_merge_per_drain_and_an_outdated_branch_loses_its_approval(self):
+    def test_one_merge_per_drain(self):
         self.read.side_effect = lambda n: dict(PR, number=n)
         queue.save(124, SHA, "P0")
         with patch.object(queue, "quality", return_value=True):
             queue.drain()
         self.submit.assert_called_once_with(124, SHA)
         self.assertTrue(self.ticket.exists())
+
+    def test_approval_follows_an_unchanged_diff_onto_the_new_main(self):
+        created = self.approval()["created"]
         for compared in ({"behind_by": 1, "merge_base_commit": {"sha": "d" * 40}},
                          {"behind_by": 0, "merge_base_commit": {"sha": "d" * 40}}):
             with self.subTest(compared=compared):
                 self.compared = compared
-                ticket = queue.save(123, SHA, "P2")
+                queue.save(123, SHA, "P1", created)
                 queue.drain()
-                self.assertFalse(ticket.exists())
-        self.submit.assert_called_once()
+                self.assertEqual(dict(number=123, sha=UPDATED, priority="P1", created=created), self.approval())
+        self.submit.assert_not_called()
+        # The new head still needs its own green checks against this main.
+        self.read.return_value = dict(PR, headRefOid=UPDATED)
+        self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
+        with patch.object(queue, "behind", return_value=False), patch.object(queue, "quality", return_value=False) as quality:
+            queue.drain()
+            self.submit.assert_not_called()
+            quality.return_value = True
+            queue.drain()
+        self.submit.assert_called_once_with(123, UPDATED)
+
+    def test_approval_does_not_follow_a_conflict_a_changed_diff_or_a_foreign_commit(self):
+        self.fall_behind()
+        conflict = subprocess.CalledProcessError(1, "gh", output=b'{"message":"Merge conflict","status":"409"}')
+        foreign = {"sha": UPDATED, "parents": [{"sha": "c" * 40}, {"sha": MAIN}]}
+        for updated, diff in ((conflict, "reviewed"), (None, "changed"), (foreign, "reviewed")):
+            with self.subTest(updated=updated, diff=diff):
+                self.updated, self.diffs[UPDATED] = updated, diff
+                queue.save(123, SHA, "P2")
+                queue.drain()
+                self.assertIsNone(self.approval())
+        self.submit.assert_not_called()
+
+    def test_unavailable_github_keeps_the_approval_for_the_next_attempt(self):
+        self.fall_behind()
+        for error in (TimeoutError(), subprocess.CalledProcessError(1, "gh", output=b""),
+                      subprocess.CalledProcessError(1, "gh", output=b'{"status":"502"}')):
+            with self.subTest(error=error):
+                self.updated = error
+                with self.assertRaises(type(error)):
+                    queue.drain()
+                self.assertEqual(SHA, self.approval()["sha"])
+
+    def test_next_branch_is_updated_while_the_previous_release_runs(self):
+        self.fall_behind()
+        self.main_run = dict(MAIN_RUN, status="in_progress", conclusion=None)
+        queue.drain()
+        self.assertEqual(UPDATED, self.approval()["sha"])
+        self.submit.assert_not_called()
+
+    def test_only_the_next_pr_is_updated(self):
+        def rollup(state):
+            return dict(commits={"nodes": [{"commit": {"statusCheckRollup": {"state": state}}}]})
+        self.main_run = dict(MAIN_RUN, status="in_progress", conclusion=None)
+        for first, waits in ((rollup("PENDING"), True), (rollup("EXPECTED"), True), ({}, True),
+                             (rollup("FAILURE"), False), (dict(mergeStateStatus="BLOCKED"), False)):
+            with self.subTest(first=first):
+                queue.save(123, SHA, "P2")
+                queue.save(124, "7" * 40, "P0")
+                self.read.side_effect = lambda n: dict(PR, number=n) if n == 123 else dict(
+                    PR, number=n, headRefOid="7" * 40, **first)
+                with patch.object(queue, "behind", side_effect=lambda main, sha: sha == SHA):
+                    queue.drain()
+                self.assertEqual(SHA if waits else UPDATED, self.approval()["sha"])
+                self.assertEqual("7" * 40, self.approval(124)["sha"])
+
+    def test_pause_and_a_failed_main_stop_branch_updates(self):
+        self.fall_behind()
+        with patch.object(queue, "paused", side_effect=[False, True]):
+            queue.drain()
+        self.statuses = ["failure"]
+        self.main_run = dict(MAIN_RUN, updated_at=datetime.now(timezone.utc).isoformat())
+        with patch.object(queue, "settled_main", return_value=(MAIN, time.time() + 60)):
+            queue.drain()
+        self.request.assert_not_called()
+        self.assertEqual(SHA, self.approval()["sha"])
 
     def test_main_moving_during_the_checks_stops_the_merge(self):
         def read(number):
@@ -272,19 +360,39 @@ class QueueTests(unittest.TestCase):
         self.read.side_effect = read
         queue.drain()
         self.submit.assert_not_called()
-        self.assertTrue(self.ticket.exists())
+        self.assertEqual(UPDATED, self.approval()["sha"])
 
-    def test_approval_of_an_outdated_branch_is_refused(self):
+    def test_approval_of_an_outdated_branch_updates_it_but_a_conflict_is_refused(self):
         self.ticket.unlink()
         argv = ["release_queue.py", "approve", "123", SHA, "--reviewed"]
-        self.compared = {"behind_by": 1, "merge_base_commit": {"sha": "d" * 40}}
+        self.fall_behind()
+        self.read.return_value = dict(PR, mergeStateStatus="DIRTY")
         with patch("sys.argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit):
             queue.main()
-        self.assertFalse(self.ticket.exists())
-        self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
+        self.assertIsNone(self.approval())
+        self.read.return_value = dict(PR, mergeStateStatus="BEHIND")
         with patch("sys.argv", argv):
             queue.main()
-        self.submit.assert_called_once_with(123, SHA)
+        self.assertEqual(UPDATED, self.approval()["sha"])
+        self.submit.assert_not_called()
+
+    def test_manual_update_keeps_an_approval_but_never_grants_one(self):
+        self.fall_behind()
+        argv = ["release_queue.py", "update", "123", SHA]
+        with patch("sys.argv", argv):
+            queue.main()
+        self.assertEqual(UPDATED, self.approval()["sha"])
+        for ticket in (None, "f" * 40):
+            with self.subTest(ticket=ticket):
+                self.ticket.unlink(missing_ok=True)
+                if ticket:
+                    queue.save(123, ticket, "P2")
+                with patch("sys.argv", argv):
+                    queue.main()
+                self.assertIsNone(self.approval())
+        self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
+        with patch("sys.argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit):
+            queue.main()
 
     def test_failed_or_rolled_back_main_needs_an_explicit_inspection(self):
         self.ticket.unlink()
@@ -333,3 +441,69 @@ class QueueTests(unittest.TestCase):
             queue.drain()
         self.submit.assert_not_called()
         self.assertFalse(self.ticket.exists())
+
+
+class ChangesTests(unittest.TestCase):
+    """The comparison runs on real merges, with git standing in for the GitHub diff."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        self.git("init", "-q", "-b", "main")
+        self.commit({"code.php": "".join(f"line {n}\n" for n in range(60)), "art.bin": b"\0old", "run.sh": "a\n"})
+        self.git("switch", "-q", "-c", "feat")
+        self.commit({"code.php": self.text().replace("line 40\n", "reviewed\n"), "art.bin": b"\0new"})
+        self.reviewed = self.git("rev-parse", "HEAD")
+        run = subprocess.run
+        def github(command, **options):
+            if command[0] == "git":
+                return run(command, **options)
+            main, sha = command[2].split("/compare/")[1].split("...")
+            self.assertEqual(["-H", "Accept: application/vnd.github.diff"], command[3:])
+            return run(["git", "-C", self.repo, "diff", f"{main}...{sha}"], **options)
+        patcher = patch.object(queue.subprocess, "run", side_effect=github)
+        self.addCleanup(patcher.stop)
+        self.start = patcher.start
+
+    def git(self, *args):
+        identity = {f"GIT_{role}_{key}": "test@example.invalid" for role in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}
+        return subprocess.check_output(["git", "-C", self.repo, *args], text=True, env={**os.environ, **identity}).strip()
+
+    def text(self):
+        return (self.repo / "code.php").read_text()
+
+    def commit(self, files):
+        for name, content in files.items():
+            (self.repo / name).write_bytes(content if isinstance(content, bytes) else content.encode())
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "change")
+
+    def updated(self, main, amend=None):
+        """Return whether the changes stay the same after merging this main, optionally with an edit in the merge."""
+        self.git("switch", "-q", "main")
+        self.commit(main)
+        base = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "feat")
+        self.git("merge", "-q", "--no-edit", "main")
+        if amend:
+            for name, content in amend.items():
+                (self.repo / name).write_bytes(content)
+            self.git("commit", "-q", "-a", "--amend", "--no-edit")
+        self.start()
+        return queue.changes(base, self.reviewed) == queue.changes(base, self.git("rev-parse", "HEAD"))
+
+    def original(self):
+        return self.git("show", "main:code.php") + "\n"
+
+    def test_moved_lines_and_other_files_keep_the_changes(self):
+        self.assertTrue(self.updated({"code.php": "new\n" * 7 + self.original(), "other.php": "x\n"}))
+
+    def test_edits_next_to_the_reviewed_lines_change_them(self):
+        self.assertFalse(self.updated({"code.php": self.original().replace("line 38\n", "edited\n")}))
+
+    def test_text_added_in_the_merge_changes_them(self):
+        self.assertFalse(self.updated({"other.php": "x\n"}, amend={"run.sh": b"a\nb\n"}))
+
+    def test_binary_replaced_in_the_merge_changes_them(self):
+        self.assertFalse(self.updated({"other.php": "x\n"}, amend={"art.bin": b"\0bad"}))
