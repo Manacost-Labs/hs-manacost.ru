@@ -77,7 +77,7 @@ timewarp; the page stays a normal server page for crawlers, links and readers wi
   still in view during Back from deep in the table. This budget runs in `tests/arena-card-tiers/perf.mjs`, a container of its own with two CPUs:
   under the one-CPU quota of the other browser checks the browser's compositor, GPU and network threads use up the
   quota and the page's main thread stops for up to ~100 ms at random inside whatever task runs (each step of a swap
-  measures 1–5 ms at 4×). GitHub runs it at 2×, and only the nightly run judges the time; on a faster idle machine use `HS_PERF_CPU=6`.
+  measures 1–5 ms at 4×). GitHub runs it at 2×. Pull requests, main and `--functional` only record the time; nightly, manual and other local runs judge it. On a faster idle machine use `HS_PERF_CPU=6`.
   Reported, not gated: blocking time (the frame of the click itself is mostly Chrome's hit-testing of a page with
   ~11 000 layout objects, and in the one-CPU container every painting frame of this page costs 50–70 ms at 4×), and
   the p90 of render-only frames during the swaps against frames repainting the same page with no swap (the swap's

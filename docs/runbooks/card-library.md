@@ -121,7 +121,7 @@ control's name). A part that appears or disappears
   position is saved only into the entry of the list on screen. History calls sit in `try`, because Safari throws when they are rate-limited.
   The frame budget (`tests/card-library/perf.mjs`) runs in a container of its own with two CPUs: under a
   one-CPU quota the browser's own threads stall the main thread at random. It observes long animation
-  frames at a 4× CPU slowdown (`HS_PERF_CPU` sets another rate, 2× on GitHub; only nightly runs judge the time): per swap, at most 50 ms of
+  frames at a 4× CPU slowdown (`HS_PERF_CPU` sets another rate, 2× on GitHub; pull requests, main and `--functional` only record the time, nightly, manual and other local runs judge it): per swap, at most 50 ms of
   `library.js` script, at most 15 ms of forced style and layout, and no frame blocking more than 10 ms. The gate also checks that the browser reports long animation
   frames, and that a control swap at 20× is attributed to `library.js`.
   Raw long tasks are only reported (`perf.json` → `frames`), because they also hold rendering time.
