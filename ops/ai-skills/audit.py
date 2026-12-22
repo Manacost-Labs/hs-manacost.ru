@@ -278,7 +278,7 @@ def audit_registry(repo_root: Path, skill_dirs: list[Path], result: AuditResult,
 
 
 def audit_claude_settings(repo_root: Path, needed: set[str], result: AuditResult) -> None:
-    """The project hides unrelated global skills from Claude Code, never its own."""
+    """Project settings must never hide a skill the project uses from Claude Code."""
     path = repo_root / ".claude/settings.json"
     if not path.is_file():
         return
