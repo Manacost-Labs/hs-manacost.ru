@@ -25,7 +25,7 @@ RUN = dict(id=202, workflow_id=343715176, event="pull_request", head_sha=SHA,
            head_repository={"full_name": "Manacost-Labs/hs-manacost.ru"},
            path=".github/workflows/quality.yml", head_branch="feat", status="completed",
            conclusion="success", run_attempt=1, pull_requests=[{"number": 123, "base": {"ref": "main"}}])
-MAIN, UPDATED = "a" * 40, "9" * 40
+MAIN, UPDATED, OTHER = "a" * 40, "9" * 40, "7" * 40
 MAIN_RUN = dict(id=303, workflow_id=343715176, event="push", head_branch="main", head_sha=MAIN, status="completed",
                 conclusion="success", run_attempt=1, updated_at="2026-01-01T10:00:00Z")
 RELEASE = dict(status="completed", conclusion="success", head_sha=MAIN, updated_at="2026-01-01T10:05:00Z")
@@ -57,16 +57,18 @@ class QueueTests(unittest.TestCase):
         self.statuses = ["inactive", "success", "in_progress"]
         self.releases = [dict(RELEASE)]
         self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
-        self.diffs = {SHA: "reviewed", UPDATED: "reviewed"}
+        self.diffs = dict.fromkeys((SHA, UPDATED, OTHER), "reviewed")
         self.changes = patch.object(queue, "changes", side_effect=lambda main, sha: self.diffs[sha]).start()
+        self.heads = {"feat": SHA, "other": OTHER}
         self.updated = None
         self.request = patch.object(queue, "request", side_effect=self.update).start()
 
     def update(self, *args):
-        self.assertEqual(("-X", "POST", f"repos/{queue.REPO}/merges", "-f", "base=feat", "-f", "head=" + self.main), args)
+        branch = args[4].removeprefix("base=")
+        self.assertEqual(("-X", "POST", f"repos/{queue.REPO}/merges", "-f", "base=" + branch, "-f", "head=" + self.main), args)
         if isinstance(self.updated, Exception):
             raise self.updated
-        return self.updated or {"sha": UPDATED, "parents": [{"sha": SHA}, {"sha": self.main}]}
+        return self.updated or {"sha": UPDATED, "parents": [{"sha": self.heads[branch]}, {"sha": self.main}]}
 
     def fall_behind(self):
         self.compared = {"behind_by": 1, "merge_base_commit": {"sha": "d" * 40}}
@@ -284,7 +286,7 @@ class QueueTests(unittest.TestCase):
                 self.compared = compared
                 queue.save(123, SHA, "P1", created)
                 queue.drain()
-                self.assertEqual(dict(number=123, sha=UPDATED, priority="P1", created=created), self.approval())
+                self.assertEqual(dict(number=123, sha=UPDATED, priority="P1", created=created, previous=SHA), self.approval())
         self.submit.assert_not_called()
         # The new head still needs its own green checks against this main.
         self.read.return_value = dict(PR, headRefOid=UPDATED)
@@ -325,32 +327,100 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(UPDATED, self.approval()["sha"])
         self.submit.assert_not_called()
 
-    def test_only_the_next_pr_is_updated(self):
-        def rollup(state):
-            return dict(commits={"nodes": [{"commit": {"statusCheckRollup": {"state": state}}}]})
+    def two_approvals(self, first=None, behind=(SHA,)):
+        """Approve #124 ahead of #123 and drain while main is being released."""
         self.main_run = dict(MAIN_RUN, status="in_progress", conclusion=None)
-        for first, waits in ((rollup("PENDING"), True), (rollup("EXPECTED"), True), ({}, True),
-                             (rollup("FAILURE"), False), (dict(mergeStateStatus="BLOCKED"), False)):
-            with self.subTest(first=first):
-                queue.save(123, SHA, "P2")
-                queue.save(124, "7" * 40, "P0")
-                self.read.side_effect = lambda n: dict(PR, number=n) if n == 123 else dict(
-                    PR, number=n, headRefOid="7" * 40, **first)
-                with patch.object(queue, "behind", side_effect=lambda main, sha: sha == SHA):
-                    queue.drain()
-                self.assertEqual(SHA if waits else UPDATED, self.approval()["sha"])
-                self.assertEqual("7" * 40, self.approval(124)["sha"])
+        queue.save(123, SHA, "P2")
+        queue.save(124, OTHER, "P0")
+        self.read.side_effect = lambda n: dict(PR, number=n) if n == 123 else dict(
+            PR, number=n, headRefOid=OTHER, headRefName="other", **(first or {}))
+        with patch.object(queue, "behind", side_effect=lambda main, sha: sha in behind):
+            queue.drain()
 
-    def test_pause_and_a_failed_main_stop_branch_updates(self):
+    def test_pr_whose_turn_it_is_holds_the_others(self):
+        def rollup(state):
+            return dict(commits={"nodes": [{"commit": {"statusCheckRollup": state and {"state": state}}}]})
+        threads = dict(reviewThreads={"nodes": [{"isResolved": False}], "pageInfo": {"hasNextPage": False}})
+        for first, confirmed, waits in ((rollup("PENDING"), False, True), (rollup("EXPECTED"), False, True),
+                                        (rollup(None), False, True), ({}, True, True), ({}, False, False),
+                                        (rollup("FAILURE"), True, False), (threads, True, False),
+                                        (dict(mergeStateStatus="BLOCKED"), True, False)):
+            with self.subTest(first=first, confirmed=confirmed), patch.object(queue, "quality", return_value=confirmed):
+                self.two_approvals(first)
+                self.assertEqual(SHA if waits else UPDATED, self.approval()["sha"])
+                self.assertEqual(OTHER, self.approval(124)["sha"])
+
+    def test_one_branch_is_updated_at_a_time(self):
+        self.two_approvals(behind=(SHA, OTHER))
+        self.request.assert_called_once()
+        self.assertEqual(SHA, self.approval()["sha"])
+
+    def test_conflict_red_checks_or_objections_of_one_pr_do_not_stop_the_next(self):
+        reply = self.update
+        def conflict_once(*args):
+            if self.request.call_count == 1:
+                raise subprocess.CalledProcessError(1, "gh", output=b'{"status":"409"}')
+            return reply(*args)
+        self.request.side_effect = conflict_once
+        self.two_approvals(behind=(SHA, OTHER))
+        self.assertIsNone(self.approval(124))
+        self.assertEqual(UPDATED, self.approval()["sha"])
+        self.request.side_effect = reply
+        for first in (dict(commits={"nodes": [{"commit": {"statusCheckRollup": {"state": "FAILURE"}}}]}),
+                      dict(reviewDecision="CHANGES_REQUESTED")):
+            with self.subTest(first=first):
+                self.request.reset_mock()
+                self.two_approvals(first, behind=(SHA, OTHER))
+                # Another merge commit and CI run would not repair it.
+                self.assertEqual(OTHER, self.approval(124)["sha"])
+                self.request.assert_called_once()
+                self.assertEqual(UPDATED, self.approval()["sha"])
+
+    def test_pause_a_failed_main_and_expiry_stop_branch_updates(self):
         self.fall_behind()
         with patch.object(queue, "paused", side_effect=[False, True]):
             queue.drain()
-        self.statuses = ["failure"]
-        self.main_run = dict(MAIN_RUN, updated_at=datetime.now(timezone.utc).isoformat())
         with patch.object(queue, "settled_main", return_value=(MAIN, time.time() + 60)):
             queue.drain()
-        self.request.assert_not_called()
         self.assertEqual(SHA, self.approval()["sha"])
+        queue.save(123, SHA, "P2", time.time() - 90000)
+        self.main_run = dict(MAIN_RUN, status="in_progress", conclusion=None)
+        queue.drain()
+        self.assertIsNone(self.approval())
+        self.request.assert_not_called()
+
+    def test_approval_older_than_a_failure_does_not_outlive_the_repair(self):
+        self.fall_behind()
+        with patch.object(queue, "settled_main", return_value=(MAIN, time.time() + 60)):
+            queue.drain()
+        failed = self.approval()
+        # The same main was released after all.
+        queue.drain()
+        self.assertEqual(UPDATED, self.approval()["sha"])
+        self.main = "d" * 40
+        queue.save(**failed)
+        with patch("sys.argv", ["release_queue.py", "update", "123", SHA]):
+            queue.main()
+        self.assertIsNone(self.approval())
+        queue.save(**failed)
+        self.main_run = dict(MAIN_RUN, head_sha=self.main, status="in_progress", conclusion=None)
+        self.request.reset_mock()
+        queue.drain()
+        self.assertIsNone(self.approval())
+        self.request.assert_not_called()
+
+    def test_delayed_head_of_an_own_update_keeps_the_approval(self):
+        self.fall_behind()
+        queue.drain()
+        self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
+        # GitHub still shows the head from before the update.
+        queue.drain()
+        self.assertEqual(UPDATED, self.approval()["sha"])
+        self.request.assert_called_once()
+        self.read.return_value = dict(PR, headRefOid="f" * 40)
+        queue.drain()
+        self.assertIsNone(self.approval())
+        self.submit.assert_not_called()
 
     def test_main_moving_during_the_checks_stops_the_merge(self):
         def read(number):
@@ -390,9 +460,25 @@ class QueueTests(unittest.TestCase):
                 with patch("sys.argv", argv):
                     queue.main()
                 self.assertIsNone(self.approval())
-        self.compared = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
-        with patch("sys.argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit):
+        self.diffs[UPDATED] = "changed"
+        with patch("sys.argv", argv), self.assertRaises(SystemExit) as result:
             queue.main()
+        self.assertEqual(1, result.exception.code)
+        self.request.reset_mock()
+        up_to_date = {"behind_by": 0, "merge_base_commit": {"sha": MAIN}}
+        for compared, pr in ((up_to_date, PR), (self.compared, dict(PR, isCrossRepository=True))):
+            self.compared, self.read.return_value = compared, pr
+            with patch("sys.argv", argv), patch("sys.stderr"), self.assertRaises(SystemExit):
+                queue.main()
+        self.request.assert_not_called()
+
+    def test_approval_needs_the_label(self):
+        self.ticket.unlink()
+        self.read.return_value = dict(PR, labels={"nodes": []})
+        with patch("sys.argv", ["release_queue.py", "approve", "123", SHA, "--reviewed"]), patch("sys.stderr"), \
+                patch.object(queue, "save") as save, self.assertRaises(SystemExit):
+            queue.main()
+        save.assert_not_called()
 
     def test_failed_or_rolled_back_main_needs_an_explicit_inspection(self):
         self.ticket.unlink()
@@ -436,8 +522,13 @@ class QueueTests(unittest.TestCase):
         with patch.object(queue.time, "time", return_value=100):
             queue.save(123, SHA, "P1")
         self.main_run["updated_at"] = "1970-01-01T00:00:00Z"
-        # Both looks at main and the first expiry check precede the deadline.
-        with patch.object(queue.time, "time", side_effect=[86499, 86499, 86499, 86501]):
+        clock = [86499]
+        def read(number):
+            # The deadline passes with the last look at the PR before the merge.
+            clock[0] += self.read.call_count
+            return PR
+        self.read.side_effect = read
+        with patch.object(queue.time, "time", side_effect=lambda: clock[0]):
             queue.drain()
         self.submit.assert_not_called()
         self.assertFalse(self.ticket.exists())
@@ -507,3 +598,10 @@ class ChangesTests(unittest.TestCase):
 
     def test_binary_replaced_in_the_merge_changes_them(self):
         self.assertFalse(self.updated({"other.php": "x\n"}, amend={"art.bin": b"\0bad"}))
+
+    def test_blob_name_without_any_text_counts(self):
+        def digest(name):
+            diff = b"diff --git a/x b/x\nnew file mode 100644\nindex 000000000.." + name + b"\n"
+            with patch.object(queue.subprocess, "run", side_effect=lambda command, stdout, **_: stdout.write(diff)):
+                return queue.changes("a", "b")
+        self.assertNotEqual(digest(b"e69de29bb"), digest(b"123456789"))
