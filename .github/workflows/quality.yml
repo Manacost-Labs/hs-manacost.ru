@@ -147,11 +147,11 @@ jobs:
         if: needs.plan.outputs.reuse != 'true'
         id: php-scope
         run: |
-          # Main already passed the full analysis. A pull request repeats it
-          # only for files the PHP tools read. Any doubt runs everything.
+          # Main already passed the full analysis. A pull request to it repeats
+          # that only for files the PHP tools read. Any doubt runs everything.
           scope=full
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            scope=$(python3 ops/code-quality/php-scope.py HEAD^1) || scope=full
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_BASE_REF" == main ]]; then
+            scope=$(python3 ops/ci/php-scope.py HEAD^1) || scope=full
           fi
           echo "PHP checks: $scope"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"

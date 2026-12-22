@@ -141,14 +141,14 @@ class HSManacostProjectSkillTests(unittest.TestCase):
         canonical = {
             path.relative_to(SKILL): path.read_bytes()
             for path in SKILL.rglob("*")
-            if path.is_file()
+            if path.is_file() and "__pycache__" not in path.parts
         }
         for agent_directory in (".codex", ".claude"):
             synchronized = ROOT / agent_directory / "skills/hs-manacost-project"
             synchronized_files = {
                 path.relative_to(synchronized): path.read_bytes()
                 for path in synchronized.rglob("*")
-                if path.is_file()
+                if path.is_file() and "__pycache__" not in path.parts
             }
             self.assertEqual(canonical, synchronized_files)
 

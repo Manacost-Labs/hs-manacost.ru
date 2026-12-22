@@ -518,14 +518,19 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
         select = textwrap.dedent(workflow_step(job, "Select PHP checks for this change").split("run: |\n", 1)[1])
-        for event, helper, expected in (("pull_request", "echo none", "none"), ("pull_request", "echo changed", "changed"),
-                                        ("pull_request", "echo none; return 1", "full"), ("push", "echo none", "full"),
-                                        ("merge_group", "echo none", "full"), ("schedule", "echo none", "full"),
-                                        ("workflow_dispatch", "echo none", "full")):
-            with self.subTest(event=event, helper=helper), tempfile.NamedTemporaryFile("r") as output:
+        for event, base, helper, expected in (
+            ("pull_request", "main", "echo none", "none"), ("pull_request", "main", "echo changed", "changed"),
+            ("pull_request", "main", "echo none; return 1", "full"), ("pull_request", "feature", "echo none", "full"),
+            ("push", "", "echo none", "full"), ("merge_group", "main", "echo none", "full"),
+            ("schedule", "", "echo none", "full"), ("workflow_dispatch", "", "echo none", "full"),
+        ):
+            with self.subTest(event=event, base=base, helper=helper), tempfile.NamedTemporaryFile("r") as output:
                 subprocess.run(["bash", "-ec", f"python3() {{ {helper}; }}\n{select}"], check=True, capture_output=True,
-                               env={"GITHUB_EVENT_NAME": event, "GITHUB_OUTPUT": output.name})
+                               env={"GITHUB_EVENT_NAME": event, "GITHUB_BASE_REF": base, "GITHUB_OUTPUT": output.name})
                 self.assertEqual(f"scope={expected}\n", output.read())
+        self.assertIn("python3 ops/ci/php-scope.py HEAD^1)", select)
+        self.assertIn("\n          PHP_SCOPE: ${{ steps.php-scope.outputs.scope }}\n",
+                      workflow_step(job, "Check first-party WordPress code quality"))
         self.assertIn("steps.php-scope.outputs.scope != 'none'", workflow_step(job, "Install locked PHP quality tools"))
         # The planner accepts this job as evidence only when the step itself ran.
         self.assertNotIn("php-scope", workflow_step(job, "Check first-party WordPress code quality").split("env:")[0])
@@ -534,7 +539,7 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertRegex(header, r"timeout-minutes: \d+")
 
     def test_php_scope_treats_unknown_files_as_a_full_analysis(self) -> None:
-        source = runpy.run_path(str(ROOT / "ops/code-quality/php-scope.py"))
+        source = runpy.run_path(str(ROOT / "ops/ci/php-scope.py"))
         scope = source["scope"]
         plugin = "wordpress/mu-plugins/"
         for expected, paths in (
@@ -545,6 +550,8 @@ class PipelineCapacityTests(unittest.TestCase):
             ("full", []), ("full", ["composer.lock"]), ("full", ["phpstan-baseline.neon"]), ("full", ["Makefile"]),
             ("full", ["config/rector-quality.php"]), ("full", ["config/rector-baseline.json"]),
             ("full", ["config/deptrac-quality.yaml", plugin + "x.php"]), ("full", ["phpcs.xml.dist"]),
+            ("full", ["composer.json"]), ("full", ["config/phpunit.xml"]), ("full", ["tests/phpunit/cases.json"]),
+            ("full", ["ops/ci/php-scope.py"]), ("full", ["ops/ci/tool.php"]),
             ("full", ["ops/code-quality/rector-ratchet.py"]), ("full", [".github/workflows/quality.yml"]),
         ):
             with self.subTest(paths=paths):
@@ -567,7 +574,7 @@ class PipelineCapacityTests(unittest.TestCase):
                 (root / path).write_text(text)
                 git("add", "-A")
                 git("commit", "-qm", path)
-                return subprocess.check_output([sys.executable, str(ROOT / "ops/code-quality/php-scope.py"), "HEAD^1"],
+                return subprocess.check_output([sys.executable, str(ROOT / "ops/ci/php-scope.py"), "HEAD^1"],
                                                cwd=root, env=env, text=True).strip() if path != "Makefile" else ""
 
             def lint(base):
@@ -582,6 +589,10 @@ class PipelineCapacityTests(unittest.TestCase):
             self.assertNotEqual(0, lint("HEAD^1"))
             self.assertEqual("changed", commit("wordpress/mu-plugins/deep/имя файла.php", "<?php\n"))
             self.assertEqual(0, lint("HEAD^1"))
+            for area in ("plugins/x/x.php", "themes/x/x.php"):
+                commit(f"wordpress/{area}", "<?php\n")
+                self.assertEqual("changed", commit(f"wordpress/{area}", "<?php if (\n"))
+                self.assertNotEqual(0, lint("HEAD^1"), area)
             self.assertNotEqual(0, lint("missing"), "an unreadable base must not pass as an empty diff")
 
     def test_parallel_runner_reports_failures_and_modules_without_tests(self) -> None:
@@ -603,6 +614,13 @@ class PipelineCapacityTests(unittest.TestCase):
             passed = run(a=case.format(True), b=case.format(True))
             self.assertEqual(0, passed.returncode)
             self.assertIn("Ran 2 tests in 2 modules", passed.stdout)
+            skipped = run(a="import unittest\n@unittest.skip('no nginx')\n" + case.format(True).split("\n", 1)[1])
+            self.assertIn("skipped 'no nginx'", skipped.stdout)
+            runner.write_text(runner.read_text().replace("TIMEOUT = 600", "TIMEOUT = 1"))
+            hung = run(a="import time\ntime.sleep(5)\n")
+            self.assertEqual(1, hung.returncode)
+            self.assertIn("test_a.py did not finish", hung.stdout)
+            runner.write_bytes((ROOT / "ops/ci/run-tests.py").read_bytes())
             for broken in (case.format(False), "import missing_module\n", "", "raise SystemExit(0)\n"):
                 failed = run(a=case.format(True), b=broken)
                 self.assertEqual(1, failed.returncode, broken)

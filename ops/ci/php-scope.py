@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tell a pull request how much PHP analysis its own changes need.
+"""Tell a pull request to main how much PHP analysis its own changes need.
 
 The base commit already passed the full analysis: main, the nightly run and
 every pull request that changes PHP run it on the exact tree they merge.
@@ -22,7 +22,7 @@ UNREAD_CONFIG = {"config/change-impact-map.json", "config/wordpress-contracts.js
 def unread(path):
     if path in UNREAD_CONFIG:
         return True
-    if path.startswith("ops/code-quality/"):
+    if path == "ops/ci/php-scope.py" or path.startswith(("ops/code-quality/", "tests/phpunit/")):
         return False
     suffix = PurePosixPath(path).suffix
     return suffix in UNREAD or suffix == ".json" and path.startswith(("tests/", "wordpress/mu-plugins/"))

@@ -8,11 +8,18 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+TIMEOUT = 600
+# Modules run at once and compare whole folders. Do not write caches there.
+ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
 
 
 def run(module):
-    result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", module, "-v"],
-                            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    try:
+        result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", module, "-v"],
+                                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                errors="replace", timeout=TIMEOUT, env=ENV)
+    except subprocess.TimeoutExpired:
+        return 0, False, f"{module} did not finish in {TIMEOUT} seconds"
     counts = re.findall(r"^Ran (\d+) tests? in", result.stdout, re.M)
     # A module that lost its tests must fail, not pass silently.
     count = int(counts[-1]) if counts else 0
@@ -30,6 +37,9 @@ def main(workers):
             if not passed:
                 failed.append(jobs[job])
                 print(output, flush=True)
+            else:
+                for line in re.findall(r"^.* \.\.\. skipped .*$", output, re.M):
+                    print(line, flush=True)
     print(f"Ran {total} tests in {len(modules)} modules, {workers} at a time")
     if failed or not modules:
         print(f"FAILED: {', '.join(sorted(failed)) or 'no test modules found'}")
