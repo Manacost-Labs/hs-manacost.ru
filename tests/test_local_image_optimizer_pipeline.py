@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+import sqlite3
 import struct
 import zlib
 import subprocess
@@ -224,6 +225,81 @@ class TransparencyProfileTest(unittest.TestCase):
         self.assertEqual("", identify)
 
 
+class LosslessFallbackTest(unittest.TestCase):
+    """Lossless method 4 is fast but can miss most of the saving on large screenshots."""
+
+    def process(self, color_type: int, fast: int, thorough: int, thorough_exit: int = 0) -> tuple[dict, list[str], int | None]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "screenshot.png"
+            fake_png(source, color_type, 20000)
+            fake_jpeg(root / "4", 64, 48, fast)
+            fake_jpeg(root / "6", 64, 48, thorough)
+            encoder = root / "cwebp"
+            encoder.write_text(
+                f"""#!/bin/sh
+                for arg in "$@"; do
+                    [ "$previous" = "-m" ] && method=$arg
+                    previous=$arg; out=$arg
+                done
+                echo "$method" >> {root}/methods
+                [ "$method" = 6 ] && [ {thorough_exit} != 0 ] && exit {thorough_exit}
+                cp {root}/$method "$out"
+                """,
+                encoding="utf-8",
+            )
+            encoder.chmod(0o755)
+            before = digest(source)
+            result = run_php(
+                f"""
+                {WP_STUBS}
+                require {json.dumps(str(BRIDGE))};
+                $worker = new HS_Local_Image_Worker({json.dumps(str(encoder))}, '/missing/avif', 30, 4, 0, '/missing/identify');
+                echo json_encode($worker->process({json.dumps(str(source))}, ['post_type' => 'post']));
+                """
+            )
+            self.assertEqual(digest(source), before)
+            self.assertEqual(list(root.glob("*.tmp.*")), [])
+            sidecar = Path(str(source) + ".webp")
+            return (
+                result["webp"],
+                (root / "methods").read_text(encoding="utf-8").split(),
+                sidecar.stat().st_size if sidecar.exists() else None,
+            )
+
+    def test_unproductive_fast_encode_falls_back_to_the_thorough_one(self) -> None:
+        for fast in (19500, 25000):  # below the 5% saving, and larger than the source
+            with self.subTest(fast=fast):
+                result, methods, size = self.process(6, fast=fast, thorough=10000)
+                self.assertEqual(methods, ["4", "6"])
+                self.assertEqual(result["status"], "published")
+                self.assertEqual(result["candidate_bytes"], size)
+                self.assertLess(size, 11000)
+
+    def test_productive_fast_encode_is_kept_without_a_second_run(self) -> None:
+        result, methods, size = self.process(6, fast=15000, thorough=10000)
+        self.assertEqual(methods, ["4"])
+        self.assertEqual(result["status"], "published")
+        self.assertGreater(size, 15000)
+
+    def test_image_that_neither_method_shrinks_gets_no_sidecar(self) -> None:
+        result, methods, size = self.process(6, fast=25000, thorough=24000)
+        self.assertEqual(methods, ["4", "6"])
+        self.assertEqual(result["status"], "skipped_not_smaller")
+        self.assertIsNone(size)
+
+    def test_failed_thorough_encode_is_reported_for_a_retry(self) -> None:
+        result, methods, size = self.process(6, fast=25000, thorough=10000, thorough_exit=1)
+        self.assertEqual(methods, ["4", "6"])
+        self.assertEqual(result["status"], "failed_exit")
+        self.assertIsNone(size)
+
+    def test_lossy_graphics_are_encoded_once(self) -> None:
+        result, methods, _ = self.process(2, fast=10000, thorough=25000)
+        self.assertEqual(methods, ["6"])
+        self.assertEqual(result["status"], "skipped_not_smaller")
+
+
 class WorkerBatchTest(unittest.TestCase):
     def test_only_confirmed_deck_jpeg_crops_avoid_unproductive_encoding(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -364,6 +440,30 @@ class QueueSafetyTest(unittest.TestCase):
                 self.assertTrue(result["files"][name]["webp"]["status"].startswith("failed_"))
             self.assertEqual(result["files"][names[2]]["status"], "skipped_deck_crop")
 
+    def test_import_without_metadata_still_optimizes_and_cleans_its_primary_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "import.jpg"
+            fake_jpeg(source, 64, 48, 20000)
+            sidecar = Path(str(source) + ".webp")
+            fake_jpeg(sidecar, 64, 48, 2000)
+            state = run_php(
+                f"""
+                {WP_STUBS}
+                function get_attached_file($id, $unfiltered = false) {{ return {json.dumps(str(source))}; }}
+                function wp_get_attachment_metadata($id) {{ return false; }}
+                function wp_delete_file($file) {{ unlink($file); }}
+                require {json.dumps(str(BRIDGE))};
+                HS_Local_Image_Optimizer_WordPress::process_attachment(42, 4);
+                HS_Local_Image_Optimizer_WordPress::delete_sidecars(42);
+                echo $GLOBALS['meta']['_hs_local_image_optimizer_result'];
+                """
+            )
+            # The current WebP was recognised, so the file itself was processed.
+            self.assertIn("files", state)
+            self.assertEqual(state["files"][source.name]["webp"]["status"], "skipped_up_to_date")
+            self.assertFalse(sidecar.exists())
+            self.assertTrue(source.exists())
+
     def test_busy_worker_never_consumes_the_failure_budget(self) -> None:
         state = self.run_bridge(
             """
@@ -393,10 +493,15 @@ class QueueSafetyTest(unittest.TestCase):
         return self.run_bridge(
             f"""
             function as_next_scheduled_action($hook, $args, $group) {{ return $GLOBALS['pending'] ?? false; }}
+            function wp_date($format, $time) {{ return gmdate($format, $time); }}
             $GLOBALS['wpdb'] = new class {{
                 public string $postmeta = 'wp_postmeta';
                 public function prepare(string $query, ...$args): string {{ return $query; }}
-                public function get_col(string $query): array {{ return ['42']; }}
+                public string $posts = 'wp_posts';
+                public function get_col(string $query): array {{
+                    $missed = str_contains($query, $this->posts);
+                    return $missed ? ($GLOBALS['missed'] ?? []) : ($GLOBALS['lost'] ?? ['42']);
+                }}
             }};
             {setup}
             HS_Local_Image_Optimizer_WordPress::requeue_lost_attachments();
@@ -443,6 +548,70 @@ class QueueSafetyTest(unittest.TestCase):
                 state = self.recover(setup)
                 self.assertEqual(state["queued"], [])
                 self.assertNotIn("_hs_local_image_optimizer_requeues", state["meta"])
+
+    def test_attachment_that_never_reached_the_queue_is_queued(self) -> None:
+        state = self.recover("$GLOBALS['lost'] = []; $GLOBALS['missed'] = ['77', '78'];")
+
+        self.assertEqual(state["queued"], [[77, 0], [78, 0]])
+        self.assertGreater(state["meta"]["_hs_local_image_optimizer_queued_at"], 0)
+        # A first queueing is not a lost job and keeps the whole recovery budget.
+        self.assertNotIn("_hs_local_image_optimizer_requeues", state["meta"])
+
+    def test_never_queued_attachments_wait_for_an_idle_queue(self) -> None:
+        state = self.recover("$GLOBALS['lost'] = []; $GLOBALS['missed'] = ['77']; $GLOBALS['pending'] = true;")
+
+        self.assertEqual(state["queued"], [])
+
+    def test_only_recent_unprocessed_uploads_count_as_missed(self) -> None:
+        query = run_php(
+            f"""
+            {WP_STUBS}
+            function wp_date($format, $time) {{ return gmdate($format, $time + 10800); }} // Moscow, as in production
+            function as_next_scheduled_action(...$args) {{ return false; }}
+            $GLOBALS['wpdb'] = new class {{
+                public string $postmeta = 'wp_postmeta';
+                public string $posts = 'wp_posts';
+                public array $queries = [];
+                public function prepare(string $query, ...$args): string {{
+                    return vsprintf(str_replace('%s', "'%s'", $query), $args);
+                }}
+                public function get_col(string $query): array {{ $this->queries[] = $query; return []; }}
+            }};
+            require {json.dumps(str(BRIDGE))};
+            HS_Local_Image_Optimizer_WordPress::requeue_lost_attachments();
+            echo json_encode(end($GLOBALS['wpdb']->queries));
+            """
+        )
+        hour, day = 3600, 86400
+
+        def stored(age: int) -> str:  # post_date is site-local, not UTC
+            return time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 10800 - age))
+
+        uploads = {  # id: (age, mime, type, meta keys)
+            1: (hour, "image/jpeg", "attachment", []),
+            2: (6 * day, "image/png", "attachment", ["_wp_attached_file"]),
+            3: (60, "image/png", "attachment", []),  # its own request may still queue it
+            4: (90 * day, "image/jpeg", "attachment", []),  # archive: not for the hourly sweep
+            5: (hour, "image/jpeg", "attachment", ["_hs_local_image_optimizer_queued_at"]),
+            6: (hour, "image/jpeg", "attachment", ["_hs_local_image_optimizer_finished_at"]),
+            7: (hour, "image/webp", "attachment", []),
+            8: (hour, "image/jpeg", "post", []),
+        }
+        with sqlite3.connect(":memory:") as db:
+            db.execute("CREATE TABLE wp_posts (ID, post_type, post_status, post_mime_type, post_date)")
+            db.execute("CREATE TABLE wp_postmeta (meta_id INTEGER PRIMARY KEY, post_id, meta_key, meta_value)")
+            for post_id, (age, mime, kind, keys) in uploads.items():
+                db.execute("INSERT INTO wp_posts VALUES (?, ?, 'inherit', ?, ?)", (post_id, kind, mime, stored(age)))
+                db.executemany("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES (?, ?, '1')", [(post_id, key) for key in keys])
+            missed = {row[0] for row in db.execute(query)}
+            db.executemany(
+                "INSERT INTO wp_posts VALUES (?, 'attachment', 'inherit', 'image/png', ?)",
+                [(100 + n, stored(day)) for n in range(50)],
+            )
+            batch = db.execute(query).fetchall()
+
+        self.assertEqual(missed, {1, 2})
+        self.assertEqual(len(batch), 20)
 
 
 class DeploymentSafetyTest(unittest.TestCase):

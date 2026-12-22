@@ -1,0 +1,1363 @@
+/* Панель IndexPilot в редакторе записи. Все правила ограничены контейнером панели. */
+
+.indexpilot-panel {
+	--indexpilot-good: #008a20;
+	--indexpilot-ok: #bd8600;
+	--indexpilot-bad: #d63638;
+	--indexpilot-muted: #646970;
+}
+
+.indexpilot-panel .indexpilot-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0 0 12px;
+	border-bottom: 1px solid #c3c4c7;
+}
+
+.indexpilot-panel .indexpilot-tab {
+	margin: 0 0 -1px;
+	padding: 8px 14px;
+	border: 1px solid transparent;
+	border-bottom: 0;
+	border-radius: 3px 3px 0 0;
+	background: none;
+	color: #1d2327;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.indexpilot-panel .indexpilot-tab:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: -2px;
+}
+
+.indexpilot-panel .indexpilot-tab.is-active {
+	border-color: #c3c4c7;
+	background: #fff;
+	font-weight: 600;
+}
+
+.indexpilot-panel .indexpilot-pane[hidden] {
+	display: none;
+}
+
+.indexpilot-panel .indexpilot-field {
+	margin: 0 0 14px;
+}
+
+/* Подпись строчная, чтобы значок «?» стоял в одной строке с ней; поле ввода после подписи — с новой строки. */
+.indexpilot-panel .indexpilot-field > label {
+	display: inline;
+	font-weight: 600;
+}
+
+.indexpilot-panel .indexpilot-field > label:has(input[type="checkbox"]) {
+	font-weight: 400;
+}
+
+.indexpilot-panel .indexpilot-field > input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.indexpilot-panel .indexpilot-field > textarea,
+.indexpilot-panel .indexpilot-field > select {
+	display: block;
+	box-sizing: border-box;
+	max-width: 100%;
+	margin-top: 4px;
+}
+
+.indexpilot-panel .indexpilot-field > .indexpilot-help {
+	margin-left: 6px;
+}
+
+.indexpilot-panel .indexpilot-field .description {
+	display: block;
+	margin-top: 4px;
+}
+
+/* Значок оценки */
+
+.indexpilot-panel .indexpilot-score {
+	display: inline-block;
+	min-width: 22px;
+	margin-inline-start: 6px;
+	padding: 0 6px;
+	border-radius: 10px;
+	background: var(--indexpilot-muted);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 20px;
+	text-align: center;
+}
+
+.indexpilot-panel .indexpilot-score[data-level="good"] {
+	background: var(--indexpilot-good);
+}
+
+.indexpilot-panel .indexpilot-score[data-level="ok"] {
+	background: var(--indexpilot-ok);
+}
+
+.indexpilot-panel .indexpilot-score[data-level="bad"] {
+	background: var(--indexpilot-bad);
+}
+
+/* Предпросмотр выдачи */
+
+.indexpilot-panel .indexpilot-preview-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+/* Значок «?» остаётся рядом с заголовком, переключатель устройств — справа (в узкой колонке переносится вниз). */
+.indexpilot-panel .indexpilot-preview-head .indexpilot-help {
+	margin-left: 0;
+}
+
+.indexpilot-panel .indexpilot-preview-head .indexpilot-devices {
+	display: inline-flex;
+	gap: 4px;
+	margin-left: auto;
+}
+
+.indexpilot-panel .indexpilot-devices .button.is-active {
+	border-color: #2271b1;
+	background: #f0f6fc;
+	color: #0a4b78;
+}
+
+.indexpilot-panel .indexpilot-serp {
+	box-sizing: border-box;
+	max-width: 640px;
+	margin-bottom: 16px;
+	padding: 14px 16px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #fff;
+	font-family: Arial, sans-serif;
+	transition: opacity 0.15s;
+}
+
+.indexpilot-panel .indexpilot-serp[data-device="mobile"] {
+	max-width: 390px;
+}
+
+.indexpilot-panel.is-loading .indexpilot-serp {
+	opacity: 0.6;
+}
+
+.indexpilot-panel .indexpilot-serp-site {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 6px;
+	color: #202124;
+	font-size: 14px;
+	line-height: 1.3;
+}
+
+.indexpilot-panel .indexpilot-serp-icon {
+	display: flex;
+	flex: 0 0 28px;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	overflow: hidden;
+	border-radius: 50%;
+	background: #f1f3f4;
+}
+
+.indexpilot-panel .indexpilot-serp-icon img {
+	width: 18px;
+	height: 18px;
+}
+
+.indexpilot-panel .indexpilot-serp-name,
+.indexpilot-panel .indexpilot-serp-url {
+	display: block;
+}
+
+.indexpilot-panel .indexpilot-serp-url {
+	color: #4d5156;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.indexpilot-panel .indexpilot-serp-title {
+	margin-bottom: 4px;
+	color: #1a0dab;
+	font-size: 20px;
+	line-height: 1.3;
+}
+
+.indexpilot-panel .indexpilot-serp[data-device="desktop"] .indexpilot-serp-title {
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.indexpilot-panel .indexpilot-serp-description {
+	color: #4d5156;
+	font-size: 14px;
+	line-height: 1.58;
+}
+
+.indexpilot-panel .indexpilot-serp-description.is-empty {
+	color: var(--indexpilot-bad);
+	font-style: italic;
+}
+
+/* Полосы заполнения */
+
+.indexpilot-panel .indexpilot-meter {
+	display: block;
+	height: 4px;
+	margin-top: 4px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: #dcdcde;
+}
+
+.indexpilot-panel .indexpilot-meter-fill {
+	display: block;
+	width: 0;
+	height: 100%;
+	background: var(--indexpilot-ok);
+	transition: width 0.15s;
+}
+
+.indexpilot-panel .indexpilot-meter-fill[data-state="good"] {
+	background: var(--indexpilot-good);
+}
+
+.indexpilot-panel .indexpilot-meter-fill[data-state="bad"] {
+	background: var(--indexpilot-bad);
+}
+
+.indexpilot-panel .indexpilot-counter {
+	display: block;
+	margin-top: 2px;
+	color: var(--indexpilot-muted);
+	font-size: 12px;
+}
+
+.indexpilot-panel .indexpilot-variables {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 6px;
+}
+
+.indexpilot-panel .indexpilot-variable {
+	font-family: Consolas, Monaco, monospace;
+	font-size: 11px;
+}
+
+/* Список проверок */
+
+.indexpilot-panel [data-indexpilot-analysis] h4 {
+	margin: 14px 0 6px;
+}
+
+.indexpilot-panel .indexpilot-checks {
+	margin: 0;
+}
+
+.indexpilot-panel .indexpilot-checks li {
+	position: relative;
+	margin: 0 0 6px;
+	padding-inline-start: 20px;
+}
+
+.indexpilot-panel .indexpilot-checks li::before {
+	position: absolute;
+	inset-inline-start: 2px;
+	top: 5px;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--indexpilot-muted);
+	content: "";
+}
+
+.indexpilot-panel .indexpilot-checks li[data-status="good"]::before {
+	background: var(--indexpilot-good);
+}
+
+.indexpilot-panel .indexpilot-checks li[data-status="ok"]::before {
+	background: var(--indexpilot-ok);
+}
+
+.indexpilot-panel .indexpilot-checks li[data-status="bad"]::before {
+	background: var(--indexpilot-bad);
+}
+
+.indexpilot-panel .indexpilot-suggestions {
+	margin: 0;
+}
+
+.indexpilot-panel .indexpilot-suggestions li {
+	margin: 0 0 6px;
+}
+
+.indexpilot-panel .indexpilot-error {
+	color: var(--indexpilot-bad);
+}
+
+/* Карточка соцсетей */
+
+.indexpilot-panel .indexpilot-card {
+	box-sizing: border-box;
+	max-width: 520px;
+	margin-bottom: 16px;
+	overflow: hidden;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #f6f7f7;
+}
+
+.indexpilot-panel .indexpilot-card-image {
+	aspect-ratio: 1200 / 630;
+	background: #dcdcde;
+}
+
+.indexpilot-panel .indexpilot-card-image img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.indexpilot-panel .indexpilot-card-host,
+.indexpilot-panel .indexpilot-card-title,
+.indexpilot-panel .indexpilot-card-description {
+	padding: 0 12px;
+}
+
+.indexpilot-panel .indexpilot-card-host {
+	padding-top: 10px;
+	color: var(--indexpilot-muted);
+	font-size: 12px;
+	text-transform: uppercase;
+}
+
+.indexpilot-panel .indexpilot-card-title {
+	padding-top: 2px;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.indexpilot-panel .indexpilot-card-description {
+	padding-bottom: 12px;
+	color: #50575e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.indexpilot-panel .indexpilot-serp,
+	.indexpilot-panel .indexpilot-meter-fill {
+		transition: none;
+	}
+}
+
+/* Вкладка «Содержание» */
+
+.indexpilot-panel .indexpilot-label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.indexpilot-panel .indexpilot-counter[data-state="good"] {
+	color: var(--indexpilot-good);
+}
+
+.indexpilot-panel .indexpilot-counter[data-state="ok"] {
+	color: var(--indexpilot-ok);
+}
+
+.indexpilot-panel .indexpilot-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 6px 0;
+}
+
+.indexpilot-panel .indexpilot-actions[hidden] {
+	display: none;
+}
+
+.indexpilot-panel .indexpilot-status {
+	color: var(--indexpilot-muted);
+	font-size: 12px;
+}
+
+.indexpilot-panel .indexpilot-faq-row {
+	margin-bottom: 8px;
+	padding: 8px 10px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #f6f7f7;
+}
+
+.indexpilot-panel .indexpilot-faq-row textarea {
+	margin-top: 4px;
+}
+
+.indexpilot-panel [data-indexpilot-blurb-text] {
+	margin-top: 4px;
+	font-family: Consolas, Monaco, monospace;
+	font-size: 12px;
+}
+
+/* Тип материала над списком проверок */
+
+.indexpilot-panel .indexpilot-material {
+	margin: 0 0 8px;
+}
+
+.indexpilot-panel .indexpilot-material .description {
+	display: block;
+	margin-top: 2px;
+}
+
+/* Неизвестная переменная шаблона в предпросмотре */
+
+.indexpilot-panel .indexpilot-warning {
+	margin: 0 0 12px;
+	color: var(--indexpilot-bad);
+}
+
+.indexpilot-panel mark.indexpilot-unknown {
+	padding: 0 2px;
+	background: #fcf0f1;
+	color: var(--indexpilot-bad);
+}
+
+/* Значок «?» с подсказкой: что вписать и зачем. Показывается при наведении и при переходе клавишей Tab. */
+.indexpilot-help {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	margin-left: 4px;
+	border-radius: 50%;
+	background: #dcdcde;
+	color: #1d2327;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+	vertical-align: middle;
+	cursor: help;
+}
+
+.indexpilot-help:hover,
+.indexpilot-help:focus {
+	background: #2271b1;
+	color: #fff;
+	outline: none;
+}
+
+.indexpilot-help::after {
+	content: attr(data-tip);
+	position: absolute;
+	top: calc(100% + 6px);
+	left: var(--indexpilot-tip-left, -8px);
+	z-index: 1000;
+	box-sizing: border-box;
+	/* Скрытая подсказка не занимает места: иначе значок у правого края растягивает страницу вбок. */
+	display: none;
+	width: max-content;
+	max-width: var(--indexpilot-tip-width, min(340px, calc(100vw - 24px)));
+	padding: 10px 12px;
+	border-radius: 4px;
+	background: #1d2327;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 1.5;
+	letter-spacing: normal;
+	text-align: left;
+	text-transform: none;
+	white-space: pre-line;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+	pointer-events: none;
+}
+
+.indexpilot-help:hover::after,
+.indexpilot-help:focus::after,
+.indexpilot-help:focus-visible::after {
+	display: block;
+}
+
+/* У нижнего края окна подсказка открывается вверх (класс ставит admin.js). */
+.indexpilot-help.is-above::after {
+	top: auto;
+	bottom: calc(100% + 6px);
+}
+
+/* Значок в заголовке строки не переносится отдельно от подписи. */
+.form-table th .indexpilot-help {
+	margin-left: 2px;
+}
+
+/* ==========================================================================
+   Экраны плагина (body.indexpilot-screen) и общие элементы админки.
+   ========================================================================== */
+
+/* Верхняя навигация плагина (разделы и вкладки текущей группы) */
+.indexpilot-top-nav {
+	margin-bottom: 0;
+}
+
+.indexpilot-top-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	box-sizing: border-box;
+	padding: 8px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fff;
+}
+
+.indexpilot-brand {
+	flex: 0 0 auto;
+	padding-right: 14px;
+	border-right: 1px solid #dcdcde;
+	color: #1d2327;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.indexpilot-section-nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.indexpilot-section-link {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	min-height: 32px;
+	padding: 4px 12px;
+	border-radius: 4px;
+	color: #1d2327;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.4;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.indexpilot-section-link:hover {
+	background: #f0f6fc;
+	color: #135e96;
+}
+
+.indexpilot-section-link:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.indexpilot-section-link.is-active {
+	background: #2271b1;
+	color: #fff;
+	font-weight: 600;
+}
+
+.indexpilot-section-link.is-active:hover {
+	background: #135e96;
+	color: #fff;
+}
+
+/* Вкладки группы экранов (Контент, Переходы, Техника) */
+.indexpilot-group-tabs {
+	margin-bottom: 0;
+}
+
+.indexpilot-top-nav .indexpilot-group-tabs {
+	margin: 8px 0 0;
+}
+
+/* ---------- Экран «Обзор»: задачи и справочник разделов ---------- */
+
+.indexpilot-overview {
+	max-width: 1280px;
+}
+
+.indexpilot-overview-subtitle {
+	margin: 4px 0 18px;
+	color: #50575e;
+	font-size: 14px;
+}
+
+.indexpilot-overview-section {
+	margin: 22px 0 0;
+}
+
+.indexpilot-overview-section > h2,
+.indexpilot-directory-head > h2 {
+	margin: 0 0 8px;
+	color: #1d2327;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.indexpilot-overview-lead {
+	margin: 0 0 12px;
+	color: #50575e;
+}
+
+.indexpilot-all-clear {
+	padding: 14px 16px;
+	border: 1px solid #b8e6bf;
+	border-left: 4px solid #008a20;
+	border-radius: 6px;
+	background: #edfaef;
+	color: #1d2327;
+}
+
+.indexpilot-task-list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.indexpilot-task-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 16px;
+	margin: 0;
+	padding: 14px 16px;
+	border: 1px solid #dcdcde;
+	border-left: 4px solid #8c8f94;
+	border-radius: 6px;
+	background: #fff;
+}
+
+.indexpilot-task-card[data-priority="setup"] {
+	border-left-color: #2271b1;
+}
+
+.indexpilot-task-card[data-priority="high"] {
+	border-left-color: #d63638;
+}
+
+.indexpilot-task-card[data-priority="medium"] {
+	border-left-color: #dba617;
+}
+
+.indexpilot-task-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.indexpilot-task-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	margin-bottom: 4px;
+}
+
+.indexpilot-task-title {
+	color: #1d2327;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.indexpilot-task-title a {
+	color: #1d2327;
+	text-decoration: none;
+}
+
+.indexpilot-task-title a:hover {
+	color: #2271b1;
+	text-decoration: underline;
+}
+
+.indexpilot-task-title a:focus-visible {
+	border-radius: 2px;
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.indexpilot-task-hint {
+	margin: 0;
+}
+
+.indexpilot-task-action {
+	flex: 0 0 auto;
+}
+
+.indexpilot-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 12px;
+	background: #f0f0f1;
+	color: #3c434a;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.indexpilot-badge--setup {
+	background: #e5f2ff;
+	color: #0a4b78;
+}
+
+.indexpilot-badge--high {
+	background: #fcf0f1;
+	color: #8a2424;
+}
+
+.indexpilot-badge--medium {
+	background: #fcf9e8;
+	color: #614200;
+}
+
+.indexpilot-directory-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 16px;
+	margin-bottom: 12px;
+}
+
+.indexpilot-directory-head > h2 {
+	margin: 0;
+}
+
+.indexpilot-directory-search {
+	display: flex;
+	flex: 1 1 320px;
+	align-items: center;
+	gap: 8px;
+	max-width: 440px;
+	min-width: 0;
+}
+
+.indexpilot-directory-search input[type="search"] {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+	min-height: 36px;
+}
+
+.no-js .indexpilot-directory-search {
+	display: none;
+}
+
+.indexpilot-filter-clear[hidden],
+.indexpilot-directory-empty[hidden],
+.indexpilot-directory-group[hidden],
+.indexpilot-nav-card[hidden] {
+	display: none;
+}
+
+.indexpilot-directory-status {
+	margin: 0 0 12px;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.indexpilot-directory-status:empty {
+	display: none;
+}
+
+.indexpilot-directory-group {
+	margin: 0 0 24px;
+}
+
+.indexpilot-directory-group-head {
+	margin: 0 0 10px;
+}
+
+.indexpilot-directory-group-head h3 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 2px;
+	color: #1d2327;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.indexpilot-group-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 10px;
+	background: #e2e4e7;
+	color: #3c434a;
+	font-size: 11px;
+	font-weight: 600;
+}
+
+.indexpilot-directory-group-desc {
+	margin: 0;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.indexpilot-card-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+	gap: 12px;
+}
+
+.indexpilot-nav-card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	box-sizing: border-box;
+	min-height: 88px;
+	padding: 14px 16px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fff;
+	color: #1d2327;
+	text-decoration: none;
+	transition: border-color 0.12s, box-shadow 0.12s, background-color 0.12s;
+}
+
+.indexpilot-nav-card:hover {
+	border-color: #2271b1;
+	background: #f6f9fc;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+	color: #1d2327;
+}
+
+.indexpilot-nav-card:focus-visible {
+	border-color: #2271b1;
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.indexpilot-nav-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.indexpilot-nav-card-title {
+	color: #1d2327;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.indexpilot-nav-card:hover .indexpilot-nav-card-title,
+.indexpilot-nav-card:focus-visible .indexpilot-nav-card-title {
+	color: #135e96;
+}
+
+.indexpilot-nav-card-arrow {
+	flex: 0 0 auto;
+	color: #646970;
+	font-size: 14px;
+	transition: transform 0.12s, color 0.12s;
+}
+
+.indexpilot-nav-card:hover .indexpilot-nav-card-arrow,
+.indexpilot-nav-card:focus-visible .indexpilot-nav-card-arrow {
+	color: #2271b1;
+	transform: translateX(2px);
+}
+
+.indexpilot-nav-card-desc {
+	color: #50575e;
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.indexpilot-nav-card,
+	.indexpilot-nav-card-arrow {
+		transition: none;
+	}
+
+	.indexpilot-nav-card:hover .indexpilot-nav-card-arrow,
+	.indexpilot-nav-card:focus-visible .indexpilot-nav-card-arrow {
+		transform: none;
+	}
+}
+
+/* Широкая таблица прокручивается сама, страница остаётся на месте (обёртку ставит admin.js). */
+.indexpilot-table-scroll {
+	/* relative: скрытые подписи для экранных читалок внутри таблицы остаются в обёртке и не растягивают страницу. */
+	position: relative;
+	clear: both;
+	max-width: 100%;
+	margin: 8px 0 16px;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+
+.indexpilot-table-scroll > table.widefat {
+	margin: 0;
+}
+
+/* Длинные адреса и слова переносятся внутри ячейки, а не раздвигают таблицу. */
+.indexpilot-screen .widefat td,
+.indexpilot-panel .widefat td {
+	overflow-wrap: anywhere;
+}
+
+.indexpilot-screen .widefat td code,
+.indexpilot-panel .widefat td code {
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+.indexpilot-screen .widefat th {
+	overflow-wrap: normal;
+}
+
+/* Контрольные вопросы ассистентам: вопрос виден целиком, поля заполняют свои колонки. */
+.indexpilot-screen table[data-indexpilot-questions] th:nth-child(2) {
+	width: 40%;
+}
+
+.indexpilot-screen table[data-indexpilot-questions] th:nth-child(4) {
+	width: 25%;
+}
+
+.indexpilot-screen table[data-indexpilot-questions] td input[type="text"] {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 12em;
+}
+
+/* Выпадающий список в таблице не обрезает выбранный вариант под стрелкой. */
+.indexpilot-screen .widefat select {
+	min-width: 8.5em;
+}
+
+.indexpilot-screen .wrap > h2,
+.indexpilot-screen .wrap form > h2 {
+	margin-top: 1.6em;
+}
+
+.indexpilot-screen .description {
+	max-width: 70em;
+}
+
+/* Поля ввода не вылезают за край колонки. */
+.indexpilot-screen .wrap input[type="text"],
+.indexpilot-screen .wrap input[type="url"],
+.indexpilot-screen .wrap input[type="search"],
+.indexpilot-screen .wrap input[type="number"],
+.indexpilot-screen .wrap select,
+.indexpilot-screen .wrap textarea {
+	max-width: 100%;
+}
+
+/* Строка фильтра над таблицей: подписи и поля ровно в ряд, на телефоне переносятся. */
+.indexpilot-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	margin: 0 0 12px;
+}
+
+.indexpilot-filter input[type="search"] {
+	min-width: 0;
+}
+
+/* Число рядом с кнопкой — на одной линии с ней. */
+.indexpilot-count {
+	display: inline-block;
+	min-width: 1.5em;
+	margin-right: 6px;
+	font-weight: 600;
+	line-height: 30px;
+	vertical-align: middle;
+}
+
+.indexpilot-dead-target {
+	color: #b32d2e;
+}
+
+.indexpilot-expired {
+	display: block;
+	color: #996800;
+}
+
+/* Пустое состояние таблицы или отчёта */
+.indexpilot-empty {
+	margin: 12px 0 20px;
+	padding: 16px 18px;
+	border: 1px dashed #c3c4c7;
+	border-radius: 4px;
+	background: #fff;
+	color: #50575e;
+}
+
+.indexpilot-empty p {
+	margin: 0.4em 0;
+}
+
+/* ---------- Страница настроек ---------- */
+
+.indexpilot-settings .indexpilot-settings-tabs {
+	margin-bottom: 8px;
+}
+
+.no-js .indexpilot-settings .indexpilot-settings-tabs {
+	display: none;
+}
+
+.js .indexpilot-settings .indexpilot-settings-section:not(.is-active) {
+	display: none;
+}
+
+/* При вкладках название раздела уже видно на вкладке; заголовок остаётся для экранных читалок. */
+.js .indexpilot-settings .indexpilot-section-title {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	border: 0;
+	white-space: nowrap;
+}
+
+.indexpilot-settings .indexpilot-subheading {
+	margin: 28px 0 4px;
+	padding-top: 18px;
+	border-top: 1px solid #dcdcde;
+	font-size: 1.15em;
+}
+
+.indexpilot-settings .indexpilot-section-title + .indexpilot-subheading {
+	margin-top: 12px;
+	padding-top: 0;
+	border-top: 0;
+}
+
+.indexpilot-settings .indexpilot-subheading + .description {
+	margin-top: 0;
+}
+
+.indexpilot-settings .indexpilot-group-heading {
+	margin: 20px 0 0;
+	font-size: 14px;
+}
+
+.indexpilot-settings .indexpilot-group-heading code,
+.indexpilot-settings .form-table th code {
+	font-size: 11px;
+	font-weight: 400;
+}
+
+.indexpilot-settings .indexpilot-flag-option {
+	display: inline-block;
+	margin: 0 24px 6px 0;
+}
+
+.indexpilot-settings .indexpilot-unknown-variable {
+	color: #b32d2e;
+}
+
+.indexpilot-settings .indexpilot-tab-alert {
+	display: inline-block;
+	min-width: 16px;
+	margin-left: 6px;
+	padding: 0 4px;
+	border-radius: 8px;
+	background: #d63638;
+	color: #fff;
+	font-size: 11px;
+	line-height: 16px;
+	text-align: center;
+	vertical-align: 1px;
+}
+
+.indexpilot-image-preview {
+	display: block;
+	max-width: 240px;
+	height: auto;
+	margin-bottom: 8px;
+}
+
+.indexpilot-image-preview[hidden] {
+	display: none;
+}
+
+.indexpilot-image-preview-small {
+	max-width: 120px;
+}
+
+/* Панель IndexPilot на экране рубрики или метки */
+.indexpilot-term-heading {
+	margin: 1.5em 0 0;
+}
+
+.indexpilot-term-serp-title {
+	margin: 0;
+	color: #1a0dab;
+	font-size: 18px;
+	overflow-wrap: anywhere;
+}
+
+.indexpilot-term-serp-description {
+	max-width: 600px;
+	margin: 0.25em 0 0;
+	color: #4d5156;
+}
+
+.indexpilot-variables-help {
+	max-width: 70em;
+	margin: 16px 0;
+	padding: 10px 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.indexpilot-variables-help summary {
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.indexpilot-variables-help .indexpilot-variable-list code {
+	display: inline-block;
+	margin: 0 4px 4px 0;
+}
+
+/* Кнопка сохранения всегда под рукой внизу окна. */
+.indexpilot-settings .indexpilot-settings-submit {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-top: 24px;
+	padding: 12px 0;
+	border-top: 1px solid #dcdcde;
+	background: #f0f0f1;
+}
+
+/* ---------- Уведомление об удалённых записях ---------- */
+
+.indexpilot-deleted-notice .indexpilot-deleted-row {
+	margin: 0;
+	padding: 4px 0;
+}
+
+.indexpilot-deleted-notice .indexpilot-deleted-row + .indexpilot-deleted-row,
+.indexpilot-deleted-notice .indexpilot-deleted-more .indexpilot-deleted-row {
+	border-top: 1px solid #f0e2b8;
+}
+
+.indexpilot-deleted-notice .indexpilot-deleted-name {
+	margin: 0.4em 0 0;
+}
+
+.indexpilot-deleted-notice .indexpilot-deleted-url {
+	display: block;
+	color: #646970;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+.indexpilot-deleted-notice .indexpilot-deleted-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+}
+
+.indexpilot-deleted-notice .indexpilot-deleted-target {
+	display: inline-flex;
+	flex: 0 1 460px;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.indexpilot-deleted-notice .indexpilot-deleted-target input {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+}
+
+.indexpilot-deleted-notice .indexpilot-deleted-more summary {
+	margin: 6px 0;
+	color: #2271b1;
+	cursor: pointer;
+}
+
+/* ---------- Узкое окно (WordPress переключается на ≤782px) ---------- */
+
+@media screen and (max-width: 782px) {
+	/* WordPress увеличивает кнопки на телефоне; кнопки переменных шаблона оставляем компактными. */
+	.indexpilot-panel .indexpilot-variables .button.indexpilot-variable {
+		min-height: 30px;
+		padding: 0 8px;
+		font-size: 12px;
+		line-height: 28px;
+	}
+
+	.indexpilot-panel .indexpilot-tab {
+		padding: 8px 10px;
+	}
+
+	/* Верхняя панель разделов — одной строкой с горизонтальной прокруткой на телефоне. */
+	.indexpilot-top-bar {
+		padding: 6px 8px;
+		gap: 6px 10px;
+	}
+
+	.indexpilot-brand {
+		display: none;
+	}
+
+	.indexpilot-section-nav {
+		flex-wrap: nowrap;
+		width: 100%;
+		padding-bottom: 2px;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.indexpilot-section-link {
+		flex: 0 0 auto;
+		min-height: 36px;
+		padding: 6px 12px;
+	}
+
+	.indexpilot-task-card {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.indexpilot-task-action .button {
+		width: 100%;
+		text-align: center;
+	}
+
+	.indexpilot-directory-search {
+		flex-basis: 100%;
+		max-width: none;
+	}
+
+	/* Вкладки группы экранов — одной строкой с прокруткой вбок, а не столбиком на пол-экрана. */
+	.indexpilot-group-tabs .nav-tab-wrapper {
+		display: flex;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		border-bottom: 1px solid #c3c4c7;
+	}
+
+	.indexpilot-group-tabs .nav-tab {
+		flex: 0 0 auto;
+		margin: 8px 6px 0 0;
+		border-bottom: 0;
+		white-space: nowrap;
+	}
+
+	.indexpilot-table-scroll > table.indexpilot-wide {
+		min-width: 640px;
+	}
+
+	.indexpilot-settings .indexpilot-flag-option {
+		display: block;
+		margin: 8px 0;
+	}
+
+	/* Поле на всю ширину, но значок «?» остаётся в той же строке. */
+	.indexpilot-deleted-notice .indexpilot-deleted-target {
+		flex-basis: calc(100% - 34px);
+	}
+
+	.indexpilot-deleted-notice .indexpilot-deleted-target span {
+		flex: 0 0 auto;
+	}
+}
+
+/* ИИ-помощник: кнопка и состояние над вкладками. */
+.indexpilot-ai-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	margin: 0 0 12px;
+}
+
+.indexpilot-ai-bar .indexpilot-status:empty {
+	display: none;
+}
+
+/* Вкладка «Картинка в поиске». */
+.indexpilot-panel .indexpilot-search-cover {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	margin: 12px 0 16px;
+}
+
+.indexpilot-panel .indexpilot-search-cover .indexpilot-search-thumb {
+	flex: 0 0 120px;
+}
+
+.indexpilot-panel .indexpilot-search-slots {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 16px;
+}
+
+.indexpilot-panel .indexpilot-search-thumb {
+	overflow: hidden;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #f0f0f1;
+}
+
+.indexpilot-panel .indexpilot-search-slot .indexpilot-search-thumb {
+	margin: 6px 0;
+}
+
+.indexpilot-panel .indexpilot-search-thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.indexpilot-panel .indexpilot-search-warn {
+	color: #b32d2e;
+}
+
+.indexpilot-panel .indexpilot-search-warn:empty {
+	display: none;
+}
