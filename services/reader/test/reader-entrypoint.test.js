@@ -30,7 +30,9 @@ for (const bridge of [false, true]) test(`release symlink boots ${bridge ? 'exac
   const closed = once(child, 'close');
   try {
     let status;
-    for (let attempt = 0; attempt < 100 && status === undefined && child.exitCode === null; attempt++) {
+    // A busy runner may start the service slowly. A crashed one ends the wait at once.
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline && status === undefined && child.exitCode === null) {
       status = await new Promise(resolve => {
         const req = request({ hostname: '127.0.0.1', port, path: '/reader-api/v1/me', headers: { Host: 'test.hs-manacost.ru' }, timeout: 250 }, response => {
           response.resume(); resolve(response.statusCode);
