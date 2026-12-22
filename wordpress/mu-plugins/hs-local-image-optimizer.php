@@ -647,7 +647,37 @@ final class HS_Local_Image_Optimizer_WordPress {
 			// Sidecars just changed: refresh the sizes the media library shows.
 			HS_Local_Image_Admin_Media_UI::refresh_stats( $attachment_id );
 		}
+		self::announce_sidecars( $attachment_id, $result['files'] ?? array() );
 		self::log( 'finish id=' . $attachment_id . ' status=' . (string) ( $result['status'] ?? 'unknown' ) );
+	}
+
+	/**
+	 * Report files with a current sidecar, so caches that already hold the
+	 * original can drop it. A failed size does not hide the finished ones.
+	 *
+	 * @param int                                 $attachment_id Attachment post ID.
+	 * @param array<string, array<string, mixed>> $results Per-file worker results.
+	 */
+	private static function announce_sidecars( int $attachment_id, array $results ): void {
+		$attached_file = get_attached_file( $attachment_id, true );
+		if ( ! is_string( $attached_file ) ) {
+			return;
+		}
+
+		$ready = array();
+		foreach ( $results as $name => $result ) {
+			foreach ( array( 'webp', 'avif' ) as $format ) {
+				if ( in_array( $result[ $format ]['status'] ?? '', array( 'published', 'skipped_up_to_date' ), true ) ) {
+					$ready[] = dirname( $attached_file ) . '/' . $name;
+					break;
+				}
+			}
+		}
+		// The archive backfill runs jobs directly, thousands a night, without
+		// queueing them; its runbook purges the edges once per activated year.
+		if ( $ready && get_post_meta( $attachment_id, self::QUEUED_META, true ) ) {
+			do_action( 'hs_local_image_optimizer_sidecars_ready', $attachment_id, $ready );
+		}
 	}
 
 	/**

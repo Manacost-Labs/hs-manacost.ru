@@ -26,6 +26,23 @@ It takes at most 20 per run and only while the queue is idle. The backfill below
 covers 2021-2025; about 7800 uploads from January to September 2026 without a
 result are in neither set and need a separate run with explicit `ids=`.
 
+## Edge purge after sidecars appear
+
+Edges cache the first format they fetch, so an image opened before its sidecars
+exist stays an original there. On 2026-12-22 Chrome got originals for 22 of 31
+recovered images from London and 26 of 31 from Novosibirsk; Moscow does not cache
+uploads. When the optimizer finishes an attachment, `manacost_cache_purge_images`
+removes only its image URLs from every configured edge. It runs 3 minutes later:
+`open_file_cache` on the origin remembers a missing sidecar for up to 120 s. An
+unreachable edge is skipped for 10 minutes; a failed batch is repeated hourly,
+three attempts in total. Browsers may still keep their own copy for up to 7 days. The archive
+backfill runs jobs directly, without a queue mark, so it does not schedule these
+purges and keeps its own purge step below.
+
+To check an edge, send a GET with Chrome's full image header
+`image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8`: a short Accept
+or a HEAD request uses a different cache entry and can hide a stale original.
+
 ## 2021-2025 archive: sidecar backfill, then routing
 
 Approved by the owner on 2026-10-20: originals stay untouched; WebP/AVIF

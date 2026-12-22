@@ -44,6 +44,7 @@ cp "$ROOT_DIR/tests/fixtures/deck-feed-index-integration.php" "$SITE_DIR/.integr
 cp "$ROOT_DIR/tests/fixtures/deck-archetype-translation-integration.php" "$SITE_DIR/.integration/deck-archetype-translation.php"
 cp "$ROOT_DIR/tests/fixtures/listing-thumbnails-integration.php" "$SITE_DIR/.integration/listing-thumbnails.php"
 cp "$ROOT_DIR/tests/fixtures/optimizer-missed-integration.php" "$SITE_DIR/.integration/optimizer-missed.php"
+cp "$ROOT_DIR/tests/fixtures/image-edge-purge-integration.php" "$SITE_DIR/.integration/image-edge-purge.php"
 cp "$ROOT_DIR/tests/fixtures/search-integration.php" "$SITE_DIR/.integration/search.php"
 mkdir -p "$SITE_DIR/wp-content/uploads"
 mkdir -p "$SITE_DIR/wp-content/cache"
