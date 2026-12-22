@@ -34,7 +34,16 @@ CPUQuota=25%
 MemoryMax=128M
 TimeoutStartSec=5min
 UNIT
-systemd-analyze verify /etc/systemd/system/hs-manacost-queue.{path,service}
+# Approvals which waited for the previous release have no signal of their own.
+cat >/etc/systemd/system/hs-manacost-queue.timer <<'UNIT'
+[Timer]
+OnActiveSec=3min
+OnUnitInactiveSec=3min
+
+[Install]
+WantedBy=timers.target
+UNIT
+systemd-analyze verify /etc/systemd/system/hs-manacost-queue.{path,service,timer}
 systemctl daemon-reload
-systemctl enable --now hs-manacost-queue.path
-systemctl restart hs-manacost-queue.path
+systemctl enable --now hs-manacost-queue.path hs-manacost-queue.timer
+systemctl restart hs-manacost-queue.path hs-manacost-queue.timer
