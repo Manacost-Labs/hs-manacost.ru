@@ -1923,63 +1923,63 @@
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 597
+        "line": 642
       },
       {
         "name": "_hs_local_image_optimizer_pipeline",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 598
+        "line": 643
       },
       {
         "name": "_hs_local_image_optimizer_queued_at",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 167
+        "line": 170
       },
       {
         "name": "_hs_local_image_optimizer_queued_at",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 526
+        "line": 571
       },
       {
         "name": "_hs_local_image_optimizer_queued_at",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 529
+        "line": 574
       },
       {
         "name": "_hs_local_image_optimizer_requeues",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 229
+        "line": 233
       },
       {
         "name": "_hs_local_image_optimizer_requeues",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 241
+        "line": 245
       },
       {
         "name": "_hs_local_image_optimizer_requeues",
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 601
+        "line": 646
       },
       {
         "name": "_hs_local_image_optimizer_result",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 599
+        "line": 644
       },
       {
         "name": "_hs_local_image_optimizer_stats",
@@ -4585,56 +4585,56 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 369
+        "line": 414
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "add_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 457
+        "line": 502
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 461
+        "line": 506
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 465
+        "line": 510
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "add_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 466
+        "line": 511
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 475
+        "line": 520
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 477
+        "line": 522
       },
       {
         "name": "hs_local_image_optimizer_worker_lock",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 499
+        "line": 544
       },
       {
         "name": "hs_manacost_site_header",
@@ -8149,21 +8149,21 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 179
+        "line": 182
       },
       {
         "name": "hs_local_image_optimizer_process_attachment",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 587
+        "line": 632
       },
       {
         "name": "hs_local_image_optimizer_requeue_lost",
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-local-image-optimizer.php",
-        "line": 189
+        "line": 192
       },
       {
         "name": "hs_matchups_sync",

@@ -12,6 +12,20 @@ The previous media worker correction is committed as fd89f0a in PR64. It is
 already present in the three-file production hotfix; a full runtime release
 must include that commit. This Nginx change does not deploy WordPress/main.
 
+## Lossless effort and missed uploads
+
+Transparent PNGs are encoded with lossless method 4. A candidate that misses the
+5% saving is encoded again with method 6, which wins on some large screenshots
+(`mulligan-1-4.png`, 567 KB: 714 KB against 380 KB). On 83 large transparent PNGs
+this took 92 s of CPU instead of 678 s for method 6 alone, at 3% more bytes.
+
+The hourly `hs_local_image_optimizer_requeue_lost` sweep also queues JPEG/PNG
+uploads from the last 30 days that have neither a queue nor a result mark. Import
+scripts that insert attachments without generating metadata skip the usual hook.
+It takes at most 20 per run and only while the queue is idle. The backfill below
+covers 2021-2025; about 7800 uploads from January to September 2026 without a
+result are in neither set and need a separate run with explicit `ids=`.
+
 ## 2021-2025 archive: sidecar backfill, then routing
 
 Approved by the owner on 2026-10-20: originals stay untouched; WebP/AVIF
