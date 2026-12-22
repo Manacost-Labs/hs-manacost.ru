@@ -1,0 +1,3 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * koloda flock -n /tmp/hs-manacost-wp-cron.lock nice -n 10 ionice -c2 -n7 timeout 180 /usr/local/sbin/hs-manacost-wp-cron-runner >/dev/null 2>&1
