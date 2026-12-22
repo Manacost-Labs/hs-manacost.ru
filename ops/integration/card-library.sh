@@ -59,16 +59,17 @@ if [[ "$mode" != --perf ]]; then
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
         sh -ec 'node --test tests/card-library/frame-metrics.test.mjs && node tests/card-library/browser.mjs && node tests/card-library/controls.mjs'
 fi
-if [[ "$mode" != --functional ]]; then
-    # The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
-    # threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
-    # Keep disposable Chromium profiles off the runner overlay filesystem, as in matchups.
-    # Reports still use the bind mount and the browser keeps the same CPU and memory limits.
-    "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
-        -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -e HS_TIME_BUDGETS -v "$ROOT_DIR:/work" -w /work \
-        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-        node tests/card-library/perf.mjs
-fi
+# The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
+# threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
+# Keep disposable Chromium profiles off the runner overlay filesystem, as in matchups.
+# Reports still use the bind mount and the browser keeps the same CPU and memory limits.
+# Its page checks belong to every run. Functional runs do one round and leave the time to the nightly budgets.
+budgets=(-e HS_TIME_BUDGETS)
+if [[ "$mode" == --functional ]]; then budgets=(-e HS_TIME_BUDGETS=report); fi
+"${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
+    -e HS_PERF_CPU="${HS_PERF_CPU:-4}" "${budgets[@]}" -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/card-library/perf.mjs
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-verify.php
 if [[ "$mode" == --perf ]]; then
     exit 0

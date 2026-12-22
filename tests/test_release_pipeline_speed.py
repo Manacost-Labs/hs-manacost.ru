@@ -436,11 +436,18 @@ class PipelineCapacityTests(unittest.TestCase):
         for suite in ("arena-card-tiers", "card-library"):
             source = (ROOT / f"ops/integration/{suite}.sh").read_text()
             start = source.index('if [[ "$mode" != --perf ]]')
-            middle = source.index('if [[ "$mode" != --functional ]]')
+            middle = source.index('budgets=(-e HS_TIME_BUDGETS)')
             end = source.index('if [[ "$mode" == --perf ]]')
             self.assertIn(f"{suite}-setup.php", source[:start])
             self.assertIn(f"tests/{suite}/browser.mjs", source[start:middle])
             self.assertIn(f"tests/{suite}/perf.mjs", source[middle:end])
+            # Its page checks aren't about time. The functional mode must run them once.
+            for mode, expected in (("--functional", "report"), ("--perf", ""), ("--all", "")):
+                setup = source[middle:source.index('"${docker_command[@]}" run', middle)]
+                result = subprocess.run(["bash", "-euc", f'mode={mode}\n{setup}\nprintf %s "${{budgets[*]}}"'],
+                                        capture_output=True, text=True)
+                self.assertEqual("-e HS_TIME_BUDGETS" + ("=" + expected if expected else ""), result.stdout, result.stderr)
+            self.assertNotIn("--functional", source[source.index('"${docker_command[@]}" run', middle):end])
             self.assertIn(f"{suite}-verify.php", source[middle:end])
             self.assertIn("audit_port_page.py", source[end:])
             self.assertIn('mode=${1:---all}', source)
@@ -705,12 +712,15 @@ class QueueTests(unittest.TestCase):
             for line in source.splitlines():
                 scripts = re.findall(r"node (tests/[\w./-]+\.mjs)", line)
                 if any(re.search(r"frameBudget|judgesTime", (ROOT / script).read_text()) for script in scripts):
-                    self.assertIn("-e HS_TIME_BUDGETS ", line, path.name)
+                    self.assertRegex(line, r'-e HS_TIME_BUDGETS |"\$\{budgets\[@\]\}" ', path.name)
+        self.assertIn("--env HS_TIME_BUDGETS ", (ROOT / "ops/integration/run.sh").read_text())
 
     def test_nightly_failure_opens_one_issue_and_a_green_night_closes_it(self):
         workflow = (WORKFLOWS / "nightly-alert.yml").read_text()
         self.assertIn("workflows: [Quality]", workflow)
         self.assertIn("github.event.workflow_run.event == 'schedule'", workflow)
+        # Other Quality runs must not evict a pending nightly notice.
+        self.assertNotIn("concurrency:", workflow.split("\njobs:")[0])
         script = textwrap.dedent(workflow.split("        run: |\n", 1)[1])
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

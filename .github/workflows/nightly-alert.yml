@@ -8,10 +8,6 @@ on:
 permissions:
   issues: write
 
-concurrency:
-  group: nightly-alert
-  cancel-in-progress: false
-
 jobs:
   report:
     # Frame budgets run only at night, so nobody waits for this result.
@@ -19,6 +15,9 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'schedule' &&
       github.event.workflow_run.head_repository.full_name == github.repository
+    concurrency:
+      group: nightly-alert
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

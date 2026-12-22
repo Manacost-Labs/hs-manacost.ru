@@ -206,8 +206,8 @@ def owned(paths, base=None, end="HEAD"):
         if path == "ops/smoke-check.sh":
             selected.add("reader-shell")
             continue
-        # run.sh and the library also seed their pages from these files.
-        if not path.endswith(".mjs") and path.startswith((
+        # The mobile layout suite seeds its pages from these files.
+        if path == "tests/card-library/support.mjs" or not path.endswith(".mjs") and path.startswith((
                 "tests/card-library/", "tests/fixtures/card-library/", "tests/fixtures/bg-timewarp/")):
             selected.update(("card-library", "frontend-perf"))
         # Only the stylesheet has a closed set of consumers. Keep PHP shared.
@@ -560,8 +560,6 @@ def squash_head(repo, sha, before):
 
 def plan(env):
     event = env["GITHUB_EVENT_NAME"]
-    if event in ("schedule", "workflow_dispatch"):
-        return tuple(SUITE_STEPS), False, False
     base, head, same_tree = parents()
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
         return select(changes(base), base), same_tree, False
@@ -608,6 +606,8 @@ def plan(env):
 
 
 def safe_plan(env):
+    if env.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
+        return tuple(SUITE_STEPS), False, False
     try:
         if git("rev-parse", "HEAD").strip() != env["GITHUB_SHA"]:
             return FULL

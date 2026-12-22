@@ -76,7 +76,7 @@ class QualityPlanTests(unittest.TestCase):
         self.assertEqual(nightly, set(plan.NIGHTLY))
         self.assertEqual(set(plan.SUITE_STEPS) - nightly, set(plan.SUITES))
         for event in ("schedule", "workflow_dispatch"):
-            suites, exact, reuse = plan.plan({"GITHUB_EVENT_NAME": event})
+            suites, exact, reuse = plan.safe_plan({"GITHUB_EVENT_NAME": event, "GITHUB_SHA": "x"})
             self.assertEqual((set(plan.SUITE_STEPS), False, False), (set(suites), exact, reuse))
             self.assertEqual(set(suites), {s for batch in plan.batches(suites).values() for s in batch})
         for event in ("pull_request", "merge_group", "push"):
@@ -108,7 +108,8 @@ class QualityPlanTests(unittest.TestCase):
         self.assertEqual(plan.SUITES, plan.select([about]))
 
     def test_fixture_data_selects_every_suite_that_reads_it(self):
-        for path in ("tests/card-library/setup.php", "tests/fixtures/card-library/cards.json",
+        # The mobile layout suite imports support.mjs.
+        for path in ("tests/card-library/setup.php", "tests/card-library/support.mjs", "tests/fixtures/card-library/cards.json",
                      "tests/fixtures/bg-timewarp/timewarped.json"):
             self.assertLessEqual({"card-library", "frontend-perf"}, set(plan.select([path])), path)
         self.assertNotIn("frontend-perf", plan.select(["tests/card-library/browser.mjs"]))
@@ -308,7 +309,7 @@ class QualityPlanTests(unittest.TestCase):
                  patch.object(plan, "reusable", return_value=True):
                 self.assertEqual((() if reuse else plan.SUITES, False, reuse), plan.plan(env))
                 self.assertEqual((tuple(plan.SUITE_STEPS), False, False),
-                                 plan.plan(dict(env, GITHUB_EVENT_NAME="workflow_dispatch")))
+                                 plan.safe_plan(dict(env, GITHUB_EVENT_NAME="workflow_dispatch")))
 
     def test_squash_reuse_requires_a_unique_same_repo_pr_and_identical_tree(self):
         repo = "org/repo"

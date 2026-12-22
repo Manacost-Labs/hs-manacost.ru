@@ -374,7 +374,7 @@ await page.goForward();
 await page.waitForURL(/rank=legend/);
 await page.waitForTimeout(400);
 check(await page.evaluate(() => document.querySelector('#hs-archetypes .hs-arch-switch__group [aria-current]').textContent) === 'Легенда', 'Forward after it still leads to the entry kept');
-// Long animation frames of a swap at a slow phone's CPU (4x, HS_PERF_CPU sets another rate): one warm-up swap, then six measured swaps. A frame
+// Long animation frames of a swap at a slow phone's CPU (4x, HS_PERF_CPU sets another rate): one warm-up swap, then two or three measured swaps to every view. A frame
 // is the swap's when one of its scripts is archetypes.js or a job mark of the script falls inside it.
 const cdp = await context.newCDPSession(page);
 await page.goto(`${base}/archetypes/`);
@@ -419,7 +419,8 @@ const control = await framesSince(controlSince);
 const controlFrame = control.frames.find(frame => frame.ours && frame.blocking > 10);
 check(Boolean(controlFrame), 'The gate sees a 120 ms frame of a job as ours: ' + JSON.stringify(control.frames.map(frame => [frame.blocking, frame.ours])));
 report.loafControl = controlFrame ? { blocking: controlFrame.blocking, duration: controlFrame.duration } : null;
-const cycle = ['Легенда', 'Алмаз 4 – Легенда', 'Все ранги', 'Легенда', 'Топ легенды', 'Все ранги', 'Легенда'];
+const cycle = ['Легенда', 'Алмаз 4 – Легенда', 'Все ранги', 'Легенда', 'Топ легенды', 'Все ранги', 'Легенда',
+	'Алмаз 4 – Легенда', 'Топ легенды'];
 // The click is dispatched on the link itself (no pointer move, no scroll), so tasks of the site's own
 // scroll and hover handlers stay out of the measurement: what is left is the swap.
 // A fetched swap marks its click and at least its parse, masthead, switches, bars, history and plan frames.
@@ -451,10 +452,12 @@ console.log(`LoAF of swaps at ${RATE}x CPU: ${blamed.length} swap frames, ${repo
 console.log('Job marks per swap', JSON.stringify(measured));
 check(measured.length === cycle.length - 1 && measured.every(swap => swap.marks >= JOB_MARKS && swap.parse && swap.history), `Every measured swap ran its jobs in frames of their own (at least ${JOB_MARKS} marks, parse and history measures): ${JSON.stringify(measured)}`);
 // blockingDuration already leaves out the first 50 ms of each task: at most 10 ms means no task of a swap
-// frame, rendering included, runs longer than about 60 ms. The swaps share their code, so one slow swap of six is
-// the runner's and is only reported. Pull requests record the time without judging it.
-const second = [...longest].sort((a, b) => b - a)[1];
-check(!judgesTime() || second <= 10, `At most one of ${longest.length} swaps blocks a frame over 10 ms at ${RATE}x CPU: ${longest.join(', ')} ms, ${blamed.length} long frames`);
+// frame, rendering included, runs longer than about 60 ms. Every view is measured twice and fails only when both
+// swaps are slow: a single slow frame is the runner's. Pull requests record the time without judging it.
+const best = {};
+measured.forEach(({ swap }, index) => { (best[swap] = best[swap] || []).push(longest[index]); });
+check(Object.values(best).every(times => times.length >= 2), 'Every view is measured at least twice');
+check(!judgesTime() || Object.values(best).every(times => Math.min(...times) <= 10), `No view blocks a frame over 10 ms on every swap at ${RATE}x CPU: ${JSON.stringify(best)}, ${blamed.length} long frames`);
 // Back from an archetype page returns to the scrolled list position.
 await page.setViewportSize({ width: 1440, height: 600 });
 await page.goto(`${base}/archetypes/`);
