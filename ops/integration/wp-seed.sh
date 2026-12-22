@@ -3,8 +3,9 @@
 # The PHP and MariaDB images stay pinned by digest in compose.yml.
 set -euo pipefail
 
-version=6.9.7
-image_sha256=7490f8367753ddb7c76a62f7fb7b00dc8b0d146ffc28774128201e708eb9ef9b
+# The only pin of the CI core. It must match the production core in config/site-host.json.
+version=6.9.12
+image_sha256=fa57c30dcfb5a1dd981393b55a4108e9a22f1137b546ce12a15f517af9adebf4
 image="${RUNNER_TEMP:-}/wp-seed.tar"
 
 verified_image() {
@@ -13,6 +14,9 @@ verified_image() {
 }
 
 case "${1:-}" in
+    version)
+        echo "$version"
+        ;;
     build)
         # Only the main workflow saves this file. Never snapshot a running site.
         tmp=$(mktemp -d "${RUNNER_TEMP:?}/wp-seed.XXXXXXXX")

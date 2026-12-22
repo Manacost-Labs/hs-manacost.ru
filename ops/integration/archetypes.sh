@@ -55,7 +55,8 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 # Production runs in Russian: dates read «14 декабря». The pinned core pack is unpacked directly, as the
 # upgrader cannot replace the bind-mounted folder; without network the dates stay English.
 mkdir -p "$site/wp-content/languages"
-if [[ -f "$site/wp-content/languages/ru_RU.mo" ]] || { curl -fsSL --retry 2 -o .artifacts/archetypes/ru_RU.zip 'https://downloads.wordpress.org/translation/core/6.9.7/ru_RU.zip' \
+wp_version=$(bash ops/integration/wp-seed.sh version)
+if [[ -f "$site/wp-content/languages/ru_RU.mo" ]] || { curl -fsSL --retry 2 -o .artifacts/archetypes/ru_RU.zip "https://downloads.wordpress.org/translation/core/$wp_version/ru_RU.zip" \
     && python3 -m zipfile -e .artifacts/archetypes/ru_RU.zip "$site/wp-content/languages/"; }; then
     chmod -R a+rX "$site/wp-content/languages"
     "${compose[@]}" run --rm -T cli option update WPLANG ru_RU --quiet

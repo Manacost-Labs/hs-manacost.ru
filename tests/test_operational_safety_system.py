@@ -44,7 +44,7 @@ class OperationalSafetySystemTests(unittest.TestCase):
             self.assertIn(service, compose)
         self.assertIn("mariadb:10.11", compose)
         self.assertIn("wordpress:php8.2-apache", compose)
-        self.assertIn("6.9.7", (ROOT / "ops/integration/start.sh").read_text(encoding="utf-8"))
+        self.assertIn('wp-seed.sh" site "$wp_version"', (ROOT / "ops/integration/start.sh").read_text(encoding="utf-8"))
 
         for behaviour in (
             "wp_create_post_autosave",

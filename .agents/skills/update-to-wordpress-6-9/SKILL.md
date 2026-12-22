@@ -5,7 +5,7 @@ description: Audit a codebase for WordPress 6.9 upgrade risks using focused, rel
 
 # Update to WordPress 6.9
 
-This site already seeds 6.9.7 in CI. Use these notes to identify affected APIs, then compare the exact installed and candidate patch sources. Match the editor, theme, MU loaders and PHP versions on both runs. For later branches use the [version comparison](../hs-manacost-project/references/upstream.md) and their own release notes. Do not infer a Composer-managed core from the development tools in the root manifest.
+This site already runs WordPress 6.9; `ops/integration/wp-seed.sh` pins the CI patch release. Use these notes to identify affected APIs, then compare the exact installed and candidate patch sources. Match the editor, theme, MU loaders and PHP versions on both runs. For later branches use the [version comparison](../hs-manacost-project/references/upstream.md) and their own release notes. Do not infer a Composer-managed core from the development tools in the root manifest.
 
 Use this skill when a user needs an upgrade audit, migration plan, or compatibility review for WordPress 6.9.
 

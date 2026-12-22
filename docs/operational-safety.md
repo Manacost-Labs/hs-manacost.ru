@@ -4,7 +4,7 @@ This repository treats a backup as healthy only after a restore test and treats 
 
 ## Isolated WordPress integration
 
-`ops/integration/run.sh` downloads WordPress 6.9.7, starts a disposable MariaDB 10.11 and Apache WordPress stack, installs the Newspaper theme plus the small set of plugins needed by the scenarios, and destroys the database after the run.
+`ops/integration/run.sh` downloads the WordPress version pinned in `ops/integration/wp-seed.sh`, starts a disposable MariaDB 10.11 and Apache WordPress stack, installs the Newspaper theme plus the small set of plugins needed by the scenarios, and destroys the database after the run.
 
 The behaviour suite covers article publication, update revisions, autosave, duplicate offloaded image names, simulated S3 hydration, critical shortcodes, the views read endpoint, the `.ru` canonical and cache-purge scheduling. It must never connect to the production database or production uploads.
 

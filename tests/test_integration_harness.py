@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -70,6 +71,19 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
             self.assertEqual(invoked, (self.directory / "invoked").exists())
             self.assertFalse(image.exists())
 
+    def test_ci_core_is_the_production_core_and_is_pinned_once(self):
+        version = self.invoke("ops/integration/wp-seed.sh", "version").stdout.strip()
+        self.assertRegex(version, r"^\d+\.\d+(\.\d+)?$")
+        configs = {name: json.loads((ROOT / "config" / name).read_text()) for name in
+                   ("site-host.json", "site.json", "ai-skills.json")}
+        self.assertEqual(version, configs["site-host.json"]["wordpress"])  # Read from the production host.
+        self.assertEqual(version, configs["site.json"]["runtime"]["wordpress"])
+        self.assertEqual(version, configs["ai-skills.json"]["compatibility"]["wordpress_core"])
+        copies = [path for folder in ("ops", ".github", ".agents/skills") for path in (ROOT / folder).rglob("*")
+                  if path.suffix in {".sh", ".yml", ".mjs", ".md"} and path.name not in {"wp-seed.sh", "upstream.md"}
+                  and version in path.read_text(encoding="utf-8")]
+        self.assertEqual([], copies)
+
     def test_seed_restores_only_pinned_core_and_cli_and_rejects_replaced_images(self):
         image = self.directory / "wp-seed.tar"
         site = self.directory / "site"
@@ -92,8 +106,9 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
         self.assertEqual(0, self.invoke(script, "cli").returncode)
         self.assertEqual(b"verified", phar.read_bytes())
         phar.unlink()
+        version = self.invoke(script, "version").stdout.strip()
         for _ in range(2):
-            result = self.invoke(script, "site", "6.9.7", site)
+            result = self.invoke(script, "site", version, site)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual("clean", (site / "wp-load.php").read_text())
             self.assertGreater((site / "wp-load.php").stat().st_mtime, 0)
@@ -108,9 +123,9 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
                 image.unlink()
             self.assertEqual(0, self.invoke(script, "cli").returncode)
             self.assertFalse(phar.exists())
-            self.assertEqual(0, self.invoke(script, "site", "6.9.7", site).returncode)
+            self.assertEqual(0, self.invoke(script, "site", version, site).returncode)
             self.assertEqual([], list(site.iterdir()))
-        self.assertEqual([f"core download --version=6.9.7 --skip-content --path={site} --quiet"] * 2,
+        self.assertEqual([f"core download --version={version} --skip-content --path={site} --quiet"] * 2,
                          (self.directory / "downloads").read_text().splitlines())
 
     def test_frame_budget_uses_three_serial_worst_case_samples(self):
