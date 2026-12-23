@@ -32,15 +32,16 @@ temporary space at a time.
 
 Only the year folders of the media library are released. Plugins that own the
 other upload folders, such as `hs-card-library` and `hs-archetypes`, look their
-pictures up on disk, so those folders stay local.
+pictures up on disk, so those folders and loose files in the uploads root stay
+local.
 
 A file whose copies do not match is held in place and listed in
 `HS_S3_HELD_STATE` (`/var/lib/hs-manacost-s3-offload/held.json`), so the next run
 moves on to younger files. A differing copy is checked again after 30 days, an
 unreadable one after a day, and any held file as soon as its size or modification
-time changes. Losing or damaging the list only repeats the checks. The worker
-never replaces a differing public object: which version is right is an owner
-decision.
+time changes. Repeated checks go after files not seen before. Losing or damaging
+the list only repeats the checks. The worker never replaces a differing public
+object: which version is right is an owner decision.
 
 Install `held-state.conf` as a service drop-in and run `systemctl daemon-reload`
 before installing the script. Without it the read-only file system rejects the

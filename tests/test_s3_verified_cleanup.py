@@ -67,6 +67,8 @@ class VerifiedCleanupTest(unittest.TestCase):
                 HS_S3_WEBPC_DIR=str(root / "empty-webpc"),
                 HS_S3_REMOTE_UPLOADS=str(primary),
                 HS_S3_BACKUP_UPLOADS=str(backup),
+                # Nothing is remembered here, so every run repeats the full check.
+                HS_S3_HELD_STATE=str(root / "missing/held.json"),
             )
 
             def run_cleanup():
@@ -186,6 +188,7 @@ class CleanupQueueTest(unittest.TestCase):
     def test_an_unreadable_copy_is_retried_the_next_day(self):
         local = self.add("2025/05/old.png", age_days=60, primary=None)
         self.clean()
+        self.assertEqual(self.clean(), [], "an unreadable copy waits instead of blocking the queue")
         (self.root / "primary/2025/05/old.png").parent.mkdir(parents=True, exist_ok=True)
         (self.root / "primary/2025/05/old.png").write_bytes(b"image")
         entries = json.loads(self.state.read_text())
@@ -195,12 +198,29 @@ class CleanupQueueTest(unittest.TestCase):
         self.clean()
         self.assertFalse(local.exists())
 
+    def test_repeated_checks_wait_behind_files_not_seen_before(self):
+        for name in ("a", "b"):
+            self.add(f"2025/05/{name}.png.webp", age_days=60, primary=b"other")
+            self.clean()
+        entries = json.loads(self.state.read_text())
+        self.assertEqual(len(entries), 2)
+        for entry in entries.values():
+            entry[2] -= 31 * 86400
+        self.state.write_text(json.dumps(entries))
+        self.assertEqual(len(self.clean()), 1, "one of the two repeated checks fits the limit")
+        younger = self.add("2025/06/new.png", age_days=30)
+        self.clean()
+        self.assertFalse(younger.exists(), "the other repeated check still waits its turn")
+
     def test_damaged_or_unwritable_state_never_releases_an_unverified_file(self):
         held = self.add("2025/05/old.png.webp", age_days=60, primary=b"other")
-        for damaged in ("{", "[]", '{"uploads/2025/05/old.png.webp": "x"}'):
+        key = json.dumps(str(held))
+        entries = ('"x"', '[1, 2, 3, ["differs"]]', f'[1, 2, 1{"0" * 400}, "differs"]')
+        for damaged in ("{", "[]", "[" * 100000, *(f"{{{key}: {entry}}}" for entry in entries)):
             self.state.write_text(damaged)
-            self.clean()
+            self.assertNotEqual(self.clean(), [], "a damaged list repeats the check")
             self.assertTrue(held.exists())
+            self.assertEqual(len(json.loads(self.state.read_text())), 1, "a damaged list is replaced")
         self.environment["HS_S3_HELD_STATE"] = str(self.root / "missing/held.json")
         self.clean()
         self.assertTrue(held.exists())
@@ -215,11 +235,13 @@ class CleanupQueueTest(unittest.TestCase):
 
     def test_art_that_plugins_look_up_on_disk_stays_local(self):
         art = self.add("hs-card-library/a/bc/abc.webp", age_days=60)
+        loose = self.add("loose.png", age_days=60)
         library = self.add("2025/05/post.webp", age_days=30)
         legacy = self.add("uploads/2025/05/post.png.webp", age_days=20, source="webpc", suffix="-webpc")
         for _ in range(3):
             self.clean()
         self.assertTrue(art.exists(), "the card library links only pictures present on disk")
+        self.assertTrue(loose.exists(), "WordPress never puts library files in the uploads root")
         self.assertFalse(library.exists())
         self.assertFalse(legacy.exists(), "legacy uploads-webpc files keep their own layout")
 

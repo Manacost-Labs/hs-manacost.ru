@@ -64,6 +64,7 @@ def eligible_files(directory: Path, minimum_age: int, *, media_library: bool = T
         folders[:] = [name for name in folders if not (Path(root) / name).is_symlink()]
         if media_library and Path(root) == directory:
             folders[:] = [name for name in folders if MEDIA_LIBRARY_FOLDER.fullmatch(name)]
+            continue
         for name in files:
             path = Path(root) / name
             if path in retained or path.suffix.lower() not in EXTENSIONS or path.is_symlink():
@@ -82,7 +83,7 @@ def load_held(state: Path) -> dict[str, list]:
         held = json.loads(state.read_text())
     except FileNotFoundError:
         return {}
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         print(f"held list is unreadable, starting over: {error}", file=sys.stderr)
         return {}
     if not isinstance(held, dict):
@@ -92,8 +93,8 @@ def load_held(state: Path) -> dict[str, list]:
         for key, entry in held.items()
         if isinstance(entry, list)
         and len(entry) == 4
-        and all(type(number) is int for number in entry[:3])
-        and entry[3] in RECHECK_SECONDS
+        and all(type(number) is int and 0 <= number < 2**63 for number in entry[:3])
+        and entry[3] in (DIFFERS, UNREADABLE)
     }
 
 
@@ -172,6 +173,7 @@ def main() -> int:
     previously_held = load_held(state)
     held = {}
     candidates = []
+    waiting = 0
     now = time.time()
     for source_key, primary_key, backup_key, source_default, primary_default, backup_default in mappings:
         source = Path(os.environ.get(source_key, source_default))
@@ -188,14 +190,17 @@ def main() -> int:
         for mtime, path in eligible_files(source, minimum_age, media_library=media_library):
             key = str(path)
             entry = previously_held.get(key)
-            if is_waiting(entry, path, now):
+            if entry is not None:
                 held[key] = entry
+            if is_waiting(entry, path, now):
+                waiting += 1
             else:
-                candidates.append((mtime, path, source, primary, backup))
-    waiting = len(held)
+                # Repeated checks go last, so they never delay files not seen before.
+                candidates.append((entry is not None, mtime, path, source, primary, backup))
     removed = 0
     batch = sorted(candidates)[:limit]
-    for _, path, source, primary, backup in batch:
+    for _, _, path, source, primary, backup in batch:
+        held.pop(str(path), None)
         # The entry describes the file as it was before the check, so a later change is noticed.
         try:
             stat = path.stat(follow_symlinks=False)
