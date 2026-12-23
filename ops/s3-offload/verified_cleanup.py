@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -20,6 +22,16 @@ RETAINED_LOCAL_MEDIA = (
     "2026/12/reno-chernoknizhnik-696x353.manacost-mobile-v1.png",
     "2026/12/reno-chernoknizhnik-696x353.manacost-mobile-v1.png.webp",
 )
+
+# WordPress keeps the media library in year/month folders. Plugins own the other
+# upload folders (card library, archetypes) and link a picture only while its
+# file is on disk, so those folders stay local.
+MEDIA_LIBRARY_FOLDER = re.compile(r"\d{4}")
+
+# Copies that differ need an owner decision; a failed read may heal by itself.
+DIFFERS = "differs"
+UNREADABLE = "unreadable"
+RECHECK_SECONDS = {DIFFERS: 30 * 86400, UNREADABLE: 86400}
 
 
 def digest_file(path: Path) -> str:
@@ -45,11 +57,13 @@ def digest_remote(rclone: str, remote: str) -> str | None:
         return digest_file(restored)
 
 
-def eligible_files(directory: Path, minimum_age: int):
+def eligible_files(directory: Path, minimum_age: int, *, media_library: bool = True):
     cutoff = time.time() - minimum_age
     retained = {directory / relative for relative in RETAINED_LOCAL_MEDIA}
     for root, folders, files in os.walk(directory, followlinks=False):
         folders[:] = [name for name in folders if not (Path(root) / name).is_symlink()]
+        if media_library and Path(root) == directory:
+            folders[:] = [name for name in folders if MEDIA_LIBRARY_FOLDER.fullmatch(name)]
         for name in files:
             path = Path(root) / name
             if path in retained or path.suffix.lower() not in EXTENSIONS or path.is_symlink():
@@ -62,21 +76,64 @@ def eligible_files(directory: Path, minimum_age: int):
                 yield stat.st_mtime, path
 
 
-def clean_one(path: Path, source: Path, primary: str, backup: str, rclone: str) -> bool:
+def load_held(state: Path) -> dict[str, list]:
+    """Read files held by earlier runs. A lost or damaged list only repeats checks."""
+    try:
+        held = json.loads(state.read_text())
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as error:
+        print(f"held list is unreadable, starting over: {error}", file=sys.stderr)
+        return {}
+    if not isinstance(held, dict):
+        return {}
+    return {
+        key: entry
+        for key, entry in held.items()
+        if isinstance(entry, list)
+        and len(entry) == 4
+        and all(type(number) is int for number in entry[:3])
+        and entry[3] in RECHECK_SECONDS
+    }
+
+
+def save_held(state: Path, held: dict[str, list]) -> None:
+    temporary = state.with_name(f"{state.name}.tmp")
+    try:
+        temporary.write_text(json.dumps(held))
+        temporary.replace(state)
+    except OSError as error:
+        print(f"held list was not saved: {error}", file=sys.stderr)
+
+
+def is_waiting(entry: list | None, path: Path, now: float) -> bool:
+    """Tell whether an unchanged held file was already checked recently."""
+    if entry is None:
+        return False
+    size, mtime_ns, checked_at, reason = entry
+    try:
+        stat = path.stat(follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    return (stat.st_size, stat.st_mtime_ns) == (size, mtime_ns) and 0 <= now - checked_at < RECHECK_SECONDS[reason]
+
+
+def clean_one(path: Path, source: Path, primary: str, backup: str, rclone: str) -> tuple[bool, str | None]:
+    """Release one verified file. Return whether it was removed and why it is held."""
     relative = path.relative_to(source).as_posix()
     primary_object = f"{primary.rstrip('/')}/{relative}"
     backup_object = f"{backup.rstrip('/')}/{relative}"
     try:
         original_stat = path.stat(follow_symlinks=False)
         if not path.is_file() or path.is_symlink():
-            return False
+            return False, None
         local_digest = digest_file(path)
-        if digest_remote(rclone, primary_object) != local_digest:
-            print(f"held: primary S3 differs or is unreadable: {relative}", file=sys.stderr)
-            return False
-        if digest_remote(rclone, backup_object) != local_digest:
-            print(f"held: backup restore differs or failed: {relative}", file=sys.stderr)
-            return False
+        for label, remote in (("primary S3", primary_object), ("backup restore", backup_object)):
+            remote_digest = digest_remote(rclone, remote)
+            if remote_digest != local_digest:
+                reason = UNREADABLE if remote_digest is None else DIFFERS
+                print(f"held: {label} {reason}: {relative}", file=sys.stderr)
+                return False, reason
         current_stat = path.stat(follow_symlinks=False)
         if (
             original_stat.st_ino != current_stat.st_ino
@@ -87,12 +144,15 @@ def clean_one(path: Path, source: Path, primary: str, backup: str, rclone: str) 
             or digest_file(path) != local_digest
         ):
             print(f"held: local file changed during verification: {relative}", file=sys.stderr)
-            return False
+            return False, None
         path.unlink()
-        return True
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        return True, None
+    except subprocess.TimeoutExpired as error:
+        print(f"held: S3 read timed out: {relative}: {error}", file=sys.stderr)
+        return False, UNREADABLE
+    except (OSError, ValueError) as error:
         print(f"held: local verification failed: {relative}: {error}", file=sys.stderr)
-        return False
+        return False, None
 
 
 def main() -> int:
@@ -104,11 +164,15 @@ def main() -> int:
     if minimum_age < 86400 or not 1 <= limit <= 500:
         print("invalid media retention or cleanup limit", file=sys.stderr)
         return 2
+    state = Path(os.environ.get("HS_S3_HELD_STATE", "/var/lib/hs-manacost-s3-offload/held.json"))
     mappings = (
         ("HS_S3_UPLOADS_DIR", "HS_S3_REMOTE_UPLOADS", "HS_S3_BACKUP_UPLOADS", "/var/www/koloda/data/www/hs-manacost.ru/wp-content/uploads", "ovh:hs-manacost-media-3az/wp-content/uploads", "ovh:hs-manacost-backups-3az/media-offload/wp-content/uploads"),
         ("HS_S3_WEBPC_DIR", "HS_S3_REMOTE_WEBPC", "HS_S3_BACKUP_WEBPC", "/var/www/koloda/data/www/hs-manacost.ru/wp-content/uploads-webpc", "ovh:hs-manacost-media-3az/wp-content/uploads-webpc", "ovh:hs-manacost-backups-3az/media-offload/wp-content/uploads-webpc"),
     )
+    previously_held = load_held(state)
+    held = {}
     candidates = []
+    now = time.time()
     for source_key, primary_key, backup_key, source_default, primary_default, backup_default in mappings:
         source = Path(os.environ.get(source_key, source_default))
         if not source.is_dir() or source.is_symlink():
@@ -120,11 +184,29 @@ def main() -> int:
         if primary_bucket == backup_bucket:
             print("primary and backup must use different buckets", file=sys.stderr)
             return 2
-        candidates.extend((mtime, path, source, primary, backup) for mtime, path in eligible_files(source, minimum_age))
+        media_library = source_key == "HS_S3_UPLOADS_DIR"
+        for mtime, path in eligible_files(source, minimum_age, media_library=media_library):
+            key = str(path)
+            entry = previously_held.get(key)
+            if is_waiting(entry, path, now):
+                held[key] = entry
+            else:
+                candidates.append((mtime, path, source, primary, backup))
+    waiting = len(held)
     removed = 0
-    for _, path, source, primary, backup in sorted(candidates)[:limit]:
-        removed += clean_one(path, source, primary, backup, rclone)
-    print(f"verified local media removed={removed} checked={min(len(candidates), limit)}")
+    batch = sorted(candidates)[:limit]
+    for _, path, source, primary, backup in batch:
+        # The entry describes the file as it was before the check, so a later change is noticed.
+        try:
+            stat = path.stat(follow_symlinks=False)
+        except FileNotFoundError:
+            continue
+        released, reason = clean_one(path, source, primary, backup, rclone)
+        removed += released
+        if reason:
+            held[str(path)] = [stat.st_size, stat.st_mtime_ns, int(time.time()), reason]
+    save_held(state, held)
+    print(f"verified local media removed={removed} checked={len(batch)} waiting={waiting}")
     return 0
 
 

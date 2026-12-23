@@ -12,11 +12,11 @@ source bytes; WebP/AVIF remain adjacent sidecars. WordPress creates responsive
 sizes before the optimizer processes the attachment.
 
 Local cleanup is disabled unless the service has `HS_S3_DELETE_LOCAL=1`. When
-enabled, `verified_cleanup.py` considers at most 100 files per run that are at
-least seven days old. For each file it hashes the local bytes, restores the exact
-primary and backup objects into temporary files in turn, compares both SHA256
-digests, checks that the local file stayed unchanged, and only then
-unlinks it. A failed upload, unreadable bucket or checksum mismatch retains the
+enabled, `verified_cleanup.py` considers files that are at least seven days
+old, oldest first: 100 per run, or `HS_S3_CLEANUP_LIMIT` up to 500. For each file
+it hashes the local bytes, restores the exact primary and backup objects into
+temporary files in turn, compares both SHA256 digests, checks that the local file
+stayed unchanged, and only then unlinks it. A failed upload, unreadable bucket or checksum mismatch retains the
 local file. WordPress can hydrate an offloaded source in the supported editor
 and optimizer contexts. Disk-capacity monitoring remains necessary for the
 seven-day working set and temporary restorations. The exact prepared article
@@ -27,6 +27,26 @@ on a local PNG and WebP pair. Both remote reads use
 the same 90 KB object had median times of 15 seconds with `cat` and 0.114 seconds
 with `copyto`; all SHA256 digests matched. Only one restored object occupies
 temporary space at a time.
+
+### Files that stay local
+
+Only the year folders of the media library are released. Plugins that own the
+other upload folders, such as `hs-card-library` and `hs-archetypes`, look their
+pictures up on disk, so those folders stay local.
+
+A file whose copies do not match is held in place and listed in
+`HS_S3_HELD_STATE` (`/var/lib/hs-manacost-s3-offload/held.json`), so the next run
+moves on to younger files. A differing copy is checked again after 30 days, an
+unreadable one after a day, and any held file as soon as its size or modification
+time changes. Losing or damaging the list only repeats the checks. The worker
+never replaces a differing public object: which version is right is an owner
+decision.
+
+Install `held-state.conf` as a service drop-in and run `systemctl daemon-reload`
+before installing the script. Without it the read-only file system rejects the
+list and the oldest held files block the queue again.
+
+### Enabling, checking and rolling back
 
 Before enabling cleanup on production, confirm a fresh database backup and a
 successful restore drill, test one disposable image through primary delivery
