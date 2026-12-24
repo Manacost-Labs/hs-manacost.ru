@@ -69,7 +69,7 @@ function el(tag, attrs, ...kids){const e = tag.startsWith('svg:') ? document.cre
  e.append(...kids.filter(x=>x!=null)); return e}
 const key = c => el('span',{class:'key',style:`background:var(--${c})`});
 const legend = names => el('div',{class:'legend'},...names.map(([c,t])=>el('span',{},key(c),t)));
-const SWITCHES = {networks:['Отказ сетям без читателей',''],catalog:['Отказ на перебор каталога','Каталог карт с двумя и более фильтрами из сети дата-центра или прокси'],headers:['Отказ ненастоящему браузеру','Дата-центр называет себя браузером, но не шлёт его обычных заголовков'],door:['Вход в каталог по кнопке','Сразу три и более фильтра без перехода с нашего сайта, из любой сети. Читателю нужно одно нажатие'],pages:['Лимит для сети дата-центра','300 страниц за 10 минут на сеть'],filters:['Лимит на перебор фильтров','20 запросов с двумя фильтрами за 10 минут с адреса']};
+const SWITCHES = {networks:['Отказ сетям без читателей',''],catalog:['Отказ на перебор каталога','Каталог карт с двумя и более фильтрами из сети дата-центра или прокси'],headers:['Отказ ненастоящему браузеру','Дата-центр называет себя браузером, но не шлёт его обычных заголовков'],door:['Вход в каталог по кнопке','Сразу три и более фильтра без перехода с нашего сайта, из любой сети. Читателю нужно одно нажатие'],chrome:['Устаревший Chrome по кнопке','Дата-центр с Chrome для компьютера до версии 152 без перехода с нашего сайта. Читателю нужно одно нажатие'],pages:['Лимит для сети дата-центра','300 страниц за 10 минут на сеть'],filters:['Лимит на перебор фильтров','20 запросов с двумя фильтрами за 10 минут с адреса']};
 const STATES = {on:'включено',record:'только записывает',off:'выключено'};
 let data, from, to, preset = 'yesterday', unit = 'visitors', onlyLive = false, people = 0;
 
@@ -206,7 +206,7 @@ function draw(){
  const switches = Object.keys(rules).length ? wide(card('Правила защиты','Отказ видит только тот, кто попал под включённое правило. Поисковики исключены по адресам.',
   table(['Правило','Сейчас','Условие'],Object.entries(SWITCHES).map(([k,[t,note]])=>[t,STATES[rules[k]]||'—',note||[...new Set(Object.values(data.refuse))].join(', ')])),
   ruled.length?table(['Кто попал под правила','Роботы и подозрит.','Неопред.','Подтверждённые','Люди','Живых клиентов'],[
-   ...Object.keys(SWITCHES).slice(0,4).map(k=>[k,add(ruled.flatMap(d=>Object.entries(d.guard.networks)).filter(([net])=>net===k||k==='networks'&&/^\d+$/.test(net)),([,c])=>c),
+   ...Object.keys(SWITCHES).slice(0,-2).map(k=>[k,add(ruled.flatMap(d=>Object.entries(d.guard.networks)).filter(([net])=>net===k||k==='networks'&&/^\d+$/.test(net)),([,c])=>c),
     sum(ruled.flatMap(d=>Object.entries(d.guard.readers||{})).filter(([net])=>net===k||k==='networks'&&/^\d+$/.test(net)),([,v])=>v)]).filter(([,c])=>total(c))
     .map(([k,c,people])=>[SWITCHES[k][0],n(doubtful(c)),n(c.unknown||0),n(c.verified||0),n(c.human||0),n(people)]),
    ['Всего',n(doubtful(met)),n(met.unknown||0),n(met.verified||0),n(met.human||0),n(touched.human||0)],['Из них отказано',n(doubtful(denied)),n(denied.unknown||0),n(denied.verified||0),n(denied.human||0),'']]):null,

@@ -8,7 +8,10 @@
   "refuse": {
     "132203": "Tencent", "136907": "Huawei Cloud", "203061": "code200", "209709": "code200", "201341": "trafficforce", "18779": "EGIHosting",
     "50077": "SYN LTD", "7979": "Servers.com", "132817": "DZCRD Networks", "62874": "Web2Objects", "45090": "Tencent", "134450": "HostRoyale",
-    "55990": "Huawei Cloud", "39855": "Mod Mission Critical", "64445": "NetJoin"
+    "55990": "Huawei Cloud", "39855": "Mod Mission Critical", "64445": "NetJoin",
+    "45102": "Alibaba", "55967": "Baidu", "36352": "HostPapa", "55286": "B2 Net", "401560": "OneCable", "214669": "Starlight Tech",
+    "203020": "HostRoyale", "210906": "BITE-US", "396319": "Oxylabs", "46635": "AviationAI", "212286": "LonConnect", "11798": "Ace Data Centers",
+    "401152": "Ace Data Centers", "400463": "DynaNode", "397731": "EliteWork"
   },
   "proxyNames": "code200|oxylabs|trafficforce|bright ?data|proxy",
   "relay": {

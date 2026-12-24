@@ -199,7 +199,7 @@ def dynamic(lo, hi):
 
 
 def guarded(lo, hi):
-    """Requests nginx itself matched with a refusal rule: {client: {network, "catalog", "headers" or "door": [all, refused, appeals]}}.
+    """Requests nginx itself matched with a refusal rule: {client: {network, "catalog", "headers", "door" or "chrome": [all, refused, appeals]}}.
 
     An appeal is a press of the button on the refusal page. A refused reader leaves no other trace: the page
     has no counter. Empty until the rules from ops/nginx/traffic-networks-http.conf are installed.
@@ -216,7 +216,7 @@ def guarded(lo, hi):
                 continue
             row = result.setdefault(client, {}).setdefault(network, [0, 0, 0])
             row[0] += 1
-            row[1] += mode == "on"  # The door only asks for a click, so it refuses nobody.
+            row[1] += mode == "on"  # Mode "door" only asks for a click, so it refuses nobody.
             row[2] += mode == "appeal"
     return result
 

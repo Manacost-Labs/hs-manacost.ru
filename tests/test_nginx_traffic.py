@@ -122,14 +122,22 @@ http {{
         self.assertEqual(self.hit("/deck/1/", ip="192.0.2.2"), 200)
 
     def test_mirror_and_collectors(self):
-        for ua in ("KeenableBot", "meta-externalagent", "ReflectionBot", "ShapBot",
+        for ua in ("KeenableBot", "meta-externalagent", "GPTBot/1.3", "ReflectionBot", "ShapBot",
                    "ElevenLabsCrawler", "CogBot", "MirendilBot/1.0 (+https://crawler.mirendil.dev/bot)",
                    "Mozilla/5.0 (compatible; CartographerBot/1.0)", "TokenFoundryBot/1.0", "Mozilla/5.0 (compatible; HaloBot/1.0)",
                    "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0)", "Mozilla/5.0 (compatible; BacklinksExtendedBot)"):
             self.assertEqual(self.hit("/library/card-123/", ua), 403)
-            self.assertEqual(self.hit("/article/", ua, "hs-manacost.com"), 403)
+            for path in ("/article/", "/wp-content/uploads/a.webp"):
+                self.assertEqual(self.hit(path, ua, "hs-manacost.com"), 403)
             self.assertEqual(self.hit("/robots.txt", ua, "hs-manacost.com"), 200)
-            self.assertEqual(self.hit("/article/", ua), 200)
+            # Robots of AI answers may bring readers, so articles stay open to them and closed to the rest.
+            answers = ua.startswith(("meta-externalagent", "GPTBot"))
+            for path in ("/", "/article/", "/wp-json/wp/v2/posts", "/feed/", "/sitemap.xml"):
+                self.assertEqual(self.hit(path, ua), 200 if answers else 403, (ua, path))
+            # An edge may keep a refusal of these files and show it to readers.
+            for path in ("/robots.txt", "/.well-known/x", "/mca/event", "/wp-content/uploads/a.webp", "/wp-includes/js/a.js", "/pwa-icons/a.png",
+                         "/favicon.ico", "/manifest.webmanifest", "/service-worker.js", "/offline.html"):
+                self.assertEqual(self.hit(path, ua), 200, (ua, path))
         self.assertEqual(self.hit("/article/", "Browser", "hs-manacost.com"), 200)
 
     def test_mirror_catalog_budget(self):
