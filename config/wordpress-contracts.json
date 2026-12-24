@@ -302,6 +302,13 @@
         "line": 87
       },
       {
+        "name": "@constant:MetaKeys::NOINDEX",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
+        "line": 473
+      },
+      {
         "name": "@constant:MetaKeys::OG_IMAGE_ID",
         "resolved": false,
         "api": "get_post_meta",
@@ -5509,21 +5516,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 467
+        "line": 487
       },
       {
         "name": "indexpilot_search_inspection",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 520
+        "line": 540
       },
       {
         "name": "indexpilot_search_inspection",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 545
+        "line": 565
       },
       {
         "name": "indexpilot_search_sync",
@@ -8345,7 +8352,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 488
+        "line": 508
       },
       {
         "name": "manacost_arena_feed_sync",
