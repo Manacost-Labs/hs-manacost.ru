@@ -2516,6 +2516,12 @@ class Unified_HS_Admin_Dashboard {
                     'example' => '[hs_deck_group ids="123,456,789"]'
                 ),
                 array(
+                    'name' => 'Колоды строками',
+                    'code' => '[hs_deck_group ids="123,456" view="list"]',
+                    'desc' => 'Компактные строки, как вид «Список» в ленте: карты, винрейт и кнопка копирования.',
+                    'example' => '[hs_deck_group ids="123,456" view="list"]'
+                ),
+                array(
                     'name' => 'Случайные колоды',
                     'code' => '[hs_decks_random random_row="5"]',
                     'desc' => 'Отображает указанное количество случайных колод.',

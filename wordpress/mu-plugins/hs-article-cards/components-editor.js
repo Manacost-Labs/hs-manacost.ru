@@ -6,7 +6,7 @@
 	const byId = id => document.getElementById(`hs-v-${id}`);
 	const field = id => byId(id).value;
 	const form = byId('form'), preview = byId('preview'), status = byId('status');
-	let opener, editor, bookmark, selection, editingBlock = null, editingElement = null;
+	let opener, editor, bookmark, selection, editingBlock = null, editingElement = null, headingTag = 'h2';
 	let sections = [{ title: 'Первый раздел', text: '' }, { title: 'Второй раздел', text: '' }];
 	let cells = Array.from({ length: 13 }, () => Array(6).fill(''));
 	function node(tag, className = '', text) {
@@ -20,7 +20,7 @@
 	}
 	function build() {
 		const type = field('type');
-		const root = node(type === 'spoiler' ? 'details' : type === 'quote' ? 'figure' : 'div', `hs-article-component hs-v-${type}`);
+		const root = node(type === 'section' ? headingTag : type === 'spoiler' ? 'details' : type === 'quote' ? 'figure' : 'div', `hs-article-component hs-v-${type}`);
 		root.dataset.density = field('density');
 		root.dataset.width = field('width');
 		if (type === 'alert' || type === 'spoiler') {
@@ -28,6 +28,8 @@
 			root.append(node(type === 'spoiler' ? 'summary' : 'p', 'hs-v-title', field('title')));
 			const body = node('div', 'hs-v-body');
 			paragraphs(body, field('body')); root.append(body);
+		} else if (type === 'section') {
+			root.textContent = field('title').trim();
 		} else if (type === 'divider') {
 			root.dataset.dividerStyle = field('divider-style');
 			root.setAttribute('role', 'separator');
@@ -50,13 +52,17 @@
 				item.append(marker, node('span', 'hs-v-item-text', text)); list.append(item);
 			});
 			root.append(list);
-		} else if (type === 'callout') {
-			root.dataset.tone = field('tone');
-			root.append(node('p', 'hs-v-title', field('title')));
-			const body = node('div', 'hs-v-body'); paragraphs(body, field('body')); root.append(body);
+		} else if (type === 'callout' || type === 'button') {
+			if (type === 'button') {
+				root.dataset.tone = field('button-tone');
+			} else {
+				root.dataset.tone = field('tone');
+				root.append(node('p', 'hs-v-title', field('title')));
+				const body = node('div', 'hs-v-body'); paragraphs(body, field('body')); root.append(body);
+			}
 			const url = window.hsManacostComponents.safeUrl(field('action-url'));
 			if (url) {
-				const link = node('a', 'hs-v-action', field('action-label'));
+				const link = node('a', type === 'button' ? '' : 'hs-v-action', field('action-label'));
 				link.href = url;
 				if (field('action-target') === '_blank') { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
 				root.append(link);
@@ -177,12 +183,12 @@
 			if (!window.hsManacostComponents.safeUrl(field('social-url')) || (field('avatar').trim() && !window.hsManacostComponents.safeUrl(field('avatar')))) return 'Укажите полный адрес https:// для соцсети и фото.';
 		}
 		if (['alert', 'spoiler', 'quote', 'callout'].includes(type) && !field('body').trim()) return 'Добавьте текст компонента.';
-		if (['alert', 'spoiler', 'callout'].includes(type) && !field('title').trim()) return 'Добавьте заголовок.';
+		if (['alert', 'spoiler', 'callout', 'section'].includes(type) && !field('title').trim()) return 'Добавьте заголовок.';
 		if (type === 'icon-list' || type === 'steps') {
 			const count = field('items').split('\n').filter(line => line.trim()).length;
 			if (count < 1 || count > 20) return 'Добавьте от 1 до 20 пунктов, каждый с новой строки.';
 		}
-		if (type === 'callout' && (!field('action-label').trim() || !window.hsManacostComponents.safeUrl(field('action-url')))) return 'Укажите текст кнопки и полный адрес https:// для ссылки.';
+		if (['callout', 'button'].includes(type) && (!field('action-label').trim() || !window.hsManacostComponents.safeUrl(field('action-url')))) return 'Укажите текст кнопки и полный адрес https:// для ссылки.';
 		if (type === 'tabs' && sections.some(section => !section.title.trim() || (!section.text.trim() && !section.hasMedia))) return 'Заполните заголовок и текст каждой вкладки.';
 		if (type === 'table' && (!field('caption').trim() || cells[0].slice(0, Number(field('cols'))).some(value => !value.trim()))) return 'Добавьте название таблицы и заголовки столбцов.';
 		return '';
@@ -196,13 +202,13 @@
 		byId('sections').querySelectorAll('input')[sections.length - 1].focus();
 	});
 	byId('reset').addEventListener('click', () => {
-		for (const id of ['tone', 'align', 'density', 'width', 'divider-style', 'icon']) byId(id).selectedIndex = 0;
+		for (const id of ['tone', 'button-tone', 'align', 'density', 'width', 'divider-style', 'icon']) byId(id).selectedIndex = 0;
 		refresh();
 	});
 	byId('close').addEventListener('click', () => dialog.close());
 	dialog.addEventListener('close', () => { if (!dialog.open) opener?.focus(); });
 	document.querySelectorAll('.hs-components-open').forEach(button => button.addEventListener('click', () => {
-		editingBlock = null; editingElement = null; byId('insert').textContent = 'Вставить компонент';
+		editingBlock = null; editingElement = null; headingTag = 'h2'; byId('insert').textContent = 'Вставить компонент';
 		opener = button; editor = window.tinymce?.get('content');
 		bookmark = editor && !editor.isHidden() ? editor.selection.getBookmark(2, true) : null;
 		const current = bookmark ? editor.selection.getNode().closest('.hs-article-component') : null;
@@ -223,9 +229,9 @@
 		byId('insert').textContent = 'Применить изменения';
 		form.reset();
 		const root = window.hsManacostComponents.clean(html);
-		const type = ['alert', 'spoiler', 'quote', 'tabs', 'table', 'author', 'divider', 'icon-list', 'steps', 'callout'].find(value => root.classList.contains(`hs-v-${value}`)) || 'alert';
+		const type = ['alert', 'spoiler', 'quote', 'tabs', 'table', 'author', 'divider', 'icon-list', 'steps', 'callout', 'section', 'button'].find(value => root.classList.contains(`hs-v-${value}`)) || 'alert';
 		byId('type').value = type;
-		for (const [fieldName, attr] of [['density', 'density'], ['width', 'width'], ['tone', 'tone'], ['align', 'align'], ['divider-style', 'dividerStyle'], ['icon', 'icon']]) {
+		for (const [fieldName, attr] of [['density', 'density'], ['width', 'width'], ['tone', 'tone'], ['button-tone', 'tone'], ['align', 'align'], ['divider-style', 'dividerStyle'], ['icon', 'icon']]) {
 			const value = root.dataset[attr];
 			if ([...byId(fieldName).options].some(option => option.value === value)) byId(fieldName).value = value;
 		}
@@ -233,10 +239,12 @@
 		byId('title').value = root.querySelector('.hs-v-title')?.textContent || '';
 		byId('body').value = text(root.querySelector(type === 'quote' ? 'blockquote' : '.hs-v-body'));
 		byId('author').value = root.querySelector('figcaption')?.textContent || '';
+		headingTag = root.tagName === 'H3' ? 'h3' : 'h2';
+		if (type === 'section') byId('title').value = root.textContent.trim();
 		if (type === 'divider') byId('title').value = root.querySelector('.hs-v-divider-label')?.textContent || '';
 		if (type === 'icon-list' || type === 'steps') byId('items').value = [...root.querySelectorAll('.hs-v-item-text')].map(item => item.textContent).join('\n');
-		if (type === 'callout') {
-			const link = root.querySelector('.hs-v-action');
+		if (type === 'callout' || type === 'button') {
+			const link = root.querySelector(type === 'button' ? 'a' : '.hs-v-action');
 			byId('action-label').value = link?.textContent || '';
 			byId('action-url').value = link?.getAttribute('href') || '';
 			byId('action-target').value = link?.getAttribute('target') === '_blank' ? '_blank' : '_self';
@@ -269,6 +277,9 @@
 		}
 		sectionFields(); tableFields(); refresh(); dialog.showModal(); byId('type').focus();
 	});
+	/** Link targets inside a heading; the text around them is about to be replaced. */
+	const anchorIds = heading => [...new Set([...heading.querySelectorAll('[id], a[name]')]
+		.filter(node => !node.closest('[data-mce-type], [data-mce-bogus]')).flatMap(node => [node.id, node.getAttribute('name')]).filter(Boolean))];
 	form.addEventListener('submit', event => {
 		event.preventDefault();
 		const error = validate();
@@ -288,6 +299,12 @@
 					if (!editor.getBody().contains(editingElement)) throw new Error('Component removed');
 					editor.undoManager.transact(() => {
 						const next = editor.getDoc().importNode(build(), true);
+						// Contents links point at a heading's id or at an anchor inside it.
+						if (editingElement.id) next.id = editingElement.id;
+						if (next.classList.contains('hs-v-section')) {
+							if (next.textContent === editingElement.textContent.trim()) next.replaceChildren(...editingElement.childNodes);
+							else next.prepend(...anchorIds(editingElement).map(id => editor.dom.create('a', { id })));
+						}
 						editingElement.replaceWith(next); editor.selection.select(next); editor.selection.collapse(false); editor.nodeChanged();
 					});
 				} else {

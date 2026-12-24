@@ -332,6 +332,31 @@ hs_integration_assert(
     'embedded deck image must open in the site lightbox: ' . substr($card_embedded, 0, 300)
 );
 hs_integration_assert(strpos($card_render->invoke($card_manager, $card_deck_ids[0]), 'deck-img-clickable') !== false, 'feed deck image keeps the feed modal');
+
+// Decks as rows in an article: always the list view, whatever view the reader saved in the feed.
+$card_rows = do_shortcode('[hs_deck_group ids="' . implode(',', array_map('intval', $card_deck_ids)) . '" view="list"]');
+hs_integration_assert(
+    strpos($card_rows, 'class="hs-decks-container-server hs-view-list hs-deck-group-list" data-hs-decks-embed') !== false
+        && substr_count($card_rows, 'class="deck-list-row"') === count($card_deck_ids)
+        && strpos($card_rows, 'localStorage') === false
+        && strpos($card_rows, 'hs-view-deckview') === false,
+    'deck rows must keep the list view: ' . substr($card_rows, 0, 300)
+);
+update_post_meta($card_deck_ids[0], '_hs_deck_archived', '1');
+hs_integration_assert(
+    substr_count(do_shortcode('[hs_deck_group ids="' . implode(',', array_map('intval', $card_deck_ids)) . '" view="list"]'), 'class="deck-list-row"') === count($card_deck_ids) - 1,
+    'an archived deck must not appear among the rows'
+);
+delete_post_meta($card_deck_ids[0], '_hs_deck_archived');
+hs_integration_assert(
+    strpos(do_shortcode('[hs_deck_group ids="' . (int) $card_deck_ids[0] . '"]'), 'hs-deck-group-card') !== false,
+    'a deck group without a view keeps its grid'
+);
+$card_embed_wrapped = apply_filters('hs_decks_embed', '', array('posts' => array($card_deck_ids[0]), 'wrap' => 'fixture'));
+hs_integration_assert(
+    strpos($card_embed_wrapped, 'hs-view-deckview fixture') !== false && strpos($card_embed_wrapped, 'localStorage') !== false,
+    'an embed without a view follows the view saved in the feed'
+);
 delete_post_thumbnail($card_deck_ids[0]);
 wp_delete_attachment($card_image_id, true);
 

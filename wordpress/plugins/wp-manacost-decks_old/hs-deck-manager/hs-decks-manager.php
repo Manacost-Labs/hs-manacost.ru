@@ -891,6 +891,7 @@ class HS_Decks_Manager {
      * in place of the deck image, the list view the feed row (class is a class key such as 'druid', mode
      * 'standard' or 'wild').
      * $args['wrap']: extra classes of a feed container around the cards; it takes the feed's remembered view.
+     * $args['view']: 'list' keeps the wrapped cards as rows whatever view the reader chose in the feed.
      * Feed scripts (paging, ads, view counts) leave the container alone.
      *
      * @param string $html Markup from an earlier filter.
@@ -944,9 +945,10 @@ class HS_Decks_Manager {
         if ($out !== '') {
             $this->enqueue_front_assets();
             if (isset($args['wrap'])) {
+                $rows_only = isset($args['view']) && $args['view'] === 'list';
                 $view_key = $args['wrap'] === 'hscl-decks' ? 'hscl-decks-view-v2' : 'hs-decks-view-v2';
-                $out = '<div class="hs-decks-container-server hs-view-deckview ' . esc_attr((string) $args['wrap']) . '" data-hs-decks-embed>'
-                    . '<script>try{const v=localStorage.getItem(' . wp_json_encode($view_key) . '),box=document.currentScript.parentNode;if(v==="list"||v==="cards")box.classList.remove("hs-view-deckview");if(v==="list")box.classList.add("hs-view-list");}catch(e){}</script>'
+                $out = '<div class="hs-decks-container-server ' . ($rows_only ? 'hs-view-list ' : 'hs-view-deckview ') . esc_attr((string) $args['wrap']) . '" data-hs-decks-embed>'
+                    . ($rows_only ? '' : '<script>try{const v=localStorage.getItem(' . wp_json_encode($view_key) . '),box=document.currentScript.parentNode;if(v==="list"||v==="cards")box.classList.remove("hs-view-deckview");if(v==="list")box.classList.add("hs-view-list");}catch(e){}</script>')
                     . '<div class="hs-decks-grid">' . $out . '</div></div>';
             }
         }
@@ -6991,10 +6993,17 @@ class HS_Decks_Manager {
     public function deck_group_shortcode($atts) {
         $atts = shortcode_atts(array(
             'ids' => '',
-            'columns' => '3'
+            'columns' => '3',
+            'view' => ''
         ), $atts);
         
         $deck_ids = array_map('intval', explode(',', $atts['ids']));
+        if ($atts['view'] === 'list') {
+            $visible = array_filter($deck_ids, static function ($deck_id) {
+                return get_post_meta($deck_id, '_hs_deck_archived', true) !== '1' || current_user_can('edit_post', $deck_id);
+            });
+            return $this->embed_markup('', array('posts' => $visible, 'wrap' => 'hs-deck-group-list', 'view' => 'list'));
+        }
         $columns = intval($atts['columns']);
         $announcement_box = $this->get_global_announcement_box();
         
