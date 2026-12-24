@@ -24,8 +24,13 @@ chosen sample (player rating and period).
 `heroes.js` builds, from the tiles' data attributes:
 
 - hover/focus details: best build, hero power, tier, rank, average place, top-1, top-4, pick rate,
-  armor and the final place distribution. They open above the hero, below when there is no room
-  above, and slide into view when neither side holds them whole;
+  armor and the final place distribution. They open above the hero, else below, else beside it,
+  inside the page column. The whole place of the site header stays free even while it is hidden: it
+  slides in as soon as the page is scrolled up. With no room left on any side the details cover the
+  hero. In windows up to 540 px high they go without the places chart and the hint. Only keyboard
+  focus keeps them open. After a click or a tap they follow the pointer, so closing the hero window
+  that way leaves nothing over the list; Escape brings them back with the focus. The script
+  remembers whether a pointer or a key was used last: Safari's `:focus-visible` does not tell;
 - **the hero window** (a native `<dialog>`, opened by a click or a tap on a tile or a table row) with
   the large portrait (cropped inside a rounded frame), the numbers and the distribution, the
   Russian hero power card (`/v1/bgs/latest/ruRU/256x/<power>.png`, loaded only when the window

@@ -41,8 +41,12 @@ Hover/focus details hold the rendered card and only what is not printed on it: a
 top-1, pick rate, games and the final place distribution (tier, popularity and the rest are in the
 table). The name, type and text of the card stay in the markup for screen readers and are shown
 until the picture loads or when it cannot. The details open above the card, else below it, else
-beside it, inside the page column and below the sticky header, whose height is measured each time.
-A tap opens the lightbox without them; on a touch screen only keyboard focus shows them.
+beside it, inside the page column. The whole place of the sticky header stays free even while it is
+hidden: it slides in as soon as the page is scrolled up. Only keyboard focus keeps the details open.
+After a click or a tap they follow the pointer, so closing the lightbox that way leaves nothing over
+the list; Escape brings them back with the focus. The script remembers whether a pointer or a key was
+used last: Safari's `:focus-visible` does not tell. A tap opens the lightbox without them; on a touch
+screen only keyboard focus shows them.
 
 Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`, `sizes` matching
 the category header at 78vw on desktop and 100vw on mobile). For group headings, `belwe-subset.woff2` (3 KB) is preloaded in `<head>`. Unused third-party

@@ -3,10 +3,20 @@
  * the table. The page is complete without this script: every hero and its key numbers are in the
  * tier list. Everything here is built from the tiles' data attributes with DOM methods only.
  * The slice switcher swaps the page in place (hs-soft-nav); everything here then starts again on the
- * new markup (all listeners sit on elements of the page, so the old ones go with it).
+ * new markup (all its listeners sit on elements of the page, so the old ones go with it).
  */
 (function () {
 	'use strict';
+
+	// What was used last, a pointer or a key. Safari shows a focus given back after a click or a tap as
+	// a keyboard one, so :focus-visible alone does not tell.
+	var byPointer = false;
+	document.addEventListener('pointerdown', function () {
+		byPointer = true;
+	}, true);
+	document.addEventListener('keydown', function () {
+		byPointer = false;
+	}, true);
 
 	function init() {
 
@@ -680,6 +690,43 @@
 			tip.replaceChildren(body);
 		}
 
+		function between(value, low, high) {
+			return Math.max(low, Math.min(value, high));
+		}
+
+		// Above the hero, else below, else beside it: the hero and its row stay in sight. The place
+		// of the sticky site header stays free. With no room left on any side the details cover the hero.
+		function placeTip(card) {
+			var gap = 10;
+			var header = document.querySelector('.td-header-menu-wrap');
+			// The header slides in when the page is scrolled up: its place stays free before it has arrived.
+			var ceiling = (header ? Math.max(header.offsetHeight, header.getBoundingClientRect().bottom) : 0) + gap;
+			var floor = window.innerHeight - gap;
+			var box = card.getBoundingClientRect();
+			var width = tip.offsetWidth;
+			var height = tip.offsetHeight;
+			// Within the page column, off the side banners; a phone-wide column gives way to the window.
+			var column = root.getBoundingClientRect();
+			var roomy = column.width >= width;
+			var start = roomy ? column.left : gap;
+			var end = roomy ? column.right : document.documentElement.clientWidth - gap;
+			var left = box.left + (box.width - width) / 2;
+			var top = box.top - gap - height;
+			if (top < ceiling) {
+				top = box.bottom + gap;
+			}
+			if (top + height > floor) {
+				top = box.top + (box.height - height) / 2;
+				if (box.right + gap + width <= end) {
+					left = box.right + gap;
+				} else if (box.left - gap - width >= start) {
+					left = box.left - gap - width;
+				}
+			}
+			tip.style.left = Math.round(between(left, start, end - width) - box.left) + 'px';
+			tip.style.top = Math.round(between(top, ceiling, floor - height) - box.top) + 'px';
+		}
+
 		function showTip(card) {
 			if (tip.parentNode !== card) {
 				fillTip(card);
@@ -689,36 +736,8 @@
 			if (link) {
 				link.setAttribute('aria-describedby', tip.id);
 			}
-			card.classList.remove('is-tip-closed', 'is-tip-below');
-			tip.style.setProperty('--hs-bgh-shift', '0px');
-			tip.style.setProperty('--hs-bgh-lift', '0px');
-			var above = tip.getBoundingClientRect();
-			if (above.top < 72) {
-				// No room above under the site header: show the details below the hero,
-				// unless they fit there even worse.
-				card.classList.add('is-tip-below');
-				var below = tip.getBoundingClientRect();
-				if (below.bottom > window.innerHeight && window.innerHeight - below.top < above.bottom - 72) {
-					card.classList.remove('is-tip-below');
-				}
-			}
-			var box = tip.getBoundingClientRect();
-			// Neither side holds them whole: slide them into view (they ignore the pointer, so covering the hero is harmless).
-			var lift = 0;
-			if (box.bottom > window.innerHeight - 8) {
-				lift = Math.max(window.innerHeight - 8 - box.bottom, 72 - box.top);
-			} else if (box.top < 72) {
-				lift = Math.min(72 - box.top, window.innerHeight - 8 - box.bottom);
-			}
-			tip.style.setProperty('--hs-bgh-lift', Math.round(lift) + 'px');
-			var width = document.documentElement.clientWidth;
-			var shift = 0;
-			if (box.right > width - 8) {
-				shift = width - 8 - box.right;
-			} else if (box.left < 8) {
-				shift = 8 - box.left;
-			}
-			tip.style.setProperty('--hs-bgh-shift', Math.round(shift) + 'px');
+			card.classList.remove('is-tip-closed');
+			placeTip(card);
 		}
 
 		function cardOf(event) {
@@ -736,7 +755,15 @@
 		root.addEventListener('focusin', function (event) {
 			var card = cardOf(event);
 			if (card) {
+				// The hero window gives the focus back to its hero: after a click the details follow the pointer alone.
+				card.classList.toggle('is-tip-focus', !byPointer && event.target.matches(':focus-visible'));
 				showTip(card);
+			}
+		});
+		root.addEventListener('focusout', function (event) {
+			var card = cardOf(event);
+			if (card) {
+				card.classList.remove('is-tip-focus');
 			}
 		});
 
@@ -920,8 +947,9 @@
 			// Back to the hero last shown (it may be far from where the window opened), kept in view.
 			var target = link || (row && row.querySelector('.hs-bgh-table__open'));
 			if (target) {
-				target.focus({ preventScroll: true });
+				// First into view: the focus opens the details where the hero then stands.
 				target.scrollIntoView({ block: 'nearest' });
+				target.focus({ preventScroll: true });
 			}
 		});
 		// A click on the backdrop (outside the window box) closes it.
@@ -995,6 +1023,7 @@
 			}
 			if (event.key === 'Escape') {
 				card.classList.add('is-tip-closed');
+				card.classList.remove('is-tip-focus');
 				return;
 			}
 			var links = visibleLinks();

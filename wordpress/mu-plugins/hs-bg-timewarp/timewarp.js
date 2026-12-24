@@ -3,10 +3,20 @@
  * The page is complete without this script: every card and its key numbers are in the tier lists.
  * Everything here is built from the tiles' data attributes with DOM methods only.
  * The slice switcher swaps the page in place (hs-soft-nav); everything here then starts again on the
- * new markup (all listeners sit on elements of the page, so the old ones go with it).
+ * new markup (all its listeners sit on elements of the page, so the old ones go with it).
  */
 (function () {
 	'use strict';
+
+	// What was used last, a pointer or a key. Safari shows a focus given back after a click or a tap as
+	// a keyboard one, so :focus-visible alone does not tell.
+	var byPointer = false;
+	document.addEventListener('pointerdown', function () {
+		byPointer = true;
+	}, true);
+	document.addEventListener('keydown', function () {
+		byPointer = false;
+	}, true);
 
 	function init() {
 
@@ -661,12 +671,13 @@
 			return Math.max(low, Math.min(value, high));
 		}
 
-		// Above the card, else below it, else beside it: the card and its row stay in sight. Only a window with
-		// no room on any side lets the details cover the card. The sticky site header is never covered.
+		// Above the card, else below it, else beside it: the card and its row stay in sight. The place
+		// of the sticky site header stays free. With no room left on any side the details cover the card.
 		function placeTip(card) {
 			var gap = 10;
 			var header = document.querySelector('.td-header-menu-wrap');
-			var ceiling = Math.max(0, header ? header.getBoundingClientRect().bottom : 0) + gap;
+			// The header slides in when the page is scrolled up: its place stays free before it has arrived.
+			var ceiling = (header ? Math.max(header.offsetHeight, header.getBoundingClientRect().bottom) : 0) + gap;
 			var floor = window.innerHeight - gap;
 			var box = card.getBoundingClientRect();
 			var width = tip.offsetWidth;
@@ -721,9 +732,15 @@
 		root.addEventListener('focusin', function (event) {
 			var card = cardOf(event);
 			if (card) {
+				// The lightbox gives the focus back to the clicked card: after a click the details follow the pointer alone.
+				card.classList.toggle('is-tip-focus', !byPointer && event.target.matches(':focus-visible'));
 				showTip(card);
-				// The lightbox gives the focus back to the clicked card: the details must not stay over the list.
-				card.classList.toggle('is-tip-closed', !event.target.matches(':focus-visible'));
+			}
+		});
+		root.addEventListener('focusout', function (event) {
+			var card = cardOf(event);
+			if (card) {
+				card.classList.remove('is-tip-focus');
 			}
 		});
 
@@ -780,6 +797,7 @@
 			}
 			if (event.key === 'Escape') {
 				card.classList.add('is-tip-closed');
+				card.classList.remove('is-tip-focus');
 				return;
 			}
 			var links = visibleLinks();
