@@ -25,6 +25,8 @@ html[data-hs-theme="dark"] #hs-meta {
 	--hm-tint: rgba(255,255,255,.05);
 	--hm-rate: #53cdb6;
 }
+/* The generic dark zebra colours cells only, so the archetype column would stay out of it. */
+html[data-hs-theme="dark"] #hs-meta tbody td { background-color: transparent !important; }
 #hs-meta a {
 	display: flex;
 	align-items: center;

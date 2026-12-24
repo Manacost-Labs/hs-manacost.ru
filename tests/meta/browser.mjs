@@ -179,6 +179,25 @@ const warriors = plain.locator('#hs-meta tbody a[href$="-warrior/"] picture img'
 assert(await warriors.evaluateAll(images => new Set(images.map(image => image.src)).size >= 2), 'distinct Warrior art');
 await plain.context().close();
 
+// A saved dark choice runs the colour pass. It once took the bar fills for light boxes and hid them.
+const dark = await localPage({ viewport: { width: 1440, height: 900 } });
+await dark.addInitScript(() => localStorage.setItem('hs-color-scheme', 'dark'));
+await dark.goto('/meta/');
+await dark.evaluate(() => document.querySelector('#hs-meta').append(Object.assign(document.createElement('div'),
+	{ id: 'pass-control', textContent: 'Светлый блок', style: 'background:#fff' })));
+await dark.waitForFunction(() => document.querySelector('#pass-control').hasAttribute('data-hs-light-style'));
+const colours = await dark.evaluate(() => {
+	const paint = (selector) => [...new Set([...document.querySelectorAll('#hs-meta ' + selector)]
+		.map(node => getComputedStyle(node).backgroundColor))];
+	return { rate: paint('.hm-rate:nth-child(2) i'), share: paint('.hm-rate:nth-child(3) i'),
+		track: paint('.hm-rate span'), cells: paint('tbody :is(th, td)') };
+});
+assert.deepEqual(colours, { rate: ['rgb(83, 205, 182)'], share: ['rgb(226, 172, 64)'],
+	track: ['rgb(69, 85, 102)'], cells: ['rgba(0, 0, 0, 0)'] }, 'dark bars keep their fill and rows stay even');
+await dark.locator('#hs-meta table').scrollIntoViewIfNeeded();
+await dark.screenshot({ path: out + '/dark-saved.png' });
+await dark.context().close();
+
 // Measure uncached navigations through the final paint, including rendering without script attribution.
 await page.setViewportSize({ width: 1440, height: 900 });
 const painted = () => waitForPaint(page, '[data-hs-swap="meta"]');
