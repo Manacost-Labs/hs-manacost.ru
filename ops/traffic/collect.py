@@ -26,6 +26,8 @@ CONTAINER = "plausible-ce-plausible_events_db-1"
 # Clients and tracker posts beyond this are not studied, so a flood can't exhaust memory. A usual day has
 # 130 000 clients and 70 000 posts.
 CLIENTS, POSTS = 300_000, 300_000
+# Ten times the heaviest day. Beyond it the day is reported as not counted.
+VISITORS = 150_000
 EVENTS = """
 SELECT toString(user_id), toString(session_id), toUInt32(timestamp), name, pathname, browser,
   splitByChar('.',browser_version)[1], operating_system, toString(country_code), screen_size, referrer_source,
@@ -48,7 +50,8 @@ def execute(sql):
         ["docker", "exec", CONTAINER, "clickhouse-client", "--readonly=1", "--max_threads=2",
          "--max_execution_time=60", "--max_memory_usage=600000000", "--output_format_json_quote_64bit_integers=0",
          "-d", "plausible_events_db", "-q", sql],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        # Plausible keeps a path cut in the middle of a letter as it came, so the bytes may not be text.
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", errors="replace")
     with process.stdout:
         yield from map(json.loads, process.stdout)
     if process.wait(timeout=30):
@@ -70,6 +73,8 @@ def visitors(rows, lo):
     for (user, session, at, name, path, browser, version, os, country, screen, source, scroll, ms, host, depth) in rows:
         v = result.get(user)
         if v is None:
+            if len(result) >= VISITORS:
+                raise OverflowError("too many visitors")
             v = result[user] = {
                 "n": 0, "pv": 0, "pages": [], "visits": {}, "events": [], "actions": 0, "read": 0, "seconds": 0,
                 "scroll": 0, "repeats": 0, "first": at, "hour": (at - lo) // 3600, "browser": browser,

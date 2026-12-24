@@ -60,7 +60,7 @@
   "/etc/systemd/system/hs-manacost-s3-offload.service": "9c642caa796ddbd36789022943a4da3e3704e887c98ca4465246dcfedfe65054",
   "/etc/systemd/system/hs-manacost-s3-offload.timer": "d7181e5bf37227e661b1ad9179c558c085957bf5eb77a8248e67fe9bd032b9e2",
   "/etc/systemd/system/hs-manacost-traffic-alerts.service": "d4890ed902f3f04d7bdc25f24e3750ffc5ef102413a01dd59746872197890a38",
-  "/etc/systemd/system/hs-manacost-traffic.service": "f3bbb55b7d139a924d4b7fbb5656b8636e38dc41ee8fecf77ecb0d8d33f16511",
+  "/etc/systemd/system/hs-manacost-traffic.service": "5bdfdf456cd7b4ea749c2953f61b08c51d516f89a08c1dd322745ddcea5fbc65",
   "/etc/systemd/system/hs-manacost-traffic.timer": "7c75674f5d1d2c52e87d89ff8a19948218556c7b88565883b1d4c5effd20a8e7",
   "/etc/systemd/system/hs-manacost-world-monitor.service": "22ae94b4b6cc522afa3bfff437b099cc75ba9b2c132c6305eca8a8453e1b9865",
   "/opt/php84/etc/php-fpm.d/pool.d/hs-manacost.ru.conf": "cc79cb3a30eac27cc09d5a15a7555555569654b9b4c022a4ba555bf284e31005",

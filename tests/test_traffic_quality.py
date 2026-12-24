@@ -166,8 +166,10 @@ class NetworksTest(unittest.TestCase):
             if url == networks.OWNERS:
                 target.write_text(target.read_text()[:-2])
         for download in (torn, half, lambda *_: (_ for _ in ()).throw(http.client.IncompleteRead(b""))):
-            with patch.object(networks, "download", download), patch.object(networks, "build", self.build(networks.build)), contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(networks, "download", download), patch.object(networks, "build", self.build(networks.build)), \
+                    contextlib.redirect_stdout(io.StringIO()) as journal:
                 nets = networks.Networks(self.folder, fetch=self.feed)
+            self.assertIn("Network list kept", journal.getvalue())
             self.addCleanup(nets.db.close)
             self.assertEqual(nets.lookup("192.0.2.9")[0], 64500)
 
@@ -188,6 +190,24 @@ class CollectTest(unittest.TestCase):
         v = found["u"]
         self.assertEqual((v["n"], v["pv"], v["repeats"], v["actions"], v["seconds"], v["scroll"]), (4, 2, 1, 1, 12, 60))
         self.assertEqual(v["visits"], {"s": [2, 3], "t": [0, 1]})
+
+    def test_broken_letters_in_an_address_do_not_stop_the_day(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            docker = Path(tmp, "docker")
+            docker.write_bytes(b"#!/bin/sh\nprintf '[\"/tag/\\320\\274\\320\"]\\n[\"/a/\"]\\n'\n")
+            docker.chmod(0o755)
+            with patch.dict(os.environ, {"PATH": f"{tmp}:{os.environ['PATH']}"}):
+                self.assertEqual(list(collect.execute("SELECT 1")), [["/tag/м\ufffd"], ["/a/"]])
+
+    def test_endless_visitors_fail_loudly(self):
+        rows = ([str(i), "s", 1000, "pageview", "/", "Chrome", "159", "Mac", "RU", "Desktop", "", 0, 0, "hs-manacost.ru", 0] for i in range(9))
+        with patch.object(collect, "VISITORS", 5), self.assertRaises(OverflowError):
+            collect.visitors(rows, 0)
+
+    def test_version_is_compared_whole(self):
+        clients = collect.Clients([(100, "192.0.2.1", "POST", "/mca/event", 202, "https://hs-manacost.ru/a/", CHROME.format(159))])
+        self.assertEqual(clients.owners(visitor(events=[(100, "/a/")], version="15")), [])
+        self.assertEqual(len(clients.owners(visitor(events=[(100, "/a/")], version=""))), 1)
 
     def test_visitor_is_tied_to_the_client_that_sent_its_events(self):
         a, b = CHROME.format(159), CHROME.format(150)
@@ -402,6 +422,10 @@ class AlertsTest(unittest.TestCase):
     def test_new_article_read_by_people_is_not_an_anomaly(self):
         self.assertEqual(self.run_rules(day_data(pages=[["/novaya-statya/", {"human": 900}]])), [])
 
+    def test_cut_input_is_reported(self):
+        self.assertEqual(self.run_rules(day_data() | {"quality": {"trackerCut": True}}), ["flood"])
+        self.assertEqual(self.run_rules(day_data() | {"http": {"beyond": 7, "networks": []}}), ["flood"])
+
     def test_provider_growth_is_not_a_network_alarm(self):
         self.assertEqual(self.run_rules(day_data(networks_=[["ISP|AS1|access", {"automated": 900}]])), [])
 
@@ -479,12 +503,18 @@ class ReportTest(unittest.TestCase):
             data = json.loads((web / "data.json").read_text())
             self.assertEqual((sorted(data["days"]), data["broken"]), (["2026-12-21", "2026-12-22", "2026-12-24"], ["2026-12-23"]))
             # A killed run leaves its mark. The next one skips that day once and publishes the rest.
+            for mark, tried in (("2026-12-24", [23]), ("2026-12-24 2026-12-23", [])):
+                (state / "counting").write_text(mark)
+                counted.reset_mock()
+                with self.assertRaises(SystemExit):
+                    report.refresh(state, web, set(), now)
+                self.assertEqual([call.args[0].day for call in counted.call_args_list], tried)
+                self.assertFalse((state / "counting").exists())
+            # A run killed while a marked day is left out keeps both marks.
             (state / "counting").write_text("2026-12-24")
-            counted.reset_mock()
-            with self.assertRaises(SystemExit):
+            with patch.object(report, "day_report", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
                 report.refresh(state, web, set(), now)
-            self.assertNotIn(date(2026, 12, 24), [call.args[0] for call in counted.call_args_list])
-            self.assertFalse((state / "counting").exists())
+            self.assertEqual(set((state / "counting").read_text().split()), {"2026-12-24", "2026-12-23"})
 
     def test_shortened_lists_keep_their_sum(self):
         rows = [[str(i), {"human": 2, "automated": 1}] for i in range(40)] + [["Остальные", {"human": 5}]]

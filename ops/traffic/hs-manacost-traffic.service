@@ -3,7 +3,8 @@ Description=Live audience and automated traffic report for hs-manacost.ru
 After=docker.service network-online.target
 Wants=network-online.target
 OnSuccess=hs-manacost-traffic-alerts.service
-OnFailure=notify-failure@%n.service
+# A day that could not be counted fails the run, but the warnings about the others are ready.
+OnFailure=notify-failure@%n.service hs-manacost-traffic-alerts.service
 
 [Service]
 Type=oneshot
@@ -19,7 +20,7 @@ UMask=0027
 Nice=15
 IOSchedulingClass=idle
 CPUQuota=100%
-MemoryMax=1500M
+MemoryMax=2G
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes

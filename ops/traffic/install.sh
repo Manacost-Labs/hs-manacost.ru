@@ -15,6 +15,6 @@ for name in "$unit.service" "$unit.timer" "$unit-alerts.service"; do
     git show "$revision:ops/traffic/$name" | sudo install -o root -g root -m 0644 /dev/stdin "/etc/systemd/system/$name"
 done
 sudo systemctl daemon-reload
-sudo systemctl start "$unit.service"
 sudo systemctl enable --now "$unit.timer"
 sudo systemctl is-active "$unit.timer"
+sudo systemctl start "$unit.service"

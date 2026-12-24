@@ -114,22 +114,22 @@ def refresh(state, web, own, now=None):
     days, started = state / "days", time.process_time()
     days.mkdir(exist_ok=True)
     networks = Networks(state, own=own)
-    # A day that killed the previous run is left out once, so the others still get published.
-    marker, broken = state / "counting", []
-    stuck = marker.read_text(encoding="utf-8") if marker.exists() else ""
+    # Days that killed the runs before this one are left out once, so the others still get published.
+    marker, broken, failed = state / "counting", [], 0
+    stuck = set(marker.read_text(encoding="utf-8").split()) if marker.exists() else set()
     for day, logs, final in due(days, today, now, since()):
-        if len(broken) == 3:
+        if failed == 3:
             break
-        if str(day) == stuck:
-            stuck = ""
+        if str(day) in stuck:
             broken.append(str(day))
             continue
-        marker.write_text(str(day), encoding="utf-8")
+        marker.write_text(" ".join((*stuck, str(day))), encoding="utf-8")
         try:
             report = day_report(day, networks, logs=logs)
         except Exception as error:  # noqa: BLE001 - any broken day must not stop the rest; the run still fails below.
             print("Day failed:", day, type(error).__name__, flush=True)
             broken.append(str(day))
+            failed += 1
             continue
         if not report["plausible"]["raw"]["events"]:
             if final:
