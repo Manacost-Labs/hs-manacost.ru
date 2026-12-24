@@ -10,16 +10,18 @@ import re
 import subprocess
 import sys
 import zlib
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from .classify import ACTIONS, filter_count
+from .networks import REMOTE
 
 MSK = timezone(timedelta(hours=3), "MSK")
 LOGS = Path("/var/www/httpd-logs")
-MAIN, TRACKER, LOAD = (f"hs-manacost.ru.{name}log" for name in ("access.", "plausible.access.", "load."))
+MAIN, TRACKER, LOAD, GUARD = (f"hs-manacost.ru.{name}log" for name in ("access.", "plausible.access.", "load.", "guard."))
 # Longer browser strings are hostile. Cutting them keeps every pattern below fast.
 AGENT = 400
 CONTAINER = "plausible-ce-plausible_events_db-1"
@@ -30,6 +32,9 @@ CLIENTS, POSTS = 300_000, 300_000
 VISITORS = 150_000
 # So many first events are enough to find the address a visitor came from.
 MATCHED = 60
+# A page and its event are seconds apart. In two days only Tencent's robots, 91 % of them, had the page
+# downloaded by a neighbour that shortly before.
+APART, DOWNLOADS = 20, 1_500_000
 EVENTS = """
 SELECT toString(user_id), toString(session_id), toUInt32(timestamp), name, pathname, browser,
   splitByChar('.',browser_version)[1], operating_system, toString(country_code), screen_size, referrer_source,
@@ -85,7 +90,7 @@ def visitors(rows, lo):
                 "n": 0, "pv": 0, "pages": [], "visits": {}, "events": [], "actions": 0, "read": 0, "seconds": 0,
                 "scroll": 0, "repeats": 0, "first": at, "hour": (at - lo) // 3600, "browser": browser,
                 "version": version, "os": os, "country": country if country.isalpha() else "", "screen": screen,
-                "source": source, "net": None, "robot": None, "filters": 0, "landing": None, "odd": False,
+                "source": source, "net": None, "robot": None, "filters": 0, "landing": None, "odd": False, "split": False, "finished": set(),
                 "entry": "", "remainder": True, "mirror": host != "hs-manacost.ru"}
         v["n"] += 1
         v["remainder"] &= name == "engagement"
@@ -104,6 +109,7 @@ def visitors(rows, lo):
             v["actions"] += 1
         elif name == "Article Read":
             v["read"] += 1
+            v["finished"].add(path)
         elif name == "engagement":
             v["seconds"] += ms / 1000
             v["scroll"] = max(v["scroll"], scroll if scroll <= 100 else 0)
@@ -192,6 +198,28 @@ def dynamic(lo, hi):
     return result
 
 
+def guarded(lo, hi):
+    """Requests nginx itself matched with the rule for networks without readers: {client: [network, all, refused, appeals]}.
+
+    An appeal is a press of the button on the refusal page. A refused reader leaves no other trace: the page has no counter. Empty until the rule from ops/nginx/traffic-networks-http.conf is installed.
+    """
+    result = {}
+    for path in files(GUARD, lo):
+        for line in lines(path):
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) != 6 or not re.fullmatch(r"\d+\.\d+", parts[0]) or not lo <= float(parts[0]) < hi:
+                continue
+            _, address, mode, network, _, agent = parts
+            client = address, sys.intern(agent[:AGENT])
+            if client not in result and len(result) >= CLIENTS:
+                continue
+            row = result.setdefault(client, [network, 0, 0, 0])
+            row[1] += 1
+            row[2] += mode == "on"
+            row[3] += mode == "appeal"
+    return result
+
+
 def clean(path):
     return unquote(path).rstrip("/")
 
@@ -276,3 +304,37 @@ def attach(people, clients, networks):
             v["robot"] = networks.robot(*found[0])
             owners[found[0]].append(v)
     return owners
+
+
+class Downloads:
+    """Who downloaded the pages that visitors from data centres say they opened. Addresses stay in memory only."""
+
+    def __init__(self, owners):
+        self.visitors = [(v, address, (clean(v["entry"]), v["landing"] or "")) for (address, _), group in owners.items()
+                         for v in group if v["pages"] and v["net"] and v["net"][2] in REMOTE]
+        self.wanted = {key: [] for _, _, key in self.visitors}
+        self.stored = 0
+
+    def add(self, at, address, target):
+        path, _, query = target.partition("?")
+        rows = self.wanted.get((clean(path), query if query and filter_count(query) else ""))
+        if rows is not None and self.stored < DOWNLOADS:
+            self.stored += 1
+            rows.append((at, address))
+
+    def mark(self, networks):
+        """The page went to one address and its event came from another of the same network. Readers never look like that."""
+        waiting = defaultdict(list)
+        for v, address, key in self.visitors:
+            waiting[key].append((v, address))
+        for key, group in waiting.items():
+            seen = {address for _, address in self.wanted[key]}
+            if not (group := [v for v, address in group if address not in seen]):
+                continue
+            times = defaultdict(list)
+            for at, address in sorted(self.wanted[key]):
+                times[(networks.lookup(address) or (None,))[0]].append(at)
+            for v in group:
+                rows, opened = times.get(v["net"][0], ()), v["pages"][0][0]
+                near = bisect_left(rows, opened - APART)
+                v["split"] = near < len(rows) and rows[near] <= opened + 5

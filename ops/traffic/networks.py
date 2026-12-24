@@ -18,6 +18,10 @@ CURATED = json.loads(Path(__file__).with_name("networks.json").read_text(encodin
 ROUTES = "https://iptoasn.com/data/ip2asn-combined.tsv.gz"
 OWNERS = "https://raw.githubusercontent.com/ipverse/as-metadata/master/as.json"
 WEEK = 7 * 86400
+# Kinds of networks where readers are rare. Home and mobile providers are never among them.
+REMOTE = ("hosting", "proxy")
+# Robots that the protection rules of nginx let through by address. Collectors for AI services are not among them.
+TRUSTED = ("search", "service")
 # The full lists hold about 585 000 routes and 127 000 owners.
 ROUTES_MIN, OWNERS_MIN = 400_000, 100_000
 ROBOTS = [(r, re.compile(rf"(?:{r['token']})", re.IGNORECASE)) for r in CURATED["robots"]]

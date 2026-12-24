@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from ops.traffic import aggregate, alerts, classify, collect, networks, notify, report
+from ops.traffic import aggregate, alerts, classify, collect, digest, networks, notify, report
 
 ROOT = Path(__file__).resolve().parents[1] / "ops/traffic"
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{}.0.0.0 Safari/537.36"
@@ -25,7 +25,7 @@ HOSTING, ACCESS, PROXY = (64500, "Cloud", "hosting"), (64501, "Home ISP", "acces
 def visitor(**changes):
     row = dict(n=1, pv=1, pages=[(100, "/deck/a/")], visits={"s": [1, 1]}, events=[(100, "/deck/a/")], actions=0, read=0,
                seconds=0, scroll=0, repeats=0, first=100, hour=12, browser="Chrome", version="159", os="Windows",
-               country="RU", screen="Desktop", source="", net=ACCESS, robot=None, filters=0, landing=None, odd=False, mirror=False, entry="/deck/a/")
+               country="RU", screen="Desktop", source="", net=ACCESS, robot=None, filters=0, landing=None, odd=False, split=False, finished=set(), mirror=False, entry="/deck/a/")
     return row | changes
 
 
@@ -62,6 +62,15 @@ class ClassifyTest(unittest.TestCase):
     def test_same_crowd_from_home_providers_stays_suspicious(self):
         crowd = [visitor(country="US", os="Mac", version="150", net=(64600 + i, "ISP", "access")) for i in range(80)]
         self.assertEqual(self.judge(crowd[0], crowd=crowd[1:]), ["suspicious"])
+
+    def test_split_download_convicts_only_together_with_other_evidence(self):
+        lone = visitor(net=HOSTING, split=True)
+        crowd = [visitor(country="SG", net=(64600 + i, "Cloud", "hosting"), split=True, seconds=20, n=2) for i in range(5)]
+        silent = [visitor(country="SG", version="150", net=HOSTING, split=True) for _ in range(40)]
+        person = visitor(net=HOSTING, split=True, n=3, actions=1)
+        self.assertEqual(self.judge(lone, person, crowd[0], crowd=crowd[1:]), ["suspicious", "human", "suspicious"])
+        self.assertEqual(self.judge(silent[0], crowd=silent[1:]), ["automated"])
+        self.assertIn("Страницу скачал один адрес, а счётчик отправил другой", lone["reasons"])
 
     def test_scripted_wave_is_caught_even_when_it_pretends_to_read(self):
         landing = lambda i, query: visitor(os="GNU/Linux", net=(64700 + i, "Cable", "access"), filters=5, landing=query, n=2, seconds=11,
@@ -234,6 +243,22 @@ class CollectTest(unittest.TestCase):
         self.assertEqual((people["later"]["filters"], people["mirror"]["net"]), (0, None))
         self.assertEqual((people["tie"]["net"], people["none"]["net"]), (HOSTING, None))
 
+    def test_page_downloaded_by_a_neighbour_from_the_same_data_centre(self):
+        opened = dict(pages=[(100, "/library/wild/")], entry="/library/wild/", net=HOSTING)
+        filtered = opened | {"landing": "class=mage&cost=2"}
+        names = {"10.0.0.1": filtered, "10.0.0.2": opened, "10.0.0.3": filtered | {"landing": "class=rogue"}, "10.0.0.4": filtered | {"pages": [(900, "/library/wild/")]},
+                 "10.0.0.6": filtered | {"pages": [(70, "/library/wild/")]},
+                 "20.0.0.1": filtered | {"net": ACCESS}, "30.0.0.1": filtered | {"net": PROXY}, "10.0.0.5": filtered | {"pages": [], "entry": ""}}
+        people = {address: visitor(**row) for address, row in names.items()}
+        downloads = collect.Downloads({(address, "Chrome"): [v] for address, v in people.items()})
+        downloads.add(90, "10.0.0.9", "/library/wild/?class=mage&cost=2")
+        downloads.add(99, "10.0.0.2", "/library/wild/")
+        downloads.add(99, "10.0.0.8", "/library/wild/?utm_source=vk")
+        downloads.mark(Table)
+        # The second fetched the page itself, the third opened another one, the others came much later or before. Home networks
+        # change addresses on their own, and the proxy's page went to a different network.
+        self.assertEqual([address for address, v in people.items() if v["split"]], ["10.0.0.1"])
+
     def test_log_reader_skips_broken_lines_and_other_days(self):
         with tempfile.TemporaryDirectory() as tmp:
             lo, hi = collect.bounds(date(2026, 12, 18))
@@ -335,9 +360,36 @@ class RequestsTest(unittest.TestCase):
 
     def test_rehearsal_shows_people_a_limit_would_touch(self):
         rules = self.build().rehearsal()
-        self.assertEqual(rules["address"], {"requests": {"automated": 340, "human": 10}, "clients": {"automated": 1, "human": 1}})
-        self.assertEqual(rules["network"]["requests"], {"automated": 160})
+        # One request every ten seconds is let through above the first fifty-five.
+        self.assertEqual(rules["address"], {"requests": {"automated": 306, "human": 9}, "clients": {"automated": 1, "human": 1}})
+        self.assertEqual(rules["network"]["requests"], {})
         self.assertNotIn("verified", rules["check"]["clients"])
+
+    def test_rehearsal_counts_like_nginx_across_a_slot_border(self):
+        requests = aggregate.Requests(0, {})
+        for i in range(40):
+            requests.add(560 + 2 * i, "20.0.0.1", "GET", f"/library/wild/?class=mage&cost={i}", 200, "person")
+            requests.add(560 + 2 * i, "20.0.0.2", "GET", f"/library/wild/?class=mage&cost={i}", 200, "good")
+        for i in range(300):
+            requests.add(5, f"10.0.{i % 3}.1", "GET", f"/deck/{i}/", 200, "crowd")
+        requests.classify({}, Table)
+        rules = requests.rehearsal()
+        # At once nineteen filters or 271 pages of a network, then one every thirty or two seconds.
+        self.assertEqual([sum(rules[rule]["requests"].values()) for rule in ("filters", "network")], [19, 29])
+
+    def test_only_search_robots_count_as_limited_search(self):
+        requests = self.build()
+        for agent, status in (("good", 429), ("good", 403), ("bot", 429)):
+            requests.add(9, "20.0.0.3", "GET", "/", status, agent)
+        requests.classify({}, Table)
+        self.assertEqual(requests.report()["searchLimited"], 1)
+
+    def test_refused_requests_are_counted_by_class(self):
+        data = self.build().guard({("10.0.0.1", "bot"): ["64500", 400, 390, 0], ("20.0.0.1", "person"): ["64500", 2, 0, 2], ("10.9.9.9", "late"): ["64501", 1, 1, 0]})
+        self.assertEqual(data["appeals"], 1)
+        self.assertEqual({k: v for k, v in data["requests"].items() if v}, {"automated": 400, "human": 2, "unknown": 1})
+        self.assertEqual((data["refused"]["automated"], data["refused"]["human"], data["clients"]["human"]), (390, 0, 1))
+        self.assertEqual(data["networks"], {"64500": {"automated": 400, "human": 2}, "64501": {"unknown": 1}})
 
     def test_load_follows_the_class_of_the_client(self):
         spent = {("10.0.0.1", "bot"): {"seconds": 90.4, "count": 400, "odd": 400, "hours": {0: 90.4}},
@@ -368,20 +420,29 @@ class DayTest(unittest.TestCase):
             at, address = 30 * i, f"10.0.0.{i}"
             rows.append(event(f"b{i}", at, "pageview", f"/meta/{i}/", "SG"))
             tracker.append((lo + at, address, "POST", "/mca/event", 202, f"https://hs-manacost.ru/meta/{i}/", CHROME.format(159)))
-            main.append((lo + at, address, "GET", f"/meta/{i}/", 200, "-", CHROME.format(159)))
-        rows += [event("p", 4000, "pageview", "/deck/x/", "RU"), event("p", 4030, "engagement", "/deck/x/", "RU", 30000)]
+            # The page of b2 went to a neighbour. What a neighbour of b3 and b4 asked for was not a page.
+            method, status = {3: ("POST", 200), 4: ("GET", 403)}.get(i, ("GET", 200))
+            main.append((lo + at, f"10.0.9.{i}" if i in (2, 3, 4) else address, method, f"/meta/{i}/", status, "-", CHROME.format(159)))
+        rows += [event("p", 4000, "pageview", "/deck/x/", "RU"), event("p", 4030, "engagement", "/deck/x/", "RU", 30000),
+                 event("p", 4040, "pageview", "/gajd/", "RU"), event("p", 4060, "pageview", "/gajd/", "RU"), event("p", 4070, "Article Read", "/gajd/", "RU"),
+                 event("p", 4080, "pageview", "/user-7912345678/", "RU"), event("b1", 4090, "pageview", "/gajd/", "SG")]
         tracker += [(lo + at, "20.0.0.1", "POST", "/mca/event", 202, "https://hs-manacost.ru/deck/x/", CHROME.format(159)) for at in (4000, 4030)]
         main.append((lo + 4000, "20.0.0.1", "GET", "/deck/x/", 200, "-", CHROME.format(159)))
         with patch.object(aggregate, "execute", side_effect=lambda sql: iter(rows if "events_v2" in sql else [["buffered", 62]])), \
                 patch.object(aggregate, "log_lines", side_effect=lambda stem, *_: iter(tracker if "plausible" in stem else main)), \
-                patch.object(aggregate, "dynamic", return_value={}):
+                patch.object(aggregate, "dynamic", return_value={}), \
+                patch.object(aggregate, "guarded", return_value={("10.0.0.1", CHROME.format(159)): ["64500", 3, 0, 0]}):
             full = aggregate.day_report(date(2026, 12, 20), Table)
             blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False)
             with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
                 cut = aggregate.day_report(date(2026, 12, 20), Table)
         self.assertEqual((full["quality"]["trackerCut"], cut["quality"]["trackerCut"]), (False, True))
         self.assertEqual(full["plausible"]["visitors"], {"human": 1, "verified": 0, "automated": 100, "suspicious": 0, "unknown": 0})
-        self.assertEqual(full["http"]["pages"]["automated"], 100)
+        self.assertEqual(sum(dict(full["plausible"]["reasons"])["Страницу скачал один адрес, а счётчик отправил другой"].values()), 1)
+        self.assertEqual(full["http"]["pages"]["automated"] + full["http"]["pages"]["suspicious"], 99)
+        self.assertEqual(full["plausible"]["articles"], [["/gajd/", [1, 2, 1, 2]]])
+        self.assertEqual(full["plausible"]["remote"], [["Cloud|AS64500|hosting", {"automated": 100}]])
+        self.assertEqual((full["guard"]["clients"]["automated"], "guard" in blind), (1, False))
         self.assertEqual(full["plausible"]["live"], {"low": 1, "middle": 1, "high": 1})
         self.assertEqual((blind["mode"], blind["plausible"]["visitors"]["automated"], blind["plausible"]["visitors"]["suspicious"]), ("plausible", 0, 100))
         self.assertIsNone(re.search(r"[12]0\.0\.0\.\d", json.dumps([full, blind])))
@@ -394,18 +455,20 @@ def day_data(visitors=100, robots=10, pages=None, networks_=(), bounced=5, users
     counts = zero | {"human": 2000}
     return {"day": "", "mode": "full", "metrica": {"people": {"users": 1000}},
             "plausible": {"hours": hours, "visits": counts, "bounces": zero | {"human": bounced * 20}, "live": {"middle": users * 10},
-                          "visitors": counts, "pagesRobots": pages or [], "pagesHuman": [], "networks": list(networks_)}}
+                          "visitors": counts, "pagesRobots": pages or [], "pagesHuman": [], "networks": list(networks_),
+                          "devices": [["Mobile", {"human": 800, "unknown": 200}]]}}
 
 
 class AlertsTest(unittest.TestCase):
     now = datetime(2026, 12, 24, 15, 20, tzinfo=collect.MSK)
 
-    def run_rules(self, today, history=None):
-        days = {str(self.now.date() - timedelta(days=i)): history or day_data() for i in range(1, 9)}
+    def run_rules(self, today, history=None, past=8, yesterday=None, **rules):
+        days = {str(self.now.date() - timedelta(days=i)): history or day_data() for i in range(1, past + 1)}
         days[str(self.now.date())] = today
+        days[str(self.now.date() - timedelta(days=1))] = yesterday or history or day_data()
         for name, value in days.items():
             days[name] = {**value, "day": name}
-        return [a["kind"] for a in alerts.evaluate(days, self.now)]
+        return [a["kind"] for a in alerts.evaluate(days, self.now, rules)]
 
     def test_ordinary_day_is_silent(self):
         self.assertEqual(self.run_rules(day_data()), [])
@@ -417,6 +480,27 @@ class AlertsTest(unittest.TestCase):
         self.assertEqual(self.run_rules(day_data(bounced=40)), ["bounce", "bounce"])
         moved = day_data()
         self.assertEqual(self.run_rules(moved, day_data(users=100)), [])
+
+    def test_a_rule_that_touches_people_is_reported_only_while_it_works(self):
+        zero = dict.fromkeys(classify.CLASSES, 0)
+        touched = lambda name: day_data() | {"guard": {"refused": zero | {name: 1, "automated": 900}, "appeals": 0}}
+        for name in ("human", "verified"):
+            self.assertEqual(self.run_rules(touched(name), networks="on"), ["guard"])
+            self.assertEqual(self.run_rules(touched(name), networks="record"), [])
+        self.assertEqual(self.run_rules(touched("unknown"), networks="on"), [])
+        self.assertEqual(self.run_rules(day_data() | {"guard": {"refused": zero | {"suspicious": 3}, "appeals": 1}}, networks="on"), ["guard"])
+        limits = lambda count: day_data() | {"http": {"networks": [], "status": {"429": {"human": count, "automated": 900}}}}
+        self.assertEqual(self.run_rules(day_data() | {"http": {"networks": [], "status": {}, "searchLimited": 11}}, pages="on"), ["guard"])
+        for rule in ("pages", "filters"):
+            self.assertEqual([self.run_rules(limits(count), **{rule: "on"}) for count in (10, 11)], [[], ["guard"]])
+        self.assertEqual(self.run_rules(limits(11)), [])
+
+    def test_fewer_phones_than_on_the_same_weekday_is_reported(self):
+        few = day_data()
+        few["plausible"] = few["plausible"] | {"devices": [["Mobile", {"human": 500}]]}
+        self.assertEqual(self.run_rules(day_data(), past=30, yesterday=few), ["phones"])
+        self.assertEqual(self.run_rules(day_data(), past=8, yesterday=few), [])
+        self.assertEqual(self.run_rules(day_data(), past=30), [])
 
     def test_last_hour_of_the_day_is_checked_after_midnight(self):
         late = datetime(2026, 12, 24, 0, 20, tzinfo=collect.MSK)
@@ -453,7 +537,105 @@ class AlertsTest(unittest.TestCase):
             self.assertNotIn("t0ken", str(caught.exception))
 
 
+class DigestTest(unittest.TestCase):
+    now = datetime(2026, 12, 28, 9, 20, tzinfo=collect.MSK)
+
+    def reports(self, days=8, **changes):
+        zero = dict.fromkeys(classify.CLASSES, 0)
+        cloud, vpn = ["Cloud|AS64500|hosting", {"automated": 30, "suspicious": 10}], ["VPN|AS64501|hosting", {"automated": 90, "human": 1}]
+        plausible = {"live": {"low": 900, "middle": 1050, "high": 1300}, "visitors": zero | {"human": 900, "automated": 100}, "devices": [["Mobile", {"human": 600}]],
+                     "sources": [["Google", {"automated": 90, "human": 300}], ["Прямой заход", {"human": 540}], ["vk.com", {"human": 30}], ["away.vk.ru", {"human": 25}], ["Остальные", {"human": 5}]],
+                     "articles": [["/feedback/", [500, 1, 1, 1]], ["/gajd/", [400, 1, 1, 1]]], "remote": [cloud, vpn, ["Tencent|AS132203|hosting", {"automated": 900}]]}
+        return {str(self.now.date() - timedelta(days=i)): {"mode": "full", "final": True, "plausible": plausible, **changes} for i in range(1, days + 1)}
+
+    def test_morning_message(self):
+        titles = {"/feedback/": "", "/gajd/": "Гайд по сезону"}
+        reports = self.reports()
+        reports["2026-12-20"]["plausible"] = reports["2026-12-20"]["plausible"] | {"live": {"middle": 1000}}
+        message, = digest.digest(reports, self.now, titles)
+        self.assertEqual((message["id"], message["kind"]), ("2026-12-28:digest", "digest"))
+        for part in ("за воскресенье, 27 декабря", "Живых ≈ 1 050 (от 900 до 1 300), +5% к прошлой неделе", "С телефонов 600, как неделю назад",
+                     "Откуда: напрямую 60%, Google 33%, ВКонтакте 6%", "1. Гайд по сезону (400)", "10% посетителей, неделю назад 10%", "Cloud (AS64500): 280 роботов"):
+            self.assertIn(part, message["text"])
+        self.assertNotIn("feedback", message["text"])
+        reports["2026-12-20"]["mode"] = "plausible"
+        self.assertIn("10% посетителей\n", digest.digest(reports, self.now, titles)[0]["text"])
+        self.assertNotIn("Правило", message["text"])
+        guard = {"requests": {"automated": 1200}, "refused": {"automated": 0}, "clients": {"human": 0}, "networks": {}, "appeals": 2}
+        reports["2026-12-27"]["guard"] = guard
+        self.assertIn("записало, не блокируя, запросов: 1 200. Живых посетителей среди них: 0.", digest.digest(reports, self.now, titles)[0]["text"])
+        reports["2026-12-27"]["guard"] = guard | {"refused": {"automated": 1100}}
+        self.assertIn("отклонило запросов: 1 100. Об ошибке с закрытой страницы сообщили: 2.", digest.digest(reports, self.now, titles)[0]["text"])
+        self.assertNotIn("Живых посетителей среди", digest.digest(reports, self.now, titles)[0]["text"])
+
+    def test_nothing_is_sent_before_morning_or_about_an_unfinished_day(self):
+        self.assertEqual(digest.digest(self.reports(), self.now.replace(hour=8), {}), [])
+        self.assertEqual(digest.digest(self.reports(final=False), self.now, {}), [])
+        self.assertEqual(digest.digest({}, self.now, {}), [])
+        self.assertEqual(len(digest.digest(self.reports(days=1), self.now, {})), 1)
+
+    def test_a_network_is_proposed_after_a_whole_week_without_one_reader(self):
+        today = self.now.date()
+        self.assertEqual(digest.candidates(self.reports(), today), [["Cloud", "AS64500", 280, 0]])
+        self.assertEqual(digest.candidates(self.reports(days=6), today), [])
+        reports = self.reports()
+        reports["2026-12-27"]["plausible"]["remote"][0][1]["unknown"] = 3
+        self.assertIn("Cloud (AS64500): 280 роботов за неделю, ни одного живого, неопределённых 21", digest.digest(reports, self.now, {})[0]["text"])
+        self.assertEqual(digest.candidates(self.reports(mode="plausible"), today), [])
+
+    def test_a_refused_network_that_went_silent_is_named_after_a_month(self):
+        refused = networks.CURATED["refuse"]
+        guard = {"networks": {asn: {"automated": 1} for asn in refused if asn != "18779"}}
+        self.assertEqual(digest.idle(self.reports(days=30, guard=guard), self.now.date()), [["EGIHosting", "AS18779"]])
+        self.assertEqual(digest.idle(self.reports(days=29, guard=guard), self.now.date()), [])
+
+    def test_message_and_warnings_go_out_separately(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}, clear=True), \
+                contextlib.redirect_stdout(io.StringIO()):
+            source, messages = Path(tmp, "a.json"), []
+            source.write_text(json.dumps([{"id": "1", "kind": "digest", "title": "", "text": "Утро"}, {"id": "2", "kind": "page", "title": "Рост", "text": "Текст"}]))
+            notify.main(source, Path(tmp, "s.json"), lambda token, chat, text: messages.append(text))
+        self.assertEqual(len(messages), 2)
+        self.assertTrue(messages[0].startswith("Утро"))
+        self.assertNotIn("Утро", messages[1])
+
+    def test_failed_warning_does_not_repeat_the_morning_message(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}, clear=True), \
+                contextlib.redirect_stdout(io.StringIO()):
+            source, sent, messages = Path(tmp, "a.json"), Path(tmp, "s.json"), []
+            source.write_text(json.dumps([{"id": "1", "kind": "digest", "title": "", "text": "Утро"}, {"id": "2", "kind": "page", "title": "Рост", "text": "Текст"}]))
+
+            def broken(token, chat, text):
+                if "Рост" in text:
+                    raise SystemExit("Telegram failed")
+                messages.append(text)
+            for _ in range(2):
+                with self.assertRaises(SystemExit):
+                    notify.main(source, sent, broken)
+            self.assertEqual(len(messages), 1)
+            self.assertEqual(notify.main(source, sent, lambda token, chat, text: messages.append(text)), 1)
+
+
 class ReportTest(unittest.TestCase):
+    def setUp(self):
+        for name, value in (("digest", []), ("modes", {"networks": "record"})):
+            patcher = patch.object(report, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_article_titles_are_asked_for_once(self):
+        answer = json.dumps([{"slug": "gajd", "title": {"rendered": "Гайд &#8212; <em>сезон</em>"}}, {"slug": "gajd-%e2%80%94", "title": {"rendered": "Тире"}}]).encode()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            path = Path(tmp, "titles.json")
+            with patch("urllib.request.urlopen", side_effect=lambda *a, **k: contextlib.closing(io.BytesIO(answer))) as asked:
+                for _ in range(2):
+                    self.assertEqual(report.names(path, ["/gajd/", "/feedback/", "/gajd/", "/gajd-—/"]), {"/gajd/": "Гайд — сезон", "/feedback/": "", "/gajd-—/": "Тире"})
+                self.assertEqual(asked.call_count, 1)
+            for broken in (OSError, lambda *a, **k: contextlib.closing(io.BytesIO(b'{"code": "error"}'))):
+                with patch("urllib.request.urlopen", side_effect=broken):
+                    self.assertEqual(report.names(path, ["/new/"])["/gajd/"], "Гайд — сезон")
+            self.assertNotIn("/new/", json.loads(path.read_text()))
+
     def test_plan_reopens_only_unfinished_days(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(report, "HISTORY_DAYS", 9):
             folder, today = Path(tmp), date(2026, 12, 24)
@@ -562,10 +744,14 @@ class ReportTest(unittest.TestCase):
 
     def test_shortened_lists_keep_their_sum(self):
         rows = [[str(i), {"human": 2, "automated": 1}] for i in range(40)] + [["Остальные", {"human": 5}]]
-        kept = report.short(rows, 8)
+        kept = aggregate.fold(rows, 8)
         self.assertEqual(len(kept), 9)
         self.assertEqual(sum(sum(c.values()) for _, c in kept), 125)
-        self.assertEqual(report.short(rows[:3], 8), rows[:3])
+        self.assertEqual(aggregate.fold(rows[:3], 8), rows[:3])
+        # A country with many readers stays in sight however many robots come from the others.
+        crowd = [[str(i), {"automated": 100 - i}] for i in range(40)] + [["BY", {"human": 30}]]
+        self.assertIn(["BY", {"human": 30}], aggregate.fold(crowd, 8))
+        self.assertEqual(sum(sum(c.values()) for _, c in aggregate.fold(crowd, 8)), sum(sum(c.values()) for _, c in crowd))
 
     def test_strange_metrica_answer_does_not_stop_the_report(self):
         for payload in (b"null", b'{"data": [{"dimensions": [], "metrics": []}]}', b'{"data": [{"dimensions": [null]}]}'):
@@ -576,7 +762,8 @@ class ReportTest(unittest.TestCase):
         page = (ROOT / "panel.html").read_text(encoding="utf-8")
         self.assertIn("default-src 'none'", page)
         self.assertNotIn("innerHTML", page)
-        self.assertEqual(set(re.findall(r"https?://[^'\"\s`)]+", page)), {"http://www.w3.org/2000/svg"})
+        # The second is where the links to articles lead. The policy above keeps the page from loading it.
+        self.assertEqual(set(re.findall(r"https?://[^'\"\s`)]+", page)), {"http://www.w3.org/2000/svg", "https://hs-manacost.ru"})
 
 
 if __name__ == "__main__":

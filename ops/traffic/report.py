@@ -1,8 +1,10 @@
 """Hourly run: refresh the open days, compare with Metrica, look for alarms, publish the closed panel."""
 
 import argparse
+import html
 import json
 import os
+import re
 import tempfile
 import time
 import urllib.parse
@@ -11,17 +13,20 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .aggregate import day_report
+from .aggregate import day_report, fold
 from .alerts import evaluate
 from .classify import AUTOMATED, SUSPICIOUS
 from .collect import MSK, Flood, bounds, since
-from .networks import FAILURES, Networks
+from .digest import candidates, digest, idle
+from .networks import CURATED, FAILURES, Networks
 
 # Raise it when the rules change: days whose logs still exist are counted again.
-RULES_VERSION = 1
+RULES_VERSION = 2
 HISTORY_DAYS, ADDRESS_DAYS, BATCH = 200, 14, 60
 METRICA = "https://api-metrika.yandex.net/stat/v1/data"
 COUNTER = "28175484"
+POSTS = "https://hs-manacost.ru/wp-json/wp/v2/posts"
+MODES = Path("/etc/nginx/hs-traffic/mode.conf")
 EDGES = ("57.129.183.118",)
 LISTS = ("countries", "networks", "browsers", "devices", "systems", "sources", "entries", "reasons", "pagesRobots", "pagesHuman")
 HTTP_LISTS = ("robots", "networks", "sections", "crawled", "reasons")
@@ -77,20 +82,44 @@ def due(folder, today, now, start):
     return plan[:BATCH]
 
 
-def short(rows, keep):
-    """The first rows and the rest in one, so that the sum stays the same."""
-    rest = Counter()
-    for _, counts in rows[keep:]:
-        rest.update(counts)
-    return rows[:keep] + ([["Остальные", dict(rest)]] if rest else [])
+def modes():
+    """How each protection rule of nginx works now: off, record or on. Empty when the rules are not installed."""
+    try:
+        return dict(re.findall(r"\$hs_rule_(\w+) *\{ *default (\w+);", MODES.read_text(encoding="utf-8")))
+    except OSError:
+        return {}
+
+
+def names(path, wanted):
+    """Titles of articles by address, from the site's public API. Each address is asked about once."""
+    try:
+        known = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        known = {}
+    ask = [p for p in dict.fromkeys(wanted) if p not in known][:60]
+    try:
+        for start in range(0, len(ask), 20):
+            part = ask[start:start + 20]
+            query = urllib.parse.urlencode({"slug": ",".join(p.strip("/") for p in part), "per_page": 20, "_fields": "slug,title"})
+            request = urllib.request.Request(f"{POSTS}?{query}", headers={"User-Agent": "traffic-report"})
+            with urllib.request.urlopen(request, timeout=20) as response:
+                found = {f"/{urllib.parse.unquote(row['slug'])}/": row["title"]["rendered"] for row in json.loads(response.read(1 << 20))}
+            # What is not an article keeps an empty title and is not asked about again.
+            known |= {p: html.unescape(re.sub(r"<[^>]*>", "", found.get(p, "")))[:200] for p in part}
+        save(path, encode(known))
+    except FAILURES as error:
+        print("Titles kept:", type(error).__name__, flush=True)
+    return known
 
 
 def slim(report, keep):
     """The panel needs long lists only for recent days."""
     result = {k: v for k, v in report.items() if k not in ("rules", "final")}
-    result["plausible"] = {k: short(v, keep) if k in LISTS else v for k, v in report["plausible"].items()}
+    result["plausible"] = {k: fold(v, keep) if k in LISTS else v for k, v in report["plausible"].items() if k != "remote"}
+    if "articles" in result["plausible"]:
+        result["plausible"]["articles"] = result["plausible"]["articles"][:2 * keep]
     if "http" in report:
-        result["http"] = {k: short(v, keep) if k in HTTP_LISTS else v for k, v in report["http"].items()}
+        result["http"] = {k: fold(v, keep) if k in HTTP_LISTS else v for k, v in report["http"].items()}
     return result
 
 
@@ -169,19 +198,23 @@ def refresh(state, web, own, now=None):
     for day, report in reports.items():
         if day in other:
             report["metrica"] = other[day]
-    alarms = evaluate(reports, now)
-    save(state / "alerts.json", encode(alarms))
-    publish(web, reports, alarms, now, networks.updated, time.process_time() - started, sorted({*broken, *closed}))
-    modes = Counter(r["mode"] for r in reports.values())
-    print(f"Published {len(reports)} days {dict(modes)}, alarms {len(alarms)}, cpu {time.process_time() - started:.1f}s", flush=True)
+    rules = modes()
+    titles = names(state / "titles.json", (path for day in sorted(reports, reverse=True) for path, _ in reports[day]["plausible"].get("articles", ())))
+    alarms = evaluate(reports, now, rules)
+    save(state / "alerts.json", encode([*digest(reports, now, titles), *alarms]))
+    publish(web, reports, now, {
+        "networks": networks.updated, "cpu": round(time.process_time() - started, 1), "alerts": alarms, "broken": sorted({*broken, *closed}),
+        "rules": rules, "refuse": CURATED["refuse"], "titles": titles, "candidates": candidates(reports, today), "idle": idle(reports, today)})
+    kinds = Counter(r["mode"] for r in reports.values())
+    print(f"Published {len(reports)} days {dict(kinds)}, alarms {len(alarms)}, cpu {time.process_time() - started:.1f}s", flush=True)
     if broken:
         raise SystemExit(f"Not counted: {', '.join(broken)}")
 
 
-def publish(web, reports, alarms, now, updated, cpu, broken):
+def publish(web, reports, now, facts):
     recent = str(now.date() - timedelta(days=31))
     save(web / "data.json", encode({
-        "asOf": now.isoformat(timespec="minutes"), "networks": updated, "cpu": round(cpu, 1), "alerts": alarms, "broken": broken,
+        "asOf": now.isoformat(timespec="minutes"), **facts,
         "days": {day: slim(report, 25 if day > recent else 8) for day, report in reports.items()}}))
     save(web / "index.html", Path(__file__).with_name("panel.html").read_text(encoding="utf-8"))
     day = max((day for day, report in reports.items() if report["final"]), default=max(reports))

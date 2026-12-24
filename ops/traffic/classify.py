@@ -114,6 +114,8 @@ def score(v, flagged, waves, newest):
         add(20, "landing", "Вход сразу на редкое сочетание фильтров")
     if surge:
         add(50 if different >= WAVE_SURE else 35, "group", "Волна разных редких входов за час")
+    if v["split"]:
+        add(30, "split", "Страницу скачал один адрес, а счётчик отправил другой")
     if rush(v["pages"]):
         add(45, "pace", "Больше 10 разных страниц за 30 секунд")
     if metronome(v["pages"]):
@@ -178,7 +180,7 @@ def classify(visitors):
     return flagged, waves, newest
 
 
-FILTERS = re.compile(r"(?:^|&)(?:class|cost|rarity|set|type|race|spell|keyword|format|rank|sort|page|tier)=[^&]")
+FILTERS = re.compile(r"(?:^|&)(?:class|cost|rarity|set|type|race|spell|keyword|format|rank|sort|page|tier)(?:\[\]|%5[Bb]%5[Dd])?=[^&]")
 
 
 def filter_count(query):
