@@ -45,6 +45,12 @@ final class Module {
 	public const INSPECT_LIMIT = 40;
 
 	/**
+	 * Сколько секунд идёт один запуск проверки. Google отвечает на адрес 5–20 секунд, а процесс расписания
+	 * сервер останавливает через три минуты, поэтому суточная норма делится на короткие запуски.
+	 */
+	private const INSPECT_SECONDS = 45;
+
+	/**
 	 * Сколько шагов загрузки за один запуск по расписанию.
 	 */
 	private const STEPS_PER_RUN = 2;
@@ -68,7 +74,14 @@ final class Module {
 	 */
 	private array $links = array();
 
-	public function __construct( private Plugin $plugin, private ?Http $http = null ) {
+	/**
+	 * Конструктор.
+	 *
+	 * @param Plugin        $plugin Плагин.
+	 * @param Http|null     $http   Сеть; null — запросы WordPress.
+	 * @param \Closure|null $clock  Текущее время в секундах; null — часы сервера.
+	 */
+	public function __construct( private Plugin $plugin, private ?Http $http = null, private ?\Closure $clock = null ) {
 	}
 
 	/**
@@ -77,7 +90,7 @@ final class Module {
 	public function register(): void {
 		add_action( self::DAILY, array( $this, 'start_sync' ) );
 		add_action( self::BATCH, array( $this, 'sync_batch' ) );
-		add_action( self::INSPECT, array( $this, 'inspect_batch' ) );
+		add_action( self::INSPECT, array( $this, 'inspect_daily' ) );
 
 		// Таблица и расписание — из админки: на страницах сайта плагин не делает лишних запросов.
 		add_action( 'admin_init', array( $this, 'schedule' ) );
@@ -452,10 +465,29 @@ final class Module {
 	}
 
 	/**
-	 * Проверяет очередные важные страницы в индексе Google.
+	 * Проверка по расписанию: короткие запуски с перерывом в минуту, пока не набрана суточная норма.
+	 */
+	public function inspect_daily(): void {
+		$since = $this->now() - 12 * HOUR_IN_SECONDS;
+		$today = array_filter( $this->inspections(), static fn( array $result ): bool => (int) ( $result['checked'] ?? 0 ) > $since );
+		$limit = self::INSPECT_LIMIT - count( $today );
+
+		if ( $limit < 1 ) {
+			return;
+		}
+
+		$result = $this->inspect_batch( $limit );
+
+		if ( $result['left'] > 0 && '' === $result['error'] ) {
+			wp_schedule_single_event( $this->now() + MINUTE_IN_SECONDS, self::INSPECT );
+		}
+	}
+
+	/**
+	 * Проверяет очередные важные страницы в индексе Google, пока хватает времени одного запуска.
 	 *
 	 * @param int $limit Сколько адресов.
-	 * @return array{checked: int, error: string}
+	 * @return array{checked: int, left: int, error: string}
 	 */
 	public function inspect_batch( int $limit = self::INSPECT_LIMIT ): array {
 		$google = $this->credentials()->google();
@@ -463,32 +495,50 @@ final class Module {
 		if ( null === $google ) {
 			return array(
 				'checked' => 0,
+				'left'    => 0,
 				'error'   => '',
 			);
 		}
 
+		$started    = $this->now();
 		$candidates = $this->inspection_candidates();
 		$saved      = array_intersect_key( $this->inspections(), $candidates );
+		$queue      = Inspection::pick( $candidates, $saved, $started, max( 1, $limit ) );
 		$site       = $this->credentials()->google_site();
 		$checked    = 0;
 		$error      = '';
 
-		foreach ( Inspection::pick( $candidates, $saved, time(), max( 1, $limit ) ) as $url ) {
+		update_option( self::INSPECTIONS, $saved, false );
+
+		foreach ( $queue as $url ) {
+			if ( $this->now() - $started >= self::INSPECT_SECONDS ) {
+				break;
+			}
+
 			try {
-				$saved[ $url ] = array( 'checked' => time() ) + Inspection::interpret( $google->inspect( $site, $url ) );
-				++$checked;
+				$saved[ $url ] = array( 'checked' => $this->now() ) + Inspection::interpret( $google->inspect( $site, $url ) );
 			} catch ( SearchDataException $exception ) {
 				$error = $exception->getMessage();
 				break;
 			}
-		}
 
-		update_option( self::INSPECTIONS, $saved, false );
+			// Сразу после каждой страницы: если процесс остановят, готовые результаты останутся.
+			update_option( self::INSPECTIONS, $saved, false );
+			++$checked;
+		}
 
 		return array(
 			'checked' => $checked,
+			'left'    => count( $queue ) - $checked,
 			'error'   => $error,
 		);
+	}
+
+	/**
+	 * Текущее время в секундах.
+	 */
+	private function now(): int {
+		return null === $this->clock ? time() : (int) ( $this->clock )();
 	}
 
 	/**

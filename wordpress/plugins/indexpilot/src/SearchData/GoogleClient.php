@@ -93,7 +93,8 @@ final class GoogleClient {
 				array(
 					'inspectionUrl' => $url,
 					'siteUrl'       => $site_url,
-					'languageCode'  => 'ru',
+					// По английским состояниям Inspection подбирает русскую причину и совет.
+					'languageCode'  => 'en-US',
 				)
 			)
 		);
