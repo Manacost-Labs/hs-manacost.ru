@@ -758,16 +758,16 @@ let renders = 0;
 const stylesRequested = new Set();
 let extraDeckRequests = 0;
 let uploadedDeckRequests = 0;
-await page.route('https://api.blizzcore.ru/render**', route => {
+await page.route('https://api.decks.hs-manacost.ru/render**', route => {
 	renders++;
 	stylesRequested.add(new URL(route.request().url()).searchParams.get('image_style'));
 	if (route.request().url().includes('AAECAwQFBgcJ')) extraDeckRequests++;
 	if (route.request().url().includes('AAECAwQFBgcK')) uploadedDeckRequests++;
 	return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: {
-		success: true, image_style: 'parchment', image_url: 'https://api.blizzcore.ru/static/generated/test.jpg'
+		success: true, image_style: 'parchment', image_url: 'https://api.decks.hs-manacost.ru/static/generated/test.jpg'
 	} });
 });
-await page.route('https://api.blizzcore.ru/static/generated/test.jpg', route => route.fulfill({
+await page.route('https://api.decks.hs-manacost.ru/static/generated/test.jpg', route => route.fulfill({
 	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1800"/>'
 }));
 // A standalone article shortcode below the fold has no switch or feed wrapper.
@@ -777,11 +777,11 @@ await page.route(articlePath, async route => {
 	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
 		'<script>delete window.IntersectionObserver;</script>' +
 		'<div class="hs-decks-container hs-decks-container-random"><div id="decks-grid" class="hs-decks-grid hs-decks-grid-random" data-per-page="1">' +
-		'<div class="deck-card"><div class="deck-header">Случайная колода</div><div class="deck-image"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt=""></div></div>' +
+		'<div class="deck-card"><div class="deck-header">Случайная колода</div><div class="deck-image"><img src="https://api.decks.hs-manacost.ru/static/generated/test.jpg" alt=""></div></div>' +
 		'<div class="deck-card">Другая страница</div></div></div>' +
 		'<div class="tagdiv-type"><div class="hs-single-deck-container" id="uploaded-deck" style="max-width:600px">' +
 		'<div class="deck-card deck-single"><div class="deck-header"><h3 class="deck-title">Колода с картинкой редактора</h3></div>' +
-		'<div class="deck-image"><img src="https://api.blizzcore.ru/static/generated/test.jpg" width="600" height="1800" alt=""></div>' +
+		'<div class="deck-image"><img src="https://api.decks.hs-manacost.ru/static/generated/test.jpg" width="600" height="1800" alt=""></div>' +
 		'<div class="deck-actions"><button class="copy-code-btn" data-code="AAECAwQFBgcK">Код</button></div></div></div></div>' +
 		'<div class="hs-single-deck-container" id="bare-deck" style="margin-top:300vh;max-width:600px">' +
 		'<div class="deck-card deck-single"><div class="deck-header"><h3 class="deck-title">Колода в статье</h3></div><div class="deck-image">Fallback</div>' +
@@ -869,11 +869,11 @@ await page.route(feedPath, async route => {
 		'<div class="hs-view-toggle"><button class="hs-view-btn" data-view="deckview">Deckview</button>' +
 		'<button class="hs-view-btn" data-view="cards">Картинки</button><button class="hs-view-btn" data-view="list">Список</button></div>' +
 		'<div class="hs-decks-grid" id="decks-grid" data-server-feed="1"><div class="deck-card">' +
-		'<div class="deck-header">Колода</div><div class="deck-image deck-feed-preview"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"></div>' +
+		'<div class="deck-header">Колода</div><div class="deck-image deck-feed-preview"><img src="https://api.decks.hs-manacost.ru/static/generated/test.jpg" alt="Колода"></div>' +
 		'<div class="deck-image deck-image--cards"><a class="hs-alg-tile" href="/library/">Озарение</a></div>' +
 		'<button class="copy-code-btn" data-code="AAECAwQFBgcJ">Код</button><div class="deck-list-row">Список</div></div></div></div>');
-	const body = brokenFeedPreview ? html.replace('<img src="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"',
-		'<img class="deck-img-clickable" src="data:image/png,invalid" srcset="data:image/png,invalid 1x" data-fallback="https://api.blizzcore.ru/static/generated/test.jpg" alt="Колода"') : html;
+	const body = brokenFeedPreview ? html.replace('<img src="https://api.decks.hs-manacost.ru/static/generated/test.jpg" alt="Колода"',
+		'<img class="deck-img-clickable" src="data:image/png,invalid" srcset="data:image/png,invalid 1x" data-fallback="https://api.decks.hs-manacost.ru/static/generated/test.jpg" alt="Колода"') : html;
 	await route.fulfill({ response: source, body });
 });
 await page.evaluate(() => localStorage.setItem('hs-decks-feed-view', 'cards'));

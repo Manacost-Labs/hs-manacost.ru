@@ -77,7 +77,7 @@ function hs_parses_graphs_sanitize_archetypes_api_url( $url ) {
 function hs_parses_graphs_allowed_translation_origins() {
 	return array(
 		'api.kolodahearthstone.com' => 'https://api.kolodahearthstone.com',
-		'api.blizzcore.ru'          => 'https://api.blizzcore.ru',
+		'api.decks.hs-manacost.ru'  => 'https://api.decks.hs-manacost.ru',
 	);
 }
 

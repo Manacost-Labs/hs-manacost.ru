@@ -4999,7 +4999,7 @@ class HS_Decks_Manager {
         return array_values($normalized);
     }
 
-    private function fetch_blizzcore_archetype_aliases($ru_name) {
+    private function fetch_deckview_archetype_aliases($ru_name) {
         $ru_name = trim((string) $ru_name);
         if ($ru_name === '') {
             return array();
@@ -5068,7 +5068,7 @@ class HS_Decks_Manager {
             $aliases = array_merge($aliases, (array) get_term_meta($term_id, $meta_key, false));
         }
 
-        $aliases = array_merge($aliases, $this->fetch_blizzcore_archetype_aliases($term->name));
+        $aliases = array_merge($aliases, $this->fetch_deckview_archetype_aliases($term->name));
         $aliases = array_slice($this->normalize_archetype_aliases($aliases), 0, 5);
 
         set_transient($cache_key, $aliases, !empty($aliases) ? DAY_IN_SECONDS : 2 * HOUR_IN_SECONDS);
