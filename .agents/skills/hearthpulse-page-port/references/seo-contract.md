@@ -8,8 +8,8 @@
 - **Description** 70–170 символов, конкретно: что сравнивается, какие фильтры, как часто обновляется. Без обещаний, которых нет на странице.
 - **H1** ровно один, совпадает по смыслу с title без бренда.
 - **Canonical** всегда `https://hs-manacost.ru<PATH>` (и на зеркале `.com`). Параметры фильтров не создают собственных canonical.
-- **Robots**: основная страница с данными — `index, follow, max-image-preview:large`; пустой снимок, выключатель, страницы фильтров (`?format=`, `?class=`, сортировки) — `noindex, follow`; `.com` — `noindex, follow` (делает `manacost-domain-mirror.php`); staging — `noindex, nofollow, noarchive`.
-- Фильтры нужно задавать для **обоих** SEO-плагинов: IndexPilot (`indexpilot_title`, `indexpilot_description`, `indexpilot_canonical`, `indexpilot_schema_graph`, `indexpilot_robots`) на production и AIOSEO (`aioseo_*`) на staging, плюс `pre_get_document_title` и `wp_robots` (после 999). IndexPilot считает виртуальную страницу главной: OG/Twitter поправить в буфере `wp_head`, как `hs-assemble/seo.php`.
+- **Robots**: основная страница с данными — `index, follow, max-image-preview:large`; пустой снимок, выключатель, страницы фильтров (`?format=`, `?class=`, сортировки) — `noindex, follow`; `.com` — `noindex, follow` (делает `manacost-domain-mirror.php`); страница в CI — `noindex, nofollow, noarchive`.
+- SEO ведёт IndexPilot: фильтры `indexpilot_title`, `indexpilot_description`, `indexpilot_canonical`, `indexpilot_schema_graph`, `indexpilot_robots`, плюс `pre_get_document_title` и `wp_robots` (после 999). Образец `hs-matchups/seo.php`. IndexPilot считает виртуальную страницу главной: OG/Twitter поправить в буфере `wp_head`, как `hs-assemble/seo.php`.
 - **OG-картинка** 1200×630 или баннер раздела из `hs-expansions/band/*-1400.webp`; `og:url` = canonical.
 
 ## Структурированные данные
@@ -31,6 +31,6 @@
 
 ## Проверка
 
-- `scripts/audit_port_page.py` на `.ru` (`--host primary`), `.com` (`--host mirror`) и staging (`--host staging`).
+- `scripts/audit_port_page.py` на `.ru` (`--host primary`), `.com` (`--host mirror`) и на HTML из CI (`--file … --host staging`).
 - `python3 .agents/skills/wordpress-seo-editorial/scripts/audit_seo_hosts.py --target primary=… --target mirror=…`.
 - После выпуска: страница в sitemap (если детальная — в своём), `url_to_postid` на production, ответ 200 из Москвы и Новосибирска.

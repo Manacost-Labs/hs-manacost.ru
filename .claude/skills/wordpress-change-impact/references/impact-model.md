@@ -22,6 +22,6 @@ Contracts are selected from `config/wordpress-contracts.json` when their owning 
 - `isolated-ci`: disposable fixtures and browser verification.
 - `hs-manacost.ru`: production canonical.
 - `hs-manacost.com`: production noindex mirror sharing runtime behavior.
-- `origin`, `ru-moscow`, `ru-novosibirsk`: delivery routes required for production/network changes.
+- `origin`, `ru-moscow`, `ru-novosibirsk`: delivery routes required for production/network changes. Europe is served by a third edge in London, which the map and `config/network.json` do not list: check it by hand.
 
-Admin-only changes normally affect staging and the shared production runtime, even though public frontend rendering may not change.
+Admin-only changes affect the shared production runtime, even though public rendering may not change.

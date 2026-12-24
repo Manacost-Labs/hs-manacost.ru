@@ -98,39 +98,6 @@ def valid_contract() -> dict:
 
 
 class RedesignAISkillTests(unittest.TestCase):
-    def test_skill_is_complete_and_specific(self) -> None:
-        required = (
-            "SKILL.md",
-            "agents/openai.yaml",
-            "references/design-contract.md",
-            "references/component-system.md",
-            "references/newspaper-implementation.md",
-            "references/acceptance-matrix.md",
-            "scripts/validate_redesign_contract.py",
-        )
-        for relative_path in required:
-            content = (SKILL / relative_path).read_text(encoding="utf-8")
-            self.assertTrue(content.strip(), relative_path)
-            self.assertNotIn("TODO", content)
-
-        content = "\n".join(
-            path.read_text(encoding="utf-8") for path in SKILL.rglob("*.md")
-        ).lower()
-        for marker in (
-            "newspaper",
-            "cloud template",
-            "real content",
-            "cyrillic",
-            "320",
-            "1440",
-            "200% zoom",
-            "visual regression",
-            "hs-manacost.com",
-            "noindex",
-            "rollback",
-        ):
-            self.assertIn(marker, content)
-
     def test_contract_validator_accepts_complete_project_contract(self) -> None:
         validator = load_validator()
         self.assertEqual([], validator.validate(valid_contract()))

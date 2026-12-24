@@ -1,66 +1,44 @@
 ---
 name: newspaper-tagdiv
-description: Develop, update, debug and review the Newspaper theme and tagDiv plugins. Use for any change to Newspaper_new, Composer, Cloud templates, blocks, theme CSS, header, footer or single, category and search templates.
+description: Develop, update, debug and review the Newspaper theme and tagDiv plugins. Use for any change to Newspaper_new, Composer, blocks, modules, theme CSS, header, footer or single, category and search templates.
 ---
 
-# Newspaper + tagDiv
+# Newspaper и tagDiv
 
-Protect the production publishing surface while changing Newspaper 12.7.3 and its tagDiv plugins. Treat the theme, Composer, Standard Pack, Cloud Library, WordPress options, generated Cloud Templates, caches, and Manacost MU-plugins as one coupled system.
+Тема `wordpress/themes/Newspaper_new`, Composer и Standard Pack лежат в Git как код поставщика. Страницу чаще всего меняет не тема, а MU-плагин проекта поверх неё. Сначала найдите владельца.
 
-## Project invariants
+## Кто рисует страницу
 
-- Work only in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`.
-- The active theme is `wordpress/themes/Newspaper_new` (Newspaper 12.7.3).
-- Prefer a scoped MU-plugin, public hook, Cloud Template, or child-theme override over editing vendor code.
-- Never edit production runtime first. Test in isolated CI, verify, then promote the exact tested commit.
-- Preserve `.ru` as canonical, `.com` as the noindex mirror, and disposable CI as noindex. The former permanent test host is retired.
-- Preserve article view counting, S3 media URLs, ads, cache invalidation, editor workflows, and both RU proxy paths.
-- Do not update the theme and tagDiv plugin family as an incidental part of another change.
+| Видимая часть | Рисует | Где менять |
+|---|---|---|
+| Меню и панель телефона | `hs-manacost-site-header.php` через `pre_wp_nav_menu`, настройка `hs_manacost_site_header` включена | `hs-manacost-site-header/tree.php`, поведение в `hs-manacost-nav-menu/header.js` |
+| Верхняя полоса, логотип, баннер | Newspaper | настройки темы `td_011`, реклама в `hs-manacost-ad-slots` |
+| Главная | обычная страница с шорткодами Composer (`td_flex_block_1`, `td_block_big_grid_flex_1`) | Composer, состав записей разбирает [newspaper-query-loop](../newspaper-query-loop/SKILL.md) |
+| Рубрика, тег, хаб | `hs-manacost-category-archive`, `template_include` на 100 | там же |
+| Статья | `td-standard-pack/Newspaper/single.php`, шаблон `single_template_3` | хуки и MU-плагины `hs-article-*`, `hs-related-tag-tabs`, `hs-manacost-lightbox` |
+| Страницы инструментов | свой модуль, например `hs-meta` | [готовые компоненты](../wordpress-shared-tool-ui/SKILL.md) |
+| Ссылки подвала | `hs-manacost-footer.php` | там же |
+| Мобильные поправки, тёмная тема, боковая колонка | `manacost-mobile-layout`, `manacost-color-scheme`, `manacost-smart-sidebar` | там же |
 
-## Required workflow
+Cloud Library и мобильная тема tagDiv на сайте не установлены, типа записи `tdb_templates` нет, дочерней темы тоже. Советы из интернета про Cloud Templates и child theme здесь не применяются. Если назначение шаблона всё же вызывает вопрос, откройте [newspaper-cloud-templates](../newspaper-cloud-templates/SKILL.md).
 
-1. Run `python3 .agents/skills/newspaper-tagdiv/scripts/audit_newspaper_change.py --repo . --base HEAD --include-untracked` before editing to see the protected surface.
-2. For template resolution use [newspaper_cloud](../newspaper-cloud-templates/SKILL.md). For missing, repeated or misordered posts use [newspaper_loop](../newspaper-query-loop/SKILL.md). For other questions read only the relevant guide:
-   - ownership, update survival, visual regression, and rollback: [change-safety.md](change-safety.md)
-   - Composer pages and editor behavior: [composer.md](composer.md)
-   - Cloud Templates and assignment: [cloud-templates.md](cloud-templates.md)
-   - `td_api_*` registration and overrides: [theme-api.md](theme-api.md)
-   - module rendering: [modules.md](modules.md)
-   - block/shortcode containers: [blocks.md](blocks.md)
-   - CSS and responsive changes: [css-rules.md](css-rules.md)
-   - speed, cache, images, and counters: [performance.md](performance.md)
-   - update-safe PHP/template overrides: [child-theme.md](child-theme.md)
-3. Identify the narrowest supported extension point. Search dependencies before changing a `td_*` class, hook, shortcode, option, template, module, or block.
-4. Add a reproducible check before behavioral code. For visual work, capture desktop and mobile baselines.
-5. Make the smallest source change. Do not modify minified output alone.
-6. Stage the intended diff and run the audit again with `--staged --strict`.
-7. Run `make check`, the project security check, CI verification, and CI smoke-check.
-8. Verify homepage, article, category, search, editor/Composer save flow, mobile layout, console/network errors, images, ads, and view-counter behavior when affected.
+## Порядок
 
-## Extension decision
+1. Посмотрите, какие защищённые файлы уже затронуты
 
-Use this order:
+   ```sh
+   python3 .agents/skills/newspaper-tagdiv/scripts/audit_newspaper_change.py --repo . --base HEAD --include-untracked
+   ```
 
-1. Existing Manacost MU-plugin for site-specific behavior.
-2. WordPress/tagDiv public hook or `td_api_*` registration from a site plugin.
-3. Cloud Template or Composer setting for layout/content structure.
-4. Child theme for supported template/module/block overrides.
-5. Direct parent-theme or tagDiv plugin edit only when no supported extension exists and the user explicitly accepts the upgrade burden.
+2. Выберите самый узкий способ: существующий MU-плагин, затем хук WordPress или tagDiv, затем регистрация через `td_api_*` из своего плагина, затем настройка Composer. Правка файлов темы и `td-*` нужна, только когда хука нет и владелец согласен переносить её при каждом обновлении.
+3. Перед изменением имени класса, блока, модуля, шорткода или ключа настройки найдите все его упоминания в теме, `td-*` и MU-плагинах. Сохранённые страницы ссылаются на них по имени.
+4. Проверьте в одноразовом WordPress главную, статью, рубрику, поиск и, если задет Composer, сохранение без изменений. Повторите аудит с `--staged --strict`.
 
-## Hard stops
+Справки по теме: [Composer](composer.md), [блоки](blocks.md), [модули](modules.md), [Theme API](theme-api.md), [CSS темы](css-rules.md), [скорость](performance.md), [обновление и откат](change-safety.md), [Cloud Templates](cloud-templates.md), [дочерняя тема](child-theme.md).
 
-- Do not copy the parent `functions.php` into a child theme.
-- Do not mix tagDiv Composer with another builder on the same page.
-- Do not edit serialized Cloud Template content using unsafe SQL or blind search/replace.
-- Do not change `TD_THEME_OPTIONS_NAME`, template IDs, shortcode IDs, or module IDs without a migration and rollback.
-- Do not deactivate `td-composer` or `td-standard-pack` on production to test an idea.
-- Do not purge all caches on every request or bypass cache/security/canonical rules for a synthetic speed gain.
-- Do not promote if staging has PHP warnings, JavaScript errors, missing images, empty grids, broken menus, failed Composer saves, or unexpected canonical/robots output.
+## Нельзя
 
-## Version compatibility
-
-The project runs the WordPress version in `config/site.json`, while the installed official WordPress agent skills target WordPress 7.0+. Their general security and architecture guidance applies, but every version-sensitive API must be verified against the installed core and theme/plugin source before use.
-
-Official tagDiv documentation is linked inside each guide. Treat forum replies as secondary; prefer the documentation pages and the exact source version committed in this repository.
-
-Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.
+- Менять `TD_THEME_OPTIONS_NAME`, ID блоков и модулей, сериализованное содержимое без миграции и отката.
+- Править только минифицированный файл. Рядом лежит исходник, меняются оба.
+- Отключать `td-composer` или `td-standard-pack` на рабочем сайте ради проверки.
+- Обновлять семейство tagDiv вместе с другой задачей.

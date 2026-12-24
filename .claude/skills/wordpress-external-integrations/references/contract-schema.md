@@ -1,21 +1,20 @@
-# Integration contract schema
+# Описание обмена в `config/integrations`
 
-Store redacted contracts as JSON outside secret storage. Required fields:
+Берите за образец `config/integrations/koloda-hearthstone.json`. Обязательные поля:
 
-- `name`, `owner`, `purpose`, `direction` (`inbound`, `outbound`, or `bidirectional`)
-- `endpoints`: logical names/hosts without credentials
-- `authentication`: method and secret variable names only
-- `data_classes`: categories such as public content, operational metadata or personal data
-- `timeout_seconds`: positive connect/read budget
-- `retry`: maximum attempts, retryable conditions and backoff
-- `idempotency`: key/source or explicit `not_supported` with compensation
-- `rate_limit`: expected limit and 429 behavior
-- `observability`: metric, structured outcome and redacted correlation identifier
-- `degradation`: user-visible fallback and data-preservation behavior
-- `disable_switch`: reversible configuration flag and owner
+| Поле | Что писать |
+|---|---|
+| `name`, `owner`, `purpose` | имя, кто отвечает, зачем это сайту |
+| `direction` | `inbound`, `outbound` или `bidirectional` |
+| `endpoints` | список адресов или объект «имя: адрес» без ключей |
+| `authentication` | способ и имя переменной, без значения |
+| `data_classes` | публичные данные, служебные, личные |
+| `timeout_seconds` | положительное число |
+| `retry` | `max_attempts` от 1, когда повторяем, пауза |
+| `idempotency` | ключ повтора или почему он не нужен |
+| `rate_limit` | предел и действие при 429 |
+| `observability` | где видно успех и ошибку |
+| `degradation` | что видит читатель при сбое |
+| `disable_switch` | чем выключить |
 
-Use non-empty lists of names for endpoints and data classes, a positive finite timeout and an integer `retry.max_attempts` of at least one. Secret detection is heuristic and cannot certify a payload as safe.
-
-For game data, inspect `wordpress/mu-plugins/manacost-koloda-api.php` and run `python3 -B -m unittest tests.test_koloda_api`. Its stubbed HTTP boundary covers query isolation, rejected paths, stale fallback, cooldown, recovery and replay download limits. Exercise the consumer too. An empty or older refresh must preserve the last valid snapshot where required. Keep new routes inside the shared client’s allowlist.
-
-Do not include sample secret values, signed URLs, tokens, request payloads containing personal data, or production identifiers.
+Проверка ищет и похожие на ключ значения, но гарантий не даёт: просмотрите файл глазами.

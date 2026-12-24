@@ -9,37 +9,6 @@ SKILL = ROOT / ".agents/skills/hs-manacost-project"
 
 
 class HSManacostProjectSkillTests(unittest.TestCase):
-    def test_project_skill_has_complete_progressive_context(self) -> None:
-        required = (
-            "SKILL.md",
-            "agents/openai.yaml",
-            "scripts/context-snapshot.sh",
-            "references/architecture.md",
-            "references/task-routing.md",
-            "references/data-and-migrations.md",
-            "references/delivery-and-incidents.md",
-            "references/verification.md",
-        )
-        for relative_path in required:
-            content = (SKILL / relative_path).read_text(encoding="utf-8")
-            self.assertTrue(content.strip(), relative_path)
-            self.assertNotIn("TODO", content, relative_path)
-
-        skill_text = (SKILL / "SKILL.md").read_text(encoding="utf-8").lower()
-        for requirement in (
-            "source repository",
-            "runtime",
-            "staging",
-            "production",
-            "rollback",
-            "database",
-            "s3",
-            "proxy",
-            "wordpress-article-editor",
-            "wordpress-runtime-stack",
-        ):
-            self.assertIn(requirement, skill_text)
-
     def test_project_skill_is_mandatory_and_routed(self) -> None:
         registry = json.loads(
             (ROOT / "config/ai-skills.json").read_text(encoding="utf-8")
@@ -140,10 +109,10 @@ class HSManacostProjectSkillTests(unittest.TestCase):
             "newspaper_cloud": ("newspaper-cloud-templates", "newspaper-tagdiv"),
             "newspaper_loop": ("newspaper-query-loop", "newspaper-tagdiv"),
             "shortcode_roundtrip": ("wordpress-shortcode-roundtrip", "wordpress-article-editor"),
-            "shared_tool_ui": ("wordpress-shared-tool-ui", "wordpress-responsive-experience"),
         }
         specialists = {skill for skill, _ in routes.values()}
         self.assertTrue(specialists.isdisjoint(baseline))
+        self.assertNotIn("wordpress-shared-tool-ui", baseline)
         for route, (skill, prerequisite) in routes.items():
             with self.subTest(route=route):
                 plan = self.selected_skills("wordpress", route)

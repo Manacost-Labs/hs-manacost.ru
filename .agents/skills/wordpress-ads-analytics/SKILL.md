@@ -30,7 +30,7 @@ Read [references/measurement-contracts.md](references/measurement-contracts.md) 
 ## Workflow
 
 1. Record the exact page, slot, expected creative URL/target, device, authentication state, region, response headers, and whether the response is cold or warm.
-2. Check the effective slot configuration. For authorized production diagnostics, compare origin, Moscow, Novosibirsk, `.ru`, and `.com` before invalidating anything.
+2. Check the effective slot configuration. For authorized production diagnostics, compare origin, London, Moscow, Novosibirsk, `.ru`, and `.com` before invalidating anything.
 3. Start with the offline regression tests. They render the partner header with PHP and stub page fetching.
 
 ```bash
@@ -53,7 +53,7 @@ Use a clean document URL without a query string or fragment. Redirects fail clos
 ## Evidence required
 
 - Before/after creative URL and target for every affected slot.
-- Response cache headers and body evidence for origin and both RU edges.
+- Response cache headers and body evidence for origin and all three edges.
 - Captured Plausible request count, domain, page URL, event name, and test marker with personal data removed.
 - CI-only view-counter before/after values and action name.
 - Confirmation that `.com` remains functional/noindex and analytics stays disabled in isolated CI.

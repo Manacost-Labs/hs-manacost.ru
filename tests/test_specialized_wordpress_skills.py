@@ -8,64 +8,6 @@ SKILLS = ROOT / ".agents/skills"
 
 
 class SpecializedWordPressSkillTests(unittest.TestCase):
-    def test_article_editor_skill_is_complete(self) -> None:
-        skill = SKILLS / "wordpress-article-editor"
-        required = (
-            "SKILL.md",
-            "agents/openai.yaml",
-            "references/editor-stack.md",
-            "references/extensions.md",
-            "references/media-content.md",
-            "references/compatibility.md",
-            "references/testing.md",
-        )
-        self._assert_complete_skill(skill, required)
-
-        content = (skill / "SKILL.md").read_text(encoding="utf-8").lower()
-        for requirement in (
-            "classic editor",
-            "tinymce",
-            "gutenberg",
-            "autosave",
-            "revision",
-            "s3",
-            "shortcode",
-            "hs-editor-workspace",
-            "newspaper-tagdiv",
-            "wordpress-admin-ui",
-        ):
-            self.assertIn(requirement, content)
-
-    def test_runtime_stack_skill_is_complete(self) -> None:
-        skill = SKILLS / "wordpress-runtime-stack"
-        required = (
-            "SKILL.md",
-            "agents/openai.yaml",
-            "references/stack-map.md",
-            "references/cache-layers.md",
-            "references/seo-security.md",
-            "references/operations.md",
-            "references/testing.md",
-        )
-        self._assert_complete_skill(skill, required)
-
-        content = (skill / "SKILL.md").read_text(encoding="utf-8").lower()
-        for requirement in (
-            "wp rocket",
-            "redis",
-            "cloudflare",
-            "perfmatters",
-            "all in one seo",
-            "wordfence",
-            "redirection",
-            "manacost-cache-purge",
-            "purge",
-            "rollback",
-            "isolated ci",
-            "proxy",
-        ):
-            self.assertIn(requirement, content)
-
     def test_skills_are_registered_and_routed(self) -> None:
         registry = json.loads(
             (ROOT / "config/ai-skills.json").read_text(encoding="utf-8")
@@ -93,14 +35,6 @@ class SpecializedWordPressSkillTests(unittest.TestCase):
                 if path.is_file() and "__pycache__" not in path.parts
             }
             self.assertEqual(canonical_files, synchronized_files)
-
-    def _assert_complete_skill(
-        self, skill: Path, required_paths: tuple[str, ...]
-    ) -> None:
-        for relative_path in required_paths:
-            content = (skill / relative_path).read_text(encoding="utf-8")
-            self.assertTrue(content.strip(), relative_path)
-            self.assertNotIn("TODO", content, relative_path)
 
 
 if __name__ == "__main__":

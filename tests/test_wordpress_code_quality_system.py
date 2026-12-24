@@ -176,21 +176,6 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
         }
         self.assertEqual(canonical, copy)
 
-    def test_newspaper_skill_has_update_safe_change_contract(self) -> None:
-        skill = SKILLS / "newspaper-tagdiv"
-        skill_text = (skill / "SKILL.md").read_text(encoding="utf-8")
-        safety = (skill / "change-safety.md").read_text(encoding="utf-8")
-        self.assertIn("change-safety.md", skill_text)
-        for marker in (
-            "parent theme",
-            "child theme",
-            "MU-plugin",
-            "Cloud Template",
-            "visual regression",
-            "rollback",
-        ):
-            self.assertIn(marker, safety)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,7 @@ description: Проверить сохранность вложенных и с�
 **Регистрация.** Из корня найдите обработчик, его реальный префикс и потребителей. Сверьте `.scope.source_roots` и динамические записи в `config/wordpress-contracts.json` с регистрацией в одноразовом WordPress после загрузки MU и обычных плагинов. Для динамических имён проверьте фактический callback, конфликт повторной регистрации и поведение без опционального плагина.
 
 ```bash
-rg -n 'add_shortcode\(|su_add_shortcode\(|panelVIP|hs_deck_link' wordpress/plugins/{koloda-vip-locker,hs-manacost-inline-deck,koloda-content-shortcodes,manacost-shortcodes} -g '*.php' -g '!**/vendor/**' | sed -n '1,40p'
+rg -on 'add_shortcode\(\s*.\w+' wordpress/plugins wordpress/mu-plugins -g '*.php' -g '!**/vendor/**'
 python3 -B -m unittest tests.test_editor_toolbar tests.test_shortcodes_gallery tests.test_vip_locker
 ```
 

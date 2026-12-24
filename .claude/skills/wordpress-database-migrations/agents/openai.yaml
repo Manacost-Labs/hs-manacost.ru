@@ -1,4 +1,4 @@
 interface:
   display_name: "WordPress Database Migrations"
-  short_description: "Безопасные миграции данных WordPress"
+  short_description: "Правка данных сайта с копией и откатом"
   default_prompt: "Используй $wordpress-database-migrations, чтобы подготовить обратимую миграцию данных WordPress."

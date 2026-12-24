@@ -1,43 +1,31 @@
-# Project architecture
+# Устройство проекта
 
-## Ownership zones
+Текущие версии, пути и домены — `config/site.json`, адреса узлов — `config/network.json`, включённые плагины — `config/wordpress-plugins.json`. Здесь только то, чего из файлов не видно.
 
-| Zone | Location | Contents | Change policy |
-|---|---|---|---|
-| Source | `/srv/projects/wordpress/hs-manacost.ru` | Theme, active plugin source, MU-plugins, nginx/pipeline configuration, tests and AI rules | Normal work happens here through Git |
-| Isolated CI | Disposable runner | Synthetic WordPress and database | Destroyed after tests |
-| Retired test archive | `config/site.json` | Preserved files and database | No deployment or public access |
-| Production runtime | Path from `config/site.json` | Shared `.ru`/`.com` WordPress runtime | Automatic promotion of the exact Quality-verified SHA |
-| Database | Runtime-managed | Posts, metadata, options, users, plugin configuration and counters | Never committed; writes need scope, backup and rollback |
-| Media | WordPress attachments plus Object Storage/S3 | Upload originals, variants and attachment metadata | Never committed; preserve mapping and unique filenames |
-| Delivery | Origin, Cloudflare and Moscow/Novosibirsk proxies | TLS, routing and cached public responses | No independent WordPress on edges |
+## Где что лежит
 
-Read current paths, versions and domain policy from `config/site.json`; read network topology from `config/network.json`. Do not duplicate changing IPs or versions into new instructions.
+| Часть | Место | Как меняется |
+|---|---|---|
+| Поведение сайта и страницы с данными | `wordpress/mu-plugins/`: файл-загрузчик и папка с тем же именем | основное место нового кода |
+| Плагины production | `wordpress/plugins/` | чужие обновляются целиком, наши отличия живут в MU-плагинах |
+| Тема Newspaper | `wordpress/themes/Newspaper_new` | через хуки, настройки и MU-плагины; дочерней темы нет |
+| Кабинет читателя, комментарии | `services/reader` и `wordpress/mu-plugins/hs-manacost-reader/` | отдельный сервис на Node |
+| MCP статей | `services/articles-mcp` | отдельный сервис |
+| Проверки, выкладка, nginx, мониторинг | `ops/`, `.github/workflows/` | nginx и мониторинг обычной выкладкой не ставятся |
+| База, загрузки, S3, ключи, журналы | вне Git | только по отдельному поручению |
 
-## Source map
+`.ru` и `.com` — один WordPress и одна база. Главная собрана шорткодами Composer. Шапку, подвал, рубрики и поиск рисуют свои MU-плагины: кто за какую страницу отвечает, написано в скилле `newspaper-tagdiv`.
 
-- `wordpress/themes/Newspaper_new`: active Newspaper parent theme. Prefer supported hooks, Cloud Templates, an MU-plugin or child-theme strategy over direct parent edits.
-- `wordpress/plugins`: only regular plugins active on production, as indexed by `config/wordpress-plugins.json`.
-- `wordpress/mu-plugins`: project behavior loaded automatically, including domain policy, editor workspace, S3/media, cache purge, performance and analytics.
-- `ops`: deployment, smoke checks, nginx source configuration and AI skill synchronization.
-- `config`: non-secret project inventory and policy. It does not contain runtime plugin settings or credentials.
-- `tests`: repository policy and regression checks.
-- `.agents/skills`: canonical project skill source; Codex reads it directly, `.claude/skills` is a generated synchronized copy.
+## Путь ответа
 
-## Request path
+Читатель → узел (Лондон для Европы, Москва или Новосибирск для России) → origin nginx → WP Rocket → WordPress, Redis, база → картинки с диска или из S3. Своего WordPress на узлах нет. Первый слой с неверным ответом ищут по скиллу `wordpress-runtime-stack`.
 
-Public `.ru` and `.com` requests normally traverse a regional edge/reverse tunnel to the same origin. CI uses disposable fixtures with isolated WordPress data. A visible response may therefore be influenced by browser, proxy/Cloudflare, WP Rocket, Redis, WordPress, database and S3 layers.
+## Что легко сломать соседней правкой
 
-When diagnosing, compare the earliest trustworthy layer and move outward. Do not infer a database or origin defect from one stale browser/edge response.
-
-## Coupled behavior
-
-Treat these as cross-cutting acceptance concerns when affected:
-
-- `.ru` canonical, `.com` noindex mirror, staging noindex;
-- article view counting and public cache bypass/invalidation;
-- Classic Editor/TinyMCE, Newspaper/tagDiv rendering and editor roles;
-- unique media filenames, generated sizes, S3 availability and recovery;
-- ads, analytics and frontend script delay exclusions;
-- authenticated editor/admin privacy and Wordfence enforcement;
-- both regional proxy paths.
+- просмотры статей и счётчики рекламы;
+- `noindex` зеркала и canonical на `.ru`;
+- закрытые VIP-фрагменты в HTML, поиске, лентах и JSON-LD;
+- классический редактор: автосохранение, ревизии, вложенные шорткоды;
+- уникальные имена картинок и их копии в S3;
+- исключения для отложенного JavaScript, на которых держатся реклама и аналитика;
+- другие страницы, которые берут тот же общий компонент: [tool-ui-system.md](../../../../docs/tool-ui-system.md).

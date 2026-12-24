@@ -19,7 +19,7 @@ python3 .agents/skills/hearthpulse-page-port/scripts/port_status.py
 
 Скрипт сверяет [карту переноса](references/port-backlog.json) с инвентарём маршрутов HearthPulse (`/srv/projects/web/HeartPulse/config/public-route-inventory.json`) и с кодом: для `ported` проверяет, что модуль и путь действительно есть в `wordpress/mu-plugins`, и сообщает маршруты HearthPulse, которых нет в карте. Брать страницу со статусом `candidate` по приоритету, если пользователь не назвал другую. `needs-owner` — не начинать без решения владельца; `skip` — не переносить (кабинет, админка, юридические, архив гайдов, служебные).
 
-Для страницы `ported` проверьте существующий модуль. Если запрос касается фильтра, карточки или перехода, выберите [общий компонент](../wordpress-shared-tool-ui/SKILL.md). Сохраняйте URL и состояние при прямом входе и возврате из истории.
+Для страницы `ported` откройте существующий модуль. Сохраняйте URL и состояние при прямом входе и возврате из истории.
 
 ### 1. Снять спецификацию паритета
 
@@ -39,17 +39,17 @@ python3 .agents/skills/hearthpulse-page-port/scripts/port_status.py
 
 Собрать по [чертежу модуля](references/module-blueprint.md) — он описывает файлы, хуки и известные ловушки, проверенные на `hs-assemble`, `hs-bg-heroes`, `hs-arena-class-tiers`. Коротко: виртуальная страница без записи WordPress, `get_header()`/`get_footer()` темы, разметка сервером (первый экран и ссылки работают без JS), `pre_handle_404` на приоритете 20, выключатель `hs_<module>_disabled`, purge только своих URL на `.ru` и `.com`.
 
-Дизайн — родной для сайта: [правила](references/clean-port-rules.md#дизайн-манакоста). Не копировать вёрстку, классы и токены HearthPulse; брать компоненты из соседних модулей и `HS_Category_Archive::enqueue_style()`. Для нового визуального паттерна подключить `wordpress-responsive-experience` и `wordpress-accessibility`.
+Вид страницы — из готовых компонентов по [wordpress-shared-tool-ui](../wordpress-shared-tool-ui/SKILL.md): шапка, панель выбора, плитки, колоды, графики. Переносится польза страницы целиком, вместе с гербами, артом, подсказками, просмотром карты, сортировкой и сеткой матчапов. Версию из голого текста и полосок владелец назвал ужасной. Что оставить на HearthPulse, перечислено в [правилах переноса](references/clean-port-rules.md).
 
 Подключить: `wordpress-change-impact` до правки и на финальном diff, `wordpress-clean-code`, `newspaper-tagdiv` (шаблон темы), `wordpress-runtime-stack` (WP Rocket/RUCSS/delay JS).
 
 ### 4. SEO сразу
 
-Каждая страница выходит с полным [SEO-контрактом](references/seo-contract.md): своя `seo.php` с title/description/canonical/robots/OG и схемой через `indexpilot_schema_graph` (на production работает IndexPilot, на staging — AIOSEO, нужны фильтры обоих), одна `h1`, хлебные крошки, без поясняющих абзацев (SEO-текст только в meta), внутренние ссылки, пункт меню в `hs-manacost-site-header/tree.php`, sitemap для детальных страниц. Индексировать только состояние с данными; фильтры с параметрами — `noindex, follow` и canonical на основной путь. Подключить `wordpress-seo-editorial`.
+Каждая страница выходит с полным [SEO-контрактом](references/seo-contract.md): своя `seo.php` с title/description/canonical/robots/OG и схемой через `indexpilot_schema_graph` (SEO на сайте и в CI ведёт IndexPilot), одна `h1`, хлебные крошки, без поясняющих абзацев (SEO-текст только в meta), внутренние ссылки, пункт меню в `hs-manacost-site-header/tree.php`, sitemap для детальных страниц. Индексировать только состояние с данными; фильтры с параметрами — `noindex, follow` и canonical на основной путь. Подключить `wordpress-seo-editorial`.
 
 ### 5. Производительность
 
-Бюджет и приёмы — в [чертеже](references/module-blueprint.md#производительность): HTML первого экрана без запросов к API, картинки с размерами и нативным lazy (кроме LCP), CSS/JS только на своей странице, исключения из RUCSS и delay JS только для реально нужных файлов, без новых сторонних доменов, CLS ≈ 0. Проверить `web-perf` на staging.
+Бюджет и приёмы — в [чертеже](references/module-blueprint.md#производительность): HTML первого экрана без запросов к API, картинки с размерами и нативным lazy (кроме LCP), CSS/JS только на своей странице, исключения из RUCSS и delay JS только для реально нужных файлов, без новых сторонних доменов, CLS ≈ 0. Измерить в CI и после выпуска.
 
 ### 6. Тесты и ворота
 
@@ -65,9 +65,10 @@ python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file p
   --expect-canonical https://hs-manacost.ru/<path>/ --host staging
 ```
 
-Скрипт проверяет: нет упоминаний и ссылок HearthPulse/старых доменов/«источник» в контенте, нет пейволла и входа HearthPulse внутри `<main>`, шапка и подвал сайта на месте, одна `h1`, длины title/description, canonical, robots по хосту, валидный JSON-LD с BreadcrumbList, `alt`/размеры картинок, нет внешних скриптов вне разрешённого списка. Исключение разрешает только владелец (`--allow-term`), и оно записывается в PR.
+Скрипт проверяет: нет упоминаний и ссылок HearthPulse/старых доменов/«источник» в контенте, нет пейволла и входа HearthPulse внутри `<main>`, шапка и подвал сайта на месте, одна `h1`, длины title/description, canonical, robots по хосту, валидный JSON-LD с BreadcrumbList, `alt`/размеры картинок, нет внешних скриптов внутри `<main>`. Исключение разрешает только владелец (`--allow-term`), и оно записывается в PR.
 
 - `make check`, `make contracts` (если менялись опции/REST/cron), `make visual` для новой страницы.
+- Набор проверок страницы внесён в CI, иначе он не запустится: [где зарегистрировать](references/module-blueprint.md#тесты).
 
 ### 7. Выпуск
 

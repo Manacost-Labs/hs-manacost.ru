@@ -31,6 +31,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             ops/seo
+            .agents/skills/hs-manacost-project/scripts
             .agents/skills/wordpress-seo-editorial/scripts
       # Refresh the weekly queue daily so it stays active between Sunday runs.
       - uses: actions/cache/restore@v4

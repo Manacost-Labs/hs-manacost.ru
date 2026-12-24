@@ -7,7 +7,7 @@ Run pre-release checks in isolated CI. Use production routes only for authorized
 | Dimension | Cases |
 |---|---|
 | Host | `.ru`, `.com` and their local CI fixtures |
-| Route | origin, Moscow edge, Novosibirsk edge, normal public DNS |
+| Route | origin, London, Moscow and Novosibirsk edges, normal public DNS |
 | Cache | cold diagnostic request, warm repeated request |
 | Browser | anonymous/incognito, authenticated editor when the slot differs |
 | Device | desktop and mobile viewport/user agent |
@@ -17,7 +17,7 @@ Run pre-release checks in isolated CI. Use production routes only for authorized
 
 1. Compare source configuration with rendered origin HTML.
 2. Compare referenced creative bytes or validators (`ETag`, `Last-Modified`, length) at origin and each edge.
-3. Identify whether stale data belongs to Newspaper/Composer, WordPress object cache, WP Rocket page cache, Cloudflare, or an RU edge.
+3. Identify whether stale data belongs to Newspaper/Composer, WordPress object cache, WP Rocket page cache, Cloudflare, or a regional edge.
 4. Invalidate only the affected page/asset keys at the first divergent layer.
 5. Recheck cold and warm requests through every route.
 

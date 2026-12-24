@@ -22,6 +22,23 @@ MARKDOWN_LINK_PATTERN = re.compile(r"(?<!!)\[[^]]*]\(([^)]+)\)")
 MAX_SKILL_LINES = 500
 # Agents list every description at session start and drop the ones over budget.
 MAX_DESCRIPTION_CHARS = 240
+CODE_SPAN_PATTERN = re.compile(r"`([^`\n]+)`")
+FENCE_PATTERN = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)
+REPO_PATH_PATTERN = re.compile(
+    r"(?<![\w./-])((?:wordpress|ops|docs|config|tests|services|\.agents|\.github)/[\w./*{},@-]+)([<$]?)")
+MODULE_FILE_PATTERN = re.compile(r"^((?:hs|manacost)-[\w-]+(?:\.php|/[\w./-]*))$")
+# Constants such as HS_S3_DELETE_LOCAL carry no lower-case letter and are not classes.
+SYMBOL_PATTERN = re.compile(r"\b((?:HS|Manacost)_(?=[A-Z]\w*[a-z])[A-Z]\w*)(?:::\$?(\w+))?")
+MAKE_PATTERN = re.compile(r"(?<![\w-])make ([a-z][a-z0-9-]+)")
+SKILL_NAME_PATTERN = re.compile(r"^(?:wordpress|newspaper|hearthpulse|hearthstone)-[a-z0-9-]+$")
+# Plugins that guides still name although production does not run them: plugin slug => wording.
+RETIRED_PLUGINS = {
+    "all-in-one-seo-pack": re.compile(r"\bAIOSEO\b|All in One SEO"),
+    "redirection": re.compile(r"\bRedirection\b"),
+    "td-cloud-library": re.compile(r"Cloud Library"),
+}
+NEGATION_PATTERN = re.compile(r"\b(?:не|нет|not|no|inactive)\b", re.IGNORECASE)
+PROJECT_GUIDES = ("AGENTS.md", "docs/tool-ui-system.md")
 GLOBAL_SKILL_ROOTS = (Path.home() / ".agents/skills", Path("/opt/ai-agent-resources/skills"))
 
 
@@ -113,6 +130,117 @@ def audit_markdown_links(skill_dir: Path, result: AuditResult) -> None:
             resolved = (markdown.parent / target).resolve()
             if not resolved.exists():
                 result.error(f"{markdown}: broken local link: {raw_target}")
+
+
+@dataclass
+class RepositoryFacts:
+    """What the project guides may refer to, read from the sources once."""
+
+    root: Path
+    skills: set[str]
+    plugins: set[str]
+    targets: set[str]
+    classes: dict[str, str]
+
+    @classmethod
+    def load(cls, root: Path, skills: set[str]) -> RepositoryFacts:
+        makefile = root / "Makefile"
+        targets = set(re.findall(r"(?m)^([a-z][a-z0-9-]*):", makefile.read_text(encoding="utf-8"))) if makefile.is_file() else set()
+        inventory = root / "config/wordpress-plugins.json"
+        plugins = {item["slug"] for item in json.loads(inventory.read_text(encoding="utf-8"))["plugins"]} if inventory.is_file() else set()
+        classes: dict[str, str] = {}
+        for php in (root / "wordpress").glob("*plugins/**/*.php"):
+            source = php.read_text(encoding="utf-8", errors="replace")
+            for name in re.findall(r"(?m)^\s*(?:abstract |final )*(?:class|trait|interface) ((?:HS|Manacost)_\w+)", source):
+                classes[name] = classes.get(name, "") + source
+        return cls(root, skills, plugins, targets, classes)
+
+    def has_path(self, target: str) -> bool:
+        braces = re.search(r"\{([^{}]*)\}", target)
+        if braces:
+            return all(self.has_path(target[: braces.start()] + option + target[braces.end() :])
+                       for option in braces.group(1).split(","))
+        if "*" in target:
+            # pathlib accepts "**" only as a whole folder name, so docs/**.md is read as docs/*.md.
+            return any(self.root.glob(re.sub(r"(?<=[^/])\*{2,}|\*{2,}(?=[^/])", "*", target.rstrip("/"))))
+        return (self.root / target).exists()
+
+    def has_member(self, name: str, member: str, seen: frozenset[str] = frozenset()) -> bool:
+        """Look in the class, then in the traits it uses and the classes it extends."""
+        source = self.classes.get(name, "")
+        if re.search(rf"\b{re.escape(member)}\b", source):
+            return True
+        seen |= {name}
+        return any(self.has_member(other, member, seen)
+                   for line in re.findall(r"(?m)\bextends (\w+)|^\s+use ([\w\s,]+)[;{]", source)
+                   for other in re.findall(r"\w+", " ".join(line)) if other not in seen)
+
+    def has_module_file(self, target: str) -> bool:
+        return any(any((self.root / "wordpress").glob(f"{place}/{target.rstrip('/')}"))
+                   for place in ("mu-plugins", "mu-plugins/*", "plugins", "plugins/*"))
+
+
+def audit_guide_facts(guide: Path, facts: RepositoryFacts, result: AuditResult) -> None:
+    """A guide that names a missing file, class, command or skill sends the agent to build its own."""
+    text = guide.read_text(encoding="utf-8")
+    label = guide.relative_to(facts.root)
+    spans = CODE_SPAN_PATTERN.findall(FENCE_PATTERN.sub("", text))
+    commands = [line for fence in FENCE_PATTERN.findall(text) for line in fence.splitlines()[1:-1]]
+    for code in (*spans, *commands):
+        for target, placeholder in REPO_PATH_PATTERN.findall(code):
+            if not placeholder and not facts.has_path(target.rstrip(".,")):
+                result.error(f"{label}: missing repository path: {target}")
+        for target in MAKE_PATTERN.findall(code):
+            if target not in facts.targets:
+                result.error(f"{label}: unknown make target: {target}")
+        for name, member in SYMBOL_PATTERN.findall(code):
+            if name not in facts.classes:
+                result.error(f"{label}: unknown class: {name}")
+            elif member and not facts.has_member(name, member):
+                result.error(f"{label}: unknown member: {name}::{member}")
+    for code in spans:
+        if MODULE_FILE_PATTERN.fullmatch(code) and not facts.has_module_file(code):
+            result.error(f"{label}: missing module file: {code}")
+        if SKILL_NAME_PATTERN.fullmatch(code) and code not in facts.skills:
+            result.error(f"{label}: unknown skill: {code}")
+    for number, line in enumerate(text.splitlines(), 1):
+        for slug, wording in RETIRED_PLUGINS.items():
+            if slug not in facts.plugins and wording.search(line) and not NEGATION_PATTERN.search(line):
+                result.error(f"{label}:{number}: presents {slug} as active, but production does not run it")
+
+
+def audit_skill_resources(skill_dir: Path, result: AuditResult) -> None:
+    """A guide or script that no page of the skill mentions is never opened."""
+    pages = {path: path.read_text(encoding="utf-8") for path in skill_dir.rglob("*.md")}
+    # Skills share helper modules, so an import from any skill script counts as a mention.
+    scripts = {path: path.read_text(encoding="utf-8") for path in skill_dir.parent.glob("*/scripts/*.py")}
+    for path in sorted(skill_dir.rglob("*")):
+        if not path.is_file() or path.name == "SKILL.md" or "__pycache__" in path.parts or path.parent.name == "agents":
+            continue
+        imported = path.suffix == ".py" and any(
+            re.search(rf"\bimport {path.stem}\b|\bfrom {path.stem} import\b", text) for text in scripts.values())
+        if not imported and not any(path.name in text for page, text in pages.items() if page != path):
+            result.error(f"{path}: no page of the skill mentions this file")
+    for page, text in pages.items():
+        if re.search(r"\bTODO\b", text):
+            result.error(f"{page}: unfinished TODO")
+
+
+def audit_project_guides(repo_root: Path, result: AuditResult) -> None:
+    """Check the facts in guides written here; imported skills keep their upstream wording."""
+    try:
+        registry = json.loads((repo_root / "config/ai-skills.json").read_text(encoding="utf-8"))
+        own = [entry["name"] for entry in registry["project_local"] if entry.get("source") == "project"]
+        facts = RepositoryFacts.load(repo_root, {entry["name"] for entry in registry["project_local"]})
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        result.error(f"config: cannot check facts in project guides: {exc}")
+        return
+    for name in own:
+        audit_skill_resources(repo_root / ".agents/skills" / name, result)
+    guides = [path for name in own for path in sorted((repo_root / ".agents/skills" / name).rglob("*.md"))]
+    guides += [repo_root / path for path in PROJECT_GUIDES if (repo_root / path).is_file()]
+    for guide in guides:
+        audit_guide_facts(guide, facts, result)
 
 
 def audit_scripts(skill_dir: Path, result: AuditResult) -> None:
@@ -347,6 +475,7 @@ def audit(repo_root: Path, skill_digests: list[str] | None = None) -> AuditResul
         audit_scripts(skill_dir, result)
 
     audit_registry(repo_root, skill_dirs, result, skill_digests)
+    audit_project_guides(repo_root, result)
     audit_sync(repo_root, canonical, result)
     return result
 
