@@ -3,6 +3,7 @@ jQuery(document).ready(function($) {
     const feedAdSelector = '.hs-decks-ad-card';
     // Карточки, встроенные в чужие страницы (архетипы): без пагинации, рекламы и счётчика просмотров ленты.
     const embedSelector = '[data-hs-decks-embed]';
+    const deckviewOrigin = 'https://api.decks.hs-manacost.ru';
     // Start the first deck immediately, then load visible decks. Keep the existing content on any failure.
     const pending = new Map();
     const waiting = [];
@@ -43,7 +44,7 @@ jQuery(document).ready(function($) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 15000);
         try {
-            const response = await fetch('https://api.blizzcore.ru/render?deck_code=' + encodeURIComponent(code) + '&image_style=parchment', {
+            const response = await fetch(deckviewOrigin + '/render?deck_code=' + encodeURIComponent(code) + '&image_style=parchment', {
                 credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: controller.signal
             });
             if (response.status === 429) resumeAt = Date.now() + 60000;
@@ -51,8 +52,8 @@ jQuery(document).ready(function($) {
             const data = await response.json();
             const imageUrl = value => {
                 if (!value) return '';
-                const url = new URL(value, 'https://api.blizzcore.ru');
-                return url.origin === 'https://api.blizzcore.ru' && url.pathname.startsWith('/static/generated/') ? url.href : '';
+                const url = new URL(value, deckviewOrigin);
+                return url.origin === deckviewOrigin && url.pathname.startsWith('/static/generated/') ? url.href : '';
             };
             const full = imageUrl(data.image_path) || imageUrl(data.image_url);
             if (!data.success || !full || (data.image_style && data.image_style !== 'parchment')) throw new Error('Missing deck image');

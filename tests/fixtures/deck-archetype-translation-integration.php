@@ -521,7 +521,7 @@ hs_parses_graphs_invalidate_archetype_cache(true);
 hs_integration_assert(
     hs_parses_graphs_canonical_translation_base('http://135.125.171.168:9000/evil?x=1') === 'https://api.kolodahearthstone.com'
         && hs_parses_graphs_canonical_translation_base('http://api.kolodahearthstone.com:8080/foo/bar') === 'https://api.kolodahearthstone.com'
-        && hs_parses_graphs_canonical_translation_base('http://api.blizzcore.ru/weird') === 'https://api.blizzcore.ru',
+        && hs_parses_graphs_canonical_translation_base('http://api.decks.hs-manacost.ru/weird') === 'https://api.decks.hs-manacost.ru',
     'graphs endpoint must canonicalize translation base strictly to allowed HTTPS origins'
 );
 

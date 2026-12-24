@@ -111,7 +111,7 @@ hs-manacost.
 
 Плагин `hs-parses-graphs-wp` (как на Koloda, 1.1.15) рисует `[hs_vs_radar_chart]`;
 данные идут через его REST-прокси `hs-parses-graphs/v1/*` с `api.kolodahearthstone.com`
-и `api.blizzcore.ru`. После выкладки и активации плагина:
+и `api.decks.hs-manacost.ru`. После выкладки и активации плагина:
 
 ```sh
 sudo -u koloda wp --path=/var/www/koloda/data/www/hs-manacost.ru --skip-themes \
