@@ -5,6 +5,9 @@
     "209709": "code200", "210906": "BITE-US",
     "212286": "LonConnect", "397731": "EliteWork", "400463": "DynaNode"
   },
+  "refuse": {
+    "132203": "Tencent", "136907": "Huawei Cloud", "203061": "code200", "209709": "code200", "201341": "trafficforce", "18779": "EGIHosting"
+  },
   "proxyNames": "code200|oxylabs|trafficforce|bright ?data|proxy",
   "relay": {
     "13335": "Cloudflare WARP", "36183": "Akamai, iCloud Private Relay", "54113": "Fastly, iCloud Private Relay"

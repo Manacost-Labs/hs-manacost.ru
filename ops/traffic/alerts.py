@@ -1,4 +1,4 @@
-"""Warnings for the owner. They only inform: nothing here limits or blocks a visitor.
+"""Warnings for the owner. They only inform: nothing here limits, blocks or unblocks a visitor.
 
 Every threshold is a margin over what the previous days really looked like, plus
 a floor that keeps a quiet night from raising an alarm.
@@ -11,6 +11,8 @@ from .classify import AUTOMATED, CLASSES, HUMAN, SUSPICIOUS, VERIFIED
 
 ROBOTS = (AUTOMATED, SUSPICIOUS)
 PAST, ENOUGH = 14, 4
+# Out of 170 days four fell below this share of the same weekday in the month before.
+PHONES = 0.55
 
 
 def spread(values):
@@ -34,11 +36,16 @@ def bounce(report, name=None):
     return (100 * sum(data["bounces"][n] for n in names) / visits if visits else 0), visits
 
 
+def phones(report):
+    """Visitors with a phone, whatever their class: robots there are one in five hundred."""
+    return sum(dict(report["plausible"]["devices"]).get("Mobile", {}).values())
+
+
 def table(rows):
     return {name: counts for name, counts in rows if name != "Остальные"}
 
 
-def evaluate(reports, now):
+def evaluate(reports, now, rules=None):
     today, hour = str(now.date()), now.hour
     yesterday = str(now.date() - timedelta(days=1))
     past = [reports[d] for d in sorted(reports) if d < today and reports[d]["mode"] == "full"][-PAST:]
@@ -62,6 +69,26 @@ def evaluate(reports, now):
             if value > limit:
                 warn("automation", kind, "Рост автоматизированного трафика",
                      f"{span} {value} {noun} от роботов и подозрительных. Обычный потолок часа {high(series)}.")
+
+    if (rules or {}).get("networks") == "on" and "guard" in current:
+        people, search = (current["guard"]["refused"][name] for name in (HUMAN, VERIFIED))
+        if people or search:
+            warn("guard", "networks", "Правило отказа задело не робота",
+                 f"За сегодня отказано живым посетителям: {people}, настоящим поисковикам: {search}. "
+                 "Отключите правило networks в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx.")
+    refused = current.get("http", {}).get("status", {}).get("429", {}).get(HUMAN, 0)
+    if "on" in ((rules or {}).get("pages"), (rules or {}).get("filters")) and refused > 10:
+        warn("guard", "limits", "Лимиты задевают людей",
+             f"За сегодня живые посетители получили {refused} отказов 429. Граница 10. "
+             "Отключите правила pages и filters в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx.")
+
+    same = [reports.get(str(now.date() - timedelta(days=1 + 7 * week))) for week in range(5)]
+    if hour >= 6 and all(same):
+        value, usual = phones(same[0]), median(map(phones, same[1:]))
+        if usual >= 500 and value < PHONES * usual:
+            warn("phones", yesterday, "Посетителей с телефонов стало заметно меньше",
+                 f"За {yesterday} их {value}, обычно в этот день недели {usual:.0f}. Роботов с телефонов почти нет, "
+                 "поэтому проверьте, не закрывает ли сайт людей новое правило или сбой.")
 
     pages = [{**table(r["plausible"]["pagesRobots"]), **table(r["plausible"]["pagesHuman"])} for r in past[-7:]]
     for name, counts in {**table(current["plausible"]["pagesRobots"]), **table(current["plausible"]["pagesHuman"])}.items():

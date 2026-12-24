@@ -6,7 +6,9 @@ from collections import Counter, defaultdict
 from heapq import nlargest
 
 from .classify import AUTOMATED, CLASSES, HUMAN, SUSPICIOUS, UNKNOWN, VERIFIED, classify, filter_count, silent, verdict
-from .collect import CLIENTS, EVENTS, INGEST, MAIN, POSTS, TRACKER, Clients, attach, bounds, dynamic, execute, log_lines, visitors
+from .collect import (CLIENTS, EVENTS, INGEST, MAIN, POSTS, TRACKER, Clients, Downloads, attach, bounds, dynamic, execute, guarded, log_lines,
+                      visitors)
+from .networks import REMOTE
 
 ASSET = re.compile(r"\.(?!php$)[a-z0-9]{2,5}$", re.IGNORECASE)
 SERVICE = ("/wp-content/", "/wp-includes/", "/wp-admin/", "/wp-login.php", "/wp-cron.php", "/mca/", "/umami", "/cdn-cgi/",
@@ -20,11 +22,12 @@ SECTIONS = (
     ("/decks/", "Каталог колод"), ("/hearthstone-top-decks/", "Каталог колод"), ("/arena/", "Арена"),
     ("/category/", "Архивы"), ("/tag/", "Архивы"), ("/page/", "Архивы"), ("/lenta-sajta-hearthstone/", "Архивы"),
 )
+ARTICLE = re.compile(r"/[^/]+/")
 PRIVATE = re.compile(r"[0-9]{7}|^/(?:author|user|wp-|profile|account|search|login|preview)|[@?&=%]")
 SLOT, SLOTS = 600, 144
 # More page requests than this are only counted, so a flood can't exhaust memory. The heaviest day had 720 000.
 HITS = 1_500_000
-REMOTE = ("hosting", "proxy")
+ARTICLES = 40
 
 
 def section(path):
@@ -40,6 +43,11 @@ def public_path(path):
     return path if len(path) <= 120 and not PRIVATE.search(path) else f"… {section(path)}"
 
 
+def article(path):
+    """A page of the site's root, where articles live."""
+    return ARTICLE.fullmatch(path) and section(path) == "Статьи и другие страницы" and public_path(path) == path
+
+
 def classes(counter=None):
     counter = counter or {}
     return {name: counter.get(name, 0) for name in CLASSES}
@@ -49,13 +57,19 @@ def ranked(table, limit, weight=None):
     """[[name, {class: count}]], largest first, the tail folded into one row."""
     weight = weight or (lambda c: sum(c.values()))
     rows = sorted(table.items(), key=lambda x: (-weight(x[1]), str(x[0])))
-    result = [[name, {k: v for k, v in c.items() if v}] for name, c in rows[:limit]]
-    rest = Counter()
-    for _, c in rows[limit:]:
-        rest.update(c)
-    if rest.total():
-        result.append(["Остальные", {k: v for k, v in rest.items() if v}])
-    return result
+    return fold([[name, {k: v for k, v in c.items() if v}] for name, c in rows], limit)
+
+
+def fold(rows, keep):
+    """The first rows, the ones with most people and the rest in one, so that the sum stays the same."""
+    people = {id(row) for row in nlargest(keep, rows, key=lambda row: row[1].get(HUMAN, 0)) if row[1].get(HUMAN)}
+    result, rest = [], Counter()
+    for i, row in enumerate(rows):
+        if row[0] != "Остальные" and (i < keep or id(row) in people):
+            result.append(row)
+        else:
+            rest.update(row[1])
+    return result + ([["Остальные", dict(rest)]] if rest.total() else [])
 
 
 # Without logs a visitor's network is unknown and part of the robots looks alive.
@@ -108,6 +122,7 @@ def audience_report(people, rules, lo, blind):
     totals = {name: Counter() for name in ("visitors", "visits", "pageviews", "bounces")}
     hours = {name: [0] * 24 for name in CLASSES}
     tables = {name: defaultdict(Counter) for name in ("countries", "networks", "browsers", "devices", "systems", "sources", "pages", "entries", "reasons")}
+    articles = defaultdict(lambda: [0, 0, 0, 0])
     for v in people:
         name = v["class"]
         totals["visitors"][name] += 1
@@ -127,6 +142,9 @@ def audience_report(people, rules, lo, blind):
             tables["reasons"][reason][name] += 1
         for _, path in v["pages"]:
             tables["pages"][public_path(path)][name] += 1
+        for path, views in Counter(path for _, path in v["pages"] if article(path)).items():
+            # Live visitors, their views, how many of them reached the end, everybody.
+            articles[path] = [a + b for a, b in zip(articles[path], (1, views, path in v["finished"], 1) if name == HUMAN else (0, 0, 0, 1))]
         if v["entry"]:
             tables["entries"][section(v["entry"])][name] += 1
     robots = lambda c: c[AUTOMATED] + c[SUSPICIOUS]
@@ -140,6 +158,9 @@ def audience_report(people, rules, lo, blind):
         **{name: ranked(tables[name], limit) for name, limit in limits.items()},
         "pagesRobots": ranked(tables["pages"], 20, robots)[:20],
         "pagesHuman": ranked(tables["pages"], 20, human)[:20],
+        "articles": sorted(([path, row] for path, row in articles.items() if row[0]), key=lambda x: (-x[1][0], x[0]))[:ARTICLES],
+        # Every data-centre network, not only the largest: the list of refused networks grows from here.
+        "remote": [[name, dict(c)] for name, c in sorted(tables["networks"].items()) if name.endswith(tuple(f"|{kind}" for kind in REMOTE))],
         "raw": {
             "events": sum(v["n"] for v in people), "withoutPageview": len(people) - len(seen),
             "repeats": sum(v["repeats"] for v in people), "silent": sum(map(silent, people)),
@@ -334,6 +355,17 @@ class Requests:
                 row["network"], row["robot"] = c.net[1], c.robot[0] if c.robot else row["robot"]
         return [{**row, "paths": len(row["paths"])} for row in rows.values()]
 
+    def guard(self, rows):
+        """Whom the rule for networks without readers has met, by class."""
+        requests, refused, clients, nets = Counter(), Counter(), Counter(), defaultdict(Counter)
+        for client, (network, count, denied) in rows.items():
+            name = self.clients[client].group if client in self.clients else UNKNOWN
+            requests[name] += count
+            refused[name] += denied
+            clients[name] += 1
+            nets[network][name] += count
+        return {"requests": classes(requests), "refused": classes(refused), "clients": classes(clients), "networks": nets}
+
     def rehearsal(self):
         """What each proposed limit would have touched. Nothing is blocked by this."""
         judged = [(client[0], c) for client, c in self.clients.items() if c.group != VERIFIED]
@@ -421,6 +453,15 @@ def day_report(day, networks, logs=True):
         for client, group in owners.items():
             for v in group:
                 v["odd"] = odd(spent.get(client))
+    if posts:
+        requests, downloads = Requests(lo, spent), Downloads(owners)
+        for at, address, method, target, status, _, agent in log_lines(MAIN, lo, hi):
+            if lo <= at < hi:
+                requests.add(at, address, method, target, status, agent)
+                if method == "GET" and status < 400:
+                    downloads.add(at, address, target)
+        downloads.mark(networks)
+        del downloads
     everyone = list(people.values())
     rules = classify(everyone)
     report = {"day": str(day), "mode": "full" if posts else "plausible", "plausible": audience_report(everyone, rules, lo, not posts)}
@@ -430,14 +471,12 @@ def day_report(day, networks, logs=True):
         "twice": twice(owners, lo), "newestChrome": rules[2], "headers": headers, "trackerCut": posts > POSTS,
     }
     if posts:
-        requests = Requests(lo, spent)
-        for at, address, method, target, status, _, agent in log_lines(MAIN, lo, hi):
-            if lo <= at < hi:
-                requests.add(at, address, method, target, status, agent)
         requests.classify(owners, networks)
         report["http"] = requests.report()
         report["http"]["sources"] = requests.sources()
         report["http"]["rehearsal"] = requests.rehearsal()
         if spent:
             report["load"] = requests.load()
+        if rule := guarded(lo, hi):
+            report["guard"] = requests.guard(rule)
     return report

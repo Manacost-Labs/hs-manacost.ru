@@ -7,7 +7,7 @@ revision=$(git rev-parse HEAD)
 [[ "$revision" == "$(git rev-parse origin/main)" && "$revision" == "${1:?expected deployed SHA}" ]]
 destination=/usr/local/lib/hs-traffic
 unit=hs-manacost-traffic
-for path in config/network.json ops/traffic/{aggregate,alerts,classify,collect,networks,notify,report}.py \
+for path in config/network.json ops/traffic/{aggregate,alerts,classify,collect,digest,guard,networks,notify,report}.py \
     ops/traffic/networks.json ops/traffic/panel.html; do
     git show "$revision:$path" | sudo install -D -o root -g root -m 0644 /dev/stdin "$destination/$path"
 done

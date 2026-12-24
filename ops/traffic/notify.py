@@ -18,7 +18,7 @@ def fresh(alarms, sent):
 
 
 def message(alarms):
-    lines = ["Трафик hs-manacost.ru. Только наблюдение, никто не заблокирован."]
+    lines = ["Трафик hs-manacost.ru. Предупреждение само никого не блокирует."]
     lines += [f"\n{a['title']}\n{a['text']}" for a in alarms[:8]]
     if len(alarms) > 8:
         lines.append(f"\nИ ещё {len(alarms) - 8}.")
@@ -43,10 +43,14 @@ def main(alarms_path, sent_path, deliver=send):
         return 0
     token = os.environ.get("NOTIFY_TELEGRAM_BOT_TOKEN") or os.environ["TELEGRAM_BOT_TOKEN"]
     chat = os.environ.get("NOTIFY_TELEGRAM_CHAT_ID") or os.environ["TELEGRAM_CHAT_ID"]
-    deliver(token, chat, message(alarms))
+    for item in alarms:
+        if item.get("kind") == "digest":
+            deliver(token, chat, f"{item['text']}\n\n{PANEL}"[:4000])
+    if warnings := [item for item in alarms if item.get("kind") != "digest"]:
+        deliver(token, chat, message(warnings))
     sent = {k: at for k, at in sent.items() if at > now - KEEP} | {a["id"]: now for a in alarms}
     sent_path.write_text(json.dumps(sent, ensure_ascii=False), encoding="utf-8")
-    print(f"Sent {len(alarms)} warnings")
+    print(f"Sent {len(alarms)} messages")
     return len(alarms)
 
 
