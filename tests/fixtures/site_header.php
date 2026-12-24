@@ -9,6 +9,7 @@ class HS_Meta_Page { public static function disabled() { return false; } }
 class HS_Archetypes_Page { public static function disabled() { return false; } }
 class HS_Matchups_Page { public static function disabled() { return false; } }
 class HS_Card_Library_Page { public static $off = false; public static function disabled() { return self::$off; } }
+class HS_Expansions_Page { public static $off = false; public static function disabled() { return self::$off; } }
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = $callback; }
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ] = $callback; }
 function get_option( $name, $default = false ) {
@@ -107,11 +108,15 @@ $second = array();
 foreach ( $xp->query( '//ul[@class="hs-hdr__secondary"]/li/a' ) as $a ) {
 	$second[] = trim( $a->textContent ) . ' ' . wp_parse_url( $a->getAttribute( 'href' ), PHP_URL_PATH );
 }
-check( array_slice( $second, -2 ) === array( 'Архетипы /archetypes/', 'Библиотека карт /library/' ), 'The second row ends with «Архетипы» and «Библиотека карт» (Вакансии and Реклама live in the footer): ' . implode( ', ', $second ) );
+check( array_slice( $second, -3 ) === array( 'Архетипы /archetypes/', 'Библиотека карт /library/', 'Патчи /patches/' ), 'The second row ends with «Архетипы», «Библиотека карт» and «Патчи» (Вакансии and Реклама live in the footer): ' . implode( ', ', $second ) );
+check( 1 === $xp->query( '//div[@data-hs-level="news"]//a[@href="https://hs-manacost.ru/patches/"]' )->length, 'Phones, which have no second row, reach «Патчи» from «Новости»' );
 HS_Card_Library_Page::$off = true;
+HS_Expansions_Page::$off   = true;
 $off_tree = require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-site-header/tree.php';
 HS_Card_Library_Page::$off = false;
-check( ! str_contains( (string) json_encode( $off_tree['secondary'], JSON_UNESCAPED_UNICODE ), '/library/' ), 'A disabled library leaves the second row' );
+HS_Expansions_Page::$off   = false;
+check( ! str_contains( (string) json_encode( $off_tree['secondary'], JSON_UNESCAPED_SLASHES ), '/library/' ), 'A disabled library leaves the second row' );
+check( ! str_contains( (string) json_encode( $off_tree, JSON_UNESCAPED_SLASHES ), '/patches/' ), 'Switched-off patches leave the whole menu' );
 $sections = $xp->query( '//ul[@class="hs-hdr__sections"]/li[contains(@class,"hs-hdr__section")]' );
 check( 5 === $sections->length, 'Five sections' );
 $labels = array();
