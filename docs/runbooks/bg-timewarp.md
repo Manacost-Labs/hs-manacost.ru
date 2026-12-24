@@ -30,14 +30,19 @@ provider: it speaks of «статистика рейтинговых парти�
   lines) and the statistics sit level at the bottom of each row. Cards with fewer than 1000
   games get a dashed ring. There is no separate «how to read» block.
 
-`timewarp.js` builds, from the tiles' data attributes: hover/focus details (the rendered card,
-its plain Russian text, mechanics, tier, rank in the timewarp, average place, top-1, pick rate,
-popularity, games, final place distribution), the sortable table, arrow-key moves between
+`timewarp.js` builds, from the tiles' data attributes: hover/focus details, the sortable table, arrow-key moves between
 cards (←/→, ↑/↓ by row, Home/End) and short FLIP moves (180 ms) when filters change. Cards are
 visible as soon as the page paints: no scroll-in reveal and no endless animations;
 `prefers-reduced-motion` turns every animation off. The filter bar keeps its place (invisible)
 until the script takes over, so nothing below it moves. Without the script the page still
 shows every card with its key numbers.
+
+Hover/focus details hold the rendered card and only what is not printed on it: average place,
+top-1, pick rate, games and the final place distribution (tier, popularity and the rest are in the
+table). The name, type and text of the card stay in the markup for screen readers and are shown
+until the picture loads or when it cannot. The details open above the card, else below it, else
+beside it, inside the page column and below the sticky header, whose height is measured each time.
+A tap opens the lightbox without them; on a touch screen only keyboard focus shows them.
 
 Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`, `sizes` matching
 the category header at 78vw on desktop and 100vw on mobile). For group headings, `belwe-subset.woff2` (3 KB) is preloaded in `<head>`. Unused third-party

@@ -546,6 +546,11 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	z-index: 40;
 }
 
+/* The card clicked last keeps the focus: it stays under the details of the one under the pointer. */
+#hs-bg-timewarp .hs-bgt-card:hover {
+	z-index: 41;
+}
+
 #hs-bg-timewarp .hs-bgt-card__link {
 	position: relative;
 	display: flex;
@@ -705,136 +710,129 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 #hs-bg-timewarp .hs-bgt-tip {
 	position: absolute;
-	bottom: calc(100% + 6px);
-	left: 50%;
 	z-index: 30;
 	display: none;
-	grid-template-columns: 156px minmax(0, 1fr);
-	gap: 12px;
+	grid-template-columns: minmax(0, 200px) minmax(130px, 1fr);
+	gap: 14px;
 	align-items: center;
-	width: 460px;
-	max-width: calc(100vw - 16px);
-	padding: 8px;
-	border: 1px solid #25415a;
-	border-radius: 14px;
-	background: linear-gradient(105deg, rgba(10, 32, 49, .68), rgba(10, 32, 49, .87)),
-		var(--bgt-art, none) center / cover no-repeat #112536;
+	width: 390px;
+	max-width: calc(100vw - 20px);
+	padding: 8px 16px 8px 8px;
+	border: 1px solid var(--bgt-line);
+	border-radius: 12px;
+	background: var(--bgt-surface);
 	box-shadow: var(--bgt-shadow);
 	color: var(--bgt-ink);
-	font-size: 13.5px;
+	font-size: 13px;
 	line-height: 1.4;
 	text-align: left;
 	pointer-events: none;
-	transform: translate(calc(-50% + var(--hs-bgt-shift, 0px)), var(--hs-bgt-y, 0px));
 }
 
+/* A short pause: details do not flicker while the pointer crosses the tier list. */
 #hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within) .hs-bgt-tip {
 	display: grid;
-	animation: hs-bgt-pop 0.18s ease-out;
-}
-
-#hs-bg-timewarp .hs-bgt-card.is-tip-below .hs-bgt-tip {
-	top: calc(100% + 6px);
-	bottom: auto;
+	animation: hs-bgt-pop 0.12s ease-out 0.08s backwards;
 }
 
 #hs-bg-timewarp .hs-bgt-card.is-tip-closed .hs-bgt-tip {
 	display: none;
 }
 
-#hs-bg-timewarp .hs-bgt-tip__body {
-	--bgt-muted: #526476;
-	--bgt-subtle: #f4f7f8;
-	--bgt-chrono-soft: #eef4f7;
-	--bgt-chrono: #25415a;
-	--bgt-accent: #764909;
-	background: #fff;
-	color: #172f42;
-	border-radius: 8px;
-	padding: 12px;
-	min-width: 0;
-	overflow-wrap: anywhere;
+#hs-bg-timewarp .hs-bgt-tip p {
+	margin: 0;
+	font: inherit;
 }
 
 #hs-bg-timewarp .hs-bgt-tip__card {
-	display: block;
-	width: 156px;
-	height: auto;
-	margin: -4px 0 -6px;
-	border-radius: 12px;
+	position: relative;
+	display: grid;
+	align-items: center;
+	min-width: 0;
 	aspect-ratio: 256 / 388;
 }
 
-#hs-bg-timewarp .hs-bgt-tip__name {
-	margin: 0;
-	font-size: 18px;
-	font-weight: 700;
+#hs-bg-timewarp .hs-bgt-tip__card img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
 }
 
-#hs-bg-timewarp .hs-bgt-tip__meta {
-	margin: 2px 0 6px;
+#hs-bg-timewarp .hs-bgt-tip__card.is-loaded img {
+	opacity: 1;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__card.is-loaded .hs-bgt-tip__words {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	opacity: 0;
+}
+
+#hs-bg-timewarp .hs-bgt-tip__words {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+	padding: 8px;
+	overflow-wrap: anywhere;
+}
+
+#hs-bg-timewarp .hs-bgt-tip .hs-bgt-tip__name {
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+#hs-bg-timewarp .hs-bgt-tip :is(.hs-bgt-tip__meta, .hs-bgt-tip__ends) {
 	color: var(--bgt-muted);
-	font-size: 12.5px;
+	font-size: 12px;
 }
 
-#hs-bg-timewarp .hs-bgt-tip__text {
-	margin: 0 0 8px;
-	padding: 7px 9px;
-	border-radius: 8px;
-	background: var(--bgt-subtle);
-	font-size: 12.5px;
-	line-height: 1.4;
-}
-
-#hs-bg-timewarp .hs-bgt-tip__tags {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-	margin: 0 0 8px;
-}
-
-#hs-bg-timewarp .hs-bgt-tip__tags span {
-	padding: 2px 8px;
-	border-radius: 999px;
-	background: var(--bgt-chrono-soft);
-	color: var(--bgt-chrono);
-	font-size: 11.5px;
-	font-weight: 700;
+#hs-bg-timewarp .hs-bgt-tip__facts {
+	min-width: 0;
 }
 
 #hs-bg-timewarp .hs-bgt-tip dl {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 6px 10px;
-	margin: 0 0 8px;
+	gap: 8px;
+	margin: 0 0 16px;
+}
+
+#hs-bg-timewarp .hs-bgt-tip dl div {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	justify-content: space-between;
 }
 
 #hs-bg-timewarp .hs-bgt-tip dt {
 	color: var(--bgt-muted);
-	font-size: 12px;
 	font-weight: 400;
 }
 
 #hs-bg-timewarp .hs-bgt-tip dd {
 	margin: 0;
-	font-size: 16px;
-	font-weight: 600;
+	font-size: 15px;
+	font-weight: 700;
 	font-variant-numeric: tabular-nums;
-}
-
-#hs-bg-timewarp .hs-bgt-tip__label {
-	margin: 0 0 4px;
-	color: var(--bgt-muted);
-	font-size: 12px;
+	white-space: nowrap;
 }
 
 #hs-bg-timewarp .hs-bgt-tip .hs-bgt-dist {
 	width: 100%;
-	height: 34px;
+	height: 32px;
 }
 
-#hs-bg-timewarp .hs-bgt-tip__low {
-	margin: 8px 0 0;
+#hs-bg-timewarp .hs-bgt-tip .hs-bgt-tip__ends {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 4px;
+}
+
+#hs-bg-timewarp .hs-bgt-tip .hs-bgt-tip__low {
+	margin-top: 10px;
 	color: var(--bgt-accent);
 	font-size: 12px;
 	font-weight: 600;
@@ -1115,24 +1113,15 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	}
 }
 
-@media (max-width: 480px) {
-	#hs-bg-timewarp .hs-bgt-tip {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	#hs-bg-timewarp .hs-bgt-tip__card {
-		display: none;
-	}
-}
-
 @media (pointer: coarse) {
 	#hs-bg-timewarp .hs-bgt-seg :is(a, span.is-active, button) {
 		min-height: 44px;
 	}
 }
 
+/* A tapped card stays hovered; only a keyboard asks for the details there. */
 @media (hover: none) {
-	#hs-bg-timewarp .hs-bgt-card .hs-bgt-tip {
+	#hs-bg-timewarp .hs-bgt-card:not(:has(:focus-visible)) .hs-bgt-tip {
 		display: none;
 	}
 }

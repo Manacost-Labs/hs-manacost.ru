@@ -165,10 +165,11 @@ await firstCard.locator('.hs-bgt-card__art').hover();
 const tip = page.locator('#hs-bgt-tip');
 await tip.waitFor({ state: 'visible' });
 const firstId = await firstCard.getAttribute('data-card');
-check((await tip.textContent()).includes('Среднее место') && (await tip.textContent()).includes(`Место в рейтинге1 из ${fixture.minor}`) && await tip.locator('svg rect').count() === 8, 'Hover shows statistics, rank and places');
-check((await tip.locator('img.hs-bgt-tip__card').getAttribute('src')).includes('/' + firstId + (await tip.locator('img.hs-bgt-tip__card').getAttribute('src').then(url => url.includes('/renders/')) ? '/normal_256.webp?' : '.png')) && (await tip.locator('.hs-bgt-tip__text').textContent()).length > 10, 'Hover shows the full card and its text');
-check(await tip.evaluate(el => getComputedStyle(el).backgroundImage.includes('url(') &&
-	getComputedStyle(el.querySelector('.hs-bgt-tip__body')).backgroundColor === 'rgb(255, 255, 255)'), 'Timewarp artwork frames a white statistics panel');
+check((await tip.locator('dt').allTextContents()).join() === 'Среднее место,Топ-1,Выбирают,Игр' && await tip.locator('svg rect').count() === 8, 'Hover shows four labelled numbers and the final places');
+const tipCard = tip.locator('.hs-bgt-tip__card');
+await tipCard.and(page.locator('.is-loaded')).waitFor();
+check(await tipCard.locator('img').evaluate((image, id) => image.currentSrc.includes('/' + id + (image.currentSrc.includes('/renders/') ? '/normal_' : '.png')), firstId), 'Hover shows the full card');
+check((await tipCard.locator('.hs-bgt-tip__text').textContent()).length > 10 && await tipCard.locator('.hs-bgt-tip__words').evaluate(words => getComputedStyle(words).opacity === '0'), 'The text printed on the card is not repeated on screen but stays for screen readers');
 const tipBox = await tip.boundingBox();
 check(tipBox.x >= 0 && tipBox.x + tipBox.width <= 1440, 'Details fit the viewport');
 const onTop = await page.evaluate(() => {
@@ -183,8 +184,36 @@ const onTop = await page.evaluate(() => {
 });
 check(onTop, 'Details stay above the neighbouring cards and tiers');
 await page.mouse.move(5, 5);
+
+// The site header sticks to the top; the details keep clear of it and of the card they describe.
+await page.setViewportSize({ width: 1440, height: 800 });
+const sticky = await page.addStyleTag({ content: '.td-header-menu-wrap { position: fixed !important; top: 0 !important; height: 96px !important; transform: none !important; }' });
+const placed = [];
+for (const [index, y] of [[0, 120], [2, 240], [1, 340], [4, 340], [7, 400], [3, 420], [4, 520], [0, 600]]) {
+	const card = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(index + 16);
+	await card.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' }), y);
+	await card.locator('.hs-bgt-card__art').hover();
+	await card.locator('#hs-bgt-tip').waitFor({ state: 'visible' });
+	placed.push(await card.evaluate(el => {
+		const details = document.getElementById('hs-bgt-tip').getBoundingClientRect();
+		const own = el.getBoundingClientRect();
+		const column = document.getElementById('hs-bg-timewarp').getBoundingClientRect();
+		return {
+			header: details.top >= document.querySelector('.td-header-menu-wrap').getBoundingClientRect().bottom,
+			window: details.bottom <= innerHeight,
+			column: details.left >= column.left - 1 && details.right <= column.right + 1,
+			card: details.right <= own.left || details.left >= own.right || details.bottom <= own.top || details.top >= own.bottom,
+		};
+	}));
+}
+check(placed.every(spot => spot.header && spot.window && spot.column && spot.card), 'Details keep clear of the sticky header, the side banners and their own card: ' + JSON.stringify(placed));
+await sticky.evaluate(style => style.remove());
+await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 1440, height: 1000 });
+
 const links = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card__link');
-await links.nth(1).focus();
+await links.nth(0).focus();
+await page.keyboard.press('ArrowRight');
 await tip.waitFor({ state: 'visible' });
 check(await links.nth(1).getAttribute('aria-describedby') === 'hs-bgt-tip', 'Focus shows the details and describes the link');
 await page.keyboard.press('ArrowRight');
@@ -210,7 +239,39 @@ check(await tip.evaluate(el => {
 	return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
 }), 'Timewarp details stay inside a narrow viewport when the card is centred');
 await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 320, height: 640 });
+await firstCard.locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+check(await tip.evaluate(el => {
+	const box = el.getBoundingClientRect();
+	return box.left >= 0 && box.right <= innerWidth && [...el.querySelectorAll('dd')].every(value => value.getBoundingClientRect().right <= box.right);
+}), 'Every number fits the details on a 320 px screen');
+await page.mouse.move(5, 5);
 await page.setViewportSize({ width: 1440, height: 1000 });
+
+// Cards no earlier step has touched: Chrome shows a picture it already holds without asking for it again.
+const untouched = back => page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(fixture.minor - back);
+// The site's own picture is missing: the older one takes its place.
+const ownPicture = /\/normal_(?:256|512)\.webp/;
+const olderPicture = /\/256x\/[A-Za-z0-9_]+\.png$/;
+await page.route(ownPicture, route => route.abort());
+await page.route(olderPicture, route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
+}));
+await untouched(1).locator('.hs-bgt-card__art').hover();
+await tipCard.and(page.locator('.is-loaded')).waitFor();
+check(await tipCard.locator('img').evaluate((image, id) => image.currentSrc.endsWith('/' + id + '.png'), await untouched(1).getAttribute('data-card')), 'The older picture replaces a missing one');
+await page.mouse.move(5, 5);
+// No picture at all: its words take the place.
+await page.unroute(olderPicture);
+await page.route(olderPicture, route => route.abort());
+await untouched(2).locator('.hs-bgt-card__art').hover();
+await tipCard.locator('img').waitFor({ state: 'detached' });
+check(await tipCard.locator('.hs-bgt-tip__words').evaluate(words => getComputedStyle(words).opacity === '1') &&
+	(await tipCard.textContent()).startsWith((await untouched(2).locator('.hs-bgt-card__name').textContent()).trim()), 'Without the picture the details name the card and its text');
+await page.unroute(ownPicture);
+await page.unroute(olderPicture);
+await page.mouse.move(5, 5);
 
 // Lightbox: tiles open the full card, the gallery walks only through visible cards.
 await page.locator('[data-hs-bgt-cost="2"]').click();
@@ -224,6 +285,38 @@ await page.waitForFunction(id => (document.querySelector('dialog[open] .hs-light
 check(true, 'Arrow right in the lightbox shows the next visible card');
 await closeLightbox(page);
 await page.locator('[data-hs-bgt-cost="2"]').click();
+
+// Closing the full card with the mouse gives the focus back without leaving details over the list.
+const clicked = visibleCards(page).nth(16);
+// The filter has just moved the cards: act on one at rest.
+await clicked.evaluate(async card => {
+	card.scrollIntoView({ block: 'center', behavior: 'instant' });
+	await Promise.all(card.getAnimations().map(animation => animation.finished.catch(() => {})));
+});
+await clicked.locator('.hs-bgt-card__link').click();
+await page.locator('dialog[open] .hs-lightbox__close').click();
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+await page.mouse.move(5, 5);
+check(await clicked.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await tip.isHidden(), 'No details stay over the list after the lightbox is closed with the mouse');
+await page.keyboard.press('Shift');
+check(await tip.isHidden(), 'A key press after that does not bring the details back');
+// The clicked card keeps the focus; the details of the card above it open over it.
+const above = visibleCards(page).nth(await visibleCards(page).evaluateAll(cards => {
+	const from = cards[16].getBoundingClientRect();
+	return cards.findLastIndex(card => Math.abs(card.getBoundingClientRect().left - from.left) < 2 && card.getBoundingClientRect().top < from.top);
+}));
+await above.evaluate(card => window.scrollBy({ top: card.getBoundingClientRect().top - 150, behavior: 'instant' }));
+await above.locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+check(await clicked.locator('.hs-bgt-card__art').evaluate(art => {
+	const details = document.getElementById('hs-bgt-tip');
+	const box = art.getBoundingClientRect();
+	details.style.pointerEvents = 'auto';
+	const covered = details.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+	details.style.pointerEvents = '';
+	return covered;
+}), 'The card clicked last does not show through the details of another card');
+await page.mouse.move(5, 5);
 
 // Table built on demand, sorted by any column, rows open the lightbox.
 check(await page.locator('table').count() === 0, 'No table before it is asked for');
@@ -347,6 +440,11 @@ await handset.goto(url);
 await handset.waitForTimeout(1000);
 check(await handset.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBgtShift));
 check((await spilledNames(handset)).length === 0, 'Names stay inside their cards on a phone');
+const tapped = handset.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').first();
+await tapped.locator('.hs-bgt-card__link').tap();
+await handset.locator('dialog[open] .hs-lightbox__close').tap();
+await handset.waitForFunction(() => !document.querySelector('dialog[open]'));
+check(await tapped.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await handset.locator('#hs-bgt-tip').isHidden(), 'On a phone no details cover the list after the lightbox is closed');
 await phone.close();
 
 // Reduced motion: everything is visible at once and nothing animates.
