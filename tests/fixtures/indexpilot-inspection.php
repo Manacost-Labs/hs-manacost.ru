@@ -51,6 +51,8 @@ final class FakeGoogle implements IndexPilot\SearchData\Http {
 	public int $seconds   = 7;
 	public int $stop_at   = 0;
 	public string $stop   = '';
+	/** Pages Google never answers about. */
+	public array $silent  = array();
 
 	public function request( string $method, string $url, array $headers, string $body ): array {
 		if ( str_contains( $url, 'oauth2' ) ) {
@@ -58,6 +60,10 @@ final class FakeGoogle implements IndexPilot\SearchData\Http {
 		}
 		++$this->inspected;
 		$GLOBALS['clock'] += $this->seconds;
+		if ( in_array( json_decode( $body, true )['inspectionUrl'] ?? '', $this->silent, true ) ) {
+			$GLOBALS['clock'] += 20 - $this->seconds;
+			return array( 'code' => 0, 'body' => '' );
+		}
 		if ( $this->inspected === $this->stop_at ) {
 			if ( 'killed' === $this->stop ) {
 				throw new Error( 'process killed' );
@@ -143,6 +149,29 @@ switch ( $argv[1] ) {
 		$run();
 		check( 2 === count( $saved() ), 'checks before the error are stored' );
 		check( ! isset( $events[ $hook ] ), 'no retry loop against the limit' );
+		break;
+
+	case 'silent':
+		$google->silent = array( 'https://example.test/post-2/' );
+		$days           = array();
+		foreach ( array( 1, 2 ) as $day ) {
+			$runs = 0;
+			do {
+				check( 90 > $run() && 20 > ++$runs, 'short runs, no endless retries' );
+				$next  = $events[ $hook ] ?? 0;
+				$clock = max( $clock, $next );
+			} while ( $next );
+			$days[ $day ] = $google->inspected;
+			$clock       += DAY_IN_SECONDS;
+		}
+		check( 40 === $days[1], 'one silent page does not stop the others, got ' . $days[1] );
+		check( 50 === count( $saved() ), 'the next day finishes the list, got ' . count( $saved() ) );
+		check( '' === $saved()['https://example.test/post-2/']['reason'], 'no answer is not a reason' );
+
+		$google->silent = array_map( static fn( int $id ): string => "https://example.test/post-$id/", range( 1, 50 ) );
+		$before         = $google->inspected;
+		$run();
+		check( 3 >= $google->inspected - $before && ! isset( $events[ $hook ] ), 'Google is down: stop until tomorrow' );
 		break;
 
 	case 'reason':

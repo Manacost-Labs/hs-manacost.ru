@@ -83,7 +83,9 @@ final class HS_Search_Links_20261225 {
 	}
 
 	private static function read( int $id, string $field ): string {
-		clean_post_cache( $id );
+		// Not clean_post_cache(): WP Rocket purges pages on it, and a preview must change nothing.
+		wp_cache_delete( $id, 'posts' );
+		wp_cache_delete( $id, 'post_meta' );
 		$post = get_post( $id );
 		$type = self::FRONT_PAGE === $id ? 'page' : 'post';
 		if ( ! $post || $type !== $post->post_type || 'publish' !== $post->post_status || '' !== $post->post_password ) {
@@ -154,20 +156,24 @@ final class HS_Search_Links_20261225 {
 			throw new RuntimeException( "Concurrent change at $id." );
 		}
 		if ( 'post_content' !== $field ) {
-			update_post_meta( $id, $field, wp_slash( $to ), wp_slash( $from ) );
+			update_post_meta( $id, $field, wp_slash( $to ), $from );
 		} else {
 			$post = get_post( $id );
 			if ( ! current_user_can( 'unfiltered_html' ) || ! wp_revisions_enabled( $post ) ) {
 				throw new RuntimeException( "Unfiltered HTML and revisions are required for $id." );
 			}
 			wp_save_post_revision( $id );
-			// Runs last: keeps the dates and refuses text rewritten by a save filter.
-			$guard = static function ( array $data ) use ( $post, $to ): array {
+			// Runs last: keeps the dates, refuses text rewritten by a save filter or saved by an editor meanwhile.
+			$guard = static function ( array $data ) use ( $post, $from, $to ): array {
+				global $wpdb;
 				if ( $post->post_type !== $data['post_type'] ) {
 					return $data;
 				}
 				if ( wp_unslash( $data['post_content'] ) !== $to ) {
 					throw new RuntimeException( "A filter rewrites {$post->ID}." );
+				}
+				if ( $wpdb->get_var( $wpdb->prepare( "SELECT post_content FROM $wpdb->posts WHERE ID = %d", $post->ID ) ) !== $from ) {
+					throw new RuntimeException( "Concurrent change at {$post->ID}." );
 				}
 				$data['post_modified']     = $post->post_modified;
 				$data['post_modified_gmt'] = $post->post_modified_gmt;
@@ -220,9 +226,13 @@ final class HS_Search_Links_20261225 {
 				self::save_backup( $backup, $rows );
 			}
 		}
-		if ( 'dry_run' !== $mode ) {
+		if ( 'dry_run' !== $mode && $rows ) {
 			foreach ( $rows as $row ) {
 				self::write( $row['id'], $row['field'], $row['before'], $row['after'] );
+			}
+			// The purge queued by the first save can finish before the last write.
+			if ( class_exists( 'Manacost_Cache_Purge' ) ) {
+				Manacost_Cache_Purge::run_async_purge( 'content_post' );
 			}
 		}
 		return array( 'mode' => $mode, 'count' => count( $rows ), 'ids' => array_column( $rows, 'id' ), 'skipped' => $skipped );

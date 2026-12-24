@@ -5516,14 +5516,14 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 511
+        "line": 514
       },
       {
         "name": "indexpilot_search_inspection",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 526
+        "line": 539
       },
       {
         "name": "indexpilot_search_sync",
@@ -8345,7 +8345,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 482
+        "line": 483
       },
       {
         "name": "manacost_arena_feed_sync",

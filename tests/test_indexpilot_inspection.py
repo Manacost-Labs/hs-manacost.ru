@@ -23,6 +23,9 @@ class IndexPilotInspectionTest(unittest.TestCase):
     def test_error_keeps_progress_and_waits_for_the_next_day(self):
         self.run_case("error")
 
+    def test_one_silent_page_does_not_stop_the_others(self):
+        self.run_case("silent")
+
     def test_reason_explains_what_to_do(self):
         self.run_case("reason")
 

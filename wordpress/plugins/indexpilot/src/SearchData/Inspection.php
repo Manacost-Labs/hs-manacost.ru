@@ -67,6 +67,20 @@ final class Inspection {
 	}
 
 	/**
+	 * Google не ответил про страницу: причины нет, поэтому в отчёт она не попадает.
+	 *
+	 * @return array{indexed: bool, verdict: string, coverage: string, reason: string}
+	 */
+	public static function unanswered(): array {
+		return array(
+			'indexed'  => false,
+			'verdict'  => '',
+			'coverage' => '',
+			'reason'   => '',
+		);
+	}
+
+	/**
 	 * Адреса для проверки сегодня: сначала ни разу не проверенные (важные раньше), затем те, кому подошёл срок.
 	 *
 	 * @param array<string, int>                                $candidates Адрес => важность (больше — важнее).

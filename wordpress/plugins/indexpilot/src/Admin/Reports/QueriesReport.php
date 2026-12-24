@@ -233,7 +233,7 @@ final class QueriesReport {
 		$lines = array();
 
 		foreach ( $this->module->inspections() as $url => $result ) {
-			if ( ! empty( $result['indexed'] ) ) {
+			if ( ! empty( $result['indexed'] ) || '' === (string) $result['reason'] ) {
 				continue;
 			}
 

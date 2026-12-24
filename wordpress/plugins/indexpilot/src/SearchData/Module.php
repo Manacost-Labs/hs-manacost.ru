@@ -478,6 +478,7 @@ final class Module {
 
 		$result = $this->inspect_batch( $limit );
 
+		// Без единого ответа или при отказе Google следующая попытка — завтра.
 		if ( $result['left'] > 0 && '' === $result['error'] ) {
 			wp_schedule_single_event( $this->now() + MINUTE_IN_SECONDS, self::INSPECT );
 		}
@@ -487,7 +488,7 @@ final class Module {
 	 * Проверяет очередные важные страницы в индексе Google, пока хватает времени одного запуска.
 	 *
 	 * @param int $limit Сколько адресов.
-	 * @return array{checked: int, left: int, error: string}
+	 * @return array{checked: int, left: int, error: string} Ошибка — отказ Google или ни одного ответа за запуск.
 	 */
 	public function inspect_batch( int $limit = self::INSPECT_LIMIT ): array {
 		$google = $this->credentials()->google();
@@ -500,13 +501,15 @@ final class Module {
 			);
 		}
 
-		$started    = $this->now();
 		$candidates = $this->inspection_candidates();
+		$started    = $this->now();
 		$saved      = array_intersect_key( $this->inspections(), $candidates );
 		$queue      = Inspection::pick( $candidates, $saved, $started, max( 1, $limit ) );
 		$site       = $this->credentials()->google_site();
 		$checked    = 0;
+		$left       = count( $queue );
 		$error      = '';
+		$failure    = '';
 
 		update_option( self::INSPECTIONS, $saved, false );
 
@@ -516,21 +519,31 @@ final class Module {
 			}
 
 			try {
-				$saved[ $url ] = array( 'checked' => $this->now() ) + Inspection::interpret( $google->inspect( $site, $url ) );
+				$result = Inspection::interpret( $google->inspect( $site, $url ) );
+				++$checked;
 			} catch ( SearchDataException $exception ) {
-				$error = $exception->getMessage();
-				break;
+				$failure = $exception->getMessage();
+
+				if ( $exception->getCode() < 500 ) {
+					$error = $failure;
+					break;
+				}
+
+				// Временный сбой на одной странице не останавливает остальные: к ней вернёмся завтра.
+				$result = Inspection::unanswered();
 			}
+
+			$saved[ $url ] = array( 'checked' => $this->now() ) + $result;
 
 			// Сразу после каждой страницы: если процесс остановят, готовые результаты останутся.
 			update_option( self::INSPECTIONS, $saved, false );
-			++$checked;
+			--$left;
 		}
 
 		return array(
 			'checked' => $checked,
-			'left'    => count( $queue ) - $checked,
-			'error'   => $error,
+			'left'    => $left,
+			'error'   => 0 === $checked ? $failure : $error,
 		);
 	}
 

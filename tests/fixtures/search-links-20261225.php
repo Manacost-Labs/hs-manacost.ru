@@ -22,9 +22,20 @@ $revisions = array();
 $fail_at   = 0;
 $rewrite   = '';
 $allowed   = true;
+$purged    = array();
+$on_save   = null;
+$wpdb      = new class() {
+	public string $posts = 'wp_posts';
+	public function prepare( $sql, $id ) { return $id; }
+	public function get_var( $id ) { return $GLOBALS['posts'][ $id ]->post_content; }
+};
+final class Manacost_Cache_Purge {
+	public static function run_async_purge( $source ) { $GLOBALS['purged'][] = array( $source, $GLOBALS['title'], $GLOBALS['posts'][322567]->post_content ); }
+}
 function home_url( $path ) { return 'https://example.test/'; }
 function current_user_can( $cap ) { return $GLOBALS['allowed']; }
-function clean_post_cache( $id ) {}
+function clean_post_cache( $id ) { throw new RuntimeException( 'WP Rocket purges pages on clean_post_cache()' ); }
+function wp_cache_delete( $id, $group ) { return true; }
 function is_wp_error( $value ) { return false; }
 function wp_revisions_enabled( $post ) { return true; }
 function wp_slash( $value ) { return addslashes( $value ); }
@@ -33,7 +44,7 @@ function get_option( $key ) { return 'page_on_front' === $key ? 168224 : null; }
 function get_post( $id ) { return isset( $GLOBALS['posts'][ $id ] ) ? clone $GLOBALS['posts'][ $id ] : null; }
 function get_post_meta( $id, $key, $single ) { return $GLOBALS['title']; }
 function update_post_meta( $id, $key, $to, $from ) {
-	check( stripslashes( $from ) === $GLOBALS['title'], 'compare the previous title' );
+	check( $from === $GLOBALS['title'], 'compare the previous title' );
 	$GLOBALS['title'] = stripslashes( $to );
 	return true;
 }
@@ -43,6 +54,9 @@ function remove_filter( $hook ) { unset( $GLOBALS['filters'][ $hook ] ); }
 function wp_update_post( $post, $error ) {
 	if ( $post['ID'] === $GLOBALS['fail_at'] ) {
 		throw new RuntimeException( 'database is gone' );
+	}
+	if ( $GLOBALS['on_save'] ) {
+		$GLOBALS['on_save']( $post['ID'] );
 	}
 	$data = array(
 		'post_type'         => 'post',
@@ -87,7 +101,11 @@ $run     = static fn( ...$args ) => HS_Search_Links_20261225::run( $args );
 
 check( 13 === $run()['count'] && $initial === $state(), 'preview changes nothing' );
 refused( fn() => $run( 'mode=apply' ), 'apply without a backup' );
-refused( fn() => $run( 'mode=apply', 'backup=' . __DIR__ . '/public.json' ), 'backup in a public directory' );
+refused( fn() => $run( 'mode=apply', 'backup=' . __DIR__ . '/public.json' ), 'backup inside WordPress' );
+mkdir( $argv[1] . '/shared' );
+chmod( $argv[1] . '/shared', 0750 );
+refused( fn() => $run( 'mode=apply', $file( 'shared/a' ) ), 'backup in a directory open to a group' );
+check( $initial === $state() && array() === $purged, 'refusals and previews do not touch data or caches' );
 $allowed = false;
 refused( fn() => $run( 'mode=apply', $file( 'guest' ) ), 'apply without rights' );
 $allowed = true;
@@ -105,7 +123,20 @@ refused( fn() => $run( 'mode=apply', $file( 'rewrite' ) ), 'text rewritten by a 
 $rewrite = '';
 $run( 'mode=rollback', $file( 'rewrite' ) );
 
+// An editor saves the article after it was read.
+$on_save = static function ( $id ) {
+	$GLOBALS['posts'][ $id ]->post_content = 'Правка редактора';
+	$GLOBALS['on_save']                    = null;
+};
+refused( fn() => $run( 'mode=apply', $file( 'race' ) ), 'an edit saved a moment ago' );
+check( 'Правка редактора' === $posts[33825]->post_content, 'the editor wins' );
+$posts[33825]->post_content = $old;
+$run( 'mode=rollback', $file( 'race' ) );
+check( $initial === $state(), 'only the title was written before the race' );
+
+$purged = array();
 check( 13 === $run( 'mode=apply', $file( 'full' ) )['count'], 'apply all rows' );
+check( array( array( 'content_post', $title, $posts[322567]->post_content ) ) === $purged, 'one purge after the last write' );
 check( 'Манакост — гайды, колоды и мета Hearthstone (Хартстоун)' === $title, 'front page title' );
 check( str_replace( 'http://hs-manacost.ru/top-kolody/top-kolody-maga/"', 'https://hs-manacost.ru/hearthstone-top-decks/mag/"', $old ) === $posts[33825]->post_content, 'only the address changes' );
 check( str_ends_with( $posts[52971]->post_content, $other ), 'archives and other sites stay' );
@@ -127,6 +158,9 @@ check( $initial === $state(), 'everything is back' );
 $posts[317788]->post_content = 'Другой текст';
 refused( fn() => $run(), 'a changed insertion point' );
 $posts[317788]->post_content = $initial[1][317788]['post_content'];
+$posts[52971]->post_content = $old . $old;
+refused( fn() => $run(), 'a different number of links' );
+$posts[52971]->post_content = $initial[1][52971]['post_content'];
 $title = 'Заголовок редактора';
 refused( fn() => $run(), 'an edited title' );
 echo "PASS\n";
