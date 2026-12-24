@@ -233,7 +233,7 @@ const tipText = await tip.textContent();
 check(tipText.includes('Среднее место') && tipText.includes(`Место в рейтинге1 из ${fixture.heroes}`) && tipText.includes('Топ-4') && tipText.includes('Лучшая сборка') && await tip.locator('svg rect').count() === 8, 'Hover shows statistics, rank, build and places');
 check(tipText.includes(await firstCard.getAttribute('data-power-name')), 'Hover shows the hero power');
 const tipBox = await tip.boundingBox();
-check(tipBox.x >= 0 && tipBox.x + tipBox.width <= 1440 && tipBox.y + tipBox.height <= 1000 + 1, 'Details fit the viewport: ' + JSON.stringify({ tip: tipBox, card: await firstCard.boundingBox(), below: await firstCard.evaluate(c => c.classList.contains('is-tip-below')) }));
+check(tipBox.x >= 0 && tipBox.x + tipBox.width <= 1440 && tipBox.y + tipBox.height <= 1000 + 1, 'Details fit the viewport: ' + JSON.stringify({ tip: tipBox, card: await firstCard.boundingBox() }));
 const onTop = await page.evaluate(() => {
 	// The details ignore the pointer; let hit testing see them for this check only.
 	const details = document.getElementById('hs-bgh-tip');
@@ -246,8 +246,79 @@ const onTop = await page.evaluate(() => {
 });
 check(onTop, 'Details stay above the neighbouring heroes and tiers');
 await page.mouse.move(5, 5);
+
+// The site header sticks to the top; the details keep clear of it and of the hero they describe.
+await page.setViewportSize({ width: 1440, height: 800 });
+const sticky = await page.addStyleTag({ content: '.td-header-menu-wrap { position: fixed !important; top: 0 !important; height: 96px !important; transform: none !important; }' });
+const placed = [];
+for (const [index, y] of [[0, 120], [2, 240], [1, 340], [4, 340], [7, 400], [3, 420], [4, 520], [0, 600]]) {
+	const card = page.locator('.hs-bgh-card').nth(index + 16);
+	await card.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' }), y);
+	await card.locator('.hs-bgh-card__art').hover();
+	await card.locator('#hs-bgh-tip').waitFor({ state: 'visible' });
+	placed.push(await card.evaluate(el => {
+		const details = document.getElementById('hs-bgh-tip');
+		// At rest: the details slide a few pixels while they open.
+		details.getAnimations().forEach(animation => animation.finish());
+		const box = details.getBoundingClientRect();
+		const own = el.getBoundingClientRect();
+		const column = document.getElementById('hs-bg-heroes').getBoundingClientRect();
+		return {
+			header: box.top >= document.querySelector('.td-header-menu-wrap').getBoundingClientRect().bottom,
+			window: box.bottom <= innerHeight,
+			column: box.left >= column.left - 1 && box.right <= column.right + 1,
+			hero: box.right <= own.left || box.left >= own.right || box.bottom <= own.top || box.top >= own.bottom,
+		};
+	}));
+}
+check(placed.every(spot => spot.header && spot.window && spot.column && spot.hero), 'Details keep clear of the sticky header, the side banners and their own hero: ' + JSON.stringify(placed));
+// The header may still be sliding in when the details open: they keep its whole place free.
+const slidUnder = page.locator('.hs-bgh-card').nth(18);
+await slidUnder.locator('.hs-bgh-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+// One step: nothing moves between the scroll, the details taking their place and the measurement.
+const sliding = await slidUnder.evaluate(el => {
+	const details = document.getElementById('hs-bgh-tip');
+	const header = document.querySelector('.td-header-menu-wrap');
+	header.style.setProperty('translate', '0 -60px', 'important');
+	header.style.setProperty('transition', 'none', 'important');
+	window.scrollBy({ top: el.getBoundingClientRect().top - details.offsetHeight - 80, behavior: 'instant' });
+	el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+	details.getAnimations().forEach(animation => animation.finish());
+	const spot = { header: header.getBoundingClientRect().bottom, card: el.getBoundingClientRect().top, height: details.offsetHeight, top: details.getBoundingClientRect().top };
+	header.style.removeProperty('translate');
+	header.style.removeProperty('transition');
+	return spot;
+});
+check(sliding.header === 36 && Math.abs(sliding.card - sliding.height - 80) < 2 && sliding.top >= 96, 'Details leave room for a header that is still sliding in: ' + JSON.stringify(sliding));
+await page.mouse.move(5, 5);
+// A low window: the details are shorter and still fit whole under the header.
+await page.setViewportSize({ width: 1024, height: 450 });
+await slidUnder.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 200, behavior: 'instant' }));
+await slidUnder.locator('.hs-bgh-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+const low = await tip.evaluate(el => {
+	el.getAnimations().forEach(animation => animation.finish());
+	const box = el.getBoundingClientRect();
+	return { top: box.top, bottom: box.bottom, facts: el.querySelectorAll('dd').length };
+});
+check(low.top >= 96 && low.bottom <= 450 && low.facts >= 5, 'Details fit a low window under the header: ' + JSON.stringify(low));
+await sticky.evaluate(style => style.remove());
+await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 320, height: 640 });
+await firstCard.locator('.hs-bgh-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+check(await tip.evaluate(el => {
+	el.getAnimations().forEach(animation => animation.finish());
+	const box = el.getBoundingClientRect();
+	return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+}), 'Details stay inside a 320 px window');
+await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 1440, height: 1000 });
+
 const links = page.locator('.hs-bgh-card__link');
-await links.nth(1).focus();
+await links.nth(0).focus();
+await page.keyboard.press('ArrowRight');
 await tip.waitFor({ state: 'visible' });
 check(await links.nth(1).getAttribute('aria-describedby') === 'hs-bgh-tip', 'Focus shows the details and describes the button');
 await page.keyboard.press('ArrowRight');
@@ -324,12 +395,80 @@ await page.locator('[data-hs-bgh-tribe="ABERRATION"]').click();
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.locator('.hs-bgh-card__link').first().click();
 await windowBox.waitFor({ state: 'visible' });
-for (let step = 0; step < 30; step++) await page.keyboard.press('ArrowRight');
-const thirtyFirst = await page.locator('.hs-bgh-card').nth(30).getAttribute('data-hero');
+for (let step = 0; step < 59; step++) await page.keyboard.press('ArrowRight');
+const farHero = await page.locator('.hs-bgh-card').nth(59).getAttribute('data-hero');
+// Off the list: another hero under the pointer would take the details.
+await page.mouse.move(5, 5);
 await page.keyboard.press('Escape');
 await windowBox.waitFor({ state: 'hidden' });
 await page.waitForTimeout(100);
-check(await page.evaluate(id => { const active = document.activeElement; const card = active?.closest('.hs-bgh-card'); if (!card || card.dataset.hero !== id) return false; const box = active.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, thirtyFirst), 'Focus returns to the hero last shown, in view');
+check(await page.evaluate(id => { const active = document.activeElement; const card = active?.closest('.hs-bgh-card'); if (!card || card.dataset.hero !== id) return false; const box = active.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, farHero), 'Focus returns to the hero last shown, in view');
+const returned = await tip.evaluate(el => {
+	el.getAnimations().forEach(animation => animation.finish());
+	const box = el.getBoundingClientRect();
+	const own = el.parentNode.getBoundingClientRect();
+	return {
+		hero: el.parentNode.getAttribute('data-hero'),
+		shown: el.checkVisibility() && box.top >= 0 && box.bottom <= innerHeight,
+		away: Math.max(own.left - box.right, box.left - own.right, 0) + Math.max(own.top - box.bottom, box.top - own.bottom, 0),
+	};
+});
+check(returned.hero === farHero && returned.shown && returned.away <= 11, 'Its details return with the focus, next to the hero: ' + JSON.stringify(returned));
+
+// Closing the window with the mouse gives the focus back without leaving details over the list.
+const clicked = page.locator('.hs-bgh-card').nth(16);
+await clicked.evaluate(card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+await clicked.locator('.hs-bgh-card__link').click();
+await windowBox.locator('.hs-bgh-window__close').click();
+await windowBox.waitFor({ state: 'hidden' });
+await page.mouse.move(5, 5);
+check(await clicked.locator('.hs-bgh-card__link').evaluate(link => link === document.activeElement) && await tip.isHidden(), 'No details stay over the list after the window is closed with the mouse');
+await page.keyboard.press('Shift');
+check(await tip.isHidden(), 'A key press after that does not bring the details back');
+// The hero still has the focus: its details follow the pointer all the same.
+await clicked.locator('.hs-bgh-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+await page.mouse.move(5, 5);
+await page.keyboard.press('Shift');
+check(await tip.isHidden(), 'Details of the hero clicked last close when the pointer leaves it');
+// The clicked hero keeps the focus; the details of the hero above it open over it.
+const above = page.locator('.hs-bgh-card').nth(await page.locator('.hs-bgh-card').evaluateAll(cards => {
+	const from = cards[16].getBoundingClientRect();
+	return cards.findLastIndex(card => Math.abs(card.getBoundingClientRect().left - from.left) < 2 && card.getBoundingClientRect().top < from.top);
+}));
+await above.evaluate(card => window.scrollBy({ top: card.getBoundingClientRect().top - 150, behavior: 'instant' }));
+await above.locator('.hs-bgh-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+const liesUnderDetails = () => clicked.locator('.hs-bgh-card__art').evaluate(art => {
+	const details = document.getElementById('hs-bgh-tip');
+	const box = art.getBoundingClientRect();
+	details.style.pointerEvents = 'auto';
+	const covered = details.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+	details.style.pointerEvents = '';
+	return covered;
+});
+check(await liesUnderDetails(), 'The hero clicked last does not show through the details of another hero');
+await page.mouse.move(5, 5);
+// The other way round: the pointer rests on the clicked hero and the keyboard moves on.
+await clicked.evaluate(card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+await clicked.locator('.hs-bgh-card__link').click();
+await page.locator('dialog.hs-bgh-window[open]').waitFor();
+await page.keyboard.press('Escape');
+// Chrome tells the tile about the resting pointer a moment after the window has closed.
+await page.waitForFunction(card => !document.querySelector('dialog[open]') && card.matches(':hover'), await clicked.elementHandle());
+await page.keyboard.press('ArrowDown');
+await page.locator('.hs-bgh-card:focus-within #hs-bgh-tip').waitFor({ state: 'visible' });
+check(await clicked.evaluate(card => card.matches(':hover') && !card.matches(':focus-within')) && await liesUnderDetails(), 'The hero under a resting pointer does not show through the details of the focused one');
+await page.mouse.move(5, 5);
+// Keys used inside the window do not count once a click closes it.
+await clicked.locator('.hs-bgh-card__link').click();
+await page.locator('dialog.hs-bgh-window[open]').waitFor();
+await page.keyboard.press('ArrowRight');
+await page.locator('.hs-bgh-window__close').click();
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+await page.mouse.move(5, 5);
+check(await tip.isHidden(), 'No details stay after keys in the window and a click on its cross');
+await page.mouse.move(5, 5);
 
 // Table built on demand, sorted by any column, rows open the hero window.
 check(await page.locator('table').count() === 0, 'No table before it is asked for');
@@ -481,6 +620,9 @@ check(await handset.locator('#hs-bgh-tip').isHidden(), 'A tap opens the window, 
 const phoneBox = await phoneWindow.boundingBox();
 check(phoneBox.x >= 0 && phoneBox.x + phoneBox.width <= 390 && phoneBox.y >= 0 && phoneBox.y + phoneBox.height <= 844, 'The window fits a phone screen');
 await handset.screenshot({ path: `${shots}/window-phone.png`, animations: 'disabled' });
+await phoneWindow.locator('.hs-bgh-window__close').tap();
+await phoneWindow.waitFor({ state: 'hidden' });
+check(await handset.locator('.hs-bgh-card__link').nth(2).evaluate(link => link === document.activeElement) && await handset.locator('#hs-bgh-tip').isHidden(), 'On a phone no details cover the list after the window is closed');
 await phone.close();
 
 // Dark theme: the site switch repaints the page and the window with its own tokens.
@@ -508,7 +650,28 @@ await quiet.goto(url);
 check(await quiet.locator('.hs-bgh-card').first().evaluate(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none'), 'Reduced motion shows heroes without animation');
 await calm.close();
 
+await browser.close();
+// Safari's engine shows the focus given back after a click or a tap as a keyboard one.
+const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit', cardArt: true });
+for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+	const visitor = await safari.newContext(options);
+	const view = await visitor.newPage();
+	await view.goto(url);
+	const press = async target => options.hasTouch ? target.tap() : target.click();
+	const tile = view.locator('.hs-bgh-card').nth(2);
+	await press(tile.locator('.hs-bgh-card__link'));
+	await press(view.locator('.hs-bgh-window__close'));
+	await view.waitForFunction(() => !document.querySelector('dialog[open]'));
+	if (!options.hasTouch) await view.mouse.move(5, 5);
+	check(await tile.locator('.hs-bgh-card__link').evaluate(link => link === document.activeElement) && await view.locator('#hs-bgh-tip').isHidden(), `No details stay over the list after a click in WebKit, ${name}`);
+	if (!options.hasTouch) {
+		await view.keyboard.press('ArrowRight');
+		check(await view.locator('#hs-bgh-tip').isVisible(), 'The keyboard still opens the details in WebKit');
+	}
+	await visitor.close();
+}
+await safari.close();
+
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/bg-heroes/report.json', JSON.stringify(report, null, 2));
-await browser.close();
 console.log(`bg-heroes browser: ${report.checks.length} checks passed`);
