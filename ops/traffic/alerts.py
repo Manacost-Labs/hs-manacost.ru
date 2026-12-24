@@ -72,7 +72,7 @@ def evaluate(reports, now, rules=None):
 
     if "on" in ((rules or {}).get("networks"), (rules or {}).get("catalog")) and "guard" in current:
         guard = current["guard"]
-        people, search, appeals = guard["refused"][HUMAN], guard["trusted"], guard["appeals"]
+        people, search, appeals = guard["refused"][HUMAN], guard.get("trusted", 0), guard["appeals"]
         if people or search or appeals:
             warn("guard", "networks", "Правило отказа задело не робота",
                  f"За сегодня об ошибке сообщили с закрытой страницы: {appeals}. Отказано живым посетителям: {people}, настоящим поисковикам: {search}. "

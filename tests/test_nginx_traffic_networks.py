@@ -137,13 +137,16 @@ http {{
         self.assertEqual(self.answer.getheader("Cache-Control"), "private, no-store")
         self.assertEqual(self.hit("/hs-refusal-appeal", CLOUD, "POST"), 200)
         # One filter, another page, the counter and every reader's own network stay as they were.
-        for path in ("/library/wild/", "/library/wild/?class=mage", "/library/wild/?class=mage&utm_source=vk", "/decks/?class=mage&cost=1", "/mca/event"):
+        for path in ("/library/wild/", "/library/wild/?class=mage", "/library/wild/?class=mage&utm_source=vk", "/library/wild/?class=mage&page=2&sort=cost&view=list", "/decks/?class=mage&cost=1", "/mca/event"):
             self.assertEqual(self.hit(path, CLOUD), 200, path)
         for ip, agent in ((READER, "Browser"), (SEARCH, "Browser"), ("10.32.0.1", "facebookexternalhit/1.1")):
             self.assertEqual(self.hit(FILTER.format(1), ip, agent=agent), 200, ip)
+        for path in ("/library/?tribe=beast&pool=core", "/library/wild/?class[]=mage&q=a", "/index.php/library/wild/?class=mage&cost=1"):
+            self.assertEqual(self.hit(path, "203.0.113.9"), 403, path)
         # Where the first rule only records, the second still refuses.
         self.assertEqual((self.hit(FILTER.format(1), REFUSED), self.hit("/meta/", REFUSED, agent="Other")), (403, 200))
-        self.assertEqual(self.journal(), {(CLOUD, "Browser"): ["catalog", 2, 1, 1], (REFUSED, "Browser"): ["catalog", 1, 1, 0], (REFUSED, "Other"): ["64500", 1, 0, 0]})
+        self.assertEqual(self.journal(), {(CLOUD, "Browser"): ["catalog", 2, 1, 1], (REFUSED, "Browser"): ["catalog", 1, 1, 0], (REFUSED, "Other"): ["64500", 1, 0, 0],
+                                          ("203.0.113.9", "Browser"): ["catalog", 3, 3, 0]})
 
     def test_catalogue_rule_records_first(self):
         self.start(networks="on")
@@ -244,6 +247,10 @@ class ListsTest(unittest.TestCase):
         conf = (ROOT / "traffic-networks-http.conf").read_text()
         names = re.search(r"\(\?:(class\|[\w|]+)\)", classify.FILTERS.pattern)[1]
         self.assertEqual(conf.count(f"(?:{names})(?:"), 2)
+        library = (ROOT.parents[1] / "wordpress/mu-plugins/hs-card-library/filters.php").read_text()
+        order = re.findall(r"'(\w+)'", re.search(r"\$order = array\(([^)]*)\)", library)[1])
+        filters = [name for name in order if name not in ("rank", "period", "sort", "reverse", "view", "page")]
+        self.assertEqual(conf.count(f"(?:{'|'.join(filters)})(?:"), 2)
         shared = {asn for robot in networks.CURATED["robots"] if robot["group"] == "internal" for asn in robot["asn"]}
         self.assertIn(f'"~^(?:{"|".join(map(str, sorted(shared)))}):.*Timeweb-Cloud-Monitoring" 1;', conf)
         with patch.object(report, "MODES", ROOT / "traffic-networks-mode.conf"):

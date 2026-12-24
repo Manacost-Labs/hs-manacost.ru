@@ -263,9 +263,9 @@ class CollectTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(collect, "LOGS", Path(tmp)), patch.object(collect, "CLIENTS", 2):
             now = int(time.time())
             line = lambda i, mode: f"{now}.5\t10.0.0.{i}\t{mode}\tcatalog\t403\tx\n"
-            Path(tmp, collect.GUARD).write_text("".join(line(i, "on") for i in range(5)) + line(9, "appeal") + "broken\n")
+            Path(tmp, collect.GUARD).write_text("".join(line(i, "on") for i in range(5)) + "".join(line(i, "appeal") for i in (9, 8, 7)) + "broken\n")
             self.assertEqual(collect.guarded(now - 9, now + 9), {("10.0.0.0", "x"): ["catalog", 1, 1, 0], ("10.0.0.1", "x"): ["catalog", 1, 1, 0],
-                                                                 ("10.0.0.9", "x"): ["catalog", 1, 0, 1]})
+                                                                 ("10.0.0.9", "x"): ["catalog", 1, 0, 1], ("10.0.0.8", "x"): ["catalog", 1, 0, 1]})
 
     def test_log_reader_skips_broken_lines_and_other_days(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -605,6 +605,8 @@ class DigestTest(unittest.TestCase):
         guard = {"networks": {asn: {"automated": 1} for asn in refused if asn != "18779"}}
         self.assertEqual(digest.idle(self.reports(days=30, guard=guard), self.now.date()), [["EGIHosting", "AS18779"]])
         self.assertEqual(digest.idle(self.reports(days=29, guard=guard), self.now.date()), [])
+        only_catalog = {"networks": {"catalog": {"automated": 1}}}
+        self.assertEqual(digest.idle(self.reports(days=30, guard=only_catalog), self.now.date()), [])
 
     def test_message_and_warnings_go_out_separately(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}, clear=True), \

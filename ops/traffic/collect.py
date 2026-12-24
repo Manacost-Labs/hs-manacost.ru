@@ -212,7 +212,7 @@ def guarded(lo, hi):
                 continue
             _, address, mode, network, _, agent = parts
             client = address, sys.intern(agent[:AGENT])
-            if client not in result and len(result) >= CLIENTS and mode != "appeal":
+            if client not in result and len(result) >= CLIENTS * (1 + (mode == "appeal")):
                 continue
             row = result.setdefault(client, [network, 0, 0, 0])
             row[1] += 1

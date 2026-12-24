@@ -36,7 +36,9 @@ def candidates(reports, today):
 def idle(reports, today):
     """Refused networks that sent nothing for a month, so their entry can go."""
     seen = [reports.get(str(today - timedelta(days=back)), {}).get("guard") for back in range(1, MONTH + 1)]
-    return [[name, f"AS{asn}"] for asn, name in CURATED["refuse"].items() if all(seen) and not any(asn in day["networks"] for day in seen)]
+    # On a day without a single refused network the rule itself was off.
+    works = all(day and set(day["networks"]) - {"catalog"} for day in seen)
+    return [[name, f"AS{asn}"] for asn, name in CURATED["refuse"].items() if works and not any(asn in day["networks"] for day in seen)]
 
 
 def number(value):
