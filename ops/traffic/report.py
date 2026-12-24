@@ -14,12 +14,12 @@ from pathlib import Path
 from .aggregate import day_report
 from .alerts import evaluate
 from .classify import AUTOMATED, SUSPICIOUS
-from .collect import MSK
-from .networks import Networks
+from .collect import MSK, bounds, since
+from .networks import FAILURES, Networks
 
 # Raise it when the rules change: days whose logs still exist are counted again.
 RULES_VERSION = 1
-LOG_DAYS, HISTORY_DAYS, ADDRESS_DAYS, BATCH = 7, 200, 14, 60
+HISTORY_DAYS, ADDRESS_DAYS, BATCH = 200, 14, 60
 METRICA = "https://api-metrika.yandex.net/stat/v1/data"
 COUNTER = "28175484"
 EDGES = ("57.129.183.118",)
@@ -63,26 +63,34 @@ def metrica(first, last):
     return days
 
 
-def due(folder, today, now):
-    """Days to count in this run, newest first: open ones, then ones never counted."""
+def due(folder, today, now, start):
+    """Days to count in this run, newest first: open ones, then ones never counted. Logs are complete from `start`."""
     plan = []
     for back in range(HISTORY_DAYS + 1):
         day = today - timedelta(days=back)
         path = folder / f"{day}.json"
         saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-        logs = back <= LOG_DAYS
+        logs = bounds(day)[0] >= start
         if saved and saved["final"] and (saved["rules"] == RULES_VERSION or saved["mode"] == "full" and not logs):
             continue
         plan.append((day, logs, back > 0 and (back > 1 or now.hour >= 1)))
     return plan[:BATCH]
 
 
+def short(rows, keep):
+    """The first rows and the rest in one, so that the sum stays the same."""
+    rest = Counter()
+    for _, counts in rows[keep:]:
+        rest.update(counts)
+    return rows[:keep] + ([["Остальные", dict(rest)]] if rest else [])
+
+
 def slim(report, keep):
     """The panel needs long lists only for recent days."""
     result = {k: v for k, v in report.items() if k not in ("rules", "final")}
-    result["plausible"] = {k: v[:keep] if k in LISTS else v for k, v in report["plausible"].items()}
+    result["plausible"] = {k: short(v, keep) if k in LISTS else v for k, v in report["plausible"].items()}
     if "http" in report:
-        result["http"] = {k: v[:keep] if k in HTTP_LISTS else v for k, v in report["http"].items()}
+        result["http"] = {k: short(v, keep) if k in HTTP_LISTS else v for k, v in report["http"].items()}
     return result
 
 
@@ -106,7 +114,7 @@ def refresh(state, web, own, now=None):
     days, started = state / "days", time.process_time()
     days.mkdir(exist_ok=True)
     networks = Networks(state, own=own)
-    for day, logs, final in due(days, today, now):
+    for day, logs, final in due(days, today, now, since()):
         report = day_report(day, networks, logs=logs)
         if not report["plausible"]["raw"]["events"]:
             if final:
@@ -126,12 +134,15 @@ def refresh(state, web, own, now=None):
     if not reports:
         raise RuntimeError("no traffic data")
     counted = state / "metrica.json"
-    other = json.loads(counted.read_text(encoding="utf-8")) if counted.exists() else {}
+    try:
+        other = json.loads(counted.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        other = {}
     try:
         first = date.fromisoformat(min(reports)) if len(other) < len(reports) else today - timedelta(days=4)
         other.update(metrica(str(first), str(today)))
         save(counted, encode(other))
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except FAILURES as error:
         print("Metrica kept:", type(error).__name__, flush=True)
     for day, report in reports.items():
         if day in other:

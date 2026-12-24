@@ -21,9 +21,10 @@ GROUP_MIN, GROUP_SILENT = 40, 0.90
 # Whole networks can be judged harder: a hundred visitors, and all but three
 # in a hundred behave as one.
 CROWD_MIN, CROWD_SILENT = 100, 0.97
-# One or two people a day open a link with three filters. Ten in an hour from
-# one browser version are a script, even when each pretends to read.
-WAVE_MIN, WAVE_SHARE = 10, 0.6
+# One or two people a day arrive straight at a page with three filters. Many
+# different ones within an hour from one browser version are a script. A link
+# shared by an editor is one address, however many readers follow it.
+WAVE_MIN, WAVE_SURE, WAVE_SHARE = 10, 30, 0.6
 BROWSERS = frozenset(("Chrome", "Microsoft Edge", "Opera", "Firefox", "Safari", "Mobile App"))
 
 
@@ -40,6 +41,7 @@ def groups(visitors):
     """Points for groups whose members almost all behave as one, and the waves of one hour."""
     keys = defaultdict(Counter)
     waves = defaultdict(Counter)
+    landings = defaultdict(set)
     for v in visitors:
         if not v["pv"]:
             continue
@@ -47,20 +49,24 @@ def groups(visitors):
             keys[name]["all"] += 1
             keys[name]["silent"] += silent(v)
         waves[wave(v)]["all"] += v["net"] is not None
-        waves[wave(v)]["deep"] += v["filters"] >= 3
+        if v["filters"] >= 3:
+            waves[wave(v)]["deep"] += 1
+            landings[wave(v)].add(v["landing"])
     flagged = {}
     for k, c in keys.items():
         share = c["silent"] / c["all"]
-        if k[0] == "net" and c["all"] >= CROWD_MIN and share >= CROWD_SILENT:
+        if k[0] in ("net", "netprofile") and c["all"] >= CROWD_MIN and share >= CROWD_SILENT:
             flagged[k] = 45
         elif c["all"] >= GROUP_MIN and share >= GROUP_SILENT:
             flagged[k] = 35
-    return flagged, {k: c["deep"] >= WAVE_SHARE * c["all"] for k, c in waves.items() if c["deep"] >= WAVE_MIN}
+    return flagged, {k: (len(landings[k]), c["deep"] >= WAVE_SHARE * c["all"])
+                     for k, c in waves.items() if len(landings[k]) >= WAVE_MIN}
 
 
 def memberships(v):
     if v["net"]:
         yield "net", v["net"][0]
+        yield "netprofile", v["net"][0], v["os"], v["browser"]
     yield "profile", v["country"], v["os"], v["browser"], v["version"]
     yield "country", v["country"], v["os"], v["browser"]
 
@@ -92,16 +98,20 @@ def score(v, flagged, waves, newest):
     net = v["net"]
     if net and net[2] in ("hosting", "proxy"):
         add(25, "network", "Сеть дата-центра или прокси")
-    crowd = max((flagged.get(k, 0) for k in memberships(v)), default=0)
-    if crowd and quiet:
-        add(crowd, "group", "Группа одинаковых визитов без действий")
-    elif net and ("net", net[0]) in flagged:
-        add(20, "group", "Сеть, откуда идут одинаковые визиты")
-    surge = wave(v) in waves and (v["filters"] >= 3 or waves[wave(v)] and v["entry"].startswith("/library/"))
+    crowd = {k[0]: flagged[k] for k in memberships(v) if k in flagged}
+    alike = max((points for name, points in crowd.items() if name != "net"), default=0)
+    if alike and quiet:
+        # Sharing a provider is the same fact as the provider itself. Only a crowd with the
+        # same country, system and browser is separate evidence.
+        add(alike, "group" if crowd.keys() & {"profile", "country"} else "network", "Группа одинаковых визитов без действий")
+    elif "net" in crowd:
+        add(20, "network", "Сеть, откуда идут одинаковые визиты")
+    different, mostly = waves.get(wave(v), (0, False))
+    surge = different and (v["filters"] >= 3 or mostly and v["entry"].startswith("/library/"))
     if v["filters"] >= 3:
         add(20, "landing", "Вход сразу на редкое сочетание фильтров")
     if surge:
-        add(50, "group", "Волна одинаковых входов за час")
+        add(50 if different >= WAVE_SURE else 35, "group", "Волна разных редких входов за час")
     if rush(v["pages"]):
         add(45, "pace", "Больше 10 разных страниц за 30 секунд")
     if metronome(v["pages"]):
@@ -121,7 +131,7 @@ def score(v, flagged, waves, newest):
         add(5, "", "Только просмотр, без других событий")
     if v["actions"]:
         add(-60, "", "Действие на странице")
-    elif surge:
+    elif surge and different >= WAVE_SURE:
         pass  # The wave of 21 December scrolled and waited, all in the same way.
     elif v["read"]:
         add(-25, "", "Чтение статьи")

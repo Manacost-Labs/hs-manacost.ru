@@ -5,6 +5,7 @@ address ever leaves the host.
 """
 
 import gzip
+import http.client
 import ipaddress
 import json
 import re
@@ -17,14 +18,18 @@ CURATED = json.loads(Path(__file__).with_name("networks.json").read_text(encodin
 ROUTES = "https://iptoasn.com/data/ip2asn-combined.tsv.gz"
 OWNERS = "https://raw.githubusercontent.com/ipverse/as-metadata/master/as.json"
 WEEK = 7 * 86400
+# The full lists hold about 585 000 routes and 127 000 owners.
+ROUTES_MIN, OWNERS_MIN = 300_000, 80_000
 ROBOTS = [(r, re.compile(rf"(?:{r['token']})", re.IGNORECASE)) for r in CURATED["robots"]]
 # A program that names itself. Browsers never send any of these words.
 DECLARED = re.compile(
-    r"bot\b|bot/|crawl|spider|slurp|indexer|externalagent|scrap|headlesschrome|phantomjs|python|curl/|wget|"
+    r"(?<!\bcu)bot\b|crawl|spider|slurp|indexer|externalagent|scrap|headlesschrome|phantomjs|python|curl/|wget|"
     r"go-http|okhttp|java/|libwww|axios|node-fetch|^node$|httpclient|aiohttp|feedfetcher|monitor|uptime",
     re.IGNORECASE,
 )
-KINDS = {"access": "Провайдер", "hosting": "Дата-центр", "proxy": "Прокси-сеть", "relay": "Частный шлюз", "other": "Другая сеть"}
+BROWSER = re.compile(r"Mozilla/5\.0 \((?!compatible)")
+# Everything a remote file can do wrong: vanish, stop halfway or change its shape.
+FAILURES = (OSError, ValueError, EOFError, LookupError, TypeError, AttributeError, http.client.HTTPException, sqlite3.Error)
 
 
 def download(url, target, limit):
@@ -65,9 +70,9 @@ def build(folder):
             db.execute("CREATE TABLE route(start BLOB PRIMARY KEY, stop BLOB, asn INTEGER) WITHOUT ROWID")
             db.executemany("INSERT OR REPLACE INTO owner VALUES(?,?,?)", read_owners(owners))
             db.executemany("INSERT OR REPLACE INTO route VALUES(?,?,?)", read_routes(routes))
-            count = db.execute("SELECT count(*) FROM route").fetchone()[0]
+            routes_found, owners_found = (db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("route", "owner"))
         db.close()
-        if count < 100_000:
+        if routes_found < ROUTES_MIN or owners_found < OWNERS_MIN:
             raise ValueError("incomplete network list")
         draft.replace(folder / "networks.sqlite")
     finally:
@@ -100,7 +105,10 @@ def read_owners(path):
 def load_ranges(folder, fetch=None):
     """Published robot addresses. A failed feed keeps its last good copy."""
     path = folder / "robots.json"
-    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = {}
     for url in {u for r in CURATED["robots"] for u in r.get("ranges", ())}:
         if saved.get(url, {}).get("at", 0) > time.time() - 86400:
             continue
@@ -114,9 +122,11 @@ def load_ranges(folder, fetch=None):
             if not nets or any(ipaddress.ip_network(n).prefixlen < 12 for n in nets):
                 raise ValueError("unexpected ranges")
             saved[url] = {"at": int(time.time()), "nets": nets}
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except FAILURES as error:
             print("Robot ranges kept:", url.split("/")[2], type(error).__name__, flush=True)
-    path.write_text(json.dumps(saved), encoding="utf-8")
+    draft = path.with_suffix(".tmp")
+    draft.write_text(json.dumps(saved), encoding="utf-8")
+    draft.replace(path)
     return saved
 
 
@@ -126,7 +136,7 @@ class Networks:
         if not path.exists() or path.stat().st_mtime < time.time() - WEEK:
             try:
                 build(folder)
-            except (OSError, ValueError, sqlite3.Error) as error:
+            except FAILURES as error:
                 if not path.exists():
                     raise
                 print("Network list kept:", type(error).__name__, flush=True)
@@ -173,7 +183,8 @@ class Networks:
 
         The name alone proves nothing: the address has to belong to the operator.
         """
-        if address in self.own:
+        # A browser behind our own address means an edge stopped passing its visitors' addresses.
+        if address in self.own and not BROWSER.match(agent):
             return "Свои сервисы", "internal", True
         for robot, token in ROBOTS:
             if token.search(agent):

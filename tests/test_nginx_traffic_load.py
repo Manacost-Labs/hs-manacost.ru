@@ -1,4 +1,4 @@
-"""The load log records only dynamic answers and never the value of a header."""
+"""The load log records only answers of WordPress on the main site and never the value of a header."""
 import http.client
 import shutil
 import socket
@@ -27,20 +27,27 @@ class LoadLogTest(unittest.TestCase):
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
+            http_conf = (ROOT / "traffic-load-http.conf").read_text().replace("/var/www/php-fpm/", f"{tmp}/php-fpm/")
+            (root / "load-http.conf").write_text(http_conf)
+            (root / "php-fpm").mkdir()
+            servers = "".join(f"""
+    server {{
+        listen 127.0.0.1:{port};
+        server_name {name};
+        root {root};
+        {resource}
+        location / {{ proxy_pass http://unix:{root}/php-fpm/site.sock; }}
+        location = /counter {{ proxy_pass http://unix:{root}/counter.sock; }}
+        location = /file.css {{ }}
+    }}""" for name in ("hs-manacost.ru", "hs-manacost.com"))
             (root / "nginx.conf").write_text(f"""
 daemon off; master_process off; error_log {root}/error.log; pid {root}/pid;
 events {{ worker_connections 64; }}
 http {{
     access_log off;
-    include {ROOT}/traffic-load-http.conf;
-    server {{ listen unix:{root}/php; return 200 ok; }}
-    server {{
-        listen 127.0.0.1:{port};
-        root {root};
-        {resource}
-        location / {{ proxy_pass http://unix:{root}/php; }}
-        location = /file.css {{ }}
-    }}
+    include {root}/load-http.conf;
+    server {{ listen unix:{root}/php-fpm/site.sock; listen unix:{root}/counter.sock; return 200 ok; }}
+    {servers}
 }}
 """)
             command = [NGINX, "-p", tmp, "-c", str(root / "nginx.conf")]
@@ -49,8 +56,10 @@ http {{
             server = subprocess.Popen(command, stderr=subprocess.DEVNULL)
             try:
                 full = {"User-Agent": CHROME, "Accept-Language": "ru-secret", "Sec-Fetch-Site": "none", "Sec-CH-UA": "brand"}
-                for path, headers in (("/", full), ("/", {"User-Agent": CHROME}), ("/file.css", full)):
-                    self.request(port, path, headers)
+                for host, path, headers in (("hs-manacost.ru", "/", full), ("hs-manacost.ru", "/", {"User-Agent": CHROME}),
+                                            ("hs-manacost.ru", "/file.css", full), ("hs-manacost.ru", "/counter", full),
+                                            ("hs-manacost.com", "/", full)):
+                    self.request(port, path, headers | {"Host": host})
             finally:
                 server.terminate()  # Stopping nginx flushes the buffered log.
                 server.wait(timeout=5)

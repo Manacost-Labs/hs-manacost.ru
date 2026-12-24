@@ -40,6 +40,7 @@ def table(rows):
 
 def evaluate(reports, now):
     today, hour = str(now.date()), now.hour
+    yesterday = str(now.date() - timedelta(days=1))
     past = [reports[d] for d in sorted(reports) if d < today and reports[d]["mode"] == "full"][-PAST:]
     if today not in reports or len(past) < ENOUGH:
         return []
@@ -48,17 +49,19 @@ def evaluate(reports, now):
     def warn(kind, name, title, text):
         found.append({"id": f"{today}:{kind}:{name}", "day": today, "kind": kind, "title": title, "text": text})
 
-    if hour:
-        last = hour - 1
+    # Just after midnight the last full hour belongs to yesterday.
+    recent, last, span = (current, hour - 1, f"С {hour - 1}:00 до {hour}:00 МСК") if hour else (
+        reports.get(yesterday), 23, "Вчера с 23:00 до 24:00 МСК")
+    if recent and recent["mode"] == "full":
         for kind, source, floor, noun in (
                 ("visitors", lambda r: r["plausible"]["hours"], 150, "посетителей"),
                 ("requests", lambda r: r.get("http", {}).get("hours"), 4000, "запросов страниц")):
             series = [sum(source(r)[n][h] for n in ROBOTS) for r in past if source(r) for h in range(24)]
-            value = sum(source(current)[n][last] for n in ROBOTS) if source(current) else 0
+            value = sum(source(recent)[n][last] for n in ROBOTS) if source(recent) else 0
             limit = max(floor, 1.5 * high(series)) if series else floor
             if value > limit:
                 warn("automation", kind, "Рост автоматизированного трафика",
-                     f"С {last}:00 до {hour}:00 МСК {value} {noun} от роботов и подозрительных. Обычный потолок часа {high(series)}.")
+                     f"{span} {value} {noun} от роботов и подозрительных. Обычный потолок часа {high(series)}.")
 
     pages = [{**table(r["plausible"]["pagesRobots"]), **table(r["plausible"]["pagesHuman"])} for r in past[-7:]]
     for name, counts in {**table(current["plausible"]["pagesRobots"]), **table(current["plausible"]["pagesHuman"])}.items():
@@ -67,8 +70,9 @@ def evaluate(reports, now):
         share = 100 * robots(counts) / max(value, 1)
         # A fresh article grows from nothing thanks to its readers. That is news, not an anomaly.
         if name != "/" and value >= 400 and value >= 5 * max(usual, 60) and (usual >= 60 or share >= 25):
+            before = f"обычно {usual:.0f}" if usual else "раньше не входила в самые открываемые"
             warn("page", name, "Аномальный рост одной страницы",
-                 f"{name}: {value} просмотров за сегодня при обычных {usual:.0f}. Роботы и подозрительные {share:.0f}%.")
+                 f"{name}: {value} просмотров за сегодня, {before}. Роботы и подозрительные {share:.0f}%.")
 
     for kind, source, floor, noun in (("visitors", "plausible", 400, "посетителей"), ("requests", "http", 15000, "запросов страниц")):
         before = [table(r[source]["networks"]) for r in past[-7:] if source in r]
@@ -87,7 +91,10 @@ def evaluate(reports, now):
                 warn("bounce", name or "all", "Резкое изменение отказов",
                      f"Доля отказов {label} сегодня {value:.0f}%, обычно {middle:.0f}%.")
 
-    yesterday = str(now.date() - timedelta(days=1))
+    if current.get("http", {}).get("beyond"):
+        warn("flood", "requests", "Запросов больше, чем служба разбирает",
+             f"{current['http']['beyond']} запросов за сегодня посчитаны без разбора и показаны как неопределённые.")
+
     ratio = lambda r: r["plausible"]["live"]["middle"] / r["metrica"]["people"]["users"]
     known = [r for r in past if r.get("metrica", {}).get("people", {}).get("users", 0) >= 500]
     if hour >= 6 and len(known) > ENOUGH and known[-1]["day"] == yesterday:
@@ -98,9 +105,9 @@ def evaluate(reports, now):
                  "Проверьте, что оба счётчика загружаются.")
 
     loads = [sum(r["load"]["hours"][n][h] for n in (*ROBOTS, VERIFIED)) for r in past if "load" in r for h in range(24)]
-    if hour and len(loads) >= 24 * ENOUGH and "load" in current:
-        value = sum(current["load"]["hours"][n][hour - 1] for n in (*ROBOTS, VERIFIED))
+    if recent and len(loads) >= 24 * ENOUGH and "load" in recent:
+        value = sum(recent["load"]["hours"][n][last] for n in (*ROBOTS, VERIFIED))
         if value > max(900, 1.5 * high(loads)):
             warn("load", "php", "Рост нагрузки от автоматизации",
-                 f"С {hour - 1}:00 до {hour}:00 МСК роботы заняли PHP на {value} с. Обычный потолок часа {high(loads)} с.")
+                 f"{span} роботы и подозрительные заняли PHP на {value} с. Обычный потолок часа {high(loads)} с.")
     return found

@@ -59,10 +59,10 @@ const CLASSES = [['human','Живые'],['unknown','Неопределённые
 const NAMES = Object.fromEntries(CLASSES), KINDS = {access:'провайдер',hosting:'дата-центр',proxy:'прокси',relay:'частный шлюз',other:'другая сеть'};
 const GROUPS = {search:'поисковик',ai:'ИИ-сервис',service:'сервис',internal:'свой сервис',declared:'подлинность не доказана',fake:'чужое имя'};
 const RULES = {address:'Больше 60 страниц за 10 минут с одного адреса',network:'Больше 300 страниц за 10 минут из одной сети дата-центра',
- filters:'Больше 20 сочетаний фильтров за 10 минут с одного адреса',api:'Больше 120 запросов к API за 10 минут с одного адреса',check:'Проверка браузера в каталогах'};
+ filters:'Больше 20 сочетаний фильтров за 10 минут с одного адреса',api:'Больше 120 запросов к API за 10 минут с одного адреса',check:'Проверка браузера в каталогах для сетей дата-центров'};
 const $ = id => document.getElementById(id), nf = new Intl.NumberFormat('ru-RU'), df = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'});
 const n = v => v == null ? '—' : nf.format(Math.round(v)), pct = (a,b,d=0) => b ? (100*a/b).toFixed(d).replace('.',',')+'%' : '—';
-const total = c => c ? Object.values(c).reduce((a,b)=>a+b,0) : 0, robots = c => (c.automated||0)+(c.suspicious||0)+(c.verified||0);
+const total = c => c ? Object.values(c).reduce((a,b)=>a+b,0) : 0, robots = c => (c.automated||0)+(c.verified||0), doubtful = c => (c.automated||0)+(c.suspicious||0);
 const label = d => df.format(new Date(d+'T00:00:00Z')).replace('.',''), shift = (d,k) => new Date(Date.parse(d+'T00:00:00Z')+k*864e5).toISOString().slice(0,10);
 function el(tag, attrs, ...kids){const e = tag.startsWith('svg:') ? document.createElementNS('http://www.w3.org/2000/svg',tag.slice(4)) : document.createElement(tag);
  for (const [k,v] of Object.entries(attrs||{})) if (k==='class') e.setAttribute('class',v); else if (k.startsWith('on')) e.addEventListener(k.slice(2),v); else if (v!=null) e.setAttribute(k,v);
@@ -119,8 +119,9 @@ function seg(title, counts, note){const all = total(counts);
   return el('i',{class:k==='automated'||k==='human'?'':'dark',style:`flex:${counts[k]} 0 0;background:var(--${k})${share<6?';padding:0':''}`,tabindex:0,'aria-label':`${title}: ${t} ${n(counts[k])}, ${pct(counts[k],all,1)}`,
    onpointermove:e=>tip(e,title,[[k,t,n(counts[k])],[k,'Доля',pct(counts[k],all,1)]]),onfocus:e=>tip(e,title,[[k,t,n(counts[k])],[k,'Доля',pct(counts[k],all,1)]]),onpointerleave:hide,onblur:hide},share<6?'':Math.round(share)+'%')})),
   el('span',{class:'num'},all?n(all):'—'))}
-function rows(list, limit, name){const show = list.slice(0,limit), max = Math.max(1,...show.map(([,c])=>total(c)));
- return el('div',{class:'rows'},el('div',{class:'row head'},el('span'),el('span'),el('span',{class:'num'},'Всего'),el('span',{class:'num'},'Не люди')),...show.map(([raw,c])=>{const t = name?name(raw):raw, info = CLASSES.filter(([k])=>c[k]).map(([k,s])=>[k,s,n(c[k])]);
+function rows(list, limit, name){const named = list.filter(([t])=>t!=='Остальные'), rest = {}; for (const [,c] of [...named.slice(limit),...list.filter(([t])=>t==='Остальные')]) for (const k in c) rest[k] = (rest[k]||0)+c[k];
+ const show = [...named.slice(0,limit),...(total(rest)?[['Остальные',rest]]:[])], max = Math.max(1,...show.map(([,c])=>total(c)));
+ return el('div',{class:'rows'},el('div',{class:'row head'},el('span'),el('span'),el('span',{class:'num'},'Всего'),el('span',{class:'num'},'Роботы')),...show.map(([raw,c])=>{const t = name&&raw!=='Остальные'?name(raw):raw, info = CLASSES.filter(([k])=>c[k]).map(([k,s])=>[k,s,n(c[k])]);
   return el('div',{class:'row',tabindex:0,onpointermove:e=>tip(e,t,info),onfocus:e=>tip(e,t,info),onpointerleave:hide,onblur:hide},el('span',{class:'name'},t),
    el('div',{class:'bar',style:`width:${100*total(c)/max}%`},...CLASSES.filter(([k])=>c[k]>0).map(([k])=>el('span',{style:`flex:${c[k]} 0 0;background:var(--${k})`}))),
    el('span',{class:'num'},n(total(c))),el('span',{class:'num'},pct(robots(c),total(c))))}))}
@@ -137,19 +138,19 @@ function draw(){
  const v = add(days,d=>P(d).visitors), visits = add(days,d=>P(d).visits), views = add(days,d=>P(d).pageviews), bounced = add(days,d=>P(d).bounces);
  const web = days.filter(d=>d.http), pages = add(web,d=>d.http.pages), requests = add(web,d=>d.http.requests), php = days.filter(d=>d.load), spent = add(php,d=>d.load.seconds);
  const lite = days.filter(d=>d.mode!=='full'), cover = (list)=>list.length===days.length?null:`${list.length} из ${days.length} дн.`;
- const until = (d,h) => data.days[d] ? P(data.days[d]).hours.human.slice(0,h).reduce((a,b)=>a+b,0) : 0;
+ const until = (d,h) => data.days[d] ? P(data.days[d]).hours.human.slice(0,h).reduce((a,b)=>a+b,0)*P(data.days[d]).live.low/(P(data.days[d]).visitors.human||1) : 0;
  const span = days.length, back = k => sum(range(shift(from,-k),shift(to,-k)),d=>P(d).live.middle);
  const deltas = one && from===today ? [delta(until(from,hour),until(shift(from,-1),hour),'к вчера на тот же час'),delta(until(from,hour),until(shift(from,-7),hour),'к прошлой неделе')]
   : one ? [delta(live[1],back(1),'к предыдущему дню'),delta(live[1],back(7),'к прошлой неделе')] : [range(shift(from,-span),shift(to,-span)).length===span?delta(live[1],back(span),'к предыдущему периоду'):null];
  const tile = (k,t,value,note) => el('div',{class:'tile'},el('span',{class:'name'},k?key(k):null,t),el('b',{},value),el('span',{class:'soft'},note||''));
- const all = total(v), machine = c => (c.automated||0)+(c.suspicious||0)+(c.verified||0);
+ const all = total(v), machine = robots;
  const head = el('div',{class:'top'},
   el('section',{class:'card'},el('span',{class:'soft'},one?'Живых посетителей за день':'Живых посетителей, сумма по дням'),el('div',{class:'hero'},'≈ '+n(live[1])),el('div',{},`от ${n(live[0])} до ${n(live[2])}`),
    el('div',{class:'soft',style:'display:grid;gap:2px;margin-top:8px'},...deltas.filter(Boolean),!one?`в среднем ≈ ${n(live[1]/days.length)} в день`:null)),
   el('section',{class:'card tiles'},tile(null,'Все посетители Plausible',n(all),'исходный счёт'),tile('automated','Автоматизированные',n(v.automated),pct(v.automated,all)),tile('suspicious','Подозрительные',n(v.suspicious),pct(v.suspicious,all)),
    tile('unknown','Неопределённые',n(v.unknown),pct(v.unknown,all)),tile('verified','Подтверждённые роботы',n(v.verified),pct(v.verified,all,1)),tile('human','Просмотры людей',n(views.human),`исходно ${n(total(views))}`),
-   tile(null,'Роботы в запросах страниц',web.length?pct(machine(pages),total(pages)):'—',web.length?`${n(machine(pages))} из ${n(total(pages))}`:'нет журналов'),
-   tile(null,'Роботы в работе PHP',php.length?pct(machine(spent),total(spent)):'—',php.length?`${n(machine(spent)/60)} из ${n(total(spent)/60)} мин`:'журнал времени ещё не накоплен')));
+   tile(null,'Роботы в запросах страниц',web.length?pct(machine(pages),total(pages)):'—',web.length?`и ${pct(pages.suspicious,total(pages))} подозрительных из ${n(total(pages))}`:'нет журналов'),
+   tile(null,'Роботы в работе PHP',php.length?pct(machine(spent),total(spent)):'—',php.length?`и ${pct(spent.suspicious,total(spent))} подозрительных из ${n(total(spent)/60)} мин`:'журнал времени ещё не накоплен')));
  const shares = wide(card('Доля автоматизации по каждой единице','Единицы не складываются: один посетитель делает несколько запросов, а робот без браузера в Plausible не попадает.',legend(CLASSES),
   seg('Посетители',v),seg('Визиты',visits),seg('Просмотры',views),web.length?seg('Запросы страниц',pages,cover(web)):null,web.length?seg('Все запросы',requests,cover(web)):null,php.length?seg('Время PHP, с',spent,cover(php)):null));
 
@@ -170,37 +171,38 @@ function draw(){
  const share = hoursOf(d=>P(d).hours).map(p=>{for (const [k] of CLASSES) p[k] /= days.length; return p});
  const byHour = card('Автоматизация по часам',one?'Посетители по часу первого появления, МСК':'Посетители в среднем за час, МСК',legend(CLASSES),chart(share,CLASSES,{stack:true,name:'Автоматизация по часам'}));
 
- const crawled = merge(web,d=>d.http.crawled).sort((a,b)=>machine(b[1])-(b[1].verified||0)-machine(a[1])+(a[1].verified||0));
- const crawl = card('Самые сканируемые страницы',web.length?cover(web)||'Запросы страниц, дошедшие до сервера':'Нет журналов за период',table(['Страница','Не люди','Поисковики и сервисы','Люди'],crawled.slice(0,15).map(([t,c])=>[t,n((c.automated||0)+(c.suspicious||0)),n(c.verified||0),n(c.human||0)])));
+ const crawled = merge(web,d=>d.http.crawled).sort((a,b)=>doubtful(b[1])-doubtful(a[1]));
+ const crawl = card('Самые сканируемые страницы',web.length?cover(web)||'Запросы страниц, дошедшие до сервера':'Нет журналов за период',table(['Страница','Роботы и подозрит.','Поисковики и сервисы','Люди'],crawled.filter(([t])=>t!=='Остальные').slice(0,15).map(([t,c])=>[t,n(doubtful(c)),n(c.verified||0),n(c.human||0)])));
  const names = card('Кто сканирует',web.length?'Запросы страниц':'Нет журналов за период',table(['Робот','','Запросов'],merge(web,d=>d.http.robots).filter(([t])=>t!=='Остальные').slice(0,15).map(([t,c])=>{const [a,g] = t.split('|'); return [a,GROUPS[g]||'',n(total(c))]})));
- const nets = card('Сети, откуда идёт обход','Запросы страниц без поисковиков',table(['Сеть','','Запросов'],merge(web,d=>d.http.networks).filter(([t])=>t!=='Остальные').map(([t,c])=>[t,(c.automated||0)+(c.suspicious||0)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([t,c])=>{const [a,as,k] = t.split('|'); return [a,`${as}, ${KINDS[k]}`,n(c)]})));
+ const nets = card('Сети, откуда идёт обход','Запросы страниц от роботов и подозрительных, без поисковиков',table(['Сеть','','Запросов'],merge(web,d=>d.http.networks).filter(([t])=>t!=='Остальные').map(([t,c])=>[t,doubtful(c)]).filter(r=>r[1]).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([t,c])=>{const [a,as,k] = t.split('|'); return [a,`${as}, ${KINDS[k]}`,n(c)]})));
  const heavy = new Map(); for (const d of web) for (const s of d.http.sources||[]) {const m = heavy.get(s.address)||{...s,pages:0,limited:0,paths:0}; m.pages += s.pages; m.limited += s.limited; m.paths = Math.max(m.paths,s.paths); heavy.set(s.address,m)}
  const addresses = card('Адреса дата-центров с массовым обходом','Больше 300 страниц в день. Адреса обычных провайдеров не хранятся.',table(['Адрес','Сеть','Страниц','Разных','Отказано'],[...heavy.values()].sort((a,b)=>b.pages-a.pages).slice(0,15).map(s=>[s.address,s.robot||s.network,n(s.pages),n(s.paths),n(s.limited)])));
  const why = wide(card('Почему посетитель отнесён к группе','У одного посетителя может быть несколько причин',table(['Причина','Автоматизир.','Подозрит.','Неопред.','Живые'],merge(days,d=>P(d).reasons).slice(0,16).map(([t,c])=>[t,...['automated','suspicious','unknown','human'].map(k=>n(c[k]||0))]))));
- const rule = web.filter(d=>d.http.rehearsal), would = wide(card('Что затронули бы ограничения',`Расчёт по журналам, ничего не блокируется. ${cover(rule)||''}`,table(['Правило','Роботы, запросов','Неопред.','Люди, запросов','Людей'],Object.entries(RULES).map(([k,t])=>{const r = add(rule,d=>d.http.rehearsal[k]?.requests), c = add(rule,d=>d.http.rehearsal[k]?.clients); return [t,n((r.automated||0)+(r.suspicious||0)),n(r.unknown||0),n(r.human||0),n(c.human||0)]}))));
+ const rule = web.filter(d=>d.http.rehearsal), would = wide(card('Что затронули бы ограничения',`Расчёт по журналам, ничего не блокируется. ${cover(rule)||''}`,table(['Правило','Роботы и подозрит., запросов','Неопред., запросов','Люди, запросов','Людей'],Object.entries(RULES).map(([k,t])=>{const r = add(rule,d=>d.http.rehearsal[k]?.requests), c = add(rule,d=>d.http.rehearsal[k]?.clients); return [t,n((r.automated||0)+(r.suspicious||0)),n(r.unknown||0),n(r.human||0),n(c.human||0)]}))));
  const codes = {}; for (const d of web) for (const [code,c] of Object.entries(d.http.status||{})) for (const k in c) (codes[code] ||= {})[k] = (codes[code][k]||0)+c[k];
  const answers = wide(card('Кому сервер уже отказывает','403 — запрещённый сборщик, 429 — слишком часто, 503 — временный отказ',table(['Ответ',...CLASSES.map(([,t])=>t)],Object.entries(codes).map(([code,c])=>[code,...CLASSES.map(([k])=>n(c[k]||0))]))));
- const raw = add(days,d=>({w:P(d).raw.withoutPageview,r:P(d).raw.repeats,s:P(d).raw.silent,t:d.quality.twice,h:P(d).mistakes.hidden,a:P(d).mistakes.automated,q:P(d).mistakes.suspicious,m:P(d).mistakes.tested,b:P(d).ingest?.dropped_bot,e:P(d).raw.events}));
+ const raw = add(days,d=>({w:P(d).raw.withoutPageview,r:P(d).raw.repeats,s:P(d).raw.silent,t:d.quality.twice,h:P(d).mistakes.hidden,a:P(d).mistakes.automated,q:P(d).mistakes.suspicious,m:P(d).mistakes.tested,x:P(d).mistakes.acting,b:P(d).ingest?.dropped_bot,e:P(d).raw.events}));
  const clean = (c,k=['human']) => k.reduce((a,x)=>a+(c[x]||0),0), dash = pick => pct(pick(bounced),pick(visits),1);
  const before = card('До и после очистки','Исходная статистика Plausible не меняется',table(['','Как есть','Живые','Плюс неопред.'],[
   ['Посетители',n(all),n(v.human),n(clean(v,['human','unknown']))],['Визиты',n(total(visits)),n(visits.human),n(clean(visits,['human','unknown']))],['Просмотры',n(total(views)),n(views.human),n(clean(views,['human','unknown']))],
   ['Один просмотр и ничего больше',dash(total),dash(c=>c.human||0),dash(c=>clean(c,['human','unknown']))],['Просмотров на визит',...[total,c=>c.human||0,c=>clean(c,['human','unknown'])].map(f=>f(visits)?(f(views)/f(visits)).toFixed(2).replace('.',','):'—')]]));
  const errors = card('Надёжность счёта',null,table(['Проверка','Значение'],[
-  ['Людей, вероятно принятых за роботов',n(raw.h)],['Проверка: из людей с действием стали бы автоматизированными',`${n(raw.a)} из ${n(raw.m)}`],['Проверка: стали бы подозрительными',`${n(raw.q)} из ${n(raw.m)}`],['Сеть посетителя определена',pct(sum(days,d=>d.quality.networkKnown),days.length)],['Посчитаны дважды из-за смены ключа в 3:00',n(raw.t)],
+  ['Людей, вероятно принятых за роботов',n(raw.h)],['Проверка: из людей с действием стали бы автоматизированными',`${n(raw.a)} из ${n(raw.m)}`],['Проверка: стали бы подозрительными',`${n(raw.q)} из ${n(raw.m)}`],['Действовали на странице, но живыми не признаны',`${n(raw.x)} из ${n(raw.m)}`],['Сеть посетителя определена',pct(sum(days,d=>d.quality.networkKnown),days.length)],['Посчитаны дважды из-за смены ключа в 3:00',n(raw.t)],
   ['Посетители с событиями без просмотра',n(raw.w)],['Повторные просмотры за 2 секунды',n(raw.r)],['Открыли страницу и больше ничего',n(raw.s)],['События роботов, отброшенные Plausible',n(raw.b)]]));
  const lists = [['Страны',d=>P(d).countries,country],['Провайдеры и сети',d=>P(d).networks,network],['Браузеры',d=>P(d).browsers],['Устройства и системы',d=>[...P(d).devices.map(([k,c])=>[DEVICES[k]||k,c]),...P(d).systems]],['Источники',d=>P(d).sources],['Раздел входа',d=>P(d).entries]]
   .map(([t,p,name])=>card(t,null,rows(merge(days,p),12,name)));
  const human = card('Что читают люди','Просмотры живых посетителей',table(['Страница','Люди','Всего'],merge(days,d=>P(d).pagesHuman).filter(([t])=>t!=='Остальные').sort((a,b)=>(b[1].human||0)-(a[1].human||0)).slice(0,15).map(([t,c])=>[t,n(c.human||0),n(total(c))])));
- const byDay = wide(el('details',{class:'card'},el('summary',{},'Все числа по дням'),table(['День','Все','Живые, оценка','От','До',...CLASSES.slice(1).map(([,t])=>t),'Просмотры людей','Метрика, люди','Запросы страниц','Не люди в запросах'],
+ const byDay = wide(el('details',{class:'card'},el('summary',{},'Все числа по дням'),table(['День','Все','Живые, оценка','От','До',...CLASSES.slice(1).map(([,t])=>t),'Просмотры людей','Метрика, люди','Запросы страниц','Роботы в запросах'],
   [...days].reverse().map(d=>[label(d.day)+(d.mode==='full'?'':' *'),n(total(P(d).visitors)),n(P(d).live.middle),n(P(d).live.low),n(P(d).live.high),...CLASSES.slice(1).map(([k])=>n(P(d).visitors[k])),n(P(d).pageviews.human),n(d.metrica?.people?.users),n(d.http&&total(d.http.pages)),d.http?pct(machine(d.http.pages),total(d.http.pages)):'—']))));
  const method = wide(el('details',{class:'card'},el('summary',{},'Как считается и чего не видно'),el('ul',{},...[
   'Посетитель — дневной идентификатор Plausible. Сумма за период складывает дни: один человек за неделю посчитан столько раз, сколько дней приходил.',
   'Живой: сделал действие (скопировал колоду, открыл обложку, включил фильтр) или читал страницу не из дата-центра. Неопределённый: сигналов мало, это не робот.',
   'Автоматизированный: от 70 баллов и не меньше двух независимых признаков, например дата-центр и группа из 40 и более визитов, где почти никто ничего не делал. Подозрительный: 40–69 баллов.',
-  'Страна, один просмотр, отсутствие клика, короткий визит, VPN и Linux сами по себе робота не доказывают и даже вместе не дают 70 баллов.',
+  'Страна, один просмотр, отсутствие клика, короткий визит, VPN и Linux робота не доказывают даже вместе. Нужен ещё один независимый признак: толпа с той же страной, системой и браузером, темп, вход на редкие фильтры, устаревший браузер.',
+  'Человек с VPN, который открыл одну страницу и во всём совпал с такой толпой, от неё неотличим и попадёт в автоматизированные. Он виден в проверке надёжности.',
   'Подтверждённый робот назвал себя, и его адрес принадлежит владельцу. Одного имени в браузере недостаточно.',
-  'Нижняя граница живых — только класс «Живые». Верхняя — вместе с неопределёнными и подозрительными. Оценка посередине делит неопределённых так же, как разделились остальные посетители того же вида сетей.',
-  'Дни со звёздочкой посчитаны только по Plausible: журналы хранятся неделю, и сеть посетителя неизвестна. Поэтому роботов там видно меньше, а оценка живых поправлена по восьми дням, посчитанным обоими способами.',
+  'Нижняя граница живых — только класс «Живые». Верхняя — вместе с неопределёнными и подозрительными, а в дни со звёздочкой без подозрительных. Оценка посередине делит неопределённых так же, как разделились остальные посетители того же вида сетей.',
+  'Дни со звёздочкой посчитаны только по Plausible: журналы хранятся неделю, и сеть посетителя неизвестна. Поэтому роботов там видно меньше, часть попадает в подозрительные, а оценка живых поправлена по шести дням, посчитанным обоими способами.',
   'Проверка надёжности: посетителей, которые точно действовали, система оценивает заново так, будто они открыли одну страницу и ушли. Доля, которую она приняла бы за роботов, и есть риск ошибки.',
   'В запросах учтено то, что дошло до сервера. Ответы из кеша на узлах доставки сюда не входят.',
   'Браузеры с блокировщиком счётчиков в Plausible не видны. Их запросы страниц остаются в неопределённых.'].map(t=>el('li',{},t)))));

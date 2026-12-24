@@ -5,7 +5,7 @@ import sys
 from collections import Counter, defaultdict
 
 from .classify import AUTOMATED, CLASSES, HUMAN, SUSPICIOUS, UNKNOWN, VERIFIED, classify, filter_count, silent, verdict
-from .collect import EVENTS, INGEST, Clients, attach, bounds, dynamic, execute, log_lines, visitors
+from .collect import CLIENTS, EVENTS, INGEST, MAIN, TRACKER, Clients, attach, bounds, dynamic, execute, log_lines, visitors
 
 ASSET = re.compile(r"\.(?!php$)[a-z0-9]{2,5}$", re.IGNORECASE)
 SERVICE = ("/wp-content/", "/wp-includes/", "/wp-admin/", "/wp-login.php", "/wp-cron.php", "/mca/", "/umami", "/cdn-cgi/",
@@ -21,13 +21,15 @@ SECTIONS = (
 )
 PRIVATE = re.compile(r"[0-9]{7}|^/(?:author|user|wp-|profile|account|search|login|preview)|[@?&=%]")
 SLOT = 600
+# More page requests than this are only counted, so a flood can't exhaust memory.
+HITS = 3_000_000
 REMOTE = ("hosting", "proxy")
 RULES = {
     "address": "Больше 60 страниц за 10 минут с одного адреса",
     "network": "Больше 300 страниц за 10 минут из одной сети дата-центра",
     "filters": "Больше 20 сочетаний фильтров за 10 минут с одного адреса",
     "api": "Больше 120 запросов к API за 10 минут с одного адреса",
-    "check": "Проверка браузера в каталогах для автоматизированных и подозрительных",
+    "check": "Проверка браузера в каталогах для сетей дата-центров",
 }
 
 
@@ -63,15 +65,17 @@ def ranked(table, limit, weight=None):
 
 
 # Without logs a visitor's network is unknown and part of the robots looks alive.
-# Eight days counted both ways, 17-24 December 2026, give the correction.
-BLIND_LOW, BLIND_MIDDLE = 0.92, 1.01
+# Six whole days counted both ways, 18-23 December 2026, give the correction (median).
+BLIND_LOW, BLIND_MIDDLE = 0.93, 1.01
 
 
 def audience(people, blind):
     """Low, central and high estimate of people, with the reasoning spelled out in the docs."""
     if blind:
-        alive, unsure = (sum(v["class"] == name for v in people) for name in (HUMAN, UNKNOWN))
-        return {"low": round(alive * BLIND_LOW), "middle": round(alive * BLIND_MIDDLE), "high": alive + unsure}
+        count = Counter(v["class"] for v in people)
+        # Without networks whole crowds of robots stay suspicious, so they are not added here.
+        high = count[HUMAN] + count[UNKNOWN]
+        return {"low": round(count[HUMAN] * BLIND_LOW), "middle": min(round(count[HUMAN] * BLIND_MIDDLE), high), "high": high}
     strata = defaultdict(Counter)
     for v in people:
         strata[v["net"][2] if v["net"] else "none"][v["class"]] += 1
@@ -94,13 +98,13 @@ def mistakes(people, flagged, waves, newest):
     """
     usual = [v for v in people if v["pv"] and v["class"] in (HUMAN, UNKNOWN) and not (v["net"] and v["net"][2] in REMOTE)]
     quiet = min(sum(map(silent, usual)) / len(usual), 0.5) if usual else 0.05
-    proven = [v for v in people if v["actions"] and v["pv"] and v["class"] == HUMAN]
+    proven = [v for v in people if v["actions"] and v["pv"] and not v["robot"]]
     again = Counter(verdict({**v, "n": 1, "pv": 1, "pages": v["pages"][:1], "actions": 0, "read": 0, "seconds": 0, "scroll": 0},
                             flagged, waves, newest)[0] for v in proven)
     wrong = again[AUTOMATED] + again[SUSPICIOUS]
     humans = sum(v["class"] == HUMAN for v in people)
     return {
-        "quietShare": round(quiet, 4), "tested": len(proven), "automated": again[AUTOMATED], "suspicious": again[SUSPICIOUS],
+        "quietShare": round(quiet, 4), "tested": len(proven), "acting": sum(v["class"] != HUMAN for v in proven), "automated": again[AUTOMATED], "suspicious": again[SUSPICIOUS],
         "hidden": round(humans * quiet / (1 - quiet) * wrong / max(len(proven), 1)),
     }
 
@@ -116,7 +120,7 @@ def audience_report(people, rules, lo, blind):
         totals["pageviews"][name] += v["pv"]
         for views, events in v["visits"].values():
             totals["visits"][name] += 1
-            totals["bounces"][name] += views <= 1 and events <= 1
+            totals["bounces"][name] += views == 1 and events == 1
         hours[name][min(v["hour"], 23)] += 1
         tables["countries"][v["country"] or "—"][name] += 1
         if v["net"]:
@@ -163,7 +167,15 @@ class Client:
     __slots__ = ("total", "hits", "status", "api", "filters", "net", "robot", "odd", "group", "why")
 
     def __init__(self):
-        self.total, self.hits, self.status, self.api, self.filters = 0, [], [], [], []
+        self.total, self.hits, self.status, self.api, self.filters = 0, (), None, (), ()
+
+    def note(self, name, value):
+        """Most clients never need these lists, so an empty one takes no memory."""
+        kept = getattr(self, name)
+        if kept:
+            kept.append(value)
+        else:
+            setattr(self, name, [value])
 
     def paths(self):
         return Counter(path for _, path in self.hits)
@@ -174,36 +186,47 @@ class Requests:
 
     def __init__(self, lo, spent):
         self.lo, self.spent, self.clients = lo, spent, {}
+        self.stored, self.beyond, self.missed = 0, 0, [0] * 24
 
     def add(self, at, address, method, target, status, agent):
         path, _, query = target.partition("?")
+        slot, api = (at - self.lo) // SLOT, path.startswith(API)
+        page = not api and method in ("GET", "HEAD") and not path.startswith(SERVICE) and not ASSET.search(path[-6:])
         client = self.clients.get((address, agent))
         if client is None:
+            if len(self.clients) >= CLIENTS:
+                self.beyond += 1
+                self.missed[min(slot // 6, 23)] += page
+                return
             client = self.clients[address, agent] = Client()
         client.total += 1
-        slot = (at - self.lo) // SLOT
         if status in (403, 429, 503):
-            client.status.append(status)
-        if path.startswith(API):
-            client.api.append(slot)
-        elif method in ("GET", "HEAD") and not ASSET.search(path) and not path.startswith(SERVICE):
-            client.hits.append((slot, sys.intern(path)))
+            client.status = client.status or {}
+            client.status[status] = client.status.get(status, 0) + 1
+        if api:
+            client.note("api", slot)
+        elif page:
+            if self.stored >= HITS:
+                self.missed[min(slot // 6, 23)] += 1
+                return
+            self.stored += 1
+            client.note("hits", (slot, sys.intern(path[:200])))
             if query and filter_count(query) >= 2:
-                client.filters.append((slot, hash(query)))
+                client.note("filters", (slot, hash(query)))
 
     def classify(self, owners, networks):
-        order = {AUTOMATED: 0, SUSPICIOUS: 1, HUMAN: 2, VERIFIED: 3, UNKNOWN: 4}
-        by_address = {}
+        by_client = {client: agreed(v["class"] for v in group) for client, group in owners.items()}
+        neighbours = defaultdict(set)
         for client, group in owners.items():
-            best = min((v["class"] for v in group), key=order.get)
-            by_address[client[0]] = min((best, by_address.get(client[0], best)), key=order.get)
+            neighbours[client[0]].update(v["class"] for v in group)
+        by_address = {address: agreed(names) for address, names in neighbours.items()}
         silent_networks = self.silent_networks(owners, networks)
         for client, c in self.clients.items():
             address, agent = client
             c.net = networks.lookup(address)
             c.odd = odd(self.spent.get(client))
             c.robot = networks.robot(address, agent)
-            c.group, c.why = self.verdict(client, c, owners, by_address, silent_networks, order)
+            c.group, c.why = self.verdict(client, c, by_client, by_address, silent_networks)
 
     def silent_networks(self, owners, networks):
         """Networks that download pages but almost never run the page's own script."""
@@ -217,17 +240,18 @@ class Requests:
         return {asn for asn, c in seen.items() if c["all"] >= 40 and c["silent"] >= 0.9 * c["all"]}
 
     @staticmethod
-    def verdict(client, c, owners, by_address, silent_networks, order):
+    def verdict(client, c, by_client, by_address, silent_networks):
         if c.robot:
             return (VERIFIED if c.robot[2] else AUTOMATED), "Называет себя роботом"
-        if client in owners:
-            return min((v["class"] for v in owners[client]), key=order.get), "Посетитель из Plausible"
+        if client in by_client:
+            return by_client[client], "Посетитель из Plausible"
         remote = c.net and c.net[2] in REMOTE
         crowd = c.net and c.net[0] in silent_networks
         if len(c.hits) >= 60 and len(c.paths()) >= 60 or len(c.filters) >= 60 and len({f for _, f in c.filters}) >= 60:
             return AUTOMATED, "Обход страниц без счётчика"
-        if remote and c.hits and (crowd or c.odd):
-            return AUTOMATED, "Сеть, которая качает страницы без счётчика" if crowd else "Дата-центр и чужие заголовки браузера"
+        # The network alone proves nothing: this client also asked for pages and for nothing a browser needs with them.
+        if remote and c.hits and (crowd and c.total == len(c.hits) or c.odd):
+            return AUTOMATED, "Дата-центр и чужие заголовки браузера" if c.odd else "Сеть, которая качает страницы без счётчика"
         if c.hits and (crowd or remote or c.odd):
             return SUSPICIOUS, "Чужие заголовки браузера" if c.odd else "Страницы без счётчика"
         if client[0] in by_address:
@@ -242,8 +266,8 @@ class Requests:
             name, count = c.group, len(c.hits)
             total[name] += c.total
             pages[name] += count
-            for code in c.status:
-                status[str(code)][name] += 1
+            for code, times in (c.status or {}).items():
+                status[str(code)][name] += times
             if not count:
                 continue
             whys[c.why][name] += count
@@ -255,6 +279,10 @@ class Requests:
                 hours[name][min(slot // 6, 23)] += 1
                 areas[path][name] += 1
         internal = sum(len(c.hits) for c in self.clients.values() if c.robot and c.robot[1] == "internal")
+        if self.beyond or any(self.missed):
+            total[UNKNOWN] += self.beyond
+            pages[UNKNOWN] += sum(self.missed)
+            hours[UNKNOWN] = [a + b for a, b in zip(hours[UNKNOWN], self.missed)]
         crawl = lambda c: c[AUTOMATED] + c[SUSPICIOUS]
         top = defaultdict(Counter)
         for path, counter in areas.items():
@@ -263,6 +291,7 @@ class Requests:
             top[public_path(path)].update(counter)
         return {
             "requests": classes(total), "pages": classes(pages), "internal": internal, "hours": hours,
+            "beyond": max(self.beyond, sum(self.missed)),
             "status": {code: classes(c) for code, c in status.items()},
             "robots": ranked(robots, 25), "networks": ranked(nets, 25, lambda c: crawl(c) or c.total() / 1e6),
             "sections": ranked(sections, 12), "crawled": ranked(top, 25, crawl)[:25], "reasons": ranked(whys, 12),
@@ -299,7 +328,7 @@ class Requests:
             if c.group == AUTOMATED and c.net and c.net[2] in REMOTE and c.hits:
                 row = found.setdefault(address, {"pages": 0, "limited": 0, "paths": set(), "network": c.net[1], "robot": ""})
                 row["pages"] += len(c.hits)
-                row["limited"] += len(c.status)
+                row["limited"] += sum((c.status or {}).values())
                 row["paths"] |= c.paths().keys()
                 row["robot"] = c.robot[0] if c.robot else row["robot"]
         rows = sorted(found.items(), key=lambda x: (-x[1]["pages"], x[0]))[:15]
@@ -320,7 +349,7 @@ class Requests:
                 groups["filters"][client[0], slot][client] += 1
             for slot in c.api:
                 groups["api"][client[0], slot][client] += 1
-            if c.group in (AUTOMATED, SUSPICIOUS):
+            if c.net and c.net[2] in REMOTE:
                 count = sum(path.startswith(CATALOG) for _, path in c.hits)
                 if count:
                     result["check"]["requests"][c.group] += count
@@ -335,6 +364,16 @@ class Requests:
                         result[rule]["requests"][self.clients[client].group] += extra * count / members.total()
             result[rule]["clients"].update(self.clients[c].group for c in touched)
         return {rule: {k: {n: round(x) for n, x in c.items() if round(x)} for k, c in data.items()} for rule, data in result.items()}
+
+
+def agreed(names):
+    """One class for requests that several visitors may have sent. Contradicting visitors leave it open."""
+    names = set(names) - {UNKNOWN, VERIFIED}
+    if names == {HUMAN}:
+        return HUMAN
+    if names and HUMAN not in names:
+        return SUSPICIOUS if SUSPICIOUS in names else AUTOMATED
+    return UNKNOWN
 
 
 def odd(spent):
@@ -354,7 +393,7 @@ def day_report(day, networks, logs=True):
     people = visitors(execute(EVENTS.format(lo=lo, hi=hi)), lo)
     owners, posts, spent, headers = {}, 0, {}, False
     if logs:
-        clients = Clients(log_lines("hs-manacost.ru.plausible.access.log", lo, hi))
+        clients = Clients(log_lines(TRACKER, lo, hi))
         posts = clients.posts
         owners = attach(people, clients, networks)
         spent = dynamic(lo, hi)
@@ -375,7 +414,7 @@ def day_report(day, networks, logs=True):
     }
     if posts:
         requests = Requests(lo, spent)
-        for at, address, method, target, status, _, agent in log_lines("hs-manacost.ru.access.log", lo, hi):
+        for at, address, method, target, status, _, agent in log_lines(MAIN, lo, hi):
             if lo <= at < hi:
                 requests.add(at, address, method, target, status, agent)
         requests.classify(owners, networks)
