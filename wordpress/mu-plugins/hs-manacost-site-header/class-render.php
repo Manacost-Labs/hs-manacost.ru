@@ -18,7 +18,7 @@ final class HS_Manacost_Site_Header_Render {
 	private const HERO_SIZE = array( 288, 144 );
 
 	/** Header icons (site-header.css draws each as a mask; ops/site-header/build-icons.py builds them). */
-	public const ICONS = array( 'home', 'news', 'feed', 'crown', 'route', 'book', 'video', 'cards', 'chart', 'report', 'radar', 'trend', 'category', 'compare', 'build', 'layers', 'calendar', 'strategy', 'library', 'hero', 'school', 'medal', 'rated', 'groups', 'deck', 'map', 'history', 'mug', 'sprout', 'grid', 'hourglass', 'dice', 'ban', 'sword', 'team', 'star', 'shield', 'infinity', 'pen', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun', 'send', 'trophy' );
+	public const ICONS = array( 'home', 'news', 'feed', 'crown', 'route', 'book', 'video', 'cards', 'chart', 'report', 'radar', 'trend', 'category', 'compare', 'build', 'layers', 'calendar', 'strategy', 'library', 'hero', 'school', 'medal', 'rated', 'groups', 'deck', 'map', 'history', 'patch', 'mug', 'sprout', 'grid', 'hourglass', 'dice', 'ban', 'sword', 'team', 'star', 'shield', 'infinity', 'pen', 'user', 'search', 'chevron', 'next', 'back', 'arrow', 'moon', 'sun', 'send', 'trophy' );
 
 	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
 	public const NEW_DAYS = 7;

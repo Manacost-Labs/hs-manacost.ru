@@ -53,6 +53,7 @@ ICONS = {
     "deck": "style",
     "map": "map",
     "history": "history",
+    "patch": "difference",
     "mug": "sports_bar",
     "sprout": "psychiatry",
     "grid": "grid_view",

@@ -109,6 +109,11 @@ Title «Все дополнения Hearthstone по годам — даты в�
 CollectionPage with a BreadcrumbList and an ItemList of the 40 sets. The page is indexable on
 `hs-manacost.ru`; the mirror and staging keep their own noindex rules.
 
+The pages and every patch page are in `/sitemap-sections.xml`. A page new in that list is also offered to IndexNow
+once: `HS_Manacost_SEO_Sections_Sitemap::offer()` adds it to IndexPilot's queue on the cron event
+`indexpilot_indexnow_send`, right before the send; a manual `wp indexpilot indexnow send` skips this step. Offered
+addresses are kept in the option `hs_sections_indexnow`; after deleting it the next event offers the whole list again.
+
 ## Cache
 
 These purge `/expansions/` on both hosts through `rocket_clean_files`: a change of the disable
@@ -125,8 +130,9 @@ The page answers `pre_handle_404` at priority 20, after Newspaper's `tagdiv_pre_
 ## Switch and rollback
 
 `wp option update hs_expansions_disabled 1` returns `/expansions/` to normal routing (404)
-without a deploy; `wp option delete hs_expansions_disabled` brings the page back. The page
-stores nothing; rollback is reverting the commit through the pipeline.
+without a deploy; `wp option delete hs_expansions_disabled` brings the page back. The
+switch also takes «Патчи» out of the header, so purge the page caches after it: cached pages keep the old menu.
+Rollback is reverting the commit through the pipeline.
 
 ## Checks
 

@@ -74,6 +74,17 @@ $hs_header_heroes = static function () use ( $hs_header_classes ): array {
 	return $items;
 };
 
+// The patch archive: the second row on desktop and «Новости», the only one of the two that phones have.
+$hs_header_patches = class_exists( 'HS_Expansions_Page' ) && HS_Expansions_Page::disabled()
+	? array()
+	: array(
+		array(
+			'label' => 'Патчи',
+			'url'   => '/patches/',
+			'icon'  => 'patch',
+		),
+	);
+
 return array(
 	// The deck feed with its trophy: the first button of the desktop bar, as in the old menu (the phone panel lists it
 	// first too, see `panel`).
@@ -503,6 +514,7 @@ return array(
 							'url'   => '/expansions/',
 							'icon'  => 'star',
 						),
+						...$hs_header_patches,
 						array(
 							'label' => 'Блог',
 							'url'   => '/category/blog/',
@@ -560,6 +572,7 @@ return array(
 				),
 			)
 		),
+		...$hs_header_patches,
 	),
 	'telegram'  => array(
 		'label' => 'Telegram',

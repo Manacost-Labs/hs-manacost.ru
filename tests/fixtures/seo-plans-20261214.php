@@ -49,6 +49,7 @@ class WP_Term {
 
 function home_url($path = '') { return rtrim((string) $GLOBALS['site_url'], '/') . $path; }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['options'][$key] = $value; $GLOBALS['autoload'][$key] = $autoload; return true; }
 function wp_parse_url($url, $part = -1) { return parse_url((string) $url, $part); }
 function wp_unslash($v) { return $v; }
 function sanitize_key($v) { return strtolower(preg_replace('/[^a-z0-9_-]/i', '', (string) $v)); }
@@ -61,7 +62,7 @@ function esc_url($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8')
 function esc_xml($s) { return htmlspecialchars((string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8'); }
 function wp_get_environment_type() { return 'production'; }
 function add_filter(...$args) { return true; }
-function add_action(...$args) { return true; }
+function add_action(...$args) { $GLOBALS['actions'][$args[0]][] = $args; return true; }
 function add_shortcode(...$args) { return true; }
 function shortcode_exists($tag) { return false; }
 function do_shortcode($content) { return $content; }
@@ -90,6 +91,7 @@ function apply_filters($tag, $val) { return $val; }
 function wp_json_encode($v, $flags = 0) { return json_encode($v, $flags); }
 
 $root = dirname(__DIR__, 2);
+require $root . '/wordpress/plugins/indexpilot/src/IndexNow/Notifier.php';
 require $root . '/wordpress/mu-plugins/hs-manacost-seo-audit.php';
 require $root . '/wordpress/mu-plugins/manacost-domain-mirror.php';
 require $root . '/ops/seo/seo-plans-20261214.php';
@@ -113,6 +115,40 @@ foreach ([
 }
 $sec_robots = HS_Manacost_SEO_Sections_Sitemap::robots("User-agent: *\n", true);
 check(str_contains($sec_robots, 'Sitemap: https://hs-manacost.ru/sitemap-sections.xml') && str_contains($sec_robots, 'Sitemap: https://hs-manacost.ru/sitemap-deck-archetypes.xml'), 'robots.txt advertises both sitemaps');
+
+// IndexNow hears about a section page once, when it first appears: Yandex opens the sitemap only once in a few days.
+final class Fixture_IndexPilot {
+    public array $urls = [];
+    public bool $on = false;
+    public static function instance(): self { static $plugin; return $plugin ??= new self(); }
+    public function indexnow(): self { return $this; }
+    public function enabled(): bool { return $this->on; }
+    public function queue(): self { return $this; }
+    public function add(string $url): void { $this->urls[] = $url; }
+}
+[, $send, $priority, $accepted] = $GLOBALS['actions'][IndexPilot\IndexNow\Notifier::HOOK][0];
+check($priority < 10 && $accepted === 0, 'Pages join the queue before IndexPilot takes it at priority 10');
+$send();
+check(!isset($GLOBALS['options']['hs_sections_indexnow']), 'Without IndexPilot nothing is remembered');
+class_alias(Fixture_IndexPilot::class, 'IndexPilot\Plugin');
+$offered = Fixture_IndexPilot::instance();
+$offer = static function () use ($offered, $send): array {
+    $offered->urls = [];
+    $send();
+    return $offered->urls;
+};
+check($offer() === [] && !isset($GLOBALS['options']['hs_sections_indexnow']), 'Nothing is offered or remembered while IndexNow is off');
+$offered->on = true;
+$_SERVER['HTTP_HOST'] = 'hs-manacost.com';
+check($offer() === [] && !isset($GLOBALS['options']['hs_sections_indexnow']), 'The mirror offers and remembers nothing');
+unset($_SERVER['HTTP_HOST']);
+check($offer() === $section_urls, 'The first run offers every section page');
+check($GLOBALS['autoload']['hs_sections_indexnow'] === false, 'The list of offered pages is not loaded on every request');
+check($offer() === [], 'Pages already offered are not sent again');
+$GLOBALS['options']['hs_sections_indexnow'] = array_values(array_diff($section_urls, ['https://hs-manacost.ru/patches/']));
+check($offer() === ['https://hs-manacost.ru/patches/'], 'A page that has just appeared is offered alone');
+$GLOBALS['options']['hs_sections_indexnow'] = 'broken';
+check($offer() === $section_urls, 'A damaged list starts over');
 
 // 3. Legacy shortcodes fallback strips raw tags while keeping inner text AND strips paid [panelVIP] body.
 $cleaned = HS_Manacost_SEO_Legacy_Shortcodes::clean_description('[vc_row][vc_column]Турнир MHL [vc_button title="Регистрация" href="https://hs-manacost.ru/mhl/"] [quick-chat] [panelVIP id="стата"]СЕКРЕТНЫЙ VIP ТЕКСТ[/panelVIP][/vc_column][/vc_row]');
