@@ -247,6 +247,48 @@ const chromium = await launchFixtureBrowser();
 	await page.context().close();
 }
 
+// A press asks for the page at once, a refusal stops the requests ahead but not the click.
+{
+	const page = await open(chromium);
+	await page.goto(base + '/library/');
+	await page.evaluate(() => {
+		const get = window.fetch;
+		window.asked = [];
+		window.fetch = function (...args) {
+			window.asked.push(performance.now());
+			return get.apply(this, args);
+		};
+		document.addEventListener('pointerdown', () => { window.pressed = performance.now(); }, true);
+	});
+	const links = page.locator('.hscl-card__link');
+	const point = await links.nth(1).evaluate(link => { const box = link.getBoundingClientRect(); return [box.left + box.width / 2, box.top + 40]; });
+	const pressed = await links.nth(1).evaluate(link => link.pathname);
+	await page.mouse.move(...point);
+	await page.mouse.down();
+	await page.waitForFunction(() => window.asked.length > 0);
+	assert(await page.evaluate(() => window.asked[0] - window.pressed) < 100, 'The request does not wait for the end of the press');
+	await page.mouse.up();
+	await page.waitForURL(base + pressed);
+	await page.goto(base + '/library/');
+
+	let refused = 0;
+	const refuse = route => { refused++; return route.fulfill({ status: 429, body: '' }); };
+	await page.route(base + '/library/*-*/', refuse);
+	for (const index of [2, 3, 4]) {
+		await links.nth(index).evaluate(link => link.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })));
+		await page.waitForTimeout(400);
+	}
+	assert.equal(refused, 1, 'No more requests ahead after a refusal');
+	await page.unroute(base + '/library/*-*/', refuse);
+	const path = await links.nth(4).evaluate(link => link.pathname);
+	await page.evaluate(() => { window.samePage = true; });
+	await links.nth(4).click();
+	await page.waitForURL(base + path);
+	await settled(page);
+	assert(await page.evaluate(() => window.samePage), 'The click still opens the card in place');
+	await page.context().close();
+}
+
 {
 	const page = await open(chromium, { reducedMotion: 'reduce' });
 	await page.goto(base + '/library/battlegrounds/minions/');

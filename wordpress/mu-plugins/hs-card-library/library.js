@@ -1538,9 +1538,14 @@
 			return;
 		}
 		window.clearTimeout(intent);
+		// A press asks at once: it moves the focus too, and that would start the wait again.
+		if (event.type === 'pointerdown') {
+			prefetch(link);
+			return;
+		}
 		intent = window.setTimeout(function () {
 			prefetch(link);
-		}, event.type === 'pointerdown' ? 0 : 150);
+		}, 150);
 	}
 	root.addEventListener('pointerover', preload);
 	root.addEventListener('pointerdown', preload);
