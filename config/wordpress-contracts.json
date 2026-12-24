@@ -7657,21 +7657,21 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 597
+        "line": 581
       },
       {
         "name": "hs-parses-graphs/v1/card-translations",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 614
+        "line": 598
       },
       {
         "name": "hs-parses-graphs/v1/datasets/(?P<source>[a-z0-9_\\-]+)",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php",
-        "line": 624
+        "line": 608
       },
       {
         "name": "hs-search/v1/suggest",

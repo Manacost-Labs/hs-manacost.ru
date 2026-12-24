@@ -525,6 +525,34 @@ hs_integration_assert(
     'graphs endpoint must canonicalize translation base strictly to allowed HTTPS origins'
 );
 
+// The radar dataset has one source, whatever address the visitor sends.
+$at_dataset_urls = array();
+$at_dataset_stub = static function ($preempt, $args, $url) use (&$at_dataset_urls) {
+    $at_dataset_urls[] = $url;
+    return array(
+        'headers' => array(),
+        'body' => '{"rows":[]}',
+        'response' => array('code' => 200, 'message' => ''),
+        'cookies' => array(),
+        'filename' => null,
+    );
+};
+add_filter('pre_http_request', $at_dataset_stub, 20, 3);
+$at_dataset_key = 'hs_parses_dataset_' . md5('https://api.kolodahearthstone.com|vicious_syndicate_radars');
+foreach (array('', 'https://api.kolodahearthstone.com:8443/any/path?', 'http://api.kolodahearthstone.com:8080#', 'https://u:p@api.kolodahearthstone.com/x?') as $at_dataset_base) {
+    delete_transient($at_dataset_key);
+    $at_dataset_request = new WP_REST_Request('GET', '/hs-parses-graphs/v1/datasets/vicious_syndicate_radars');
+    $at_dataset_request->set_param('source', 'vicious_syndicate_radars');
+    $at_dataset_request->set_param('base', $at_dataset_base);
+    hs_integration_assert(!is_wp_error(hs_parses_graphs_rest_dataset($at_dataset_request)), 'radar dataset endpoint failed');
+}
+remove_filter('pre_http_request', $at_dataset_stub, 20);
+delete_transient($at_dataset_key);
+hs_integration_assert(
+    $at_dataset_urls === array_fill(0, 4, 'https://api.kolodahearthstone.com/datasets/vicious_syndicate_radars'),
+    'radar dataset must be fetched from its own address only: ' . implode(' ', $at_dataset_urls)
+);
+
 $at_graph_res = hs_parses_graphs_rest_archetype_translations(new WP_REST_Request('GET', '/hs-parses-graphs/v1/archetype-translations'));
 hs_integration_assert(!is_wp_error($at_graph_res), 'graphs archetype translations endpoint failed');
 $at_graph_data = $at_graph_res instanceof WP_REST_Response ? $at_graph_res->get_data() : $at_graph_res;
