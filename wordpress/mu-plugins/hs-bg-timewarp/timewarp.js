@@ -661,8 +661,8 @@
 			return Math.max(low, Math.min(value, high));
 		}
 
-		// Above the card, else below it, else beside it: the card and its row stay in sight. Only a window with
-		// no room on any side lets the details cover the card. The sticky site header is never covered.
+		// Above the card, else below it, else beside it: the card and its row stay in sight. The place
+		// of the sticky site header stays free. With no room left on any side the details cover the card.
 		function placeTip(card) {
 			var gap = 10;
 			var header = document.querySelector('.td-header-menu-wrap');
@@ -722,9 +722,15 @@
 		root.addEventListener('focusin', function (event) {
 			var card = cardOf(event);
 			if (card) {
+				// The lightbox gives the focus back to the clicked card: after a click the details follow the pointer alone.
+				card.classList.toggle('is-tip-focus', event.target.matches(':focus-visible'));
 				showTip(card);
-				// The lightbox gives the focus back to the clicked card: the details must not stay over the list.
-				card.classList.toggle('is-tip-closed', !event.target.matches(':focus-visible'));
+			}
+		});
+		root.addEventListener('focusout', function (event) {
+			var card = cardOf(event);
+			if (card) {
+				card.classList.remove('is-tip-focus');
 			}
 		});
 
@@ -781,6 +787,7 @@
 			}
 			if (event.key === 'Escape') {
 				card.classList.add('is-tip-closed');
+				card.classList.remove('is-tip-focus');
 				return;
 			}
 			var links = visibleLinks();

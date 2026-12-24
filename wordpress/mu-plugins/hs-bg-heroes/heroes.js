@@ -684,8 +684,8 @@
 			return Math.max(low, Math.min(value, high));
 		}
 
-		// Above the hero, else below, else beside it: the hero and its row stay in sight. Only a window with
-		// no room on any side lets the details cover the hero. The sticky site header is never covered.
+		// Above the hero, else below, else beside it: the hero and its row stay in sight. The place
+		// of the sticky site header stays free. With no room left on any side the details cover the hero.
 		function placeTip(card) {
 			var gap = 10;
 			var header = document.querySelector('.td-header-menu-wrap');
@@ -745,9 +745,15 @@
 		root.addEventListener('focusin', function (event) {
 			var card = cardOf(event);
 			if (card) {
+				// The hero window gives the focus back to its hero: after a click the details follow the pointer alone.
+				card.classList.toggle('is-tip-focus', event.target.matches(':focus-visible'));
 				showTip(card);
-				// The hero window gives the focus back to its hero: the details must not stay over the list.
-				card.classList.toggle('is-tip-closed', !event.target.matches(':focus-visible'));
+			}
+		});
+		root.addEventListener('focusout', function (event) {
+			var card = cardOf(event);
+			if (card) {
+				card.classList.remove('is-tip-focus');
 			}
 		});
 
@@ -931,8 +937,9 @@
 			// Back to the hero last shown (it may be far from where the window opened), kept in view.
 			var target = link || (row && row.querySelector('.hs-bgh-table__open'));
 			if (target) {
-				target.focus({ preventScroll: true });
+				// First into view: the focus opens the details where the hero then stands.
 				target.scrollIntoView({ block: 'nearest' });
+				target.focus({ preventScroll: true });
 			}
 		});
 		// A click on the backdrop (outside the window box) closes it.
@@ -1006,6 +1013,7 @@
 			}
 			if (event.key === 'Escape') {
 				card.classList.add('is-tip-closed');
+				card.classList.remove('is-tip-focus');
 				return;
 			}
 			var links = visibleLinks();

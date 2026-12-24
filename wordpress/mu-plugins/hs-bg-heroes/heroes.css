@@ -638,7 +638,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 	pointer-events: none;
 }
 
-#hs-bg-heroes .hs-bgh-card:is(:hover, :focus-within) .hs-bgh-tip {
+#hs-bg-heroes .hs-bgh-card:is(:hover, .is-tip-focus) .hs-bgh-tip {
 	display: block;
 	animation: hs-bgh-pop 0.18s ease-out;
 }
@@ -1462,7 +1462,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 }
 
 @media (hover: none) {
-	#hs-bg-heroes .hs-bgh-card:not(:has(:focus-visible)) .hs-bgh-tip {
+	#hs-bg-heroes .hs-bgh-card:not(.is-tip-focus) .hs-bgh-tip {
 		display: none;
 	}
 }

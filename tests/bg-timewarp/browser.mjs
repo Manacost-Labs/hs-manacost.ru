@@ -319,6 +319,12 @@ await page.mouse.move(5, 5);
 check(await clicked.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await tip.isHidden(), 'No details stay over the list after the lightbox is closed with the mouse');
 await page.keyboard.press('Shift');
 check(await tip.isHidden(), 'A key press after that does not bring the details back');
+// The card still has the focus: its details follow the pointer all the same.
+await clicked.locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+await page.mouse.move(5, 5);
+await page.keyboard.press('Shift');
+check(await tip.isHidden(), 'Details of the card clicked last close when the pointer leaves it');
 // The clicked card keeps the focus; the details of the card above it open over it.
 const above = visibleCards(page).nth(await visibleCards(page).evaluateAll(cards => {
 	const from = cards[16].getBoundingClientRect();

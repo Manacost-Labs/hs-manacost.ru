@@ -395,12 +395,25 @@ await page.locator('[data-hs-bgh-tribe="ABERRATION"]').click();
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.locator('.hs-bgh-card__link').first().click();
 await windowBox.waitFor({ state: 'visible' });
-for (let step = 0; step < 30; step++) await page.keyboard.press('ArrowRight');
-const thirtyFirst = await page.locator('.hs-bgh-card').nth(30).getAttribute('data-hero');
+for (let step = 0; step < 59; step++) await page.keyboard.press('ArrowRight');
+const farHero = await page.locator('.hs-bgh-card').nth(59).getAttribute('data-hero');
+// Off the list: another hero under the pointer would take the details.
+await page.mouse.move(5, 5);
 await page.keyboard.press('Escape');
 await windowBox.waitFor({ state: 'hidden' });
 await page.waitForTimeout(100);
-check(await page.evaluate(id => { const active = document.activeElement; const card = active?.closest('.hs-bgh-card'); if (!card || card.dataset.hero !== id) return false; const box = active.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, thirtyFirst), 'Focus returns to the hero last shown, in view');
+check(await page.evaluate(id => { const active = document.activeElement; const card = active?.closest('.hs-bgh-card'); if (!card || card.dataset.hero !== id) return false; const box = active.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, farHero), 'Focus returns to the hero last shown, in view');
+const returned = await tip.evaluate(el => {
+	el.getAnimations().forEach(animation => animation.finish());
+	const box = el.getBoundingClientRect();
+	const own = el.parentNode.getBoundingClientRect();
+	return {
+		hero: el.parentNode.getAttribute('data-hero'),
+		shown: el.checkVisibility() && box.top >= 0 && box.bottom <= innerHeight,
+		away: Math.max(own.left - box.right, box.left - own.right, 0) + Math.max(own.top - box.bottom, box.top - own.bottom, 0),
+	};
+});
+check(returned.hero === farHero && returned.shown && returned.away <= 11, 'Its details return with the focus, next to the hero: ' + JSON.stringify(returned));
 
 // Closing the window with the mouse gives the focus back without leaving details over the list.
 const clicked = page.locator('.hs-bgh-card').nth(16);
@@ -412,6 +425,12 @@ await page.mouse.move(5, 5);
 check(await clicked.locator('.hs-bgh-card__link').evaluate(link => link === document.activeElement) && await tip.isHidden(), 'No details stay over the list after the window is closed with the mouse');
 await page.keyboard.press('Shift');
 check(await tip.isHidden(), 'A key press after that does not bring the details back');
+// The hero still has the focus: its details follow the pointer all the same.
+await clicked.locator('.hs-bgh-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+await page.mouse.move(5, 5);
+await page.keyboard.press('Shift');
+check(await tip.isHidden(), 'Details of the hero clicked last close when the pointer leaves it');
 // The clicked hero keeps the focus; the details of the hero above it open over it.
 const above = page.locator('.hs-bgh-card').nth(await page.locator('.hs-bgh-card').evaluateAll(cards => {
 	const from = cards[16].getBoundingClientRect();

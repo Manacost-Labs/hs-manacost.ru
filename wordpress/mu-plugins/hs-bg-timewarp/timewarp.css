@@ -730,7 +730,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 }
 
 /* A short pause: details do not flicker while the pointer crosses the tier list. */
-#hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within) .hs-bgt-tip {
+#hs-bg-timewarp .hs-bgt-card:is(:hover, .is-tip-focus) .hs-bgt-tip {
 	display: grid;
 	animation: hs-bgt-pop 0.12s ease-out 0.08s backwards;
 }
@@ -1121,7 +1121,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 /* A tapped card stays hovered; only a keyboard asks for the details there. */
 @media (hover: none) {
-	#hs-bg-timewarp .hs-bgt-card:not(:has(:focus-visible)) .hs-bgt-tip {
+	#hs-bg-timewarp .hs-bgt-card:not(.is-tip-focus) .hs-bgt-tip {
 		display: none;
 	}
 }

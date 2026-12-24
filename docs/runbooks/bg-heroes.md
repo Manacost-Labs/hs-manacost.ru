@@ -25,9 +25,11 @@ chosen sample (player rating and period).
 
 - hover/focus details: best build, hero power, tier, rank, average place, top-1, top-4, pick rate,
   armor and the final place distribution. They open above the hero, else below, else beside it,
-  inside the page column and under the site header, whatever its height. Only a window with no room
-  on any side lets them cover the hero. Closing the hero window with the mouse or a tap leaves no
-  details over the list; after the keyboard they return with the focus;
+  inside the page column. The whole place of the site header stays free even while it is hidden: it
+  slides in as soon as the page is scrolled up. With no room left on any side the details cover the
+  hero. In windows up to 540 px high they go without the places chart and the hint. Only keyboard
+  focus keeps them open: after a click they follow the pointer, so closing the hero window leaves
+  nothing over the list;
 - **the hero window** (a native `<dialog>`, opened by a click or a tap on a tile or a table row) with
   the large portrait (cropped inside a rounded frame), the numbers and the distribution, the
   Russian hero power card (`/v1/bgs/latest/ruRU/256x/<power>.png`, loaded only when the window
