@@ -123,7 +123,9 @@ http {{
 
     def test_mirror_and_collectors(self):
         for ua in ("KeenableBot", "meta-externalagent", "ReflectionBot", "ShapBot",
-                   "ElevenLabsCrawler", "CogBot"):
+                   "ElevenLabsCrawler", "CogBot", "MirendilBot/1.0 (+https://crawler.mirendil.dev/bot)",
+                   "Mozilla/5.0 (compatible; CartographerBot/1.0)", "TokenFoundryBot/1.0", "Mozilla/5.0 (compatible; HaloBot/1.0)",
+                   "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0)", "Mozilla/5.0 (compatible; BacklinksExtendedBot)"):
             self.assertEqual(self.hit("/library/card-123/", ua), 403)
             self.assertEqual(self.hit("/article/", ua, "hs-manacost.com"), 403)
             self.assertEqual(self.hit("/robots.txt", ua, "hs-manacost.com"), 200)

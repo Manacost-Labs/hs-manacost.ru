@@ -264,8 +264,8 @@ class CollectTest(unittest.TestCase):
             now = int(time.time())
             line = lambda i, mode: f"{now}.5\t10.0.0.{i}\t{mode}\tcatalog\t403\tx\n"
             Path(tmp, collect.GUARD).write_text("".join(line(i, "on") for i in range(5)) + "".join(line(i, "appeal") for i in (9, 8, 7)) + "broken\n")
-            self.assertEqual(collect.guarded(now - 9, now + 9), {("10.0.0.0", "x"): ["catalog", 1, 1, 0], ("10.0.0.1", "x"): ["catalog", 1, 1, 0],
-                                                                 ("10.0.0.9", "x"): ["catalog", 1, 0, 1], ("10.0.0.8", "x"): ["catalog", 1, 0, 1]})
+            self.assertEqual(collect.guarded(now - 9, now + 9), {("10.0.0.0", "x"): {"catalog": [1, 1, 0]}, ("10.0.0.1", "x"): {"catalog": [1, 1, 0]},
+                                                                 ("10.0.0.9", "x"): {"catalog": [1, 0, 1]}, ("10.0.0.8", "x"): {"catalog": [1, 0, 1]}})
 
     def test_log_reader_skips_broken_lines_and_other_days(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -393,17 +393,18 @@ class RequestsTest(unittest.TestCase):
         self.assertEqual(requests.report()["searchLimited"], 1)
 
     def test_refused_requests_are_counted_by_class(self):
-        data = self.build().guard({("10.0.0.1", "bot"): ["64500", 400, 390, 0], ("20.0.0.1", "person"): ["64500", 2, 0, 2], ("10.9.9.9", "late"): ["64501", 1, 1, 0]})
+        data = self.build().guard({("10.0.0.1", "bot"): {"64500": [400, 390, 0]}, ("20.0.0.1", "person"): {"64500": [2, 0, 2], "door": [3, 0, 0]}, ("10.9.9.9", "late"): {"64501": [1, 1, 0]}})
         self.assertEqual((data["appeals"], data["trusted"]), (1, 0))
-        self.assertEqual({k: v for k, v in data["requests"].items() if v}, {"automated": 400, "human": 2, "unknown": 1})
+        self.assertEqual({k: v for k, v in data["requests"].items() if v}, {"automated": 400, "human": 5, "unknown": 1})
         self.assertEqual((data["refused"]["automated"], data["refused"]["human"], data["clients"]["human"]), (390, 0, 1))
-        self.assertEqual(data["networks"], {"64500": {"automated": 400, "human": 2}, "64501": {"unknown": 1}})
+        self.assertEqual(data["networks"], {"64500": {"automated": 400, "human": 2}, "64501": {"unknown": 1}, "door": {"human": 3}})
+        self.assertEqual(data["readers"], {"64500": 1, "door": 1})
         # Google's robot is never to be refused. An AI collector may be, though its address is verified as well.
         requests = self.build()
         for agent in ("good", "ai"):
             requests.add(9, "20.0.0.3", "GET", "/", 200, agent)
         requests.classify({}, Table)
-        data = requests.guard({("20.0.0.3", "good"): ["catalog", 2, 2, 0], ("20.0.0.3", "ai"): ["catalog", 5, 5, 0]})
+        data = requests.guard({("20.0.0.3", "good"): {"catalog": [2, 2, 0]}, ("20.0.0.3", "ai"): {"catalog": [5, 5, 0]}})
         self.assertEqual((data["refused"]["verified"], data["trusted"]), (7, 2))
 
     def test_load_follows_the_class_of_the_client(self):
@@ -446,7 +447,7 @@ class DayTest(unittest.TestCase):
         with patch.object(aggregate, "execute", side_effect=lambda sql: iter(rows if "events_v2" in sql else [["buffered", 62]])), \
                 patch.object(aggregate, "log_lines", side_effect=lambda stem, *_: iter(tracker if "plausible" in stem else main)), \
                 patch.object(aggregate, "dynamic", return_value={}), \
-                patch.object(aggregate, "guarded", return_value={("10.0.0.1", CHROME.format(159)): ["64500", 3, 0, 0]}):
+                patch.object(aggregate, "guarded", return_value={("10.0.0.1", CHROME.format(159)): {"64500": [3, 0, 0]}}):
             full = aggregate.day_report(date(2026, 12, 20), Table)
             blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False)
             with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
@@ -500,7 +501,7 @@ class AlertsTest(unittest.TestCase):
         zero = dict.fromkeys(classify.CLASSES, 0)
         touched = lambda name, trusted=0: day_data() | {"guard": {"refused": zero | {name: 1, "automated": 900}, "appeals": 0, "trusted": trusted}}
         for report_ in (touched("human"), touched("verified", trusted=1)):
-            for rule in ("networks", "catalog"):
+            for rule in ("networks", "catalog", "headers"):
                 self.assertEqual(self.run_rules(report_, **{rule: "on"}), ["guard"])
             self.assertEqual(self.run_rules(report_, networks="record", catalog="record"), [])
         for name in ("unknown", "verified"):
@@ -605,7 +606,7 @@ class DigestTest(unittest.TestCase):
         guard = {"networks": {asn: {"automated": 1} for asn in refused if asn != "18779"}}
         self.assertEqual(digest.idle(self.reports(days=30, guard=guard), self.now.date()), [["EGIHosting", "AS18779"]])
         self.assertEqual(digest.idle(self.reports(days=29, guard=guard), self.now.date()), [])
-        only_catalog = {"networks": {"catalog": {"automated": 1}}}
+        only_catalog = {"networks": {"catalog": {"automated": 1}, "door": {"automated": 1}}}
         self.assertEqual(digest.idle(self.reports(days=30, guard=only_catalog), self.now.date()), [])
 
     def test_message_and_warnings_go_out_separately(self):
