@@ -1,0 +1,20 @@
+[Unit]
+Description=Telegram warnings about automated traffic
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=hs-traffic-alerts
+# Only systemd reads the token file. The report itself never sees the token.
+EnvironmentFile=/etc/hs-manacost-world-monitor.env
+EnvironmentFile=-/etc/notify-failure.env
+LoadCredential=alerts.json:/var/lib/hs-traffic-quality/alerts.json
+ExecStart=/usr/bin/python3 -I /usr/local/lib/hs-traffic/ops/traffic/notify.py ${CREDENTIALS_DIRECTORY}/alerts.json ${STATE_DIRECTORY}/sent.json
+TimeoutStartSec=90
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0

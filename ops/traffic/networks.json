@@ -1,0 +1,34 @@
+{
+  "proxy": {
+    "39855": "Mod Mission Critical", "46635": "AviationAI", "50077": "SYN LTD",
+    "132817": "DZCRD Networks", "201341": "trafficforce", "203061": "code200",
+    "209709": "code200", "210906": "BITE-US",
+    "212286": "LonConnect", "397731": "EliteWork", "400463": "DynaNode"
+  },
+  "proxyNames": "code200|oxylabs|trafficforce|bright ?data|proxy",
+  "relay": {
+    "13335": "Cloudflare WARP", "36183": "Akamai, iCloud Private Relay", "54113": "Fastly, iCloud Private Relay"
+  },
+  "access": {
+    "29182": "JSC IOT"
+  },
+  "robots": [
+    {"name": "Googlebot", "group": "search", "token": "Googlebot|Storebot-Google|Google-InspectionTool|GoogleOther|AdsBot-Google|Mediapartners-Google|APIs-Google|Google-Extended",
+     "ranges": ["https://developers.google.com/static/crawling/ipranges/common-crawlers.json", "https://developers.google.com/static/crawling/ipranges/special-crawlers.json"]},
+    {"name": "Google по запросу человека", "group": "service", "token": "Google-Read-Aloud|FeedFetcher-Google|GoogleImageProxy|Google-Site-Verification|Google Favicon|Google-Safety",
+     "ranges": ["https://developers.google.com/static/crawling/ipranges/user-triggered-fetchers-google.json", "https://developers.google.com/static/crawling/ipranges/user-triggered-fetchers.json", "https://developers.google.com/static/crawling/ipranges/special-crawlers.json"]},
+    {"name": "Яндекс", "group": "search", "token": "yandex\\.com/bots|YaDirectFetcher", "asn": [13238, 208722, 208398]},
+    {"name": "Bingbot", "group": "search", "token": "bingbot|BingPreview|adidxbot|msnbot", "ranges": ["https://www.bing.com/toolbox/bingbot.json"]},
+    {"name": "Applebot", "group": "search", "token": "Applebot", "ranges": ["https://search.developer.apple.com/applebot.json"]},
+    {"name": "DuckDuckBot", "group": "search", "token": "DuckDuckBot", "ranges": ["https://duckduckgo.com/duckduckbot.json"]},
+    {"name": "Mail.ru", "group": "search", "token": "Mail\\.RU_Bot", "asn": [47764]},
+    {"name": "OpenAI", "group": "ai", "token": "GPTBot|OAI-SearchBot|ChatGPT-User",
+     "ranges": ["https://openai.com/gptbot.json", "https://openai.com/searchbot.json", "https://openai.com/chatgpt-user.json"]},
+    {"name": "Perplexity", "group": "ai", "token": "PerplexityBot|Perplexity-User",
+     "ranges": ["https://www.perplexity.com/perplexitybot.json", "https://www.perplexity.com/perplexity-user.json"]},
+    {"name": "Meta", "group": "ai", "token": "meta-\\w+|facebookexternalhit(?!.*Twitterbot)|FacebookBot|facebookcatalog", "asn": [32934]},
+    {"name": "Telegram", "group": "service", "token": "TelegramBot", "asn": [62041, 62014, 59930, 44907, 211157]},
+    {"name": "VK", "group": "service", "token": "vkShare|VKRobot", "asn": [47541, 47542, 49988]},
+    {"name": "Мониторинг Timeweb", "group": "internal", "token": "Timeweb-Cloud-Monitoring", "asn": [9123, 210976]}
+  ]
+}
