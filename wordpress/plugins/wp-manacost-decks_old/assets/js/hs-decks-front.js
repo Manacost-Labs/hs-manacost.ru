@@ -131,10 +131,10 @@ jQuery(document).ready(function($) {
         return 'deckview';
     }
 
-    // Article shortcodes have no feed controls: always show the Deckview picture there,
-    // whatever view the reader picked in the deck feed.
+    // Article shortcodes have no feed controls. The picture uploaded with the deck is the editor's choice
+    // and stays; Deckview only fills in for a deck without one, whatever view the reader picked in the feed.
     document.querySelectorAll('.hs-single-deck-container > .deck-single:not(.deck-page)').forEach(card => {
-        card.parentElement.classList.add('hs-view-deckview');
+        if (!card.querySelector(':scope > .deck-image img')) card.parentElement.classList.add('hs-view-deckview');
     });
     document.addEventListener('hs:deckview', event => watchDecks(event.target));
     watchDecks(document);
