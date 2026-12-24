@@ -4,7 +4,7 @@ set -o pipefail
 umask 027
 
 DOMAIN="kolodahearthstone.com"
-EXPECTED_A=("194.67.92.242" "186.246.28.244" "162.19.220.14")
+EXPECTED_A=("194.67.92.242" "186.246.28.244" "57.129.183.118")
 SSH_KEY="/home/debian/.ssh/koloda_proxy_ed25519"
 RU_PROXY="root@194.67.92.242"
 LOG="${HEALTHCHECK_LOG:-/var/log/koloda-healthcheck.log}"
