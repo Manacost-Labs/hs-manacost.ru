@@ -28,6 +28,8 @@ CONTAINER = "plausible-ce-plausible_events_db-1"
 CLIENTS, POSTS = 300_000, 300_000
 # Ten times the heaviest day. Beyond it the day is reported as not counted.
 VISITORS = 150_000
+# So many first events are enough to find the address a visitor came from.
+MATCHED = 60
 EVENTS = """
 SELECT toString(user_id), toString(session_id), toUInt32(timestamp), name, pathname, browser,
   splitByChar('.',browser_version)[1], operating_system, toString(country_code), screen_size, referrer_source,
@@ -58,6 +60,10 @@ def execute(sql):
         raise RuntimeError("ClickHouse query failed")
 
 
+class Flood(OverflowError):
+    """More visitors in a day than the service studies."""
+
+
 def bounds(day):
     start = datetime(day.year, day.month, day.day, tzinfo=MSK)
     return int(start.timestamp()), int((start + timedelta(days=1)).timestamp())
@@ -74,7 +80,7 @@ def visitors(rows, lo):
         v = result.get(user)
         if v is None:
             if len(result) >= VISITORS:
-                raise OverflowError("too many visitors")
+                raise Flood("too many visitors")
             v = result[user] = {
                 "n": 0, "pv": 0, "pages": [], "visits": {}, "events": [], "actions": 0, "read": 0, "seconds": 0,
                 "scroll": 0, "repeats": 0, "first": at, "hour": (at - lo) // 3600, "browser": browser,
@@ -83,7 +89,8 @@ def visitors(rows, lo):
                 "entry": "", "remainder": True, "mirror": host != "hs-manacost.ru"}
         v["n"] += 1
         v["remainder"] &= name == "engagement"
-        v["events"].append((at, path))
+        if len(v["events"]) < MATCHED:
+            v["events"].append((at, path))
         visit = v["visits"].setdefault(session, [0, 0])
         visit[1] += 1
         if name == "pageview":
@@ -228,7 +235,9 @@ class Clients:
 
     def landing(self, client, v):
         """(filters, query) in the address a visitor arrived at. Filters chosen on the page come later and don't count."""
-        at = v["pages"][0][0] if v["pages"] else None
+        if not v["pages"]:
+            return 0, None  # The page was opened before Plausible changed its key.
+        at = v["pages"][0][0]
         found = [(count, query) for then, count, query in self.queries.get((client, clean(v["entry"])), ()) if -1 <= then - at <= 2]
         return found[0] if found else (0, None)
 
@@ -236,7 +245,7 @@ class Clients:
         """Clients whose posts line up best with this visitor's events. One is an answer, several a tie."""
         votes = Counter()
         mark = re.compile(rf"/{re.escape(v['version'])}(?!\d)" if v["version"] else "")
-        for at, path in v["events"][:60]:
+        for at, path in v["events"]:
             path = clean(path)
             for keys, index in ((path, self.exact), (folder(path), self.exact), (None, self.blind)):
                 found = set()

@@ -59,7 +59,7 @@ const CLASSES = [['human','Живые'],['unknown','Неопределённые
 const NAMES = Object.fromEntries(CLASSES), KINDS = {access:'провайдер',hosting:'дата-центр',proxy:'прокси',relay:'частный шлюз',other:'другая сеть'};
 const GROUPS = {search:'поисковик',ai:'ИИ-сервис',service:'сервис',internal:'свой сервис',declared:'подлинность не доказана',fake:'чужое имя'};
 const RULES = {address:'Больше 60 страниц за 10 минут с одного адреса',network:'Больше 300 страниц за 10 минут из одной сети дата-центра',
- filters:'Больше 20 сочетаний фильтров за 10 минут с одного адреса',api:'Больше 120 запросов к API за 10 минут с одного адреса',check:'Проверка браузера в каталогах для сетей дата-центров'};
+ filters:'Больше 20 запросов с двумя и более фильтрами за 10 минут с одного адреса',api:'Больше 120 запросов к API за 10 минут с одного адреса',check:'Проверка браузера в каталогах для сетей дата-центров'};
 const $ = id => document.getElementById(id), nf = new Intl.NumberFormat('ru-RU'), df = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'});
 const n = v => v == null ? '—' : nf.format(Math.round(v)), pct = (a,b,d=0) => b ? (100*a/b).toFixed(d).replace('.',',')+'%' : '—';
 const total = c => c ? Object.values(c).reduce((a,b)=>a+b,0) : 0, robots = c => (c.automated||0)+(c.verified||0), doubtful = c => (c.automated||0)+(c.suspicious||0);

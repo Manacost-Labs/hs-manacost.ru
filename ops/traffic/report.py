@@ -14,7 +14,7 @@ from pathlib import Path
 from .aggregate import day_report
 from .alerts import evaluate
 from .classify import AUTOMATED, SUSPICIOUS
-from .collect import MSK, bounds, since
+from .collect import MSK, Flood, bounds, since
 from .networks import FAILURES, Networks
 
 # Raise it when the rules change: days whose logs still exist are counted again.
@@ -95,7 +95,8 @@ def slim(report, keep):
 
 
 def summary(day, report):
-    """The strip above the Plausible dashboard."""
+    """The strip above the Plausible dashboard. An unfinished day says so."""
+    when = day if report["final"] else f"{day}, день ещё не закончен"
     data = report["plausible"]
     robots = data["visitors"][AUTOMATED] + data["visitors"][SUSPICIOUS] + data["visitors"]["verified"]
     share = 100 * robots / max(sum(data["visitors"].values()), 1)
@@ -103,7 +104,7 @@ def summary(day, report):
     live = data["live"]
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Живая аудитория</title>
 <style>body{{margin:0;font:14px/1.45 system-ui}}a{{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;margin:auto;max-width:1110px;padding:12px 16px;gap:8px;flex-wrap:wrap;text-decoration:none;background:#eef2ff;color:#232758;border-radius:10px}}a:hover b{{text-decoration:underline}}a:focus-visible{{outline:3px solid #5248bc;outline-offset:-3px}}small{{font-size:13px}}@media(prefers-color-scheme:dark){{a{{background:#262a40;color:#eff0ff}}}}</style>
-<a href="/audience-quality" target="_top"><b>Живая аудитория ↗</b><small>{day} · МСК</small>
+<a href="/audience-quality" target="_top"><b>Живая аудитория ↗</b><small>{when} · МСК</small>
 <span>Живых посетителей <strong>≈{number(live["middle"])}</strong> ({number(live["low"])}–{number(live["high"])})</span>
 <span>Роботы и подозрительные <strong>{share:.0f}%</strong></span></a></html>"""
 
@@ -130,6 +131,9 @@ def refresh(state, web, own, now=None):
             print("Day failed:", day, type(error).__name__, flush=True)
             broken.append(str(day))
             failed += 1
+            if final and isinstance(error, Flood):
+                # Plausible keeps the events, so this day would fail in every run for months.
+                save(days / f"{day}.json", encode({"day": str(day), "mode": "empty", "flood": True, "rules": RULES_VERSION, "final": True}))
             continue
         if not report["plausible"]["raw"]["events"]:
             if final:
@@ -137,10 +141,12 @@ def refresh(state, web, own, now=None):
             continue
         save(days / f"{day}.json", encode({**report, "rules": RULES_VERSION, "final": final}))
     marker.unlink(missing_ok=True)
-    reports = {}
+    reports, closed = {}, []
     for path in sorted(days.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
         if report["mode"] == "empty":
+            if report.get("flood"):
+                closed.append(path.stem)
             continue
         # A single address is kept only while someone may still act on it.
         if date.fromisoformat(path.stem) < today - timedelta(days=ADDRESS_DAYS) and report.get("http", {}).get("sources"):
@@ -165,7 +171,7 @@ def refresh(state, web, own, now=None):
             report["metrica"] = other[day]
     alarms = evaluate(reports, now)
     save(state / "alerts.json", encode(alarms))
-    publish(web, reports, alarms, now, networks.updated, time.process_time() - started, broken)
+    publish(web, reports, alarms, now, networks.updated, time.process_time() - started, sorted({*broken, *closed}))
     modes = Counter(r["mode"] for r in reports.values())
     print(f"Published {len(reports)} days {dict(modes)}, alarms {len(alarms)}, cpu {time.process_time() - started:.1f}s", flush=True)
     if broken:
@@ -178,8 +184,7 @@ def publish(web, reports, alarms, now, updated, cpu, broken):
         "asOf": now.isoformat(timespec="minutes"), "networks": updated, "cpu": round(cpu, 1), "alerts": alarms, "broken": broken,
         "days": {day: slim(report, 25 if day > recent else 8) for day, report in reports.items()}}))
     save(web / "index.html", Path(__file__).with_name("panel.html").read_text(encoding="utf-8"))
-    yesterday = str(now.date() - timedelta(days=1))
-    day = yesterday if yesterday in reports else max(reports)
+    day = max((day for day, report in reports.items() if report["final"]), default=max(reports))
     save(web / "summary.html", summary(day, reports[day]))
 
 

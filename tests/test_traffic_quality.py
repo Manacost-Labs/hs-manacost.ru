@@ -216,15 +216,19 @@ class CollectTest(unittest.TestCase):
         clients = collect.Clients([
             post(100, "192.0.2.1", site + "/library/wild/?class=mage&cost=2&rarity=rare&sort=name", a),
             post(100, "192.0.2.2", site + "/library/wild/", b), post(160, "192.0.2.2", site + "/library/wild/?class=mage&cost=2&rarity=rare", b),
-            post(100, "192.0.2.8", "foo", a), post(100, "192.0.2.8", "about:blank", a), post(100, "192.0.2.8", "http://[", a), post(101, "192.0.2.3", site + "/%D0%B0/", a), post(101, "192.0.2.4", site + "/%D0%B0/", a)])
+            post(100, "192.0.2.8", "foo", a), post(100, "192.0.2.8", "about:blank", a), post(100, "192.0.2.8", "http://[", a), post(101, "192.0.2.3", site + "/%D0%B0/", a), post(101, "192.0.2.4", site + "/%D0%B0/", a),
+            post(200, "192.0.2.5", site + "/?class=mage&page=2", a)])
         class Lookup:
             lookup = staticmethod(lambda address: HOSTING)
             robot = staticmethod(lambda address, agent: None)
         wild = dict(events=[(100, "/library/wild/")], pages=[(100, "/library/wild/")], entry="/library/wild/", net=None)
         people = {"one": visitor(**wild), "later": visitor(**wild | {"version": "150"}), "mirror": visitor(**wild | {"mirror": True}),
-                  "tie": visitor(events=[(101, "/а/")], entry="/а/", net=None), "none": visitor(events=[(900, "/x/")], net=None)}
+                  "tie": visitor(events=[(101, "/а/")], entry="/а/", net=None), "none": visitor(events=[(900, "/x/")], net=None),
+                  # This reader opened the page before 03:00, when Plausible changes its key, and acted after.
+                  "resumed": visitor(events=[(200, "/")], pages=[], net=None)}
         owners = collect.attach(people, clients, Lookup)
-        self.assertEqual(owners, {("192.0.2.1", a): [people["one"]], ("192.0.2.2", b): [people["later"]]})
+        self.assertEqual(owners, {("192.0.2.1", a): [people["one"]], ("192.0.2.2", b): [people["later"]], ("192.0.2.5", a): [people["resumed"]]})
+        self.assertEqual(people["resumed"]["filters"], 0)
         self.assertEqual((people["one"]["filters"], people["one"]["net"]), (4, HOSTING))
         # Filters chosen on the page a minute later are not the address the reader arrived at.
         self.assertEqual((people["later"]["filters"], people["mirror"]["net"]), (0, None))
@@ -373,6 +377,9 @@ class DayTest(unittest.TestCase):
                 patch.object(aggregate, "dynamic", return_value={}):
             full = aggregate.day_report(date(2026, 12, 20), Table)
             blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False)
+            with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
+                cut = aggregate.day_report(date(2026, 12, 20), Table)
+        self.assertEqual((full["quality"]["trackerCut"], cut["quality"]["trackerCut"]), (False, True))
         self.assertEqual(full["plausible"]["visitors"], {"human": 1, "verified": 0, "automated": 100, "suspicious": 0, "unknown": 0})
         self.assertEqual(full["http"]["pages"]["automated"], 100)
         self.assertEqual(full["plausible"]["live"], {"low": 1, "middle": 1, "high": 1})
@@ -480,6 +487,8 @@ class ReportTest(unittest.TestCase):
         self.assertEqual((min(data["days"]), max(data["days"])), ("2026-12-01", "2026-12-24"))
         self.assertEqual(data["days"]["2026-12-05"]["http"]["sources"], [])
         self.assertEqual(data["days"]["2026-12-20"]["http"]["sources"], [{"address": "10.0.0.1"}])
+        # The strip shows the last finished day, not the one that goes on.
+        self.assertIn("2026-12-23 ·", page)
         self.assertIn("≈1 500", page)
         self.assertIn("25%", page)
 
@@ -515,6 +524,41 @@ class ReportTest(unittest.TestCase):
             with patch.object(report, "day_report", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
                 report.refresh(state, web, set(), now)
             self.assertEqual(set((state / "counting").read_text().split()), {"2026-12-24", "2026-12-23"})
+
+    def test_flooded_day_is_closed_and_failures_stop_the_run(self):
+        now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
+        zero = dict.fromkeys(classify.CLASSES, 0)
+
+        def day(at, nets, logs=True):
+            if at.day in (24, 23):
+                raise collect.Flood
+            return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
+                    "live": {"low": 10, "middle": 10, "high": 10}}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(report, "Networks", lambda *a, **k: type("N", (), {"updated": 1})()), \
+                patch.object(report, "day_report", side_effect=day) as counted, patch.object(report, "evaluate", return_value=[]), \
+                patch.object(report, "metrica", side_effect=OSError), patch.object(report, "since", return_value=0), \
+                patch.object(report, "HISTORY_DAYS", 5), contextlib.redirect_stdout(io.StringIO()):
+            state, web = Path(tmp), Path(tmp, "web")
+            web.mkdir()
+            # Today may still be counted later, yesterday never: it is closed at once and stays named in the panel.
+            for tried in ([24, 23, 22, 21, 20, 19], [24]):
+                counted.reset_mock()
+                with self.assertRaises(SystemExit):
+                    report.refresh(state, web, set(), now)
+                self.assertEqual([call.args[0].day for call in counted.call_args_list], tried)
+                self.assertEqual(json.loads((web / "data.json").read_text())["broken"], ["2026-12-23", "2026-12-24"])
+            self.assertIn("2026-12-22 ·", (web / "summary.html").read_text())
+            # Three failures in a row mean the source is down, so the rest is left for the next run.
+            for saved in (state / "days").glob("2026-12-2[0-3].json"):
+                saved.unlink()
+            counted.reset_mock()
+            counted.side_effect = RuntimeError
+            with self.assertRaises(SystemExit):
+                report.refresh(state, web, set(), now)
+            self.assertEqual(counted.call_count, 3)
+            # Without a finished day the strip says that its day goes on.
+            unfinished = {"final": False, "plausible": {"visitors": zero, "live": {"low": 1, "middle": 1, "high": 1}}}
+            self.assertIn("день ещё не закончен", report.summary("2026-12-24", unfinished))
 
     def test_shortened_lists_keep_their_sum(self):
         rows = [[str(i), {"human": 2, "automated": 1}] for i in range(40)] + [["Остальные", {"human": 5}]]

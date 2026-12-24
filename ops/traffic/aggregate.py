@@ -25,13 +25,6 @@ SLOT, SLOTS = 600, 144
 # More page requests than this are only counted, so a flood can't exhaust memory. The heaviest day had 720 000.
 HITS = 1_500_000
 REMOTE = ("hosting", "proxy")
-RULES = {
-    "address": "Больше 60 страниц за 10 минут с одного адреса",
-    "network": "Больше 300 страниц за 10 минут из одной сети дата-центра",
-    "filters": "Больше 20 сочетаний фильтров за 10 минут с одного адреса",
-    "api": "Больше 120 запросов к API за 10 минут с одного адреса",
-    "check": "Проверка браузера в каталогах для сетей дата-центров",
-}
 
 
 def section(path):
