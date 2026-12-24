@@ -95,24 +95,8 @@ function hs_parses_graphs_is_allowed_translation_host( $url ) {
 	return isset( $origins[ $host ] );
 }
 
-function hs_parses_graphs_is_allowed_dataset_host( $url ) {
-	$host = wp_parse_url( $url, PHP_URL_HOST );
-
-	return in_array( $host, array( 'api.kolodahearthstone.com' ), true );
-}
-
-function hs_parses_graphs_get_dataset_url( $source, $api_url ) {
-	$api_url = hs_parses_graphs_sanitize_api_url( $api_url );
-
-	if ( ! hs_parses_graphs_is_allowed_dataset_host( $api_url ) ) {
-		$api_url = hs_parses_graphs_get_default_api_url();
-	}
-
-	return add_query_arg(
-		'base',
-		rawurlencode( $api_url ),
-		rest_url( 'hs-parses-graphs/v1/datasets/' . sanitize_key( $source ) )
-	);
+function hs_parses_graphs_get_dataset_url( $source ) {
+	return rest_url( 'hs-parses-graphs/v1/datasets/' . sanitize_key( $source ) );
 }
 
 function hs_parses_graphs_get_archetype_translations_url( $api_url ) {
@@ -474,7 +458,7 @@ function hs_parses_render_vs_radar( $atts ) {
 	);
 
 	$api_url    = hs_parses_graphs_sanitize_api_url( $a['api_url'] );
-	$radars_url = hs_parses_graphs_get_dataset_url( 'vicious_syndicate_radars', $api_url );
+	$radars_url = hs_parses_graphs_get_dataset_url( 'vicious_syndicate_radars' );
 	$archetypes_url = hs_parses_graphs_get_archetype_translations_url( $a['archetypes_api_url'] );
 	$card_translations_url = hs_parses_graphs_get_card_translations_url();
 	$class      = sanitize_key( $a['class'] );
@@ -633,11 +617,6 @@ function hs_parses_graphs_register_rest_routes() {
 					'type'              => 'string',
 					'required'          => true,
 					'sanitize_callback' => 'sanitize_key',
-				),
-				'base' => array(
-					'type'              => 'string',
-					'required'          => false,
-					'sanitize_callback' => 'sanitize_text_field',
 				),
 			),
 		)
@@ -1017,13 +996,8 @@ function hs_parses_graphs_rest_dataset( WP_REST_Request $request ) {
 		);
 	}
 
-	$base = rawurldecode( (string) $request->get_param( 'base' ) );
-	$base = hs_parses_graphs_sanitize_api_url( $base );
-
-	if ( ! hs_parses_graphs_is_allowed_dataset_host( $base ) ) {
-		$base = hs_parses_graphs_get_default_api_url();
-	}
-
+	// Pages cached before 2026-12-24 still send `base`; the address is never read from the request.
+	$base      = hs_parses_graphs_get_default_api_url();
 	$cache_key = 'hs_parses_dataset_' . md5( $base . '|' . $source );
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
