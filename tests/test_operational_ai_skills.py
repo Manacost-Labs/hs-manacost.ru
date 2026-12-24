@@ -61,7 +61,20 @@ class OperationalAISkillTests(unittest.TestCase):
             "wordpress-runtime-stack/SKILL.md": ("## Нужно отдельное поручение владельца", "`wrangler deploy`"),
             "wordpress-article-editor/references/links-and-anchors.md": (
                 "На живом сайте тест не создаёт просмотров, платных кликов и событий аналитики",
+                "у рекламной и партнёрской сверьте только адрес",
+                "нажаты в предпросмотре или на стенде",
+                "остальные ссылки сверены без нажатия",
                 "Правка ссылок не разрешает публикацию",
+            ),
+            "wordpress-site-ui/SKILL.md": (
+                "нет строки в реестре или такого вида на сайте ещё нет",
+                "варианты показываются до кода",
+            ),
+            "wordpress-site-ui/references/new-look.md": ("строка есть, а такого вида на сайте ещё нет",),
+            "hearthstone-deck-article/references/site-adapters.md": (
+                "всегда передавать `status=draft`",
+                "Когда запись на сайт прямо поручена",
+                "сам доступ записи не разрешает",
             ),
         }
         for page, sentences in limits.items():
