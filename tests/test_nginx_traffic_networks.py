@@ -23,7 +23,7 @@ CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, l
 
 @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
 class NetworkRulesTest(unittest.TestCase):
-    def start(self, **rules):
+    def start(self, scheme="https", **rules):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = self.root = Path(tmp.name)
@@ -37,7 +37,7 @@ class NetworkRulesTest(unittest.TestCase):
         (lists / "known.conf").write_text(f"{SEARCH}/32 1;\n")
         (lists / "refuse.conf").write_text("198.51.100.0/24 64500;\n2001:db8:5::/48 64500;\n")
         (lists / "remote.conf").write_text("198.51.100.0/24 64500;\n203.0.113.0/24 64501;\n10.32.0.0/16 32934;\n10.9.0.0/16 9123;\n")
-        (root / "http.conf").write_text((ROOT / "traffic-networks-http.conf").read_text().replace("/etc/nginx/", f"{tmp.name}/"))
+        (root / "http.conf").write_text((ROOT / "traffic-networks-http.conf").read_text().replace("/etc/nginx/", f"{tmp.name}/").replace("$scheme", scheme))
         (root / "rules.conf").write_text((ROOT / "resources/21-traffic-networks.conf").read_text().replace("/var/www/httpd-logs", tmp.name))
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -140,17 +140,19 @@ http {{
         self.assertEqual(self.answer.getheader("Cache-Control"), "private, no-store")
         self.assertEqual(self.hit("/hs-refusal-appeal", CLOUD, "POST"), 200)
         # One filter, another page, the counter and every reader's own network stay as they were.
-        for path in ("/library/wild/", "/library/wild/?class=mage", "/library/wild/?class=mage&utm_source=vk", "/library/wild/?class=mage&page=2&sort=cost&view=list", "/decks/?class=mage&cost=1", "/mca/event"):
+        for path in ("/library/wild/", "/library/wild/?class=mage", "/library/wild/?class=mage&utm_source=vk", "/library/wild/?class=mage&page=2&sort=cost&view=list", "/decks/?class=mage&cost=1", "/mca/event",
+                     "/library/?utm_source=vk&%20utm_medium=post&utm%5Fterm=a&%D0%BA=1&class%5B%5D=mage"):
             self.assertEqual(self.hit(path, CLOUD), 200, path)
         for ip, agent in ((READER, "Browser"), (SEARCH, "Browser"), ("10.32.0.1", "facebookexternalhit/1.1")):
             self.assertEqual(self.hit(FILTER.format(1), ip, agent=agent), 200, ip)
         for path in ("/library/?tribe=beast&pool=core", "/library/wild/?class[]=mage&q=a", "/index.php/library/wild/?class=mage&cost=1", "/library?class=mage&cost=1",
-                     "/library/wild/?class%5B0%5D=mage&class%5B1%5D=druid", "/library/wild/?%63lass=mage", "/library/wild/?+class=mage"):
+                     "/library/wild/?class%5B0%5D=mage&class%5B1%5D=druid", "/library/wild/?%63lass=mage", "/library/wild/?ran%6B=1", "/library/wild/?ti%65r=1", "/library/wild/?%74ype=spell", "/library/wild/?%5Aset=1",
+                     "/library/wild/?class%00=mage", "/library/wild/?+class=mage", "/library/wild/?%20class[]=mage"):
             self.assertEqual(self.hit(path, "203.0.113.9"), 403, path)
         # Where the first rule only records, the second still refuses.
         self.assertEqual((self.hit(FILTER.format(1), REFUSED), self.hit("/meta/", REFUSED, agent="Other")), (403, 200))
         self.assertEqual(self.journal(), {(CLOUD, "Browser"): {"catalog": [2, 1, 1]}, (REFUSED, "Browser"): {"catalog": [1, 1, 0]}, (REFUSED, "Other"): {"64500": [1, 0, 0]},
-                                          ("203.0.113.9", "Browser"): {"catalog": [7, 7, 0]}})
+                                          ("203.0.113.9", "Browser"): {"catalog": [13, 13, 0]}})
 
     def test_catalogue_rule_records_first(self):
         self.start(networks="on")
@@ -175,9 +177,15 @@ http {{
         # Programs that give their own name, and addresses that are not pages.
         for agent in ("Feedly/1.0", "Mozilla/5.0 (compatible; Discordbot/2.0)"):
             self.assertEqual(self.hit("/meta/", CLOUD, agent=agent), 200, agent)
-        for path in ("/robots.txt", "/sitemap.xml", "/wp-json/x", "/wp-content/a.css", "/mca/event", "/.well-known/x"):
+        old_chrome = CHROME.replace("159", "94")
+        self.assertEqual((self.hit("/meta/", CLOUD, agent=old_chrome, Accept_Language="ru"), self.hit("/meta/", "10.9.0.1", agent=CHROME + " Timeweb-Cloud-Monitoring")), (200, 200))
+        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/category/news/feed", "/wp-json/x", "/wp-content/a.css", "/mca/event", "/.well-known/x"):
             self.assertEqual(self.hit(path, CLOUD, agent=CHROME), 200, path)
         self.assertEqual(self.journal(), {(CLOUD, CHROME): {"headers": [4, 3, 1]}})
+
+    def test_plain_http_is_left_to_the_redirect(self):
+        self.start(scheme="http", networks="off", headers="on")
+        self.assertEqual(self.hit("/meta/", CLOUD, agent=CHROME), 200)
 
     def test_catalogue_opened_at_once_with_three_filters_asks_for_one_click(self):
         self.start(networks="off", catalog="on", door="on")
@@ -199,6 +207,12 @@ http {{
         self.assertEqual(self.hit(DEEP, CLOUD), 403)
         self.assertIn("отключите его", self.body)
         self.assertEqual(self.journal(), {(READER, "Browser"): {"door": [6, 0, 0]}, (CLOUD, "Browser"): {"catalog": [1, 1, 0]}})
+
+    def test_the_strictest_answer_wins(self):
+        self.start(networks="record", catalog="record", door="on")
+        self.assertEqual(self.hit(DEEP, REFUSED), 403)
+        self.assertIn("Открыть каталог", self.body)
+        self.assertEqual(self.journal(), {(REFUSED, "Browser"): {"door": [1, 0, 0]}})
 
     def test_new_rules_record_first(self):
         self.start(networks="record", catalog="record")
@@ -309,7 +323,7 @@ class ListsTest(unittest.TestCase):
         library = (ROOT.parents[1] / "wordpress/mu-plugins/hs-card-library/filters.php").read_text()
         order = re.findall(r"'(\w+)'", re.search(r"\$order = array\(([^)]*)\)", library)[1])
         filters = [name for name in order if name not in ("rank", "period", "sort", "reverse", "view", "page")]
-        self.assertEqual(conf.count(f"(?:{'|'.join(filters)})(?:"), 2)
+        self.assertEqual(conf.count(f"(?:{'|'.join(filters)})(?:"), 3)
         shared = {asn for robot in networks.CURATED["robots"] if robot["group"] == "internal" for asn in robot["asn"]}
         self.assertIn(f'"~^(?:{"|".join(map(str, sorted(shared)))}):.*Timeweb-Cloud-Monitoring" 1;', conf)
         with patch.object(report, "MODES", ROOT / "traffic-networks-mode.conf"):
