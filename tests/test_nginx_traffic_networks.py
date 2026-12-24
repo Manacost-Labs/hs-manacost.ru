@@ -130,8 +130,32 @@ http {{
         self.assertEqual(self.answer.getheader("Cache-Control"), "private, no-store")
         self.assertEqual(self.journal(), {(REFUSED, "Browser"): ["64500", 3, 2, 1]})
 
+    def test_data_centres_do_not_walk_through_the_filters_of_the_catalogue(self):
+        self.start(networks="record", catalog="on")
+        self.assertEqual(self.hit(FILTER.format(1), CLOUD), 403)
+        self.assertIn("отключите его", self.body)
+        self.assertEqual(self.answer.getheader("Cache-Control"), "private, no-store")
+        self.assertEqual(self.hit("/hs-refusal-appeal", CLOUD, "POST"), 200)
+        # One filter, another page, the counter and every reader's own network stay as they were.
+        for path in ("/library/wild/", "/library/wild/?class=mage", "/library/wild/?class=mage&utm_source=vk", "/decks/?class=mage&cost=1", "/mca/event"):
+            self.assertEqual(self.hit(path, CLOUD), 200, path)
+        for ip, agent in ((READER, "Browser"), (SEARCH, "Browser"), ("10.32.0.1", "facebookexternalhit/1.1")):
+            self.assertEqual(self.hit(FILTER.format(1), ip, agent=agent), 200, ip)
+        # Where the first rule only records, the second still refuses.
+        self.assertEqual((self.hit(FILTER.format(1), REFUSED), self.hit("/meta/", REFUSED, agent="Other")), (403, 200))
+        self.assertEqual(self.journal(), {(CLOUD, "Browser"): ["catalog", 2, 1, 1], (REFUSED, "Browser"): ["catalog", 1, 1, 0], (REFUSED, "Other"): ["64500", 1, 0, 0]})
+
+    def test_catalogue_rule_records_first(self):
+        self.start(networks="on")
+        self.assertEqual(self.hit(FILTER.format(1), CLOUD), 200)
+        self.assertEqual(self.hit("/hs-refusal-appeal", CLOUD, "POST"), 200)
+        self.assertEqual(self.body, "/index.php")
+        self.assertEqual(self.hit(FILTER.format(1), REFUSED), 403)
+        self.assertEqual(self.journal(), {(CLOUD, "Browser"): ["catalog", 1, 0, 0], (REFUSED, "Browser"): ["64500", 1, 1, 0]})
+
     def test_every_rule_can_be_switched_off(self):
-        self.start(networks="off")
+        self.start(networks="off", catalog="off")
+        self.assertEqual(self.hit(FILTER.format(1), CLOUD), 200)
         self.assertEqual({self.hit(f"/deck/{i}/", REFUSED) for i in range(300)}, {200})
         self.assertEqual({self.hit(FILTER.format(i)) for i in range(40)}, {200})
         self.assertEqual(self.journal(), {})
@@ -223,7 +247,7 @@ class ListsTest(unittest.TestCase):
         shared = {asn for robot in networks.CURATED["robots"] if robot["group"] == "internal" for asn in robot["asn"]}
         self.assertIn(f'"~^(?:{"|".join(map(str, sorted(shared)))}):.*Timeweb-Cloud-Monitoring" 1;', conf)
         with patch.object(report, "MODES", ROOT / "traffic-networks-mode.conf"):
-            self.assertEqual(report.modes(), {"networks": "record", "pages": "off", "filters": "off"})
+            self.assertEqual(report.modes(), {"networks": "record", "catalog": "record", "pages": "off", "filters": "off"})
         with patch.object(report, "MODES", ROOT / "absent"):
             self.assertEqual(report.modes(), {})
 

@@ -70,13 +70,13 @@ def evaluate(reports, now, rules=None):
                 warn("automation", kind, "Рост автоматизированного трафика",
                      f"{span} {value} {noun} от роботов и подозрительных. Обычный потолок часа {high(series)}.")
 
-    if (rules or {}).get("networks") == "on" and "guard" in current:
-        people, search = (current["guard"]["refused"][name] for name in (HUMAN, VERIFIED))
-        appeals = current["guard"]["appeals"]
+    if "on" in ((rules or {}).get("networks"), (rules or {}).get("catalog")) and "guard" in current:
+        guard = current["guard"]
+        people, search, appeals = guard["refused"][HUMAN], guard["trusted"], guard["appeals"]
         if people or search or appeals:
             warn("guard", "networks", "Правило отказа задело не робота",
                  f"За сегодня об ошибке сообщили с закрытой страницы: {appeals}. Отказано живым посетителям: {people}, настоящим поисковикам: {search}. "
-                 "Отключите правило networks в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx.")
+                 "Отключите правило networks или catalog в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx. Какое сработало, видно в hs-manacost.ru.guard.log.")
     http = current.get("http", {})
     refused, search = http.get("status", {}).get("429", {}).get(HUMAN, 0), http.get("searchLimited", 0)
     if "on" in ((rules or {}).get("pages"), (rules or {}).get("filters")) and max(refused, search) > 10:

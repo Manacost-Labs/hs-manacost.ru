@@ -75,8 +75,8 @@ def digest(reports, now, titles):
     if guard := report.get("guard"):
         total, refused = sum(guard["requests"].values()), sum(guard["refused"].values())
         # A refused reader never reaches the counter, so only the button on the refusal page can tell.
-        lines += ["", f"Правило для сетей без читателей отклонило запросов: {number(refused)}. Об ошибке с закрытой страницы сообщили: {guard['appeals']}."
-                  if refused else f"Правило для сетей без читателей записало, не блокируя, запросов: {number(total)}. "
+        lines += ["", f"Правила против роботов отклонили запросов: {number(refused)}. Об ошибке с закрытой страницы сообщили: {guard['appeals']}."
+                  if refused else f"Правила против роботов записали, не блокируя, запросов: {number(total)}. "
                                   f"Живых посетителей среди них: {guard['clients'][HUMAN]}."]
     if day.weekday() == 6 and (rows := candidates(reports, now.date())):
         lines += ["", "Новые сети для списка отказа, нужно ваше решение:",

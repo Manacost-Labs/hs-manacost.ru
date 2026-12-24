@@ -259,6 +259,14 @@ class CollectTest(unittest.TestCase):
         # change addresses on their own, and the proxy's page went to a different network.
         self.assertEqual([address for address, v in people.items() if v["split"]], ["10.0.0.1"])
 
+    def test_appeal_is_counted_even_after_a_flood_of_refused_clients(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(collect, "LOGS", Path(tmp)), patch.object(collect, "CLIENTS", 2):
+            now = int(time.time())
+            line = lambda i, mode: f"{now}.5\t10.0.0.{i}\t{mode}\tcatalog\t403\tx\n"
+            Path(tmp, collect.GUARD).write_text("".join(line(i, "on") for i in range(5)) + line(9, "appeal") + "broken\n")
+            self.assertEqual(collect.guarded(now - 9, now + 9), {("10.0.0.0", "x"): ["catalog", 1, 1, 0], ("10.0.0.1", "x"): ["catalog", 1, 1, 0],
+                                                                 ("10.0.0.9", "x"): ["catalog", 1, 0, 1]})
+
     def test_log_reader_skips_broken_lines_and_other_days(self):
         with tempfile.TemporaryDirectory() as tmp:
             lo, hi = collect.bounds(date(2026, 12, 18))
@@ -293,7 +301,7 @@ class Table:
 
     @staticmethod
     def robot(address, agent):
-        return ("Googlebot", "search", True) if agent == "good" else ("SomeBot", "declared", False) if agent == "bot" else None
+        return ("Googlebot", "search", True) if agent == "good" else ("OpenAI", "ai", True) if agent == "ai" else ("SomeBot", "declared", False) if agent == "bot" else None
 
 
 class RequestsTest(unittest.TestCase):
@@ -386,10 +394,17 @@ class RequestsTest(unittest.TestCase):
 
     def test_refused_requests_are_counted_by_class(self):
         data = self.build().guard({("10.0.0.1", "bot"): ["64500", 400, 390, 0], ("20.0.0.1", "person"): ["64500", 2, 0, 2], ("10.9.9.9", "late"): ["64501", 1, 1, 0]})
-        self.assertEqual(data["appeals"], 1)
+        self.assertEqual((data["appeals"], data["trusted"]), (1, 0))
         self.assertEqual({k: v for k, v in data["requests"].items() if v}, {"automated": 400, "human": 2, "unknown": 1})
         self.assertEqual((data["refused"]["automated"], data["refused"]["human"], data["clients"]["human"]), (390, 0, 1))
         self.assertEqual(data["networks"], {"64500": {"automated": 400, "human": 2}, "64501": {"unknown": 1}})
+        # Google's robot is never to be refused. An AI collector may be, though its address is verified as well.
+        requests = self.build()
+        for agent in ("good", "ai"):
+            requests.add(9, "20.0.0.3", "GET", "/", 200, agent)
+        requests.classify({}, Table)
+        data = requests.guard({("20.0.0.3", "good"): ["catalog", 2, 2, 0], ("20.0.0.3", "ai"): ["catalog", 5, 5, 0]})
+        self.assertEqual((data["refused"]["verified"], data["trusted"]), (7, 2))
 
     def test_load_follows_the_class_of_the_client(self):
         spent = {("10.0.0.1", "bot"): {"seconds": 90.4, "count": 400, "odd": 400, "hours": {0: 90.4}},
@@ -483,12 +498,14 @@ class AlertsTest(unittest.TestCase):
 
     def test_a_rule_that_touches_people_is_reported_only_while_it_works(self):
         zero = dict.fromkeys(classify.CLASSES, 0)
-        touched = lambda name: day_data() | {"guard": {"refused": zero | {name: 1, "automated": 900}, "appeals": 0}}
-        for name in ("human", "verified"):
-            self.assertEqual(self.run_rules(touched(name), networks="on"), ["guard"])
-            self.assertEqual(self.run_rules(touched(name), networks="record"), [])
-        self.assertEqual(self.run_rules(touched("unknown"), networks="on"), [])
-        self.assertEqual(self.run_rules(day_data() | {"guard": {"refused": zero | {"suspicious": 3}, "appeals": 1}}, networks="on"), ["guard"])
+        touched = lambda name, trusted=0: day_data() | {"guard": {"refused": zero | {name: 1, "automated": 900}, "appeals": 0, "trusted": trusted}}
+        for report_ in (touched("human"), touched("verified", trusted=1)):
+            for rule in ("networks", "catalog"):
+                self.assertEqual(self.run_rules(report_, **{rule: "on"}), ["guard"])
+            self.assertEqual(self.run_rules(report_, networks="record", catalog="record"), [])
+        for name in ("unknown", "verified"):
+            self.assertEqual(self.run_rules(touched(name), networks="on"), [])
+        self.assertEqual(self.run_rules(day_data() | {"guard": {"refused": zero | {"suspicious": 3}, "appeals": 1, "trusted": 0}}, networks="on"), ["guard"])
         limits = lambda count: day_data() | {"http": {"networks": [], "status": {"429": {"human": count, "automated": 900}}}}
         self.assertEqual(self.run_rules(day_data() | {"http": {"networks": [], "status": {}, "searchLimited": 11}}, pages="on"), ["guard"])
         for rule in ("pages", "filters"):
@@ -560,12 +577,12 @@ class DigestTest(unittest.TestCase):
         self.assertNotIn("feedback", message["text"])
         reports["2026-12-20"]["mode"] = "plausible"
         self.assertIn("10% посетителей\n", digest.digest(reports, self.now, titles)[0]["text"])
-        self.assertNotIn("Правило", message["text"])
+        self.assertNotIn("Правила", message["text"])
         guard = {"requests": {"automated": 1200}, "refused": {"automated": 0}, "clients": {"human": 0}, "networks": {}, "appeals": 2}
         reports["2026-12-27"]["guard"] = guard
-        self.assertIn("записало, не блокируя, запросов: 1 200. Живых посетителей среди них: 0.", digest.digest(reports, self.now, titles)[0]["text"])
+        self.assertIn("записали, не блокируя, запросов: 1 200. Живых посетителей среди них: 0.", digest.digest(reports, self.now, titles)[0]["text"])
         reports["2026-12-27"]["guard"] = guard | {"refused": {"automated": 1100}}
-        self.assertIn("отклонило запросов: 1 100. Об ошибке с закрытой страницы сообщили: 2.", digest.digest(reports, self.now, titles)[0]["text"])
+        self.assertIn("отклонили запросов: 1 100. Об ошибке с закрытой страницы сообщили: 2.", digest.digest(reports, self.now, titles)[0]["text"])
         self.assertNotIn("Живых посетителей среди", digest.digest(reports, self.now, titles)[0]["text"])
 
     def test_nothing_is_sent_before_morning_or_about_an_unfinished_day(self):
