@@ -35,7 +35,7 @@ def internal(value, base="/"):
         return None
     if url.scheme != "https" or url.netloc != PRIMARY_HOST or "//" in path:
         return None
-    if not re.fullmatch(r"/[\w/«»—№\u200e-]*(?:\.html?|\.xml|\.txt)?", path):
+    if not re.fullmatch(r"/[\w/«»—№\u200e-]*(?:\.html?|\.xml|\.txt)?|/patches/\d+(?:\.\d+)+/", path):
         return None
     if re.search(r"/(?:wp-[^/]*|logout|login|register|admin|cart|checkout|my-account|xmlrpc)(?:/|$)", path, re.I):
         return None

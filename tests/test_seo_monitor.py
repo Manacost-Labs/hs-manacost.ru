@@ -69,9 +69,11 @@ class MonitorTests(unittest.TestCase):
     def test_missing_post_maps_and_public_variants(self):
         self.assertIn("missing_post_maps", self.scan("daily")[1]["issues"])
         for path in ("/battleground/games/?hero=TB_BaconShop_HERO_75", "/battleground/games/?type=dragon",
-                     "/deck-archetype/abc/?hs_mode=standart", "/foo-%e2%80%94-bar/"):
+                     "/deck-archetype/abc/?hs_mode=standart", "/foo-%e2%80%94-bar/",
+                     "/patches/37.2/", "/patches/34.2.2.233025/"):
             self.assertEqual(monitor.internal(SITE + path), path)
-        for path in ("/abc/?hero=X", "/battleground/games/?hero=X&logout=1", "/deck-archetype/a/?hs_mode=other"):
+        for path in ("/abc/?hero=X", "/battleground/games/?hero=X&logout=1", "/deck-archetype/a/?hs_mode=other",
+                     "/patches/../wp-admin/", "/patches/37.2.php", "/other/37.2/"):
             self.assertIsNone(monitor.internal(SITE + path))
 
     def test_resume_across_runs_keeps_duplicates_and_link_source(self):
