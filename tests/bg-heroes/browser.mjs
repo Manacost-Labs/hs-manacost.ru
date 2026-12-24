@@ -439,14 +439,35 @@ const above = page.locator('.hs-bgh-card').nth(await page.locator('.hs-bgh-card'
 await above.evaluate(card => window.scrollBy({ top: card.getBoundingClientRect().top - 150, behavior: 'instant' }));
 await above.locator('.hs-bgh-card__art').hover();
 await tip.waitFor({ state: 'visible' });
-check(await clicked.locator('.hs-bgh-card__art').evaluate(art => {
+const liesUnderDetails = () => clicked.locator('.hs-bgh-card__art').evaluate(art => {
 	const details = document.getElementById('hs-bgh-tip');
 	const box = art.getBoundingClientRect();
 	details.style.pointerEvents = 'auto';
 	const covered = details.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
 	details.style.pointerEvents = '';
 	return covered;
-}), 'The hero clicked last does not show through the details of another hero');
+});
+check(await liesUnderDetails(), 'The hero clicked last does not show through the details of another hero');
+await page.mouse.move(5, 5);
+// The other way round: the pointer rests on the clicked hero and the keyboard moves on.
+await clicked.evaluate(card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+await clicked.locator('.hs-bgh-card__link').click();
+await page.locator('dialog.hs-bgh-window[open]').waitFor();
+await page.keyboard.press('Escape');
+// Chrome tells the tile about the resting pointer a moment after the window has closed.
+await page.waitForFunction(card => !document.querySelector('dialog[open]') && card.matches(':hover'), await clicked.elementHandle());
+await page.keyboard.press('ArrowDown');
+await page.locator('.hs-bgh-card:focus-within #hs-bgh-tip').waitFor({ state: 'visible' });
+check(await clicked.evaluate(card => card.matches(':hover') && !card.matches(':focus-within')) && await liesUnderDetails(), 'The hero under a resting pointer does not show through the details of the focused one');
+await page.mouse.move(5, 5);
+// Keys used inside the window do not count once a click closes it.
+await clicked.locator('.hs-bgh-card__link').click();
+await page.locator('dialog.hs-bgh-window[open]').waitFor();
+await page.keyboard.press('ArrowRight');
+await page.locator('.hs-bgh-window__close').click();
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+await page.mouse.move(5, 5);
+check(await tip.isHidden(), 'No details stay after keys in the window and a click on its cross');
 await page.mouse.move(5, 5);
 
 // Table built on demand, sorted by any column, rows open the hero window.
@@ -629,7 +650,28 @@ await quiet.goto(url);
 check(await quiet.locator('.hs-bgh-card').first().evaluate(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none'), 'Reduced motion shows heroes without animation');
 await calm.close();
 
+await browser.close();
+// Safari's engine shows the focus given back after a click or a tap as a keyboard one.
+const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit', cardArt: true });
+for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+	const visitor = await safari.newContext(options);
+	const view = await visitor.newPage();
+	await view.goto(url);
+	const press = async target => options.hasTouch ? target.tap() : target.click();
+	const tile = view.locator('.hs-bgh-card').nth(2);
+	await press(tile.locator('.hs-bgh-card__link'));
+	await press(view.locator('.hs-bgh-window__close'));
+	await view.waitForFunction(() => !document.querySelector('dialog[open]'));
+	if (!options.hasTouch) await view.mouse.move(5, 5);
+	check(await tile.locator('.hs-bgh-card__link').evaluate(link => link === document.activeElement) && await view.locator('#hs-bgh-tip').isHidden(), `No details stay over the list after a click in WebKit, ${name}`);
+	if (!options.hasTouch) {
+		await view.keyboard.press('ArrowRight');
+		check(await view.locator('#hs-bgh-tip').isVisible(), 'The keyboard still opens the details in WebKit');
+	}
+	await visitor.close();
+}
+await safari.close();
+
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/bg-heroes/report.json', JSON.stringify(report, null, 2));
-await browser.close();
 console.log(`bg-heroes browser: ${report.checks.length} checks passed`);

@@ -3,10 +3,20 @@
  * the table. The page is complete without this script: every hero and its key numbers are in the
  * tier list. Everything here is built from the tiles' data attributes with DOM methods only.
  * The slice switcher swaps the page in place (hs-soft-nav); everything here then starts again on the
- * new markup (all listeners sit on elements of the page, so the old ones go with it).
+ * new markup (all its listeners sit on elements of the page, so the old ones go with it).
  */
 (function () {
 	'use strict';
+
+	// What was used last, a pointer or a key. Safari shows a focus given back after a click or a tap as
+	// a keyboard one, so :focus-visible alone does not tell.
+	var byPointer = false;
+	document.addEventListener('pointerdown', function () {
+		byPointer = true;
+	}, true);
+	document.addEventListener('keydown', function () {
+		byPointer = false;
+	}, true);
 
 	function init() {
 
@@ -746,7 +756,7 @@
 			var card = cardOf(event);
 			if (card) {
 				// The hero window gives the focus back to its hero: after a click the details follow the pointer alone.
-				card.classList.toggle('is-tip-focus', event.target.matches(':focus-visible'));
+				card.classList.toggle('is-tip-focus', !byPointer && event.target.matches(':focus-visible'));
 				showTip(card);
 			}
 		});

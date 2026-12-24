@@ -546,8 +546,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	z-index: 40;
 }
 
-/* The card clicked last keeps the focus: it stays under the details of the one under the pointer. */
-#hs-bg-timewarp .hs-bgt-card:hover {
+/* One card may have the focus and another the pointer: the one that shows its details lies on top. */
+#hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within):has(> .hs-bgt-tip) {
 	z-index: 41;
 }
 

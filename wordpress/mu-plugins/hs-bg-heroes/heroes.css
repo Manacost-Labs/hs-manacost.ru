@@ -461,8 +461,8 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 	z-index: 40;
 }
 
-/* The hero clicked last keeps the focus: it stays under the details of the one under the pointer. */
-#hs-bg-heroes .hs-bgh-card:hover {
+/* One hero may have the focus and another the pointer: the one that shows its details lies on top. */
+#hs-bg-heroes .hs-bgh-card:is(:hover, :focus-within):has(> .hs-bgh-tip) {
 	z-index: 41;
 }
 
