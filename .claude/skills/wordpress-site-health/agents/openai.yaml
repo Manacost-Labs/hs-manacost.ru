@@ -1,0 +1,4 @@
+interface:
+  display_name: "Состояние и сбои Manacost"
+  short_description: "Как сайт, что сломано и как вернуть работу"
+  default_prompt: "Используй $wordpress-site-health, чтобы проверить состояние hs-manacost.ru или разобрать сбой."

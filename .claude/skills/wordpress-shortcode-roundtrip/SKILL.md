@@ -18,4 +18,4 @@ python3 -B -m unittest tests.test_editor_toolbar tests.test_shortcodes_gallery t
 
 Галерея `wordpress/plugins/manacost-shortcodes/gallery/` строит примеры по `catalog.json`. Проверьте в `class-mcs-gallery-preview.php` доступ `edit_posts`, nonce и отказ для непроверенного тега. Не выполняйте произвольную вставку через `do_shortcode` для диагностики. Пример без разрешённого сценария остаётся статическим. Для разрешённого проверьте private/no-store, noindex, отсутствие записей в БД и обращений к рекламным и аналитическим сервисам. Локальные тесты включают статические контракты. Реальный проход и сравнение состояния БД выполняет `ops/integration/shortcodes-gallery.sh` в изолированном окружении.
 
-Для изменения регистрации проверьте `make contracts` и тест существующей статьи. Перед публикацией пройдите [редакционный допуск](../wordpress-editorial-publish-gate/SKILL.md).
+Для изменения регистрации проверьте `make contracts` и тест существующей статьи. Перед публикацией пройдите [проверку статьи](../wordpress-publication-check/SKILL.md).

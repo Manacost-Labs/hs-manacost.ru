@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "compatibility": {
     "wordpress_core": "6.9.12",
     "php_fpm": "8.4",
@@ -44,23 +44,15 @@
       ]
     },
     {
-      "name": "wordpress-shared-tool-ui",
-      "path": ".agents/skills/wordpress-shared-tool-ui/SKILL.md",
+      "name": "wordpress-site-ui",
+      "path": ".agents/skills/wordpress-site-ui/SKILL.md",
       "version": "1.0.0",
       "source": "project",
       "license": "project-internal",
-      "required_for": [
-        "shared-tool-controls",
-        "card-tiles",
-        "soft-navigation",
-        "public-page",
-        "public-block",
-        "visual-change"
-      ]
+      "required_for": ["shared-tool-controls", "card-tiles", "soft-navigation", "public-page", "public-block", "visual-change", "responsive", "mobile", "breakpoint", "viewport", "overflow", "touch", "orientation", "responsive-parity", "typography", "font", "cyrillic", "layout", "grid", "container", "spacing", "vertical-rhythm", "article-measure", "redesign", "visual-direction", "design-system", "design-tokens", "page-template", "responsive-redesign", "component-system", "design-critique", "accessibility", "wcag", "keyboard", "screen-reader", "focus", "contrast", "zoom", "responsive-accessibility"]
     },
     {"name": "hearthpulse-page-port", "path": ".agents/skills/hearthpulse-page-port/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["hearthpulse-page-port", "hearthpulse-feature-parity", "virtual-data-page", "ported-page-seo-audit"]},
     {"name": "hearthstone-deck-article", "path": ".agents/skills/hearthstone-deck-article/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["deck-source-import", "deck-collection-article", "parchment-deck-images"]},
-    {"name": "wordpress-article-anchors", "path": ".agents/skills/wordpress-article-anchors/SKILL.md", "version": "1.0.0", "source": "project", "license": "project-internal", "required_for": ["article-anchors", "article-navigation", "linked-text", "linked-images"]},
     {
       "name": "hs-manacost-project",
       "path": ".agents/skills/hs-manacost-project/SKILL.md",
@@ -92,14 +84,6 @@
       "source": "project",
       "license": "project-internal",
       "required_for": ["wp-admin", "admin-page", "settings", "dashboard", "list-table", "form", "filter", "bulk-action", "modal", "responsive-admin", "admin-ux"]
-    },
-    {
-      "name": "wordpress-admin-plugin-portability",
-      "path": ".agents/skills/wordpress-admin-plugin-portability/SKILL.md",
-      "version": "1.0.0",
-      "source": "project",
-      "license": "project-internal",
-      "required_for": ["portable-admin-plugin", "cross-site-plugin", "koloda-plugin-transfer", "plugin-settings-transfer"]
     },
     {
       "name": "wordpress-admin-performance",
@@ -134,14 +118,6 @@
       "required_for": ["wp-rocket", "redis", "cloudflare", "proxy-cache", "perfmatters", "all-in-one-seo", "wordfence", "redirection", "plugin-update", "cache-purge", "waf"]
     },
     {
-      "name": "wordpress-incident-response",
-      "path": ".agents/skills/wordpress-incident-response/SKILL.md",
-      "version": "1.0.0",
-      "source": "project",
-      "license": "project-internal",
-      "required_for": ["outage", "incident", "dns", "tls", "broken-site", "regional-failure", "production-regression"]
-    },
-    {
       "name": "wordpress-media-integrity",
       "path": ".agents/skills/wordpress-media-integrity/SKILL.md",
       "version": "1.0.0",
@@ -166,20 +142,12 @@
       "required_for": ["release", "pull-request", "merge-queue", "isolated-ci", "production-promotion", "hotfix", "rollback"]
     },
     {
-      "name": "wordpress-observability",
-      "path": ".agents/skills/wordpress-observability/SKILL.md",
+      "name": "wordpress-site-health",
+      "path": ".agents/skills/wordpress-site-health/SKILL.md",
       "version": "1.0.0",
       "source": "project",
       "license": "project-internal",
-      "required_for": ["health-report", "monitoring", "availability", "latency", "cron-health", "capacity", "post-release-observation"]
-    },
-    {
-      "name": "wordpress-content-integrity",
-      "path": ".agents/skills/wordpress-content-integrity/SKILL.md",
-      "version": "1.0.0",
-      "source": "project",
-      "license": "project-internal",
-      "required_for": ["content-audit", "broken-link", "broken-shortcode", "wrong-image", "canonical-audit", "post-publication-check"]
+      "required_for": ["health-report", "monitoring", "availability", "latency", "cron-health", "capacity", "post-release-observation", "outage", "incident", "dns", "tls", "broken-site", "regional-failure", "production-regression"]
     },
     {
       "name": "wordpress-seo-editorial",
@@ -198,12 +166,12 @@
       "required_for": ["advertising", "playerok", "banner", "plausible", "article-events", "view-counter", "analytics-cache", "regional-ad-delivery"]
     },
     {
-      "name": "wordpress-editorial-publish-gate",
-      "path": ".agents/skills/wordpress-editorial-publish-gate/SKILL.md",
+      "name": "wordpress-publication-check",
+      "path": ".agents/skills/wordpress-publication-check/SKILL.md",
       "version": "1.0.0",
       "source": "project",
       "license": "project-internal",
-      "required_for": ["pre-publication", "publish-approval", "schedule-approval", "editorial-release", "publication-evidence"]
+      "required_for": ["pre-publication", "publish-approval", "schedule-approval", "editorial-release", "publication-evidence", "content-audit", "broken-link", "broken-shortcode", "wrong-image", "canonical-audit", "post-publication-check"]
     },
     {
       "name": "wordpress-privacy-consent",
@@ -214,44 +182,12 @@
       "required_for": ["privacy", "consent", "personal-data", "cookies", "forms", "comments", "telegram-notification", "retention", "erasure"]
     },
     {
-      "name": "wordpress-accessibility",
-      "path": ".agents/skills/wordpress-accessibility/SKILL.md",
-      "version": "1.0.0",
-      "source": "project",
-      "license": "project-internal",
-      "required_for": ["accessibility", "wcag", "keyboard", "screen-reader", "focus", "contrast", "zoom", "responsive-accessibility"]
-    },
-    {
       "name": "wordpress-external-integrations",
       "path": ".agents/skills/wordpress-external-integrations/SKILL.md",
       "version": "1.0.0",
       "source": "project",
       "license": "project-internal",
       "required_for": ["external-api", "telegram-bot", "webhook", "oauth-callback", "embed", "s3-integration", "timeout", "retry", "idempotency"]
-    },
-    {
-      "name": "wordpress-redesign-system",
-      "path": ".agents/skills/wordpress-redesign-system/SKILL.md",
-      "version": "1.0.0",
-      "source": "project",
-      "license": "project-internal",
-      "required_for": ["redesign", "visual-direction", "design-system", "design-tokens", "page-template", "responsive-redesign", "component-system", "design-critique"]
-    },
-    {
-      "name": "wordpress-responsive-experience",
-      "path": ".agents/skills/wordpress-responsive-experience/SKILL.md",
-      "version": "1.0.0",
-      "source": "project",
-      "license": "project-internal",
-      "required_for": ["responsive", "mobile", "breakpoint", "viewport", "overflow", "touch", "orientation", "responsive-parity"]
-    },
-    {
-      "name": "wordpress-typography-layout-system",
-      "path": ".agents/skills/wordpress-typography-layout-system/SKILL.md",
-      "version": "1.0.0",
-      "source": "project",
-      "license": "project-internal",
-      "required_for": ["typography", "font", "cyrillic", "layout", "grid", "container", "spacing", "vertical-rhythm", "article-measure"]
     },
     {
       "name": "cloudflare",
@@ -271,32 +207,6 @@
       "required_for": ["core-web-vitals", "browser-performance", "network-waterfall"]
     },
     {
-      "name": "workers-best-practices",
-      "path": ".agents/skills/workers-best-practices/SKILL.md",
-      "source": "cloudflare/skills",
-      "source_commit": "f96bff754e428838818017f75817f0f9428acd48",
-      "license": "Apache-2.0",
-      "required_for": ["cloudflare-worker", "worker-review", "edge-code"]
-    },
-    {
-      "name": "wrangler",
-      "path": ".agents/skills/wrangler/SKILL.md",
-      "source": "cloudflare/skills",
-      "source_commit": "f96bff754e428838818017f75817f0f9428acd48",
-      "adaptation": "Condensed into a context-safe, retrieval-first workflow with explicit authorization and rollback guardrails.",
-      "license": "Apache-2.0",
-      "required_for": ["wrangler", "worker-deployment", "cloudflare-cli"]
-    },
-    {
-      "name": "turnstile-spin",
-      "path": ".agents/skills/turnstile-spin/SKILL.md",
-      "source": "cloudflare/skills",
-      "source_commit": "f96bff754e428838818017f75817f0f9428acd48",
-      "adaptation": "Frontmatter normalized for Agent Skills compatibility without changing the Turnstile workflow.",
-      "license": "Apache-2.0",
-      "required_for": ["turnstile", "captcha", "form-spam", "bot-protection"]
-    },
-    {
       "name": "playwright",
       "path": ".agents/skills/playwright/SKILL.md",
       "source": "magnus919/agent-skills",
@@ -304,14 +214,6 @@
       "adaptation": "Project routing replaces missing sibling skills and forbids challenge or access-control bypass.",
       "license": "MIT",
       "required_for": ["playwright", "browser-e2e", "request-interception", "visual-regression", "accessibility-browser-test"]
-    },
-    {
-      "name": "update-to-wordpress-6-9",
-      "path": ".agents/skills/update-to-wordpress-6-9/SKILL.md",
-      "source": "gaambo/wp-upgrade-skills",
-      "source_commit": "21146338c82e626af31abbcc3b49d339c58df90d",
-      "license": "GPL-3.0",
-      "required_for": ["wordpress-6.9-upgrade", "wordpress-6.9-compatibility", "wordpress-6.9-dev-notes"]
     },
     {
       "name": "wordpress-audit-handoff",
@@ -414,51 +316,60 @@
     "newspaper_cloud": ["newspaper-tagdiv", "newspaper-cloud-templates", "wp-plugin-development"],
     "newspaper_loop": ["newspaper-tagdiv", "newspaper-query-loop", "wp-plugin-development"],
     "shortcode_roundtrip": ["wordpress-article-editor", "wordpress-shortcode-roundtrip", "wordpress-admin-ui", "wp-plugin-development", "agent-browser-testing-with-devtools"],
-    "shared_tool_ui": ["wordpress-shared-tool-ui", "wordpress-responsive-experience", "newspaper-tagdiv", "wordpress-typography-layout-system", "wordpress-accessibility", "playwright"],
-    "hearthpulse_page_port": ["hearthpulse-page-port", "wordpress-shared-tool-ui", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "wordpress-responsive-experience", "wordpress-accessibility", "playwright", "web-perf"],
-    "deck_article_import": ["hearthstone-deck-article", "wordpress-article-anchors", "wordpress-article-editor", "wordpress-media-integrity", "wordpress-content-integrity"],
-    "article_anchors": ["wordpress-article-anchors", "wordpress-article-editor", "wordpress-accessibility"],
+    "site_ui": ["wordpress-site-ui", "newspaper-tagdiv", "playwright", "web-perf", "agent-frontend-ui-engineering"],
+    "hearthpulse_page_port": ["hearthpulse-page-port", "wordpress-site-ui", "newspaper-tagdiv", "wordpress-seo-editorial", "wordpress-runtime-stack", "playwright", "web-perf"],
+    "deck_article_import": ["hearthstone-deck-article", "wordpress-article-editor", "wordpress-media-integrity", "wordpress-publication-check"],
     "wordpress": ["hs-manacost-project", "wordpress-router", "wp-project-triage", "wordpress-plugin-dev"],
     "code_quality": ["wordpress-clean-code", "wp-phpstan", "wp-project-triage", "wordpress-plugin-dev"],
     "newspaper_tagdiv": ["newspaper-tagdiv", "wp-plugin-development", "wp-project-triage"],
     "wordpress_admin_ui": ["wordpress-admin-ui", "wp-plugin-development", "wp-project-triage", "agent-frontend-ui-engineering", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
-    "portable_admin_plugin": ["wordpress-admin-plugin-portability", "wordpress-admin-ui", "wp-plugin-development", "wordpress-plugin-dev", "wordpress-change-impact"],
-    "wordpress_admin_performance": ["wordpress-admin-performance", "wordpress-admin-ui", "wp-performance", "wordpress-observability", "playwright", "agent-performance-optimization", "agent-browser-testing-with-devtools"],
+    "wordpress_admin_performance": ["wordpress-admin-performance", "wordpress-admin-ui", "wp-performance", "wordpress-site-health", "playwright", "agent-performance-optimization", "agent-browser-testing-with-devtools"],
     "change_impact": ["wordpress-change-impact", "wordpress-clean-code", "agent-code-review-and-quality"],
     "wordpress_article_editor": ["wordpress-article-editor", "wordpress-admin-ui", "wp-project-triage", "wp-plugin-development", "agent-browser-testing-with-devtools"],
     "wordpress_runtime_stack": ["wordpress-runtime-stack", "wp-wpcli-and-ops", "wp-performance", "wordpress-plugin-dev", "agent-performance-optimization", "agent-security-and-hardening"],
     "plugin_development": ["wp-plugin-development", "wordpress-plugin-dev", "wp-phpstan"],
     "rest_api": ["wp-rest-api", "wordpress-plugin-dev"],
     "wordpress_operations": ["wp-wpcli-and-ops", "wordpress-plugin-dev"],
-    "frontend_design": ["wordpress-shared-tool-ui", "wordpress-redesign-system", "wordpress-responsive-experience", "wordpress-typography-layout-system", "agent-frontend-ui-engineering", "frontend-design", "wordpress-accessibility", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
-    "responsive_frontend": ["wordpress-shared-tool-ui", "wordpress-responsive-experience", "wordpress-typography-layout-system", "newspaper-tagdiv", "wordpress-accessibility", "playwright", "web-perf", "agent-frontend-ui-engineering"],
-    "wordpress_redesign": ["wordpress-redesign-system", "wordpress-shared-tool-ui", "wordpress-responsive-experience", "wordpress-typography-layout-system", "newspaper-tagdiv", "wordpress-accessibility", "playwright", "frontend-design", "agent-frontend-ui-engineering", "web-perf", "wordpress-seo-editorial", "wordpress-ads-analytics"],
-    "seo": ["wordpress-seo-editorial", "seo-technical", "wordpress-content-integrity", "seo"],
+    "frontend_design": ["wordpress-site-ui", "agent-frontend-ui-engineering", "frontend-design", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
+    "wordpress_redesign": ["wordpress-site-ui", "newspaper-tagdiv", "playwright", "frontend-design", "agent-frontend-ui-engineering", "web-perf", "wordpress-seo-editorial", "wordpress-ads-analytics"],
+    "seo": ["wordpress-seo-editorial", "seo-technical", "wordpress-publication-check", "seo"],
     "seo_page": ["seo-page"],
     "seo_schema": ["seo-schema"],
     "seo_images": ["seo-images"],
     "seo_sitemap": ["seo-sitemap"],
-    "ads_analytics": ["wordpress-ads-analytics", "wordpress-runtime-stack", "wordpress-observability", "playwright"],
-    "editorial_publish_gate": ["wordpress-editorial-publish-gate", "wordpress-article-editor", "wordpress-content-integrity", "wordpress-media-integrity", "wordpress-seo-editorial", "wordpress-accessibility", "wordpress-ads-analytics"],
+    "ads_analytics": ["wordpress-ads-analytics", "wordpress-runtime-stack", "wordpress-site-health", "playwright"],
+    "publication_check": ["wordpress-publication-check", "wordpress-article-editor", "wordpress-media-integrity", "wordpress-seo-editorial", "wordpress-site-ui", "wordpress-ads-analytics", "seo-technical"],
     "privacy_consent": ["wordpress-privacy-consent", "agent-security-and-hardening", "wordpress-external-integrations", "wordpress-runtime-stack"],
-    "accessibility": ["wordpress-accessibility", "playwright", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
-    "external_integrations": ["wordpress-external-integrations", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-runtime-stack", "wordpress-observability"],
+    "accessibility": ["wordpress-site-ui", "playwright", "web-quality-accessibility", "agent-browser-testing-with-devtools"],
+    "external_integrations": ["wordpress-external-integrations", "agent-security-and-hardening", "wordpress-privacy-consent", "wordpress-runtime-stack", "wordpress-site-health"],
     "performance": ["wp-performance", "web-perf", "agent-performance-optimization", "web-quality-performance", "web-quality-core-web-vitals"],
     "web_quality_audit": ["web-quality-web-quality-audit", "web-quality-best-practices", "web-quality-accessibility"],
-    "incident": ["wordpress-incident-response", "agent-debugging-and-error-recovery", "agent-test-driven-development"],
+    "incident": ["wordpress-site-health", "agent-debugging-and-error-recovery", "agent-test-driven-development"],
     "media_integrity": ["wordpress-media-integrity", "wordpress-runtime-stack", "wordpress-article-editor", "wp-wpcli-and-ops"],
     "database_migration": ["wordpress-database-migrations", "agent-security-and-hardening", "wp-wpcli-and-ops", "wordpress-plugin-dev"],
     "release": ["wordpress-release-manager"],
     "release_handoff": ["wordpress-release-manager", "wordpress-audit-handoff"],
     "production_launch": ["wordpress-release-manager", "agent-shipping-and-launch"],
-    "observability": ["wordpress-observability", "wordpress-runtime-stack", "wp-performance", "agent-performance-optimization"],
-    "content_integrity": ["wordpress-content-integrity", "wordpress-article-editor", "wordpress-media-integrity", "seo-technical"],
+    "observability": ["wordpress-site-health", "wordpress-runtime-stack", "wp-performance", "agent-performance-optimization"],
     "cloudflare": ["cloudflare", "wordpress-runtime-stack"],
-    "cloudflare_worker": ["workers-best-practices", "wrangler", "cloudflare", "wordpress-runtime-stack"],
-    "bot_protection": ["turnstile-spin", "agent-security-and-hardening", "cloudflare", "wordpress-runtime-stack"],
     "wordpress_core_upgrade": ["wordpress-release-manager", "wp-project-triage", "wp-phpstan", "agent-test-driven-development"],
-    "wordpress_69_compatibility": ["update-to-wordpress-6-9", "wp-project-triage"],
     "infrastructure": ["agent-ci-cd-and-automation", "agent-security-and-hardening", "wordpress-release-manager"]
+  },
+  "archived_skills": {
+    "restore": "git checkout COMMIT -- .agents/skills/NAME, add NAME to project_local and to a route, run ops/sync-ai-skills.sh",
+    "commit": "745b3e064eb8c70b296fe5ffbbc6429a6453579d",
+    "unused": ["turnstile-spin", "update-to-wordpress-6-9", "wordpress-admin-plugin-portability", "wordpress-article-anchors", "workers-best-practices", "wrangler"],
+    "merged_into": {
+      "wordpress-accessibility": "wordpress-site-ui",
+      "wordpress-content-integrity": "wordpress-publication-check",
+      "wordpress-editorial-publish-gate": "wordpress-publication-check",
+      "wordpress-incident-response": "wordpress-site-health",
+      "wordpress-observability": "wordpress-site-health",
+      "wordpress-redesign-system": "wordpress-site-ui",
+      "wordpress-responsive-experience": "wordpress-site-ui",
+      "wordpress-shared-tool-ui": "wordpress-site-ui",
+      "wordpress-typography-layout-system": "wordpress-site-ui"
+    }
   },
   "domain_invariants": {
     "canonical_and_indexable": "hs-manacost.ru",

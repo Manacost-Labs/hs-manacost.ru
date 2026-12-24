@@ -200,6 +200,7 @@ class AISkillsQualityTests(unittest.TestCase):
             ("```sh\nmake gone\n```", "unknown make target"),
             ("Возьмите `wordpress-real`.", ""),
             ("Возьмите `wordpress-gone`.", "unknown skill"),
+            ("Возьмите `$wordpress-gone`.", "unknown skill"),
             ("Описание хранит AIOSEO.", "production does not run it"),
             ("Плагина AIOSEO на сайте нет.", ""),
         )
@@ -249,6 +250,13 @@ class AISkillsQualityTests(unittest.TestCase):
         result = auditor.audit(ROOT)
         self.assertEqual([], result.errors)
         self.assertTrue(any("global" in warning for warning in result.warnings))
+
+    def test_archived_skills_are_gone_and_name_a_live_replacement(self) -> None:
+        registry = json.loads((ROOT / "config/ai-skills.json").read_text(encoding="utf-8"))
+        archived = registry["archived_skills"]
+        live = {entry["name"] for entry in registry["project_local"]}
+        self.assertTrue(live.isdisjoint([*archived["unused"], *archived["merged_into"]]))
+        self.assertLessEqual(set(archived["merged_into"].values()), live)
 
     def test_every_project_skill_passes_the_complete_audit(self) -> None:
         auditor = load_auditor()

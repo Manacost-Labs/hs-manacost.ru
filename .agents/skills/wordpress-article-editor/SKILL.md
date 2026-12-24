@@ -22,6 +22,7 @@ description: "Редактор статей hs-manacost.ru: кнопки и па
 | Помощник на нейросети | `wordpress/mu-plugins/hs-editor-ai/`, [editor-ai.md](../../../docs/runbooks/editor-ai.md) |
 | Колода в тексте, галерея шорткодов | `wordpress/plugins/hs-manacost-inline-deck`, `wordpress/plugins/manacost-shortcodes/gallery` |
 | Подсказки карт, спойлеры, закрытые фрагменты | `hs-tooltip`, `wp-kolodahearthstone-spoilers`, `koloda-vip-locker` |
+| Ссылки, якоря, оглавление, картинка-ссылка в тексте | [links-and-anchors.md](references/links-and-anchors.md) |
 | SEO-панель | IndexPilot и `hs-indexpilot-editorial` |
 | Загрузка картинок | скилл `wordpress-media-integrity` |
 
@@ -34,7 +35,7 @@ description: "Редактор статей hs-manacost.ru: кнопки и па
 3. Расширяйте владельца из таблицы. Диалог вставки берите у `hs-article-cards` (`components-dialog.php`, `dialog-focus.js`), кнопку кладите в готовое меню «Вставить».
 4. Пишите проверку, которая сейчас падает, затем код. Меню и выбор в TinyMCE в тестах открывают помощники `tests/support/editor-menus.mjs`.
 5. Пройдите цепочку: правка → автосохранение → черновик → предпросмотр → восстановление ревизии → публикация. Сверьте сохранённый текст и страницу на сайте.
-6. Для вложенных тегов и закрытых фрагментов добавьте `wordpress-shortcode-roundtrip`, для экранов настроек — `wordpress-admin-ui`, для шаблона статьи — `newspaper-tagdiv`.
+6. Для вложенных тегов и закрытых фрагментов добавьте `wordpress-shortcode-roundtrip`, для экранов настроек — `wordpress-admin-ui`, для окон и кнопок — [проверку доступности](../wordpress-site-ui/references/accessibility.md), для шаблона статьи — `newspaper-tagdiv`.
 
 Готово, когда сохранение без правок не меняет текст, новая кнопка видна нужной роли ровно один раз, а вставленное одинаково выглядит в редакторе и на сайте.
 

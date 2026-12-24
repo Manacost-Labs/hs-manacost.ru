@@ -40,6 +40,6 @@ description: "Экраны админки hs-manacost.ru: настройки, с
 - Экран не грузит чужие данные: запрос к внешнему сервису идёт фоном.
 - Стили и скрипты подключаются по `$hook_suffix` своего экрана.
 
-Медленный экран — `wordpress-admin-performance`. Кнопки и панели редактора статей — `wordpress-article-editor`. Личные данные в списке — `wordpress-privacy-consent`.
+Фокус, клавиатура, контраст, имя кнопки, ошибка поля — сначала [проверка доступности](../wordpress-site-ui/references/accessibility.md). Медленный экран — `wordpress-admin-performance`. Кнопки и панели редактора статей — `wordpress-article-editor`. Личные данные в списке — `wordpress-privacy-consent`.
 
 Проверки: `python3 -B -m unittest tests.test_hs_roles tests.test_feedback`, затем набор из `wordpress-change-impact`.

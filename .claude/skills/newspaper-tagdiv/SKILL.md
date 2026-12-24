@@ -16,7 +16,7 @@ description: Develop, update, debug and review the Newspaper theme and tagDiv pl
 | Главная | обычная страница с шорткодами Composer (`td_flex_block_1`, `td_block_big_grid_flex_1`) | Composer, состав записей разбирает [newspaper-query-loop](../newspaper-query-loop/SKILL.md) |
 | Рубрика, тег, хаб | `hs-manacost-category-archive`, `template_include` на 100 | там же |
 | Статья | `td-standard-pack/Newspaper/single.php`, шаблон `single_template_3` | хуки и MU-плагины `hs-article-*`, `hs-related-tag-tabs`, `hs-manacost-lightbox` |
-| Страницы инструментов | свой модуль, например `hs-meta` | [готовые компоненты](../wordpress-shared-tool-ui/SKILL.md) |
+| Страницы инструментов | свой модуль, например `hs-meta` | [готовые компоненты](../wordpress-site-ui/SKILL.md) |
 | Ссылки подвала | `hs-manacost-footer.php` | там же |
 | Мобильные поправки, тёмная тема, боковая колонка | `manacost-mobile-layout`, `manacost-color-scheme`, `manacost-smart-sidebar` | там же |
 

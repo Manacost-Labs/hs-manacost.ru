@@ -1,0 +1,4 @@
+interface:
+  display_name: "Внешний вид Manacost"
+  short_description: "Вид сайта: компоненты, телефон, шрифты, доступность"
+  default_prompt: "Используй $wordpress-site-ui и сделай видимую правку сайта из готовых компонентов в его стиле."

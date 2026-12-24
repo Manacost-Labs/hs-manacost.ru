@@ -1,4 +1,0 @@
-interface:
-  display_name: "Готовые компоненты Manacost"
-  short_description: "Собрать страницу или блок из компонентов сайта"
-  default_prompt: "Используй $wordpress-shared-tool-ui и собери новый раздел из готовых компонентов в стиле сайта."

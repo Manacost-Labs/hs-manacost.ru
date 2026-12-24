@@ -79,7 +79,7 @@ class ToolUiTest(unittest.TestCase):
 
     def test_system_contract(self):
         contract = ROOT / "config/tool-ui-design-contract.json"
-        checker = ROOT / ".agents/skills/wordpress-redesign-system/scripts/validate_redesign_contract.py"
+        checker = ROOT / ".agents/skills/wordpress-site-ui/scripts/validate_redesign_contract.py"
         subprocess.run(["python3", str(checker), str(contract)], capture_output=True, check=True, timeout=10)
         tokens = json.loads(contract.read_text())["tokens"]
         css = (UI / "tools.css").read_text()

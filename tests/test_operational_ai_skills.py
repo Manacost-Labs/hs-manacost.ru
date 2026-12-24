@@ -10,12 +10,11 @@ SKILLS = ROOT / ".agents/skills"
 
 class OperationalAISkillTests(unittest.TestCase):
     SKILL_NAMES = (
-        "wordpress-incident-response",
         "wordpress-media-integrity",
         "wordpress-database-migrations",
         "wordpress-release-manager",
-        "wordpress-observability",
-        "wordpress-content-integrity",
+        "wordpress-site-health",
+        "wordpress-publication-check",
     )
 
     def test_media_status_script_is_read_only_and_reports_the_pipeline(self) -> None:
@@ -33,7 +32,7 @@ class OperationalAISkillTests(unittest.TestCase):
         self.assertNotIn("password", result.stdout.lower())
 
     def test_observability_snapshot_is_read_only_and_domain_aware(self) -> None:
-        health_script = SKILLS / "wordpress-observability/scripts/read-only-health.sh"
+        health_script = SKILLS / "wordpress-site-health/scripts/read-only-health.sh"
         self.assertTrue(health_script.stat().st_mode & 0o111)
         result = subprocess.run(
             [str(health_script)],
@@ -60,12 +59,12 @@ class OperationalAISkillTests(unittest.TestCase):
             self.assertIn(name, registered)
 
         routes = registry["task_routes"]
-        self.assertIn("wordpress-incident-response", routes["incident"])
+        self.assertIn("wordpress-site-health", routes["incident"])
         self.assertIn("wordpress-media-integrity", routes["media_integrity"])
         self.assertIn("wordpress-database-migrations", routes["database_migration"])
         self.assertIn("wordpress-release-manager", routes["release"])
-        self.assertIn("wordpress-observability", routes["observability"])
-        self.assertIn("wordpress-content-integrity", routes["content_integrity"])
+        self.assertIn("wordpress-site-health", routes["observability"])
+        self.assertIn("wordpress-publication-check", routes["publication_check"])
 
         for name in self.SKILL_NAMES:
             canonical = {

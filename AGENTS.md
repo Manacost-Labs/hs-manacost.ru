@@ -42,11 +42,11 @@
 
 Официальные WordPress-скиллы зафиксированы на конкретном commit `WordPress/agent-skills`. Они сейчас ориентированы на WordPress 7.0+, а проект работает на ветке WordPress 6.9 (точная версия — в `config/site.json`), поэтому version-sensitive API обязательно сверять с установленным core и исходниками проекта.
 
-После `wordpress` добавьте только маршрут затронутого сценария. Для назначения шаблона Composer/Cloud используйте `newspaper_cloud`, для состава и пагинации блоков и архивов — `newspaper_loop`, для сохранения и безопасного предпросмотра шорткодов — `shortcode_roundtrip`. Для любой видимой правки публичной страницы берите `shared_tool_ui`, при изменении данных добавьте `database_migration`.
+После `wordpress` добавьте только маршрут затронутого сценария. Для назначения шаблона Composer/Cloud используйте `newspaper_cloud`, для состава и пагинации блоков и архивов — `newspaper_loop`, для сохранения и безопасного предпросмотра шорткодов — `shortcode_roundtrip`. Для любой видимой правки публичной страницы берите `site_ui`, при изменении данных добавьте `database_migration`.
 
 ### Общие компоненты публичного сайта
 
-Любую видимую правку публичного сайта начинайте со скилла `wordpress-shared-tool-ui`: он ведёт к готовым компонентам, стилю сайта и проверке на повторный код. До верстки откройте [реестр интерфейса](docs/tool-ui-system.md) и найдите существующий компонент и его потребителей. Режимы, фильтры, плитки, переключатели вида, спрайты и анимации меняйте у общего владельца. Странице оставляйте данные, маршруты и компоновку. Для нового варианта приведите недостающий сценарий, добавьте его в реестр и проверьте на узком и широком экране вместе с остальными потребителями. Не копируйте разметку и не переопределяйте тему общего компонента в CSS страницы.
+Любую видимую правку публичного сайта начинайте со скилла `wordpress-site-ui`: он ведёт к готовым компонентам, стилю сайта, проверке на повторный код и правилам для телефона, шрифтов, доступности и редизайна. До верстки откройте [реестр интерфейса](docs/tool-ui-system.md) и найдите существующий компонент и его потребителей. Режимы, фильтры, плитки, переключатели вида, спрайты и анимации меняйте у общего владельца. Странице оставляйте данные, маршруты и компоновку. Для нового варианта приведите недостающий сценарий, добавьте его в реестр и проверьте на узком и широком экране вместе с остальными потребителями. Не копируйте разметку и не переопределяйте тему общего компонента в CSS страницы.
 
 ### Проверки по типу задачи
 
@@ -60,24 +60,24 @@
 | Производительность wp-admin (`wordpress-admin-performance`), редактора, list table, media, AJAX/REST | Не менее 5 замеров до/после, одинаковые роль/данные/cache state, TTFB/interactive/SQL/memory/long tasks, функциональные и mobile checks |
 | Редактор статей, TinyMCE/Gutenberg, autosave, revisions, media и shortcodes | Draft/autosave/revision/preview/publish, no-op `post_content`, роли, keyboard/mobile, S3 и frontend rendering |
 | WP Rocket, Redis, Cloudflare, узлы доставки, Perfmatters, Wordfence и обновления плагинов (`wordpress-runtime-stack`) | Владеющий слой, cold/warm, anonymous/authenticated, CI, origin, Лондон и оба RU-прокси, rollback. Сброс кеша — после исправления причины, не вместо диагностики. |
-| Интерфейс, тема, CSS/JS, адаптивность (`wordpress-responsive-experience`) | Functional parity, 320/390/768/1024/1440 px и промежуточные ширины, 200% zoom, touch/keyboard, real-content states, отсутствие горизонтального скролла/белых полос. Для `wordpress-typography-layout-system` проверить computed styles гостя и пользователя, `manacost-font-trim`, загрузку шрифтов и CLS. |
+| Интерфейс, тема, CSS/JS, адаптивность (`wordpress-site-ui`) | Functional parity, 320/390/768/1024/1440 px и промежуточные ширины, 200% zoom, touch/keyboard, real-content states, отсутствие горизонтального скролла/белых полос. Для шрифтов и отступов проверить computed styles гостя и пользователя, загрузку шрифтов и CLS. |
 | Перенос страницы HearthPulse (мета, архетипы, матчапы, карты, тир-листы, библиотека ПС, косметика) в раздел hs-manacost.ru | `port_status.py` без ошибок, данные через `Manacost_Koloda_API` и cron-снимок, шапка/подвал темы, `audit_port_page.py` PASS в CI, `.ru` и `.com`, integration и браузер 320–1440 px |
 | SEO, шаблоны страниц, мета, перенаправления и индексация через IndexPilot (`wordpress-seo-editorial`) | Каноникал только на `.ru`; `.com` остаётся noindex-зеркалом; изолированные фикстуры остаются noindex |
 | Реклама, Playerok, Plausible и просмотры статей | Актуальный баннер на origin/Москва/Новосибирск, один tracker/pageview, CI без analytics, активная проверка только на одноразовой статье в CI. Пассивная проверка не создаёт событий в production. |
-| Допуск материала к публикации, планированию или повторному выпуску (`wordpress-editorial-publish-gate`) | Полный evidence-манифест со статусом `READY`, CI-сценарий и rollback revision/commit |
+| Допуск материала к публикации, планированию или повторному выпуску (`wordpress-publication-check`) | Полный evidence-манифест со статусом `READY`, CI-сценарий и rollback revision/commit |
 | Приватность, согласия и персональные данные (`wordpress-privacy-consent`) | Карта данных, consent accept/refuse, retention/export/delete, redacted third-party requests |
-| Доступность frontend, редактора и wp-admin (`wordpress-accessibility`) | Keyboard path, focus, axe/manual checks, 320/768/1024/1440 px, 200% zoom, no horizontal page scroll |
-| Редизайн, дизайн-система и крупное изменение шаблонов | Для `wordpress-redesign-system` до реализации нужны аудит, 2–3 направления, выбор пользователя и валидный design contract. Проверить responsive и typography contracts, реальные состояния, visual, доступность, скорость и откат |
+| Доступность frontend, редактора и wp-admin (`wordpress-site-ui`) | Keyboard path, focus, axe/manual checks, 320/768/1024/1440 px, 200% zoom, no horizontal page scroll |
+| Редизайн, дизайн-система и крупное изменение шаблонов | По `wordpress-site-ui` до реализации нужны аудит, 2–3 направления, выбор пользователя и валидный design contract. Проверить responsive и typography contracts, реальные состояния, visual, доступность, скорость и откат |
 | Внешние API, Telegram, webhook, OAuth, S3 и embeds (`wordpress-external-integrations`) | Contract, timeout/401/429/5xx/duplicate/disable/recovery tests, безопасные повторы, идемпотентность, обезличенные логи, наблюдаемость, безопасная деградация и выключатель без секрета в Git |
 | Производительность и кэширование | Измерение до/после, отсутствие регрессии LCP/INP/CLS, проверка origin и обоих RU-прокси |
 | Полный аудит пользовательского качества | Реальный браузер и приоритизированный список измеримых проблем |
 | Ошибка или production-инцидент | Воспроизведение → локализация → минимальный fix → regression test → smoke-check |
 | Pipeline, nginx, deployment, Cloudflare и прокси | Изолированный CI первым, backup/rollback, `nginx -t`, проверка `.ru`, `.com`, origin, Москвы и Новосибирска |
 | Изображения, одинаковые имена, WebP/AVIF, S3 и восстановление media | SHA256/MIME/dimensions, неизменный source image, sidecar, S3, modern/legacy Accept и оба RU-прокси. Не заменять оригинал оптимизированной версией. |
-| Миграция БД или массовое изменение контента | Dry-run/count, idempotence, verified restore, bounded batch, CI и rollback |
+| Миграция БД или массовое изменение контента (`wordpress-database-migrations`) | Dry-run/count, idempotence, verified restore, bounded batch, CI и rollback |
 | Выпуск, promotion или rollback | Разрешение, ревью и проверки SHA из PR, проверка группы, совпадение SHA main Quality и production, региональная проверка |
-| Наблюдаемость и health-отчёт | Измеряемый интервал, cold/warm, cron/S3/backup/capacity, origin и регионы |
-| Целостность опубликованного контента | Stored/rendered content, links/shortcodes/media/views, canonical/robots по хостам |
+| Наблюдаемость, health-отчёт и разбор сбоя (`wordpress-site-health`) | Измеряемый интервал, cold/warm, cron/S3/backup/capacity, origin и регионы |
+| Целостность опубликованного контента (`wordpress-publication-check`) | Stored/rendered content, links/shortcodes/media/views, canonical/robots по хостам |
 
 SEO-скиллы не имеют права превращать зеркало `.com` в конкурирующий индексируемый сайт. Performance-скиллы не имеют права отключать безопасность, корректность счётчиков, персонализацию или очистку кэша ради синтетического результата. Design-скиллы не имеют права ухудшать доступность или скорость.
 

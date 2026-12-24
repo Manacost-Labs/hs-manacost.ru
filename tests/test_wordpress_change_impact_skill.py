@@ -133,13 +133,13 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
         # Another changed surface can turn a supporting skill into a required one.
         wider = json.loads(analyze("wordpress/mu-plugins/hs-meta/assets/meta.css",
                                    "config/responsive-experience-contract.json").stdout)
-        self.assertIn("wordpress-responsive-experience", report["supporting_skills"])
-        self.assertIn("wordpress-responsive-experience", wider["skills"])
-        self.assertNotIn("wordpress-responsive-experience", wider["supporting_skills"])
+        self.assertIn("playwright", report["supporting_skills"])
+        self.assertIn("playwright", wider["skills"])
+        self.assertNotIn("playwright", wider["supporting_skills"])
         markdown = analyze("wordpress/mu-plugins/hs-meta/assets/meta.css", output_format="markdown").stdout
         required, supporting = markdown.split("## Supporting skills", 1)
         self.assertIn("- `newspaper-tagdiv`\n", required)
-        self.assertRegex(supporting, r"- `wordpress-responsive-experience`: \w+")
+        self.assertRegex(supporting, r"- `playwright`: \w+")
         self.assertRegex(supporting, r"- `agent-security-and-hardening`: when the edit adds input")
 
     def test_supporting_skill_hint_reads_the_description(self) -> None:
