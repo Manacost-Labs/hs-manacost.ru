@@ -212,7 +212,8 @@ await page.mouse.move(5, 5);
 await page.setViewportSize({ width: 1440, height: 1000 });
 
 const links = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card__link');
-await links.nth(1).focus();
+await links.nth(0).focus();
+await page.keyboard.press('ArrowRight');
 await tip.waitFor({ state: 'visible' });
 check(await links.nth(1).getAttribute('aria-describedby') === 'hs-bgt-tip', 'Focus shows the details and describes the link');
 await page.keyboard.press('ArrowRight');
@@ -284,6 +285,13 @@ await page.waitForFunction(id => (document.querySelector('dialog[open] .hs-light
 check(true, 'Arrow right in the lightbox shows the next visible card');
 await closeLightbox(page);
 await page.locator('[data-hs-bgt-cost="2"]').click();
+
+// Closing the full card with the mouse gives the focus back without leaving details over the list.
+await firstCard.locator('.hs-bgt-card__link').click();
+await page.locator('dialog[open] .hs-lightbox__close').click();
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+await page.mouse.move(5, 5);
+check(await firstCard.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await tip.isHidden(), 'No details stay over the list after the lightbox is closed with the mouse');
 
 // Table built on demand, sorted by any column, rows open the lightbox.
 check(await page.locator('table').count() === 0, 'No table before it is asked for');
