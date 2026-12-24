@@ -50,6 +50,25 @@ class OperationalAISkillTests(unittest.TestCase):
         ):
             self.assertIn(marker, result.stdout)
 
+    def test_merged_guides_keep_the_production_limits(self) -> None:
+        limits = {
+            "wordpress-site-health/SKILL.md": (
+                "Нужно отдельное поручение: любой откат",
+                "перезапуск служб и сервера, DNS, nginx",
+                "Просмотры, платные ссылки и формы как пробный запрос не повторяйте",
+                "Чужую выкладку останавливает владелец или её автор",
+            ),
+            "wordpress-runtime-stack/SKILL.md": ("## Нужно отдельное поручение владельца", "`wrangler deploy`"),
+            "wordpress-article-editor/references/links-and-anchors.md": (
+                "На живом сайте тест не создаёт просмотров, платных кликов и событий аналитики",
+                "Правка ссылок не разрешает публикацию",
+            ),
+        }
+        for page, sentences in limits.items():
+            text = (SKILLS / page).read_text(encoding="utf-8")
+            for sentence in sentences:
+                self.assertIn(sentence, text, page)
+
     def test_skills_are_registered_routed_and_synchronized(self) -> None:
         registry = json.loads(
             (ROOT / "config/ai-skills.json").read_text(encoding="utf-8")

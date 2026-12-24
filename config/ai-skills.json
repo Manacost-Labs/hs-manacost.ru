@@ -356,11 +356,12 @@
     "infrastructure": ["agent-ci-cd-and-automation", "agent-security-and-hardening", "wordpress-release-manager"]
   },
   "archived_skills": {
-    "restore": "git checkout COMMIT -- .agents/skills/NAME, add NAME to project_local and to a route, run ops/sync-ai-skills.sh",
+    "restore": "git checkout COMMIT -- .agents/skills/NAME, move NAME from archived_skills to project_local and a route, point its links at live skills, run ops/sync-ai-skills.sh and ops/ai-skills/audit.py",
     "commit": "745b3e064eb8c70b296fe5ffbbc6429a6453579d",
-    "unused": ["turnstile-spin", "update-to-wordpress-6-9", "wordpress-admin-plugin-portability", "wordpress-article-anchors", "workers-best-practices", "wrangler"],
+    "unused": ["turnstile-spin", "update-to-wordpress-6-9", "wordpress-admin-plugin-portability", "workers-best-practices", "wrangler"],
     "merged_into": {
       "wordpress-accessibility": "wordpress-site-ui",
+      "wordpress-article-anchors": "wordpress-article-editor",
       "wordpress-content-integrity": "wordpress-publication-check",
       "wordpress-editorial-publish-gate": "wordpress-publication-check",
       "wordpress-incident-response": "wordpress-site-health",

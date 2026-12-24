@@ -107,7 +107,9 @@ class RedesignAISkillTests(unittest.TestCase):
         for text in ((ROOT / "AGENTS.md").read_text(encoding="utf-8"), guide):
             self.assertIn("2–3", text)
             self.assertIn("design contract", text)
-        self.assertIn("references/new-look.md", (SKILL / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("Дождитесь выбора владельца.** До него код сайта не меняется", guide)
+        entry = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("В обоих случаях сначала [new-look.md](references/new-look.md)", entry)
 
 
 if __name__ == "__main__":

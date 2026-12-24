@@ -71,7 +71,7 @@ class AISkillsQualityTests(unittest.TestCase):
             skill = root / ".agents/skills/example/SKILL.md"
             skill.parent.mkdir(parents=True)
             auditor = load_auditor()
-            # 47 skills of this length still fit the budget in .claude/settings.json.
+            # The whole set at this length still fits the budget in .claude/settings.json.
             self.assertLessEqual(auditor.MAX_DESCRIPTION_CHARS, 240)
             for length, refused in ((auditor.MAX_DESCRIPTION_CHARS, False),
                                     (auditor.MAX_DESCRIPTION_CHARS + 1, True)):
@@ -255,7 +255,8 @@ class AISkillsQualityTests(unittest.TestCase):
         registry = json.loads((ROOT / "config/ai-skills.json").read_text(encoding="utf-8"))
         archived = registry["archived_skills"]
         live = {entry["name"] for entry in registry["project_local"]}
-        self.assertTrue(live.isdisjoint([*archived["unused"], *archived["merged_into"]]))
+        self.assertEqual([], sorted(live & {*archived["unused"], *archived["merged_into"]}),
+                         "a restored skill leaves archived_skills")
         self.assertLessEqual(set(archived["merged_into"].values()), live)
 
     def test_every_project_skill_passes_the_complete_audit(self) -> None:
