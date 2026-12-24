@@ -145,6 +145,12 @@
 		});
 	}
 
+	/** An empty element in a vivid colour is a mark (the fill of a rate bar, a legend dot), not a light surface. */
+	function isMark(node, color) {
+		return !node.firstElementChild && !node.textContent.trim() &&
+			Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b) > 60;
+	}
+
 	/** Dark surface for unknown light boxes, then lifts every unreadable text colour. */
 	function adapt(roots) {
 		if (!isDark()) {
@@ -154,7 +160,7 @@
 		elements.forEach(function (node) {
 			var style = getComputedStyle(node);
 			var background = parseColor(style.backgroundColor);
-			if (background && background.a > 0.5 && luminance(background) > 0.45 && style.backgroundImage === 'none') {
+			if (background && background.a > 0.5 && luminance(background) > 0.45 && style.backgroundImage === 'none' && !isMark(node, background)) {
 				remember(node);
 				node.style.setProperty('background-color', 'var(--hs-dark-surface-2)', 'important');
 				node.style.setProperty('border-color', 'var(--hs-dark-line)', 'important');

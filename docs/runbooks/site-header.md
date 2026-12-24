@@ -33,7 +33,8 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   «Настройки → Общие → Полоска Telegram» hides the strip everywhere (option `manacost_telegram_strip_hidden`, `1`
   hides it); saving a change purges the page caches. The Boosty strip above the footer stays.
 - «Лента колод» with a gold trophy (`lead` in `tree.php`) is the first button of the bar and the first row of the
-  phone panel, as in the old menu. The desktop second row ends with «Вакансии» and «Реклама».
+  phone panel, as in the old menu. The desktop second row ends with «Библиотека карт» and «Патчи»
+  (`/patches/`); phones have no second row and reach «Патчи» from «Новости».
 - On phones the theme still pins the bar; `hs-manacost-nav-menu/header.js` tucks it away on scroll down and
   shows it on scroll up, never while the panel is open or a control has keyboard focus.
 - The phone panel's shade is an element of the header (`.hs-hdr__shade`), so a tap on it only closes the panel and
@@ -84,7 +85,6 @@ home page, an article, a category and a tool page on the origin, both proxies an
 ## Open questions from the brief
 
 - «Сборки БГ» points to `/battleground/games/` (finished boards); confirm or name the page.
-- «Патчи» in «Новости» has no category yet; it is left out.
 - «НОВОЕ» is shown on «История сезонов» from 2026-12-13 as a working example; move `since` to the release day, or
   put the mark on the tracker when it ships.
 - Analytics events (menu shows, opens, picks, NEW shows) and the phone third-link test are the next slices.

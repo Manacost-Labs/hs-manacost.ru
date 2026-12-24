@@ -16,6 +16,9 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 	public const SECTIONS_PATH   = '/sitemap-sections.xml';
 	public const ARCHETYPES_PATH = '/sitemap-deck-archetypes.xml';
 
+	/** Section pages already offered to IndexNow. */
+	private const INDEXNOW_OPTION = 'hs_sections_indexnow';
+
 	/**
 	 * Section paths and the class that can disable each route.
 	 *
@@ -34,6 +37,26 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 	public static function register(): void {
 		add_action( 'parse_request', array( self::class, 'serve' ), 2 );
 		add_filter( 'robots_txt', array( self::class, 'robots' ), 30, 2 );
+		// IndexPilot's own send event, right before it takes the queue (10).
+		add_action( 'indexpilot_indexnow_send', array( self::class, 'offer' ), 5, 0 );
+	}
+
+	/**
+	 * Adds the section pages that appeared since the last send to IndexPilot's IndexNow queue: a new patch page
+	 * should not wait for the next reading of the sitemap, which can be days away.
+	 */
+	public static function offer(): void {
+		$factory  = array( 'IndexPilot\\Plugin', 'instance' );
+		$notifier = is_callable( $factory ) ? $factory()->indexnow() : null;
+		if ( null === $notifier || ! $notifier->enabled() || ! self::available() ) {
+			return;
+		}
+		$urls  = self::section_urls();
+		$known = get_option( self::INDEXNOW_OPTION, array() );
+		foreach ( array_diff( $urls, is_array( $known ) ? $known : array() ) as $url ) {
+			$notifier->queue()->add( $url );
+		}
+		update_option( self::INDEXNOW_OPTION, $urls, false );
 	}
 
 	/** Only advertise and serve on the public primary production host. */
