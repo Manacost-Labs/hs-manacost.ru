@@ -9,8 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Meta for core, AIOSEO (staging) and IndexPilot (production), following HS_BG_Heroes_Seo.
- * Only the clean state of a page with real data is indexable; filters, other rank groups and
- * list pages beyond the first are followed but not indexed and point to the clean address.
+ * Only the clean state of a page with real data is indexable, every page of a list included; filters
+ * and other rank groups are followed but not indexed and point to the clean address.
  */
 final class HS_Card_Library_Seo {
 
@@ -108,7 +108,7 @@ final class HS_Card_Library_Seo {
 	}
 
 	/**
-	 * Canonical: always the clean address on the primary host (the mirror filter maps .com later).
+	 * Canonical: the clean address, or the page of a list, on the primary host (the mirror filter maps .com later).
 	 *
 	 * @param mixed $url Canonical.
 	 * @return mixed
@@ -261,7 +261,7 @@ final class HS_Card_Library_Seo {
 		if ( null === $route || ! is_object( $graph ) || ! method_exists( $graph, 'nodes' ) || ! method_exists( $graph, 'add' ) ) {
 			return;
 		}
-		$meta      = HS_Card_Library_Meta::meta( $route );
+		$meta      = HS_Card_Library_Meta::shown( $route );
 		$home      = home_url( '/' );
 		$canonical = home_url( $meta['path'] );
 		$crumb     = $canonical . '#breadcrumb';
@@ -337,7 +337,7 @@ final class HS_Card_Library_Seo {
 	}
 
 	/**
-	 * ItemList of the first visible cards of a list, or the card a detail page is about.
+	 * ItemList of the first cards on the shown page of a list, or the card a detail page is about.
 	 *
 	 * @param array<string, mixed> $route     Route.
 	 * @param string               $canonical Canonical URL.
@@ -352,7 +352,7 @@ final class HS_Card_Library_Seo {
 			if ( null === $card ) {
 				return null;
 			}
-			return array(
+			$thing   = array(
 				'@type'       => 'Thing',
 				'@id'         => $canonical . '#card',
 				'name'        => (string) $card['name'],
@@ -360,18 +360,21 @@ final class HS_Card_Library_Seo {
 				'image'       => $image,
 				'description' => $description,
 			);
+			$english = HS_Card_Library_Meta::english_name( $card );
+			return '' === $english ? $thing : $thing + array( 'alternateName' => $english );
 		}
 		$items = array();
+		$first = ( HS_Card_Library_Page::list_page() - 1 ) * HS_Card_Library_Page::PER_PAGE;
 		if ( 'list' === $view ) {
 			$format = (string) $route['format'];
 			$items  = HS_Card_Library_Render_List::found( $format, HS_Card_Library_Filters::selection( $route, array() ) );
-			$items  = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::card_path( $card ) ) ), array_slice( $items, 0, 10 ) );
+			$items  = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::card_path( $card ) ) ), array_slice( $items, $first, 10 ) );
 		} elseif ( 'kind' === $view ) {
 			$kind      = HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0];
 			$selection = HS_Card_Library_Filters::selection( $route, array() );
 			$stats     = HS_Card_Library_Snapshot::bg_stats( $kind );
 			$items     = HS_Card_Library_Filters::battlegrounds( HS_Card_Library_Snapshot::bg_cards( $kind ), $selection, null === $stats ? null : $stats['rows'] );
-			$items     = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ), array_slice( $items, 0, 10 ) );
+			$items     = array_map( static fn( array $card ): array => array( (string) $card['name'], home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ), array_slice( $items, $first, 10 ) );
 		} elseif ( 'bg' === $view ) {
 			foreach ( HS_Card_Library_Data::BG_KINDS as $slug => $info ) {
 				if ( array() !== HS_Card_Library_Snapshot::bg_cards( $info[0] ) ) {

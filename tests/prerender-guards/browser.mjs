@@ -29,7 +29,8 @@ try {
 	for (const prerendered of [true, false]) {
 		const context = await browser.newContext();
 		const counted = [];
-		await context.route(/\/views\/hit|counter\.yadro\.ru/, route => { counted.push(new URL(route.request().url()).hostname === '127.0.0.1' ? 'views' : 'liveinternet'); route.fulfill({ status: 204 }); });
+		const hits = [];
+		await context.route(/\/views\/hit|counter\.yadro\.ru/, route => { hits.push(route.request().url()); counted.push(new URL(route.request().url()).hostname === '127.0.0.1' ? 'views' : 'liveinternet'); route.fulfill({ status: 204 }); });
 		await context.addInitScript(value => {
 			window.prerenderState = value;
 			Object.defineProperty(Document.prototype, 'prerendering', { configurable: true, get: () => window.prerenderState });
@@ -48,6 +49,16 @@ try {
 			await tab.waitForTimeout(200);
 		}
 		assert.deepEqual(counted.sort(), ['liveinternet', 'views'], prerendered ? 'activated page' : 'ordinary page');
+		// Two pages opened in place, the first left within four seconds.
+		hits.length = 0;
+		for (const card of ['one', 'two']) {
+			await tab.evaluate(name => document.dispatchEvent(new CustomEvent('hs:pageview', { detail: { url: `https://hs-manacost.ru/library/${name}/`, referrer: 'https://hs-manacost.ru/library/' } })), card);
+			await tab.clock.runFor(2000);
+		}
+		await tab.clock.runFor(2100);
+		await tab.waitForTimeout(200);
+		assert.equal(hits.length, 1, 'only the page that stayed open is counted');
+		assert.ok(decodeURIComponent(hits[0]).includes(';rhttps://hs-manacost.ru/library/;uhttps://hs-manacost.ru/library/two/;'), hits[0]);
 		await context.close();
 	}
 	console.log('Prerender guards: views and LiveInternet count only shown pages; ordinary pages unchanged.');

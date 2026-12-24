@@ -45,6 +45,14 @@ await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.add(
 await measuredRequest;
 await measurement.waitForTimeout(200);
 check(measured.length === 1 && measured[0] === '1', 'A full uninterrupted second counts exactly once');
+const openInPlace = () => measurement.evaluate(() => document.dispatchEvent(new CustomEvent('hs:pageview', { detail: { url: location.href, referrer: location.href } })));
+await openInPlace();
+await measurement.waitForTimeout(2800);
+check(measured.length === 1, 'A page opened in place within two minutes does not count the slide again');
+await measurement.evaluate(() => sessionStorage.setItem('hs-ad-v:1', String(Date.now() - 121000)));
+await openInPlace();
+await measurement.waitForTimeout(2800);
+check(measured.length === 2 && measured[1] === '1', 'A page opened in place later counts the visible slide once more');
 await measurement.evaluate(() => {
   for (const name of ['--mc-full-art', '--mc-compact-src']) document.body.style.setProperty(name, 'url("/broken.webp")');
   document.body.insertAdjacentHTML('beforeend', '<span style="display:block;width:144px;height:120px" data-hs-ad="2" data-hs-ad-wallpaper></span>');

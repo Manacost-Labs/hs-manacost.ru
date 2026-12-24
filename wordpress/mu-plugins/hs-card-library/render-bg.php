@@ -94,7 +94,7 @@ final class HS_Card_Library_Render_BG {
 			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
 		}
 		// Share the list boundary so tab navigation can paint the controls before replacing the cards.
-		$controls = $html . HS_Card_Library_Controls::density();
+		$controls = $html;
 		$html     = '<ul class="hscl-overview">';
 		foreach ( $counts as $slug => $count ) {
 			$info   = HS_Card_Library_Data::BG_KINDS[ $slug ];
@@ -327,22 +327,23 @@ final class HS_Card_Library_Render_BG {
 			$stats = $card['stats'] ?? null;
 			$meta  = '';
 			$panel = '';
+			$price = $card['chronum_cost'] ?? $card['cost'] ?? null;
+			if ( 'timewarped' === $card['kind'] && null !== $price ) {
+				$meta = '<span>Хрономы <b>' . (int) $price . '</b></span>';
+			}
 			if ( 'minion' === $card['kind'] ) {
 				$data  = class_exists( 'HS_Card_Renders' ) ? HS_Card_Library_Snapshot::minion_panel( $card ) : array();
 				$panel = ' data-minion="' . esc_attr( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) ) . '"';
 			} elseif ( is_array( $stats ) && array_key_exists( 'pick', $stats ) ) {
-				$meta = ( '' !== $stats['tier'] ? '<span>Тир <b>' . esc_html( $stats['tier'] ) . '</b></span>' : '' )
+				$meta .= ( '' !== $stats['tier'] ? '<span>Тир <b>' . esc_html( $stats['tier'] ) . '</b></span>' : '' )
 					. ( null !== $stats['place'] ? '<span>Место <b>' . esc_html( HS_Card_Library_Render::decimal( $stats['place'] ) ) . '</b></span>' : '' )
 					. ( null !== $stats['pick'] ? '<span>Выбирают <b>' . esc_html( HS_Card_Library_Render::percent( $stats['pick'] ) ) . '</b></span>' : '' );
 			}
-			$price = $card['chronum_cost'] ?? $card['cost'] ?? null;
 			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $offset + $index < self::EAGER, '', self::sources( $card ), 0 === $offset + $index );
 			$link  = '<a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '"' . $panel . '>';
 			$html .= '<li class="hscl-card">' . $link . $image
-				. ( 'timewarped' === $card['kind'] ? '<span class="hscl-open-card">' . ( null !== $price ? 'Хрономы: ' . (int) $price . ' · ' : '' ) . 'Открыть карту</span>' : '' )
 				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span>'
-				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</a>'
-				. ( 'timewarped' === $card['kind'] ? self::zoom( $card, '<span>Увеличить</span>' ) : '' ) . '</li>';
+				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</a></li>';
 		}
 		return $html . '</ul>';
 	}
@@ -401,10 +402,10 @@ final class HS_Card_Library_Render_BG {
 		$facts  = 'timewarped' === $card['kind'] ? array( $info[2] ) : array( $info[2], $card['pool'] ? 'в пуле' : 'в архиве' );
 		$header = HS_Card_Library_Render::banner( HS_Card_Library_Meta::card_heading( $card ), HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
 		$big    = str_replace( '/ruRU/256x/', '/ruRU/512x/', (string) $card['img'] );
-		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug ) . HS_Card_Library_Controls::neighbours( $card, true ) . HS_Card_Library_Controls::density();
+		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug ) . HS_Card_Library_Controls::neighbours( $card, true );
 		$hq     = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( (string) $card['id'], 512 ) : '';
 		$image  = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, true, $hq ? $hq : $big, self::sources( $card ) );
-		$html  .= '<article class="hscl-detail"><figure class="hscl-detail__card" data-bg-card data-render-id="' . esc_attr( $card['id'] ) . '">'
+		$html  .= '<article class="hscl-detail hscl-detail--card"><figure class="hscl-detail__card" data-bg-card data-render-id="' . esc_attr( $card['id'] ) . '">'
 			. ( $hq || $big !== $card['img'] ? self::zoom( $card, $image ) : $image )
 			. '</figure><div class="hscl-detail__info">';
 		$media  = (array) json_decode( $card['media'] ?? '', true );
@@ -413,7 +414,7 @@ final class HS_Card_Library_Render_BG {
 		} elseif ( '' !== $card['text'] ) {
 			$html .= '<p class="hscl-detail__text">' . esc_html( $card['text'] ) . '</p>';
 		}
-		$html .= self::facts( $card, (string) $info[2], $media );
+		$html .= self::facts( $card, $media );
 		if ( 'minion' !== $card['kind'] && ! empty( $media['ability'] ) && $media['ability'] !== $card['text'] ) {
 			$html .= '<p class="hscl-golden"><b>Золотая версия</b> ' . esc_html( $media['ability'] ) . '</p>';
 		}
@@ -480,11 +481,10 @@ final class HS_Card_Library_Render_BG {
 	/**
 	 * Facts of a Battlegrounds card; empty ones are left out.
 	 *
-	 * @param array<string, mixed> $card    Card.
-	 * @param string               $section Singular kind name.
-	 * @param array<string, mixed> $media   Additional facts.
+	 * @param array<string, mixed> $card  Card.
+	 * @param array<string, mixed> $media Additional facts.
 	 */
-	private static function facts( array $card, string $section, array $media ): string {
+	private static function facts( array $card, array $media ): string {
 		$tier   = null === $card['tier'] ? '' : (string) $card['tier'];
 		$tavern = in_array( $card['kind'], array( 'minion', 'timewarped', 'spell' ), true );
 		$groups = array(
@@ -492,13 +492,10 @@ final class HS_Card_Library_Render_BG {
 			'greater' => 'Большой аксессуар',
 		);
 		$rows   = array(
-			'Раздел'           => $section,
 			'На английском'    => $media['en'] ?? '',
 			'Золотая версия'   => $media['premium'] ?? '',
 			'Художник'         => $media['artist'] ?? '',
 			'Механики'         => $media['terms'] ?? '',
-			'ID карты'         => $card['id'],
-			'DBF ID'           => (string) $card['dbf'],
 			'Уровень таверны'  => $tavern ? $tier : '',
 			'Уровень приза'    => 'darkmoon_prize' === $card['kind'] ? $tier : '',
 			'Тип существа'     => in_array( $card['kind'], array( 'minion', 'timewarped' ), true ) && isset( HS_Card_Library_Data::TRIBES[ $card['tribe'] ] ) ? HS_Card_Library_Data::TRIBES[ $card['tribe'] ][1] : '',
@@ -509,7 +506,8 @@ final class HS_Card_Library_Render_BG {
 		if ( 'minion' === $card['kind'] ) {
 			unset( $rows['Золотая версия'], $rows['Атака / здоровье'] );
 		}
-		return HS_Card_Library_Render_Card::facts_list( $rows + self::cost_facts( $card ) );
+		$rows += self::cost_facts( $card );
+		return HS_Card_Library_Render_Card::facts_list( $rows, 'hscl-facts--3' );
 	}
 
 	/**
@@ -522,10 +520,7 @@ final class HS_Card_Library_Render_BG {
 		if ( 'timewarped' === $card['kind'] ) {
 			return array( 'Хрономы' => (string) ( $card['chronum_cost'] ?? $card['cost'] ?? '' ) );
 		}
-		return array(
-			'Стоимость' => (string) ( $card['cost'] ?? '' ),
-			'Статус'    => $card['pool'] ? 'В текущем пуле' : 'Сейчас не встречается',
-		);
+		return array( 'Стоимость' => (string) ( $card['cost'] ?? '' ) );
 	}
 
 	/**

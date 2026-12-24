@@ -202,6 +202,11 @@
       if (root.querySelectorAll) root.querySelectorAll('[data-hs-ad]').forEach(watch);
     };
     watch(document);
+    // A page opened in place is a new page view: its places count again, under the same two-minute limit.
+    document.addEventListener('hs:pageview', () => {
+      sent.clear();
+      watch(document);
+    });
     // Carousel layers keep the same geometry when rotating. Observe the actual
     // activation and image-load transitions, not just intersection changes.
     new MutationObserver(records => records.forEach(record => {

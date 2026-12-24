@@ -901,8 +901,8 @@ JS;
 
 		$result = preg_replace(
 			'#<!--LiveInternet counter--><script\b[\s\S]*?</script><!--/LiveInternet-->#i',
-			// A prerendered page is counted only once it is shown, still four seconds after load.
-			'<script id="manacost-liveinternet-delay">(function(){function hit(){var i=new Image;i.width=1;i.height=1;i.alt="";i.src="//counter.yadro.ru/hit?t50.6;r"+encodeURIComponent(document.referrer)+";u"+encodeURIComponent(location.href)+";"+Math.random()}function arm(){setTimeout(hit,4000)}function start(){if(document.readyState==="complete"){arm();}else{window.addEventListener("load",arm,{once:true});}}if(document.prerendering){document.addEventListener("prerenderingchange",start,{once:true});}else{start();}}());</script>',
+			// A prerendered page is counted only once it is shown, still four seconds after load. So is one opened in place.
+			'<script id="manacost-liveinternet-delay">(function(){var timer;function hit(url,from){var i=new Image;i.width=1;i.height=1;i.alt="";i.src="//counter.yadro.ru/hit?t50.6;r"+encodeURIComponent(from)+";u"+encodeURIComponent(url)+";"+Math.random()}function later(url,from){clearTimeout(timer);timer=setTimeout(hit,4000,url,from)}function arm(){later(location.href,document.referrer)}function start(){if(document.readyState==="complete"){arm();}else{window.addEventListener("load",arm,{once:true});}}if(document.prerendering){document.addEventListener("prerenderingchange",start,{once:true});}else{start();}document.addEventListener("hs:pageview",function(event){later(event.detail.url,event.detail.referrer)})}());</script>',
 			$html,
 			1
 		);

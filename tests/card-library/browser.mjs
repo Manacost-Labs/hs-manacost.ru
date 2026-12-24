@@ -291,21 +291,25 @@ const row = await page.evaluate(() => {
 	const top = cards[0].getBoundingClientRect().top;
 	const first = cards.filter(c => Math.abs(c.getBoundingClientRect().top - top) < 2);
 	return first.map(c => {
-		const image = c.querySelector('.hscl-card__zoom img').getBoundingClientRect();
+		const image = c.querySelector('.hscl-card__link img').getBoundingClientRect();
 		const bottom = image.bottom;
 		return [bottom, c.querySelector('.hscl-card__name').getBoundingClientRect().top, ...Array.from(c.querySelectorAll('.hscl-card__stats span'), el => el.getBoundingClientRect().top)];
 	});
 });
 check(row.length >= 5 && row.every(([bottom, name]) => Math.abs(bottom - row[0][0]) < 1 && Math.abs(name - row[0][1]) < 1), 'Cards and names of a row line up: ' + JSON.stringify(row));
 check(row.every(coords => coords.slice(2).every((top, k) => Math.abs(top - row[0][k + 2]) < 1)), 'First row metrics align');
-// A card picture opens in the site lightbox; the name still leads to the card page.
-const zoom = page.locator('.hscl-card__zoom').first();
-const full = await zoom.getAttribute('href');
+// The whole grid card leads to the card page; the site lightbox lives on the card page itself.
+check(await page.locator('.hscl-grid .hscl-card__zoom, .hscl-grid [data-hs-lightbox]').count() === 0, 'Constructed grid has no lightbox triggers');
 const responsive = page.locator('.hscl-grid img[src*="/v1/renders/"][src*="_256.webp"]');
 check(await responsive.evaluateAll(imgs => imgs.every(img => img.srcset.includes('256w') && img.srcset.includes('512w') && img.sizes && img.decoding === 'async')), 'Grid offers both responsive WebP candidates without requesting full');
+const firstCardHref = await page.locator('.hscl-grid .hscl-card__link').first().getAttribute('href');
+await Promise.all([page.waitForURL(firstCardHref), page.locator('.hscl-grid .hscl-card img').first().click()]);
+check(!(await page.locator('dialog.hs-lightbox[open]').count()), 'Clicking a card image in the grid opens the card page, not the lightbox');
+const zoom = page.locator('.hscl-detail__card .hscl-card__zoom').first();
+const full = await zoom.getAttribute('href');
 await zoom.click();
 await page.waitForSelector('dialog.hs-lightbox[open]');
-check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img, href) => img.getAttribute('src') === href, full) && page.url() === `${base}/library/`, 'A card picture opens full size in the lightbox: ' + full);
+check(await page.locator('dialog.hs-lightbox .hs-lightbox__image').evaluate((img, href) => img.getAttribute('src') === href, full) && page.url() === firstCardHref, 'The card page picture opens full size in the lightbox: ' + full);
 await page.keyboard.press('Escape');
 await page.waitForSelector('dialog.hs-lightbox[open]', { state: 'detached', timeout: 3000 }).catch(() => {});
 check(!(await page.locator('dialog.hs-lightbox[open]').count()), 'Escape closes the lightbox');
@@ -323,6 +327,7 @@ const frameBox = await page.locator('dialog[open] .hs-lightbox__figure').boundin
 check(artBox.x > frameBox.x + 24, 'A vertical image does not occupy the side margin');
 await page.mouse.click(artBox.x - 20, artBox.y + artBox.height / 2);
 await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden', timeout: 3000 });
+await page.goto(`${base}/library/`);
 // The picture filters: crests, crystals, gems and set logos.
 check(await page.locator('.hscl-icons--class img').count() === 12 && await page.locator('.hscl-icons--cost img').count() === 8 && await page.locator('.hscl-icons--rarity img').count() === 4, 'Class crests, mana crystals and rarity gems');
 await page.locator('.hscl-setpick summary').click();
@@ -568,6 +573,8 @@ await page.locator('a[rel="next"]').first().click();
 await page.waitForURL(/page=2/);
 await settled();
 check(await marked() && await page.locator('.hscl-card__name').first().textContent() !== firstPage, 'Next page swaps the cards without a reload');
+tags = await head(page);
+check(tags.canonical.join() === base + '/library/?page=2' && (await page.title()).includes('страница 2'), 'The head follows the list page: ' + tags.canonical.join());
 check(await page.waitForFunction(() => Math.abs(document.getElementById('hscl-results').getBoundingClientRect().top - 84) <= 2, null, { timeout: 3000 }).then(() => true, () => false), 'The new page starts at the top of the list');
 check(await page.waitForFunction(() => /страница 2$/.test(document.getElementById('hscl-live')?.textContent || ''), null, { timeout: 2000 }).then(() => true, () => false), 'Screen readers hear the page number of an unfiltered list: ' + await page.locator('#hscl-live').textContent());
 // The focus was in the page links: it lands on the current page in the new ones.
@@ -913,14 +920,16 @@ await versions.first().waitFor();
 check(await versions.count() === 2, 'Only available finishes appear');
 check(!await page.locator('[data-render-id] video, .hscl-versions button:not([data-kind])').count(), 'Finishes have no playback controls');
 await page.waitForFunction(url => performance.getEntriesByName(url).length > 0, variant('signature')[512].url);
+const createdCards = page.locator('.hscl-created .hs-card-tooltip');
+await createdCards.waitFor();
 const otherRank = page.locator('[aria-labelledby="hscl-rank"] a:not([aria-current])').first();
 await otherRank.press('Enter');
 await page.waitForURL(/\?rank=/);
 await settled();
-check(await versions.count() === 2, 'Card finishes survive a rank change');
+check(await versions.count() === 2 && await createdCards.count() === 1, 'Card finishes and the cards it creates survive a rank change');
 await page.goBack();
 await settled();
-check(await versions.count() === 2, 'Back restores the card finishes');
+check(await versions.count() === 2 && await createdCards.count() === 1, 'Back restores the card finishes and the cards it creates');
 await versions.last().press('Enter');
 await page.waitForSelector('.hscl-versions [data-kind="signature"][aria-pressed="true"]');
 check(await versions.first().evaluate(button => {
@@ -1210,7 +1219,7 @@ await page.evaluate(() => {
 	const previousResults = document.getElementById('hscl-results');
 	const previousHeight = previousResults.getBoundingClientRect().height;
 	const observer = new MutationObserver(() => {
-		if (previousResults.isConnected && document.querySelector('#hs-card-library > .hscl-density') && !document.querySelector('.hscl-filters')) {
+		if (previousResults.isConnected && document.querySelector('.hscl-modes a[href$="/battlegrounds/"][aria-current]') && !document.querySelector('.hscl-filters')) {
 			window.overviewControlsFirst = true;
 			window.heldGrid = previousResults.style.contentVisibility === 'hidden' &&
 				Math.abs(parseFloat(previousResults.style.minHeight) - previousHeight) < 1;
@@ -1274,8 +1283,8 @@ const minionBox = await minion.boundingBox();
 await minion.hover();
 await comparison.waitFor();
 check((await minion.boundingBox()).y === minionBox.y && await comparison.isVisible(), 'Hover does not move the grid');
-check(await comparison.evaluate(el => getComputedStyle(el.querySelector('.hscl-compare__info')).backgroundColor === 'rgb(255, 255, 255)' &&
-	getComputedStyle(el).backgroundImage.includes('url(')), 'White statistics on the selected minion illustration');
+check(await comparison.evaluate(el => getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)' &&
+	getComputedStyle(el).backgroundImage === 'none' && getComputedStyle(el.querySelector('.hscl-compare__info')).backgroundColor === 'rgba(0, 0, 0, 0)'), 'One plain surface under the cards and the numbers');
 await page.keyboard.press('Escape');
 check(!await comparison.count(), 'Escape dismisses comparison');
 await minion.evaluate(link => {
@@ -1466,22 +1475,17 @@ await settled();
 check(await marked() && page.url().includes('tribe=dragon') && page.url().includes('tier=5') && await page.locator('.hscl-card').count() === 1, 'Timewarped tribe, tier and search combine in place');
 await page.goto(base + warpPath);
 await save(page, 'battlegrounds-timewarped');
-const warpZoom = page.locator('.hscl-card__zoom').first();
-check(null === await warpZoom.getAttribute('title') && (await warpZoom.getAttribute('data-caption')).length > 0, 'Timewarped cards keep the lightbox caption without a native title');
-await warpZoom.click();
-await page.waitForSelector('dialog.hs-lightbox[open]');
-check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/BG37_Giant_400/normal.webp?v='), 'The timewarped lightbox uses full BG art');
-await page.keyboard.press('Escape');
-const secondZoom = page.locator('.hscl-card__zoom').nth(1);
-const secondCaption = await secondZoom.getAttribute('data-caption');
-await secondZoom.click();
-await page.waitForSelector('dialog.hs-lightbox[open]');
-check(await page.locator('dialog.hs-lightbox .hs-lightbox__caption').textContent() === secondCaption, 'A separate zoom opens its own card, not the first one');
-await page.keyboard.press('Escape');
-check(await page.locator('.hscl-card__link .hscl-open-card').first().isVisible(), 'Timewarped details link is explicit');
+check(!await page.locator('.hscl-grid [data-hs-lightbox], .hscl-grid .hscl-card__zoom, .hscl-open-card').count(), 'A timewarped card has one action: its page');
+await page.evaluate(() => { window.hsclMarker = 1; });
 await page.locator('.hscl-card__link img').first().click();
 await page.waitForURL(base + warpCard);
 await settled();
+check(await marked(), 'A timewarped card opens in place');
+await page.locator('.hscl-detail__card .hscl-card__zoom').click();
+await page.waitForSelector('dialog.hs-lightbox[open]');
+check((await page.locator('dialog.hs-lightbox .hs-lightbox__image').getAttribute('src')).includes('/BG37_Giant_400/normal.webp?v='), 'The timewarped lightbox uses full BG art');
+await page.keyboard.press('Escape');
+await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden', timeout: 3000 });
 check((await page.locator('h1').textContent()).trim() === 'Хрономальный компаньон', 'Timewarped name leads to the card page');
 await page.evaluate(() => {
 	const id = 'BG37_Giant_400';
@@ -1513,7 +1517,7 @@ const viewport = await sizes.newPage();
 viewport.on('pageerror', e => report.errors.push(e.message));
 // Widths: nothing wider than the screen.
 const expectedFacts = {
-	[fixture.card.path]: { 1024: 2, 1199: 2, 1200: 3, 1280: 3, 1440: 3 },
+	[fixture.card.path]: { 1024: 2, 1199: 2, 1200: 2, 1280: 2, 1440: 2 }, // Nine facts next to a tall card.
 };
 for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '/library/battlegrounds/minions/', fixture.minion.path, warpPath, warpCard, '/library/?view=table']) {
 	const widths = path === fixture.card.path ? [320, 390, 768, 1024, 1199, 1200, 1280, 1440] : [320, 390, 768, 1024, 1280, 1440];
@@ -1606,11 +1610,15 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 				const info = Math.round(el.querySelector('.hscl-detail__info').getBoundingClientRect().bottom);
 				return { cols, n, card, info, delta: info - card };
 			});
-			const expectedCols = width >= 1024 ? expectedFacts[path][width] : 1;
+			const expectedCols = width >= 1024 ? expectedFacts[path][width] : 2;
 			check(
 				factsGeo.cols === expectedCols && (width !== 1280 || Math.abs(factsGeo.delta) <= 60),
 				`Card facts grid columns and height balance at ${width}: ${JSON.stringify(factsGeo)}`
 			);
+		}
+		if (path === fixture.minion.path) {
+			const cols = await viewport.locator('.hscl-detail__info .hscl-facts').evaluate(facts => getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length);
+			check(cols === (width >= 1200 ? 3 : 2), 'Minion facts use ' + cols + ' columns at ' + width);
 		}
 		if (path === '/library/') {
 			check(await viewport.locator('.hscl-icons ul').evaluateAll(rows => rows.length === 3 && rows.every(row =>

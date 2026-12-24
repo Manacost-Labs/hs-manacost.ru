@@ -224,11 +224,11 @@ final class HS_Card_Library_Render_List {
 					. ( null !== $stats['deck'] ? '<span>Винрейт <b>' . esc_html( HS_Card_Library_Render::percent( $stats['deck'] ) ) . '</b></span>' : '' )
 					. ( 'played' === $sort ? '<span>Сыграна <b>' . esc_html( HS_Card_Library_Render::count( (int) $stats['played'] ) ) . '</b></span>' : '' );
 			}
-			// The picture opens full size in the site lightbox; the name leads to the card page.
+			// The whole card leads to the card page; the lightbox lives on the card page itself.
 			$pair  = HS_Card_Library_Art::card( $card );
-			$html .= '<li class="hscl-card" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__zoom"' . HS_Card_Library_Render::zoom_backups( (string) $card['id'], $pair[1] ) . ' href="' . esc_url( HS_Card_Library_Art::full( $card ) ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $card['name'] ) . '">'
+			$html .= '<li class="hscl-card" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__art">'
 				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', $pair, false )
-				. '</a><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span>'
+				. '</span><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</a></li>';
 		}
 		return $html . '</ul>';
@@ -259,7 +259,7 @@ final class HS_Card_Library_Render_List {
 		$html .= '</tr></thead><tbody>';
 		foreach ( $cards as $index => $card ) {
 			$stats = $card['stats'] ?? null;
-			// The row leads to the card page (the grid and the card page open the picture full size).
+			// The row leads to the card page (the card page opens the picture full size).
 			$html .= '<tr' . HS_Card_Library_Render::preview( $card ) . '><th scope="row">' . HS_Card_Tile::html(
 				(string) $card['id'],
 				(string) $card['name'],

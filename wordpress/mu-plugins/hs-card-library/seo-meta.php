@@ -91,6 +91,26 @@ final class HS_Card_Library_Meta {
 	}
 
 	/**
+	 * English name of a card, or '' when it is unknown or the same.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 */
+	public static function english_name( array $card ): string {
+		$name = $card['en'] ?? ( (array) json_decode( (string) ( $card['media'] ?? '' ), true ) )['en'] ?? '';
+		return is_string( $name ) && $name !== $card['name'] ? $name : '';
+	}
+
+	/**
+	 * Russian name with the English one players also search for.
+	 *
+	 * @param array<string, mixed> $card Card row.
+	 */
+	private static function both_names( array $card ): string {
+		$english = self::english_name( $card );
+		return $card['name'] . ( '' === $english ? '' : ' (' . $english . ')' );
+	}
+
+	/**
 	 * Build a search title for this mode.
 	 *
 	 * @param array<string, mixed> $card Card row.
@@ -100,12 +120,13 @@ final class HS_Card_Library_Meta {
 		$name    = $card['name'];
 		$variant = HS_Card_Library_Snapshot::variant( $card );
 		if ( '' === $variant ) {
+			$both = self::both_names( $card );
 			if ( isset( $card['kind'] ) ) {
 				$slug = HS_Card_Library_Data::bg_kind_slug( $card['kind'] );
 				$kind = mb_strtolower( HS_Card_Library_Data::BG_KINDS[ $slug ][2] );
-				return self::fit( array( $name . ' — ' . $kind . ' Полей сражений', $name . ' — Поля сражений Hearthstone', $name . ' — Поля сражений', $name ) );
+				return self::fit( array( $both . ' — ' . $kind . ' Полей сражений', $both . ' — Поля сражений', $name . ' — ' . $kind . ' Полей сражений', $name . ' — Поля сражений Hearthstone', $name . ' — Поля сражений', $name ) );
 			}
-			return self::fit( array( $name . ' — карта Hearthstone: текст и статистика', $name . ' — карта Hearthstone', $name ) );
+			return self::fit( array( $both . ' — карта Hearthstone', $name . ' — карта Hearthstone: текст и статистика', $name . ' — карта Hearthstone', $name ) );
 		}
 		$limit   = 65 - mb_strlen( HS_Card_Library_Seo::BRAND );
 		$heading = self::card_heading( $card );
@@ -221,7 +242,7 @@ final class HS_Card_Library_Meta {
 		$class = HS_Card_Library_Data::class_slug( (string) $card['class'] );
 		$stats = self::card_stats( $card );
 		$what  = mb_strtolower( '' === $type ? 'Карта' : HS_Card_Library_Data::TYPES[ $type ][1] ) . ( 'neutral' === $class ? ', нейтральная' : ' ' . HS_Card_Library_Data::CLASSES[ $class ][2] );
-		$name  = str_contains( HS_Card_Library_Snapshot::variant( $card ), '№' ) ? self::card_heading( $card ) : $card['name'];
+		$name  = str_contains( HS_Card_Library_Snapshot::variant( $card ), '№' ) ? self::card_heading( $card ) : self::both_names( $card );
 		$text  = $name . ': ' . $what . ( null === $card['cost'] ? '' : ', ' . $card['cost'] . ' маны' ) . ( '' === $set[0] ? '' : ', набор «' . $set[0] . '»' ) . '.';
 		$plain = wp_strip_all_tags( HS_Card_Library_Snapshot::texts( (int) $card['dbf'] )['text'] );
 		$tail  = '';
@@ -252,7 +273,7 @@ final class HS_Card_Library_Meta {
 		$info  = HS_Card_Library_Data::BG_KINDS[ HS_Card_Library_Data::bg_kind_slug( (string) $card['kind'] ) ];
 		$stats = $card['pool'] && 'trinket' !== $card['kind'] ? ( HS_Card_Library_Snapshot::bg_stats( (string) $card['kind'] )['rows'][ $card['dbf'] ] ?? null ) : null;
 		$tier  = in_array( $card['kind'], array( 'minion', 'timewarped', 'spell' ), true ) && null !== $card['tier'] ? ', таверна ' . $card['tier'] : '';
-		$lead  = $card['name'] . ' — ' . mb_strtolower( $info[2] ) . ' Полей сражений Hearthstone' . $tier . '.';
+		$lead  = self::both_names( $card ) . ' — ' . mb_strtolower( $info[2] ) . ' Полей сражений Hearthstone' . $tier . '.';
 		if ( '' !== HS_Card_Library_Snapshot::variant( $card ) ) {
 			$lead = self::card_heading( $card ) . '. Поля сражений Hearthstone.';
 		}
@@ -360,7 +381,40 @@ final class HS_Card_Library_Meta {
 	 */
 	public static function current(): ?array {
 		$route = HS_Card_Library_Page::route();
-		return null === $route ? null : self::meta( $route );
+		return null === $route ? null : self::shown( $route );
+	}
+
+	/**
+	 * Meta of the current route with the list page on screen.
+	 *
+	 * @param array<string, mixed> $route Current route.
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 */
+	public static function shown( array $route ): array {
+		$page = HS_Card_Library_Page::list_page();
+		return $page > 1 ? self::numbered( $route, $page ) : self::meta( $route );
+	}
+
+	/**
+	 * Meta of a list page beyond the first: its own title, description and address.
+	 *
+	 * @param array<string, mixed> $route Route of a list.
+	 * @param int                  $page  Page number.
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 */
+	private static function numbered( array $route, int $page ): array {
+		$meta = self::meta( $route );
+		$name = 'Карты Стандарта';
+		if ( 'kind' === $route['view'] ) {
+			$name = HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][3];
+		} elseif ( 'wild' === $route['format'] ) {
+			$name = 'Карты Вольного формата';
+		}
+		$number              = ' — страница ' . $page;
+		$meta['title']       = self::fit( array( $name . ' Hearthstone' . $number, $name . $number ) );
+		$meta['description'] = self::clip( 'Страница ' . $page . ' из ' . HS_Card_Library_Page::list_pages() . '. ' . $meta['description'] );
+		$meta['path']       .= '?page=' . $page;
+		return $meta;
 	}
 
 	/** Whether the current page may be indexed. */

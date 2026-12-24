@@ -45,8 +45,9 @@ class CardLibraryTest(unittest.TestCase):
             for part in re.split(r",(?![^()]*\))", selector):
                 part = part.strip()
                 self.assertTrue(
-                    part.startswith(("#hs-card-library", 'html[data-hs-theme="dark"] #hs-card-library', ".hscl-js #hs-card-library"))
-                    or part in (".hscl-root", ".hscl-sr", ".hs-card-library-page #td-outer-wrap",
+                    part.startswith(("#hs-card-library", 'html[data-hs-theme="dark"] #hs-card-library', ".hscl-js #hs-card-library",
+                                     'html[data-hscl-busy="page"] #hs-card-library'))
+                    or part in (".hscl-root", ".hscl-root > :first-child", ".hscl-root h1:focus", ".hscl-sr", ".hs-card-library-page #td-outer-wrap",
                                 ".hs-card-library-page .hs-cat .hs-cat-head__stats li:nth-child(n+3)"),
                     f"Unscoped rule: {part[:80]}",
                 )

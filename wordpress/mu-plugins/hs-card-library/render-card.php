@@ -106,8 +106,6 @@ final class HS_Card_Library_Render_Card {
 			'На английском' => $card['en'] ?? '',
 			'Художник'      => $texts['artist'],
 			'Механики'      => json_decode( $texts['media'], true )['terms'] ?? '',
-			'ID карты'      => $card['id'],
-			'DBF ID'        => (string) $card['dbf'],
 		);
 		return array_filter( $rows, static fn( $value ) => '' !== (string) $value );
 	}
@@ -187,13 +185,13 @@ final class HS_Card_Library_Render_Card {
 	 */
 	public static function facts_list( array $rows, string $extra_class = '' ): string {
 		$class = 'hscl-facts' . ( '' !== $extra_class ? ' ' . $extra_class : '' );
-		$html  = '<dl class="' . esc_attr( $class ) . '">';
+		$html  = '';
 		foreach ( $rows as $label => $value ) {
 			if ( '' !== (string) $value ) {
 				$html .= '<div><dt>' . esc_html( (string) $label ) . '</dt><dd>' . esc_html( (string) $value ) . '</dd></div>';
 			}
 		}
-		return $html . '</dl>';
+		return '' === $html ? '' : '<dl class="' . esc_attr( $class ) . '">' . $html . '</dl>';
 	}
 
 	/**
@@ -488,7 +486,9 @@ final class HS_Card_Library_Render_Card {
 		$image = HS_Card_Library_Render::image( $url, $label, 256, 388, false, '', $pair );
 		$full  = $hq ? HS_Card_Renders::url( $id, 0 ) : HS_Card_Library_Art::url( str_replace( '/ruRU/256x/', '/ruRU/512x/', $url ), false )[0];
 		$zoom  = $hq ? HS_Card_Library_Render::zoom_backups( $id, $pair[1] ) : '';
-		$link  = '<a' . $zoom . ' href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span>' . esc_html( $label ) . '</span></a>';
+		// The card shows its own name; a caption appears once the name is known.
+		$named = isset( $token['name'] ) ? '' : ' hidden';
+		$link  = '<a' . $zoom . ' href="' . esc_url( $full ) . '" rel="nofollow" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">' . $image . '<span' . $named . '>' . esc_html( $label ) . '</span></a>';
 		return '<div class="hscl-token" data-token-id="' . esc_attr( $id ) . '">' . $link . '</div>';
 	}
 

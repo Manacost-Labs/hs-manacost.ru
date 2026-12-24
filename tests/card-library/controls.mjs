@@ -28,8 +28,8 @@ assert.equal(await desktop.evaluate(() => performance.getEntriesByType('resource
 	new URL(entry.name).pathname.endsWith('/hs-soft-nav/modes.webp') && entry.decodedBodySize > 0
 ).length), 1, 'Mode artwork loads once for all choices');
 assert(await desktop.locator('.hscl-modes a').evaluateAll(links => links.every(link =>
-	getComputedStyle(link).display === 'grid' && getComputedStyle(link, '::after').content !== 'none'
-)), 'The desktop description has its own row beside the sprite');
+	getComputedStyle(link, '::after').content === 'none'
+)), 'A mode is its picture and its name');
 // Cached HTML has the original ARIA selection but no sprite attributes.
 assert.ok(await desktop.locator('.hscl-modes').evaluate(nav => {
 	const cached = nav.cloneNode(true);
@@ -149,7 +149,12 @@ for (const [width, count] of [[767, 3], [359, 2], [390, 2], [520, 2], [521, 3]])
 	assert.ok(await phone.locator('.hscl-density').isHidden());
 	await phone.waitForFunction(count => getComputedStyle(document.querySelector('.hscl-grid')).gridTemplateColumns.split(' ').length === count, count);
 }
-await phone.locator('.hscl-card__zoom').first().tap();
+const firstCard = phone.locator('.hscl-card__link').first();
+const firstCardHref = await firstCard.getAttribute('href');
+await firstCard.locator('img').tap();
+await phone.waitForURL(firstCardHref);
+assert.equal(await phone.locator('dialog.hs-lightbox[open]').count(), 0);
+await phone.locator('.hscl-detail__card .hscl-card__zoom').tap();
 await phone.waitForSelector('dialog.hs-lightbox[open]');
 assert.equal(await phone.locator(popup).count(), 0);
 await phone.goto(base + '/library/battlegrounds/');
