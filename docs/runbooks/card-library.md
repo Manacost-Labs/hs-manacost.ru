@@ -57,6 +57,8 @@ handler, which would force a 404 on an attachment hit. The integration setup rec
   columns, legend or diamond), similar cards of the same class and type, links to class decks,
   class cards, set cards, the set tag and the library. Win rates show only from 100 plays; rows
   empty in every column are left out.
+- Card pages show no database numbers, statuses or list controls: a fact stays only when a player can use it.
+  A generic picture label («Связанная карта») is hidden until the card's own name is known.
 - Battlegrounds: kind tabs, tier-grouped grids («Таверна N»), local tribe icons and tier medals, a trinket-group select
   and pool/archive links. Minions show average place and impact (place with minus place without,
   negative is better), trinkets show pick rate. A sort is offered only when its statistic has values.
@@ -78,7 +80,7 @@ applied before paint. The slider follows the grid limit (4 at 768–1023 px, 5 a
 tooltip uses the visible grid art or a
 local/direct full card for tiles. Overview links open their category directly, and large detail images
 have no preview. Touch opens the lightbox on zoom links. Other cards preview on the
-first tap and follow the link on the second. The current list order stays in the tab (`hscl-order`).
+first tap and follow the link on the second (a Battlegrounds minion opens the comparison described below). The current list order stays in the tab (`hscl-order`).
 Adjacent pages load only at list boundaries. Direct visits browse the same class or Battlegrounds pool.
 
 Without reloads (`hs-soft-nav` requests and `library.js` incremental rendering): filters, search, the mana/tier/pool rows, grid/table, pages, the
@@ -127,9 +129,46 @@ control's name). A part that appears or disappears
   Raw long tasks are only reported (`perf.json` → `frames`), because they also hold rendering time.
 - A polite status outside the swapped markup (`#hscl-live`) reads the «Найдено N» line or the new
   heading. If the page has a Yandex Metrika counter (`yaCounterNNN`), each swap is sent to it as a
-  page view. `gtag` is not called: GA4 enhanced measurement already counts history changes.
-- The page head (canonical, robots, schema) is not swapped: crawlers do not run the script, and every
-  address renders in full on the server.
+  page view. `gtag` and `plausible` are not called: both already count history changes. Umami, LiveInternet and
+  the ad places know only loaded documents, so a swap that leads to another path also sends `hs:pageview` with
+  `detail: { url, referrer }` to `document`. Each of them listens in its own file: `umami-views.php`,
+  `manacost-performance-optimizer.php` (after the usual four seconds) and `hs-manacost-ad-slots/public.js` (under
+  the usual two-minute limit). Another page, order or filter of the same list stays one view for them.
+- The title, description, canonical and robots follow the address (`hsSoftNav.syncMeta`). The schema is not
+  swapped: crawlers do not run the script, and every address renders in full on the server.
+
+### Cards in place
+
+Any plain library link without a target, hash or download (a card, «Предыдущая» / «Следующая», a crumb, a
+similar card) opens the same way. A modified click, a failed request and an answer outside `/library/` stay
+ordinary navigation.
+
+- A link is fetched on press, or after the pointer or the focus has rested on it for 150 ms, together with the card's
+  main picture (not on touch and not with data saving). At most 12 such pages a minute may stay unopened, and a failed
+  one stops them for a minute: nginx lets one reader take 60 library pages a minute, 20 on the mirror. Speculation
+  rules skip `/library/*` on library pages, because a prerendered document would be thrown away.
+- Lists do not load the files of a card page (deck styles and script, `versions.js`). The server names them in
+  `data-hscl-files` on `#hscl-root`. Styles are added before the swap and hold it for 1.5 s at most; scripts run
+  after it, once per tab. A script that must work on every card listens to `hscl:navigated`.
+- The old page stays readable while the answer is on its way. A gold line at the top of the window appears
+  after 150 ms. There is no fade and no skeleton.
+- The new page starts at its banner and the focus goes to its heading. A step between neighbours keeps the
+  scroll position and the focus on the same link. Back returns to the scroll position and to the card the reader
+  opened. Every step sends one page view.
+- A list the visit started on is kept for Back as it is. A card page is not: by then it holds players and
+  switches whose copy would be dead, so Back asks the server for it again.
+
+### Minion comparison
+
+`#hscl-compare` is one panel per page. It is built on the first use, refilled for every minion and leaves the
+document when it closes, so opening costs no new markup or styles.
+
+- After the first pointer movement the 256 px golden pictures of the minions on screen are loaded in the
+  background, four at a time. Only the 40 cards seen last wait in the queue. Touch, data saving and «Подсказки: выкл» turn it off.
+- The panel opens with the picture the grid already has. The 512 px versions replace the small ones on dense
+  screens after the pointer has stayed for 80 ms, so a quick pass over the grid requests nothing extra.
+- The panel is a plain page surface with a thin border: no artwork behind it, no shadow, no second box
+  around the numbers.
 
 Reads per page (real catalog of 6,502 cards, measured on the integration stack): Standard list about
 0.9 MB of options, Wild list 3.9 MB (every card), a card page about 0.5 MB (index, its chunk and
@@ -144,13 +183,19 @@ luminance .45 and `#e2ac40` sits just above it.
 
 - Indexable: the clean landings (`/library/`, `/library/wild/`, `/library/battlegrounds/`, each kind)
   once they have data, and card pages with text or games played.
+- Pages of a clean list (`?page=2` and further) are indexable too, like the pages of categories and tags on the site: own
+  canonical, title («… — страница 2») and description, and the schema lists the cards of that page. They
+  used to be `noindex` with the canonical on page 1, two signals that contradict each other, and the cards
+  behind them had no indexable list leading to them. They stay out of the sitemap.
 - `noindex, follow` (meta robots and `X-Robots-Tag`) with the canonical on the clean path: any filter,
-  search, sort, page, view, rank or archive state; vanilla cards without statistics; every page
-  before the first import.
+  search, sort, view, rank or archive state, with or without a page number; a page past the end of the list; vanilla cards without
+  statistics; every page before the first import.
+- A card's title and description give the English name next to the Russian one when it fits, and the schema has it in
+  `alternateName`: players search for both.
 - Own title (≤ 65 characters with « | Манакост») and description (≤ 165) per page; social tags
   rewritten in the buffered head; `og:url` added when the SEO plugin leaves it out.
 - IndexPilot graph (`indexpilot_schema_graph`): `BreadcrumbList` matching the visible crumbs,
-  `ImageObject`, an `ItemList` of the first ten cards (lists) or a `Thing` (card URL, name, description and the same preview as Open Graph and Twitter; refresh `render-heights.json` with both render indexes via `tests/card-library/render-index.py`, or the existing cover is used for unknown versions), web page url/name/description/`dateModified`.
+  `ImageObject`, an `ItemList` of the first ten cards of the shown page (lists) or a `Thing` (card URL, name, description and the same preview as Open Graph and Twitter; refresh `render-heights.json` with both render indexes via `tests/card-library/render-index.py`, or the existing cover is used for unknown versions), web page url/name/description/`dateModified`.
 - `/sitemap-library.xml` lists every indexable address (no query strings) and is added to
   `robots.txt` at priority 10010 on the public primary host only; the `.com` mirror and staging do
   not advertise it.
@@ -269,7 +314,7 @@ serves legacy pictures from `wp-content/uploads/hs-card-library/art/` (`art.php`
   import pass the job is woken again, so new cards are stored too. A page view adds to the queue only
   under the job's lock, and only when it shows pictures not queued yet. Downloads are capped at
   1.5 MB and 2048 px a side, and temporary files are removed even after a fatal error.
-- **Lightbox.** Card pictures in the grid and on card pages open in the site lightbox. It shows the
+- **Lightbox.** A card in a grid leads to its page; the pictures on card pages open in the site lightbox. It shows the
   stored 512 px render, or the render's source until it is stored, never the proxy. Lightbox links
   carry `rel="nofollow"`, and the proxy answers with `X-Robots-Tag: noindex`.
 - **Release step.** Right after a production promotion that touches the art, fill the store until
@@ -303,6 +348,10 @@ python3 -m unittest tests.test_card_library tests.test_koloda_api -v
 bash ops/integration/card-library.sh   # disposable WordPress + Newspaper + Playwright + port audit
 PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium ./ops/smoke-check.sh ci
 ```
+
+`tests/card-library/in-place.mjs` walks a list, two cards and back in Chromium, Firefox and WebKit: one document,
+one page view per step, the scroll position and the focus; and checks that the comparison reuses one panel
+and has its golden pictures before the pointer arrives.
 
 The integration run imports the whole sample catalog through the real job and the WordPress HTTP API
 (`tests/card-library/provider.php`), checks modes, redirects, the attachment trap, filters, search,

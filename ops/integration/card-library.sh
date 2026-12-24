@@ -57,7 +57,7 @@ if [[ "$mode" != --perf ]]; then
     "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
         -v "$ROOT_DIR:/work" -w /work \
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-        sh -ec 'node --test tests/card-library/frame-metrics.test.mjs && node tests/card-library/browser.mjs && node tests/card-library/controls.mjs'
+        sh -ec 'node --test tests/card-library/frame-metrics.test.mjs && node tests/card-library/browser.mjs && node tests/card-library/controls.mjs && node tests/card-library/in-place.mjs'
 fi
 # The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
 # threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.

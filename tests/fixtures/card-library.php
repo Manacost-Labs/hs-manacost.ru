@@ -121,6 +121,16 @@ function wp_kses($text, $allowed) { return strip_tags((string) $text, '<' . impl
 function wp_date($format, $timestamp) { return gmdate('j.m.Y H:i', $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
 function content_url($path = '') { return 'https://fixture.invalid/wp-content/' . $path; }
+class WP_Dependencies {
+    /** @param array<string, object> $registered */
+    public function __construct(public array $registered = []) {}
+    public function get_data($handle, $key) { return $this->registered[$handle]->extra[$key] ?? false; }
+}
+function wp_styles() { return $GLOBALS['styles'] ??= new WP_Dependencies(); }
+function wp_scripts() { return $GLOBALS['scripts'] ??= new WP_Dependencies(); }
+function wp_style_is($handle) { return isset(wp_styles()->registered[$handle]); }
+function wp_script_is($handle) { return isset(wp_scripts()->registered[$handle]); }
+function add_query_arg($key, $value, $url) { return $url . '?' . $key . '=' . rawurlencode($value); }
 function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-card-library/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text, $breaks = false) { return trim(strip_tags((string) $text)); }
@@ -818,13 +828,13 @@ check(!str_contains((string) request($warpPath), 'data-minion='), 'Timewarped ca
 $warps = (string) request($warpPath);
 check(str_contains($warps, 'hscl-icons--tribe') && str_contains($warps, 'tribe-dragon.webp') && !str_contains($warps, '<select name="tribe"') && str_contains($warps, 'hscl-icons--tier') && str_contains($warps, 'Уровень таверны') && str_contains($warps, 'page=2'), 'Timewarped tribe icons, tier and pagination');
 check(str_contains($warps, 'class="hscl-density"') && str_contains($warps, 'class="hscl-kinds"') && 1 === preg_match('#class="hscl-kinds".*?aria-current="page"[^>]*>Хрономальные существа<#su', $warps), 'Timewarped list keeps the density slider and its own kind tab');
-check(str_contains($warps, 'data-hs-lightbox') && str_contains($warps, '/bgs/latest/ruRU/512x/BG37_Giant_400.png') && str_contains($warps, $warpCard), 'Full BG render and separate card page link');
+check(!str_contains($warps, 'data-hs-lightbox') && !str_contains($warps, 'Открыть карту') && str_contains($warps, $warpCard) && 1 === preg_match('/Хрономы <b>\d+<\/b>/u', $warps), 'The whole timewarped card leads to its page; the price is one of its figures');
 $filtered = (string) request($warpPath . '?q=' . rawurlencode('компаньон') . '&tier=5&tribe=dragon');
 check(1 === substr_count($filtered, 'class="hscl-card"') && str_contains($filtered, $warpCard) && !HS_Card_Library_Meta::indexable() && 'https://hs-manacost.ru' . $warpPath === HS_Card_Library_Seo::canonical(''), 'Combined search and filters with clean canonical');
 check(!str_contains((string) request($warpPath . '?tier=3'), $warpCard) && !str_contains((string) request($warpPath . '?tribe=mech'), $warpCard), 'Both filters exclude mismatched minions');
 $detail = (string) request($warpCard);
 check(str_contains($detail, 'Частота выбора') && str_contains($detail, 'Дракон') && str_contains($detail, '4 / 6') && str_contains($detail, 'Бурю') && str_contains($detail, 'data-hs-lightbox'), 'Minion facts, stats and art on the detail page');
-check(str_contains($detail, 'class="hscl-neighbours"') && str_contains($detail, 'class="hscl-density"'), 'Timewarped detail page keeps neighbours and the density slider');
+check(str_contains($detail, 'class="hscl-neighbours"') && !str_contains($detail, 'hscl-density'), 'A card page has neighbours and no density slider');
 $minions = (string) request('/library/battlegrounds/minions/');
 check(str_contains($minions, 'tribe-beast.webp') && !str_contains($minions, '<select name="tribe"') && str_contains($minions, '/tier1.webp'), 'Local tribe and tier pictures');
 check(str_contains((string) request('/library/battlegrounds/minions/?tribe=beast'), '<input type="hidden" name="tribe" value="beast">'), 'Tribe survives form submission');
@@ -957,6 +967,72 @@ check(!str_contains($empty, 'hscl-filters') && !str_contains($empty, 'hscl-grid'
 check('' === HS_Card_Library_Sitemap::robots_txt('', true), 'No sitemap without cards');
 $options = $saved;
 HS_Card_Library_Snapshot::forget();
+
+// ---------- Pages of a list in search ----------
+foreach (['/library/' => ['Карты Стандарта Hearthstone', 'standard'], '/library/wild/' => ['Карты Вольного формата Hearthstone', 'wild'], $warpPath => ['Хрономальные существа Полей сражений', 'timewarped']] as $path => [$name, $kind]) {
+    $cards = 'timewarped' === $kind ? array_filter(HS_Card_Library_Snapshot::bg_cards('timewarped'), static fn($c) => $c['pool']) : HS_Card_Library_Snapshot::cards($kind);
+    $last = (int) ceil(count($cards) / HS_Card_Library_Page::PER_PAGE);
+    check($last > 1, $path . ' has several pages');
+    $html = (string) request($path . '?page=2');
+    $meta = HS_Card_Library_Meta::current();
+    check(HS_Card_Library_Meta::indexable() && !isset(robots()['noindex']), $path . ' page 2 is indexable');
+    check('https://hs-manacost.ru' . $path . '?page=2' === HS_Card_Library_Seo::canonical(''), $path . ' page 2 is its own canonical');
+    check($name . ' — страница 2 | Манакост' === $meta['title'] && mb_strlen($meta['title']) <= 65, 'Own title of page 2: ' . $meta['title']);
+    check(str_starts_with($meta['description'], 'Страница 2 из ' . $last . '. ') && mb_strlen($meta['description']) <= 165, 'Own description of page 2: ' . $meta['description']);
+    check(str_contains($html, 'href="https://hs-manacost.ru' . $path . '" rel="prev"'), 'The way back to page 1 is the clean address');
+    preg_match('~class="hscl-card__link" href="([^"]+)"~', $html, $shown);
+    $entity = (new ReflectionMethod(HS_Card_Library_Seo::class, 'main_entity'))->invoke(null, HS_Card_Library_Page::route(), HS_Card_Library_Seo::canonical(''), '', '');
+    check('ItemList' === $entity['@type'] && $shown[1] === $entity['itemListElement'][0]['url'], 'The schema lists the cards of page 2');
+    request($path . '?page=' . $last);
+    check(HS_Card_Library_Meta::indexable(), 'The last page exists');
+    foreach (['?page=' . ($last + 1), '?sort=name&page=2', '?q=a&page=2'] as $query) {
+        request($path . $query);
+        check(!HS_Card_Library_Meta::indexable() && isset(robots()['noindex']) && 'https://hs-manacost.ru' . $path === HS_Card_Library_Seo::canonical(''), $query . ' stays out of the index');
+    }
+}
+request('/library/?page=2&utm_source=telegram');
+check(HS_Card_Library_Meta::indexable() && 'https://hs-manacost.ru/library/?page=2' === HS_Card_Library_Seo::canonical(''), 'Campaign tags do not change the page');
+
+// ---------- English names ----------
+foreach (['/library/ebyssian-122871/' => 'Ebyssian', $bgpath => HS_Card_Library_Meta::english_name(HS_Card_Library_Snapshot::bg_card('minion', $minion['dbf']))] as $path => $english) {
+    request($path);
+    $meta = HS_Card_Library_Meta::current();
+    check('' !== $english && str_contains($meta['title'], ' (' . $english . ') — ') && str_contains($meta['description'], '(' . $english . ')') && mb_strlen($meta['title']) <= 65, 'English name in the title: ' . $meta['title']);
+    $entity = (new ReflectionMethod(HS_Card_Library_Seo::class, 'main_entity'))->invoke(null, HS_Card_Library_Page::route(), HS_Card_Library_Seo::canonical(''), '', '');
+    check($english === $entity['alternateName'], 'English name in the schema');
+}
+$long = ['name' => str_repeat('Длинное имя ', 3) . 'карты', 'en' => str_repeat('Long name ', 4), 'dbf' => 0];
+$title = (new ReflectionMethod(HS_Card_Library_Meta::class, 'card_title'))->invoke(null, $long, 'карта Hearthstone');
+check(!str_contains($title, 'Long') && str_contains($title, 'Длинное') && mb_strlen($title) <= 65, 'A long English name gives way to the Russian one: ' . $title);
+check('' === HS_Card_Library_Meta::english_name(['name' => 'Same', 'en' => 'Same']) && '' === HS_Card_Library_Meta::english_name(['name' => 'Имя', 'media' => 'broken']), 'No repeated or invented English name');
+
+// ---------- Opening a card in place ----------
+wp_styles()->registered['hs-decks-front'] = (object) ['src' => 'https://fixture.invalid/decks.css', 'ver' => '1.2'];
+wp_scripts()->registered['hs-decks-front'] = (object) ['src' => 'https://fixture.invalid/decks.js', 'ver' => '1.2', 'extra' => []];
+wp_scripts()->registered['hs-card-versions'] = (object) ['src' => 'https://fixture.invalid/versions.js', 'ver' => null];
+wp_scripts()->registered['hs-decks-front']->extra['data'] = 'var hsDecks = {"ajax":"https:\/\/fixture.invalid\/a?b=1&c=\"2\""};';
+$files = static fn(string $html): ?array => preg_match('/<div id="hscl-root" class="hscl-root" data-hscl-files="([^"]+)">/', $html, $m) ? json_decode(html_entity_decode($m[1], ENT_QUOTES), true, 512, JSON_THROW_ON_ERROR) : null;
+check(null === $files((string) request('/library/')) && null === $files((string) request('/library/battlegrounds/minions/')), 'Lists name no extra files');
+foreach (['/library/ebyssian-122871/', $bgpath] as $path) {
+    $named = $files((string) request($path));
+    check([['id' => 'hs-decks-front-css', 'url' => 'https://fixture.invalid/decks.css?ver=1.2']] === $named['styles'], 'A card page names its deck styles');
+    check(['hs-decks-front-js', 'hs-card-versions-js'] === array_column($named['scripts'], 'id') && ['hsDecks', ['ajax' => 'https://fixture.invalid/a?b=1&c="2"']] === $named['scripts'][0]['config'] && !isset($named['scripts'][1]['config']), 'Scripts keep their order and settings');
+}
+wp_scripts()->registered['hs-decks-front']->extra['data'] = 'var hsDecks = {"a":1}; alert(1); var other = {"b":2};';
+check(!isset($files((string) request($bgpath))['scripts'][0]['config']), 'Only a plain settings object is passed on');
+$GLOBALS['styles'] = $GLOBALS['scripts'] = null;
+request('/library/');
+check(['/feed/*', '/library/*'] === HS_Card_Library_Page::speculation(['/feed/*']), 'Library links are not prerendered on library pages');
+HS_Card_Library_Page::forget();
+check(['/feed/*'] === HS_Card_Library_Page::speculation(['/feed/*']), 'Other pages keep prerendering library links');
+
+// ---------- Nothing but the card ----------
+foreach (['/library/ebyssian-122871/', $bgpath, $warpCard] as $path) {
+    $text = strip_tags((string) request($path));
+    check(!str_contains($text, 'DBF ID') && !str_contains($text, 'ID карты') && !str_contains($text, 'Статус') && !str_contains($text, 'Карт в ряду'), $path . ' shows no internal numbers and no list controls');
+    check(0 === preg_match('/[←→↗]/u', $text), $path . ' has no arrow signs');
+}
+check(!str_contains((string) request('/library/battlegrounds/'), 'hscl-density'), 'The overview has no list controls');
 
 // ---------- Sitemap ----------
 $_SERVER['REQUEST_URI'] = '/';

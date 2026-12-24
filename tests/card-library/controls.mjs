@@ -28,8 +28,8 @@ assert.equal(await desktop.evaluate(() => performance.getEntriesByType('resource
 	new URL(entry.name).pathname.endsWith('/hs-soft-nav/modes.webp') && entry.decodedBodySize > 0
 ).length), 1, 'Mode artwork loads once for all choices');
 assert(await desktop.locator('.hscl-modes a').evaluateAll(links => links.every(link =>
-	getComputedStyle(link).display === 'grid' && getComputedStyle(link, '::after').content !== 'none'
-)), 'The desktop description has its own row beside the sprite');
+	getComputedStyle(link, '::after').content === 'none'
+)), 'A mode is its picture and its name');
 // Cached HTML has the original ARIA selection but no sprite attributes.
 assert.ok(await desktop.locator('.hscl-modes').evaluate(nav => {
 	const cached = nav.cloneNode(true);

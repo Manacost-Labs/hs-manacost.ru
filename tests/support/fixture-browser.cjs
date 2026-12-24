@@ -1,4 +1,4 @@
-const { chromium, webkit } = require('playwright');
+const { chromium, firefox, webkit } = require('playwright');
 
 // Only loopback may reach the network by default. Send everything else to a closed local
 // port. Applying this at launch also covers popups, redirects, route.continue()
@@ -10,8 +10,8 @@ function launchFixtureBrowser({ cardArt = false, engine = 'chromium', ...options
   const proxy = cardArt
     ? { ...fixtureProxy, bypass: fixtureProxy.bypass + ',art.hearthstonejson.com' }
     : fixtureProxy;
-  const browser = engine === 'webkit' ? webkit : chromium;
-  return browser.launch({ ...options, proxy });
+  const engines = { firefox, webkit };
+  return (engines[engine] || chromium).launch({ ...options, proxy });
 }
 
 module.exports = { fixtureProxy, launchFixtureBrowser };

@@ -2,7 +2,7 @@
 
 The server sends CSS as plain `text/css` without a charset. Without a BOM or a
 leading `@charset`, a browser may fall back to windows-1252 and show strings
-such as the library mode captions (`--mode-title`, `content: "✓"`) as mojibake.
+such as the library check mark (`content: "✓"`) as mojibake.
 Comments do not matter; only text inside rules is checked.
 """
 import re
@@ -37,10 +37,10 @@ class CssCharsetTest(unittest.TestCase):
                 missing.append(name)
         self.assertEqual(missing, [], "add '@charset \"UTF-8\";' as the very first bytes")
 
-    def test_library_mode_captions_are_utf8(self):
+    def test_library_signs_are_utf8(self):
         css = (ROOT / "wordpress/mu-plugins/hs-card-library/library.css").read_text(encoding="utf-8")
         self.assertTrue(css.startswith('@charset "UTF-8";\n'))
-        self.assertIn('--mode-title: "Карты текущей ротации"', css)
+        self.assertIn('content: "✓"', css)
 
 
 if __name__ == "__main__":

@@ -24,8 +24,8 @@ final class HS_Card_Library_Controls {
 		$cards      = array_values( $cards );
 		$index      = array_search( $card['dbf'], array_column( $cards, 'dbf' ), true );
 		$directions = array(
-			-1 => '← Предыдущая',
-			1  => 'Следующая →',
+			-1 => 'Предыдущая',
+			1  => 'Следующая',
 		);
 		$html       = '<nav class="hscl-neighbours" aria-label="Соседние карты">';
 		foreach ( $directions as $step => $label ) {

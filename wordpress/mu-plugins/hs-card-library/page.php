@@ -87,6 +87,7 @@ final class HS_Card_Library_Page {
 		add_action( 'wp_head', array( self::class, 'density' ), 2 );
 		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
+		add_filter( 'wp_speculation_rules_href_exclude_paths', array( self::class, 'speculation' ) );
 		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'perfmatters_rucss_excluded_stylesheets', array( self::class, 'exclude_asset' ) );
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
@@ -377,9 +378,35 @@ final class HS_Card_Library_Page {
 		return HS_Card_Library_Filters::selection( $route, self::current() ? wp_unslash( $_GET ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only listing filters, validated against allowlists.
 	}
 
-	/** Whether the current request is the clean, indexable state of its page (no filters). */
+	/** Whether the current request is a clean, indexable state of its page: no filters, an existing list page. */
 	public static function is_clean(): bool {
-		return array() === HS_Card_Library_Filters::active( self::selection() ) && array() === array_diff_key( (array) wp_unslash( $_GET ), array_flip( array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only.
+		return self::list_page() > 0;
+	}
+
+	/**
+	 * Number of the list page when nothing but the page is chosen; 0 when filters are on or the list ends earlier.
+	 * Pages without a list are always the first one.
+	 */
+	public static function list_page(): int {
+		$active = HS_Card_Library_Filters::active( self::selection() );
+		$query  = array_diff_key( (array) wp_unslash( $_GET ), array_flip( array( 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only.
+		$page   = (int) ( $active['page'] ?? 1 );
+		if ( $page > 1 ) {
+			unset( $active['page'], $query['page'] );
+		}
+		if ( array() !== $active || array() !== $query ) {
+			return 0;
+		}
+		return $page > 1 && $page > self::list_pages() ? 0 : $page;
+	}
+
+	/** How many pages the current list has without filters. */
+	public static function list_pages(): int {
+		$route = self::$route ?? array();
+		$cards = 'kind' === ( $route['view'] ?? '' )
+			? count( array_filter( HS_Card_Library_Snapshot::bg_cards( HS_Card_Library_Data::BG_KINDS[ $route['kind'] ][0] ), static fn( array $card ): bool => $card['pool'] ) )
+			: HS_Card_Library_Snapshot::card_count( (string) ( $route['format'] ?? 'standard' ) );
+		return max( 1, (int) ceil( $cards / self::PER_PAGE ) );
 	}
 
 	/**
@@ -396,7 +423,72 @@ final class HS_Card_Library_Page {
 	 * cut the library out of a fetched page without parsing the whole document.
 	 */
 	public static function body(): string {
-		return null === self::$body ? '' : '<div id="hscl-root" class="hscl-root">' . self::$body . '<i id="hscl-root-end" hidden></i></div>';
+		if ( null === self::$body ) {
+			return '';
+		}
+		$files = self::files();
+		$files = array() === $files ? '' : ' data-hscl-files="' . esc_attr( (string) wp_json_encode( $files ) ) . '"';
+		return '<div id="hscl-root" class="hscl-root"' . $files . '>' . self::$body . '<i id="hscl-root-end" hidden></i></div>';
+	}
+
+	/**
+	 * Files a card page loads on top of a list page. The script adds them when it opens the card in place.
+	 *
+	 * @return array<string, list<array<string, mixed>>>
+	 */
+	private static function files(): array {
+		if ( ! in_array( self::$route['view'] ?? '', array( 'card', 'bgcard' ), true ) ) {
+			return array();
+		}
+		$files = array(
+			'styles'  => array(),
+			'scripts' => array(),
+		);
+		if ( wp_style_is( 'hs-decks-front' ) ) {
+			$files['styles'][] = self::file( wp_styles(), 'hs-decks-front', 'css' );
+		}
+		foreach ( array( 'hs-decks-front', 'hs-card-versions' ) as $handle ) {
+			if ( wp_script_is( $handle ) ) {
+				$files['scripts'][] = self::file( wp_scripts(), $handle, 'js' );
+			}
+		}
+		return $files;
+	}
+
+	/**
+	 * Address of one enqueued file and the variable wp_localize_script() gives it.
+	 *
+	 * @param WP_Dependencies $registry Styles or scripts.
+	 * @param string          $handle   Registered handle.
+	 * @param string          $type     Suffix WordPress adds to the element ID.
+	 * @return array<string, mixed>
+	 */
+	private static function file( WP_Dependencies $registry, string $handle, string $type ): array {
+		$item = $registry->registered[ $handle ];
+		$file = array(
+			'id'  => $handle . '-' . $type,
+			'url' => is_string( $item->ver ) ? add_query_arg( 'ver', $item->ver, (string) $item->src ) : (string) $item->src,
+		);
+		if ( 'js' === $type && preg_match( '/^var (\w+) = (\{.*\});$/s', (string) $registry->get_data( $handle, 'data' ), $config ) ) {
+			$value = json_decode( $config[2], true );
+			if ( is_array( $value ) ) {
+				$file['config'] = array( $config[1], $value );
+			}
+		}
+		return $file;
+	}
+
+	/**
+	 * Library links on a library page open in place; a page the browser prerenders for them would be thrown away.
+	 *
+	 * @param mixed $paths Paths never loaded ahead.
+	 * @return mixed
+	 */
+	public static function speculation( $paths ) {
+		if ( is_array( $paths ) && self::current() ) {
+			$paths[] = self::PATH . '*';
+		}
+		return $paths;
 	}
 
 	/** Forget the built page and route (tests and long CLI runs). */

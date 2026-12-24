@@ -31,6 +31,13 @@ function manacost_render_umami_tracker(): void {
 			manacostUmamiPageview();
 		}
 	}, { once: true });
+	// A page opened in place is a view too; the tracker itself keeps the address of the document.
+	document.addEventListener('hs:pageview', function (event) {
+		var url = new URL(event.detail.url), referrer = new URL(event.detail.referrer);
+		window.umami?.track(function (view) {
+			return Object.assign({}, view, { url: url.origin + url.pathname, referrer: referrer.pathname });
+		});
+	});
 	</script>
 	<?php
 }

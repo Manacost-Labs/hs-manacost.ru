@@ -765,4 +765,6 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => enhance(document), { once: true });
   else enhance(document);
+  // The card library opens pages in place.
+  document.addEventListener('hscl:navigated', () => enhance(document));
 }());

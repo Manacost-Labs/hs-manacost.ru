@@ -62,6 +62,23 @@ class UmamiViewsTest(unittest.TestCase):
         self.assertEqual(tag["data-exclude-search"], "true")
         self.assertEqual(tag["data-exclude-hash"], "true")
 
+    def test_page_opened_in_place_is_one_view_with_its_own_address(self):
+        inline = re.search(r'<script id="manacost-umami-pageview"[^>]*>(.*?)</script>', render(), re.S)[1]
+        result = subprocess.check_output(["node", "-e", """
+            const document = new EventTarget(), sent = [];
+            const window = { umami: { track: change => sent.push(change
+                ? change({ website: 'id', title: 'Card', url: 'https://hs-manacost.ru/library/', referrer: '' }) : 'document') } };
+            eval(process.argv[1]);
+            document.dispatchEvent(new Event('DOMContentLoaded'));
+            document.dispatchEvent(new CustomEvent('hs:pageview', { detail: {
+                url: 'https://hs-manacost.ru/library/card/?from=x#a', referrer: 'https://hs-manacost.ru/library/?q=1' } }));
+            console.log(JSON.stringify(sent));
+        """, inline], text=True)
+        self.assertEqual(json.loads(result), ["document", {
+            "website": "id", "title": "Card",
+            "url": "https://hs-manacost.ru/library/card/", "referrer": "/library/",
+        }])
+
     def test_stage_mirror_and_admin_do_not_send_production_views(self):
         plugin = Path(os.environ.get("UMAMI_VIEWS_TEST_PLUGIN", PLUGIN))
         for scenario in (

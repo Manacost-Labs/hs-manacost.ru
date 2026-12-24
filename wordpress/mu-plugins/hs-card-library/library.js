@@ -174,6 +174,7 @@
 	var keyed = null;
 	var SOFT = '.hscl-overview a, .hscl-more, .hscl-modes a, .hscl-kinds a, .hscl-links a, .hscl-setpick a, .hscl-pages a, .hscl-order, .hscl-view a, .hscl-summary a, .hscl-empty a';
 	var PREFETCH = '.hscl-modes a, .hscl-kinds a, .hscl-pages a[rel="next"]';
+	var NEIGHBOUR = '.hscl-neighbours a';
 
 	document.documentElement.classList.add('hscl-js');
 
@@ -199,6 +200,12 @@
 			return null;
 		}
 		return url.origin === location.origin && /^\/library\//.test(url.pathname) ? url : null;
+	}
+
+	// Any other plain link to a library address (a card, a crumb, a neighbour) opens in place too.
+	function pageLink(target) {
+		var link = target.closest('a[href]');
+		return link && !link.target && !link.hash && !link.matches('[download], [data-hs-lightbox]') && libraryUrl(link.href) ? link : null;
 	}
 
 	/* ---------- Fetching ---------- */
@@ -239,7 +246,7 @@
 			if (!final) {
 				throw new Error('left the library');
 			}
-			return { html: part.html, title: part.title, meta: part.meta, url: final.href };
+			return { html: part.html, title: part.title, meta: part.meta, url: final.href, styles: addStyles(part.html) };
 		});
 		var entry = { at: Date.now(), request: request, controller: controller, key: key };
 		request.then(function () {
@@ -266,11 +273,80 @@
 		}
 	}
 
+	// Pages asked for ahead and not opened yet: address → time. nginx gives one reader 60 library pages a minute
+	// (20 on the mirror), so a look over the grid must leave room for the cards the reader opens.
+	var ahead = new Map();
+	var AHEAD = 12;
+	var MINUTE = 60 * 1000;
+	var aheadAfter = 0; // A refused or lost request stops these for a minute.
 	function prefetch(link) {
 		var url = libraryUrl(link.href);
-		if (url && strip(url.href) !== shown && !cache.has(strip(url.href))) {
-			load(url).request.catch(function () {});
+		var key = url && strip(url.href);
+		var now = Date.now();
+		ahead.forEach(function (at, old) {
+			if (now - at > MINUTE) ahead.delete(old);
+		});
+		if (!url || key === shown || cache.has(key) || ahead.size >= AHEAD || now < aheadAfter) {
+			return;
 		}
+		ahead.set(key, now);
+		load(url).request.then(function (part) { warmCard(part.html); }, function (error) {
+			if (error.name !== 'AbortError') aheadAfter = Date.now() + MINUTE;
+		});
+	}
+
+	// The picture of a card about to open: the page then appears with it.
+	function warmCard(html) {
+		var at = html.indexOf('hscl-detail__card');
+		var tag = at < 0 ? null : /<img\b[^>]*>/.exec(html.slice(at, at + 4000));
+		var source = tag && new DOMParser().parseFromString(tag[0], 'text/html').querySelector('img');
+		if (!source) return;
+		var image = new Image();
+		image.referrerPolicy = 'no-referrer';
+		image.srcset = source.srcset;
+		image.src = source.src;
+	}
+
+	/* ---------- Files a card page needs beyond a list ---------- */
+
+	// The server names them on the root of a card page. Styles are in place before the page is shown (a slow
+	// file does not hold it for more than a second and a half), scripts start after it.
+	function filesOf(html) {
+		var tag = /^<div\b[^>]*\bdata-hscl-files="[^"]*"/.exec(html);
+		var holder = tag && new DOMParser().parseFromString(tag[0] + '>', 'text/html').body.firstElementChild;
+		return holder ? JSON.parse(holder.dataset.hsclFiles) : { styles: [], scripts: [] };
+	}
+
+	function addStyles(html) {
+		var missing = filesOf(html).styles.filter(function (file) { return !document.getElementById(file.id); });
+		return missing.length ? Promise.all(missing.map(function (file) {
+			return new Promise(function (resolve) {
+				var link = document.createElement('link');
+				link.rel = 'stylesheet';
+				link.id = file.id;
+				link.href = file.url;
+				link.onload = link.onerror = resolve;
+				window.setTimeout(resolve, 1500);
+				// Their place on a card page is before the library's own styles, which adjust them.
+				var own = document.getElementById('hs-category-archive-css') || document.getElementById('hs-card-library-css');
+				if (own) own.before(link);
+				else document.head.appendChild(link);
+			});
+		})) : null;
+	}
+
+	function addScripts(files) {
+		files.forEach(function (file) {
+			if (document.getElementById(file.id)) return;
+			if (file.config) window[file.config[0]] = file.config[1];
+			var script = document.createElement('script');
+			script.id = file.id;
+			script.src = file.url;
+			script.async = false;
+			// The deck script takes its cue from the event the view choice sends.
+			script.onload = function () { deckView(); };
+			document.body.appendChild(script);
+		});
 	}
 
 	/* ---------- Swapping ---------- */
@@ -381,6 +457,10 @@
 		// The parsed node moves into the page instead of being copied; a long list keeps only its first
 		// items for now, the rest follow in later tasks.
 		var fresh = insertable(next);
+		// The same banner keeps its decoded picture.
+		var art = old.querySelector('.hs-cat-head__art');
+		var freshArt = art && fresh.querySelector('.hs-cat-head__art');
+		if (freshArt && art.isEqualNode(freshArt)) freshArt.replaceWith(art);
 		if (old.id === 'hscl-results' && filling && !filling.prepared) reuseCards(old, fresh, filling.queue);
 		old.replaceWith(fresh);
 		changed.push(fresh);
@@ -606,9 +686,11 @@
 		});
 	}
 
-	// New parts start faded before they are inserted, which costs no extra style pass.
+	// New parts start faded before they are inserted, which costs no extra style pass. Another page is
+	// shown at once.
+	var opening = false;
 	function entering(node) {
-		if (performance.now() >= slowFramesUntil && !reduce.matches && node.nodeType === 1 && node.matches('.hscl-results, .hscl-section, .hscl-detail, .hscl-overview, .hscl-empty')) {
+		if (!opening && performance.now() >= slowFramesUntil && !reduce.matches && node.nodeType === 1 && node.matches('.hscl-results, .hscl-section, .hscl-detail, .hscl-overview, .hscl-empty')) {
 			node.classList.add('hscl-fade', 'hscl-enter');
 		}
 		return node;
@@ -756,7 +838,11 @@
 				window[name].hit(url, { title: document.title, referer: referer });
 			}
 		});
-		// GA4 enhanced measurement already counts history changes; a manual page_view would count twice.
+		// GA4 enhanced measurement and Plausible already count history changes; a manual view would count twice.
+		// Counters that know only loaded documents (Umami, LiveInternet, the ad places) take this event.
+		if (new URL(url).pathname !== new URL(referer).pathname) {
+			document.dispatchEvent(new CustomEvent('hs:pageview', { detail: { url: url, referrer: referer } }));
+		}
 	}
 
 	/* ---------- Tabs: the highlight slides to the current tab ---------- */
@@ -846,41 +932,55 @@
 		var keep = field(active) && root.contains(active) ? active : null;
 		// When the focus was in the page links, they are replaced by new ones, which arrive after the last items.
 		var fromPages = !keep && active && root.contains(active) && !!active.closest('.hscl-pages');
-		var focusPath = !keep && !fromPages && active && root.contains(active) ? pathOf(active) : null;
+		var focusPath = !how.page && !keep && !fromPages && active && root.contains(active) ? pathOf(active) : null;
 		var anchor = how.anchor && document.contains(how.anchor) ? how.anchor : null;
 		var anchorTop = how.anchorTop || 0;
 		var anchorPath = anchor ? pathOf(anchor) : null;
 		var anchorClass = anchor ? anchor.className : '';
 		dismissPreview();
+		closeCompare();
+		// A server-made tooltip would stay on screen after its card is gone.
+		root.querySelectorAll('.hs-card-tooltip:hover').forEach(function (card) {
+			card.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+		});
 		var changed = [];
 		var caret = keep && typeof keep.selectionStart === 'number' ? keep.selectionStart : null;
 		var y = scrolledTo;
+		var order = null; // The list this card was opened from.
 		var push = how.push && !(how.search && searching);
 		// Only a committed search entry may be replaced by further typing.
 		// A later request can cancel the first push after the scroll save.
 		if (!how.search) searching = false;
 		function pushEntry() {
-			searching = address('pushState', { hscl: 1, y: 0 }, part.url) && !!how.search;
+			searching = address('pushState', Object.assign({ hscl: 1, y: how.page ? scrolledTo : 0 }, order && { hsclOrder: order }), part.url) && !!how.search;
 		}
 		// Two tasks: the controls (form, tabs, heading, links) first, then the results with their first items.
 		// Once the first has run the swap is committed: the second always follows.
 		var results = [];
 		filling = batch;
 		resultsLater = results;
+		opening = !!how.page;
+		// The picture is shown together with the page.
+		var portrait = next.querySelector('.hscl-detail__card img');
+		if (portrait) portrait.decoding = 'sync';
 		var toggle = next.querySelector('.hscl-filter-toggle');
 		if (toggle && !how.tab && root.querySelector('.hscl-filter-toggle[aria-expanded="true"]')) {
 			toggle.setAttribute('aria-expanded', 'true');
 		}
 		// Match the live controls before the first paint and focus path restoration.
 		deckStats(next);
-		// Rank changes replace the article. Its live figure owns decoded finishes and handlers.
+		// Rank changes replace the article. Its live figure and the cards it creates own decoded pictures and handlers.
 		var figure = root.querySelector('.hscl-detail__card[data-render-id]');
+		var media = root.querySelector('.hscl-media');
+		var created = root.querySelector('.hscl-created');
 		patch(root, next, keep, changed);
-		if (figure && !figure.isConnected) {
-			var replacement = root.querySelector('.hscl-detail__card[data-render-id]');
-			if (replacement && replacement.dataset.renderId === figure.dataset.renderId) {
-				replacement.replaceWith(figure);
-			}
+		var replacement = figure && root.querySelector('.hscl-detail__card[data-render-id]');
+		if (replacement && replacement.dataset.renderId === figure.dataset.renderId) {
+			if (replacement !== figure) replacement.replaceWith(figure);
+			var freshMedia = media && root.querySelector('.hscl-media');
+			if (freshMedia && freshMedia !== media) freshMedia.replaceWith(media);
+			// This section exists only in the page, the server does not send it.
+			if (created && !created.isConnected) figure.closest('article').after(created);
 		}
 		resultsLater = null;
 		filling = null;
@@ -894,6 +994,15 @@
 		shown = strip(part.url);
 		document.title = part.title || document.title;
 		window.hsSoftNav.syncMeta(part.meta);
+		// Another page starts at its heading, unless that is on screen already.
+		var banner = root.firstElementChild;
+		if (how.page && !how.rel && banner && banner.getBoundingClientRect().top < 0) {
+			banner.scrollIntoView({ block: 'start', behavior: 'instant' });
+		} else if (typeof how.y === 'number' && !results.length) {
+			// Back to a list: no frame of it at the wrong place.
+			window.scrollTo({ top: how.y, left: 0, behavior: 'instant' });
+		}
+		if (how.page) scrolledTo = window.scrollY;
 		// A tab replaces both the shell and the results. Give the shell a paint before filling it.
 		var scheduleResults = results.length && typeof how.y !== 'number' ? afterFrame : soon;
 		scheduleResults(function () {
@@ -902,12 +1011,15 @@
 				patch(pair[0], pair[1], keep, changed);
 			});
 			filling = null;
+			opening = false;
 			syncDensity();
-			neighbours();
-			hold(parsed.shown);
+			order = neighbours(libraryUrl(part.url).pathname);
+			if (!how.page) hold(parsed.shown);
 			fade(changed);
-			announce(text);
+			// The focused heading of another page is read out by itself.
+			if (!how.page || how.rel) announce(text);
 			count(part.url);
+			addScripts(root.dataset.hsclFiles ? JSON.parse(root.dataset.hsclFiles).scripts : []);
 			finish();
 		});
 		function finish() {
@@ -935,6 +1047,7 @@
 						twin.focus({ preventScroll: true });
 					}
 				}
+				if (how.page || how.from) pageFocus(how);
 				if (typeof how.y === 'number') {
 					// History must take precedence over a still-running smooth page transition.
 					window.scrollTo({ top: how.y, left: 0, behavior: 'instant' });
@@ -965,8 +1078,8 @@
 						// Save the departing scroll position separately from the navigation.
 						// Each native history write is synchronous. Keep the second write
 						// cancellable by a newer request or Back, just like the first.
-						if (strip(location.href) === leaving && (!history.state || history.state.y !== y)) {
-							address('replaceState', Object.assign({}, history.state, { hscl: 1, y: y }), location.href);
+						if (strip(location.href) === leaving && (how.page || !history.state || history.state.y !== y)) {
+							address('replaceState', Object.assign({}, history.state, { hscl: 1, y: y, from: how.page ? libraryUrl(part.url).pathname : undefined }), location.href);
 							pendingAddress = pushEntry;
 							writeAddress();
 							return;
@@ -1012,6 +1125,23 @@
 				}
 			});
 		}
+	}
+
+	// The same arrow after a step to the next card, the card the reader went from on the way back,
+	// otherwise the heading.
+	var placing = false;
+	function pageFocus(how) {
+		var target = how.rel ? root.querySelector(NEIGHBOUR + '[rel="' + how.rel + '"]:not([hidden])') : null;
+		if (how.from) {
+			target = Array.from(root.querySelectorAll(cardLinks)).find(function (link) { return link.pathname === how.from; });
+		} else if (!target) {
+			target = root.querySelector('h1');
+			if (target) target.setAttribute('tabindex', '-1');
+		}
+		// A card the script focuses keeps its picture and comparison closed.
+		placing = true;
+		if (target) target.focus({ preventScroll: true });
+		placing = false;
 	}
 
 	function writeAddress() {
@@ -1100,17 +1230,21 @@
 		window.clearTimeout(addressStep);
 		var mine = ++token;
 		var entry = load(url);
+		ahead.delete(key);
 		current = {
 			key: key,
 			entry: entry,
-			slow: window.setTimeout(function () {
+			// Another page keeps this one readable while it loads; the line at the top of the window tells.
+			slow: how.page ? 0 : window.setTimeout(function () {
 				if (token === mine) {
 					busy(true);
 				}
 			}, 120),
 		};
-		document.documentElement.setAttribute('data-hscl-busy', '1');
+		document.documentElement.setAttribute('data-hscl-busy', how.page ? 'page' : '1');
 		entry.request.then(function (part) {
+			return part.styles ? part.styles.then(function () { return part; }) : part;
+		}).then(function (part) {
 			if (token !== mine) {
 				return;
 			}
@@ -1136,7 +1270,7 @@
 				}
 				parsed.shown = measure();
 				// A task boundary alone can still put parsing, controls and cards in one frame.
-				var schedule = typeof how.y === 'number' ? soon : afterFrame;
+				var schedule = how.page || typeof how.y === 'number' ? soon : afterFrame;
 				schedule(function () {
 					if (token === mine) {
 						apply(parsed, part, url, how, function () {
@@ -1321,6 +1455,12 @@
 		var link = event.target.closest(SOFT);
 		var url = link && !link.target && !link.hasAttribute('download') ? libraryUrl(link.href) : null;
 		if (!url) {
+			link = pageLink(event.target);
+			if (!link) return;
+			event.preventDefault();
+			if (link.matches(cardLinks)) saveListOrder(link);
+			var step = link.matches(NEIGHBOUR);
+			navigate(libraryUrl(link.href), { push: true, page: true, rel: step ? link.rel : '', anchor: step ? link.parentElement : null, anchorTop: step ? link.parentElement.getBoundingClientRect().top : 0 });
 			return;
 		}
 		event.preventDefault();
@@ -1385,16 +1525,25 @@
 
 	var intent = 0;
 	function preload(event) {
-		var link = event.target.closest && event.target.closest(PREFETCH);
+		// The script moves the focus to the next arrow: after a tap that is no sign of interest.
+		if (!event.target.closest || (placing && touch)) {
+			return;
+		}
+		var link = event.target.closest(PREFETCH);
+		// A whole page is fetched ahead for a mouse at rest or pressed and for the keyboard, not for a scrolling finger.
+		if (!link && event.pointerType !== 'touch' && !navigator.connection?.saveData) {
+			link = pageLink(event.target);
+		}
 		if (!link) {
 			return;
 		}
 		window.clearTimeout(intent);
 		intent = window.setTimeout(function () {
 			prefetch(link);
-		}, event.type === 'focusin' ? 0 : 80);
+		}, event.type === 'pointerdown' ? 0 : 150);
 	}
 	root.addEventListener('pointerover', preload);
+	root.addEventListener('pointerdown', preload);
 	root.addEventListener('focusin', preload);
 	root.addEventListener('pointerout', function () {
 		window.clearTimeout(intent);
@@ -1436,13 +1585,15 @@
 		}
 	});
 
-	/* ---------- Article tooltip ---------- */
+	/* ---------- Versions of a minion, compared next to its card ---------- */
 
-	// The article plugin delegates mouse events on body. Mark only the active card so its
-	// proximity preloader never requests a table of renders. Reuse its popup for focus and taps.
-	// Keep one comparison outside the results. Only the active card requests images.
-	(function () {
-		var owner, panel, timer, pinned, initialY, focusFrame;
+	// One panel serves the whole page: it is built once and refilled, so going from card to card changes only
+	// texts and pictures. Pictures stay decoded between cards, and the golden ones on screen are asked for
+	// after the first mouse move. Returns the function that closes the panel.
+	var closeCompare = (function () {
+		var panel, art, fan, gold, closer, title, rows;
+		var owner, timer, pinned, initialY, focusFrame, dwell;
+		var narrow = window.matchMedia('(max-width: 700px)');
 		var hintsKey = 'hscl-minion-hints';
 		var hints = true;
 		function syncHints() {
@@ -1451,58 +1602,164 @@
 			if (!summary || !root.querySelector('[data-minion]')) return;
 			var toggle = summary.querySelector('.hscl-hints');
 			if (!toggle) {
-				toggle = element(summary, 'button', 'hscl-hints', 'Подсказки при наведении');
+				toggle = element(summary, 'button', 'hscl-hints', 'Подсказки');
 				toggle.type = 'button';
 				toggle.setAttribute('role', 'switch');
+				toggle.setAttribute('aria-label', 'Подсказки при наведении');
 				element(toggle, 'span').setAttribute('aria-hidden', 'true');
 			}
 			toggle.setAttribute('aria-checked', String(hints));
-			toggle.lastElementChild.textContent = hints ? 'Вкл' : 'Выкл';
+			toggle.lastElementChild.textContent = hints ? 'вкл' : 'выкл';
 		}
 		root.addEventListener('click', function (event) {
 			var toggle = event.target.closest('.hscl-hints');
 			if (!toggle) return;
 			hints = !hints;
 			toggle.setAttribute('aria-checked', String(hints));
-			toggle.lastElementChild.textContent = hints ? 'Вкл' : 'Выкл';
+			toggle.lastElementChild.textContent = hints ? 'вкл' : 'выкл';
 			if (!hints) close();
+			watch();
 			try { localStorage.setItem(hintsKey, hints ? 'on' : 'off'); } catch (error) { /* Session only. */ }
 		});
-		syncHints();
-		document.addEventListener('hscl:navigated', syncHints);
-		window.addEventListener('pageshow', syncHints);
-		function close() {
-			clearTimeout(timer);
-			cancelAnimationFrame(focusFrame);
-			if (!owner) return;
-			owner.removeAttribute('aria-describedby');
-			panel.remove();
-			panel = owner = null;
-			pinned = false;
-		}
+
 		function element(parent, tag, className, text) {
 			var node = document.createElement(tag);
 			if (className) node.className = className;
 			if (text) node.textContent = text;
-			parent.appendChild(node);
+			if (parent) parent.appendChild(node);
 			return node;
 		}
-		function picture(parent, url, name, fallback) {
-			if (!url) return;
-			var image = element(parent, 'img');
-			image.alt = name;
-			// The sheet is created on demand. Paint its visible cards together.
+
+		/* Pictures: address → element, the latest ones only. */
+
+		var pictures = new Map();
+		var used = new Set();
+		function keep(url, image) {
+			pictures.delete(url);
+			pictures.set(url, image);
+			if (pictures.size > 60) pictures.delete(pictures.keys().next().value);
+		}
+		function request(url) {
+			var image = new Image();
+			// The panel shows its cards together with the texts, not a frame later.
 			image.decoding = 'sync';
 			image.referrerPolicy = 'no-referrer';
+			keep(url, image);
+			return image;
+		}
+		function small(url) {
+			return url ? url.replace(/_512\.webp(?=\?|$)/, '_256.webp') : '';
+		}
+		function picture(url, name, fallback) {
+			var image = pictures.get(url);
+			// The normal card, the golden one and a token may share one address.
+			if (!image || used.has(image)) {
+				image = request(url);
+				image.src = url;
+			} else {
+				keep(url, image);
+			}
+			used.add(image);
+			image.alt = name;
 			image.onerror = function () {
 				image.onerror = null;
+				pictures.delete(url);
 				if (fallback && fallback !== url) image.src = fallback;
 				else image.replaceWith(document.createTextNode(name));
 			};
+			return image;
+		}
+		// The small picture is on screen at once; a dense display gets the large one when the reader stays.
+		function sharpen(image, url) {
+			if (!image || !url || image.src === url) return;
+			var probe = new Image();
+			probe.referrerPolicy = 'no-referrer';
+			probe.src = url;
+			probe.decode().then(function () { image.src = url; }, function () { /* Keep the small one. */ });
+		}
+
+		/* Golden pictures of the cards on screen, four at a time, for a mouse only. */
+
+		var watcher;
+		var waiting = [];
+		var loads = 0;
+		function warm() {
+			while (loads < 4 && waiting.length) {
+				var link = waiting.pop();
+				var url = link.isConnected ? small(JSON.parse(link.dataset.minion).golden?.url) : '';
+				if (url && !pictures.has(url)) warmOne(url);
+			}
+		}
+		function warmOne(url) {
+			var image = request(url);
+			loads++;
+			['load', 'error'].forEach(function (type) {
+				image.addEventListener(type, function () {
+					loads--;
+					if (type === 'error') pictures.delete(url);
+					warm();
+				}, { once: true });
+			});
+			image.fetchPriority = 'low';
 			image.src = url;
 		}
-		function stats(parent, label, row) {
-			var tr = element(parent, 'tr');
+		function watch() {
+			if (!watcher) return;
+			watcher.disconnect();
+			waiting = [];
+			if (hints) root.querySelectorAll('[data-minion]').forEach(function (link) { watcher.observe(link); });
+		}
+		function firstMove(event) {
+			if (event.pointerType !== 'mouse') return;
+			document.removeEventListener('pointermove', firstMove);
+			if (!window.IntersectionObserver || navigator.connection?.saveData) return;
+			watcher = new IntersectionObserver(function (entries) {
+				entries.reverse().forEach(function (entry) {
+					if (!entry.isIntersecting) return;
+					watcher.unobserve(entry.target);
+					waiting.push(entry.target);
+				});
+				waiting = waiting.slice(-40);
+				warm();
+			});
+			watch();
+		}
+		document.addEventListener('pointermove', firstMove, { passive: true });
+
+		/* The panel. */
+
+		function build() {
+			panel = element(null, 'aside', 'hscl-compare');
+			panel.id = 'hscl-compare';
+			panel.addEventListener('pointerenter', function () { clearTimeout(timer); });
+			panel.addEventListener('pointerleave', leave);
+			closer = element(panel, 'button', 'hscl-compare__close', '×');
+			closer.type = 'button';
+			closer.setAttribute('aria-label', 'Закрыть сравнение');
+			closer.addEventListener('click', dismiss);
+			art = element(panel, 'div', 'hscl-compare__art');
+			fan = element(art, 'div', 'hscl-compare__fan');
+			gold = element(null, 'button', 'hscl-compare__gold');
+			gold.type = 'button';
+			gold.addEventListener('pointerenter', function (event) {
+				if (event.pointerType === 'mouse') gold.classList.add('is-hover');
+			});
+			gold.addEventListener('pointerleave', function () { gold.classList.remove('is-hover'); });
+			gold.addEventListener('click', function () {
+				gold.setAttribute('aria-pressed', String(gold.getAttribute('aria-pressed') !== 'true'));
+			});
+			var info = element(panel, 'div', 'hscl-compare__info');
+			title = element(info, 'a');
+			title.addEventListener('click', function () { saveListOrder(owner); });
+			var table = element(info, 'table', 'hscl-compare__stats');
+			var header = element(element(table, 'thead'), 'tr');
+			['Версия', 'Доля побед', 'Влияние', 'Популярность'].forEach(function (label) {
+				element(header, 'th', '', label).scope = 'col';
+			});
+			rows = element(table, 'tbody');
+		}
+		function stats(label, row) {
+			var tr = element(rows, 'tr');
 			element(tr, 'th', '', label).scope = 'row';
 			if (!row?.available) {
 				element(tr, 'td', 'hscl-compare__empty', 'Недостаточно данных').colSpan = 3;
@@ -1518,6 +1775,71 @@
 			impact.append(value.replace('-', '').replace('.', ','));
 			element(tr, 'td', '', percent(row.popularity));
 		}
+		function fill(link, sheet) {
+			var data = JSON.parse(link.dataset.minion);
+			var name = link.querySelector('.hscl-card__name').textContent;
+			var grid = link.closest('.hscl-card').querySelector('img');
+			var shownUrl = grid.currentSrc || grid.src;
+			// The grid card is already decoded.
+			var normal = !sheet && grid.naturalWidth ? shownUrl : data.normal?.url || shownUrl;
+			var golden = data.golden?.url;
+			var tokens = data.tokens || [];
+			var dense = window.devicePixelRatio > 256 / 180;
+			var large = [];
+			function show(url, label) {
+				var image = picture(small(url), label, url);
+				if (dense) large.push([image, url]);
+				return image;
+			}
+			used.clear();
+			panel.setAttribute('aria-label', name);
+			panel.style.setProperty('--cp-cards', Math.min(3, (golden ? 2 : 1) + tokens.length));
+			closer.hidden = !sheet;
+			gold.setAttribute('aria-label', 'Золотая карта «' + name + '»');
+			gold.setAttribute('aria-pressed', 'false');
+			gold.classList.remove('is-hover');
+			var cards = [picture(normal, name, normal === shownUrl ? data.normal?.url : shownUrl)];
+			if (golden) {
+				gold.replaceChildren(show(golden, name + ' (золотая)'));
+				cards.unshift(gold);
+			}
+			fan.replaceChildren(...cards);
+			art.replaceChildren(fan, ...tokens.map(function (token) {
+				return token.url ? show(token.url, token.name) : element(null, 'span', '', token.name);
+			}));
+			title.textContent = name;
+			title.href = link.href;
+			rows.replaceChildren();
+			stats('Обычная', data.normal);
+			stats('Золотая', data.golden);
+			dwell = setTimeout(function () {
+				large.forEach(function (pair) { sharpen(pair[0], pair[1]); });
+			}, 80);
+		}
+		// The theme moves the menu and its desktop Telegram strip on scroll.
+		function ceilingOf() {
+			var ceiling = 8;
+			document.querySelectorAll('#wpadminbar, .hs-hdr, .manacost-telegram-news').forEach(function (bar) {
+				var box = bar.getBoundingClientRect();
+				if (box.height && box.bottom > 0 && box.top < innerHeight) {
+					ceiling = Math.max(ceiling, Math.ceil(box.bottom) + 8);
+				}
+			});
+			return ceiling;
+		}
+		function focusInside() {
+			(closer.hidden ? gold.isConnected ? gold : title : closer).focus({ preventScroll: true });
+		}
+		function close() {
+			clearTimeout(timer);
+			clearTimeout(dwell);
+			cancelAnimationFrame(focusFrame);
+			if (!owner) return;
+			owner.removeAttribute('aria-describedby');
+			panel.remove();
+			owner = null;
+			pinned = false;
+		}
 		function dismiss() {
 			// Restore focus before close cancels the focus-triggered preview frame.
 			if (owner && panel.contains(document.activeElement)) owner.focus({ preventScroll: true });
@@ -1527,107 +1849,41 @@
 			clearTimeout(timer);
 			if (owner === link) {
 				pinned = pinned || pin;
-				if (pin) panel.querySelector('button')?.focus({ preventScroll: true });
+				if (pin) focusInside();
 				return;
 			}
-			close();
-			var data = JSON.parse(link.dataset.minion);
-			var name = link.querySelector('.hscl-card__name').textContent;
-			var gridImage = link.closest('.hscl-card').querySelector('img');
-			var small = gridImage.currentSrc || gridImage.src;
+			if (!panel) build();
+			// Read the page before the panel changes it.
+			var sheet = narrow.matches;
+			var ceiling = ceilingOf();
+			var rect = link.getBoundingClientRect();
+			initialY = window.scrollY;
+			clearTimeout(dwell);
+			if (owner) owner.removeAttribute('aria-describedby');
 			owner = link;
 			pinned = pin;
-			panel = element(link.closest('#hs-card-library'), 'aside', 'hscl-compare');
-			panel.id = 'hscl-compare';
-			var sheet = window.matchMedia('(max-width: 700px)').matches;
-			var normal = data.normal?.url || small;
-			var golden = data.golden?.url;
-			if (!sheet) {
-				// Reuse the decoded grid card. Leave room for one token before scrolling.
-				if (gridImage.naturalWidth) normal = small;
-				var count = (golden ? 2 : 1) + (data.tokens || []).length;
-				panel.style.setProperty('--cp-cards', Math.min(3, count));
-				if (golden && window.devicePixelRatio <= 256 / 180) {
-					golden = golden.replace(/_512\.webp(?=\?|$)/, '_256.webp');
-				}
-			}
-			var portrait = data.art || normal;
-			if (portrait) panel.style.setProperty('--cp-art', 'url(' + JSON.stringify(portrait) + ')');
-			panel.setAttribute('aria-label', name);
-			if (sheet) {
-				var button = element(panel, 'button', 'hscl-compare__close', '×');
-				button.type = 'button';
-				button.setAttribute('aria-label', 'Закрыть сравнение');
-				button.addEventListener('click', dismiss);
-			}
-			var art = element(panel, 'div', 'hscl-compare__art');
-			var fan = element(art, 'div', 'hscl-compare__fan');
-			if (golden) {
-				var gold = element(fan, 'button', 'hscl-compare__gold');
-				gold.type = 'button';
-				gold.setAttribute('aria-label', 'Золотая карта «' + name + '»');
-				gold.setAttribute('aria-pressed', 'false');
-				gold.addEventListener('pointerenter', function (event) {
-					if (event.pointerType === 'mouse') gold.classList.add('is-hover');
-				});
-				gold.addEventListener('pointerleave', function () { gold.classList.remove('is-hover'); });
-				gold.addEventListener('click', function () {
-					gold.setAttribute('aria-pressed', String(gold.getAttribute('aria-pressed') !== 'true'));
-				});
-				picture(gold, golden, name + ' (золотая)', data.golden.url);
-			}
-			picture(fan, normal, name, normal === small ? data.normal?.url : small);
-			(data.tokens || []).forEach(function (token) {
-				if (token.url) picture(art, token.url, token.name);
-				else element(art, 'span', '', token.name);
-			});
-			var info = element(panel, 'div', 'hscl-compare__info');
-			var title = element(info, 'a', '', name);
-			element(title, 'span', '', '↗').setAttribute('aria-hidden', 'true');
-			title.href = link.href;
-			title.addEventListener('click', function () { saveListOrder(link); });
-			var table = element(info, 'table', 'hscl-compare__stats');
-			table.setAttribute('aria-label', name);
-			var header = element(element(table, 'thead'), 'tr');
-			['Версия', 'Доля побед', 'Влияние', 'Популярность'].forEach(function (label) {
-				element(header, 'th', '', label).scope = 'col';
-			});
-			var rows = element(table, 'tbody');
-			stats(rows, 'Обычная', data.normal);
-			stats(rows, 'Золотая', data.golden);
+			fill(link, sheet);
 			link.setAttribute('aria-describedby', panel.id);
+			panel.style.maxHeight = ceiling > 8 ? 'min(' + (sheet ? '90dvh' : '100dvh') + ', calc(100dvh - ' + (ceiling + (sheet ? 0 : 8)) + 'px))' : '';
 			// WebKit can leave decoded artwork blank in a top-layer mobile sheet.
-			if (!sheet && panel.showPopover) {
-				panel.setAttribute('popover', 'manual');
-				panel.showPopover();
-			}
-			initialY = window.scrollY;
-			panel.addEventListener('pointerenter', function () { clearTimeout(timer); });
-			panel.addEventListener('pointerleave', leave);
-			if (pin && !sheet) (gold || title).focus({ preventScroll: true });
-			// The theme moves the menu and its desktop Telegram strip on scroll.
-			var ceiling = 8;
-			document.querySelectorAll('#wpadminbar, .hs-hdr, .manacost-telegram-news').forEach(function (bar) {
-				var box = bar.getBoundingClientRect();
-				if (box.height && box.bottom > 0 && box.top < innerHeight) {
-					ceiling = Math.max(ceiling, Math.ceil(box.bottom) + 8);
-				}
-			});
-			if (ceiling > 8) {
-				panel.style.maxHeight = 'min(' + (sheet ? '90dvh' : '100dvh') + ', calc(100dvh - ' + (ceiling + (sheet ? 0 : 8)) + 'px))';
-			}
+			var layer = !sheet && !!panel.showPopover;
+			if (!layer) panel.removeAttribute('popover');
+			else if (!panel.popover) panel.popover = 'manual';
+			if (!panel.isConnected) link.closest('#hs-card-library').appendChild(panel);
+			if (layer && !panel.matches(':popover-open')) panel.showPopover();
+			panel.scrollTop = 0;
 			if (sheet) {
-				if (pin) button.focus({ preventScroll: true });
-				return;
+				panel.style.left = panel.style.top = '';
+			} else {
+				var bounds = panel.getBoundingClientRect();
+				var above = rect.top - ceiling;
+				var below = innerHeight - rect.bottom - 8;
+				var top = above > below ? rect.top - bounds.height : rect.bottom;
+				var left = rect.left + (rect.width - bounds.width) / 2;
+				panel.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - bounds.width - 8)) + 'px';
+				panel.style.top = Math.max(ceiling, Math.min(top, innerHeight - bounds.height - 8)) + 'px';
 			}
-			var rect = link.getBoundingClientRect();
-			var bounds = panel.getBoundingClientRect();
-			var above = rect.top - ceiling;
-			var below = innerHeight - rect.bottom - 8;
-			var top = above > below ? rect.top - bounds.height : rect.bottom;
-			var left = rect.left + (rect.width - bounds.width) / 2;
-			panel.style.left = Math.max(8, Math.min(left, document.documentElement.clientWidth - bounds.width - 8)) + 'px';
-			panel.style.top = Math.max(ceiling, Math.min(top, innerHeight - bounds.height - 8)) + 'px';
+			if (pin) focusInside();
 		}
 		function inside(node) {
 			return owner && (owner.contains(node) || panel.contains(node));
@@ -1644,7 +1900,7 @@
 			if (owner?.contains(event.target)) leave(event);
 		});
 		root.addEventListener('focusin', function (event) {
-			if (event.target.matches('[data-minion]:focus-visible')) {
+			if (!placing && event.target.matches('[data-minion]:focus-visible')) {
 				var target = event.target;
 				focusFrame = requestAnimationFrame(function () {
 					if (hints && target.matches(':focus-visible')) open(target, false);
@@ -1675,8 +1931,20 @@
 			if (owner && initialY !== window.scrollY) close();
 		}, { passive: true });
 		window.addEventListener('pagehide', close);
-		document.addEventListener('hscl:navigated', close);
+		window.addEventListener('pageshow', syncHints);
+		document.addEventListener('hscl:navigated', function () {
+			close();
+			syncHints();
+			watch();
+		});
+		syncHints();
+		return close;
 	}());
+
+	/* ---------- Article tooltip ---------- */
+
+	// The article plugin delegates mouse events on body. Mark only the active card so its
+	// proximity preloader never requests a table of renders. Reuse its popup for focus and taps.
 
 	var preview = null;
 	var touch = false;
@@ -1740,7 +2008,7 @@
 		if (!touch && preview && !preview.contains(event.relatedTarget)) dismissPreview();
 	});
 	root.addEventListener('focusin', function (event) {
-		if (touch) return;
+		if (touch || placing) return;
 		var card = event.target.closest(cardSelector);
 		if (card) {
 			var rect = event.target.getBoundingClientRect();
@@ -1790,21 +2058,23 @@
 		if (link && !event.defaultPrevented) saveListOrder(link);
 	});
 
-	function neighbours() {
+	// The list of the history entry comes first: Back to a card must restore its own list, even after
+	// following another set of similar cards. Returns the list used, for the entry of the page.
+	function neighbours(path) {
 		var nav = root.querySelector('.hscl-neighbours');
-		if (!nav) return;
-		var saved;
+		if (!nav) return null;
+		var lists = [history.state?.hsclOrder];
 		try {
-			saved = history.state?.hsclOrder || JSON.parse(sessionStorage.getItem('hscl-order'));
+			lists.push(JSON.parse(sessionStorage.getItem('hscl-order')));
 		} catch (error) {
-			return;
+			// The server links still browse the same class or pool.
 		}
-		if (!saved || saved.path !== location.pathname || !Array.isArray(saved.order?.cards)) return;
+		var saved = lists.find(function (list) {
+			return list && list.path === path && Array.isArray(list.order?.cards) && list.order.cards.includes(path);
+		});
+		if (!saved) return null;
 		var order = saved.order;
-		var index = order.cards.indexOf(saved.path);
-		if (index < 0) return;
-		// Back to a card must restore its own list, even after following another set of similar cards.
-		if (!history.state?.hsclOrder) address('replaceState', Object.assign({}, history.state, { hsclOrder: saved }), location.href);
+		var index = order.cards.indexOf(path);
 		nav.querySelectorAll('a').forEach(function (link) {
 			var step = link.rel === 'prev' ? -1 : 1;
 			function pointTo(path, list) {
@@ -1828,16 +2098,17 @@
 				pointTo(adjacent.cards[step < 0 ? adjacent.cards.length - 1 : 0], adjacent);
 			}).catch(function () {});
 		});
+		return saved;
 	}
 
 	/* ---------- History ---------- */
 
-	// The page itself is the first cache entry: going back to it needs no request.
-	remember(strip(location.href), { at: Date.now(), request: Promise.resolve({ html: root.outerHTML, title: document.title, meta: window.hsSoftNav.metadata(document.head), url: strip(location.href) }) });
+	// The list itself is the first cache entry: going back to it needs no request. A card page already has its
+	// players and switches here, a copy of them would be dead: it is fetched again.
+	if (!root.querySelector('.hscl-detail')) remember(strip(location.href), { at: Date.now(), request: Promise.resolve({ html: root.outerHTML, title: document.title, meta: window.hsSoftNav.metadata(document.head), url: strip(location.href) }) });
 	resizeDensity();
 	previous = location.href;
-	address('replaceState', { hscl: 1, y: window.scrollY, hsclOrder: history.state?.hsclOrder }, location.href);
-	neighbours();
+	address('replaceState', { hscl: 1, y: window.scrollY, hsclOrder: neighbours(location.pathname) || undefined }, location.href);
 	var saveScroll = 0;
 	window.addEventListener('scroll', function () {
 		scrolledTo = window.scrollY;
@@ -1870,7 +2141,7 @@
 			cancel();
 			return;
 		}
-		go(url, { y: event.state.y || 0 });
+		go(url, { y: event.state.y || 0, from: event.state.from });
 	});
 
 	['pointerdown', 'keydown'].forEach(function (type) {
