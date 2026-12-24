@@ -26,7 +26,7 @@ gh run list --workflow promote-production.yml --limit 5                     # п
 | Доступен ли сайт, регионы, DNS, TLS, FPM | `/var/log/hs-manacost-healthcheck.log`, каждую минуту; разбор в [availability-monitoring.md](../../../docs/operations/availability-monitoring.md) |
 | Откуда 503: WAF или PHP | [wordfence-503-attribution.md](../../../docs/operations/wordfence-503-attribution.md), журнал `/var/www/httpd-logs/hs-manacost.ru.5xx-attribution.log` |
 | Доступ и ошибки nginx | `/var/www/httpd-logs/`, файлы `hs-manacost.ru.*` |
-| Всплеск трафика и ботов | [traffic-guard.md](../../../docs/operations/traffic-guard.md) |
+| Всплеск трафика и ботов: сколько людей, сколько программ, чья нагрузка | панель и правила в [traffic-quality.md](../../../docs/operations/traffic-quality.md), действующие лимиты в [traffic-guard.md](../../../docs/operations/traffic-guard.md) |
 | Скорость и ошибки страниц | [site-audit.md](../../../docs/operations/site-audit.md) |
 | Посещаемость | [plausible-report.md](../../../docs/operations/plausible-report.md) |
 | Копии и восстановление | таймеры `server-backup-*` и `hs-manacost-restore-drill` |

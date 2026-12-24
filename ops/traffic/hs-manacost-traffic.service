@@ -1,0 +1,32 @@
+[Unit]
+Description=Live audience and automated traffic report for hs-manacost.ru
+After=docker.service network-online.target
+Wants=network-online.target
+OnSuccess=hs-manacost-traffic-alerts.service
+# A day that could not be counted fails the run, but the warnings about the others are ready.
+OnFailure=notify-failure@%n.service hs-manacost-traffic-alerts.service
+
+[Service]
+Type=oneshot
+# Reads ClickHouse through the Docker group and the origin logs through its own groups.
+User=debian
+StateDirectory=hs-traffic-quality
+StateDirectoryMode=0751
+WorkingDirectory=/usr/local/lib/hs-traffic
+ExecStartPre=+/usr/bin/install -d -o debian -g www-data -m 2750 /var/lib/hs-traffic-quality/web
+ExecStart=/usr/bin/python3 -B -s -m ops.traffic.report
+TimeoutStartSec=20min
+UMask=0027
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=2G
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
