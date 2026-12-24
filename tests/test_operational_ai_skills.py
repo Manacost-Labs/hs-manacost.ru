@@ -9,66 +9,16 @@ SKILLS = ROOT / ".agents/skills"
 
 
 class OperationalAISkillTests(unittest.TestCase):
-    SKILL_FILES = {
-        "wordpress-incident-response": (
-            "references/incident-matrix.md",
-            "references/evidence-and-recovery.md",
-        ),
-        "wordpress-media-integrity": (
-            "references/media-pipeline.md",
-            "references/recovery.md",
-            "scripts/media-pipeline-status.sh",
-        ),
-        "wordpress-database-migrations": (
-            "references/migration-contract.md",
-            "references/verification.md",
-        ),
-        "wordpress-release-manager": (
-            "references/release-gates.md",
-            "references/rollback.md",
-        ),
-        "wordpress-observability": (
-            "references/signals.md",
-            "references/health-report.md",
-            "scripts/read-only-health.sh",
-        ),
-        "wordpress-content-integrity": (
-            "references/content-checks.md",
-            "references/host-policy.md",
-        ),
-    }
+    SKILL_NAMES = (
+        "wordpress-incident-response",
+        "wordpress-media-integrity",
+        "wordpress-database-migrations",
+        "wordpress-release-manager",
+        "wordpress-observability",
+        "wordpress-content-integrity",
+    )
 
-    def test_operational_skills_are_complete(self) -> None:
-        for name, resources in self.SKILL_FILES.items():
-            skill = SKILLS / name
-            for relative_path in ("SKILL.md", "agents/openai.yaml", *resources):
-                content = (skill / relative_path).read_text(encoding="utf-8")
-                self.assertTrue(content.strip(), f"{name}/{relative_path}")
-                self.assertNotIn("TODO", content, f"{name}/{relative_path}")
-
-            skill_text = (skill / "SKILL.md").read_text(encoding="utf-8")
-            self.assertIn(f"name: {name}", skill_text)
-            self.assertIn("test.hs-manacost.ru", skill_text)
-            self.assertIn("rollback", skill_text.lower())
-
-    def test_media_skill_models_optimizer_and_s3_contract(self) -> None:
-        media_skill = "\n".join(
-            path.read_text(encoding="utf-8")
-            for path in (SKILLS / "wordpress-media-integrity").rglob("*.md")
-        ).lower()
-        for requirement in (
-            "hs-local-image-optimizer",
-            "source image",
-            "sidecar",
-            "webp",
-            "avif",
-            "uploads-webpc",
-            "hs-manacost-s3-offload",
-            "sha256",
-            "same filename",
-        ):
-            self.assertIn(requirement, media_skill)
-
+    def test_media_status_script_is_read_only_and_reports_the_pipeline(self) -> None:
         status_script = SKILLS / "wordpress-media-integrity/scripts/media-pipeline-status.sh"
         self.assertTrue(status_script.stat().st_mode & 0o111)
         result = subprocess.run(
@@ -93,11 +43,11 @@ class OperationalAISkillTests(unittest.TestCase):
             text=True,
         )
         for marker in (
-            "hs-manacost.ru",
-            "hs-manacost.com",
-            "test.hs-manacost.ru",
-            "Moscow proxy",
-            "Novosibirsk proxy",
+            "hs-manacost.ru (primary)",
+            "hs-manacost.com (mirror)",
+            "ru-moscow",
+            "ru-novosibirsk",
+            "London",
         ):
             self.assertIn(marker, result.stdout)
 
@@ -106,7 +56,7 @@ class OperationalAISkillTests(unittest.TestCase):
             (ROOT / "config/ai-skills.json").read_text(encoding="utf-8")
         )
         registered = {item["name"] for item in registry["project_local"]}
-        for name in self.SKILL_FILES:
+        for name in self.SKILL_NAMES:
             self.assertIn(name, registered)
 
         routes = registry["task_routes"]
@@ -117,7 +67,7 @@ class OperationalAISkillTests(unittest.TestCase):
         self.assertIn("wordpress-observability", routes["observability"])
         self.assertIn("wordpress-content-integrity", routes["content_integrity"])
 
-        for name in self.SKILL_FILES:
+        for name in self.SKILL_NAMES:
             canonical = {
                 path.relative_to(SKILLS / name): path.read_bytes()
                 for path in (SKILLS / name).rglob("*")

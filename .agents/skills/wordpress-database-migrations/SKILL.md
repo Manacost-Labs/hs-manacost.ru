@@ -1,55 +1,46 @@
 ---
 name: wordpress-database-migrations
-description: Design, test, run, verify and roll back WordPress data migrations. Use for changes to posts, postmeta, options, attachments, URLs, custom tables, serialized data, cron state or bulk content.
+description: "Изменение данных hs-manacost.ru: записи, метаданные, опции, вложения, адреса, свои таблицы, массовая правка статей и терминов. Просмотр без записи, копия, партии, проверка и откат."
 ---
 
-# WordPress Database Migrations
+# Изменение данных
 
-Treat WordPress data as production state, not source code. Make every migration bounded, resumable, observable and reversible.
+Запись в базу production нужна отдельно от выпуска кода: постоянное разрешение из `AGENTS.md` её не покрывает. База у `.ru` и `.com` общая, любая правка сразу видна на обоих.
 
-## Concurrent edits to a consolidated option
+## Возьмите готовый образец
 
-For a single field under `td_011`, identify its exact nested path. Store the prior value in protected backup storage and compare the expected preimage just before writing. Use the same writer and serialization as the owning component. If another editor changed the row, re-read and reconcile the field before proceeding. Verify sibling keys, autoload policy, the affected template and [purge behavior](../wordpress-runtime-stack/references/cache-layers.md). A second run must report zero writes. On rollback guard against overwriting a later edit and reverse only the owned change. The mirror shares the row.
+| Задача | Образец |
+|---|---|
+| Метаданные, шаблоны SEO, перенаправления | `ops/seo/seo-recovery-20261214.php`: `dry_run`, `apply`, `rollback`, файл копии |
+| Правка текстов многих статей | `ops/seo/editorial-repair.php` |
+| Перенос записей с другого сайта | `ops/koloda-migration/`, [koloda-migration.md](../../../docs/runbooks/koloda-migration.md) |
+| Проверка настроек сайта без записи | `python3 ops/site-settings/check.py` |
+| Своя таблица модуля | `wordpress/mu-plugins/hs-manacost-feedback/store.php` |
 
-## Required context
+## Порядок
 
-1. Use `hs-manacost-project`, `wp-wpcli-and-ops` and the relevant plugin/editor skill.
-2. Read [migration-contract.md](references/migration-contract.md) before implementation.
-3. Read [verification.md](references/verification.md) before approving a run.
-4. Inspect `config/wordpress-contracts.json`; regenerate it when a contract changes.
+1. Опишите выборку точно: типы, ID, ключи, условия и что не трогается. Посчитайте строки запросом на чтение.
+2. Напишите скрипт с тремя режимами: просмотр, запись, откат. Он хранится в репозитории, повторный запуск ничего не меняет.
+3. Скрипт сохраняет прежние значения в файл вне веб-каталога и перед записью сверяет, что они ещё те же. Откат возвращает только то, что осталось равным записанному: правка редактора, сделанная позже, сохраняется.
+4. Проверьте на временном стенде: обычная запись, пустая, испорченная, обрыв посередине, повтор, откат.
+5. Убедитесь, что свежая копия базы успешна: `.agents/skills/wordpress-observability/scripts/read-only-health.sh`. Для картинок нужна ещё и копия объектов S3.
+6. Покажите владельцу число строк, пример «до и после», команду отката. Дождитесь поручения на запись.
+7. Запишите партиями и остановитесь при первом расхождении с расчётом.
+8. Проверьте страницу, редактор, оба домена и сброс кеша.
 
-## Workflow
+Готово, когда число изменённых строк совпало с расчётом, второй запуск дал ноль, а откат проверен на стенде.
 
-1. Define the exact rows/objects in scope, invariant after migration and explicit exclusions.
-2. Produce a read-only count and representative redacted sample. Never dump personal data into logs or prompts.
-3. Detect serialized values, multisite prefixes, attachment relationships, revisions and plugin-owned data before selecting a tool.
-4. Implement the migration as versioned source with dry-run, batch limit, checkpoint/resume, idempotence and structured counts.
-5. Write tests for no-op, repeated run, partial failure, malformed value and rollback behavior.
-6. Take a fresh verified database backup. For media-linked changes, also protect the exact S3 objects and local files.
-7. Run against the isolated integration database, then a disposable restore with synthetic data.
-8. Compare before/after counts and application flows. Verify editor save/autosave/revision when post content or metadata changes.
-9. Schedule production with a precise command, operator, expected duration, resource limits and rollback threshold.
-10. Run bounded batches, stop on invariant failure, verify the application and retain the audit record.
+## Ловушки этого сайта
 
-## WordPress-specific rules
+- Настройки темы лежат одной большой опцией `td_011`. Меняйте одно вложенное поле, сверяя прежнее значение прямо перед записью. Сохранение опции запускает полный сброс кеша.
+- Сериализованные данные меняются через API WordPress или WP-CLI. Замена строк в SQL портит длины.
+- Русские слаги хранятся закодированными: поиск по кириллице их не находит.
+- `wp menu item add-custom` и прямые запросы не сбрасывают кеш. После правки меню вызовите `wp_update_nav_menu` и проверьте главную.
+- Порядок пунктов меню после `--position` остаётся в Redis: сбросьте кеш этих записей через `clean_post_cache`.
+- Записи с `_hs_link_only` и `_hs_show_on_homepage` скрыты намеренно, это не ошибка данных.
+- Команды WP-CLI запускаются от пользователя `koloda`, `--skip-themes` убирает побочный вывод tagDiv.
+- Ревизии и связи вложений сохраняются. GUID не переписывается.
 
-- Use WordPress APIs or WP-CLI commands that understand serialized data; do not use blind SQL string replacement.
-- Preserve unknown keys in serialized arrays and plugin-owned option structures.
-- Keep revisions and attachment relationships unless deletion is explicitly part of the approved scope.
-- Use prepared SQL for any custom query and validate table prefixes instead of assuming `wp_`.
-- Do not autoload large migration state. Keep checkpoints compact and remove them only after verified completion.
-- Keep `.ru` canonical; `.com` must remain a noindex mirror and staging must remain noindex.
+## Стоп
 
-## Hard stops
-
-- No production write without a successful restore-tested backup and dry-run counts.
-- No unbounded update/delete, direct production import, broad `search-replace --all-tables`, or replacement inside GUIDs without a documented requirement.
-- No destructive test against the live database.
-- Stop when affected counts differ materially from the approved estimate, data shape is unknown, disk space is unsafe, or rollback cannot be executed.
-- Never commit dumps, credentials, salts, user data or generated migration output containing content.
-
-## Completion evidence
-
-Report migration version, dry-run and applied counts, batch/checkpoint state, backup and restore-test identity, invariant checks, affected contracts, staging/application results, production state, commit/PR and rollback command.
-
-Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.
+Нет свежей копии; число строк расходится с расчётом; структура данных непонятна; откат не проверен; на диске мало места. Дампы, адреса почты, ники и ключи в репозиторий и отчёт не попадают.

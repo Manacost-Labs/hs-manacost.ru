@@ -1,27 +1,22 @@
-# Host policy
+# Домены
 
-## Contract matrix
+| | `hs-manacost.ru` | `hs-manacost.com` |
+|---|---|---|
+| Роль | основной сайт, единственный источник для поиска | рабочее запасное зеркало для читателей |
+| robots | по правилам страницы | всегда `noindex, follow` в HTML и в `X-Robots-Tag` |
+| canonical | на себя | на тот же путь на `.ru` |
+| Карта сайта | публикуется, указана в `robots.txt` | запрос уходит на `.ru`, в `robots.txt` не указана |
+| Ссылки внутри страницы | `.ru` | могут вести на `.com`, чтобы зеркало работало при сбое `.ru` |
+| Адреса в JSON-LD и OpenGraph | `.ru` | `.com`: `rewrite_output()` меняет весь ответ, кроме canonical |
 
-| Surface | `hs-manacost.ru` | `hs-manacost.com` | `test.hs-manacost.ru` |
-|---|---|---|---|
-| Purpose | Primary production and SEO source | Emergency functional mirror | Offline, local CI fixture only |
-| Indexing | Indexable unless page-level editorial policy says otherwise | Always `noindex, follow` | Always `noindex, nofollow, noarchive` |
-| Canonical | Matching `.ru` URL | Matching `.ru` URL | Must never become a production canonical |
-| Sitemap | Production sitemap on `.ru` | Do not advertise a mirror sitemap | Do not advertise an indexable sitemap |
-| Internal public links | Prefer `.ru` | May be rewritten to `.com` so the mirror remains usable | Stay inside staging during tests |
-| Structured-data URLs | `.ru` | Equivalent graph must still identify `.ru` canonical entities | Never leak into production output |
+`test.hs-manacost.ru` выключен: DNS нет, старые узлы отвечают 410. `direct.hs-manacost.ru` служит для обхода узлов и закрыт от поиска. В CI стенд всегда `noindex`.
 
-## Audit rules
+Домены `.ru` и `.com` — одно содержание на одном языке, поэтому `hreflang` между ними не ставится.
 
-1. Inspect both the HTTP `X-Robots-Tag` and HTML robots meta. A protective header is mandatory for mirror/staging even if cached HTML is malformed.
-2. Require exactly one canonical on normal HTML documents. On the mirror it must use `https`, `.ru`, and the matching path/query policy.
-3. Compare cold and warm responses because WP Rocket, Redis, Cloudflare, and RU proxy caches can preserve different metadata.
-4. Check redirects separately. A redirect response must not escape to staging or create a `.ru`/`.com` loop.
-5. Check robots and sitemap endpoints separately from page HTML. The mirror must not expose a self-promoting sitemap directive.
-6. Inspect rendered JSON-LD as JSON. Entity URLs, image URLs, author and dates must agree with visible content and the canonical host.
+## Что блокирует выпуск
 
-## Failure severity
-
-- Block release: mirror/staging becomes indexable; mirror self-canonical; `.ru` canonical points away; multiple canonicals; staging URL leaks into production schema/sitemap.
-- Fix before editorial publication: missing title/description, invalid JSON-LD, missing representative image, broken internal link, image without meaningful alt where the image conveys content.
-- Advisory: title length, keyword density, automated SEO score, or non-critical alt text on decorative images.
+- `.com` или стенд открыт для индексации либо ссылается canonical на себя;
+- canonical страницы `.ru` уходит на другой адрес, либо canonical несколько;
+- адрес стенда попал в карту сайта, JSON-LD, ленту или OpenGraph;
+- перенаправление зациклено или состоит из нескольких шагов;
+- закрытый VIP-текст виден в HTML, описании или `llms.txt`.

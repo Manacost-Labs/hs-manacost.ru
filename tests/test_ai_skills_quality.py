@@ -174,6 +174,75 @@ class AISkillsQualityTests(unittest.TestCase):
             self.assertEqual(1, len(result.errors))
             self.assertIn("seo-page", result.errors[0])
 
+    def test_guides_may_only_name_things_that_exist(self) -> None:
+        auditor = load_auditor()
+        cases = (
+            ("Откройте `wordpress/mu-plugins/hs-real/page.php`.", ""),
+            ("Откройте `wordpress/mu-plugins/hs-gone/page.php`.", "missing repository path"),
+            ("Файлы `wordpress/mu-plugins/hs-real/{page,data}.php`.", ""),
+            ("Файлы `wordpress/mu-plugins/hs-real/{page,gone}.php`.", "missing repository path"),
+            ("Новый модуль `wordpress/mu-plugins/hs-<имя>/page.php`.", ""),
+            ("В другом репозитории `kolodahearthstone.com/config/gone.json`.", ""),
+            ("Данные в `hs-real/data.php`.", ""),
+            ("Данные в `hs-real/gone.php`.", "missing module file"),
+            ("Вызовите `HS_Real::html()`.", ""),
+            ("Вызовите `HS_Real::gone()`.", "unknown member"),
+            ("Наследуйте `HS_Gone`.", "unknown class"),
+            ("Вызовите `HS_Real::from_trait()`.", ""),
+            ("Вызовите `HS_Child::from_trait()`.", ""),
+            ("Вызовите `HS_Child::gone()`.", "unknown member"),
+            ("Вызовите `HS_Last::gone()`.", "unknown member"),
+            ("Флаг `HS_S3_DELETE_LOCAL`.", ""),
+            ("Страницы `docs/**.md`.", "missing repository path"),
+            ("Модули `wordpress/mu-plugins/hs-**/page.php` и `wordpress/mu-plugins/***`.", ""),
+            ("Запустите `make check`.", ""),
+            ("Запустите `make web-v2-check`.", ""),
+            ("```sh\nmake gone\n```", "unknown make target"),
+            ("Возьмите `wordpress-real`.", ""),
+            ("Возьмите `wordpress-gone`.", "unknown skill"),
+            ("Описание хранит AIOSEO.", "production does not run it"),
+            ("Плагина AIOSEO на сайте нет.", ""),
+        )
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            module = root / "wordpress/mu-plugins/hs-real"
+            module.mkdir(parents=True)
+            (module / "page.php").write_text("<?php\nfinal class HS_Real {\n\tuse HS_Parts;\n public static function html() {}\n}\n")
+            (module / "parts.php").write_text("<?php\ntrait HS_Parts {\n public static function from_trait() {}\n}\n")
+            (module / "child.php").write_text("<?php\nclass HS_Child extends HS_Real {\n}\nclass HS_Last extends HS_Child {\n}\n")
+            (module / "data.php").write_text("<?php\n")
+            (root / "config").mkdir()
+            (root / "config/wordpress-plugins.json").write_text('{"plugins": [{"slug": "wp-rocket"}]}')
+            (root / "Makefile").write_text("check: test\n\t@true\nweb-v2-check:\n\t@true\n")
+            facts = auditor.RepositoryFacts.load(root, {"wordpress-real"})
+            guide = root / "guide.md"
+            for text, problem in cases:
+                with self.subTest(text=text):
+                    guide.write_text(text, encoding="utf-8")
+                    result = auditor.AuditResult()
+                    auditor.audit_guide_facts(guide, facts, result)
+                    self.assertEqual(int(bool(problem)), len(result.errors), result.errors)
+                    self.assertTrue(all(problem in error for error in result.errors), result.errors)
+
+    def test_every_file_of_a_skill_is_reachable_from_its_pages(self) -> None:
+        auditor = load_auditor()
+        with TemporaryDirectory() as directory:
+            skill = Path(directory) / "wordpress-real"
+            for folder in ("references", "scripts", "agents"):
+                (skill / folder).mkdir(parents=True)
+            (skill / "agents/openai.yaml").touch()
+            (skill / "SKILL.md").write_text("Читайте [карту](references/map.md), запускайте `run.py`.")
+            (skill / "references/map.md").write_text("Карта")
+            (skill / "scripts/run.py").write_text("from shared import fetch\n")
+            (skill / "scripts/shared.py").write_text("")
+            result = auditor.AuditResult()
+            auditor.audit_skill_resources(skill, result)
+            self.assertEqual([], result.errors)
+            (skill / "references/forgotten.md").write_text("TODO")
+            auditor.audit_skill_resources(skill, result)
+            self.assertEqual(2, len(result.errors), result.errors)
+            self.assertTrue(all("forgotten.md" in error for error in result.errors))
+
     def test_missing_global_catalogs_are_reported_on_standalone_ci(self) -> None:
         auditor = load_auditor()
         auditor.GLOBAL_SKILL_ROOTS = ()

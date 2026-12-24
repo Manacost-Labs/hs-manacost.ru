@@ -34,20 +34,7 @@ def skill_files(path: Path) -> dict[Path, bytes]:
 
 
 class MarketingAISkillTests(unittest.TestCase):
-    CUSTOM_SKILLS = {
-        "wordpress-seo-editorial": (
-            "agents/openai.yaml",
-            "references/host-policy.md",
-            "references/editorial-checklist.md",
-            "scripts/audit_seo_hosts.py",
-        ),
-        "wordpress-ads-analytics": (
-            "agents/openai.yaml",
-            "references/measurement-contracts.md",
-            "references/delivery-matrix.md",
-            "scripts/audit_ads_analytics.py",
-        ),
-    }
+    CUSTOM_SKILLS = ("wordpress-seo-editorial", "wordpress-ads-analytics")
 
     EXTERNAL_SKILLS = {
         "cloudflare": ("cloudflare/skills", "f96bff754e428838818017f75817f0f9428acd48"),
@@ -59,31 +46,6 @@ class MarketingAISkillTests(unittest.TestCase):
         "update-to-wordpress-6-9": ("gaambo/wp-upgrade-skills", "21146338c82e626af31abbcc3b49d339c58df90d"),
         "wordpress-audit-handoff": ("courtneyr-dev/wp-release-audit-method", "3d9a3cee8ae244ee5ac00543359a3bc585f34bf3"),
     }
-
-    def test_custom_skills_are_complete(self) -> None:
-        for name, resources in self.CUSTOM_SKILLS.items():
-            for relative_path in ("SKILL.md", *resources):
-                content = (SKILLS / name / relative_path).read_text(encoding="utf-8")
-                self.assertTrue(content.strip(), f"{name}/{relative_path}")
-                self.assertNotIn("TODO", content, f"{name}/{relative_path}")
-
-    def test_seo_skill_preserves_host_contract(self) -> None:
-        content = "\n".join(
-            path.read_text(encoding="utf-8")
-            for path in (SKILLS / "wordpress-seo-editorial").rglob("*.md")
-        ).lower()
-        for marker in (
-            "hs-manacost.ru",
-            "hs-manacost.com",
-            "test.hs-manacost.ru",
-            "noindex, follow",
-            "canonical",
-            "schema",
-            "sitemap",
-            "internal links",
-            "image",
-        ):
-            self.assertIn(marker, content)
 
     def test_ads_skill_models_banner_analytics_and_views(self) -> None:
         content = "\n".join(

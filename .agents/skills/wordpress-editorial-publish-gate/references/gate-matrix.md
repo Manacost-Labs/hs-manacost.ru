@@ -1,16 +1,16 @@
-# Publish gate matrix
+# Обязательные проверки
 
-Use stable check IDs so evidence remains comparable between releases.
+| ID | Что должно быть верно | Чем проверить |
+|---|---|---|
+| `editor_save_revision` | сохранение без правок не меняет текст, ревизия восстанавливается | сценарий `wordpress-article-editor` на стенде |
+| `rendered_content` | текст, ссылки, подписи, карты, колоды и вставки показаны, нет сырых шорткодов | предпросмотр гостем и `wordpress-shortcode-roundtrip` для вложенных тегов |
+| `media_s3` | обложка и картинки открываются, размер и тип верные, есть подпись там, где она нужна | GET с заголовком Chrome из `wordpress-media-integrity` |
+| `seo_hosts` | заголовок, описание, canonical на `.ru`, `.com` закрыт от поиска | `audit_seo_hosts.py` из `wordpress-seo-editorial` |
+| `mobile_accessibility` | 320 px и компьютер, порядок заголовков, клавиатура, нет прокрутки вбок | Playwright на стенде или предпросмотр; опубликованную страницу снимает `page_shots.mjs` из `wordpress-shared-tool-ui`; `audit_accessibility_html.py` |
+| `ads_analytics` | текущий баннер, один счётчик, на стенде счётчиков нет | `audit_ads_analytics.py` из `wordpress-ads-analytics` |
+| `cache_delivery` | после обновления гость видит новую версию на узлах | `wordpress-runtime-stack`; для новой записи после публикации |
+| `rollback` | известна ревизия или прежний статус и SHA кода | номер ревизии в WordPress |
 
-| Check ID | Blocking | Required evidence |
-|---|---:|---|
-| `editor_save_revision` | yes | Draft save, autosave, revision restore and no-op content hash |
-| `rendered_content` | yes | Preview status plus article body, links, captions, embeds and shortcodes |
-| `media_s3` | yes | Source SHA256/MIME/dimensions, responsive derivative and anonymous object response |
-| `seo_hosts` | yes | Title, canonical, robots and schema on primary/mirror/staging as applicable |
-| `mobile_accessibility` | yes | 320 px and desktop view, keyboard path, focus, headings, labels and alt findings |
-| `ads_analytics` | yes | Current creative, one intended tracker, staging suppression and no active production event |
-| `cache_delivery` | yes | Targeted purge evidence plus cold/warm response on affected routes |
-| `rollback` | yes | Recoverable WordPress revision and exact release commit |
+Для отложенной публикации дополнительно: часовой пояс сайта, ожидаемое время UTC и сам переход на стенде.
 
-Add a specialist check when a changed feature is not represented above. Do not remove a baseline check to avoid a failure; mark it `not_applicable` with a concrete reason.
+Проверка неприменима — `not_applicable` с причиной. Удалять строку из файла нельзя.

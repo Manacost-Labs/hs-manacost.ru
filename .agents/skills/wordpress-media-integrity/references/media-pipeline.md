@@ -1,40 +1,29 @@
-# Media pipeline
+# Цепочка картинки
 
-## Ownership chain
+1. **Загрузка.** `hs-media-upload-accelerator.php` принимает файл, оставляет размеры для редактора и откладывает остальные. `manacost-media-unique-filenames.php` даёт уникальный путь.
+2. **Копии.** `hs-local-image-optimizer` берёт JPEG и PNG со всеми размерами и пишет рядом `.webp` и `.avif`. Копия публикуется, если размеры совпали и она заметно легче. Ежечасная проверка ставит в очередь пропущенные загрузки за 30 дней.
+3. **S3.** `hs-manacost-s3-offload` раз в 5 минут копирует файлы в основное и запасное хранилище, существующие объекты не перезаписывает. Дальше `ops/s3-offload/verified_cleanup.py` сверяет SHA-256 обеих копий и удаляет локальный файл старше 7 дней.
+4. **Выдача.** nginx отдаёт по прежнему адресу AVIF, WebP или исходник по заголовку `Accept`. Правило работает для загрузок 2021–2099 годов: [media-negotiation.md](../../../../docs/performance/media-negotiation.md).
+5. **Узлы.** Лондон и Новосибирск запоминают первый отданный формат. Сброс по адресам делает `manacost_cache_purge_images`.
 
-1. WordPress assigns a collision-safe upload path and stores `_wp_attached_file` plus `_wp_attachment_metadata`.
-2. Check `wordpress/mu-plugins/hs-media-upload-accelerator.php`. A Newspaper upload can retain editor preview sizes and defer the rest. Compare the accepted upload, metadata immediately after insertion and metadata after the worker finishes. Distinguish client resizing and orientation normalization before measuring the immutable optimizer input. Run `python3 -B -m unittest tests.test_media_upload_accelerator` to exercise partial failure, retries and optimizer handoff.
-3. `hs-local-image-optimizer` queues after metadata generation and processes the source plus all sub-sizes.
-4. The optimizer writes adjacent sidecar candidates and atomically publishes only valid, smaller WebP/AVIF files.
-5. `hs-manacost-s3-offload` copies and verifies `wp-content/uploads` and `uploads-webpc` in OVH Object Storage.
-6. Nginx keeps the public original URL and selects AVIF, WebP, legacy `uploads-webpc`, or original based on `Accept` and availability.
-7. Page, Cloudflare and regional proxy caches may retain an older selection.
+Папка `uploads-webpc` осталась от прежнего оптимизатора: она выгружается в S3, новые файлы туда не пишутся.
 
-## Local optimizer profiles
+## Как сжимается
 
-| Content | WebP | AVIF | Minimum saving |
-|---|---|---|---|
-| deck | quality 90 | disabled | 5% |
-| transparent UI PNG (at least one pixel not fully opaque) | lossless | disabled | 5% |
-| opaque PNG/text graphic, including PNGs whose alpha channel is opaque everywhere | quality 90 | quantizer 18 (4:4:4) | 5%; AVIF must also beat the WebP |
-| editorial photo/art | quality 88 | quantizer 24 | 8%, compared with best baseline |
+| Картинка | WebP | AVIF |
+|---|---|---|
+| Колода | качество 90 | нет |
+| PNG с настоящей прозрачностью | без потерь | нет |
+| Непрозрачный PNG, текст | качество 90 | 4:4:4, квантизатор 18, если легче WebP |
+| Фото, арт | качество 88 | квантизатор 24 |
 
-Transparency is real only when a pixel is not fully opaque: an RGBA/LA or tRNS PNG is
-checked with ImageMagick `identify -format %[opaque]` (~20 ms); without `identify` it
-keeps the lossless profile. Measured 2026-12-01 with SSIMULACRA2 on site images: AVIF
-q18 for opaque graphics is 19% smaller than WebP q90 at the same score; photos have no
-equal-quality gain with the installed avifenc 0.11 / aom 3.6; every lossy variant for
-transparent PNGs fell below the visually lossless range, so they stay lossless.
+Прозрачность считается настоящей, когда непрозрачен не каждый пиксель. Замеры 1 декабря 2026 года (SSIMULACRA2): сжатие с потерями для прозрачных PNG портит вид, поэтому они остаются без потерь.
 
-The source image remains byte-for-byte intact. Candidate dimensions must equal source dimensions. Encoder commands use argv arrays, not shell interpolation.
+## Что проверить после правки
 
-## Required acceptance matrix
-
-- same filename uploaded twice → distinct WordPress paths and unchanged first SHA256;
-- AVIF-capable request → AVIF only when valid/current;
-- WebP-capable request → WebP or safe fallback;
-- legacy request → original MIME;
-- missing sidecar → original remains available;
-- missing local original but verified offload → S3 restoration/delivery succeeds;
-- deletion of an attachment → only its own metadata and sidecars are removed;
-- `.ru` and `.com` show the same intended image while retaining their SEO host policy.
+- одно имя дважды: разные пути, первый файл не изменился;
+- браузер с AVIF, с WebP и без обоих;
+- нет копии: отдаётся исходник;
+- нет локального исходника: файл приходит из S3;
+- удаление вложения убирает только его файлы;
+- правила выдачи целиком: `make nginx-media-test`.

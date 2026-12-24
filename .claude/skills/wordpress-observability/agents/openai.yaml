@@ -1,4 +1,4 @@
 interface:
   display_name: "WordPress Observability"
-  short_description: "Состояние WordPress, S3, cron и прокси"
+  short_description: "Состояние сайта, копий, S3 и узлов"
   default_prompt: "Используй $wordpress-observability, чтобы собрать безопасный отчёт о здоровье hs-manacost.ru."

@@ -1,53 +1,49 @@
 ---
 name: wordpress-observability
-description: Measure and report availability, latency, errors, capacity, cron, queues, PHP-FPM, MariaDB, cache, S3, backups and proxies. Use for health reports, monitoring, alerts, SLOs and post-release observation.
+description: "Состояние hs-manacost.ru по уже работающим проверкам: доступность, 5xx, PHP-FPM, копии, S3, очередь, трафик, оценка сайта. Для вопросов «как сайт», «всё ли работает», отчётов и новых сигналов."
 ---
 
-# WordPress Observability
+# Состояние сайта
 
-Collect decision-ready signals without exposing secrets or mutating the system. Measure the user journey and each owning layer, not only process uptime.
+Мониторинг уже есть. Сначала прочитайте его результат, потом измеряйте сами. Наблюдение ничего не меняет: кеш, службы и очереди остаются как есть.
 
-## Start here
+## Начните с этого
 
-1. Use `hs-manacost-project`; add `wordpress-runtime-stack` for cache/runtime and `wordpress-media-integrity` for media.
-2. For authorized host diagnostics run `.agents/skills/wordpress-observability/scripts/read-only-health.sh` from the repository root. It reports the checkout SHA and local timer states. A configured region has no measured status yet. The optional `--probe` invokes production smoke checks and needs that scope.
-3. Read [signals.md](references/signals.md) to select measurements.
-4. Read [health-report.md](references/health-report.md) before presenting conclusions.
+```bash
+.agents/skills/wordpress-observability/scripts/read-only-health.sh            # итог проверок, таймеры, место
+.agents/skills/wordpress-observability/scripts/read-only-health.sh --probe    # ещё и запросы к production
+```
 
-## Workflow
+Скрипт показывает последний итог healthcheck, время и результат служб копирования и S3, свободное место. Строка с ошибкой — отправная точка, а не диагноз.
 
-1. Define the user-visible question, interval, environment and comparison baseline.
-2. Collect timestamps, request route and cold/warm/authentication context with each sample.
-3. Measure from outside inward: DNS/TLS, public domains/proxies, origin, application, database/cache, cron/queues, media/S3 and capacity.
-4. Correlate a symptom with the first abnormal layer. Do not infer a cause from one metric.
-5. Bound log queries by time/service and redact tokens, cookies, query values, post bodies, IPs and personal data.
-6. Compare before/after using the same URL, headers, route and cache state.
-7. Turn recurring failure modes into automated status checks with explicit thresholds and runbooks.
-8. During release observation, verify the exact deployed SHA and the changed flow, not only the homepage.
+## Где лежит ответ
 
-## Required signals
+| Вопрос | Источник |
+|---|---|
+| Доступен ли сайт, регионы, DNS, TLS, FPM | `/var/log/hs-manacost-healthcheck.log`, разбор в [availability-monitoring.md](../../../docs/operations/availability-monitoring.md) |
+| Откуда 503: WAF или PHP | [wordfence-503-attribution.md](../../../docs/operations/wordfence-503-attribution.md), журнал `/var/www/httpd-logs/hs-manacost.ru.5xx-attribution.log` |
+| Всплеск трафика и ботов | [traffic-guard.md](../../../docs/operations/traffic-guard.md) |
+| Скорость и ошибки страниц | [site-audit.md](../../../docs/operations/site-audit.md) |
+| Посещаемость | [plausible-report.md](../../../docs/operations/plausible-report.md) |
+| Копии и восстановление | таймеры `server-backup-*` и `hs-manacost-restore-drill` |
+| Картинки в S3 | `hs-manacost-s3-offload`, `hs-manacost-s3-backup`, [README](../../../ops/s3-offload/README.md) |
+| Скорость выкладки | [ci-release.md](../../../docs/operations/ci-release.md) |
 
-- availability/status and latency for `hs-manacost.ru`, `hs-manacost.com`, origin, Moscow and Novosibirsk;
-- canonical/robots correctness per host;
-- PHP-FPM and MariaDB health, saturation and error trends;
-- WP-Cron/Action Scheduler lateness and failures;
-- WP Rocket/Redis/edge cache cold-versus-warm behavior;
-- `hs-local-image-optimizer` queue/result failures and sidecar savings;
-- `hs-manacost-s3-offload` freshness/failures and independent backup restore freshness;
-- disk/inode pressure, especially upload and cache paths;
-- application error rate and slow query/TTFB trends.
+## Как делать вывод
 
-## Safety rules
+1. Назовите вопрос, период в UTC и с чем сравниваете.
+2. Возьмите готовый сигнал. Собственный запрос нужен, когда сигнала нет или он противоречит жалобе.
+3. Сравнивайте одинаковое: тот же адрес, регион, гость или вошедший, холодный или тёплый кеш.
+4. Одна метрика показывает место, а не причину. Причину подтверждает второй независимый сигнал.
 
-- Default to read-only commands and bounded requests with timeouts.
-- Never print environment files, credentials, cookies, signed URLs, SQL values or unrestricted logs.
-- Never enable debug display on production; direct errors to protected logs with retention.
-- Do not purge caches, restart services or repair queues as part of observation.
-- Do not optimize away view counting, security, personalization or editorial correctness to improve a metric.
-- Separate observed facts, thresholds, inference and recommended action.
+Готово, когда для каждого утверждения есть число, время и источник, а непроверенные регионы названы.
 
-## Completion evidence
+## Новый сигнал
 
-Report observation window, routes, cold/warm state, measurements, first abnormal layer, threshold/baseline, confidence, user impact, next safe action and its rollback. State gaps where a signal is unavailable.
+Сначала посмотрите, нельзя ли расширить `ops/monitoring/hs-manacost-healthcheck.sh` или существующий отчёт. У нового сигнала есть порог, владелец и действие при срабатывании. Установка файлов из `ops/monitoring` на сервер — отдельное поручение, обычная выкладка их не ставит.
 
-Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.
+В журналы и отчёты не попадают IP, cookies, параметры адресов, тексты форм и ключи.
+
+## Отчёт
+
+Состояние одной строкой, что видит читатель, числа с источником и временем, первый неисправный слой, что сделать дальше, чего проверить не удалось. Если что-то сломано, продолжайте по `wordpress-incident-response`.

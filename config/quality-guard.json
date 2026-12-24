@@ -141,6 +141,231 @@
         ]
       },
       {
+        "name": "PageModule",
+        "source": "wordpress/mu-plugins/hs-matchups/page.php",
+        "tokens": [],
+        "states": [
+          "data",
+          "empty",
+          "disabled",
+          "mirror"
+        ],
+        "keywords": [
+          "страница",
+          "страницы",
+          "раздел",
+          "инструмент",
+          "новая страница",
+          "виртуальная страница",
+          "модуль"
+        ],
+        "stories": [
+          "docs/tool-ui-system.md",
+          ".agents/skills/hearthpulse-page-port/references/module-blueprint.md"
+        ]
+      },
+      {
+        "name": "PageMasthead",
+        "source": "wordpress/mu-plugins/hs-archetypes/render-parts.php",
+        "tokens": [],
+        "states": [
+          "art",
+          "crest",
+          "no-art",
+          "facts"
+        ],
+        "keywords": [
+          "шапка",
+          "шапка раздела",
+          "шапка страницы",
+          "заголовок страницы",
+          "крошки",
+          "плашка",
+          "винрейт",
+          "проценты",
+          "герб",
+          "архетип"
+        ],
+        "stories": [
+          "docs/tool-ui-system.md"
+        ]
+      },
+      {
+        "name": "CategoryArchive",
+        "source": "wordpress/mu-plugins/hs-manacost-category-archive/view.php",
+        "tokens": [],
+        "states": [
+          "list",
+          "hub",
+          "empty",
+          "pager"
+        ],
+        "keywords": [
+          "рубрика",
+          "рубрики",
+          "хаб",
+          "тег",
+          "список статей",
+          "анонс",
+          "анонсы"
+        ],
+        "stories": [
+          "docs/tool-ui-system.md"
+        ]
+      },
+      {
+        "name": "SoftNav",
+        "source": "wordpress/mu-plugins/hs-soft-nav/soft-nav.js",
+        "tokens": [],
+        "states": [
+          "loading",
+          "swapped",
+          "fallback",
+          "reduced-motion"
+        ],
+        "keywords": [
+          "без перезагрузки",
+          "перезагрузка",
+          "перезагружает",
+          "вкладки",
+          "плавно",
+          "плавные"
+        ],
+        "stories": [
+          "docs/runbooks/soft-nav.md"
+        ]
+      },
+      {
+        "name": "Lightbox",
+        "source": "wordpress/mu-plugins/hs-manacost-lightbox.php",
+        "tokens": [],
+        "states": [
+          "closed",
+          "open",
+          "pair",
+          "error"
+        ],
+        "keywords": [
+          "лайтбокс",
+          "увеличение",
+          "открыть крупно",
+          "просмотр картинки",
+          "иллюстрация"
+        ],
+        "stories": [
+          "docs/content-lightbox.md"
+        ]
+      },
+      {
+        "name": "Charts",
+        "source": "wordpress/mu-plugins/hs-arena-class-tiers/charts.php",
+        "tokens": [],
+        "states": [
+          "data",
+          "single-point",
+          "empty"
+        ],
+        "keywords": [
+          "график",
+          "графики",
+          "диаграмма",
+          "динамика",
+          "столбцы"
+        ],
+        "stories": [
+          "docs/tool-ui-system.md"
+        ]
+      },
+      {
+        "name": "PagePromo",
+        "source": "wordpress/mu-plugins/hs-page-promos/render.php",
+        "tokens": [],
+        "states": [
+          "banner",
+          "plaque",
+          "dismissed"
+        ],
+        "keywords": [
+          "баннер",
+          "баннеры",
+          "реклама раздела",
+          "блок в статье",
+          "плашка раздела"
+        ],
+        "stories": [
+          "docs/runbooks/page-promos.md"
+        ]
+      },
+      {
+        "name": "ArticleCard",
+        "source": "wordpress/mu-plugins/hs-article-cards/card.css",
+        "tokens": [],
+        "states": [
+          "single",
+          "group",
+          "folded",
+          "missing-art"
+        ],
+        "keywords": [
+          "карточка статьи",
+          "карточка страницы",
+          "ссылка на статью"
+        ],
+        "stories": [
+          "docs/runbooks/article-cards.md"
+        ]
+      },
+      {
+        "name": "ArticleComponent",
+        "source": "wordpress/mu-plugins/hs-article-cards/components.css",
+        "tokens": [
+          "--ui-primary",
+          "--ui-border-strong"
+        ],
+        "states": [
+          "table",
+          "tabs",
+          "spoiler",
+          "steps",
+          "callout",
+          "quote",
+          "author",
+          "divider"
+        ],
+        "keywords": [
+          "блок в статье",
+          "таблица в статье",
+          "вкладки в статье",
+          "спойлер",
+          "врезка с кнопкой",
+          "шаги"
+        ],
+        "stories": [
+          "docs/runbooks/article-cards.md"
+        ]
+      },
+      {
+        "name": "SiteMenu",
+        "source": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
+        "tokens": [],
+        "states": [
+          "desktop",
+          "mobile",
+          "new",
+          "hidden"
+        ],
+        "keywords": [
+          "меню",
+          "подменю",
+          "пункт меню",
+          "навигация",
+          "новое"
+        ],
+        "stories": [
+          "docs/runbooks/site-header.md"
+        ]
+      },
+      {
         "name": "ReaderButton",
         "source": "wordpress/mu-plugins/hs-manacost-reader/ui.css",
         "tokens": [

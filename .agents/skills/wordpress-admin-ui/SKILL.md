@@ -1,89 +1,45 @@
 ---
 name: wordpress-admin-ui
-description: "Build and improve secure, fast, accessible wp-admin screens: settings, dashboards, list tables, filters, forms, media fields, notices, bulk actions, modals and editor panels."
+description: "Экраны админки hs-manacost.ru: настройки, списки, карточки, фильтры, формы, массовые действия, окна, роли и пропавшие пункты меню. Для нового экрана и правки существующего."
 ---
 
-# WordPress Admin UI
+# Экраны админки
 
-Build task-focused administration screens that feel native to WordPress and remain usable on a phone. Treat usability, permissions, data integrity, accessibility, and perceived performance as one feature.
+Экран выглядит и ведёт себя как часть WordPress: родные таблицы, кнопки и уведомления. Свои стили действуют только на своём экране.
 
-## When a role loses a menu item
+## Возьмите готовый экран
 
-Check `wordpress/mu-plugins/hs-roles.php` and `hs-roles/` before changing the page capability. Compare menu registration, the slug allowlist, direct screen access and the write handler separately. Use an account with the intended role, one with an explicit denial and a multi-role account. Verify hidden controls cannot be invoked by direct URL or bulk action. Run `python3 -B -m unittest tests.test_hs_roles tests.test_feedback` for local role and handler contracts. In CI repeat a save with an expired nonce and confirm neither storage nor selection changed.
+| Нужно | Образец |
+|---|---|
+| Список с поиском, вкладками, массовыми действиями и карточкой записи | `wordpress/mu-plugins/hs-hearthpulse-users/` |
+| Заявки: список, просмотр, спам, срок хранения | `wordpress/mu-plugins/hs-manacost-feedback/` (`admin.php`, `table.php`, `records.php`) |
+| Несколько экранов одного раздела, график, просмотр объявления | `wordpress/mu-plugins/hs-manacost-ad-slots/` |
+| Права и роли | `wordpress/mu-plugins/hs-roles/`, [roles.md](../../../docs/runbooks/roles.md) |
+| Диалог в редакторе | `wordpress/mu-plugins/hs-article-cards/components-dialog.php` |
+| Отступы, цвета, окно, пустое состояние | `hs-admin-ui-patterns` и токены `--hs-ui-*`, [admin-ui-pattern-library.md](../../../docs/admin-ui-pattern-library.md) |
 
-## Project invariants
+Страницу настроек регистрируйте через `add_options_page`: она сама попадёт карточкой в «Настройки → Сервисы сайта». Отдельный пункт меню верхнего уровня нужен только ежедневному инструменту нескольких ролей.
 
-- Work only in the assigned Git worktree of `/srv/projects/wordpress/hs-manacost.ru`; never treat `/var/www` as source.
-- Target the APIs of the WordPress version in `config/site.json` and verify version-sensitive behavior against committed or CI core.
-- Preserve existing editor workflows, roles, media/S3 behavior, caching, article counters, and Newspaper integrations.
-- Use `newspaper-tagdiv` as well when the change touches tagDiv Composer, Newspaper panels, Cloud Templates, theme CSS, blocks, or modules.
-- Test in isolated CI first. Promote only the exact commit that passed CI checks.
-- Keep admin assets and CSS scoped to the owned screen. Never restyle global WordPress administration unintentionally.
+## Порядок
 
-## Required workflow
+1. Одной фразой назовите, что делает сотрудник, какая у него роль и сколько записей в списке.
+2. Дополните существующий экран WordPress, если он подходит. Иначе повторите образец из таблицы.
+3. Право проверяется дважды: при показе экрана и внутри обработчика записи. Nonce подтверждает намерение, но не право. Прямой адрес и массовое действие закрыты так же, как кнопка.
+4. Список читает одну страницу данных на сервере. Поиск, фильтр и номер страницы живут в адресе.
+5. Сделайте состояния: пусто, ничего не найдено, ошибка с сохранёнными полями, нет прав, успех. Удаление называет, что именно удалится.
+6. Тексты короткие и по-русски. Пояснение остаётся, только если без него ошибутся.
+7. Пройдите сценарий в браузере: создание, правка, поиск, вторая страница, ошибка, удаление; клавиатура; 320, 768 и 1440 px.
 
-1. Discover the current screen, entry hook, data source, user roles, record count, build tooling, and existing UI conventions. Inspect the real interface at desktop and mobile widths before proposing a replacement.
-2. Define the operator's primary task in one sentence. Record the shortest successful path, secondary actions, destructive actions, and the required `loading`, `empty`, `error`, success, permission-denied, and partial-data states.
-3. Read only the relevant guide:
-   - WordPress page/API selection: [architecture.md](references/architecture.md)
-   - visual hierarchy and tokens: [design-system.md](references/design-system.md)
-   - forms, tables, filters, notices, and mobile patterns: [patterns.md](references/patterns.md)
-   - capability, nonce, validation, escaping, uploads, AJAX, and REST: [security.md](references/security.md)
-   - browser, accessibility, performance, and release checks: [testing.md](references/testing.md)
-   - project pattern contract and live showcase: [../../../docs/admin-ui-pattern-library.md](../../../docs/admin-ui-pattern-library.md), implemented by `hs-admin-ui-patterns`
-4. Choose the smallest architecture that supports the workflow. Prefer native WordPress markup and APIs; use an isolated JavaScript application only for interaction-heavy screens and only with an existing supported build pipeline.
-5. Add a failing behavioral test or reproducible browser scenario before implementation. For visual changes, capture representative desktop and mobile baselines.
-6. Implement the narrowest change. Keep data access separate from rendering, paginate server-side, enqueue assets only on the owned screen, and retain usable HTML for failures where practical.
-7. Verify keyboard operation, focus order, labels, screen-reader announcements, 320 px mobile layout, 768/1024/1440 px layouts, slow responses, empty datasets, validation failures, and permission failures.
-8. Run `make check`, the project security check, run isolated CI through Git, then perform the relevant browser flow in disposable CI before promotion.
+Готово, когда нужная роль проходит сценарий, чужая роль получает отказ и по прямому адресу, а таблица читается на телефоне без прокрутки страницы вбок.
 
-## Architecture decision
+## Ловушки
 
-Use this order:
+- Роль потеряла пункт меню: сверьте `hs-roles` (список разрешённых адресов и явные запреты), регистрацию пункта, доступ к экрану и обработчик. Запрет любой роли сильнее разрешения другой.
+- Пункт меню прячут через `remove_submenu_page` на `admin_head`. На `admin_menu` вместе с пунктом пропадает доступ.
+- В таблице с фиксированной шириной ширину нужно задать каждой колонке.
+- Экран не грузит чужие данные: запрос к внешнему сервису идёт фоном.
+- Стили и скрипты подключаются по `$hook_suffix` своего экрана.
 
-1. Existing WordPress edit, list, taxonomy, media, or settings screen with a scoped extension.
-2. Native submenu under an existing top-level menu for one focused tool or settings page.
-3. Dedicated top-level menu only for a multi-screen daily workflow used by several roles.
-4. Server-rendered page with small progressive JavaScript enhancements.
-5. Isolated React/WordPress-components application only when dense client state, drag-and-drop, or live multi-step interaction justifies it.
+Медленный экран — `wordpress-admin-performance`. Кнопки и панели редактора статей — `wordpress-article-editor`. Личные данные в списке — `wordpress-privacy-consent`.
 
-Do not add a new framework for a single form, table, toggle, or modal. Do not use private WordPress classes as a long-term public API without isolating the dependency and adding regression coverage.
-
-## Non-negotiable implementation rules
-
-- Check the narrowest applicable `capability` on page access and again inside every write handler.
-- Use a purpose-specific `nonce` for state-changing forms, links, AJAX, and REST requests; never treat a nonce as authorization.
-- Validate safelisted values before acting, sanitize input by type, use prepared queries, and escape late for the exact output context.
-- Provide a `permission_callback` for every REST route and argument schemas for writable fields.
-- Use semantic controls: real buttons, links, labels, fieldsets, headings, tables, and dialogs. Support full keyboard operation and visible focus.
-- Keep filters and pagination in the URL when users need refresh, back/forward, bookmarking, or sharing.
-- Paginate large datasets and request only visible fields. Never load every post, applicant, media item, or log row into the browser.
-- Show immediate feedback, but use optimistic updates only for reversible actions with automatic rollback on error.
-- Require explicit confirmation for destructive actions and explain the exact target. Never hide deletion behind an icon without an accessible name.
-- Avoid horizontal page scrolling at 320 px. Convert dense tables to priority columns plus row details or a deliberate mobile list.
-- Use real Russian interface copy for this project; make labels action-oriented, errors actionable, and empty states explain the next step.
-
-## Professional quality bar
-
-- Make the primary action obvious without making every action prominent.
-- Reduce navigation and decoration that do not support the current task.
-- Use a consistent spacing, typography, radius, and semantic color system; avoid arbitrary values, excessive gradients, shadows, giant headings, and card grids.
-- Preserve WordPress admin chrome unless an isolated full-screen workflow is justified.
-- Prefer inline validation near the field and retain entered values after errors.
-- Make success, saving, stale data, background work, and unsaved changes visible.
-- Keep common actions within one tap on mobile and make touch targets at least 44 by 44 CSS pixels when space permits.
-
-## Hard stops
-
-- Do not change production first or test destructive flows with production data.
-- Do not expose privileged data through page HTML, localized scripts, REST preload, logs, or client-side permission checks.
-- Do not enqueue a framework or global stylesheet across every wp-admin screen.
-- Do not replace a familiar native control with a custom control that loses keyboard, focus, or screen-reader behavior.
-- Do not ship a blank screen, endless spinner, silent save, lost form input, inaccessible modal, or table that only works on desktop.
-- Do not declare an interface complete from screenshots alone; run the actual create, edit, filter, paginate, save, fail, retry, and delete flows.
-
-## Completion report
-
-Report the operator workflow improved, permissions covered, state matrix tested, mobile and keyboard results, performance impact, CI evidence, and any remaining limitation. Separate measured facts from design judgement.
-
-Use disposable CI fixtures. The permanent `test.hs-manacost.ru` site is retired.
+Проверки: `python3 -B -m unittest tests.test_hs_roles tests.test_feedback`, затем набор из `wordpress-change-impact`.

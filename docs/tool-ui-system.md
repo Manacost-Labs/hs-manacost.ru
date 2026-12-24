@@ -1,31 +1,64 @@
-# Игровые компоненты Manacost
+# Готовые компоненты сайта Manacost
 
-Владелец сайта выбрал вариант А. Плотная панель с гербом режима и тёмно-синим выделением оставляет место первой строке результатов. Таблицы полезны при сравнении показателей, а большие иллюстрации нужны там, где пользователь выбирает арт. Переключение оформления не меняет адресов и правил отбора.
+Реестр того, из чего уже собраны страницы. Новая страница или блок — это данные и компоновка поверх этих компонентов. Свой вариант появляется, когда нужного сценария нет ни в одной строке, и тогда его добавляют сюда.
 
-## С чего начать страницу
-
-Для поиска по задаче выполните команду из корня проекта. Она вернёт исходники, состояния, переменные и примеры из [реестра](../config/quality-guard.json).
+Поиск по задаче вернёт исходники, состояния, переменные и примеры из [quality-guard.json](../config/quality-guard.json).
 
 ```sh
 context-economy --project . design-context --config config/quality-guard.json 'переключатель режима фильтры плитки колод'
 ```
 
-1. Найдите задачу в таблице и откройте реализацию и тест потребителя. Проверьте, достаточен ли существующий вариант с другими данными. Для нового варианта сначала опишите конкретный сценарий в [контракте](../config/tool-ui-design-contract.json).
-2. Передайте компоненту состояние и уже построенные ссылки. Серверный HTML должен работать без ожидания JS. Включайте только нужные стили, сохраняйте заголовки, формы, существующие обработчики, рекламу и события.
-3. Проверьте рядом другой потребитель с теми же данными. Свой CSS страницы отвечает за положение компонента, доступную ширину и перенос секций. Подписи, порядок действий, спрайт, фокус, выделение и длительность меняются у владельца.
+## Страница
 
-| Задача | Владелец | Где проверять |
+| Нужно | Берём | Живой образец |
 | --- | --- | --- |
-| Стандарт, Вольный, Поля сражений | [HS_Tool_Controls::modes](../wordpress/mu-plugins/hs-soft-nav/controls.php) | Мета, матчапы, архетипы, библиотека, «Собирает». Лента колод использует тот же спрайт и панель для нативных радиокнопок |
-| Связанные фильтры, группы с заголовком | `HS_Tool_Controls::filter()` и `::nav()` | Мета и матчапы. Ранг, период или порог остаются в адресе. Класс передаёт готовую экранированную разметку герба |
-| Тема контролов, отступы, фокус, движение | [tools.css](../wordpress/mu-plugins/hs-soft-nav/tools.css), [soft-nav.js](../wordpress/mu-plugins/hs-soft-nav/soft-nav.js) | Светлая и тёмная темы. Не ставить второй обработчик навигации. Матчапы отмечают выбор сразу без дублирующей полосы |
-| Строка карты с маной, артом и редкостью | [HS_Card_Tile::html](../wordpress/mu-plugins/hs-card-tile/tile.php), [tile.css](../wordpress/mu-plugins/hs-card-tile/tile.css) | Арена, легендарные группы, библиотека и колоды. Общая строка высотой 28 px, на сенсорном экране 32 px. Узкие строки допускают две строки текста. Проверяйте пустую стоимость, длинное имя, запасную иллюстрацию и примечание Арены |
-| Состав колоды и выбор вида | [hs_deck_tiles и hs_deck_view_switch](../wordpress/mu-plugins/hs-card-tile/deck.php), [hs-decks-front.css](../wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css) | Лента и встроенные сборки. Неполная колода сохраняет обложку. Настройка вида хранится раздельно |
-| Заголовок и меню | [hs-manacost-site-header](../wordpress/mu-plugins/hs-manacost-site-header/), [hs-manacost-category-archive](../wordpress/mu-plugins/hs-manacost-category-archive/) | Поиск, Escape, сенсорное меню, хлебные крошки и длинные заголовки |
+| Страница с данными по своему адресу | Каркас [hs-matchups](../wordpress/mu-plugins/hs-matchups/): `page.php` маршрут и ассеты, `data.php` снимок, `render.php` разметка, `seo.php` метаданные, `sync.php` импорт, `template.php` шапка и подвал темы. Полный список хуков в [чертеже модуля](../.agents/skills/hearthpulse-page-port/references/module-blueprint.md) | `/matchups/`, `/meta/` |
+| Шапка раздела с артом, крошками и заголовком | Класс разметки наследует `HS_Archetypes_Render_Parts` и вызывает `masthead()`. Стиль ставит `HS_Category_Archive::enqueue_style()`, арт отдаёт `HS_Category_Archive::art()` по имени файла из [art](../wordpress/mu-plugins/hs-manacost-category-archive/art/) | `/meta/`, `/matchups/`, `/archetypes/` |
+| Список статей, рубрика, тег, хаб раздела | `HS_Category_Archive_View`, `HS_Category_Archive_Hubs` в [hs-manacost-category-archive](../wordpress/mu-plugins/hs-manacost-category-archive/) | `/category/novosti/`, `/category/polya-srazhenij/` |
+| Пункт меню, знак раздела, метка «НОВОЕ» | Одна запись в [tree.php](../wordpress/mu-plugins/hs-manacost-site-header/tree.php), порядок в [описании шапки](runbooks/site-header.md) | Верхнее меню и меню телефона |
 
-Для гербов классов используйте имеющийся `hs-manacost-nav-menu/class-crests.webp` и его таблицу позиций. Для форматов ключами служат `standard`, `wild`, `bg`. При замене исходной графики выполните `node ops/build-tool-sprite.mjs` после установки зависимостей `services/reader`. Порядок входов и позиции в CSS должны совпасть. В форме ленты сохранены исходные значения `standart` и `volnyj`. Индекс кнопки в DOM не определяет её значок.
+Легендарные группы, оба тир-листа Арены, «Дополнения» и партии Полей сражений держат собственные копии шапки (`hs-alg-band`, `hs-act-band`, `hs-ctl-band`, `hs-exp-band`, `hs-bgg-head`). Они старше общей. Копировать их не нужно.
 
-## Подключение
+## Управление
+
+| Нужно | Берём | Живой образец |
+| --- | --- | --- |
+| Стандарт, Вольный, Поля сражений | [HS_Tool_Controls::modes](../wordpress/mu-plugins/hs-soft-nav/controls.php). Лента колод использует тот же спрайт и панель для нативных радиокнопок | `/meta/`, `/matchups/`, `/archetypes/`, `/library/` |
+| Ранг, период, порог, класс | `HS_Tool_Controls::filter()` и `HS_Tool_Controls::nav()`. Выбор остаётся в адресе. Для класса передайте готовую экранированную разметку герба | `/meta/` |
+| Смена выборки без перезагрузки | `HS_Soft_Nav::region()` вокруг изменяемой части и `HS_Soft_Nav::dependency()` у скрипта страницы, порядок в [soft-nav](runbooks/soft-nav.md) | `/arena/card-tier-list/` |
+| Цвета, отступы, фокус и движение | [tools.css](../wordpress/mu-plugins/hs-soft-nav/tools.css). Светлая и тёмная темы. Матчапы отмечают выбор сразу без дублирующей полосы | Все страницы выше |
+
+## Карты, колоды, архетипы
+
+| Нужно | Берём | Живой образец |
+| --- | --- | --- |
+| Карта строкой: мана, название, арт, копии | [HS_Card_Tile::html](../wordpress/mu-plugins/hs-card-tile/tile.php) в `ul.hs-alg-tiles` и `HS_Card_Tile::enqueue()`. Высота 28 px, на сенсорном экране 32 px, узкая строка допускает две строки текста. Проценты и доли ставьте рядом с плиткой | `/arena/legendary-groups/` |
+| Состав колоды | `hs_deck_tiles()` в [deck.php](../wordpress/mu-plugins/hs-card-tile/deck.php) | Сборки на странице архетипа |
+| Список колод с выбором вида | Фильтр `hs_decks_embed` (`posts`, `rows`, `wrap`) и `hs_deck_view_switch( true )`. Лента сама рисует виды «Deckview», «Картинки» и «Список». Неполная колода сохраняет обложку | `/hearthstone-top-decks/`, `/archetypes/` |
+| Архетип в таблице | `HS_Archetypes_Render_Parts::thumb()` рисует арт с гербом, ссылку даёт `HS_Archetypes_Page::detail_path()` | `/meta/` |
+| Герб класса | `HS_Archetypes_Render_Parts::crest_url()`. В меню и таблицах с десятками гербов спрайт [class-crests.webp](../wordpress/mu-plugins/hs-manacost-nav-menu/class-crests.webp) с его таблицей позиций | `/meta/` |
+| Проценты, разница, тысячи, склонения | `pct()`, `signed()`, `number()`, `plural()` и цвет `tone()` в `HS_Archetypes_Render_Parts` | `/archetypes/` |
+| Графики | Серверный SVG в `HS_Arena_Class_Tiers_Charts` | `/arena/class-tier-list/` |
+
+## Картинки и статьи
+
+| Нужно | Берём | Живой образец |
+| --- | --- | --- |
+| Открыть картинку крупно | Атрибут `data-hs-lightbox` на ссылке. Вне записей включите просмотр фильтром `hs_manacost_lightbox_should_enqueue`, порядок в [описании](content-lightbox.md) | `/archetypes/` |
+| Карта при наведении | Класс `hs-card-tooltip` с `data-image`. На своей странице подключите ассеты `hs-tooltip`, как [библиотека](../wordpress/mu-plugins/hs-card-library/page.php) | `/library/` |
+| Реклама раздела в статье | Окно «Баннер раздела», [hs-page-promos](runbooks/page-promos.md) | Любая статья с баннером |
+| Карточка статьи, изменение карты, галерея, картинка в тексте | [article-cards](runbooks/article-cards.md), [card-changes](runbooks/card-changes.md), [api-gallery](runbooks/api-gallery.md), [article-images](runbooks/article-images.md) | Меню «Вставить» в редакторе |
+| Блок внутри статьи: таблица, вкладки, спойлер, шаги, список, врезка с кнопкой, цитата, автор, разделитель | Разметка `hs-article-component` с классами `hs-v-*` из [components.css](../wordpress/mu-plugins/hs-article-cards/components.css). Свой шорткод подключает её через `HS_Article_Cards_Render::component_assets()`, порядок в [article-cards](runbooks/article-cards.md) | Кнопка «Компонент Manacost» в редакторе |
+| Золотая кнопка с припиской | `hs-cat-head__btn` и `hs-cat-head__note` в шапке раздела | Шапка VIP-раздела |
+| Знаки Twitch, YouTube, Boosty | `hs_reader_platform_icon()` | Профиль читателя |
+| Кабинет, профиль, комментарии | [DESIGN.md](../DESIGN.md) и `.mc-reader-ui` | `/account/` |
+| Экран админки | [Шаблоны админки](admin-ui-pattern-library.md) | «Настройки → Сервисы сайта» |
+
+Линия секции (3px, первые 56px золотые, дальше синяя) и плоская кнопка вне шапки раздела общего класса пока не имеют. Возьмите цвета и токены обеих тем из [promo.css](../wordpress/mu-plugins/hs-page-promos/promo.css), у плашки там своя высота линии, 4px.
+
+Для форматов ключами служат `standard`, `wild`, `bg`. При замене исходной графики выполните `node ops/build-tool-sprite.mjs` после установки зависимостей `services/reader`. Порядок входов и позиции в CSS должны совпасть. В форме ленты сохранены исходные значения `standart` и `volnyj`. Индекс кнопки в DOM не определяет её значок.
+
+## Подключение управления
 
 В модуле используйте `require_once __DIR__ . '/../hs-soft-nav/controls.php';`. Существующие инструменты автоматически подключают стили. Новому инструменту с зарегистрированным собственным стилем доступен `do_action( 'hs_enqueue_tool_controls', $handle )` после постановки своего стиля в очередь. Корень новой группы получает класс `hs-tools`. Пример для панели с переходом по ссылкам
 

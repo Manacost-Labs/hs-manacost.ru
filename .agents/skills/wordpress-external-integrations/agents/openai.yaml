@@ -1,4 +1,4 @@
 interface:
   display_name: "WordPress External Integrations"
-  short_description: "Надёжность API, ботов и вебхуков"
-  default_prompt: "Use $wordpress-external-integrations to review or change an external WordPress integration safely."
+  short_description: "Data API, нейросети, вебхуки и почта сайта"
+  default_prompt: "Используй $wordpress-external-integrations, чтобы подключить или починить обмен с внешним сервисом hs-manacost.ru."
