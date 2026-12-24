@@ -39,7 +39,7 @@ python3 .agents/skills/hearthpulse-page-port/scripts/port_status.py
 
 Собрать по [чертежу модуля](references/module-blueprint.md) — он описывает файлы, хуки и известные ловушки, проверенные на `hs-assemble`, `hs-bg-heroes`, `hs-arena-class-tiers`. Коротко: виртуальная страница без записи WordPress, `get_header()`/`get_footer()` темы, разметка сервером (первый экран и ссылки работают без JS), `pre_handle_404` на приоритете 20, выключатель `hs_<module>_disabled`, purge только своих URL на `.ru` и `.com`.
 
-Вид страницы — из готовых компонентов по [wordpress-shared-tool-ui](../wordpress-shared-tool-ui/SKILL.md): шапка, панель выбора, плитки, колоды, графики. Переносится польза страницы целиком, вместе с гербами, артом, подсказками, просмотром карты, сортировкой и сеткой матчапов. Версию из голого текста и полосок владелец назвал ужасной. Что оставить на HearthPulse, перечислено в [правилах переноса](references/clean-port-rules.md).
+Вид страницы — из готовых компонентов по [wordpress-site-ui](../wordpress-site-ui/SKILL.md): шапка, панель выбора, плитки, колоды, графики. Переносится польза страницы целиком, вместе с гербами, артом, подсказками, просмотром карты, сортировкой и сеткой матчапов. Версию из голого текста и полосок владелец назвал ужасной. Что оставить на HearthPulse, перечислено в [правилах переноса](references/clean-port-rules.md).
 
 Подключить: `wordpress-change-impact` до правки и на финальном diff, `wordpress-clean-code`, `newspaper-tagdiv` (шаблон темы), `wordpress-runtime-stack` (WP Rocket/RUCSS/delay JS).
 

@@ -5,7 +5,7 @@ description: Protect banners, ad slots, Playerok, Plausible, Umami, read events 
 
 # WordPress Ads Analytics
 
-Keep commercial placements current and measurement trustworthy without turning tests into production traffic. Pair this skill with `hs-manacost-project`, `wordpress-runtime-stack`, `wordpress-observability`, and `playwright` for browser evidence.
+Keep commercial placements current and measurement trustworthy without turning tests into production traffic. Pair this skill with `hs-manacost-project`, `wordpress-runtime-stack`, `wordpress-site-health`, and `playwright` for browser evidence.
 
 ## Measurement contract
 

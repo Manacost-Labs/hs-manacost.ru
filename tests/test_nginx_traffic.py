@@ -58,10 +58,14 @@ http {{
         server = subprocess.Popen(args, stderr=subprocess.DEVNULL)
         self.addCleanup(server.wait, timeout=5)
         self.addCleanup(server.terminate)
-        for _ in range(100):
-            if (root / "backend").exists():
+        # nginx creates the backend socket file before it opens the TCP port.
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and server.poll() is None:
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=1).close()
                 return
-            time.sleep(.01)
+            except OSError:
+                time.sleep(.01)
         self.fail((root / "error.log").read_text())
 
     def hit(self, path, agent="Browser", host="hs-manacost.ru", ip="192.0.2.1",

@@ -201,8 +201,10 @@ def audit_guide_facts(guide: Path, facts: RepositoryFacts, result: AuditResult) 
     for code in spans:
         if MODULE_FILE_PATTERN.fullmatch(code) and not facts.has_module_file(code):
             result.error(f"{label}: missing module file: {code}")
-        if SKILL_NAME_PATTERN.fullmatch(code) and code not in facts.skills:
-            result.error(f"{label}: unknown skill: {code}")
+        # Imported guides write a skill as `$name`.
+        skill = code.removeprefix("$")
+        if SKILL_NAME_PATTERN.fullmatch(skill) and skill not in facts.skills:
+            result.error(f"{label}: unknown skill: {skill}")
     for number, line in enumerate(text.splitlines(), 1):
         for slug, wording in RETIRED_PLUGINS.items():
             if slug not in facts.plugins and wording.search(line) and not NEGATION_PATTERN.search(line):

@@ -31,16 +31,16 @@ def skill_files(path: Path) -> dict[Path, bytes]:
 
 class CrosscuttingAISkillTests(unittest.TestCase):
     SKILL_NAMES = (
-        "wordpress-editorial-publish-gate",
+        "wordpress-publication-check",
         "wordpress-privacy-consent",
-        "wordpress-accessibility",
+        "wordpress-site-ui",
         "wordpress-external-integrations",
     )
 
     def test_publish_gate_blocks_missing_evidence(self) -> None:
         gate = load_script(
             "evaluate_publish_gate",
-            SKILLS / "wordpress-editorial-publish-gate/scripts/evaluate_publish_gate.py",
+            SKILLS / "wordpress-publication-check/scripts/evaluate_publish_gate.py",
         )
         blocked = gate.evaluate({"subject": "post 1", "target": "staging", "checks": {}})
         self.assertEqual("BLOCKED", blocked["result"])
@@ -81,7 +81,7 @@ class CrosscuttingAISkillTests(unittest.TestCase):
     def test_accessibility_auditor_detects_structural_errors(self) -> None:
         accessibility = load_script(
             "audit_accessibility_html",
-            SKILLS / "wordpress-accessibility/scripts/audit_accessibility_html.py",
+            SKILLS / "wordpress-site-ui/scripts/audit_accessibility_html.py",
         )
         good = '<html lang="ru"><h1>Материал</h1><label for="q">Поиск</label><input id="q"><img alt="" src="x"></html>'
         self.assertEqual([], accessibility.audit(good))
@@ -143,9 +143,9 @@ class CrosscuttingAISkillTests(unittest.TestCase):
         self.assertGreaterEqual(registry["version"], 5)
         registered = {item["name"]: item for item in registry["project_local"]}
         routes = {
-            "wordpress-editorial-publish-gate": "editorial_publish_gate",
+            "wordpress-publication-check": "publication_check",
             "wordpress-privacy-consent": "privacy_consent",
-            "wordpress-accessibility": "accessibility",
+            "wordpress-site-ui": "accessibility",
             "wordpress-external-integrations": "external_integrations",
         }
         for name, route in routes.items():

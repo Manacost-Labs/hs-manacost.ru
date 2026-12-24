@@ -71,7 +71,7 @@ class HSManacostProjectSkillTests(unittest.TestCase):
                 self.assertEqual({*baseline, *members, *registry["supporting_for_code_changes"]},
                                  {*required, *supporting})
         # A skill required by one route stays required when another route only supports it.
-        required, supporting = self.skill_plan("responsive_frontend", "accessibility")
+        required, supporting = self.skill_plan("site_ui", "accessibility")
         self.assertIn("playwright", required)
         self.assertNotIn("playwright", supporting)
         self.assertEqual((["hs-manacost-project", "wordpress-release-manager"], []), self.skill_plan("release"))
@@ -100,8 +100,6 @@ class HSManacostProjectSkillTests(unittest.TestCase):
         self.assertNotIn("seo-sitemap", skills)
         self.assertNotIn("newspaper-tagdiv", self.selected_skills("wordpress_article_editor"))
         self.assertIn("newspaper-tagdiv", self.selected_skills("wordpress_article_editor", "newspaper_tagdiv"))
-        self.assertNotIn("wrangler", self.selected_skills("cloudflare"))
-        self.assertIn("wrangler", self.selected_skills("cloudflare_worker"))
 
     def test_workflows_select_only_the_affected_specialist(self) -> None:
         baseline = self.selected_skills("wordpress", "newspaper_tagdiv")
@@ -112,7 +110,7 @@ class HSManacostProjectSkillTests(unittest.TestCase):
         }
         specialists = {skill for skill, _ in routes.values()}
         self.assertTrue(specialists.isdisjoint(baseline))
-        self.assertNotIn("wordpress-shared-tool-ui", baseline)
+        self.assertNotIn("wordpress-site-ui", baseline)
         for route, (skill, prerequisite) in routes.items():
             with self.subTest(route=route):
                 plan = self.selected_skills("wordpress", route)

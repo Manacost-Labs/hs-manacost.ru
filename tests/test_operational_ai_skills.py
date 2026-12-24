@@ -10,12 +10,11 @@ SKILLS = ROOT / ".agents/skills"
 
 class OperationalAISkillTests(unittest.TestCase):
     SKILL_NAMES = (
-        "wordpress-incident-response",
         "wordpress-media-integrity",
         "wordpress-database-migrations",
         "wordpress-release-manager",
-        "wordpress-observability",
-        "wordpress-content-integrity",
+        "wordpress-site-health",
+        "wordpress-publication-check",
     )
 
     def test_media_status_script_is_read_only_and_reports_the_pipeline(self) -> None:
@@ -33,7 +32,7 @@ class OperationalAISkillTests(unittest.TestCase):
         self.assertNotIn("password", result.stdout.lower())
 
     def test_observability_snapshot_is_read_only_and_domain_aware(self) -> None:
-        health_script = SKILLS / "wordpress-observability/scripts/read-only-health.sh"
+        health_script = SKILLS / "wordpress-site-health/scripts/read-only-health.sh"
         self.assertTrue(health_script.stat().st_mode & 0o111)
         result = subprocess.run(
             [str(health_script)],
@@ -51,6 +50,25 @@ class OperationalAISkillTests(unittest.TestCase):
         ):
             self.assertIn(marker, result.stdout)
 
+    def test_merged_guides_keep_the_production_limits(self) -> None:
+        limits = {
+            "wordpress-site-health/SKILL.md": (
+                "Нужно отдельное поручение: любой откат",
+                "перезапуск служб и сервера, DNS, nginx",
+                "Просмотры, платные ссылки и формы как пробный запрос не повторяйте",
+                "Чужую выкладку останавливает владелец или её автор",
+            ),
+            "wordpress-runtime-stack/SKILL.md": ("## Нужно отдельное поручение владельца", "`wrangler deploy`"),
+            "wordpress-article-editor/references/links-and-anchors.md": (
+                "На живом сайте тест не создаёт просмотров, платных кликов и событий аналитики",
+                "Правка ссылок не разрешает публикацию",
+            ),
+        }
+        for page, sentences in limits.items():
+            text = (SKILLS / page).read_text(encoding="utf-8")
+            for sentence in sentences:
+                self.assertIn(sentence, text, page)
+
     def test_skills_are_registered_routed_and_synchronized(self) -> None:
         registry = json.loads(
             (ROOT / "config/ai-skills.json").read_text(encoding="utf-8")
@@ -60,12 +78,12 @@ class OperationalAISkillTests(unittest.TestCase):
             self.assertIn(name, registered)
 
         routes = registry["task_routes"]
-        self.assertIn("wordpress-incident-response", routes["incident"])
+        self.assertIn("wordpress-site-health", routes["incident"])
         self.assertIn("wordpress-media-integrity", routes["media_integrity"])
         self.assertIn("wordpress-database-migrations", routes["database_migration"])
         self.assertIn("wordpress-release-manager", routes["release"])
-        self.assertIn("wordpress-observability", routes["observability"])
-        self.assertIn("wordpress-content-integrity", routes["content_integrity"])
+        self.assertIn("wordpress-site-health", routes["observability"])
+        self.assertIn("wordpress-publication-check", routes["publication_check"])
 
         for name in self.SKILL_NAMES:
             canonical = {

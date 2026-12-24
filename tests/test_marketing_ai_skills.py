@@ -39,11 +39,7 @@ class MarketingAISkillTests(unittest.TestCase):
     EXTERNAL_SKILLS = {
         "cloudflare": ("cloudflare/skills", "f96bff754e428838818017f75817f0f9428acd48"),
         "web-perf": ("cloudflare/skills", "f96bff754e428838818017f75817f0f9428acd48"),
-        "workers-best-practices": ("cloudflare/skills", "f96bff754e428838818017f75817f0f9428acd48"),
-        "wrangler": ("cloudflare/skills", "f96bff754e428838818017f75817f0f9428acd48"),
-        "turnstile-spin": ("cloudflare/skills", "f96bff754e428838818017f75817f0f9428acd48"),
         "playwright": ("magnus919/agent-skills", "531ff6753784823c878c92b988c6e55266ce09a9"),
-        "update-to-wordpress-6-9": ("gaambo/wp-upgrade-skills", "21146338c82e626af31abbcc3b49d339c58df90d"),
         "wordpress-audit-handoff": ("courtneyr-dev/wp-release-audit-method", "3d9a3cee8ae244ee5ac00543359a3bc585f34bf3"),
     }
 

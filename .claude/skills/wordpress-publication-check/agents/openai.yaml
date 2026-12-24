@@ -1,0 +1,4 @@
+interface:
+  display_name: "Проверка статьи Manacost"
+  short_description: "Можно ли публиковать и что сломано в статьях"
+  default_prompt: "Используй $wordpress-publication-check, чтобы проверить материал до выпуска или уже опубликованные статьи."

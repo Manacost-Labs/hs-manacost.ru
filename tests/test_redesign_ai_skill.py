@@ -6,8 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ROOT / ".agents/skills"
-SKILL = SKILLS / "wordpress-redesign-system"
+SKILL = ROOT / ".agents/skills/wordpress-site-ui"
 sys.dont_write_bytecode = True
 
 
@@ -19,16 +18,6 @@ def load_validator():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def skill_files(path: Path) -> dict[Path, bytes]:
-    return {
-        item.relative_to(path): item.read_bytes()
-        for item in path.rglob("*")
-        if item.is_file()
-        and "__pycache__" not in item.parts
-        and item.suffix != ".pyc"
-    }
 
 
 def valid_contract() -> dict:
@@ -113,29 +102,14 @@ class RedesignAISkillTests(unittest.TestCase):
         self.assertTrue(any("responsive.viewports" in error for error in errors))
         self.assertTrue(any("unsupported layer" in error for error in errors))
 
-    def test_skill_is_registered_routed_and_synchronized(self) -> None:
-        registry = json.loads((ROOT / "config/ai-skills.json").read_text(encoding="utf-8"))
-        self.assertGreaterEqual(registry["version"], 5)
-        registered = {item["name"]: item for item in registry["project_local"]}
-        self.assertEqual("project", registered["wordpress-redesign-system"]["source"])
-        self.assertIn(
-            "wordpress-redesign-system", registry["task_routes"]["wordpress_redesign"]
-        )
-        self.assertIn(
-            "wordpress-redesign-system", registry["task_routes"]["frontend_design"]
-        )
-        canonical = skill_files(SKILL)
-        synchronized = ROOT / ".claude/skills/wordpress-redesign-system"
-        self.assertEqual(canonical, skill_files(synchronized))
-
-    def test_project_rules_require_the_redesign_route(self) -> None:
-        routing = (
-            (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-            + (SKILLS / "hs-manacost-project/SKILL.md").read_text(encoding="utf-8")
-        )
-        self.assertIn("wordpress-redesign-system", routing)
-        self.assertIn("2–3", routing)
-        self.assertIn("design contract", routing.lower())
+    def test_a_new_look_needs_directions_and_the_owner_choice_first(self) -> None:
+        guide = (SKILL / "references/new-look.md").read_text(encoding="utf-8")
+        for text in ((ROOT / "AGENTS.md").read_text(encoding="utf-8"), guide):
+            self.assertIn("2–3", text)
+            self.assertIn("design contract", text)
+        self.assertIn("Дождитесь выбора владельца.** До него код сайта не меняется", guide)
+        entry = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("В обоих случаях сначала [new-look.md](references/new-look.md)", entry)
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ description: "Кеш и рабочий слой плагинов hs-manacost.ru:
 
 ## Нужно отдельное поручение владельца
 
-Полный сброс Redis, `purge everything` в Cloudflare, правка `wp-config.php`, загрузчика Wordfence, nginx, DNS и настроек на узлах. К каждому такому изменению заранее записывается, как его откатить.
+Полный сброс Redis, `purge everything` в Cloudflare, правка `wp-config.php`, загрузчика Wordfence, nginx, DNS и настроек на узлах. В Cloudflare ещё и выкладка Workers (`wrangler deploy`), запись в D1 на стороне Cloudflare (`--remote`), удаление ресурсов, смена секретов и Turnstile. К каждому такому изменению заранее записывается, как его откатить.
 
 ## Отчёт
 
