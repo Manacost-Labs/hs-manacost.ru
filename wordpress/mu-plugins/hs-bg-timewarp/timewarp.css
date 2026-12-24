@@ -726,7 +726,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 /* A short pause: details do not flicker while the pointer crosses the tier list. Only keyboard focus opens them:
    the lightbox gives the focus back to the clicked card, and the details must not stay over the list. */
-#hs-bg-timewarp .hs-bgt-card:is(:hover, :has(:focus-visible)) .hs-bgt-tip {
+#hs-bg-timewarp .hs-bgt-card:hover .hs-bgt-tip,
+#hs-bg-timewarp .hs-bgt-card:has(:focus-visible) .hs-bgt-tip {
 	display: grid;
 	animation: hs-bgt-pop 0.12s ease-out 0.08s backwards;
 }
