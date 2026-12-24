@@ -201,6 +201,18 @@ async function reopenSectionAndButton(page, open) {
   await page.locator('#hs-v-width').selectOption('full');
   await page.locator('#hs-v-insert').click();
   assert.deepEqual(await heading(), { tag: 'H3', id: 'best', anchor: true, text: 'Лучшие колоды недели' }, 'Level, id and inner anchor survive the dialog');
+  // A new title keeps the targets too, also when an old-style anchor wraps a word.
+  await page.evaluate(() => { tinymce.get('content').getBody().querySelector('.hs-v-section').innerHTML = '<a id="decks"></a><a name="week">Лучшие</a> колоды недели'; });
+  await select('.hs-v-section');
+  await open();
+  await page.locator('#hs-v-title').fill('Колоды новой недели');
+  await page.locator('#hs-v-insert').click();
+  assert.deepEqual(await heading(), { tag: 'H3', id: 'best', anchor: true, text: 'Колоды новой недели' }, 'A renamed title keeps its link targets');
+  assert.match(await page.evaluate(() => tinymce.get('content').getContent()), /<h3[^>]* id="best"[^>]*><a id="decks"><\/a><a id="week"><\/a>Колоды новой недели<\/h3>/);
+  await select('.hs-v-section');
+  await open();
+  await page.locator('#hs-v-title').fill('Лучшие колоды недели');
+  await page.locator('#hs-v-insert').click();
   await select('.hs-v-button a');
   await open();
   assert.equal(await page.locator('#hs-v-type').inputValue(), 'button');

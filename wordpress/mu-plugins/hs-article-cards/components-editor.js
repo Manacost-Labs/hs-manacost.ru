@@ -277,6 +277,9 @@
 		}
 		sectionFields(); tableFields(); refresh(); dialog.showModal(); byId('type').focus();
 	});
+	/** Link targets inside a heading; the text around them is about to be replaced. */
+	const anchorIds = heading => [...new Set([...heading.querySelectorAll('[id], a[name]')]
+		.filter(node => !node.closest('[data-mce-type], [data-mce-bogus]')).flatMap(node => [node.id, node.getAttribute('name')]).filter(Boolean))];
 	form.addEventListener('submit', event => {
 		event.preventDefault();
 		const error = validate();
@@ -298,7 +301,10 @@
 						const next = editor.getDoc().importNode(build(), true);
 						// Contents links point at a heading's id or at an anchor inside it.
 						if (editingElement.id) next.id = editingElement.id;
-						if (next.classList.contains('hs-v-section') && next.textContent === editingElement.textContent.trim()) next.replaceChildren(...editingElement.childNodes);
+						if (next.classList.contains('hs-v-section')) {
+							if (next.textContent === editingElement.textContent.trim()) next.replaceChildren(...editingElement.childNodes);
+							else next.prepend(...anchorIds(editingElement).map(id => editor.dom.create('a', { id })));
+						}
 						editingElement.replaceWith(next); editor.selection.select(next); editor.selection.collapse(false); editor.nodeChanged();
 					});
 				} else {

@@ -52,13 +52,13 @@ try {
   const scheme = name => readFileSync(`wordpress/mu-plugins/manacost-color-scheme/${name}`, 'utf8');
   const article = `<div class="td-theme-wrap"><div class="td-main-content-wrap"><div class="td-post-content tagdiv-type">
     <p id="control" style="color:#222">Обычный абзац</p><h2 class="hs-article-component hs-v-section">Раздел</h2>
-    <div class="hs-article-component hs-v-button"><a href="#gold">Золотая</a></div>
+    <div class="hs-article-component hs-v-button"><a href="#gold">Золотая <strong>кнопка</strong></a></div>
     <div class="hs-article-component hs-v-button" data-tone="navy"><a href="#navy">Синяя</a></div></div></div></div>`;
   const newspaper = '.td-post-content h2{font-size:27px;line-height:38px;margin:30px 0 20px} .td-post-content a{color:#4db2ec} .tagdiv-type a:hover{text-decoration:underline}';
   const paint = () => page.evaluate(() => {
     const style = selector => getComputedStyle(document.querySelector(selector));
     const button = selector => { const { backgroundColor, backgroundImage, color, textDecorationLine } = style(selector); return [backgroundColor, backgroundImage.includes(backgroundColor), color, textDecorationLine]; };
-    return { title: [style('.hs-v-section').fontSize, style('.hs-v-section').color], line: style('.hs-v-section').backgroundImage, gold: button('.hs-v-button:not([data-tone]) a'), navy: button('.hs-v-button[data-tone] a') };
+    return { title: [style('.hs-v-section').fontSize, style('.hs-v-section').color], line: style('.hs-v-section').backgroundImage, gold: button('.hs-v-button:not([data-tone]) a'), navy: button('.hs-v-button[data-tone] a'), bold: style('.hs-v-button strong').color };
   });
   const gold = ['rgb(226, 172, 64)', true, 'rgb(27, 20, 6)', 'none'];
   await page.setContent(`<style>${css}${newspaper}</style>${article}`);
@@ -75,5 +75,8 @@ try {
   seen = await paint();
   assert.deepEqual([seen.title[1], seen.gold, seen.navy], ['rgb(231, 234, 236)', gold, gold], 'Dark section title is light, both buttons are gold with dark text');
   assert.match(seen.line, /rgba\(255, 255, 255, 0\.16\) 56px/);
+  assert.equal(seen.bold, 'rgb(27, 20, 6)', 'Bold text on the button stays dark');
+  await page.locator('.hs-v-button a').first().hover();
+  assert.deepEqual((await paint()).gold, ['rgb(236, 187, 85)', true, 'rgb(27, 20, 6)', 'none'], 'Dark hover keeps dark text on gold');
   console.log('Constrained layout: 12 components, single/group cards, narrow/nested, both stylesheet orders, 8 widths and 200% zoom PASS');
 } finally { await browser.close(); }

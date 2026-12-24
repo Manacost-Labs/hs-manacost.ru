@@ -111,5 +111,6 @@ html[data-hs-theme="dark"] .hs-article-component.hs-v-button { --hs-v-fill: var(
 .hs-article-component.hs-v-button a:any-link { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; min-height: 44px; padding: 10px 18px; border-radius: 4px; background: var(--hs-v-fill) linear-gradient(var(--hs-v-fill), var(--hs-v-fill)); color: var(--hs-v-fill-ink); font: 700 15px/1.2 Roboto, Arial, sans-serif; text-align: center; text-decoration: none; }
 .hs-article-component.hs-v-button a:hover { --hs-v-fill: var(--hs-v-fill-hover); }
 html[data-hs-theme="dark"] .hs-article-component.hs-v-section { --hs-v-line: rgba(255, 255, 255, .16); color: #e7eaec; }
-/* The dark theme colours article links with a heavier rule. */
+/* The dark theme colours article links and bold text with heavier rules. */
 html[data-hs-theme="dark"] .hs-article-component.hs-v-button a:any-link { color: var(--hs-v-fill-ink); }
+html[data-hs-theme="dark"] .hs-article-component.hs-v-button a:any-link :is(strong, b) { color: inherit; }
