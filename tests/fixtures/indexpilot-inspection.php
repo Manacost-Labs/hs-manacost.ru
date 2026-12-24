@@ -13,6 +13,9 @@ $hooks   = array();
 $events  = array();
 $pages   = 50;
 $closed  = array();
+$hidden  = array();
+$starred = array();
+$classes = array();
 $wpdb    = new class() {
 	public string $prefix = 'wp_';
 };
@@ -25,7 +28,11 @@ function check( bool $ok, string $case ): void {
 function __( $text ) { return $text; }
 function add_action( $hook, $callback ) { $GLOBALS['hooks'][ $hook ] = $callback; }
 function add_filter() {}
-function apply_filters( $hook, $value ) { return $value; }
+function do_action() {}
+/** The site closes link-only articles through this filter. */
+function apply_filters( $hook, $value, $context = null ) {
+	return 'indexpilot_robots' === $hook && in_array( $context->object_id, $GLOBALS['hidden'], true ) ? array( 'noindex', 'follow' ) : $value;
+}
 function is_admin() { return false; }
 function wp_parse_url( $url, $part = -1 ) { return parse_url( $url, $part ); }
 function home_url( $path = '' ) { return 'https://example.test' . $path; }
@@ -34,11 +41,15 @@ function update_option( $key, $value, $autoload = null ) { $GLOBALS['options'][ 
 function get_post_types() { return array( 'post', 'hs_deck' ); }
 function get_post_meta( $id, $key ) { return '_indexpilot_noindex' === $key && in_array( $id, $GLOBALS['closed'], true ) ? '1' : ''; }
 function is_post_type_viewable() { return true; }
-function taxonomy_exists() { return false; }
+function get_post_type( $id ) { return 1000 < $id ? 'hs_deck' : 'post'; }
+function get_post( $id ) { return null; }
+function taxonomy_exists( $name ) { return 'deck_class' === $name && array() !== $GLOBALS['classes']; }
+function get_terms() { return $GLOBALS['classes']; }
+function get_term_link( $term ) { return "https://example.test/class-$term/"; }
 /** Newest first, as in WordPress: single decks appear far more often than articles. */
 function get_posts( $args ) {
 	if ( isset( $args['meta_key'] ) ) {
-		return array();
+		return $GLOBALS['starred'];
 	}
 	$decks = in_array( 'hs_deck', (array) $args['post_type'], true ) ? range( 1001, 1090 ) : array();
 	return array_slice( array_merge( $decks, range( 1, $GLOBALS['pages'] ) ), 0, $args['numberposts'] );
@@ -110,9 +121,13 @@ $options['indexpilot_search_data'] = array(
 );
 $options['indexpilot_settings'] = array( 'post_types' => array( 'hs_deck' => array( 'noindex' => true ) ) );
 
-$plugin = ( new ReflectionClass( IndexPilot\Plugin::class ) )->newInstanceWithoutConstructor();
-$runner = ( new ReflectionClass( IndexPilot\Audit\Runner::class ) )->newInstanceWithoutConstructor();
-( new ReflectionProperty( IndexPilot\Plugin::class, 'audit' ) )->setValue( $plugin, $runner );
+$plugin_factory = static function (): IndexPilot\Plugin {
+	$plugin = ( new ReflectionClass( IndexPilot\Plugin::class ) )->newInstanceWithoutConstructor();
+	$runner = ( new ReflectionClass( IndexPilot\Audit\Runner::class ) )->newInstanceWithoutConstructor();
+	( new ReflectionProperty( IndexPilot\Plugin::class, 'audit' ) )->setValue( $plugin, $runner );
+	return $plugin;
+};
+$plugin         = $plugin_factory();
 
 $google = new FakeGoogle();
 $module = new IndexPilot\SearchData\Module( $plugin, $google, static fn(): int => $GLOBALS['clock'] );
@@ -238,11 +253,20 @@ switch ( $argv[1] ) {
 		break;
 
 	case 'closed':
-		$pages  = 5;
-		$closed = array( 2 );
+		$pages    = 5;
+		$closed   = array( 2 );
+		$hidden   = array( 4 );
+		$starred  = array( 60, 2 );
+		$classes  = array( 'mage', 'druid' );
+		$expected = array( '/post-60/', '/class-mage/', '/class-druid/', '/post-1/', '/post-3/', '/post-5/' );
 		$run();
 		$paths = array_map( static fn( string $url ): string => (string) parse_url( $url, PHP_URL_PATH ), array_keys( $saved() ) );
-		check( array( '/post-1/', '/post-3/', '/post-4/', '/post-5/' ) === $paths, 'only open pages are checked: ' . implode( ' ', $paths ) );
+		check( $expected === $paths, 'open pages, the important ones first: ' . implode( ' ', $paths ) );
+
+		// With every post type closed only the class pages stay.
+		$options['indexpilot_settings']['post_types']['post'] = array( 'noindex' => true );
+		$module = new IndexPilot\SearchData\Module( $plugin_factory(), $google );
+		check( 2 === count( $module->inspection_candidates() ), 'only class pages are left' );
 		break;
 
 	case 'reason':

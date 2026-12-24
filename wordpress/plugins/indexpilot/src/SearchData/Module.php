@@ -18,6 +18,7 @@ use IndexPilot\CrossSite\PartnerClient;
 use IndexPilot\Game\Hub;
 use IndexPilot\Meta\MetaKeys;
 use IndexPilot\Plugin;
+use IndexPilot\Resolver\Context;
 
 /**
  * Связывает чистые классы данных поиска с WordPress. Сеть и обход записей — только по расписанию и по кнопке
@@ -454,10 +455,7 @@ final class Module {
 			}
 		}
 
-		if ( array() === $types ) {
-			return array();
-		}
-
+		// Выборка ограничена сотней: закрытые типы убраны до неё, отдельные закрытые записи — после.
 		$urls = array();
 
 		foreach (
@@ -470,7 +468,9 @@ final class Module {
 				)
 			) as $post_id
 		) {
-			if ( ! get_post_meta( (int) $post_id, MetaKeys::NOINDEX, true ) ) {
+			$context = new Context( Context::POST, (int) $post_id, (string) get_post_type( (int) $post_id ) );
+
+			if ( $this->plugin->resolver()->indexing( $context )['indexable'] ) {
 				$urls[] = (string) get_permalink( (int) $post_id );
 			}
 		}

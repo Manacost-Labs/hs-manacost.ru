@@ -302,13 +302,6 @@
         "line": 87
       },
       {
-        "name": "@constant:MetaKeys::NOINDEX",
-        "resolved": false,
-        "api": "get_post_meta",
-        "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 473
-      },
-      {
         "name": "@constant:MetaKeys::OG_IMAGE_ID",
         "resolved": false,
         "api": "get_post_meta",
@@ -2968,7 +2961,7 @@
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 369
+        "line": 370
       },
       {
         "name": "@constant:WpStore::INDEX_OPTION",
@@ -5537,21 +5530,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 297
+        "line": 298
       },
       {
         "name": "indexpilot_search_sync",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 316
+        "line": 317
       },
       {
         "name": "indexpilot_search_sync",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 347
+        "line": 348
       },
       {
         "name": "indexpilot_settings",
@@ -8331,21 +8324,21 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 351
+        "line": 352
       },
       {
         "name": "indexpilot_search_daily",
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 190
+        "line": 191
       },
       {
         "name": "indexpilot_search_inspect",
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 194
+        "line": 195
       },
       {
         "name": "indexpilot_search_inspect",
