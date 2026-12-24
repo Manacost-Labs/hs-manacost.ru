@@ -57,6 +57,12 @@ for ( const view of VIEWS ) {
 					await new Promise( ( next ) => setTimeout( next, 150 ) );
 				}
 				scrollTo( { top: 0, behavior: 'instant' } );
+				const loading = [ ...document.images ].filter( ( image ) => image.checkVisibility() && ! image.complete );
+				const loaded = loading.map( ( image ) => new Promise( ( next ) => {
+					image.addEventListener( 'load', next, { once: true } );
+					image.addEventListener( 'error', next, { once: true } );
+				} ) );
+				await Promise.race( [ Promise.all( loaded ), new Promise( ( next ) => setTimeout( next, 10000 ) ) ] );
 			} );
 			await page.addStyleTag( { content: '.td-menu-background,.td-search-background{display:none!important}' } );
 			await page.waitForTimeout( 1000 );
