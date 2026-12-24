@@ -201,7 +201,7 @@ class CollectTest(unittest.TestCase):
 
     def test_endless_visitors_fail_loudly(self):
         rows = ([str(i), "s", 1000, "pageview", "/", "Chrome", "159", "Mac", "RU", "Desktop", "", 0, 0, "hs-manacost.ru", 0] for i in range(9))
-        with patch.object(collect, "VISITORS", 5), self.assertRaises(OverflowError):
+        with patch.object(collect, "VISITORS", 5), self.assertRaises(collect.Flood):
             collect.visitors(rows, 0)
 
     def test_version_is_compared_whole(self):
@@ -225,7 +225,7 @@ class CollectTest(unittest.TestCase):
         people = {"one": visitor(**wild), "later": visitor(**wild | {"version": "150"}), "mirror": visitor(**wild | {"mirror": True}),
                   "tie": visitor(events=[(101, "/а/")], entry="/а/", net=None), "none": visitor(events=[(900, "/x/")], net=None),
                   # This reader opened the page before 03:00, when Plausible changes its key, and acted after.
-                  "resumed": visitor(events=[(200, "/")], pages=[], net=None)}
+                  "resumed": visitor(events=[(200, "/")], pages=[], entry="", net=None)}
         owners = collect.attach(people, clients, Lookup)
         self.assertEqual(owners, {("192.0.2.1", a): [people["one"]], ("192.0.2.2", b): [people["later"]], ("192.0.2.5", a): [people["resumed"]]})
         self.assertEqual(people["resumed"]["filters"], 0)
