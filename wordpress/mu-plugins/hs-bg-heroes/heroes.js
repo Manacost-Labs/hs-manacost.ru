@@ -680,6 +680,43 @@
 			tip.replaceChildren(body);
 		}
 
+		function between(value, low, high) {
+			return Math.max(low, Math.min(value, high));
+		}
+
+		// Above the hero, else below, else beside it: the hero and its row stay in sight. Only a window with
+		// no room on any side lets the details cover the hero. The sticky site header is never covered.
+		function placeTip(card) {
+			var gap = 10;
+			var header = document.querySelector('.td-header-menu-wrap');
+			// The header slides in when the page is scrolled up: its place stays free before it has arrived.
+			var ceiling = (header ? Math.max(header.offsetHeight, header.getBoundingClientRect().bottom) : 0) + gap;
+			var floor = window.innerHeight - gap;
+			var box = card.getBoundingClientRect();
+			var width = tip.offsetWidth;
+			var height = tip.offsetHeight;
+			// Within the page column, off the side banners; a phone-wide column gives way to the window.
+			var column = root.getBoundingClientRect();
+			var roomy = column.width >= width;
+			var start = roomy ? column.left : gap;
+			var end = roomy ? column.right : document.documentElement.clientWidth - gap;
+			var left = box.left + (box.width - width) / 2;
+			var top = box.top - gap - height;
+			if (top < ceiling) {
+				top = box.bottom + gap;
+			}
+			if (top + height > floor) {
+				top = box.top + (box.height - height) / 2;
+				if (box.right + gap + width <= end) {
+					left = box.right + gap;
+				} else if (box.left - gap - width >= start) {
+					left = box.left - gap - width;
+				}
+			}
+			tip.style.left = Math.round(between(left, start, end - width) - box.left) + 'px';
+			tip.style.top = Math.round(between(top, ceiling, floor - height) - box.top) + 'px';
+		}
+
 		function showTip(card) {
 			if (tip.parentNode !== card) {
 				fillTip(card);
@@ -689,36 +726,8 @@
 			if (link) {
 				link.setAttribute('aria-describedby', tip.id);
 			}
-			card.classList.remove('is-tip-closed', 'is-tip-below');
-			tip.style.setProperty('--hs-bgh-shift', '0px');
-			tip.style.setProperty('--hs-bgh-lift', '0px');
-			var above = tip.getBoundingClientRect();
-			if (above.top < 72) {
-				// No room above under the site header: show the details below the hero,
-				// unless they fit there even worse.
-				card.classList.add('is-tip-below');
-				var below = tip.getBoundingClientRect();
-				if (below.bottom > window.innerHeight && window.innerHeight - below.top < above.bottom - 72) {
-					card.classList.remove('is-tip-below');
-				}
-			}
-			var box = tip.getBoundingClientRect();
-			// Neither side holds them whole: slide them into view (they ignore the pointer, so covering the hero is harmless).
-			var lift = 0;
-			if (box.bottom > window.innerHeight - 8) {
-				lift = Math.max(window.innerHeight - 8 - box.bottom, 72 - box.top);
-			} else if (box.top < 72) {
-				lift = Math.min(72 - box.top, window.innerHeight - 8 - box.bottom);
-			}
-			tip.style.setProperty('--hs-bgh-lift', Math.round(lift) + 'px');
-			var width = document.documentElement.clientWidth;
-			var shift = 0;
-			if (box.right > width - 8) {
-				shift = width - 8 - box.right;
-			} else if (box.left < 8) {
-				shift = 8 - box.left;
-			}
-			tip.style.setProperty('--hs-bgh-shift', Math.round(shift) + 'px');
+			card.classList.remove('is-tip-closed');
+			placeTip(card);
 		}
 
 		function cardOf(event) {
@@ -737,6 +746,8 @@
 			var card = cardOf(event);
 			if (card) {
 				showTip(card);
+				// The hero window gives the focus back to its hero: the details must not stay over the list.
+				card.classList.toggle('is-tip-closed', !event.target.matches(':focus-visible'));
 			}
 		});
 

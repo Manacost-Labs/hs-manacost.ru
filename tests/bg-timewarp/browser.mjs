@@ -207,6 +207,25 @@ for (const [index, y] of [[0, 120], [2, 240], [1, 340], [4, 340], [7, 400], [3, 
 	}));
 }
 check(placed.every(spot => spot.header && spot.window && spot.column && spot.card), 'Details keep clear of the sticky header, the side banners and their own card: ' + JSON.stringify(placed));
+// The header may still be sliding in when the details open: they keep its whole place free.
+const slidUnder = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(18);
+await slidUnder.locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+// One step: nothing moves between the scroll, the details taking their place and the measurement.
+const sliding = await slidUnder.evaluate(el => {
+	const details = document.getElementById('hs-bgt-tip');
+	const header = document.querySelector('.td-header-menu-wrap');
+	header.style.setProperty('translate', '0 -60px', 'important');
+	header.style.setProperty('transition', 'none', 'important');
+	window.scrollBy({ top: el.getBoundingClientRect().top - details.offsetHeight - 80, behavior: 'instant' });
+	el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+	details.getAnimations().forEach(animation => animation.finish());
+	const spot = { header: header.getBoundingClientRect().bottom, card: el.getBoundingClientRect().top, height: details.offsetHeight, top: details.getBoundingClientRect().top };
+	header.style.removeProperty('translate');
+	header.style.removeProperty('transition');
+	return spot;
+});
+check(sliding.header === 36 && Math.abs(sliding.card - sliding.height - 80) < 2 && sliding.top >= 96, 'Details leave room for a header that is still sliding in: ' + JSON.stringify(sliding));
 await sticky.evaluate(style => style.remove());
 await page.mouse.move(5, 5);
 await page.setViewportSize({ width: 1440, height: 1000 });

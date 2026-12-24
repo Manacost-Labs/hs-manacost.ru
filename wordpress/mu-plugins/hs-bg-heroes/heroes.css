@@ -461,6 +461,11 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 	z-index: 40;
 }
 
+/* The hero clicked last keeps the focus: it stays under the details of the one under the pointer. */
+#hs-bg-heroes .hs-bgh-card:hover {
+	z-index: 41;
+}
+
 #hs-bg-heroes .hs-bgh-card__link {
 	position: relative;
 	scroll-margin-block: 8px;
@@ -617,12 +622,10 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 
 #hs-bg-heroes .hs-bgh-tip {
 	position: absolute;
-	bottom: calc(100% + 6px);
-	left: 50%;
 	z-index: 30;
 	display: none;
 	width: 360px;
-	max-width: calc(100vw - 16px);
+	max-width: calc(100vw - 20px);
 	padding: 12px 14px;
 	border: 1px solid var(--bgh-line);
 	border-radius: 14px;
@@ -633,17 +636,11 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 	line-height: 1.4;
 	text-align: left;
 	pointer-events: none;
-	transform: translate(calc(-50% + var(--hs-bgh-shift, 0px)), var(--hs-bgh-lift, 0px));
 }
 
 #hs-bg-heroes .hs-bgh-card:is(:hover, :focus-within) .hs-bgh-tip {
 	display: block;
 	animation: hs-bgh-pop 0.18s ease-out;
-}
-
-#hs-bg-heroes .hs-bgh-card.is-tip-below .hs-bgh-tip {
-	top: calc(100% + 6px);
-	bottom: auto;
 }
 
 #hs-bg-heroes .hs-bgh-card.is-tip-closed .hs-bgh-tip {
@@ -1246,12 +1243,7 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 @keyframes hs-bgh-pop {
 	from {
 		opacity: 0;
-		transform: translate(calc(-50% + var(--hs-bgh-shift, 0px)), calc(var(--hs-bgh-lift, 0px) + 6px)) scale(0.98);
-	}
-
-	to {
-		opacity: 1;
-		transform: translate(calc(-50% + var(--hs-bgh-shift, 0px)), var(--hs-bgh-lift, 0px));
+		transform: translateY(6px) scale(0.98);
 	}
 }
 
@@ -1459,6 +1451,13 @@ html[data-hs-theme="dark"] #hs-bg-heroes {
 @media (pointer: coarse) {
 	#hs-bg-heroes .hs-bgh-seg :is(a, span.is-active, button) {
 		min-height: 44px;
+	}
+}
+
+/* A low window has no room for the whole details under the site header: the places chart stays in the hero window. */
+@media (max-height: 540px) {
+	#hs-bg-heroes .hs-bgh-tip :is(.hs-bgh-tip__label, .hs-bgh-dist, .hs-bgh-tip__hint) {
+		display: none;
 	}
 }
 

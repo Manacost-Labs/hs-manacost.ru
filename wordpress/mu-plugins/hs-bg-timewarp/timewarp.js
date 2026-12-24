@@ -666,7 +666,8 @@
 		function placeTip(card) {
 			var gap = 10;
 			var header = document.querySelector('.td-header-menu-wrap');
-			var ceiling = Math.max(0, header ? header.getBoundingClientRect().bottom : 0) + gap;
+			// The header slides in when the page is scrolled up: its place stays free before it has arrived.
+			var ceiling = (header ? Math.max(header.offsetHeight, header.getBoundingClientRect().bottom) : 0) + gap;
 			var floor = window.innerHeight - gap;
 			var box = card.getBoundingClientRect();
 			var width = tip.offsetWidth;
