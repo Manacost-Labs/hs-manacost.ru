@@ -114,13 +114,29 @@ def refresh(state, web, own, now=None):
     days, started = state / "days", time.process_time()
     days.mkdir(exist_ok=True)
     networks = Networks(state, own=own)
+    # A day that killed the previous run is left out once, so the others still get published.
+    marker, broken = state / "counting", []
+    stuck = marker.read_text(encoding="utf-8") if marker.exists() else ""
     for day, logs, final in due(days, today, now, since()):
-        report = day_report(day, networks, logs=logs)
+        if len(broken) == 3:
+            break
+        if str(day) == stuck:
+            stuck = ""
+            broken.append(str(day))
+            continue
+        marker.write_text(str(day), encoding="utf-8")
+        try:
+            report = day_report(day, networks, logs=logs)
+        except Exception as error:  # noqa: BLE001 - any broken day must not stop the rest; the run still fails below.
+            print("Day failed:", day, type(error).__name__, flush=True)
+            broken.append(str(day))
+            continue
         if not report["plausible"]["raw"]["events"]:
             if final:
                 save(days / f"{day}.json", encode({"day": str(day), "mode": "empty", "rules": RULES_VERSION, "final": True}))
             continue
         save(days / f"{day}.json", encode({**report, "rules": RULES_VERSION, "final": final}))
+    marker.unlink(missing_ok=True)
     reports = {}
     for path in sorted(days.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -149,15 +165,17 @@ def refresh(state, web, own, now=None):
             report["metrica"] = other[day]
     alarms = evaluate(reports, now)
     save(state / "alerts.json", encode(alarms))
-    publish(web, reports, alarms, now, networks.updated, time.process_time() - started)
+    publish(web, reports, alarms, now, networks.updated, time.process_time() - started, broken)
     modes = Counter(r["mode"] for r in reports.values())
     print(f"Published {len(reports)} days {dict(modes)}, alarms {len(alarms)}, cpu {time.process_time() - started:.1f}s", flush=True)
+    if broken:
+        raise SystemExit(f"Not counted: {', '.join(broken)}")
 
 
-def publish(web, reports, alarms, now, updated, cpu):
+def publish(web, reports, alarms, now, updated, cpu, broken):
     recent = str(now.date() - timedelta(days=31))
     save(web / "data.json", encode({
-        "asOf": now.isoformat(timespec="minutes"), "networks": updated, "cpu": round(cpu, 1), "alerts": alarms,
+        "asOf": now.isoformat(timespec="minutes"), "networks": updated, "cpu": round(cpu, 1), "alerts": alarms, "broken": broken,
         "days": {day: slim(report, 25 if day > recent else 8) for day, report in reports.items()}}))
     save(web / "index.html", Path(__file__).with_name("panel.html").read_text(encoding="utf-8"))
     yesterday = str(now.date() - timedelta(days=1))

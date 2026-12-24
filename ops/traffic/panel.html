@@ -178,7 +178,7 @@ function draw(){
  const heavy = new Map(); for (const d of web) for (const s of d.http.sources||[]) {const m = heavy.get(s.address)||{...s,pages:0,limited:0,paths:0}; m.pages += s.pages; m.limited += s.limited; m.paths = Math.max(m.paths,s.paths); heavy.set(s.address,m)}
  const addresses = card('Адреса дата-центров с массовым обходом','Больше 300 страниц в день. Адреса обычных провайдеров не хранятся.',table(['Адрес','Сеть','Страниц','Разных','Отказано'],[...heavy.values()].sort((a,b)=>b.pages-a.pages).slice(0,15).map(s=>[s.address,s.robot||s.network,n(s.pages),n(s.paths),n(s.limited)])));
  const why = wide(card('Почему посетитель отнесён к группе','У одного посетителя может быть несколько причин',table(['Причина','Автоматизир.','Подозрит.','Неопред.','Живые'],merge(days,d=>P(d).reasons).slice(0,16).map(([t,c])=>[t,...['automated','suspicious','unknown','human'].map(k=>n(c[k]||0))]))));
- const rule = web.filter(d=>d.http.rehearsal), would = wide(card('Что затронули бы ограничения',`Расчёт по журналам, ничего не блокируется. ${cover(rule)||''}`,table(['Правило','Роботы и подозрит., запросов','Неопред., запросов','Люди, запросов','Людей'],Object.entries(RULES).map(([k,t])=>{const r = add(rule,d=>d.http.rehearsal[k]?.requests), c = add(rule,d=>d.http.rehearsal[k]?.clients); return [t,n((r.automated||0)+(r.suspicious||0)),n(r.unknown||0),n(r.human||0),n(c.human||0)]}))));
+ const rule = web.filter(d=>d.http.rehearsal), would = wide(card('Что затронули бы ограничения',`Расчёт по журналам, ничего не блокируется. ${cover(rule)||''}`,table(['Правило','Роботы и подозрит., запросов','Неопред., запросов','Люди, запросов','Живых клиентов'],Object.entries(RULES).map(([k,t])=>{const r = add(rule,d=>d.http.rehearsal[k]?.requests), c = add(rule,d=>d.http.rehearsal[k]?.clients); return [t,n((r.automated||0)+(r.suspicious||0)),n(r.unknown||0),n(r.human||0),n(c.human||0)]}))));
  const codes = {}; for (const d of web) for (const [code,c] of Object.entries(d.http.status||{})) for (const k in c) (codes[code] ||= {})[k] = (codes[code][k]||0)+c[k];
  const answers = wide(card('Кому сервер уже отказывает','403 — запрещённый сборщик, 429 — слишком часто, 503 — временный отказ',table(['Ответ',...CLASSES.map(([,t])=>t)],Object.entries(codes).map(([code,c])=>[code,...CLASSES.map(([k])=>n(c[k]||0))]))));
  const raw = add(days,d=>({w:P(d).raw.withoutPageview,r:P(d).raw.repeats,s:P(d).raw.silent,t:d.quality.twice,h:P(d).mistakes.hidden,a:P(d).mistakes.automated,q:P(d).mistakes.suspicious,m:P(d).mistakes.tested,x:P(d).mistakes.acting,b:P(d).ingest?.dropped_bot,e:P(d).raw.events}));
@@ -196,8 +196,8 @@ function draw(){
   [...days].reverse().map(d=>[label(d.day)+(d.mode==='full'?'':' *'),n(total(P(d).visitors)),n(P(d).live.middle),n(P(d).live.low),n(P(d).live.high),...CLASSES.slice(1).map(([k])=>n(P(d).visitors[k])),n(P(d).pageviews.human),n(d.metrica?.people?.users),n(d.http&&total(d.http.pages)),d.http?pct(machine(d.http.pages),total(d.http.pages)):'—']))));
  const method = wide(el('details',{class:'card'},el('summary',{},'Как считается и чего не видно'),el('ul',{},...[
   'Посетитель — дневной идентификатор Plausible. Сумма за период складывает дни: один человек за неделю посчитан столько раз, сколько дней приходил.',
-  'Живой: сделал действие (скопировал колоду, открыл обложку, включил фильтр) или читал страницу не из дата-центра. Неопределённый: сигналов мало, это не робот.',
-  'Автоматизированный: от 70 баллов и не меньше двух независимых признаков, например дата-центр и группа из 40 и более визитов, где почти никто ничего не делал. Подозрительный: 40–69 баллов.',
+  'Живой: сделал действие (скопировал колоду, открыл обложку, включил фильтр) или читал от 5 секунд не из дата-центра. Неопределённый: сигналов мало, это не робот.',
+  'Автоматизированный: от 70 баллов и не меньше двух независимых признаков, например дата-центр, толпа из 40 и более таких же визитов без действий и давно не обновлявшийся браузер. Подозрительный: 40–69 баллов.',
   'Страна, один просмотр, отсутствие клика, короткий визит, VPN и Linux робота не доказывают даже вместе. Нужен ещё один независимый признак: толпа с той же страной, системой и браузером, темп, вход на редкие фильтры, устаревший браузер.',
   'Человек с VPN, который открыл одну страницу и во всём совпал с такой толпой, от неё неотличим и попадёт в автоматизированные. Он виден в проверке надёжности.',
   'Подтверждённый робот назвал себя, и его адрес принадлежит владельцу. Одного имени в браузере недостаточно.',
@@ -205,7 +205,7 @@ function draw(){
   'Дни со звёздочкой посчитаны только по Plausible: журналы хранятся неделю, и сеть посетителя неизвестна. Поэтому роботов там видно меньше, часть попадает в подозрительные, а оценка живых поправлена по шести дням, посчитанным обоими способами.',
   'Проверка надёжности: посетителей, которые точно действовали, система оценивает заново так, будто они открыли одну страницу и ушли. Доля, которую она приняла бы за роботов, и есть риск ошибки.',
   'В запросах учтено то, что дошло до сервера. Ответы из кеша на узлах доставки сюда не входят.',
-  'Браузеры с блокировщиком счётчиков в Plausible не видны. Их запросы страниц остаются в неопределённых.'].map(t=>el('li',{},t)))));
+  'Браузеры с блокировщиком счётчиков в Plausible не видны. Их запросы страниц попадают в неопределённые, а из сети дата-центра — в подозрительные.'].map(t=>el('li',{},t)))));
  const note = lite.length ? el('div',{class:'soft',style:'margin-top:10px'},`${lite.length===days.length?'Все дни периода посчитаны':'Дни до '+label(days.find(d=>d.mode==='full')?.day||to)+' посчитаны'} только по Plausible, без сетей и журналов. Роботы в них видны как подозрительные.`) : null;
  main.replaceChildren(head,...(note?[note]:[]),el('div',{class:'grid'},shares,audience,dynamics,systems,byHour,before,errors,...lists,human,...(web.length?[crawl,names,nets,addresses]:[]),why,...(web.length?[would,answers]:[]),byDay,method));
 }
@@ -216,7 +216,7 @@ function setup(){
  $('filters').append(...Object.entries(PRESETS).map(([k,[t,a,b]])=>el('button',{type:'button','data-p':k,onclick:()=>{preset = k; [from,to] = [a,b]; draw()}},t)),
   el('label',{},'с ',el('input',{type:'date',id:'from',min:first,max:last,onchange:custom})),el('label',{},'по ',el('input',{type:'date',id:'to',min:first,max:last,onchange:custom})));
  const age = (Date.now()-Date.parse(data.asOf))/36e5, [d,t] = data.asOf.split('T');
- $('stamp').textContent = `Обновлено ${label(d)} в ${t.slice(0,5)} МСК, раз в час. Только наблюдение, никто не блокируется.`+(age>3?' Данные устарели больше чем на 3 часа.':'');
+ $('stamp').textContent = `Обновлено ${label(d)} в ${t.slice(0,5)} МСК, раз в час. Только наблюдение, никто не блокируется.`+(age>3?' Данные устарели больше чем на 3 часа.':'')+(data.broken?.length?` Не пересчитаны: ${data.broken.map(label).join(', ')}.`:'');
  $('alerts').replaceChildren(...data.alerts.map(a=>el('div',{class:'alert',role:'status'},el('b',{},'⚠ '+a.title+'. '),a.text)));
  [,from,to] = PRESETS[preset]; if (!data.days[from]) {from = to = last; preset = 'custom'} draw();
 }

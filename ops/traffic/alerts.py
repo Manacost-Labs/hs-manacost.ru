@@ -91,9 +91,11 @@ def evaluate(reports, now):
                 warn("bounce", name or "all", "Резкое изменение отказов",
                      f"Доля отказов {label} сегодня {value:.0f}%, обычно {middle:.0f}%.")
 
-    if current.get("http", {}).get("beyond"):
+    beyond = current.get("http", {}).get("beyond", 0)
+    if beyond or current.get("quality", {}).get("trackerCut"):
         warn("flood", "requests", "Запросов больше, чем служба разбирает",
-             f"{current['http']['beyond']} запросов за сегодня посчитаны без разбора и показаны как неопределённые.")
+             f"{beyond} запросов за сегодня посчитаны без разбора и показаны как неопределённые."
+             if beyond else "Событий счётчика за сегодня больше 300 000. У последних посетителей не определена сеть.")
 
     ratio = lambda r: r["plausible"]["live"]["middle"] / r["metrica"]["people"]["users"]
     known = [r for r in past if r.get("metrica", {}).get("people", {}).get("users", 0) >= 500]

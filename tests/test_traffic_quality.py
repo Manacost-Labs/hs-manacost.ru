@@ -72,6 +72,9 @@ class ClassifyTest(unittest.TestCase):
         # The same link followed by sixty readers is one address, not a wave.
         shared = [landing(i, "class=mage&cost=1") for i in range(60)]
         self.assertEqual(self.judge(shared[0], crowd=shared[1:]), ["human"])
+        # Someone who reads for minutes in the hour of the wave stays out of it.
+        patient = landing(99, "class=mage&cost=1") | {"seconds": 300}
+        self.assertNotEqual(self.judge(patient, crowd=wave), ["automated"])
 
     def test_pace(self):
         pages = [(100 + 2 * i, f"/deck/{i}/") for i in range(20)]
@@ -81,7 +84,8 @@ class ClassifyTest(unittest.TestCase):
         self.assertIn("Больше 10 разных страниц за 30 секунд", fast["reasons"])
 
     def test_reading_counts_outside_data_centres_only(self):
-        self.assertEqual(self.judge(reader(), reader(net=HOSTING), visitor(net=None)), ["human", "unknown", "unknown"])
+        glance = visitor(n=2, seconds=0.4, scroll=30)
+        self.assertEqual(self.judge(reader(), reader(net=HOSTING), visitor(net=None), glance), ["human", "unknown", "unknown", "unknown"])
 
     def test_robot_needs_its_owners_address(self):
         self.assertEqual(self.judge(visitor(robot=("Googlebot", "search", True)), visitor(robot=("Googlebot", "fake", False))),
@@ -103,6 +107,7 @@ class NetworksTest(unittest.TestCase):
                 target.write_text('[{\n "asn": 64500,\n "metadata": {"description": "Cloud", "category": "hosting"},\n "x": 1\n},{\n'
                                   ' "asn": 29182,\n "metadata": {"description": "JSC", "category": "hosting"}\n}]')
         self.feed = lambda url: {"prefixes": [{"ipv4Prefix": "192.0.2.0/28"}]}
+        self.download = download
         with patch.object(networks, "download", download), patch.object(networks, "build", self.build(networks.build)):
             self.nets = networks.Networks(self.folder, own={"192.0.2.200"}, fetch=self.feed)
         self.addCleanup(self.nets.db.close)
@@ -156,8 +161,12 @@ class NetworksTest(unittest.TestCase):
         def torn(url, target, _):
             target.write_bytes(gzip.compress(b"192.0.2.0\t192.0.2.255\t64500\tUS\tX\n" * 50)[:-9] if url == networks.ROUTES else b"[")
         os.utime(self.folder / "networks.sqlite", (1, 1))
-        for download in (torn, lambda *_: (_ for _ in ()).throw(http.client.IncompleteRead(b""))):
-            with patch.object(networks, "download", download), contextlib.redirect_stdout(io.StringIO()):
+        def half(url, target, limit):
+            self.download(url, target, limit)
+            if url == networks.OWNERS:
+                target.write_text(target.read_text()[:-2])
+        for download in (torn, half, lambda *_: (_ for _ in ()).throw(http.client.IncompleteRead(b""))):
+            with patch.object(networks, "download", download), patch.object(networks, "build", self.build(networks.build)), contextlib.redirect_stdout(io.StringIO()):
                 nets = networks.Networks(self.folder, fetch=self.feed)
             self.addCleanup(nets.db.close)
             self.assertEqual(nets.lookup("192.0.2.9")[0], 64500)
@@ -167,12 +176,15 @@ class CollectTest(unittest.TestCase):
     def test_events_fold_into_one_visitor(self):
         base = ["Chrome", "159", "Windows", "RU", "Desktop", "Google"]
         site = "hs-manacost.ru"
-        rows = [["late", "s", 5, "engagement", "/a/", *base, 60, 12000, site],
-                ["u", "s", 1000, "pageview", "/a/", *base, 0, 0, site], ["u", "s", 1001, "pageview", "/a/", *base, 0, 0, site],
-                ["u", "s", 1030, "engagement", "/a/", *base, 60, 12000, site], ["u", "t", 4600, "deck_copy_success", "/a/", *base, 0, 0, site],
-                ["m", "s", 5000, "pageview", "/a/", *base, 0, 0, "hs-manacost.com"]]
+        rows = [["late", "s", 5, "engagement", "/a/", *base, 60, 12000, site, 0],
+                ["u", "s", 1000, "pageview", "/a/", *base, 0, 0, site, 0], ["u", "s", 1001, "pageview", "/a/", *base, 0, 0, site, 0],
+                ["u", "s", 1030, "engagement", "/a/", *base, 60, 12000, site, 0], ["u", "t", 4600, "deck_copy_success", "/a/", *base, 0, 0, site, 0],
+                ["m", "s", 5000, "pageview", "/a/", *base, 0, 0, "hs-manacost.com", 0], ["m", "s", 5001, "Scroll Depth", "/a/", *base, 0, 0, "hs-manacost.com", 0],
+                ["d", "s", 6000, "pageview", "/a/", *base, 0, 0, site, 0], ["d", "s", 6001, "Scroll Depth", "/a/", *base, 0, 0, site, 75]]
         found = collect.visitors(rows, 0)
-        self.assertEqual({user: v["mirror"] for user, v in found.items()}, {"u": False, "m": True})
+        self.assertEqual({user: v["mirror"] for user, v in found.items()}, {"u": False, "m": True, "d": False})
+        # Leaving an article at its top also sends an event, which is not scrolling.
+        self.assertEqual((found["m"]["scroll"], found["d"]["scroll"]), (0, 75))
         v = found["u"]
         self.assertEqual((v["n"], v["pv"], v["repeats"], v["actions"], v["seconds"], v["scroll"]), (4, 2, 1, 1, 12, 60))
         self.assertEqual(v["visits"], {"s": [2, 3], "t": [0, 1]})
@@ -262,17 +274,19 @@ class RequestsTest(unittest.TestCase):
         requests = aggregate.Requests(0, {})
         for i in range(60):
             requests.add(i, f"10.0.1.{i}", "GET", "/meta/", 200, "crowd")
-        for path in ("/meta/", "/wp-content/a.css", "/wp-json/x"):
-            requests.add(5, "10.0.2.1", "GET", path, 200, "blocker")
-        requests.add(5, "20.0.0.1", "GET", "/", 200, "neighbour")
+        # The edges answer for styles and scripts, so a blocker's single page is all that reaches the origin.
+        requests.add(5, "10.0.2.1", "GET", "/meta/", 200, "blocker")
+        homes = {"mixed": ("human", "automated"), "doubt": ("automated", "unknown"), "robots": ("automated", "automated"), "family": ("human", "unknown")}
         owners = {}
-        for agent, name in (("one", "human"), ("two", "automated")):
-            person = visitor()
-            person["class"] = name
-            owners["20.0.0.1", agent] = [person]
+        for i, (home, names) in enumerate(homes.items()):
+            requests.add(5, f"20.0.0.{i}", "GET", "/", 200, home)
+            for agent, name in zip("ab", names):
+                person = visitor()
+                person["class"] = name
+                owners[f"20.0.0.{i}", agent] = [person]
         requests.classify(owners, Table)
         named = {agent: c.group for (_, agent), c in requests.clients.items()}
-        self.assertEqual(named, {"crowd": "automated", "blocker": "suspicious", "neighbour": "unknown"})
+        self.assertEqual(named, {"crowd": "automated", "blocker": "suspicious", "mixed": "unknown", "doubt": "unknown", "robots": "suspicious", "family": "human"})
         self.assertEqual(requests.rehearsal()["check"]["requests"], {"automated": 60, "suspicious": 1})
 
     def test_flood_and_hostile_strings_stay_bounded(self):
@@ -286,8 +300,9 @@ class RequestsTest(unittest.TestCase):
         self.assertEqual((data["beyond"], sum(data["hours"]["unknown"])), (13, 20))
         started = time.process_time()
         for letters in ("a", "-", "bo", "."):
-            networks.label(("curl/" + letters * 8000)[:collect.AGENT])
-        self.assertLess(time.process_time() - started, 0.2)
+            for _ in range(200):
+                networks.label(("curl/" + letters * 8000)[:collect.AGENT])
+        self.assertLess(time.process_time() - started, 0.4)
 
     def test_only_heavy_data_centre_addresses_are_kept(self):
         requests = self.build()
@@ -323,7 +338,7 @@ class DayTest(unittest.TestCase):
     def test_one_day_from_events_and_logs(self):
         lo, _ = collect.bounds(date(2026, 12, 20))
         event = lambda user, at, name, path, country, ms=0: [user, user, lo + at, name, path, "Chrome", "159", "Windows", country,
-                                                             "Desktop", "", 80 if ms else 0, ms, "hs-manacost.ru"]
+                                                             "Desktop", "", 80 if ms else 0, ms, "hs-manacost.ru", 0]
         rows, tracker, main = [], [], []
         for i in range(100):
             at, address = 30 * i, f"10.0.0.{i}"
@@ -443,6 +458,33 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(data["days"]["2026-12-20"]["http"]["sources"], [{"address": "10.0.0.1"}])
         self.assertIn("≈1 500", page)
         self.assertIn("25%", page)
+
+    def test_one_broken_day_does_not_hide_the_others(self):
+        now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
+        zero = dict.fromkeys(classify.CLASSES, 0)
+
+        def day(at, nets, logs=True):
+            if at.day == 23:
+                raise MemoryError
+            return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
+                    "live": {"low": 10, "middle": 10, "high": 10}}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(report, "Networks", lambda *a, **k: type("N", (), {"updated": 1})()), \
+                patch.object(report, "day_report", side_effect=day) as counted, patch.object(report, "evaluate", return_value=[]), \
+                patch.object(report, "metrica", side_effect=OSError), patch.object(report, "since", return_value=0), \
+                patch.object(report, "HISTORY_DAYS", 3), contextlib.redirect_stdout(io.StringIO()):
+            state, web = Path(tmp), Path(tmp, "web")
+            web.mkdir()
+            with self.assertRaises(SystemExit):
+                report.refresh(state, web, set(), now)
+            data = json.loads((web / "data.json").read_text())
+            self.assertEqual((sorted(data["days"]), data["broken"]), (["2026-12-21", "2026-12-22", "2026-12-24"], ["2026-12-23"]))
+            # A killed run leaves its mark. The next one skips that day once and publishes the rest.
+            (state / "counting").write_text("2026-12-24")
+            counted.reset_mock()
+            with self.assertRaises(SystemExit):
+                report.refresh(state, web, set(), now)
+            self.assertNotIn(date(2026, 12, 24), [call.args[0] for call in counted.call_args_list])
+            self.assertFalse((state / "counting").exists())
 
     def test_shortened_lists_keep_their_sum(self):
         rows = [[str(i), {"human": 2, "automated": 1}] for i in range(40)] + [["Остальные", {"human": 5}]]

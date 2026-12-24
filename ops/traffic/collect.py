@@ -23,12 +23,13 @@ MAIN, TRACKER, LOAD = (f"hs-manacost.ru.{name}log" for name in ("access.", "plau
 # Longer browser strings are hostile. Cutting them keeps every pattern below fast.
 AGENT = 400
 CONTAINER = "plausible-ce-plausible_events_db-1"
-# An address seen for the first time after so many others is only counted, so a flood can't exhaust memory.
-CLIENTS, POSTS = 400_000, 500_000
+# Clients and tracker posts beyond this are not studied, so a flood can't exhaust memory. A usual day has
+# 130 000 clients and 70 000 posts.
+CLIENTS, POSTS = 300_000, 300_000
 EVENTS = """
 SELECT toString(user_id), toString(session_id), toUInt32(timestamp), name, pathname, browser,
   splitByChar('.',browser_version)[1], operating_system, toString(country_code), screen_size, referrer_source,
-  scroll_depth, engagement_time, hostname
+  scroll_depth, engagement_time, hostname, toUInt8OrZero(`meta.value`[indexOf(`meta.key`,'depth_bucket')])
 FROM events_v2 WHERE site_id=1 AND hostname IN ('hs-manacost.ru','hs-manacost.com')
   AND timestamp>=toDateTime({lo}) AND timestamp<toDateTime({hi})
 ORDER BY timestamp FORMAT JSONCompactEachRow
@@ -66,7 +67,7 @@ def visitors(rows, lo):
     opened before midnight. Plausible does not count such a remainder either.
     """
     result = {}
-    for (user, session, at, name, path, browser, version, os, country, screen, source, scroll, ms, host) in rows:
+    for (user, session, at, name, path, browser, version, os, country, screen, source, scroll, ms, host, depth) in rows:
         v = result.get(user)
         if v is None:
             v = result[user] = {
@@ -95,7 +96,8 @@ def visitors(rows, lo):
             v["seconds"] += ms / 1000
             v["scroll"] = max(v["scroll"], scroll if scroll <= 100 else 0)
         elif name == "Scroll Depth":
-            v["scroll"] = max(v["scroll"], 25)
+            # Sent on leaving any article. A page left at the top reports "0-24", which arrives here as zero.
+            v["scroll"] = max(v["scroll"], depth)
     return {user: v for user, v in result.items() if not v["remainder"]}
 
 
@@ -166,12 +168,13 @@ def dynamic(lo, hi):
             if client not in result:
                 if len(result) >= CLIENTS:
                     continue
-                result[client] = {"seconds": 0.0, "count": 0, "odd": 0, "hours": Counter()}
+                result[client] = {"seconds": 0.0, "count": 0, "odd": 0, "hours": {}}
             c = result[client]
             seconds = sum(map(float, re.findall(r"\d+\.\d+", spent)))
             c["seconds"] += seconds
             c["count"] += 1
-            c["hours"][int(at - lo) // 3600] += seconds
+            hour = int(at - lo) // 3600
+            c["hours"][hour] = c["hours"].get(hour, 0) + seconds
             # Every current browser names a language and, over HTTPS, the kind of request.
             c["odd"] += flags[:1] == "0" or bool(MODERN.search(agent[:AGENT])) and flags[1:2] == "0"
     return result
@@ -198,7 +201,7 @@ class Clients:
     """Who sent each tracker event: an address and a browser string, in memory only."""
 
     def __init__(self, lines):
-        self.exact, self.blind, self.queries = defaultdict(set), defaultdict(set), defaultdict(list)
+        self.exact, self.blind, self.queries = defaultdict(list), defaultdict(list), defaultdict(list)
         self.posts = 0
         for at, address, method, target, status, referer, agent in lines:
             if method != "POST" or not target.startswith("/mca/event") or status != 202:
@@ -208,11 +211,12 @@ class Clients:
                 break
             client = address, agent
             if referer == "-":
-                self.blind[at].add(client)
+                self.blind[at].append(client)
                 continue
             path, query = page(referer)
-            self.exact[at, path].add(client)
-            self.exact[at, folder(path)].add(client)
+            path = sys.intern(path)
+            self.exact[at, path].append(client)
+            self.exact[at, sys.intern(folder(path))].append(client)
             count = filter_count(query)
             if count:
                 self.queries[client, path].append((at, count, query))
@@ -226,14 +230,14 @@ class Clients:
     def owners(self, v):
         """Clients whose posts line up best with this visitor's events. One is an answer, several a tie."""
         votes = Counter()
-        mark = "/" + v["version"] if v["version"] else ""
+        mark = re.compile(rf"/{re.escape(v['version'])}(?!\d)" if v["version"] else "")
         for at, path in v["events"][:60]:
             path = clean(path)
             for keys, index in ((path, self.exact), (folder(path), self.exact), (None, self.blind)):
                 found = set()
                 for shift in (0, 1, 2, -1):
-                    found |= index.get(at + shift if keys is None else (at + shift, keys), set())
-                found = {c for c in found if mark in c[1]}
+                    found.update(index.get(at + shift if keys is None else (at + shift, keys), ()))
+                found = {c for c in found if mark.search(c[1])}
                 if found:
                     for client in found:
                         votes[client] += 1 / len(found)

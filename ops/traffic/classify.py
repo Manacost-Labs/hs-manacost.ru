@@ -25,6 +25,8 @@ CROWD_MIN, CROWD_SILENT = 100, 0.97
 # different ones within an hour from one browser version are a script. A link
 # shared by an editor is one address, however many readers follow it.
 WAVE_MIN, WAVE_SURE, WAVE_SHARE = 10, 30, 0.6
+# The scripts seen so far pretend to read for less than fifty seconds.
+PATIENT = 60
 BROWSERS = frozenset(("Chrome", "Microsoft Edge", "Opera", "Firefox", "Safari", "Mobile App"))
 
 
@@ -131,10 +133,10 @@ def score(v, flagged, waves, newest):
         add(5, "", "Только просмотр, без других событий")
     if v["actions"]:
         add(-60, "", "Действие на странице")
+    elif v["read"] or v["seconds"] >= PATIENT:
+        add(-25, "", "Чтение")
     elif surge and different >= WAVE_SURE:
-        pass  # The wave of 21 December scrolled and waited, all in the same way.
-    elif v["read"]:
-        add(-25, "", "Чтение статьи")
+        pass  # The wave of 21 December scrolled and waited up to 48 seconds.
     elif v["seconds"] >= 10 or v["scroll"] >= 25:
         add(-15, "", "Время на странице или прокрутка")
     return found
@@ -156,8 +158,8 @@ def verdict(v, flagged, waves, newest):
     if v["actions"]:
         return HUMAN, points, ["Действие на странице"]
     # Reading time alone convinces only outside data centres: scripts imitate it.
-    if (v["read"] or v["seconds"] >= 5 or v["scroll"] >= 25) and "network" not in proof:
-        return HUMAN, points, ["Чтение или прокрутка"]
+    if (v["read"] or v["seconds"] >= 5) and "network" not in proof:
+        return HUMAN, points, ["Чтение от 5 секунд"]
     return UNKNOWN, points, reasons or ["Мало сигналов"]
 
 

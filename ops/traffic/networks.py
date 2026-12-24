@@ -19,7 +19,7 @@ ROUTES = "https://iptoasn.com/data/ip2asn-combined.tsv.gz"
 OWNERS = "https://raw.githubusercontent.com/ipverse/as-metadata/master/as.json"
 WEEK = 7 * 86400
 # The full lists hold about 585 000 routes and 127 000 owners.
-ROUTES_MIN, OWNERS_MIN = 300_000, 80_000
+ROUTES_MIN, OWNERS_MIN = 400_000, 100_000
 ROBOTS = [(r, re.compile(rf"(?:{r['token']})", re.IGNORECASE)) for r in CURATED["robots"]]
 # A program that names itself. Browsers never send any of these words.
 DECLARED = re.compile(
@@ -91,7 +91,7 @@ def read_routes(path):
 def read_owners(path):
     # The published file keeps each record's metadata on one line. Reading it as
     # one document would need several hundred megabytes.
-    asn = None
+    asn = line = None
     with path.open(encoding="utf-8") as lines:
         for line in lines:
             line = line.strip().rstrip(",")
@@ -100,6 +100,8 @@ def read_owners(path):
             elif line.startswith('"metadata":') and asn is not None:
                 data = json.loads("{" + line + "}")["metadata"]
                 yield asn, (data.get("description") or data.get("handle") or "")[:60], data.get("category")
+    if not line or not line.endswith("]"):
+        raise ValueError("the owner list stops halfway")
 
 
 def load_ranges(folder, fetch=None):
@@ -143,7 +145,7 @@ class Networks:
         self.updated = int(path.stat().st_mtime)
         self.db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         self.own = set(own)
-        self.known = {}
+        self.known, self.owners = {}, {}
         feeds = load_ranges(folder, fetch)
         self.ranges = {
             robot["name"]: self.index(n for u in robot.get("ranges", ()) for n in feeds.get(u, {}).get("nets", ()))
@@ -169,14 +171,16 @@ class Networks:
                     "SELECT stop, route.asn, name, category FROM route LEFT JOIN owner USING(asn) "
                     "WHERE start<=? ORDER BY start DESC LIMIT 1", (packed,)).fetchone()
                 if row and packed <= row[0]:
-                    asn = row[1]
-                    name = next((CURATED[k][str(asn)] for k in ("proxy", "relay", "access")
-                                 if str(asn) in CURATED[k]), row[2] or f"AS{asn}")
-                    found = asn, name, kind(asn, name, row[3])
+                    found = self.owners.get(row[1]) or self.owner(*row[1:])
             except ValueError:
                 pass
             self.known[address] = found
         return self.known[address]
+
+    def owner(self, asn, name, category):
+        name = next((CURATED[k][str(asn)] for k in ("proxy", "relay", "access") if str(asn) in CURATED[k]), name or f"AS{asn}")
+        self.owners[asn] = asn, name, kind(asn, name, category)
+        return self.owners[asn]
 
     def robot(self, address, agent):
         """(name, group, verified) for anything that names itself a program, else None.
@@ -205,7 +209,8 @@ class Networks:
                    for (version, shift), values in self.ranges[name].items())
 
 
-NAME = re.compile(r"[\w.-]*(?:bot|crawler|spider|indexer|externalagent|scraper)[\w-]*", re.IGNORECASE)
+# The lookbehind lets a match begin only where a word begins, so a long word is scanned once.
+NAME = re.compile(r"(?<![\w.-])[\w.-]*(?:bot|crawler|spider|indexer|externalagent|scraper)[\w-]*", re.IGNORECASE)
 
 
 def label(agent):
