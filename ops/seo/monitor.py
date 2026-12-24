@@ -80,7 +80,8 @@ class Page(SeoParser):
             super().handle_starttag(tag, attrs)
             if tag == "meta" and (values.get("name") or "").lower() == "description":
                 self.descriptions.append(values.get("content") or "")
-        if tag == "a" and values.get("href") and "nofollow" not in (values.get("rel") or "").lower().split():
+        rel = (values.get("rel") or "").lower().split()
+        if tag == "a" and values.get("href") and not {"nofollow", "sponsored"} & set(rel):
             self.links.append(values["href"])
 
 

@@ -1,4 +1,8 @@
 import json
+import re
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,6 +10,7 @@ from unittest.mock import patch
 
 from ops.seo import monitor
 
+ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://hs-manacost.ru"
 ROBOTS = "User-agent: *\nDisallow: /private/\nSitemap: " + SITE + "/sitemap.xml"
 INDEX = f'<sitemapindex><sitemap><loc>{SITE}/post-sitemap.xml</loc></sitemap></sitemapindex>'
@@ -125,6 +130,21 @@ class MonitorTests(unittest.TestCase):
             self.site[f"/later-{i}/"] = page(f"/later-{i}/")
         self.scan(limit=10)
         self.assertIn("/broken/", self.calls)
+
+    def test_marked_ad_links_are_not_followed(self):
+        self.site["/robots.txt"] = ROBOTS + "\nDisallow: /ad-go/"
+        self.site["/two/"] = page("/two/") + '<a href="/ad-go/1/" rel="sponsored noopener">ad</a>'
+        self.assertNotIn(SITE + "/ad-go/1/", [row["url"] for row in self.scan()])
+
+    def test_monitor_starts_from_the_files_of_its_workflow(self):
+        workflow = (ROOT / ".github/workflows/seo-monitor.yml").read_text(encoding="utf-8")
+        paths = re.search(r"sparse-checkout: \|\n((?: {12}\S+\n)+)", workflow)[1].split()
+        with tempfile.TemporaryDirectory() as directory:
+            for path in paths:
+                shutil.copytree(ROOT / path, Path(directory) / path, dirs_exist_ok=True)
+            result = subprocess.run([sys.executable, "-B", "ops/seo/monitor.py", "--help"],
+                                    cwd=directory, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_no_unbounded_crawl_delay(self):
         self.site["/robots.txt"] = ROBOTS.replace("Disallow:", "Crawl-delay: 99999\nDisallow:")
