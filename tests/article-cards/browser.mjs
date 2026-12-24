@@ -227,7 +227,7 @@ try {
   assert.equal(await page.locator('#hs-v-type').inputValue(), 'quote');
   await page.locator('#hs-v-author').fill('Автор цитаты (правка)');
   await page.locator('#hs-v-insert').click();
-  assert.equal(await page.frameLocator('#content_ifr').locator('.hs-article-component').count(), 10);
+  assert.equal(await page.frameLocator('#content_ifr').locator('.hs-article-component').count(), 12);
   await insertInlineImage(page);
   await page.evaluate(() => { const editor = tinymce.get('content'); editor.selection.select(editor.getBody(), true); editor.selection.collapse(false); });
   await page.evaluate(() => tinymce.get('content').insertContent('<p><a href="https://example.org/guide" target="_blank" rel="noopener">Источник для предпросмотра</a></p>'));
@@ -271,7 +271,7 @@ try {
   await publicPage.keyboard.press('Home');
   assert.equal(await folded.locator('.hs-article-card').nth(0).getAttribute('data-front'), 'true');
   await publicPage.locator('.hs-v-tabs').screenshot({ path: '.artifacts/article-cards/screenshots/valyro-tabs.png' });
-  report.checks.push('ten-editorial-components-save-preview-publish-keyboard');
+  report.checks.push('editorial-components-save-preview-publish-keyboard');
   const plainContext = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   const plainPage = await plainContext.newPage();
   await plainPage.goto(`${base}/?p=${fixture.draft}`);
@@ -362,7 +362,7 @@ try {
   const blockCanvas = await blockPage.locator('iframe[name="editor-canvas"]').count() ? blockPage.frameLocator('iframe[name="editor-canvas"]') : blockPage;
   await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
   await insertBlockInlineImage(blockPage, blockCanvas);
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 10, 'Gutenberg shows all component previews inline');
+  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12, 'Gutenberg shows all component previews inline');
   assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-v-alert').evaluate(el => getComputedStyle(el).borderInlineStartWidth), '3px', 'The iframe preview loads Manacost styles');
   assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-v-table td').first().evaluate(el => getComputedStyle(el).paddingTop), '20px', 'Gutenberg table reset cannot override component spacing');
   await blockCanvas.locator('.hs-v-block-preview .hs-v-table').screenshot({ path: '.artifacts/article-cards/screenshots/valyro-gutenberg-table.png' });
@@ -370,17 +370,17 @@ try {
   assert.equal(await blockPage.locator('#hs-v-type').inputValue(), 'quote');
   await blockPage.locator('#hs-v-author').fill('Исправленный автор');
   await blockPage.locator('#hs-v-insert').click();
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 10, 'Editing updates the existing block');
+  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12, 'Editing updates the existing block');
   assert.match(await blockCanvas.locator('.hs-v-block-preview .hs-v-quote').innerText(), /Исправленный автор/);
   await blockPage.evaluate(() => wp.data.dispatch('core/editor').savePost());
   await blockPage.waitForFunction(() => !wp.data.select('core/editor').isSavingPost() && wp.data.select('core/editor').didPostSaveRequestSucceed());
   const blockStored = await blockPage.evaluate(() => wp.apiFetch({ path: `/wp/v2/posts/${wp.data.select('core/editor').getCurrentPostId()}?context=edit` }));
-  assert.equal((blockStored.content.raw.match(/class="hs-article-component /g) || []).length, 10);
+  assert.equal((blockStored.content.raw.match(/class="hs-article-component /g) || []).length, 12);
   assert.match(blockStored.content.raw, /hs-article-cards--compact/, 'The block save reaches stored post_content');
   await blockPage.reload();
   await blockPage.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks().some(block => block.name === 'core/html' && block.attributes.content.includes('hs-article-card')));
   await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 10);
+  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12);
   assert.equal(await blockCanvas.locator('.block-editor-warning').count(), 0, 'Saved static blocks remain valid');
   const errorOrigin = error => error.stack?.replace(/&hs_cards_baseline=1/g, '').replace(/:\d+:\d+/g, ':line:column');
   assert.ok(blockErrors.withPlugin.every(error => blockErrors.baseline.some(original => original.message === error.message && errorOrigin(original) === errorOrigin(error))), 'The picker introduces no block-editor errors');
@@ -404,7 +404,7 @@ try {
       await Promise.all([rolePage.waitForNavigation({ waitUntil: 'domcontentloaded' }), rolePage.locator('#save-post:not(.disabled)').click()]);
       await rolePage.waitForFunction(() => window.tinymce?.get('content')?.initialized);
       const authorHTML = await rolePage.evaluate(() => tinymce.get('content').getContent());
-      assert.equal((authorHTML.match(/class="hs-article-component /g) || []).length, 10, 'Author KSES preserves all ten components');
+      assert.equal((authorHTML.match(/class="hs-article-component /g) || []).length, 12, 'Author KSES preserves every component');
       assert.match(authorHTML, /<details/);
       assert.match(authorHTML, /<summary/);
       assert.equal((await ajax(rolePage, {})).status, 200);

@@ -34,7 +34,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | --- | --- | --- |
 | Карта строкой: мана, название, арт, копии | [HS_Card_Tile::html](../wordpress/mu-plugins/hs-card-tile/tile.php) в `ul.hs-alg-tiles` и `HS_Card_Tile::enqueue()`. Высота 28 px, на сенсорном экране 32 px, узкая строка допускает две строки текста. Проценты и доли ставьте рядом с плиткой | `/arena/legendary-groups/` |
 | Состав колоды | `hs_deck_tiles()` в [deck.php](../wordpress/mu-plugins/hs-card-tile/deck.php) | Сборки на странице архетипа |
-| Список колод с выбором вида | Фильтр `hs_decks_embed` (`posts`, `rows`, `wrap`) и `hs_deck_view_switch( true )`. Лента сама рисует виды «Deckview», «Картинки» и «Список». Неполная колода сохраняет обложку | `/hearthstone-top-decks/`, `/archetypes/` |
+| Список колод с выбором вида | Фильтр `hs_decks_embed` (`posts`, `rows`, `wrap`, `view`) и `hs_deck_view_switch( true )`. Лента сама рисует виды «Deckview», «Картинки» и «Список». Неполная колода сохраняет обложку | `/hearthstone-top-decks/`, `/archetypes/` |
 | Архетип в таблице | `HS_Archetypes_Render_Parts::thumb()` рисует арт с гербом, ссылку даёт `HS_Archetypes_Page::detail_path()` | `/meta/` |
 | Герб класса | `HS_Archetypes_Render_Parts::crest_url()`. В меню и таблицах с десятками гербов спрайт [class-crests.webp](../wordpress/mu-plugins/hs-manacost-nav-menu/class-crests.webp) с его таблицей позиций | `/meta/` |
 | Проценты, разница, тысячи, склонения | `pct()`, `signed()`, `number()`, `plural()` и цвет `tone()` в `HS_Archetypes_Render_Parts` | `/archetypes/` |
@@ -49,12 +49,15 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Реклама раздела в статье | Окно «Баннер раздела», [hs-page-promos](runbooks/page-promos.md) | Любая статья с баннером |
 | Карточка статьи, изменение карты, галерея, картинка в тексте | [article-cards](runbooks/article-cards.md), [card-changes](runbooks/card-changes.md), [api-gallery](runbooks/api-gallery.md), [article-images](runbooks/article-images.md) | Меню «Вставить» в редакторе |
 | Блок внутри статьи: таблица, вкладки, спойлер, шаги, список, врезка с кнопкой, цитата, автор, разделитель | Разметка `hs-article-component` с классами `hs-v-*` из [components.css](../wordpress/mu-plugins/hs-article-cards/components.css). Свой шорткод подключает её через `HS_Article_Cards_Render::component_assets()`, порядок в [article-cards](runbooks/article-cards.md) | Кнопка «Компонент Manacost» в редакторе |
-| Золотая кнопка с припиской | `hs-cat-head__btn` и `hs-cat-head__note` в шапке раздела | Шапка VIP-раздела |
+| Заголовок раздела в статье | `<h2 class="hs-article-component hs-v-section">Название</h2>`, подраздел тем же классом на `h3` | «Компонент Manacost → Заголовок раздела» |
+| Кнопка в статье | `<div class="hs-article-component hs-v-button"><a href="…">Текст</a></div>`, тёмно-синяя с `data-tone="navy"`. В тёмной теме обе золотые | «Компонент Manacost → Кнопка» |
+| Колоды строками в статье | `[hs_deck_group ids="1,2" view="list"]` рисует вид «Список» ленты: карты, винрейт, копирование кода. Одна колода с картинкой ставится через `[hs_deck id="1"]` | Галерея шорткодов |
+| Золотая кнопка с припиской в шапке | `hs-cat-head__btn` и `hs-cat-head__note` в шапке раздела | Шапка VIP-раздела |
 | Знаки Twitch, YouTube, Boosty | `hs_reader_platform_icon()` | Профиль читателя |
 | Кабинет, профиль, комментарии | [DESIGN.md](../DESIGN.md) и `.mc-reader-ui` | `/account/` |
 | Экран админки | [Шаблоны админки](admin-ui-pattern-library.md) | «Настройки → Сервисы сайта» |
 
-Линия секции (3px, первые 56px золотые, дальше синяя) и плоская кнопка вне шапки раздела общего класса пока не имеют. Возьмите цвета и токены обеих тем из [promo.css](../wordpress/mu-plugins/hs-page-promos/promo.css), у плашки там своя высота линии, 4px.
+Линия секции (3px, первые 56px золотые, дальше синяя) и плоская кнопка в тексте статьи берутся из таблицы выше. Страница раздела вне статьи подключает те же классы вызовом `HS_Article_Cards_Render::component_assets()` вместо своей копии.
 
 Для форматов ключами служат `standard`, `wild`, `bg`. При замене исходной графики выполните `node ops/build-tool-sprite.mjs` после установки зависимостей `services/reader`. Порядок входов и позиции в CSS должны совпасть. В форме ленты сохранены исходные значения `standart` и `volnyj`. Индекс кнопки в DOM не определяет её значок.
 

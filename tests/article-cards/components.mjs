@@ -118,6 +118,28 @@ export async function insertComponents(page, visual = false) {
     }
     await page.locator('#hs-v-insert').click();
   }
+  await open();
+  await page.locator('#hs-v-type').selectOption('section');
+  await page.locator('#hs-v-title').fill(' ');
+  await page.locator('#hs-v-insert').click();
+  assert.match(await page.locator('#hs-v-status').innerText(), /заголовок/);
+  await page.locator('#hs-v-title').fill('Лучшие колоды недели');
+  assert.equal(await page.locator('#hs-v-preview > h2.hs-v-section').innerText(), 'Лучшие колоды недели');
+  assert.equal(await page.locator('#hs-v-density').isVisible(), false, 'Spacing has no effect on a section title');
+  if (visual) await page.locator('#hs-v-dialog').screenshot({ path: '.artifacts/article-cards/screenshots/decoration-section.png' });
+  await page.locator('#hs-v-insert').click();
+  await open();
+  await page.locator('#hs-v-type').selectOption('button');
+  await page.locator('#hs-v-action-label').fill('Открыть мету');
+  await page.locator('#hs-v-action-url').fill('javascript:alert(1)');
+  await page.locator('#hs-v-insert').click();
+  assert.match(await page.locator('#hs-v-status').innerText(), /https/);
+  await page.locator('#hs-v-action-url').fill('https://example.org/meta');
+  await page.locator('#hs-v-action-target').selectOption('_self');
+  if (visual) await page.locator('#hs-v-dialog').screenshot({ path: '.artifacts/article-cards/screenshots/decoration-button.png' });
+  await page.locator('#hs-v-button-tone').selectOption('navy');
+  await page.locator('#hs-v-insert').click();
+  await reopenSectionAndButton(page, open);
   // Reopen through each editor's existing UI and round-trip decoration settings.
   for (const [index, type] of ['divider', 'icon-list', 'steps', 'callout'].entries()) {
     const block = await page.evaluate(() => Boolean(window.hsArticleCards.blockEditor));
@@ -145,6 +167,49 @@ export async function insertComponents(page, visual = false) {
   await waitForFocusReturn(page.locator('.hs-components-open'));
 }
 
+/** The dialog edits a section title and a button in place and keeps what contents links point at. */
+async function reopenSectionAndButton(page, open) {
+  const block = await page.evaluate(() => Boolean(window.hsArticleCards.blockEditor));
+  if (block) {
+    const canvas = await page.locator('iframe[name="editor-canvas"]').count() ? page.frameLocator('iframe[name="editor-canvas"]') : page;
+    for (const [index, type] of [[10, 'section'], [11, 'button']]) {
+      // The toolbar of a selected block covers the button of the short block above it.
+      await page.evaluate(() => wp.data.dispatch('core/block-editor').clearSelectedBlock());
+      await canvas.getByRole('button', { name: 'Настроить компонент', exact: true }).nth(index).click();
+      assert.equal(await page.locator('#hs-v-type').inputValue(), type);
+      await page.locator('#hs-v-insert').click();
+    }
+    return;
+  }
+  const select = selector => page.evaluate(selector => {
+    const editor = tinymce.get('content');
+    editor.focus(); editor.selection.select(editor.getBody().querySelector(selector));
+  }, selector);
+  const heading = () => page.evaluate(() => {
+    const node = tinymce.get('content').getBody().querySelector('.hs-v-section');
+    return { tag: node.tagName, id: node.id, anchor: Boolean(node.querySelector('a[id="decks"]')), text: node.textContent };
+  });
+  await page.evaluate(() => {
+    const editor = tinymce.get('content'), node = editor.getBody().querySelector('.hs-v-section');
+    const own = editor.dom.create('h3', { class: node.className, id: 'best' }, `<a id="decks"></a>${node.textContent}`);
+    editor.undoManager.transact(() => node.replaceWith(own));
+  });
+  await select('.hs-v-section');
+  await open();
+  assert.equal(await page.locator('#hs-v-type').inputValue(), 'section', 'A section title does not reopen as a note');
+  assert.equal(await page.locator('#hs-v-title').inputValue(), 'Лучшие колоды недели');
+  await page.locator('#hs-v-width').selectOption('full');
+  await page.locator('#hs-v-insert').click();
+  assert.deepEqual(await heading(), { tag: 'H3', id: 'best', anchor: true, text: 'Лучшие колоды недели' }, 'Level, id and inner anchor survive the dialog');
+  await select('.hs-v-button a');
+  await open();
+  assert.equal(await page.locator('#hs-v-type').inputValue(), 'button');
+  assert.equal(await page.locator('#hs-v-button-tone').inputValue(), 'navy');
+  assert.equal(await page.locator('#hs-v-action-label').inputValue(), 'Открыть мету');
+  assert.equal(await page.locator('#hs-v-action-target').inputValue(), '_self');
+  await page.locator('#hs-v-insert').click();
+}
+
 export async function verifyComponents(page, selector = '.td-post-content') {
   const scope = page.locator(selector);
   if (await scope.evaluate(el => el.classList.contains('is-layout-constrained'))) {
@@ -164,7 +229,12 @@ export async function verifyComponents(page, selector = '.td-post-content') {
     }
     await page.setViewportSize(viewport);
   }
-  assert.equal(await scope.locator('.hs-article-component').count(), 10);
+  assert.equal(await scope.locator('.hs-article-component').count(), 12);
+  assert.equal(await scope.locator(':is(h2, h3).hs-v-section').innerText(), 'Лучшие колоды недели');
+  const flat = scope.locator('.hs-v-button[data-tone="navy"] a');
+  assert.equal(await flat.getAttribute('href'), 'https://example.org/meta');
+  assert.deepEqual(await flat.evaluate(el => { const style = getComputedStyle(el); return [style.backgroundColor, style.color, style.textDecorationLine]; }),
+    ['rgb(11, 58, 82)', 'rgb(255, 255, 255)', 'none'], 'The theme does not repaint the button');
   assert.equal(await scope.locator('.hs-v-divider').getAttribute('data-divider-style'), 'ornament');
   assert.equal(await scope.locator('.hs-v-divider-label').innerText(), 'Оформление статьи');
   assert.equal(await scope.locator('.hs-v-icon-list li').count(), 3);

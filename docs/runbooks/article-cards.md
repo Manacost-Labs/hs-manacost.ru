@@ -198,6 +198,29 @@ the text-only dialog does not flatten them. On mobile, Shortcodes Ultimate boxes
 containing these tabs collapse direct empty spacer paragraphs at render time;
 the stored article and desktop spacing are unchanged.
 
+### Заголовок раздела и кнопка (1.5)
+
+В меню «Компонент Manacost» есть «Заголовок раздела» и «Кнопка». Они повторяют вид
+страниц разделов: заголовок 20px над линией, где первые 56px золотые, и плоская
+кнопка, золотая или тёмно-синяя. Сохраняется обычный HTML
+
+```html
+<h2 class="hs-article-component hs-v-section">Лучшие колоды недели</h2>
+<div class="hs-article-component hs-v-button"><a href="https://hs-manacost.ru/meta/">Открыть мету</a></div>
+<div class="hs-article-component hs-v-button" data-tone="navy"><a href="https://hs-manacost.ru/library/">Все карты</a></div>
+```
+
+Стили статья подключает сама по слову `hs-article-component`. Текст заголовка правят
+прямо в редакторе. Окно при повторном открытии сохраняет уровень (`h2` или `h3`),
+`id` и якорь внутри заголовка, поэтому ссылки из содержания продолжают работать.
+В тёмной теме обе кнопки золотые.
+
+Окно открывает блок по его классу `hs-v-*`. Новому виду блока нужна ветка в
+`components-editor.js`: незнакомый класс окно откроет как «Примечание» и при
+сохранении заменит им блок.
+
+Колоды строками ставит шорткод `[hs_deck_group ids="1,2" view="list"]`.
+
 ### Оформление статьи (1.4)
 
 В меню «Компонент Manacost» доступны четыре дополнительных элемента:

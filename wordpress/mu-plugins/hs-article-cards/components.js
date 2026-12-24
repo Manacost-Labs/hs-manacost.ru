@@ -86,7 +86,7 @@
 			const classes = [...source.classList].filter(name => name === 'hs-article-component' || name === 'hs-inline-image' || /^hs-v-[a-z-]+$/.test(name) || (source.tagName === 'IMG' && /^(wp-image-[0-9]+|align(none|left|right|center)|size-[a-z0-9_-]+)$/.test(name)));
 			if (classes.length) target.className = classes.join(' ');
 			for (const name of ['data-density', 'data-width', 'data-tone', 'data-align', 'scope']) {
-				if (/^(normal|compact|full|narrow|info|warning|success|start|center|col)$/.test(source.getAttribute(name) || '')) target.setAttribute(name, source.getAttribute(name));
+				if (/^(normal|compact|full|narrow|info|warning|success|gold|navy|start|center|col)$/.test(source.getAttribute(name) || '')) target.setAttribute(name, source.getAttribute(name));
 			}
 			for (const [attr, values] of [['data-divider-style', ['line', 'dots', 'ornament']], ['data-icon', ['check', 'star', 'arrow']]]) {
 				if (values.includes(source.getAttribute(attr))) target.setAttribute(attr, source.getAttribute(attr));
