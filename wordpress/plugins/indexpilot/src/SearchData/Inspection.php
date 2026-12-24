@@ -18,7 +18,8 @@ namespace IndexPilot\SearchData;
 final class Inspection {
 
 	public const RECHECK_INDEXED = 14 * 86400;
-	public const RECHECK_MISSING = 86400;
+	/** Меньше суток: запуск ежедневный, а результат записан чуть позже его начала. */
+	public const RECHECK_MISSING = 20 * 3600;
 
 	/**
 	 * Состояния Google => причина по-русски и что сделать.
@@ -69,10 +70,10 @@ final class Inspection {
 	/**
 	 * Адреса для проверки сегодня: сначала ни разу не проверенные (важные раньше), затем те, кому подошёл срок.
 	 *
-	 * @param array<string, int>                                $candidates Адрес => важность (больше — важнее).
-	 * @param array<string, array{checked: int, indexed: bool}> $checked    Прошлые результаты.
-	 * @param int                                               $now        Текущее время.
-	 * @param int                                               $limit      Сколько адресов.
+	 * @param array<string, int>                                                $candidates Адрес => важность (больше — важнее).
+	 * @param array<string, array{checked?: int, indexed?: bool, tried?: int}> $checked    Прошлые результаты; tried — попытка без ответа Google.
+	 * @param int                                                               $now        Текущее время.
+	 * @param int                                                               $limit      Сколько адресов.
 	 * @return list<string>
 	 */
 	public static function pick( array $candidates, array $checked, int $now, int $limit ): array {
@@ -82,7 +83,11 @@ final class Inspection {
 		foreach ( $candidates as $url => $priority ) {
 			$url = (string) $url;
 
-			if ( ! isset( $checked[ $url ] ) ) {
+			if ( (int) ( $checked[ $url ]['tried'] ?? 0 ) > $now - self::RECHECK_MISSING ) {
+				continue;
+			}
+
+			if ( ! isset( $checked[ $url ]['checked'] ) ) {
 				$fresh[ $url ] = (int) $priority;
 				continue;
 			}

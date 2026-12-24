@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, hearthstone, indexnow
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 1.0.0-rc15
+Stable tag: 1.0.0-rc15.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,6 +50,10 @@ SEO для Hearthstone-сайтов: мета-теги, предпросмотр
 Удаление плагина стирает его данные только если в «IndexPilot» → «Настройки» отмечено «Удаление плагина: при удалении плагина стереть все его данные и настройки». Без этой настройки мета, настройки и таблицы остаются в базе.
 
 == Changelog ==
+
+= 1.0.0-rc15.1 =
+* Ежедневная проверка индексации через Google сохраняет результат после каждой страницы и продолжается следующим запуском, если не успела за один.
+* Под причиной из Google снова показывается совет, что делать.
 
 = 1.0.0-rc15 =
 * Open Graph / Twitter наследуют итоговый отфильтрованный SEO-заголовок и описание (включая главную и виртуальные маршруты); добавлены фильтры `indexpilot_og_title`, `indexpilot_og_description`, `indexpilot_own_url`, `indexpilot_breadcrumbs`.

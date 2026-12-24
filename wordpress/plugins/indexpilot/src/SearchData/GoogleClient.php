@@ -72,7 +72,8 @@ final class GoogleClient {
 			throw new SearchDataException( 'Превышен лимит запросов Google, повторим позже' );}
 		$data = json_decode( $response['body'], true );
 		if ( 200 > $response['code'] || 300 <= $response['code'] || ! is_array( $data ) ) {
-			throw new SearchDataException( 'Не удалось получить данные Google' );}
+			// Нет ответа за отведённое время — такой же временный сбой, как ошибка сервера Google.
+			throw new SearchDataException( 'Не удалось получить данные Google', 0 === $response['code'] ? 504 : $response['code'] );}
 		return $data;
 	}
 	/**
@@ -93,7 +94,8 @@ final class GoogleClient {
 				array(
 					'inspectionUrl' => $url,
 					'siteUrl'       => $site_url,
-					'languageCode'  => 'ru',
+					// По английским состояниям Inspection подбирает русскую причину и совет.
+					'languageCode'  => 'en-US',
 				)
 			)
 		);
