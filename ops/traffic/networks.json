@@ -6,7 +6,9 @@
     "212286": "LonConnect", "397731": "EliteWork", "400463": "DynaNode"
   },
   "refuse": {
-    "132203": "Tencent", "136907": "Huawei Cloud", "203061": "code200", "209709": "code200", "201341": "trafficforce", "18779": "EGIHosting"
+    "132203": "Tencent", "136907": "Huawei Cloud", "203061": "code200", "209709": "code200", "201341": "trafficforce", "18779": "EGIHosting",
+    "50077": "SYN LTD", "7979": "Servers.com", "132817": "DZCRD Networks", "62874": "Web2Objects", "45090": "Tencent", "134450": "HostRoyale",
+    "55990": "Huawei Cloud", "39855": "Mod Mission Critical", "64445": "NetJoin"
   },
   "proxyNames": "code200|oxylabs|trafficforce|bright ?data|proxy",
   "relay": {

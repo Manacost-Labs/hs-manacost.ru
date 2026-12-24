@@ -12,7 +12,7 @@
 |---|---|
 | Просмотры и события | ClickHouse Plausible, только чтение, `site_id = 1`, домены .ru и .com |
 | Сеть посетителя | журналы nginx origin за 7 дней, `hs-manacost.ru.access.log` и `hs-manacost.ru.plausible.access.log` |
-| Кого коснулось правило отказа | `hs-manacost.ru.guard.log`, пишет nginx по правилу `networks` |
+| Кого коснулось правило отказа | `hs-manacost.ru.guard.log`, пишет nginx, для каждой записи указано правило |
 | Время PHP и состав заголовков | `hs-manacost.ru.load.log`, пишется только для ответов WordPress основного сайта |
 | Владелец сети и её вид | iptoasn.com и ipverse/as-metadata, копия на сервере, обновление раз в неделю |
 | Подлинность роботов | опубликованные диапазоны Google, Bing, Apple, DuckDuckGo, OpenAI и Perplexity, номера сетей Яндекса, Mail.ru, Meta, Telegram, VK |
@@ -184,7 +184,8 @@ HTTP-запросы делятся на те же группы отдельно,
 
 - Остановить всё: `systemctl disable --now hs-manacost-traffic.timer`. На сайт
   это не влияет, панель останется с последними числами.
-- Убрать журнал нагрузки: удалить два файла из шага 3, `nginx -t`, reload.
+- Убрать журнал нагрузки: удалить `06-traffic-load.conf`, `nginx -t`, reload.
+  Второй файл из шага 3 нужен правилу `headers`.
   Отчёт продолжит работать без времени PHP.
 - Вернуть прежнюю панель: восстановить копию файла из шага 2, `nginx -t`,
   reload. Первая версия отчёта доступна по `/audience-quality/v1`, пока

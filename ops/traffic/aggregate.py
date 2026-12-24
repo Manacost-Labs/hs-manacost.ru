@@ -358,18 +358,21 @@ class Requests:
 
     def guard(self, rows):
         """Whom the refusal rules have met, by class."""
-        requests, refused, clients, nets, appeals, trusted = Counter(), Counter(), Counter(), defaultdict(Counter), 0, 0
-        for client, (network, count, denied, appealed) in rows.items():
+        requests, refused, clients, nets, readers, appeals, trusted = Counter(), Counter(), Counter(), defaultdict(Counter), Counter(), 0, 0
+        for client, rules in rows.items():
             c = self.clients.get(client)
             name = c.group if c else UNKNOWN
-            # These are never to be refused. Collectors for AI services are verified too, but not exempt.
-            trusted += denied if c and c.robot and c.robot[2] and c.robot[1] in TRUSTED else 0
-            requests[name] += count
-            refused[name] += denied
             clients[name] += 1
-            nets[network][name] += count
-            appeals += bool(appealed)
-        return {"requests": classes(requests), "refused": classes(refused), "clients": classes(clients), "networks": nets, "appeals": appeals, "trusted": trusted}
+            appeals += any(appealed for _, _, appealed in rules.values())
+            for network, (count, denied, _) in rules.items():
+                # These are never to be refused. Collectors for AI services are verified too, but not exempt.
+                trusted += denied if c and c.robot and c.robot[2] and c.robot[1] in TRUSTED else 0
+                requests[name] += count
+                refused[name] += denied
+                nets[network][name] += count
+                readers[network] += name == HUMAN
+        return {"requests": classes(requests), "refused": classes(refused), "clients": classes(clients), "networks": nets,
+                "readers": {k: v for k, v in readers.items() if v}, "appeals": appeals, "trusted": trusted}
 
     def rehearsal(self):
         """What each proposed limit would have touched. Nothing is blocked by this."""
