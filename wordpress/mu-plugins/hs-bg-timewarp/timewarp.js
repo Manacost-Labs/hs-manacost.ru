@@ -25,7 +25,6 @@
 		var ART_BASE = /^https:\/\/art\.hearthstonejson\.com\//;
 		var SVG = 'http://www.w3.org/2000/svg';
 		var LOW_SAMPLE = 1000;
-		var MECHANICS = {};
 		var COLUMNS = [
 			['tier', 'Тир', ''],
 			['avg', 'Ср. место', 'Среднее итоговое место'],
@@ -45,12 +44,6 @@
 		var assetBase = root.getAttribute('data-asset-base') || '';
 		var ready = false;
 		var state;
-
-		tools.querySelectorAll('[data-hs-bgt-mech] option').forEach(function (option) {
-			if (option.value) {
-				MECHANICS[option.value] = option.textContent.replace(/\s*\(\d+\)$/, '');
-			}
-		});
 
 		// ---------- Formatting ----------
 
@@ -107,9 +100,7 @@
 				id: card.getAttribute('data-card') || '',
 				meta: card.getAttribute('data-meta') || '',
 				text: card.getAttribute('data-text') || '',
-				mech: (card.getAttribute('data-mech') || '').split(' ').filter(Boolean),
 				tier: card.getAttribute('data-tier') || '',
-				rank: number(card.getAttribute('data-rank')),
 				avg: number(card.getAttribute('data-avg')),
 				top1: number(card.getAttribute('data-top1')),
 				pick: number(card.getAttribute('data-pick')),
@@ -588,20 +579,16 @@
 		tip.id = 'hs-bgt-tip';
 		tip.setAttribute('role', 'tooltip');
 
-		function tipFacts(card, data) {
-			var tiers = card.closest('[data-hs-bgt-tiers]');
-			var total = tiers ? tiers.getAttribute('data-total') : '';
+		// The rendered card already names itself, its type, price and text: next to it go only the numbers.
+		function tipFacts(data) {
 			var list = element('dl');
 			[
-				['Тир', data.tier],
-				['Место в рейтинге', data.rank === null ? '' : data.rank + (total ? ' из ' + total : '')],
-				['Среднее место', data.avg === null ? '' : place(data.avg)],
-				['Топ-1', data.top1 === null ? '' : percent(data.top1)],
+				['Среднее место', place(data.avg)],
+				['Топ-1', percent(data.top1)],
 				['Выбирают', percent(data.pick)],
-				['Популярность', data.pop === null ? '' : percent(data.pop)],
 				['Игр', count(data.games)]
 			].forEach(function (pair) {
-				if (!pair[1] || pair[1] === '—') {
+				if (pair[1] === '—') {
 					return;
 				}
 				var item = element('div');
@@ -612,50 +599,98 @@
 			return list;
 		}
 
-		function fillTip(card) {
-			var portrait = card.querySelector('.hs-bgt-card__art img');
-			tip.style.removeProperty('--bgt-art');
-			if (portrait) tip.style.setProperty('--bgt-art', 'url(' + JSON.stringify(portrait.currentSrc || portrait.src) + ')');
-			var data = stats(card);
-			var body = element('div', 'hs-bgt-tip__body');
-			body.appendChild(element('p', 'hs-bgt-tip__name', data.name));
-			body.appendChild(element('p', 'hs-bgt-tip__meta', data.meta));
+		// The card in words stays until its picture arrives, when it never does, and for screen readers.
+		function tipCard(data) {
+			var frame = element('div', 'hs-bgt-tip__card');
+			var words = element('div', 'hs-bgt-tip__words');
+			words.appendChild(element('p', 'hs-bgt-tip__name', data.name));
+			words.appendChild(element('p', 'hs-bgt-tip__meta', data.meta));
 			if (data.text) {
-				body.appendChild(element('p', 'hs-bgt-tip__text', data.text));
+				words.appendChild(element('p', 'hs-bgt-tip__text', data.text));
 			}
-			var tags = data.mech.filter(function (key) {
-				return MECHANICS[key];
-			});
-			if (tags.length) {
-				var chips = element('p', 'hs-bgt-tip__tags');
-				tags.forEach(function (key) {
-					chips.appendChild(element('span', '', MECHANICS[key]));
-				});
-				body.appendChild(chips);
-			}
-			body.appendChild(tipFacts(card, data));
-			if (data.dist.length === 8) {
-				var chart = distribution(data.dist);
-				chart.setAttribute('preserveAspectRatio', 'none');
-				body.appendChild(element('p', 'hs-bgt-tip__label', 'Итоговые места: 1 → 8'));
-				body.appendChild(chart);
-			}
-			if (data.games !== null && data.games < LOW_SAMPLE) {
-				body.appendChild(element('p', 'hs-bgt-tip__low', 'Мало игр: оценка приблизительная.'));
-			}
-			tip.replaceChildren(body);
+			frame.appendChild(words);
 			if (CARD_ID.test(data.id) && ART_BASE.test(cardBase)) {
 				// The full card with its text loads only when its details are asked for.
-				var image = element('img', 'hs-bgt-tip__card');
+				var image = element('img');
 				var legacy = cardBase + '256x/' + data.id + '.png';
-				if (data.hq) image.onerror = function () { image.onerror = null; image.src = legacy; };
-				image.src = data.hq || legacy;
+				image.onload = function () {
+					frame.classList.add('is-loaded');
+				};
+				image.onerror = function () {
+					if (image.getAttribute('src') === legacy) {
+						image.remove();
+						return;
+					}
+					image.removeAttribute('srcset');
+					image.src = legacy;
+				};
 				image.alt = '';
 				image.width = 256;
 				image.height = 388;
 				image.decoding = 'async';
-				tip.insertBefore(image, body);
+				if (data.hq) {
+					image.srcset = data.hq + ' 1x, ' + data.hq.replace('_256.webp', '_512.webp') + ' 2x';
+				}
+				image.src = data.hq || legacy;
+				frame.appendChild(image);
 			}
+			return frame;
+		}
+
+		function fillTip(card) {
+			var data = stats(card);
+			var facts = element('div', 'hs-bgt-tip__facts');
+			facts.appendChild(tipFacts(data));
+			if (data.dist.length === 8) {
+				var chart = distribution(data.dist);
+				chart.setAttribute('preserveAspectRatio', 'none');
+				facts.appendChild(chart);
+				var ends = element('p', 'hs-bgt-tip__ends');
+				ends.setAttribute('aria-hidden', 'true');
+				ends.appendChild(element('span', '', '1-е место'));
+				ends.appendChild(element('span', '', '8-е'));
+				facts.appendChild(ends);
+			}
+			if (data.games !== null && data.games < LOW_SAMPLE) {
+				facts.appendChild(element('p', 'hs-bgt-tip__low', 'Мало игр: оценка приблизительная.'));
+			}
+			tip.replaceChildren(tipCard(data), facts);
+		}
+
+		function between(value, low, high) {
+			return Math.max(low, Math.min(value, high));
+		}
+
+		// Above the card, else below it, else beside it: the card and its row stay in sight. Only a window with
+		// no room on any side lets the details cover the card. The sticky site header is never covered.
+		function placeTip(card) {
+			var gap = 10;
+			var header = document.querySelector('.td-header-menu-wrap');
+			var ceiling = Math.max(0, header ? header.getBoundingClientRect().bottom : 0) + gap;
+			var floor = window.innerHeight - gap;
+			var box = card.getBoundingClientRect();
+			var width = tip.offsetWidth;
+			var height = tip.offsetHeight;
+			// Within the page column, off the side banners; a phone-wide column gives way to the window.
+			var column = root.getBoundingClientRect();
+			var roomy = column.width >= width;
+			var start = roomy ? column.left : gap;
+			var end = roomy ? column.right : document.documentElement.clientWidth - gap;
+			var left = box.left + (box.width - width) / 2;
+			var top = box.top - gap - height;
+			if (top < ceiling) {
+				top = box.bottom + gap;
+			}
+			if (top + height > floor) {
+				top = box.top + (box.height - height) / 2;
+				if (box.right + gap + width <= end) {
+					left = box.right + gap;
+				} else if (box.left - gap - width >= start) {
+					left = box.left - gap - width;
+				}
+			}
+			tip.style.left = Math.round(between(left, start, end - width) - box.left) + 'px';
+			tip.style.top = Math.round(between(top, ceiling, floor - height) - box.top) + 'px';
 		}
 
 		function showTip(card) {
@@ -667,31 +702,8 @@
 			if (link) {
 				link.setAttribute('aria-describedby', tip.id);
 			}
-			card.classList.remove('is-tip-closed', 'is-tip-below');
-			tip.style.setProperty('--hs-bgt-shift', '0px');
-			tip.style.removeProperty('--hs-bgt-y');
-			var above = tip.getBoundingClientRect();
-			if (above.top < 72) {
-				// No room above under the site header: show the details below the card,
-				// unless they fit there even worse.
-				card.classList.add('is-tip-below');
-				var below = tip.getBoundingClientRect();
-				if (below.bottom > window.innerHeight && window.innerHeight - below.top < above.bottom - 72) {
-					card.classList.remove('is-tip-below');
-				}
-			}
-			var box = tip.getBoundingClientRect();
-			var width = document.documentElement.clientWidth;
-			var shift = 0;
-			if (box.right > width - 8) {
-				shift = width - 8 - box.right;
-			} else if (box.left < 8) {
-				shift = 8 - box.left;
-			}
-			tip.style.setProperty('--hs-bgt-shift', shift + 'px');
-			// When neither side fits, overlap just enough of the card to keep the details in view.
-			var top = Math.max(72, Math.min(box.top, window.innerHeight - box.height - 8));
-			tip.style.setProperty('--hs-bgt-y', (top - box.top) + 'px');
+			card.classList.remove('is-tip-closed');
+			placeTip(card);
 		}
 
 		function cardOf(event) {

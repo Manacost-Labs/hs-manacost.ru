@@ -165,10 +165,11 @@ await firstCard.locator('.hs-bgt-card__art').hover();
 const tip = page.locator('#hs-bgt-tip');
 await tip.waitFor({ state: 'visible' });
 const firstId = await firstCard.getAttribute('data-card');
-check((await tip.textContent()).includes('Среднее место') && (await tip.textContent()).includes(`Место в рейтинге1 из ${fixture.minor}`) && await tip.locator('svg rect').count() === 8, 'Hover shows statistics, rank and places');
-check((await tip.locator('img.hs-bgt-tip__card').getAttribute('src')).includes('/' + firstId + (await tip.locator('img.hs-bgt-tip__card').getAttribute('src').then(url => url.includes('/renders/')) ? '/normal_256.webp?' : '.png')) && (await tip.locator('.hs-bgt-tip__text').textContent()).length > 10, 'Hover shows the full card and its text');
-check(await tip.evaluate(el => getComputedStyle(el).backgroundImage.includes('url(') &&
-	getComputedStyle(el.querySelector('.hs-bgt-tip__body')).backgroundColor === 'rgb(255, 255, 255)'), 'Timewarp artwork frames a white statistics panel');
+check((await tip.locator('dt').allTextContents()).join() === 'Среднее место,Топ-1,Выбирают,Игр' && await tip.locator('svg rect').count() === 8, 'Hover shows four labelled numbers and the final places');
+const tipCard = tip.locator('.hs-bgt-tip__card');
+await tipCard.and(page.locator('.is-loaded')).waitFor();
+check(await tipCard.locator('img').evaluate((image, id) => image.currentSrc.includes('/' + id + (image.currentSrc.includes('/renders/') ? '/normal_' : '.png')), firstId), 'Hover shows the full card');
+check((await tipCard.locator('.hs-bgt-tip__text').textContent()).length > 10 && await tipCard.locator('.hs-bgt-tip__words').evaluate(words => getComputedStyle(words).opacity === '0'), 'The text printed on the card is not repeated on screen but stays for screen readers');
 const tipBox = await tip.boundingBox();
 check(tipBox.x >= 0 && tipBox.x + tipBox.width <= 1440, 'Details fit the viewport');
 const onTop = await page.evaluate(() => {
@@ -183,6 +184,33 @@ const onTop = await page.evaluate(() => {
 });
 check(onTop, 'Details stay above the neighbouring cards and tiers');
 await page.mouse.move(5, 5);
+
+// The site header sticks to the top; the details keep clear of it and of the card they describe.
+await page.setViewportSize({ width: 1440, height: 800 });
+const sticky = await page.addStyleTag({ content: '.td-header-menu-wrap { position: fixed !important; top: 0 !important; height: 96px !important; transform: none !important; }' });
+const placed = [];
+for (const [index, y] of [[0, 120], [2, 240], [4, 340], [7, 400], [4, 520], [0, 600]]) {
+	const card = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(index + 16);
+	await card.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' }), y);
+	await card.locator('.hs-bgt-card__art').hover();
+	await card.locator('#hs-bgt-tip').waitFor({ state: 'visible' });
+	placed.push(await card.evaluate(el => {
+		const details = document.getElementById('hs-bgt-tip').getBoundingClientRect();
+		const own = el.getBoundingClientRect();
+		const column = document.getElementById('hs-bg-timewarp').getBoundingClientRect();
+		return {
+			header: details.top >= document.querySelector('.td-header-menu-wrap').getBoundingClientRect().bottom,
+			window: details.bottom <= innerHeight,
+			column: details.left >= column.left - 1 && details.right <= column.right + 1,
+			card: details.right <= own.left || details.left >= own.right || details.bottom <= own.top || details.top >= own.bottom,
+		};
+	}));
+}
+check(placed.every(spot => spot.header && spot.window && spot.column && spot.card), 'Details keep clear of the sticky header, the side banners and their own card: ' + JSON.stringify(placed));
+await sticky.evaluate(style => style.remove());
+await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 1440, height: 1000 });
+
 const links = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card__link');
 await links.nth(1).focus();
 await tip.waitFor({ state: 'visible' });
@@ -210,7 +238,25 @@ check(await tip.evaluate(el => {
 	return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
 }), 'Timewarp details stay inside a narrow viewport when the card is centred');
 await page.mouse.move(5, 5);
+await page.setViewportSize({ width: 320, height: 640 });
+await firstCard.locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+check(await tip.evaluate(el => {
+	const box = el.getBoundingClientRect();
+	return box.left >= 0 && box.right <= innerWidth && [...el.querySelectorAll('dd')].every(value => value.getBoundingClientRect().right <= box.right);
+}), 'Every number fits the details on a 320 px screen');
+await page.mouse.move(5, 5);
 await page.setViewportSize({ width: 1440, height: 1000 });
+
+// The card picture never arrives: its words take the place.
+await page.route(/\/normal_(?:256|512)\.webp|\/256x\/[A-Za-z0-9_]+\.png$/, route => route.abort());
+const unseen = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(12);
+await unseen.locator('.hs-bgt-card__art').hover();
+await tipCard.locator('img').waitFor({ state: 'detached' });
+check(await tipCard.locator('.hs-bgt-tip__words').evaluate(words => getComputedStyle(words).opacity === '1') &&
+	(await tipCard.textContent()).startsWith((await unseen.locator('.hs-bgt-card__name').textContent()).trim()), 'Without the picture the details name the card and its text');
+await page.unroute(/\/normal_(?:256|512)\.webp|\/256x\/[A-Za-z0-9_]+\.png$/);
+await page.mouse.move(5, 5);
 
 // Lightbox: tiles open the full card, the gallery walks only through visible cards.
 await page.locator('[data-hs-bgt-cost="2"]').click();
