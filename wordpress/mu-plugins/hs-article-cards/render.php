@@ -13,6 +13,10 @@ defined( 'ABSPATH' ) || exit;
  * @phpstan-type Article array{id:int,title:string,url:string,image:string,date:string,date_label:string}
  */
 final class HS_Article_Cards_Render {
+
+	/** Version of the component assets: they are cached for a year, so every edit raises it. */
+	public const VERSION = '1.5.0';
+
 	/**
 	 * Allowlisted presentation presets. First value is the default.
 	 *
@@ -102,7 +106,7 @@ final class HS_Article_Cards_Render {
 		if ( is_singular() && $post instanceof WP_Post && str_contains( $post->post_content, 'hs-article-card' ) ) {
 			wp_enqueue_style( 'hs-article-cards', self::css_url(), array(), '1.5.0' );
 			if ( str_contains( $post->post_content, 'hs-article-cards--folded' ) ) {
-				wp_enqueue_script( 'hs-article-cards-folded', plugins_url( 'folded.js', __FILE__ ), array(), '1.4.1', true );
+				wp_enqueue_script( 'hs-article-cards-folded', plugins_url( 'folded.js', __FILE__ ), array(), self::VERSION, true );
 			}
 		}
 		if ( is_singular() && $post instanceof WP_Post && ( str_contains( $post->post_content, 'hs-article-component' ) || str_contains( $post->post_content, 'hs-inline-image' ) ) ) {
@@ -112,9 +116,9 @@ final class HS_Article_Cards_Render {
 
 	/** Load scoped Manacost component assets; no theme or global document changes. */
 	public static function component_assets(): void {
-		wp_enqueue_style( 'hs-article-components-tokens', plugins_url( 'manacost-tokens.css', __FILE__ ), array(), '1.4.1' );
-		wp_enqueue_style( 'hs-article-components', plugins_url( 'components.css', __FILE__ ), array( 'hs-article-components-tokens' ), '1.4.1' );
-		wp_enqueue_script( 'hs-article-components', plugins_url( 'components.js', __FILE__ ), array(), '1.4.1', true );
+		wp_enqueue_style( 'hs-article-components-tokens', plugins_url( 'manacost-tokens.css', __FILE__ ), array(), self::VERSION );
+		wp_enqueue_style( 'hs-article-components', plugins_url( 'components.css', __FILE__ ), array( 'hs-article-components-tokens' ), self::VERSION );
+		wp_enqueue_script( 'hs-article-components', plugins_url( 'components.js', __FILE__ ), array(), self::VERSION, true );
 	}
 
 	/** Include scoped styles when Gutenberg places its canvas in an iframe. */
@@ -135,7 +139,7 @@ final class HS_Article_Cards_Render {
 		if ( ! $screen || 'post' !== $screen->base || ! in_array( $screen->post_type, array( 'post', 'page' ), true ) ) {
 			return $styles;
 		}
-		return $styles . ( '' === $styles ? '' : ',' ) . self::css_url() . ',' . add_query_arg( 'ver', '1.4.1', plugins_url( 'manacost-tokens.css', __FILE__ ) ) . ',' . add_query_arg( 'ver', '1.4.1', plugins_url( 'components.css', __FILE__ ) );
+		return $styles . ( '' === $styles ? '' : ',' ) . self::css_url() . ',' . add_query_arg( 'ver', self::VERSION, plugins_url( 'manacost-tokens.css', __FILE__ ) ) . ',' . add_query_arg( 'ver', self::VERSION, plugins_url( 'components.css', __FILE__ ) );
 	}
 
 	/**

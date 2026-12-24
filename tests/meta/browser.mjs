@@ -183,9 +183,13 @@ await plain.context().close();
 const dark = await localPage({ viewport: { width: 1440, height: 900 } });
 await dark.addInitScript(() => localStorage.setItem('hs-color-scheme', 'dark'));
 await dark.goto('/meta/');
-await dark.evaluate(() => document.querySelector('#hs-meta').append(Object.assign(document.createElement('div'),
-	{ id: 'pass-control', textContent: 'Светлый блок', style: 'background:#fff' })));
-await dark.waitForFunction(() => document.querySelector('#pass-control').hasAttribute('data-hs-light-style'));
+// Boxes the pass must still repaint: a white one, a vivid one with text and an empty grey one.
+await dark.evaluate(() => {
+	for (const [text, style] of [['Светлый блок', 'background:#fff'], ['Яркий блок', 'background:#ffe599'], ['', 'background:#eee;height:9px']]) {
+		document.querySelector('#hs-meta').append(Object.assign(document.createElement('div'), { className: 'pass-control', textContent: text, style }));
+	}
+});
+await dark.waitForFunction(() => document.querySelectorAll('.pass-control[data-hs-light-style]').length === 3);
 const colours = await dark.evaluate(() => {
 	const paint = (selector) => [...new Set([...document.querySelectorAll('#hs-meta ' + selector)]
 		.map(node => getComputedStyle(node).backgroundColor))];

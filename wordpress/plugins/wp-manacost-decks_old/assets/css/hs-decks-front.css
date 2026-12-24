@@ -2437,6 +2437,20 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
         border-left: 0;
     }
 }
+/* Rows inside an article ([hs_deck_group view="list"]): the theme gives every article image and list item a bottom margin. */
+.hs-decks-container-server.hs-deck-group-list {
+    margin-block: 20px;
+}
+.hs-deck-group-list .deck-card .deck-list-row :is(img, .deck-list-card) {
+    margin-bottom: 0;
+}
+/* The article column is too narrow for one line: name and button first, numbers below, the same in every row. */
+@media (min-width: 769px) {
+    .hs-deck-group-list .deck-card .deck-list-stats {
+        flex-basis: 100%;
+        order: 1;
+    }
+}
 /* Deckview shares one grid across the feed, archetypes and the card library. */
 .hs-decks-container-server.hs-view-deckview .hs-decks-grid {
     grid-template-columns: repeat(var(--hs-deckview-columns, 1), minmax(0, 1fr));
