@@ -74,9 +74,12 @@ def digest(reports, now, titles):
         lines += ["", "Что читали:", *(f"{i}. {title} ({number(count)})" for i, (title, count) in enumerate(read, 1))]
     if guard := report.get("guard"):
         total, refused = sum(guard["requests"].values()), sum(guard["refused"].values())
-        lines += ["", f"Правило для сетей без читателей {'отклонило' if refused else 'записало, не блокируя,'} запросов: {number(refused or total)}. "
-                      f"Живых посетителей среди них: {guard['clients'][HUMAN]}."]
+        # A refused reader never reaches the counter, so only the button on the refusal page can tell.
+        lines += ["", f"Правило для сетей без читателей отклонило запросов: {number(refused)}. Об ошибке с закрытой страницы сообщили: {guard['appeals']}."
+                  if refused else f"Правило для сетей без читателей записало, не блокируя, запросов: {number(total)}. "
+                                  f"Живых посетителей среди них: {guard['clients'][HUMAN]}."]
     if day.weekday() == 6 and (rows := candidates(reports, now.date())):
         lines += ["", "Новые сети для списка отказа, нужно ваше решение:",
-                  *(f"{name} ({asn}): {number(count)} роботов за неделю, ни одного живого" for name, asn, count, _ in rows[:6])]
+                  *(f"{name} ({asn}): {number(count)} роботов за неделю, ни одного живого" + (f", неопределённых {number(unclear)}" if unclear else "")
+                    for name, asn, count, unclear in rows[:6])]
     return [{"id": f"{now.date()}:digest", "day": str(day), "kind": "digest", "title": "", "text": "\n".join(lines)}]

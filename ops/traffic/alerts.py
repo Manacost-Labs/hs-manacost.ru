@@ -72,14 +72,16 @@ def evaluate(reports, now, rules=None):
 
     if (rules or {}).get("networks") == "on" and "guard" in current:
         people, search = (current["guard"]["refused"][name] for name in (HUMAN, VERIFIED))
-        if people or search:
+        appeals = current["guard"]["appeals"]
+        if people or search or appeals:
             warn("guard", "networks", "Правило отказа задело не робота",
-                 f"За сегодня отказано живым посетителям: {people}, настоящим поисковикам: {search}. "
+                 f"За сегодня об ошибке сообщили с закрытой страницы: {appeals}. Отказано живым посетителям: {people}, настоящим поисковикам: {search}. "
                  "Отключите правило networks в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx.")
-    refused = current.get("http", {}).get("status", {}).get("429", {}).get(HUMAN, 0)
-    if "on" in ((rules or {}).get("pages"), (rules or {}).get("filters")) and refused > 10:
-        warn("guard", "limits", "Лимиты задевают людей",
-             f"За сегодня живые посетители получили {refused} отказов 429. Граница 10. "
+    http = current.get("http", {})
+    refused, search = http.get("status", {}).get("429", {}).get(HUMAN, 0), http.get("searchLimited", 0)
+    if "on" in ((rules or {}).get("pages"), (rules or {}).get("filters")) and max(refused, search) > 10:
+        warn("guard", "limits", "Лимиты задевают людей или поисковики",
+             f"За сегодня отказы 429 получили живые посетители: {refused}, настоящие поисковики: {search}. Граница 10. "
              "Отключите правила pages и filters в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx.")
 
     same = [reports.get(str(now.date() - timedelta(days=1 + 7 * week))) for week in range(5)]

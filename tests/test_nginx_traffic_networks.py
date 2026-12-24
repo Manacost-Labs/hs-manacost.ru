@@ -34,7 +34,7 @@ class NetworkRulesTest(unittest.TestCase):
         (lists / "mode.conf").write_text(mode)
         (lists / "known.conf").write_text(f"{SEARCH}/32 1;\n")
         (lists / "refuse.conf").write_text("198.51.100.0/24 64500;\n2001:db8:5::/48 64500;\n")
-        (lists / "remote.conf").write_text("198.51.100.0/24 64500;\n203.0.113.0/24 64501;\n")
+        (lists / "remote.conf").write_text("198.51.100.0/24 64500;\n203.0.113.0/24 64501;\n10.32.0.0/16 32934;\n10.9.0.0/16 9123;\n")
         (root / "http.conf").write_text((ROOT / "traffic-networks-http.conf").read_text().replace("/etc/nginx/", f"{tmp.name}/"))
         (root / "rules.conf").write_text((ROOT / "resources/21-traffic-networks.conf").read_text().replace("/var/www/httpd-logs", tmp.name))
         with socket.socket() as sock:
@@ -59,7 +59,7 @@ http {{
         include {root}/rules.conf;
         location / {{ try_files $uri /index.php?$args; }}
         location = /index.php {{ proxy_pass http://unix:{root}/backend; }}
-        location ~ ^/(?:mca|wp-content|quota)/ {{ proxy_pass http://unix:{root}/backend; }}
+        location ~ ^/(?:mca|mcv|wp-content|wp-includes|pwa-icons|quota)/ {{ proxy_pass http://unix:{root}/backend; }}
     }}
 }}
 """)
@@ -100,7 +100,9 @@ http {{
         for ip in (READER, REFUSED, SEARCH, CLOUD, "2001:db8:5::1"):
             self.assertEqual(self.hit("/meta/", ip), 200)
         self.assertEqual(self.hit("/mca/event", REFUSED, "POST"), 200)
-        self.assertEqual(self.journal(), {(REFUSED, "Browser"): ["64500", 1, 0], ("2001:db8:5::1", "Browser"): ["64500", 1, 0]})
+        self.assertEqual(self.hit("/hs-refusal-appeal", method="POST"), 200)
+        self.assertEqual(self.body, "/index.php")  # WordPress answers: the page exists only for the refused.
+        self.assertEqual(self.journal(), {(REFUSED, "Browser"): ["64500", 1, 0, 0], ("2001:db8:5::1", "Browser"): ["64500", 1, 0, 0]})
 
     def test_refusal_explains_itself_and_leaves_the_rest_alone(self):
         self.start(networks="on")
@@ -108,13 +110,25 @@ http {{
             self.assertEqual(self.hit(path, REFUSED, agent="Mozilla/5.0 (compatible; Googlebot/2.1)"), 403, path)
         self.assertIn("отключите его", self.body)
         self.assertEqual((self.answer.getheader("Cache-Control"), self.answer.getheader("Content-Type")), ("private, no-store", "text/html; charset=utf-8"))
-        # The counter, robots.txt and files that the edges keep after a refusal stay open.
-        for path in ("/robots.txt", "/.well-known/x", "/mca/event", "/wp-content/uploads/a.webp"):
+        self.assertEqual((self.answer.getheader("X-Content-Type-Options"), self.answer.getheader("X-Frame-Options")), ("nosniff", "SAMEORIGIN"))
+        # The counter, robots.txt and files that an edge could keep after a refusal stay open.
+        for path in ("/robots.txt", "/.well-known/x", "/mca/event", "/mcv/event", "/wp-content/uploads/a.webp", "/wp-includes/js/a.js", "/pwa-icons/a.png",
+                     "/favicon.ico", "/manifest.webmanifest", "/service-worker.js", "/offline.html"):
             self.assertEqual(self.hit(path, REFUSED), 200, path)
         for ip in (READER, SEARCH, CLOUD):
             self.assertEqual(self.hit("/meta/", ip), 200)
         self.assertEqual(self.hit("/hs-refusal"), 404)
-        self.assertEqual(self.journal(), {(REFUSED, "Mozilla/5.0 (compatible; Googlebot/2.1)"): ["64500", 5, 5]})
+        self.assertEqual(self.journal(), {(REFUSED, "Mozilla/5.0 (compatible; Googlebot/2.1)"): ["64500", 5, 5, 0]})
+
+    def test_refused_reader_can_say_that_it_is_a_mistake(self):
+        self.start(networks="on")
+        self.assertEqual(self.hit("/meta/", REFUSED), 403)
+        action, = re.findall(r"<form method='post' action='([^']+)'", self.body)
+        self.assertEqual(self.hit(action, REFUSED), 403)  # A robot that follows links does not press buttons.
+        self.assertEqual(self.hit(action, REFUSED, "POST"), 200)
+        self.assertIn("Спасибо", self.body)
+        self.assertEqual(self.answer.getheader("Cache-Control"), "private, no-store")
+        self.assertEqual(self.journal(), {(REFUSED, "Browser"): ["64500", 3, 2, 1]})
 
     def test_every_rule_can_be_switched_off(self):
         self.start(networks="off")
@@ -135,10 +149,19 @@ http {{
             self.assertEqual(self.hit(path, CLOUD), 200, path)
         self.assertEqual({self.hit(f"/deck/{i}/", ip) for ip in (READER, SEARCH) for i in range(290)}, {200})
 
+    def test_services_in_shared_networks_need_both_the_name_and_the_network(self):
+        self.start(networks="off", pages="on")
+        monitor, preview = "Mozilla/5.0 (Timeweb-Cloud-Monitoring)", "facebookexternalhit/1.1"
+        for ip, agent in (("10.9.0.1", monitor), ("10.32.0.1", preview)):
+            self.assertEqual({self.hit("/", ip, agent=agent) for _ in range(290)}, {200}, agent)
+        for ip, agent in (("10.9.0.1", "Browser"), ("10.32.0.1", "meta-externalagent/1.1"), (CLOUD, monitor)):
+            self.assertIn(429, [self.hit("/", ip, agent=agent) for _ in range(290)], agent)
+
     def test_one_address_has_a_budget_of_filters(self):
         self.start(filters="on")
         answers = [self.hit(FILTER.format(i)) for i in range(25)]
         self.assertEqual((answers[:19], answers[-1]), ([200] * 19, 429))
+        self.assertIn(429, [self.hit(f"/library/wild/?class[]=mage&cost%5B%5D={i}", "192.0.2.2") for i in range(25)])
         self.assertEqual({self.hit(path) for path in ("/library/wild/?class=mage", "/library/wild/?class=&cost=", "/meta/", "/?utm_source=a&x=1")}, {200})
         self.assertEqual({self.hit(FILTER.format(i), SEARCH) for i in range(40)}, {200})
 
@@ -161,7 +184,10 @@ class ListsTest(unittest.TestCase):
         self.route("10.2.0.0", "10.2.0.255", 2, "isp")
         self.route("2001:db8::", "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff", 1)
         self.route("10.3.0.0", "10.3.0.255", 13238)
+        self.route("10.4.0.0", "10.4.0.255", 47541)
+        self.route("10.5.0.0", "10.5.0.255", 9123)
         robots = [{"name": "Search", "group": "search", "token": "x", "ranges": ["feed"]},
+                  {"name": "Previews", "group": "service", "token": "p", "asn": [47541]}, {"name": "Monitor", "group": "internal", "token": "m", "asn": [9123]},
                   {"name": "Yandex", "group": "search", "token": "y", "asn": [13238]}, {"name": "AI", "group": "ai", "token": "z", "ranges": ["other"]}]
         patcher = patch.object(guard, "CURATED", {"refuse": {"1": "Cloud"}, "robots": robots})
         patcher.start()
@@ -175,7 +201,7 @@ class ListsTest(unittest.TestCase):
     def test_lists(self):
         lists = guard.lists(self.db, self.feeds, {"192.0.2.10"})
         self.assertEqual(lists["refuse"], "10.1.0.0/16 1;\n2001:db8::/32 1;\n")
-        self.assertEqual(lists["known"], "10.1.5.0/28 1;\n10.3.0.0/24 1;\n192.0.2.10/32 1;\n")
+        self.assertEqual(lists["known"], "10.1.5.0/28 1;\n10.3.0.0/24 1;\n10.4.0.0/24 1;\n192.0.2.10/32 1;\n")
         self.assertNotIn("10.2.0.0", lists["remote"])
         self.assertIn("10.3.0.0/24 13238;", lists["remote"])
 
@@ -193,7 +219,9 @@ class ListsTest(unittest.TestCase):
     def test_nginx_and_the_report_count_the_same_filters_and_read_the_same_switches(self):
         conf = (ROOT / "traffic-networks-http.conf").read_text()
         names = re.search(r"\(\?:(class\|[\w|]+)\)", classify.FILTERS.pattern)[1]
-        self.assertEqual(conf.count(f"(?:{names})="), 2)
+        self.assertEqual(conf.count(f"(?:{names})(?:"), 2)
+        shared = {asn for robot in networks.CURATED["robots"] if robot["group"] == "internal" for asn in robot["asn"]}
+        self.assertIn(f'"~^(?:{"|".join(map(str, sorted(shared)))}):.*Timeweb-Cloud-Monitoring" 1;', conf)
         with patch.object(report, "MODES", ROOT / "traffic-networks-mode.conf"):
             self.assertEqual(report.modes(), {"networks": "record", "pages": "off", "filters": "off"})
         with patch.object(report, "MODES", ROOT / "absent"):

@@ -12,13 +12,11 @@ import sqlite3
 from collections import defaultdict
 from pathlib import Path
 
-from .networks import CURATED, REMOTE, kind
+from .networks import CURATED, REMOTE, TRUSTED, kind
 from .report import infrastructure, save
 
 # A wider block in the refused list means broken source data: the largest real one is a /14.
 WIDEST = {4: 12, 6: 20}
-# Search engines, link previews and our own monitoring. Collectors for AI services get no exemption.
-TRUSTED = ("search", "service", "internal")
 
 
 def routes(db):

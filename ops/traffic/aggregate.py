@@ -8,7 +8,7 @@ from heapq import nlargest
 from .classify import AUTOMATED, CLASSES, HUMAN, SUSPICIOUS, UNKNOWN, VERIFIED, classify, filter_count, silent, verdict
 from .collect import (CLIENTS, EVENTS, INGEST, MAIN, POSTS, TRACKER, Clients, Downloads, attach, bounds, dynamic, execute, guarded, log_lines,
                       visitors)
-from .networks import REMOTE
+from .networks import REMOTE, TRUSTED
 
 ASSET = re.compile(r"\.(?!php$)[a-z0-9]{2,5}$", re.IGNORECASE)
 SERVICE = ("/wp-content/", "/wp-includes/", "/wp-admin/", "/wp-login.php", "/wp-cron.php", "/mca/", "/umami", "/cdn-cgi/",
@@ -24,7 +24,7 @@ SECTIONS = (
 )
 ARTICLE = re.compile(r"/[^/]+/")
 PRIVATE = re.compile(r"[0-9]{7}|^/(?:author|user|wp-|profile|account|search|login|preview)|[@?&=%]")
-SLOT, SLOTS = 600, 144
+DAY = 86400
 # More page requests than this are only counted, so a flood can't exhaust memory. The heaviest day had 720 000.
 HITS = 1_500_000
 ARTICLES = 40
@@ -184,16 +184,16 @@ class Client:
     def __init__(self):
         self.total, self.hits, self.status, self.api, self.filters = 0, (), None, (), ()
 
-    def note(self, name, slot, what=0):
-        """Ten-minute slot and a page or query number packed into one integer. Unused lists take no memory."""
+    def note(self, name, second, what=0):
+        """Second of the day and a page or query number packed into one integer. Unused lists take no memory."""
         kept = getattr(self, name)
         if kept:
-            kept.append(what * SLOTS + slot)
+            kept.append(what * DAY + second)
         else:
-            setattr(self, name, array("Q", (what * SLOTS + slot,)))
+            setattr(self, name, array("Q", (what * DAY + second,)))
 
     def pages(self):
-        return {hit // SLOTS for hit in self.hits}
+        return {hit // DAY for hit in self.hits}
 
 
 class Requests:
@@ -205,13 +205,13 @@ class Requests:
 
     def add(self, at, address, method, target, status, agent):
         path, _, query = target.partition("?")
-        slot, api = min((at - self.lo) // SLOT, SLOTS - 1), path.startswith(API)
+        second, api = min(int(at - self.lo), DAY - 1), path.startswith(API)
         page = not api and method in ("GET", "HEAD") and not path.startswith(SERVICE) and not ASSET.search(path[-6:])
         client = self.clients.get((address, agent))
         if client is None:
             if len(self.clients) >= CLIENTS:
                 self.beyond += 1
-                self.missed[slot // 6] += page
+                self.missed[second // 3600] += page
                 return
             client = self.clients[address, agent] = Client()
         client.total += 1
@@ -219,15 +219,15 @@ class Requests:
             client.status = client.status or {}
             client.status[status] = client.status.get(status, 0) + 1
         if api:
-            client.note("api", slot)
+            client.note("api", second)
         elif page:
             if self.stored >= HITS:
-                self.missed[slot // 6] += 1
+                self.missed[second // 3600] += 1
                 return
             self.stored += 1
-            client.note("hits", slot, self.numbers.setdefault(path[:200], len(self.numbers)))
+            client.note("hits", second, self.numbers.setdefault(path[:200], len(self.numbers)))
             if query and filter_count(query) >= 2:
-                client.note("filters", slot, hash(query) & 0xFFFFFFFFFFFF)
+                client.note("filters", second, hash(query) & 0xFFFFFFFFFFF)
 
     def classify(self, owners, networks):
         by_client = {client: agreed(v["class"] for v in group) for client, group in owners.items()}
@@ -261,7 +261,7 @@ class Requests:
             return by_client[client], "Посетитель из Plausible"
         remote = c.net and c.net[2] in REMOTE
         crowd = c.net and c.net[0] in silent_groups
-        if len(c.hits) >= 60 and len(c.pages()) >= 60 or len(c.filters) >= 60 and len({f // SLOTS for f in c.filters}) >= 60:
+        if len(c.hits) >= 60 and len(c.pages()) >= 60 or len(c.filters) >= 60 and len({f // DAY for f in c.filters}) >= 60:
             return AUTOMATED, "Обход страниц без счётчика"
         # A provider is one fact. The second is its own: headers that don't fit the browser, or a browser
         # string whose clients everywhere skip the page's script.
@@ -294,9 +294,10 @@ class Requests:
             if c.net:
                 nets[f"{c.net[1]}|AS{c.net[0]}|{c.net[2]}"][name] += count
             for hit in c.hits:
-                hours[name][hit % SLOTS // 6] += 1
-                views[name][hit // SLOTS] += 1
+                hours[name][hit % DAY // 3600] += 1
+                views[name][hit // DAY] += 1
         internal = sum(len(c.hits) for c in self.clients.values() if c.robot and c.robot[1] == "internal")
+        search = sum((c.status or {}).get(429, 0) for c in self.clients.values() if c.robot and c.robot[1:] == ("search", True))
         if self.beyond or any(self.missed):
             total[UNKNOWN] += self.beyond
             pages[UNKNOWN] += sum(self.missed)
@@ -309,7 +310,7 @@ class Requests:
             if i in most:
                 top[public_path(path)].update(counts)
         return {
-            "requests": classes(total), "pages": classes(pages), "internal": internal, "hours": hours,
+            "requests": classes(total), "pages": classes(pages), "internal": internal, "searchLimited": search, "hours": hours,
             "beyond": max(self.beyond, sum(self.missed)),
             "status": {code: classes(c) for code, c in status.items()},
             "robots": ranked(robots, 25), "networks": ranked(nets, 25, lambda c: crawl(c) or c.total() / 1e6),
@@ -357,23 +358,25 @@ class Requests:
 
     def guard(self, rows):
         """Whom the rule for networks without readers has met, by class."""
-        requests, refused, clients, nets = Counter(), Counter(), Counter(), defaultdict(Counter)
-        for client, (network, count, denied) in rows.items():
+        requests, refused, clients, nets, appeals = Counter(), Counter(), Counter(), defaultdict(Counter), 0
+        for client, (network, count, denied, appealed) in rows.items():
             name = self.clients[client].group if client in self.clients else UNKNOWN
             requests[name] += count
             refused[name] += denied
             clients[name] += 1
             nets[network][name] += count
-        return {"requests": classes(requests), "refused": classes(refused), "clients": classes(clients), "networks": nets}
+            appeals += bool(appealed)
+        return {"requests": classes(requests), "refused": classes(refused), "clients": classes(clients), "networks": nets, "appeals": appeals}
 
     def rehearsal(self):
         """What each proposed limit would have touched. Nothing is blocked by this."""
-        judged = [(client[0], c) for client, c in self.clients.items() if c.group != VERIFIED]
+        # The rules know these robots by address. Collectors for AI services get no exemption.
+        judged = [(client[0], c) for client, c in self.clients.items() if not (c.robot and c.robot[2] and c.robot[1] in (*TRUSTED, "internal"))]
         remote = lambda c: c.net and c.net[2] in REMOTE
         catalog = {i for path, i in self.numbers.items() if path.startswith(CATALOG)}
         check = {"requests": Counter(), "clients": Counter()}
         for _, c in judged:
-            count = sum(hit // SLOTS in catalog for hit in c.hits) if remote(c) else 0
+            count = sum(hit // DAY in catalog for hit in c.hits) if remote(c) else 0
             if count:
                 check["requests"][c.group] += count
                 check["clients"][c.group] += 1
@@ -383,27 +386,31 @@ class Requests:
             "filters": self.limited(((address, c, c.filters) for address, c in judged), 20),
             "api": self.limited(((address, c, c.api) for address, c in judged), 120),
             "check": check}
-        return {rule: {k: {n: round(x) for n, x in c.items() if round(x)} for k, c in data.items()} for rule, data in rules.items()}
+        return {rule: {k: dict(c) for k, c in data.items()} for rule, data in rules.items()}
 
     @staticmethod
     def limited(rows, limit):
-        """Requests over the limit of one address or network in ten minutes, shared among its clients by their part."""
-        groups = defaultdict(list)
+        """Requests nginx would refuse to one address or network, by the formula of its limit_req.
+
+        Nine tenths of the limit may come at once, as in ops/nginx. The rest is spread over ten minutes.
+        """
+        groups, burst, rate = defaultdict(list), 0.9 * limit, limit / 600
         for key, c, hits in rows:
             if hits:
                 groups[key].append((c.group, hits))
         requests, clients = Counter(), Counter()
         for members in groups.values():
-            if sum(len(hits) for _, hits in members) <= limit:
+            if sum(len(hits) for _, hits in members) <= burst:
                 continue
-            slots = Counter(hit % SLOTS for _, hits in members for hit in hits)
-            over = {slot: (count - limit) / count for slot, count in slots.items() if count > limit}
-            if not over:
-                continue
-            for name, hits in members:
-                found = [over[hit % SLOTS] for hit in hits if hit % SLOTS in over]
-                requests[name] += sum(found)
-                clients[name] += bool(found)
+            excess, last, touched = -1, 0, set()
+            for second, i in sorted((hit % DAY, i) for i, (_, hits) in enumerate(members) for hit in hits):
+                now = max(excess - rate * (second - last), -1) + 1
+                if now > burst:
+                    requests[members[i][0]] += 1
+                    touched.add(i)
+                else:
+                    excess, last = now, second
+            clients.update(members[i][0] for i in touched)
         return {"requests": requests, "clients": clients}
 
 

@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 import zlib
-from bisect import bisect_left, bisect_right
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -32,8 +32,8 @@ CLIENTS, POSTS = 300_000, 300_000
 VISITORS = 150_000
 # So many first events are enough to find the address a visitor came from.
 MATCHED = 60
-# A page and its event are seconds apart. Of 9 000 visitors from data centres in two days only Tencent's
-# robots, 91 % of them, had the page downloaded by a neighbour that shortly before.
+# A page and its event are seconds apart. In two days only Tencent's robots, 91 % of them, had the page
+# downloaded by a neighbour that shortly before.
 APART, DOWNLOADS = 20, 1_500_000
 EVENTS = """
 SELECT toString(user_id), toString(session_id), toUInt32(timestamp), name, pathname, browser,
@@ -199,9 +199,9 @@ def dynamic(lo, hi):
 
 
 def guarded(lo, hi):
-    """Requests nginx itself matched with the rule for networks without readers: {client: [network, all, refused]}.
+    """Requests nginx itself matched with the rule for networks without readers: {client: [network, all, refused, appeals]}.
 
-    Empty until the rule from ops/nginx/traffic-networks-http.conf is installed.
+    An appeal is a press of the button on the refusal page. A refused reader leaves no other trace: the page has no counter. Empty until the rule from ops/nginx/traffic-networks-http.conf is installed.
     """
     result = {}
     for path in files(GUARD, lo):
@@ -213,9 +213,10 @@ def guarded(lo, hi):
             client = address, sys.intern(agent[:AGENT])
             if client not in result and len(result) >= CLIENTS:
                 continue
-            row = result.setdefault(client, [network, 0, 0])
+            row = result.setdefault(client, [network, 0, 0, 0])
             row[1] += 1
             row[2] += mode == "on"
+            row[3] += mode == "appeal"
     return result
 
 
@@ -323,12 +324,17 @@ class Downloads:
 
     def mark(self, networks):
         """The page went to one address and its event came from another of the same network. Readers never look like that."""
-        seen = {key: {address for _, address in rows} for key, rows in self.wanted.items()}
-        for rows in self.wanted.values():
-            rows.sort()
+        waiting = defaultdict(list)
         for v, address, key in self.visitors:
-            if address in seen[key]:
+            waiting[key].append((v, address))
+        for key, group in waiting.items():
+            seen = {address for _, address in self.wanted[key]}
+            if not (group := [v for v, address in group if address not in seen]):
                 continue
-            rows, opened = self.wanted[key], v["pages"][0][0]
-            near = rows[bisect_left(rows, (opened - APART,)):bisect_right(rows, (opened + 5, "~"))]
-            v["split"] = any((networks.lookup(other) or (None,))[0] == v["net"][0] for other in {a for _, a in near})
+            times = defaultdict(list)
+            for at, address in sorted(self.wanted[key]):
+                times[(networks.lookup(address) or (None,))[0]].append(at)
+            for v in group:
+                rows, opened = times.get(v["net"][0], ()), v["pages"][0][0]
+                near = bisect_left(rows, opened - APART)
+                v["split"] = near < len(rows) and rows[near] <= opened + 5

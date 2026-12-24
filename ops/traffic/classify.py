@@ -180,7 +180,7 @@ def classify(visitors):
     return flagged, waves, newest
 
 
-FILTERS = re.compile(r"(?:^|&)(?:class|cost|rarity|set|type|race|spell|keyword|format|rank|sort|page|tier)=[^&]")
+FILTERS = re.compile(r"(?:^|&)(?:class|cost|rarity|set|type|race|spell|keyword|format|rank|sort|page|tier)(?:\[\]|%5[Bb]%5[Dd])?=[^&]")
 
 
 def filter_count(query):
