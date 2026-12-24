@@ -53,12 +53,17 @@ final class FakeGoogle implements IndexPilot\SearchData\Http {
 	public string $stop   = '';
 	/** Pages Google never answers about. */
 	public array $silent  = array();
+	/** Google answers 503 at once from this request on. */
+	public int $down_from = PHP_INT_MAX;
 
 	public function request( string $method, string $url, array $headers, string $body ): array {
 		if ( str_contains( $url, 'oauth2' ) ) {
 			return array( 'code' => 200, 'body' => '{"access_token":"local","expires_in":3600}' );
 		}
 		++$this->inspected;
+		if ( $this->inspected >= $this->down_from ) {
+			return array( 'code' => 503, 'body' => '' );
+		}
 		$GLOBALS['clock'] += $this->seconds;
 		if ( in_array( json_decode( $body, true )['inspectionUrl'] ?? '', $this->silent, true ) ) {
 			$GLOBALS['clock'] += 20 - $this->seconds;
@@ -166,12 +171,28 @@ switch ( $argv[1] ) {
 		}
 		check( 40 === $days[1], 'one silent page does not stop the others, got ' . $days[1] );
 		check( 50 === count( $saved() ), 'the next day finishes the list, got ' . count( $saved() ) );
-		check( '' === $saved()['https://example.test/post-2/']['reason'], 'no answer is not a reason' );
+		check( ! isset( $saved()['https://example.test/post-2/']['reason'] ), 'no answer is not a reason' );
+		break;
 
-		$google->silent = array_map( static fn( int $id ): string => "https://example.test/post-$id/", range( 1, 50 ) );
-		$before         = $google->inspected;
+	case 'outage':
+		$pages   = 5;
+		$reasons = static fn(): int => count( array_filter( array_column( $saved(), 'reason' ) ) );
 		$run();
-		check( 3 >= $google->inspected - $before && ! isset( $events[ $hook ] ), 'Google is down: stop until tomorrow' );
+		check( 5 === $reasons(), 'all pages have a reason' );
+
+		// The next day one page is answered, then Google is down.
+		$clock            += DAY_IN_SECONDS - 60;
+		$google->down_from = $google->inspected + 2;
+		$run();
+		check( 5 === $reasons(), 'an outage keeps known reasons, got ' . $reasons() );
+		check( 9 === $google->inspected && ! isset( $events[ $hook ] ), 'three failures in a row end the day, got ' . $google->inspected );
+
+		$clock            += DAY_IN_SECONDS;
+		$google->down_from = PHP_INT_MAX;
+		$google->inspected = 0;
+		$run();
+		check( 5 === $google->inspected, 'all pages are checked again the next day, got ' . $google->inspected );
+		check( array() === array_column( $saved(), 'tried' ), 'an answer clears the failed attempt' );
 		break;
 
 	case 'reason':

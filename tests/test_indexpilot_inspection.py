@@ -26,6 +26,9 @@ class IndexPilotInspectionTest(unittest.TestCase):
     def test_one_silent_page_does_not_stop_the_others(self):
         self.run_case("silent")
 
+    def test_outage_keeps_known_reasons_and_ends_the_day(self):
+        self.run_case("outage")
+
     def test_reason_explains_what_to_do(self):
         self.run_case("reason")
 

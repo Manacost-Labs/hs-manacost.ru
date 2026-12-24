@@ -30,7 +30,7 @@ $wpdb      = new class() {
 	public function get_var( $id ) { return $GLOBALS['posts'][ $id ]->post_content; }
 };
 final class Manacost_Cache_Purge {
-	public static function run_async_purge( $source ) { $GLOBALS['purged'][] = array( $source, $GLOBALS['title'], $GLOBALS['posts'][322567]->post_content ); }
+	public static function run_async_purge( $source ) { $GLOBALS['purged'][] = array( $source, $GLOBALS['title'], $GLOBALS['posts'][322567]->post_content ); return array( array( 'name' => 'Edge', 'status' => 'error', 'message' => '' ) ); }
 }
 function home_url( $path ) { return 'https://example.test/'; }
 function current_user_can( $cap ) { return $GLOBALS['allowed']; }
@@ -135,7 +135,8 @@ $run( 'mode=rollback', $file( 'race' ) );
 check( $initial === $state(), 'only the title was written before the race' );
 
 $purged = array();
-check( 13 === $run( 'mode=apply', $file( 'full' ) )['count'], 'apply all rows' );
+$report = $run( 'mode=apply', $file( 'full' ) );
+check( 13 === $report['count'] && array( 'Edge' => 'error' ) === $report['purge'], 'apply all rows and report a failed purge' );
 check( array( array( 'content_post', $title, $posts[322567]->post_content ) ) === $purged, 'one purge after the last write' );
 check( 'Манакост — гайды, колоды и мета Hearthstone (Хартстоун)' === $title, 'front page title' );
 check( str_replace( 'http://hs-manacost.ru/top-kolody/top-kolody-maga/"', 'https://hs-manacost.ru/hearthstone-top-decks/mag/"', $old ) === $posts[33825]->post_content, 'only the address changes' );

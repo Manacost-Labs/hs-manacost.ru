@@ -51,6 +51,11 @@ final class Module {
 	private const INSPECT_SECONDS = 45;
 
 	/**
+	 * После скольких сбоев Google подряд ждать до завтра.
+	 */
+	private const INSPECT_FAILURES = 3;
+
+	/**
 	 * Сколько шагов загрузки за один запуск по расписанию.
 	 */
 	private const STEPS_PER_RUN = 2;
@@ -469,7 +474,7 @@ final class Module {
 	 */
 	public function inspect_daily(): void {
 		$since = $this->now() - 12 * HOUR_IN_SECONDS;
-		$today = array_filter( $this->inspections(), static fn( array $result ): bool => (int) ( $result['checked'] ?? 0 ) > $since );
+		$today = array_filter( $this->inspections(), static fn( array $result ): bool => max( (int) ( $result['checked'] ?? 0 ), (int) ( $result['tried'] ?? 0 ) ) > $since );
 		$limit = self::INSPECT_LIMIT - count( $today );
 
 		if ( $limit < 1 ) {
@@ -478,7 +483,7 @@ final class Module {
 
 		$result = $this->inspect_batch( $limit );
 
-		// Без единого ответа или при отказе Google следующая попытка — завтра.
+		// При отказе Google или сбоях подряд следующая попытка — завтра.
 		if ( $result['left'] > 0 && '' === $result['error'] ) {
 			wp_schedule_single_event( $this->now() + MINUTE_IN_SECONDS, self::INSPECT );
 		}
@@ -488,7 +493,7 @@ final class Module {
 	 * Проверяет очередные важные страницы в индексе Google, пока хватает времени одного запуска.
 	 *
 	 * @param int $limit Сколько адресов.
-	 * @return array{checked: int, left: int, error: string} Ошибка — отказ Google или ни одного ответа за запуск.
+	 * @return array{checked: int, left: int, error: string} Ошибка — отказ Google, сбои подряд или ни одного ответа.
 	 */
 	public function inspect_batch( int $limit = self::INSPECT_LIMIT ): array {
 		$google = $this->credentials()->google();
@@ -508,6 +513,7 @@ final class Module {
 		$site       = $this->credentials()->google_site();
 		$checked    = 0;
 		$left       = count( $queue );
+		$failures   = 0;
 		$error      = '';
 		$failure    = '';
 
@@ -519,8 +525,9 @@ final class Module {
 			}
 
 			try {
-				$result = Inspection::interpret( $google->inspect( $site, $url ) );
+				$saved[ $url ] = array( 'checked' => $this->now() ) + Inspection::interpret( $google->inspect( $site, $url ) );
 				++$checked;
+				$failures = 0;
 			} catch ( SearchDataException $exception ) {
 				$failure = $exception->getMessage();
 
@@ -529,15 +536,19 @@ final class Module {
 					break;
 				}
 
-				// Временный сбой на одной странице не останавливает остальные: к ней вернёмся завтра.
-				$result = Inspection::unanswered();
+				// Временный сбой: прежний результат остаётся, к странице вернёмся завтра, остальные проверяем дальше.
+				$saved[ $url ] = array( 'tried' => $this->now() ) + ( $saved[ $url ] ?? array() );
+				++$failures;
 			}
-
-			$saved[ $url ] = array( 'checked' => $this->now() ) + $result;
 
 			// Сразу после каждой страницы: если процесс остановят, готовые результаты останутся.
 			update_option( self::INSPECTIONS, $saved, false );
 			--$left;
+
+			if ( $failures >= self::INSPECT_FAILURES ) {
+				$error = $failure;
+				break;
+			}
 		}
 
 		return array(

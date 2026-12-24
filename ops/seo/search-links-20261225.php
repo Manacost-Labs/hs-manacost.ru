@@ -210,6 +210,7 @@ final class HS_Search_Links_20261225 {
 		}
 
 		$skipped = array();
+		$purge   = array();
 		if ( 'rollback' === $mode ) {
 			$rows = array();
 			foreach ( array_reverse( self::load_backup( $backup ) ) as $row ) {
@@ -232,10 +233,10 @@ final class HS_Search_Links_20261225 {
 			}
 			// The purge queued by the first save can finish before the last write.
 			if ( class_exists( 'Manacost_Cache_Purge' ) ) {
-				Manacost_Cache_Purge::run_async_purge( 'content_post' );
+				$purge = array_column( Manacost_Cache_Purge::run_async_purge( 'content_post' ), 'status', 'name' );
 			}
 		}
-		return array( 'mode' => $mode, 'count' => count( $rows ), 'ids' => array_column( $rows, 'id' ), 'skipped' => $skipped );
+		return array( 'mode' => $mode, 'count' => count( $rows ), 'ids' => array_column( $rows, 'id' ), 'skipped' => $skipped, 'purge' => $purge );
 	}
 }
 
