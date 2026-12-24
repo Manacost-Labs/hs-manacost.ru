@@ -779,10 +779,10 @@ await page.route(articlePath, async route => {
 		'<div class="hs-decks-container hs-decks-container-random"><div id="decks-grid" class="hs-decks-grid hs-decks-grid-random" data-per-page="1">' +
 		'<div class="deck-card"><div class="deck-header">Случайная колода</div><div class="deck-image"><img src="https://api.blizzcore.ru/static/generated/test.jpg" alt=""></div></div>' +
 		'<div class="deck-card">Другая страница</div></div></div>' +
-		'<div class="hs-single-deck-container" id="uploaded-deck" style="max-width:600px">' +
+		'<div class="tagdiv-type"><div class="hs-single-deck-container" id="uploaded-deck" style="max-width:600px">' +
 		'<div class="deck-card deck-single"><div class="deck-header"><h3 class="deck-title">Колода с картинкой редактора</h3></div>' +
 		'<div class="deck-image"><img src="https://api.blizzcore.ru/static/generated/test.jpg" width="600" height="1800" alt=""></div>' +
-		'<div class="deck-actions"><button class="copy-code-btn" data-code="AAECAwQFBgcK">Код</button></div></div></div>' +
+		'<div class="deck-actions"><button class="copy-code-btn" data-code="AAECAwQFBgcK">Код</button></div></div></div></div>' +
 		'<div class="hs-single-deck-container" id="bare-deck" style="margin-top:300vh;max-width:600px">' +
 		'<div class="deck-card deck-single"><div class="deck-header"><h3 class="deck-title">Колода в статье</h3></div><div class="deck-image">Fallback</div>' +
 		'<div class="deck-actions"><button class="copy-code-btn" data-code="AAECAwQFBgcI">Код</button></div><div class="deck-list-row">List</div></div></div>' +
@@ -796,11 +796,12 @@ const uploaded = page.locator('#uploaded-deck .deck-single');
 check(await uploaded.locator('.deck-image img').isVisible() && await uploaded.locator('.hs-deckview').count() === 0 &&
 	uploadedDeckRequests === 0, 'An article keeps the uploaded deck picture');
 check(await uploaded.evaluate(card => {
-	const image = card.querySelector('.deck-image img');
-	return Math.abs(image.clientWidth - card.clientWidth) <= 1 &&
+	const box = card.querySelector('.deck-image');
+	const image = box.querySelector('img');
+	return Math.abs(image.clientWidth - card.clientWidth) <= 1 && Math.abs(box.clientHeight - image.clientHeight) <= 1 &&
 		Math.abs(image.clientHeight / image.clientWidth - image.naturalHeight / image.naturalWidth) < 0.02 &&
 		card.scrollHeight <= card.clientHeight;
-}), 'An article block takes the full size of the uploaded picture without side bands');
+}), 'An article block takes the full size of the uploaded picture without bands around it');
 const single = page.locator('#bare-deck .deck-single');
 await single.locator('.hs-deckview img').waitFor();
 const random = page.locator('.hs-decks-grid-random .deck-card');

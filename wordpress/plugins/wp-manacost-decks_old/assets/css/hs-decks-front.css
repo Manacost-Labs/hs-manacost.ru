@@ -2473,6 +2473,14 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     height: 100%;
     object-fit: contain;
 }
+/* The theme adds a bottom margin to every article image: it would show as a dark strip under the picture. */
+.hs-single-deck-container > .deck-card > .deck-image img {
+    margin: 0;
+}
+/* The picture fills its clipped box, so the focus ring is drawn inside. */
+.hs-single-deck-container > .deck-card > .deck-image .deck-img-clickable:focus-visible {
+    outline-offset: -3px;
+}
 .hs-deck-group-card img {
     max-height: max(360px, 100svh - 200px);
     object-fit: contain;
