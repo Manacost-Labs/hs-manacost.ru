@@ -42,7 +42,7 @@ top-1, pick rate, games and the final place distribution (tier, popularity and t
 table). The name, type and text of the card stay in the markup for screen readers and are shown
 until the picture loads or when it cannot. The details open above the card, else below it, else
 beside it, inside the page column and below the sticky header, whose height is measured each time.
-Touch screens skip them and open the lightbox.
+A tap opens the lightbox without them; on a touch screen only keyboard focus shows them.
 
 Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`, `sizes` matching
 the category header at 78vw on desktop and 100vw on mobile). For group headings, `belwe-subset.woff2` (3 KB) is preloaded in `<head>`. Unused third-party

@@ -189,7 +189,7 @@ await page.mouse.move(5, 5);
 await page.setViewportSize({ width: 1440, height: 800 });
 const sticky = await page.addStyleTag({ content: '.td-header-menu-wrap { position: fixed !important; top: 0 !important; height: 96px !important; transform: none !important; }' });
 const placed = [];
-for (const [index, y] of [[0, 120], [2, 240], [4, 340], [7, 400], [4, 520], [0, 600]]) {
+for (const [index, y] of [[0, 120], [2, 240], [1, 340], [4, 340], [7, 400], [3, 420], [4, 520], [0, 600]]) {
 	const card = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(index + 16);
 	await card.evaluate((el, top) => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' }), y);
 	await card.locator('.hs-bgt-card__art').hover();
@@ -248,14 +248,28 @@ check(await tip.evaluate(el => {
 await page.mouse.move(5, 5);
 await page.setViewportSize({ width: 1440, height: 1000 });
 
-// The card picture never arrives: its words take the place.
-await page.route(/\/normal_(?:256|512)\.webp|\/256x\/[A-Za-z0-9_]+\.png$/, route => route.abort());
-const unseen = page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(12);
-await unseen.locator('.hs-bgt-card__art').hover();
+// Cards no earlier step has touched: Chrome shows a picture it already holds without asking for it again.
+const untouched = back => page.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(fixture.minor - back);
+// The site's own picture is missing: the older one takes its place.
+const ownPicture = /\/normal_(?:256|512)\.webp/;
+const olderPicture = /\/256x\/[A-Za-z0-9_]+\.png$/;
+await page.route(ownPicture, route => route.abort());
+await page.route(olderPicture, route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
+}));
+await untouched(1).locator('.hs-bgt-card__art').hover();
+await tipCard.and(page.locator('.is-loaded')).waitFor();
+check(await tipCard.locator('img').evaluate((image, id) => image.currentSrc.endsWith('/' + id + '.png'), await untouched(1).getAttribute('data-card')), 'The older picture replaces a missing one');
+await page.mouse.move(5, 5);
+// No picture at all: its words take the place.
+await page.unroute(olderPicture);
+await page.route(olderPicture, route => route.abort());
+await untouched(2).locator('.hs-bgt-card__art').hover();
 await tipCard.locator('img').waitFor({ state: 'detached' });
 check(await tipCard.locator('.hs-bgt-tip__words').evaluate(words => getComputedStyle(words).opacity === '1') &&
-	(await tipCard.textContent()).startsWith((await unseen.locator('.hs-bgt-card__name').textContent()).trim()), 'Without the picture the details name the card and its text');
-await page.unroute(/\/normal_(?:256|512)\.webp|\/256x\/[A-Za-z0-9_]+\.png$/);
+	(await tipCard.textContent()).startsWith((await untouched(2).locator('.hs-bgt-card__name').textContent()).trim()), 'Without the picture the details name the card and its text');
+await page.unroute(ownPicture);
+await page.unroute(olderPicture);
 await page.mouse.move(5, 5);
 
 // Lightbox: tiles open the full card, the gallery walks only through visible cards.
@@ -393,6 +407,11 @@ await handset.goto(url);
 await handset.waitForTimeout(1000);
 check(await handset.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBgtShift));
 check((await spilledNames(handset)).length === 0, 'Names stay inside their cards on a phone');
+const tapped = handset.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').first();
+await tapped.locator('.hs-bgt-card__link').tap();
+await handset.locator('dialog[open] .hs-lightbox__close').tap();
+await handset.waitForFunction(() => !document.querySelector('dialog[open]'));
+check(await tapped.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await handset.locator('#hs-bgt-tip').isHidden(), 'On a phone no details cover the list after the lightbox is closed');
 await phone.close();
 
 // Reduced motion: everything is visible at once and nothing animates.

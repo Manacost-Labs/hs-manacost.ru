@@ -1114,8 +1114,9 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	}
 }
 
+/* Touch leaves the focus on a tapped card; only a keyboard asks for the details there. */
 @media (hover: none) {
-	#hs-bg-timewarp .hs-bgt-card .hs-bgt-tip {
+	#hs-bg-timewarp .hs-bgt-card:not(:has(:focus-visible)) .hs-bgt-tip {
 		display: none;
 	}
 }
