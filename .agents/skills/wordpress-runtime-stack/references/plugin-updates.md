@@ -4,7 +4,7 @@
 
 1. `make plugin-audit` показывает доступные версии. Платные плагины и tagDiv/Newspaper берутся вручную из кабинета автора.
 2. Прочитайте список изменений новой версии и требования к PHP и WordPress на сайте автора.
-3. Подготовьте код через `ops/plugins/prepare-update.py`, `ops/plugins/rocket-dropin.py` ставит `advanced-cache.php` и привязан к WP Rocket 3.24.3: для новой версии его контрольные суммы пересматриваются. Содержимое чужого плагина руками не правится: наши отличия живут в MU-плагинах.
+3. Подготовьте код через `ops/plugins/prepare-update.py`. `ops/plugins/rocket-dropin.py` привязан к WP Rocket 3.24.3: для новой версии его контрольные суммы пересматриваются. Его команда `install` пишет `advanced-cache.php` прямо на production и нужна отдельным поручением. Содержимое чужого плагина руками не правится: наши отличия живут в MU-плагинах.
 4. Обновите `config/plugins.json` и `config/wordpress-plugins.json`, затем `make contracts`, если изменились хуки, опции или endpoints.
 5. Прогоните проверку владельца из таблицы и полный CI. Выпуск идёт по `wordpress-release-manager`.
 
