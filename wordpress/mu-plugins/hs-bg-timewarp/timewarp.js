@@ -722,6 +722,8 @@
 			var card = cardOf(event);
 			if (card) {
 				showTip(card);
+				// The lightbox gives the focus back to the clicked card: the details must not stay over the list.
+				card.classList.toggle('is-tip-closed', !event.target.matches(':focus-visible'));
 			}
 		});
 

@@ -287,11 +287,36 @@ await closeLightbox(page);
 await page.locator('[data-hs-bgt-cost="2"]').click();
 
 // Closing the full card with the mouse gives the focus back without leaving details over the list.
-await firstCard.locator('.hs-bgt-card__link').click();
+const clicked = visibleCards(page).nth(16);
+// The filter has just moved the cards: act on one at rest.
+await clicked.evaluate(async card => {
+	card.scrollIntoView({ block: 'center', behavior: 'instant' });
+	await Promise.all(card.getAnimations().map(animation => animation.finished.catch(() => {})));
+});
+await clicked.locator('.hs-bgt-card__link').click();
 await page.locator('dialog[open] .hs-lightbox__close').click();
 await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 await page.mouse.move(5, 5);
-check(await firstCard.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await tip.isHidden(), 'No details stay over the list after the lightbox is closed with the mouse');
+check(await clicked.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await tip.isHidden(), 'No details stay over the list after the lightbox is closed with the mouse');
+await page.keyboard.press('Shift');
+check(await tip.isHidden(), 'A key press after that does not bring the details back');
+// The clicked card keeps the focus; the details of the card above it open over it.
+const above = visibleCards(page).nth(await visibleCards(page).evaluateAll(cards => {
+	const from = cards[16].getBoundingClientRect();
+	return cards.findLastIndex(card => Math.abs(card.getBoundingClientRect().left - from.left) < 2 && card.getBoundingClientRect().top < from.top);
+}));
+await above.evaluate(card => window.scrollBy({ top: card.getBoundingClientRect().top - 150, behavior: 'instant' }));
+await above.locator('.hs-bgt-card__art').hover();
+await tip.waitFor({ state: 'visible' });
+check(await clicked.locator('.hs-bgt-card__art').evaluate(art => {
+	const details = document.getElementById('hs-bgt-tip');
+	const box = art.getBoundingClientRect();
+	details.style.pointerEvents = 'auto';
+	const covered = details.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+	details.style.pointerEvents = '';
+	return covered;
+}), 'The card clicked last does not show through the details of another card');
+await page.mouse.move(5, 5);
 
 // Table built on demand, sorted by any column, rows open the lightbox.
 check(await page.locator('table').count() === 0, 'No table before it is asked for');

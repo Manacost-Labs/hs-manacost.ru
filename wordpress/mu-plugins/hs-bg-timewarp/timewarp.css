@@ -546,6 +546,11 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	z-index: 40;
 }
 
+/* The card clicked last keeps the focus: it stays under the details of the one under the pointer. */
+#hs-bg-timewarp .hs-bgt-card:hover {
+	z-index: 41;
+}
+
 #hs-bg-timewarp .hs-bgt-card__link {
 	position: relative;
 	display: flex;
@@ -724,10 +729,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	pointer-events: none;
 }
 
-/* A short pause: details do not flicker while the pointer crosses the tier list. Only keyboard focus opens them:
-   the lightbox gives the focus back to the clicked card, and the details must not stay over the list. */
-#hs-bg-timewarp .hs-bgt-card:hover .hs-bgt-tip,
-#hs-bg-timewarp .hs-bgt-card:has(:focus-visible) .hs-bgt-tip {
+/* A short pause: details do not flicker while the pointer crosses the tier list. */
+#hs-bg-timewarp .hs-bgt-card:is(:hover, :focus-within) .hs-bgt-tip {
 	display: grid;
 	animation: hs-bgt-pop 0.12s ease-out 0.08s backwards;
 }
