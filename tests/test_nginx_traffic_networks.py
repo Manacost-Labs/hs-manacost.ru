@@ -19,6 +19,7 @@ READER, REFUSED, SEARCH, CLOUD = "192.0.2.1", "198.51.100.7", "198.51.100.200", 
 FILTER = "/library/wild/?class=mage&cost={}"
 DEEP = "/library/wild/?class=mage&cost=1&rarity=free&sort=name"
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+STALE = CHROME.replace("159", "149")
 
 
 @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
@@ -163,7 +164,7 @@ http {{
         self.assertEqual(self.journal(), {(CLOUD, "Browser"): {"catalog": [1, 0, 0]}, (REFUSED, "Browser"): {"64500": [1, 1, 0]}})
 
     def test_data_centre_that_only_calls_itself_a_browser_is_refused(self):
-        self.start(networks="off", headers="on")
+        self.start(networks="off", headers="on", chrome="off")
         browser = {"Accept_Language": "ru", "Sec_Fetch_Site": "none"}
         for headers in ({}, {"Accept_Language": "ru"}, {"Sec_Fetch_Site": "none"}):
             self.assertEqual(self.hit("/meta/", CLOUD, agent=CHROME, **headers), 403, headers)
@@ -179,7 +180,7 @@ http {{
             self.assertEqual(self.hit("/meta/", CLOUD, agent=agent), 200, agent)
         old_chrome = CHROME.replace("159", "94")
         self.assertEqual((self.hit("/meta/", CLOUD, agent=old_chrome, Accept_Language="ru"), self.hit("/meta/", "10.9.0.1", agent=CHROME + " Timeweb-Cloud-Monitoring")), (200, 200))
-        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/category/news/feed", "/wp-json/x", "/wp-content/a.css", "/mca/event", "/.well-known/x"):
+        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/category/news/feed", "/feed/rss2/", "/category/news/feed/atom", "/wp-json/x", "/wp-content/a.css", "/mca/event", "/.well-known/x"):
             self.assertEqual(self.hit(path, CLOUD, agent=CHROME), 200, path)
         self.assertEqual(self.journal(), {(CLOUD, CHROME): {"headers": [4, 3, 1]}})
 
@@ -192,7 +193,7 @@ http {{
         for headers in ({}, {"Referer": "https://www.google.com/"}, {"Referer": "https://hs-manacost.ru.example/"}, {"Referer": "https://example.com/?https://hs-manacost.ru/"},
                         {"Sec_Fetch_Site": "cross-site"}, {"Sec_Fetch_Site": "none"}):
             self.assertEqual(self.hit(DEEP, **headers), 403, headers)
-        self.assertIn("Открыть каталог", self.body)
+        self.assertIn("Открыть страницу", self.body)
         self.assertNotIn("mage", self.body)  # Nothing of the request is repeated in the page.
         self.assertEqual((self.answer.getheader("Cache-Control"), self.answer.getheader("X-Robots-Tag")), ("private, no-store", "noindex"))
         self.assertEqual(re.findall(r"class='go' href='([^']*)'", self.body), [""])  # An empty link opens the same address.
@@ -211,14 +212,44 @@ http {{
     def test_the_strictest_answer_wins(self):
         self.start(networks="record", catalog="record", door="on")
         self.assertEqual(self.hit(DEEP, REFUSED), 403)
-        self.assertIn("Открыть каталог", self.body)
+        self.assertIn("Открыть страницу", self.body)
         self.assertEqual(self.journal(), {(REFUSED, "Browser"): {"door": [1, 0, 0]}})
+
+    def test_stale_chrome_from_a_data_centre_asks_for_one_click(self):
+        self.start(networks="off", headers="off", chrome="on")
+        for path, headers in (("/", {}), ("/meta/", {"Referer": "https://www.google.com/"}), ("/article/?utm_source=vk", {"Sec_Fetch_Site": "none"}), ("/library/index.php", {})):
+            self.assertEqual(self.hit(path, CLOUD, agent=STALE, Accept_Language="en", **headers), 403, path)
+        self.assertIn("Открыть страницу", self.body)
+        self.assertEqual(self.hit("/meta/", CLOUD, "HEAD", STALE), 403)
+        # The click comes from our own page.
+        for headers in ({"Referer": "https://hs-manacost.ru/meta/"}, {"Sec_Fetch_Site": "same-origin"}):
+            self.assertEqual(self.hit("/meta/", CLOUD, agent=STALE, **headers), 200, headers)
+        # Readers at home, search robots, link previews, fresh Chrome and every other browser never see the page.
+        for ip in (READER, SEARCH):
+            self.assertEqual(self.hit("/meta/", ip, agent=STALE), 200, ip)
+        engine = "AppleWebKit/537.36 (KHTML, like Gecko)"
+        for agent in (CHROME, CHROME.replace("159", "153"), STALE.replace("Safari/537.36", "YaBrowser/26.8.0 Safari/537.36"), STALE + " Edg/149.0.0.0", STALE + " OPR/133.0.0.0",
+                      f"Mozilla/5.0 (Linux; Android 10; K) {engine} Chrome/149.0.0.0 Mobile Safari/537.36", f"Mozilla/5.0 (compatible; Bot) {engine} Chrome/149.0.0.0 Safari/537.36"):
+            self.assertEqual(self.hit("/meta/", CLOUD, agent=agent), 200, agent)
+        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/feed/rss2/", "/wp-json/x", "/wp-login.php", "/wp-content/a.css", "/mca/event", "/.well-known/x"):
+            self.assertEqual(self.hit(path, CLOUD, agent=STALE), 200, path)
+        self.assertEqual(self.hit("/meta/", CLOUD, "POST", STALE), 200)
+        for number in (99, 100, 152):
+            self.assertEqual(self.hit("/meta/", CLOUD, agent=STALE.replace("149", str(number))), 403, number)
+        self.assertEqual(self.journal()[CLOUD, STALE], {"chrome": [5, 0, 0]})
+
+    def test_stale_chrome_is_named_after_the_stricter_rules(self):
+        self.start(networks="record", catalog="on", headers="record", door="on", chrome="on")
+        self.assertEqual([self.hit(path, CLOUD, agent=STALE) for path in (DEEP, "/meta/")], [403, 403])
+        self.assertEqual(self.hit("/library/?q=a&%20class=mage", agent=STALE), 403)
+        self.assertEqual(self.journal(), {(CLOUD, STALE): {"catalog": [1, 1, 0], "chrome": [1, 0, 0]}, (READER, STALE): {"door": [1, 0, 0]}})
 
     def test_new_rules_record_first(self):
         self.start(networks="record", catalog="record")
         self.assertEqual((self.hit(DEEP), self.hit("/meta/", CLOUD, agent=CHROME), self.hit(DEEP, CLOUD, agent=CHROME)), (200, 200, 200))
         self.assertEqual(self.hit("/meta/", REFUSED, agent=CHROME), 200)
-        self.assertEqual(self.journal(), {(READER, "Browser"): {"door": [1, 0, 0]}, (CLOUD, CHROME): {"headers": [1, 0, 0], "catalog": [1, 0, 0]},
+        self.assertEqual(self.hit("/meta/", CLOUD, agent=STALE, Accept_Language="en", Sec_Fetch_Site="none"), 200)
+        self.assertEqual(self.journal(), {(CLOUD, STALE): {"chrome": [1, 0, 0]}, (READER, "Browser"): {"door": [1, 0, 0]}, (CLOUD, CHROME): {"headers": [1, 0, 0], "catalog": [1, 0, 0]},
                                           (REFUSED, CHROME): {"64500": [1, 0, 0]}})
 
     def test_long_addresses_do_not_slow_the_rules(self):
@@ -229,8 +260,8 @@ http {{
         self.assertLess(time.monotonic() - begun, 1)
 
     def test_every_rule_can_be_switched_off(self):
-        self.start(networks="off", catalog="off", headers="off", door="off")
-        self.assertEqual((self.hit(DEEP), self.hit("/meta/", CLOUD, agent=CHROME)), (200, 200))
+        self.start(networks="off", catalog="off", headers="off", door="off", chrome="off")
+        self.assertEqual((self.hit(DEEP), self.hit("/meta/", CLOUD, agent=CHROME), self.hit("/meta/", CLOUD, agent=STALE)), (200, 200, 200))
         self.assertEqual(self.hit(FILTER.format(1), CLOUD), 200)
         self.assertEqual({self.hit(f"/deck/{i}/", REFUSED) for i in range(300)}, {200})
         self.assertEqual({self.hit(FILTER.format(i)) for i in range(40)}, {200})
@@ -327,7 +358,7 @@ class ListsTest(unittest.TestCase):
         shared = {asn for robot in networks.CURATED["robots"] if robot["group"] == "internal" for asn in robot["asn"]}
         self.assertIn(f'"~^(?:{"|".join(map(str, sorted(shared)))}):.*Timeweb-Cloud-Monitoring" 1;', conf)
         with patch.object(report, "MODES", ROOT / "traffic-networks-mode.conf"):
-            self.assertEqual(report.modes(), {"networks": "record", "catalog": "record", "headers": "record", "door": "record", "pages": "off", "filters": "off"})
+            self.assertEqual(report.modes(), {"networks": "record", "catalog": "record", "headers": "record", "door": "record", "chrome": "record", "pages": "off", "filters": "off"})
         with patch.object(report, "MODES", ROOT / "absent"):
             self.assertEqual(report.modes(), {})
 
