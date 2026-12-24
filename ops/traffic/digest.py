@@ -36,7 +36,9 @@ def candidates(reports, today):
 def idle(reports, today):
     """Refused networks that sent nothing for a month, so their entry can go."""
     seen = [reports.get(str(today - timedelta(days=back)), {}).get("guard") for back in range(1, MONTH + 1)]
-    return [[name, f"AS{asn}"] for asn, name in CURATED["refuse"].items() if all(seen) and not any(asn in day["networks"] for day in seen)]
+    # On a day without a single refused network the rule itself was off.
+    works = all(day and set(day["networks"]) - {"catalog"} for day in seen)
+    return [[name, f"AS{asn}"] for asn, name in CURATED["refuse"].items() if works and not any(asn in day["networks"] for day in seen)]
 
 
 def number(value):
@@ -75,8 +77,8 @@ def digest(reports, now, titles):
     if guard := report.get("guard"):
         total, refused = sum(guard["requests"].values()), sum(guard["refused"].values())
         # A refused reader never reaches the counter, so only the button on the refusal page can tell.
-        lines += ["", f"Правило для сетей без читателей отклонило запросов: {number(refused)}. Об ошибке с закрытой страницы сообщили: {guard['appeals']}."
-                  if refused else f"Правило для сетей без читателей записало, не блокируя, запросов: {number(total)}. "
+        lines += ["", f"Правила против роботов отклонили запросов: {number(refused)}. Об ошибке с закрытой страницы сообщили: {guard['appeals']}."
+                  if refused else f"Правила против роботов записали, не блокируя, запросов: {number(total)}. "
                                   f"Живых посетителей среди них: {guard['clients'][HUMAN]}."]
     if day.weekday() == 6 and (rows := candidates(reports, now.date())):
         lines += ["", "Новые сети для списка отказа, нужно ваше решение:",

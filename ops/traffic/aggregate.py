@@ -357,16 +357,19 @@ class Requests:
         return [{**row, "paths": len(row["paths"])} for row in rows.values()]
 
     def guard(self, rows):
-        """Whom the rule for networks without readers has met, by class."""
-        requests, refused, clients, nets, appeals = Counter(), Counter(), Counter(), defaultdict(Counter), 0
+        """Whom the refusal rules have met, by class."""
+        requests, refused, clients, nets, appeals, trusted = Counter(), Counter(), Counter(), defaultdict(Counter), 0, 0
         for client, (network, count, denied, appealed) in rows.items():
-            name = self.clients[client].group if client in self.clients else UNKNOWN
+            c = self.clients.get(client)
+            name = c.group if c else UNKNOWN
+            # These are never to be refused. Collectors for AI services are verified too, but not exempt.
+            trusted += denied if c and c.robot and c.robot[2] and c.robot[1] in TRUSTED else 0
             requests[name] += count
             refused[name] += denied
             clients[name] += 1
             nets[network][name] += count
             appeals += bool(appealed)
-        return {"requests": classes(requests), "refused": classes(refused), "clients": classes(clients), "networks": nets, "appeals": appeals}
+        return {"requests": classes(requests), "refused": classes(refused), "clients": classes(clients), "networks": nets, "appeals": appeals, "trusted": trusted}
 
     def rehearsal(self):
         """What each proposed limit would have touched. Nothing is blocked by this."""

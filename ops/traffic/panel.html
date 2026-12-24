@@ -69,7 +69,7 @@ function el(tag, attrs, ...kids){const e = tag.startsWith('svg:') ? document.cre
  e.append(...kids.filter(x=>x!=null)); return e}
 const key = c => el('span',{class:'key',style:`background:var(--${c})`});
 const legend = names => el('div',{class:'legend'},...names.map(([c,t])=>el('span',{},key(c),t)));
-const SWITCHES = {networks:['Отказ сетям без читателей',''],pages:['Лимит для сети дата-центра','300 страниц за 10 минут на сеть'],filters:['Лимит на перебор фильтров','20 запросов с двумя фильтрами за 10 минут с адреса']};
+const SWITCHES = {networks:['Отказ сетям без читателей',''],catalog:['Отказ на перебор каталога','Каталог карт с двумя и более фильтрами из сети дата-центра или прокси'],pages:['Лимит для сети дата-центра','300 страниц за 10 минут на сеть'],filters:['Лимит на перебор фильтров','20 запросов с двумя фильтрами за 10 минут с адреса']};
 const STATES = {on:'отказывает',record:'только записывает',off:'выключено'};
 let data, from, to, preset = 'yesterday', unit = 'visitors', onlyLive = false, people = 0;
 
@@ -205,7 +205,7 @@ function draw(){
  const ruled = days.filter(d=>d.guard), met = add(ruled,d=>d.guard.requests), denied = add(ruled,d=>d.guard.refused), touched = add(ruled,d=>d.guard.clients), rules = data.rules||{};
  const switches = Object.keys(rules).length ? wide(card('Правила защиты','Отказ видит только тот, кто попал под включённое правило. Поисковики исключены по адресам.',
   table(['Правило','Сейчас','Условие'],Object.entries(SWITCHES).map(([k,[t,note]])=>[t,STATES[rules[k]]||'—',note||[...new Set(Object.values(data.refuse))].join(', ')])),
-  ruled.length?table(['Сети без читателей','Роботы и подозрит.','Неопред.','Поисковики','Люди','Живых клиентов'],[['Попало под правило',n(doubtful(met)),n(met.unknown||0),n(met.verified||0),n(met.human||0),n(touched.human||0)],['Из них отказано',n(doubtful(denied)),n(denied.unknown||0),n(denied.verified||0),n(denied.human||0),'']]):null,
+  ruled.length?table(['Правила отказа','Роботы и подозрит.','Неопред.','Подтверждённые','Люди','Живых клиентов'],[['Попало под правило',n(doubtful(met)),n(met.unknown||0),n(met.verified||0),n(met.human||0),n(touched.human||0)],['Из них отказано',n(doubtful(denied)),n(denied.unknown||0),n(denied.verified||0),n(denied.human||0),'']]):null,
   total(denied)?el('div',{class:'soft'},`Закрытая страница не содержит счётчика, поэтому люди в строке отказов почти не видны. Об ошибке с неё сообщили: ${n(ruled.reduce((s,d)=>s+d.guard.appeals,0))}.`):null)) : null;
  const offers = data.candidates?.length||data.idle?.length ? wide(card('Сети, по которым нужно решение','За последние семь полных дней от 200 роботов и ни одного живого. В список сеть попадает только с согласия владельца.',
   table(['Сеть','','Роботов за неделю','Неопределённых'],data.candidates.map(([name,asn,count,other])=>[name,asn,n(count),n(other)])),
