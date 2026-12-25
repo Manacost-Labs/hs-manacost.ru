@@ -282,8 +282,11 @@ final class HS_Editor_Toolbar {
 		),
 	);
 
-	/** Inline images (game icons, «Картинка в строке») at the height of the text, as on the site. */
-	private const INLINE_IMAGE_STYLE = 'img.hs-inline-image{display:inline-block;height:1em;width:auto;max-height:1em;vertical-align:-.15em;margin:0 .12em}';
+	/**
+	 * Images in a line at the height of the text, as on the site: game icons, «Картинка в строке» and the icons of
+	 * a ready-made card tooltip. The editor has no hs-tooltip.css, and a set icon is an SVG without a size of its own.
+	 */
+	private const INLINE_IMAGE_STYLE = 'img.hs-set-icon,img.hs-bg-tier,img.hs-bg-mark,img.hs-inline-image{display:inline-block;height:1em;width:auto;max-height:1em;vertical-align:-.15em;margin:0 .12em}';
 
 	/** Register hooks. */
 	public static function register(): void {

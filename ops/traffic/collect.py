@@ -25,6 +25,8 @@ MAIN, TRACKER, LOAD, GUARD = (f"hs-manacost.ru.{name}log" for name in ("access."
 # Longer browser strings are hostile. Cutting them keeps every pattern below fast.
 AGENT = 400
 CONTAINER = "plausible-ce-plausible_events_db-1"
+# hs-manacost.ru and robots.hs-manacost.ru, where move.py keeps proven robots. A day is always both.
+MAIN_SITE, ROBOTS_SITE = 1, 8
 # Clients and tracker posts beyond this are not studied, so a flood can't exhaust memory. A usual day has
 # 130 000 clients and 70 000 posts.
 CLIENTS, POSTS = 300_000, 300_000
@@ -39,9 +41,16 @@ EVENTS = """
 SELECT toString(user_id), toString(session_id), toUInt32(timestamp), name, pathname, browser,
   splitByChar('.',browser_version)[1], operating_system, toString(country_code), screen_size, referrer_source,
   scroll_depth, engagement_time, hostname, toUInt8OrZero(`meta.value`[indexOf(`meta.key`,'depth_bucket')])
-FROM events_v2 WHERE site_id=1 AND hostname IN ('hs-manacost.ru','hs-manacost.com')
+FROM events_v2 WHERE site_id IN (1,8) AND hostname IN ('hs-manacost.ru','hs-manacost.com')
   AND timestamp>=toDateTime({lo}) AND timestamp<toDateTime({hi})
 ORDER BY timestamp FORMAT JSONCompactEachRow
+"""
+# Visits that were already going on when the day began. A pause of half an hour ends a visit, so the day before is enough.
+CARRIED = """
+SELECT DISTINCT toString(session_id) FROM events_v2 WHERE site_id IN (1,8)
+  AND timestamp>=toDateTime({lo})-86400 AND timestamp<toDateTime({lo})
+  AND session_id IN (SELECT session_id FROM events_v2 WHERE site_id IN (1,8) AND timestamp>=toDateTime({lo}) AND timestamp<toDateTime({hi}))
+FORMAT JSONCompactEachRow
 """
 INGEST = """
 SELECT metric, sum(value) FROM ingest_counters WHERE site_id=1

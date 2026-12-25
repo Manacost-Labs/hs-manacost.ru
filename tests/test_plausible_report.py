@@ -53,7 +53,9 @@ class PlausibleReportTest(unittest.TestCase):
         self.visit(hostname="example.org")
         self.visit(site_id=2)
         self.visit(pageviews=0)
-        self.assertEqual(self.report(), [("2026-12-20", 1, 0, 1, 3, 0, 3),
+        # A proven robot that ops/traffic/move.py took out of the main site.
+        self.visit(site_id=8, pageviews=4)
+        self.assertEqual(self.report(), [("2026-12-20", 2, 0, 2, 7, 0, 7),
                                          ("2026-12-21", 1, 1, 0, 1, 1, 0)])
 
     def test_breakdown_preserves_ambiguous_and_updated_visits(self):

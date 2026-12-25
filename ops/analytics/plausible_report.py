@@ -32,7 +32,7 @@ FROM (
                    OR entry_page LIKE '/deck/_%' OR entry_page LIKE '/archetypes/_%'
                    OR entry_page LIKE '/arena/_%' AS catalog
         FROM plausible_events_db.sessions_v2
-        WHERE site_id = 1 AND hostname IN ('hs-manacost.ru', 'hs-manacost.com')
+        WHERE site_id IN (1, 8) AND hostname IN ('hs-manacost.ru', 'hs-manacost.com')
           AND pageviews > 0
           AND toDate(start, 'Europe/Moscow') BETWEEN '{first.isoformat()}' AND '{last.isoformat()}'
     )

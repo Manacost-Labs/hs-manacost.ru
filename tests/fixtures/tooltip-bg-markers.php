@@ -1,8 +1,8 @@
 <?php
 /**
- * Markers before Battlegrounds names in [hs_bg]: hero frame, crown (trinkets, anomalies), bloodstone
- * (dark gifts), hourglass (companions) and, through the hs_smart_tooltip_bg_marker filter, the chronum
- * price of timewarp cards (hs-bg-timewarp). Prints «ok» or fails with the first broken expectation.
+ * Icons before card names. In [hs_card] the set icon. In [hs_bg] the markers: hero frame, crown (trinkets,
+ * anomalies), bloodstone (dark gifts), hourglass (companions) and, through the hs_smart_tooltip_bg_marker filter,
+ * the chronum price of timewarp cards (hs-bg-timewarp). Prints «ok» or fails with the first broken expectation.
  */
 define('ABSPATH', __DIR__ . '/');
 $GLOBALS['filters'] = [];
@@ -32,6 +32,8 @@ function home_url($path = '') { return 'https://test.hs-manacost.ru' . $path; }
 function wp_kses($v, $tags) { return strip_tags($v, '<b><strong><em>'); }
 function shortcode_atts($defaults, $atts, $shortcode) { return array_merge($defaults, array_intersect_key((array) $atts, $defaults)); }
 function wp_get_upload_dir() { return ['baseurl' => 'https://test.hs-manacost.ru/wp-content/uploads']; }
+// As in wp-admin, REST and WP-CLI: WordPress drops the apostrophe, then Cyr2Lat lowercases the name.
+function sanitize_file_name($v) { return strtolower(str_replace("'", '', basename((string) $v))); }
 function check($ok, $message) { if (!$ok) { fwrite(STDERR, $message . "\n"); exit(1); } }
 
 $root = dirname(__DIR__, 2);
@@ -84,4 +86,21 @@ check(array_keys(hs_smart_tooltip_bg_kind_icons()) === ['hero', 'trinket', 'anom
 foreach (hs_smart_tooltip_bg_kind_icons() as $kind => $icon) {
     check(is_file($root . '/wordpress/plugins/hs-tooltip/bg_icon/' . basename($icon['src'])), "Marker file for $kind ships with the plugin");
 }
+
+// The set icon files are Mixed_Case and the server tells the case apart: wherever the tooltip is rendered, its
+// address has to name the file itself. The icons come from the dictionary and from the map for the next rebuild.
+$set_icon = static function (string $file): string {
+    $out = hs_smart_tooltip_render_span('Карта', ['img' => 'https://fixture.invalid/card.png', 'rarity' => 'common', 'set_icon' => $file, 'name' => 'Карта']);
+    return preg_match('#<img class="hs-set-icon" src="https://fixture\.invalid/plugins/hs-tooltip/set_icon/([^"]*)"#', $out, $match) ? $match[1] : 'no image';
+};
+$shipped = scandir($root . '/wordpress/plugins/hs-tooltip/set_icon');
+$named = array_filter(array_unique(array_column(hs_smart_tooltip_get_dictionary()['by_id'], 'set_icon')));
+check(count($named) > 30, 'The shipped dictionary names the set icons');
+foreach (array_unique(array_merge($named, array_values(hs_smart_tooltip_set_icon_map()))) as $file) {
+    check(in_array($set_icon($file), $shipped, true), "The set icon $file must lead to a file of the plugin, not to " . $set_icon($file));
+}
+// The dictionary can be uploaded by hand in the settings. An apostrophe never reaches the address (such an icon
+// ships under both names), and no name leads out of the folder.
+check($set_icon("Journey_to_Un'Goro_-_SVG_logo.svg") === 'Journey_to_UnGoro_-_SVG_logo.svg', 'The address has no apostrophe');
+check($set_icon('../../../wp-config.php') === 'wp-config.php' && $set_icon('..') === 'no image', 'A set icon stays in its folder');
 echo "ok\n";

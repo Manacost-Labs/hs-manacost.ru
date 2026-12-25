@@ -174,7 +174,8 @@ class EditorToolbarTest(unittest.TestCase):
         arranged = self.result["production"]
         self.assertEqual(groups, json.loads(arranged["hs_game_icons"]))
         self.assertIn("img.hs-inline-image{display:inline-block;height:1em;", arranged["content_style"])
-        self.assertTrue(self.result["styled"]["content_style"].startswith("body{margin:0} img.hs-inline-image{"))
+        # A style of another plugin stays, and ours follows it.
+        self.assertEqual("body{margin:0} " + arranged["content_style"], self.result["styled"]["content_style"])
         self.assertNotIn("hs_game_icons", self.result["other"])
         script = (ROOT / "wordpress/mu-plugins/hs-editor-toolbar/game-icons.js").read_text(encoding="utf-8")
         # «В строку» keeps the text height; «Крупно слева» floats the icon at its own size, as the VIP articles do.

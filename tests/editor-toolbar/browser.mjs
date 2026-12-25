@@ -784,6 +784,19 @@ for (const width of [390, 1440]) {
     await input.press('Enter');
     await tip.waitFor({ state: 'hidden' });
   }
+  // Ready-made tooltips in the text. The editor has no hs-tooltip.css, and a set icon is an SVG without a size
+  // of its own: every one used to fill the column.
+  const readyIcons = page.frameLocator('#content_ifr').locator('.hs-card-tooltip img');
+  assert.equal(await readyIcons.count(), 3, 'a set icon, a tavern tier and a marker');
+  for (const icon of await readyIcons.all()) {
+    await icon.scrollIntoViewIfNeeded();
+    const { name, loaded, lines } = await icon.evaluate(async img => {
+      await img.decode().catch(() => {});
+      return { name: img.className, loaded: img.naturalWidth > 0, lines: img.getBoundingClientRect().height / parseFloat(getComputedStyle(img.parentElement).fontSize) };
+    });
+    assert.ok(loaded, `${name}: the address leads to the file`);
+    assert.ok(lines > 0.8 && lines < 1.2, `${name}: as tall as the text in the editor (${lines})`);
+  }
   await pick('Сточной крысой', 'Подсказка: карта Полей сражений', { expect: /Сточная крыса/, shot: 'bg' });
   // A double-click also takes the next space; it stays outside the shortcode (the site trims labels).
   await pick('Вандар ', 'Подсказка: герой Полей сражений', { expect: /Вандар/, shot: 'hero' });
