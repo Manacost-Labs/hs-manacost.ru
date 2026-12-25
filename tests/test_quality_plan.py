@@ -10,6 +10,15 @@ from unittest.mock import patch
 from ops.ci import quality_plan as plan
 
 
+def names(path, text, skipped):
+    """Find a mention of the skipped folder: whole, next to this file, or joined from parts."""
+    folder, last = skipped.rstrip("/").rsplit("/", 1)
+    forms = [rf"{re.escape(folder)}/{re.escape(last)}(?![\w-])", rf"""(['"]){re.escape(folder)}\1,\s*(['"]){re.escape(last)}\2"""]
+    if path.startswith(folder + "/"):
+        forms.append(rf"\.\./{re.escape(last)}(?![\w-])")
+    return re.search("|".join(forms), text)
+
+
 class QualityPlanTests(unittest.TestCase):
     def test_only_known_module_owners_narrow_the_matrix(self):
         core = {"behaviour"}
@@ -73,23 +82,36 @@ class QualityPlanTests(unittest.TestCase):
             self.assertEqual(plan.SUITES, plan.select(["ops/nginx/mirror.conf", path]), path)
 
     def test_no_suite_or_browser_test_reads_what_the_matrix_skips(self):
-        files = subprocess.check_output(["git", "ls-files", "ops/integration", "ops/performance", "ops/smoke-check.sh",
-                                         "playwright.config.ts", "tests"], cwd=plan.ROOT, text=True).splitlines()
+        files = subprocess.check_output(["git", "ls-files", "ops/integration", "ops/performance", "ops/ci/*.sh", "ops/smoke-check.sh",
+                                         "playwright.config.ts", ":(glob)services/reader/*.js", "tests"],
+                                        cwd=plan.ROOT, text=True).splitlines()
         # The check job, not a suite, runs the Python tests and the fixtures that only they name.
         code = {path: (plan.ROOT / path).read_text() for path in files
-                if path.endswith((".cjs", ".js", ".mjs", ".php", ".py", ".sh", ".ts"))
+                if path.endswith((".cjs", ".conf", ".js", ".mjs", ".php", ".py", ".sh", ".ts", ".yml"))
                 and not re.search(r"/test_\w+\.py$", path)}
-        named = set(re.findall(r"tests/fixtures/([\w-]+)", "\n".join(
+        named = set(re.findall(r"fixtures/([\w-]+)", "\n".join(
             text for path, text in code.items() if not path.startswith("tests/fixtures/"))))
         checked = 0
         for path, text in code.items():
             if path.startswith("tests/fixtures/") and Path(path).parts[2].split(".")[0] not in named:
                 continue
             checked += 1
-            commands = re.sub(r"(?m)^\s*#.*", "", text) if path.endswith(".sh") else text
+            commands = re.sub(r"(?m)^\s*#.*", "", text) if path.endswith((".sh", ".yml")) else text
             for name in plan.OUTSIDE_THE_STAND:
-                self.assertNotIn(name.rstrip("/"), commands, f"{path} reads {name}: drop it from OUTSIDE_THE_STAND")
+                self.assertIsNone(names(path, commands, name), f"{path} reads {name}: drop it from OUTSIDE_THE_STAND")
         self.assertGreater(checked, 200)
+
+    def test_every_way_to_name_a_skipped_folder_is_found(self):
+        for path, text in (("ops/integration/a.sh", "php ops/media/backfill.php"),
+                           ("ops/integration/a.sh", "php ../media/backfill.php"),
+                           ("ops/integration/compose.yml", "- ../../ops/media/a.php:/a.php:ro"),
+                           ("ops/integration/compose.yml", "- ../media/a.php:/a.php:ro"),
+                           ("tests/a/browser.mjs", "path.join(root, 'ops', 'media', 'a.php')"),
+                           ("tests/a/browser.mjs", 'join("ops","media")')):
+            self.assertTrue(names(path, text, "ops/media/"), text)
+        # Folders with the same last name inside tests/ are something else.
+        for path, text in (("tests/a/browser.mjs", "import '../media/a.mjs'"), ("ops/integration/a.sh", "ops/multimedia ../mediator")):
+            self.assertFalse(names(path, text, "ops/media/"), text)
 
     def test_frame_budget_suites_run_only_at_night_or_on_request(self):
         nightly = {"arena-card-tiers-perf", "card-library-perf"}
