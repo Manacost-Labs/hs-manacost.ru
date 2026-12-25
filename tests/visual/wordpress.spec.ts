@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
+import { login } from './login';
 
 const screenshotStyle = path.join(__dirname, 'screenshot.css');
 const RESPONSIVE_WIDTHS = [320, 390, 768, 1024, 1440] as const;
@@ -168,19 +169,6 @@ test('responsive overflow sweep', async ({ page }, testInfo) => {
   }
 });
 
-async function login(page: Page): Promise<void> {
-  const username = process.env.WP_TEST_ADMIN_USER;
-  const password = process.env.WP_TEST_ADMIN_PASSWORD;
-  if (!username || !password) throw new Error('Integration admin credentials are missing');
-  await page.goto('/wp-login.php');
-  // Core focuses this field after 200 ms; wait before typing into either input.
-  await expect(page.locator('#user_login')).toBeFocused();
-  await page.getByLabel('Username or Email Address').fill(username);
-  await page.locator('#user_pass').fill(password);
-  await page.getByRole('button', { name: 'Log In' }).click();
-  await page.waitForURL(/\/wp-admin\//);
-}
-
 test('authenticated desktop header survives cosmetic ad filtering', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-1440', 'Desktop Newspaper header only');
 
@@ -215,8 +203,10 @@ test('admin dashboard', async ({ page }) => {
 
 test('article editor', async ({ page }) => {
   await login(page);
-  await page.goto('/wp-admin/edit.php', { waitUntil: 'domcontentloaded' });
-  const editUrl = await page.locator('a.row-title', { hasText: 'Integration article' })
+  // The list gets a tab of its own: see login.ts about leaving an admin page that still loads.
+  const list = await page.context().newPage();
+  await list.goto('/wp-admin/edit.php', { waitUntil: 'domcontentloaded' });
+  const editUrl = await list.locator('a.row-title', { hasText: 'Integration article' })
     .first()
     .getAttribute('href');
   if (!editUrl) throw new Error('Seed article edit link not found');
@@ -234,20 +224,23 @@ test('article editor', async ({ page }) => {
 
 test('SQL profiling is opt-in and leaves normal admin counters available', async ({ page }) => {
   await login(page);
-  await page.goto('/wp-admin/index.php', { waitUntil: 'domcontentloaded' });
-  const readMetrics = () => page.evaluate(() => (window as unknown as {
-    __hsAdminPerformance: { sql_queries: number; sql_profile?: {
-      queries_before: number; profiled_queries: number; total_ms: number; coverage_consistent: boolean;
-      callers: Record<string, { caller: string; count: number; total_ms: number }>;
-    } };
-  }).__hsAdminPerformance);
+  // Every view gets a tab of its own: see login.ts about leaving an admin page that still loads.
+  const readMetrics = async (headers: Record<string, string> = {}) => {
+    const view = await page.context().newPage();
+    await view.setExtraHTTPHeaders(headers);
+    await view.goto('/wp-admin/index.php', { waitUntil: 'domcontentloaded' });
+    return view.evaluate(() => (window as unknown as {
+      __hsAdminPerformance: { sql_queries: number; sql_profile?: {
+        queries_before: number; profiled_queries: number; total_ms: number; coverage_consistent: boolean;
+        callers: Record<string, { caller: string; count: number; total_ms: number }>;
+      } };
+    }).__hsAdminPerformance);
+  };
   const normal = await readMetrics();
   expect(normal.sql_queries).toBeGreaterThan(0);
   expect(normal.sql_profile).toBeUndefined();
 
-  await page.setExtraHTTPHeaders({ 'X-HS-Admin-SQL-Profile': '1' });
-  await page.goto('/wp-admin/index.php', { waitUntil: 'domcontentloaded' });
-  const measured = await readMetrics();
+  const measured = await readMetrics({ 'X-HS-Admin-SQL-Profile': '1' });
   expect(measured.sql_profile?.profiled_queries).toBeGreaterThan(0);
   expect(measured.sql_profile?.queries_before).toBeGreaterThan(0);
   expect(measured.sql_profile?.total_ms).toBeGreaterThanOrEqual(0);
@@ -258,8 +251,6 @@ test('SQL profiling is opt-in and leaves normal admin counters available', async
   expect(callers.reduce((sum, item) => sum + item.count, 0)).toBe(measured.sql_profile?.profiled_queries);
   for (const caller of callers) expect(caller.caller).toMatch(/^[A-Za-z_\\][A-Za-z0-9_\\:>\-]{0,79}$/);
 
-  await page.setExtraHTTPHeaders({});
-  await page.goto('/wp-admin/index.php', { waitUntil: 'domcontentloaded' });
   expect((await readMetrics()).sql_profile).toBeUndefined();
 });
 

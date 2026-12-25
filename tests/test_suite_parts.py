@@ -158,6 +158,13 @@ class OneLoginTests(unittest.TestCase):
         self.assertEqual("", self.start("await oneLoginAtATime(async () => say('.'));").communicate(timeout=20)[1])
         self.assertEqual("wrong password, next.", (self.directory / "log").read_text())
 
+    def test_visual_specs_share_one_login_that_skips_the_dashboard(self):
+        """Every worker signs in as the same user, and leaving a dashboard that still loads crashes WebKit."""
+        specs = {path.name: path.read_text() for path in (ROOT / "tests/visual").glob("*.ts")}
+        self.assertEqual(["login.ts"], [name for name, text in specs.items() if "wp-login.php" in text])
+        self.assertIn("oneLoginAtATime(", specs["login.ts"])
+        self.assertIn("'/wp-admin/admin-ajax.php?action=logged-in'", specs["login.ts"])
+
 
 def split_suites():
     """Every suite that runs in parts: its shell script, the scripts it starts and all scripts next to them."""
