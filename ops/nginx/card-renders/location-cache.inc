@@ -31,7 +31,7 @@
         proxy_cache_lock_age 12s;
         add_header X-Render-Cache $upstream_cache_status always;
         proxy_intercept_errors off;
-        add_header Cache-Control "public, max-age=2592000, immutable";
+        add_header Cache-Control $hs_render_lifetime;
         add_header Access-Control-Allow-Origin "*" always;
         types { image/webp webp; video/webm webm; }
     }

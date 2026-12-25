@@ -17,6 +17,11 @@ map $request_uri $hs_render_skip {
     default 1;
     "~^/v1/renders/(en/)?[A-Za-z0-9_]+/[a-z0-9_-]+\.(webp|webm)\?v=[0-9a-f]{12}$" 0;
 }
+# The same for Cloudflare and browsers.
+map $hs_render_skip $hs_render_lifetime {
+    default "public, max-age=300";
+    0 "public, max-age=2592000, immutable";
+}
 
 # No client addresses or programs. A picture with bytes below length was cut.
 log_format hs_render_cached 'ts=$msec status=$status request_time=$request_time '

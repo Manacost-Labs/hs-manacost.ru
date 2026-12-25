@@ -47,6 +47,8 @@ picture under it: here for 30 days, in Cloudflare and in browsers as well.
 - Upload first, wait 20 s, then write the stamp. `ops/card-render/release.py` and
   everything that uploads in `/srv/hs-cards/jobs` do so. Do not raise either of the
   two times.
+- An address without a stamp is never kept here, and elsewhere for 5 minutes. Only our
+  own tools use such addresses, pages must not.
 - After the rollback of a picture release drop the pictures of its cards under both
   stamps: the previous stamp may have been asked for while the withdrawn files were there.
 

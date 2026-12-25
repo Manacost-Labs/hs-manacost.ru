@@ -99,7 +99,8 @@ class CardRendersTest(unittest.TestCase):
                                (STAMP, {"Authorization": "Basic eDp4"})):
             for picture in (b"old", b"new"):
                 self.write(path, picture)
-                self.expect(path + query, "BYPASS", picture, **headers)
+                answer = self.expect(path + query, "BYPASS", picture, **headers)
+            self.assertEqual("immutable" in answer["Cache-Control"], query == STAMP)
         status, headers, body = self.get(path + STAMP, Range="bytes=0-1")
         self.assertEqual((status, headers["X-Render-Cache"], body), (206, "BYPASS", b"ne"))
         # Nothing above was kept, not even the missing picture. Another stamp is another picture.
