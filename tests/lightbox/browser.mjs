@@ -166,18 +166,19 @@ try {
   });
   await page.goto(origin, { waitUntil: 'load' });
 
-  // Records the viewer on every animation frame from the next one on (2 s), to check motion frame by frame.
+  // Records the viewer on every animation frame, from the next one until the test reads them, to check motion
+  // frame by frame.
   const recordFrames = (pageImageSelector = null) => page.evaluate(selector => {
-    window.lightboxFrames = [];
-    const started = performance.now();
+    const frames = window.lightboxFrames = [];
     const box = element => (element ? element.getBoundingClientRect().toJSON() : null);
     const sample = () => {
+      if (window.lightboxFrames !== frames) return;
       const viewer = document.querySelector('dialog.hs-lightbox');
       const image = viewer?.querySelector('.hs-lightbox__image');
       const ghost = viewer?.querySelector('.hs-lightbox__ghost');
       const style = image ? getComputedStyle(image) : null;
       const pageImage = selector ? document.querySelector(selector) : null;
-      window.lightboxFrames.push({
+      frames.push({
         time: performance.now(),
         open: Boolean(viewer?.open),
         ready: Boolean(viewer?.open && image?.classList.contains('is-ready')),
@@ -196,11 +197,15 @@ try {
           .map(rect => rect && [rect.x, rect.y, rect.width, rect.height].map(Math.round).join(',')) : null,
         pageHidden: pageImage ? getComputedStyle(pageImage).visibility === 'hidden' : null,
       });
-      if (performance.now() - started < 2000) requestAnimationFrame(sample);
+      requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
   }, pageImageSelector);
-  const recordedFrames = () => page.evaluate(() => window.lightboxFrames);
+  const recordedFrames = () => page.evaluate(() => {
+    const frames = window.lightboxFrames;
+    window.lightboxFrames = null;
+    return frames;
+  });
   // The shown picture has finished moving: no running animation, no outgoing copy.
   const settle = () => page.waitForFunction(() => {
     const shown = document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready');
@@ -673,6 +678,7 @@ try {
   });
   const resetRaceMarks = () => page.evaluate(() => { window.lightboxCloses = 0; window.lightboxEscapeAt = undefined; window.lightboxClosedAt = undefined; });
   // 150 ms lands while the viewer is still closing (about 260 ms); 600 ms lands after it closed.
+  const closings = [];
   for (const [delay, when] of [[150, 'while the viewer closes'], [600, 'after the viewer closed']]) {
     await page.evaluate(delay => { window.lightboxDecodeDelay = delay; }, delay);
     await resetRaceMarks();
@@ -684,7 +690,8 @@ try {
     await page.waitForTimeout(delay + 300);
     const decodeRace = await page.evaluate(() => ({ closeTook: window.lightboxClosedAt - window.lightboxEscapeAt, closes: window.lightboxCloses }));
     frames = await recordedFrames();
-    // A viewer that waited for the picture would need more than the second delay. Closing alone takes about 260 ms.
+    closings.push(decodeRace.closeTook);
+    // A viewer that waited for the picture would need more than the second delay.
     assert.ok(decodeRace.closeTook < 600, `Escape before the picture is decoded closes the viewer at once: ${decodeRace.closeTook} ms`);
     assert.ok(frames.every(frame => !frame.ready), `a decode that finishes ${when} never shows the picture`);
     assert.ok(frames.every(frame => !frame.pageHidden), `a decode that finishes ${when} never hides the page copy`);
@@ -693,6 +700,8 @@ try {
     assert.equal(decodeRace.closes, 1);
     assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, 'focus returns to the opener');
   }
+  // A busy moment of the machine can hold up one of the two closings. A viewer that got slower is slow in both.
+  assert.ok(Math.min(...closings) < 400, `closing takes about 260 ms, not ${closings.join(' and ')} ms`);
   await page.evaluate(() => window.restoreImageDecode());
 
   // Escape during the opening zoom (slowed down 4×): the picture turns back from where it is, without
