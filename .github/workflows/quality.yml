@@ -268,6 +268,21 @@ jobs:
           sparse-checkout: |
             ${{ needs.plan.outputs.focused != 'true' && '/*' || '' }}
             ${{ needs.plan.outputs.focused != 'true' && '!/wordpress/mu-plugins/hs-expansions/patches/cards/' || '' }}
+      # The checks of these two services read only their own code and take up to a third of the job. Main has passed
+      # them: it repeats them every night and audits their packages after every merge. A pull request runs them
+      # when it touches that code. Any doubt runs both.
+      - name: Select the separate services to check
+        if: needs.plan.outputs.focused != 'true'
+        id: services
+        run: |
+          same() { git diff --quiet HEAD^1 HEAD -- Makefile .github/workflows "$@"; }
+          skip=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_BASE_REF" == main ]]; then
+            if same services/web-v2; then skip+=(web-v2-check); fi
+            if same services/articles-mcp services/reader; then skip+=(articles-mcp-test); fi
+          fi
+          echo "Not repeated: ${skip[*]:-nothing}"
+          echo "skip=${skip[*]}" >> "$GITHUB_OUTPUT"
       # Long downloads run next to the other steps. The "Finish" steps call the
       # same commands once more: that waits for the first call, repeats what
       # failed and stops the job if it fails again.
@@ -325,7 +340,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm/_cacache
-          key: npm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json', 'services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
+          key: npm-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json') }}
+      # Four times as large as the cache above. "Check repository" is the only step that uses it.
+      - name: Cache npm downloads of the separate services
+        if: needs.plan.outputs.focused != 'true' && steps.services.outputs.skip != 'web-v2-check articles-mcp-test'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/npm-services/_cacache
+          key: npm-services-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
       - name: Install frontend build dependencies
         if: needs.plan.outputs.focused != 'true'
         run: npm ci --ignore-scripts
@@ -361,6 +383,8 @@ jobs:
           # The `check` prerequisites are independent; run them side by side.
           MAKEFLAGS: --jobs=4 --output-sync=target
           FOCUSED: ${{ needs.plan.outputs.focused }}
+          SKIP: ${{ steps.services.outputs.skip }}
+          npm_config_cache: ${{ runner.temp }}/npm-services
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -368,7 +392,8 @@ jobs:
             python3 -B ops/ci/quick-check.py --pr
           else
             # code-quality owns php-lint on every full run.
-            make -o php-lint check
+            read -ra skip <<<"php-lint $SKIP"
+            make "${skip[@]/#/--old-file=}" check
           fi
 
   # Every queue and main run needs a fresh package, regardless of the plan.

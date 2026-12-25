@@ -506,10 +506,14 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("MAKEFLAGS: --jobs=4 --output-sync=target", check)
         script = textwrap.dedent(workflow_step(check.split("\n  reader-package:", 1)[0], "Check repository").split("run: |\n", 1)[1])
         php = textwrap.dedent(workflow_step(code_quality, "Check first-party WordPress code quality").split("run: |\n", 1)[1])
-        for focused, command in (("true", "python3 -B ops/ci/quick-check.py --pr"),
-                                 ("false", "make -o php-lint check"), ("", "make -o php-lint check")):
+        for focused, skip, command in (
+            ("true", "", "python3 -B ops/ci/quick-check.py --pr"), ("false", "", "make --old-file=php-lint check"),
+            ("", "", "make --old-file=php-lint check"),
+            ("false", "web-v2-check articles-mcp-test",
+             "make --old-file=php-lint --old-file=web-v2-check --old-file=articles-mcp-test check"),
+        ):
             harness = 'make() { echo make "$@"; }; python3() { echo python3 "$@"; return 19; }\n'
-            result = subprocess.run(["bash", "-ec", harness + script], env={"FOCUSED": focused},
+            result = subprocess.run(["bash", "-ec", harness + script], env={"FOCUSED": focused, "SKIP": skip},
                                     capture_output=True, text=True)
             self.assertEqual(command, result.stdout.strip())
             self.assertEqual(19 if focused == "true" else 0, result.returncode)
