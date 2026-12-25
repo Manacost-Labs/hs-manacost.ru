@@ -158,8 +158,12 @@ backup_path() {
 }
 
 backup_start=$SECONDS
+# Notes of this run stay out of the backup: the cleanup on the server (/usr/local/lib/manacost-disk) removes an old
+# backup only when it knows every file in it.
+notes=$(mktemp -d)
+trap 'rm -rf -- "$notes"' EXIT
 # Whatever changes on the site from here on may differ from its backup.
-touch "$backup_root/backup-started"
+touch "$notes/backup-started"
 managed_trees=()
 backup_path 'wp-content/mu-plugins'
 backup_path 'wp-content/themes/Newspaper_new'
@@ -181,7 +185,7 @@ stable_before_sync() {
     [[ -d "$target_root/$tree" && -d "$backup_root/$tree" ]] || return 1
     # A backup cannot preserve hard links to files outside the copied tree.
     suspect=$(find "$target_root/$tree" \
-      \( -newerct '65 seconds ago' -o -newercc "$backup_root/backup-started" \
+      \( -newerct '65 seconds ago' -o -newercc "$notes/backup-started" \
       -o ! -type d \( ! -type f -o -links +1 -o -perm /022 \) \) -print -quit) || return 1
     [[ -z "$suspect" ]] || return 1
   done
@@ -397,14 +401,14 @@ fi
 
 # Changed, new and removed files, as absolute paths that end with a zero byte.
 changed_code() {
-  timeout 15 /usr/bin/python3 -I - "$backup_root" "$target_root" "${managed_trees[@]}" <<'PY'
+  timeout 15 /usr/bin/python3 -I - "$backup_root" "$target_root" "$notes/backup-started" "${managed_trees[@]}" <<'PY'
 import filecmp
 import os
 import sys
 
-backup, deployed, *trees = sys.argv[1:]
+backup, deployed, started, *trees = sys.argv[1:]
 # The kernel sets ctime. An older file is the one that was copied to the backup.
-start = os.stat(f"{backup}/backup-started").st_ctime_ns
+start = os.stat(started).st_ctime_ns
 
 
 def names(root, tree):
@@ -425,10 +429,10 @@ PY
 
 # FPM looks at a changed file again only after 60 seconds, each file on its own clock, and until then mixes old
 # and new code. Both pools of the site can drop their old copies at once. Any doubt keeps the full wait.
-# The sockets are those that nginx passes the site's requests to.
+# The sockets are those that nginx passes the site's requests to, and the client runs as nginx does.
 drop_bytecode() {
-  local list="$backup_root/changed-code" unsafe='[^[:alnum:] .,:/_-]' count size socket answer
-  if ! changed_code > "$list" || ! count=$(tr -cd '\0' < "$list" | wc -c) || ! size=$(stat -c %s "$list"); then
+  local list="$notes/changed-code" unsafe='[^[:alnum:] .,:/_-]' count size socket answer
+  if ! changed_code > "$list" 2>> "$notes/errors" || ! count=$(tr -cd '\0' < "$list" | wc -c) || ! size=$(stat -c %s "$list"); then
     echo 'FPM wait kept: there is no reliable list of the changed files.' >&2
     return 1
   fi
@@ -437,9 +441,10 @@ drop_bytecode() {
     return 1
   fi
   for socket in /var/www/php-fpm/hs-manacost-php84.sock /var/www/php-fpm/6.sock; do
-    answer=$(timeout --kill-after=1s 5s env -i PATH="$PATH" REQUEST_METHOD=POST SCRIPT_NAME=/drop-bytecode.php \
-      SCRIPT_FILENAME=/usr/local/lib/hs-manacost/drop-bytecode.php CONTENT_TYPE=application/octet-stream \
-      CONTENT_LENGTH="$size" cgi-fcgi -bind -connect "$socket" < "$list" 2>> "$backup_root/drop-bytecode.log" |
+    answer=$(timeout --kill-after=1s 5s runuser -u www-data -- env -i PATH="$PATH" REQUEST_METHOD=POST \
+      SCRIPT_NAME=/drop-bytecode.php SCRIPT_FILENAME=/usr/local/lib/hs-manacost/drop-bytecode.php \
+      CONTENT_TYPE=application/octet-stream CONTENT_LENGTH="$size" \
+      cgi-fcgi -bind -connect "$socket" < "$list" 2>> "$notes/errors" |
       tail -c 200 | tail -n 1) || answer="failed: $answer"
     if [[ "$answer" != "dropped $count" ]]; then
       # The log is public, and the runner obeys some words in it as commands.
@@ -494,6 +499,9 @@ if [[ "$environment" == production ]]; then
       echo "FPM wait kept: ${fpm_doubt-unknown}." >&2
     elif drop_bytecode; then
       fpm_ready=$((SECONDS + 6))
+    else
+      # Errors can name paths and code of the site. The log of the release is public, the journal of the server is not.
+      tail -c 4000 "$notes/errors" | logger --tag hs-manacost-ci-deploy || true
     fi
   fi
   if (( collect_rc == 0 && origin_rc == 0 )) && [[ -s "$batches" ]]; then

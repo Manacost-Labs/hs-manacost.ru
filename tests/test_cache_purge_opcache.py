@@ -196,6 +196,7 @@ cat >"$asked"
 [ "$REQUEST_METHOD $SCRIPT_FILENAME" = "POST /usr/local/lib/hs-manacost/drop-bytecode.php" ] || exit 1
 [ "$CONTENT_LENGTH" = "$(wc -c <"$asked")" ] || exit 1
 [ -z "$DEPLOY_SECRET" ] || exit 1
+rm {root}/asks-as-nginx || exit 1
 echo "PHP message: a trace with paths of the server" >&2
 case "{scenario} $3" in
   "second-fpm-down "*/6.sock) exit 1 ;;
@@ -207,6 +208,13 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
 [ "{scenario}" != fpm-fails ]
 ''')
                 fcgi.chmod(0o700)
+                # A release does not depend on the journal of the server.
+                for name, commands in (("runuser", '[ "$1 $2 $3" = "-u www-data --" ] && touch asks-as-nginx || exit 1\nshift 3\nexec "$@"'),
+                                       ("logger", "cat >journal\nexit 1")):
+                    (root / name).write_text(f"#!/bin/sh\n{commands}\n")
+                    (root / name).chmod(0o700)
+                notes = root / "notes"
+                notes.mkdir()
                 # ctime cannot be backdated. Advance only the observation cutoff.
                 probe = script if scenario == "recent" else script.replace("65 seconds ago", "tomorrow")
                 if scenario in ("find-error", "comparison-error"):
@@ -220,7 +228,7 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
                     copy.chmod(0o700)
                 elif scenario == "half-comparison":
                     half = root / "half-list"
-                    half.write_text("#!/bin/sh\nprintf 'site/wp-content/plugins/example/test.php\\0'\nexit 1\n")
+                    half.write_text("#!/bin/sh\nprintf 'site/wp-content/plugins/example/test.php\\0'\necho '##[error]PHP message' >&2\nexit 1\n")
                     half.chmod(0o700)
                     probe = probe.replace('/usr/bin/python3 -I - "$backup_root" ', f'{half} "$backup_root" ')
                 elif scenario == "slow-comparison":
@@ -240,9 +248,10 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
                 elif scenario == "transfer-error":
                     probe = probe.replace('command rsync ', 'if [[ "$*" == *--files-from=* ]]; then return 23; fi\n  command rsync ')
                 result = subprocess.run(
-                    ["bash", "-c", probe], cwd=root, env={"PATH": tmp + os.pathsep + os.defpath, "DEPLOY_SECRET": "1"},
-                    text=True, capture_output=True, timeout=10,
+                    ["bash", "-c", probe], cwd=root, text=True, capture_output=True, timeout=10,
+                    env={"PATH": tmp + os.pathsep + os.defpath, "TMPDIR": str(notes), "DEPLOY_SECRET": "1"},
                 )
+                self.assertEqual([], list(notes.iterdir()))
                 if scenario == "transfer-error":
                     self.assertEqual(result.returncode, 23, result.stderr)
                     self.assertNotIn("purge", result.stdout)
@@ -265,8 +274,12 @@ printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$aske
                     # The log is public. What a pool prints stays short and harmless there, its errors stay on the server.
                     self.assertRegex(reasons[0], r"\A[\w .,:()/-]{1,320}\Z")
                 self.assertNotIn("PHP message", result.stderr)
-                if pools:
-                    self.assertIn("PHP message", (root / "backup/drop-bytecode.log").read_text())
+                journal = root / "journal"
+                self.assertEqual(scenario in kept and (pools > 0 or scenario == "half-comparison"),
+                                 journal.exists() and "PHP message" in journal.read_text())
+                # The cleanup on the server keeps a backup for ever when it holds anything else.
+                self.assertLessEqual({path.name for path in (root / "backup").iterdir()},
+                                     {"wp-content", "pwa-icons", "edge38.json", "edge38.batches"})
                 if scenario in told:
                     asked = [path.read_bytes() for path in sorted(root.glob("asked-*"))]
                     self.assertEqual([asked[0]] * 2, asked)
