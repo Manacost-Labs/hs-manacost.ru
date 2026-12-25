@@ -53,7 +53,7 @@ class TransitTest(unittest.TestCase):
         self.assertNotIn("CERT_NONE", (TRANSIT / "connect.py").read_text())
         unit = (TRANSIT / "novosibirsk.service").read_text()
         for option in ("StrictHostKeyChecking=yes", "ExitOnForwardFailure=yes", "ServerAliveInterval=5",
-                       "manacost-transit-route %%T"):
+                       "manacost-transit-watch %%T"):
             self.assertIn(option, unit)
 
     def run_accept(self, request):
@@ -129,11 +129,50 @@ class TransitTest(unittest.TestCase):
 
         self.assertEqual(asyncio.run(asyncio.wait_for(scenario(), 20)), [payload, payload])
 
+    def run_watch(self, pings, routed=()):
+        """Run watch.sh with stand-ins. `pings` holds the exit code of each ping."""
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            log = folder / "log"
+            (folder / "pings").write_text("".join(f"{code}\n" for code in pings))
+            (folder / "routed").write_text("".join(f"{line}\n" for line in routed))
+            take = "line=$(head -n 1 {0}); sed -i 1d {0}\n"
+            for name, body in {
+                    "ping": take.format(folder / "pings") + "echo ping >> $LOG; exit ${line:-1}\n",
+                    "ip": "[ \"$1\" = -4 ] || exit 0\n" + take.format(folder / "routed")
+                          + "echo \"1.1.1.1 dev ${line:-eth0} src\"\n",
+                    "sleep": "exit 0\n",
+                    "manacost-transit-route": 'echo "route $*" >> $LOG\n',
+                    "systemctl": 'echo "systemctl $*" >> $LOG\n'}.items():
+                (folder / name).write_text("#!/bin/sh\n" + body)
+                (folder / name).chmod(0o755)
+            script = (TRANSIT / "watch.sh").read_text().replace("/usr/local/sbin/", f"{folder}/")
+            (folder / "watch").write_text(script)
+            subprocess.run(["sh", str(folder / "watch"), "tun9", "run"], check=True, timeout=20, capture_output=True,
+                           env={"PATH": f"{folder}:/usr/bin:/bin", "LOG": str(log)})
+            return log.read_text().splitlines()
+
+    def test_traffic_enters_the_tunnel_after_an_answer_only(self):
+        close = "systemctl kill --kill-who=main --signal=TERM manacost-transit.service"
+        self.assertEqual(self.run_watch([1, 1]), ["route tun9 link", "ping", "ping", close])
+        self.assertEqual(self.run_watch([1, 0, 1, 1]),
+                         ["route tun9 link", "ping", "ping", "route tun9", "ping", "ping", close])
+
+    def test_lost_route_returns_and_one_miss_changes_nothing(self):
+        lines = self.run_watch([0, 0, 1, 0, 1, 1], routed=["eth0", "tun9", "eth0"])
+        self.assertEqual(lines[:-1], ["route tun9 link", "ping", "route tun9", "ping", "ping", "ping", "route tun9",
+                                      "ping", "ping"])
+
+    def test_relay_stops_at_once(self):
+        # The transit is an endless connection. A graceful stop would wait for it
+        # and refuse every new visitor of Moscow meanwhile.
+        self.assertIn("\nKillSignal=SIGTERM\n", (ROOT / "ops/nginx/timeweb/relay.service").read_text())
+
     def test_route_covers_the_two_servers_only(self):
         script = (TRANSIT / "route.sh").read_text()
         self.assertEqual(set(re.findall(r"\d+\.\d+\.\d+\.\d+", script.replace("\\", ""))), {ORIGIN, NOVOSIBIRSK})
         self.assertRegex(script, r'ip route replace "\$there/32" dev "\$device" .*table 90')
-        for name in ("route.sh", "serve.sh"):
+        for name in ("route.sh", "serve.sh", "watch.sh"):
             subprocess.run(["sh", "-n", str(TRANSIT / name)], check=True)
         refused = subprocess.run(["sh", str(TRANSIT / "route.sh"), "eth0"], capture_output=True, text=True)
         self.assertEqual(refused.returncode, 1)

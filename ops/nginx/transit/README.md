@@ -19,8 +19,17 @@ and sees the same source addresses as before.
 
 The route lives in its own table 90 with an `ip rule`. ssh owns the device. When
 the connection breaks, the kernel removes the device with its route and packets
-take the ordinary way within the same second. ssh notices a silent connection in
-15 seconds and systemd starts it again 3 seconds later.
+take the ordinary way within the same second. systemd connects again 3 seconds
+later.
+
+ssh knows only that its own connection lives, not that packets pass. So
+`watch.sh` on Novosibirsk pings the origin through the device: the route appears
+after the first answer, comes back if something removed it, and two silent
+checks in a row, about 6 seconds, close the tunnel. That also repairs the
+origin's side, where `systemd-networkd` may drop foreign rules when it restarts.
+The device on Novosibirsk has the address `169.254.9.9`, which nobody uses:
+`rp_filter` drops everything that arrives through a device without an address
+while no route points to it, so the first answer would never be seen.
 
 ## Files
 
@@ -34,6 +43,7 @@ take the ordinary way within the same second. ssh notices a silent connection in
 | `origin@.service` | origin | `/etc/systemd/system/manacost-transit@.service` |
 | `90-manacost-tcp.conf` | origin | `/etc/sysctl.d/90-manacost-tcp.conf` |
 | `connect.py` | Novosibirsk | `/usr/local/sbin/manacost-transit-connect` |
+| `watch.sh` | Novosibirsk | `/usr/local/sbin/manacost-transit-watch` |
 | `novosibirsk.service` | Novosibirsk | `/etc/systemd/system/manacost-transit.service` |
 
 The relay location is in [relay.conf](../timeweb/relay.conf). Keys stay on the
@@ -49,7 +59,7 @@ socket forwarding for everybody.
 The location answers only to `186.246.28.244` and gives everybody else 404. The
 socket belongs to the relay's account. Behind it sshd accepts one key with one
 forced command. The raw table drops any packet in the tunnel whose source or
-destination is not one of the two servers.
+destination is not one of the two servers, and IPv6 is off on the device.
 
 ## Install or change
 
@@ -57,9 +67,8 @@ destination is not one of the two servers.
 2. On the origin install the scripts, `sshd_config`, the units and the sysctl
    file, check `/usr/sbin/sshd -t -f /etc/manacost-transit/sshd_config`, reload
    systemd and enable `manacost-transit.socket`.
-3. For a new `relay.conf` run `nginx -t` on a copy of its private folder, then
-   restart the relay as [its document](../timeweb/README.md) says. Moscow pauses
-   for less than a second.
+3. For a new `relay.conf` follow [its document](../timeweb/README.md). Moscow
+   pauses for less than a second and the tunnel connects again.
 4. On Novosibirsk install the scripts and the unit and enable
    `manacost-transit.service`.
 

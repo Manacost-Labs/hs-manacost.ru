@@ -18,10 +18,10 @@ The relay asks the origin for uncompressed answers and compresses them itself at
 level 5, which makes a page a quarter lighter than the origin's fast setting.
 It also carries the traffic of Novosibirsk to the origin, see
 [transit](../transit/README.md). To install a changed relay.conf, check `nginx -t`
-on a copy of the private folder, save the installed file, replace it, then
-`systemctl kill --signal=TERM --kill-who=main manacost-timeweb-relay` and
+on a copy of the private folder, save the installed file, replace it and run
 `systemctl restart manacost-timeweb-relay`. Moscow pauses for half a second, so
-no release may be running.
+no release may be running. The refresh timer restarts it the same way when a
+certificate was renewed.
 
 ## Prepare and test outside DNS
 

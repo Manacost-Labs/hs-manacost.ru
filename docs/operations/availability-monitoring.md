@@ -178,6 +178,8 @@ sending readers there.
   file of Novosibirsk is `/run/edge-route-quarantine` on that node.
 - The two are compared only on hs-manacost. A Koloda or HearthPulse failure is
   recorded and moves nobody: those sites have no second Russian node.
+- The test file is compared with the last three versions the origin served, so an
+  update of WordPress does not look like a broken node.
 - Two failed runs in a row take a node out, ten clean runs in a row return it.
   Both nodes are never out at once.
 - State: `/var/lib/koloda-monitor/edge-multi-site-state.json`. Log:
@@ -196,8 +198,8 @@ file by hand.
 ## Keep direct.hs-manacost.ru independent of apex failover
 
 Novosibirsk runs the host-managed `hs-manacost-health-failover` oneshot every
-minute. The second writer lived on the former Moscow node and is gone. It must
-manage only the A records for `hs-manacost.ru`. Otherwise a healthy Moscow is
+minute. The second writer lived on the former Moscow node and is gone. The
+remaining one must manage only the A records for `hs-manacost.ru`. Otherwise a healthy Moscow is
 re-added to `direct.hs-manacost.ru` even after the operator has pinned it to
 Novosibirsk.
 

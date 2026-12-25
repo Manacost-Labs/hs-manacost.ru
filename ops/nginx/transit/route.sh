@@ -1,9 +1,10 @@
 #!/bin/sh
 # Installed on both ends as /usr/local/sbin/manacost-transit-route.
-# Send traffic for the other end through the tunnel. ssh owns the device: when
-# the connection breaks, the kernel removes it with the route, table 90 is empty
-# and the ordinary route works again. A table of its own, because the units of
-# the older tunnels rewrite the static route in the main one.
+# Send traffic for the other end through the tunnel, or with "link" only prepare
+# the device. ssh owns it: when the connection breaks, the kernel removes the
+# device with the route, table 90 is empty and the ordinary route works again. A
+# table of its own, because the units of the older tunnels rewrite the static
+# route in the main one.
 set -eu
 device="$1"
 case "$device" in tun[0-9]*) ;; *) echo "unexpected device: $device" >&2; exit 1 ;; esac
@@ -18,7 +19,9 @@ for rule in "! -s $there" "! -d $here"; do
   iptables -w 5 -t raw -C PREROUTING -i "$device" $rule -j DROP 2>/dev/null \
     || iptables -w 5 -t raw -I PREROUTING -i "$device" $rule -j DROP
 done
+[ ! -d /proc/sys/net/ipv6 ] || sysctl -q -w "net.ipv6.conf.$device.disable_ipv6=1"
 ip link set dev "$device" up mtu 1500 txqueuelen 1000
+[ "${2:-}" != link ] || exit 0
 # The way through Moscow loses nothing: start with 90 KB instead of 14. A page
 # that is not in the cache travels uncompressed and arrives two trips earlier.
 ip route replace "$there/32" dev "$device" src "$here" initcwnd 64 initrwnd 64 table 90

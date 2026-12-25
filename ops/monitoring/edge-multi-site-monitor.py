@@ -7,7 +7,7 @@ Signals checked per proxy (London, Moscow, Novosibirsk) and per site it serves
 (hs-manacost.ru, kolodahearthstone.com, hearthpulse.net):
   1. local_nginx: HTTPS /_proxy_health or /_edge_lb_health on the proxy itself
   2. dynamic_uncached: cache-bypassed dynamic upstream probe (/wp-json/?_probe=..., /api/health/live?_probe=...)
-  3. full_file_sha256: full published asset transfer with SHA-256 verification
+  3. full_file_sha256: full published asset transfer, compared with the file on the origin
      (including Koloda's 419 KB editor.min.js that previously stalled at 16 KB)
 
 Metrics recorded per probe:
@@ -43,6 +43,7 @@ from pathlib import Path
 STATE_PATH = Path("/var/lib/koloda-monitor/edge-multi-site-state.json")
 LOG_PATH = Path("/var/log/edge-multi-site-monitor.jsonl")
 
+ORIGIN_IP = "151.80.21.140"
 FAIL_RUNS = 2
 CLEAN_RUNS = 10
 
@@ -74,22 +75,18 @@ SITES = {
         "local_path": "/_edge_lb_health",
         "dynamic_path": "/wp-json/?_probe={nonce}",
         "file_path": "/wp-includes/js/dist/blocks.min.js?ver=6.8",
-        "expected_bytes": 176880,
-        "expected_sha256": "e773721f92f0f3a6f2e017d963dc66c4e2e3c2b890394751e1e408916f87bd05",
     },
     "kolodahearthstone.com": {
         "local_path": "/_edge_lb_health",
         "dynamic_path": "/wp-json/?_probe={nonce}",
         "file_path": "/wp-includes/js/dist/editor.min.js?ver=6.8",
-        "expected_bytes": 419902,
-        "expected_sha256": "680af55ec09df0a7d844dcdc74bc862bb4794dd3fd76b85c2e97c6a7796c0826",
     },
     "hearthpulse.net": {
+        # The origin knows this site under its older name.
+        "origin_host": "arena.hs-manacost.ru",
         "local_path": "/_proxy_health",
         "dynamic_path": "/api/health/live?_probe={nonce}",
         "file_path": "/class_icon/deathknight.png",
-        "expected_bytes": 261156,
-        "expected_sha256": "8d77ac35228e7f56a817403b16aef0dc220d98fcb21e3f9f598ee855e4031932",
     },
 }
 
@@ -100,7 +97,7 @@ def origin_is_healthy_locally() -> bool:
             "curl", "-ksS", "--noproxy", "*", "--connect-timeout", "2", "--max-time", "4",
             "-H", "Host: arena.hs-manacost.ru",
             "-o", "/dev/null", "-w", "%{http_code}",
-            "https://151.80.21.140/api/health/live",
+            f"https://{ORIGIN_IP}/api/health/live",
         ],
         capture_output=True,
         text=True,
@@ -108,11 +105,37 @@ def origin_is_healthy_locally() -> bool:
     return p.returncode == 0 and p.stdout.strip() == "200"
 
 
+def origin_sha256(site: str) -> str | None:
+    host = SITES[site].get("origin_host", site)
+    p = subprocess.run(
+        ["curl", "-ksS", "--compressed", "--noproxy", "*", "--connect-timeout", "2", "--max-time", "4",
+         "--resolve", f"{host}:443:{ORIGIN_IP}", "-w", "%{stderr}%{http_code}",
+         f"https://{host}{SITES[site]['file_path']}"],
+        capture_output=True,
+    )
+    good = p.returncode == 0 and p.stderr.strip() == b"200" and p.stdout
+    return hashlib.sha256(p.stdout).hexdigest() if good else None
+
+
+def learn_assets(state: dict) -> None:
+    """Remember the last three versions the origin served, newest first.
+
+    After an update of WordPress Moscow shows the new file at once, while the
+    cache of Novosibirsk keeps the previous one. Neither of them is broken.
+    """
+    with ThreadPoolExecutor(max_workers=len(SITES)) as pool:
+        fresh = dict(zip(SITES, pool.map(origin_sha256, SITES)))
+    for site, sha in fresh.items():
+        known = state["assets"].get(site, [])
+        if sha:
+            state["assets"][site] = [sha, *(old for old in known if old != sha)][:3]
+
+
 def sites_of(edge_name: str) -> tuple[str, ...]:
     return EDGES[edge_name].get("sites", tuple(SITES))
 
 
-def curl_probe(host: str, ip: str, path: str, max_time: int = 12, compressed: bool = True, verify_sha256: str | None = None, allow_codes: tuple[int, ...] = (200,)) -> dict:
+def curl_probe(host: str, ip: str, path: str, max_time: int = 12, compressed: bool = True, verify_sha256: tuple[str, ...] = (), allow_codes: tuple[int, ...] = (200,)) -> dict:
     with tempfile.NamedTemporaryFile(delete=False) as tf:
         out_file = tf.name
     try:
@@ -138,7 +161,7 @@ def curl_probe(host: str, ip: str, path: str, max_time: int = 12, compressed: bo
 
         body = Path(out_file).read_bytes() if os.path.exists(out_file) else b""
         actual_sha = hashlib.sha256(body).hexdigest() if verify_sha256 else None
-        sha_ok = (actual_sha == verify_sha256) if verify_sha256 else True
+        sha_ok = (actual_sha in verify_sha256) if verify_sha256 else True
         ok = (proc.returncode == 0) and (code in allow_codes) and sha_ok
 
         res = {
@@ -172,7 +195,10 @@ def set_quarantine(edge_name: str, quarantine: bool, reason: str = "") -> bool:
         path = Path(cfg["quarantine_file"])
         try:
             if quarantine:
-                path.write_text(note + "\n")
+                # The folder belongs to the relay's account: never follow its links.
+                flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+                with open(os.open(path, flags, 0o644), "w", encoding="utf-8") as f:
+                    f.write(note + "\n")
             else:
                 path.unlink(missing_ok=True)
             return True
@@ -193,10 +219,17 @@ def set_quarantine(edge_name: str, quarantine: bool, reason: str = "") -> bool:
 
 
 def load_state() -> dict:
+    """Start from scratch when the file is missing or has an unexpected shape."""
     try:
-        return json.loads(STATE_PATH.read_text())
-    except Exception:
-        return {"edges": {}}
+        state = json.loads(STATE_PATH.read_text())
+        parts = [state.get("edges", {}), state.get("assets", {})]
+        if not all(isinstance(part, dict) for part in parts) \
+                or not all(isinstance(edge, dict) for edge in parts[0].values()) \
+                or not all(isinstance(known, list) for known in parts[1].values()):
+            raise ValueError("unexpected shape")
+    except (OSError, ValueError, AttributeError):
+        parts = [{}, {}]
+    return {"edges": parts[0], "assets": parts[1]}
 
 
 def save_state(state: dict) -> None:
@@ -206,7 +239,7 @@ def save_state(state: dict) -> None:
     tmp.replace(STATE_PATH)
 
 
-def probe_site(edge_name: str, site: str, nonce: str, origin_up: bool, quarantined: bool) -> dict:
+def probe_site(edge_name: str, site: str, nonce: str, origin_up: bool, quarantined: bool, known: list) -> dict:
     ip, scfg = EDGES[edge_name]["ip"], SITES[site]
     # Allow 503 on /_edge_lb_health ONLY if already quarantined so we still test real traffic!
     local_allow = (200, 503) if quarantined and scfg["local_path"] == "/_edge_lb_health" else (200,)
@@ -214,7 +247,7 @@ def probe_site(edge_name: str, site: str, nonce: str, origin_up: bool, quarantin
     signals = {
         "local_nginx": curl_probe(site, ip, scfg["local_path"], max_time=6, compressed=False, allow_codes=local_allow),
         "dynamic_uncached": curl_probe(site, ip, scfg["dynamic_path"].format(nonce=nonce), max_time=8),
-        "full_file_sha256": curl_probe(site, ip, scfg["file_path"], max_time=8, verify_sha256=scfg["expected_sha256"]),
+        "full_file_sha256": curl_probe(site, ip, scfg["file_path"], max_time=8, verify_sha256=tuple(known)),
     }
     reasons = [
         f"{site}:{name.split('_')[0]}:{result['http_code']}"
@@ -230,7 +263,8 @@ def probe_edges(state: dict, nonce: str, origin_up: bool) -> dict:
     quarantined = {edge: bool(state["edges"].get(edge, {}).get("quarantined")) for edge in EDGES}
     with ThreadPoolExecutor(max_workers=len(pairs)) as pool:
         results = list(pool.map(
-            lambda pair: probe_site(*pair, nonce, origin_up, quarantined[pair[0]]), pairs))
+            lambda pair: probe_site(
+                *pair, nonce, origin_up, quarantined[pair[0]], state.get("assets", {}).get(pair[1], [])), pairs))
     reports = {}
     for (edge, site), result in zip(pairs, results):
         rep = reports.setdefault(edge, {
@@ -300,16 +334,18 @@ def main() -> int:
     now_iso = datetime.now(timezone.utc).isoformat()
     origin_up = origin_is_healthy_locally()
     state = load_state()
-    state.setdefault("edges", {})
+    learn_assets(state)
     reports = probe_edges(state, f"{int(time.time() * 1000)}", origin_up)
     count_runs(state, reports)
     actions = decide(state, reports) if origin_up else []
+    failed = []
 
     if not args.no_quarantine_act:
         # Keep the counters even if the change of routing below is cut short.
         save_state(state)
         for edge_name, quarantine, reason in actions:
             if not set_quarantine(edge_name, quarantine, reason):
+                failed.append(edge_name)
                 continue
             st = state["edges"][edge_name]
             if quarantine and not st.get("quarantined"):
@@ -324,7 +360,8 @@ def main() -> int:
         "origin_healthy_local": origin_up,
         "edges": reports,
         "state": state["edges"],
-        "actions": [{"edge": edge, "quarantine": on, "reason": why} for edge, on, why in actions],
+        "actions": [{"edge": edge, "quarantine": on, "reason": why, "applied": edge not in failed}
+                    for edge, on, why in actions],
     }
     if not args.no_quarantine_act:
         try:
