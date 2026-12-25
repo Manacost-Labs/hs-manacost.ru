@@ -208,13 +208,21 @@ try {
   });
   const near = (a, b, tolerance) => ['x', 'y', 'width', 'height'].every(key => Math.abs(a[key] - b[key]) <= tolerance);
   // Every animation 4× slower, so a busy machine still draws its last frames and a test can act in the middle of it.
+  // The picture then moves so little at the end that its place does not show a motion cut short: the clock does.
   const slowMotion = () => page.evaluate(() => {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (keyframes, options) {
-      return animate.call(this, keyframes, typeof options === 'number' ? options * 4 : { ...options, duration: options.duration * 4 });
+      const slow = { ...options, duration: options.duration * 4 };
+      const ends = performance.now() + slow.duration;
+      this.closest('dialog').addEventListener('close', () => { window.lightboxMotionLeft = ends - performance.now(); }, { once: true });
+      return animate.call(this, keyframes, slow);
     };
     window.restoreAnimate = () => { Element.prototype.animate = animate; };
   });
+  const closedAfterMotion = async how => {
+    const left = await page.evaluate(() => window.lightboxMotionLeft);
+    assert.ok(left < 20, `${how}: the viewer waits for the end of its closing motion: ${left} ms left`);
+  };
   const normalMotion = () => page.evaluate(() => window.restoreAnimate());
   const shownIsReady = () => page.waitForFunction(() => Boolean(document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready')));
 
@@ -594,6 +602,7 @@ try {
   assert.ok(closingFrames.filter(frame => frame.transform !== 'none').length >= 3, 'closing plays the zoom in reverse');
   assert.ok(closingFrames.every(frame => frame.pageHidden), 'the page copy stays hidden while the picture flies back');
   assert.ok(near(closingFrames.at(-1).image, framedOnPage, 8), `the picture lands on its page copy: ${JSON.stringify({ last: closingFrames.at(-1).image, page: framedOnPage })}`);
+  await closedAfterMotion('zoom back');
   assert.equal(await framed.evaluate(element => getComputedStyle(element).visibility), 'visible', 'the page copy is visible again after the close animation');
   assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, 'closing restores focus to the opener');
   assert.equal(await page.locator('html').getAttribute('data-hs-lightbox-open'), null);
@@ -602,9 +611,12 @@ try {
   await framed.click();
   await settle();
   await framed.evaluate(element => { element.style.transform = 'translateY(-4000px)'; });
+  await slowMotion();
   await recordFrames('#framed-link img');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
+  await normalMotion();
+  await closedAfterMotion('fade out');
   frames = (await recordedFrames()).filter(frame => frame.open && frame.ready);
   assert.ok(frames.some(frame => frame.opacity < 0.9), 'a page picture out of view: the picture fades out');
   assert.ok(frames.every(frame => frame.image.y > -100 && frame.image.width > 300), `and stays in place: ${JSON.stringify(frames.map(frame => frame.image.y))}`);
@@ -755,12 +767,14 @@ try {
   await resetRaceMarks();
   await recordFrames();
   await page.keyboard.press('ArrowRight');
-  // Hold the fade there: a busy machine could finish it before the key arrives.
+  // Hold the fade at a set moment: a busy machine could finish it before the key arrives.
   await page.waitForFunction(() => {
     const animation = document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready')?.getAnimations()[0];
-    if (!animation || animation.currentTime <= 120) return false;
-    animation.pause();
-    return true;
+    // The next frame ends the wait: by then the recorder has seen the held picture.
+    if (animation?.playState === 'paused') return true;
+    animation?.pause();
+    if (animation) animation.currentTime = 150;
+    return false;
   });
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
@@ -798,6 +812,7 @@ try {
     assert.ok(widths.every((width, index) => index === 0 || width <= widths[index - 1] + 1), `${how}: the picture keeps shrinking, it never restarts: ${widths.join(',')}`);
     assert.equal(new Set(frames.flatMap(frame => frame.animations)).size, 1, `${how}: one closing motion, not restarted by the second request`);
     assert.ok(near(frames.at(-1).image, pageCopy, 8), `${how}: it lands on the page copy: ${JSON.stringify({ last: frames.at(-1).image, page: pageCopy })}`);
+    await closedAfterMotion(how);
     assert.equal(await page.evaluate(() => window.lightboxCloses), 1, `${how}: closing is announced once`);
     assert.equal(await framed.evaluate(element => getComputedStyle(element).visibility), 'visible', `${how}: the page copy is back`);
     assert.equal(await page.locator('#framed-link').evaluate(element => document.activeElement === element), true, `${how}: focus returns to the opener`);
