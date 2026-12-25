@@ -413,11 +413,11 @@ rsync() {
 
         self.assertEqual(
             strict["reverse_endpoints"],
-            ["https://194.67.92.242/purge", "https://186.246.28.244/purge"],
+            ["https://57.129.183.118/purge", "https://186.246.28.244/purge"],
         )
         self.assertEqual(
             maintenance["reverse_endpoints"],
-            ["https://194.67.92.242/purge"],
+            ["https://57.129.183.118/purge"],
         )
 
     def test_automatic_post_purge_records_a_reverse_proxy_failure_and_runs_later_steps(self) -> None:
