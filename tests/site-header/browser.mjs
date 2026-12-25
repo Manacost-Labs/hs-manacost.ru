@@ -13,6 +13,8 @@ const shots = '.artifacts/site-header/screenshots';
 mkdirSync(shots, { recursive: true });
 const report = { errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
+// The end of a CSS transition. On a busy runner a fixed pause is over before it.
+const reaches = (page, state) => page.waitForFunction(state, null, { timeout: 5000 }).then(() => true, () => false);
 
 const browser = await launchFixtureBrowser({ headless: true });
 // The disposable WordPress has no production uploads. Keep the same logo in the layout checks.
@@ -227,8 +229,7 @@ for (const scheme of ['light', 'dark']) {
 	})), 'Every class name is written inside its picture in white');
 	await arena.keyboard.press('Tab');
 	check(await arena.evaluate(() => document.activeElement.matches('#hs-hdr-dd-arena .hs-hdr__hero') && document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/death-knight/')), 'Tab goes to the first class picture');
-	await arena.waitForTimeout(250);
-	check(await arena.evaluate(() => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused picture shows its gold frame');
+	check(await reaches(arena, () => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused picture shows its gold frame');
 	await arena.keyboard.press('Tab');
 	check(await arena.evaluate(() => document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/demon-hunter/')), 'Tab walks the pictures in order');
 	// The dark pass of manacost-color-scheme leaves the header alone: its icons are masks painted with their colour.
@@ -249,8 +250,10 @@ check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.every(a => a.g
 await page.click('.hs-hdr__menu');
 check(await page.locator('.hs-hdr__menu').getAttribute('aria-expanded') === 'true' && await page.locator('#hs-hdr-panel').isVisible(), '«Меню» opens the panel');
 check(await page.evaluate(() => document.documentElement.classList.contains('hs-hdr-open')), 'The page behind is locked');
-await page.waitForTimeout(300);
-check(await page.locator('.hs-hdr__burger > span').evaluateAll(bars => getComputedStyle(bars[0]).transform !== 'none' && getComputedStyle(bars[1]).opacity === '0'), 'The three bars fold into a cross');
+check(await reaches(page, () => {
+	const bars = document.querySelectorAll('.hs-hdr__burger > span');
+	return getComputedStyle(bars[0]).transform !== 'none' && getComputedStyle(bars[1]).opacity === '0';
+}), 'The three bars fold into a cross');
 await page.screenshot({ path: `${shots}/phone-panel.png` });
 await page.click('[data-hs-open="bg"]');
 check(await page.locator('#hs-hdr-lv-bg').isVisible() && await page.locator('[data-hs-level="root"]').isHidden(), 'A section opens its own level');
