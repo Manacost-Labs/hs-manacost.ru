@@ -25,6 +25,40 @@ mkdir -p "$RUNTIME_DIR"
 rm -rf "$SITE_DIR"
 mkdir -p "$SITE_DIR/wp-content/mu-plugins" "$SITE_DIR/wp-content/plugins" "$SITE_DIR/wp-content/themes"
 
+db_password=$(openssl rand -hex 24)
+db_root_password=$(openssl rand -hex 24)
+admin_password=$(openssl rand -base64 30 | tr -d '/+=' | head -c 30)
+cat >"$ENV_FILE" <<EOF
+WP_TEST_DB_PASSWORD=$db_password
+WP_TEST_DB_ROOT_PASSWORD=$db_root_password
+WP_TEST_ADMIN_USER=integration-admin
+WP_TEST_ADMIN_PASSWORD=$admin_password
+WP_TEST_PORT=${WP_TEST_PORT:-8888}
+WP_TEST_SITE_PATH=$SITE_DIR
+EOF
+chmod 600 "$ENV_FILE"
+
+compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
+# A GitHub machine has none of the images. Fetch them apart from the start: only a download may be repeated.
+pull() {
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then bash "$ROOT_DIR/ops/integration/pull-images.sh" "$@"; fi
+}
+# WordPress does not need the browser. The last lines join its download.
+playwright_image='mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e'
+{
+    "${docker_command[@]}" image inspect "$playwright_image" >/dev/null 2>&1 ||
+        pull "${docker_command[@]}" pull --quiet "$playwright_image"
+} &
+browser=$!
+# The database needs none of the files below, and its first start takes 4 seconds.
+{
+    pull "${compose[@]}" pull --quiet --policy missing database
+    "${compose[@]}" up -d database
+} &
+database=$!
+# If a step fails before the database starts, let it start: the cleanup of the suite follows.
+trap 'wait "$database" || true' EXIT
+
 wp_version=$(bash "$ROOT_DIR/ops/integration/wp-seed.sh" version)
 bash "$ROOT_DIR/ops/integration/wp-seed.sh" site "$wp_version" "$SITE_DIR"
 for plugin in classic-editor hs-manacost-inline-deck hs-parses-graphs-wp wp-kolodahearthstone-spoilers wp-manacost-decks_old; do
@@ -60,32 +94,10 @@ find "$SITE_DIR" -type f -exec chmod 0644 {} +
 chmod 0777 "$SITE_DIR/wp-content/uploads"
 chmod 0777 "$SITE_DIR/wp-content/cache"
 
-db_password=$(openssl rand -hex 24)
-db_root_password=$(openssl rand -hex 24)
-admin_password=$(openssl rand -base64 30 | tr -d '/+=' | head -c 30)
-cat >"$ENV_FILE" <<EOF
-WP_TEST_DB_PASSWORD=$db_password
-WP_TEST_DB_ROOT_PASSWORD=$db_root_password
-WP_TEST_ADMIN_USER=integration-admin
-WP_TEST_ADMIN_PASSWORD=$admin_password
-WP_TEST_PORT=${WP_TEST_PORT:-8888}
-WP_TEST_SITE_PATH=$SITE_DIR
-EOF
-chmod 600 "$ENV_FILE"
-
-compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
-if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-    pull="$ROOT_DIR/ops/integration/pull-images.sh"
-    browser_pull=''
-    playwright_image='mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e'
-    if ! "${docker_command[@]}" image inspect "$playwright_image" >/dev/null 2>&1; then
-        bash "$pull" "${docker_command[@]}" pull --quiet "$playwright_image" &
-        browser_pull=$!
-    fi
-    # The registries are independent, and WordPress starts without the browser. Its download is joined below.
-    bash "$pull" "${compose[@]}" pull --quiet --policy missing
-fi
-"${compose[@]}" up -d database wordpress
+pull "${compose[@]}" pull --quiet --policy missing
+wait "$database"
+# Without --wait the first requests come too early and leave PHP warnings about the database in the log.
+"${compose[@]}" up -d --wait database wordpress
 
 for _ in $(seq 1 600); do
     if curl --fail --silent --output /dev/null "http://127.0.0.1:${WP_TEST_PORT:-8888}/wp-admin/install.php"; then
@@ -118,12 +130,11 @@ find "$SITE_DIR/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
     wp theme activate Newspaper_new --quiet >&2
     wp plugin activate classic-editor hs-manacost-inline-deck wp-kolodahearthstone-spoilers --quiet >&2
     wp option update permalink_structure '/%postname%/' --quiet >&2
-    wp rewrite flush --hard --quiet >&2
-    wp eval 'global $wp_rewrite; echo $wp_rewrite->mod_rewrite_rules();'
+    wp eval 'flush_rewrite_rules(); global $wp_rewrite; echo $wp_rewrite->mod_rewrite_rules();'
 } </dev/null
 WP_SETUP
 mv "$RUNTIME_DIR/rewrite.tmp" "$SITE_DIR/.htaccess"
 chmod 0644 "$SITE_DIR/.htaccess"
 
-if [[ -n "${browser_pull:-}" ]]; then wait "$browser_pull"; fi
+wait "$browser"
 printf 'Integration WordPress is ready at http://127.0.0.1:%s\n' "$WP_TEST_PORT"

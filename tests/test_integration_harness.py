@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -61,7 +62,8 @@ case "$*" in *api.github.com*) printf verified;; *) exit 56;; esac""")
 
     def test_seed_build_rejects_unverified_cli_and_unexpected_core_before_publish(self):
         script = "ops/integration/wp-seed.sh"
-        image = self.directory / "wp-seed.tar"
+        image = self.directory / "stand-kit/wp-seed.tar"
+        image.parent.mkdir()
         phar = self.directory / "wp-cli.phar"
         self.fake("php", '''touch invoked
 mkdir -p "$(dirname "$1")/wordpress"
@@ -85,36 +87,30 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
                   and re.search(rf"(?<![\d.]){re.escape(version)}(?![\d.]*\d)", path.read_text(encoding="utf-8"))]
         self.assertEqual([], copies)
 
-    def test_seed_restores_only_pinned_core_and_cli_and_rejects_replaced_images(self):
-        image = self.directory / "wp-seed.tar"
+    def test_seed_restores_only_the_pinned_core_and_rejects_replaced_images(self):
+        image = self.directory / "stand-kit/wp-seed.tar"
+        image.parent.mkdir()
         site = self.directory / "site"
         site.mkdir()
-        phar = self.directory / "wp-cli.phar"
-        phar.write_bytes(b"verified")
         core = self.directory / "wp-load.php"
         core.write_text("clean")
         os.utime(core, (0, 0))  # Seed tar uses --mtime=@0.
         with tarfile.open(image, "w") as archive:
             archive.add(core, "wordpress/wp-load.php")
-            archive.add(phar, "wp-cli.phar")
-        phar.unlink()
         # Pin the small fixture in a private script copy. No runtime override exists.
         script = self.directory / "seed.sh"
         source = (ROOT / "ops/integration/wp-seed.sh").read_text()
         script.write_text(re.sub(r"image_sha256=[0-9a-f]{64}",
                                  "image_sha256=" + hashlib.sha256(image.read_bytes()).hexdigest(), source))
         self.fake("wp", 'echo "$*" >>downloads')
-        self.assertEqual(0, self.invoke(script, "cli").returncode)
-        self.assertEqual(b"verified", phar.read_bytes())
-        phar.unlink()
         version = self.invoke(script, "version").stdout.strip()
         for _ in range(2):
+            self.assertEqual(0, self.invoke(script, "check").returncode)
             result = self.invoke(script, "site", version, site)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual("clean", (site / "wp-load.php").read_text())
             self.assertGreater((site / "wp-load.php").stat().st_mtime, 0)
             (site / "wp-load.php").unlink()
-            self.assertFalse((site / "wp-cli.phar").exists())
         self.assertFalse((self.directory / "downloads").exists())
 
         with tarfile.open(image, "a") as archive:
@@ -122,12 +118,82 @@ touch "$(dirname "$1")/wordpress/wp-config.php"''')
         for state in ("replaced", "missing"):
             if state == "missing":
                 image.unlink()
-            self.assertEqual(0, self.invoke(script, "cli").returncode)
-            self.assertFalse(phar.exists())
+            self.assertNotEqual(0, self.invoke(script, "check").returncode)
             self.assertEqual(0, self.invoke(script, "site", version, site).returncode)
             self.assertEqual([], list(site.iterdir()))
         self.assertEqual([f"core download --version={version} --skip-content --path={site} --quiet"] * 2,
                          (self.directory / "downloads").read_text().splitlines())
+
+    def test_stand_kit_brings_only_what_matches_the_checkout(self):
+        tree, kit = self.directory / "tree", self.directory / "stand-kit"
+        for folder in ("ops/ci", "ops/integration"):
+            (tree / folder).mkdir(parents=True)
+        shutil.copy(ROOT / "ops/ci/stand-kit.sh", tree / "ops/ci")
+        (tree / "ops/ci/prepare-wp-cli.sh").write_text('echo wp-cli >>"$RUNNER_TEMP/calls"')
+        (tree / "ops/integration/wp-seed.sh").write_text('''echo "seed $1" >>"$RUNNER_TEMP/calls"
+case "$1" in
+    build) echo core >"$RUNNER_TEMP/stand-kit/wp-seed.tar" ;;
+    check) grep -q core "$RUNNER_TEMP/stand-kit/wp-seed.tar" ;;
+esac''')
+        self.fake("npm", '''echo "npm $*" >>"$RUNNER_TEMP/calls"
+test -z "$FAIL" || exit 1
+rm -rf node_modules && mkdir node_modules && cat package-lock.json >node_modules/installed''')
+        self.fake("sudo", 'echo "sudo $1" >>"$RUNNER_TEMP/calls"')
+
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                                           cwd=tree, text=True)
+
+        def run(command, **env):
+            calls = self.directory / "calls"
+            calls.unlink(missing_ok=True)
+            result = subprocess.run(["bash", str(tree / "ops/ci/stand-kit.sh"), command], cwd=self.directory,
+                                    env={**self.env, "FAIL": "", **env}, capture_output=True, text=True)
+            return result, calls.read_text().splitlines()
+
+        git("init", "-q")
+        for name, text in (("package.json", "{}"), ("package-lock.json", "old"), ("page.php", "page")):
+            (tree / name).write_text(text)
+        git("add", "."), git("commit", "-qm", "main")
+        result, calls = run("build")
+        self.assertEqual((0, ["wp-cli", "seed build", "npm ci"]), (result.returncode, calls), result.stderr)
+        self.assertNotEqual(0, run("build", FAIL="npm")[0].returncode)  # The workflow does not save such a kit.
+        self.assertEqual(0, run("build")[0].returncode)
+
+        page = git("rev-parse", "HEAD:page.php").strip()
+        packed, tools = self.directory / "packed", ["wp-cli", "sudo install"]
+        kit.rename(packed)
+        for case, key, expected in (
+            ("fresh", "stand-kit-v1", ["seed check"]),
+            ("another lock file", "stand-kit-v1", ["npm ci", "seed check"]),
+            ("another package.json", "stand-kit-v1", ["npm ci", "seed check"]),
+            ("another core", "stand-kit-v1", ["seed check", *tools]),
+            ("interrupted download", "", ["npm ci", "seed check", *tools]),
+            ("no kit", "", ["npm ci", "seed check", *tools]),
+        ):
+            with self.subTest(case):
+                shutil.rmtree(tree / "node_modules", ignore_errors=True)
+                shutil.rmtree(kit, ignore_errors=True)
+                (tree / ".git/objects/info/alternates").unlink(missing_ok=True)
+                (tree / "package-lock.json").write_text("new" if case == "another lock file" else "old")
+                (tree / "package.json").write_text("new" if case == "another package.json" else "{}")
+                if case != "no kit":
+                    shutil.copytree(packed, kit)
+                if case == "another core":
+                    (kit / "wp-seed.tar").write_text("other")
+                result, calls = run("use", KIT=key)
+                self.assertEqual((0, expected), (result.returncode, calls), result.stderr)
+                self.assertEqual((tree / "package-lock.json").read_text(), (tree / "node_modules/installed").read_text())
+                self.assertEqual(bool(key), kit.exists())
+                # Git finds the files that the checkout took from the kit instead of GitHub.
+                stored = tree / ".git/objects" / page[:2] / page[2:]
+                if key:
+                    stored.rename(self.directory / "page")
+                try:
+                    self.assertEqual("page", git("show", "HEAD:page.php"))
+                finally:
+                    if key:
+                        (self.directory / "page").rename(stored)
 
     def test_frame_budget_uses_three_serial_worst_case_samples(self):
         subprocess.run(["node", "--input-type=module", "-e", """
@@ -196,51 +262,98 @@ case "$*" in
     *) exit 20 ;;
 esac''')
         for fail in ("", "option"):
-            result = subprocess.run(["bash", "-euc", 'compose=(docker); SITE_DIR=.; RUNTIME_DIR=.; WP_TEST_PORT=8888\n' + setup],
-                                    cwd=self.directory, env=dict(self.env, FAIL=fail), text=True, capture_output=True)
+            before = "compose=(docker); SITE_DIR=.; RUNTIME_DIR=.; WP_TEST_PORT=8888; true & browser=$!\n"
+            result = subprocess.run(["bash", "-euc", before + setup], cwd=self.directory,
+                                    env=dict(self.env, FAIL=fail), text=True, capture_output=True)
             self.assertEqual(23 if fail else 0, result.returncode, result.stderr)
             calls = self.directory / "calls"
             expected = ["container", "theme", "plugin", "option"]
-            self.assertEqual(expected if fail else expected + ["rewrite", "eval"], calls.read_text().splitlines())
+            self.assertEqual(expected if fail else expected + ["eval"], calls.read_text().splitlines())
             calls.unlink()
             if not fail:
                 self.assertEqual("eval\n", (self.directory / ".htaccess").read_text())
 
-    def test_wordpress_starts_during_the_browser_download_and_any_failed_download_stops_the_start(self):
+    def test_stand_starts_beside_its_downloads_and_stops_at_any_failure(self):
+        # A copy of the tree: the real one may hold somebody's running stand.
+        tree = self.directory / "tree"
         start = (ROOT / "ops/integration/start.sh").read_text()
-        downloads = start.split('    pull="$ROOT_DIR/ops/integration/pull-images.sh"\n')[1].split('\nfi\n')[0]
-        join = start.split('chmod 0644 "$SITE_DIR/.htaccess"\n')[1]
-        self.fake("docker", '''case "$1 $2" in
-  "image inspect") exit 1;;
-  "compose pull") touch compose; other=playwright;;
-  "compose up") touch up; exit 0;;
-  "pull --quiet") touch playwright; other=up;;
-  *) exit 20;;
-esac
-for attempt in $(seq 1 100); do
-    if test -f "$other"; then
-        test "$FAIL" != "$1" || exit 21
-        exit 0
-    fi
-    /bin/sleep 0.01
-done
-exit 22''')
-        for fail in ("", "compose", "pull"):
-            for name in ("playwright", "compose", "up"):
+        for name in re.findall(r'"\$ROOT_DIR/((?:ops|tests)/[\w./-]+)"', start):
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_bytes((ROOT / name).read_bytes())
+        for plugin in re.search(r"^for plugin in (.+); do$", start, re.M).group(1).split():
+            (tree / "wordpress/plugins" / plugin).mkdir(parents=True)
+        for folder in ("wordpress/themes/Newspaper_new", "wordpress/mu-plugins", "wordpress/plugins/indexpilot/src"):
+            (tree / folder).mkdir(parents=True)
+        (tree / "ops/integration/start.sh").write_text(start)
+        # Work that must run side by side waits for its neighbour. In a queue the first of the two gives up.
+        neighbours = '''step() {
+    echo "$1" >>calls
+    test "$FAIL" != "$1" || exit 21
+}
+beside() {
+    touch "$1"
+    test -z "$FAIL" || return 0
+    for attempt in $(seq 1 500); do
+        test ! -f "$2" || return 0
+        /bin/sleep 0.02
+    done
+    exit 22
+}
+'''
+        (tree / "ops/integration/wp-seed.sh").write_text(neighbours + '''
+case "$1" in
+    version) echo 1.2.3 ;;
+    site) beside files database; step files ;;
+esac''')
+        self.fake("docker", neighbours + '''
+if test "$1" = compose; then shift 7; set -- compose "$@"; fi
+case "$*" in
+    info) ;;
+    "image inspect mcr.microsoft.com/playwright@"*) exit 1 ;;
+    "pull --quiet mcr.microsoft.com/playwright@"*) beside browser wordpress; step browser ;;
+    "compose pull --quiet --policy missing database") step database-image ;;
+    "compose up -d database")
+        beside database files
+        /bin/sleep 0.2
+        touch database-started
+        step database ;;
+    "compose pull --quiet --policy missing") step images ;;
+    "compose up -d --wait database wordpress") beside wordpress browser; step wordpress ;;
+    "compose run --rm cli core install "*) step install ;;
+    "compose run --rm -T --entrypoint sh cli -eu -s") step setup; echo rules ;;
+    *) echo "unexpected docker $*" >&2; exit 20 ;;
+esac''')
+        self.fake("curl", "exit 0")
+        steps = ["browser", "database-image", "files", "database", "images", "wordpress", "install", "setup"]
+        for github, fail in [("true", ""), ("", ""), *(("true", step) for step in steps)]:
+            for name in ("files", "database", "database-started", "at-exit", "browser", "wordpress", "calls"):
                 (self.directory / name).unlink(missing_ok=True)
-            script = f'compose=(docker compose); docker_command=(docker); pull="$PULL"\n{downloads}\n"${{compose[@]}}" up\n{join}'
-            result = subprocess.run(["bash", "-euc", script],
-                                    env=dict(self.env, FAIL=fail, WP_TEST_PORT="8888", PULL=str(ROOT / "ops/integration/pull-images.sh")),
-                                    cwd=self.directory, capture_output=True, text=True, timeout=6)
-            self.assertEqual(21 if fail else 0, result.returncode, result.stderr)
-            self.assertEqual(fail != "compose", (self.directory / "up").exists())
-            self.assertEqual(not fail, "WordPress is ready" in result.stdout)
+            if not github:
+                (self.directory / "browser").touch()  # Nobody downloads it here.
+            script = 'bash "$0"; code=$?; test ! -f database-started || touch at-exit; exit $code'
+            result = subprocess.run(["bash", "-c", script, str(tree / "ops/integration/start.sh")],
+                                    cwd=self.directory, timeout=60,
+                                    env=dict(self.env, FAIL=fail, GITHUB_ACTIONS=github, WP_TEST_PORT="8888"),
+                                    capture_output=True, text=True)
+            with self.subTest(github=github, fail=fail):
+                self.assertEqual(21 if fail else 0, result.returncode, result.stderr)
+                self.assertEqual(not fail, "WordPress is ready" in result.stdout)
+                calls = (self.directory / "calls").read_text().split()
+                # Only a machine without the images fetches them apart from the start.
+                fetches = {"browser", "database-image", "images"}
+                if not fail:
+                    self.assertCountEqual([step for step in steps if github or step not in fetches], calls)
+                    self.assertEqual("rules\n", (tree / ".artifacts/integration/site/.htaccess").read_text())
+                # The cleanup of a failed suite must not meet a database that is still starting.
+                self.assertEqual(fail != "database-image", (self.directory / "at-exit").exists())
+                # Nothing installs WordPress after a failed step. The browser is joined last.
+                self.assertEqual(not fail or fail in {"browser", "install", "setup"}, "install" in calls)
 
     def test_site_files_are_old_enough_to_stay_in_the_browser_cache(self):
         lines = [line.strip() for line in (ROOT / "ops/integration/start.sh").read_text().splitlines()]
         dated = [number for number, line in enumerate(lines) if line.startswith("find ") and " -exec touch " in line]
         copies = [number for number, line in enumerate(lines) if re.search(r'^cp |/wp-seed\.sh" site ', line)]
-        started = next(number for number, line in enumerate(lines) if '"${compose[@]}" up -d' in line)
+        started = next(number for number, line in enumerate(lines) if '"${compose[@]}" up -d --wait' in line)
         # A file copied after the dating is new again.
         self.assertEqual(len(dated), 2)
         self.assertLess(max(number for number in copies if number < started), dated[0])

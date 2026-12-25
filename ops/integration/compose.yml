@@ -9,6 +9,8 @@ services:
       MARIADB_USER: wordpress
       MARIADB_PASSWORD: ${WP_TEST_DB_PASSWORD:?set by start.sh}
       MARIADB_ROOT_PASSWORD: ${WP_TEST_DB_ROOT_PASSWORD:?set by start.sh}
+      # WordPress passes offsets, never names of time zones.
+      MARIADB_INITDB_SKIP_TZINFO: "1"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 2s
@@ -23,9 +25,7 @@ services:
     cpus: 1.0
     mem_limit: 512m
     image: wordpress:php8.2-apache@sha256:eb3f6cc56445dadea9c5cc6442fb60fbacfc433b2d253a96b6d8ffd4c5b2c0cf
-    depends_on:
-      database:
-        condition: service_healthy
+    depends_on: [database]
     ports:
       - "127.0.0.1:${WP_TEST_PORT:-8888}:80"
     environment:
@@ -51,9 +51,6 @@ services:
     mem_limit: 384m
     image: wordpress:cli-php8.2@sha256:837d55d02196b5f4c92d236317c6d089ab1471348b31d1708888d444a0390979
     entrypoint: ["wp"]
-    depends_on:
-      database:
-        condition: service_healthy
     user: "33:33"
     environment:
       WORDPRESS_DB_HOST: database

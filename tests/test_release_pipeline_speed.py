@@ -793,19 +793,35 @@ class PipelineCapacityTests(unittest.TestCase):
         # It re-runs Quality only; deploying stays with the production queue.
         self.assertNotIn("gh workflow run", retry)
 
-    def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:
-        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+    def test_suites_take_their_downloads_from_the_kit_that_main_packs(self) -> None:
+        quality, prepare = ((WORKFLOWS / name).read_text(encoding="utf-8") for name in ("quality.yml", "prepare-ci.yml"))
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
-        step = workflow_step(job, "Install pinned WP-CLI")
-        self.assertIn(
-            "WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c",
-            quality,
-        )
-        self.assertIn("actions/cache/restore@", job)
-        self.assertIn("wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}", job)
-        self.assertIn("bash ops/ci/prepare-wp-cli.sh", step)
-        self.assertNotIn("tools: wp-cli", job)
-        self.assertLess(job.index("Install pinned WP-CLI"), job.index("ops/integration/run.sh"))
+        stand = prepare.split("\n  stand:\n", 1)[1].split("\n  reader:\n", 1)[0]
+        restore, use = workflow_step(job, "Restore the stand kit"), workflow_step(job, "Put the stand kit in place")
+        # A difference here breaks nothing. Every machine just downloads everything again, and nobody notices.
+        for line in ("          path: ${{ runner.temp }}/stand-kit\n", "          key: stand-kit-v1-${{ runner.arch }}-"):
+            self.assertIn(line, restore)
+            self.assertIn(line, stand)
+        self.assertIn("if: github.ref == 'refs/heads/main' &&", stand)
+        self.assertLess(stand.index("stand-kit.sh build"), stand.index("actions/cache/save@"))
+        files = [re.sub(r"\$\{\{ .+ && '(.+)' \|\| '' \}\}", r"\1", block) for text in (job, stand)
+                 for block in re.findall(r"          sparse-checkout: \|\n((?: {12}.+\n)+)", text)]
+        self.assertGreater(files[0].count("\n"), 8)
+        self.assertEqual(*files)
+        pins = [re.findall(r"^  WP_CLI_\w+: .+$", text, re.M) for text in (quality, prepare)]
+        self.assertEqual(2, len(pins[0]))
+        self.assertEqual(*pins)
+        # A fork could save a prepared entry in one commit and use it in the next.
+        own = "(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)\n"
+        shared = [step for step in job.split("\n      - ") if "actions/cache" in step]
+        self.assertEqual([True, True], [own in step for step in shared])
+        # Without the kit, or with a part of it, the job goes on and downloads what is missing.
+        self.assertIn("continue-on-error: true", restore)
+        self.assertIn("timeout-minutes: 1\n", restore)
+        self.assertIn("steps.kit.outputs.cache-matched-key && format('{0}/stand-kit/objects', runner.temp) || ''", job)
+        self.assertIn("KIT: ${{ steps.kit.outputs.cache-matched-key }}\n        run: bash ops/ci/stand-kit.sh use", use)
+        order = ["Restore the stand kit", "actions/checkout@", "Put the stand kit in place", "ops/integration/run.sh"]
+        self.assertEqual(sorted(map(job.index, order)), list(map(job.index, order)))
 
     def test_integration_prefetch_uses_the_actual_pinned_images_before_checkout(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n")[1]
@@ -946,9 +962,10 @@ class QueueTests(unittest.TestCase):
         light, heavy = runners.pop("plan").removeprefix("&arm "), runners.pop("code-quality").removeprefix("&heavy ")
         self.assertEqual(["*arm", "*heavy"], [runners.pop(job) for job in ("quality-ready", "check")])
         stands = runners.pop("wordpress-integration")
-        self.assertIn(f"    runs-on: {stands}\n", (WORKFLOWS / "prepare-ci.yml").read_text(encoding="utf-8"))
         # The rest is quick or builds the production package.
         self.assertEqual({"ubuntu-latest"}, set(runners.values()))
+        prepare = re.findall(r"^    runs-on: (.+)$", (WORKFLOWS / "prepare-ci.yml").read_text(encoding="utf-8"), re.M)
+        self.assertEqual([f"&runner {stands}", "*runner"], prepare)
         ignored = ["", "self-hosted", "hs-manacost-production", "hs-manacost-admin-perf"]
         clouds = ["blacksmith-4vcpu-ubuntu-2404", "depot-ubuntu-24.04-4"]
         # Strings, && and || work in JavaScript as they do in workflow expressions.
@@ -1026,7 +1043,6 @@ console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) =
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", header)
         self.assertEqual(2, workflow.count("github.event.merge_group.base_sha || github.event.before"))
         self.assertIn("if: needs.plan.outputs.integration == 'true'", workflow)
-        self.assertEqual(2, workflow.count("if: steps.plan.outputs.integration == 'true'"))
         self.assertIn("if: matrix.suite == 'reader-shell'", workflow_step(
             workflow, "Install Reader server dependencies for OAuth browser fixture"))
 

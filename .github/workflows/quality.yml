@@ -92,15 +92,6 @@ jobs:
               git sparse-checkout add .agents services
           fi
           python3 ops/ci/run-tests.py test_quality_plan.py test_release_pipeline_speed.py test_release_queue.py
-      # Populate once before fan-out. Every consumer verifies the PHAR again.
-      - uses: actions/cache@v4
-        if: steps.plan.outputs.integration == 'true'
-        with:
-          path: ${{ runner.temp }}/wp-cli.phar
-          key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
-      - name: Prepare verified WP-CLI
-        if: steps.plan.outputs.integration == 'true'
-        run: bash ops/ci/prepare-wp-cli.sh
 
   # Advisory data changes independently of the tested tree, so main asks for it
   # again, even when it reuses the other checks of the pull request.
@@ -485,6 +476,8 @@ jobs:
       HS_PERF_CPU: '2'
       # Browser scripts of one suite at a time. Never more than one where time is judged.
       HS_BROWSER_JOBS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '4' }}
+      # A hosted machine is thrown away together with its stand.
+      HS_KEEP_STAND: '1'
     steps:
       # Unpacking and reading the images waits for the runner's disk most of all. A disposable machine
       # with memory to spare keeps them there. Never on our own server, where other containers live.
@@ -493,6 +486,20 @@ jobs:
         run: |
           # A container start changes IPv6 addresses. Chromium then drops requests in flight: ERR_NETWORK_CHANGED.
           sudo sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
+          # With igzip installed Docker unpacks images almost twice as fast. The package belongs to the
+          # Ubuntu release of this machine. If anything is wrong with it, Docker keeps using unpigz.
+          if ! { cd "$(mktemp -d)" &&
+              curl -fsS --max-time 5 --remote-name-all \
+                http://azure.archive.ubuntu.com/ubuntu/pool/universe/libi/libisal/{isal,libisal2}_2.31.1-3_amd64.deb &&
+              sha256sum --check --quiet <<'SUMS' &&
+          3736d4c6db80310c1f543818794226c812efa8d142152ac0c657adb0b6eb3275  isal_2.31.1-3_amd64.deb
+          c971d473aa0f437db98baa0554ab3daec38bf5323d3d0121663efa25cfb1f42c  libisal2_2.31.1-3_amd64.deb
+          SUMS
+              sudo dpkg-deb -x isal_*.deb / && sudo dpkg-deb -x libisal2_*.deb / &&
+              [[ $(echo test | gzip | igzip -dc) == test ]]; }; then
+            sudo rm -f /usr/bin/igzip
+            echo '::notice::Docker unpacks its images without igzip.'
+          fi
           if (( $(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo) >= 12 )); then
             if ! { sudo systemctl stop docker.socket docker containerd &&
                 sudo mount -t tmpfs -o size=12g,mode=711 tmpfs /var/lib/containerd &&
@@ -516,7 +523,21 @@ jobs:
           for image in "${images[@]}"; do
             docker pull --quiet "$image" </dev/null >/dev/null 2>&1 &
           done
+      # Prepare CI tools packs it on main every day (ops/ci/stand-kit.sh). Without it the job only takes longer.
+      # A fork could save a prepared kit in one commit and use it in the next.
+      - name: Restore the stand kit
+        if: matrix.suite != 'reader-shell' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        id: kit
+        uses: actions/cache/restore@v4
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/stand-kit
+          key: stand-kit-v1-${{ runner.arch }}-
       - uses: actions/checkout@v5
+        env:
+          # Git downloads only the files that changed since the kit was packed.
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ steps.kit.outputs.cache-matched-key && format('{0}/stand-kit/objects', runner.temp) || '' }}
         with:
           persist-credentials: false
           # Keep code, previews and patch data. Only the archive browser
@@ -535,42 +556,32 @@ jobs:
             !/wordpress/mu-plugins/hs-assets/images/*.webp
             /wordpress/mu-plugins/hs-assets/images/play-icon-battlegrounds.png
             ${{ matrix.suite != 'expansions' && !contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'expansions') && '!/wordpress/mu-plugins/hs-expansions/patches/cards/*.webp' || '' }}
+      # The other suites run PHP and Node.js in their images. The machine's own PHP does for a few small scripts.
       - uses: shivammathur/setup-php@v2
+        if: matrix.suite == 'reader-shell'
         with:
           php-version: '8.2'
           coverage: none
-      - uses: actions/cache/restore@v4
-        if: matrix.suite != 'reader-shell'
-        with:
-          path: ${{ runner.temp }}/wp-cli.phar
-          key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
-      - name: Restore pinned WordPress seed
-        if: matrix.suite != 'reader-shell'
-        uses: actions/cache/restore@v4
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/wp-seed.tar
-          key: wp-seed-v1-${{ runner.arch }}-${{ hashFiles('ops/integration/wp-seed.sh', 'ops/integration/compose.yml', 'ops/integration/uploads.ini', 'ops/ci/prepare-wp-cli.sh', '.github/workflows/prepare-ci.yml') }}
-      - name: Install pinned WP-CLI
-        if: matrix.suite != 'reader-shell'
-        run: |
-          bash ops/integration/wp-seed.sh cli
-          bash ops/ci/prepare-wp-cli.sh
-          sudo install -m 0755 "$RUNNER_TEMP/wp-cli.phar" /usr/local/bin/wp
-          wp --version
       - uses: actions/setup-node@v4
+        if: matrix.suite == 'reader-shell'
         with:
           node-version: '22'
           cache: npm
       - name: Install browser test package
+        if: matrix.suite == 'reader-shell'
         run: npm ci
-      # Only hosted Reader jobs consume this image. Cold weeks use the same test commands on the host.
+      - name: Put the stand kit in place
+        if: matrix.suite != 'reader-shell'
+        env:
+          KIT: ${{ steps.kit.outputs.cache-matched-key }}
+        run: bash ops/ci/stand-kit.sh use
+      # Only hosted Reader jobs consume this image. Cold weeks and forks use the same test commands on the host.
       - id: tools
         name: Select current Reader image
         if: matrix.suite == 'reader-shell'
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
-        if: matrix.suite == 'reader-shell'
+        if: matrix.suite == 'reader-shell' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         id: reader-image
         with:
           path: ${{ runner.temp }}/reader-tools.tar
