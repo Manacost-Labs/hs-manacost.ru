@@ -149,6 +149,7 @@ def docs_only(paths):
 
 # Scripts and settings of the servers, and services outside WordPress. The check job runs their
 # tests. tests/test_quality_plan.py fails as soon as a suite or a browser test names one of them.
+# It finds only a path that is written out in full, such as ops/media/.
 OUTSIDE_THE_STAND = (
     "config/site-host.json", "config/wordpress-contracts.json",
     "ops/ai-skills/", "ops/articles-mcp/", "ops/backup/", "ops/card-render/", "ops/koloda-migration/", "ops/media/",

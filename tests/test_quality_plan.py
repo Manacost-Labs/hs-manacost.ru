@@ -89,6 +89,15 @@ class QualityPlanTests(unittest.TestCase):
         code = {path: (plan.ROOT / path).read_text() for path in files
                 if path.endswith((".cjs", ".conf", ".js", ".mjs", ".php", ".py", ".sh", ".ts", ".yml"))
                 and not re.search(r"/test_\w+\.py$", path)}
+        # The workflow and the Makefile name scripts too, and some suites borrow one from a skill.
+        code["wordpress-integration.yml"] = (plan.ROOT / ".github/workflows/quality.yml").read_text().split(
+            "\n  wordpress-integration:\n")[1].split("\n  quality-ready:\n")[0]
+        env = {key: value for key, value in os.environ.items() if not key.startswith(("MAKE", "HS_LOCAL"))}
+        code["reader-browser-test.sh"] = subprocess.check_output(["make", "-n", "reader-browser-test"], cwd=plan.ROOT,
+                                                                 env={**env, "GITHUB_ACTIONS": "true"}, text=True)
+        borrowed = set(re.findall(r"\.agents/skills/[\w./-]+\.\w+", "\n".join(code.values())))
+        self.assertGreater(len(borrowed), 1)
+        code.update({path: (plan.ROOT / path).read_text() for path in borrowed})
         named = set(re.findall(r"fixtures/([\w-]+)", "\n".join(
             text for path, text in code.items() if not path.startswith("tests/fixtures/"))))
         checked = 0
