@@ -46,6 +46,27 @@ class TimewebTest(unittest.TestCase):
             self.assertIn("listen unix:" + path + " proxy_protocol", relay)
         self.assertNotRegex(relay, r"listen (?!unix:)")
 
+    def test_guest_library_only(self):
+        relay = (CONF / "relay.conf").read_text()
+        self.assertEqual(relay.count("proxy_cache hs_library;"), 1)
+        self.assertIn("location = /library/ {", relay)
+        self.assertIn("proxy_pass_request_headers off;", relay)
+        self.assertIn("proxy_cache_valid 200 10m;", relay)
+        self.assertIn("proxy_cache_background_update on;", relay)
+        self.assertIn("proxy_no_cache $library_reject;", relay)
+        self.assertIn("set $library_epoch $realpath_root;", relay)
+        self.assertIn("add_header X-Proxy-Cache $relay_status always;", relay)
+        self.assertIn("$http_cookie$http_authorization", relay)
+        guest = re.search(r"~(.*) 1;", relay.split("$library_guest {", 1)[1]).group(1)
+        for method in ("GET", "HEAD"):
+            self.assertRegex(method + ":hs-manacost.ru:/library/:", guest)
+        for case in ("POST:hs-manacost.ru:/library/:", "GET:hs-manacost.com:/library/:",
+                     "GET:hs-manacost.ru:/library/?q=x:", "GET:hs-manacost.ru:/wp-admin/:",
+                     "GET:hs-manacost.ru:/library/:wordpress_logged_in_test=1"):
+            self.assertNotRegex(case, guest)
+        self.assertIn("$request_uri", relay)
+        self.assertIn("proxy_cache_bypass $library_missing;", relay)
+
     def test_proxy_integrity(self):
         relay = (CONF / "relay.conf").read_text()
         self.assertIn("ssl_reject_handshake on;", relay)
