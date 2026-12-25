@@ -154,7 +154,7 @@ class TooltipDictionaryTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.startswith(b"RIFF"), expected == 200)
 
-    def test_bg_markers_before_card_names(self):
+    def test_icons_before_card_names(self):
         result = subprocess.run(["php", "tests/fixtures/tooltip-bg-markers.php"], cwd=ROOT, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual("ok", result.stdout.strip())
