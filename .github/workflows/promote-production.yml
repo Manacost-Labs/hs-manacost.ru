@@ -206,6 +206,8 @@ jobs:
           cmp --silent ops/ci/hs-manacost-ci-deploy /usr/local/sbin/hs-manacost-ci-deploy
           cmp --silent ops/ci/deploy-reader.py /usr/local/lib/hs-manacost/deploy-reader.py
           cmp --silent ops/ci/edge38.py /usr/local/lib/hs-manacost/edge38.py
+          # A rollback may name a release older than this script, and its helper does not use it.
+          [[ ! -e ops/ci/drop-bytecode.php ]] || cmp --silent ops/ci/drop-bytecode.php /usr/local/lib/hs-manacost/drop-bytecode.php
 
       - name: Download dependencies from the verified Quality run
         uses: actions/download-artifact@v4

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 
 from ops.ci.quality_plan import PAGE_ASSETS
@@ -45,6 +47,7 @@ code_owner=root
 workspace_real=$PWD/workspace
 target_root=$PWD/site
 backup_root=$PWD/backup
+mkdir "$backup_root"
 skip_novosibirsk=false
 exec 3>&1
 sleep() { echo "delay $1"; }
@@ -54,7 +57,7 @@ run_wp() {
 python3() {
   case "$3" in
     collect) echo W10= ;;
-    origin) echo origin >&3 ;;
+    origin) echo origin >&3; SECONDS=$((SECONDS + 30)) ;;
     verify) echo verify >&3; echo 1 ;;
     *) exit 99 ;;
   esac
@@ -71,11 +74,26 @@ rsync() {
         # Simulate the installed owner in the disposable, unprivileged checkout.
         script = script.replace('0, grp.getgrnam("koloda").gr_gid', 'os.getuid(), os.getgid()')
         skip_wait = ("stable", "static-assets", "patch-data")
-        for scenario in (*skip_wait, "recent", "changed", "added", "deleted", "symlink",
-                         "missing", "find-error", "comparison-error", "public-script",
-                         "asset-added", "asset-deleted", "asset-link", "hardlink", "asset-directory",
-                         "nested", "other-plugin", "unknown-css", "mixed", "executable", "php-tag",
-                         "asset-comparison-error", "unsafe-mode", "untrusted-name", "patch-php", "transfer-error"):
+        # FPM learns which files changed and drops its copies. Otherwise it needs a minute to notice.
+        told = ("changed", "added", "deleted", "comparison-error", "asset-added", "asset-deleted", "asset-directory", "nested",
+                "other-plugin", "unknown-css", "mixed", "executable", "php-tag", "untrusted-name", "patch-php")
+        # Any doubt keeps the full wait, and the log names it. The number is that of the pools asked.
+        doubts = {
+            "a file was changed just before the release, is a link or has unsafe rights, or a folder is new.":
+                dict.fromkeys(("recent", "edited-meanwhile", "symlink", "missing", "find-error", "asset-link", "hardlink", "unsafe-mode"), 0),
+            "the release puts an unknown file into the root of the site.": {"public-script": 0},
+            "there is no reliable list of the changed files.": {"asset-comparison-error": 0, "half-comparison": 0, "slow-comparison": 0},
+            "the trees differ, but no file has new content.": {"mode-only": 0},
+            "/hs-manacost-php84.sock did not confirm all 2 file(s), its answer: failed: dropped 2": {"fpm-fails": 1},
+            "/hs-manacost-php84.sock did not confirm all 2 file(s), its answer: failed: ": {"fpm-hangs": 1},
+            "/hs-manacost-php84.sock did not confirm all 2 file(s), its answer: dropped 0": {"fpm-wrong-count": 1},
+            "/hs-manacost-php84.sock did not confirm all 2 file(s), its answer: ": {"fpm-noise": 1},
+            "/6.sock did not confirm all 2 file(s), its answer: failed: ": {"second-fpm-down": 2},
+        }
+        kept = {scenario: (pools, reason) for reason, scenarios in doubts.items() for scenario, pools in scenarios.items()}
+        # The release stops, so nothing may start the new code early.
+        failed = {"collect-error": [], "origin-error": ["origin"]}
+        for scenario in (*skip_wait, *told, *kept, *failed, "transfer-error"):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 workspace = root / "workspace"
@@ -114,7 +132,8 @@ rsync() {
                 # Model checkout modes independently of the test runner's umask.
                 for path in root.rglob("*"):
                     path.chmod(0o755 if path.is_dir() else 0o644)
-                if scenario == "changed":
+                if scenario in ("changed", "edited-meanwhile", "asset-comparison-error", "half-comparison", "slow-comparison",
+                                "second-fpm-down", *failed) or scenario.startswith("fpm-"):
                     candidate = workspace / "wordpress/plugins/example/test.php"
                     candidate.write_bytes(b"new")
                     os.utime(candidate, ns=(plugin.stat().st_atime_ns, plugin.stat().st_mtime_ns))
@@ -150,8 +169,10 @@ rsync() {
                     replacement = new.parent / drift.name
                     replacement.write_bytes(b"new")
                     os.utime(replacement, ns=(drift.stat().st_atime_ns, drift.stat().st_mtime_ns))
-                elif scenario == "executable":
+                elif scenario in ("executable", "mode-only"):
                     new.chmod(0o755)
+                    if scenario == "mode-only":
+                        new.write_bytes(b"old")
                 elif scenario == "php-tag":
                     new.write_bytes(b"/* <?= 1 ?> */")
                 elif scenario == "patch-data":
@@ -167,29 +188,107 @@ rsync() {
                         (base / "mu-plugins/one\ntwo").write_bytes(content)
                 untouched = site / "wp-content/mu-plugins/test.php"
                 original_inode = untouched.stat().st_ino if untouched.exists() else None
+                fcgi = root / "cgi-fcgi"
+                fcgi.write_text(f'''#!/bin/sh
+echo drop >&3
+asked={root}/asked-$(basename "$3" .sock)
+cat >"$asked"
+[ "$REQUEST_METHOD $SCRIPT_FILENAME" = "POST /usr/local/lib/hs-manacost/drop-bytecode.php" ] || exit 1
+[ "$CONTENT_LENGTH" = "$(wc -c <"$asked")" ] || exit 1
+[ -z "$DEPLOY_SECRET" ] || exit 1
+rm {root}/asks-as-nginx || exit 1
+echo "PHP message: a trace with paths of the server" >&2
+case "{scenario} $3" in
+  "second-fpm-down "*/6.sock) exit 1 ;;
+  "fpm-hangs "*) trap "" TERM; exec sleep 60 ;;
+  "fpm-wrong-count "*) echo dropped 0; exit ;;
+  "fpm-noise "*) head -c 400000 /dev/zero | tr '\\000' '\\033'; echo '##[error]100%'; exit ;;
+esac
+printf 'Content-type: text/html\\r\\n\\r\\ndropped %s' "$(tr -cd '\\000' <"$asked" | wc -c)"
+[ "{scenario}" != fpm-fails ]
+''')
+                fcgi.chmod(0o700)
+                # A release does not depend on the journal of the server.
+                for name, commands in (("runuser", '[ "$1 $2 $3" = "-u www-data --" ] && touch asks-as-nginx || exit 1\nshift 3\nexec "$@"'),
+                                       ("logger", "cat >journal\nexit 1")):
+                    (root / name).write_text(f"#!/bin/sh\n{commands}\n")
+                    (root / name).chmod(0o700)
+                notes = root / "notes"
+                notes.mkdir()
                 # ctime cannot be backdated. Advance only the observation cutoff.
                 probe = script if scenario == "recent" else script.replace("65 seconds ago", "tomorrow")
                 if scenario in ("find-error", "comparison-error"):
                     failing_tool = root / ("find" if scenario == "find-error" else "diff")
                     failing_tool.write_text("#!/bin/sh\nexit 2\n")
                     failing_tool.chmod(0o700)
+                elif scenario == "edited-meanwhile":
+                    # Somebody changes a file after the backup has copied it.
+                    copy = root / "cp"
+                    copy.write_text('#!/bin/sh\n/bin/cp "$@" && sleep 0.02 && echo >>site/wp-content/mu-plugins/test.php\n')
+                    copy.chmod(0o700)
+                elif scenario == "half-comparison":
+                    half = root / "half-list"
+                    half.write_text("#!/bin/sh\nprintf 'site/wp-content/plugins/example/test.php\\0'\necho '##[error]PHP message' >&2\nexit 1\n")
+                    half.chmod(0o700)
+                    probe = probe.replace('/usr/bin/python3 -I - "$backup_root" ', f'{half} "$backup_root" ')
+                elif scenario == "slow-comparison":
+                    slow = root / "slow-list"
+                    slow.write_text("#!/bin/sh\nexec sleep 60\n")
+                    slow.chmod(0o700)
+                    probe = probe.replace('timeout 15 /usr/bin/python3 -I - "$backup_root" ', f'timeout 0.2 {slow} "$backup_root" ')
+                elif scenario == "fpm-hangs":
+                    probe = probe.replace("--kill-after=1s 5s ", "--kill-after=1s 0.2s ")
+                elif scenario == "collect-error":
+                    probe = probe.replace("collect) echo W10= ;;", "collect) return 1 ;;")
+                elif scenario == "origin-error":
+                    probe = probe.replace("origin) echo origin >&3; ", "origin) echo origin >&3; return 1; ")
                 elif scenario == "asset-comparison-error":
                     # Fail only the MU comparison. All other comparisons still succeed.
                     probe = probe.replace("/usr/bin/python3 -I - ", "/bin/false ")
                 elif scenario == "transfer-error":
                     probe = probe.replace('command rsync ', 'if [[ "$*" == *--files-from=* ]]; then return 23; fi\n  command rsync ')
                 result = subprocess.run(
-                    ["bash", "-c", probe], cwd=root, env={"PATH": tmp + os.pathsep + os.defpath},
-                    text=True, capture_output=True, timeout=10,
+                    ["bash", "-c", probe], cwd=root, text=True, capture_output=True, timeout=10,
+                    env={"PATH": tmp + os.pathsep + os.defpath, "TMPDIR": str(notes), "DEPLOY_SECRET": "1"},
                 )
+                self.assertEqual([], list(notes.iterdir()))
                 if scenario == "transfer-error":
                     self.assertEqual(result.returncode, 23, result.stderr)
                     self.assertNotIn("purge", result.stdout)
                     continue
-                self.assertEqual(result.returncode, 0, result.stderr)
                 calls = [line for line in result.stdout.splitlines() if not line.startswith("Deployed ")]
-                wait = [] if scenario in skip_wait else ["delay 65"]
-                self.assertEqual(calls, ["origin", "assets", "verify", *wait, "purge"])
+                if scenario in failed:
+                    self.assertEqual((1, failed[scenario]), (result.returncode, calls), result.stderr)
+                    continue
+                self.assertEqual(result.returncode, 0, result.stderr)
+                # The origin took 30 of the 65 seconds. After a drop the rest does not matter.
+                wait = [] if scenario in skip_wait else ["delay 6"] if scenario in told else ["delay 35"]
+                pools, reason = kept.get(scenario, (2 * (scenario in told), None))
+                self.assertEqual(calls, ["origin", *["drop"] * pools, "assets", "verify", *wait, "purge"])
+                # The release log says which of the two it was, and why.
+                self.assertEqual(scenario in told, "\nFPM dropped its copies of " in result.stderr, result.stderr)
+                reasons = re.findall("^FPM wait kept: (.*)$", result.stderr, re.MULTILINE)
+                self.assertEqual(reason is not None, len(reasons) == 1, result.stderr)
+                if reason:
+                    self.assertIn(reason, reasons[0])
+                    # The log is public. What a pool prints stays short and harmless there, its errors stay on the server.
+                    self.assertRegex(reasons[0], r"\A[\w .,:()/-]{1,320}\Z")
+                self.assertNotIn("PHP message", result.stderr)
+                journal = root / "journal"
+                self.assertEqual(scenario in kept and (pools > 0 or scenario == "half-comparison"),
+                                 journal.exists() and "PHP message" in journal.read_text())
+                # The cleanup on the server keeps a backup for ever when it holds anything else.
+                self.assertLessEqual({path.name for path in (root / "backup").iterdir()},
+                                     {"wp-content", "pwa-icons", "edge38.json", "edge38.batches"})
+                if scenario in told:
+                    asked = [path.read_bytes() for path in sorted(root.glob("asked-*"))]
+                    self.assertEqual([asked[0]] * 2, asked)
+                    before, after = ({path.relative_to(top): path.read_bytes() for path in top.rglob("*") if path.is_file()}
+                                     for top in (root / "backup/wp-content", site / "wp-content"))
+                    changed = {path for path in {*before, *after} if before.get(path) != after.get(path)}
+                    self.assertTrue(changed)
+                    self.assertEqual(sorted(str(site / "wp-content" / path) + "\0" for path in changed),
+                                     sorted(re.findall(r"[^\0]*\0", os.fsdecode(asked[0]))))
                 if scenario in skip_wait:
                     self.assertEqual(untouched.stat().st_ino, original_inode)
                     snapshot = root / "backup/wp-content/mu-plugins/test.php"
@@ -213,6 +312,76 @@ rsync() {
                         self.assertEqual((root / "backup/wp-content" / path).read_bytes(), b"old", path)
                 if scenario == "changed":
                     self.assertEqual(plugin.read_bytes(), b"new")
+
+    def test_php_runs_new_code_as_soon_as_it_drops_the_old(self):
+        """The site's PHP looks at a file again only after a minute. PHP's own web server keeps compiled code the same way."""
+        old, new = "page 1, part 1, old file", "page 2, part 2, no file"
+        for setting, unaware, answer, after in (("opcache.enable=1", old, "dropped 4", new), ("opcache.enable=0", new, "dropped 4", new),
+                                                # Here PHP may not drop anything, so it confirms nothing.
+                                                ("opcache.restrict_api=/nonexistent", old, "dropped 0", old)):
+            with self.subTest(setting=setting), tempfile.TemporaryDirectory() as directory:
+                site = Path(directory).resolve()
+                page, part, gone = (site / name for name in ("page.php", "part.php", "gone.php"))
+                page.write_text("<?php require 'part.php'; echo 'page 1, ', PART, ', ', (@include 'gone.php') ?: 'no file';")
+                part.write_text("<?php const PART = 'part 1';")
+                gone.write_text("<?php return 'old file';")
+                shutil.copy(ROOT / "ops/ci/drop-bytecode.php", site)
+                settings = ("opcache.enable=1", "opcache.revalidate_freq=60", "opcache.file_update_protection=0", setting)
+                server = subprocess.Popen(
+                    [PHP_BINARY, *(part for setting in settings for part in ("-d", setting)), "-S", "127.0.0.1:0", "-t", str(site)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+                try:
+                    address = re.search(r"\((http://\S+)\) started", server.stderr.readline())[1]
+
+                    def ask(name, body=None):
+                        with urllib.request.urlopen(f"{address}/{name}", body, timeout=10) as answer:
+                            return answer.read().decode()
+
+                    self.assertEqual(old, ask("page.php"))
+                    for path in (page, part):
+                        path.with_suffix(".new").write_text(path.read_text().replace(" 1", " 2"))
+                        path.with_suffix(".new").replace(path)
+                    gone.unlink()
+                    self.assertEqual(unaware, ask("page.php"))
+                    # A removed stylesheet was never compiled.
+                    changed = b"".join(os.fsencode(path) + b"\0" for path in (page, part, gone, site / "gone.css"))
+                    self.assertEqual(answer, ask("drop-bytecode.php", changed).splitlines()[-1])
+                    self.assertEqual(after, ask("page.php"))
+                finally:
+                    server.kill()
+                    server.communicate()
+
+    def test_every_pool_that_runs_the_site_is_told(self):
+        pools = {socket for folder in ("ops/nginx", "ops/reader") for path in (ROOT / folder).rglob("*.conf")
+                 for socket in re.findall(r"^\s*fastcgi_pass unix:([^;]+);", path.read_text(), re.MULTILINE)}
+        told = re.search(r"\n  for socket in (.+); do\n    answer=", DEPLOY_SCRIPT.read_text())[1].split()
+        self.assertEqual(sorted(pools), sorted(told))
+
+    def test_the_script_for_php_is_installed_and_compared_before_a_release(self):
+        installed = "/usr/local/lib/hs-manacost/drop-bytecode.php"
+        installer = (ROOT / "ops/ci/install-deploy-helper.sh").read_text()
+        self.assertIn(f"bytecode_target='{installed}'\n", installer)
+        self.assertIn('install -o root -g root -m 0644 "$bytecode_source" "$bytecode_target"\n', installer)
+        self.assertIn(f"SCRIPT_FILENAME={installed} ", DEPLOY_SCRIPT.read_text())
+        promotion = (ROOT / ".github/workflows/promote-production.yml").read_text()
+        self.assertLess(promotion.index(f"cmp --silent ops/ci/drop-bytecode.php {installed}\n"),
+                        promotion.index("sudo /usr/local/sbin/hs-manacost-ci-deploy"))
+        step = re.search(r"- name: Verify installed WordPress and Reader deployment helpers\n +run: \|\n(.+?)\n\n", promotion, re.DOTALL)[1]
+        with tempfile.TemporaryDirectory() as directory:
+            server, release = Path(directory) / "server", Path(directory) / "release/ops/ci"
+            for path in re.findall(r"/usr/local/\S+", step):
+                copy, source = Path(f"{server}{path}"), release / Path(path).name
+                for file in (copy, source):
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text(path)
+            verify = ["bash", "-ec", step.replace("/usr/local/", f"{server}/usr/local/")]
+            script, copy = release / "drop-bytecode.php", Path(f"{server}{installed}")
+            self.assertEqual(0, subprocess.run(verify, cwd=release.parents[1]).returncode)
+            copy.write_text("another version")
+            self.assertNotEqual(0, subprocess.run(verify, cwd=release.parents[1]).returncode)
+            # A rollback names a release that did not have the script yet.
+            script.unlink()
+            self.assertEqual(0, subprocess.run(verify, cwd=release.parents[1]).returncode)
 
     def run_scenario(self, scenario: str) -> dict:
         with tempfile.TemporaryDirectory() as temporary_directory:

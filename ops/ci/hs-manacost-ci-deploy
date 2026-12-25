@@ -158,6 +158,12 @@ backup_path() {
 }
 
 backup_start=$SECONDS
+# Notes of this run stay out of the backup: the cleanup on the server (/usr/local/lib/manacost-disk) removes an old
+# backup only when it knows every file in it.
+notes=$(mktemp -d)
+trap 'rm -rf -- "$notes"' EXIT
+# Whatever changes on the site from here on may differ from its backup.
+touch "$notes/backup-started"
 managed_trees=()
 backup_path 'wp-content/mu-plugins'
 backup_path 'wp-content/themes/Newspaper_new'
@@ -179,14 +185,17 @@ stable_before_sync() {
     [[ -d "$target_root/$tree" && -d "$backup_root/$tree" ]] || return 1
     # A backup cannot preserve hard links to files outside the copied tree.
     suspect=$(find "$target_root/$tree" \
-      \( -newerct '65 seconds ago' -o ! -type d \( ! -type f -o -links +1 -o -perm /022 \) \) -print -quit) || return 1
+      \( -newerct '65 seconds ago' -o -newercc "$notes/backup-started" \
+      -o ! -type d \( ! -type f -o -links +1 -o -perm /022 \) \) -print -quit) || return 1
     [[ -z "$suspect" ]] || return 1
   done
 }
 
 fpm_unchanged=false
+# Why FPM may run other code than the backup holds. Without a reason it runs exactly that code.
+fpm_doubt='a file was changed just before the release, is a link or has unsafe rights, or a folder is new'
 if stable_before_sync; then
-  fpm_unchanged=true
+  fpm_unchanged=true fpm_doubt=''
 fi
 
 # Only retain independent, root-owned code files that already match the
@@ -311,7 +320,7 @@ for public_file in "$workspace_real"/public/*; do
   # Only known static root assets are outside the backed-up trees.
   case "${public_file##*/}" in
     favicon.ico|google*.html|yandex_*.html|llms.txt|manifest.webmanifest|offline.html|service-worker.js) ;;
-    *) fpm_unchanged=false ;;
+    *) fpm_unchanged=false fpm_doubt='the release puts an unknown file into the root of the site' ;;
   esac
   install -o "$code_owner" -g koloda -m 0644 "$public_file" "$target_root/$(basename "$public_file")"
 done
@@ -390,6 +399,62 @@ if [[ "${fpm_unchanged:-false}" == true ]]; then
   done
 fi
 
+# Changed, new and removed files, as absolute paths that end with a zero byte.
+changed_code() {
+  timeout 15 /usr/bin/python3 -I - "$backup_root" "$target_root" "$notes/backup-started" "${managed_trees[@]}" <<'PY'
+import filecmp
+import os
+import sys
+
+backup, deployed, started, *trees = sys.argv[1:]
+# The kernel sets ctime. An older file is the one that was copied to the backup.
+start = os.stat(started).st_ctime_ns
+
+
+def names(root, tree):
+    return {os.path.join(folder, name)[len(root) + 1:] for folder, _, files in os.walk(f"{root}/{tree}") for name in files}
+
+
+for tree in trees:
+    old, new = names(backup, tree), names(deployed, tree)
+    changed = old ^ new
+    for name in old & new:
+        path = f"{deployed}/{name}"
+        if os.lstat(path).st_ctime_ns >= start and not filecmp.cmp(f"{backup}/{name}", path, shallow=False):
+            changed.add(name)
+    for name in changed:
+        sys.stdout.buffer.write(os.fsencode(f"{deployed}/{name}") + b"\0")
+PY
+}
+
+# FPM looks at a changed file again only after 60 seconds, each file on its own clock, and until then mixes old
+# and new code. Both pools of the site can drop their old copies at once. Any doubt keeps the full wait.
+# The sockets are those that nginx passes the site's requests to, and the client runs as nginx does.
+drop_bytecode() {
+  local list="$notes/changed-code" unsafe='[^[:alnum:] .,:/_-]' count size socket answer
+  if ! changed_code > "$list" 2>> "$notes/errors" || ! count=$(tr -cd '\0' < "$list" | wc -c) || ! size=$(stat -c %s "$list"); then
+    echo 'FPM wait kept: there is no reliable list of the changed files.' >&2
+    return 1
+  fi
+  if (( count == 0 )); then
+    echo 'FPM wait kept: the trees differ, but no file has new content.' >&2
+    return 1
+  fi
+  for socket in /var/www/php-fpm/hs-manacost-php84.sock /var/www/php-fpm/6.sock; do
+    answer=$(timeout --kill-after=1s 5s runuser -u www-data -- env -i PATH="$PATH" REQUEST_METHOD=POST \
+      SCRIPT_NAME=/drop-bytecode.php SCRIPT_FILENAME=/usr/local/lib/hs-manacost/drop-bytecode.php \
+      CONTENT_TYPE=application/octet-stream CONTENT_LENGTH="$size" \
+      cgi-fcgi -bind -connect "$socket" < "$list" 2>> "$notes/errors" |
+      tail -c 200 | tail -n 1) || answer="failed: $answer"
+    if [[ "$answer" != "dropped $count" ]]; then
+      # The log is public, and the runner obeys some words in it as commands.
+      echo "FPM wait kept: $socket did not confirm all $count file(s), its answer: ${answer//$unsafe/ }" >&2
+      return 1
+    fi
+  done
+  echo "FPM dropped its copies of $count changed file(s)." >&2
+}
+
 run_wp() {
   runuser -u koloda -- env \
     REQUEST_URI='/' \
@@ -425,6 +490,20 @@ if [[ "$environment" == production ]]; then
     done
     if (( origin_rc == 75 )); then origin_rc=1; fi
   fi
+  # New code may name new assets, so it starts once the origin serves them.
+  # Requests that began with the old code get 5 s to end, as they do after the full wait.
+  # SECONDS counts whole seconds, so one more keeps the five.
+  fpm_ready=$((production_start + 65))
+  if (( collect_rc == 0 && origin_rc == 0 )) && [[ "${fpm_unchanged:-false}" != true ]]; then
+    if [[ -n "${fpm_doubt-unknown}" ]]; then
+      echo "FPM wait kept: ${fpm_doubt-unknown}." >&2
+    elif drop_bytecode; then
+      fpm_ready=$((SECONDS + 6))
+    else
+      # Errors can name paths and code of the site. The log of the release is public, the journal of the server is not.
+      tail -c 4000 "$notes/errors" | logger --tag hs-manacost-ci-deploy || true
+    fi
+  fi
   if (( collect_rc == 0 && origin_rc == 0 )) && [[ -s "$batches" ]]; then
     # ci_assets requires targeted mode. Bare URLs cover wp-media,
     # versioned URLs cover wp-static:v1. Never fall back to HTML purge.
@@ -452,11 +531,12 @@ if [[ "$environment" == production ]]; then
   # A successful empty collection still permits template-only releases.
   if (( collect_rc == 0 && origin_rc == 0 && asset_rc == 0 && verify_rc == 0 )); then
     # FPM timestamp revalidation is 60 s. CLI opcache_reset does not
-    # refresh FPM bytecode. Count asset checks toward the 65 s window.
+    # refresh FPM bytecode. Count asset checks toward the 65 s window,
+    # or toward the 5 s after FPM has dropped the old copies.
     if [[ "${fpm_unchanged:-false}" == true ]]; then
       echo 'FPM wait skipped: stable trees have no changes outside known assets or patch data.' >&2
     else
-      remaining=$((65 - (SECONDS - production_start)))
+      remaining=$((fpm_ready - SECONDS))
       if (( remaining > 0 )); then sleep "$remaining"; fi
     fi
     # shellcheck disable=SC2016 # Keep PHP variables literal for WP-CLI.

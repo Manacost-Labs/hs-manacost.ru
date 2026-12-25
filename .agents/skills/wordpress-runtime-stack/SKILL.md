@@ -17,7 +17,7 @@ description: "Кеш и рабочий слой плагинов hs-manacost.ru:
 | Сброс при сохранении | `wordpress/mu-plugins/manacost-cache-purge.php` и папка рядом | единая точка сброса, новый код вызывает её |
 | Личные ответы | `wordpress/mu-plugins/hs-edge-cache-guard.php` | ставит `private` только посетителям с cookies или браузером из списка исключений WP Rocket; страница с личными данными сама отдаёт `private, no-store` |
 | Узлы доставки | Лондон (Европа), Москва, Новосибирск | кешируют HTML Лондон и Новосибирск, Москва передаёт дальше |
-| PHP | OPcache | правка видна примерно через минуту после выкладки |
+| PHP | OPcache | правка видна сразу после выкладки, изредка через минуту |
 | WAF | Wordfence | 503 с `Retry-After` чаще блокировка, чем поломка |
 | SEO, перенаправления, robots | IndexPilot | скилл `wordpress-seo-editorial` |
 
