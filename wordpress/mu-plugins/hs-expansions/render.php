@@ -176,7 +176,7 @@ final class HS_Expansions_Render {
 		$entry = HS_Patch_Archive::current();
 		$head  = '<header class="hp-banner"><div class="td-container">';
 		if ( $entry ) {
-			$head .= '<img src="' . esc_url( plugin_dir_url( __FILE__ ) . $entry['cover'][0] ) . '" alt="" fetchpriority="high"' . self::NOW . '>';
+			$head .= '<img src="' . esc_url( plugin_dir_url( __FILE__ ) . $entry['cover'][0] ) . '" alt="" width="' . (int) $entry['cover'][1] . '" height="' . (int) $entry['cover'][2] . '" fetchpriority="high"' . self::NOW . '>';
 			$head .= '<div><h1>Патч <strong>' . esc_html( $entry['name'] ) . '</strong></h1><time datetime="' . esc_attr( $entry['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $entry['date'] ) ) . '</time></div>';
 		} else {
 			$art = self::band_art( 'patches' );

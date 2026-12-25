@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import subprocess
@@ -393,6 +394,75 @@ class QualityPlanTests(unittest.TestCase):
             check.assert_not_called()
             self.assertEqual((plan.SUITES, False, False), plan.safe_plan({"GITHUB_SHA": "merge"}))
             check.assert_called_once()
+
+class OutdatedBaseTests(unittest.TestCase):
+    """The event of a pull request keeps an older base after main moved on. CI does not even download it."""
+    IMPACT = ".agents/skills/wordpress-change-impact/scripts/analyze_change_impact.py"
+
+    def test_pull_request_is_compared_with_the_base_github_merged(self):
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GITHUB_EVENT_NAME": "pull_request"}
+
+        def run(*command, cwd):
+            return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+
+        def git(*command, cwd):
+            result = run("git", "-c", "user.name=t", "-c", "user.email=t@t", *command, cwd=cwd)
+            self.assertEqual(0, result.returncode, result.stderr)
+            return result.stdout.strip()
+
+        def commit(root, path, text):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+            git("add", ".", cwd=root), git("commit", "-qm", path, cwd=root)
+            return git("rev-parse", "HEAD", cwd=root)
+
+        page = "wordpress/mu-plugins/hs-bg-video/video.css"
+        for path, text, suites, docs in ((page, "a{}\n", ["behaviour", "bg-video", "visual-1", "visual-2"], "false"),
+                                         ("docs/guide.md", "Text\n", ["behaviour"], "true")):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory:
+                origin, checkout = Path(directory, "origin"), Path(directory, "checkout")
+                for source in ("ops/ci/quality_plan.py", self.IMPACT, "config/change-impact-map.json", "config/wordpress-contracts.json"):
+                    (origin / source).parent.mkdir(parents=True, exist_ok=True)
+                    (origin / source).write_bytes((plan.ROOT / source).read_bytes())
+                git("init", "-q", "-b", "main", cwd=origin)
+                old = commit(origin, "README.md", "old")
+                git("checkout", "-q", "-b", "change", cwd=origin)
+                head = commit(origin, path, text)
+                git("checkout", "-q", "main", cwd=origin)
+                current = commit(origin, "wordpress/mu-plugins/hs-expansions/page.php", "<?php\n")
+                git("merge", "-q", "--no-ff", "--no-edit", "change", cwd=origin)
+                git("clone", "-q", "--depth=2", origin.as_uri(), str(checkout), cwd=directory)
+                self.assertNotEqual(0, run("git", "cat-file", "-e", old, cwd=checkout).returncode)
+
+                output = Path(directory, "output")
+                env.update(GITHUB_SHA=git("rev-parse", "HEAD", cwd=checkout), GITHUB_OUTPUT=str(output), PR_HEAD=head)
+                # The outdated base still selects only what the change needs, but never counts as a proof for main.
+                for base in (old, current):
+                    env["PR_BASE"] = base
+                    output.write_text("")
+                    result = run("python3", "ops/ci/quality_plan.py", cwd=checkout)
+                    self.assertEqual(0, result.returncode, result.stderr)
+                    self.assertNotIn("::warning::", result.stdout)
+                    chosen = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                    self.assertEqual((suites, docs, "false", "false", "false"),
+                                     (sorted(json.loads(chosen["suites"])), chosen["docs"], chosen["exact"], chosen["focused"], chosen["reuse"]))
+                report = run("python3", self.IMPACT, "--base", "HEAD^1", "--format", "markdown", cwd=checkout)
+                self.assertEqual(0, report.returncode, report.stdout)
+                self.assertNotIn("hs-expansions", report.stdout)
+
+    def test_only_an_up_to_date_branch_proves_the_tree_of_main(self):
+        env = {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_SHA": "merge", "PR_HEAD": "head"}
+        with patch.object(plan, "git", return_value="merge"), patch.object(plan, "changes", return_value=["docs/guide.md"]), \
+             patch.object(plan, "parents", return_value=("base", "head", True)):
+            self.assertEqual(((), True, False), plan.safe_plan({**env, "PR_BASE": "base"}))
+            self.assertEqual(((), False, False), plan.safe_plan({**env, "PR_BASE": "older"}))
+            self.assertEqual(plan.FULL, plan.safe_plan({**env, "PR_BASE": "base", "PR_HEAD": "other"}))
+
+    def test_every_check_of_a_pull_request_uses_the_merged_base(self):
+        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text()
+        for name in ("CODE_QUALITY_BASE", "CHANGE_IMPACT_BASE"):
+            self.assertIn(f"          {name}: ${{{{ github.event_name == 'pull_request' && 'HEAD^1' ||", workflow)
+
 
 class MergeGroupProofTests(unittest.TestCase):
     full = (plan.SUITES, False, False)

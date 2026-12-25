@@ -44,25 +44,33 @@
 		const image = node('img','');
 		image.alt = alt;
 		image.dataset.hsLabel = caption;
-		if (data.render.startsWith('api:')) image.className = 'hp-api';
+		const remote = data.render.startsWith('api:');
+		if (remote) image.className = data.render.endsWith('#frame404') ? 'hp-gutter' : 'hp-api';
 		image.loading = priority ? 'eager' : 'lazy';
 		if (priority) image.fetchPriority = 'high';
 		image.decoding = 'async';
 		image.referrerPolicy = 'no-referrer';
+		function reload() {
+			card.classList.remove('hp-retry');
+			card.onclick = null;
+			card.replaceChildren(picture(image,data,caption));
+			image.src = source(data);
+		}
+		let attempts = 0;
 		image.onerror = () => {
 			card.classList.add('hp-retry');
 			card.replaceChildren(node('span','','↻ ' + title));
 			card.onclick = event => {
 				event.stopPropagation();
-				card.classList.remove('hp-retry');
-				card.onclick = null;
-				card.replaceChildren(picture(image,data,caption));
-				image.src = source(data);
+				reload();
 			};
+			// The image server may time out on a cold file and send it on the next request.
+			if (attempts < 2) setTimeout(() => { if (card.classList.contains('hp-retry')) reload(); }, 3000 * ++attempts);
 		};
 		image.src = source(data);
 		function picture(img, side, heading) {
-			if (!timewarp || ![1,2,3].includes(side.cost)) return img;
+			// Images from the API already carry their Chronum.
+			if (!timewarp || remote || ![1,2,3].includes(side.cost)) return img;
 			const wrap = node('span','hp-timewarp');
 			const coin = node('span','hp-coin');
 			coin.setAttribute('aria-hidden','true');
@@ -114,13 +122,19 @@
 		if (!opener || event.detail.image) return;
 		const dialog = event.target;
 		const figures = dialog.querySelectorAll('.hs-lightbox__pair-item');
+		// The viewer shows the same frame as the cell, only larger.
 		opener.querySelectorAll('.hp-face').forEach((face,i) => {
+			const image = figures[i]?.querySelector('img');
+			if (!image) return;
+			const frame = node('span','hp-face');
+			image.replaceWith(frame);
+			image.classList.add(...face.querySelector('img').classList);
 			const coin = face.querySelector('.hp-coin');
-			if (!coin || !figures[i]) return;
-			const image = figures[i].querySelector('img');
-			const wrap = node('span','hp-timewarp');
-			image.replaceWith(wrap);
-			wrap.append(image,coin.cloneNode());
+			if (coin) {
+				const wrap = node('span','hp-timewarp');
+				wrap.append(image,coin.cloneNode());
+				frame.append(wrap);
+			} else frame.append(image);
 		});
 		const tools = node('div','hp-actions');
 		if (opener.dataset.link) tools.append(clipboard('Ссылка','Скопировать ссылку на сравнение',opener.dataset.link));
@@ -147,15 +161,11 @@
 		const versions = node('div','hp-versions');
 		versions.setAttribute('role','group');
 		versions.setAttribute('aria-label','Версия карты «' + name + '»');
-		if (version && archive?.dataset.copy) {
-			const code = '[hs_patch version="' + version + '" card="' + item.id + '"]';
-			const copy = clipboard('Код','Скопировать шорткод · ' + name,code);
-			copy.className = 'hp-copy';
-			box.append(copy);
-		}
 		const regular = button('Обычная', () => render(false));
 		const golden = button('Золотая', () => render(true));
-		if ([item.before,item.after].filter(Boolean).every(side => side.gold)) {
+		const sides = [item.before,item.after].filter(Boolean);
+		const hasGold = sides.every(side => side.gold);
+		if (hasGold) {
 			versions.append(regular,golden);
 			box.append(versions);
 			const warm = () => {
@@ -198,8 +208,15 @@
 			if (version) pair.dataset.link = location.origin + location.pathname + '#card-' + item.id + (gold ? '/gold' : '');
 
 		}
-		render(false);
+		// Some patches change only the golden version. Open on the change, not on two equal cards.
+		render(hasGold && sides.length === 2 && Object.keys(fields).every(key => sides[0][key] === sides[1][key]));
 		box.append(pair);
+		if (version && archive?.dataset.copy) {
+			const code = '[hs_patch version="' + version + '" card="' + item.id + '"]';
+			const copy = clipboard('Код','Скопировать шорткод · ' + name,code);
+			copy.className = 'hp-copy';
+			box.append(copy);
+		}
 		return box;
 	}
 	function legend() {

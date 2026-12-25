@@ -1,6 +1,7 @@
 // Battlegrounds games in a real browser: feed and game page routes, SEO tags, layers, widths, keyboard and pagination.
 import { loginToAdmin } from '../support/integration-login.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -83,7 +84,7 @@ const sitemapXml = await sitemap.text();
 check(sitemap.status() === 200 && (sitemap.headers()['content-type'] || '').includes('application/xml') && (sitemap.headers()['x-robots-tag'] || '').includes('noindex') && sitemapXml.includes('/battleground/games/</loc>') && sitemapXml.includes('?type=murloc</loc>') && sitemapXml.includes('?type=pirate</loc>') && sitemapXml.includes('?hero=TB_BaconShop_HERO_55</loc>') && sitemapXml.includes('?hero=BG36_HERO_002</loc>'), 'XML sitemap lists feed, builds and heroes with proper headers');
 await page.goto(`${base}/battleground/games/`);
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
-const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'First page is indexable');
 const cards = page.locator('.hs-bgg-card');
 check(await cards.count() === 10, 'Ten games on the first page');

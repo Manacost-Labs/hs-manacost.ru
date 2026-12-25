@@ -1,6 +1,7 @@
 // Arena class tier list in a real browser: route, SEO tags, tiers, charts, trend switches and day readout,
 // table sorting, keyboard, dark theme and widths.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -32,9 +33,9 @@ check((await page.title()).startsWith('Тир-лист классов Арены
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Тир-лист классов Арены', 'One page heading');
 const bodyClass = await page.locator('body').getAttribute('class');
 check(!bodyClass.includes('error404') && bodyClass.includes('hs-arena-class-tiers-page'), 'Body class of the page, not a 404');
-const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'Page with classes is indexable');
-const canonical = await page.locator('link[rel="canonical"]').getAttribute('href').catch(() => '');
+const canonical = await headValue(page, 'link[rel="canonical"]', 'href');
 if (canonical) {
 	check(canonical === `${base}${path}`, 'Canonical is the page itself: ' + canonical);
 } else {
