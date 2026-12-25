@@ -63,13 +63,33 @@ class QualityPlanTests(unittest.TestCase):
 
     def test_files_outside_the_wordpress_fixture_run_only_the_core_suite(self):
         for paths in (["ops/nginx/mirror.conf", "tests/test_nginx_generated_assets.py"], ["ops/monitoring/check.py"],
-                      ["tests/test_card_library.py"], ["config/wordpress-contracts.json"]):
+                      ["tests/test_card_library.py"], ["config/wordpress-contracts.json"],
+                      ["config/site-host.json", "ops/traffic/rules.py"], ["services/web-v2/package-lock.json"]):
             with self.subTest(paths=paths):
                 self.assertEqual({"behaviour"}, set(plan.select(paths)))
         self.assertEqual({"behaviour", "reader-shell"}, set(plan.select(["ops/smoke-check.sh"])))
         for path in ("ops/nginx.py", "ops/integration/run.sh", "tests/support/frame-budget.mjs", "tests/nested/test_a.py",
                      "config/admin-performance-budgets.json", "ops/performance/collect.mjs"):
             self.assertEqual(plan.SUITES, plan.select(["ops/nginx/mirror.conf", path]), path)
+
+    def test_no_suite_or_browser_test_reads_what_the_matrix_skips(self):
+        files = subprocess.check_output(["git", "ls-files", "ops/integration", "ops/performance", "ops/smoke-check.sh",
+                                         "playwright.config.ts", "tests"], cwd=plan.ROOT, text=True).splitlines()
+        # The check job, not a suite, runs the Python tests and the fixtures that only they name.
+        code = {path: (plan.ROOT / path).read_text() for path in files
+                if path.endswith((".cjs", ".js", ".mjs", ".php", ".py", ".sh", ".ts"))
+                and not re.search(r"/test_\w+\.py$", path)}
+        named = set(re.findall(r"tests/fixtures/([\w-]+)", "\n".join(
+            text for path, text in code.items() if not path.startswith("tests/fixtures/"))))
+        checked = 0
+        for path, text in code.items():
+            if path.startswith("tests/fixtures/") and Path(path).parts[2].split(".")[0] not in named:
+                continue
+            checked += 1
+            commands = re.sub(r"(?m)^\s*#.*", "", text) if path.endswith(".sh") else text
+            for name in plan.OUTSIDE_THE_STAND:
+                self.assertNotIn(name.rstrip("/"), commands, f"{path} reads {name}: drop it from OUTSIDE_THE_STAND")
+        self.assertGreater(checked, 200)
 
     def test_frame_budget_suites_run_only_at_night_or_on_request(self):
         nightly = {"arena-card-tiers-perf", "card-library-perf"}
@@ -122,7 +142,7 @@ class QualityPlanTests(unittest.TestCase):
             "public-about-page", "public-article-cover-loading", "public-feedback", "wp-admin-media",
         }, plan.UNRELATED_OWNERS)
         for path in ("wordpress/plugins/a.php", "wordpress/mu-plugins/a.php", "wordpress/themes/a.css",
-                     "services/reader/a.js", "ops/seo/a.py", "ops/deploy.sh", "config/a.json"):
+                     "services/reader/a.js", "ops/new-folder/a.py", "ops/deploy.sh", "config/a.json"):
             self.assertFalse(plan.ships_no_page_code(["tests/a/browser.mjs", path]), path)
             self.assertFalse(plan.inert(path), path)
 
