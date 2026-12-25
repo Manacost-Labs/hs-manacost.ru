@@ -624,7 +624,7 @@ jobs:
             .artifacts/hearthpulse-users/screenshots/
             .artifacts/image-frame/report.json
             .artifacts/image-frame/screenshots/
-            .artifacts/shortcodes-gallery/report.json
+            .artifacts/shortcodes-gallery/report*.json
             .artifacts/shortcodes-gallery/screenshots/
           retention-days: 14
 

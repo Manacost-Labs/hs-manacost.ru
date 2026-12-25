@@ -42,8 +42,9 @@ done
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm cli plugin activate "${plugins[@]}" --quiet
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/shortcodes-gallery-setup.php > "$out/fixture.json"
+integration_browsers 2 2
 playwright() {
-    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=2 --memory=2g --pids-limit=512 \
+    "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
         -v "$ROOT_DIR:/work" -w /work \
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
         node "$@"
@@ -51,7 +52,8 @@ playwright() {
 # Plugins set themselves up on their first web requests; that happens before the snapshot.
 playwright tests/shortcodes-gallery/warmup.mjs
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/shortcodes-gallery-snapshot.php > "$out/before.json"
-playwright tests/shortcodes-gallery/browser.mjs
+playwright tests/support/run-parts.mjs tests/shortcodes-gallery/{browser,previews}.mjs
+integration_join_reports "$out"
 # The gallery reads only. Two proofs: no preview request wrote to any table (the fixture
 # mu-plugin logs every write statement of a preview request), and between the snapshots no
 # option outside the wp-admin bookkeeping below changed and no postmeta row or post appeared.
