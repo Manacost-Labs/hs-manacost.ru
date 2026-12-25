@@ -76,6 +76,7 @@ final class FakeGoogle implements IndexPilot\SearchData\Http {
 	/** Pages Google never answers about. */
 	public array $silent  = array();
 	public int $silence   = 20;
+	public array $asked   = array();
 	/** Google answers 503 at once from this request on. */
 	public int $down_from = PHP_INT_MAX;
 
@@ -84,6 +85,7 @@ final class FakeGoogle implements IndexPilot\SearchData\Http {
 			return array( 'code' => 200, 'body' => '{"access_token":"local","expires_in":3600}' );
 		}
 		++$this->inspected;
+		$this->asked[] = json_decode( $body, true )['inspectionUrl'] ?? '';
 		if ( $this->inspected >= $this->down_from ) {
 			return array( 'code' => 503, 'body' => '' );
 		}
@@ -267,6 +269,14 @@ switch ( $argv[1] ) {
 		$options['indexpilot_settings']['post_types']['post'] = array( 'noindex' => true );
 		$module = new IndexPilot\SearchData\Module( $plugin_factory(), $google );
 		check( 2 === count( $module->inspection_candidates() ), 'only class pages are left' );
+		break;
+
+	case 'encoded':
+		$classes = array( '%e2%80%94%d0%BA-50%-abc' );
+		$pages   = 1;
+		$run();
+		check( 'https://example.test/class-%E2%80%94%D0%BA-50%-abc/' === $google->asked[0], 'Google gets its own form of the address: ' . $google->asked[0] );
+		check( isset( $saved()['https://example.test/class-%e2%80%94%d0%BA-50%-abc/'] ), 'the result keeps the address of the site' );
 		break;
 
 	case 'reason':

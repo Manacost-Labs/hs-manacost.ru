@@ -38,6 +38,9 @@ class IndexPilotInspectionTest(unittest.TestCase):
     def test_pages_closed_from_search_are_not_checked(self):
         self.run_case("closed")
 
+    def test_encoded_address_is_asked_the_way_google_stores_it(self):
+        self.run_case("encoded")
+
     def test_reason_explains_what_to_do(self):
         self.run_case("reason")
 
