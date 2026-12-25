@@ -145,6 +145,13 @@ class NetworksTest(unittest.TestCase):
         self.assertEqual(self.nets.robot("192.0.2.200", "node"), ("Свои сервисы", "internal", True))
         self.assertIsNone(self.nets.robot("192.0.2.200", CHROME.format(159)))
 
+    def test_robots_behind_ai_answers_are_told_from_training_robots(self):
+        for name in ("OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Perplexity-User", "Claude-User", "Claude-SearchBot", "DuckAssistBot", "MistralAI-User"):
+            self.assertEqual(self.nets.robot("192.0.2.3", f"Mozilla/5.0 (compatible; {name}/1.0)")[1:], ("answers", True), name)
+            self.assertEqual(self.nets.robot("192.0.2.99", f"Mozilla/5.0 (compatible; {name}/1.0)")[1:], ("fake", False), name)
+        self.assertEqual(self.nets.robot("192.0.2.3", "Mozilla/5.0 (compatible; GPTBot/1.3)")[1:], ("ai", True))
+        self.assertIn("answers", networks.TRUSTED)
+
     def test_browsers_and_the_yandex_app_are_not_robots(self):
         for agent in (CHROME.format(159), "Mozilla/5.0 (Linux; Android 9; wv) Chrome/99.0.0.0 Mobile Safari/537.36 YandexSearch/9.5",
                       "Mozilla/5.0 (Linux; arm_64; Android 14) Chrome/140.0.0.0 YaBrowser/26.1 Mobile Safari/537.36",

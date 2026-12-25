@@ -15,7 +15,7 @@
 | Кого коснулось правило отказа | `hs-manacost.ru.guard.log`, пишет nginx, для каждой записи указано правило |
 | Время PHP и состав заголовков | `hs-manacost.ru.load.log`, пишется только для ответов WordPress основного сайта |
 | Владелец сети и её вид | iptoasn.com и ipverse/as-metadata, копия на сервере, обновление раз в неделю |
-| Подлинность роботов | опубликованные диапазоны Google, Bing, Apple, DuckDuckGo, OpenAI и Perplexity, номера сетей Яндекса, Mail.ru, Meta, Telegram, VK |
+| Подлинность роботов | опубликованные диапазоны Google, Bing, Apple, DuckDuckGo, OpenAI, Perplexity, Anthropic и Mistral, номера сетей Яндекса, Mail.ru, Meta, Telegram, VK |
 | Вторая система | открытая статистика счётчика Метрики, без ключа |
 
 Код — `ops/traffic`. Событие Plausible сопоставляется с записью nginx по
