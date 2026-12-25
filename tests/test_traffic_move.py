@@ -44,6 +44,9 @@ class ListTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
+    def told(self, visits):
+        move.remember(self.state, dict.fromkeys(visits, True))
+
     def found(self, site, run, some, idle):
         wanted = set(map(int, re.findall(r"\d+", some)))
         return [visit for visit, ago in self.sites[site].items() if ago >= idle and (not some or visit in wanted)]
@@ -55,8 +58,8 @@ class ListTest(unittest.TestCase):
 
     def test_a_visit_that_goes_on_waits_for_its_hour(self):
         self.sites[1] = {visit: 7200 for visit in range(1, 9)} | {4: 2400}
-        move.remember(self.state, ["1", "2"])
-        move.remember(self.state, [2, 3, 4, 5, 6, 7])
+        self.told(["1", "2"])
+        self.told([2, 3, 4, 5, 6, 7])
         move.robots(self.state)
         self.assertEqual((sorted(self.sites[1]), sorted(self.sites[8]), move.waiting(self.state)), ([4, 8], [1, 2, 3, 5, 6, 7], {4}))
         self.assertEqual(self.shifted, [3, 3])
@@ -66,18 +69,28 @@ class ListTest(unittest.TestCase):
 
     def test_one_broken_visit_does_not_hold_the_others(self):
         self.sites[1], self.broken = {1: 7200, 2: 7200, 3: 7200}, {2}
-        move.remember(self.state, [1, 2, 3])
+        self.told([1, 2, 3])
         with self.assertRaisesRegex(RuntimeError, "1 visits differ"):
             move.robots(self.state)
         self.assertEqual((sorted(self.sites[8]), move.waiting(self.state)), ([1, 3], {2}))
 
+    def test_a_better_verdict_takes_a_visit_off_the_list(self):
+        self.sites = {1: {1: 7200, 2: 7200, 3: 7200}, 8: {3: 7200}}
+        self.told([1, 2, 3])
+        # Before the count only what is copied already may go: an hour ago 1 looked like a robot, now it is a reader.
+        move.robots(self.state, begun=True)
+        self.assertEqual((sorted(self.sites[1]), move.waiting(self.state)), ([1, 2], {1, 2}))
+        move.remember(self.state, {"1": False, "2": True, "5": False})
+        move.robots(self.state)
+        self.assertEqual((sorted(self.sites[1]), sorted(self.sites[8]), move.waiting(self.state)), ([1], [2, 3], set()))
+
     def test_the_owner_takes_everything_back_and_may_change_their_mind(self):
         self.sites[1] = {1: 7200, 2: 7200, 9: 7200}
-        move.remember(self.state, [1, 2])
+        self.told([1, 2])
         move.robots(self.state)
         move.back(self.state)
         self.assertEqual((sorted(self.sites[1]), self.sites[8]), ([1, 2, 9], {}))
-        move.remember(self.state, [9])
+        self.told([9])
         move.robots(self.state)
         self.assertEqual(self.sites[8], {})
         (self.state / move.STAY).unlink()
@@ -125,6 +138,9 @@ class ClickHouseTest(unittest.TestCase):
                          f"'pageview', 1, 100 + {visit}, {visit}, '/deck/', NULL FROM numbers(2)")
         self.run_sql("INSERT INTO events_v2 (timestamp, name, site_id, user_id, session_id, pathname) SELECT now() - 7200, 'pageview', 7, 101, 1, '/deck/'")
 
+    def told(self, visits):
+        move.remember(self.state, dict.fromkeys(visits, True))
+
     def left(self, site, table="events_v2"):
         value = "count()" if table == "events_v2" else "sum(sign)"
         return {int(visit): int(rows) for visit, rows in self.run_sql(f"SELECT session_id, {value} FROM {table} WHERE site_id = {site} GROUP BY session_id")}
@@ -133,14 +149,14 @@ class ClickHouseTest(unittest.TestCase):
         return [self.left(site, table) for table in ("events_v2", "sessions_v2") for site in (1, 8)]
 
     def go(self, run=None):
-        move.remember(self.state, [1, 2, 3, 4])
+        self.told([1, 2, 3, 4])
         move.robots(self.state, run or self.run_sql)
 
     MOVED = [{4: 2, 5: 2, 6: 2, 7: 2}, {1: 2, 2: 2, 3: 2}, {4: 1, 5: 1, 6: 1, 7: 1}, {1: 1, 2: 1, 3: 1}]
 
     def test_robots_move_and_come_back(self):
         before = self.all()
-        move.remember(self.state, range(1 << 60, (1 << 60) + 50000))
+        self.told(range(1 << 60, (1 << 60) + 50000))
         self.go()
         self.assertEqual((self.all(), move.waiting(self.state)), (self.MOVED, {4}))
         self.assertEqual(self.run_sql("SELECT sum(long), countIf(revenue IS NULL) FROM events_v2 WHERE site_id = 8"), [["6", "6"]])
@@ -181,6 +197,18 @@ class ClickHouseTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "1 visits differ"):
                     self.go()
                 self.assertEqual((self.left(1, "sessions_v2")[1], sorted(self.left(1, "sessions_v2"))), (1, [1, 4, 5, 6, 7]))
+
+    def test_a_visit_in_many_parts_leaves_whole(self):
+        # ClickHouse may ask the subquery of a DELETE again after it has changed some parts of the table.
+        self.run_sql("TRUNCATE TABLE events_v2; TRUNCATE TABLE sessions_v2; ALTER TABLE sessions_v2 MODIFY SETTING max_bytes_to_merge_at_max_space_in_pool = 1")
+        self.addCleanup(self.run_sql, "ALTER TABLE sessions_v2 RESET SETTING max_bytes_to_merge_at_max_space_in_pool")
+        self.run_sql("INSERT INTO events_v2 (timestamp, name, site_id, user_id, session_id, pathname) SELECT now() - 7200, 'pageview', 1, number, number, '/' FROM numbers(1, 1500)")
+        state = "SELECT number, toInt8({}), 1, number, now() - 7200, now() - 7200, 1, {}, 0 FROM numbers(1, 1500) WHERE number % 15 = {}"
+        self.run_sql(";".join(f"INSERT INTO sessions_v2 {state.format(sign, events, part)}" for part in range(15) for sign, events in ((1, 1), (-1, 1), (1, 2))))
+        self.assertGreater(int(self.run_sql("SELECT count() FROM system.parts WHERE active AND table = 'sessions_v2'")[0][0]), 40)
+        self.told(range(1, 1501))
+        move.robots(self.state, self.run_sql)
+        self.assertEqual([len(self.left(site, table)) for table in ("events_v2", "sessions_v2") for site in (1, 8)], [0, 1500, 0, 1500])
 
     def test_a_broken_run_is_finished_by_the_next_one(self):
         for steps in range(6):

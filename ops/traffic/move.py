@@ -24,8 +24,8 @@ STATE = Path("/var/lib/hs-traffic-quality")
 STAY, WAITING = "robots-stay", "robots-waiting.json"
 # Plausible forgets a visit half an hour after its last event and writes nothing about it any more.
 IDLE = 3600
-# ClickHouse parses a list of this many visits in about 100 MB.
-BATCH = 20_000
+# ClickHouse parses the list again for every part of the table it deletes from.
+BATCH = 5_000
 EVENT = "session_id, user_id, timestamp, name, pathname"
 # ClickHouse folds two rows of a visit into none whenever it likes, so visits are compared by their sums, not rows.
 SUMS = ("sign", "sign * events", "sign * pageviews", "sign * duration")
@@ -64,11 +64,14 @@ def shift(source, target, visits, run=write):
     for table, key in (("sessions_v2", "session_id"), ("events_v2", EVENT)):
         run(f"INSERT INTO {table} SELECT * REPLACE (toUInt64({target}) AS site_id) FROM {table} "
             f"WHERE site_id = {source} AND session_id IN ({ids}) AND ({key}) NOT IN (SELECT {key} FROM {table} WHERE {there})")
+    both = f"site_id IN ({source}, {target}) AND session_id IN ({ids})"
+    run(f"DELETE FROM events_v2 WHERE site_id = {source} AND ({EVENT}) IN (SELECT {EVENT} FROM events_v2 WHERE {both} "
+        f"GROUP BY {EVENT} HAVING countIf(site_id = {source}) <= countIf(site_id = {target}))")
+    # Asked for apart from the DELETE: that would ask again after some rows of a visit are gone, and keep the rest of them.
     same = " AND ".join(f"sumIf({value}, site_id = {source}) = sumIf({value}, site_id = {target})" for value in SUMS)
-    for table, key, copied in (("events_v2", EVENT, f"countIf(site_id = {source}) <= countIf(site_id = {target})"),
-                               ("sessions_v2", "session_id", f"countIf(site_id = {target}) > 0 AND {same}")):
-        run(f"DELETE FROM {table} WHERE site_id = {source} AND ({key}) IN (SELECT {key} FROM {table} "
-            f"WHERE site_id IN ({source}, {target}) AND session_id IN ({ids}) GROUP BY {key} HAVING {copied})")
+    equal = run(f"SELECT session_id FROM sessions_v2 WHERE {both} GROUP BY session_id HAVING countIf(site_id = {target}) > 0 AND {same}")
+    if equal:
+        run(f"DELETE FROM sessions_v2 WHERE site_id = {source} AND session_id IN ({','.join(visit for visit, in equal)})")
 
 
 @contextmanager
@@ -81,39 +84,49 @@ def alone(state=STATE):
 
 def waiting(state):
     path = state / WAITING
-    return set(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else set()
+    return set(map(int, json.loads(path.read_text(encoding="utf-8")))) if path.exists() else set()
 
 
-def remember(state, visits, also=True):
-    """The list of visits to move. It outlives a failure, a stop by the owner and the end of the day."""
-    known = {int(visit) for visit in visits} | (waiting(state) if also else set())
+def keep(state, visits):
     draft = state / f"{WAITING}.new"
-    draft.write_text(json.dumps(sorted(known)), encoding="utf-8")
+    draft.write_text(json.dumps(sorted(visits)), encoding="utf-8")
     os.replace(draft, state / WAITING)
 
 
-def robots(state=STATE, run=write):
-    """Take the remembered visits out of the main site. One that may still go on waits for the next hour."""
+def remember(state, verdicts):
+    """The list of visits to move outlives a failure, a stop by the owner and the end of the day, but not a better verdict."""
+    known = waiting(state).difference(int(visit) for visit in verdicts)
+    keep(state, known.union(int(visit) for visit, robot in verdicts.items() if robot))
+
+
+def robots(state=STATE, run=write, begun=False):
+    """Take the remembered visits out of the main site. One that may still go on waits for the next hour.
+
+    With `begun` only what an interrupted run has already copied: the others may get another verdict in this hour."""
     if (state / STAY).exists():
         return
-    visits = sorted(waiting(state))
+    known = waiting(state)
+    visits = present(ROBOTS_SITE, run, sorted(known)) if begun else sorted(known)
     ready = present(MAIN_SITE, run, visits, IDLE)
     for part in batches(ready):
         shift(MAIN_SITE, ROBOTS_SITE, part, run)
     left = present(MAIN_SITE, run, visits)
-    remember(state, left, also=False)
-    if stuck := set(left).intersection(ready):
-        raise RuntimeError(f"{len(stuck)} visits differ from their copies and are kept in both sites")
+    keep(state, known.difference(visits).union(left))
+    differ(set(left).intersection(ready))
+
+
+def differ(visits):
+    if visits:
+        raise RuntimeError(f"{len(visits)} visits differ from their copies and are kept in both sites: {sorted(visits)[:5]}")
 
 
 def back(state=STATE, run=write):
     (state / STAY).touch()
     visits = present(ROBOTS_SITE, run)
-    remember(state, visits)
+    remember(state, dict.fromkeys(visits, True))
     for part in batches(visits):
         shift(ROBOTS_SITE, MAIN_SITE, part, run)
-    if left := present(ROBOTS_SITE, run):
-        raise RuntimeError(f"{len(left)} visits differ from their copies and are kept in both sites")
+    differ(present(ROBOTS_SITE, run))
 
 
 def main():

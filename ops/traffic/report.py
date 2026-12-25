@@ -140,10 +140,10 @@ def summary(day, report):
 <span>Роботы и подозрительные <strong>{share:.0f}%</strong></span></a></html>"""
 
 
-def unmoved(state):
+def unmoved(state, begun=False):
     """Moves the robots out of the main statistics. Returns why that failed: the panel must still get its numbers."""
     try:
-        move.robots(state)
+        move.robots(state, begun=begun)
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as error:
         print("Robots stay in the main statistics:", error, flush=True)
         return ["Robots stay in the main statistics"]
@@ -157,9 +157,9 @@ def refresh(state, web, own, now=None):
     days.mkdir(exist_ok=True)
     networks = Networks(state, own=own)
     # What a broken run has copied and not deleted would be counted twice.
-    unmoved(state)
+    unmoved(state, begun=True)
     # Days that killed the runs before this one are left out once, so the others still get published.
-    marker, broken, failed = state / "counting", [], 0
+    marker, broken, failed, verdicts = state / "counting", [], 0, {}
     stuck = set(marker.read_text(encoding="utf-8").split()) if marker.exists() else set()
     for day, logs, final in due(days, today, now, since()):
         if failed == 3:
@@ -168,9 +168,8 @@ def refresh(state, web, own, now=None):
             broken.append(str(day))
             continue
         marker.write_text(" ".join((*stuck, str(day))), encoding="utf-8")
-        robots = []
         try:
-            report = day_report(day, networks, logs=logs, robots=robots)
+            report = day_report(day, networks, logs=logs, verdicts=verdicts)
         except Exception as error:  # noqa: BLE001 - any broken day must not stop the rest; the run still fails below.
             print("Day failed:", day, type(error).__name__, flush=True)
             broken.append(str(day))
@@ -183,7 +182,7 @@ def refresh(state, web, own, now=None):
             if final:
                 save(days / f"{day}.json", encode({"day": str(day), "mode": "empty", "rules": RULES_VERSION, "final": True}))
             continue
-        move.remember(state, robots)
+        move.remember(state, verdicts)
         save(days / f"{day}.json", encode({**report, "rules": RULES_VERSION, "final": final}))
     marker.unlink(missing_ok=True)
     stayed = unmoved(state)

@@ -457,19 +457,19 @@ class DayTest(unittest.TestCase):
                 patch.object(aggregate, "log_lines", side_effect=lambda stem, *_: iter(tracker if "plausible" in stem else main)), \
                 patch.object(aggregate, "dynamic", return_value={}), \
                 patch.object(aggregate, "guarded", return_value={("10.0.0.1", CHROME.format(159)): {"64500": [3, 0, 0]}}):
-            gone, unknown = [], []
-            full = aggregate.day_report(date(2026, 12, 20), Table, robots=gone)
-            blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False, robots=unknown)
+            gone, unknown = {}, {}
+            full = aggregate.day_report(date(2026, 12, 20), Table, verdicts=gone)
+            blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False, verdicts=unknown)
             with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
                 cut = aggregate.day_report(date(2026, 12, 20), Table)
-            named = []
+            named = {"b7": False}
 
             def verified(people):
                 rules = classify.classify(people)
                 people[0]["class"] = "verified"
                 return rules
             with patch.object(aggregate, "classify", verified):
-                aggregate.day_report(date(2026, 12, 20), Table, robots=named)
+                aggregate.day_report(date(2026, 12, 20), Table, verdicts=named)
         self.assertEqual((full["quality"]["trackerCut"], cut["quality"]["trackerCut"]), (False, True))
         self.assertEqual(full["plausible"]["visitors"], {"human": 1, "verified": 0, "automated": 100, "suspicious": 0, "unknown": 0})
         self.assertEqual(sum(dict(full["plausible"]["reasons"])["Страницу скачал один адрес, а счётчик отправил другой"].values()), 1)
@@ -479,7 +479,8 @@ class DayTest(unittest.TestCase):
         self.assertEqual((full["guard"]["clients"]["automated"], "guard" in blind), (1, False))
         self.assertEqual(full["plausible"]["live"], {"low": 1, "middle": 1, "high": 1})
         # Only the visits of proven robots leave the main statistics, and without logs nothing is proven.
-        self.assertEqual((sorted(gone), sorted(named), unknown), (sorted(f"b{i}" for i in range(100)), sorted(gone), []))
+        self.assertEqual((gone, unknown), ({f"b{i}": True for i in range(100)} | {"p": False}, {}))
+        self.assertEqual(named, gone | {"b7": False})
         # The day is counted from both sites, so what has moved is still in it.
         self.assertIn(f"site_id IN ({collect.MAIN_SITE},{collect.ROBOTS_SITE})", collect.EVENTS)
         self.assertEqual((blind["mode"], blind["plausible"]["visitors"]["automated"], blind["plausible"]["visitors"]["suspicious"]), ("plausible", 0, 100))
@@ -700,7 +701,7 @@ class ReportTest(unittest.TestCase):
             now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
             zero = dict.fromkeys(classify.CLASSES, 0)
 
-            def day(at, nets, logs=True, robots=None):
+            def day(at, nets, logs=True, verdicts=None):
                 if at < date(2026, 12, 1):
                     return {"plausible": {"raw": {"events": 0}}}
                 return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 1500, "automated": 500},
@@ -734,8 +735,8 @@ class ReportTest(unittest.TestCase):
 
         order = []
 
-        def day(at, nets, logs=True, robots=None):
-            robots.append(at.day)
+        def day(at, nets, logs=True, verdicts=None):
+            verdicts[at.day] = True
             order.append(f"count {at.day}")
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
                     "live": {"low": 10, "middle": 10, "high": 10}}}
@@ -745,10 +746,10 @@ class ReportTest(unittest.TestCase):
                 patch.object(report, "HISTORY_DAYS", 1), contextlib.redirect_stdout(io.StringIO()):
             state, web = Path(tmp), Path(tmp, "web")
             web.mkdir()
-            self.moved.side_effect = lambda state: order.append(f"move {sorted(report.move.waiting(state))}")
+            self.moved.side_effect = lambda state, begun: order.append(f"move {sorted(report.move.waiting(state))} {begun}")
             report.refresh(state, web, set(), now)
             # First what a broken run has left in both sites, or it would be counted twice.
-            self.assertEqual(order, ["move []", "count 24", "count 23", "move [23, 24]"])
+            self.assertEqual(order, ["move [] True", "count 24", "count 23", "move [23, 24] False"])
             # A failure is reported, and the panel still gets its numbers.
             self.moved.side_effect = RuntimeError("The copy differs")
             (web / "data.json").unlink()
@@ -760,7 +761,7 @@ class ReportTest(unittest.TestCase):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
         zero = dict.fromkeys(classify.CLASSES, 0)
 
-        def day(at, nets, logs=True, robots=None):
+        def day(at, nets, logs=True, verdicts=None):
             if at.day == 23:
                 raise MemoryError
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
@@ -793,7 +794,7 @@ class ReportTest(unittest.TestCase):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
         zero = dict.fromkeys(classify.CLASSES, 0)
 
-        def day(at, nets, logs=True, robots=None):
+        def day(at, nets, logs=True, verdicts=None):
             if at.day in (24, 23):
                 raise collect.Flood
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
