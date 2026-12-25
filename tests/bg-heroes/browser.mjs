@@ -119,11 +119,13 @@ const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
 // White margins: every portrait on the page, measured on screen.
 const portraits = aside(async () => {
 	const wall = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+	wall.on('pageerror', e => report.errors.push(e.message));
 	await wall.goto(url);
 	await wall.evaluate(() => document.fonts.ready);
 	const striped = [];
 	const frames = wall.locator('.hs-bgh-card__art');
-	for (let index = 0; index < await frames.count(); index++) {
+	check(await frames.count() === fixture.heroes, 'Every hero has a tile portrait to measure');
+	for (let index = 0; index < fixture.heroes; index++) {
 		const share = await whiteEdges(frames.nth(index));
 		if (share > 0.5) striped.push(`${await frames.nth(index).locator('xpath=ancestor::li[1]').getAttribute('data-hero')} ${share.toFixed(2)}`);
 	}

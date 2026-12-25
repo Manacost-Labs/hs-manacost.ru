@@ -62,6 +62,7 @@ class QualityPlanTests(unittest.TestCase):
             ("wordpress/mu-plugins/hs-bg-timewarp.php", {"bg-games", "bg-strategies", "editor-toolbar"}),
             ("wordpress/mu-plugins/hs-expansions/band/art.webp", {"assemble", "card-library"}),
             ("wordpress/mu-plugins/hs-assemble.php", {"assemble", "archetypes", "card-library", "site-header"}),
+            ("wordpress/mu-plugins/hs-article-image-frame.php", {"image-frame", "shortcodes-gallery"}),
             ("wordpress/mu-plugins/hs-card-library/art.php", {"site-header", "arena-legendaries"}),
             ("wordpress/mu-plugins/hs-meta.php", {"site-header", "meta"}),
             ("wordpress/mu-plugins/hs-matchups.php", {"site-header", "matchups"}),
