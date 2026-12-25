@@ -52,6 +52,9 @@ jobs:
           # Queue and main can verify one intervening merge offline.
           fetch-depth: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && 3 || 2 }}
           persist-credentials: false
+          # A pull request needs the planner, not 850 MB of pictures. Git fetches the few changed
+          # files it compares on demand. That needs no token only while the repository is public.
+          sparse-checkout: ${{ github.event_name == 'pull_request' && !github.event.repository.private && fromJSON('".github\nconfig\nops\ntests"') || '' }}
       - name: Select suites and check prior coverage
         id: plan
         env:
@@ -117,7 +120,9 @@ jobs:
   code-quality:
     needs: plan
     if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
-    runs-on: ubuntu-latest
+    # The heavy jobs can move to a paid cloud that starts faster machines. Any
+    # other value is ignored: pull request code must never reach our own servers.
+    runs-on: &runner ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -163,7 +168,9 @@ jobs:
       - name: Check first-party WordPress code quality
         if: needs.plan.outputs.reuse != 'true'
         env:
-          CODE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          # The event may name an older base, which this clone does not have. GitHub
+          # tests a merge with the current one: the first parent.
+          CODE_QUALITY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
           PHP_SCOPE: ${{ steps.php-scope.outputs.scope }}
         run: |
           # Keep the PHP 8.2 lint pass off the runner executing the Python suite.
@@ -178,7 +185,7 @@ jobs:
       - name: Build WordPress change impact report
         if: needs.plan.outputs.reuse != 'true'
         env:
-          CHANGE_IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          CHANGE_IMPACT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
         run: |
           set -o pipefail
           mkdir -p .artifacts/change-impact
@@ -190,17 +197,56 @@ jobs:
     env:
       npm_config_prefer_offline: 'true'
     if: needs.plan.outputs.reuse != 'true' && needs.plan.outputs.docs != 'true'
-    runs-on: ubuntu-latest
+    runs-on: *runner
     timeout-minutes: 20
     steps:
+      # setup-node copies a downloaded version file by file for 8 seconds. Unpack
+      # it during the checkout instead. If that fails, the action does it itself.
+      - name: Prefetch the pinned Node.js
+        run: |
+          (
+            set -eo pipefail
+            cd "$RUNNER_TOOL_CACHE" && mkdir -p node/22.22.2/draft && cd node/22.22.2
+            curl -fsSL --retry 2 -o node.tar.gz https://nodejs.org/dist/v22.22.2/node-v22.22.2-linux-x64.tar.gz
+            echo '978978a635eef872fa68beae09f0aad0bbbae6757e444da80b570964a97e62a3  node.tar.gz' | sha256sum -c
+            tar xzf node.tar.gz --strip 1 -C draft
+            mv -T draft x64
+            touch x64.complete
+          ) >/dev/null 2>&1 &
       - uses: actions/checkout@v5
         with:
           fetch-depth: ${{ needs.plan.outputs.focused == 'true' && 2 || 0 }}
           persist-credentials: false
+          # The next step brings the patch cards, most of the repository.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ${{ needs.plan.outputs.focused != 'true' && '/*' || '' }}
+            ${{ needs.plan.outputs.focused != 'true' && '!/wordpress/mu-plugins/hs-expansions/patches/cards/' || '' }}
+      # Long downloads run next to the other steps. The "Finish" steps call the
+      # same commands once more: that waits for the first call, repeats what
+      # failed and stops the job if it fails again.
+      - name: Start fetching the patch cards
+        if: needs.plan.outputs.focused != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: flock -o "$RUNNER_TEMP/patch-cards.lock" git -c credential.helper='!gh auth git-credential' sparse-checkout disable >/dev/null 2>&1 &
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          # The action turns Xdebug on by default. It slows every PHP process.
+          coverage: none
           tools: composer
+      # The image loads 68 PHP extensions. That is half the time of a short PHP
+      # process, and the tests start over a thousand of them. The site's server
+      # has none of these.
+      - name: Turn off PHP extensions the server does not have
+        run: |
+          cd "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')"
+          sudo rm -f ./*-{amqp,apcu,ast,bcmath,dba,ds,enchant,igbinary,imagick,imap,ldap}.ini \
+            ./*-{memcache,memcached,mongodb,msgpack,odbc,pdo_dblib,pdo_firebird,pdo_odbc}.ini \
+            ./*-{pdo_pgsql,pdo_sqlite,pdo_sqlsrv,pgsql,pspell,redis,snmp,sqlsrv,tidy,yaml,zmq}.ini
+          # An extension that needs a removed one would warn on every start.
+          warnings=$(php -r '' 2>&1); [[ -z "$warnings" ]] || { echo "$warnings"; exit 1; }
       - name: Identify PHP toolchain
         if: needs.plan.outputs.focused != 'true'
         id: php-cache
@@ -214,11 +260,11 @@ jobs:
         with:
           path: ${{ runner.temp }}/composer-cache/files
           key: composer-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ steps.php-cache.outputs.composer }}-${{ hashFiles('composer.lock') }}
-      - name: Install locked PHP quality tools
+      - name: Start installing locked PHP quality tools
         if: needs.plan.outputs.focused != 'true'
         env:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
-        run: composer install --no-interaction --prefer-dist
+        run: flock -o "$RUNNER_TEMP/composer.lock" composer install --no-interaction --prefer-dist >/dev/null 2>&1 &
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.2'
@@ -243,12 +289,27 @@ jobs:
       - name: Install isolated media routing test dependency
         if: needs.plan.outputs.focused != 'true'
         run: |
-          # Unrelated vendor feeds on the hosted image may be unavailable.
-          sources=/etc/apt/sources.list.d/ubuntu.sources
-          if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
-          ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
-          sudo apt-get "${ubuntu[@]}" update
-          sudo apt-get "${ubuntu[@]}" install -y nginx
+          # The hosted image already has nginx. Upgrading it took 10 to 40 seconds.
+          if [[ ! -x /usr/sbin/nginx ]]; then
+            # Unrelated vendor feeds on the hosted image may be unavailable.
+            sources=/etc/apt/sources.list.d/ubuntu.sources
+            if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
+            ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+            sudo apt-get "${ubuntu[@]}" update
+            sudo apt-get "${ubuntu[@]}" install -y nginx
+          fi
+          # Without nginx some tests are skipped, so stop here instead.
+          /usr/sbin/nginx -v
+      - name: Finish installing locked PHP quality tools
+        if: needs.plan.outputs.focused != 'true'
+        env:
+          COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
+        run: flock -o "$RUNNER_TEMP/composer.lock" composer install --no-interaction --prefer-dist
+      - name: Finish fetching the patch cards
+        if: needs.plan.outputs.focused != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: flock -o "$RUNNER_TEMP/patch-cards.lock" git -c credential.helper='!gh auth git-credential' sparse-checkout disable
       - name: Check repository
         env:
           # The `check` prerequisites are independent; run them side by side.
@@ -323,7 +384,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.integration == 'true'
     name: wordpress-integration (${{ matrix.suite }})
-    runs-on: ubuntu-latest
+    runs-on: *runner
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -445,7 +506,7 @@ jobs:
         run: ops/ci/prepare-tools.sh run ./ops/smoke-check.sh ci
       - name: Check reader shell with Newspaper and synthetic identity
         if: matrix.suite == 'reader-shell'
-        run: ops/ci/prepare-tools.sh run make reader-browser-test
+        run: ops/ci/prepare-tools.sh run make reader-browser-test --jobs=4 --keep-going --output-sync=target yield='nice -n 19'
       - name: Run isolated WordPress behaviour tests
         if: matrix.suite == 'behaviour'
         env:

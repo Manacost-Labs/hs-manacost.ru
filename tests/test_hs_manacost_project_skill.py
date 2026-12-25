@@ -1,5 +1,7 @@
 import json
+import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,6 +11,22 @@ SKILL = ROOT / ".agents/skills/hs-manacost-project"
 
 
 class HSManacostProjectSkillTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        # The plan of a route depends only on these files. In a small copy git
+        # does not walk the whole repository again for every route.
+        temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        cls.copy = Path(temporary.name)
+        cls.script = cls.copy / SKILL.relative_to(ROOT) / "scripts/context-snapshot.sh"
+        for path in (cls.script.relative_to(cls.copy), "AGENTS.md", "config/ai-skills.json", "config/site.json",
+                     "config/wordpress-plugins.json"):
+            (cls.copy / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / path, cls.copy / path)
+        (cls.copy / "wordpress/mu-plugins").mkdir(parents=True)
+        for command in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "copy"]):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *command], cwd=cls.copy, check=True)
+
     def test_project_skill_is_mandatory_and_routed(self) -> None:
         registry = json.loads(
             (ROOT / "config/ai-skills.json").read_text(encoding="utf-8")
@@ -50,8 +68,7 @@ class HSManacostProjectSkillTests(unittest.TestCase):
             self.assertIn("hs-manacost-project", content)
 
     def skill_plan(self, *args: str) -> tuple[list[str], list[str]]:
-        script = SKILL / "scripts/context-snapshot.sh"
-        output = subprocess.check_output([str(script), *args], cwd=ROOT, text=True)
+        output = subprocess.check_output([str(self.script), *args], cwd=self.copy, text=True)
         required, _, supporting = output.split("Required project skills\n", 1)[1].partition("\nSupporting skills")
         return tuple([line[2:] for line in part.splitlines() if line.startswith("- ")]
                      for part in (required, supporting))

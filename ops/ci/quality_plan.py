@@ -147,11 +147,21 @@ def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
 
+# Scripts and settings of the servers, and services outside WordPress. The check job runs their
+# tests. tests/test_quality_plan.py fails as soon as a suite or a browser test names one of them.
+# It finds only a path that is written out in full, such as ops/media/.
+OUTSIDE_THE_STAND = (
+    "config/site-host.json", "config/wordpress-contracts.json",
+    "ops/ai-skills/", "ops/articles-mcp/", "ops/backup/", "ops/card-render/", "ops/koloda-migration/", "ops/media/",
+    "ops/monitoring/", "ops/nginx/", "ops/patch-news/", "ops/reader/", "ops/s3-offload/", "ops/seo/",
+    "ops/site-audit/", "ops/systemd/", "ops/traffic/", "ops/web-v2/",
+    "services/articles-mcp/", "services/web-v2/",
+)
+
+
 def inert(path):
-    # No integration script reads these. The check job runs their tests, and
-    # nginx files are validated again on the server that applies them.
-    return (path == "config/wordpress-contracts.json" or path.startswith(("ops/nginx/", "ops/monitoring/"))
-            or bool(re.fullmatch(r"tests/test_\w+\.py", path)))
+    # Files under nginx are validated again on the server that applies them.
+    return path.startswith(OUTSIDE_THE_STAND) or bool(re.fullmatch(r"tests/test_\w+\.py", path))
 
 
 def unrelated(paths, base, end="HEAD"):
@@ -562,8 +572,17 @@ def squash_head(repo, sha, before):
 def plan(env):
     event = env["GITHUB_EVENT_NAME"]
     base, head, same_tree = parents()
+    if event == "pull_request" and base and base != env["PR_BASE"] and head == env["PR_HEAD"]:
+        # The event may still name an older base. GitHub tests a merge with the
+        # current one. Such a run names the wrong base, so main never reuses it.
+        return plan({**env, "PR_BASE": base})[0], False, False
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
-        return select(changes(base), base), same_tree, False
+        suites = select(changes(base), base)
+        if suites != SUITES:
+            # A sparse checkout has no old versions of the changed files. Fetch them all
+            # here, where a failure means a full run. The checks below then stay offline.
+            git("diff", "--numstat", "--no-renames", base, "HEAD", "--")
+        return suites, same_tree, False
     if event == "merge_group":
         if (base and env.get("GITHUB_RUN_ATTEMPT") == "1"
                 and env.get("GROUP_TARGET") == "refs/heads/main" and env.get("GROUP_BASE") == base
@@ -627,7 +646,7 @@ if __name__ == "__main__":
     docs = os.environ["GITHUB_EVENT_NAME"] == "pull_request" and not suites and not reuse
     combined = os.environ["GITHUB_EVENT_NAME"] == "merge_group" and not reuse and suites != SUITES
     if docs:
-        git("diff", "--check", os.environ["PR_BASE"], "HEAD", "--")
+        git("diff", "--check", parents()[0], "HEAD", "--")
     focused = (exact and suites and suites != SUITES
                and isolated_assets(os.environ["PR_BASE"], changes(os.environ["PR_BASE"]), suites))
     print(f"Reuse verified Quality jobs: {reuse}. Matrix: {', '.join(suites)}")
