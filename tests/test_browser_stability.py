@@ -18,17 +18,19 @@ class BrowserStabilityTests(unittest.TestCase):
                  if "timeout" not in match[1]]
         self.assertEqual([], waits)
 
-    def test_head_value_reads_the_present_tag_and_an_absent_one_at_once(self):
+    def test_head_value_answers_at_once_and_refuses_a_tag_printed_twice(self):
         subprocess.run(["node", "--input-type=module", "-e", """
             import assert from 'node:assert/strict';
             import { headValue } from './tests/support/page-head.mjs';
-            const tags = { 'link[rel="canonical"]': { href: 'http://127.0.0.1/page/' }, 'meta[name="robots"]': { content: '' } };
-            globalThis.document = { querySelector: css => tags[css] ? { getAttribute: name => tags[css][name] ?? null } : null };
+            const tags = { 'link[rel="canonical"]': [{ href: 'http://127.0.0.1/page/' }], 'meta[name="robots"]': [{ content: '' }],
+                'meta[name="description"]': [{ content: 'one' }, { content: 'two' }] };
+            globalThis.document = { querySelectorAll: css => (tags[css] ?? []).map(tag => ({ getAttribute: name => tag[name] ?? null })) };
             const page = { evaluate: async (read, value) => read(value) };
             assert.equal(await headValue(page, 'link[rel="canonical"]', 'href'), 'http://127.0.0.1/page/');
             assert.equal(await headValue(page, 'meta[name="robots"]'), '');
             assert.equal(await headValue(page, 'link[rel="canonical"]'), '');
             assert.equal(await headValue(page, 'meta[property="og:image"]'), '');
+            await assert.rejects(headValue(page, 'meta[name="description"]'), /printed 2 times/);
         """], cwd=ROOT, check=True)
 
     def test_paint_wait_checks_layout_after_paint_and_rechecks_late_transitions(self):
