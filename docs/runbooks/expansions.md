@@ -39,6 +39,41 @@ card shows the season's art (the header of Blizzard's announcement, cut to 13:8)
 ItemList and link picture (`share-seasons.jpg`). A new season is one row at the top of `SEASONS`,
 `art/season-<n>.webp` and `band/season-<n>-700.webp`/`-1400.webp`.
 
+## Patch pages
+
+`/patches/` is the gallery of client patches, `/patches/<version>/` compares the cards of one
+patch. `patches.php` prints the page with its snapshot (`patches/<version>.json`), `patches.js`
+builds the comparisons and `patches.css` lays them out. Article embeds
+(`[hs_patch version="…" card="…"]`) use the same two files.
+
+A card must keep one size between «Было» and «Стало», in the cell and in the shared viewer. The
+pictures come on three canvases, so the script marks each one and the stylesheet evens them out:
+
+| Reference in the snapshot | Picture | Canvas | Class |
+|---|---|---|---|
+| `<16 hex digits>` | `patches/cards/<hash>.webp` | 448 px wide, 18 px margins | none |
+| `api:<id>:<hash>` | picture server, Battlegrounds | 512 px wide, no margins | `hp-api` |
+| `api:<id>:<hash>#frame404` | picture server, constructed | 512 × 776, transparent gutter above the card | `hp-gutter` |
+
+- The viewer puts every picture into the frame of its cell (`.hp-face`), enlarged to the screen.
+  `patches.js` does it on `hs-lightbox:show`, so a size is set once for both places. Legendary art
+  rises into the gutter, therefore pairs with `hp-gutter` keep more room below the caption. Without
+  container units or `:has()` (Safari 15, Firefox 120) the window sets the size of the frame.
+- A server picture of a timewarp card already shows its cost. Only a local picture gets the coin
+  from `hs-bg-timewarp/assets`.
+- A card whose golden version alone changed opens on «Золотая». The script compares the stats and the
+  text, because equal cards may still have different pictures.
+- A picture that fails is asked for again after 3 and 6 seconds, then «↻» waits for a click. Its frame
+  keeps the height of a card, so the page does not jump.
+- Administrators see «Код» below each comparison. It copies the shortcode.
+- A cell has `content-visibility: auto`, which cuts everything outside it. Nothing may stick out,
+  the focus ring included. The query container is `.hp-pair`, not the cell: Firefox ignores the
+  reserved height of a container, and the page jumped while scrolling.
+- The dark theme repaints plain light fills of nodes added by a script. The selected «Золотая» keeps
+  its gold because the fill is a gradient.
+- A 512 × 512 cover is a card portrait with white side margins up to 15% wide. The header hides
+  them with `img[width="512"]`, so `render.php` prints the real size of the cover.
+
 ## Header art of the pages and of tags
 
 Both pages show their newest item's band (`band/<key>-700.webp` and, when the source was large
@@ -145,4 +180,6 @@ The integration suite runs on the disposable WordPress with the Newspaper theme:
 redirect, title, preload, 40 cards and 18 mini-cards, tag links (an expansion tag and a
 mini-set tag with a post, a tag without posts), every image file, hover on cards and
 mini-cards, keyboard focus, reduced motion, year links, dark theme, mini-card text inside its card
-and 320/390/600/768/1024/1440 px without horizontal scroll.
+and 320/390/600/768/1024/1440 px without horizontal scroll. On patch pages flat cards stand in for
+the picture server on its real canvases, and the painted pixels show that both cards of a pair
+have one size, stay below the version switch and are not cut.
