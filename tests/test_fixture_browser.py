@@ -27,7 +27,10 @@ class FixtureBrowserTest(unittest.TestCase):
                     if path.parent == ROOT / "tests/visual" and path.name.endswith(".spec.ts"):
                         continue  # Playwright Test launches the browser via playwright.config.ts.
                     if re.search(r"\.\s*new(?:Page|Context)\s*\(", source):
-                        self.assertTrue("fixture-browser.cjs" in source and "launchFixtureBrowser(" in source)
+                        # A part of a split suite takes the browser from the suite's own module next to it.
+                        modules = [path, *(path.parent / name for name in re.findall(r"""from ['"](\./[^'"]+)['"]""", source))]
+                        self.assertTrue(any("fixture-browser.cjs" in text and "launchFixtureBrowser(" in text
+                                            for text in (module.read_text() for module in modules)))
         self.assertIn("launchOptions: { proxy: fixtureProxy }", (ROOT / "playwright.config.ts").read_text())
 
     def test_asset_url_stubs_do_not_use_live_hosts(self):

@@ -338,6 +338,8 @@ jobs:
       # Private repositories get two cores instead of four, shared with the
       # WordPress stand. Slow the page down half as much to keep the limits.
       HS_PERF_CPU: '2'
+      # Browser scripts of one suite at a time. Never more than one where time is judged.
+      HS_BROWSER_JOBS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '4' }}
     steps:
       # Warm the ephemeral runner during checkout and tool installation. This
       # is best effort only. start.sh still checks every digest and retries
