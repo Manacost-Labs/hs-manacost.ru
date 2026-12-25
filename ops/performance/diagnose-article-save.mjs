@@ -179,6 +179,8 @@ try {
   postId = Number(await page.locator('#post_ID').inputValue());
   if (!Number.isSafeInteger(postId) || postId < 1) throw new Error('Invalid auto-draft ID');
   await page.locator('#title').fill(fixtureTitle);
+  // WordPress ignores this tab until TinyMCE has started, and a fast stand gets here earlier.
+  await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
   await page.locator('#content-html').click();
   await page.locator('#content').fill('Synthetic integration performance content. '.repeat(1750));
   await submitDraft();

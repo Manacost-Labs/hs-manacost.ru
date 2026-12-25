@@ -76,21 +76,16 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
         bash "$pull" "${docker_command[@]}" pull --quiet "$playwright_image" &
         browser_pull=$!
     fi
-    # The registries are independent. Join both downloads before starting the stack.
-    pull_status=0
-    bash "$pull" "${compose[@]}" pull --quiet --policy missing || pull_status=$?
-    if [[ -n "${browser_pull:-}" ]]; then
-        wait "$browser_pull" || pull_status=$?
-    fi
-    if (( pull_status )); then exit "$pull_status"; fi
+    # The registries are independent, and WordPress starts without the browser. Its download is joined below.
+    bash "$pull" "${compose[@]}" pull --quiet --policy missing
 fi
 "${compose[@]}" up -d database wordpress
 
-for _ in $(seq 1 60); do
+for _ in $(seq 1 600); do
     if curl --fail --silent --output /dev/null "http://127.0.0.1:${WP_TEST_PORT:-8888}/wp-admin/install.php"; then
         break
     fi
-    sleep 2
+    sleep 0.2
 done
 curl --fail --silent --output /dev/null "http://127.0.0.1:${WP_TEST_PORT:-8888}/wp-admin/install.php"
 
@@ -123,4 +118,5 @@ WP_SETUP
 mv "$RUNTIME_DIR/rewrite.tmp" "$SITE_DIR/.htaccess"
 chmod 0644 "$SITE_DIR/.htaccess"
 
+if [[ -n "${browser_pull:-}" ]]; then wait "$browser_pull"; fi
 printf 'Integration WordPress is ready at http://127.0.0.1:%s\n' "$WP_TEST_PORT"
