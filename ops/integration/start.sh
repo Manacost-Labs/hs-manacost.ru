@@ -50,6 +50,9 @@ cp "$ROOT_DIR/tests/fixtures/search-integration.php" "$SITE_DIR/.integration/sea
 mkdir -p "$SITE_DIR/wp-content/uploads"
 mkdir -p "$SITE_DIR/wp-content/cache"
 find "$SITE_DIR" -type d -exec chmod 0755 {} +
+# The site lets browsers keep these files for a year. The stand sends no such header, and Chrome keeps a file for a
+# tenth of its age: dated seconds ago, it is downloaded again and again, the more often the faster the stand starts.
+find "$SITE_DIR" -type f -exec touch -d '30 days ago' {} +
 find "$SITE_DIR" -type f -exec chmod 0644 {} +
 chmod 0777 "$SITE_DIR/wp-content/uploads"
 chmod 0777 "$SITE_DIR/wp-content/cache"
@@ -103,6 +106,7 @@ set +a
 cp -a "$ROOT_DIR/wordpress/mu-plugins/." "$SITE_DIR/wp-content/mu-plugins/"
 cp "$ROOT_DIR/tests/fixtures/partner-wallpaper-theme.php" "$SITE_DIR/wp-content/mu-plugins/integration-partner-wallpaper.php"
 find "$SITE_DIR/wp-content/mu-plugins" -type d -exec chmod 0755 {} +
+find "$SITE_DIR/wp-content/mu-plugins" -type f -exec touch -d '30 days ago' {} +
 find "$SITE_DIR/wp-content/mu-plugins" -type f -exec chmod 0644 {} +
 # Share a container, but boot WordPress afresh after each configuration change.
 # Only the explicitly generated Apache rules belong in .htaccess.

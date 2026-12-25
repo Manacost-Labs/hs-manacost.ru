@@ -339,7 +339,7 @@ jobs:
       # WordPress stand. Slow the page down half as much to keep the limits.
       HS_PERF_CPU: '2'
     steps:
-      # Image layers and the database wait for the runner's disk most of all. A disposable machine
+      # Unpacking and reading the images waits for the runner's disk most of all. A disposable machine
       # with memory to spare keeps them there. Never on our own server, where other containers live.
       - name: Keep Docker data in memory
         if: runner.environment == 'github-hosted' && matrix.suite != 'reader-shell'
