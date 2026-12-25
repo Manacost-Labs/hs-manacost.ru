@@ -294,7 +294,10 @@ http {{
         for path in ("/", "/library/", DEEP):
             self.assertEqual(self.hit(path, "10.32.0.1", agent=index), 200, path)
             self.assertEqual(self.hit(path, "10.32.0.1", agent=training), 403, path)
-        self.assertEqual(self.hit(DEEP, CLOUD, agent=index), 403)  # The name alone proves nothing.
+        # Meta documents the short forms, its logs show the browser one. The fetcher opens a link for a person who asks Meta AI.
+        for agent in (index, "meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)", "meta-webindexer/1.1", "meta-externalfetcher/1.1"):
+            self.assertEqual(self.hit(DEEP, "10.32.0.1", agent=agent), 200, agent)
+            self.assertEqual(self.hit(DEEP, CLOUD, agent=agent), 403, agent)  # The name alone proves nothing.
 
     def test_one_address_has_a_budget_of_filters(self):
         self.start(filters="on", door="off")
@@ -328,11 +331,11 @@ class ListsTest(unittest.TestCase):
         robots = [{"name": "Search", "group": "search", "token": "x", "ranges": ["feed"]},
                   {"name": "Previews", "group": "service", "token": "p", "asn": [47541]}, {"name": "Monitor", "group": "internal", "token": "m", "asn": [9123]},
                   {"name": "Yandex", "group": "search", "token": "y", "asn": [13238]}, {"name": "AI", "group": "ai", "token": "z", "ranges": ["other"]},
-                  {"name": "Answers", "group": "answers", "token": "w", "ranges": ["ask"]}]
+                  {"name": "Answers", "group": "answers", "token": "w", "ranges": ["ask", "person"]}]
         patcher = patch.object(guard, "CURATED", {"refuse": {"1": "Cloud"}, "robots": robots})
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.feeds = {"feed": {"nets": ["10.1.5.0/28"]}, "other": {"nets": ["10.9.0.0/24"]}, "ask": {"nets": ["10.8.0.0/24"]}}
+        self.feeds = {"feed": {"nets": ["10.1.5.0/28"]}, "other": {"nets": ["10.9.0.0/24"]}, "ask": {"nets": ["10.8.0.0/24"]}, "person": {"nets": ["10.7.0.0/24"]}}
 
     def route(self, first, last, asn, category="hosting"):
         self.db.execute("INSERT INTO route VALUES(?,?,?)", (networks.key(first), networks.key(last), asn))
@@ -341,12 +344,12 @@ class ListsTest(unittest.TestCase):
     def test_lists(self):
         lists = guard.lists(self.db, self.feeds, {"192.0.2.10"})
         self.assertEqual(lists["refuse"], "10.1.0.0/16 1;\n2001:db8::/32 1;\n")
-        self.assertEqual(lists["known"], "10.1.5.0/28 1;\n10.3.0.0/24 1;\n10.4.0.0/24 1;\n10.8.0.0/24 1;\n192.0.2.10/32 1;\n")
+        self.assertEqual(lists["known"], "10.1.5.0/28 1;\n10.3.0.0/24 1;\n10.4.0.0/24 1;\n10.7.0.0/24 1;\n10.8.0.0/24 1;\n192.0.2.10/32 1;\n")
         self.assertNotIn("10.2.0.0", lists["remote"])
         self.assertIn("10.3.0.0/24 13238;", lists["remote"])
 
     def test_broken_source_data_writes_nothing(self):
-        for feeds in ({}, {"feed": {"nets": []}}, {**self.feeds, "ask": {"nets": []}}):
+        for feeds in ({}, {"feed": {"nets": []}}, {**self.feeds, "ask": {"nets": []}}, {k: v for k, v in self.feeds.items() if k != "person"}):
             with self.assertRaises(SystemExit):
                 guard.lists(self.db, feeds, set())
         self.route("16.0.0.0", "31.255.255.255", 1)
