@@ -1,5 +1,6 @@
 """Offline contracts of the live audience report. No network, Plausible or production log is touched."""
 import contextlib
+import fcntl
 import gzip
 import http.client
 import io
@@ -144,6 +145,14 @@ class NetworksTest(unittest.TestCase):
         self.assertEqual(self.nets.robot("192.0.2.99", "KeenableBot/1.0"), ("KeenableBot", "declared", False))
         self.assertEqual(self.nets.robot("192.0.2.200", "node"), ("Свои сервисы", "internal", True))
         self.assertIsNone(self.nets.robot("192.0.2.200", CHROME.format(159)))
+
+    def test_robots_behind_ai_answers_are_told_from_training_robots(self):
+        for name in ("OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Perplexity-User", "Claude-User", "Claude-SearchBot", "DuckAssistBot", "MistralAI-User"):
+            self.assertEqual(self.nets.robot("192.0.2.3", f"Mozilla/5.0 (compatible; {name}/1.0)")[1:], ("answers", True), name)
+            self.assertEqual(self.nets.robot("192.0.2.99", f"Mozilla/5.0 (compatible; {name}/1.0)")[1:], ("fake", False), name)
+        for name in ("GPTBot", "ClaudeBot"):
+            self.assertEqual(self.nets.robot("192.0.2.3", f"Mozilla/5.0 (compatible; {name}/1.3)")[1:], ("ai", True), name)
+        self.assertIn("answers", networks.TRUSTED)
 
     def test_browsers_and_the_yandex_app_are_not_robots(self):
         for agent in (CHROME.format(159), "Mozilla/5.0 (Linux; Android 9; wv) Chrome/99.0.0.0 Mobile Safari/537.36 YandexSearch/9.5",
@@ -301,7 +310,7 @@ class Table:
 
     @staticmethod
     def robot(address, agent):
-        return ("Googlebot", "search", True) if agent == "good" else ("OpenAI", "ai", True) if agent == "ai" else ("SomeBot", "declared", False) if agent == "bot" else None
+        return {"good": ("Googlebot", "search", True), "answer": ("ChatGPT", "answers", True), "ai": ("OpenAI", "ai", True), "bot": ("SomeBot", "declared", False)}.get(agent)
 
 
 class RequestsTest(unittest.TestCase):
@@ -385,12 +394,12 @@ class RequestsTest(unittest.TestCase):
         # At once nineteen filters or 271 pages of a network, then one every thirty or two seconds.
         self.assertEqual([sum(rules[rule]["requests"].values()) for rule in ("filters", "network")], [19, 29])
 
-    def test_only_search_robots_count_as_limited_search(self):
+    def test_only_robots_of_search_and_ai_answers_count_as_limited_search(self):
         requests = self.build()
-        for agent, status in (("good", 429), ("good", 403), ("bot", 429)):
+        for agent, status in (("good", 429), ("good", 403), ("answer", 429), ("ai", 429), ("bot", 429)):
             requests.add(9, "20.0.0.3", "GET", "/", status, agent)
         requests.classify({}, Table)
-        self.assertEqual(requests.report()["searchLimited"], 1)
+        self.assertEqual(requests.report()["searchLimited"], 2)
 
     def test_refused_requests_are_counted_by_class(self):
         data = self.build().guard({("10.0.0.1", "bot"): {"64500": [400, 390, 0]}, ("20.0.0.1", "person"): {"64500": [2, 0, 2], "door": [3, 0, 0]}, ("10.9.9.9", "late"): {"64501": [1, 1, 0]}})
@@ -431,7 +440,7 @@ class DayTest(unittest.TestCase):
         lo, _ = collect.bounds(date(2026, 12, 20))
         event = lambda user, at, name, path, country, ms=0: [user, user, lo + at, name, path, "Chrome", "159", "Windows", country,
                                                              "Desktop", "", 80 if ms else 0, ms, "hs-manacost.ru", 0]
-        rows, tracker, main = [], [], []
+        rows, tracker, main, carried = [], [], [], []
         for i in range(100):
             at, address = 30 * i, f"10.0.0.{i}"
             rows.append(event(f"b{i}", at, "pageview", f"/meta/{i}/", "SG"))
@@ -444,14 +453,28 @@ class DayTest(unittest.TestCase):
                  event("p", 4080, "pageview", "/user-7912345678/", "RU"), event("b1", 4090, "pageview", "/gajd/", "SG")]
         tracker += [(lo + at, "20.0.0.1", "POST", "/mca/event", 202, "https://hs-manacost.ru/deck/x/", CHROME.format(159)) for at in (4000, 4030)]
         main.append((lo + 4000, "20.0.0.1", "GET", "/deck/x/", 200, "-", CHROME.format(159)))
-        with patch.object(aggregate, "execute", side_effect=lambda sql: iter(rows if "events_v2" in sql else [["buffered", 62]])), \
+        with patch.object(aggregate, "execute", side_effect=lambda sql: iter(carried if "DISTINCT" in sql else rows if "events_v2" in sql else [["buffered", 62]])), \
                 patch.object(aggregate, "log_lines", side_effect=lambda stem, *_: iter(tracker if "plausible" in stem else main)), \
                 patch.object(aggregate, "dynamic", return_value={}), \
                 patch.object(aggregate, "guarded", return_value={("10.0.0.1", CHROME.format(159)): {"64500": [3, 0, 0]}}):
-            full = aggregate.day_report(date(2026, 12, 20), Table)
-            blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False)
+            gone, unknown = {}, {}
+            full = aggregate.day_report(date(2026, 12, 20), Table, verdicts=gone)
+            blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False, verdicts=unknown)
             with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
                 cut = aggregate.day_report(date(2026, 12, 20), Table)
+            named = {"b7": False}
+            # Visits that began yesterday: today may clear them and not accuse them.
+            carried += [["b5"], ["b6"], ["p"]]
+            over = {"b6": True}
+            aggregate.day_report(date(2026, 12, 20), Table, verdicts=over)
+            carried.clear()
+
+            def verified(people):
+                rules = classify.classify(people)
+                people[0]["class"] = "verified"
+                return rules
+            with patch.object(aggregate, "classify", verified):
+                aggregate.day_report(date(2026, 12, 20), Table, verdicts=named)
         self.assertEqual((full["quality"]["trackerCut"], cut["quality"]["trackerCut"]), (False, True))
         self.assertEqual(full["plausible"]["visitors"], {"human": 1, "verified": 0, "automated": 100, "suspicious": 0, "unknown": 0})
         self.assertEqual(sum(dict(full["plausible"]["reasons"])["Страницу скачал один адрес, а счётчик отправил другой"].values()), 1)
@@ -460,6 +483,12 @@ class DayTest(unittest.TestCase):
         self.assertEqual(full["plausible"]["remote"], [["Cloud|AS64500|hosting", {"automated": 100}]])
         self.assertEqual((full["guard"]["clients"]["automated"], "guard" in blind), (1, False))
         self.assertEqual(full["plausible"]["live"], {"low": 1, "middle": 1, "high": 1})
+        # Only the visits of proven robots leave the main statistics, and without logs nothing is proven.
+        self.assertEqual((gone, unknown), ({f"b{i}": True for i in range(100)} | {"p": False}, {}))
+        self.assertEqual(named, gone | {"b7": False})
+        self.assertEqual(over, {visit: robot for visit, robot in gone.items() if visit != "b5"})
+        # The day is counted from both sites, so what has moved is still in it.
+        self.assertIn(f"site_id IN ({collect.MAIN_SITE},{collect.ROBOTS_SITE})", collect.EVENTS)
         self.assertEqual((blind["mode"], blind["plausible"]["visitors"]["automated"], blind["plausible"]["visitors"]["suspicious"]), ("plausible", 0, 100))
         self.assertIsNone(re.search(r"[12]0\.0\.0\.\d", json.dumps([full, blind])))
 
@@ -642,6 +671,9 @@ class ReportTest(unittest.TestCase):
             patcher = patch.object(report, name, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        patcher = patch.object(report.move, "robots")
+        self.moved = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_article_titles_are_asked_for_once(self):
         answer = json.dumps([{"slug": "gajd", "title": {"rendered": "Гайд &#8212; <em>сезон</em>"}}, {"slug": "gajd-%e2%80%94", "title": {"rendered": "Тире"}}]).encode()
@@ -675,7 +707,7 @@ class ReportTest(unittest.TestCase):
             now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
             zero = dict.fromkeys(classify.CLASSES, 0)
 
-            def day(at, nets, logs=True):
+            def day(at, nets, logs=True, verdicts=None):
                 if at < date(2026, 12, 1):
                     return {"plausible": {"raw": {"events": 0}}}
                 return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 1500, "automated": 500},
@@ -694,11 +726,54 @@ class ReportTest(unittest.TestCase):
         self.assertIn("≈1 500", page)
         self.assertIn("25%", page)
 
+    def test_the_whole_run_is_alone(self):
+        def refresh(state, web, own):
+            with (state / "robots.lock").open("w") as other, self.assertRaises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(report, "refresh", side_effect=refresh) as run, \
+                patch.object(report, "infrastructure"), patch("sys.argv", ["report", "--state", tmp, "--web", f"{tmp}/web"]):
+            report.main()
+        self.assertEqual(run.call_count, 1)
+
+    def test_robots_leave_plausible_after_every_count(self):
+        now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
+        zero = dict.fromkeys(classify.CLASSES, 0)
+
+        order = []
+
+        def day(at, nets, logs=True, verdicts=None):
+            verdicts[at.day] = True
+            order.append(f"count {at.day}")
+            return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
+                    "live": {"low": 10, "middle": 10, "high": 10}}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(report, "Networks", lambda *a, **k: type("N", (), {"updated": 1})()), \
+                patch.object(report, "day_report", side_effect=day), patch.object(report, "evaluate", return_value=[]), \
+                patch.object(report, "metrica", side_effect=OSError), patch.object(report, "since", return_value=0), \
+                patch.object(report, "HISTORY_DAYS", 1), contextlib.redirect_stdout(io.StringIO()):
+            state, web = Path(tmp), Path(tmp, "web")
+            web.mkdir()
+            self.moved.side_effect = lambda state, begun: order.append(f"move {sorted(report.move.waiting(state))} {begun}")
+            report.refresh(state, web, set(), now)
+            # First what a broken run has left in both sites, or it would be counted twice.
+            self.assertEqual(order, ["move [] True", "count 24", "count 23", "move [23, 24] False"])
+            # A failure is reported, and the panel still gets its numbers.
+            self.moved.side_effect = RuntimeError("The copy differs")
+            (web / "data.json").unlink()
+            with self.assertRaisesRegex(SystemExit, "Robots stay in the main statistics"):
+                report.refresh(state, web, set(), now)
+            self.assertTrue((web / "data.json").exists())
+            (web / "data.json").unlink()
+            (state / report.move.WAITING).write_text("[1,,2]")
+            self.moved.side_effect = lambda state, begun: report.move.waiting(state)
+            with self.assertRaisesRegex(SystemExit, "Robots stay in the main statistics"):
+                report.refresh(state, web, set(), now)
+            self.assertTrue((web / "data.json").exists())
+
     def test_one_broken_day_does_not_hide_the_others(self):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
         zero = dict.fromkeys(classify.CLASSES, 0)
 
-        def day(at, nets, logs=True):
+        def day(at, nets, logs=True, verdicts=None):
             if at.day == 23:
                 raise MemoryError
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
@@ -711,6 +786,8 @@ class ReportTest(unittest.TestCase):
             web.mkdir()
             with self.assertRaises(SystemExit):
                 report.refresh(state, web, set(), now)
+            # The verdicts about the broken day are old, so nobody leaves with them.
+            self.assertEqual([call.kwargs for call in self.moved.call_args_list], [{"begun": True}])
             data = json.loads((web / "data.json").read_text())
             self.assertEqual((sorted(data["days"]), data["broken"]), (["2026-12-21", "2026-12-22", "2026-12-24"], ["2026-12-23"]))
             # A killed run leaves its mark. The next one skips that day once and publishes the rest.
@@ -731,7 +808,7 @@ class ReportTest(unittest.TestCase):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
         zero = dict.fromkeys(classify.CLASSES, 0)
 
-        def day(at, nets, logs=True):
+        def day(at, nets, logs=True, verdicts=None):
             if at.day in (24, 23):
                 raise collect.Flood
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},

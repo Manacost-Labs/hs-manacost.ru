@@ -1,10 +1,38 @@
 """Interaction budgets must include the input frame and the last paint."""
 from pathlib import Path
+import re
 import subprocess
 import unittest
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 class BrowserStabilityTests(unittest.TestCase):
+    def test_a_missing_optional_element_never_costs_the_default_timeout(self):
+        # A locator waits 30 seconds for an absent element. With a caught error
+        # the suite stays green and hides the wait. Page head tags have a helper.
+        read = re.compile(r"\.(?:getAttribute|textContent|innerText|inputValue)\(([^()]*)\)\s*\.catch\(")
+        waits = [f"{path.relative_to(ROOT)}:{source.count(chr(10), 0, match.start()) + 1}"
+                 for path in sorted((ROOT / "tests").rglob("*.mjs"))
+                 for source in [path.read_text()] for match in read.finditer(source)
+                 if "timeout" not in match[1]]
+        self.assertEqual([], waits)
+
+    def test_head_value_answers_at_once_and_refuses_a_tag_printed_twice(self):
+        subprocess.run(["node", "--input-type=module", "-e", """
+            import assert from 'node:assert/strict';
+            import { headValue } from './tests/support/page-head.mjs';
+            const tags = { 'link[rel="canonical"]': [{ href: 'http://127.0.0.1/page/' }], 'meta[name="robots"]': [{ content: '' }],
+                'meta[name="description"]': [{ content: 'one' }, { content: 'two' }] };
+            globalThis.document = { querySelectorAll: css => (tags[css] ?? []).map(tag => ({ getAttribute: name => tag[name] ?? null })) };
+            const page = { evaluate: async (read, value) => read(value) };
+            assert.equal(await headValue(page, 'link[rel="canonical"]', 'href'), 'http://127.0.0.1/page/');
+            assert.equal(await headValue(page, 'meta[name="robots"]'), '');
+            assert.equal(await headValue(page, 'link[rel="canonical"]'), '');
+            assert.equal(await headValue(page, 'meta[property="og:image"]'), '');
+            await assert.rejects(headValue(page, 'meta[name="description"]'), /printed 2 times/);
+        """], cwd=ROOT, check=True)
+
     def test_paint_wait_checks_layout_after_paint_and_rechecks_late_transitions(self):
         subprocess.run(["node", "--input-type=module", "-e", """
             import assert from 'node:assert/strict';
@@ -35,7 +63,7 @@ class BrowserStabilityTests(unittest.TestCase):
                 assert.equal(await probe(), false, 'a visible image is still loading');
                 assert.equal(await probe(), true);
             } });
-        """], cwd=Path(__file__).resolve().parents[1], check=True)
+        """], cwd=ROOT, check=True)
 
     def test_interaction_keeps_overlapping_and_unattributed_frames(self):
         subprocess.run(["node", "--input-type=module", "-e", """
@@ -53,4 +81,4 @@ class BrowserStabilityTests(unittest.TestCase):
             assert.deepEqual(interactionFrames(frames, paint.end), [paint]);
             assert.throws(() => interactionFrames(frames, undefined));
             assert.throws(() => interactionFrames(frames, 100, 100));
-        """], cwd=Path(__file__).resolve().parents[1], check=True)
+        """], cwd=ROOT, check=True)

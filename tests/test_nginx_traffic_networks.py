@@ -215,7 +215,7 @@ http {{
         self.assertIn("Открыть страницу", self.body)
         self.assertEqual(self.journal(), {(REFUSED, "Browser"): {"door": [1, 0, 0]}})
 
-    def test_stale_chrome_from_a_data_centre_asks_for_one_click(self):
+    def test_stale_chrome_asks_for_one_click(self):
         self.start(networks="off", headers="off", chrome="on")
         for path, headers in (("/", {}), ("/meta/", {"Referer": "https://www.google.com/"}), ("/article/?utm_source=vk", {"Sec_Fetch_Site": "none"}), ("/library/index.php", {})):
             self.assertEqual(self.hit(path, CLOUD, agent=STALE, Accept_Language="en", **headers), 403, path)
@@ -224,18 +224,21 @@ http {{
         # The click comes from our own page.
         for headers in ({"Referer": "https://hs-manacost.ru/meta/"}, {"Sec_Fetch_Site": "same-origin"}):
             self.assertEqual(self.hit("/meta/", CLOUD, agent=STALE, **headers), 200, headers)
-        # Readers at home, search robots, link previews, fresh Chrome and every other browser never see the page.
-        for ip in (READER, SEARCH):
-            self.assertEqual(self.hit("/meta/", ip, agent=STALE), 200, ip)
+        # Search robots, link previews, fresh Chrome and every other browser never see the page.
+        self.assertEqual(self.hit("/meta/", SEARCH, agent=STALE), 200)
         engine = "AppleWebKit/537.36 (KHTML, like Gecko)"
-        for agent in (CHROME, CHROME.replace("159", "153"), STALE.replace("Safari/537.36", "YaBrowser/26.8.0 Safari/537.36"), STALE + " Edg/149.0.0.0", STALE + " OPR/133.0.0.0",
+        for agent in (CHROME, CHROME.replace("159", "155"), STALE.replace("Safari/537.36", "YaBrowser/26.8.0 Safari/537.36"), STALE + " Edg/149.0.0.0", STALE + " OPR/133.0.0.0",
                       f"Mozilla/5.0 (Linux; Android 10; K) {engine} Chrome/149.0.0.0 Mobile Safari/537.36", f"Mozilla/5.0 (compatible; Bot) {engine} Chrome/149.0.0.0 Safari/537.36"):
-            self.assertEqual(self.hit("/meta/", CLOUD, agent=agent), 200, agent)
-        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/feed/rss2/", "/wp-json/x", "/wp-login.php", "/wp-content/a.css", "/mca/event", "/.well-known/x"):
-            self.assertEqual(self.hit(path, CLOUD, agent=STALE), 200, path)
+            self.assertEqual({self.hit("/meta/", ip, agent=agent) for ip in (CLOUD, READER)}, {200}, agent)
+        # A reader comes back from the sign-in of Google or Yandex to /reader-auth/, and its address must not reach this log.
+        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/feed/rss2/", "/wp-json/x", "/wp-login.php", "/wp-content/a.css", "/mca/event", "/.well-known/x",
+                     "/reader-auth/callback?code=x&state=y", "/reader-api/me", "/mcp", "/mcp-oauth/authorize"):
+            self.assertEqual({self.hit(path, ip, agent=STALE, Sec_Fetch_Site="cross-site") for ip in (CLOUD, READER)}, {200}, path)
         self.assertEqual(self.hit("/meta/", CLOUD, "POST", STALE), 200)
-        for number in (99, 100, 152):
-            self.assertEqual(self.hit("/meta/", CLOUD, agent=STALE.replace("149", str(number))), 403, number)
+        # At home many readers still have 109, the last one for Windows 7, and 125.
+        for number, answers in {99: (403, 200), 109: (403, 200), 110: (403, 403), 125: (403, 200), 126: (403, 403), 154: (403, 403), 155: (200, 200)}.items():
+            self.assertEqual(tuple(self.hit("/meta/", ip, agent=STALE.replace("149", str(number))) for ip in (CLOUD, READER)), answers, number)
+        self.assertEqual(self.hit("/meta/", agent=STALE, Referer="https://hs-manacost.com/"), 200)
         self.assertEqual(self.journal()[CLOUD, STALE], {"chrome": [5, 0, 0]})
 
     def test_stale_chrome_is_named_after_the_stricter_rules(self):
@@ -288,6 +291,17 @@ http {{
         for ip, agent in (("10.9.0.1", "Browser"), ("10.32.0.1", "meta-externalagent/1.1"), (CLOUD, monitor)):
             self.assertIn(429, [self.hit("/", ip, agent=agent) for _ in range(290)], agent)
 
+    def test_the_index_of_meta_ai_is_open_and_its_training_robot_is_not(self):
+        self.start(catalog="on", headers="on", door="on", chrome="on")
+        index, training = (f"{STALE} (compatible; {name}/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))" for name in ("meta-webindexer", "meta-externalagent"))
+        for path in ("/", "/library/", DEEP):
+            self.assertEqual(self.hit(path, "10.32.0.1", agent=index), 200, path)
+            self.assertEqual(self.hit(path, "10.32.0.1", agent=training), 403, path)
+        # Meta documents the short forms, its logs show the browser one. The fetcher opens a link for a person who asks Meta AI.
+        for agent in (index, "meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)", "meta-webindexer/1.1", "meta-externalfetcher/1.1"):
+            self.assertEqual(self.hit(DEEP, "10.32.0.1", agent=agent), 200, agent)
+            self.assertEqual(self.hit(DEEP, CLOUD, agent=agent), 403, agent)  # The name alone proves nothing.
+
     def test_one_address_has_a_budget_of_filters(self):
         self.start(filters="on", door="off")
         answers = [self.hit(FILTER.format(i)) for i in range(25)]
@@ -319,11 +333,12 @@ class ListsTest(unittest.TestCase):
         self.route("10.5.0.0", "10.5.0.255", 9123)
         robots = [{"name": "Search", "group": "search", "token": "x", "ranges": ["feed"]},
                   {"name": "Previews", "group": "service", "token": "p", "asn": [47541]}, {"name": "Monitor", "group": "internal", "token": "m", "asn": [9123]},
-                  {"name": "Yandex", "group": "search", "token": "y", "asn": [13238]}, {"name": "AI", "group": "ai", "token": "z", "ranges": ["other"]}]
+                  {"name": "Yandex", "group": "search", "token": "y", "asn": [13238]}, {"name": "AI", "group": "ai", "token": "z", "ranges": ["other"]},
+                  {"name": "Answers", "group": "answers", "token": "w", "ranges": ["ask", "person"]}]
         patcher = patch.object(guard, "CURATED", {"refuse": {"1": "Cloud"}, "robots": robots})
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.feeds = {"feed": {"nets": ["10.1.5.0/28"]}, "other": {"nets": ["10.9.0.0/24"]}}
+        self.feeds = {"feed": {"nets": ["10.1.5.0/28"]}, "other": {"nets": ["10.9.0.0/24"]}, "ask": {"nets": ["10.8.0.0/24"]}, "person": {"nets": ["10.7.0.0/24"]}}
 
     def route(self, first, last, asn, category="hosting"):
         self.db.execute("INSERT INTO route VALUES(?,?,?)", (networks.key(first), networks.key(last), asn))
@@ -332,12 +347,12 @@ class ListsTest(unittest.TestCase):
     def test_lists(self):
         lists = guard.lists(self.db, self.feeds, {"192.0.2.10"})
         self.assertEqual(lists["refuse"], "10.1.0.0/16 1;\n2001:db8::/32 1;\n")
-        self.assertEqual(lists["known"], "10.1.5.0/28 1;\n10.3.0.0/24 1;\n10.4.0.0/24 1;\n192.0.2.10/32 1;\n")
+        self.assertEqual(lists["known"], "10.1.5.0/28 1;\n10.3.0.0/24 1;\n10.4.0.0/24 1;\n10.7.0.0/24 1;\n10.8.0.0/24 1;\n192.0.2.10/32 1;\n")
         self.assertNotIn("10.2.0.0", lists["remote"])
         self.assertIn("10.3.0.0/24 13238;", lists["remote"])
 
     def test_broken_source_data_writes_nothing(self):
-        for feeds in ({}, {"feed": {"nets": []}}):
+        for feeds in ({}, {"feed": {"nets": []}}, {**self.feeds, "ask": {"nets": []}}, {k: v for k, v in self.feeds.items() if k != "person"}):
             with self.assertRaises(SystemExit):
                 guard.lists(self.db, feeds, set())
         self.route("16.0.0.0", "31.255.255.255", 1)

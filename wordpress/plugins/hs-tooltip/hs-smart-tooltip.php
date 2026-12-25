@@ -468,14 +468,14 @@ function hs_smart_tooltip_normalize_entry($entry): array
 
 /**
  * Build full URL for set icon (filename relative to set_icon/).
+ *
+ * Not through sanitize_file_name(): Cyr2Lat filters it in wp-admin, REST and WP-CLI and lowercases
+ * the name, while the files are Mixed_Case, so a tooltip rendered there got a 404 instead of its icon.
  */
 function hs_smart_tooltip_set_icon_url(string $filename): string
 {
-    if ($filename === '') {
-        return '';
-    }
-    $base = plugin_dir_url(__FILE__) . 'set_icon/';
-    return $base . sanitize_file_name($filename);
+    $name = trim((string) preg_replace('/[^A-Za-z0-9._-]/', '', basename($filename)), '.');
+    return $name === '' ? '' : plugin_dir_url(__FILE__) . 'set_icon/' . $name;
 }
 
 /**

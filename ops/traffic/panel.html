@@ -47,7 +47,7 @@ details{margin-top:14px}summary{cursor:pointer;padding:6px 0;color:var(--accent)
 </head>
 <body>
 <div class="wrap">
-<header><div><h1>Живая аудитория Манакоста</h1><div class="soft" id="stamp">Загрузка…</div></div><a href="/hs-manacost.ru">Plausible без очистки</a></header>
+<header><div><h1>Живая аудитория Манакоста</h1><div class="soft" id="stamp">Загрузка…</div></div><a href="/hs-manacost.ru">Plausible</a></header>
 <div class="filters" id="filters"></div>
 <div id="alerts" class="alerts"></div>
 <main id="main" hidden></main>
@@ -57,7 +57,7 @@ details{margin-top:14px}summary{cursor:pointer;padding:6px 0;color:var(--accent)
 'use strict';
 const CLASSES = [['human','Живые'],['unknown','Неопределённые'],['suspicious','Подозрительные'],['automated','Автоматизированные'],['verified','Подтверждённые роботы']];
 const NAMES = Object.fromEntries(CLASSES), KINDS = {access:'провайдер',hosting:'дата-центр',proxy:'прокси',relay:'частный шлюз',other:'другая сеть'};
-const GROUPS = {search:'поисковик',ai:'ИИ-сервис',service:'сервис',internal:'свой сервис',declared:'подлинность не доказана',fake:'чужое имя'};
+const GROUPS = {search:'поисковик',answers:'ответы ИИ',ai:'ИИ-сервис',service:'сервис',internal:'свой сервис',declared:'подлинность не доказана',fake:'чужое имя'};
 const RULES = {address:'Больше 60 страниц за 10 минут с одного адреса',network:'Больше 300 страниц за 10 минут из одной сети дата-центра',
  filters:'Больше 20 запросов с двумя и более фильтрами за 10 минут с одного адреса',api:'Больше 120 запросов к API за 10 минут с одного адреса',check:'Проверка браузера в каталогах для сетей дата-центров'};
 const $ = id => document.getElementById(id), nf = new Intl.NumberFormat('ru-RU'), df = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'});
@@ -69,7 +69,7 @@ function el(tag, attrs, ...kids){const e = tag.startsWith('svg:') ? document.cre
  e.append(...kids.filter(x=>x!=null)); return e}
 const key = c => el('span',{class:'key',style:`background:var(--${c})`});
 const legend = names => el('div',{class:'legend'},...names.map(([c,t])=>el('span',{},key(c),t)));
-const SWITCHES = {networks:['Отказ сетям без читателей',''],catalog:['Отказ на перебор каталога','Каталог карт с двумя и более фильтрами из сети дата-центра или прокси'],headers:['Отказ ненастоящему браузеру','Дата-центр называет себя браузером, но не шлёт его обычных заголовков'],door:['Вход в каталог по кнопке','Сразу три и более фильтра без перехода с нашего сайта, из любой сети. Читателю нужно одно нажатие'],chrome:['Устаревший Chrome по кнопке','Дата-центр с Chrome для компьютера до версии 152 без перехода с нашего сайта. Читателю нужно одно нажатие'],pages:['Лимит для сети дата-центра','300 страниц за 10 минут на сеть'],filters:['Лимит на перебор фильтров','20 запросов с двумя фильтрами за 10 минут с адреса']};
+const SWITCHES = {networks:['Отказ сетям без читателей',''],catalog:['Отказ на перебор каталога','Каталог карт с двумя и более фильтрами из сети дата-центра или прокси'],headers:['Отказ ненастоящему браузеру','Дата-центр называет себя браузером, но не шлёт его обычных заголовков'],door:['Вход в каталог по кнопке','Сразу три и более фильтра без перехода с нашего сайта, из любой сети. Читателю нужно одно нажатие'],chrome:['Устаревший Chrome по кнопке','Chrome для компьютера до версии 154 из любой сети без перехода с нашего сайта. Вне дата-центров проходят 125 и до 109. Читателю нужно одно нажатие'],pages:['Лимит для сети дата-центра','300 страниц за 10 минут на сеть'],filters:['Лимит на перебор фильтров','20 запросов с двумя фильтрами за 10 минут с адреса']};
 const STATES = {on:'включено',record:'только записывает',off:'выключено'};
 let data, from, to, preset = 'yesterday', unit = 'visitors', onlyLive = false, people = 0;
 
@@ -152,7 +152,7 @@ function draw(){
  const head = el('div',{class:'top'},
   el('section',{class:'card'},el('span',{class:'soft'},one?'Живых посетителей за день':'Живых посетителей, сумма по дням'),el('div',{class:'hero'},'≈ '+n(live[1])),el('div',{},`от ${n(live[0])} до ${n(live[2])}`),
    el('div',{class:'soft',style:'display:grid;gap:2px;margin-top:8px'},...deltas.filter(Boolean),!one?`в среднем ≈ ${n(live[1]/days.length)} в день`:null)),
-  el('section',{class:'card tiles'},tile(null,'Все посетители Plausible',n(all),'исходный счёт'),tile('automated','Автоматизированные',n(v.automated),pct(v.automated,all)),tile('suspicious','Подозрительные',n(v.suspicious),pct(v.suspicious,all)),
+  el('section',{class:'card tiles'},tile(null,'Все посетители',n(all),'вместе с роботами'),tile('automated','Автоматизированные',n(v.automated),pct(v.automated,all)),tile('suspicious','Подозрительные',n(v.suspicious),pct(v.suspicious,all)),
    tile('unknown','Неопределённые',n(v.unknown),pct(v.unknown,all)),tile('verified','Подтверждённые роботы',n(v.verified),pct(v.verified,all,1)),tile('human','Просмотры людей',n(views.human),`исходно ${n(total(views))}`),
    tile(null,'Посетители с телефонов',n(sum(days,phones)),one&&from!==today&&data.days[shift(from,-7)]?`неделю назад ${n(phones(data.days[shift(from,-7)]))}, роботов почти нет`:'роботов там почти нет'),
    tile(null,'Роботы в запросах страниц',web.length?pct(machine(pages),total(pages)):'—',web.length?`и ${pct(pages.suspicious,total(pages))} подозрительных из ${n(total(pages))}`:'нет журналов'),
@@ -190,7 +190,7 @@ function draw(){
  const answers = wide(card('Кого сервер останавливает','403 — отказ или страница с кнопкой, 429 — слишком часто, 503 — временный отказ',table(['Ответ',...CLASSES.map(([,t])=>t)],Object.entries(codes).map(([code,c])=>[code,...CLASSES.map(([k])=>n(c[k]||0))]))));
  const raw = add(days,d=>({w:P(d).raw.withoutPageview,r:P(d).raw.repeats,s:P(d).raw.silent,t:d.quality.twice,h:P(d).mistakes.hidden,a:P(d).mistakes.automated,q:P(d).mistakes.suspicious,m:P(d).mistakes.tested,x:P(d).mistakes.acting,b:P(d).ingest?.dropped_bot,e:P(d).raw.events}));
  const clean = (c,k=['human']) => k.reduce((a,x)=>a+(c[x]||0),0), dash = pick => pct(pick(bounced),pick(visits),1);
- const before = card('До и после очистки','Исходная статистика Plausible не меняется',table(['','Как есть','Живые','Плюс неопред.'],[
+ const before = card('До и после очистки','«Как есть» считает всех. В Plausible доказанные роботы перенесены на отдельный сайт robots.hs-manacost.ru',table(['','Как есть','Живые','Плюс неопред.'],[
   ['Посетители',n(all),n(v.human),n(clean(v,['human','unknown']))],['Визиты',n(total(visits)),n(visits.human),n(clean(visits,['human','unknown']))],['Просмотры',n(total(views)),n(views.human),n(clean(views,['human','unknown']))],
   ['Один просмотр и ничего больше',dash(total),dash(c=>c.human||0),dash(c=>clean(c,['human','unknown']))],['Просмотров на визит',...[total,c=>c.human||0,c=>clean(c,['human','unknown'])].map(f=>f(visits)?(f(views)/f(visits)).toFixed(2).replace('.',','):'—')]]));
  const errors = card('Надёжность счёта',null,table(['Проверка','Значение'],[

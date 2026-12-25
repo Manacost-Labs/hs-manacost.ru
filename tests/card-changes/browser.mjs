@@ -270,6 +270,15 @@ try {
   // A search that outlives the 15 s client timeout ends in a retry message, not an endless «Загружаем…».
   const stall = route => (route.request().postData() || '').includes('mode=search') ? undefined : route.fallback();
   await blockPage.route('**/admin-ajax.php', stall);
+  // Let the stalled request's own 15 s timer fire early. The next request gets the native timer back.
+  await blockPage.evaluate(() => {
+    const native = window.setTimeout;
+    window.setTimeout = (run, delay, ...rest) => {
+      if (delay !== 15000) return native(run, delay, ...rest);
+      window.setTimeout = native;
+      return native(run, 300, ...rest);
+    };
+  });
   await blockPage.locator('#hs-cc-search').fill('Матриарх');
   await blockPage.getByText('Сервер не ответил за 15 секунд. Повторите запрос.').waitFor({ timeout: 25000 });
   await blockPage.unroute('**/admin-ajax.php', stall);
