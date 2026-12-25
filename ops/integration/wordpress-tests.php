@@ -328,6 +328,7 @@ require __DIR__ . '/deck-events-schema.php';
 require __DIR__ . '/listing-thumbnails.php';
 require __DIR__ . '/optimizer-missed.php';
 require __DIR__ . '/image-edge-purge.php';
+require __DIR__ . '/english-edition.php';
 require __DIR__ . '/dashboard-latest-decks.php';
 require __DIR__ . '/deck-feed-layout.php';
 require __DIR__ . '/deck-card-archetype.php';

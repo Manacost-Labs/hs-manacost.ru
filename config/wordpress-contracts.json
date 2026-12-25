@@ -4392,6 +4392,27 @@
         "line": 298
       },
       {
+        "name": "hs_english_edition",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
+        "line": 73
+      },
+      {
+        "name": "hs_english_edition",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
+        "line": 249
+      },
+      {
+        "name": "hs_english_edition",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
+        "line": 289
+      },
+      {
         "name": "hs_expansions_disabled",
         "resolved": true,
         "api": "get_option",
@@ -8164,6 +8185,13 @@
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
         "line": 249
+      },
+      {
+        "name": "hs_english_edition_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
+        "line": 57
       },
       {
         "name": "hs_feedback_daily",

@@ -1,0 +1,20 @@
+{
+  "name": "manacost-net-originals",
+  "owner": "hs-english-edition first-party MU plugin",
+  "purpose": "Pairs of an article on hs-manacost.ru and its English translation on manacost.net: hreflang for search engines and the «Read in English» link after the article.",
+  "direction": "outbound",
+  "endpoints": {
+    "list": "https://manacost.net/originals.json (public file: {\"version\": 1, \"articles\": {\"<post id here>\": {\"url\": \"https://manacost.net/articles/<slug>/\", \"title\": \"<English title>\"}}})"
+  },
+  "authentication": {"provider": "public GET, no credentials", "wordpress": "WP-Cron only; no public endpoint, no capability or nonce surface"},
+  "data_classes": ["public post ids of hs-manacost.ru", "public addresses and titles of translated articles"],
+  "timeout_seconds": 5,
+  "retry": {"max_attempts": 1, "redirects": "none; an answer with a redirect is a failure", "backoff": "next 15-minute cron run"},
+  "idempotency": "Entries are keyed by post id. The same list changes nothing and purges nothing; an interrupted run leaves its purge queue in the option and the next run finishes it.",
+  "rate_limit": "One request per 15 minutes, body must stay under 512 KB; cached copies of at most 20 articles are dropped per run.",
+  "observability": {"hooks": ["hs_english_edition_sync_result"], "fields": "articles, skipped, changed, purged, queued, error code (http_<status>, http_error, too_large, malformed, shrunk); stored error/skipped/failing/checked/updated in hs_english_edition; after an hour of trouble one line in the PHP error log, repeated at most every 6 hours"},
+  "degradation": "A failed or broken reading keeps the last good list. A wrong entry is skipped and counted; a file with a wrong frame, or a non-empty one without a single good entry, is refused whole. A list that lost more than half of more than four articles is trusted only after four identical readings (about 45 minutes). Page views never call manacost.net.",
+  "disable_switch": {"kind": "removal of the module", "owner": "release through the pipeline", "effect": "tags and links disappear with the next page rebuild; WordPress drops the orphaned cron event at its next run"},
+  "privacy": "No reader data and no site address leave the server: a fixed address and a neutral User-Agent. The reader's browser contacts manacost.net only after a click on the link.",
+  "rollback": "Revert the exact SHA through the pipeline. Optional cleanup: wp option delete hs_english_edition."
+}

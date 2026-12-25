@@ -18,6 +18,7 @@ description: "SEO hs-manacost.ru: заголовки и описания стр�
 | Старые адреса, вложения, колоды, ленты | `wordpress/mu-plugins/hs-manacost-seo-audit/` |
 | Перенаправление одного адреса | правила IndexPilot в базе; массовые — обратимый скрипт в `ops/seo/` |
 | Зеркало `.com` | `wordpress/mu-plugins/manacost-domain-mirror.php` |
+| `hreflang` и ссылка на английский перевод | `wordpress/mu-plugins/hs-english-edition/`, [english-edition.md](../../../docs/runbooks/english-edition.md) |
 | Подсказки редактору, словарь | `hs-indexpilot-editorial`, [indexpilot-editorial.md](../../../docs/runbooks/indexpilot-editorial.md) |
 
 Адреса и поведение доменов: [host-policy.md](references/host-policy.md).
