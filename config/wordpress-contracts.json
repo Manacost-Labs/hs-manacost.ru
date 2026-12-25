@@ -2961,7 +2961,7 @@
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 369
+        "line": 370
       },
       {
         "name": "@constant:WpStore::INDEX_OPTION",
@@ -5509,42 +5509,42 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 467
+        "line": 487
       },
       {
         "name": "indexpilot_search_inspection",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 520
+        "line": 540
       },
       {
         "name": "indexpilot_search_inspection",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 545
+        "line": 565
       },
       {
         "name": "indexpilot_search_sync",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 297
+        "line": 298
       },
       {
         "name": "indexpilot_search_sync",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 316
+        "line": 317
       },
       {
         "name": "indexpilot_search_sync",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 347
+        "line": 348
       },
       {
         "name": "indexpilot_settings",
@@ -8324,28 +8324,28 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 351
+        "line": 352
       },
       {
         "name": "indexpilot_search_daily",
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 190
+        "line": 191
       },
       {
         "name": "indexpilot_search_inspect",
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 194
+        "line": 195
       },
       {
         "name": "indexpilot_search_inspect",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/plugins/indexpilot/src/SearchData/Module.php",
-        "line": 488
+        "line": 508
       },
       {
         "name": "manacost_arena_feed_sync",

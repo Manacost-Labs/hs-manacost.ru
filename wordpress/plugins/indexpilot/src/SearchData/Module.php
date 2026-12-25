@@ -18,6 +18,7 @@ use IndexPilot\CrossSite\PartnerClient;
 use IndexPilot\Game\Hub;
 use IndexPilot\Meta\MetaKeys;
 use IndexPilot\Plugin;
+use IndexPilot\Resolver\Context;
 
 /**
  * Связывает чистые классы данных поиска с WordPress. Сеть и обход записей — только по расписанию и по кнопке
@@ -403,22 +404,7 @@ final class Module {
 	 * @return array<string, int> Адрес => важность.
 	 */
 	public function inspection_candidates(): array {
-		$candidates = array();
-		$types      = $this->plugin->audit()->types();
-
-		foreach (
-			get_posts(
-				array(
-					'post_type'   => $types,
-					'post_status' => 'publish',
-					'numberposts' => 100,
-					'fields'      => 'ids',
-					'date_query'  => array( array( 'after' => '30 days ago' ) ),
-				)
-			) as $post_id
-		) {
-			$candidates[ (string) get_permalink( (int) $post_id ) ] = 1;
-		}
+		$candidates = array_fill_keys( $this->open_posts( array( 'date_query' => array( array( 'after' => '30 days ago' ) ) ) ), 1 );
 
 		if ( taxonomy_exists( Hub::CLASS_TAXONOMY ) ) {
 			$terms = get_terms(
@@ -438,19 +424,15 @@ final class Module {
 			}
 		}
 
-		foreach (
-			get_posts(
-				array(
-					'post_type'   => $types,
-					'post_status' => 'publish',
-					'numberposts' => 100,
-					'fields'      => 'ids',
-					'meta_key'    => MetaKeys::CORNERSTONE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_key -- раз в сутки по расписанию.
-					'meta_value'  => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_value -- раз в сутки по расписанию.
-				)
-			) as $post_id
-		) {
-			$candidates[ (string) get_permalink( (int) $post_id ) ] = 3;
+		$cornerstones = $this->open_posts(
+			array(
+				'meta_key'   => MetaKeys::CORNERSTONE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_key -- раз в сутки по расписанию.
+				'meta_value' => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_value -- раз в сутки по расписанию.
+			)
+		);
+
+		foreach ( $cornerstones as $url ) {
+			$candidates[ $url ] = 3;
 		}
 
 		unset( $candidates[''] );
@@ -459,9 +441,47 @@ final class Module {
 	}
 
 	/**
+	 * Адреса последних записей, открытых для поиска. Закрытые намеренно не тратят дневную норму проверок.
+	 *
+	 * @param array<string, mixed> $query Условия выборки.
+	 * @return list<string>
+	 */
+	private function open_posts( array $query ): array {
+		$types = array();
+
+		foreach ( $this->plugin->audit()->types() as $type ) {
+			if ( empty( $this->plugin->settings()->post_type( $type )['noindex'] ) ) {
+				$types[] = $type;
+			}
+		}
+
+		// Выборка ограничена сотней: закрытые типы убраны до неё, отдельные закрытые записи — после.
+		$urls = array();
+
+		foreach (
+			get_posts(
+				$query + array(
+					'post_type'   => $types,
+					'post_status' => 'publish',
+					'numberposts' => 100,
+					'fields'      => 'ids',
+				)
+			) as $post_id
+		) {
+			$context = new Context( Context::POST, (int) $post_id, (string) get_post_type( (int) $post_id ) );
+
+			if ( $this->plugin->resolver()->indexing( $context )['indexable'] ) {
+				$urls[] = (string) get_permalink( (int) $post_id );
+			}
+		}
+
+		return $urls;
+	}
+
+	/**
 	 * Результаты проверки индексации.
 	 *
-	 * @return array<string, array{checked: int, indexed: bool, coverage: string, reason: string}>
+	 * @return array<string, array{checked?: int, indexed?: bool, coverage?: string, reason?: string, tried?: int}>
 	 */
 	public function inspections(): array {
 		$saved = get_option( self::INSPECTIONS, array() );

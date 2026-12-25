@@ -87,15 +87,18 @@ final class Inspection {
 				continue;
 			}
 
-			if ( ! isset( $checked[ $url ]['checked'] ) ) {
+			if ( ! isset( $checked[ $url ] ) ) {
 				$fresh[ $url ] = (int) $priority;
 				continue;
 			}
 
 			$wait = ! empty( $checked[ $url ]['indexed'] ) ? self::RECHECK_INDEXED : self::RECHECK_MISSING;
 
-			if ( (int) $checked[ $url ]['checked'] <= $now - $wait ) {
-				$due[ $url ] = (int) $checked[ $url ]['checked'];
+			$last = (int) ( $checked[ $url ]['checked'] ?? 0 );
+
+			if ( $last <= $now - $wait ) {
+				// Страница, про которую Google снова промолчал, встаёт в конец и не задерживает остальные.
+				$due[ $url ] = max( $last, (int) ( $checked[ $url ]['tried'] ?? 0 ) );
 			}
 		}
 

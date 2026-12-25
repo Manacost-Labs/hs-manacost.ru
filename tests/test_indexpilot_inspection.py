@@ -29,6 +29,15 @@ class IndexPilotInspectionTest(unittest.TestCase):
     def test_outage_keeps_known_reasons_and_ends_the_day(self):
         self.run_case("outage")
 
+    def test_pages_without_an_answer_do_not_block_the_rest(self):
+        self.run_case("stuck")
+
+    def test_separate_failures_do_not_end_the_day(self):
+        self.run_case("scattered")
+
+    def test_pages_closed_from_search_are_not_checked(self):
+        self.run_case("closed")
+
     def test_reason_explains_what_to_do(self):
         self.run_case("reason")
 
