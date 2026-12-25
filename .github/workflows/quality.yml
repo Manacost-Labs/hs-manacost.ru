@@ -424,7 +424,7 @@ jobs:
         run: ops/ci/prepare-tools.sh run ./ops/smoke-check.sh ci
       - name: Check reader shell with Newspaper and synthetic identity
         if: matrix.suite == 'reader-shell'
-        run: ops/ci/prepare-tools.sh run make reader-browser-test
+        run: ops/ci/prepare-tools.sh run make reader-browser-test --jobs=4 --keep-going --output-sync=target yield='nice -n 19'
       - name: Run isolated WordPress behaviour tests
         if: matrix.suite == 'behaviour'
         env:
