@@ -92,7 +92,8 @@ final class GoogleClient {
 			),
 			(string) json_encode(
 				array(
-					'inspectionUrl' => $url,
+					// WordPress пишет коды символов строчными буквами (%e2), Google хранит адрес с заглавными и иначе его не узнаёт.
+					'inspectionUrl' => (string) preg_replace_callback( '/%[0-9a-f]{2}/i', static fn( array $code ): string => strtoupper( $code[0] ), $url ),
 					'siteUrl'       => $site_url,
 					// По английским состояниям Inspection подбирает русскую причину и совет.
 					'languageCode'  => 'en-US',

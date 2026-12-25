@@ -122,7 +122,7 @@ use IndexPilot\Variables\VariableRegistry;
  */
 final class Plugin {
 
-	public const VERSION = '1.0.0-rc15.2';
+	public const VERSION = '1.0.0-rc15.3';
 
 	/**
 	 * Единственный экземпляр.
