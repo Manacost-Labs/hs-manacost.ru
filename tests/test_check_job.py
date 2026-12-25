@@ -231,7 +231,7 @@ class CheckJobTests(unittest.TestCase):
         tried, shim = self.temp / "tried", self.temp / "bin/git"
         shim.parent.mkdir()
         shim.write_text(f'''#!/bin/sh
-case "$*" in *" http.lowSpeedTime=20 sparse-checkout add "*) touch {tried}; exit 128 ;; esac
+case "$*" in *" http.lowSpeedLimit=5000000 -c http.lowSpeedTime=20 sparse-checkout add "*) touch {tried}; exit 128 ;; esac
 exec {shutil.which("git")} "$@"
 ''')
         shim.chmod(0o755)

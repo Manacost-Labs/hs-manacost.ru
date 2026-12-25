@@ -351,7 +351,8 @@ class PipelineCapacityTests(unittest.TestCase):
         audit = workflow_step(job, "Audit locked PHP dependencies")
         self.assertIn("run: make quality-audit", audit)
         self.assertNotIn("if:", audit)
-        self.assertNotIn("continue-on-error", job)
+        # Only the first try of the checkout may fail.
+        self.assertNotIn("continue-on-error", job.split("with: *php-files\n", 1)[1])
         for name in ("Install locked PHP quality tools", "Check first-party WordPress code quality",
                      "Build WordPress change impact report"):
             self.assertIn("if: needs.plan.outputs.reuse != 'true'", workflow_step(job, name))
@@ -360,9 +361,9 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text()
         job = quality.split("\n  npm-advisories:\n", 1)[1].split("\n  code-quality:\n", 1)[0]
         self.assertNotIn("needs:", job)
-        self.assertEqual(1, job.count("if:"))
-        self.assertIn("if: github.event_name == 'push'\n", job.split("    steps:")[0])
-        self.assertNotIn("continue-on-error", job)
+        header, steps = job.split("    steps:")
+        self.assertEqual(["if: github.event_name == 'push'"], [line.strip() for line in header.splitlines() if "if:" in line])
+        self.assertNotRegex(steps.split("with: *audit-files\n", 1)[1], "if:|continue-on-error")
         commands = re.findall(r"        run: (\S.+)\n", job)
         self.assertEqual(2, len(commands))
         with tempfile.TemporaryDirectory() as directory:
@@ -822,6 +823,34 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("KIT: ${{ steps.kit.outputs.cache-matched-key }}\n        run: bash ops/ci/stand-kit.sh use", use)
         order = ["Restore the stand kit", "actions/checkout@", "Put the stand kit in place", "ops/integration/run.sh"]
         self.assertEqual(sorted(map(job.index, order)), list(map(job.index, order)))
+
+    def test_a_checkout_that_crawls_is_cut_short_and_started_again(self):
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        jobs = re.split(r"\n(?=  [a-z-]+:\n)", quality.split("\njobs:\n", 1)[1])
+        guarded = []
+        for job in jobs:
+            name, uses = job.split(":", 1)[0].strip(), "      - uses: actions/checkout@"
+            first, *again = job.split(uses)[1:] or [""]
+            if not again:
+                # The mutation run is manual and may wait.
+                self.assertIn(name, ("mutation", "reader-pr", "quality-ready"))
+                continue
+            guarded.append(name)
+            step = re.split(r"\n      [-#] ", again[0])[0]
+            self.assertIn("        id: checkout\n        continue-on-error: true\n", first, name)
+            self.assertRegex(first, r"env: (&|\*)impatient\n|GIT_HTTP_LOW_SPEED_TIME: '20'\n", name)
+            # The second try downloads the same files and may wait as long as it takes.
+            self.assertIn("        if: steps.checkout.outcome == 'failure'\n", step, name)
+            files = re.search(r"\n        with: &([a-z-]+)\n", first)[1]
+            self.assertTrue(step.rstrip().endswith(f"with: *{files}"), name)
+            self.assertNotRegex(step, "LOW_SPEED|impatient|continue-on-error|stand-kit", name)
+        self.assertEqual(["plan", "npm-advisories", "code-quality", "check", "reader-package", "wordpress-integration"], guarded)
+        # The third place is the early download of the patch cards. Its second try is a step of its own too.
+        self.assertIn("LOW_SPEED", workflow_step(quality, "Start fetching the patch cards"))
+        self.assertNotIn("LOW_SPEED", workflow_step(quality, "Finish fetching the patch cards"))
+        self.assertEqual([3, 3], [quality.count(f"GIT_HTTP_LOW_SPEED_{name}\n") for name in ("LIMIT: '5000000'", "TIME: '20'")])
+        # A step that may fail looks passed when main reuses the checks. The last one is the stand kit.
+        self.assertEqual(len(guarded) + 1, quality.count("continue-on-error:"))
 
     def test_integration_prefetch_uses_the_actual_pinned_images_before_checkout(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n")[1]
