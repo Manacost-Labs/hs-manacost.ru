@@ -2,8 +2,8 @@
 Description=Read-only card media origin
 Wants=hs-cards-renders-s3.service
 After=hs-cards-renders-s3.service
-StartLimitIntervalSec=60
-StartLimitBurst=5
+# The mount may need several tries after a restart of the server. Never give up on it.
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec

@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from copy import deepcopy
 from pathlib import Path
 
@@ -15,6 +16,9 @@ from dispatch import ROOT, digest
 from rapid import SIZES, STATS, require, verify
 
 REMOTE = "ovh:hs-media-ns3010276-par/api.hs-manacost.ru/renders"
+# For 16 seconds the picture server may still see the previous files. Whoever asks
+# for a new stamp earlier leaves the old picture under it in the caches for weeks.
+SETTLE = 20
 
 
 def merge(renders, normal):
@@ -209,6 +213,8 @@ def transfer(src, dst, listing):
         timeout=240,
         umask=0o022,
     )
+    if dst == REMOTE:
+        time.sleep(SETTLE)
 
 
 def files(root, keys):

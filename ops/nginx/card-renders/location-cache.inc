@@ -19,7 +19,13 @@
         proxy_cache_key "$uri?v=$arg_v";
         proxy_cache_bypass $hs_render_skip $http_range $http_authorization;
         proxy_no_cache $hs_render_skip $http_range $http_authorization;
-        proxy_cache_valid 200 365d;
+        # After 30 days a copy is renewed behind the reader's back, and it is still
+        # given away while the storage does not answer.
+        proxy_cache_valid 200 30d;
+        proxy_cache_use_stale updating error timeout http_500 http_502 http_503 http_504;
+        proxy_cache_background_update on;
+        # The shared nginx keeps a deleted file open for two minutes.
+        open_file_cache off;
         proxy_cache_lock on;
         proxy_cache_lock_timeout 11s;
         proxy_cache_lock_age 12s;
