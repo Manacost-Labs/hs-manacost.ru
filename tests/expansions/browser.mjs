@@ -2,6 +2,7 @@
 // states, reduced motion, year links, dark theme and widths.
 import { loginToAdmin } from '../support/integration-login.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -48,9 +49,9 @@ check((await page.title()).startsWith('Все дополнения Hearthstone �
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Дополнения Hearthstone', 'One page heading');
 const bodyClass = await page.locator('body').getAttribute('class');
 check(!bodyClass.includes('error404') && bodyClass.includes('hs-expansions-page'), 'Body class of the page, not a 404');
-const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'Indexable on the integration host');
-const canonical = await page.locator('link[rel="canonical"]').getAttribute('href').catch(() => '');
+const canonical = await headValue(page, 'link[rel="canonical"]', 'href');
 if (canonical) {
 	check(canonical === `${base}${path}`, 'Canonical is the page itself: ' + canonical);
 } else {
@@ -251,7 +252,7 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 for (const [slug, band] of [['kataklizm', 'cataclysm'], ['exo-beskonechnosti', 'mini-across-the-timeways'], ['15-sezon-polej-srazhenij', 'season-15']]) {
 	const tagResponse = await page.goto(`${base}/tag/${slug}/`);
 	const art = page.locator('.hs-cat-head__art');
-	const seen = { status: tagResponse.status(), count: await art.count(), src: await art.first().getAttribute('src').catch(() => null), body: (await page.locator('body').getAttribute('class')).slice(0, 160) };
+	const seen = { status: tagResponse.status(), count: await art.count(), src: await art.first().getAttribute('src', { timeout: 1000 }).catch(() => null), body: (await page.locator('body').getAttribute('class')).slice(0, 160) };
 	check(seen.status === 200 && seen.count === 1 && String(seen.src).includes(`/hs-expansions/band/${band}-700.webp`), `Tag ${slug} shows its own art: ` + JSON.stringify(seen));
 	check(await art.evaluate(img => img.complete && img.naturalWidth > 0), `The art of tag ${slug} loads`);
 	if (slug === 'kataklizm') {
@@ -311,7 +312,7 @@ check((await page.locator('#hp-source').getAttribute('href')).startsWith(base + 
 await archive.locator('.hp-back').click();
 await archive.getByRole('link',{name:'2026',exact:true}).click();
 await tiles.first().hover();
-await page.waitForTimeout(360);
+await until(async () => await opacity(tiles.first().locator('.hs-exp-card__shade')) === 1, 'tile hover');
 check(await tiles.first().locator('.hs-exp-card__shade').evaluate(el => getComputedStyle(el).opacity === '1'), 'Native tile shade');
 check(await tiles.first().locator('.hs-exp-card__logo').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a > 1), 'Version grows on hover');
 await tiles.first().click();

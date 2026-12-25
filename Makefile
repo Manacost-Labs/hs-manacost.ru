@@ -1,6 +1,6 @@
 # Shared slots for preflight and other work. Each checkout runs one gate at a time.
 # GitHub Actions already isolates jobs. Keep its original recipes and parallelism.
-heavy_goals := check test reader-test code-quality quality-extended quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
+heavy_goals := check test reader-test code-quality quality-extended quality-unit quality-rector quality-deptrac quality-changed quality-phpstan quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
 local_goals := $(or $(MAKECMDGOALS),check)
 ifeq ($(GITHUB_ACTIONS)$(HS_LOCAL_SLOT),)
 ifeq ($(local_goals),integration)
@@ -76,14 +76,27 @@ nginx-media-test:
 composer-validate:
 	@composer validate --strict --no-check-publish
 
-code-quality: composer-validate quality-extended
-	@ops/code-quality/run.sh
+# Independent of each other: CI runs them side by side, a local gate in order.
+code-quality: composer-validate quality-extended quality-changed quality-phpstan
 
-.PHONY: quality-extended quality-mutation quality-audit quality-wpscan quality-query-monitor quality-advisories
-quality-extended:
+.PHONY: quality-extended quality-unit quality-rector quality-deptrac quality-changed quality-phpstan quality-mutation quality-audit quality-wpscan quality-query-monitor quality-advisories
+quality-extended: quality-unit quality-rector quality-deptrac
+
+quality-unit:
 	@vendor/bin/phpunit -c config/phpunit.xml
+
+quality-rector:
 	@python3 ops/code-quality/rector-ratchet.py
+
+quality-deptrac:
+	@mkdir -p .artifacts
 	@vendor/bin/deptrac analyse --config-file=config/deptrac-quality.yaml --cache-file=.artifacts/deptrac.cache --no-progress
+
+quality-changed:
+	@ops/code-quality/run.sh changed
+
+quality-phpstan:
+	@ops/code-quality/run.sh full
 
 quality-mutation:
 	@ops/code-quality/mutation.sh
@@ -100,13 +113,15 @@ quality-wpscan:
 quality-query-monitor:
 	@ops/integration/diagnostics.sh --query-monitor
 
-# xargs spawns outside the make jobserver. Cap it when sharing the local slot.
+# These processes start outside the make jobserver. Cap them when sharing the local slot.
 lint_workers := $(if $(filter check,$(HS_LOCAL_GOAL)),4,"$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)")
 # CI passes PHP_LINT_BASE for a pull request whose base was linted in full.
-lint_files = $(if $(PHP_LINT_BASE),git rev-parse --verify --quiet '$(PHP_LINT_BASE)^{commit}' >/dev/null || exit 1; git diff --diff-filter=d --name-only -z $(PHP_LINT_BASE) HEAD -- 'wordpress/*.php' 'config/*.php',find wordpress config -type f -name '*.php' -print0)
+lint_files = $(if $(PHP_LINT_BASE),git diff --no-renames --diff-filter=d --name-only -z '$(PHP_LINT_BASE)^{commit}' HEAD -- 'wordpress/*.php' 'config/*.php',find wordpress config -type f -name '*.php' -print0)
+# A pipe would hide a failed search, and then there is nothing to check.
 php-lint:
-	@$(lint_files) | xargs -0 -r -n 1 -P $(lint_workers) php -l >/dev/null
-	@echo "PHP syntax: OK"
+	@mkdir -p .artifacts
+	@$(lint_files) >.artifacts/php-files
+	@python3 ops/code-quality/php-lint.py --jobs $(lint_workers) <.artifacts/php-files
 
 test:
 	@python3 ops/ci/run-tests.py
@@ -125,8 +140,7 @@ lightbox-js:
 lightbox-test: lightbox-js
 	@python3 -m unittest tests.test_content_lightbox -v
 
-lightbox-browser-test:
-	@node tests/lightbox/browser.mjs
+lightbox-browser-test: tests/lightbox/browser.mjs
 
 image-frame-js:
 	@node --check wordpress/mu-plugins/hs-article-image-frame/frame.js
@@ -146,17 +160,17 @@ reader-css-check:
 		cmp -s "$$tmp_file" wordpress/mu-plugins/hs-manacost-reader/tailwind.css || \
 		{ echo "Reader Tailwind CSS is stale; run npm run build:reader-css" >&2; exit 1; }
 
-reader-browser-test: lightbox-browser-test
-	@node tests/support/fixture-network.mjs
-	@node tests/cover-intent/browser.mjs
-	@node tests/prerender-guards/browser.mjs
-	@node tests/reader-ui/mcp-oauth-browser.mjs
-	@node tests/reader-ui/browser.mjs
-	@node tests/reader-ui/comments-browser.mjs
-	@node tests/reader-ui/favorite-cover-browser.mjs
-	@node tests/reader-ui/comments-flows.mjs
-	@node tests/reader-ui/community-browser.mjs
-	@node tests/reader-ui/header-session-browser.mjs
+# Each script owns its server, port and browser. They take turns here, CI adds --jobs. Longest first.
+reader_browser_tests := $(addprefix tests/,reader-ui/browser.mjs lightbox/browser.mjs reader-ui/comments-flows.mjs \
+	reader-ui/comments-browser.mjs cover-intent/browser.mjs reader-ui/community-browser.mjs support/fixture-network.mjs \
+	prerender-guards/browser.mjs reader-ui/mcp-oauth-browser.mjs reader-ui/favorite-cover-browser.mjs \
+	reader-ui/header-session-browser.mjs)
+.PHONY: $(reader_browser_tests)
+# The lightbox script judges single animation frames, so in a parallel run its neighbours yield the processor to it.
+$(reader_browser_tests):
+	@$(if $(filter-out tests/lightbox/browser.mjs,$@),$(yield)) node $@
+
+reader-browser-test: $(reader_browser_tests)
 
 web-v2-check:
 	@npm ci --prefix services/web-v2 --ignore-scripts

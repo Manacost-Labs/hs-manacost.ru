@@ -1,5 +1,7 @@
 // Battlegrounds videos in a real browser: route, SEO tags, local covers, click-to-play, playlist, chapters, keyboard and widths.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -35,9 +37,9 @@ check(response.status() === 200, 'Page answers 200');
 check((await page.title()).startsWith('Видео по Полям сражений Hearthstone'), 'Page title');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Видео по Полям сражений', 'One page heading');
 check(!(await page.locator('body').getAttribute('class')).includes('error404') && (await page.locator('body').getAttribute('class')).includes('hs-bg-video-page'), 'Body class of the page, not a 404');
-const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'Page with videos is indexable');
-const canonical = await page.locator('link[rel="canonical"]').getAttribute('href').catch(() => '');
+const canonical = await headValue(page, 'link[rel="canonical"]', 'href');
 check(!canonical || canonical.endsWith('/battleground/video/'), 'Canonical is the page itself');
 const ld = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes => nodes.map(node => { try { return JSON.parse(node.textContent); } catch { return null; } }).filter(data => data && data['@type'] === 'ItemList'));
 check(ld.length === 1 && ld[0].itemListElement.length === 2 && ld[0].itemListElement[0].item['@type'] === 'VideoObject' && ld[0].itemListElement[0].item.thumbnailUrl[0].includes('/wp-content/uploads/hs-bg-video/'), 'ItemList of VideoObject with local covers');
@@ -118,9 +120,10 @@ await touch.goto(`${base}/battleground/video/`);
 await touch.locator('.hs-bgv-item').nth(1).scrollIntoViewIfNeeded();
 await touch.locator('.hs-bgv-item').nth(1).tap();
 await touch.locator(`#video-${second} iframe`).waitFor();
-await touch.waitForTimeout(600);
-const top = await touch.locator(`#video-${second} .hs-bgv-player`).evaluate(el => el.getBoundingClientRect().top);
-check(top >= -1 && top < 300, 'A tap in the playlist brings the player into view on a phone');
+check(await reaches(touch, player => {
+	const { top } = document.querySelector(player).getBoundingClientRect();
+	return top >= -1 && top < 300;
+}, `#video-${second} .hs-bgv-player`), 'A tap in the playlist brings the player into view on a phone');
 await touch.screenshot({ path: `${shots}/phone-playing.png` });
 await phone.close();
 

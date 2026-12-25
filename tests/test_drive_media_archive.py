@@ -18,18 +18,23 @@ from test_backup_verification import MOCK  # noqa: E402
 BACKUP = ROOT / 'ops/backup'
 
 # The few rclone commands the archive uses. Each remote is a local directory.
+# The tests start it hundreds of times, so it imports only what a command needs.
 RCLONE = '''#!/usr/bin/env python3
-import hashlib,json,os,shutil,sys
-from pathlib import Path
+import os,sys
 a=sys.argv[1:]
 if '--retries' in a:a=a[:a.index('--retries')]
 def local(x):
  remote,colon,path=x.partition(':')
- return Path(os.environ['REMOTES'],remote,path) if colon else Path(x)
+ return os.path.join(os.environ['REMOTES'],remote,path) if colon else x
+def read(x):
+ with open(x,'rb') as f:return f.read()
 def row(p,base):
- return {'Path':str(p.relative_to(base)),'Name':p.name,'Size':p.stat().st_size,'Hashes':{'md5':hashlib.md5(p.read_bytes()).hexdigest()}}
+ import hashlib
+ return {'Path':os.path.relpath(p,base),'Name':os.path.basename(p),'Size':os.path.getsize(p),'Hashes':{'md5':hashlib.md5(read(p)).hexdigest()}}
 if a[0]=='lsjson':
- t=local(a[-1])
+ import json
+ from pathlib import Path
+ t=Path(local(a[-1]))
  if '--stat' in a:
   r=row(t,t.parent)
   if os.environ.get('BAD_UPLOAD'):r['Hashes']={'md5':'0'*32}
@@ -37,16 +42,20 @@ if a[0]=='lsjson':
  elif not t.is_dir():sys.exit(3)
  else:print(json.dumps([row(p,t) for p in sorted(t.rglob('*') if '--recursive' in a else t.glob('*')) if p.is_file()]))
 elif a[0]=='cat':
- b=local(a[-1]).read_bytes()
+ b=read(local(a[-1]))
  if '--offset' in a:
   o=int(a[a.index('--offset')+1]);b=b[o:o+int(a[a.index('--count')+1])]
  sys.stdout.buffer.write(b)
-elif a[0]=='mkdir':local(a[1]).mkdir(parents=True,exist_ok=True)
+elif a[0]=='mkdir':os.makedirs(local(a[1]),exist_ok=True)
 elif a[0] in('copyto','moveto'):
- d=local(a[2]);d.parent.mkdir(parents=True,exist_ok=True)
- (shutil.copyfile if a[0]=='copyto' else shutil.move)(local(a[1]),d)
-elif a[0]=='lsf':print('\\n'.join(p.name+'/' for p in sorted(local(a[1]).iterdir())))
-elif a[0]=='purge':shutil.rmtree(local(a[1]))
+ s,d=local(a[1]),local(a[2]);os.makedirs(os.path.dirname(d),exist_ok=True)
+ if a[0]=='moveto':os.replace(s,d)
+ else:
+  with open(d,'wb') as f:f.write(read(s))
+elif a[0]=='lsf':print('\\n'.join(p+'/' for p in sorted(os.listdir(local(a[1])))))
+elif a[0]=='purge':
+ import shutil
+ shutil.rmtree(local(a[1]))
 else:sys.exit('unexpected rclone command '+a[0])
 '''
 

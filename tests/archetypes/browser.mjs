@@ -174,8 +174,9 @@ check(await still.locator('#hs-arch-decks .hs-view-btn').evaluateAll(buttons => 
 	getComputedStyle(button).transitionDuration.split(',').every(value => parseFloat(value) === 0))), 'Deck view controls respect reduced motion');
 await calm.close();
 
-// Without JavaScript every filter is a plain link to a server-rendered page.
-const plain = await browser.newContext({ viewport: { width: 1024, height: 900 }, javaScriptEnabled: false });
+// Without JavaScript every filter is a plain link to a server-rendered page. A page transition would swallow
+// the second click, and Playwright cannot time its retry in a page without JavaScript: it stalls for 30 seconds.
+const plain = await browser.newContext({ viewport: { width: 1024, height: 900 }, javaScriptEnabled: false, reducedMotion: 'reduce' });
 const bare = await plain.newPage();
 await bare.goto(`${base}/archetypes/`);
 await bare.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Легенда', exact: true }).click({ noWaitAfter: true });

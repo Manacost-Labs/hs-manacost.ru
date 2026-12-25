@@ -1,6 +1,8 @@
 // Arena card tier list in a real browser: routes, SEO tags, class switch, filters, search, sorting,
 // shared links, card preview and lightbox, keyboard, no-script form, dark theme and widths.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -101,7 +103,7 @@ check((await page.title()).startsWith('Тир-лист карт Арены Heart
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Тир-лист карт Арены Hearthstone', 'One page heading');
 const bodyClass = await page.locator('body').getAttribute('class');
 check(!bodyClass.includes('error404') && bodyClass.includes('hs-arena-card-tiers-page'), 'Body class of the page, not a 404');
-const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'Overview with cards is indexable');
 check(await page.locator('link[rel="preconnect"][href="https://art.hearthstonejson.com"]').count() >= 1, 'Early connection to the card art host');
 check(await page.locator('link[rel="preload"][as="image"][fetchpriority="high"]').count() === 1, 'The heading art is preloaded');
@@ -129,7 +131,7 @@ page.on('request', request => {
 		fetched.push(request.url());
 	}
 });
-const barAligned = () => page.evaluate(() => {
+const barAligned = () => reaches(page, () => {
 	const bar = document.querySelector('.hs-ctl-switch .hs-swap-bar');
 	const item = document.querySelector('.hs-ctl-switch a[aria-current="page"]');
 	if (!bar || !item) {
@@ -160,7 +162,6 @@ check(fetched.filter(url => url === `${base}${path}mage/`).length === 1, 'The pa
 if (await page.locator('#hs-hdr').count()) {
 	check(await page.locator('#hs-hdr a.hs-hdr__hero[href$="/arena/card-tier-list/mage/"][aria-current="page"]').count() === 2, 'The header marks the new class page');
 }
-await page.waitForTimeout(300);
 check(await barAligned(), 'The bar slid to the chosen class');
 check((await page.locator('h1').textContent()).trim() === 'Тир-лист карт Мага на Арене', 'Class page heading');
 check((await page.title()).startsWith('Тир-лист карт Мага на Арене'), 'Class page title');
@@ -306,6 +307,7 @@ await page.goBack();
 await page.waitForURL(`${base}${path}priest/`);
 await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Жреца'));
 await page.waitForTimeout(400);
+await reaches(page, () => Math.abs(scrollY - 420) < 2);
 const backScroll = await page.evaluate(() => window.scrollY);
 check(Math.abs(backScroll - 420) < 2, `Back restores the scroll position of the entry: ${backScroll}`);
 
@@ -498,7 +500,7 @@ await page.goto(`${base}${path}mage/?rarity=common&sort=wr&order=asc`);
 await enhanced();
 const shared = await page.evaluate(() => [...document.querySelectorAll('[data-rows] tr')].filter(row => !row.hidden).map(row => row.dataset.r));
 check(shared.length > 0 && shared.every(rarity => rarity === 'common') && await page.locator('select[name="rarity"]').inputValue() === 'common', 'Shared filtered link restores the filter');
-const filteredRobots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const filteredRobots = await headValue(page, 'meta[name="robots"]');
 check(String(filteredRobots).includes('noindex') && String(filteredRobots).includes('follow'), 'Filtered address is noindex, follow: ' + filteredRobots);
 await page.goto(`${base}${path}mage/`);
 await enhanced();

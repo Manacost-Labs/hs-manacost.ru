@@ -2,6 +2,7 @@
 // by button, keyboard and pointer rest, the phone panel walks its levels, the current section is marked and no width
 // from 320 to 1920 scrolls sideways. The integration theme is Newspaper's small fallback, so this checks behaviour;
 // the production look is checked on staging.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -30,6 +31,11 @@ async function open(url, width, height, mobile = false) {
 }
 const states = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hs-hdr__section')].map(li => [li.dataset.hsSection, li.querySelector('.hs-hdr__caret').getAttribute('aria-expanded') === 'true' && !li.querySelector('.hs-hdr__dd').hidden])));
 const openOnes = async page => Object.entries(await states(page)).filter(([, v]) => v).map(([k]) => k).join(',');
+// The pointer opens and closes sections by timers. On a busy runner they fire late.
+const settles = async (page, sections) => {
+	for (let waited = 0; waited < 5000 && await openOnes(page) !== sections; waited += 50) await page.waitForTimeout(50);
+	return await openOnes(page) === sections;
+};
 
 // The first download can fail after both versions of the mark have joined it.
 for (const mode of ['slow', 'reset', 'offline']) {
@@ -105,8 +111,7 @@ await page.mouse.move(5, label.y + 10);
 await page.mouse.move(1400, label.y + 10, { steps: 6 });
 check(await openOnes(page) === '', 'Passing the pointer along the bar opens nothing');
 await page.mouse.move(label.x + 10, label.y + 10);
-await page.waitForTimeout(400);
-check(await openOnes(page) === 'arena', 'Resting on a section opens it');
+check(await settles(page, 'arena'), 'Resting on a section opens it');
 await page.click('[data-hs-section="arena"] .hs-hdr__caret');
 check(await openOnes(page) === 'arena', 'A click on the arrow right after it opened keeps it open');
 await page.mouse.click(5, 880);
@@ -122,13 +127,13 @@ await page.evaluate(() => {
 	}
 });
 await page.waitForTimeout(350);
-check(await openOnes(page) === '', 'Leaving during the brief switch delay closes the original section');
+check(await settles(page, ''), 'Leaving during the brief switch delay closes the original section');
 await page.mouse.move(5, 880);
 // Esc after the pointer opened a dropdown closes it and leaves focus where the reader was.
 await page.evaluate(() => { const i = document.createElement('input'); i.id = 'hs-test-field'; document.body.prepend(i); i.focus(); });
 const arenaLabel = await page.locator('[data-hs-section="arena"] .hs-hdr__label').boundingBox();
 await page.mouse.move(arenaLabel.x + 10, arenaLabel.y + 10);
-await page.waitForTimeout(400);
+await settles(page, 'arena');
 await page.keyboard.press('Escape');
 check(await openOnes(page) === '' && await page.evaluate(() => document.activeElement.id) === 'hs-test-field', 'Esc closes a hovered dropdown without taking focus from a field');
 await page.mouse.move(5, 880);
@@ -149,15 +154,14 @@ if (await page.locator('#td-header-search-button[aria-expanded]').count()) {
 // The way from a section down to the far corner of its dropdown crosses the next section's name: it stays open.
 const decks = await page.locator('[data-hs-section="decks"] .hs-hdr__label').boundingBox();
 await page.mouse.move(decks.x + decks.width / 2, decks.y + decks.height / 2);
-await page.waitForTimeout(400);
+await settles(page, 'decks');
 const decksBox = await page.locator('#hs-hdr-dd-decks').boundingBox();
 await page.mouse.move(decksBox.x + decksBox.width - 20, decksBox.y + decksBox.height - 20, { steps: 10 });
 await page.waitForTimeout(300);
 check(await openOnes(page) === 'decks', 'A diagonal into the open dropdown does not switch to the next section');
 const bgLabel = await page.locator('[data-hs-section="bg"] .hs-hdr__label').boundingBox();
 await page.mouse.move(bgLabel.x + bgLabel.width / 2, bgLabel.y + bgLabel.height / 2, { steps: 4 });
-await page.waitForTimeout(250);
-check(await openOnes(page) === 'bg', 'Moving on to the next section switches to it');
+check(await settles(page, 'bg'), 'Moving on to the next section switches to it');
 await page.mouse.click(5, 880);
 const opacityOnOpen = section => page.evaluate(id => {
 	document.querySelector(`[data-hs-section="${id}"] .hs-hdr__caret`).click();
@@ -227,8 +231,7 @@ for (const scheme of ['light', 'dark']) {
 	})), 'Every class name is written inside its picture in white');
 	await arena.keyboard.press('Tab');
 	check(await arena.evaluate(() => document.activeElement.matches('#hs-hdr-dd-arena .hs-hdr__hero') && document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/death-knight/')), 'Tab goes to the first class picture');
-	await arena.waitForTimeout(250);
-	check(await arena.evaluate(() => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused picture shows its gold frame');
+	check(await reaches(arena, () => getComputedStyle(document.activeElement, '::after').opacity === '1'), 'The focused picture shows its gold frame');
 	await arena.keyboard.press('Tab');
 	check(await arena.evaluate(() => document.activeElement.getAttribute('href').endsWith('/arena/card-tier-list/demon-hunter/')), 'Tab walks the pictures in order');
 	// The dark pass of manacost-color-scheme leaves the header alone: its icons are masks painted with their colour.
@@ -249,8 +252,10 @@ check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.every(a => a.g
 await page.click('.hs-hdr__menu');
 check(await page.locator('.hs-hdr__menu').getAttribute('aria-expanded') === 'true' && await page.locator('#hs-hdr-panel').isVisible(), '«Меню» opens the panel');
 check(await page.evaluate(() => document.documentElement.classList.contains('hs-hdr-open')), 'The page behind is locked');
-await page.waitForTimeout(300);
-check(await page.locator('.hs-hdr__burger > span').evaluateAll(bars => getComputedStyle(bars[0]).transform !== 'none' && getComputedStyle(bars[1]).opacity === '0'), 'The three bars fold into a cross');
+check(await reaches(page, () => {
+	const bars = document.querySelectorAll('.hs-hdr__burger > span');
+	return getComputedStyle(bars[0]).transform !== 'none' && getComputedStyle(bars[1]).opacity === '0';
+}), 'The three bars fold into a cross');
 await page.screenshot({ path: `${shots}/phone-panel.png` });
 await page.click('[data-hs-open="bg"]');
 check(await page.locator('#hs-hdr-lv-bg').isVisible() && await page.locator('[data-hs-level="root"]').isHidden(), 'A section opens its own level');
