@@ -56,7 +56,7 @@ JavaScript get full pages. `archetypes.js` enhances them:
 - only the title, masthead and `<main>` text of a view is kept in memory (16 views, 10 minutes); views
   are read ahead on hover or focus. Any new choice, including a class chosen in place, aborts the
   request in flight, so a late answer never overrides it. A view that takes over 150 ms dims
-  (`.is-loading`, `aria-busy`);
+  (`.is-loading`, `aria-busy`) until its last changed part is in place;
 - a swap is a queue of small jobs, one per frame and one frame callback at a time: parsing the answer;
   masthead facts; switches; bars (positions read a frame later, after the browser laid the switches
   out); title, history entry and counter; comparing the old and new view; each changed part of the view
