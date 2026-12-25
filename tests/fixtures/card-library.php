@@ -107,6 +107,7 @@ function wp_generate_password($length = 12, $special = true) { return substr(md5
 $wpdb = new Fake_Wpdb();
 function maybe_serialize($value) { return is_array($value) || is_object($value) ? serialize($value) : $value; }
 ini_set('error_log', '/dev/null');
+ini_set('display_errors', 'stderr'); // Without a log a failed check would not say which one it was.
 function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['transients'][$key] = $value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
@@ -420,8 +421,8 @@ check([] === orphans(), 'The first import leaves no orphan');
 
 // The lock: a running import blocks a second one, a crashed run's lock expires, and a run always releases it.
 check(!isset($options['hs_card_library_sync_lock']), 'A finished run releases its lock');
-$options['hs_card_library_sync_lock'] = time() . ':other';
-check('locked' === HS_Card_Library_Sync::run()['skipped'] && time() . ':other' === $options['hs_card_library_sync_lock'], 'A held lock skips the run and stays with its owner');
+$options['hs_card_library_sync_lock'] = $held = time() . ':other';
+check('locked' === HS_Card_Library_Sync::run()['skipped'] && $held === $options['hs_card_library_sync_lock'], 'A held lock skips the run and stays with its owner');
 $options['hs_card_library_sync_lock'] = (time() - 301) . ':crashed';
 check('' === HS_Card_Library_Sync::run()['skipped'] && !isset($options['hs_card_library_sync_lock']), 'An expired lock is taken over and released');
 check('' !== HS_Card_Library_Store::lock('hs_card_library_probe_lock', 300) && '' === HS_Card_Library_Store::lock('hs_card_library_probe_lock', 300), 'Only one taker gets the lock');
