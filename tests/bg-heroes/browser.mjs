@@ -2,7 +2,7 @@
 // details, the hero window, keyboard, white-margin crops, slices, widths, phone, dark theme and reduced motion.
 import { aside } from '../../ops/performance/side-by-side.mjs';
 import { reaches } from '../support/interaction.mjs';
-import { openWhole } from '../support/first-paint.mjs';
+import { openWhole, recordShifts, seenShifts } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -18,16 +18,8 @@ const report = { errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const visibleCards = page => page.locator('[data-hs-bgh-group] .hs-bgh-card:not([hidden])');
-// Layout shifts of the page itself (theme and ads are not ours), recorded from the first paint.
-const recordShifts = () => {
-	window.hsBghShift = 0;
-	new PerformanceObserver(list => {
-		for (const entry of list.getEntries()) {
-			const ours = entry.sources.some(source => (source.node?.nodeType === 1 ? source.node : source.node?.parentElement)?.closest?.('#hs-bg-heroes, .hs-cat-head'));
-			if (!entry.hadRecentInput && ours) window.hsBghShift += entry.value;
-		}
-	}).observe({ type: 'layout-shift', buffered: true });
-};
+// The page itself: theme and ads are not ours.
+const OURS = '#hs-bg-heroes, .hs-cat-head';
 // Hero names stay inside their tile, whole: no word runs into the next hero and no line is cut off.
 const spilledNames = page => page.evaluate(() => [...document.querySelectorAll('[data-hs-bgh-group] .hs-bgh-card:not([hidden])')].filter(card => {
 	const name = card.querySelector('.hs-bgh-card__name');
@@ -135,12 +127,13 @@ const portraits = aside(async () => {
 const visitors = aside(async () => {
 	// Phone: the filters keep their place, a tap opens the window, nothing moves.
 	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-	await phone.addInitScript(recordShifts);
+	await phone.addInitScript(recordShifts, OURS);
 	const handset = await phone.newPage();
 	handset.on('pageerror', e => report.errors.push(e.message));
 	await openWhole(handset, url);
 	await handset.waitForTimeout(1000);
-	check(await handset.evaluate(() => window.hsBghShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBghShift));
+	const shifts = await seenShifts(handset);
+	check(shifts.sum < 0.02, `Nothing moves on a phone while the page loads: ${shifts.text}`);
 	check((await spilledNames(handset)).length === 0, 'Names stay inside their tiles on a phone');
 	await handset.locator('.hs-bgh-card__link').nth(2).tap();
 	const phoneWindow = handset.locator('dialog.hs-bgh-window');
@@ -204,7 +197,7 @@ const safaris = aside(async () => {
 });
 
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-await context.addInitScript(recordShifts);
+await context.addInitScript(recordShifts, OURS);
 const page = await context.newPage();
 await page.route('https://api.hs-manacost.ru/v1/renders/**', route => route.fulfill({
 	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/>'
@@ -267,7 +260,8 @@ check(await page.evaluate(() => new Promise(resolve => { const image = new Image
 check(await page.locator('.hs-bgh-card').evaluateAll(cards => cards.every(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none')), 'Every hero is visible at once, without waiting for a scroll');
 check(await page.locator(':is(.hs-cat-head, .hs-bgh-tools, .hs-bgh-tiers) img').evaluateAll(images => images.length > 100 && images.every(image => image.dataset.noLazy === '1' || image.loading === 'lazy')), 'Every server-rendered image is immediate or natively lazy');
 check(await page.locator('.hs-bgh-card__art img').evaluateAll(images => images.filter(image => image.loading === 'eager').length === 16 && images.slice(16).every(image => image.loading === 'lazy')), 'First rows load at once, the rest natively lazy');
-check(await page.evaluate(() => window.hsBghShift) < 0.02, 'Nothing on the page moves while it loads: ' + await page.evaluate(() => window.hsBghShift));
+const shifts = await seenShifts(page);
+check(shifts.sum < 0.02, `Nothing on the page moves while it loads: ${shifts.text}`);
 check((await spilledNames(page)).length === 0, 'Names stay inside their tiles at 1440px: ' + (await spilledNames(page)).join(', '));
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.locator('.hs-cat-head').screenshot({ path: `${shots}/hero-1440.png` });
@@ -627,7 +621,7 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 check(await page.locator('.hs-swap[data-hs-swap="bg-heroes"]').count() === 1 && await page.locator('script[src*="/hs-soft-nav/soft-nav.js"][defer]').count() === 1, 'The page marks its changing part for the switch helper');
 await page.waitForFunction(() => document.querySelector('.hs-bgh-switch .hs-swap-bar'));
 await page.evaluate(() => { window.__softMarker = 'kept'; });
-const shiftBeforeSlice = await page.evaluate(() => window.hsBghShift);
+const { sum: shiftBeforeSlice } = await seenShifts(page);
 const sliceLoads = [];
 page.on('request', request => { if (request.resourceType() === 'document') sliceLoads.push(request.url()); });
 await page.locator('.hs-bgh-switch').getByRole('link', { name: 'Топ-20%' }).click();
@@ -643,7 +637,7 @@ check(await reaches(page, () => {
 	const b = item.getBoundingClientRect();
 	return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5;
 }), 'The bar sits under the chosen slice');
-const sliceShift = await page.evaluate(before => window.hsBghShift - before, shiftBeforeSlice);
+const sliceShift = (await seenShifts(page)).sum - shiftBeforeSlice;
 check(await visibleCards(page).count() > 0 && sliceShift < 0.01, `Heroes of the slice, with no layout shift: ${sliceShift}`);
 const sliceHead = await head();
 check(sliceHead.robots.includes('noindex') && sliceHead.robots.includes('follow') && sliceHead.canonical.join() === url, 'Other slices are noindex with the canonical on the default one');

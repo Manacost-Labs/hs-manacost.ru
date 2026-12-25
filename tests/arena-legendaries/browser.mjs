@@ -1,7 +1,7 @@
 // Arena legendary groups in a real browser: route, SEO tags, class filter, search, sorting, shared links,
 // card preview and lightbox, keyboard, dark theme and widths.
 import { reaches } from '../support/interaction.mjs';
-import { openWhole } from '../support/first-paint.mjs';
+import { openWhole, recordShifts, seenShifts } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -38,18 +38,7 @@ check(fixture.ids[0] === 'BE_287' && fixture.names[0] === "Г'уун", 'Most pic
 const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context, 600);
-// Layout shifts inside the page block, recorded from the first paint.
-await context.addInitScript(() => {
-	window.__algShifts = [];
-	new PerformanceObserver(list => {
-		for (const entry of list.getEntries()) {
-			const inside = entry.sources.filter(source => source.node && source.node.closest && source.node.closest('#hs-arena-legendaries'));
-			if (!entry.hadRecentInput && inside.length) {
-				window.__algShifts.push({ value: entry.value, sources: inside.map(source => `${source.node.nodeName}.${typeof source.node.className === 'string' ? source.node.className : ''} ${Math.round(source.previousRect.y)}→${Math.round(source.currentRect.y)}`) });
-			}
-		}
-	}).observe({ type: 'layout-shift', buffered: true });
-});
+await context.addInitScript(recordShifts, '#hs-arena-legendaries');
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));
 const groups = page.locator('.hs-alg-group:not([hidden])');
@@ -99,13 +88,12 @@ check(bandBox.width >= gridBox.width && bandBox.y + bandBox.height <= gridBox.y,
 check(await groups.count() === 7 && (await names())[0] === "Г'уун", 'Seven groups, most picked first');
 check(await page.locator('.hs-alg-bar').isVisible() && await page.locator('.hs-alg-tools').isVisible(), 'Filters shown');
 await page.waitForFunction(() => document.getElementById('hs-arena-legendaries').classList.contains('is-enhanced'));
-const shifts = await page.evaluate(() => window.__algShifts);
-const shifted = shifts.reduce((sum, shift) => sum + shift.value, 0);
-report.notes.push(`Layout shift in the page block while loading: ${shifted.toFixed(5)} ${JSON.stringify(shifts)}`);
+const shifts = await seenShifts(page);
+report.notes.push(`Layout shift in the page block while loading: ${shifts.text}`);
 // Controls that appear with the script shift the list by far more (0.2 on the live page), and so
 // does a card box that takes the 1×1 stub's shape (0.0045); a web font swap in the heading may
 // still move a line by a pixel or two.
-check(shifted < 0.002, `No layout shift in the page block while it loads: ${shifted.toFixed(5)} ${JSON.stringify(shifts)}`);
+check(shifts.sum < 0.002, `No layout shift in the page block while it loads: ${shifts.text}`);
 check(await page.locator('.hs-alg-group').nth(4).evaluate(item => getComputedStyle(item).contentVisibility) === 'auto' && await page.locator('.hs-alg-group').nth(3).evaluate(item => getComputedStyle(item).contentVisibility) === 'visible', 'The first two rows render with the page, groups further down only when needed');
 await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => !image.complete || !image.classList.contains('is-loading')));
 check(await page.locator('.hs-alg-group').first().locator('img.is-loading').count() === 0, 'Arrived images are shown');
