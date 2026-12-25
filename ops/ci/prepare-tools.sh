@@ -11,7 +11,7 @@ if [[ ${1:-} == run ]]; then
     if [[ $1 == ./ops/smoke-check.sh ]]; then network=(--cpu-shares=2); fi
     # Room for four browsers at once. The runner has nothing else to do, so every processor is theirs.
     exec docker run --rm "${network[@]}" --memory=6g --pids-limit=2048 --shm-size=1g \
-        --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e GITHUB_ACTIONS=true \
+        --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e GITHUB_ACTIONS=true -e HS_BROWSER_JOBS \
         --cap-drop=ALL --security-opt=no-new-privileges -v "$PWD:/work" "$READER_IMAGE" "$@"
 fi
 tmp=$(mktemp -d)
