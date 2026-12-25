@@ -6,8 +6,8 @@ from collections import Counter, defaultdict
 from heapq import nlargest
 
 from .classify import AUTOMATED, CLASSES, HUMAN, SUSPICIOUS, UNKNOWN, VERIFIED, classify, filter_count, silent, verdict
-from .collect import (CLIENTS, EVENTS, INGEST, MAIN, POSTS, TRACKER, Clients, Downloads, attach, bounds, dynamic, execute, guarded, log_lines,
-                      visitors)
+from .collect import (CARRIED, CLIENTS, EVENTS, INGEST, MAIN, POSTS, TRACKER, Clients, Downloads, attach, bounds, dynamic, execute, guarded,
+                      log_lines, visitors)
 from .networks import REMOTE, TRUSTED
 
 ASSET = re.compile(r"\.(?!php$)[a-z0-9]{2,5}$", re.IGNORECASE)
@@ -480,10 +480,12 @@ def day_report(day, networks, logs=True, verdicts=None):
     everyone = list(people.values())
     rules = classify(everyone)
     if verdicts is not None and posts:
+        # A visit over midnight is called a robot's by the day it began in. The next day may only take that back: it sees
+        # less, and goes on counting after the first one is closed.
+        carried = {visit for visit, in execute(CARRIED.format(lo=lo, hi=hi))}
         for v in everyone:
-            for visit in v["visits"]:
-                # A visit over midnight belongs to two days, and one of them is enough to take it for a reader's.
-                verdicts[visit] = v["class"] in (AUTOMATED, VERIFIED) and verdicts.get(visit, True)
+            robot = v["class"] in (AUTOMATED, VERIFIED)
+            verdicts.update((visit, robot and verdicts.get(visit, True)) for visit in v["visits"] if not robot or visit not in carried)
     report = {"day": str(day), "mode": "full" if posts else "plausible", "plausible": audience_report(everyone, rules, lo, not posts)}
     report["plausible"]["ingest"] = dict(execute(INGEST.format(lo=lo, hi=hi)))
     report["quality"] = {

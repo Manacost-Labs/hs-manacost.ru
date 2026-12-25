@@ -1,6 +1,7 @@
 """Hourly run: refresh the open days, compare with Metrica, look for alarms, publish the closed panel."""
 
 import argparse
+import contextlib
 import html
 import json
 import os
@@ -182,10 +183,13 @@ def refresh(state, web, own, now=None):
             if final:
                 save(days / f"{day}.json", encode({"day": str(day), "mode": "empty", "rules": RULES_VERSION, "final": True}))
             continue
-        move.remember(state, verdicts)
+        # A list damaged by hand is reported by the move below, and the panel still gets its numbers.
+        with contextlib.suppress(ValueError):
+            move.remember(state, verdicts)
         save(days / f"{day}.json", encode({**report, "rules": RULES_VERSION, "final": final}))
     marker.unlink(missing_ok=True)
-    stayed = unmoved(state)
+    # Without a count of every open day some verdicts are old, and a reader could leave with them.
+    stayed = [] if broken else unmoved(state)
     reports, closed = {}, []
     for path in sorted(days.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))

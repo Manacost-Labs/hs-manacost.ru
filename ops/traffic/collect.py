@@ -45,6 +45,13 @@ FROM events_v2 WHERE site_id IN (1,8) AND hostname IN ('hs-manacost.ru','hs-mana
   AND timestamp>=toDateTime({lo}) AND timestamp<toDateTime({hi})
 ORDER BY timestamp FORMAT JSONCompactEachRow
 """
+# Visits that were already going on when the day began. A pause of half an hour ends a visit, so the day before is enough.
+CARRIED = """
+SELECT DISTINCT toString(session_id) FROM events_v2 WHERE site_id IN (1,8)
+  AND timestamp>=toDateTime({lo})-86400 AND timestamp<toDateTime({lo})
+  AND session_id IN (SELECT session_id FROM events_v2 WHERE site_id IN (1,8) AND timestamp>=toDateTime({lo}) AND timestamp<toDateTime({hi}))
+FORMAT JSONCompactEachRow
+"""
 INGEST = """
 SELECT metric, sum(value) FROM ingest_counters WHERE site_id=1
   AND event_timebucket>=toDateTime({lo}) AND event_timebucket<toDateTime({hi})

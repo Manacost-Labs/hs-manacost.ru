@@ -440,7 +440,7 @@ class DayTest(unittest.TestCase):
         lo, _ = collect.bounds(date(2026, 12, 20))
         event = lambda user, at, name, path, country, ms=0: [user, user, lo + at, name, path, "Chrome", "159", "Windows", country,
                                                              "Desktop", "", 80 if ms else 0, ms, "hs-manacost.ru", 0]
-        rows, tracker, main = [], [], []
+        rows, tracker, main, carried = [], [], [], []
         for i in range(100):
             at, address = 30 * i, f"10.0.0.{i}"
             rows.append(event(f"b{i}", at, "pageview", f"/meta/{i}/", "SG"))
@@ -453,7 +453,7 @@ class DayTest(unittest.TestCase):
                  event("p", 4080, "pageview", "/user-7912345678/", "RU"), event("b1", 4090, "pageview", "/gajd/", "SG")]
         tracker += [(lo + at, "20.0.0.1", "POST", "/mca/event", 202, "https://hs-manacost.ru/deck/x/", CHROME.format(159)) for at in (4000, 4030)]
         main.append((lo + 4000, "20.0.0.1", "GET", "/deck/x/", 200, "-", CHROME.format(159)))
-        with patch.object(aggregate, "execute", side_effect=lambda sql: iter(rows if "events_v2" in sql else [["buffered", 62]])), \
+        with patch.object(aggregate, "execute", side_effect=lambda sql: iter(carried if "DISTINCT" in sql else rows if "events_v2" in sql else [["buffered", 62]])), \
                 patch.object(aggregate, "log_lines", side_effect=lambda stem, *_: iter(tracker if "plausible" in stem else main)), \
                 patch.object(aggregate, "dynamic", return_value={}), \
                 patch.object(aggregate, "guarded", return_value={("10.0.0.1", CHROME.format(159)): {"64500": [3, 0, 0]}}):
@@ -463,6 +463,11 @@ class DayTest(unittest.TestCase):
             with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
                 cut = aggregate.day_report(date(2026, 12, 20), Table)
             named = {"b7": False}
+            # Visits that began yesterday: today may clear them and not accuse them.
+            carried += [["b5"], ["b6"], ["p"]]
+            over = {"b6": True}
+            aggregate.day_report(date(2026, 12, 20), Table, verdicts=over)
+            carried.clear()
 
             def verified(people):
                 rules = classify.classify(people)
@@ -481,6 +486,7 @@ class DayTest(unittest.TestCase):
         # Only the visits of proven robots leave the main statistics, and without logs nothing is proven.
         self.assertEqual((gone, unknown), ({f"b{i}": True for i in range(100)} | {"p": False}, {}))
         self.assertEqual(named, gone | {"b7": False})
+        self.assertEqual(over, {visit: robot for visit, robot in gone.items() if visit != "b5"})
         # The day is counted from both sites, so what has moved is still in it.
         self.assertIn(f"site_id IN ({collect.MAIN_SITE},{collect.ROBOTS_SITE})", collect.EVENTS)
         self.assertEqual((blind["mode"], blind["plausible"]["visitors"]["automated"], blind["plausible"]["visitors"]["suspicious"]), ("plausible", 0, 100))
@@ -756,6 +762,12 @@ class ReportTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "Robots stay in the main statistics"):
                 report.refresh(state, web, set(), now)
             self.assertTrue((web / "data.json").exists())
+            (web / "data.json").unlink()
+            (state / report.move.WAITING).write_text("[1,,2]")
+            self.moved.side_effect = lambda state, begun: report.move.waiting(state)
+            with self.assertRaisesRegex(SystemExit, "Robots stay in the main statistics"):
+                report.refresh(state, web, set(), now)
+            self.assertTrue((web / "data.json").exists())
 
     def test_one_broken_day_does_not_hide_the_others(self):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
@@ -774,6 +786,8 @@ class ReportTest(unittest.TestCase):
             web.mkdir()
             with self.assertRaises(SystemExit):
                 report.refresh(state, web, set(), now)
+            # The verdicts about the broken day are old, so nobody leaves with them.
+            self.assertEqual([call.kwargs for call in self.moved.call_args_list], [{"begun": True}])
             data = json.loads((web / "data.json").read_text())
             self.assertEqual((sorted(data["days"]), data["broken"]), (["2026-12-21", "2026-12-22", "2026-12-24"], ["2026-12-23"]))
             # A killed run leaves its mark. The next one skips that day once and publishes the rest.
