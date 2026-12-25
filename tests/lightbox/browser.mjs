@@ -207,7 +207,7 @@ try {
     return Boolean(shown) && shown.getAnimations().length === 0 && !document.querySelector('.hs-lightbox__ghost');
   });
   const near = (a, b, tolerance) => ['x', 'y', 'width', 'height'].every(key => Math.abs(a[key] - b[key]) <= tolerance);
-  // Every animation 4× slower, so a test can act in the middle of a motion on a busy machine.
+  // Every animation 4× slower, so a busy machine still draws its last frames and a test can act in the middle of it.
   const slowMotion = () => page.evaluate(() => {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (keyframes, options) {
@@ -584,9 +584,11 @@ try {
 
   // Closing plays the zoom back onto the page picture; the page copy comes back only when it lands,
   // and focus returns to the opener.
+  await slowMotion();
   await recordFrames('#framed-link img');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
+  await normalMotion();
   frames = await recordedFrames();
   const closingFrames = frames.filter(frame => frame.open);
   assert.ok(closingFrames.filter(frame => frame.transform !== 'none').length >= 3, 'closing plays the zoom in reverse');
@@ -753,9 +755,12 @@ try {
   await resetRaceMarks();
   await recordFrames();
   await page.keyboard.press('ArrowRight');
+  // Hold the fade there: a busy machine could finish it before the key arrives.
   await page.waitForFunction(() => {
     const animation = document.querySelector('dialog.hs-lightbox[open] .hs-lightbox__image.is-ready')?.getAnimations()[0];
-    return Boolean(animation) && animation.currentTime > 120;
+    if (!animation || animation.currentTime <= 120) return false;
+    animation.pause();
+    return true;
   });
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
@@ -773,6 +778,7 @@ try {
     await framed.click();
     await settle();
     await resetRaceMarks();
+    await slowMotion();
     await recordFrames('#framed-link img');
     if (how === 'double Escape') {
       await page.keyboard.press('Escape');
@@ -785,6 +791,7 @@ try {
       await close.click({ force: true }).catch(() => {});
     }
     await dialog.waitFor({ state: 'hidden' });
+    await normalMotion();
     const pageCopy = await framed.evaluate(element => element.getBoundingClientRect().toJSON());
     frames = (await recordedFrames()).filter(frame => frame.open && frame.ready);
     const widths = frames.map(frame => Math.round(frame.image.width));
