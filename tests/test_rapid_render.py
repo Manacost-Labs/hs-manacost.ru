@@ -226,8 +226,12 @@ class Rapid(unittest.TestCase):
                     self.assertTrue((target / cid).is_dir())
                     (target / cid / "normal.webp").touch()
 
-            with patch("subprocess.run", side_effect=run):
+            with patch("subprocess.run", side_effect=run), patch("time.sleep") as wait:
                 release.transfer(release.REMOTE, target, listing)
+                wait.assert_not_called()
+                # An upload ends only when the picture server sees the new files.
+                release.transfer(target, release.REMOTE, listing)
+                wait.assert_called_once_with(release.SETTLE)
 
     def test_selective_assets(self):
         index = {

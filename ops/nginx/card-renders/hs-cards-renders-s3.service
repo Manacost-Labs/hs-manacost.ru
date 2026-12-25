@@ -1,0 +1,19 @@
+[Unit]
+Description=hs-cards: S3 рендеров (только чтение) для nginx /v1/renders/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+# One silent storage connection stops the whole mount until it is given up. The rclone
+# default is 5 minutes; 5 seconds leave time for a second try within the reader's 10.
+# Folders open only for www-data to list: a search over the whole disk must not walk them.
+# Attributes live 1 s, otherwise a replaced picture is cut to its previous length.
+ExecStartPre=/bin/mkdir -p /srv/hs-cards/renders-s3 /var/cache/hs-cards-renders-s3
+ExecStart=/usr/local/sbin/wordpress-s3-rclone mount ovh:hs-media-ns3010276-par/api.hs-manacost.ru/renders /srv/hs-cards/renders-s3 --read-only --allow-other --default-permissions --uid 33 --gid 33 --umask 0022 --dir-perms 0711 --s3-acl private --cache-dir /var/cache/hs-cards-renders-s3 --vfs-cache-mode full --vfs-cache-max-size 3G --vfs-cache-min-free-space 10G --vfs-cache-max-age 24h --dir-cache-time 15s --attr-timeout 1s --buffer-size 1M --transfers 16 --contimeout 3s --timeout 5s --log-level NOTICE
+ExecStop=/bin/fusermount -uz /srv/hs-cards/renders-s3
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
