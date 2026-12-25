@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { frameBudget } from '../support/frame-budget.mjs';
-import { clickForSwap, interactionFrames, waitForPaint } from '../support/interaction.mjs';
+import { clickForSwap, interactionFrames, reaches, waitForPaint } from '../support/interaction.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
@@ -123,8 +123,7 @@ assert(await nav('period', 'period=week').evaluate(link => document.activeElemen
 assert.match(await toggle.textContent(), /Неделя/);
 await swap(nav('class', 'class=druid'));
 assert(await rows.count() && (await rows.locator('small').allTextContents()).every(name => name === 'Друид'));
-await page.waitForTimeout(300);
-assert(await page.evaluate(() => [...document.querySelectorAll('#hs-meta nav')].every(group => {
+assert(await reaches(page, () => [...document.querySelectorAll('#hs-meta nav')].every(group => {
 	const bar = group.querySelector('.hs-swap-bar').getBoundingClientRect();
 	const active = group.querySelector('[aria-current]').getBoundingClientRect();
 	return Math.abs(bar.left - active.left) < 2 && Math.abs(bar.bottom - active.bottom) < 2 && Math.abs(bar.width - active.width) < 2;

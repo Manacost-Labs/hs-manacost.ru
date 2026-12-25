@@ -37,6 +37,21 @@ class BrowserStabilityTests(unittest.TestCase):
             } });
         """], cwd=Path(__file__).resolve().parents[1], check=True)
 
+    def test_a_state_is_awaited_and_a_missing_one_is_reported(self):
+        subprocess.run(["node", "--input-type=module", "-e", """
+            import assert from 'node:assert/strict';
+            import { reaches } from './tests/support/interaction.mjs';
+            const calls = [];
+            const page = shown => ({ waitForFunction: async (...call) => {
+                calls.push(call);
+                if (!shown) throw new Error('Timeout 5000ms exceeded.');
+            } });
+            const state = () => true;
+            assert.equal(await reaches(page(true), state, 7), true);
+            assert.equal(await reaches(page(false), state), false);
+            assert.deepEqual(calls, [[state, 7, { timeout: 5000 }], [state, undefined, { timeout: 5000 }]]);
+        """], cwd=Path(__file__).resolve().parents[1], check=True)
+
     def test_interaction_keeps_overlapping_and_unattributed_frames(self):
         subprocess.run(["node", "--input-type=module", "-e", """
             import assert from 'node:assert/strict';

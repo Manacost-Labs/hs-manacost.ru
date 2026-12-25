@@ -28,6 +28,11 @@ export async function waitForPaint(page, selector) {
     }, selector);
 }
 
+// True once the page shows the state, false after five seconds. A fixed pause loses to the
+// transition when another stand shares the processor: its last frame may come much later.
+// Keep the pause as well if the page may show this state before the change begins.
+export const reaches = (page, state, arg) => page.waitForFunction(state, arg, { timeout: 5000 }).then(() => true, () => false);
+
 // Run inside the page. Listen before dispatch, so Playwright doesn't have to
 // query the render thread every frame during a throttled navigation.
 export function clickForSwap(link, timeout = 10000) {

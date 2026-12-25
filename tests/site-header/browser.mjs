@@ -2,6 +2,7 @@
 // by button, keyboard and pointer rest, the phone panel walks its levels, the current section is marked and no width
 // from 320 to 1920 scrolls sideways. The integration theme is Newspaper's small fallback, so this checks behaviour;
 // the production look is checked on staging.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -13,8 +14,6 @@ const shots = '.artifacts/site-header/screenshots';
 mkdirSync(shots, { recursive: true });
 const report = { errors: [], checks: [] };
 const check = (ok, name) => { assert.ok(ok, name); report.checks.push(name); };
-// The end of a CSS transition. On a busy runner a fixed pause is over before it.
-const reaches = (page, state) => page.waitForFunction(state, null, { timeout: 5000 }).then(() => true, () => false);
 
 const browser = await launchFixtureBrowser({ headless: true });
 // The disposable WordPress has no production uploads. Keep the same logo in the layout checks.
