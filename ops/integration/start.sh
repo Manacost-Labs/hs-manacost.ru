@@ -40,19 +40,27 @@ chmod 600 "$ENV_FILE"
 
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
 # A GitHub machine has none of the images. Fetch them apart from the start: only a download may be repeated.
+# The workflow begins the downloads before the checkout, and several stands may start side by side. Docker does not
+# share the work of two downloads of one image: both unpack every layer. So one works and the others wait for it.
 pull() {
-    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then bash "$ROOT_DIR/ops/integration/pull-images.sh" "$@"; fi
+    local image
+    if [[ "${GITHUB_ACTIONS:-}" != true ]]; then return 0; fi
+    for image in "$@"; do
+        (
+            exec 9>"$RUNNER_TEMP/image-${image##*:}.lock"
+            flock --timeout 60 9 || echo "Nobody finished the download of $image in a minute." >&2
+            "${docker_command[@]}" image inspect "$image" >/dev/null 2>&1 ||
+                bash "$ROOT_DIR/ops/integration/pull-images.sh" "${docker_command[@]}" pull --quiet "$image"
+        )
+    done
 }
 # WordPress does not need the browser. The last lines join its download.
-playwright_image='mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e'
-{
-    "${docker_command[@]}" image inspect "$playwright_image" >/dev/null 2>&1 ||
-        pull "${docker_command[@]}" pull --quiet "$playwright_image"
-} &
+pull 'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' &
 browser=$!
 # The database needs none of the files below, and its first start takes 4 seconds.
 {
-    pull "${compose[@]}" pull --quiet --policy missing database
+    database_image=$("${compose[@]}" config --images database)
+    pull "$database_image"
     "${compose[@]}" up -d database
 } &
 database=$!
@@ -94,7 +102,9 @@ find "$SITE_DIR" -type f -exec chmod 0644 {} +
 chmod 0777 "$SITE_DIR/wp-content/uploads"
 chmod 0777 "$SITE_DIR/wp-content/cache"
 
-pull "${compose[@]}" pull --quiet --policy missing
+stand_images=$("${compose[@]}" config --images)
+mapfile -t stand_images <<<"$stand_images"
+pull "${stand_images[@]}"
 wait "$database"
 # Without --wait the first requests come too early and leave PHP warnings about the database in the log.
 "${compose[@]}" up -d --wait database wordpress

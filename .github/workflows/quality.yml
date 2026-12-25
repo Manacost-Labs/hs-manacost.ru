@@ -520,8 +520,9 @@ jobs:
             wordpress:php8.2-apache@sha256:eb3f6cc56445dadea9c5cc6442fb60fbacfc433b2d253a96b6d8ffd4c5b2c0cf
             wordpress:cli-php8.2@sha256:837d55d02196b5f4c92d236317c6d089ab1471348b31d1708888d444a0390979
           )
+          # ops/integration/start.sh waits for these locks: a second pull of an image would unpack it once more.
           for image in "${images[@]}"; do
-            docker pull --quiet "$image" </dev/null >/dev/null 2>&1 &
+            flock "$RUNNER_TEMP/image-${image##*:}.lock" docker pull --quiet "$image" </dev/null >/dev/null 2>&1 &
           done
       # Prepare CI tools packs it on main every day (ops/ci/stand-kit.sh). Without it the job only takes longer.
       # A fork could save a prepared kit in one commit and use it in the next.

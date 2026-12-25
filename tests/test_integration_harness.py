@@ -60,6 +60,39 @@ case "$*" in *api.github.com*) printf verified;; *) exit 56;; esac""")
             self.assertEqual(expected, len(calls.read_text().splitlines()))
             calls.unlink()
 
+    def test_one_download_of_an_image_serves_every_stand_of_the_machine(self):
+        start = (ROOT / "ops/integration/start.sh").read_text()
+        stand = "docker_command=(docker)\n" + re.search(r"^pull\(\) \{\n.*?^\}\n", start, re.S | re.M).group()
+        workflow = (ROOT / ".github/workflows/quality.yml").read_text()
+        early = "image=db:1@sha256:aa\n" + re.search(r"^ +flock .+ docker pull .+&$", workflow, re.M).group()
+        early += "\nuntil test -f calls; do /bin/sleep 0.02; done\n"
+        two_stands = 'pull "$image" & one=$!; pull "$image" & two=$!; wait "$one"; wait "$two"; wait'
+        good = 'echo call >>calls; /bin/sleep 0.2; touch "image-${3##*:}"'
+        for name, setup, download, github, expected in [
+            ("in flight", early, good, "true", 1),
+            ("failed early", early, "test -f calls || { echo call >>calls; exit 1; }; " + good, "true", 2),
+            ("nothing before the stands", "image=db:1@sha256:aa\n", good, "true", 1),
+            ("own server", "image=db:1@sha256:aa\n", good, "", 0),
+        ]:
+            self.fake("docker", f'case "$1" in image) test -f "image-${{3##*:}}" ;; pull) {download} ;; esac')
+            with self.subTest(name):
+                result = subprocess.run(["bash", "-euc", stand + setup + two_stands], cwd=self.directory, text=True,
+                                        env=dict(self.env, ROOT_DIR=str(ROOT), GITHUB_ACTIONS=github),
+                                        capture_output=True, timeout=30)
+                self.assertEqual(0, result.returncode, result.stderr)
+                calls = self.directory / "calls"
+                self.assertEqual(expected, len(calls.read_text().split()) if expected else int(calls.exists()))
+            for left in ("calls", "image-aa"):
+                (self.directory / left).unlink(missing_ok=True)
+        # A download that hangs does not hold the stands for longer than a minute: they begin their own.
+        self.assertIn("flock --timeout 60 9 ||", stand)
+        self.fake("flock", "exit 1")
+        self.fake("docker", 'case "$1" in image) exit 1 ;; pull) echo call >>calls ;; esac')
+        result = subprocess.run(["bash", "-euc", stand + "pull db:1@sha256:aa"], cwd=self.directory, text=True,
+                                env=dict(self.env, ROOT_DIR=str(ROOT), GITHUB_ACTIONS="true"), capture_output=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("call\n", (self.directory / "calls").read_text())
+
     def test_seed_build_rejects_unverified_cli_and_unexpected_core_before_publish(self):
         script = "ops/integration/wp-seed.sh"
         image = self.directory / "stand-kit/wp-seed.tar"
@@ -309,24 +342,27 @@ esac''')
 if test "$1" = compose; then shift 7; set -- compose "$@"; fi
 case "$*" in
     info) ;;
-    "image inspect mcr.microsoft.com/playwright@"*) exit 1 ;;
+    "image inspect "*) test -f "image-${3##*:}" ;;
     "pull --quiet mcr.microsoft.com/playwright@"*) beside browser wordpress; step browser ;;
-    "compose pull --quiet --policy missing database") step database-image ;;
+    "pull --quiet "*) step "${3%%:*}-image"; touch "image-${3##*:}" ;;
+    "compose config --images database") echo database:1@sha256:aa ;;
+    "compose config --images") printf '%s\n' wordpress:1@sha256:bb database:1@sha256:aa cli:1@sha256:cc ;;
     "compose up -d database")
         beside database files
         /bin/sleep 0.2
         touch database-started
         step database ;;
-    "compose pull --quiet --policy missing") step images ;;
     "compose up -d --wait database wordpress") beside wordpress browser; step wordpress ;;
     "compose run --rm cli core install "*) step install ;;
     "compose run --rm -T --entrypoint sh cli -eu -s") step setup; echo rules ;;
     *) echo "unexpected docker $*" >&2; exit 20 ;;
 esac''')
         self.fake("curl", "exit 0")
-        steps = ["browser", "database-image", "files", "database", "images", "wordpress", "install", "setup"]
+        fetches = ["browser", "database-image", "wordpress-image", "cli-image"]
+        steps = [*fetches, "files", "database", "wordpress", "install", "setup"]
         for github, fail in [("true", ""), ("", ""), *(("true", step) for step in steps)]:
-            for name in ("files", "database", "database-started", "at-exit", "browser", "wordpress", "calls"):
+            for name in ("files", "database", "database-started", "at-exit", "browser", "wordpress", "calls",
+                         "image-aa", "image-bb", "image-cc"):
                 (self.directory / name).unlink(missing_ok=True)
             if not github:
                 (self.directory / "browser").touch()  # Nobody downloads it here.
@@ -340,7 +376,6 @@ esac''')
                 self.assertEqual(not fail, "WordPress is ready" in result.stdout)
                 calls = (self.directory / "calls").read_text().split()
                 # Only a machine without the images fetches them apart from the start.
-                fetches = {"browser", "database-image", "images"}
                 if not fail:
                     self.assertCountEqual([step for step in steps if github or step not in fetches], calls)
                     self.assertEqual("rules\n", (tree / ".artifacts/integration/site/.htaccess").read_text())
