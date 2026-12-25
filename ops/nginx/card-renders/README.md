@@ -28,15 +28,17 @@ live mount.
 | One silent storage connection stopped every picture until rclone gave it up. On 22 December nothing was delivered for exactly five minutes | `--timeout` 5 min | 5 s: with 10–40 pictures a second the slowest one waited 7 s and none was lost |
 | One worker waits for one picture, so a page with many new cards filled the queue | 4 workers: 305 of 440 lost | 32 workers: none lost |
 | The cache held 3,600 pictures for up to 9 hours, English ones never | 1 GiB, 24 h | 7 GiB for tiles and 16 GiB for full size, 30 days, English too |
-| rclone kept files on the system disk. Another service copies a 5 GB database there every five minutes, and new pictures waited for the disk | during a copy 64 of 880 tiles took over 3 s, the longest 12.9 s | no files, nginx is the only cache: none over 3 s, the longest 2.7 s |
+| rclone kept files on the system disk. Another service copies a 5 GB database there every five minutes, and new pictures waited for the disk | in four runs during such a copy 139 of 2,575 pictures took over 3 s, the longest 12.9 s | no files, nginx is the only cache: 14 of 2,575, the longest 4.3 s |
 
 A replay of that week gives readers 9 of 10 pictures from the disk instead of 1 of 4.
 
 What still gets lost: a picture that is not on the disk while the storage stays silent
 twice in a row or needs more than 5 s for every answer. The next request asks again.
+If rclone itself dies, systemd starts it again after 10 s. Until then new pictures
+get 500.
 
 What is still slow: the mount reads the list of all 14,400 card folders again when it is
-older than 15 s. That takes 1–1.5 s, and every new picture asked for meanwhile waits.
+older than 15 s. That takes 1.3–2.2 s, and every new picture asked for meanwhile waits.
 
 After 30 days a copy is renewed in the background, and the reader gets the old one at
 once. Only the next request on the same connection waits for that renewal, for 10 s at
@@ -54,8 +56,9 @@ leave a cut picture under it: here for 30 days, in Cloudflare and in browsers as
   two times.
 - An address without a stamp is never kept here, and elsewhere for 5 minutes. Only our
   own tools use such addresses, pages must not.
-- After the rollback of a picture release drop the pictures of its cards under both
-  stamps: the previous stamp may have been asked for while the withdrawn files were there.
+- The wait protects only the new stamp. Whoever asks for the previous one meanwhile may
+  leave the new picture, even a cut one, under it. So after the rollback of a picture
+  release drop the pictures of its cards under both stamps.
 
 To drop one picture, delete its file and then clear the same address in Cloudflare.
 A picture removed from the storage needs this too, otherwise it is given away for as
@@ -97,6 +100,8 @@ than about 50 GiB free.
 - The same stamped address twice: `X-Render-Cache` is `MISS`, then `HIT`. An address
   without `?v=` is always `BYPASS`.
 - One tile and one full size picture on hs-manacost.ru, hs-manacost.com and manacost.net.
+- `sudo journalctl -u hs-cards-renders-s3 | grep 'corrupted on transfer'` names the
+  pictures that somebody read while they were replaced. They may be cut: drop them.
 - `/var/log/nginx/hs-render-timing.log`. Requests, refusals, cut pictures, from the disk:
 
 ```bash

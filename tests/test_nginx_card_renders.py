@@ -1,6 +1,7 @@
 """Run the real card picture cache in front of the real picture origin and a small folder."""
 import hashlib
 import http.client
+import os
 import re
 import shutil
 import socket
@@ -12,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NGINX = shutil.which("nginx") or "/usr/sbin/nginx"
+RCLONE = shutil.which("rclone", path=f"/opt/wordpress-s3/bin:{os.environ.get('PATH', os.defpath)}")
 CONF = ROOT / "ops/nginx/card-renders"
 STAMP = "?v=0123456789ab"
 
@@ -35,11 +37,49 @@ class MountTest(unittest.TestCase):
         self.assertGreaterEqual(int(workers[1]), 32)
         self.assertIn(" --dir-perms 0711 ", (CONF / "hs-cards-renders-s3.service").read_text())
 
-    def test_new_pictures_do_not_wait_for_the_system_disk(self):
-        # Other services copy gigabytes there every few minutes. nginx keeps the pictures on another disk.
-        mount = (CONF / "hs-cards-renders-s3.service").read_text()
-        self.assertIn(" --vfs-cache-mode off ", mount)
-        self.assertNotIn("--cache-dir", mount)
+    @unittest.skipUnless(RCLONE and shutil.which("fusermount"), "rclone or FUSE is not installed")
+    def test_the_mount_keeps_no_files_and_returns_after_a_crash(self):
+        tmp = tempfile.TemporaryDirectory(prefix="hs-card-mount-")
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        stored, mounted = (root / folder / "A_1/normal_512.webp" for folder in ("storage", "renders-s3"))
+        stored.parent.mkdir(parents=True)
+        stored.write_bytes(os.urandom(300_000))
+        mount = self.mount(root)
+        self.assertEqual(mounted.read_bytes(), stored.read_bytes())
+        # Other services keep the system disk busy for seconds. Pictures must not wait for it.
+        self.assertEqual([file for file in (root / "disk").rglob("*") if file.is_file()], [])
+        # Everybody may read a picture by its name, but not walk through all the folders.
+        if os.geteuid():
+            self.assertRaises(PermissionError, os.listdir, root / "renders-s3")
+        mount.kill()
+        mount.wait(timeout=10)
+        time.sleep(1.5)  # The kernel remembers the folder for 1 s, systemd waits longer.
+        self.mount(root)
+        self.assertEqual(mounted.read_bytes(), stored.read_bytes())
+
+    def mount(self, root):
+        """Run the commands of the unit on a small folder instead of the storage."""
+        unit = (CONF / "hs-cards-renders-s3.service").read_text()
+        for installed, here in (("/usr/local/sbin/wordpress-s3-rclone", RCLONE), (" --allow-other ", " "),
+                                ("ovh:hs-media-ns3010276-par/api.hs-manacost.ru/renders", f"{root}/storage"),
+                                ("/srv/hs-cards/", f"{root}/"), ("/var/cache/", f"{root}/disk/")):
+            unit = unit.replace(installed, here)
+        commands = re.findall(r"(?m)^Exec(StartPre|Start|Stop)=(-?)(.+)$", unit)
+        for _, may_fail, command in (row for row in commands if row[0] == "StartPre"):
+            step = subprocess.run(command.split(), capture_output=True, text=True)
+            self.assertTrue(may_fail or step.returncode == 0, step.stderr)
+        start, stop = (next(row[2].split() for row in commands if row[0] == name) for name in ("Start", "Stop"))
+        mount = subprocess.Popen(start, env={"PATH": os.defpath, "HOME": f"{root}/disk"}, stderr=subprocess.DEVNULL)
+        self.addCleanup(mount.wait, timeout=10)
+        self.addCleanup(subprocess.run, stop, capture_output=True)
+        for _ in range(200):
+            if os.path.ismount(root / "renders-s3"):
+                return mount
+            if mount.poll() is not None:
+                break
+            time.sleep(0.05)
+        self.fail("the mount did not start")
 
 
 @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
