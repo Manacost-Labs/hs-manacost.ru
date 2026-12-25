@@ -37,10 +37,13 @@ export WP_TEST_AUTHOR_PASSWORD
 printf 'WP_TEST_AUTHOR_USER=gallery-author\nWP_TEST_AUTHOR_PASSWORD=%s\n' "$WP_TEST_AUTHOR_PASSWORD" >> .artifacts/integration/runtime.env
 "${compose[@]}" run --rm --env WP_TEST_AUTHOR_PASSWORD cli eval-file /var/www/html/.integration/api-gallery.php > .artifacts/api-gallery/integration-report.json
 cp tests/api-gallery/bootstrap.php "$site/wp-content/mu-plugins/zz-api-gallery-fixture.php"
+# Runs that do not judge time repeat every measured journey three times instead of six: the warmup and two samples.
+samples=5
+if [[ "${HS_TIME_BUDGETS:-enforce}" == report ]]; then samples=2; fi
 integration_browsers 1 2
 "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     --env HS_GALLERY_PERF_PHASE="${HS_GALLERY_PERF_PHASE:-after}" \
-    --env HS_GALLERY_PERF_SAMPLES="${HS_GALLERY_PERF_SAMPLES:-5}" \
+    --env "HS_GALLERY_PERF_SAMPLES=${HS_GALLERY_PERF_SAMPLES:-$samples}" \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/support/run-parts.mjs tests/api-gallery/{measures,browser}.mjs

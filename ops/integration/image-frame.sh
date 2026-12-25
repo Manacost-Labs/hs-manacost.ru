@@ -38,7 +38,8 @@ legacy_id=$(php -r '$f = json_decode((string) file_get_contents($argv[1]), true)
 "${compose[@]}" run --rm cli hs-image-frame classify > .artifacts/image-frame/backfill.txt
 "${compose[@]}" run --rm cli hs-image-frame classify > .artifacts/image-frame/backfill-again.txt
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/image-frame-render.php > .artifacts/image-frame/after.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+integration_browsers 1 1
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     sh -c 'node tests/image-frame/browser.mjs && node tests/image-frame/integration.mjs'

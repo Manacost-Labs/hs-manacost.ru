@@ -38,7 +38,7 @@ class QualityPlanTests(unittest.TestCase):
         self.assertEqual(core, set(plan.select(["AGENTS.md", "config/ai-skills.json",
             ".agents/skills/a/SKILL.md", ".claude/skills/a/SKILL.md", ".claude/settings.json", ".codex/config.toml"])))
         self.assertEqual(plan.SUITES, plan.select([".agents/skills/a/scripts/verify.py"]))
-        self.assertEqual(core | {"visual-1", "visual-2", "bg-video", "expansions", "card-library", "assemble"}, set(plan.select([
+        self.assertEqual(core | {"visual-1", "visual-2", "bg-video", "expansions", *plan.LIBRARY, "assemble"}, set(plan.select([
             "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
         ])))
         for path in ["wordpress/mu-plugins/hs-soft-nav/soft-nav.js",
@@ -62,12 +62,16 @@ class QualityPlanTests(unittest.TestCase):
             ("wordpress/mu-plugins/hs-bg-timewarp.php", {"bg-games", "bg-strategies", "editor-toolbar"}),
             ("wordpress/mu-plugins/hs-expansions/band/art.webp", {"assemble", "card-library"}),
             ("wordpress/mu-plugins/hs-assemble.php", {"assemble", "archetypes", "card-library", "site-header"}),
+            ("wordpress/mu-plugins/hs-article-image-frame.php", {"image-frame", "shortcodes-gallery"}),
             ("wordpress/mu-plugins/hs-card-library/art.php", {"site-header", "arena-legendaries"}),
             ("wordpress/mu-plugins/hs-meta.php", {"site-header", "meta"}),
             ("wordpress/mu-plugins/hs-matchups.php", {"site-header", "matchups"}),
         ]:
             with self.subTest(path=path):
                 picked = set(plan.select([path]))
+                # Half of a suite proves nothing about the other half.
+                for halves in (plan.LIBRARY, plan.GALLERY):
+                    self.assertIn(picked & set(halves), (set(), set(halves)))
                 self.assertTrue(suites <= picked < set(plan.SUITES), picked)
         for owner, suites in plan.OWNERS.items():
             self.assertFalse(set(suites) - set(plan.SUITES), owner)
@@ -150,7 +154,7 @@ class QualityPlanTests(unittest.TestCase):
             with patch.object(plan, "git", return_value=raw):
                 return set(plan.SUITES) - set(plan.select(list(paths), "base"))
 
-        self.assertEqual({"card-library"}, skipped(about, "tests/fixtures/about.php", "tests/test_about.py", "docs/a.md"))
+        self.assertEqual(set(plan.LIBRARY), skipped(about, "tests/fixtures/about.php", "tests/test_about.py", "docs/a.md"))
         # The library fixture activates the deck plugin.
         for shared in (deck, "tests/card-library/browser.mjs", "tests/fixtures/deck-feed-index-integration.php", "wordpress/mu-plugins/hs-soft-nav/soft-nav.js", "wordpress/mu-plugins/hs-card-tile.php",
                        "wordpress/mu-plugins/hs-manacost-lightbox/lightbox.js", "wordpress/plugins/hs-tooltip/a.css",
@@ -276,17 +280,17 @@ class QualityPlanTests(unittest.TestCase):
                     self.assertIn(everything, results["offline"][1])
 
     def test_trimmed_full_run_keeps_shared_runners(self):
-        suites = tuple(s for s in plan.SUITES if s != "card-library")
+        suites = tuple(s for s in plan.SUITES if s not in plan.LIBRARY)
         groups = plan.batches(suites)
         self.assertCountEqual(suites, [s for batch in groups.values() for s in batch])
-        self.assertEqual(len(plan.batches(plan.SUITES)) - 1, len(groups))
+        self.assertEqual(len(plan.batches(plan.SUITES)) - 2, len(groups))
         self.assertEqual(("expansions",), plan.batches(("behaviour", "expansions", "ad-slots"))["expansions"])
 
     def test_wide_runs_share_runners_and_long_suites_stay_alone(self):
         groups = plan.batches(plan.SUITES)
         self.assertCountEqual(plan.SUITES, [s for batch in groups.values() for s in batch])
         self.assertEqual({r: (r, *c) for r, c in plan.GROUPS.items()}, {r: b for r, b in groups.items() if len(b) > 1})
-        for suite in ("card-library", "archetypes", "shortcodes-gallery", "reader-shell", "behaviour", "admin-perf",
+        for suite in (*plan.LIBRARY, *plan.GALLERY, "archetypes", "reader-shell", "behaviour", "admin-perf",
                       "frontend-perf", "visual-1", "visual-2", "api-gallery", "editor-media", "matchups"):
             self.assertEqual((suite,), groups[suite])
 
@@ -725,7 +729,7 @@ class MergeGroupProofTests(unittest.TestCase):
             self.assertFalse(plan.ships_no_page_code([shipped]), shipped)
         # A trimmed run is reused with all of its groups, and main rebuilds the same proof.
         about = ["wordpress/mu-plugins/hs-manacost-about/render.php"]
-        trimmed = [j for j in full_jobs if j["name"] != "wordpress-integration (card-library)"]
+        trimmed = [j for j in full_jobs if "(card-library" not in j["name"]]
         with patch.object(plan, "unrelated", return_value=True):
             self.assertEqual(((), False, True), check(paths=about, jobs=trimmed))
             self.assertEqual(self.full, check(paths=about, jobs=trimmed[:-1]))
@@ -942,7 +946,7 @@ class MergeGroupProofTests(unittest.TestCase):
     @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
     def test_main_fetches_changed_files_of_a_sparse_checkout_on_demand(self):
         about, card = "wordpress/mu-plugins/hs-manacost-about/render.php", "wordpress/mu-plugins/hs-expansions/patches/36.6.json"
-        trimmed = tuple(s for s in plan.SUITES if s != "card-library")
+        trimmed = tuple(s for s in plan.SUITES if s not in plan.LIBRARY)
         with tempfile.TemporaryDirectory() as directory:
             origin = Path(directory, "origin")
 
@@ -1045,9 +1049,11 @@ class MergeGroupProofTests(unittest.TestCase):
 
     def test_each_job_belongs_to_the_same_attempt_and_ran_its_check(self):
         job = self.jobs[-1]
+        # The halves of one suite have the same steps.
+        other = next(j for j in reversed(self.jobs) if j["steps"] != job["steps"])
         for wrong in [{"run_id": 46}, {"run_id": 45.0}, {"run_attempt": 2}, {"head_sha": self.head}, {"head_branch": "main"},
                       {"workflow_name": "Other"}, {"id": self.jobs[0]["id"]}, {"status": "queued"},
-                      {"name": self.jobs[-2]["name"]}, {"steps": self.jobs[-2]["steps"]}]:
+                      {"name": other["name"]}, {"steps": other["steps"]}]:
             with self.subTest(wrong=wrong), patch.dict(job, wrong):
                 self.assertEqual(self.full, self.push())
         for job in self.jobs:

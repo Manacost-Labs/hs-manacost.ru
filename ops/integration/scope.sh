@@ -18,10 +18,11 @@ print("--cpuset-cpus=" + ",".join(map(str, sorted(os.sched_getaffinity(0))[-int(
     fi
 }
 
-# Size of the container that runs the browser parts of a suite (tests/support/run-parts.mjs): sets
-# browser_limits for its `docker run` and browser_jobs. One part at a time keeps the usual CPUs and gigabytes
-# of the suite. HS_BROWSER_JOBS parts at once, never more than there are CPUs, get one of each, and the stand,
-# sized for one browser, gets room for all of them. `docker update` leaves the network alone.
+# Size of the container that runs the browser scripts of a suite: sets browser_limits for its `docker run` and
+# browser_jobs. One script at a time keeps the usual CPUs and gigabytes of the suite. HS_BROWSER_JOBS scripts
+# at once (tests/support/run-parts.mjs), never more than there are CPUs, get one of each, and the stand, sized
+# for one browser, gets room for all of them. A suite with a single script takes them too: a page keeps several
+# processes busy, so it waits less. `docker update` leaves the network alone.
 # Uses the docker_command and compose arrays of the suite script.
 # shellcheck disable=SC2034,SC2154
 integration_browsers() {
@@ -35,7 +36,7 @@ integration_browsers() {
     if ((browser_jobs > 1)); then
         cpus=$browser_jobs memory=$browser_jobs
         if [[ "${HS_TIME_BUDGETS:-enforce}" != report ]]; then
-            echo 'Parts that run together slow each other down: HS_BROWSER_JOBS above 1 needs HS_TIME_BUDGETS=report' >&2
+            echo 'Scripts that run together slow each other down: HS_BROWSER_JOBS above 1 needs HS_TIME_BUDGETS=report' >&2
             return 2
         fi
         mapfile -t stand < <("${compose[@]}" ps -q wordpress database)

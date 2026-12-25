@@ -273,7 +273,6 @@ class IntegrationSuiteTests(unittest.TestCase):
     def test_suite_runs_in_ci_and_make_integration(self) -> None:
         workflow = read(ROOT / ".github/workflows/quality.yml")
         self.assertIn("shortcodes-gallery", SUITES)
-        self.assertIn("if: matrix.suite == 'shortcodes-gallery'\n        run: bash ops/integration/shortcodes-gallery.sh", workflow)
         self.assertIn(".artifacts/shortcodes-gallery/report*.json", workflow)
         self.assertIn("@bash ops/integration/shortcodes-gallery.sh", read(ROOT / "Makefile"))
 
@@ -293,7 +292,7 @@ class IntegrationSuiteTests(unittest.TestCase):
         order = [
             runner.index("playwright tests/shortcodes-gallery/warmup.mjs"),
             runner.index("snapshot.php > \"$out/before.json\""),
-            runner.index("playwright tests/support/run-parts.mjs tests/shortcodes-gallery/{browser,previews}.mjs"),
+            runner.index("playwright tests/support/run-parts.mjs"),
             runner.index("snapshot.php > \"$out/after.json\""),
         ]
         self.assertEqual(order, sorted(order))

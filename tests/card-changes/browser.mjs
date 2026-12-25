@@ -1,5 +1,6 @@
 import { loginToAdmin } from '../support/integration-login.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { aside } from '../../ops/performance/side-by-side.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -46,7 +47,104 @@ async function previewReady(target, count) {
 }
 
 try {
+  // Permissions: authors edit their own posts only; subscribers and bad nonces are refused.
+  const permissions = aside(async () => {
+    const authorContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const author = await authorContext.newPage();
+    await loginToAdmin(author, base, 'cc-author', process.env.WP_CC_AUTHOR_PASSWORD);
+    await author.goto(`${base}/wp-admin/post.php?post=${fixture.author_post}&action=edit`);
+    await author.waitForFunction(() => window.tinymce?.get('content')?.initialized);
+    assert.equal(await author.locator('.hs-card-changes-open').count(), 1, 'Author sees the button on their own post');
+    const own = await ajax(author, { mode: 'search', term: 'Матриарх', kind: 'all' });
+    assert.equal(own.status, 200);
+    assert.match(own.body, /BE_036/);
+    const foreign = await ajax(author, { mode: 'search', term: 'Матриарх', kind: 'all', postId: String(fixture.draft) });
+    assert.equal(foreign.status, 403, 'Author cannot use the endpoint for someone else’s post');
+    for (const bad of [{ mode: 'resolve', card: '../x', cardMode: 'constructed', date: PATCH }, { mode: 'resolve', card: 'BE_036', cardMode: 'evil', date: PATCH }, { mode: 'resolve', card: 'BE_036', cardMode: 'constructed', date: 'tomorrow' }, { mode: 'compose', items: '[{"card":"BE_036","date":"nope","plates":[]}]' }, { mode: 'compose', items: '{}' }, { mode: 'search', term: 'ма', kind: 'everything' }, { mode: 'nope' }]) {
+      const refused = await ajax(author, bad);
+      assert.ok([400].includes(refused.status), `${JSON.stringify(bad)} → ${refused.status}`);
+    }
+    const providerCalls = () => author.evaluate(async () => (await (await fetch(`${window.hsCardChanges.url}?action=hs_cc_fixture_calls`)).json()).data);
+    const unpinned = JSON.stringify([{ card: 'BE_036', mode: 'constructed', date: '2026-11-04T09:17', name: 'Матриарх', before: '', after: '', plates: [{ key: 'mana', old: '9', new: '10', tone: 'auto' }] }]);
+    const callsBefore = await providerCalls();
+    const composed = await ajax(author, { mode: 'compose', items: unpinned });
+    assert.equal(composed.status, 200);
+    assert.equal(await providerCalls(), callsBefore, 'Compose never reaches the provider');
+    assert.doesNotMatch(JSON.parse(composed.body).data.html, /<img/, 'Unpinned preview shows plates only');
+    // A moment no earlier run cached, so a reused site cannot hide the provider call.
+    const unseen = `2026-11-05T${String(Math.floor(Math.random() * 24)).padStart(2, '0')}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`;
+    assert.equal((await ajax(author, { mode: 'resolve', card: 'BE_036', cardMode: 'constructed', date: unseen })).status, 200);
+    assert.ok(await providerCalls() > callsBefore, 'Only resolve talks to the provider');
+    let archiveLimited = false;
+    for (let index = 0; index < 95 && !archiveLimited; index++) {
+      const found = JSON.parse((await ajax(author, { mode: 'search', term: `Поиск ${index} нет такой`, kind: 'all' })).body);
+      archiveLimited = found.data.archive === 'limited';
+    }
+    assert.ok(archiveLimited, 'Archive queries are rate limited per editor and fall back to the dictionary');
+    let limited = 0;
+    // The limit is per minute bucket: allow two buckets so a minute boundary cannot hide the limiter.
+    for (let index = 0; index < 125 && !limited; index++) {
+      const response = await ajax(author, { mode: 'resolve', card: 'BE_285', cardMode: 'constructed', date: `2026-11-03T15:${String(index % 60).padStart(2, '0')}` });
+      if (response.status === 429) limited++;
+    }
+    assert.ok(limited >= 1, 'Resolve requests are rate limited per editor');
+    const markup = await ajax(author, { mode: 'compose', items: JSON.stringify([{ card: 'BE_036', mode: 'constructed', date: PATCH, name: '<img src=x onerror=alert(1)>', before: '', after: '', plates: [{ key: 'custom', label: '<b>x</b>', old: '', new: '' }] }]) });
+    assert.equal(markup.status, 400, 'Markup in a plate label is refused');
+    const clean = JSON.parse((await ajax(author, { mode: 'compose', items: JSON.stringify([{ card: 'BE_036', mode: 'constructed', date: PATCH, name: '<img src=x onerror=alert(1)>', before: '', after: '', plates: [] }]) })).body);
+    assert.ok(!clean.data.shortcode.includes('<') && !clean.data.html.includes('<img src=x') && !/name="[^"]*[<>=]/.test(clean.data.shortcode), 'Names lose markup');
+    const noNonce = await author.evaluate(async () => (await fetch(window.hsCardChanges.url, { method: 'POST', body: new URLSearchParams({ action: 'hs_card_changes', nonce: '0000000000', postId: window.hsCardChanges.postId, mode: 'search', term: 'Матриарх', kind: 'all' }) })).status);
+    assert.equal(noNonce, 403, 'Bad nonce is refused');
+    let composeLimited = 0;
+    for (let index = 0; index < 245 && !composeLimited; index++) if ((await ajax(author, { mode: 'compose', items: unpinned })).status === 429) composeLimited++;
+    assert.ok(composeLimited >= 1, 'Compose is throttled per editor too');
+    await authorContext.close();
+    const subscriberContext = await browser.newContext();
+    const subscriber = await subscriberContext.newPage();
+    await loginToAdmin(subscriber, base, 'cc-subscriber', process.env.WP_CC_SUBSCRIBER_PASSWORD).catch(() => {});
+    const anonymous = await subscriber.evaluate(async url => (await fetch(url, { method: 'POST', body: new URLSearchParams({ action: 'hs_card_changes', nonce: '0000000000', postId: '1', mode: 'search', term: 'Матриарх', kind: 'all' }) })).status, `${base}/wp-admin/admin-ajax.php`);
+    assert.ok([400, 403].includes(anonymous), 'Subscriber and anonymous requests are refused');
+    await subscriberContext.close();
+    check('permissions', true);
+  });
   await loginToAdmin(page, base, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
+  // Gutenberg: the same dialog inserts a Shortcode block.
+  const gutenberg = aside(async () => {
+    const blockPage = await context.newPage();
+    blockPage.on('pageerror', error => report.errors.push({ message: error.message, stack: error.stack?.slice(0, 600) }));
+    await blockPage.goto(`${base}/wp-admin/post.php?post=${fixture.block_post}&action=edit`);
+    // The block editor occasionally fails to bootstrap on a loaded runner (also seen in the article-cards suite): one reload.
+    const editorReady = () => blockPage.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId(), null, { timeout: 45000 });
+    await editorReady().catch(async () => { await blockPage.reload(); await editorReady(); });
+    // A fresh site shows the welcome guide a moment after the editor is ready.
+    await blockPage.getByRole('button', { name: 'Close', exact: true }).click({ timeout: 8000 }).catch(() => {});
+    await blockPage.locator('.hs-card-changes-open').first().click();
+    await blockPage.locator('#hs-card-changes-dialog[open]').waitFor();
+    await blockPage.locator('#hs-cc-date').fill(PATCH);
+    // A search that outlives the 15 s client timeout ends in a retry message, not an endless «Загружаем…».
+    const stall = route => (route.request().postData() || '').includes('mode=search') ? undefined : route.fallback();
+    await blockPage.route('**/admin-ajax.php', stall);
+    // Let the stalled request's own 15 s timer fire early. The next request gets the native timer back.
+    await blockPage.evaluate(() => {
+      const native = window.setTimeout;
+      window.setTimeout = (run, delay, ...rest) => {
+        if (delay !== 15000) return native(run, delay, ...rest);
+        window.setTimeout = native;
+        return native(run, 300, ...rest);
+      };
+    });
+    await blockPage.locator('#hs-cc-search').fill('Матриарх');
+    await blockPage.getByText('Сервер не ответил за 15 секунд. Повторите запрос.').waitFor({ timeout: 25000 });
+    await blockPage.unroute('**/admin-ajax.php', stall);
+    check('search timeout', true);
+    await blockPage.locator('#hs-cc-search').press('Enter');
+    await blockPage.locator('.hs-ccd-result', { hasText: 'BE_036' }).first().click();
+    await rowsReady(blockPage, 1);
+    await previewReady(blockPage, 1);
+    await blockPage.locator('#hs-cc-insert').click();
+    await blockPage.waitForFunction(() => window.wp.data.select('core/block-editor').getBlocks().some(block => block.name === 'core/shortcode' && block.attributes.text.startsWith('[hs_card_change card="BE_036"')));
+    check('gutenberg', true);
+    await blockPage.close();
+  });
 
   // Classic Editor: dialog, search, pairs, plate editing, insert, publish.
   await page.goto(`${base}/wp-admin/post.php?post=${fixture.draft}&action=edit`);
@@ -255,100 +353,8 @@ try {
   await reduced.close();
   check('lightbox', true);
 
-  // Gutenberg: the same dialog inserts a Shortcode block.
-  const blockPage = await context.newPage();
-  blockPage.on('pageerror', error => report.errors.push({ message: error.message, stack: error.stack?.slice(0, 600) }));
-  await blockPage.goto(`${base}/wp-admin/post.php?post=${fixture.block_post}&action=edit`);
-  // The block editor occasionally fails to bootstrap on a loaded runner (also seen in the article-cards suite): one reload.
-  const editorReady = () => blockPage.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId(), null, { timeout: 45000 });
-  await editorReady().catch(async () => { await blockPage.reload(); await editorReady(); });
-  // A fresh site shows the welcome guide a moment after the editor is ready.
-  await blockPage.getByRole('button', { name: 'Close', exact: true }).click({ timeout: 8000 }).catch(() => {});
-  await blockPage.locator('.hs-card-changes-open').first().click();
-  await blockPage.locator('#hs-card-changes-dialog[open]').waitFor();
-  await blockPage.locator('#hs-cc-date').fill(PATCH);
-  // A search that outlives the 15 s client timeout ends in a retry message, not an endless «Загружаем…».
-  const stall = route => (route.request().postData() || '').includes('mode=search') ? undefined : route.fallback();
-  await blockPage.route('**/admin-ajax.php', stall);
-  // Let the stalled request's own 15 s timer fire early. The next request gets the native timer back.
-  await blockPage.evaluate(() => {
-    const native = window.setTimeout;
-    window.setTimeout = (run, delay, ...rest) => {
-      if (delay !== 15000) return native(run, delay, ...rest);
-      window.setTimeout = native;
-      return native(run, 300, ...rest);
-    };
-  });
-  await blockPage.locator('#hs-cc-search').fill('Матриарх');
-  await blockPage.getByText('Сервер не ответил за 15 секунд. Повторите запрос.').waitFor({ timeout: 25000 });
-  await blockPage.unroute('**/admin-ajax.php', stall);
-  check('search timeout', true);
-  await blockPage.locator('#hs-cc-search').press('Enter');
-  await blockPage.locator('.hs-ccd-result', { hasText: 'BE_036' }).first().click();
-  await rowsReady(blockPage, 1);
-  await previewReady(blockPage, 1);
-  await blockPage.locator('#hs-cc-insert').click();
-  await blockPage.waitForFunction(() => window.wp.data.select('core/block-editor').getBlocks().some(block => block.name === 'core/shortcode' && block.attributes.text.startsWith('[hs_card_change card="BE_036"')));
-  check('gutenberg', true);
-  await blockPage.close();
-
-  // Permissions: authors edit their own posts only; subscribers and bad nonces are refused.
-  const authorContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  const author = await authorContext.newPage();
-  await loginToAdmin(author, base, 'cc-author', process.env.WP_CC_AUTHOR_PASSWORD);
-  await author.goto(`${base}/wp-admin/post.php?post=${fixture.author_post}&action=edit`);
-  await author.waitForFunction(() => window.tinymce?.get('content')?.initialized);
-  assert.equal(await author.locator('.hs-card-changes-open').count(), 1, 'Author sees the button on their own post');
-  const own = await ajax(author, { mode: 'search', term: 'Матриарх', kind: 'all' });
-  assert.equal(own.status, 200);
-  assert.match(own.body, /BE_036/);
-  const foreign = await ajax(author, { mode: 'search', term: 'Матриарх', kind: 'all', postId: String(fixture.draft) });
-  assert.equal(foreign.status, 403, 'Author cannot use the endpoint for someone else’s post');
-  for (const bad of [{ mode: 'resolve', card: '../x', cardMode: 'constructed', date: PATCH }, { mode: 'resolve', card: 'BE_036', cardMode: 'evil', date: PATCH }, { mode: 'resolve', card: 'BE_036', cardMode: 'constructed', date: 'tomorrow' }, { mode: 'compose', items: '[{"card":"BE_036","date":"nope","plates":[]}]' }, { mode: 'compose', items: '{}' }, { mode: 'search', term: 'ма', kind: 'everything' }, { mode: 'nope' }]) {
-    const refused = await ajax(author, bad);
-    assert.ok([400].includes(refused.status), `${JSON.stringify(bad)} → ${refused.status}`);
-  }
-  const providerCalls = () => author.evaluate(async () => (await (await fetch(`${window.hsCardChanges.url}?action=hs_cc_fixture_calls`)).json()).data);
-  const unpinned = JSON.stringify([{ card: 'BE_036', mode: 'constructed', date: '2026-11-04T09:17', name: 'Матриарх', before: '', after: '', plates: [{ key: 'mana', old: '9', new: '10', tone: 'auto' }] }]);
-  const callsBefore = await providerCalls();
-  const composed = await ajax(author, { mode: 'compose', items: unpinned });
-  assert.equal(composed.status, 200);
-  assert.equal(await providerCalls(), callsBefore, 'Compose never reaches the provider');
-  assert.doesNotMatch(JSON.parse(composed.body).data.html, /<img/, 'Unpinned preview shows plates only');
-  // A moment no earlier run cached, so a reused site cannot hide the provider call.
-  const unseen = `2026-11-05T${String(Math.floor(Math.random() * 24)).padStart(2, '0')}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`;
-  assert.equal((await ajax(author, { mode: 'resolve', card: 'BE_036', cardMode: 'constructed', date: unseen })).status, 200);
-  assert.ok(await providerCalls() > callsBefore, 'Only resolve talks to the provider');
-  let archiveLimited = false;
-  for (let index = 0; index < 95 && !archiveLimited; index++) {
-    const found = JSON.parse((await ajax(author, { mode: 'search', term: `Поиск ${index} нет такой`, kind: 'all' })).body);
-    archiveLimited = found.data.archive === 'limited';
-  }
-  assert.ok(archiveLimited, 'Archive queries are rate limited per editor and fall back to the dictionary');
-  let limited = 0;
-  // The limit is per minute bucket: allow two buckets so a minute boundary cannot hide the limiter.
-  for (let index = 0; index < 125 && !limited; index++) {
-    const response = await ajax(author, { mode: 'resolve', card: 'BE_285', cardMode: 'constructed', date: `2026-11-03T15:${String(index % 60).padStart(2, '0')}` });
-    if (response.status === 429) limited++;
-  }
-  assert.ok(limited >= 1, 'Resolve requests are rate limited per editor');
-  const markup = await ajax(author, { mode: 'compose', items: JSON.stringify([{ card: 'BE_036', mode: 'constructed', date: PATCH, name: '<img src=x onerror=alert(1)>', before: '', after: '', plates: [{ key: 'custom', label: '<b>x</b>', old: '', new: '' }] }]) });
-  assert.equal(markup.status, 400, 'Markup in a plate label is refused');
-  const clean = JSON.parse((await ajax(author, { mode: 'compose', items: JSON.stringify([{ card: 'BE_036', mode: 'constructed', date: PATCH, name: '<img src=x onerror=alert(1)>', before: '', after: '', plates: [] }]) })).body);
-  assert.ok(!clean.data.shortcode.includes('<') && !clean.data.html.includes('<img src=x') && !/name="[^"]*[<>=]/.test(clean.data.shortcode), 'Names lose markup');
-  const noNonce = await author.evaluate(async () => (await fetch(window.hsCardChanges.url, { method: 'POST', body: new URLSearchParams({ action: 'hs_card_changes', nonce: '0000000000', postId: window.hsCardChanges.postId, mode: 'search', term: 'Матриарх', kind: 'all' }) })).status);
-  assert.equal(noNonce, 403, 'Bad nonce is refused');
-  let composeLimited = 0;
-  for (let index = 0; index < 245 && !composeLimited; index++) if ((await ajax(author, { mode: 'compose', items: unpinned })).status === 429) composeLimited++;
-  assert.ok(composeLimited >= 1, 'Compose is throttled per editor too');
-  await authorContext.close();
-  const subscriberContext = await browser.newContext();
-  const subscriber = await subscriberContext.newPage();
-  await loginToAdmin(subscriber, base, 'cc-subscriber', process.env.WP_CC_SUBSCRIBER_PASSWORD).catch(() => {});
-  const anonymous = await subscriber.evaluate(async url => (await fetch(url, { method: 'POST', body: new URLSearchParams({ action: 'hs_card_changes', nonce: '0000000000', postId: '1', mode: 'search', term: 'Матриарх', kind: 'all' }) })).status, `${base}/wp-admin/admin-ajax.php`);
-  assert.ok([400, 403].includes(anonymous), 'Subscriber and anonymous requests are refused');
-  await subscriberContext.close();
-  check('permissions', true);
+  await gutenberg();
+  await permissions();
   // Errors raised by other first-party editors (e.g. hs-api-gallery in Gutenberg) predate this feature and are reported, not hidden.
   report.preexisting = report.errors.filter(error => !/hs-card-changes/.test(error.stack || ''));
   assert.deepEqual(report.errors.filter(error => /hs-card-changes/.test(error.stack || '')), [], 'No page errors from the card changes plugin');

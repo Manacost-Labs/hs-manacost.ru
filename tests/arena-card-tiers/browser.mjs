@@ -1,6 +1,7 @@
 // Arena card tier list in a real browser: routes, SEO tags, class switch, filters, search, sorting,
 // shared links, card preview and lightbox, keyboard, no-script form, dark theme and widths.
 import { reaches } from '../support/interaction.mjs';
+import { openWhole } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -97,8 +98,9 @@ const count = () => page.locator('[data-count]').textContent();
 const enhanced = () => page.waitForFunction(() => document.getElementById('hs-arena-card-tiers').classList.contains('is-enhanced'));
 
 // ---------- Overview ----------
-let response = await page.goto(`${base}${path}`);
+let response = await openWhole(page, `${base}${path}`);
 check(response.status() === 200, 'Overview answers 200');
+check(await page.locator('script[src*="/hs-arena-card-tiers/card-tiers.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 check((await page.title()).startsWith('Тир-лист карт Арены Hearthstone: лучшие карты'), 'Overview title');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Тир-лист карт Арены Hearthstone', 'One page heading');
 const bodyClass = await page.locator('body').getAttribute('class');

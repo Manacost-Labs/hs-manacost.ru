@@ -74,10 +74,11 @@ timewarp; the page stays a normal server page for crawlers, links and readers wi
   near the top and Back from 9200 px to it, a click from 9000 px and Back to 9000 px, and a click overtaking a part
   still taking its rows: rows in view every frame, the kept height gone after): our script time (`soft-nav.js` +
   `card-tiers.js`) ≤ 50 ms a frame at 4× CPU and forced layout ≤ 15 ms. The browser suite holds rows of varied height
-  still in view during Back from deep in the table. This budget runs in `tests/arena-card-tiers/perf.mjs`, a container of its own with two CPUs:
-  under the one-CPU quota of the other browser checks the browser's compositor, GPU and network threads use up the
-  quota and the page's main thread stops for up to ~100 ms at random inside whatever task runs (each step of a swap
-  measures 1–5 ms at 4×). GitHub runs it at 2×. Pull requests, main and `--functional` only record the time; nightly, manual and other local runs judge it. On a faster idle machine use `HS_PERF_CPU=6`.
+  still in view during Back from deep in the table. This budget is `tests/arena-card-tiers/perf.mjs`. Nightly, manual and local runs judge its time in a container of
+  its own with two CPUs: under the one-CPU quota of the other browser checks the browser's compositor, GPU and network
+  threads use up the quota and the page's main thread stops for up to ~100 ms at random inside whatever task runs (each
+  step of a swap measures 1–5 ms at 4×). Pull requests, main and `--functional` run it beside the other parts and only
+  record the time. GitHub runs it at 2×. On a faster idle machine use `HS_PERF_CPU=6`.
   Reported, not gated: blocking time (the frame of the click itself is mostly Chrome's hit-testing of a page with
   ~11 000 layout objects, and in the one-CPU container every painting frame of this page costs 50–70 ms at 4×), and
   the p90 of render-only frames during the swaps against frames repainting the same page with no swap (the swap's

@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { aside } from '../../ops/performance/side-by-side.mjs';
 
 // Self-contained anonymous shell and synthetic API only; never use a live site.
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -254,6 +255,55 @@ try {
     }
     assert.equal(outerAlignment.mainBackground, 'rgb(255, 255, 255)', 'the cabinet sits on the white page of the hub sections (owner, 2026-12-14)');
   };
+
+  // Real loopback sockets, not immediate route.abort(): prove the actual deadlines. The session, a save and
+  // a logout wait for theirs on separate pages, all at the same time and, given the processors, beside the rest.
+  const synthetic = sessionDto({ user: { displayName: 'Synthetic reader' }, profileUrl: null, profile: profileDto({ displayName: 'Synthetic reader' }) });
+  const reachDeadline = async (request, session, check) => {
+    const context = await browser.newContext();
+    const tab = await context.newPage();
+    if (session) await tab.route('**/reader-api/v1/bootstrap', route => route.fulfill({ json: session }));
+    heldRequests.push(request);
+    const started = Date.now();
+    await tab.goto(origin, { waitUntil: 'domcontentloaded' });
+    await check(tab, {
+      started,
+      status: tab.locator('[data-reader-status]'),
+      retry: tab.locator('[data-reader-actions]').getByRole('button', { name: 'Повторить', exact: true }),
+    });
+    assert.ok(nativeDeadlineCalls.some(call => call.path === request.path));
+    await context.close();
+  };
+  const deadlines = aside(() => Promise.all([
+    reachDeadline({ path: '/reader-api/v1/bootstrap', method: 'GET' }, null, async (tab, deadline) => {
+      await deadline.retry.waitFor({ timeout: 12000 });
+      assert.match(await deadline.status.textContent(), /слишком много времени/);
+      assert.ok(Date.now() - deadline.started >= 4500, 'session request must wait for its actual shared deadline');
+    }),
+    reachDeadline({ path: '/reader-api/v1/profile', method: 'PATCH', partialJson: true }, synthetic, async tab => {
+      await tab.getByRole('button', { name: 'Изменить профиль' }).click();
+      const draft = tab.locator('[data-reader-display-name]');
+      await draft.fill('Черновик после таймаута');
+      const started = Date.now();
+      await tab.locator('[data-reader-save-profile]').click();
+      await tab.locator('[data-reader-retry-profile]').waitFor({ timeout: 12000 });
+      assert.match(await tab.locator('[data-reader-editor-status]').textContent(), /не получен вовремя/);
+      assert.ok(Date.now() - started >= 6500, 'partial response body must reach the actual mutation deadline');
+      assert.equal(await draft.inputValue(), 'Черновик после таймаута');
+      assert.equal(await tab.locator('[data-reader-save-profile]').isDisabled(), false);
+      await tab.locator('[data-reader-retry-profile]').click();
+      await tab.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Версия обновлена'));
+      assert.equal(nativeDeadlineCalls.filter(call => call.path === '/reader-api/v1/profile').length, 1, 'deadline recovery must read state without replaying the write');
+    }),
+    reachDeadline({ path: '/reader-auth/logout', method: 'POST' }, synthetic, async (tab, deadline) => {
+      await tab.getByText('Аккаунт', { exact: true }).click();
+      const started = Date.now();
+      await tab.getByRole('button', { name: 'Выйти', exact: true }).click();
+      await deadline.retry.waitFor({ timeout: 12000 });
+      assert.match(await deadline.status.textContent(), /Не удалось выйти/);
+      assert.ok(Date.now() - started >= 6500, 'logout must wait for its actual UI deadline');
+    }),
+  ]));
 
   // Paint the pending shell before resolving the guest session.
   for (const width of [1280, 390]) {
@@ -860,54 +910,7 @@ try {
   assert.equal(await page.locator('[data-reader-actions] button').count(), 1, `${await status.textContent()} / ${await page.locator('[data-reader-actions]').textContent()}`);
   await assertFits();
   await capture('error');
-  // Real loopback sockets, not immediate route.abort(): prove the actual deadlines. The session, a save and
-  // a logout wait for theirs on separate pages, all at the same time.
-  const synthetic = sessionDto({ user: { displayName: 'Synthetic reader' }, profileUrl: null, profile: profileDto({ displayName: 'Synthetic reader' }) });
-  const reachDeadline = async (request, session, check) => {
-    const context = await browser.newContext();
-    const tab = await context.newPage();
-    if (session) await tab.route('**/reader-api/v1/bootstrap', route => route.fulfill({ json: session }));
-    heldRequests.push(request);
-    const started = Date.now();
-    await tab.goto(origin, { waitUntil: 'domcontentloaded' });
-    await check(tab, {
-      started,
-      status: tab.locator('[data-reader-status]'),
-      retry: tab.locator('[data-reader-actions]').getByRole('button', { name: 'Повторить', exact: true }),
-    });
-    assert.ok(nativeDeadlineCalls.some(call => call.path === request.path));
-    await context.close();
-  };
-  await Promise.all([
-    reachDeadline({ path: '/reader-api/v1/bootstrap', method: 'GET' }, null, async (tab, deadline) => {
-      await deadline.retry.waitFor({ timeout: 12000 });
-      assert.match(await deadline.status.textContent(), /слишком много времени/);
-      assert.ok(Date.now() - deadline.started >= 4500, 'session request must wait for its actual shared deadline');
-    }),
-    reachDeadline({ path: '/reader-api/v1/profile', method: 'PATCH', partialJson: true }, synthetic, async tab => {
-      await tab.getByRole('button', { name: 'Изменить профиль' }).click();
-      const draft = tab.locator('[data-reader-display-name]');
-      await draft.fill('Черновик после таймаута');
-      const started = Date.now();
-      await tab.locator('[data-reader-save-profile]').click();
-      await tab.locator('[data-reader-retry-profile]').waitFor({ timeout: 12000 });
-      assert.match(await tab.locator('[data-reader-editor-status]').textContent(), /не получен вовремя/);
-      assert.ok(Date.now() - started >= 6500, 'partial response body must reach the actual mutation deadline');
-      assert.equal(await draft.inputValue(), 'Черновик после таймаута');
-      assert.equal(await tab.locator('[data-reader-save-profile]').isDisabled(), false);
-      await tab.locator('[data-reader-retry-profile]').click();
-      await tab.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Версия обновлена'));
-      assert.equal(nativeDeadlineCalls.filter(call => call.path === '/reader-api/v1/profile').length, 1, 'deadline recovery must read state without replaying the write');
-    }),
-    reachDeadline({ path: '/reader-auth/logout', method: 'POST' }, synthetic, async (tab, deadline) => {
-      await tab.getByText('Аккаунт', { exact: true }).click();
-      const started = Date.now();
-      await tab.getByRole('button', { name: 'Выйти', exact: true }).click();
-      await deadline.retry.waitFor({ timeout: 12000 });
-      assert.match(await deadline.status.textContent(), /Не удалось выйти/);
-      assert.ok(Date.now() - started >= 6500, 'logout must wait for its actual UI deadline');
-    }),
-  ]);
+  await deadlines();
   profileStatus = 200;
   profile = synthetic;
   await ready();

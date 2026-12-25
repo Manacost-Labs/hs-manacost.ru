@@ -10,7 +10,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from ops.ci.quality_plan import SUITES, SUITE_STEPS, batches
+from ops.ci.quality_plan import GALLERY, LIBRARY, SUITES, SUITE_STEPS, batches
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -429,6 +429,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "bg-timewarp": "ops/integration/bg-timewarp.sh",
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "card-library": "ops/integration/card-library.sh --functional",
+            "card-library-2": "ops/integration/card-library.sh --functional",
             "card-library-perf": "ops/integration/card-library.sh --perf",
             "archetypes": "ops/integration/archetypes.sh",
             "meta": "ops/integration/meta.sh",
@@ -443,6 +444,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "page-promos": "ops/integration/page-promos.sh",
             "article-images": "ops/integration/article-images.sh",
             "shortcodes-gallery": "ops/integration/shortcodes-gallery.sh",
+            "shortcodes-gallery-2": "ops/integration/shortcodes-gallery.sh",
             "hs-roles": "ops/integration/hs-roles.sh",
             "hearthpulse-users": "ops/integration/hearthpulse-users.sh",
             "image-frame": "ops/integration/image-frame.sh",
@@ -452,39 +454,54 @@ class PipelineCapacityTests(unittest.TestCase):
         for suite, command in commands.items():
             owners = [step for step in steps if command in step]
             self.assertEqual(1, len(owners), command)
-            condition = (
-                "if: matrix.suite == 'visual-1' || matrix.suite == 'visual-2'"
-                if suite.startswith("visual-")
-                else f"if: matrix.suite == '{suite}'"
-            )
-            self.assertIn(condition, owners[0])
+            # Two halves of one suite share its step, which hands each of them its own part.
+            halves = next((pair for pair in (("visual-1", "visual-2"), LIBRARY, GALLERY) if suite in pair), (suite,))
+            self.assertIn("if: " + " || ".join(f"matrix.suite == '{half}'" for half in halves), owners[0])
+            if len(halves) == 2:
+                self.assertIn(f"_SHARD: ${{{{ matrix.suite == '{halves[0]}' && '1/2' || '2/2' }}}}\n", owners[0])
         self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
 
     def test_split_suites_isolate_performance_without_losing_checks(self):
         for suite in ("arena-card-tiers", "card-library"):
             source = (ROOT / f"ops/integration/{suite}.sh").read_text()
             start = source.index('if [[ "$mode" != --perf ]]')
-            middle = source.index('budgets=(-e HS_TIME_BUDGETS)')
-            end = source.index('if [[ "$mode" == --perf ]]')
+            alone = source.index('if [[ "$mode" != --functional ]]')
+            end = source.index('if [[ "$mode" == --perf')
+            parts, = re.findall(r"^shard=.+?; fi$", source, re.M | re.S) or [""]
             self.assertIn(f"{suite}-setup.php", source[:start])
-            self.assertRegex(source[start:middle], rf"tests/{suite}/(\{{[\w,.-]*)?\bbrowser\b")
-            self.assertIn(f"tests/{suite}/perf.mjs", source[middle:end])
+            self.assertIn(f"tests/{suite}/perf.mjs", source[alone:end])
             # Its page checks aren't about time. Run the browser part with a stub Docker in every mode.
             stub = ("docker_command=(echo) compose=(echo) ROOT_DIR=/r; integration_perf_cpus() { echo cpus; }\n"
                     "integration_browsers() { browser_limits=(limits); }; integration_join_reports() { echo joined; }\n")
+            def run(mode, shard=""):
+                result = subprocess.run(["bash", "-euc", f"mode={mode}\n{stub}{parts}\n{source[start:end]}{finish}\necho end"],
+                                        env={**os.environ, "LIBRARY_SHARD": shard}, capture_output=True, text=True)
+                self.assertEqual(0, result.returncode, result.stderr)
+                return result
+
+            finish = ""
             for mode, browser, budgets in (("--functional", 1, "-e HS_TIME_BUDGETS=report -v"),
                                            ("--perf", 0, "-e HS_TIME_BUDGETS -v"), ("--all", 1, "-e HS_TIME_BUDGETS -v")):
                 with self.subTest(suite=suite, mode=mode):
-                    result = subprocess.run(["bash", "-euc", f"mode={mode}\n{stub}{source[start:end]}\necho end"],
-                                            capture_output=True, text=True)
-                    self.assertEqual(0, result.returncode, result.stderr)
+                    result = run(mode)
                     self.assertEqual(browser, result.stdout.count(f"tests/{suite}/browser.mjs"))
                     perf, = [line for line in result.stdout.splitlines() if f"tests/{suite}/perf.mjs" in line]
                     self.assertIn(budgets, perf)
+                    # Where time is judged the measurement has a container of its own, otherwise it runs beside the rest.
+                    self.assertEqual(mode == "--functional", "run-parts.mjs" in perf)
                     # The database check and the way to the SEO audit stay in every mode.
                     self.assertEqual(1, result.stdout.count(f"{suite}-verify.php"))
                     self.assertEqual("end", result.stdout.splitlines()[-1])
-            self.assertIn(f"{suite}-verify.php", source[middle:end])
+            # Which of them go on to the SEO audit. Half of the library measures and audits for both.
+            finish = re.match(r"if .+?\nfi\n", source[end:], re.S)[0]
+            for mode, shard, frames, audits in (("--functional", "", True, True), ("--perf", "", True, False),
+                                                *((("--functional", "1/2", True, True), ("--functional", "2/2", False, False))
+                                                  if parts else ())):
+                with self.subTest(suite=suite, mode=mode, shard=shard):
+                    said = run(mode, shard).stdout
+                    self.assertEqual(1, said.count(f"{suite}-verify.php"))
+                    self.assertEqual((frames, audits), (f"tests/{suite}/perf.mjs" in said, said.endswith("\nend\n")))
+            self.assertIn(f"{suite}-verify.php", source[alone:end])
             self.assertIn("audit_port_page.py", source[end:])
             self.assertIn('mode=${1:---all}', source)
             self.assertIn('trap ', source[:start])
@@ -813,7 +830,7 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertEqual(2, len(pins[0]))
         self.assertEqual(*pins)
         # A fork could save a prepared entry in one commit and use it in the next.
-        own = "(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)\n"
+        own = "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
         shared = [step for step in job.split("\n      - ") if "actions/cache" in step]
         self.assertEqual([True, True], [own in step for step in shared])
         # Without the kit, or with a part of it, the job goes on and downloads what is missing.
@@ -865,7 +882,7 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text()
         step = workflow_step(quality, "Keep Docker data in memory")
         # On our own server the same commands would stop every container.
-        self.assertIn("        if: runner.environment == 'github-hosted' && ", step)
+        self.assertIn("        if: runner.environment == 'github-hosted'\n", step)
         self.assertEqual(1, quality.count("systemctl stop docker"))
         # Restarting Docker later would drop the downloads.
         self.assertLess(quality.index("Keep Docker data in memory"), quality.index("Prefetch pinned integration images"))
@@ -1026,15 +1043,19 @@ console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) =
                       " && 'enforce' || 'report' }}", job)
         # Every container that judges time must receive the mode, else a pull request is judged again.
         for path in sorted((ROOT / "ops/integration").glob("*.sh")):
-            source = re.sub(r"\\\n\s*", " ", path.read_text())
-            for line in source.splitlines():
+            lines = re.sub(r"\\\n\s*", " ", path.read_text()).splitlines()
+            for line in lines:
                 # The shell opens tests/<suite>/{a,b}.mjs, the way a suite lists its parts.
                 words = re.findall(r"tests/[\w./{},-]+\.mjs", line.split("# ")[0])
                 scripts = subprocess.run(["bash", "-c", "echo " + " ".join(words)], capture_output=True, text=True).stdout.split()
                 # A unit test of the budget rules measures nothing and wants them in force.
                 if any(re.search(r"frameBudget|judgesTime", (ROOT / script).read_text())
                        for script in scripts if not script.endswith(".test.mjs")):
-                    self.assertRegex(line, r'-e HS_TIME_BUDGETS |"\$\{budgets\[@\]\}" ', path.name)
+                    # A list of parts gets the mode where its container starts.
+                    listed = re.search(r"\bparts\+?=\(", line)
+                    starts = [row for row in lines if 'run-parts.mjs "${parts[@]}"' in row] if listed else [line]
+                    self.assertEqual(1, len(starts), path.name)
+                    self.assertRegex(starts[0], r"-e HS_TIME_BUDGETS(=report)? ", path.name)
         self.assertIn("--env HS_TIME_BUDGETS ", (ROOT / "ops/integration/run.sh").read_text())
 
     def test_nightly_failure_opens_one_issue_and_a_green_night_closes_it(self):
