@@ -1,6 +1,7 @@
 // Card library in a real browser: modes, redirects, the old-attachment trap, SEO head, filters, search, table,
 // the lightbox and the set list. The other parts of the suite are the scripts next to this one that
 // ops/integration/card-library.sh starts. Together they save the page HTML for the port audit.
+import { reaches } from '../support/interaction.mjs';
 import { chooseWithKeyboard } from '../support/mode-contrast.mjs';
 import { expect } from '@playwright/test';
 import { base, browser, check, context, desktopPage, fetches, finish, fixture, freshTitle, head, isMarked, isSettled, local, overflow, pick, report, save, shots } from './suite.mjs';
@@ -142,6 +143,7 @@ await settled();
 await page.goBack();
 await settled();
 await page.waitForTimeout(300);
+await reaches(page, y => Math.abs(scrollY - y) < 40, deep);
 check(deep > 2000 && Math.abs(await page.evaluate(() => window.scrollY) - deep) < 40 && await marked(), 'Back restores a list scrolled far down: ' + deep + ' → ' + await page.evaluate(() => Math.round(window.scrollY)));
 // The same on a phone-sized window, where cards are shorter.
 await page.setViewportSize({ width: 375, height: 800 });
@@ -157,6 +159,7 @@ await settled();
 await page.goBack();
 await settled();
 await page.waitForTimeout(300);
+await reaches(page, y => Math.abs(scrollY - y) < 40, deepPhone);
 check(deepPhone > 2000 && Math.abs(await page.evaluate(() => window.scrollY) - deepPhone) < 40 && await marked(), 'Back restores a list scrolled far down at 375 px: ' + deepPhone + ' → ' + await page.evaluate(() => Math.round(window.scrollY)));
 await page.setViewportSize({ width: 1440, height: 1000 });
 const period = page.locator('select[name="period"]');

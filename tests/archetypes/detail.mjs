@@ -1,4 +1,5 @@
 // An archetype page: the way back to the list, decks, mulligan, matchups, touch, and the pages that lead here.
+import { reaches } from '../support/interaction.mjs';
 import { readFileSync } from 'node:fs';
 import { afterSwap, base, browser, check, finish, fixture, head, overflow, page, rows, shots, swapsOf } from './suite.mjs';
 
@@ -14,6 +15,7 @@ await page.waitForURL(/\/archetypes\/[a-z0-9-]+\/$/);
 await page.goBack();
 await page.waitForURL(`${base}/archetypes/`);
 await page.waitForTimeout(400);
+await reaches(page, y => Math.abs(scrollY - y) < 40, scrolled);
 const restored = await page.evaluate(() => window.scrollY);
 check(scrolled > 300 && Math.abs(restored - scrolled) < 40, `Back from an archetype page restores the list scroll: ${scrolled} -> ${restored}`);
 // In-page back after a swap restores the scroll of that entry.
@@ -27,6 +29,7 @@ swaps = await swapsOf(page);
 await page.goBack();
 await afterSwap(page, swaps);
 await page.waitForTimeout(200);
+await reaches(page, y => Math.abs(scrollY - y) < 40, before);
 const inPage = await page.evaluate(() => window.scrollY);
 check(before > 100 && Math.abs(inPage - before) < 40, `In-page back restores the scroll of its entry: ${before} -> ${inPage} (state ${listY})`);
 await page.setViewportSize({ width: 1440, height: 1000 });

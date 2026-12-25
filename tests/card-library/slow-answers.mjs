@@ -1,4 +1,5 @@
 // Card library while an answer is slow: repeated and reverted choices, history, pages, tabs and the keyboard.
+import { reaches } from '../support/interaction.mjs';
 import { expect } from '@playwright/test';
 import { base, check, context, desktopPage, fetches, finish, freshTitle, head, isMarked, isSettled, pick, report, shots } from './suite.mjs';
 
@@ -179,8 +180,11 @@ await Promise.all([page.waitForURL(/\/library\/[a-z0-9-]+-\d+\/$/), cardLink.cli
 await page.goBack();
 await page.waitForLoadState('load');
 await page.waitForTimeout(500);
-const back = await onScreen();
-check(/class=mage/.test(page.url()) && seen && back && seen[0] === back[0] && Math.abs(seen[1] - back[1]) < 40, 'Back from a card page restores the list where it was: ' + JSON.stringify([seen, back]));
+let back = await onScreen();
+const restored = () => seen && back && seen[0] === back[0] && Math.abs(seen[1] - back[1]) < 40;
+// A busy browser may scroll back later than that.
+for (let i = 0; i < 100 && !restored(); i++) { await page.waitForTimeout(50); back = await onScreen(); }
+check(/class=mage/.test(page.url()) && restored(), 'Back from a card page restores the list where it was: ' + JSON.stringify([seen, back]));
 
 // Pages and tabs.
 await page.goto(`${base}/library/`);
@@ -230,9 +234,11 @@ await settled();
 check(fetches.length === prefetched && await marked(), 'The prefetched tab opens without another request or a reload: ' + JSON.stringify(fetches));
 check((await page.locator('h1').textContent()).includes('Вольного') && await page.locator('.hscl-modes [aria-current="page"]').textContent() === 'Вольный', 'Wild tab shows the Wild list');
 check(await page.title() === await freshTitle(`${base}/library/wild/`), 'Tab title follows');
-await page.waitForTimeout(300);
-const bar = await page.evaluate(() => { const b = document.querySelector('.hscl-modes .hscl-tabbar').getBoundingClientRect(); const a = document.querySelector('.hscl-modes a[aria-current]').getBoundingClientRect(); return [Math.abs(b.left - a.left), Math.abs(b.width - a.width), Math.abs(b.height - a.height), Math.abs(b.bottom - a.bottom)]; });
-check(bar.every(d => d < 1.5), 'The selection fills the current tab: ' + bar.join(','));
+check(await reaches(page, () => {
+	const bar = document.querySelector('.hscl-modes .hscl-tabbar').getBoundingClientRect();
+	const tab = document.querySelector('.hscl-modes a[aria-current]').getBoundingClientRect();
+	return ['left', 'width', 'height', 'bottom'].every(side => Math.abs(bar[side] - tab[side]) < 1.5);
+}), 'The selection fills the current tab');
 await page.screenshot({ path: `${shots}/wild-after-tab.png`, animations: 'disabled' });
 // Slow answers show the loading state over the old list.
 await page.route(/\/library\/wild\/\?class=hunter/, async route => { await new Promise(r => setTimeout(r, 900)); await route.continue(); });

@@ -1,5 +1,6 @@
 // Archetype filters in place: history, slow, aborted and repeated answers, layout shift, page views and the
 // frame budget of a swap. The deck view switch and the lightbox have theirs in perf.mjs.
+import { reaches } from '../support/interaction.mjs';
 import { judgesTime } from '../support/frame-budget.mjs';
 import { afterSwap, base, check, context, finish, page, report, swapsOf } from './suite.mjs';
 
@@ -32,13 +33,11 @@ let swaps = await swapsOf(page);
 await period('Неделя').click();
 await afterSwap(page, swaps);
 check(/period=week/.test(page.url()) && (await page.locator('#hs-archetypes .hs-arch-switch__group').nth(1).locator('[aria-current]').textContent()) === 'Неделя', 'Period link swaps the view');
-await page.waitForTimeout(300);
-const barFit = await page.evaluate(() => [...document.querySelectorAll('#hs-archetypes .hs-arch-formats, #hs-archetypes .hs-arch-switch__group')].map(group => {
+check(await reaches(page, () => [...document.querySelectorAll('#hs-archetypes .hs-arch-formats, #hs-archetypes .hs-arch-switch__group')].every(group => {
 	const current = group.querySelector('[aria-current]').getBoundingClientRect();
 	const line = group.querySelector('.hs-arch-ind').getBoundingClientRect();
-	return [line.left - current.left, line.width - current.width, line.height - current.height, line.bottom - current.bottom].map(Math.round);
-}));
-check(barFit.every(gaps => gaps.every(gap => Math.abs(gap) < 2)), 'The selection fills the current option of every group: ' + JSON.stringify(barFit));
+	return ['left', 'width', 'height', 'bottom'].every(side => Math.abs(Math.round(line[side] - current[side])) < 2);
+})), 'The selection fills the current option of every group');
 check(await page.locator('#hs-archetypes .hs-arch-switch__group').nth(1).locator('.hs-arch-ind').evaluate(line => getComputedStyle(line).transitionDuration !== '0s'), 'The bar slides');
 swaps = await swapsOf(page);
 await page.goBack();
@@ -214,8 +213,7 @@ const backWins = await page.evaluate(() => ({ search: location.search, depth: hi
 check(backWins.search === '' && backWins.depth === backDepth && backWins.rank === 'Все ранги' && !backWins.busy, 'Back during a slow newer choice wins: no entry pushed over, the view of the address: ' + JSON.stringify(backWins) + ' from ' + backDepth);
 await page.goForward();
 await page.waitForURL(/rank=legend/);
-await page.waitForTimeout(400);
-check(await page.evaluate(() => document.querySelector('#hs-archetypes .hs-arch-switch__group [aria-current]').textContent) === 'Легенда', 'Forward after it still leads to the entry kept');
+check(await reaches(page, () => document.querySelector('#hs-archetypes .hs-arch-switch__group [aria-current]').textContent === 'Легенда'), 'Forward after it still leads to the entry kept');
 // Long animation frames of a swap at a slow phone's CPU (4x, HS_PERF_CPU sets another rate): one warm-up swap, then two or three measured swaps to every view. A frame
 // is the swap's when one of its scripts is archetypes.js or a job mark of the script falls inside it.
 const cdp = await context.newCDPSession(page);

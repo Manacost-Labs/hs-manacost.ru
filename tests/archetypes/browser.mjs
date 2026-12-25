@@ -1,6 +1,7 @@
 // Archetype statistics in a real browser: routes, SEO head, format and slice switches, class filter, sorting,
 // dark theme, reduced motion, no scripts, 404s and legacy redirects. The other parts of the suite are the
 // scripts next to this one that ops/integration/archetypes.sh starts.
+import { reaches } from '../support/interaction.mjs';
 import { chooseWithKeyboard } from '../support/mode-contrast.mjs';
 import { writeFileSync } from 'node:fs';
 import { afterSwap, base, browser, check, context, finish, fixture, head, out, page, rows, shots, swapsOf } from './suite.mjs';
@@ -126,7 +127,7 @@ await afterSwap(page, swaps);
 check(page.url() === `${base}/archetypes/wild/` && await rows(page).count() === fixture.wild && (await page.locator('h1').textContent()).includes('Вольного'), 'Wild list with its own masthead');
 check((await page.title()).startsWith('Архетипы Вольного формата'), 'The document title follows the swap');
 await page.waitForTimeout(600);
-check(await page.locator('.hs-arch-head .hs-cat-head__art').evaluate(img => getComputedStyle(img).opacity === '1'), 'The new masthead art fades in fully');
+check(await reaches(page, () => getComputedStyle(document.querySelector('.hs-arch-head .hs-cat-head__art')).opacity === '1'), 'The new masthead art fades in fully');
 await page.goto(page.url());
 meta = await head(page);
 check(meta.canonical[0].endsWith('/archetypes/wild/') && !meta.robots.includes('noindex'), 'Wild list is its own indexable page');

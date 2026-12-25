@@ -1,4 +1,5 @@
 // Battlegrounds in the card library: the overview, kinds, minions and their comparison, card pages and the archive.
+import { reaches } from '../support/interaction.mjs';
 import { chooseWithKeyboard } from '../support/mode-contrast.mjs';
 import assert from 'node:assert/strict';
 import { addPinnedMenu, base, check, desktopPage, finish, fixture, head, isMarked, isSettled, overflow, pick, save, shots, warpCard, warpPath } from './suite.mjs';
@@ -112,7 +113,7 @@ await page.mouse.move(fanBox.x + fanBox.width * .88, fanBox.y + fanBox.height / 
 await page.waitForSelector('.hscl-compare__gold.is-hover');
 check(await front(), 'Hover raises the golden card');
 await page.waitForTimeout(230);
-check(await comparison.evaluate(el => {
+check(await reaches(page, el => {
 	const blocks = el.querySelectorAll('tbody tr');
 	const cards = [...el.querySelectorAll('img')].map(img => img.getBoundingClientRect()).sort((a, b) => a.x - b.x);
 	const style = getComputedStyle(el.querySelector('td'));
@@ -121,7 +122,7 @@ check(await comparison.evaluate(el => {
 	if (Array.from(el.querySelectorAll('thead th'), th => th.textContent).join('|') !== 'Версия|Доля побед|Влияние|Популярность') return false;
 	return blocks[0].offsetHeight === blocks[1].offsetHeight &&
 		[el, el.querySelector('.hscl-compare__art')].every(node => node.scrollHeight <= node.clientHeight);
-}), 'Compact stats and three adjacent cards without vertical scrolling at 1280 with token and raised golden card');
+}, await comparison.elementHandle()), 'Compact stats and three adjacent cards without vertical scrolling at 1280 with token and raised golden card');
 await comparison.locator('a').hover();
 check(!await front() && (await minion.boundingBox()).y === minionBox.y, 'Leaving the fan restores normal card without moving the grid');
 await page.keyboard.press('Escape');
