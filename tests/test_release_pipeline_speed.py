@@ -909,6 +909,37 @@ class QueueTests(unittest.TestCase):
             self.assertTrue(job <= production)
             self.assertFalse(job <= available)
 
+    def test_release_signal_follows_green_pull_requests_and_finished_releases(self) -> None:
+        signal = (WORKFLOWS / "release-signal.yml").read_text(encoding="utf-8")
+        followed = re.search(r"^    workflows: \[(.+)\]\n    types: \[completed\]\n", signal, re.M).group(1).split(", ")
+        paths = [f".github/workflows/{name}" for name in ("quality.yml", "promote-production.yml")]
+        # GitHub finds the workflows by name. A new name would silently leave the next PR to the timer.
+        self.assertEqual(followed, [re.search(r"^name: (.+)$", (ROOT / path).read_text(encoding="utf-8"), re.M).group(1) for path in paths])
+        # Nothing but the signal: no token, no checkout, no text of the event in the shell.
+        self.assertIn("\npermissions: {}\njobs:\n", signal)
+        steps = [line.strip() for line in signal.split("    steps:\n", 1)[1].splitlines()]
+        self.assertEqual(["- run: printf x > /var/lib/hs-manacost-release-ready"], [line for line in steps if line[:1] != "#"])
+        # && and || work in JavaScript as they do in workflow expressions, where a missing item is empty.
+        # GitHub also ignores case when it compares strings. Nothing here depends on that.
+        condition = re.search(r"    if: >-\n((?:      .*\n)+)", signal).group(1).strip().replace("[0].", "[0]?.")
+        checks = {"path": paths[0], "event": "pull_request", "conclusion": "success", "head_branch": "feat",
+                  "head_repository": {"full_name": "owner/site"}, "pull_requests": [{"base": {"ref": "main"}}]}
+        release = {**checks, "path": paths[1], "event": "workflow_run", "head_branch": "main", "pull_requests": []}
+        cases = {"green PR": (checks, True), "release": (release, True), "manual release": ({**release, "event": "workflow_dispatch"}, True)}
+        for name, run in (("PR", checks), ("release", release)):
+            cases |= {f"{name} {result}": ({**run, "conclusion": result}, False) for result in ("failure", "cancelled", "skipped")}
+            cases[f"{name} of a fork"] = {**run, "head_repository": {"full_name": "stranger/site"}}, False
+            cases[f"{name} under a borrowed name"] = {**run, "path": ".github/workflows/other.yml"}, False
+        cases["checks of main"] = {**checks, "event": "push", "head_branch": "main", "pull_requests": []}, False
+        cases["manual checks of a PR branch"] = {**checks, "event": "workflow_dispatch"}, False
+        cases["PR into another branch"] = {**checks, "pull_requests": [{"base": {"ref": "drill"}}]}, False
+        cases["release workflow of a branch"] = {**release, "head_branch": "feat"}, False
+        script = f"""const pick = (run) => {{ const github = {{repository: 'owner/site', event: {{workflow_run: run}}}}; return {condition}; }};
+console.log(JSON.stringify(JSON.parse(process.argv[1]).map(pick)));"""
+        result = subprocess.run(["node", "-e", script, json.dumps([run for run, _ in cases.values()])],
+                                capture_output=True, text=True, check=True, timeout=10)
+        self.assertEqual({name: wanted for name, (_, wanted) in cases.items()}, dict(zip(cases, json.loads(result.stdout))))
+
     def test_a_paid_cloud_is_opt_in_and_pull_requests_never_reach_our_servers(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         runners = dict(re.findall(r"^  ([a-z-]+):\n(?:(?:    .*)?\n)*?    runs-on: (.+)$", quality, re.M))
