@@ -1,3 +1,4 @@
+import inspect
 import json
 import os
 import re
@@ -575,7 +576,7 @@ class MergeGroupProofTests(unittest.TestCase):
                     "created_at": (now - timedelta(minutes=10)).isoformat(), "updated_at": now.isoformat()}
         # Derive the executed steps from the workflow, including shared runners.
         steps = {
-            f"plan ({self.sha})": ["Select suites and check prior coverage", "Prepare verified WP-CLI"],
+            f"plan ({self.sha})": ["Select suites and check prior coverage"],
             "check": ["Check repository"],
             "code-quality": ["Check first-party WordPress code quality", "Audit locked PHP dependencies",
                              "Build WordPress change impact report"],
@@ -586,6 +587,9 @@ class MergeGroupProofTests(unittest.TestCase):
             "npm-advisories": [],
         }
         workflow = (plan.ROOT / self.run["path"]).read_text()
+        # Main repeats every suite after each merge if the proof asks for a step that no longer exists.
+        for name in re.findall(r'"([A-Z][^"]+)"', inspect.getsource(plan.jobs_passed)):
+            self.assertIn(f"- name: {name}\n", workflow)
         for name, condition in re.findall(r"^      - name: (.+)\n        if: (matrix\.suite == .+)$", workflow, re.MULTILINE):
             for suite in re.findall(r"matrix\.suite == '([^']+)'", condition):
                 steps.setdefault(f"wordpress-integration ({suite})", []).append(name)
@@ -629,8 +633,6 @@ class MergeGroupProofTests(unittest.TestCase):
                 if not job["name"].startswith("wordpress-integration") or job["name"] in {
                     f"wordpress-integration ({suite})" for suite in suites}]
         steps = ["Select suites and check prior coverage"]
-        if suites:
-            steps.append("Prepare verified WP-CLI")
         if pr:
             steps.append("Confirm exact PR tree for main")
         elif not suites:
@@ -748,7 +750,6 @@ class MergeGroupProofTests(unittest.TestCase):
                             conclusion="skipped", steps=[]))
         docs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in compact]
         docs[0] = pr_jobs[0].copy()
-        docs[0]["steps"] = [s for s in pr_jobs[0]["steps"] if s["name"] != "Prepare verified WP-CLI"]
         for job in docs[1:]:
             if job["name"] != "quality-ready":
                 job.update(conclusion="skipped", steps=[])

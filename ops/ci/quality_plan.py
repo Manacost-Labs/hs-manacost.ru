@@ -301,7 +301,6 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
     else:
         skipped.update(("code-quality", "reader-pr"))
     if suites:
-        plan_steps.add("Prepare verified WP-CLI")
         if not compact:
             required["check"] = {"Check repository"}
             required["code-quality"].update(("Check first-party WordPress code quality",
