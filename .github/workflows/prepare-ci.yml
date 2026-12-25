@@ -8,39 +8,62 @@ on:
       - ops/ci/ci-tools.Dockerfile
       - ops/ci/prepare-tools.sh
       - ops/ci/prepare-wp-cli.sh
+      - ops/ci/stand-kit.sh
       - ops/integration/wp-seed.sh
-      - ops/integration/compose.yml
-      - ops/integration/uploads.ini
       - .github/workflows/prepare-ci.yml
   schedule:
     - cron: '17 0 * * 1'
+    - cron: '27 0 * * *'
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  WP_CLI_VERSION: '2.12.0'
+  WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
 jobs:
-  build:
-    if: github.ref == 'refs/heads/main'
-    # Another cloud keeps its own cache, so the images are built where they are used.
-    runs-on: ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
+  # Every day, because the kit saves less the more files changed after it.
+  stand:
+    if: github.ref == 'refs/heads/main' && github.event.schedule != '17 0 * * 1'
+    # Another cloud keeps its own cache, so the tools are built where they are used.
+    runs-on: &runner ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          # The files of the wordpress-integration job in quality.yml.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/wordpress/plugins/cloudflare/
+            !/wordpress/plugins/download-monitor/
+            !/wordpress/plugins/redis-cache/
+            !/wordpress/plugins/wordfence/
+            !/wordpress/plugins/perfmatters/
+            !/wordpress/plugins/wp-rocket/
+            !/wordpress/mu-plugins/hs-assets/images/*.png
+            !/wordpress/mu-plugins/hs-assets/images/*.webp
+            /wordpress/mu-plugins/hs-assets/images/play-icon-battlegrounds.png
+            !/wordpress/mu-plugins/hs-expansions/patches/cards/*.webp
+      - name: Pack the stand kit
+        run: bash ops/ci/stand-kit.sh build
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/stand-kit
+          key: stand-kit-v1-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  reader:
+    if: github.ref == 'refs/heads/main' && github.event.schedule != '27 0 * * *'
+    runs-on: *runner
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Build and verify isolated WordPress seed
-        env:
-          WP_CLI_VERSION: '2.12.0'
-          WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
-        run: |
-          bash ops/ci/prepare-wp-cli.sh
-          bash ops/integration/wp-seed.sh build
-      - uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/wp-seed.tar
-          key: wp-seed-v1-${{ runner.arch }}-${{ hashFiles('ops/integration/wp-seed.sh', 'ops/integration/compose.yml', 'ops/integration/uploads.ini', 'ops/ci/prepare-wp-cli.sh', '.github/workflows/prepare-ci.yml') }}
       - name: Build and verify Reader toolchain
         id: tools
         run: |
+          bash ops/ci/prepare-wp-cli.sh
           ops/ci/prepare-tools.sh
           docker run --rm --network none hs-reader-tools:ci bash -ec 'php -v && nginx -v && wp --version && node -v'
           docker save hs-reader-tools:ci -o "$RUNNER_TEMP/reader-tools.tar"

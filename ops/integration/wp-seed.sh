@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Deterministic filesystem image for the bind-mounted site and host WP-CLI.
+# Deterministic filesystem image for the bind-mounted site, one part of ops/ci/stand-kit.sh.
 # The PHP and MariaDB images stay pinned by digest in compose.yml.
 set -euo pipefail
 
 # The only pin of the CI core. It must match the production core in config/site-host.json.
 version=6.9.12
-image_sha256=fa57c30dcfb5a1dd981393b55a4108e9a22f1137b546ce12a15f517af9adebf4
-image="${RUNNER_TEMP:-}/wp-seed.tar"
+image_sha256=6ec8d83f52d77bbfb5e4880ca0af834f1522f34938446ce2356793d7e3e29cf4
+image="${RUNNER_TEMP:-}/stand-kit/wp-seed.tar"
 
 verified_image() {
     [[ -n ${RUNNER_TEMP:-} && -f $1 && ! -L $1 ]] &&
@@ -25,15 +25,12 @@ case "${1:-}" in
         printf '%s  %s\n' "${WP_CLI_SHA256:?}" "$tmp/wp-cli.phar" | sha256sum --check --quiet -
         php "$tmp/wp-cli.phar" core download --version="$version" --skip-content --path="$tmp/wordpress" --quiet
         LC_ALL=C tar --sort=name --format=gnu --owner=0 --group=0 --numeric-owner \
-            --mtime=@0 --mode='u=rwX,go=rX' -C "$tmp" -cf "$tmp/image.tar" wordpress wp-cli.phar
+            --mtime=@0 --mode='u=rwX,go=rX' -C "$tmp" -cf "$tmp/image.tar" wordpress
         verified_image "$tmp/image.tar"
         mv -Tf "$tmp/image.tar" "$image"
         ;;
-    cli)
-        # prepare-wp-cli.sh checks the phar again and downloads it on a miss.
-        if verified_image "$image"; then
-            tar -xf "$image" -C "$RUNNER_TEMP" wp-cli.phar
-        fi
+    check)
+        verified_image "$image"
         ;;
     site)
         if [[ $2 == "$version" ]] && verified_image "$image"; then

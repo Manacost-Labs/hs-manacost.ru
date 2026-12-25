@@ -34,7 +34,10 @@ env:
 jobs:
   plan:
     name: plan (${{ github.event.pull_request.base.sha || github.sha }})
-    runs-on: ubuntu-latest
+    # GitHub's ARM machines are as free for a public repository as its usual ones, but start sooner and have
+    # four real cores instead of two. Jobs without a WordPress stand and without the production package run there.
+    # CI_RUNNER=ubuntu-latest moves all of them back without a commit.
+    runs-on: &arm ${{ startsWith(vars.CI_RUNNER, 'ubuntu-') && vars.CI_RUNNER || 'ubuntu-26.04-arm' }}
     permissions:
       contents: read
       actions: read
@@ -47,14 +50,27 @@ jobs:
       docs: ${{ steps.plan.outputs.docs }}
       focused: ${{ steps.plan.outputs.focused }}
     steps:
+      # About one connection to GitHub in 300 loses packets and brings 100 to 300 KB a second. The next one, opened
+      # at the same moment, runs at full speed. Checkouts took up to twelve minutes that way. Here Git gives up
+      # after 20 seconds below 5 MB/s and the second step starts over, with no such limit. A healthy download
+      # waits up to 6 seconds for its first data, then brings 18 MB a second or more.
+      # A first request that hangs is tried three times before that.
       - uses: actions/checkout@v5
-        with:
+        id: checkout
+        continue-on-error: true
+        env: &impatient
+          GIT_HTTP_LOW_SPEED_LIMIT: '5000000'
+          GIT_HTTP_LOW_SPEED_TIME: '20'
+        with: &plan-files
           # Queue and main can verify one intervening merge offline.
           fetch-depth: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && 3 || 2 }}
           persist-credentials: false
-          # A pull request needs the planner, not 850 MB of pictures. Git fetches the few changed
-          # files it compares on demand. That needs no token only while the repository is public.
-          sparse-checkout: ${{ github.event_name == 'pull_request' && !github.event.repository.private && fromJSON('".github\nconfig\nops\ntests"') || '' }}
+          # The planner does not need 850 MB of pictures. Git fetches the few changed files it
+          # compares on demand. That needs no token only while the repository is public.
+          sparse-checkout: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && !github.event.repository.private && fromJSON('".github\nconfig\nops\ntests"') || '' }}
+      - uses: actions/checkout@v5
+        if: steps.checkout.outcome == 'failure'
+        with: *plan-files
       - name: Select suites and check prior coverage
         id: plan
         env:
@@ -78,55 +94,60 @@ jobs:
       - name: Check combined changes
         if: steps.plan.outputs.combined == 'true'
         run: git diff --check HEAD^1^1 HEAD --
-      # Run release-specific checks on each reused tree without an API token.
+      # Run release-specific checks on each reused tree without an API token. These tests read two folders more
+      # than the planner. tests/test_check_job.py runs this step on such a checkout.
       - name: Recheck release controls
         if: steps.plan.outputs.reuse == 'true'
-        run: python3 -B -m unittest tests.test_quality_plan tests.test_release_pipeline_speed tests.test_release_queue
-      # Populate once before fan-out. Every consumer verifies the PHAR again.
-      - uses: actions/cache@v4
-        if: steps.plan.outputs.integration == 'true'
-        with:
-          path: ${{ runner.temp }}/wp-cli.phar
-          key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
-      - name: Prepare verified WP-CLI
-        if: steps.plan.outputs.integration == 'true'
-        run: bash ops/ci/prepare-wp-cli.sh
+        run: |
+          if [[ "$(git config core.sparseCheckout)" == true ]]; then
+            # This download can crawl like a checkout.
+            git -c http.lowSpeedLimit=5000000 -c http.lowSpeedTime=20 sparse-checkout add .agents services ||
+              git sparse-checkout add .agents services
+          fi
+          python3 ops/ci/run-tests.py test_quality_plan.py test_release_pipeline_speed.py test_release_queue.py
 
-  # Fresh advisory data is independent of the test plan and Reader package.
+  # Advisory data changes independently of the tested tree, so main asks for it
+  # again, even when it reuses the other checks of the pull request.
   npm-advisories:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-        with:
+        id: checkout
+        continue-on-error: true
+        env: *impatient
+        with: &audit-files
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /Makefile
+            /composer.*
+            /ops/ci/npm-audit.py
             /services/web-v2/package*.json
             /services/articles-mcp/package*.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.22.2'
+      - uses: actions/checkout@v5
+        if: steps.checkout.outcome == 'failure'
+        with: *audit-files
       - name: Refresh npm advisories on main
-        run: |
-          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high &
-          web=$!
-          status=0
-          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high || status=$?
-          wait "$web" || status=$?
-          exit "$status"
+        run: python3 -B ops/ci/npm-audit.py services/web-v2 services/articles-mcp
+      - name: Refresh Composer advisories on main
+        run: make quality-audit
 
   code-quality:
     needs: plan
-    if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
-    # The heavy jobs can move to a paid cloud that starts faster machines. Any
-    # other value is ignored: pull request code must never reach our own servers.
-    runs-on: &runner ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    # On main a reused analysis leaves only the audit, and npm-advisories runs it.
+    if: needs.plan.outputs.docs != 'true' && (github.event_name != 'push' || needs.plan.outputs.reuse != 'true')
+    # The heavy jobs can move to a paid cloud that starts faster machines, or to another machine of GitHub.
+    # Any other value is ignored: pull request code must never reach our own servers.
+    runs-on: &heavy ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-') || startsWith(vars.CI_RUNNER, 'ubuntu-')) && vars.CI_RUNNER || 'ubuntu-26.04-arm' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-        with:
+        id: checkout
+        continue-on-error: true
+        env: *impatient
+        with: &php-files
           # PR and group merge commits have their comparison base as a parent.
           # A main push may span multiple commits, so keep its full history.
           fetch-depth: ${{ needs.plan.outputs.reuse == 'true' && 1 || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 2 || 0 }}
@@ -138,6 +159,9 @@ jobs:
             /*
             ${{ needs.plan.outputs.reuse == 'true' && '!/*/' || '!*.webp' }}
             ${{ needs.plan.outputs.reuse == 'true' && '/ops/ci/' || '!*.png' }}
+      - uses: actions/checkout@v5
+        if: steps.checkout.outcome == 'failure'
+        with: *php-files
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -173,8 +197,8 @@ jobs:
         env:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
-      # A pull request starts from the results for main. Each tool compares them
-      # with the files, then repeats only what changed. The key names the settings,
+      # Pull requests and pushes start from the results of the night. Each tool compares
+      # them with the files, then repeats only what changed. The key names the settings,
       # because Rector does not notice every change of its own.
       # PHPStan is not here on purpose. It does not record that a hook depends on
       # a callback given by name, so its saved results can hide a new error.
@@ -182,7 +206,8 @@ jobs:
       - name: Restore PHP analysis of main
         if: >-
           needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none' &&
-          (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')
+          (github.event.pull_request.head.repo.full_name == github.repository ||
+          github.event_name == 'merge_group' || github.event_name == 'push')
         id: php-analysis
         uses: actions/cache/restore@v4
         with:
@@ -211,9 +236,9 @@ jobs:
             changed) make code-quality php-lint PHP_LINT_BASE=HEAD^1 ;;
             *) make code-quality php-lint ;;
           esac
-      # Main never restores: every night it analyses all files from scratch.
+      # Only results computed from scratch are kept: those of every night and of a push that found none.
       - name: Keep PHP analysis of main for pull requests
-        if: needs.plan.outputs.reuse != 'true' && github.ref == 'refs/heads/main'
+        if: needs.plan.outputs.reuse != 'true' && github.ref == 'refs/heads/main' && steps.php-analysis.outputs.cache-matched-key == ''
         uses: actions/cache/save@v4
         with:
           path: *php-analysis
@@ -236,7 +261,7 @@ jobs:
     env:
       npm_config_prefer_offline: 'true'
     if: needs.plan.outputs.reuse != 'true' && needs.plan.outputs.docs != 'true'
-    runs-on: *runner
+    runs-on: *heavy
     timeout-minutes: 20
     steps:
       # setup-node copies a downloaded version file by file for 8 seconds. Unpack
@@ -245,15 +270,22 @@ jobs:
         run: |
           (
             set -eo pipefail
+            case "$RUNNER_ARCH" in
+              ARM64) arch=arm64 sum=b2f3a96f31486bfc365192ad65ced14833ad2a3c2e1bcefec4846902f264fa28 ;;
+              X64) arch=x64 sum=978978a635eef872fa68beae09f0aad0bbbae6757e444da80b570964a97e62a3 ;;
+            esac
             cd "$RUNNER_TOOL_CACHE" && mkdir -p node/22.22.2/draft && cd node/22.22.2
-            curl -fsSL --retry 2 -o node.tar.gz https://nodejs.org/dist/v22.22.2/node-v22.22.2-linux-x64.tar.gz
-            echo '978978a635eef872fa68beae09f0aad0bbbae6757e444da80b570964a97e62a3  node.tar.gz' | sha256sum -c
+            curl -fsSL --retry 2 -o node.tar.gz "https://nodejs.org/dist/v22.22.2/node-v22.22.2-linux-$arch.tar.gz"
+            echo "$sum  node.tar.gz" | sha256sum -c
             tar xzf node.tar.gz --strip 1 -C draft
-            mv -T draft x64
-            touch x64.complete
+            mv -T draft "$arch"
+            touch "$arch.complete"
           ) >/dev/null 2>&1 &
       - uses: actions/checkout@v5
-        with:
+        id: checkout
+        continue-on-error: true
+        env: *impatient
+        with: &check-files
           fetch-depth: ${{ needs.plan.outputs.focused == 'true' && 2 || 0 }}
           persist-credentials: false
           # The next step brings the patch cards, most of the repository.
@@ -261,6 +293,28 @@ jobs:
           sparse-checkout: |
             ${{ needs.plan.outputs.focused != 'true' && '/*' || '' }}
             ${{ needs.plan.outputs.focused != 'true' && '!/wordpress/mu-plugins/hs-expansions/patches/cards/' || '' }}
+      - uses: actions/checkout@v5
+        if: steps.checkout.outcome == 'failure'
+        with: *check-files
+      # The checks of these two services read only their own code and take up to a third of the job. Main has passed
+      # them: it repeats them every night and audits their packages after every merge. A pull request runs them
+      # when it touches that code. Any doubt runs both.
+      - name: Select the separate services to check
+        if: needs.plan.outputs.focused != 'true'
+        id: services
+        run: |
+          same() { git diff --quiet HEAD^1 HEAD -- Makefile .github/workflows ops/ci/npm-audit.py "$@"; }
+          skip=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_BASE_REF" == main ]]; then
+            if same services/web-v2; then skip+=(web-v2-check); fi
+            if same services/articles-mcp services/reader; then skip+=(articles-mcp-test); fi
+          fi
+          echo "Not repeated: ${skip[*]:-nothing}"
+          echo "skip=${skip[*]}" >> "$GITHUB_OUTPUT"
+      # Their packages can get an advisory at any time. Main refuses it after the merge, so show it before.
+      - name: Check the advisories of the services that are not repeated
+        if: steps.services.outputs.skip != ''
+        run: python3 -B ops/ci/npm-audit.py services/web-v2 services/articles-mcp
       # Long downloads run next to the other steps. The "Finish" steps call the
       # same commands once more: that waits for the first call, repeats what
       # failed and stops the job if it fails again.
@@ -268,6 +322,8 @@ jobs:
         if: needs.plan.outputs.focused != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GIT_HTTP_LOW_SPEED_LIMIT: '5000000'
+          GIT_HTTP_LOW_SPEED_TIME: '20'
         run: flock -o "$RUNNER_TEMP/patch-cards.lock" git -c credential.helper='!gh auth git-credential' sparse-checkout disable >/dev/null 2>&1 &
       - uses: shivammathur/setup-php@v2
         with:
@@ -318,7 +374,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm/_cacache
-          key: npm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json', 'services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
+          key: npm-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json') }}
+      # Four times as large as the cache above. "Check repository" is the only step that uses it.
+      - name: Cache npm downloads of the separate services
+        if: needs.plan.outputs.focused != 'true' && steps.services.outputs.skip != 'web-v2-check articles-mcp-test'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/npm-services/_cacache
+          key: npm-services-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
       - name: Install frontend build dependencies
         if: needs.plan.outputs.focused != 'true'
         run: npm ci --ignore-scripts
@@ -354,6 +417,8 @@ jobs:
           # The `check` prerequisites are independent; run them side by side.
           MAKEFLAGS: --jobs=4 --output-sync=target
           FOCUSED: ${{ needs.plan.outputs.focused }}
+          SKIP: ${{ steps.services.outputs.skip }}
+          npm_config_cache: ${{ runner.temp }}/npm-services
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -361,7 +426,8 @@ jobs:
             python3 -B ops/ci/quick-check.py --pr
           else
             # code-quality owns php-lint on every full run.
-            make -o php-lint check
+            read -ra skip <<<"php-lint $SKIP"
+            make "${skip[@]/#/--old-file=}" check
           fi
 
   # Every queue and main run needs a fresh package, regardless of the plan.
@@ -371,11 +437,17 @@ jobs:
     timeout-minutes: 10
     steps: &reader-steps
       - uses: actions/checkout@v5
-        with:
+        id: checkout
+        continue-on-error: true
+        env: *impatient
+        with: &reader-files
           persist-credentials: false
           sparse-checkout: |
             services/reader
             ops/reader
+      - uses: actions/checkout@v5
+        if: steps.checkout.outcome == 'failure'
+        with: *reader-files
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.2'
@@ -423,7 +495,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.integration == 'true'
     name: wordpress-integration (${{ matrix.suite }})
-    runs-on: *runner
+    # The stands stay on the architecture of the site's server.
+    runs-on: ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -440,16 +513,32 @@ jobs:
       # Private repositories get two cores instead of four, shared with the
       # WordPress stand. Slow the page down half as much to keep the limits.
       HS_PERF_CPU: '2'
-      # Browser scripts of one suite at a time. Never more than one where time is judged.
+      # Browser scripts of one suite at a time and the cores they share. Never more than one where time is judged.
       HS_BROWSER_JOBS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '4' }}
+      # A hosted machine is thrown away together with its stand.
+      HS_KEEP_STAND: '1'
     steps:
       # Unpacking and reading the images waits for the runner's disk most of all. A disposable machine
       # with memory to spare keeps them there. Never on our own server, where other containers live.
       - name: Keep Docker data in memory
-        if: runner.environment == 'github-hosted' && matrix.suite != 'reader-shell'
+        if: runner.environment == 'github-hosted'
         run: |
           # A container start changes IPv6 addresses. Chromium then drops requests in flight: ERR_NETWORK_CHANGED.
           sudo sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
+          # With igzip installed Docker unpacks images almost twice as fast. The package belongs to the
+          # Ubuntu release of this machine. If anything is wrong with it, Docker keeps using unpigz.
+          if ! { cd "$(mktemp -d)" &&
+              curl -fsS --parallel --max-time 3 --remote-name-all \
+                http://azure.archive.ubuntu.com/ubuntu/pool/universe/libi/libisal/{isal,libisal2}_2.31.1-3_amd64.deb &&
+              sha256sum --check --quiet <<'SUMS' &&
+          3736d4c6db80310c1f543818794226c812efa8d142152ac0c657adb0b6eb3275  isal_2.31.1-3_amd64.deb
+          c971d473aa0f437db98baa0554ab3daec38bf5323d3d0121663efa25cfb1f42c  libisal2_2.31.1-3_amd64.deb
+          SUMS
+              sudo dpkg-deb -x isal_*.deb / && sudo dpkg-deb -x libisal2_*.deb / &&
+              [[ $(echo test | gzip | igzip -dc) == test ]]; }; then
+            sudo rm -f /usr/bin/igzip
+            echo '::notice::Docker unpacks its images without igzip.'
+          fi
           if (( $(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo) >= 12 )); then
             if ! { sudo systemctl stop docker.socket docker containerd &&
                 sudo mount -t tmpfs -o size=12g,mode=711 tmpfs /var/lib/containerd &&
@@ -470,11 +559,30 @@ jobs:
             wordpress:php8.2-apache@sha256:eb3f6cc56445dadea9c5cc6442fb60fbacfc433b2d253a96b6d8ffd4c5b2c0cf
             wordpress:cli-php8.2@sha256:837d55d02196b5f4c92d236317c6d089ab1471348b31d1708888d444a0390979
           )
+          # ops/integration/start.sh waits for these locks: a second pull of an image would unpack it once more.
           for image in "${images[@]}"; do
-            docker pull --quiet "$image" </dev/null >/dev/null 2>&1 &
+            flock "$RUNNER_TEMP/image-${image##*:}.lock" docker pull --quiet "$image" </dev/null >/dev/null 2>&1 &
           done
-      - uses: actions/checkout@v5
+      # Prepare CI tools packs it on main every day (ops/ci/stand-kit.sh). Without it the job only takes longer.
+      # A fork could save a prepared kit in one commit and use it in the next.
+      - name: Restore the stand kit
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        id: kit
+        uses: actions/cache/restore@v4
+        timeout-minutes: 1
+        continue-on-error: true
         with:
+          path: ${{ runner.temp }}/stand-kit
+          key: stand-kit-v1-${{ runner.arch }}-
+      - uses: actions/checkout@v5
+        id: checkout
+        continue-on-error: true
+        env:
+          # Git downloads only the files that changed since the kit was packed.
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ${{ steps.kit.outputs.cache-matched-key && format('{0}/stand-kit/objects', runner.temp) || '' }}
+          GIT_HTTP_LOW_SPEED_LIMIT: '5000000'
+          GIT_HTTP_LOW_SPEED_TIME: '20'
+        with: &stand-files
           persist-credentials: false
           # Keep code, previews and patch data. Only the archive browser
           # decodes patch cards. The full check job validates both image sets.
@@ -492,42 +600,22 @@ jobs:
             !/wordpress/mu-plugins/hs-assets/images/*.webp
             /wordpress/mu-plugins/hs-assets/images/play-icon-battlegrounds.png
             ${{ matrix.suite != 'expansions' && !contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'expansions') && '!/wordpress/mu-plugins/hs-expansions/patches/cards/*.webp' || '' }}
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          coverage: none
-      - uses: actions/cache/restore@v4
-        if: matrix.suite != 'reader-shell'
-        with:
-          path: ${{ runner.temp }}/wp-cli.phar
-          key: wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}
-      - name: Restore pinned WordPress seed
-        if: matrix.suite != 'reader-shell'
-        uses: actions/cache/restore@v4
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/wp-seed.tar
-          key: wp-seed-v1-${{ runner.arch }}-${{ hashFiles('ops/integration/wp-seed.sh', 'ops/integration/compose.yml', 'ops/integration/uploads.ini', 'ops/ci/prepare-wp-cli.sh', '.github/workflows/prepare-ci.yml') }}
-      - name: Install pinned WP-CLI
-        if: matrix.suite != 'reader-shell'
-        run: |
-          bash ops/integration/wp-seed.sh cli
-          bash ops/ci/prepare-wp-cli.sh
-          sudo install -m 0755 "$RUNNER_TEMP/wp-cli.phar" /usr/local/bin/wp
-          wp --version
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install browser test package
-        run: npm ci
-      # Only hosted Reader jobs consume this image. Cold weeks use the same test commands on the host.
+      # Without the kit: a damaged one would fail here again.
+      - uses: actions/checkout@v5
+        if: steps.checkout.outcome == 'failure'
+        with: *stand-files
+      - name: Put the stand kit in place
+        env:
+          KIT: ${{ steps.kit.outputs.cache-matched-key }}
+        run: bash ops/ci/stand-kit.sh use
+      # The suites run PHP and Node.js in their images. The machine's own ones do for a few small scripts.
+      # Only hosted Reader jobs consume this image. Cold weeks and forks use the same test commands on the host.
       - id: tools
         name: Select current Reader image
         if: matrix.suite == 'reader-shell'
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
-        if: matrix.suite == 'reader-shell'
+        if: matrix.suite == 'reader-shell' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         id: reader-image
         with:
           path: ${{ runner.temp }}/reader-tools.tar
@@ -535,21 +623,46 @@ jobs:
       - name: Install prebuilt tools
         if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit == 'true'
         run: |
-          docker load -i "$RUNNER_TEMP/reader-tools.tar"
+          docker load -i "$RUNNER_TEMP/reader-tools.tar" &
+          # The OAuth fixture needs these on the machine. They install while Docker unpacks the image.
+          npm ci --prefix services/reader --ignore-scripts
+          wait "$!"
           docker image inspect hs-reader-tools:ci >/dev/null
           echo "READER_IMAGE=hs-reader-tools:ci" >> "$GITHUB_ENV"
+      - uses: shivammathur/setup-php@v2
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
+        with:
+          php-version: '8.2'
+          coverage: none
+      - uses: actions/setup-node@v4
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
+        with:
+          node-version: '22'
       - name: Install reader regression browser
         if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
         run: npx playwright install chromium --only-shell
       - name: Install Reader server dependencies for OAuth browser fixture
-        if: matrix.suite == 'reader-shell'
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
         run: npm ci --prefix services/reader --ignore-scripts
-      - name: Check analytics with intercepted pageviews in Chromium
+      # It leaves the processors to the next step, which runs beside it. The step after that shows its log.
+      - name: Start the analytics check
         if: matrix.suite == 'reader-shell'
-        run: ops/ci/prepare-tools.sh run ./ops/smoke-check.sh ci
+        id: analytics
+        run: |
+          {
+            status=0
+            ops/ci/prepare-tools.sh run ./ops/smoke-check.sh ci || status=$?
+            echo "$status" >"$RUNNER_TEMP/analytics.status"
+          } >"$RUNNER_TEMP/analytics.log" 2>&1 &
+          echo "$!" >"$RUNNER_TEMP/analytics.pid"
       - name: Check reader shell with Newspaper and synthetic identity
         if: matrix.suite == 'reader-shell'
         run: ops/ci/prepare-tools.sh run make reader-browser-test --jobs=4 --keep-going --output-sync=target yield='nice -n 19'
+      - name: Check analytics with intercepted pageviews in Chromium
+        if: matrix.suite == 'reader-shell' && !cancelled() && steps.analytics.outcome == 'success'
+        run: |
+          tail --pid="$(<"$RUNNER_TEMP/analytics.pid")" -s 0.2 -n +1 -f "$RUNNER_TEMP/analytics.log"
+          exit "$(<"$RUNNER_TEMP/analytics.status")"
       - name: Run isolated WordPress behaviour tests
         if: matrix.suite == 'behaviour'
         env:
@@ -605,13 +718,15 @@ jobs:
         if: matrix.suite == 'assemble' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'assemble')
         run: ops/ci/lanes.sh run bash ops/integration/assemble.sh
       - name: Check Battlegrounds videos page, covers and click-to-play player
-        if: matrix.suite == 'bg-video'
+        if: matrix.suite == 'bg-video' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-video')
         run: ops/ci/lanes.sh run bash ops/integration/bg-video.sh
       - name: Check Battlegrounds heroes tier list, hero window, filters and table
-        if: matrix.suite == 'bg-heroes' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-heroes')
+        if: matrix.suite == 'bg-heroes'
         run: ops/ci/lanes.sh run bash ops/integration/bg-heroes.sh
       - name: Check card library modes, filters, card pages, SEO head and port audit
-        if: matrix.suite == 'card-library'
+        if: matrix.suite == 'card-library' || matrix.suite == 'card-library-2'
+        env:
+          LIBRARY_SHARD: ${{ matrix.suite == 'card-library' && '1/2' || '2/2' }}
         run: bash ops/integration/card-library.sh --functional
       - name: Measure card-library frame budgets on an independent fixture
         if: matrix.suite == 'card-library-perf'
@@ -647,7 +762,9 @@ jobs:
         if: matrix.suite == 'hs-roles' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'hs-roles')
         run: ops/ci/lanes.sh run bash ops/integration/hs-roles.sh
       - name: Check the shortcode gallery, every live preview and that it writes nothing
-        if: matrix.suite == 'shortcodes-gallery'
+        if: matrix.suite == 'shortcodes-gallery' || matrix.suite == 'shortcodes-gallery-2'
+        env:
+          GALLERY_SHARD: ${{ matrix.suite == 'shortcodes-gallery' && '1/2' || '2/2' }}
         run: bash ops/integration/shortcodes-gallery.sh
       - name: Check Battlegrounds timewarp tier list, filters and table
         if: matrix.suite == 'bg-timewarp' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-timewarp')
@@ -761,7 +878,7 @@ jobs:
   quality-ready:
     needs: [plan, code-quality, check, reader-package, reader-pr, wordpress-integration]
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: ubuntu-latest
+    runs-on: *arm
     permissions: {}
     timeout-minutes: 2
     steps:

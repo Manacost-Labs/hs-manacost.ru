@@ -1,11 +1,36 @@
 import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {resizeEditorViewport,revealEditorButton} from '../support/editor-menus.mjs';
+import {aside} from '../../ops/performance/side-by-side.mjs';
 import {base,browser,env,fixture,initialized,observeResponses,openPicker,page,providerImages,report} from './suite.mjs';
 
 const content=()=>page.evaluate(()=>tinymce.get('content').getContent());
 try {
  await openPicker();
+ // The author has a session and an article of their own.
+ const author=aside(async()=>{
+  const authorContext=await browser.newContext({reducedMotion:'reduce'});await providerImages(authorContext);const authorPage=await authorContext.newPage();
+  await authorPage.goto(`${base}/wp-login.php`);
+  await authorPage.waitForFunction(()=>document.activeElement?.id==='user_login');
+  await authorPage.getByLabel('Username or Email Address').fill(env.WP_TEST_AUTHOR_USER);
+  await authorPage.locator('#user_pass').fill(env.WP_TEST_AUTHOR_PASSWORD);
+  await authorPage.getByRole('button',{name:'Log In',exact:true}).click();await authorPage.waitForURL(/\/wp-admin\//);
+  await authorPage.goto(`${base}/wp-admin/post.php?post=${fixture.author_post_id}&action=edit`);
+  await (await revealEditorButton(authorPage.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
+  await authorPage.locator('#hs-api-gallery-results input[type=checkbox]').first().waitFor();
+  await authorPage.locator('#hs-api-gallery-results input[type=checkbox]').first().check();
+  await authorPage.getByRole('button',{name:'Настроить галерею',exact:true}).click();
+  await authorPage.getByRole('button',{name:'Update gallery',exact:true}).click();
+  await authorPage.waitForFunction(()=>tinymce.get('content').getContent().includes('[gallery'));
+  await Promise.all([authorPage.waitForURL(/message=/),authorPage.locator('#save-post').click()]);
+  const forbidden=await authorPage.evaluate(async other=>{
+   const c=hsApiGalleryEditor;
+   const response=await fetch(c.url,{method:'POST',body:new URLSearchParams({action:'hs_api_gallery_import',nonce:c.nonce,post_id:other,library:'constructed-cards',object_id:'TEST_CARD_1',variant:'card'})});
+   return response.status;
+  },fixture.post_id);
+  assert.equal(forbidden,403,'Author cannot import into another author’s article');
+  report.author={own_gallery:true,other_article_forbidden:true};await authorContext.close();
+ });
  for(const width of [1440,1024,768,480,390,320]) {
   await page.setViewportSize({width,height:1000});
   await page.waitForFunction(()=>[...document.querySelectorAll('#hs-api-gallery-results img')].every(image=>image.complete&&image.naturalWidth>0));
@@ -223,27 +248,7 @@ try {
  assert.equal(await readerFirst.locator('.hs-gallery-rating__remove').isVisible(),false);
  report.votes={update_preserved_count:true,anonymous_persisted:true,own_removal:true,no_cookie_before_vote:true};
  await anonymous.close();
- const authorContext=await browser.newContext({reducedMotion:'reduce'});await providerImages(authorContext);const authorPage=await authorContext.newPage();
- await authorPage.goto(`${base}/wp-login.php`);
- await authorPage.waitForFunction(()=>document.activeElement?.id==='user_login');
- await authorPage.getByLabel('Username or Email Address').fill(env.WP_TEST_AUTHOR_USER);
- await authorPage.locator('#user_pass').fill(env.WP_TEST_AUTHOR_PASSWORD);
- await authorPage.getByRole('button',{name:'Log In',exact:true}).click();await authorPage.waitForURL(/\/wp-admin\//);
- await authorPage.goto(`${base}/wp-admin/post.php?post=${fixture.author_post_id}&action=edit`);
- await (await revealEditorButton(authorPage.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
- await authorPage.locator('#hs-api-gallery-results input[type=checkbox]').first().waitFor();
- await authorPage.locator('#hs-api-gallery-results input[type=checkbox]').first().check();
- await authorPage.getByRole('button',{name:'Настроить галерею',exact:true}).click();
- await authorPage.getByRole('button',{name:'Update gallery',exact:true}).click();
- await authorPage.waitForFunction(()=>tinymce.get('content').getContent().includes('[gallery'));
- await Promise.all([authorPage.waitForURL(/message=/),authorPage.locator('#save-post').click()]);
- const forbidden=await authorPage.evaluate(async other=>{
-  const c=hsApiGalleryEditor;
-  const response=await fetch(c.url,{method:'POST',body:new URLSearchParams({action:'hs_api_gallery_import',nonce:c.nonce,post_id:other,library:'constructed-cards',object_id:'TEST_CARD_1',variant:'card'})});
-  return response.status;
- },fixture.post_id);
- assert.equal(forbidden,403,'Author cannot import into another author’s article');
- report.author={own_gallery:true,other_article_forbidden:true};await authorContext.close();
+ await author();
  for(const width of [1440,1024,768,480,390,320]) {
   await page.setViewportSize({width,height:1000});
   const layout=await first.evaluate(n=>({width:n.clientWidth,scroll:n.scrollWidth,stars:Array.from(n.querySelectorAll('[data-score]')).map(b=>({top:b.getBoundingClientRect().top,width:b.getBoundingClientRect().width,height:b.getBoundingClientRect().height}))}));

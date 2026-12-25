@@ -32,7 +32,8 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 WP_ROLES_PASSWORD=$(openssl rand -hex 24)
 export WP_ROLES_PASSWORD
 "${compose[@]}" run --rm -T --env WP_ROLES_PASSWORD cli eval-file /var/www/html/.integration/hs-roles-setup.php > .artifacts/hs-roles/fixture.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+integration_browsers 1 1
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     --env WP_ROLES_PASSWORD -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/hs-roles/browser.mjs

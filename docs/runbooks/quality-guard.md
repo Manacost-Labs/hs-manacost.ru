@@ -150,10 +150,11 @@ missing evidence and API errors run full Quality again. Manual Quality always ru
 For squash, verify the unique merged PR and identical tree. Production promotion
 requires successful push Quality on main and the Reader artifact for that SHA.
 
-The WP-CLI cache key includes the version and SHA-256. Verify it in the planner
-and again before installation. On a miss, use the release URL and one fallback
-to the release asset API. When upgrading, update the asset ID in
-`ops/ci/prepare-wp-cli.sh` with the version and digest. Docker retries only a
+WP-CLI unpacks the WordPress core for the daily stand kit (`ops/ci/stand-kit.sh`).
+A suite downloads it only when the kit has no valid core. Verify its SHA-256
+every time, use the release URL and one fallback to the release asset API. When
+upgrading, update the asset ID in `ops/ci/prepare-wp-cli.sh` with the version and
+digest in both workflows. Docker retries only a
 transient registry failure once, before stack creation. On a login redirect
 timeout, check for a login error before one GET of the local admin page. Never
 repeat the login POST, a fixture write or an assertion.

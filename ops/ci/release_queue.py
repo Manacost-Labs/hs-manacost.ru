@@ -88,17 +88,18 @@ def settled_main():
     else:
         # No checks an hour after the push, for example because of a lost event.
         finished, passed = timestamp(commit["commit"]["committer"]["date"]) + 3600, False
-    if now < finished:
-        return None
     promotions = api("actions/workflows/promote-production.yml/runs?per_page=30")["workflow_runs"]
     if any(promotion["status"] != "completed" for promotion in promotions):
         return None
-    current, recorded = deployed(sha)
-    if passed and current:
-        return sha, 0
     # Manual runs carry the tip of main too, whatever revision they deploy.
     ended = [timestamp(item["updated_at"]) for item in promotions
              if item["head_sha"] == sha and item["conclusion"] != "skipped"]
+    current, recorded = deployed(sha)
+    # The promotion that followed these checks may end before the wait for it does.
+    if passed and current and (now >= finished or max(ended, default=0) > timestamp(run["updated_at"])):
+        return sha, 0
+    if now < finished:
+        return None
     return sha, max(finished, recorded, *ended)
 
 

@@ -1,6 +1,8 @@
 // Battlegrounds timewarp tier list in a real browser: route, SEO tags, icon filters, table, details, keyboard,
 // lightbox galleries, animations, slices and widths.
+import { aside } from '../../ops/performance/side-by-side.mjs';
 import { reaches } from '../support/interaction.mjs';
+import { openWhole } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -40,6 +42,54 @@ const closeLightbox = async page => {
 
 check(fixture.cards > 150 && fixture.minor > 60 && fixture.major > 60, 'Fixture has both timewarps');
 const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
+
+// Two parts with pages of their own. On a stand with processors to spare they run beside the main one.
+const visitors = aside(async () => {
+	// Phone: the filters keep their place before the script, so the first screen does not jump.
+	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+	await phone.addInitScript(recordShifts);
+	const handset = await phone.newPage();
+	await openWhole(handset, url);
+	await handset.waitForTimeout(1000);
+	check(await handset.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBgtShift));
+	check((await spilledNames(handset)).length === 0, 'Names stay inside their cards on a phone');
+	const tapped = handset.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').first();
+	await tapped.locator('.hs-bgt-card__link').tap();
+	await handset.locator('dialog[open] .hs-lightbox__close').tap();
+	await handset.waitForFunction(() => !document.querySelector('dialog[open]'));
+	check(await tapped.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await handset.locator('#hs-bgt-tip').isHidden(), 'On a phone no details cover the list after the lightbox is closed');
+	await phone.close();
+
+	// Reduced motion: everything is visible at once and nothing animates.
+	const calm = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce' });
+	const quiet = await calm.newPage();
+	await quiet.goto(url);
+	check(await quiet.locator('.hs-bgt-card').first().evaluate(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none'), 'Reduced motion shows cards without animation');
+	await calm.close();
+});
+// Safari's engine shows the focus given back after a click or a tap as a keyboard one.
+const safaris = aside(async () => {
+	const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit', cardArt: true });
+	for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+		const visitor = await safari.newContext(options);
+		const view = await visitor.newPage();
+		await view.goto(url);
+		const press = async target => options.hasTouch ? target.tap() : target.click();
+		const tile = view.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(2);
+		await press(tile.locator('.hs-bgt-card__link'));
+		await press(view.locator('dialog[open] .hs-lightbox__close'));
+		await view.waitForFunction(() => !document.querySelector('dialog[open]'));
+		if (!options.hasTouch) await view.mouse.move(5, 5);
+		check(await tile.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await view.locator('#hs-bgt-tip').isHidden(), `No details stay over the list after a click in WebKit, ${name}`);
+		if (!options.hasTouch) {
+			await view.keyboard.press('ArrowRight');
+			check(await view.locator('#hs-bgt-tip').isVisible(), 'The keyboard still opens the details in WebKit');
+		}
+		await visitor.close();
+	}
+	await safari.close();
+});
+
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(recordShifts);
 const page = await context.newPage();
@@ -53,8 +103,9 @@ const requestedArts = [];
 page.on('request', req => {
 	if (req.url().includes('art.hearthstonejson.com')) requestedArts.push(req.url());
 });
-const response = await page.goto(url);
+const response = await openWhole(page, url);
 check(response.status() === 200, 'Page answers 200');
+check(await page.locator('script[src*="/hs-bg-timewarp/timewarp.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 check((await page.title()).startsWith('Хрономальные карты на Полях сражений'), 'Page title');
 const head = () => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),
@@ -479,49 +530,9 @@ check(injected.status() === 200 && await page.locator('#hs-bg-timewarp').count()
 const feed = await page.goto(`${base}/battleground/games/`);
 check(feed.status() === 200 && await page.locator('#hs-bg-timewarp').count() === 0, 'Games feed is untouched');
 
-// Phone: the filters keep their place before the script, so the first screen does not jump.
-const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-await phone.addInitScript(recordShifts);
-const handset = await phone.newPage();
-await handset.goto(url);
-await handset.waitForTimeout(1000);
-check(await handset.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBgtShift));
-check((await spilledNames(handset)).length === 0, 'Names stay inside their cards on a phone');
-const tapped = handset.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').first();
-await tapped.locator('.hs-bgt-card__link').tap();
-await handset.locator('dialog[open] .hs-lightbox__close').tap();
-await handset.waitForFunction(() => !document.querySelector('dialog[open]'));
-check(await tapped.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await handset.locator('#hs-bgt-tip').isHidden(), 'On a phone no details cover the list after the lightbox is closed');
-await phone.close();
-
-// Reduced motion: everything is visible at once and nothing animates.
-const calm = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce' });
-const quiet = await calm.newPage();
-await quiet.goto(url);
-check(await quiet.locator('.hs-bgt-card').first().evaluate(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none'), 'Reduced motion shows cards without animation');
-await calm.close();
-
+await visitors();
 await browser.close();
-// Safari's engine shows the focus given back after a click or a tap as a keyboard one.
-const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit', cardArt: true });
-for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-	const visitor = await safari.newContext(options);
-	const view = await visitor.newPage();
-	await view.goto(url);
-	const press = async target => options.hasTouch ? target.tap() : target.click();
-	const tile = view.locator('[data-hs-bgt-group="minor"] .hs-bgt-card').nth(2);
-	await press(tile.locator('.hs-bgt-card__link'));
-	await press(view.locator('dialog[open] .hs-lightbox__close'));
-	await view.waitForFunction(() => !document.querySelector('dialog[open]'));
-	if (!options.hasTouch) await view.mouse.move(5, 5);
-	check(await tile.locator('.hs-bgt-card__link').evaluate(link => link === document.activeElement) && await view.locator('#hs-bgt-tip').isHidden(), `No details stay over the list after a click in WebKit, ${name}`);
-	if (!options.hasTouch) {
-		await view.keyboard.press('ArrowRight');
-		check(await view.locator('#hs-bgt-tip').isVisible(), 'The keyboard still opens the details in WebKit');
-	}
-	await visitor.close();
-}
-await safari.close();
+await safaris();
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/bg-timewarp/report.json', JSON.stringify(report, null, 2));

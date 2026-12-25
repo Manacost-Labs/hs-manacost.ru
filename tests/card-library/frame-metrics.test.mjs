@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { frameBudget } from '../support/frame-budget.mjs';
 import { fastDispatch, forcedLayouts, frameMetrics, limits } from './frame-metrics.mjs';
 
+// These are the rules of a run that judges time. The container around may only record it.
+process.env.HS_TIME_BUDGETS = 'enforce';
+
 const idle = frameMetrics([], []);
 const script = (duration, forced = 0) => ({ ours: true, duration, forced });
 const tab = (blocking, ...scripts) => frameMetrics([{ frames: [] }, { frames: [{ blocking, scripts }] }], []);

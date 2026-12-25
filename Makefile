@@ -162,9 +162,9 @@ reader-css-check:
 
 # Each script owns its server, port and browser. They take turns here, CI adds --jobs. Longest first.
 reader_browser_tests := $(addprefix tests/,reader-ui/browser.mjs lightbox/browser.mjs reader-ui/comments-flows.mjs \
-	reader-ui/comments-browser.mjs cover-intent/browser.mjs reader-ui/community-browser.mjs support/fixture-network.mjs \
-	prerender-guards/browser.mjs reader-ui/mcp-oauth-browser.mjs reader-ui/favorite-cover-browser.mjs \
-	reader-ui/header-session-browser.mjs)
+	reader-ui/comments-browser.mjs cover-intent/browser.mjs reader-ui/community-browser.mjs support/first-paint-check.mjs \
+	support/fixture-network.mjs prerender-guards/browser.mjs reader-ui/mcp-oauth-browser.mjs \
+	reader-ui/favorite-cover-browser.mjs reader-ui/header-session-browser.mjs)
 .PHONY: $(reader_browser_tests)
 # The lightbox script judges single animation frames, so in a parallel run its neighbours yield the processor to it.
 $(reader_browser_tests):
@@ -174,7 +174,7 @@ reader-browser-test: $(reader_browser_tests)
 
 web-v2-check:
 	@npm ci --prefix services/web-v2 --ignore-scripts
-	@npm audit --prefix services/web-v2 --audit-level=high
+	@python3 -B ops/ci/npm-audit.py services/web-v2
 	@npm run lint --prefix services/web-v2
 	@npm run typecheck --prefix services/web-v2
 	@npm run test --prefix services/web-v2
@@ -239,7 +239,7 @@ plugin-audit:
 .PHONY: articles-mcp-test
 articles-mcp-test:
 	@npm ci --prefix services/articles-mcp --ignore-scripts --no-fund
-	@npm audit --prefix services/articles-mcp --audit-level=high
+	@python3 -B ops/ci/npm-audit.py services/articles-mcp
 	@for source in services/articles-mcp/*.js; do node --check "$$source" || exit; done
 	@npm test --prefix services/articles-mcp
 	@node services/articles-mcp/smoke.js

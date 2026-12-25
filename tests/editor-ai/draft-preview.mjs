@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
+import { resizeEditorViewport } from '../support/editor-menus.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
@@ -59,7 +60,7 @@ try {
 		action: 'hs_draft_preview', post_id: String(foreign), nonce: await box.getAttribute('data-nonce')
 	} });
 	assert.equal(rejected.status(), 403);
-	await editor.setViewportSize({ width: 390, height: 844 });
+	await resizeEditorViewport(editor, { width: 390, height: 844 });
 	await box.getByRole('button', { name: 'Отозвать ссылку' }).focus();
 	await editor.keyboard.press('Enter');
 	await expect(box.getByRole('status')).toHaveText('Ссылка отозвана.');

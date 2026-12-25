@@ -7,6 +7,7 @@ import path from 'node:path';
 import { collectSqlProfile } from './browser-sql-profile.mjs';
 import { loginAdmin } from './browser-admin-login.mjs';
 import { navigateWithNetworkRecovery } from './browser-fixture-request.mjs';
+import { sideBySide } from './side-by-side.mjs';
 
 const sampleCount = Number.parseInt(process.env.HS_ADMIN_PERF_SAMPLES ?? '5', 10);
 if (!Number.isInteger(sampleCount) || sampleCount < 5 || sampleCount > 20) {
@@ -90,14 +91,12 @@ async function measure(page, screen) {
   return { ...timings, navigation_retries: retries, sql_profile: await page.evaluate(collectSqlProfile) };
 }
 
-async function diagnoseSql(screens) {
+async function diagnoseSql(screens, session) {
   // Keep diagnostic overhead out of the unprofiled budget samples.
-  const context = await fixtureContext(browser, baseURL);
+  const context = await fixtureContext(browser, baseURL, { storageState: session });
   try {
-    await login(context);
     await context.setExtraHTTPHeaders({ 'x-hs-admin-sql-profile': '1' });
-    const profiles = [];
-    for (const screen of screens) {
+    return await sideBySide(screens, async screen => {
       const page = await context.newPage();
       const samples = [];
       for (let index = 0; index < sampleCount; index++) {
@@ -108,17 +107,15 @@ async function diagnoseSql(screens) {
         samples.push(measured.sql_profile);
       }
       await page.close();
-      profiles.push({ screen: screen.name, samples });
-    }
-    return profiles;
+      return { screen: screen.name, samples };
+    });
   } finally { await context.close(); }
 }
 
-async function verifyMobile(screens) {
+async function verifyMobile(screens, session) {
   const context = await fixtureContext(browser, baseURL, {
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 390, height: 844 }, storageState: session,
   });
-  await login(context);
   const page = await context.newPage();
   for (const screen of screens) {
     await navigateScreen(page, screen);
@@ -144,9 +141,8 @@ async function verifyPermissionBoundary(screen) {
   return true;
 }
 
-async function verifyErrorPath() {
-  const context = await fixtureContext(browser, baseURL);
-  await login(context);
+async function verifyErrorPath(session) {
+  const context = await fixtureContext(browser, baseURL, { storageState: session });
   const page = await context.newPage();
   const { response } = await navigateWithNetworkRecovery(
     page,
@@ -179,7 +175,7 @@ try {
   ];
   const measurements = new Map(screens.map(screen => [screen.name, []]));
   // Keep warm-up and samples in the same renderer. Release its memory between screens.
-  for (const screen of screens) {
+  await sideBySide(screens, async screen => {
     const page = await context.newPage();
     try {
       await warmUp(page, screen);
@@ -189,12 +185,16 @@ try {
     } finally {
       await page.close();
     }
-  }
+  });
+  // One login for all: WordPress loses sessions of a user who signs in twice at the same moment.
+  const session = await context.storageState();
   await context.close();
 
-  const mobile = await verifyMobile(screens);
-  const permissions = await verifyPermissionBoundary(screens[0]);
-  const errorPath = await verifyErrorPath();
+  const [mobile, permissions, errorPath] = await sideBySide([
+    () => verifyMobile(screens, session),
+    () => verifyPermissionBoundary(screens[0]),
+    () => verifyErrorPath(session),
+  ], check => check());
   for (const screen of screens) {
     const report = {
       schema_version: 1,
@@ -221,7 +221,7 @@ try {
     );
   }
   const profiles = process.env.HS_ADMIN_PERF_EXTRA_SCREENS === '1'
-    ? await diagnoseSql(screens) : screens.map(screen => ({
+    ? await diagnoseSql(screens, session) : screens.map(screen => ({
     screen: screen.name,
     samples: measurements.get(screen.name).map(sample => sample.sql_profile),
   }));

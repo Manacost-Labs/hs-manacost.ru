@@ -5,9 +5,11 @@ import {revealEditorButton} from '../support/editor-menus.mjs';
 export async function measureImports(page) {
  const samples=[];
  const phase=process.env.HS_GALLERY_PERF_PHASE||'after';
+ // The first page of the catalog has unused cards for the warmup and five galleries.
+ const sampleCount=Math.min(5,Number(process.env.HS_GALLERY_PERF_SAMPLES||5));
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.tinymce?.get('content')?.initialized);
- for(let sample=0;sample<=5;sample+=1) {
+ for(let sample=0;sample<=sampleCount;sample+=1) {
   await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
   await page.locator('#hs-api-gallery-library').selectOption('trinkets');
   await page.waitForFunction(()=>document.querySelectorAll('#hs-api-gallery-results .hs-api-gallery__item').length===80);
@@ -56,7 +58,7 @@ export async function measureImports(page) {
   if(sample>0)samples.push({interactive_ms:interactive,long_tasks:tasks.length,long_task_details:tasks,maximum_parallel:maximum,requests:metrics});
   await page.locator('.media-modal:visible .media-modal-close').click();
  }
- writeFileSync(`.artifacts/api-gallery/import-performance-${phase}.json`,JSON.stringify({environment:'integration',authenticated_role:'administrator',dataset_size:6,sample_count:5,cache_state:'cold',network_profile:'One 400 ms and five 200 ms remote image responses; fresh attachments in every sample; one warmup excluded',samples},null,2));
+ writeFileSync(`.artifacts/api-gallery/import-performance-${phase}.json`,JSON.stringify({environment:'integration',authenticated_role:'administrator',dataset_size:6,sample_count:samples.length,cache_state:'cold',network_profile:'One 400 ms and five 200 ms remote image responses; fresh attachments in every sample; one warmup excluded',samples},null,2));
  if(phase!=='before') {
   assert.ok(samples.every(s=>s.maximum_parallel===2),'Cold imports should use exactly two bounded concurrent requests');
   await retryAndCancel(page);

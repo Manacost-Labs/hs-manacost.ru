@@ -10,6 +10,13 @@ cd "$ROOT_DIR"
 # shellcheck source=ops/integration/scope.sh
 source "$ROOT_DIR/ops/integration/scope.sh"
 PROJECT_NAME=$(integration_project_name "$ROOT_DIR")
+# CI gives each half of the suite a stand of its own.
+case "${GALLERY_SHARD:-}" in
+    '') parts=(tests/shortcodes-gallery/{browser,previews}.mjs) ;;
+    1/2) parts=(tests/shortcodes-gallery/browser.mjs) ;;
+    2/2) parts=(tests/shortcodes-gallery/previews.mjs) ;;
+    *) echo 'GALLERY_SHARD must be 1/2 or 2/2' >&2; exit 2 ;;
+esac
 docker_command=(docker)
 if ! docker info >/dev/null 2>&1; then docker_command=(sudo -n docker); fi
 if [[ "${1:-}" != --reuse ]]; then
@@ -45,14 +52,14 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 integration_browsers 2 2
 playwright() {
     "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
-        -v "$ROOT_DIR:/work" -w /work \
+        -e GALLERY_SHARD -v "$ROOT_DIR:/work" -w /work \
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
         node "$@"
 }
 # Plugins set themselves up on their first web requests; that happens before the snapshot.
 playwright tests/shortcodes-gallery/warmup.mjs
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/shortcodes-gallery-snapshot.php > "$out/before.json"
-playwright tests/support/run-parts.mjs tests/shortcodes-gallery/{browser,previews}.mjs
+playwright tests/support/run-parts.mjs "${parts[@]}"
 integration_join_reports "$out"
 # The gallery reads only. Two proofs: no preview request wrote to any table (the fixture
 # mu-plugin logs every write statement of a preview request), and between the snapshots no

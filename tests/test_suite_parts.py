@@ -104,6 +104,25 @@ class BrowserLimitsTests(unittest.TestCase):
             self.assertIn("HS_TIME_BUDGETS=report", result.stderr)
         self.assertEqual(2, self.limits(HS_BROWSER_JOBS="0", HS_TIME_BUDGETS="report").returncode)
 
+    def test_every_sample_is_taken_where_time_is_judged(self):
+        for script in ("ops/integration/api-gallery.sh", "tests/editor-ai/run.sh"):
+            choice = re.search(r"^(?:pause=\d+ )?samples=\d+\nif .+; fi$", (ROOT / script).read_text(), re.M)[0]
+            for budgets, samples in (({}, "5"), ({"HS_TIME_BUDGETS": "enforce"}, "5"), ({"HS_TIME_BUDGETS": "report"}, "2")):
+                with self.subTest(script=script, **budgets):
+                    result = subprocess.run(["bash", "-euc", choice + "\necho $samples"], env=budgets, capture_output=True, text=True)
+                    self.assertEqual(f"{samples}\n", result.stdout, result.stderr)
+
+    def test_every_browser_of_a_ci_suite_shares_the_processors_of_its_job(self):
+        """A container with one CPU doubled the time of a suite while three others were idle."""
+        suites = set(re.findall(r"ops/integration/([\w-]+)\.sh", (ROOT / ".github/workflows/quality.yml").read_text()))
+        self.assertGreater(len(suites), 20)
+        for path in (*(ROOT / f"ops/integration/{suite}.sh" for suite in sorted(suites)), ROOT / "tests/editor-ai/run.sh"):
+            for line in re.sub(r"\\\n\s*", " ", path.read_text()).splitlines():
+                if "--ipc=host" in line:
+                    with self.subTest(suite=path.stem, script=line.split()[-1]):
+                        # Scripts that measure time keep the processors of the old measurements.
+                        self.assertRegex(line, r'"\$\{(browser_limits|budgets)\[@\]\}"|-e HS_TIME_BUDGETS |-e HS_EDITOR_AI_PERF_PHASE=')
+
     def test_reports_of_the_parts_become_one(self):
         with tempfile.TemporaryDirectory() as directory:
             for name, report in (("first", {"checks": ["a"], "widths": {"390": 1}, "slowest": 5}),
@@ -120,6 +139,46 @@ class BrowserLimitsTests(unittest.TestCase):
         judged = "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
         self.assertEqual(f"{judged} && 'enforce' || 'report'", settings["HS_TIME_BUDGETS"])
         self.assertEqual(f"{judged} && '1' || '4'", settings["HS_BROWSER_JOBS"])
+
+
+class AsideTests(unittest.TestCase):
+    def script(self, jobs, end="say(await phone());", part="say('part'); return 'done';"):
+        body = f"""
+            import {{ aside }} from '{ROOT / "ops/performance/side-by-side.mjs"}';
+            const said = [];
+            const say = text => said.push(text);
+            process.on('exit', () => console.log(said.join(' ')));
+            const phone = aside(async () => {{ {part} }});
+            say('main');
+            await new Promise(done => setTimeout(done, 20));
+            say('later');
+            {end}
+        """
+        return subprocess.run(["node", "--input-type=module"], input=body, env=os.environ | {"HS_BROWSER_JOBS": jobs},
+                              capture_output=True, text=True, timeout=20)
+
+    def test_a_part_starts_at_once_only_next_to_free_processors(self):
+        self.assertEqual("part main later done\n", self.script("4").stdout)
+        for jobs in ("1", ""):
+            self.assertEqual("main later part done\n", self.script(jobs).stdout, jobs)
+
+    def test_a_failed_part_fails_the_script(self):
+        for jobs in ("1", "4"):
+            result = self.script(jobs, part="throw new Error('wrong card');")
+            self.assertEqual(1, result.returncode, jobs)
+            self.assertIn("Error: wrong card", result.stderr)
+            self.assertNotIn("done", result.stdout)
+
+    def test_every_part_is_awaited(self):
+        """Without its end a part would never run where parts take turns, and could be cut off elsewhere."""
+        found = 0
+        for path in sorted((ROOT / "tests").rglob("*.mjs")):
+            text = path.read_text()
+            for name in re.findall(r"^\s*(?:const (\w+) = )?aside\(", text, re.M):
+                with self.subTest(script=path.name, part=name):
+                    self.assertEqual(1, len(re.findall(rf"\bawait {name or '-'}\(\)", text)))
+                    found += 1
+        self.assertGreater(found, 5)
 
 
 class OneLoginTests(unittest.TestCase):
@@ -190,6 +249,42 @@ class SplitSuiteTests(unittest.TestCase):
                 with self.subTest(suite=suite, script=file.name):
                     self.assertTrue(str(file.relative_to(ROOT)) in started or file in imported)
         self.assertGreater(len(suites), 0)
+
+    def test_two_machines_run_every_part_of_the_library_once(self):
+        source = (ROOT / "ops/integration/card-library.sh").read_text()
+        choice = re.search(r"^mode=.+?^esac$.+?^shard=.+?^esac$", source, re.M | re.S)[0]
+
+        def parts(shard, mode="--functional"):
+            result = subprocess.run(["bash", "-euc", choice + '\nprintf "%s\\n" "${parts[@]}"', "-", mode],
+                                    env=os.environ | {"LIBRARY_SHARD": shard}, capture_output=True, text=True)
+            self.assertIn(result.returncode, (0, 2), result.stderr)
+            return result.stdout.split()
+
+        whole = parts("")
+        self.assertEqual(whole, parts("", "--all"))
+        self.assertCountEqual(whole, parts("1/2") + parts("2/2"))
+        # The audit runs in the first half and reads what its parts have saved.
+        audited = re.search(r"^for name in (.+); do$", source, re.M)[1].split()
+        saved = re.findall(r"await save\(\w+, '([\w-]+)'\)", "".join((ROOT / part).read_text() for part in parts("1/2")))
+        self.assertCountEqual(audited, saved)
+        for shard, mode in (("1/2", "--all"), ("2/2", "--perf"), ("1/3", "--functional"), ("2", "--functional")):
+            self.assertEqual([], parts(shard, mode), (shard, mode))
+
+    def test_two_machines_run_every_part_of_the_shortcode_gallery_once(self):
+        source = (ROOT / "ops/integration/shortcodes-gallery.sh").read_text()
+        choice = re.search(r"^case .+?^esac$", source, re.M | re.S)[0]
+
+        def parts(shard):
+            result = subprocess.run(["bash", "-euc", choice + '\nprintf "%s\\n" "${parts[@]}"'],
+                                    env=os.environ | {"GALLERY_SHARD": shard}, capture_output=True, text=True)
+            self.assertIn(result.returncode, (0, 2), result.stderr)
+            return result.stdout.split()
+
+        self.assertEqual(2, len(parts("")))
+        self.assertCountEqual(parts(""), parts("1/2") + parts("2/2"))
+        self.assertEqual([[], []], [parts("1/3"), parts("2")])
+        # Alone on its stand the sweep takes the tab of the other part too.
+        self.assertIn(" -e GALLERY_SHARD ", source)
 
     def test_logins_wait_until_wordpress_moves_the_focus(self):
         """It goes to the name 200 ms after the page opens. On a busy machine the password was typed there."""
