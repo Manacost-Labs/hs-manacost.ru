@@ -35,6 +35,12 @@ class MountTest(unittest.TestCase):
         self.assertGreaterEqual(int(workers[1]), 32)
         self.assertIn(" --dir-perms 0711 ", (CONF / "hs-cards-renders-s3.service").read_text())
 
+    def test_new_pictures_do_not_wait_for_the_system_disk(self):
+        # Other services copy gigabytes there every few minutes. nginx keeps the pictures on another disk.
+        mount = (CONF / "hs-cards-renders-s3.service").read_text()
+        self.assertIn(" --vfs-cache-mode off ", mount)
+        self.assertNotIn("--cache-dir", mount)
+
 
 @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
 class CardRendersTest(unittest.TestCase):
