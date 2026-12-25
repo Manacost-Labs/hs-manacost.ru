@@ -521,14 +521,14 @@ jobs:
       # Unpacking and reading the images waits for the runner's disk most of all. A disposable machine
       # with memory to spare keeps them there. Never on our own server, where other containers live.
       - name: Keep Docker data in memory
-        if: runner.environment == 'github-hosted' && matrix.suite != 'reader-shell'
+        if: runner.environment == 'github-hosted'
         run: |
           # A container start changes IPv6 addresses. Chromium then drops requests in flight: ERR_NETWORK_CHANGED.
           sudo sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
           # With igzip installed Docker unpacks images almost twice as fast. The package belongs to the
           # Ubuntu release of this machine. If anything is wrong with it, Docker keeps using unpigz.
           if ! { cd "$(mktemp -d)" &&
-              curl -fsS --max-time 5 --remote-name-all \
+              curl -fsS --parallel --max-time 3 --remote-name-all \
                 http://azure.archive.ubuntu.com/ubuntu/pool/universe/libi/libisal/{isal,libisal2}_2.31.1-3_amd64.deb &&
               sha256sum --check --quiet <<'SUMS' &&
           3736d4c6db80310c1f543818794226c812efa8d142152ac0c657adb0b6eb3275  isal_2.31.1-3_amd64.deb
@@ -623,7 +623,10 @@ jobs:
       - name: Install prebuilt tools
         if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit == 'true'
         run: |
-          docker load -i "$RUNNER_TEMP/reader-tools.tar"
+          docker load -i "$RUNNER_TEMP/reader-tools.tar" &
+          # The OAuth fixture needs these on the machine. They install while Docker unpacks the image.
+          npm ci --prefix services/reader --ignore-scripts
+          wait "$!"
           docker image inspect hs-reader-tools:ci >/dev/null
           echo "READER_IMAGE=hs-reader-tools:ci" >> "$GITHUB_ENV"
       - uses: shivammathur/setup-php@v2
@@ -639,7 +642,7 @@ jobs:
         if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
         run: npx playwright install chromium --only-shell
       - name: Install Reader server dependencies for OAuth browser fixture
-        if: matrix.suite == 'reader-shell'
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
         run: npm ci --prefix services/reader --ignore-scripts
       # It leaves the processors to the next step, which runs beside it. The step after that shows its log.
       - name: Start the analytics check

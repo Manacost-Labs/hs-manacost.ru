@@ -882,7 +882,7 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text()
         step = workflow_step(quality, "Keep Docker data in memory")
         # On our own server the same commands would stop every container.
-        self.assertIn("        if: runner.environment == 'github-hosted' && ", step)
+        self.assertIn("        if: runner.environment == 'github-hosted'\n", step)
         self.assertEqual(1, quality.count("systemctl stop docker"))
         # Restarting Docker later would drop the downloads.
         self.assertLess(quality.index("Keep Docker data in memory"), quality.index("Prefetch pinned integration images"))
