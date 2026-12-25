@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -67,6 +69,44 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
         self.assertIn("--level=7", quality_runner)
         self.assertIn("check-baseline-ratchet.py", quality_runner)
         self.assertIn("check-php-structure.py", quality_runner)
+
+    def test_both_halves_of_the_quality_gate_run_everything_the_whole_does(self) -> None:
+        # Every tool only writes down how it was called.
+        stub = '#!/bin/sh\necho "$(basename "$0") $*" >>"$CALLS"\n[ "$FAIL" != "$(basename "$0")" ]\n'
+        tools = ("vendor/bin/phpcs", "vendor/bin/phpstan", "ops/code-quality/check-baseline-ratchet.py",
+                 "ops/code-quality/check-php-structure.py")
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            changed = root / "wordpress/mu-plugins/changed.php"
+            for path in (*tools, "ops/code-quality/run.sh", "wordpress/mu-plugins/changed.php"):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+            for path in tools:
+                (root / path).write_text(stub, encoding="utf-8")
+                (root / path).chmod(0o755)
+            shutil.copy(ROOT / "ops/code-quality/run.sh", root / "ops/code-quality/run.sh")
+            changed.write_text("<?php\n", encoding="utf-8")
+            for command in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"]):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *command], cwd=root, check=True)
+            changed.write_text("<?php\necho 1;\n", encoding="utf-8")
+
+            def run(*half: str, fail: str = "", base: str = "HEAD") -> tuple[int, list[str]]:
+                calls = root / "calls"
+                calls.write_text("", encoding="utf-8")
+                result = subprocess.run(
+                    ["ops/code-quality/run.sh", *half], cwd=root, capture_output=True, text=True, timeout=30, check=False,
+                    env={**os.environ, "GITHUB_ACTIONS": "true", "CODE_QUALITY_BASE": base, "CALLS": str(calls), "FAIL": fail})
+                return result.returncode, calls.read_text(encoding="utf-8").splitlines()
+
+            _, whole = run()
+            self.assertEqual(["check-baseline-ratchet.py", "phpcs", "phpcs", "phpcs", "phpstan", "check-php-structure.py",
+                              "phpstan"], [call.split()[0] for call in whole])
+            self.assertEqual((0, whole[:-1]), run("changed"))
+            self.assertEqual((0, whole[-1:]), run("full"))
+            for name in dict.fromkeys(call.split()[0] for call in whole):
+                self.assertNotEqual(0, run("changed", fail=name)[0], name)
+            self.assertNotEqual(0, run("full", fail="phpstan")[0])
+            self.assertNotEqual(0, run("changed", base="0" * 40)[0])
+            self.assertEqual((2, []), run("fast"))
 
     def test_phpstan_baseline_can_shrink_but_cannot_grow(self) -> None:
         ratchet = ROOT / "ops/code-quality/check-baseline-ratchet.py"
