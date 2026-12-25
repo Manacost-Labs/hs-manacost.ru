@@ -138,7 +138,10 @@ if ($scenario === 'dbf') {
 }
 $bg_before = json_encode($bg_old, JSON_UNESCAPED_UNICODE);
 file_put_contents($temp . '/hs_bgs_dictionary.json', $bg_before);
-$old = json_decode(file_get_contents($source . '/hs_dictionary.json'), true);
+// Only a rebuild of the main dictionary needs an older version of it. Making one from
+// 9 MB takes most of a run, so the image proxy and BG runs get the shipped file.
+$main = !$bgs && !str_starts_with($scenario, 'proxy');
+$old = $main ? json_decode(file_get_contents($source . '/hs_dictionary.json'), true) : ['by_id' => [], 'by_name' => []];
 foreach ($rows as $row) {
     unset($old['by_id'][$row['card_id']], $old['by_id'][$row['dbf']]);
     unset($old['by_name'][mb_strtolower($row['name']['ru'], 'UTF-8')]);
@@ -147,7 +150,7 @@ if ($scenario === 'tokens') {
     unset($old['by_id']['BE_222t'], $old['by_id'][130406], $old['by_name'][mb_strtolower('Безднокрыл', 'UTF-8')]);
 }
 $before = json_encode($old, JSON_UNESCAPED_UNICODE);
-file_put_contents($temp . '/hs_dictionary.json', $before);
+$main ? file_put_contents($temp . '/hs_dictionary.json', $before) : copy($source . '/hs_dictionary.json', $temp . '/hs_dictionary.json');
 $hsjson = [];
 $numeric_ids = [];
 foreach ($old['by_id'] as $id => $entry) {
