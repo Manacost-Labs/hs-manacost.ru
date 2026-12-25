@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -19,12 +20,21 @@ def compare(root, proposals, baseline):
     return failures
 
 
-def main():
-    root = Path(__file__).resolve().parents[2]
+def rector(root):
     result = subprocess.run([str(root / 'vendor/bin/rector'), 'process', '--config', 'config/rector-quality.php',
                              '--dry-run', '--no-progress-bar', '--output-format=json'], cwd=root,
                             capture_output=True, text=True, timeout=180, check=False)
-    if result.returncode not in (0, 2) or not result.stdout.strip():
+    return result, result.returncode in (0, 2) and bool(result.stdout.strip())
+
+
+def main():
+    root = Path(__file__).resolve().parents[2]
+    result, complete = rector(root)
+    if not complete:
+        # A damaged cache may stop Rector. Only a clean start can blame the code.
+        shutil.rmtree(root / '.artifacts/rector', ignore_errors=True)
+        result, complete = rector(root)
+    if not complete:
         print('Rector execution failed; inspect stderr', file=sys.stderr)
         print(result.stderr[-2000:], file=sys.stderr)
         return 2
