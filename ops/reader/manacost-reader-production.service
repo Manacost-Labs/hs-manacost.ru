@@ -34,7 +34,6 @@ IPAddressAllow=213.186.33.99
 # hearthpulse.net moved to 57.129.183.118 (2026-11); older edges kept for cached resolvers.
 IPAddressAllow=57.129.183.118
 IPAddressAllow=186.246.28.244
-IPAddressAllow=194.67.92.242
 InaccessiblePaths=-/var/lib/manacost-reader-staging -/var/lib/manacost-ecosystem -/var/lib/docker -/var/www -/srv/projects/web -/etc/hs-arena
 
 [Install]

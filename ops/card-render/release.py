@@ -16,8 +16,8 @@ from dispatch import ROOT, digest
 from rapid import SIZES, STATS, require, verify
 
 REMOTE = "ovh:hs-media-ns3010276-par/api.hs-manacost.ru/renders"
-# For 16 seconds the picture server may still see the previous files. Whoever asks
-# for a new stamp earlier leaves the old picture under it in the caches for weeks.
+# For 16 seconds the picture server may still know the previous files. Whoever asks
+# for a new stamp earlier leaves a cut picture under it in the caches for weeks.
 SETTLE = 20
 
 

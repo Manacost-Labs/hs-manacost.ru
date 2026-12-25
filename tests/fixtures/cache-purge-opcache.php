@@ -24,7 +24,7 @@ $regional_config_scenario = in_array(
 define(
 	'MANACOST_REVERSE_PROXY_PURGE_ENDPOINTS',
 	$regional_config_scenario
-		? 'https://194.67.92.242/purge https://186.246.28.244/purge'
+		? 'https://57.129.183.118/purge https://186.246.28.244/purge'
 		: ( str_starts_with( $scenario, 'images' ) ? 'https://dead.fixture/purge https://edge.fixture/purge' : 'https://edge.fixture/purge' )
 );
 if ( 'reverse_config_novosibirsk_maintenance' === $scenario ) {

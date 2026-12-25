@@ -20,18 +20,26 @@ WordPress deployment installs nothing from this folder.
 ## Why these values
 
 On 18–25 December 2026 up to a thousand pictures a day were not delivered (504).
-Each cause was reproduced on a separate copy of the chain.
+Each cause was reproduced on a separate copy of the chain, the last one next to the
+live mount.
 
 | Cause | Before | Now |
 |---|---|---|
 | One silent storage connection stopped every picture until rclone gave it up. On 22 December nothing was delivered for exactly five minutes | `--timeout` 5 min | 5 s: with 10–40 pictures a second the slowest one waited 7 s and none was lost |
 | One worker waits for one picture, so a page with many new cards filled the queue | 4 workers: 305 of 440 lost | 32 workers: none lost |
 | The cache held 3,600 pictures for up to 9 hours, English ones never | 1 GiB, 24 h | 7 GiB for tiles and 16 GiB for full size, 30 days, English too |
+| rclone kept files on the system disk. Another service copies a 5 GB database there every five minutes, and new pictures waited for the disk | in four runs during such a copy 139 of 2,575 pictures took over 3 s, the longest 12.9 s | no files, nginx is the only cache: 14 of 2,575, the longest 4.3 s |
 
 A replay of that week gives readers 9 of 10 pictures from the disk instead of 1 of 4.
 
 What still gets lost: a picture that is not on the disk while the storage stays silent
 twice in a row or needs more than 5 s for every answer. The next request asks again.
+If rclone itself dies, systemd starts it again after 10 s. Until then new pictures get
+500, or 404 if the folder is not mounted at all: after an unmount by hand, or as long as
+the storage does not answer.
+
+What is still slow: the mount reads the list of all 14,400 card folders again when it is
+older than 15 s. That takes 1.3–2.2 s, and every new picture asked for meanwhile waits.
 
 After 30 days a copy is renewed in the background, and the reader gets the old one at
 once. Only the next request on the same connection waits for that renewal, for 10 s at
@@ -41,16 +49,17 @@ most if the storage is silent.
 
 Pictures are replaced in place, and a page asks for the new one by a new `?v=` stamp.
 For up to 16 s (`--dir-cache-time` 15 s and `--attr-timeout` 1 s) the mount may still
-see the previous file. Whoever asks for the new stamp in that time leaves the previous
-picture under it: here for 30 days, in Cloudflare and in browsers as well.
+remember the previous length of the file. Whoever asks for the new stamp in that time may
+leave a cut picture under it: here for 30 days, in Cloudflare and in browsers as well.
 
 - Upload first, wait 20 s, then write the stamp. `ops/card-render/release.py` and
   everything that uploads in `/srv/hs-cards/jobs` do so. Do not raise either of the
   two times.
 - An address without a stamp is never kept here, and elsewhere for 5 minutes. Only our
   own tools use such addresses, pages must not.
-- After the rollback of a picture release drop the pictures of its cards under both
-  stamps: the previous stamp may have been asked for while the withdrawn files were there.
+- The wait protects only the new stamp. Whoever asks for the previous one meanwhile may
+  leave the new picture, even a cut one, under it. So after the rollback of a picture
+  release drop the pictures of its cards under both stamps.
 
 To drop one picture, delete its file and then clear the same address in Cloudflare.
 A picture removed from the storage needs this too, otherwise it is given away for as
@@ -92,6 +101,10 @@ than about 50 GiB free.
 - The same stamped address twice: `X-Render-Cache` is `MISS`, then `HIT`. An address
   without `?v=` is always `BYPASS`.
 - One tile and one full size picture on hs-manacost.ru, hs-manacost.com and manacost.net.
+- `sudo journalctl -u hs-cards-renders-s3 | grep 'corrupted on transfer'` names the
+  pictures that somebody read while they were replaced. They may be cut: drop them.
+  An empty answer proves nothing: rclone may not check a picture that two readers ask
+  for at once.
 - `/var/log/nginx/hs-render-timing.log`. Requests, refusals, cut pictures, from the disk:
 
 ```bash
@@ -108,8 +121,11 @@ of 10 s and more mean that the storage stopped in the middle.
 
 Return the saved files in the reverse order. Cache rules always go first, because they
 need the new mount: reload nginx and check that an English picture says `BYPASS` again.
-Then the mount as in step 4. Then the workers, with a restart of `hs-render-origin`,
-because its previous unit cannot be reloaded. The larger volume can stay.
+Then the mount as in step 4. If rclone is dead, run
+`sudo fusermount -uz /srv/hs-cards/renders-s3` before its start: the unit of #848 does
+not do that, and nothing comes back. Then the workers, with a restart of
+`hs-render-origin`, because its previous unit cannot be reloaded. The larger volume can
+stay.
 
 ## Remember
 

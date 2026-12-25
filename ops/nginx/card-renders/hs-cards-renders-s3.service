@@ -9,10 +9,14 @@ Type=notify
 # default is 5 minutes; 5 seconds leave time for a second try within the reader's 10.
 # Folders open only for www-data to list: a search over the whole disk must not walk them.
 # Attributes live 1 s, otherwise a replaced picture is cut to its previous length.
-ExecStartPre=/bin/mkdir -p /srv/hs-cards/renders-s3 /var/cache/hs-cards-renders-s3
-ExecStart=/usr/local/sbin/wordpress-s3-rclone mount ovh:hs-media-ns3010276-par/api.hs-manacost.ru/renders /srv/hs-cards/renders-s3 --read-only --allow-other --default-permissions --uid 33 --gid 33 --umask 0022 --dir-perms 0711 --s3-acl private --cache-dir /var/cache/hs-cards-renders-s3 --vfs-cache-mode full --vfs-cache-max-size 3G --vfs-cache-min-free-space 10G --vfs-cache-max-age 24h --dir-cache-time 15s --attr-timeout 1s --buffer-size 1M --transfers 16 --contimeout 3s --timeout 5s --log-level NOTICE
+# No local files: other services keep the system disk busy for seconds, and new pictures
+# would wait for it. nginx is the only cache.
+# A dead rclone leaves a folder that nobody can open. Take it away, or it never comes back.
+ExecStartPre=-/bin/fusermount -uz /srv/hs-cards/renders-s3
+ExecStartPre=/bin/mkdir -p /srv/hs-cards/renders-s3
+ExecStart=/usr/local/sbin/wordpress-s3-rclone mount ovh:hs-media-ns3010276-par/api.hs-manacost.ru/renders /srv/hs-cards/renders-s3 --read-only --allow-other --default-permissions --uid 33 --gid 33 --umask 0022 --dir-perms 0711 --s3-acl private --vfs-cache-mode off --dir-cache-time 15s --attr-timeout 1s --buffer-size 1M --transfers 16 --contimeout 3s --timeout 5s --log-level NOTICE
 ExecStop=/bin/fusermount -uz /srv/hs-cards/renders-s3
-Restart=on-failure
+Restart=always
 RestartSec=10
 
 [Install]
