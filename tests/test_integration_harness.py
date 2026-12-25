@@ -5,6 +5,7 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -234,6 +235,24 @@ exit 22''')
             self.assertEqual(21 if fail else 0, result.returncode, result.stderr)
             self.assertEqual(fail != "compose", (self.directory / "up").exists())
             self.assertEqual(not fail, "WordPress is ready" in result.stdout)
+
+    def test_site_files_are_old_enough_to_stay_in_the_browser_cache(self):
+        lines = [line.strip() for line in (ROOT / "ops/integration/start.sh").read_text().splitlines()]
+        dated = [number for number, line in enumerate(lines) if line.startswith("find ") and " -exec touch " in line]
+        copies = [number for number, line in enumerate(lines) if re.search(r'^cp |/wp-seed\.sh" site ', line)]
+        started = next(number for number, line in enumerate(lines) if '"${compose[@]}" up -d' in line)
+        # A file copied after the dating is new again.
+        self.assertEqual(len(dated), 2)
+        self.assertLess(max(number for number in copies if number < started), dated[0])
+        self.assertLess(dated[0], started)
+        self.assertLess(max(copies), dated[1])
+        site, plugins = (lines[number] for number in dated)
+        core, plugin = self.directory / "wp-includes/core.js", self.directory / "wp-content/mu-plugins/plugin.css"
+        for file, command in ((core, site), (plugin, plugins)):
+            file.parent.mkdir(parents=True)
+            file.touch()
+            subprocess.run(["bash", "-euc", command], env=dict(self.env, SITE_DIR=str(self.directory)), check=True)
+            self.assertGreater(time.time() - file.stat().st_mtime, 29 * 86400)
 
     def test_checkout_leaves_out_only_plugins_that_no_suite_reads(self):
         job = (ROOT / ".github/workflows/quality.yml").read_text().split("\n  wordpress-integration:\n")[1]
