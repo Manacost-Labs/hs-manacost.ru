@@ -1,8 +1,15 @@
 """Proven robots leave the main Plausible statistics, and nothing is ever lost on the way."""
+import contextlib
+import fcntl
+import io
+import re
 import subprocess
+import tempfile
 import time
 import unittest
 from functools import partial
+from pathlib import Path
+from unittest.mock import patch
 
 from ops.traffic import move
 
@@ -25,22 +32,67 @@ def installed():
         return False
 
 
-class OrderTest(unittest.TestCase):
-    def test_nothing_is_deleted_until_the_copy_is_equal(self):
-        def store(events, visits, log):
-            def run(sql):
-                log.append(sql.split()[0])
-                return (events if "FROM events_v2" in sql else visits) if sql.startswith("SELECT") else []
-            return run
-        equal, short = [["1", "5", "9"], ["8", "5", "9"]], [["1", "5", "9"], ["8", "4", "9"]]
-        log = []
-        self.assertEqual(move.robots([1, 2], store(equal, equal, log)), ["events_v2", "sessions_v2"])
-        self.assertEqual(log, ["INSERT", "INSERT", "SELECT", "SELECT", "DELETE", "DELETE"])
-        for events, visits in ((short, equal), (equal, short), (equal[:1], equal)):
-            log.clear()
-            with self.assertRaises(RuntimeError):
-                move.robots([1], store(events, visits, log))
-            self.assertNotIn("DELETE", log)
+class ListTest(unittest.TestCase):
+    """The list of robots outlives failures. ClickHouse itself is played by a dictionary: visit -> seconds since its last event."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.state, self.sites, self.shifted, self.broken = Path(folder.name), {1: {}, 8: {}}, [], set()
+        for name, value in (("found", self.found), ("shift", self.shift), ("BATCH", 3)):
+            patcher = patch.object(move, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def found(self, site, run, some, idle):
+        wanted = set(map(int, re.findall(r"\d+", some)))
+        return [visit for visit, ago in self.sites[site].items() if ago >= idle and (not some or visit in wanted)]
+
+    def shift(self, source, target, visits, run):
+        self.shifted.append(len(visits))
+        for visit in set(visits) - self.broken:
+            self.sites[target][visit] = self.sites[source].pop(visit)
+
+    def test_a_visit_that_goes_on_waits_for_its_hour(self):
+        self.sites[1] = {visit: 7200 for visit in range(1, 9)} | {4: 2400}
+        move.remember(self.state, ["1", "2"])
+        move.remember(self.state, [2, 3, 4, 5, 6, 7])
+        move.robots(self.state)
+        self.assertEqual((sorted(self.sites[1]), sorted(self.sites[8]), move.waiting(self.state)), ([4, 8], [1, 2, 3, 5, 6, 7], {4}))
+        self.assertEqual(self.shifted, [3, 3])
+        self.sites[1][4] = 3700
+        move.robots(self.state)
+        self.assertEqual((sorted(self.sites[1]), move.waiting(self.state)), ([8], set()))
+
+    def test_one_broken_visit_does_not_hold_the_others(self):
+        self.sites[1], self.broken = {1: 7200, 2: 7200, 3: 7200}, {2}
+        move.remember(self.state, [1, 2, 3])
+        with self.assertRaisesRegex(RuntimeError, "1 visits differ"):
+            move.robots(self.state)
+        self.assertEqual((sorted(self.sites[8]), move.waiting(self.state)), ([1, 3], {2}))
+
+    def test_the_owner_takes_everything_back_and_may_change_their_mind(self):
+        self.sites[1] = {1: 7200, 2: 7200, 9: 7200}
+        move.remember(self.state, [1, 2])
+        move.robots(self.state)
+        move.back(self.state)
+        self.assertEqual((sorted(self.sites[1]), self.sites[8]), ([1, 2, 9], {}))
+        move.remember(self.state, [9])
+        move.robots(self.state)
+        self.assertEqual(self.sites[8], {})
+        (self.state / move.STAY).unlink()
+        move.robots(self.state)
+        self.assertEqual((self.sites[1], sorted(self.sites[8])), ({}, [1, 2, 9]))
+
+    def test_two_runs_wait_for_each_other(self):
+        with move.alone(self.state), (self.state / "robots.lock").open("w") as other, self.assertRaises(BlockingIOError):
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with move.alone(self.state):
+            pass
+        with patch.object(move, "alone", side_effect=lambda: contextlib.nullcontext()) as lock, patch.object(move, "back") as back, \
+                patch("sys.argv", ["move", "back"]), contextlib.redirect_stdout(io.StringIO()):
+            move.main()
+        self.assertEqual((lock.call_count, back.call_count), (1, 1))
 
 
 @unittest.skipUnless(installed(), "the ClickHouse image of Plausible is not here")
@@ -59,7 +111,10 @@ class ClickHouseTest(unittest.TestCase):
 
     def setUp(self):
         self.run_sql = partial(move.write, container=self.name)
-        for table in move.SAME:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.state = Path(folder.name)
+        for table in ("events_v2", "sessions_v2"):
             self.run_sql(f"TRUNCATE TABLE {table}")
         # Visits 1-4 are robots, 5-7 readers. Visit 4 goes on, visit 3 has crossed midnight and the end of a month.
         for visit in range(1, 8):
@@ -68,31 +123,67 @@ class ClickHouseTest(unittest.TestCase):
             self.run_sql(f"INSERT INTO sessions_v2 SELECT {visit}, arrayJoin([1, -1, 1]) AS sign, 1, 100 + {visit}, now() - {ago}, now() - {ago} - 40 * 86400 * ({visit} = 3), 1, 1, 0")
             self.run_sql(f"INSERT INTO events_v2 (timestamp, name, site_id, user_id, session_id, pathname, revenue) SELECT now() - {ago} - number * 40 * 86400 * ({visit} = 3), "
                          f"'pageview', 1, 100 + {visit}, {visit}, '/deck/', NULL FROM numbers(2)")
+        self.run_sql("INSERT INTO events_v2 (timestamp, name, site_id, user_id, session_id, pathname) SELECT now() - 7200, 'pageview', 7, 101, 1, '/deck/'")
 
     def left(self, site, table="events_v2"):
         value = "count()" if table == "events_v2" else "sum(sign)"
         return {int(visit): int(rows) for visit, rows in self.run_sql(f"SELECT session_id, {value} FROM {table} WHERE site_id = {site} GROUP BY session_id")}
 
-    def state(self):
-        return [self.left(site, table) for table in move.SAME for site in (1, 8)]
+    def all(self):
+        return [self.left(site, table) for table in ("events_v2", "sessions_v2") for site in (1, 8)]
+
+    def go(self, run=None):
+        move.remember(self.state, [1, 2, 3, 4])
+        move.robots(self.state, run or self.run_sql)
 
     MOVED = [{4: 2, 5: 2, 6: 2, 7: 2}, {1: 2, 2: 2, 3: 2}, {4: 1, 5: 1, 6: 1, 7: 1}, {1: 1, 2: 1, 3: 1}]
 
     def test_robots_move_and_come_back(self):
-        before = self.state()
-        many = [*range(1, 5), *range(1 << 60, (1 << 60) + 60000)]
-        self.assertEqual(move.robots(many, self.run_sql), ["events_v2", "sessions_v2"])
-        self.assertEqual(self.state(), self.MOVED)
+        before = self.all()
+        move.remember(self.state, range(1 << 60, (1 << 60) + 50000))
+        self.go()
+        self.assertEqual((self.all(), move.waiting(self.state)), (self.MOVED, {4}))
         self.assertEqual(self.run_sql("SELECT sum(long), countIf(revenue IS NULL) FROM events_v2 WHERE site_id = 8"), [["6", "6"]])
         # Every hour the list repeats what has gone already.
-        self.assertEqual(move.robots(many, self.run_sql), [])
-        self.assertEqual(move.robots([], self.run_sql), [])
-        self.assertEqual(self.state(), self.MOVED)
-        self.assertEqual(move.shift(8, 1, "SELECT session_id FROM sessions_v2 WHERE site_id = 8", self.run_sql), ["events_v2", "sessions_v2"])
-        self.assertEqual(self.state(), before)
+        self.go()
+        self.assertEqual(self.all(), self.MOVED)
+        self.assertEqual(self.run_sql("SELECT count() FROM events_v2 WHERE site_id = 7"), [["1"]])
+        move.back(self.state, self.run_sql)
+        self.assertEqual(self.all(), before)
+        (self.state / move.STAY).unlink()
+        move.robots(self.state, self.run_sql)
+        self.assertEqual(self.all(), self.MOVED)
+
+    def test_an_event_without_a_new_state_of_the_visit_keeps_it(self):
+        # Plausible writes `engagement` only among the events: the visit goes on, though its own row is two hours old.
+        self.run_sql("INSERT INTO events_v2 (timestamp, name, site_id, user_id, session_id, pathname) SELECT now() - 2400, 'engagement', 1, 101, 1, '/deck/'")
+        self.go()
+        self.assertEqual((self.left(8), move.waiting(self.state)), ({2: 2, 3: 2}, {1, 4}))
+
+    def test_a_late_event_is_neither_lost_nor_in_the_way(self):
+        late = "INSERT INTO events_v2 (timestamp, name, site_id, user_id, session_id, pathname) SELECT now() - 4000, 'engagement', 1, 101, 1, '/deck/'"
+
+        def between(sql):
+            if sql.startswith("DELETE FROM events_v2"):
+                self.run_sql(late)
+            return self.run_sql(sql)
+        with self.assertRaisesRegex(RuntimeError, "1 visits differ"):
+            self.go(between)
+        self.assertEqual((self.left(1)[1], self.left(8)), (1, {1: 2, 2: 2, 3: 2}))
+        move.robots(self.state, self.run_sql)
+        self.assertEqual((self.left(1), self.left(8)), ({4: 2, 5: 2, 6: 2, 7: 2}, {1: 3, 2: 2, 3: 2}))
+
+    def test_what_differs_from_its_copy_is_never_deleted(self):
+        for column in ("sign", "pageviews", "events", "duration"):
+            with self.subTest(column=column):
+                self.setUp()
+                self.run_sql(f"INSERT INTO sessions_v2 SELECT * REPLACE (toUInt64(8) AS site_id, {column} + 1 AS {column}) FROM sessions_v2 WHERE session_id = 1")
+                with self.assertRaisesRegex(RuntimeError, "1 visits differ"):
+                    self.go()
+                self.assertEqual((self.left(1, "sessions_v2")[1], sorted(self.left(1, "sessions_v2"))), (1, [1, 4, 5, 6, 7]))
 
     def test_a_broken_run_is_finished_by_the_next_one(self):
-        for steps in range(7):
+        for steps in range(6):
             with self.subTest(steps=steps):
                 self.setUp()
                 done = []
@@ -102,15 +193,15 @@ class ClickHouseTest(unittest.TestCase):
                         raise RuntimeError("killed")
                     done.append(sql)
                     return self.run_sql(sql)
-                if steps < 6:
-                    with self.assertRaises(RuntimeError):
-                        move.robots([1, 2, 3, 4], breaking)
-                    # Merges fold the rows of a visit in one copy and not in the other.
-                    self.run_sql("OPTIMIZE TABLE sessions_v2 FINAL")
-                # Even an empty list is enough to finish what has begun; the rest comes with the next list.
-                move.robots([], self.run_sql)
-                move.robots([1, 2, 3, 4], self.run_sql)
-                self.assertEqual(self.state(), self.MOVED)
+                with self.assertRaises(RuntimeError):
+                    self.go(breaking)
+                # Merges fold the rows of a visit in one copy and not in the other.
+                self.run_sql("OPTIMIZE TABLE sessions_v2 FINAL")
+                if steps == 3:
+                    # A copy may end between two months.
+                    self.run_sql("ALTER TABLE events_v2 DELETE WHERE site_id = 8 AND session_id = 3 AND timestamp > now() - 86400 SETTINGS mutations_sync = 2")
+                move.robots(self.state, self.run_sql)
+                self.assertEqual((self.all(), move.waiting(self.state)), (self.MOVED, {4}))
 
 
 if __name__ == "__main__":

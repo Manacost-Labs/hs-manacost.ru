@@ -1,5 +1,6 @@
 """Offline contracts of the live audience report. No network, Plausible or production log is touched."""
 import contextlib
+import fcntl
 import gzip
 import http.client
 import io
@@ -461,6 +462,14 @@ class DayTest(unittest.TestCase):
             blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False, robots=unknown)
             with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
                 cut = aggregate.day_report(date(2026, 12, 20), Table)
+            named = []
+
+            def verified(people):
+                rules = classify.classify(people)
+                people[0]["class"] = "verified"
+                return rules
+            with patch.object(aggregate, "classify", verified):
+                aggregate.day_report(date(2026, 12, 20), Table, robots=named)
         self.assertEqual((full["quality"]["trackerCut"], cut["quality"]["trackerCut"]), (False, True))
         self.assertEqual(full["plausible"]["visitors"], {"human": 1, "verified": 0, "automated": 100, "suspicious": 0, "unknown": 0})
         self.assertEqual(sum(dict(full["plausible"]["reasons"])["Страницу скачал один адрес, а счётчик отправил другой"].values()), 1)
@@ -470,7 +479,9 @@ class DayTest(unittest.TestCase):
         self.assertEqual((full["guard"]["clients"]["automated"], "guard" in blind), (1, False))
         self.assertEqual(full["plausible"]["live"], {"low": 1, "middle": 1, "high": 1})
         # Only the visits of proven robots leave the main statistics, and without logs nothing is proven.
-        self.assertEqual((sorted(gone), unknown), (sorted(f"b{i}" for i in range(100)), []))
+        self.assertEqual((sorted(gone), sorted(named), unknown), (sorted(f"b{i}" for i in range(100)), sorted(gone), []))
+        # The day is counted from both sites, so what has moved is still in it.
+        self.assertIn(f"site_id IN ({collect.MAIN_SITE},{collect.ROBOTS_SITE})", collect.EVENTS)
         self.assertEqual((blind["mode"], blind["plausible"]["visitors"]["automated"], blind["plausible"]["visitors"]["suspicious"]), ("plausible", 0, 100))
         self.assertIsNone(re.search(r"[12]0\.0\.0\.\d", json.dumps([full, blind])))
 
@@ -708,12 +719,24 @@ class ReportTest(unittest.TestCase):
         self.assertIn("≈1 500", page)
         self.assertIn("25%", page)
 
+    def test_the_whole_run_is_alone(self):
+        def refresh(state, web, own):
+            with (state / "robots.lock").open("w") as other, self.assertRaises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(report, "refresh", side_effect=refresh) as run, \
+                patch.object(report, "infrastructure"), patch("sys.argv", ["report", "--state", tmp, "--web", f"{tmp}/web"]):
+            report.main()
+        self.assertEqual(run.call_count, 1)
+
     def test_robots_leave_plausible_after_every_count(self):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
         zero = dict.fromkeys(classify.CLASSES, 0)
 
+        order = []
+
         def day(at, nets, logs=True, robots=None):
             robots.append(at.day)
+            order.append(f"count {at.day}")
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
                     "live": {"low": 10, "middle": 10, "high": 10}}}
         with tempfile.TemporaryDirectory() as tmp, patch.object(report, "Networks", lambda *a, **k: type("N", (), {"updated": 1})()), \
@@ -722,19 +745,16 @@ class ReportTest(unittest.TestCase):
                 patch.object(report, "HISTORY_DAYS", 1), contextlib.redirect_stdout(io.StringIO()):
             state, web = Path(tmp), Path(tmp, "web")
             web.mkdir()
+            self.moved.side_effect = lambda state: order.append(f"move {sorted(report.move.waiting(state))}")
             report.refresh(state, web, set(), now)
-            self.moved.assert_called_once_with([24, 23])
+            # First what a broken run has left in both sites, or it would be counted twice.
+            self.assertEqual(order, ["move []", "count 24", "count 23", "move [23, 24]"])
             # A failure is reported, and the panel still gets its numbers.
             self.moved.side_effect = RuntimeError("The copy differs")
             (web / "data.json").unlink()
-            with self.assertRaisesRegex(SystemExit, "The copy differs"):
+            with self.assertRaisesRegex(SystemExit, "Robots stay in the main statistics"):
                 report.refresh(state, web, set(), now)
             self.assertTrue((web / "data.json").exists())
-            # The owner's switch.
-            (state / report.move.STAY).touch()
-            self.moved.reset_mock()
-            report.refresh(state, web, set(), now)
-            self.moved.assert_not_called()
 
     def test_one_broken_day_does_not_hide_the_others(self):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)

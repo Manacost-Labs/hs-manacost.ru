@@ -140,14 +140,26 @@ def summary(day, report):
 <span>Роботы и подозрительные <strong>{share:.0f}%</strong></span></a></html>"""
 
 
+def unmoved(state):
+    """Moves the robots out of the main statistics. Returns why that failed: the panel must still get its numbers."""
+    try:
+        move.robots(state)
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print("Robots stay in the main statistics:", error, flush=True)
+        return ["Robots stay in the main statistics"]
+    return []
+
+
 def refresh(state, web, own, now=None):
     now = now or datetime.now(MSK)
     today = now.date()
     days, started = state / "days", time.process_time()
     days.mkdir(exist_ok=True)
     networks = Networks(state, own=own)
+    # What a broken run has copied and not deleted would be counted twice.
+    unmoved(state)
     # Days that killed the runs before this one are left out once, so the others still get published.
-    marker, broken, failed, robots = state / "counting", [], 0, []
+    marker, broken, failed = state / "counting", [], 0
     stuck = set(marker.read_text(encoding="utf-8").split()) if marker.exists() else set()
     for day, logs, final in due(days, today, now, since()):
         if failed == 3:
@@ -156,6 +168,7 @@ def refresh(state, web, own, now=None):
             broken.append(str(day))
             continue
         marker.write_text(" ".join((*stuck, str(day))), encoding="utf-8")
+        robots = []
         try:
             report = day_report(day, networks, logs=logs, robots=robots)
         except Exception as error:  # noqa: BLE001 - any broken day must not stop the rest; the run still fails below.
@@ -170,14 +183,10 @@ def refresh(state, web, own, now=None):
             if final:
                 save(days / f"{day}.json", encode({"day": str(day), "mode": "empty", "rules": RULES_VERSION, "final": True}))
             continue
+        move.remember(state, robots)
         save(days / f"{day}.json", encode({**report, "rules": RULES_VERSION, "final": final}))
     marker.unlink(missing_ok=True)
-    unmoved = ""
-    if not (state / move.STAY).exists():
-        try:
-            move.robots(robots)
-        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
-            unmoved = f"Robots stay in the main statistics: {error}"
+    stayed = unmoved(state)
     reports, closed = {}, []
     for path in sorted(days.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -216,9 +225,9 @@ def refresh(state, web, own, now=None):
     kinds = Counter(r["mode"] for r in reports.values())
     print(f"Published {len(reports)} days {dict(kinds)}, alarms {len(alarms)}, cpu {time.process_time() - started:.1f}s", flush=True)
     if broken:
-        raise SystemExit(f"Not counted: {', '.join(broken)}")
-    if unmoved:
-        raise SystemExit(unmoved)
+        stayed.append(f"Not counted: {', '.join(broken)}")
+    if stayed:
+        raise SystemExit("; ".join(stayed))
 
 
 def publish(web, reports, now, facts):
@@ -238,7 +247,8 @@ def main():
     parser.add_argument("--site", type=Path, default=Path(__file__).resolve().parents[2] / "config/network.json")
     args = parser.parse_args()
     args.web.mkdir(exist_ok=True, mode=0o750)
-    refresh(args.state, args.web, infrastructure(args.site))
+    with move.alone(args.state):
+        refresh(args.state, args.web, infrastructure(args.site))
 
 
 if __name__ == "__main__":
