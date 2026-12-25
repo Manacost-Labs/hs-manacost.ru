@@ -199,6 +199,12 @@ class SplitSuiteTests(unittest.TestCase):
                     with self.subTest(suite=suite, script=file.name):
                         self.assertRegex(text[:form.start()], r"activeElement\?\.id\s*===\s*'user_login'")
 
+    def test_buttons_over_a_selection_are_pressed_with_the_guard(self):
+        """Next to other parts the page moves late, and WordPress then keeps that toolbar hidden for good."""
+        for path in sorted((ROOT / "tests/editor-toolbar").glob("*.mjs")):
+            with self.subTest(script=path.name):
+                self.assertNotRegex(path.read_text(), r"\bbar\b.*\.click\(")
+
 
 if __name__ == "__main__":
     unittest.main()

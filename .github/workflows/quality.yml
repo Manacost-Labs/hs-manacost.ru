@@ -577,7 +577,7 @@ jobs:
             .artifacts/ad-slots/screenshots/
             .artifacts/ad-slots/browser-report.json
             .artifacts/assemble/ui-*.png
-            .artifacts/editor-toolbar/report.json
+            .artifacts/editor-toolbar/report*.json
             .artifacts/editor-toolbar/screenshots/
             .artifacts/bg-games/report.json
             .artifacts/bg-games/screenshots/
