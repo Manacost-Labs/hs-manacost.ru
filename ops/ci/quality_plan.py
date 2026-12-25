@@ -146,6 +146,13 @@ def documentation(path):
     )
 
 
+def guide(path):
+    """Instructions for people and agents. The check job reads some of them, the site none."""
+    return path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json",
+                    ".claude/settings.json", ".codex/config.toml"} or (
+        path.startswith(("docs/", ".agents/skills/", ".claude/skills/")) and path.endswith(".md"))
+
+
 def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
@@ -211,10 +218,7 @@ def owned(paths, base=None, end="HEAD"):
     rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
     selected = set(CORE)
     for path in paths:
-        if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json",
-                     ".claude/settings.json", ".codex/config.toml"}
-                or path.startswith(("docs/", ".agents/skills/", ".claude/skills/"))
-                and path.endswith(".md")) or inert(path):
+        if guide(path) or inert(path):
             continue
         # Reader CI runs this script. Nothing else in the fixtures does.
         if path == "ops/smoke-check.sh":
@@ -251,8 +255,13 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, timeout=30).decode(errors="surrogateescape")
 
 
+def parent_commits(rev="HEAD"):
+    # git show also looks for renames in a merge. For that it downloads the old versions of the files.
+    return git("log", "-1", "--format=%P", rev).split()
+
+
 def parents(rev="HEAD"):
-    fields = git("show", "-s", "--format=%P", rev).split()
+    fields = parent_commits(rev)
     if len(fields) != 2:
         return None, None, False
     base, head = fields
@@ -510,7 +519,7 @@ def isolated_assets(base, paths, suites, end="HEAD"):
 
 
 def ships_no_page_code(paths):
-    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or documentation(path)
+    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or guide(path)
                for path in paths)
 
 
@@ -539,7 +548,7 @@ def combined_suites(repo, base, head):
     # Exactly one intervening merge, with a tree identical to its PR. The
     # current PR must branch directly from the old main. Depth three suffices.
     old, prior, exact = parents(base)
-    if not exact or git("show", "-s", "--format=%P", head).split() != [old]:
+    if not exact or parent_commits(head) != [old]:
         return False
     suites = page_suites(regular_changes(old, head), old, head)
     prior_paths = regular_changes(old, base, allow_docs=True)
@@ -563,7 +572,7 @@ def combined_suites(repo, base, head):
 def squash_head(repo, sha, before):
     # Squash merges have no second parent. Only accept GitHub's merged PR
     # association and verify Git tree equality independently of its title.
-    if git("show", "-s", "--format=%P", "HEAD").split() != [before]:
+    if parent_commits() != [before]:
         return None
     pulls = api(f"repos/{repo}/commits/{sha}/pulls")
     matches = [p for p in pulls if p["merged_at"] and p["merge_commit_sha"] == sha

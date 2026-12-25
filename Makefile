@@ -174,7 +174,7 @@ reader-browser-test: $(reader_browser_tests)
 
 web-v2-check:
 	@npm ci --prefix services/web-v2 --ignore-scripts
-	@npm audit --prefix services/web-v2 --audit-level=high
+	@python3 -B ops/ci/npm-audit.py services/web-v2
 	@npm run lint --prefix services/web-v2
 	@npm run typecheck --prefix services/web-v2
 	@npm run test --prefix services/web-v2
@@ -239,7 +239,7 @@ plugin-audit:
 .PHONY: articles-mcp-test
 articles-mcp-test:
 	@npm ci --prefix services/articles-mcp --ignore-scripts --no-fund
-	@npm audit --prefix services/articles-mcp --audit-level=high
+	@python3 -B ops/ci/npm-audit.py services/articles-mcp
 	@for source in services/articles-mcp/*.js; do node --check "$$source" || exit; done
 	@npm test --prefix services/articles-mcp
 	@node services/articles-mcp/smoke.js

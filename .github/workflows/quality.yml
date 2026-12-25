@@ -55,9 +55,9 @@ jobs:
           # Queue and main can verify one intervening merge offline.
           fetch-depth: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && 3 || 2 }}
           persist-credentials: false
-          # A pull request needs the planner, not 850 MB of pictures. Git fetches the few changed
-          # files it compares on demand. That needs no token only while the repository is public.
-          sparse-checkout: ${{ github.event_name == 'pull_request' && !github.event.repository.private && fromJSON('".github\nconfig\nops\ntests"') || '' }}
+          # The planner does not need 850 MB of pictures. Git fetches the few changed files it
+          # compares on demand. That needs no token only while the repository is public.
+          sparse-checkout: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && !github.event.repository.private && fromJSON('".github\nconfig\nops\ntests"') || '' }}
       - name: Select suites and check prior coverage
         id: plan
         env:
@@ -81,10 +81,17 @@ jobs:
       - name: Check combined changes
         if: steps.plan.outputs.combined == 'true'
         run: git diff --check HEAD^1^1 HEAD --
-      # Run release-specific checks on each reused tree without an API token.
+      # Run release-specific checks on each reused tree without an API token. These tests read two folders more
+      # than the planner. tests/test_check_job.py runs this step on such a checkout.
       - name: Recheck release controls
         if: steps.plan.outputs.reuse == 'true'
-        run: python3 -B -m unittest tests.test_quality_plan tests.test_release_pipeline_speed tests.test_release_queue
+        run: |
+          if [[ "$(git config core.sparseCheckout)" == true ]]; then
+            # Now and then GitHub stops sending files and never closes the connection. Start over after 20 seconds.
+            git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 sparse-checkout add .agents services ||
+              git sparse-checkout add .agents services
+          fi
+          python3 ops/ci/run-tests.py test_quality_plan.py test_release_pipeline_speed.py test_release_queue.py
       # Populate once before fan-out. Every consumer verifies the PHAR again.
       - uses: actions/cache@v4
         if: steps.plan.outputs.integration == 'true'
@@ -95,7 +102,8 @@ jobs:
         if: steps.plan.outputs.integration == 'true'
         run: bash ops/ci/prepare-wp-cli.sh
 
-  # Fresh advisory data is independent of the test plan and Reader package.
+  # Advisory data changes independently of the tested tree, so main asks for it
+  # again, even when it reuses the other checks of the pull request.
   npm-advisories:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -106,25 +114,22 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /Makefile
+            /composer.*
+            /ops/ci/npm-audit.py
             /services/web-v2/package*.json
             /services/articles-mcp/package*.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.22.2'
       - name: Refresh npm advisories on main
-        run: |
-          npm audit --prefix services/web-v2 --package-lock-only --audit-level=high &
-          web=$!
-          status=0
-          npm audit --prefix services/articles-mcp --package-lock-only --audit-level=high || status=$?
-          wait "$web" || status=$?
-          exit "$status"
+        run: python3 -B ops/ci/npm-audit.py services/web-v2 services/articles-mcp
+      - name: Refresh Composer advisories on main
+        run: make quality-audit
 
   code-quality:
     needs: plan
-    if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
-    # The heavy jobs can move to a paid cloud that starts faster machines. Any
-    # other value is ignored: pull request code must never reach our own servers.
+    # On main a reused analysis leaves only the audit, and npm-advisories runs it.
+    if: needs.plan.outputs.docs != 'true' && (github.event_name != 'push' || needs.plan.outputs.reuse != 'true')
+    # The heavy jobs can move to a paid cloud that starts faster machines, or to another machine of GitHub.
+    # Any other value is ignored: pull request code must never reach our own servers.
     runs-on: &heavy ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-') || startsWith(vars.CI_RUNNER, 'ubuntu-')) && vars.CI_RUNNER || 'ubuntu-26.04-arm' }}
     timeout-minutes: 20
     steps:
@@ -176,8 +181,8 @@ jobs:
         env:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
-      # A pull request starts from the results for main. Each tool compares them
-      # with the files, then repeats only what changed. The key names the settings,
+      # Pull requests and pushes start from the results of the night. Each tool compares
+      # them with the files, then repeats only what changed. The key names the settings,
       # because Rector does not notice every change of its own.
       # PHPStan is not here on purpose. It does not record that a hook depends on
       # a callback given by name, so its saved results can hide a new error.
@@ -185,7 +190,8 @@ jobs:
       - name: Restore PHP analysis of main
         if: >-
           needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none' &&
-          (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')
+          (github.event.pull_request.head.repo.full_name == github.repository ||
+          github.event_name == 'merge_group' || github.event_name == 'push')
         id: php-analysis
         uses: actions/cache/restore@v4
         with:
@@ -214,9 +220,9 @@ jobs:
             changed) make code-quality php-lint PHP_LINT_BASE=HEAD^1 ;;
             *) make code-quality php-lint ;;
           esac
-      # Main never restores: every night it analyses all files from scratch.
+      # Only results computed from scratch are kept: those of every night and of a push that found none.
       - name: Keep PHP analysis of main for pull requests
-        if: needs.plan.outputs.reuse != 'true' && github.ref == 'refs/heads/main'
+        if: needs.plan.outputs.reuse != 'true' && github.ref == 'refs/heads/main' && steps.php-analysis.outputs.cache-matched-key == ''
         uses: actions/cache/save@v4
         with:
           path: *php-analysis
@@ -275,7 +281,7 @@ jobs:
         if: needs.plan.outputs.focused != 'true'
         id: services
         run: |
-          same() { git diff --quiet HEAD^1 HEAD -- Makefile .github/workflows "$@"; }
+          same() { git diff --quiet HEAD^1 HEAD -- Makefile .github/workflows ops/ci/npm-audit.py "$@"; }
           skip=()
           if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_BASE_REF" == main ]]; then
             if same services/web-v2; then skip+=(web-v2-check); fi
@@ -283,6 +289,10 @@ jobs:
           fi
           echo "Not repeated: ${skip[*]:-nothing}"
           echo "skip=${skip[*]}" >> "$GITHUB_OUTPUT"
+      # Their packages can get an advisory at any time. Main refuses it after the merge, so show it before.
+      - name: Check the advisories of the services that are not repeated
+        if: steps.services.outputs.skip != ''
+        run: python3 -B ops/ci/npm-audit.py services/web-v2 services/articles-mcp
       # Long downloads run next to the other steps. The "Finish" steps call the
       # same commands once more: that waits for the first call, repeats what
       # failed and stops the job if it fails again.

@@ -344,7 +344,9 @@ class PipelineCapacityTests(unittest.TestCase):
     def test_dependency_audit_runs_even_when_reusing_pr_quality(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
-        self.assertEqual(["if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'"],
+        # Main reuses the analysis of the pull request. Its audit is in npm-advisories, see below.
+        self.assertEqual(["if: needs.plan.outputs.docs != 'true' && "
+                          "(github.event_name != 'push' || needs.plan.outputs.reuse != 'true')"],
                          [line.strip() for line in job.split("    steps:", 1)[0].splitlines() if "if:" in line])
         audit = workflow_step(job, "Audit locked PHP dependencies")
         self.assertIn("run: make quality-audit", audit)
@@ -354,24 +356,45 @@ class PipelineCapacityTests(unittest.TestCase):
                      "Build WordPress change impact report"):
             self.assertIn("if: needs.plan.outputs.reuse != 'true'", workflow_step(job, name))
 
-    def test_main_refreshes_both_npm_advisory_checks_even_on_reuse(self):
+    def test_main_refreshes_all_advisories_even_on_reuse(self):
         quality = (WORKFLOWS / "quality.yml").read_text()
         job = quality.split("\n  npm-advisories:\n", 1)[1].split("\n  code-quality:\n", 1)[0]
         self.assertNotIn("needs:", job)
+        self.assertEqual(1, job.count("if:"))
         self.assertIn("if: github.event_name == 'push'\n", job.split("    steps:")[0])
-        step = workflow_step(job, "Refresh npm advisories on main")
-        self.assertNotIn("if:", step)
-        self.assertNotIn("continue-on-error", step)
-        for service in ("web-v2", "articles-mcp"):
-            self.assertIn(f"npm audit --prefix services/{service} --package-lock-only --audit-level=high", step)
         self.assertNotIn("continue-on-error", job)
-        script = textwrap.dedent(step.split("run: |\n", 1)[1])
-        for failure in ("none", "web-v2", "articles-mcp"):
-            result = subprocess.run(
-                ["bash", "-ec", 'npm() { [[ "$3" != "services/$FAIL" ]]; }\n' + script],
-                env={"FAIL": failure}, capture_output=True, timeout=5)
-            self.assertEqual(result.returncode == 0, failure == "none", result.stderr)
+        commands = re.findall(r"        run: (\S.+)\n", job)
+        self.assertEqual(2, len(commands))
+        with tempfile.TemporaryDirectory() as directory:
+            # Only the files this job checks out, and tools that fail on request.
+            root = Path(directory)
+            for pattern in re.search(r"sparse-checkout: \|\n((?: {12}/\S+\n)+)", job)[1].split():
+                files = list(ROOT.glob(pattern[1:]))
+                self.assertTrue(files, pattern)
+                for file in files:
+                    target = root / file.relative_to(ROOT)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(file, target)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "npm").write_text('#!/bin/sh\n[ "$3" != "services/$FAIL" ]\n')
+            (tools / "composer").write_text('#!/bin/sh\n[ "$*" = "audit --locked" ] && [ "$FAIL" != composer ]\n')
+            for tool in tools.iterdir():
+                tool.chmod(0o755)
+            for failure in ("none", "web-v2", "articles-mcp", "composer"):
+                # Nothing listens there: without the registry npm has the last word.
+                env = {"PATH": f"{tools}:{os.environ['PATH']}", "FAIL": failure, "GITHUB_ACTIONS": "true",
+                       "https_proxy": "http://127.0.0.1:1"}
+                results = [subprocess.run(["bash", "-ec", command], cwd=root, env=env, capture_output=True,
+                                          text=True, timeout=30) for command in commands]
+                self.assertEqual([failure not in ("web-v2", "articles-mcp"), failure != "composer"],
+                                 [result.returncode == 0 for result in results], results)
 
+    def test_local_gates_use_the_same_npm_audit(self):
+        makefile = (ROOT / "Makefile").read_text()
+        for service in ("web-v2", "articles-mcp"):
+            self.assertIn(f"\t@python3 -B ops/ci/npm-audit.py services/{service}\n", makefile)
+        self.assertNotIn("npm audit", makefile)
 
     def test_every_integration_suite_has_a_dedicated_step(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
@@ -856,7 +879,7 @@ class PipelineCapacityTests(unittest.TestCase):
                 self.assertEqual(expected, {str(path.relative_to(root)) for path in root.rglob("*")
                                             if path.is_file() and ".git" not in path.parts})
 
-    def test_php_results_move_from_main_to_pull_requests_only(self) -> None:
+    def test_only_php_results_computed_from_scratch_are_shared(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
         restore = workflow_step(job, "Restore PHP analysis of main")
@@ -865,12 +888,15 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("          coverage: none\n", job)
         self.assertLess(job.index(restore), check)
         self.assertGreater(job.index(save), check)
-        # Main analyses everything from scratch. Its own earlier results must never reach it.
+        # The nightly and manual runs analyse everything from scratch. The first one that passes replaces a wrong result.
         # A fork could save a prepared result in one commit and use it in the next.
-        self.assertIn("(github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')",
-                      restore)
+        reads = restore.split("if: >-\n", 1)[1].split("        id: php-analysis\n", 1)[0]
+        self.assertEqual("needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none' && "
+                         "(github.event.pull_request.head.repo.full_name == github.repository || "
+                         "github.event_name == 'merge_group' || github.event_name == 'push')", " ".join(reads.split()))
         self.assertIn("actions/cache/restore@", restore)
-        self.assertIn("&& github.ref == 'refs/heads/main'\n", save)
+        self.assertIn("if: needs.plan.outputs.reuse != 'true' && github.ref == 'refs/heads/main' && "
+                      "steps.php-analysis.outputs.cache-matched-key == ''\n", save)
         self.assertIn("actions/cache/save@", save)
         self.assertNotIn("always()", save)
         self.assertEqual(1, job.count("actions/cache@"), "only the Composer archives may be read and written at once")
