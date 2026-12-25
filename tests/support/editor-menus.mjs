@@ -60,11 +60,15 @@ export async function afterEditorResize(page, action, { expectResize = false } =
   await page.evaluate(expected => {
     let state = window.hsTestResize;
     if (!state) {
-      state = window.hsTestResize = { at: 0 };
-      window.addEventListener('resize', () => { state.at = performance.now(); });
-      window.jQuery?.(document).on('wp-window-resized', () => requestAnimationFrame(() => { state.at = 0; }));
+      state = window.hsTestResize = {};
+      window.addEventListener('resize', () => Object.assign(state, { at: performance.now(), awaited: false, answered: false }));
+      // The answer to an earlier resize ends nothing: neither before the expected one arrives nor after a newer one.
+      window.jQuery?.(document).on('wp-window-resized', () => {
+        state.answered = !state.awaited;
+        requestAnimationFrame(() => { if (state.answered) state.at = 0; });
+      });
     }
-    state.at = expected ? performance.now() : 0;
+    Object.assign(state, { at: expected ? performance.now() : 0, awaited: expected, answered: false });
   }, expectResize);
   const result = await action();
   // No resize, no wait; without jQuery the event never comes, so a quiet second and a half ends the wait.

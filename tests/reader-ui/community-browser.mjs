@@ -139,6 +139,11 @@ try {
   const page = await browser.newPage(); page.setDefaultTimeout(4000);
   const draft = () => page.getByRole('textbox', { name: 'Комментарий', exact: true });
   const reaction = kind => page.locator(`[data-comment-id="${commentId}"] [data-reaction="${kind}"]`);
+  // The page shows a choice before it sends it. The buttons stay locked until the server has answered.
+  const saved = (kind, chosen) => page.waitForFunction(([id, kind, chosen]) => {
+    const button = document.querySelector(`[data-comment-id="${id}"] [data-reaction="${kind}"]`);
+    return button?.getAttribute('aria-pressed') === String(chosen) && !button.disabled;
+  }, [commentId, kind, chosen]);
   const moderation = () => page.getByText('Модерация', { exact: true });
   const load = async () => { await page.goto(`${origin}/`); await page.getByRole('button', { name: /Нравится/ }).first().waitFor(); await draft().waitFor(); };
   const confirm = () => page.once('dialog', dialog => dialog.accept());
@@ -155,10 +160,7 @@ try {
   reset(); holdHydration = true; await load();
   await waitForQueuedRequest(heldHydrations, 'reaction hydration');
   await reaction('like').click();
-  await page.waitForFunction(() => {
-    const button = document.querySelector('[data-reaction="like"]');
-    return button?.getAttribute('aria-pressed') === 'true' && !button.disabled;
-  });
+  await saved('like', true);
   holdHydration = false;
   release(heldHydrations, 200, { items: [{ commentId, reactions: reactions() }] });
   await page.waitForTimeout(20);
@@ -168,6 +170,7 @@ try {
   await waitForQueuedRequest(heldHydrations, 'reaction hydration');
   await reaction('like').click();
   await page.waitForFunction(() => document.querySelector('[data-reaction="like"]').disabled);
+  await waitForQueuedRequest(heldReactions, 'reaction');
   const failedReaction = heldReactions.shift();
   json(failedReaction.response, 503, { error: 'comments_unavailable' });
   await page.getByText('Не удалось сохранить реакцию. Попробуйте ещё раз.').waitFor();
@@ -202,11 +205,12 @@ try {
 	assert.equal(await reaction('like').evaluate(element => getComputedStyle(element).opacity), '1', 'pending optimistic state remains fully visible');
 	assert.equal(await page.locator('.mc-comments__reactions').getAttribute('aria-busy'), 'true', 'pending reaction is exposed without dimming the choice');
   await reaction('like').dispatchEvent('click');
+  await waitForQueuedRequest(heldReactions, 'reaction');
   assert.equal(reactionWrites.length, 1, 'pending reaction cannot duplicate request');
   holdReaction = false; const pendingLike = heldReactions.shift(); json(pendingLike.response, 200, reactionReply(pendingLike.write.reaction));
-  await page.waitForFunction(() => document.querySelector('[data-reaction="like"]').getAttribute('aria-pressed') === 'true');
-  await reaction('thanks').click(); await page.waitForFunction(() => document.querySelector('[data-reaction="thanks"]').getAttribute('aria-pressed') === 'true');
-  await reaction('thanks').click(); await page.waitForFunction(() => document.querySelector('[data-reaction="thanks"]').getAttribute('aria-pressed') === 'false');
+  await saved('like', true);
+  await reaction('thanks').click(); await saved('thanks', true);
+  await reaction('thanks').click(); await saved('thanks', false);
   assert.deepEqual(reactionWrites.map(write => write.reaction), ['like', 'thanks', null], 'toggle, switch, and withdrawal are explicit API states');
 
   await draft().fill('Черновик переживает 503'); reactionStatus = 503; await reaction('fire').click();
@@ -238,7 +242,8 @@ try {
   assert.deepEqual(banWrites.at(-1), { version: 0 }, 'ban uses fresh server version');
 
   reset({ blocked: true }); await load(); await draft().fill('Черновик заблокированного читателя');
-  assert.equal(await page.getByRole('button', { name: 'Опубликовать' }).isDisabled(), true, 'blocked user cannot submit');
+  // The ban arrives with its own answer, after the comments. A blocked user cannot submit.
+  await page.getByRole('button', { name: 'Опубликовать', disabled: true }).waitFor();
   await page.getByRole('button', { name: 'Ответить' }).click();
   assert.equal(await page.getByRole('button', { name: 'Отменить ответ' }).isHidden(), true, 'blocked user cannot reply');
   assert.equal(await draft().inputValue(), 'Черновик заблокированного читателя');
@@ -291,11 +296,10 @@ try {
   await reconciled(callsBeforeSelection);
   await page.waitForFunction(id => document.querySelector(`[data-comment-id="${id}"] [data-reaction="like"]`).getAttribute('aria-pressed') === 'true', commentId);
   await reaction('like').click();
-  await page.waitForFunction(id => document.querySelector(`[data-comment-id="${id}"] [data-reaction="like"]`).getAttribute('aria-pressed') === 'false'
-    && !document.querySelector(`[data-comment-id="${id}"] [data-reaction="like"]`).disabled, commentId);
+  await saved('like', false);
   assert.deepEqual(reactionWrites.at(-1), { reaction: null }, 'a reloaded selected reaction toggles off');
   await reaction('thanks').click();
-  await page.waitForFunction(id => document.querySelector(`[data-comment-id="${id}"] [data-reaction="thanks"]`).getAttribute('aria-pressed') === 'true', commentId);
+  await saved('thanks', true);
   assert.deepEqual(reactionWrites.map(write => write.reaction), [null, 'thanks'], 'later choices use the latest row');
 
   // Session reset leaves no private selection or moderator action behind.

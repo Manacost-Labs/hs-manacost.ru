@@ -2,13 +2,14 @@
 import json
 from pathlib import Path
 import re
+import subprocess
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONF = ROOT / "ops/nginx/timeweb"
 TIMEWEB = "91.198.220.213"
-LEGACY = "194.67.92.242"
+FORMER = "194.67.92.242"
 
 
 class TimewebTest(unittest.TestCase):
@@ -20,6 +21,13 @@ class TimewebTest(unittest.TestCase):
         self.assertNotIn("staging_edge_ips", smoke)
         self.assertIn("EXPECTED_A_RU=(\"" + TIMEWEB + "\" \"186.246.28.244\")",
                       (ROOT / "ops/monitoring/hs-manacost-healthcheck.sh").read_text())
+
+    def test_nothing_names_the_former_node(self):
+        # The address may be given to anybody. Its next owner must not receive a
+        # certificate, a purge token or a place among the trusted proxies.
+        found = subprocess.run(["git", "grep", "-lF", FORMER, "--", ".", ":!ops/monitoring/timeweb-*.patch"],
+                               cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(found.stdout.split(), ["tests/test_timeweb_standby.py"], found.stderr)
 
     def test_tunnel_endpoints_and_guard(self):
         edge = (CONF / "edge.conf").read_text()
@@ -61,7 +69,12 @@ class TimewebTest(unittest.TestCase):
         for name in ("X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP"):
             self.assertIn(f"proxy_set_header {name} $remote_addr;", relay)
         self.assertNotIn("$proxy_add_x_forwarded_for", relay)
-        self.assertEqual(set(re.findall(r"proxy_pass (\S+);", relay)), {"https://151.80.21.140:443"})
+        # The transit of Novosibirsk is checked in test_novosibirsk_transit.py.
+        self.assertEqual(set(re.findall(r"proxy_pass (\S+);", relay)),
+                         {"https://151.80.21.140:443", "http://unix:/run/manacost-transit/http.sock"})
+        # Compress here once: a page the origin has already packed cannot be packed better.
+        self.assertIn('proxy_set_header Accept-Encoding "";', relay)
+        self.assertIn("gzip_comp_level 5;", relay)
         self.assertIn("fpm-status", relay)
         self.assertIn("fpm-ping", relay)
         self.assertIn("__koloda_proxy_purge", relay)

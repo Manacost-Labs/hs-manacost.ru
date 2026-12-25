@@ -36,15 +36,10 @@ skip_edge_for_maintenance() {
 # so a timeout can resume at that URL without replaying successful requests.
 fetch_batch() {
   local domain="$1" ip="$2" insecure="$3" retry="$4"
-  local probe_socket=/run/manacost-moscow-probe/https.sock
   local -a options=(--noproxy '*' --compressed --silent --show-error
     --resolve "$domain:443:$ip" --write-out '%{http_code}\n')
   local -a args=(--disable --fail-early)
   local i connect maximum
-  if [[ "$ip" == '194.67.92.242' && -S "$probe_socket" && -w "$probe_socket" ]]; then
-    options+=(--unix-socket "$probe_socket")
-    echo "Probing $domain on ru-moscow from ru-novosibirsk"
-  fi
   if [[ "$insecure" == true ]]; then
     options+=(--insecure)
   fi
