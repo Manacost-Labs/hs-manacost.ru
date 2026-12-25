@@ -130,7 +130,8 @@ class QualityPlanTests(unittest.TestCase):
         for event in ("schedule", "workflow_dispatch"):
             suites, exact, reuse = plan.safe_plan({"GITHUB_EVENT_NAME": event, "GITHUB_SHA": "x"})
             self.assertEqual((set(plan.SUITE_STEPS), False, False), (set(suites), exact, reuse))
-            self.assertEqual(set(suites), {s for batch in plan.batches(suites).values() for s in batch})
+            # These runs judge time, so every suite has a runner of its own.
+            self.assertEqual({s: (s,) for s in suites}, plan.batches(suites))
         for event in ("pull_request", "merge_group", "push"):
             with patch.object(plan, "parents", return_value=(None, None, False)):
                 self.assertEqual(plan.FULL, plan.plan({"GITHUB_EVENT_NAME": event, "GITHUB_REF": "refs/heads/x"}))
@@ -276,6 +277,14 @@ class QualityPlanTests(unittest.TestCase):
         self.assertCountEqual(suites, [s for batch in groups.values() for s in batch])
         self.assertEqual(len(plan.batches(plan.SUITES)) - 1, len(groups))
         self.assertEqual(("expansions",), plan.batches(("behaviour", "expansions", "ad-slots"))["expansions"])
+
+    def test_wide_runs_share_runners_and_long_suites_stay_alone(self):
+        groups = plan.batches(plan.SUITES)
+        self.assertCountEqual(plan.SUITES, [s for batch in groups.values() for s in batch])
+        self.assertEqual({r: (r, *c) for r, c in plan.GROUPS.items()}, {r: b for r, b in groups.items() if len(b) > 1})
+        for suite in ("card-library", "archetypes", "shortcodes-gallery", "reader-shell", "behaviour", "admin-perf",
+                      "frontend-perf", "visual-1", "visual-2", "api-gallery", "editor-media", "matchups"):
+            self.assertEqual((suite,), groups[suite])
 
     def test_asset_and_its_own_regression_keep_targeted_coverage(self):
         tile = "wordpress/mu-plugins/hs-card-tile/tile.css"
@@ -539,7 +548,7 @@ class MergeGroupProofTests(unittest.TestCase):
                     "head_sha": self.sha, "head_branch": f"gh-readonly-queue/main/pr-699-{self.base}",
                     "repository": {"full_name": repo}, "head_repository": {"full_name": repo},
                     "created_at": (now - timedelta(minutes=10)).isoformat(), "updated_at": now.isoformat()}
-        # Derive the executed steps from the workflow, including paired jobs.
+        # Derive the executed steps from the workflow, including shared runners.
         steps = {
             f"plan ({self.sha})": ["Select suites and check prior coverage", "Prepare verified WP-CLI"],
             "check": ["Check repository"],
@@ -557,27 +566,33 @@ class MergeGroupProofTests(unittest.TestCase):
                 steps.setdefault(f"wordpress-integration ({suite})", []).append(name)
         for suite in plan.NIGHTLY:
             del steps[f"wordpress-integration ({suite})"]
-        for runner, companion in plan.PAIRS.items():
-            condition = f"fromJSON(needs.plan.outputs.pairs)[matrix.suite] == '{companion}'"
-            self.assertEqual(1, workflow.count(condition))
+        # Small runs keep one suite per job, wide runs share runners.
+        self.alone = self.finished(steps)
+        for runner, companions in plan.GROUPS.items():
             members = steps[f"wordpress-integration ({runner})"]
-            members.append("Isolate the next WordPress fixture")
-            members.extend(steps.pop(f"wordpress-integration ({companion})"))
-        self.jobs = [
+            members.append("Start WordPress stands side by side")
+            for companion in companions:
+                condition = f" || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], '{companion}')\n"
+                self.assertEqual(1, workflow.count(condition))
+                members.extend(steps.pop(f"wordpress-integration ({companion})"))
+        self.jobs = self.finished(steps)
+        self.listing = {"total_count": 1, "workflow_runs": [self.run]}
+        self.results = {"total_count": len(self.jobs), "jobs": self.jobs}
+        self.latest = self.run.copy()
+        self.paths = ["docs/guide.md"]
+
+    def finished(self, steps):
+        return [
             {"id": i, "run_id": 45, "run_attempt": 1, "head_sha": self.sha, "head_branch": self.run["head_branch"],
              "workflow_name": "Quality", "name": name, "status": "completed",
              "conclusion": "success" if names else "skipped",
              "steps": [{"name": s, "status": "completed", "conclusion": "success"} for s in names]}
             for i, (name, names) in enumerate(steps.items(), 1)
         ]
-        self.listing = {"total_count": 1, "workflow_runs": [self.run]}
-        self.results = {"total_count": len(self.jobs), "jobs": self.jobs}
-        self.latest = self.run.copy()
-        self.paths = ["docs/guide.md"]
 
-    def pr_jobs(self):
+    def pr_jobs(self, jobs=None):
         names = {"reader-package": "reader-pr", "reader-pr": "reader-package"}
-        return [dict(j, name=names.get(j["name"], j["name"])) for j in self.jobs]
+        return [dict(j, name=names.get(j["name"], j["name"])) for j in jobs or self.jobs]
 
     def api(self, endpoint):
         root = f"repos/{self.env['GITHUB_REPOSITORY']}/actions"
@@ -602,7 +617,7 @@ class MergeGroupProofTests(unittest.TestCase):
                      GROUP_TARGET="refs/heads/main", GITHUB_REF="refs/heads/" + self.run["head_branch"])
         pr = dict(self.run, id=46, event="pull_request", head_sha=self.head, head_branch="feature")
         path = "wordpress/mu-plugins/hs-bg-video/video.css"
-        pr_jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in self.pr_jobs()
+        pr_jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in self.pr_jobs(self.alone)
                    if not j["name"].startswith("wordpress-integration") or j["name"] in {
                        f"wordpress-integration ({s})" for s in ("behaviour", "visual-1", "visual-2", "bg-video")}]
         def step(name):
@@ -641,7 +656,7 @@ class MergeGroupProofTests(unittest.TestCase):
         self.assertEqual(((), False, True), check(paths=nginx, jobs=core_jobs))
         self.assertEqual(self.full, check(paths=nginx, jobs=core_jobs, same=False))
         self.assertEqual(self.full, check(paths=nginx, jobs=[j for j in core_jobs if j["name"] != "check"]))
-        # A trimmed run is reused with all of its pairs, and main rebuilds the same proof.
+        # A trimmed run is reused with all of its groups, and main rebuilds the same proof.
         about = ["wordpress/mu-plugins/hs-manacost-about/render.php"]
         trimmed = [j for j in full_jobs if j["name"] != "wordpress-integration (card-library)"]
         with patch.object(plan, "unrelated", return_value=True):
@@ -757,7 +772,7 @@ class MergeGroupProofTests(unittest.TestCase):
                 self.assertEqual(self.full, check())
         paired = next(j for j in original if j["name"] == "wordpress-integration (site-header)")
         with patch.dict(paired, conclusion="failure"):
-            self.assertEqual({"matchups", "site-header", "nav-menu"}, set(check()[0]))
+            self.assertEqual({"matchups", "site-header", *plan.GROUPS["site-header"]}, set(check()[0]))
             self.assertEqual(self.full, check(self.env))
 
     @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
@@ -773,7 +788,8 @@ class MergeGroupProofTests(unittest.TestCase):
             pr = event == "pull_request"
             branch = "feature" if pr else f"gh-readonly-queue/main/pr-{identifier}-{base}"
             run = dict(self.run, id=identifier, event=event, head_sha=sha, head_branch=branch)
-            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in (self.pr_jobs() if pr else self.jobs)
+            source = self.jobs if suites == plan.SUITES else self.alone
+            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in (self.pr_jobs(source) if pr else source)
                     if not job["name"].startswith("wordpress-integration") or job["name"] in {
                         f"wordpress-integration ({suite})" for suite in suites}]
             steps = ["Select suites and check prior coverage"]

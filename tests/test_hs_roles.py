@@ -123,7 +123,7 @@ class HsRolesTest(unittest.TestCase):
         self.assertIn("\t@bash ops/integration/hs-roles.sh\n", (ROOT / "Makefile").read_text(encoding="utf-8"))
         workflow = (ROOT / ".github/workflows/quality.yml").read_text(encoding="utf-8")
         self.assertIn("hs-roles", SUITES)
-        self.assertIn("if: matrix.suite == 'hs-roles'\n        run: bash ops/integration/hs-roles.sh", workflow)
+        self.assertRegex(workflow, r"if: matrix\.suite == 'hs-roles' \|\| .+\n        run: ops/ci/lanes\.sh run bash ops/integration/hs-roles\.sh\n")
         self.assertIn(".artifacts/hs-roles/browser.json", workflow)
         self.assertIn(".artifacts/hs-roles/screenshots/", workflow)
 

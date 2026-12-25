@@ -126,8 +126,8 @@ check(await ap.locator('#hs-ad-advertiser, #hs-ad-erid, #hs-ad-alt').count() ===
 check(await ap.locator('.hs-ad-cab__tabs .nav-tab').count() === 4 && await ap.locator('.hs-ad-cab__tabs .nav-tab-active').textContent() === 'Реклама', 'Cabinet has four tabs and opens on «Реклама»');
 await ap.screenshot({ path: `${shots}/admin-partner-1280.png`, fullPage: true });
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=article_lead`);
-await ap.getByRole('button', { name: 'Сохранить и показать' }).click();
-await ap.waitForURL(/hs-ad-slots=error/);
+// WordPress strips the notice from the address about 100 ms after the page arrives, so start looking before the click.
+await Promise.all([ap.waitForURL(/hs-ad-slots=error/), ap.getByRole('button', { name: 'Сохранить и показать' }).click()]);
 check(await ap.locator('#hs-ad-link').getAttribute('aria-invalid') === 'true', 'Missing link is marked');
 check((await ap.locator('.hs-ad-slots-admin__error').allTextContents()).some(t => t.includes('медиатеке')), 'Missing image is explained');
 await ap.locator('[data-hs-media-pick]').click();
@@ -136,8 +136,7 @@ check(true, 'Media library opens');
 await ap.keyboard.press('Escape');
 await ap.locator('#hs-ad-link').fill(fixture.landing);
 await ap.locator('[data-hs-media-id]').evaluate((el, id) => { el.value = String(id); }, fixture.attachment);
-await ap.getByRole('button', { name: 'Сохранить и показать' }).click();
-await ap.waitForURL(/hs-ad-slots=saved/);
+await Promise.all([ap.waitForURL(/hs-ad-slots=saved/), ap.getByRole('button', { name: 'Сохранить и показать' }).click()]);
 check((await ap.locator('.hs-ad-slots-admin .notice[role=status]').textContent()).includes('Сохранено'), 'Saving confirms');
 check(await ap.locator('.hs-ad-edit__preview img').count() === 1, 'Saved image is previewed');
 await ap.screenshot({ path: `${shots}/admin-edit-1280.png`, fullPage: true });

@@ -1,5 +1,6 @@
 // Arena legendary groups in a real browser: route, SEO tags, class filter, search, sorting, shared links,
 // card preview and lightbox, keyboard, dark theme and widths.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -192,8 +193,7 @@ check(await page.locator('.hs-alg-class[data-class="shaman"]').getAttribute('ari
 // Hover: the card under the pointer lifts a little.
 await page.goto(`${base}${path}`);
 await page.locator('.hs-alg-group__in').first().hover({ position: { x: 20, y: 20 } });
-await page.waitForTimeout(400);
-check(await page.locator('.hs-alg-group__in').first().evaluate(card => new DOMMatrix(getComputedStyle(card).transform).m42) < -2, 'The hovered card lifts');
+check(await reaches(page, () => new DOMMatrix(getComputedStyle(document.querySelector('.hs-alg-group__in')).transform).m42 < -2), 'The hovered card lifts');
 
 // Card preview and lightbox.
 await page.mouse.move(0, 0);

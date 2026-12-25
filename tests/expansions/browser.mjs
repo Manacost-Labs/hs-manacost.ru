@@ -312,7 +312,7 @@ check((await page.locator('#hp-source').getAttribute('href')).startsWith(base + 
 await archive.locator('.hp-back').click();
 await archive.getByRole('link',{name:'2026',exact:true}).click();
 await tiles.first().hover();
-await page.waitForTimeout(360);
+await until(async () => await opacity(tiles.first().locator('.hs-exp-card__shade')) === 1, 'tile hover');
 check(await tiles.first().locator('.hs-exp-card__shade').evaluate(el => getComputedStyle(el).opacity === '1'), 'Native tile shade');
 check(await tiles.first().locator('.hs-exp-card__logo').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a > 1), 'Version grows on hover');
 await tiles.first().click();

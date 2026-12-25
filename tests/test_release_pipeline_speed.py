@@ -378,12 +378,12 @@ class PipelineCapacityTests(unittest.TestCase):
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
         self.assertIn("suite: ${{ fromJSON(needs.plan.outputs.suites) }}", job)
         suites = tuple(SUITE_STEPS)
-        full = batches(suites)
-        self.assertLess(len(full), len(suites))
-        self.assertCountEqual([name for batch in full.values() for name in batch], suites)
+        full = batches(SUITES)
+        self.assertLess(len(full), len(SUITES))
+        self.assertCountEqual([name for batch in full.values() for name in batch], SUITES)
         for batch in full.values():
-            if len(batch) == 2:
-                self.assertEqual({batch[1]: (batch[1],)}, batches((batch[1],)))
+            for suite in batch[1:]:
+                self.assertEqual({suite: (suite,)}, batches((suite,)))
         self.assertIn("fail-fast: false", job)
         commands = {
             "behaviour": "Run isolated WordPress behaviour tests",
@@ -930,9 +930,10 @@ console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) =
     def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
         cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
-        # A full run fits in one wave with check, code-quality and Reader.
+        # A wide pull request fits in one wave with check, code-quality and Reader. The nightly
+        # run has a job for every suite, and nobody waits for its second wave.
         # The Team plan allows 60 jobs, so the rest of the queue keeps almost half of them.
-        self.assertLessEqual(len(batches(tuple(SUITE_STEPS))), cap)
+        self.assertLessEqual(len(batches(SUITES)), cap)
         self.assertLessEqual(cap, 28)
         self.assertEqual(len(set(SUITES)), len(SUITES))
         first = list(batches(SUITES))[:cap]

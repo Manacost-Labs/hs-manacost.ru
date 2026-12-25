@@ -12,6 +12,12 @@ if [[ ! -f "$ENV_FILE" ]]; then
     exit 0
 fi
 
+# Suites side by side on a disposable runner (ops/ci/lanes.sh): removing a network
+# changes the addresses of the host, and the browsers of the neighbours lose requests.
+if [[ "${HS_KEEP_STAND:-}" == 1 && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+    exit 0
+fi
+
 docker_command=(docker)
 if ! docker info >/dev/null 2>&1; then
     docker_command=(sudo -n docker)
