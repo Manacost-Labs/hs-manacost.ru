@@ -55,8 +55,8 @@ try {
 			// A previous tab's mouse position must not add intent to this scenario.
 			await page.mouse.move(0, 200);
 			await page.goto(origin, { waitUntil: 'load' });
-			// The browser reports that position to the new page at some moment after the load. Coming after a keyboard
-			// focus it cancels the intent, so the page gets the mouse before the scenario starts.
+			// Shortly after the load Chromium sends a new page a mouse event of its own, at 0,0. After a keyboard focus
+			// it cancels the intent, so the page gets the mouse before the scenario starts.
 			await page.mouse.move(0, 201);
 			requests.length = 0;
 			coverBodyBytes = 0;
