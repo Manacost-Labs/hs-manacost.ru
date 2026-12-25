@@ -53,7 +53,7 @@ class TransitTest(unittest.TestCase):
         self.assertNotIn("CERT_NONE", (TRANSIT / "connect.py").read_text())
         unit = (TRANSIT / "novosibirsk.service").read_text()
         for option in ("StrictHostKeyChecking=yes", "ExitOnForwardFailure=yes", "ServerAliveInterval=5",
-                       "manacost-transit-watch %%T"):
+                       "manacost-transit-watch %%T", "ExecStartPre=/usr/local/sbin/manacost-transit-watch tun9 rest"):
             self.assertIn(option, unit)
 
     def run_accept(self, request):
@@ -130,7 +130,10 @@ class TransitTest(unittest.TestCase):
         self.assertEqual(asyncio.run(asyncio.wait_for(scenario(), 20)), [payload, payload])
 
     def run_watch(self, pings, routed=()):
-        """Run watch.sh with stand-ins. `pings` holds the exit code of each ping."""
+        """Run watch.sh with stand-ins. `pings` holds the exit code of each ping.
+
+        The next start of the service follows: its pause ends the returned log.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             log = folder / "log"
@@ -141,20 +144,22 @@ class TransitTest(unittest.TestCase):
                     "ping": take.format(folder / "pings") + "echo ping >> $LOG; exit ${line:-1}\n",
                     "ip": "[ \"$1\" = -4 ] || exit 0\n" + take.format(folder / "routed")
                           + "echo \"1.1.1.1 dev ${line:-eth0} src\"\n",
-                    "sleep": "exit 0\n",
+                    "sleep": '[ "$1" -lt 60 ] || echo "sleep $1" >> $LOG\n',
                     "manacost-transit-route": 'echo "route $*" >> $LOG\n',
                     "systemctl": 'echo "systemctl $*" >> $LOG\n'}.items():
                 (folder / name).write_text("#!/bin/sh\n" + body)
                 (folder / name).chmod(0o755)
-            script = (TRANSIT / "watch.sh").read_text().replace("/usr/local/sbin/", f"{folder}/")
+            script = (TRANSIT / "watch.sh").read_text()
+            script = script.replace("/usr/local/sbin/", f"{folder}/").replace("/run/", f"{folder}/")
             (folder / "watch").write_text(script)
-            subprocess.run(["sh", str(folder / "watch"), "tun9", "run"], check=True, timeout=20, capture_output=True,
-                           env={"PATH": f"{folder}:/usr/bin:/bin", "LOG": str(log)})
+            for mode in ("rest", "run", "rest", "rest"):
+                subprocess.run(["sh", str(folder / "watch"), "tun9", mode], check=True, timeout=20,
+                               capture_output=True, env={"PATH": f"{folder}:/usr/bin:/bin", "LOG": str(log)})
             return log.read_text().splitlines()
 
     def test_traffic_enters_the_tunnel_after_an_answer_only(self):
         close = "systemctl kill --kill-who=main --signal=TERM manacost-transit.service"
-        self.assertEqual(self.run_watch([1, 1]), ["route tun9 link", "ping", "ping", close])
+        self.assertEqual(self.run_watch([1, 1]), ["route tun9 link", "ping", "ping", close, "sleep 60"])
         self.assertEqual(self.run_watch([1, 0, 1, 1]),
                          ["route tun9 link", "ping", "ping", "route tun9", "ping", "ping", close])
 

@@ -25,7 +25,8 @@ later.
 ssh knows only that its own connection lives, not that packets pass. So
 `watch.sh` on Novosibirsk pings the origin through the device: the route appears
 after the first answer, comes back if something removed it, and two silent
-checks in a row, about 6 seconds, close the tunnel. That also repairs the
+checks in a row, 7 to 12 seconds, close the tunnel. A tunnel that never answered
+is opened again after a minute: the origin sends its answers into it at once. That also repairs the
 origin's side, where `systemd-networkd` may drop foreign rules when it restarts.
 The device on Novosibirsk has the address `169.254.9.9`, which nobody uses:
 `rp_filter` drops everything that arrives through a device without an address

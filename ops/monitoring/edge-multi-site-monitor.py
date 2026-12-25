@@ -338,15 +338,15 @@ def main() -> int:
     reports = probe_edges(state, f"{int(time.time() * 1000)}", origin_up)
     count_runs(state, reports)
     actions = decide(state, reports) if origin_up else []
-    failed = []
+    applied = []
 
     if not args.no_quarantine_act:
         # Keep the counters even if the change of routing below is cut short.
         save_state(state)
         for edge_name, quarantine, reason in actions:
             if not set_quarantine(edge_name, quarantine, reason):
-                failed.append(edge_name)
                 continue
+            applied.append(edge_name)
             st = state["edges"][edge_name]
             if quarantine and not st.get("quarantined"):
                 st.update(quarantined_at=now_iso, quarantine_reason=reason)
@@ -360,7 +360,7 @@ def main() -> int:
         "origin_healthy_local": origin_up,
         "edges": reports,
         "state": state["edges"],
-        "actions": [{"edge": edge, "quarantine": on, "reason": why, "applied": edge not in failed}
+        "actions": [{"edge": edge, "quarantine": on, "reason": why, "applied": edge in applied}
                     for edge, on, why in actions],
     }
     if not args.no_quarantine_act:

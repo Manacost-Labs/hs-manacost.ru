@@ -163,6 +163,10 @@ class RouteControllerTest(unittest.TestCase):
             last = json.loads(monitor.LOG_PATH.read_text().splitlines()[-1])
             self.assertEqual([(a["edge"], a["applied"]) for a in last["actions"]], [("novosibirsk", False)])
             self.assertFalse(monitor.load_state()["edges"]["novosibirsk"]["quarantined"])
+            with mock.patch.object(monitor, "set_quarantine", lambda *args: True):
+                monitor.main()
+            last = json.loads(monitor.LOG_PATH.read_text().splitlines()[-1])
+            self.assertTrue(last["actions"][0]["applied"])
 
     def test_all_pairs_are_checked_at_once(self):
         pairs = sum(len(monitor.sites_of(edge)) for edge in monitor.EDGES)

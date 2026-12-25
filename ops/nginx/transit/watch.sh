@@ -6,6 +6,15 @@
 # closed: the kernel removes the route and systemd connects again.
 set -u
 device="$1"
+silent=/run/manacost-transit-silent
+if [ "${2:-}" = rest ]; then
+  # The origin answers into the tunnel as soon as it opens. While Novosibirsk
+  # cannot use it, every attempt spoils the ordinary way too: try once a minute.
+  [ -e "$silent" ] || exit 0
+  rm -f "$silent"
+  sleep 60
+  exit 0
+fi
 if [ "${2:-}" != run ]; then
   # ssh waits for this command and carries no packets meanwhile.
   "$0" "$device" run &
@@ -16,11 +25,13 @@ fi
 # device without an address, also the answers of the origin's own route.
 ip addr replace 169.254.9.9/32 dev "$device" scope link
 missed=0
+answered=no
 while [ "$missed" -lt 2 ]; do
   sleep 1
   # Bound to the device: an answer that took the ordinary way does not count.
   if ping -q -c 3 -i 0.3 -W 2 -I "$device" -I 186.246.28.244 151.80.21.140 >/dev/null 2>&1; then
     missed=0
+    answered=yes
     ip -4 route get 151.80.21.140 | grep -q " dev $device " || /usr/local/sbin/manacost-transit-route "$device"
     sleep 4
   else
@@ -28,4 +39,5 @@ while [ "$missed" -lt 2 ]; do
   fi
 done
 echo "transit: $device does not answer, connecting again"
-systemctl kill --kill-who=main --signal=TERM manacost-transit.service
+[ "$answered" = yes ] || : > "$silent"
+until systemctl kill --kill-who=main --signal=TERM manacost-transit.service; do sleep 5; done
