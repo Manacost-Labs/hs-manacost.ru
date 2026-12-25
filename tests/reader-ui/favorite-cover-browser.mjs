@@ -65,6 +65,11 @@ try {
     ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
   const page = await browser.newPage();
   const toggle = page.locator('[data-favorite-toggle]');
+  // The button shows a choice before it sends it, and stays locked until the server has answered.
+  const settled = pressed => page.waitForFunction(pressed => {
+    const button = document.querySelector('[data-favorite-toggle]');
+    return button?.getAttribute('aria-pressed') === String(pressed) && !button.disabled;
+  }, pressed);
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 700 });
     signedIn = false; saved = false; writes.length = 0;
@@ -90,17 +95,17 @@ try {
     await page.waitForURL(url => url.pathname === '/account/' && url.hash === '#login=%2Farticle%2F');
     signedIn = true;
     await page.goto(`${origin}/article/`, { waitUntil: 'load' });
-    await page.waitForFunction(() => document.querySelector('[data-favorite-toggle]')?.getAttribute('aria-pressed') === 'true');
+    await settled(true);
     assert.deepEqual(writes, ['PUT'], 'the article is saved once after returning from login');
     assert.equal(await toggle.textContent(), 'Сохранено');
     assert.equal(await page.locator('[data-favorite-status]').textContent(), 'Статья сохранена в избранное.');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('mc-article-favorite-pending')), null, 'the login intent is one-shot');
 
     await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => document.querySelector('[data-favorite-toggle]')?.getAttribute('aria-pressed') === 'true');
+    await settled(true);
     assert.deepEqual(writes, ['PUT'], 'a reload never repeats the saved intent');
     await toggle.click();
-    await page.waitForFunction(() => document.querySelector('[data-favorite-toggle]')?.getAttribute('aria-pressed') === 'false' && !document.querySelector('[data-favorite-toggle]').disabled);
+    await settled(false);
     assert.deepEqual(writes, ['PUT', 'DELETE']);
     assert.equal(await toggle.textContent(), 'Сохранить');
     await page.evaluate(() => document.activeElement?.blur());

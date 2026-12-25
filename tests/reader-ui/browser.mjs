@@ -391,6 +391,7 @@ try {
   const gate = page.locator('[data-reader-guest]');
   assert.ok(await gate.getByRole('heading', { name: 'Регистрация', level: 2 }).isVisible());
   assert.equal(await gate.locator('input').count(), 0, 'credentials must not be autofilled before choosing email');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-reader-guest] img')].every(img => img.complete));
   assert.equal(await gate.locator('img').evaluateAll(images => images.length === 4 &&
     images.every(img => img.complete && img.naturalWidth && !img.alt && new URL(img.src).origin === location.origin)), true);
   const signIn = page.getByRole('button', {name:'Войти', exact:true});
