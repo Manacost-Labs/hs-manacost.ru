@@ -104,6 +104,14 @@ class BrowserLimitsTests(unittest.TestCase):
             self.assertIn("HS_TIME_BUDGETS=report", result.stderr)
         self.assertEqual(2, self.limits(HS_BROWSER_JOBS="0", HS_TIME_BUDGETS="report").returncode)
 
+    def test_every_sample_is_taken_where_time_is_judged(self):
+        for script in ("ops/integration/api-gallery.sh", "tests/editor-ai/run.sh"):
+            choice = re.search(r"^(?:pause=\d+ )?samples=\d+\nif .+; fi$", (ROOT / script).read_text(), re.M)[0]
+            for budgets, samples in (({}, "5"), ({"HS_TIME_BUDGETS": "enforce"}, "5"), ({"HS_TIME_BUDGETS": "report"}, "2")):
+                with self.subTest(script=script, **budgets):
+                    result = subprocess.run(["bash", "-euc", choice + "\necho $samples"], env=budgets, capture_output=True, text=True)
+                    self.assertEqual(f"{samples}\n", result.stdout, result.stderr)
+
     def test_every_browser_of_a_ci_suite_shares_the_processors_of_its_job(self):
         """A container with one CPU doubled the time of a suite while three others were idle."""
         suites = set(re.findall(r"ops/integration/([\w-]+)\.sh", (ROOT / ".github/workflows/quality.yml").read_text()))

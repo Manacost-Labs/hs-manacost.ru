@@ -100,6 +100,7 @@ const enhanced = () => page.waitForFunction(() => document.getElementById('hs-ar
 // ---------- Overview ----------
 let response = await openWhole(page, `${base}${path}`);
 check(response.status() === 200, 'Overview answers 200');
+check(await page.locator('script[src*="/hs-arena-card-tiers/card-tiers.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 check((await page.title()).startsWith('Тир-лист карт Арены Hearthstone: лучшие карты'), 'Overview title');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Тир-лист карт Арены Hearthstone', 'One page heading');
 const bodyClass = await page.locator('body').getAttribute('class');

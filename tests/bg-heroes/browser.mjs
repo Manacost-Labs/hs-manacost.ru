@@ -214,6 +214,7 @@ page.on('pageerror', e => report.errors.push(e.message));
 // Page, heading and SEO head printed by an IndexPilot-like plugin.
 const response = await openWhole(page, url);
 check(response.status() === 200, 'Page answers 200 (not the old attachment redirect)');
+check(await page.locator('script[src*="/hs-bg-heroes/heroes.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 check((await page.title()).startsWith('Тир-лист героев Полей сражений'), 'Page title');
 const head = () => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),

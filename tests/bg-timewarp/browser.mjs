@@ -105,6 +105,7 @@ page.on('request', req => {
 });
 const response = await openWhole(page, url);
 check(response.status() === 200, 'Page answers 200');
+check(await page.locator('script[src*="/hs-bg-timewarp/timewarp.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 check((await page.title()).startsWith('Хрономальные карты на Полях сражений'), 'Page title');
 const head = () => page.evaluate(() => ({
 	marker: document.head.innerHTML.includes('<!-- IndexPilot fixture -->'),

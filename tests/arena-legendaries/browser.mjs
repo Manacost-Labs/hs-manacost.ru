@@ -58,6 +58,7 @@ const count = () => page.locator('[data-count]').textContent();
 
 const response = await openWhole(page, `${base}${path}`);
 check(response.status() === 200, 'Page answers 200');
+check(await page.locator('script[src*="/hs-arena-legendaries/legendaries.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 check((await page.title()).startsWith('Легендарные группы на Арене Hearthstone'), 'Page title');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Легендарные группы на Арене', 'One page heading');
 const bodyClass = await page.locator('body').getAttribute('class');
