@@ -33,6 +33,10 @@ A replay of that week gives readers 9 of 10 pictures from the disk instead of 1 
 What still gets lost: a picture that is not on the disk while the storage stays silent
 twice in a row or needs more than 5 s for every answer. The next request asks again.
 
+After 30 days a copy is renewed in the background, and the reader gets the old one at
+once. Only the next request on the same connection waits for that renewal, for 10 s at
+most if the storage is silent.
+
 ## A replaced picture
 
 Pictures are replaced in place, and a page asks for the new one by a new `?v=` stamp.
@@ -41,12 +45,14 @@ see the previous file. Whoever asks for the new stamp in that time leaves the pr
 picture under it: here for 30 days, in Cloudflare and in browsers as well.
 
 - Upload first, wait 20 s, then write the stamp. `ops/card-render/release.py` and
-  `/srv/hs-cards/jobs/ingest_*.py` do so. Do not raise either of the two times.
+  everything that uploads in `/srv/hs-cards/jobs` do so. Do not raise either of the
+  two times.
 - After the rollback of a picture release drop the pictures of its cards under both
   stamps: the previous stamp may have been asked for while the withdrawn files were there.
 
 To drop one picture, delete its file and then clear the same address in Cloudflare.
-Tiles are in `small`, full size pictures and films in `large`:
+A picture removed from the storage needs this too, otherwise it is given away for as
+long as somebody asks for it. Tiles are in `small`, full size pictures and films in `large`:
 
 ```bash
 key='/v1/renders/CARD/normal_512.webp?v=STAMP'
@@ -64,7 +70,7 @@ remembers for a month, so the mount must stop giving away old and cut pictures f
 2. Copy the installed files with `cp -a` into a dated private folder outside nginx
    and compare them with the previous revision of this folder. Stop on any drift.
 3. Workers: replace `nginx.conf` of the origin and its unit, run `systemctl daemon-reload`,
-   then `systemctl reload hs-render-origin`. Open downloads are not cut.
+   then `systemctl reload hs-render-origin`. Open downloads get 15 s to finish.
 4. Mount: replace the unit and run `systemctl daemon-reload`. Then stop
    `hs-render-origin`, restart `hs-cards-renders-s3` and start `hs-render-origin`.
    With the origin stopped a new picture gets 502 for these seconds. Without that
@@ -87,8 +93,9 @@ than about 50 GiB free.
 - `/var/log/nginx/hs-render-timing.log`. Requests, refusals, cut pictures, from the disk:
 
 ```bash
-sudo awk '{split($2,s,"="); split($9,b,"="); split($10,l,"=")}
-  s[2]>=500{r++} s[2]==200 && l[2]!="-" && b[2]<l[2]{c++} /cache=HIT/{h++}
+sudo awk '{split("",f); for(i=1;i<=NF;i++){split($i,p,"="); f[p[1]]=p[2]}}
+  f["status"]>=500{r++} f["cache"]~/^(HIT|STALE|UPDATING)$/{h++}
+  f["status"]==200 && f["length"]!="-" && f["bytes"]<f["length"]{c++}
   END{print NR, r+0, c+0, h+0}' /var/log/nginx/hs-render-timing.log
 ```
 
@@ -97,8 +104,10 @@ of 10 s and more mean that the storage stopped in the middle.
 
 ## Rollback
 
-Return the saved files in the reverse order, cache rules first, and repeat the reload
-or restart of the same step. The larger volume can stay.
+Return the saved files in the reverse order. Cache rules always go first, because they
+need the new mount: reload nginx and check that an English picture says `BYPASS` again.
+Then the mount as in step 4. Then the workers, with a restart of `hs-render-origin`,
+because its previous unit cannot be reloaded. The larger volume can stay.
 
 ## Remember
 

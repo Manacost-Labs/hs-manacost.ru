@@ -29,6 +29,12 @@ class MountTest(unittest.TestCase):
         # A new stamp is published only when the server cannot see the previous picture any more.
         self.assertLess(folders + attributes, settle)
 
+    def test_one_page_or_one_search_does_not_stop_the_rest(self):
+        # One worker waits for one picture. A search over the disk asks the storage for every folder.
+        workers = re.search(r"(?m)^worker_processes (\d+);", (CONF / "origin.conf").read_text())
+        self.assertGreaterEqual(int(workers[1]), 32)
+        self.assertIn(" --dir-perms 0711 ", (CONF / "hs-cards-renders-s3.service").read_text())
+
 
 @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
 class CardRendersTest(unittest.TestCase):
