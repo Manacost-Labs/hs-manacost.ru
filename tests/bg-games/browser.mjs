@@ -1,5 +1,6 @@
 // Battlegrounds games in a real browser: feed and game page routes, SEO tags, layers, widths, keyboard and pagination.
 import { loginToAdmin } from '../support/integration-login.mjs';
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -273,8 +274,7 @@ const motion = await page.evaluate(() => ({ deal: getComputedStyle(document.quer
 check(motion.deal === 'hs-bgg-deal' && motion.preload.some(href => href.includes('/512x/')), 'The final board is dealt in and the band art is preloaded: ' + JSON.stringify(motion));
 await page.waitForTimeout(900);
 await page.locator('.hs-bgg-section--board .hs-bgg-m__hit').first().hover();
-await page.waitForTimeout(250);
-check((await page.locator('.hs-bgg-section--board .hs-bgg-m').first().evaluate(el => getComputedStyle(el).transform)).includes('-3'), 'A dealt minion still lifts on hover');
+check(await reaches(page, () => getComputedStyle(document.querySelector('.hs-bgg-section--board .hs-bgg-m')).transform.includes('-3')), 'A dealt minion still lifts on hover');
 await page.mouse.move(5, 5);
 await page.emulateMedia({ reducedMotion: 'reduce' });
 check(await page.locator('.hs-bgg-section--board .hs-bgg-m').first().evaluate(el => getComputedStyle(el).animationName) === 'none', 'No dealing animation for reduced motion');

@@ -1,5 +1,6 @@
 // Arena card tier list in a real browser: routes, SEO tags, class switch, filters, search, sorting,
 // shared links, card preview and lightbox, keyboard, no-script form, dark theme and widths.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -130,7 +131,7 @@ page.on('request', request => {
 		fetched.push(request.url());
 	}
 });
-const barAligned = () => page.evaluate(() => {
+const barAligned = () => reaches(page, () => {
 	const bar = document.querySelector('.hs-ctl-switch .hs-swap-bar');
 	const item = document.querySelector('.hs-ctl-switch a[aria-current="page"]');
 	if (!bar || !item) {
@@ -161,7 +162,6 @@ check(fetched.filter(url => url === `${base}${path}mage/`).length === 1, 'The pa
 if (await page.locator('#hs-hdr').count()) {
 	check(await page.locator('#hs-hdr a.hs-hdr__hero[href$="/arena/card-tier-list/mage/"][aria-current="page"]').count() === 2, 'The header marks the new class page');
 }
-await page.waitForTimeout(300);
 check(await barAligned(), 'The bar slid to the chosen class');
 check((await page.locator('h1').textContent()).trim() === 'Тир-лист карт Мага на Арене', 'Class page heading');
 check((await page.title()).startsWith('Тир-лист карт Мага на Арене'), 'Class page title');
@@ -307,6 +307,7 @@ await page.goBack();
 await page.waitForURL(`${base}${path}priest/`);
 await page.waitForFunction(() => document.querySelector('h1').textContent.includes('Жреца'));
 await page.waitForTimeout(400);
+await reaches(page, () => Math.abs(scrollY - 420) < 2);
 const backScroll = await page.evaluate(() => window.scrollY);
 check(Math.abs(backScroll - 420) < 2, `Back restores the scroll position of the entry: ${backScroll}`);
 

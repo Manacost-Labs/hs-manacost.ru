@@ -1,5 +1,6 @@
 // Battlegrounds timewarp tier list in a real browser: route, SEO tags, icon filters, table, details, keyboard,
 // lightbox galleries, animations, slices and widths.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -397,10 +398,11 @@ const themeToggle = page.locator('.hs-scheme-toggle').first();
 await themeToggle.evaluate(button => button.click());
 await page.waitForFunction(() => document.documentElement.dataset.hsTheme === 'dark');
 await page.waitForTimeout(350);
-check(await page.locator('.hs-bgt-seg button[aria-pressed="true"], .hs-bgt-seg button[aria-pressed="true"] span').evaluateAll(nodes =>
-	nodes.length >= 3 && nodes.every(node => getComputedStyle(node).color === 'rgb(8, 42, 66)' &&
-		(!node.matches('button') || getComputedStyle(node).backgroundColor === 'rgb(255, 202, 95)'))
-), 'The selected anomaly, count and view keep navy text on gold in the dark theme');
+check(await reaches(page, () => {
+	const nodes = [...document.querySelectorAll('.hs-bgt-seg button[aria-pressed="true"], .hs-bgt-seg button[aria-pressed="true"] span')];
+	return nodes.length >= 3 && nodes.every(node => getComputedStyle(node).color === 'rgb(8, 42, 66)' &&
+		(!node.matches('button') || getComputedStyle(node).backgroundColor === 'rgb(255, 202, 95)'));
+}), 'The selected anomaly, count and view keep navy text on gold in the dark theme');
 await themeToggle.evaluate(button => button.click());
 
 // Widths: no horizontal page scroll, touch-size controls.
@@ -436,8 +438,7 @@ await page.waitForURL(/\?mmr=top20/);
 await page.waitForFunction(() => document.querySelector('.hs-bgt-switch [aria-current="true"]')?.textContent.includes('Топ-20%'));
 check(await page.evaluate(() => window.__softMarker) === 'kept' && sliceLoads.length === 0, 'The slice switch changes the page in place');
 check(await page.locator('.hs-bgt-switch [aria-current="true"]').allTextContents().then(items => items.join('|')) === 'Топ-20%|7 дней', 'Chosen slice is marked');
-await page.waitForTimeout(400);
-check(await page.evaluate(() => {
+check(await reaches(page, () => {
 	const bar = document.querySelector('.hs-bgt-switch .hs-swap-bar');
 	const item = [...document.querySelectorAll('.hs-bgt-switch [aria-current="true"]')].find(node => node.closest('ul') === bar?.parentElement);
 	if (!bar || !item) return false;

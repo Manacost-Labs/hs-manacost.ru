@@ -1,5 +1,6 @@
 // Battlegrounds heroes tier list in a real browser: route, SEO tags, build and armor filters, search, table,
 // details, the hero window, keyboard, white-margin crops, slices, widths, phone, dark theme and reduced motion.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -402,7 +403,7 @@ await page.mouse.move(5, 5);
 await page.keyboard.press('Escape');
 await windowBox.waitFor({ state: 'hidden' });
 await page.waitForTimeout(100);
-check(await page.evaluate(id => { const active = document.activeElement; const card = active?.closest('.hs-bgh-card'); if (!card || card.dataset.hero !== id) return false; const box = active.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, farHero), 'Focus returns to the hero last shown, in view');
+check(await reaches(page, id => { const active = document.activeElement; const card = active?.closest('.hs-bgh-card'); if (!card || card.dataset.hero !== id) return false; const box = active.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }, farHero), 'Focus returns to the hero last shown, in view');
 const returned = await tip.evaluate(el => {
 	el.getAnimations().forEach(animation => animation.finish());
 	const box = el.getBoundingClientRect();
@@ -552,8 +553,7 @@ await page.waitForURL(/\?mmr=top20/);
 await page.waitForFunction(() => document.querySelector('.hs-bgh-switch [aria-current="true"]')?.textContent.includes('Топ-20%'));
 check(await page.evaluate(() => window.__softMarker) === 'kept' && sliceLoads.length === 0, 'The slice switch changes the page in place');
 check(await page.locator('.hs-bgh-switch [aria-current="true"]').allTextContents().then(items => items.join('|')) === 'Топ-20%|7 дней', 'Chosen slice is marked');
-await page.waitForTimeout(400);
-check(await page.evaluate(() => {
+check(await reaches(page, () => {
 	const bar = document.querySelector('.hs-bgh-switch .hs-swap-bar');
 	const item = [...document.querySelectorAll('.hs-bgh-switch [aria-current="true"]')].find(node => node.closest('ul') === bar?.parentElement);
 	if (!bar || !item) return false;
@@ -633,9 +633,10 @@ await night.goto(url);
 const themed = await night.evaluate(() => document.documentElement.getAttribute('data-hs-theme'));
 check(themed === 'dark', 'Dark theme is active on the heroes page');
 await night.waitForTimeout(350);
-check(await night.locator('.hs-bgh-seg--view button[aria-pressed="true"]').evaluate(button =>
-	getComputedStyle(button).color === 'rgb(8, 42, 66)' && getComputedStyle(button).backgroundColor === 'rgb(255, 202, 95)'
-), 'The selected view keeps navy text on gold in the dark theme');
+check(await reaches(night, () => {
+	const { color, backgroundColor } = getComputedStyle(document.querySelector('.hs-bgh-seg--view button[aria-pressed="true"]'));
+	return color === 'rgb(8, 42, 66)' && backgroundColor === 'rgb(255, 202, 95)';
+}), 'The selected view keeps navy text on gold in the dark theme');
 await night.locator('.hs-bgh-card__link').first().click();
 await night.locator('dialog.hs-bgh-window').waitFor({ state: 'visible' });
 const surface = await night.locator('dialog.hs-bgh-window').evaluate(dialog => getComputedStyle(dialog).backgroundColor);
