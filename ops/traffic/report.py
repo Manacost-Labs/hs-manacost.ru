@@ -5,6 +5,7 @@ import html
 import json
 import os
 import re
+import subprocess
 import tempfile
 import time
 import urllib.parse
@@ -13,6 +14,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from . import move
 from .aggregate import day_report, fold
 from .alerts import evaluate
 from .classify import AUTOMATED, SUSPICIOUS
@@ -145,7 +147,7 @@ def refresh(state, web, own, now=None):
     days.mkdir(exist_ok=True)
     networks = Networks(state, own=own)
     # Days that killed the runs before this one are left out once, so the others still get published.
-    marker, broken, failed = state / "counting", [], 0
+    marker, broken, failed, robots = state / "counting", [], 0, []
     stuck = set(marker.read_text(encoding="utf-8").split()) if marker.exists() else set()
     for day, logs, final in due(days, today, now, since()):
         if failed == 3:
@@ -155,7 +157,7 @@ def refresh(state, web, own, now=None):
             continue
         marker.write_text(" ".join((*stuck, str(day))), encoding="utf-8")
         try:
-            report = day_report(day, networks, logs=logs)
+            report = day_report(day, networks, logs=logs, robots=robots)
         except Exception as error:  # noqa: BLE001 - any broken day must not stop the rest; the run still fails below.
             print("Day failed:", day, type(error).__name__, flush=True)
             broken.append(str(day))
@@ -170,6 +172,12 @@ def refresh(state, web, own, now=None):
             continue
         save(days / f"{day}.json", encode({**report, "rules": RULES_VERSION, "final": final}))
     marker.unlink(missing_ok=True)
+    unmoved = ""
+    if not (state / move.STAY).exists():
+        try:
+            move.robots(robots)
+        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+            unmoved = f"Robots stay in the main statistics: {error}"
     reports, closed = {}, []
     for path in sorted(days.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -209,6 +217,8 @@ def refresh(state, web, own, now=None):
     print(f"Published {len(reports)} days {dict(kinds)}, alarms {len(alarms)}, cpu {time.process_time() - started:.1f}s", flush=True)
     if broken:
         raise SystemExit(f"Not counted: {', '.join(broken)}")
+    if unmoved:
+        raise SystemExit(unmoved)
 
 
 def publish(web, reports, now, facts):

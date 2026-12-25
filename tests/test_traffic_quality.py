@@ -456,8 +456,9 @@ class DayTest(unittest.TestCase):
                 patch.object(aggregate, "log_lines", side_effect=lambda stem, *_: iter(tracker if "plausible" in stem else main)), \
                 patch.object(aggregate, "dynamic", return_value={}), \
                 patch.object(aggregate, "guarded", return_value={("10.0.0.1", CHROME.format(159)): {"64500": [3, 0, 0]}}):
-            full = aggregate.day_report(date(2026, 12, 20), Table)
-            blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False)
+            gone, unknown = [], []
+            full = aggregate.day_report(date(2026, 12, 20), Table, robots=gone)
+            blind = aggregate.day_report(date(2026, 12, 20), Table, logs=False, robots=unknown)
             with patch.object(collect, "POSTS", 50), patch.object(aggregate, "POSTS", 50):
                 cut = aggregate.day_report(date(2026, 12, 20), Table)
         self.assertEqual((full["quality"]["trackerCut"], cut["quality"]["trackerCut"]), (False, True))
@@ -468,6 +469,8 @@ class DayTest(unittest.TestCase):
         self.assertEqual(full["plausible"]["remote"], [["Cloud|AS64500|hosting", {"automated": 100}]])
         self.assertEqual((full["guard"]["clients"]["automated"], "guard" in blind), (1, False))
         self.assertEqual(full["plausible"]["live"], {"low": 1, "middle": 1, "high": 1})
+        # Only the visits of proven robots leave the main statistics, and without logs nothing is proven.
+        self.assertEqual((sorted(gone), unknown), (sorted(f"b{i}" for i in range(100)), []))
         self.assertEqual((blind["mode"], blind["plausible"]["visitors"]["automated"], blind["plausible"]["visitors"]["suspicious"]), ("plausible", 0, 100))
         self.assertIsNone(re.search(r"[12]0\.0\.0\.\d", json.dumps([full, blind])))
 
@@ -650,6 +653,9 @@ class ReportTest(unittest.TestCase):
             patcher = patch.object(report, name, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        patcher = patch.object(report.move, "robots")
+        self.moved = patcher.start()
+        self.addCleanup(patcher.stop)
 
     def test_article_titles_are_asked_for_once(self):
         answer = json.dumps([{"slug": "gajd", "title": {"rendered": "Гайд &#8212; <em>сезон</em>"}}, {"slug": "gajd-%e2%80%94", "title": {"rendered": "Тире"}}]).encode()
@@ -683,7 +689,7 @@ class ReportTest(unittest.TestCase):
             now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
             zero = dict.fromkeys(classify.CLASSES, 0)
 
-            def day(at, nets, logs=True):
+            def day(at, nets, logs=True, robots=None):
                 if at < date(2026, 12, 1):
                     return {"plausible": {"raw": {"events": 0}}}
                 return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 1500, "automated": 500},
@@ -702,11 +708,39 @@ class ReportTest(unittest.TestCase):
         self.assertIn("≈1 500", page)
         self.assertIn("25%", page)
 
+    def test_robots_leave_plausible_after_every_count(self):
+        now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
+        zero = dict.fromkeys(classify.CLASSES, 0)
+
+        def day(at, nets, logs=True, robots=None):
+            robots.append(at.day)
+            return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
+                    "live": {"low": 10, "middle": 10, "high": 10}}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(report, "Networks", lambda *a, **k: type("N", (), {"updated": 1})()), \
+                patch.object(report, "day_report", side_effect=day), patch.object(report, "evaluate", return_value=[]), \
+                patch.object(report, "metrica", side_effect=OSError), patch.object(report, "since", return_value=0), \
+                patch.object(report, "HISTORY_DAYS", 1), contextlib.redirect_stdout(io.StringIO()):
+            state, web = Path(tmp), Path(tmp, "web")
+            web.mkdir()
+            report.refresh(state, web, set(), now)
+            self.moved.assert_called_once_with([24, 23])
+            # A failure is reported, and the panel still gets its numbers.
+            self.moved.side_effect = RuntimeError("The copy differs")
+            (web / "data.json").unlink()
+            with self.assertRaisesRegex(SystemExit, "The copy differs"):
+                report.refresh(state, web, set(), now)
+            self.assertTrue((web / "data.json").exists())
+            # The owner's switch.
+            (state / report.move.STAY).touch()
+            self.moved.reset_mock()
+            report.refresh(state, web, set(), now)
+            self.moved.assert_not_called()
+
     def test_one_broken_day_does_not_hide_the_others(self):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
         zero = dict.fromkeys(classify.CLASSES, 0)
 
-        def day(at, nets, logs=True):
+        def day(at, nets, logs=True, robots=None):
             if at.day == 23:
                 raise MemoryError
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},
@@ -739,7 +773,7 @@ class ReportTest(unittest.TestCase):
         now = datetime(2026, 12, 24, 12, tzinfo=collect.MSK)
         zero = dict.fromkeys(classify.CLASSES, 0)
 
-        def day(at, nets, logs=True):
+        def day(at, nets, logs=True, robots=None):
             if at.day in (24, 23):
                 raise collect.Flood
             return {"day": str(at), "mode": "full", "plausible": {"raw": {"events": 5}, "visitors": zero | {"human": 10},

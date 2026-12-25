@@ -448,8 +448,10 @@ def trustworthy(owners, spent):
     return len(acting) >= 50 and sum(acting) <= 0.02 * len(acting)
 
 
-def day_report(day, networks, logs=True):
-    """Everything saved about one day. Without logs the network is unknown, so nothing is called automated."""
+def day_report(day, networks, logs=True, robots=None):
+    """Everything saved about one day. Without logs the network is unknown, so nothing is called automated.
+
+    The visits of proven robots are added to the list `robots`: move.py takes them out of the main statistics."""
     lo, hi = bounds(day)
     people = visitors(execute(EVENTS.format(lo=lo, hi=hi)), lo)
     owners, posts, spent, headers = {}, 0, {}, False
@@ -477,6 +479,8 @@ def day_report(day, networks, logs=True):
         del downloads
     everyone = list(people.values())
     rules = classify(everyone)
+    if robots is not None:
+        robots.extend(visit for v in everyone if v["class"] in (AUTOMATED, VERIFIED) for visit in v["visits"])
     report = {"day": str(day), "mode": "full" if posts else "plausible", "plausible": audience_report(everyone, rules, lo, not posts)}
     report["plausible"]["ingest"] = dict(execute(INGEST.format(lo=lo, hi=hi)))
     report["quality"] = {
