@@ -4,9 +4,9 @@ set -o pipefail
 umask 027
 
 DOMAIN="kolodahearthstone.com"
-EXPECTED_A=("194.67.92.242" "186.246.28.244" "57.129.183.118")
-SSH_KEY="/home/debian/.ssh/koloda_proxy_ed25519"
-RU_PROXY="root@194.67.92.242"
+EXPECTED_A=("186.246.28.244" "57.129.183.118")
+SSH_KEY="/root/.ssh/koloda_proxy_ru-novosibirsk_ed25519"
+RU_PROXY="root@186.246.28.244"
 LOG="${HEALTHCHECK_LOG:-/var/log/koloda-healthcheck.log}"
 NGINX_HELPER="${HEALTHCHECK_NGINX_HELPER:-/usr/local/libexec/manacost-monitoring/nginx_recent.py}"
 TMP_DIR="$(mktemp -d /tmp/koloda-healthcheck.XXXXXX)" || exit 2
@@ -116,7 +116,7 @@ check_url() {
 
 check_services() {
   local svc
-  for svc in nginx php-fpm84 mariadb redis-server koloda-ru-proxy-tunnel@18443 koloda-ru-proxy-tunnel@18444 koloda-ru-proxy-tunnel@18445; do
+  for svc in nginx php-fpm84 mariadb redis-server koloda-proxy-ru-novosibirsk@18443 koloda-proxy-ru-novosibirsk@18444 koloda-proxy-ru-novosibirsk@18445; do
     if systemctl is-active --quiet "$svc"; then
       ok "service_active service=$svc"
     else
