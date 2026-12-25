@@ -201,6 +201,17 @@ class EdgeRobotsTest(unittest.TestCase):
 class EdgeCacheTest(unittest.TestCase):
     """An edge answers from its own copy, so what the origin has to decide must pass it by, and a refusal must not stay there."""
 
+    def test_edges_ask_the_origin_about_everybody_it_may_stop(self):
+        edge, origin = ((ROOT / name).read_text() for name in ("edge-traffic.conf", "traffic-networks-http.conf"))
+        body = lambda text, name: re.search(rf"map [^\n]+ [$]{name} [{{](.+?)\n[}}]", text, re.S)[1]
+        self.assertEqual(body(edge, "hs_from_own_page"), body(origin, "hs_from_own_page"))
+        asked, stopped = (re.findall(r'"~(.+)" \w+;', body(text, name)) for text, name in ((edge, "hs_origin_decides"), (origin, "hs_stale_chrome")))
+        self.assertEqual((len(asked), len(stopped)), (1, 2))
+        for system in ("Windows NT 10.0; Win64; x64", "Macintosh; Intel Mac OS X 10_15_7", "X11; Linux x86_64"):
+            for version in range(10, 200):
+                agent = f"0:Mozilla/5.0 ({system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{version}.0.0.0 Safari/537.36"
+                self.assertEqual(*(any(re.search(p, agent) for p in patterns) for patterns in (asked, stopped)), agent)
+
     def test_stale_chrome_reaches_the_origin_and_leaves_no_copy(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

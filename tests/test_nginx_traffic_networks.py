@@ -230,8 +230,10 @@ http {{
         for agent in (CHROME, CHROME.replace("159", "155"), STALE.replace("Safari/537.36", "YaBrowser/26.8.0 Safari/537.36"), STALE + " Edg/149.0.0.0", STALE + " OPR/133.0.0.0",
                       f"Mozilla/5.0 (Linux; Android 10; K) {engine} Chrome/149.0.0.0 Mobile Safari/537.36", f"Mozilla/5.0 (compatible; Bot) {engine} Chrome/149.0.0.0 Safari/537.36"):
             self.assertEqual({self.hit("/meta/", ip, agent=agent) for ip in (CLOUD, READER)}, {200}, agent)
-        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/feed/rss2/", "/wp-json/x", "/wp-login.php", "/wp-content/a.css", "/mca/event", "/.well-known/x"):
-            self.assertEqual(self.hit(path, CLOUD, agent=STALE), 200, path)
+        # A reader comes back from the sign-in of Google or Yandex to /reader-auth/, and its address must not reach this log.
+        for path in ("/robots.txt", "/sitemap.xml", "/feed/", "/feed/rss2/", "/wp-json/x", "/wp-login.php", "/wp-content/a.css", "/mca/event", "/.well-known/x",
+                     "/reader-auth/callback?code=x&state=y", "/reader-api/me", "/mcp", "/mcp-oauth/authorize"):
+            self.assertEqual({self.hit(path, ip, agent=STALE, Sec_Fetch_Site="cross-site") for ip in (CLOUD, READER)}, {200}, path)
         self.assertEqual(self.hit("/meta/", CLOUD, "POST", STALE), 200)
         # At home many readers still have 109, the last one for Windows 7, and 125.
         for number, answers in {99: (403, 200), 109: (403, 200), 110: (403, 403), 125: (403, 200), 126: (403, 403), 154: (403, 403), 155: (200, 200)}.items():
