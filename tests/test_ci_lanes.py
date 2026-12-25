@@ -184,7 +184,7 @@ class LaneTests(unittest.TestCase):
                       "        run: ops/ci/lanes.sh start\n", job)
         self.assertIn("        if: failure() && fromJSON(needs.plan.outputs.groups)[matrix.suite]\n"
                       "        run: ops/ci/lanes.sh report\n", job)
-        self.assertLess(job.index("npm ci\n"), job.index("lanes.sh start"))
+        self.assertLess(job.index("stand-kit.sh use\n"), job.index("lanes.sh start"))
         self.assertLess(job.index("lanes.sh start"), job.index("lanes.sh run"))
         self.assertLess(job.rindex("lanes.sh run"), job.index("lanes.sh report"))
         self.assertLess(job.index("lanes.sh report"), job.index("- name: Upload browser diagnostics"))

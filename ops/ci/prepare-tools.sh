@@ -7,7 +7,8 @@ if [[ ${1:-} == run ]]; then
         exec "$@"
     fi
     network=(--network none)
-    if [[ $1 == ./ops/smoke-check.sh ]]; then network=(); fi
+    # The analytics check runs beside the Reader tests, which judge single animation frames.
+    if [[ $1 == ./ops/smoke-check.sh ]]; then network=(--cpu-shares=2); fi
     # Room for four browsers at once. The runner has nothing else to do, so every processor is theirs.
     exec docker run --rm "${network[@]}" --memory=6g --pids-limit=2048 --shm-size=1g \
         --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e GITHUB_ACTIONS=true \

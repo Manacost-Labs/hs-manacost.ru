@@ -513,7 +513,7 @@ jobs:
       # Private repositories get two cores instead of four, shared with the
       # WordPress stand. Slow the page down half as much to keep the limits.
       HS_PERF_CPU: '2'
-      # Browser scripts of one suite at a time. Never more than one where time is judged.
+      # Browser scripts of one suite at a time and the cores they share. Never more than one where time is judged.
       HS_BROWSER_JOBS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '4' }}
       # A hosted machine is thrown away together with its stand.
       HS_KEEP_STAND: '1'
@@ -566,7 +566,7 @@ jobs:
       # Prepare CI tools packs it on main every day (ops/ci/stand-kit.sh). Without it the job only takes longer.
       # A fork could save a prepared kit in one commit and use it in the next.
       - name: Restore the stand kit
-        if: matrix.suite != 'reader-shell' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         id: kit
         uses: actions/cache/restore@v4
         timeout-minutes: 1
@@ -604,25 +604,11 @@ jobs:
       - uses: actions/checkout@v5
         if: steps.checkout.outcome == 'failure'
         with: *stand-files
-      # The other suites run PHP and Node.js in their images. The machine's own PHP does for a few small scripts.
-      - uses: shivammathur/setup-php@v2
-        if: matrix.suite == 'reader-shell'
-        with:
-          php-version: '8.2'
-          coverage: none
-      - uses: actions/setup-node@v4
-        if: matrix.suite == 'reader-shell'
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Install browser test package
-        if: matrix.suite == 'reader-shell'
-        run: npm ci
       - name: Put the stand kit in place
-        if: matrix.suite != 'reader-shell'
         env:
           KIT: ${{ steps.kit.outputs.cache-matched-key }}
         run: bash ops/ci/stand-kit.sh use
+      # The suites run PHP and Node.js in their images. The machine's own ones do for a few small scripts.
       # Only hosted Reader jobs consume this image. Cold weeks and forks use the same test commands on the host.
       - id: tools
         name: Select current Reader image
@@ -640,18 +626,39 @@ jobs:
           docker load -i "$RUNNER_TEMP/reader-tools.tar"
           docker image inspect hs-reader-tools:ci >/dev/null
           echo "READER_IMAGE=hs-reader-tools:ci" >> "$GITHUB_ENV"
+      - uses: shivammathur/setup-php@v2
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
+        with:
+          php-version: '8.2'
+          coverage: none
+      - uses: actions/setup-node@v4
+        if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
+        with:
+          node-version: '22'
       - name: Install reader regression browser
         if: matrix.suite == 'reader-shell' && steps.reader-image.outputs.cache-hit != 'true'
         run: npx playwright install chromium --only-shell
       - name: Install Reader server dependencies for OAuth browser fixture
         if: matrix.suite == 'reader-shell'
         run: npm ci --prefix services/reader --ignore-scripts
-      - name: Check analytics with intercepted pageviews in Chromium
+      # It leaves the processors to the next step, which runs beside it. The step after that shows its log.
+      - name: Start the analytics check
         if: matrix.suite == 'reader-shell'
-        run: ops/ci/prepare-tools.sh run ./ops/smoke-check.sh ci
+        run: |
+          {
+            status=0
+            ops/ci/prepare-tools.sh run ./ops/smoke-check.sh ci || status=$?
+            echo "$status" >"$RUNNER_TEMP/analytics.status"
+          } >"$RUNNER_TEMP/analytics.log" 2>&1 &
+          echo "$!" >"$RUNNER_TEMP/analytics.pid"
       - name: Check reader shell with Newspaper and synthetic identity
         if: matrix.suite == 'reader-shell'
         run: ops/ci/prepare-tools.sh run make reader-browser-test --jobs=4 --keep-going --output-sync=target yield='nice -n 19'
+      - name: Check analytics with intercepted pageviews in Chromium
+        if: matrix.suite == 'reader-shell'
+        run: |
+          tail --pid="$(<"$RUNNER_TEMP/analytics.pid")" -s 0.2 -n +1 -f "$RUNNER_TEMP/analytics.log"
+          exit "$(<"$RUNNER_TEMP/analytics.status")"
       - name: Run isolated WordPress behaviour tests
         if: matrix.suite == 'behaviour'
         env:
@@ -707,13 +714,15 @@ jobs:
         if: matrix.suite == 'assemble' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'assemble')
         run: ops/ci/lanes.sh run bash ops/integration/assemble.sh
       - name: Check Battlegrounds videos page, covers and click-to-play player
-        if: matrix.suite == 'bg-video'
+        if: matrix.suite == 'bg-video' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-video')
         run: ops/ci/lanes.sh run bash ops/integration/bg-video.sh
       - name: Check Battlegrounds heroes tier list, hero window, filters and table
-        if: matrix.suite == 'bg-heroes' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-heroes')
+        if: matrix.suite == 'bg-heroes'
         run: ops/ci/lanes.sh run bash ops/integration/bg-heroes.sh
       - name: Check card library modes, filters, card pages, SEO head and port audit
-        if: matrix.suite == 'card-library'
+        if: matrix.suite == 'card-library' || matrix.suite == 'card-library-2'
+        env:
+          LIBRARY_SHARD: ${{ matrix.suite == 'card-library' && '1/2' || '2/2' }}
         run: bash ops/integration/card-library.sh --functional
       - name: Measure card-library frame budgets on an independent fixture
         if: matrix.suite == 'card-library-perf'

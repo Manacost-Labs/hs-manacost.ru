@@ -12,6 +12,19 @@ case "$mode" in
     --all|--reuse|--functional|--perf) ;;
     *) echo 'Expected --all, --reuse, --functional or --perf' >&2; exit 2 ;;
 esac
+# CI gives each half of the suite a stand of its own. The first one saves every page that the audit at the end
+# reads. The second one has only browser parts.
+shard=${LIBRARY_SHARD:-}
+parts=(tests/card-library/{browser,slow-answers,widths,in-place,card-page,battlegrounds,devices,controls}.mjs)
+case "$mode $shard" in
+    "$mode ") ;;
+    '--functional 1/2') parts=(tests/card-library/{browser,in-place,card-page,battlegrounds}.mjs) ;;
+    '--functional 2/2') parts=(tests/card-library/{widths,slow-answers,devices,controls}.mjs) ;;
+    *) echo 'LIBRARY_SHARD must be 1/2 or 2/2 and needs --functional' >&2; exit 2 ;;
+esac
+# The page checks of the measured swap belong to every run. Functional runs do one round of them beside the other
+# parts and leave the time to the nightly budgets.
+if [[ "$mode" == --functional && "$shard" != 2/2 ]]; then parts+=(tests/card-library/perf.mjs); fi
 docker_command=(docker)
 if ! docker info >/dev/null 2>&1; then docker_command=(sudo -n docker); fi
 if [[ "${1:-}" != --reuse ]]; then
@@ -58,25 +71,23 @@ if [[ "$mode" != --perf ]]; then
     # One part at a time (nightly) fills 1 GB.
     integration_browsers 1 2
     "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
-        -v "$ROOT_DIR:/work" -w /work \
+        -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -e HS_TIME_BUDGETS=report -v "$ROOT_DIR:/work" -w /work \
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-        node tests/support/run-parts.mjs tests/card-library/{browser,slow-answers,widths,in-place,card-page,battlegrounds,devices,controls}.mjs \
-        tests/card-library/frame-metrics.test.mjs
+        node tests/support/run-parts.mjs "${parts[@]}" tests/card-library/frame-metrics.test.mjs
     integration_join_reports .artifacts/card-library
 fi
-# The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
-# threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
-# Keep disposable Chromium profiles off the runner overlay filesystem, as in matchups.
-# Reports still use the bind mount and the browser keeps the same CPU and memory limits.
-# Its page checks belong to every run. Functional runs do one round and leave the time to the nightly budgets.
-budgets=(-e HS_TIME_BUDGETS)
-if [[ "$mode" == --functional ]]; then budgets=(-e HS_TIME_BUDGETS=report); fi
-"${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
-    -e HS_PERF_CPU="${HS_PERF_CPU:-4}" "${budgets[@]}" -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/card-library/perf.mjs
+if [[ "$mode" != --functional ]]; then
+    # The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
+    # threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.
+    # Keep disposable Chromium profiles off the runner overlay filesystem, as in matchups.
+    # Reports still use the bind mount and the browser keeps the same CPU and memory limits.
+    "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
+        -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -e HS_TIME_BUDGETS -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node tests/card-library/perf.mjs
+fi
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-verify.php
-if [[ "$mode" == --perf ]]; then
+if [[ "$mode" == --perf || "$shard" == 2/2 ]]; then
     exit 0
 fi
 # Clean-port and SEO gate on the saved pages. The test origin stands in for https://hs-manacost.ru, which is what

@@ -30,20 +30,24 @@ cp tests/arena-card-tiers/verify.php "$site/.integration/arena-card-tiers-verify
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-card-tiers-setup.php > .artifacts/arena-card-tiers/fixture.json
 if [[ "$mode" != --perf ]]; then
-    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
-        -v "$ROOT_DIR:/work" -w /work \
+    parts=(tests/arena-card-tiers/browser.mjs)
+    # The page checks of the measured swaps belong to every run. Functional runs do one round of them beside the
+    # other checks and leave the time to the nightly budgets.
+    if [[ "$mode" == --functional ]]; then parts+=(tests/arena-card-tiers/perf.mjs); fi
+    integration_browsers 1 "${#parts[@]}"
+    "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
+        -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -e HS_TIME_BUDGETS=report -v "$ROOT_DIR:/work" -w /work \
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-        node tests/arena-card-tiers/browser.mjs
+        node tests/support/run-parts.mjs "${parts[@]}"
 fi
 # The frame budget of production-size swaps, in a container of its own: under a one-CPU quota the browser's other
 # threads stall the page's main thread at random (tests/arena-card-tiers/perf.mjs); CPU throttling models the slow phone.
-# Its page checks belong to every run. Functional runs do one round and leave the time to the nightly budgets.
-budgets=(-e HS_TIME_BUDGETS)
-if [[ "$mode" == --functional ]]; then budgets=(-e HS_TIME_BUDGETS=report); fi
-"${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --memory=1g --pids-limit=256 \
-    -e HS_PERF_CPU="${HS_PERF_CPU:-4}" "${budgets[@]}" -v "$ROOT_DIR:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/arena-card-tiers/perf.mjs
+if [[ "$mode" != --functional ]]; then
+    "${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --memory=1g --pids-limit=256 \
+        -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -e HS_TIME_BUDGETS -v "$ROOT_DIR:/work" -w /work \
+        'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+        node tests/arena-card-tiers/perf.mjs
+fi
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/arena-card-tiers-verify.php
 if [[ "$mode" == --perf ]]; then
     exit 0

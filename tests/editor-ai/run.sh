@@ -15,8 +15,11 @@ cp "$task_root/tests/editor-ai/fixture.php" "$test_fixture"
 cp "$task_root/tests/editor-ai/integration.php" "$test_site/.integration/editor-ai.php"
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/editor-ai.php
 # Every WP-CLI container costs a second: each step below sets and reads all its options in one.
-# The provider answers the browser parts after a realistic pause.
-post_id=$("${compose[@]}" run --rm -T cli eval 'update_option( "hs_editor_ai_test_delay_ms", 1200 ); echo get_option( "hs_editor_ai_test_post" );')
+# The provider answers the browser parts after a realistic pause, two dozen times in a row. Runs that do not judge
+# time wait less: the checks of a running request hold that request back themselves.
+pause=1200 samples=5
+if [[ "${HS_TIME_BUDGETS:-enforce}" == report ]]; then pause=200 samples=2; fi
+post_id=$("${compose[@]}" run --rm -T cli eval "update_option( 'hs_editor_ai_test_delay_ms', $pause ); echo get_option( 'hs_editor_ai_test_post' );")
 # The author fixture uses the existing disposable browser password without putting it in argv.
 cp "$task_root/tests/editor-ai/draft-preview-fixture.php" "$test_site/.integration/draft-preview-fixture.php"
 draft_post=$(
@@ -32,10 +35,10 @@ integration_browsers 2 2
     -v "$task_root:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/support/run-parts.mjs tests/editor-ai/{browser,draft-preview}.mjs
-# Five queue samples with polling unable to run the worker: exercise real dispatch.
+# Queue samples with polling unable to run the worker: exercise real dispatch.
 "${compose[@]}" run --rm cli eval 'delete_option( "hs_editor_ai_test_delay_ms" ); update_option( "hs_editor_ai_test_performance", 1 ); delete_option( "hs_editor_ai_budget_1" );'
 "${docker_command[@]}" run --rm --network host --ipc=host --env-file "$task_env" \
-    -e HS_EDITOR_AI_TEST_DISPOSABLE=1 -e HS_EDITOR_AI_PERF_PHASE=after -e "HS_EDITOR_AI_TEST_POST=$post_id" \
+    -e HS_EDITOR_AI_TEST_DISPOSABLE=1 -e HS_EDITOR_AI_PERF_PHASE=after -e "HS_EDITOR_AI_PERF_SAMPLES=$samples" -e "HS_EDITOR_AI_TEST_POST=$post_id" \
     -v "$task_root:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/editor-ai/performance.mjs

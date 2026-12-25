@@ -16,6 +16,7 @@ CORE = ("behaviour",)
 SUITE_STEPS = {
     "arena-card-tiers-perf": "Measure arena-card-tiers frame budgets on an independent fixture",
     "card-library": "Check card library modes, filters, card pages, SEO head and port audit",
+    "card-library-2": "Check card library modes, filters, card pages, SEO head and port audit",
     "arena-legendaries": "Check Arena legendary groups page, filters and card preview",
     "expansions": "Check Hearthstone expansions page, cards, hover and widths",
     "archetypes": "Check archetype statistics lists, detail pages, filters and sorting",
@@ -56,24 +57,26 @@ SUITE_STEPS = {
 NIGHTLY = ("arena-card-tiers-perf", "card-library-perf")
 SUITES = tuple(s for s in SUITE_STEPS if s not in NIGHTLY)
 FULL = SUITES, False, False
+# The longest suite: two machines share its browser parts (LIBRARY_SHARD in ops/integration/card-library.sh).
+LIBRARY = ("card-library", "card-library-2")
 # Light suites that share a runner: runner -> companions. Every suite still owns a
 # fresh stand (ops/ci/lanes.sh). The long ones stay alone, so a group never sets the
 # length of a run. Editor media and matchups lost races beside other browsers.
 GROUPS = {
-    "site-header": ("nav-menu", "assemble", "page-promos", "meta"),
-    "article-images": ("image-frame", "hs-roles", "hearthpulse-users"),
-    "bg-games": ("bg-strategies",),
-    "bg-video": ("bg-timewarp",),
-    "arena-legendaries": ("arena-class-tiers",),
+    "site-header": ("assemble", "page-promos", "meta"),
+    "article-images": ("image-frame", "hs-roles"),
+    "bg-games": ("bg-strategies", "hearthpulse-users"),
+    "bg-heroes": ("bg-timewarp",),
+    "arena-legendaries": ("arena-class-tiers", "nav-menu"),
     "expansions": ("ad-slots",),
     "card-changes": ("article-cards",),
-    "arena-card-tiers": ("bg-heroes",),
+    "arena-card-tiers": ("bg-video",),
 }
 
 
 def wide(suites):
     # Small changes may leave the slow card library to the nightly run.
-    return set(SUITES) - set(suites) <= {"card-library"}
+    return set(SUITES) - set(suites) <= set(LIBRARY)
 
 
 def batches(suites):
@@ -195,7 +198,7 @@ def unrelated(paths, base, end="HEAD"):
 def select(paths, base=None, end="HEAD"):
     suites = owned(paths, base, end)
     if suites == SUITES and base and paths and unrelated(paths, base, end):
-        return tuple(s for s in SUITES if s != "card-library")
+        return tuple(s for s in SUITES if s not in LIBRARY)
     return suites
 
 
@@ -248,6 +251,8 @@ def owned(paths, base=None, end="HEAD"):
                 selected.add("editor-media")
             if rule["owner"] == "hearthpulse-users-admin":
                 selected.add("admin-perf")
+    if "card-library" in selected:
+        selected.update(LIBRARY)
     return tuple(s for s in SUITES if s in selected) if paths else SUITES
 
 
@@ -313,7 +318,8 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
                 steps.add("Start WordPress stands side by side")
             required[f"wordpress-integration ({runner})"] = steps
         if "reader-shell" in suites:
-            required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
+            required["wordpress-integration (reader-shell)"].update((
+                "Start the analytics check", "Check analytics with intercepted pageviews in Chromium"))
     else:
         skipped.update(("check", "wordpress-integration (${{ matrix.suite }})"))
     jobs = results["jobs"]

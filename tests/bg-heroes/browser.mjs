@@ -1,5 +1,6 @@
 // Battlegrounds heroes tier list in a real browser: route, SEO tags, build and armor filters, search, table,
 // details, the hero window, keyboard, white-margin crops, slices, widths, phone, dark theme and reduced motion.
+import { aside } from '../../ops/performance/side-by-side.mjs';
 import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -112,6 +113,93 @@ async function whiteEdges(locator, depth = 0) {
 
 check(fixture.heroes > 100 && fixture.builds.ABERRATION > 10 && fixture.armored > 0, 'Fixture has a whole hero pool with builds and armor');
 const browser = await launchFixtureBrowser({ headless: true, cardArt: true });
+
+// Three parts with pages of their own. On a stand with processors to spare they run beside the main one.
+// White margins: every portrait on the page, measured on screen.
+const portraits = aside(async () => {
+	const wall = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+	await wall.goto(url);
+	await wall.evaluate(() => document.fonts.ready);
+	const striped = [];
+	const frames = wall.locator('.hs-bgh-card__art');
+	for (let index = 0; index < await frames.count(); index++) {
+		const share = await whiteEdges(frames.nth(index));
+		if (share > 0.5) striped.push(`${await frames.nth(index).locator('xpath=ancestor::li[1]').getAttribute('data-hero')} ${share.toFixed(2)}`);
+	}
+	check(striped.length === 0, 'No white stripes on any tile portrait: ' + striped.join(', '));
+	await wall.close();
+});
+const visitors = aside(async () => {
+	// Phone: the filters keep their place, a tap opens the window, nothing moves.
+	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+	await phone.addInitScript(recordShifts);
+	const handset = await phone.newPage();
+	handset.on('pageerror', e => report.errors.push(e.message));
+	await handset.goto(url);
+	await handset.waitForTimeout(1000);
+	check(await handset.evaluate(() => window.hsBghShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBghShift));
+	check((await spilledNames(handset)).length === 0, 'Names stay inside their tiles on a phone');
+	await handset.locator('.hs-bgh-card__link').nth(2).tap();
+	const phoneWindow = handset.locator('dialog.hs-bgh-window');
+	await phoneWindow.waitFor({ state: 'visible' });
+	check(await handset.locator('#hs-bgh-tip').isHidden(), 'A tap opens the window, not the hover details');
+	const phoneBox = await phoneWindow.boundingBox();
+	check(phoneBox.x >= 0 && phoneBox.x + phoneBox.width <= 390 && phoneBox.y >= 0 && phoneBox.y + phoneBox.height <= 844, 'The window fits a phone screen');
+	await handset.screenshot({ path: `${shots}/window-phone.png`, animations: 'disabled' });
+	await phoneWindow.locator('.hs-bgh-window__close').tap();
+	await phoneWindow.waitFor({ state: 'hidden' });
+	check(await handset.locator('.hs-bgh-card__link').nth(2).evaluate(link => link === document.activeElement) && await handset.locator('#hs-bgh-tip').isHidden(), 'On a phone no details cover the list after the window is closed');
+	await phone.close();
+
+	// Dark theme: the site switch repaints the page and the window with its own tokens.
+	const dark = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+	await dark.addInitScript(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch (e) {} });
+	const night = await dark.newPage();
+	await night.goto(url);
+	const themed = await night.evaluate(() => document.documentElement.getAttribute('data-hs-theme'));
+	check(themed === 'dark', 'Dark theme is active on the heroes page');
+	await night.waitForTimeout(350);
+	check(await reaches(night, () => {
+		const { color, backgroundColor } = getComputedStyle(document.querySelector('.hs-bgh-seg--view button[aria-pressed="true"]'));
+		return color === 'rgb(8, 42, 66)' && backgroundColor === 'rgb(255, 202, 95)';
+	}), 'The selected view keeps navy text on gold in the dark theme');
+	await night.locator('.hs-bgh-card__link').first().click();
+	await night.locator('dialog.hs-bgh-window').waitFor({ state: 'visible' });
+	const surface = await night.locator('dialog.hs-bgh-window').evaluate(dialog => getComputedStyle(dialog).backgroundColor);
+	check(!/rgb\(255, 255, 255\)/.test(surface), 'The window takes the dark surface: ' + surface);
+	await night.screenshot({ path: `${shots}/window-dark.png`, animations: 'disabled' });
+	await dark.close();
+
+	// Reduced motion: everything is visible at once and nothing animates.
+	const calm = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce' });
+	const quiet = await calm.newPage();
+	await quiet.goto(url);
+	check(await quiet.locator('.hs-bgh-card').first().evaluate(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none'), 'Reduced motion shows heroes without animation');
+	await calm.close();
+});
+// Safari's engine shows the focus given back after a click or a tap as a keyboard one.
+const safaris = aside(async () => {
+	const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit', cardArt: true });
+	for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+		const visitor = await safari.newContext(options);
+		const view = await visitor.newPage();
+		await view.goto(url);
+		const press = async target => options.hasTouch ? target.tap() : target.click();
+		const tile = view.locator('.hs-bgh-card').nth(2);
+		await press(tile.locator('.hs-bgh-card__link'));
+		await press(view.locator('.hs-bgh-window__close'));
+		await view.waitForFunction(() => !document.querySelector('dialog[open]'));
+		if (!options.hasTouch) await view.mouse.move(5, 5);
+		check(await tile.locator('.hs-bgh-card__link').evaluate(link => link === document.activeElement) && await view.locator('#hs-bgh-tip').isHidden(), `No details stay over the list after a click in WebKit, ${name}`);
+		if (!options.hasTouch) {
+			await view.keyboard.press('ArrowRight');
+			check(await view.locator('#hs-bgh-tip').isVisible(), 'The keyboard still opens the details in WebKit');
+		}
+		await visitor.close();
+	}
+	await safari.close();
+});
+
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(recordShifts);
 const page = await context.newPage();
@@ -180,16 +268,6 @@ check((await spilledNames(page)).length === 0, 'Names stay inside their tiles at
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.locator('.hs-cat-head').screenshot({ path: `${shots}/hero-1440.png` });
 await page.screenshot({ path: `${shots}/page-1440.png` });
-
-// White margins: every portrait on the page, measured on screen.
-const striped = [];
-const frames = page.locator('.hs-bgh-card__art');
-for (let index = 0; index < await frames.count(); index++) {
-	const share = await whiteEdges(frames.nth(index));
-	if (share > 0.5) striped.push(`${await frames.nth(index).locator('xpath=ancestor::li[1]').getAttribute('data-hero')} ${share.toFixed(2)}`);
-}
-check(striped.length === 0, 'No white stripes on any tile portrait: ' + striped.join(', '));
-await page.evaluate(() => window.scrollTo(0, 0));
 
 // Filters: build icons combine, armor narrows, search covers hero powers and key minions, state lives in the address.
 await page.locator('[data-hs-bgh-tribe="ABERRATION"]').click();
@@ -604,74 +682,10 @@ check(timewarp.status() === 200 && await page.locator('#hs-bg-heroes').count() =
 const sitemap = await context.request.get(`${base}/sitemap-heroes.xml`);
 check(sitemap.status() === 200 && (await sitemap.text()).includes('<loc>') && (sitemap.headers()['x-robots-tag'] || '').includes('noindex'), 'The page has its own sitemap');
 
-// Phone: the filters keep their place, a tap opens the window, nothing moves.
-const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-await phone.addInitScript(recordShifts);
-const handset = await phone.newPage();
-handset.on('pageerror', e => report.errors.push(e.message));
-await handset.goto(url);
-await handset.waitForTimeout(1000);
-check(await handset.evaluate(() => window.hsBghShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBghShift));
-check((await spilledNames(handset)).length === 0, 'Names stay inside their tiles on a phone');
-await handset.locator('.hs-bgh-card__link').nth(2).tap();
-const phoneWindow = handset.locator('dialog.hs-bgh-window');
-await phoneWindow.waitFor({ state: 'visible' });
-check(await handset.locator('#hs-bgh-tip').isHidden(), 'A tap opens the window, not the hover details');
-const phoneBox = await phoneWindow.boundingBox();
-check(phoneBox.x >= 0 && phoneBox.x + phoneBox.width <= 390 && phoneBox.y >= 0 && phoneBox.y + phoneBox.height <= 844, 'The window fits a phone screen');
-await handset.screenshot({ path: `${shots}/window-phone.png`, animations: 'disabled' });
-await phoneWindow.locator('.hs-bgh-window__close').tap();
-await phoneWindow.waitFor({ state: 'hidden' });
-check(await handset.locator('.hs-bgh-card__link').nth(2).evaluate(link => link === document.activeElement) && await handset.locator('#hs-bgh-tip').isHidden(), 'On a phone no details cover the list after the window is closed');
-await phone.close();
-
-// Dark theme: the site switch repaints the page and the window with its own tokens.
-const dark = await browser.newContext({ viewport: { width: 1024, height: 900 } });
-await dark.addInitScript(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch (e) {} });
-const night = await dark.newPage();
-await night.goto(url);
-const themed = await night.evaluate(() => document.documentElement.getAttribute('data-hs-theme'));
-check(themed === 'dark', 'Dark theme is active on the heroes page');
-await night.waitForTimeout(350);
-check(await reaches(night, () => {
-	const { color, backgroundColor } = getComputedStyle(document.querySelector('.hs-bgh-seg--view button[aria-pressed="true"]'));
-	return color === 'rgb(8, 42, 66)' && backgroundColor === 'rgb(255, 202, 95)';
-}), 'The selected view keeps navy text on gold in the dark theme');
-await night.locator('.hs-bgh-card__link').first().click();
-await night.locator('dialog.hs-bgh-window').waitFor({ state: 'visible' });
-const surface = await night.locator('dialog.hs-bgh-window').evaluate(dialog => getComputedStyle(dialog).backgroundColor);
-check(!/rgb\(255, 255, 255\)/.test(surface), 'The window takes the dark surface: ' + surface);
-await night.screenshot({ path: `${shots}/window-dark.png`, animations: 'disabled' });
-await dark.close();
-
-// Reduced motion: everything is visible at once and nothing animates.
-const calm = await browser.newContext({ viewport: { width: 1024, height: 900 }, reducedMotion: 'reduce' });
-const quiet = await calm.newPage();
-await quiet.goto(url);
-check(await quiet.locator('.hs-bgh-card').first().evaluate(card => getComputedStyle(card).opacity === '1' && getComputedStyle(card).animationName === 'none'), 'Reduced motion shows heroes without animation');
-await calm.close();
-
+await portraits();
+await visitors();
 await browser.close();
-// Safari's engine shows the focus given back after a click or a tap as a keyboard one.
-const safari = await launchFixtureBrowser({ headless: true, engine: 'webkit', cardArt: true });
-for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-	const visitor = await safari.newContext(options);
-	const view = await visitor.newPage();
-	await view.goto(url);
-	const press = async target => options.hasTouch ? target.tap() : target.click();
-	const tile = view.locator('.hs-bgh-card').nth(2);
-	await press(tile.locator('.hs-bgh-card__link'));
-	await press(view.locator('.hs-bgh-window__close'));
-	await view.waitForFunction(() => !document.querySelector('dialog[open]'));
-	if (!options.hasTouch) await view.mouse.move(5, 5);
-	check(await tile.locator('.hs-bgh-card__link').evaluate(link => link === document.activeElement) && await view.locator('#hs-bgh-tip').isHidden(), `No details stay over the list after a click in WebKit, ${name}`);
-	if (!options.hasTouch) {
-		await view.keyboard.press('ArrowRight');
-		check(await view.locator('#hs-bgh-tip').isVisible(), 'The keyboard still opens the details in WebKit');
-	}
-	await visitor.close();
-}
-await safari.close();
+await safaris();
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join('; '));
 writeFileSync('.artifacts/bg-heroes/report.json', JSON.stringify(report, null, 2));
