@@ -1,8 +1,10 @@
 """The `check` job of quality.yml: what it does side by side must still all happen."""
+import json
 import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -23,11 +25,12 @@ class CheckJobTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.temp = Path(temporary.name)
 
-    def step(self, name):
-        return re.split(r"\n      (?=\S)", self.job.split(f"      - name: {name}\n", 1)[1], maxsplit=1)[0] + "\n"
+    def step(self, name, job=None):
+        job = job or self.job
+        return re.split(r"\n      (?=\S)", job.split(f"      - name: {name}\n", 1)[1], maxsplit=1)[0] + "\n"
 
-    def script(self, name):
-        return textwrap.dedent(self.step(name).split("run: |\n", 1)[1])
+    def script(self, name, job=None):
+        return textwrap.dedent(self.step(name, job).split("run: |\n", 1)[1])
 
     def test_everything_started_in_the_background_is_called_again_before_the_checks(self):
         started = re.findall(r"        run: (.+) >/dev/null 2>&1 &\n", self.job)
@@ -125,13 +128,28 @@ class CheckJobTests(unittest.TestCase):
             recipe = re.search(rf"^{target}:\n((?:\t.*\n)+)", makefile, re.M)[1]
             self.assertEqual({service}, set(re.findall(r"services/[a-z0-9-]+", recipe)))
             self.assertLessEqual(set(re.findall(r"\b(?:ops|tests|config|wordpress)/\S*", recipe)), set(shared))
-            files = [path for path in (ROOT / service).rglob("*") if path.suffix in (".js", ".mjs", ".ts", ".tsx", ".json")
-                     and not {"node_modules", ".next"} & set(path.parts)]
-            self.assertGreater(len(files), 5)
+            # The tests of a service import its neighbours. The tests of those neighbours do not run here.
+            listed = [f"{service}/*", *(f"{folder}/*" for folder in compared if folder != service)]
+            files = subprocess.check_output(["git", "ls-files", *listed], cwd=ROOT, text=True, env=ENV).splitlines()
+            files = [ROOT / name for name in files if name.endswith((".css", ".js", ".json", ".mjs", ".ts", ".tsx"))
+                     and (name.startswith(f"{service}/") or "/test/" not in name)]
+            self.assertTrue({folder for folder in compared if folder.startswith("services/")}
+                            <= {"/".join(path.relative_to(ROOT).parts[:2]) for path in files})
             for path in files:
-                for name in re.findall(r"""['"](\.\.?/[^'"\s]*)['"]""", path.read_text(encoding="utf-8")):
-                    target_path = Path(os.path.normpath(path.parent / name)).relative_to(ROOT).as_posix()
-                    self.assertTrue(any(f"{target_path}/".startswith(f"{folder}/") for folder in compared), f"{path}: {name}")
+                text = path.read_text(encoding="utf-8")
+                # join(folder, "..", "..", "x") names a path too.
+                for source in (text, re.sub(r"""['"`]\s*,\s*['"`]""", "/", text)):
+                    for name in re.findall(r"""['"`](\.\.?(?:/[^'"`\s]*)?)['"`]""", source):
+                        target_path = Path(os.path.normpath(path.parent / name)).relative_to(ROOT).as_posix()
+                        self.assertTrue(any(f"{target_path}/".startswith(f"{folder}/") for folder in compared), f"{path}: {name}")
+
+    def test_a_skipped_service_still_learns_of_new_advisories(self):
+        step = self.step("Check the advisories of the services that are not repeated")
+        self.assertIn("        if: steps.services.outputs.skip != ''\n", step)
+        self.assertIn("        run: python3 -B ops/ci/npm-audit.py services/web-v2 services/articles-mcp\n", step)
+        self.assertNotIn("continue-on-error", step)
+        names = re.findall(r"      - name: (.+)\n", self.job)
+        self.assertLess(names.index("Select the separate services to check"), names.index("Check the advisories of the services that are not repeated"))
 
     def test_checks_never_start_without_nginx(self):
         nginx, calls = self.temp / "nginx", self.temp / "calls"
@@ -178,6 +196,31 @@ class CheckJobTests(unittest.TestCase):
                 self.assertIn(f"/node-v22.22.2-linux-{name}.tar.gz", (Path(folder) / "url").read_text())
                 sums[name] = (Path(folder) / "sum").read_text().split()[0]
         self.assertEqual(2, len(set(sums.values())))
+
+    def test_the_release_recheck_of_main_works_on_the_checkout_of_the_plan_job(self):
+        """The plan job has a few folders. A test that reads one more passes in this job and stops every release."""
+        plan = (ROOT / ".github/workflows/quality.yml").read_text(encoding="utf-8").split("\n  plan:\n", 1)[1]
+        plan = plan.split("\n  npm-advisories:\n", 1)[0]
+        folders = json.loads(re.search(r"sparse-checkout: .*fromJSON\('(.+)'\)", plan)[1]).split("\n")
+        self.assertIn("tests", folders)
+        work = self.temp / "work"
+
+        def git(*args, cwd=work):
+            return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env=ENV).stdout
+
+        git("clone", "--shared", "--no-checkout", str(ROOT), str(work), cwd=ROOT)
+        git("sparse-checkout", "set", *folders)
+        git("checkout", "HEAD")
+        self.assertFalse((work / "wordpress").exists())
+        # Judge the files of this checkout, not only its last commit.
+        for path in git("ls-files", "-z", "--modified", "--others", "--exclude-standard", cwd=ROOT).split("\0")[:-1]:
+            if path.split("/")[0] in {*folders, "Makefile"} and (ROOT / path).is_file():
+                (work / path).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(ROOT / path, work / path)
+        result = subprocess.run(["bash", "-e", "-c", self.script("Recheck release controls", plan)], cwd=work,
+                                capture_output=True, text=True, env=ENV)
+        self.assertEqual(0, result.returncode, result.stdout[-6000:] + result.stderr[-2000:])
+        self.assertRegex(result.stdout, r"\nRan \d{2,} tests in 3 modules, ")
 
     def test_longest_modules_start_first_and_none_is_lost(self):
         runner = runpy.run_path(str(ROOT / "ops/ci/run-tests.py"))

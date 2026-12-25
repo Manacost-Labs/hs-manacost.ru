@@ -81,10 +81,13 @@ jobs:
       - name: Check combined changes
         if: steps.plan.outputs.combined == 'true'
         run: git diff --check HEAD^1^1 HEAD --
-      # Run release-specific checks on each reused tree without an API token.
+      # Run release-specific checks on each reused tree without an API token. These tests read two folders more
+      # than the planner. tests/test_check_job.py runs this step on such a checkout.
       - name: Recheck release controls
         if: steps.plan.outputs.reuse == 'true'
-        run: python3 ops/ci/run-tests.py test_quality_plan.py test_release_pipeline_speed.py test_release_queue.py
+        run: |
+          if [[ "$(git config core.sparseCheckout)" == true ]]; then git sparse-checkout add .agents services; fi
+          python3 ops/ci/run-tests.py test_quality_plan.py test_release_pipeline_speed.py test_release_queue.py
       # Populate once before fan-out. Every consumer verifies the PHAR again.
       - uses: actions/cache@v4
         if: steps.plan.outputs.integration == 'true'
@@ -121,8 +124,8 @@ jobs:
     needs: plan
     # On main a reused analysis leaves only the audit, and npm-advisories runs it.
     if: needs.plan.outputs.docs != 'true' && (github.event_name != 'push' || needs.plan.outputs.reuse != 'true')
-    # The heavy jobs can move to a paid cloud that starts faster machines. Any
-    # other value is ignored: pull request code must never reach our own servers.
+    # The heavy jobs can move to a paid cloud that starts faster machines, or to another machine of GitHub.
+    # Any other value is ignored: pull request code must never reach our own servers.
     runs-on: &heavy ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-') || startsWith(vars.CI_RUNNER, 'ubuntu-')) && vars.CI_RUNNER || 'ubuntu-26.04-arm' }}
     timeout-minutes: 20
     steps:
@@ -282,6 +285,10 @@ jobs:
           fi
           echo "Not repeated: ${skip[*]:-nothing}"
           echo "skip=${skip[*]}" >> "$GITHUB_OUTPUT"
+      # Their packages can get an advisory at any time. Main refuses it after the merge, so show it before.
+      - name: Check the advisories of the services that are not repeated
+        if: steps.services.outputs.skip != ''
+        run: python3 -B ops/ci/npm-audit.py services/web-v2 services/articles-mcp
       # Long downloads run next to the other steps. The "Finish" steps call the
       # same commands once more: that waits for the first call, repeats what
       # failed and stops the job if it fails again.
