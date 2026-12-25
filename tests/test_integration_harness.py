@@ -240,9 +240,16 @@ exit 22''')
         left_out = {name: "matrix.suite != 'reader-shell'" in line for line in job.splitlines()
                     for name in re.findall(r"!/wordpress/plugins/([\w-]+)/", line)}
         self.assertIn("wp-rocket", left_out)
-        scripts = {ROOT / name for name in re.findall(r"run: .*?(ops/integration/[\w-]+\.sh)", job)}
-        scripts |= {ROOT / "ops/integration/start.sh", ROOT / "ops/integration/test.sh"}
+        # Every script that the job names, and every script that those start.
+        scripts, unread = set(), [job]
+        while unread:
+            named = {ROOT / name for name in re.findall(r"(?:ops|tests)/[\w./-]+\.sh", unread.pop())}
+            named = {path for path in named - scripts if path.is_file()}
+            scripts |= named
+            unread += [path.read_text() for path in named]
         self.assertGreater(len(scripts), 20)
+        for known in ("ops/integration/start.sh", "ops/integration/test.sh", "tests/editor-ai/run.sh"):
+            self.assertIn(ROOT / known, scripts)
         browser_code = [path for path in (ROOT / "tests").rglob("*") if path.suffix in {".cjs", ".js", ".mjs", ".ts"}]
         for name, kept_for_reader in left_out.items():
             self.assertTrue(subprocess.check_output(["git", "ls-files", f"wordpress/plugins/{name}"], cwd=ROOT),
