@@ -86,10 +86,10 @@ fi
         || get_post_field("post_name", (int) get_option("hs_integration_post_id")) !== "integration-article") {
         throw new RuntimeException("Disposable WordPress fixture required.");
     }'
-perf=("${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256
-    --env CI --env HS_TIME_BUDGETS --env HS_ADMIN_PERF_SAMPLES --env HS_ADMIN_PERF_EXTRA_SCREENS=1 --env HS_MEDIA_TEST_DISPOSABLE=1
+perf_options=(--env CI --env HS_TIME_BUDGETS --env HS_ADMIN_PERF_SAMPLES --env HS_ADMIN_PERF_EXTRA_SCREENS=1 --env HS_MEDIA_TEST_DISPOSABLE=1
     --env HS_INTEGRATION_EDITOR_MEDIA --env HS_INTEGRATION_EDITOR_BATCH_ONLY
     --env-file "$runtime_env" -v "$ROOT_DIR:/work" -w /work "$playwright_image" node)
+perf=("${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256 "${perf_options[@]}")
 failed=0
 if [[ -z "$stage" || "$stage" == admin-perf ]]; then
     "${perf[@]}" ops/performance/collect-admin-performance.mjs || failed=1
@@ -153,6 +153,11 @@ PHP
             if ("hs_deck" === $type) update_post_meta($id, "_hide_from_feed", "0");
         }
         flush_rewrite_rules(false);'
+    # Page loads run side by side only where their times are not judged. One at a time keeps its own CPU.
+    integration_browsers 1 1
+    if ((browser_jobs > 1)); then
+        perf=("${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" "${perf_options[@]}")
+    fi
     "${perf[@]}" ops/performance/collect-frontend-performance.mjs || failed=1
 fi
 exit "$failed"
