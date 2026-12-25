@@ -195,3 +195,69 @@ class EdgeRobotsTest(unittest.TestCase):
         # These train models or collect data for sale and bring no reader.
         for name in ("GPTBot", "ClaudeBot", "CCBot", "Bytespider", "Applebot-Extended", "SemrushBot", "Screaming Frog SEO Spider"):
             self.assertIsNotNone(refused.search(f"Mozilla/5.0 (compatible; {name}/1.0)"), name)
+
+
+@unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
+class EdgeCacheTest(unittest.TestCase):
+    """An edge answers from its own copy, so what the origin has to decide must pass it by, and a refusal must not stay there."""
+
+    def test_stale_chrome_reaches_the_origin_and_leaves_no_copy(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        used = re.search(r"proxy_cache_bypass [^;]+;", (ROOT / "edge-traffic.conf").read_text())[0]
+        config = Path(tmp.name) / "nginx.conf"
+        config.write_text(f"""
+daemon off; error_log {tmp.name}/error.log; pid {tmp.name}/pid;
+events {{ worker_connections 64; }}
+http {{
+    access_log off;
+    include {ROOT}/edge-traffic.conf;
+    proxy_cache_path {tmp.name}/cache keys_zone=pages:1m use_temp_path=off;
+    proxy_temp_path {tmp.name}/proxy;
+    map $http_cookie $koloda_skip_cache {{ default 0; ~wordpress_logged_in 1; }}
+    map $http_user_agent $refused {{ default 0; ~Chrome/149 1; }}
+    server {{ listen unix:{tmp.name}/backend; if ($refused) {{ return 403 door; }} location / {{ return 200 page; }} }}
+    server {{
+        listen 127.0.0.1:{port};
+        location / {{
+            proxy_pass http://unix:{tmp.name}/backend;
+            proxy_cache pages;
+            proxy_cache_key $uri;
+            proxy_cache_valid 200 301 302 10m;
+            {used}
+            add_header X-Proxy-Cache $upstream_cache_status always;
+        }}
+    }}
+}}
+""")
+        server = subprocess.Popen([NGINX, "-p", tmp.name, "-c", str(config)], stderr=subprocess.DEVNULL)
+        self.addCleanup(server.wait, timeout=5)
+        self.addCleanup(server.terminate)
+
+        def ask(version=159, path="/", tail="", **headers):
+            headers["User-Agent"] = MAC.replace("142", str(version)) + tail
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            self.addCleanup(connection.close)
+            for _ in range(50):
+                try:
+                    connection.connect()
+                    break
+                except ConnectionRefusedError:
+                    time.sleep(0.1)
+            connection.request("GET", path, headers={k.replace("_", "-"): v for k, v in headers.items()})
+            with connection.getresponse() as answer:
+                return answer.status, answer.getheader("X-Proxy-Cache")
+
+        self.assertEqual([ask(149, path="/new/"), ask(path="/new/")], [(403, "BYPASS"), (200, "MISS")])
+        self.assertEqual([ask(), ask()], [(200, "MISS"), (200, "HIT")])
+        # The edge knows no networks, so it lets every version through that the origin stops anywhere.
+        for version in (89, 109, 125, 149, 154):
+            self.assertEqual(ask(version)[1], "BYPASS", version)
+        self.assertEqual({ask(version) for version in (155, 159, 160)}, {(200, "HIT")})
+        self.assertEqual(ask(148, tail=" Edg/148.0.0.0"), (200, "HIT"))
+        # After the click a reader gets the usual fast copy.
+        self.assertEqual([ask(148, Referer="https://hs-manacost.ru/"), ask(148, Sec_Fetch_Site="same-origin")], [(200, "HIT")] * 2)
+        self.assertEqual(ask(148, Referer="https://hs-manacost.ru.example/")[1], "BYPASS")
