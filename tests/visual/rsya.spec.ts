@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { login } from './login';
 
 const banner = 'R-A-16113237-12';
 const manualArticlePath = '/rsya-manual-page/';
@@ -137,16 +138,7 @@ test(`no-fill at ${banner} hides only the manual placement`, async ({ page }) =>
 
 test('authenticated non-subscriber gets the manual placement without a Floor Ad', async ({ page }) => {
   await interceptSdk(page);
-  const username = process.env.WP_TEST_ADMIN_USER;
-  const password = process.env.WP_TEST_ADMIN_PASSWORD;
-  if (!username || !password) throw new Error('Disposable integration credentials required');
-  await page.goto('/wp-login.php');
-  // Wait for WordPress to finish its delayed autofocus before filling either field.
-  await expect(page.locator('#user_login')).toBeFocused();
-  await page.getByLabel('Username or Email Address').fill(username);
-  await page.locator('#user_pass').fill(password);
-  await page.getByRole('button', { name: 'Log In' }).click();
-  await page.waitForURL(/\/wp-admin\//);
+  await login(page);
   await page.goto(manualArticlePath, { waitUntil: 'domcontentloaded' });
   await verifyPlacements(page);
 });

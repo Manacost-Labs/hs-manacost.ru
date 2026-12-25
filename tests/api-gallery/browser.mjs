@@ -1,52 +1,11 @@
-import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import {measurePicker} from './performance.mjs';
-import {measureImports} from './import-performance.mjs';
-import {revealEditorButton} from '../support/editor-menus.mjs';
-const env=Object.fromEntries(readFileSync('.artifacts/integration/runtime.env','utf8').split('\n').filter(l=>l.includes('=')).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]));
-const fixture=JSON.parse(readFileSync('.artifacts/api-gallery/integration-report.json','utf8'));
-const base=`http://127.0.0.1:${env.WP_TEST_PORT}`;
-const browser=await launchFixtureBrowser({headless:true});
-// Capture static layouts; animated navigation has its own Chromium/WebKit suite.
-const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
-// Stub only external image transport; the picker, media import, SQL and editor run unchanged.
-async function providerImages(target) {
- await target.route('https://api.kolodahearthstone.com/uploads/hs-gallery-fixture/*',route=>route.fulfill({status:200,contentType:'image/png',body:readFileSync('.artifacts/integration/site/wp-content/uploads/hs-gallery-fixture.png')}));
- await target.route('https://hearthstone.wiki.gg/wiki/Special:Redirect/file/TEST_DIAMOND_*',route=>route.fulfill({status:301,headers:{location:route.request().url().replace('/wiki/Special:Redirect/file/','/images/'),'cross-origin-resource-policy':'same-origin'}}));
- await target.route('https://hearthstone.wiki.gg/images/TEST_DIAMOND_*',route=>route.fulfill({status:200,contentType:'image/png',body:readFileSync('.artifacts/integration/site/wp-content/uploads/hs-gallery-fixture.png')}));
-}
-await providerImages(context);
-const page=await context.newPage();
-const report={errors:[],layouts:[],request_errors:[]};
-mkdirSync('.artifacts/api-gallery/screenshots',{recursive:true});
-page.on('pageerror',e=>report.errors.push(e.message.slice(0,200)));
-function observeResponses(target) {
- target.on('response',async response=>{
-  if(response.status()>=400&&response.url().includes('/admin-ajax.php')) {
-   let message='';try{message=(await response.json()).data?.message||'';}catch{}
-   report.request_errors.push({status:response.status(),message:message.slice(0,160)});
-  }
- });
-}
-observeResponses(page);
+import {resizeEditorViewport,revealEditorButton} from '../support/editor-menus.mjs';
+import {base,browser,env,fixture,initialized,observeResponses,openPicker,page,providerImages,report} from './suite.mjs';
+
 const content=()=>page.evaluate(()=>tinymce.get('content').getContent());
-const initialized=()=>page.waitForFunction(()=>window.tinymce?.get('content')?.initialized);
 try {
- await page.goto(`${base}/wp-login.php`);
- await page.waitForFunction(()=>document.activeElement?.id==='user_login');
- await page.getByLabel('Username or Email Address').fill(env.WP_TEST_ADMIN_USER);
- await page.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
- await page.getByRole('button',{name:'Log In',exact:true}).click();
- await page.waitForURL(/\/wp-admin\//);
- await page.goto(`${base}/wp-admin/post.php?post=${fixture.post_id}&action=edit`);
- await initialized();
- await (await revealEditorButton(page.getByRole('button',{name:'Создать галерею из API',exact:true}))).click();
- await page.locator('#hs-api-gallery-results input[type=checkbox]').first().waitFor();
- await page.getByText('Найдено: 2',{exact:true}).waitFor();
- assert.equal(await page.locator('#hs-api-gallery-more').isVisible(),false,'No redundant pagination after last page');
- await measurePicker(page);
- await measureImports(page);
+ await openPicker();
  for(const width of [1440,1024,768,480,390,320]) {
   await page.setViewportSize({width,height:1000});
   await page.waitForFunction(()=>[...document.querySelectorAll('#hs-api-gallery-results img')].every(image=>image.complete&&image.naturalWidth>0));
@@ -66,7 +25,8 @@ try {
   }
  }
  report.short_viewports=true;
- await page.setViewportSize({width:1440,height:1000});
+ // WordPress answers a resize 200 ms later and moves the focus into the article. The search below must not be typed there.
+ await resizeEditorViewport(page,{width:1440,height:1000});
  const heroResponse=page.waitForResponse(response=>response.url().includes('/admin-ajax.php')&&response.request().postData()?.includes('hs_api_gallery_catalog'));
  await page.locator('#hs-api-gallery-library').selectOption('heroes');
  await heroResponse;
@@ -167,7 +127,8 @@ try {
  assert.equal(secondShortcodes[0],existingShortcodes[0],'Second gallery preserves first shortcode');
  assert.match(secondShortcodes[1],new RegExp(`ids="${fixture.attachment_ids[1]}"`),'Second gallery contains only its new selection');
  report.second_gallery=true;
- await page.locator('#save-post').click();await page.waitForURL(/message=/);await initialized();
+ // WordPress strips the notice from the address about 100 ms after the page arrives, so start looking before the click.
+ await Promise.all([page.waitForURL(/message=/),page.locator('#save-post').click()]);await initialized();
  report.saved=await content();assert.match(report.saved,/hs_ratings="1"/);
  const popupPromise=page.waitForEvent('popup');
  await page.locator('#post-preview').click();
@@ -197,14 +158,14 @@ try {
  assert.equal(await page.locator('.media-modal:visible .hs-gallery-ratings-toggle').isChecked(),true);
  assert.equal(await page.locator('.media-modal:visible select[data-setting="columns"]').inputValue(),'2');
  await page.locator('.media-modal:visible .media-modal-close').click();
- await page.locator('#publish').click();await page.waitForURL(/message=/);await initialized();
+ await Promise.all([page.waitForURL(/message=/),page.locator('#publish').click()]);await initialized();
  await page.evaluate(()=>{const e=tinymce.get('content');e.setContent(e.getContent()+'<p>Первая редакция галереи</p>');tinymce.triggerSave();});
- await page.locator('#publish').click();await page.waitForURL(/message=/);await initialized();
+ await Promise.all([page.waitForURL(/message=/),page.locator('#publish').click()]);await initialized();
  const autosaveResponse=page.waitForResponse(r=>r.url().includes('/admin-ajax.php')&&(r.request().postData()||'').includes('wp_autosave'));
  await page.evaluate(()=>{const e=tinymce.get('content');e.setContent(e.getContent()+'<p>Проверка автосохранения галереи</p>');tinymce.triggerSave();wp.autosave.server.triggerSave();});
  const autosaved=await (await autosaveResponse).json();
  assert.equal(autosaved.wp_autosave.success,true);report.autosave=true;
- await page.locator('#publish').click();await page.waitForURL(/message=/);await initialized();
+ await Promise.all([page.waitForURL(/message=/),page.locator('#publish').click()]);await initialized();
  await page.locator('a[href*="revision.php?revision="]:visible').first().click();
  await page.locator('.revisions-previous input').waitFor();
  let restore;
@@ -275,7 +236,7 @@ try {
  await authorPage.getByRole('button',{name:'Настроить галерею',exact:true}).click();
  await authorPage.getByRole('button',{name:'Update gallery',exact:true}).click();
  await authorPage.waitForFunction(()=>tinymce.get('content').getContent().includes('[gallery'));
- await authorPage.locator('#save-post').click();await authorPage.waitForURL(/message=/);
+ await Promise.all([authorPage.waitForURL(/message=/),authorPage.locator('#save-post').click()]);
  const forbidden=await authorPage.evaluate(async other=>{
   const c=hsApiGalleryEditor;
   const response=await fetch(c.url,{method:'POST',body:new URLSearchParams({action:'hs_api_gallery_import',nonce:c.nonce,post_id:other,library:'constructed-cards',object_id:'TEST_CARD_1',variant:'card'})});

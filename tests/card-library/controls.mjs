@@ -12,7 +12,7 @@ const open = async (hasTouch, width) => {
 	const context = await browser.newContext({ hasTouch, isMobile: hasTouch, viewport: { width, height: 900 } });
 	await stubArt(context, base);
 	const page = await context.newPage();
-	page.setDefaultTimeout(6000);
+	page.setDefaultTimeout(30000);
 	page.on('pageerror', error => errors.push(error.message));
 	return page;
 };

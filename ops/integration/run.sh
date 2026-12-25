@@ -33,10 +33,16 @@ docker_command=(docker)
 if ! docker info >/dev/null 2>&1; then
     docker_command=(sudo -n docker)
 fi
+runtime_env="$ROOT_DIR/.artifacts/integration/runtime.env"
+compose=("${docker_command[@]}" compose --project-name "$(integration_project_name "$ROOT_DIR")"
+    --env-file "$runtime_env" -f "$ROOT_DIR/ops/integration/compose.yml")
 playwright_image='mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e'
 if [[ "${RUN_VISUAL:-0}" == "1" ]]; then
-    # Authenticated cases share one WordPress user and its session-token store.
-    visual_command=(npx playwright test tests/visual --workers=1)
+    # Every worker opens its own browser. Authenticated cases share one WordPress user and take turns to
+    # sign in (tests/support/one-login.mjs), because a login rewrites the session-token store of that user.
+    # One worker at a time (nightly) fills 1 GB.
+    integration_browsers 1 2
+    visual_command=(npx playwright test tests/visual "--workers=$browser_jobs")
     if [[ "${UPDATE_VISUAL:-0}" == "1" ]]; then
         visual_command+=(--update-snapshots)
     fi
@@ -45,10 +51,9 @@ if [[ "${RUN_VISUAL:-0}" == "1" ]]; then
         [[ "$VISUAL_SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || { echo "VISUAL_SHARD must look like 1/2" >&2; exit 2; }
         visual_command+=("--shard=$VISUAL_SHARD")
     fi
-    # The browser of the visual checks fills 1 GB. With Docker data in memory the kernel has nothing to drop and would kill it.
-    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=2g --pids-limit=256 \
+    "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
         --env CI \
-        --env-file "$ROOT_DIR/.artifacts/integration/runtime.env" \
+        --env-file "$runtime_env" \
         -v "$ROOT_DIR:/work" -w /work \
         "$playwright_image" "${visual_command[@]}"
 fi
@@ -62,9 +67,6 @@ report_directory="$ROOT_DIR/.artifacts/admin-performance/reports"
 rm -rf "$raw_directory" "$report_directory"
 mkdir -p "$raw_directory" "$report_directory"
 site="$ROOT_DIR/.artifacts/integration/site"
-runtime_env="$ROOT_DIR/.artifacts/integration/runtime.env"
-compose=("${docker_command[@]}" compose --project-name "$(integration_project_name "$ROOT_DIR")"
-    --env-file "$runtime_env" -f "$ROOT_DIR/ops/integration/compose.yml")
 # No outgoing WordPress HTTP requests. Let fixture providers answer first.
 cat >"$site/wp-content/mu-plugins/zz-perf-offline.php" <<'PHP'
 <?php
@@ -87,10 +89,10 @@ fi
         || get_post_field("post_name", (int) get_option("hs_integration_post_id")) !== "integration-article") {
         throw new RuntimeException("Disposable WordPress fixture required.");
     }'
-perf=("${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256
-    --env CI --env HS_TIME_BUDGETS --env HS_ADMIN_PERF_SAMPLES --env HS_ADMIN_PERF_EXTRA_SCREENS=1 --env HS_MEDIA_TEST_DISPOSABLE=1
+perf_options=(--env CI --env HS_TIME_BUDGETS --env HS_ADMIN_PERF_SAMPLES --env HS_ADMIN_PERF_EXTRA_SCREENS=1 --env HS_MEDIA_TEST_DISPOSABLE=1
     --env HS_INTEGRATION_EDITOR_MEDIA --env HS_INTEGRATION_EDITOR_BATCH_ONLY
     --env-file "$runtime_env" -v "$ROOT_DIR:/work" -w /work "$playwright_image" node)
+perf=("${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 1)" --memory=1g --pids-limit=256 "${perf_options[@]}")
 failed=0
 if [[ -z "$stage" || "$stage" == admin-perf ]]; then
     "${perf[@]}" ops/performance/collect-admin-performance.mjs || failed=1
@@ -154,6 +156,11 @@ PHP
             if ("hs_deck" === $type) update_post_meta($id, "_hide_from_feed", "0");
         }
         flush_rewrite_rules(false);'
+    # Page loads run side by side only where their times are not judged. One at a time keeps its own CPU.
+    integration_browsers 1 1
+    if ((browser_jobs > 1)); then
+        perf=("${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" "${perf_options[@]}")
+    fi
     "${perf[@]}" ops/performance/collect-frontend-performance.mjs || failed=1
 fi
 exit "$failed"

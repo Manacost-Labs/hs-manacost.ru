@@ -443,10 +443,11 @@ class PipelineCapacityTests(unittest.TestCase):
             middle = source.index('budgets=(-e HS_TIME_BUDGETS)')
             end = source.index('if [[ "$mode" == --perf ]]')
             self.assertIn(f"{suite}-setup.php", source[:start])
-            self.assertIn(f"tests/{suite}/browser.mjs", source[start:middle])
+            self.assertRegex(source[start:middle], rf"tests/{suite}/(\{{[\w,.-]*)?\bbrowser\b")
             self.assertIn(f"tests/{suite}/perf.mjs", source[middle:end])
             # Its page checks aren't about time. Run the browser part with a stub Docker in every mode.
-            stub = "docker_command=(echo) compose=(echo) ROOT_DIR=/r; integration_perf_cpus() { echo cpus; }\n"
+            stub = ("docker_command=(echo) compose=(echo) ROOT_DIR=/r; integration_perf_cpus() { echo cpus; }\n"
+                    "integration_browsers() { browser_limits=(limits); }; integration_join_reports() { echo joined; }\n")
             for mode, browser, budgets in (("--functional", 1, "-e HS_TIME_BUDGETS=report -v"),
                                            ("--perf", 0, "-e HS_TIME_BUDGETS -v"), ("--all", 1, "-e HS_TIME_BUDGETS -v")):
                 with self.subTest(suite=suite, mode=mode):
@@ -948,8 +949,12 @@ console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) =
         for path in sorted((ROOT / "ops/integration").glob("*.sh")):
             source = re.sub(r"\\\n\s*", " ", path.read_text())
             for line in source.splitlines():
-                scripts = re.findall(r"node (tests/[\w./-]+\.mjs)", line)
-                if any(re.search(r"frameBudget|judgesTime", (ROOT / script).read_text()) for script in scripts):
+                # The shell opens tests/<suite>/{a,b}.mjs, the way a suite lists its parts.
+                words = re.findall(r"tests/[\w./{},-]+\.mjs", line.split("# ")[0])
+                scripts = subprocess.run(["bash", "-c", "echo " + " ".join(words)], capture_output=True, text=True).stdout.split()
+                # A unit test of the budget rules measures nothing and wants them in force.
+                if any(re.search(r"frameBudget|judgesTime", (ROOT / script).read_text())
+                       for script in scripts if not script.endswith(".test.mjs")):
                     self.assertRegex(line, r'-e HS_TIME_BUDGETS |"\$\{budgets\[@\]\}" ', path.name)
         self.assertIn("--env HS_TIME_BUDGETS ", (ROOT / "ops/integration/run.sh").read_text())
 

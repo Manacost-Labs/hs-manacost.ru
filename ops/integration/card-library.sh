@@ -54,11 +54,15 @@ find "${owned[@]}" -type f -exec chmod 0644 {} +
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-setup.php > .artifacts/card-library/fixture.json
 if [[ "$mode" != --perf ]]; then
-    # The browser of this suite fills 1 GB. With Docker data in memory the kernel has nothing to drop and would kill it.
-    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=2g --pids-limit=256 \
+    # The parts share only the read-only pages of this stand. The longest ones start first.
+    # One part at a time (nightly) fills 1 GB.
+    integration_browsers 1 2
+    "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
         -v "$ROOT_DIR:/work" -w /work \
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-        sh -ec 'node --test tests/card-library/frame-metrics.test.mjs && node tests/card-library/browser.mjs && node tests/card-library/controls.mjs && node tests/card-library/in-place.mjs'
+        node tests/support/run-parts.mjs tests/card-library/{browser,slow-answers,widths,in-place,card-page,battlegrounds,devices,controls}.mjs \
+        tests/card-library/frame-metrics.test.mjs
+    integration_join_reports .artifacts/card-library
 fi
 # The frame budget of a swap runs in a container of its own with two CPUs: under a one-CPU quota the browser's own
 # threads stall the page's main thread at random (tests/card-library/perf.mjs); CPU throttling models the slow phone.

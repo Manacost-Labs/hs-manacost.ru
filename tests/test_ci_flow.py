@@ -28,6 +28,9 @@ class QuickCheckTests(unittest.TestCase):
         card = ["wordpress/mu-plugins/hs-card-tile/tile.css", "tests/archetypes/browser.mjs"]
         self.assertTrue({"tests.test_archetypes", "tests.test_card_library", "tests.test_fixture_browser",
                          "tests.test_arena_card_tiers", "tests.test_tool_ui"} <= set(checks(card)))
+        # A long browser test consists of several parts.
+        self.assertTrue({"tests.test_archetypes", "tests.test_fixture_browser", "tests.test_suite_parts"}
+                        <= set(checks(["tests/archetypes/detail.mjs"])))
         patch = "wordpress/mu-plugins/hs-expansions/patches/"
         earlier = checks([patch + "1.1.0.6024.json"])
         self.assertIn("tests.test_expansions", earlier)
@@ -35,7 +38,8 @@ class QuickCheckTests(unittest.TestCase):
         self.assertIn("tests.test_patch_card_text", checks([patch + "36.6.json"]))
         self.assertIn("tests.test_patch_news.PageCandidate", checks([patch + "37.2.2.json"]))
         for paths in (["Makefile", "tests/test_quality_plan.py"], ["tests/test_unknown.py"],
-                      ["tests/deleted/file.php"], ["-v"]):
+                      ["tests/deleted/file.php"], ["-v"], ["tests/archetypes/deleted.mjs"],
+                      ["tests/card-library/perf.mjs"], ["tests/support/run-parts.mjs"]):
             self.assertIsNone(checks(paths))
 
     def test_preflight_rechecks_the_checkout_and_fails_on_drift(self):
