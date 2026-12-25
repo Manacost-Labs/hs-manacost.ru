@@ -205,13 +205,15 @@ esac''')
             if not fail:
                 self.assertEqual("eval\n", (self.directory / ".htaccess").read_text())
 
-    def test_image_downloads_overlap_and_fail_before_fixture_creation(self):
+    def test_wordpress_starts_during_the_browser_download_and_any_failed_download_stops_the_start(self):
         start = (ROOT / "ops/integration/start.sh").read_text()
-        block = start.split('    pull="$ROOT_DIR/ops/integration/pull-images.sh"\n')[1].split('\nfi\n')[0]
-        self.fake("docker", '''case "$1" in
-  image) exit 1;;
-  compose) touch compose; other=playwright;;
-  pull) touch playwright; other=compose;;
+        downloads = start.split('    pull="$ROOT_DIR/ops/integration/pull-images.sh"\n')[1].split('\nfi\n')[0]
+        join = start.split('chmod 0644 "$SITE_DIR/.htaccess"\n')[1]
+        self.fake("docker", '''case "$1 $2" in
+  "image inspect") exit 1;;
+  "compose pull") touch compose; other=playwright;;
+  "compose up") touch up; exit 0;;
+  "pull --quiet") touch playwright; other=up;;
   *) exit 20;;
 esac
 for attempt in $(seq 1 100); do
@@ -223,9 +225,37 @@ for attempt in $(seq 1 100); do
 done
 exit 22''')
         for fail in ("", "compose", "pull"):
-            for name in ("playwright", "compose"):
+            for name in ("playwright", "compose", "up"):
                 (self.directory / name).unlink(missing_ok=True)
-            result = subprocess.run(["bash", "-euc", 'compose=(docker compose); docker_command=(docker); pull="$PULL"\n' + block],
-                                    env=dict(self.env, FAIL=fail, PULL=str(ROOT / "ops/integration/pull-images.sh")),
-                                    cwd=self.directory, capture_output=True, timeout=6)
+            script = f'compose=(docker compose); docker_command=(docker); pull="$PULL"\n{downloads}\n"${{compose[@]}}" up\n{join}'
+            result = subprocess.run(["bash", "-euc", script],
+                                    env=dict(self.env, FAIL=fail, WP_TEST_PORT="8888", PULL=str(ROOT / "ops/integration/pull-images.sh")),
+                                    cwd=self.directory, capture_output=True, text=True, timeout=6)
             self.assertEqual(21 if fail else 0, result.returncode, result.stderr)
+            self.assertEqual(fail != "compose", (self.directory / "up").exists())
+            self.assertEqual(not fail, "WordPress is ready" in result.stdout)
+
+    def test_checkout_leaves_out_only_plugins_that_no_suite_reads(self):
+        job = (ROOT / ".github/workflows/quality.yml").read_text().split("\n  wordpress-integration:\n")[1]
+        left_out = {name: "matrix.suite != 'reader-shell'" in line for line in job.splitlines()
+                    for name in re.findall(r"!/wordpress/plugins/([\w-]+)/", line)}
+        self.assertIn("wp-rocket", left_out)
+        # Every script that the job names, and every script that those start.
+        scripts, unread = set(), [job]
+        while unread:
+            named = {ROOT / name for name in re.findall(r"(?:ops|tests)/[\w./-]+\.sh", unread.pop())}
+            named = {path for path in named - scripts if path.is_file()}
+            scripts |= named
+            unread += [path.read_text() for path in named]
+        self.assertGreater(len(scripts), 20)
+        for known in ("ops/integration/start.sh", "ops/integration/test.sh", "tests/editor-ai/run.sh"):
+            self.assertIn(ROOT / known, scripts)
+        browser_code = [path for path in (ROOT / "tests").rglob("*") if path.suffix in {".cjs", ".js", ".mjs", ".ts"}]
+        for name, kept_for_reader in left_out.items():
+            self.assertTrue(subprocess.check_output(["git", "ls-files", f"wordpress/plugins/{name}"], cwd=ROOT),
+                            f"{name} left the repository, drop its line")
+            for path in scripts:
+                self.assertNotRegex(path.read_text(), rf"(?<![\w-]){name}(?![\w-])", f"{path.name} needs {name}")
+            for path in browser_code:
+                if not (kept_for_reader and path.parent.name == "reader-ui"):
+                    self.assertNotIn(f"plugins/{name}", path.read_text(), f"{path} needs {name}")

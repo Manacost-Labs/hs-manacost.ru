@@ -788,6 +788,15 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertEqual(4, len(re.findall(pins, inputs)))
         self.assertCountEqual(re.findall(pins, inputs), re.findall(pins, step))
 
+    def test_docker_data_moves_to_memory_only_on_a_disposable_runner(self):
+        quality = (WORKFLOWS / "quality.yml").read_text()
+        step = workflow_step(quality, "Keep Docker data in memory")
+        # On our own server the same commands would stop every container.
+        self.assertIn("        if: runner.environment == 'github-hosted' && ", step)
+        self.assertEqual(1, quality.count("systemctl stop docker"))
+        # Restarting Docker later would drop the downloads.
+        self.assertLess(quality.index("Keep Docker data in memory"), quality.index("Prefetch pinned integration images"))
+
     def test_only_the_host_browser_suite_installs_host_browsers(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         step = workflow_step(quality, "Install reader regression browser")
