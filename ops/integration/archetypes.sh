@@ -64,7 +64,8 @@ else
     echo 'ru_RU language pack unavailable; dates stay English.' >&2
 fi
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/archetypes-setup.php > .artifacts/archetypes/fixture.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+# The browser of this suite fills 1 GB. With Docker data in memory the kernel has nothing to drop and would kill it.
+"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=2g --pids-limit=256 \
     -e HS_PERF_CPU="${HS_PERF_CPU:-4}" -e HS_TIME_BUDGETS -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/archetypes/browser.mjs

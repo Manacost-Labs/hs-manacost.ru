@@ -1,6 +1,8 @@
 // Battlegrounds games in a real browser: feed and game page routes, SEO tags, layers, widths, keyboard and pagination.
 import { loginToAdmin } from '../support/integration-login.mjs';
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -83,7 +85,7 @@ const sitemapXml = await sitemap.text();
 check(sitemap.status() === 200 && (sitemap.headers()['content-type'] || '').includes('application/xml') && (sitemap.headers()['x-robots-tag'] || '').includes('noindex') && sitemapXml.includes('/battleground/games/</loc>') && sitemapXml.includes('?type=murloc</loc>') && sitemapXml.includes('?type=pirate</loc>') && sitemapXml.includes('?hero=TB_BaconShop_HERO_55</loc>') && sitemapXml.includes('?hero=BG36_HERO_002</loc>'), 'XML sitemap lists feed, builds and heroes with proper headers');
 await page.goto(`${base}/battleground/games/`);
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
-const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'First page is indexable');
 const cards = page.locator('.hs-bgg-card');
 check(await cards.count() === 10, 'Ten games on the first page');
@@ -272,8 +274,7 @@ const motion = await page.evaluate(() => ({ deal: getComputedStyle(document.quer
 check(motion.deal === 'hs-bgg-deal' && motion.preload.some(href => href.includes('/512x/')), 'The final board is dealt in and the band art is preloaded: ' + JSON.stringify(motion));
 await page.waitForTimeout(900);
 await page.locator('.hs-bgg-section--board .hs-bgg-m__hit').first().hover();
-await page.waitForTimeout(250);
-check((await page.locator('.hs-bgg-section--board .hs-bgg-m').first().evaluate(el => getComputedStyle(el).transform)).includes('-3'), 'A dealt minion still lifts on hover');
+check(await reaches(page, () => getComputedStyle(document.querySelector('.hs-bgg-section--board .hs-bgg-m')).transform.includes('-3')), 'A dealt minion still lifts on hover');
 await page.mouse.move(5, 5);
 await page.emulateMedia({ reducedMotion: 'reduce' });
 check(await page.locator('.hs-bgg-section--board .hs-bgg-m').first().evaluate(el => getComputedStyle(el).animationName) === 'none', 'No dealing animation for reduced motion');

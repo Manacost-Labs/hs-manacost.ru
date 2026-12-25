@@ -56,16 +56,18 @@ SUITE_STEPS = {
 NIGHTLY = ("arena-card-tiers-perf", "card-library-perf")
 SUITES = tuple(s for s in SUITE_STEPS if s not in NIGHTLY)
 FULL = SUITES, False, False
-# Share setup and image layers only. Both commands still own fresh Compose stacks.
-PAIRS = {
-    "bg-video": "bg-timewarp",
-    "bg-games": "bg-strategies",
-    "arena-legendaries": "arena-class-tiers",
-    "article-images": "image-frame",
-    "assemble": "page-promos",
-    "site-header": "nav-menu",
-    "hs-roles": "hearthpulse-users",
-    "expansions": "ad-slots",
+# Light suites that share a runner: runner -> companions. Every suite still owns a
+# fresh stand (ops/ci/lanes.sh). The long ones stay alone, so a group never sets the
+# length of a run. Editor media and matchups lost races beside other browsers.
+GROUPS = {
+    "site-header": ("nav-menu", "assemble", "page-promos", "meta"),
+    "article-images": ("image-frame", "hs-roles", "hearthpulse-users"),
+    "bg-games": ("bg-strategies",),
+    "bg-video": ("bg-timewarp",),
+    "arena-legendaries": ("arena-class-tiers",),
+    "expansions": ("ad-slots",),
+    "card-changes": ("article-cards",),
+    "arena-card-tiers": ("bg-heroes",),
 }
 
 
@@ -75,11 +77,12 @@ def wide(suites):
 
 
 def batches(suites):
-    # Full runs follow measured job durations, including both halves of pairs.
-    # Small PRs run the selected commands independently.
-    if not wide(suites):
+    # Nightly and manual runs judge time: nothing may run beside their suites.
+    # Small PRs start few suites, so each of them gets a runner of its own.
+    if not wide(suites) or set(NIGHTLY) & set(suites):
         return {s: (s,) for s in suites}
-    return {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
+    companions = {s for group in GROUPS.values() for s in group}
+    return {s: (s, *GROUPS.get(s, ())) for s in suites if s not in companions}
 
 
 # Admin screens, or pages and widgets that return early on library pages.
@@ -147,11 +150,21 @@ def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
 
+# Scripts and settings of the servers, and services outside WordPress. The check job runs their
+# tests. tests/test_quality_plan.py fails as soon as a suite or a browser test names one of them.
+# It finds only a path that is written out in full, such as ops/media/.
+OUTSIDE_THE_STAND = (
+    "config/site-host.json", "config/wordpress-contracts.json",
+    "ops/ai-skills/", "ops/articles-mcp/", "ops/backup/", "ops/card-render/", "ops/koloda-migration/", "ops/media/",
+    "ops/monitoring/", "ops/nginx/", "ops/patch-news/", "ops/reader/", "ops/s3-offload/", "ops/seo/",
+    "ops/site-audit/", "ops/systemd/", "ops/traffic/", "ops/web-v2/",
+    "services/articles-mcp/", "services/web-v2/",
+)
+
+
 def inert(path):
-    # No integration script reads these. The check job runs their tests, and
-    # nginx files are validated again on the server that applies them.
-    return (path == "config/wordpress-contracts.json" or path.startswith(("ops/nginx/", "ops/monitoring/"))
-            or bool(re.fullmatch(r"tests/test_\w+\.py", path)))
+    # Files under nginx are validated again on the server that applies them.
+    return path.startswith(OUTSIDE_THE_STAND) or bool(re.fullmatch(r"tests/test_\w+\.py", path))
 
 
 def unrelated(paths, base, end="HEAD"):
@@ -289,7 +302,7 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
         for runner, batch in batches(suites).items():
             steps = {SUITE_STEPS[s] for s in batch}
             if len(batch) > 1:
-                steps.add("Isolate the next WordPress fixture")
+                steps.add("Start WordPress stands side by side")
             required[f"wordpress-integration ({runner})"] = steps
         if "reader-shell" in suites:
             required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
@@ -562,8 +575,17 @@ def squash_head(repo, sha, before):
 def plan(env):
     event = env["GITHUB_EVENT_NAME"]
     base, head, same_tree = parents()
+    if event == "pull_request" and base and base != env["PR_BASE"] and head == env["PR_HEAD"]:
+        # The event may still name an older base. GitHub tests a merge with the
+        # current one. Such a run names the wrong base, so main never reuses it.
+        return plan({**env, "PR_BASE": base})[0], False, False
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
-        return select(changes(base), base), same_tree, False
+        suites = select(changes(base), base)
+        if suites != SUITES:
+            # A sparse checkout has no old versions of the changed files. Fetch them all
+            # here, where a failure means a full run. The checks below then stay offline.
+            git("diff", "--numstat", "--no-renames", base, "HEAD", "--")
+        return suites, same_tree, False
     if event == "merge_group":
         if (base and env.get("GITHUB_RUN_ATTEMPT") == "1"
                 and env.get("GROUP_TARGET") == "refs/heads/main" and env.get("GROUP_BASE") == base
@@ -627,7 +649,7 @@ if __name__ == "__main__":
     docs = os.environ["GITHUB_EVENT_NAME"] == "pull_request" and not suites and not reuse
     combined = os.environ["GITHUB_EVENT_NAME"] == "merge_group" and not reuse and suites != SUITES
     if docs:
-        git("diff", "--check", os.environ["PR_BASE"], "HEAD", "--")
+        git("diff", "--check", parents()[0], "HEAD", "--")
     focused = (exact and suites and suites != SUITES
                and isolated_assets(os.environ["PR_BASE"], changes(os.environ["PR_BASE"]), suites))
     print(f"Reuse verified Quality jobs: {reuse}. Matrix: {', '.join(suites)}")
@@ -637,9 +659,9 @@ if __name__ == "__main__":
         print(f"combined={json.dumps(combined)}", file=output)
         print(f"docs={json.dumps(docs)}", file=output)
         print(f"integration={json.dumps(bool(suites))}", file=output)
-        groups = batches(suites)
-        pairs = {host: batch[1] for host, batch in groups.items() if len(batch) == 2}
-        print(f"suites={json.dumps(list(groups) or ['behaviour'])}", file=output)
-        print(f"pairs={json.dumps(pairs)}", file=output)
+        runners = batches(suites)
+        groups = {runner: batch for runner, batch in runners.items() if len(batch) > 1}
+        print(f"suites={json.dumps(list(runners) or ['behaviour'])}", file=output)
+        print(f"groups={json.dumps(groups)}", file=output)
         print(f"exact={json.dumps(exact)}", file=output)
         print(f"reuse={json.dumps(reuse)}", file=output)

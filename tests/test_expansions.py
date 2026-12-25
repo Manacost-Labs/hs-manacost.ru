@@ -143,6 +143,11 @@ class ExpansionsTest(unittest.TestCase):
 
 
 class PatchArchiveTest(unittest.TestCase):
+    def assert_canvas(self, card, render):
+        """The page sizes a server picture by this mark: only constructed cards have the gutter."""
+        if render.startswith('api:'):
+            self.assertEqual(render.endswith('#frame404'), card['mode'] == 'hs', (card['id'], render))
+
     def test_archive_years(self):
         import json
         history = json.loads((PLUGIN / 'patches/history.json').read_text())
@@ -186,6 +191,7 @@ class PatchArchiveTest(unittest.TestCase):
                             if not render.startswith('api:'):
                                 assets.add(render + '.webp')
                             self.assertRegex(render, r'^(?:[a-f0-9]{16}|api:[a-zA-Z0-9_]+:g?[a-f0-9]{12}(?:#frame404)?)$')
+                            self.assert_canvas(card, render)
                     self.assertNotEqual(card['before'], card['after'])
                     self.assertRegex(card['id'], '^[a-zA-Z0-9_]+$')
         import hashlib
@@ -203,6 +209,7 @@ class PatchArchiveTest(unittest.TestCase):
                     render = side.pop('render')
                     if render.startswith('api:'):
                         self.assertTrue(render.startswith('api:' + card['id'] + ':'))
+                        self.assert_canvas(card, render)
                     else:
                         assets.add(render + '.webp')
                         raw = (directory / 'cards' / (render + '.webp')).read_bytes()

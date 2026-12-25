@@ -352,6 +352,8 @@ ob_start();
 HS_Expansions_Page::head();
 $detailHead = ob_get_clean();
 check(substr_count($detailHead, 'rel="preload"') === 1 && str_contains($detailHead, 'patches/tiles/37.2.2.jpg'), 'Only the actual patch header gets image priority');
+[$file, $width, $height] = HS_Patch_Archive::catalog()['37.2.2']['cover'];
+check(str_contains($detail, $file . '" alt="" width="' . $width . '" height="' . $height . '"'), 'The header art tells its real size');
 check(str_contains($detail, 'Сильвар-серфер') && str_contains($detail, '24323167') && !str_contains($detail, 'hp-gallery'), 'Server renders selected cards only');
 check(HS_Expansions_Seo::canonical('') === 'https://hs-manacost.ru/patches/37.2.2/' && str_contains(HS_Expansions_Seo::title(''), '37.2.2'), 'Patch canonical and title');
 check(HS_Expansions_Seo::item_list('patch', 'patches')['numberOfItems'] === HS_Patch_Archive::catalog()['37.2.2']['count'], 'Card schema');

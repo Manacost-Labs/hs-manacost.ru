@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import subprocess
@@ -8,6 +9,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ops.ci import quality_plan as plan
+
+
+def names(path, text, skipped):
+    """Find a mention of the skipped folder: whole, next to this file, or joined from parts."""
+    folder, last = skipped.rstrip("/").rsplit("/", 1)
+    forms = [rf"{re.escape(folder)}/{re.escape(last)}(?![\w-])", rf"""(['"]){re.escape(folder)}\1,\s*(['"]){re.escape(last)}\2"""]
+    if path.startswith(folder + "/"):
+        forms.append(rf"\.\./{re.escape(last)}(?![\w-])")
+    return re.search("|".join(forms), text)
 
 
 class QualityPlanTests(unittest.TestCase):
@@ -63,13 +73,55 @@ class QualityPlanTests(unittest.TestCase):
 
     def test_files_outside_the_wordpress_fixture_run_only_the_core_suite(self):
         for paths in (["ops/nginx/mirror.conf", "tests/test_nginx_generated_assets.py"], ["ops/monitoring/check.py"],
-                      ["tests/test_card_library.py"], ["config/wordpress-contracts.json"]):
+                      ["tests/test_card_library.py"], ["config/wordpress-contracts.json"],
+                      ["config/site-host.json", "ops/traffic/rules.py"], ["services/web-v2/package-lock.json"]):
             with self.subTest(paths=paths):
                 self.assertEqual({"behaviour"}, set(plan.select(paths)))
         self.assertEqual({"behaviour", "reader-shell"}, set(plan.select(["ops/smoke-check.sh"])))
         for path in ("ops/nginx.py", "ops/integration/run.sh", "tests/support/frame-budget.mjs", "tests/nested/test_a.py",
                      "config/admin-performance-budgets.json", "ops/performance/collect.mjs"):
             self.assertEqual(plan.SUITES, plan.select(["ops/nginx/mirror.conf", path]), path)
+
+    def test_no_suite_or_browser_test_reads_what_the_matrix_skips(self):
+        files = subprocess.check_output(["git", "ls-files", "ops/integration", "ops/performance", "ops/ci/*.sh", "ops/smoke-check.sh",
+                                         "playwright.config.ts", ":(glob)services/reader/*.js", "tests"],
+                                        cwd=plan.ROOT, text=True).splitlines()
+        # The check job, not a suite, runs the Python tests and the fixtures that only they name.
+        code = {path: (plan.ROOT / path).read_text() for path in files
+                if path.endswith((".cjs", ".conf", ".js", ".mjs", ".php", ".py", ".sh", ".ts", ".yml"))
+                and not re.search(r"/test_\w+\.py$", path)}
+        # The workflow and the Makefile name scripts too, and some suites borrow one from a skill.
+        code["wordpress-integration.yml"] = (plan.ROOT / ".github/workflows/quality.yml").read_text().split(
+            "\n  wordpress-integration:\n")[1].split("\n  quality-ready:\n")[0]
+        env = {key: value for key, value in os.environ.items() if not key.startswith(("MAKE", "HS_LOCAL"))}
+        code["reader-browser-test.sh"] = subprocess.check_output(["make", "-n", "reader-browser-test"], cwd=plan.ROOT,
+                                                                 env={**env, "GITHUB_ACTIONS": "true"}, text=True)
+        borrowed = set(re.findall(r"\.agents/skills/[\w./-]+\.\w+", "\n".join(code.values())))
+        self.assertGreater(len(borrowed), 1)
+        code.update({path: (plan.ROOT / path).read_text() for path in borrowed})
+        named = set(re.findall(r"fixtures/([\w-]+)", "\n".join(
+            text for path, text in code.items() if not path.startswith("tests/fixtures/"))))
+        checked = 0
+        for path, text in code.items():
+            if path.startswith("tests/fixtures/") and Path(path).parts[2].split(".")[0] not in named:
+                continue
+            checked += 1
+            commands = re.sub(r"(?m)^\s*#.*", "", text) if path.endswith((".sh", ".yml")) else text
+            for name in plan.OUTSIDE_THE_STAND:
+                self.assertIsNone(names(path, commands, name), f"{path} reads {name}: drop it from OUTSIDE_THE_STAND")
+        self.assertGreater(checked, 200)
+
+    def test_every_way_to_name_a_skipped_folder_is_found(self):
+        for path, text in (("ops/integration/a.sh", "php ops/media/backfill.php"),
+                           ("ops/integration/a.sh", "php ../media/backfill.php"),
+                           ("ops/integration/compose.yml", "- ../../ops/media/a.php:/a.php:ro"),
+                           ("ops/integration/compose.yml", "- ../media/a.php:/a.php:ro"),
+                           ("tests/a/browser.mjs", "path.join(root, 'ops', 'media', 'a.php')"),
+                           ("tests/a/browser.mjs", 'join("ops","media")')):
+            self.assertTrue(names(path, text, "ops/media/"), text)
+        # Folders with the same last name inside tests/ are something else.
+        for path, text in (("tests/a/browser.mjs", "import '../media/a.mjs'"), ("ops/integration/a.sh", "ops/multimedia ../mediator")):
+            self.assertFalse(names(path, text, "ops/media/"), text)
 
     def test_frame_budget_suites_run_only_at_night_or_on_request(self):
         nightly = {"arena-card-tiers-perf", "card-library-perf"}
@@ -78,7 +130,8 @@ class QualityPlanTests(unittest.TestCase):
         for event in ("schedule", "workflow_dispatch"):
             suites, exact, reuse = plan.safe_plan({"GITHUB_EVENT_NAME": event, "GITHUB_SHA": "x"})
             self.assertEqual((set(plan.SUITE_STEPS), False, False), (set(suites), exact, reuse))
-            self.assertEqual(set(suites), {s for batch in plan.batches(suites).values() for s in batch})
+            # These runs judge time, so every suite has a runner of its own.
+            self.assertEqual({s: (s,) for s in suites}, plan.batches(suites))
         for event in ("pull_request", "merge_group", "push"):
             with patch.object(plan, "parents", return_value=(None, None, False)):
                 self.assertEqual(plan.FULL, plan.plan({"GITHUB_EVENT_NAME": event, "GITHUB_REF": "refs/heads/x"}))
@@ -122,7 +175,7 @@ class QualityPlanTests(unittest.TestCase):
             "public-about-page", "public-article-cover-loading", "public-feedback", "wp-admin-media",
         }, plan.UNRELATED_OWNERS)
         for path in ("wordpress/plugins/a.php", "wordpress/mu-plugins/a.php", "wordpress/themes/a.css",
-                     "services/reader/a.js", "ops/seo/a.py", "ops/deploy.sh", "config/a.json"):
+                     "services/reader/a.js", "ops/new-folder/a.py", "ops/deploy.sh", "config/a.json"):
             self.assertFalse(plan.ships_no_page_code(["tests/a/browser.mjs", path]), path)
             self.assertFalse(plan.inert(path), path)
 
@@ -157,12 +210,81 @@ class QualityPlanTests(unittest.TestCase):
                 self.assertNotIn("card-library", plan.select([about], renamed, fixed))
                 self.assertEqual(plan.SUITES, plan.select([about], renamed))
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
+    def test_sparse_checkout_gives_the_same_plan_and_a_failed_download_runs_everything(self):
+        guide, about, card = ("docs/runbooks/check.md", "wordpress/mu-plugins/hs-manacost-about/render.php",
+                              "wordpress/mu-plugins/hs-expansions/patches/36.6.json")
+        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text().split("\n  plan:\n")[1].split("\n  # Fresh")[0]
+        condition, folders = re.search(r"sparse-checkout: \$\{\{ (.+) && fromJSON\('(.+)'\) \|\| '' \}\}", workflow).groups()
+        # The queue and main test the release scripts and merge offline. A private repository gives no file without a token.
+        self.assertEqual("github.event_name == 'pull_request' && !github.event.repository.private", condition)
+        folders = json.loads(folders).split("\n")
+        planner = (plan.ROOT / "ops/ci/quality_plan.py").read_text()
+        for name in re.findall(r'ROOT / "([^"]+)"', planner) + re.findall(r"(?:bash|python3) (ops/\S+)", workflow):
+            self.assertIn(name.split("/")[0], folders)
+        with tempfile.TemporaryDirectory() as temporary:
+            origin = Path(temporary, "origin")
+
+            def git(*args, repo=origin):
+                return subprocess.check_output(["git", "-C", repo, *args], text=True).strip()
+            origin.mkdir()
+            git("init", "-qb", "main")
+            for name, value in [("user.name", "CI"), ("user.email", "ci@example.invalid"),
+                                ("uploadpack.allowFilter", "true"), ("uploadpack.allowAnySHA1InWant", "true")]:
+                git("config", name, value)
+            for path in ("ops/ci/quality_plan.py", "config/change-impact-map.json", guide, about, card):
+                (origin / path).parent.mkdir(parents=True, exist_ok=True)
+                (origin / path).write_bytes((plan.ROOT / path).read_bytes() if path[:3] in ("ops", "con") else b'{"name":"Old"}\n')
+            git("add", ".")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            for path, text, narrow in [(guide, "New\n", True), (guide, "space at the end \n", None),
+                                       (about, "small fix\n", True), (card, '{"name":"New"}\n', True), ("unknown", "x\n", False)]:
+                git("checkout", "-qB", "change", base)
+                (origin / path).write_text(text)
+                git("add", ".")
+                git("commit", "-qm", "change")
+                head = git("rev-parse", "HEAD")
+                git("checkout", "-qB", "merge", base)
+                git("merge", "-q", "--no-ff", "-m", "merge", head)
+                results = {}
+                for kind in ("full", "sparse", "offline"):
+                    clone, output = Path(temporary, kind), Path(temporary, "output")
+                    subprocess.run(["rm", "-rf", clone, output], check=True)
+                    options = [] if kind == "full" else ["--filter=blob:none", "--sparse"]
+                    git("clone", "-q", "--depth=2", "--no-checkout", *options, f"file://{origin}", str(clone), repo=temporary)
+                    if options:
+                        git("sparse-checkout", "set", *folders, repo=clone)
+                    git("checkout", "-q", "merge", repo=clone)
+                    if kind == "offline":
+                        git("remote", "set-url", "origin", f"file://{temporary}/gone", repo=clone)
+                    result = subprocess.run(
+                        ["python3", "-B", clone / "ops/ci/quality_plan.py"], capture_output=True, text=True,
+                        env=dict(os.environ, GITHUB_EVENT_NAME="pull_request", GITHUB_SHA=git("rev-parse", "HEAD"),
+                                 PR_BASE=base, PR_HEAD=head, GITHUB_OUTPUT=str(output)))
+                    results[kind] = result.returncode, output.read_text() if output.exists() else ""
+                with self.subTest(path=path, text=text):
+                    self.assertEqual(results["full"], results["sparse"])
+                    self.assertEqual(narrow is None, results["full"][0] != 0, "whitespace errors stop a guide")
+                    everything = f"suites={json.dumps(list(plan.batches(plan.SUITES)))}\n"
+                    self.assertEqual(narrow is False, everything in results["full"][1])
+                    self.assertEqual(0, results["offline"][0])
+                    self.assertIn(everything, results["offline"][1])
+
     def test_trimmed_full_run_keeps_shared_runners(self):
         suites = tuple(s for s in plan.SUITES if s != "card-library")
         groups = plan.batches(suites)
         self.assertCountEqual(suites, [s for batch in groups.values() for s in batch])
         self.assertEqual(len(plan.batches(plan.SUITES)) - 1, len(groups))
         self.assertEqual(("expansions",), plan.batches(("behaviour", "expansions", "ad-slots"))["expansions"])
+
+    def test_wide_runs_share_runners_and_long_suites_stay_alone(self):
+        groups = plan.batches(plan.SUITES)
+        self.assertCountEqual(plan.SUITES, [s for batch in groups.values() for s in batch])
+        self.assertEqual({r: (r, *c) for r, c in plan.GROUPS.items()}, {r: b for r, b in groups.items() if len(b) > 1})
+        for suite in ("card-library", "archetypes", "shortcodes-gallery", "reader-shell", "behaviour", "admin-perf",
+                      "frontend-perf", "visual-1", "visual-2", "api-gallery", "editor-media", "matchups"):
+            self.assertEqual((suite,), groups[suite])
 
     def test_asset_and_its_own_regression_keep_targeted_coverage(self):
         tile = "wordpress/mu-plugins/hs-card-tile/tile.css"
@@ -343,6 +465,75 @@ class QualityPlanTests(unittest.TestCase):
             self.assertEqual((plan.SUITES, False, False), plan.safe_plan({"GITHUB_SHA": "merge"}))
             check.assert_called_once()
 
+class OutdatedBaseTests(unittest.TestCase):
+    """The event of a pull request keeps an older base after main moved on. CI does not even download it."""
+    IMPACT = ".agents/skills/wordpress-change-impact/scripts/analyze_change_impact.py"
+
+    def test_pull_request_is_compared_with_the_base_github_merged(self):
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GITHUB_EVENT_NAME": "pull_request"}
+
+        def run(*command, cwd):
+            return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+
+        def git(*command, cwd):
+            result = run("git", "-c", "user.name=t", "-c", "user.email=t@t", *command, cwd=cwd)
+            self.assertEqual(0, result.returncode, result.stderr)
+            return result.stdout.strip()
+
+        def commit(root, path, text):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+            git("add", ".", cwd=root), git("commit", "-qm", path, cwd=root)
+            return git("rev-parse", "HEAD", cwd=root)
+
+        page = "wordpress/mu-plugins/hs-bg-video/video.css"
+        for path, text, suites, docs in ((page, "a{}\n", ["behaviour", "bg-video", "visual-1", "visual-2"], "false"),
+                                         ("docs/guide.md", "Text\n", ["behaviour"], "true")):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory:
+                origin, checkout = Path(directory, "origin"), Path(directory, "checkout")
+                for source in ("ops/ci/quality_plan.py", self.IMPACT, "config/change-impact-map.json", "config/wordpress-contracts.json"):
+                    (origin / source).parent.mkdir(parents=True, exist_ok=True)
+                    (origin / source).write_bytes((plan.ROOT / source).read_bytes())
+                git("init", "-q", "-b", "main", cwd=origin)
+                old = commit(origin, "README.md", "old")
+                git("checkout", "-q", "-b", "change", cwd=origin)
+                head = commit(origin, path, text)
+                git("checkout", "-q", "main", cwd=origin)
+                current = commit(origin, "wordpress/mu-plugins/hs-expansions/page.php", "<?php\n")
+                git("merge", "-q", "--no-ff", "--no-edit", "change", cwd=origin)
+                git("clone", "-q", "--depth=2", origin.as_uri(), str(checkout), cwd=directory)
+                self.assertNotEqual(0, run("git", "cat-file", "-e", old, cwd=checkout).returncode)
+
+                output = Path(directory, "output")
+                env.update(GITHUB_SHA=git("rev-parse", "HEAD", cwd=checkout), GITHUB_OUTPUT=str(output), PR_HEAD=head)
+                # The outdated base still selects only what the change needs, but never counts as a proof for main.
+                for base in (old, current):
+                    env["PR_BASE"] = base
+                    output.write_text("")
+                    result = run("python3", "ops/ci/quality_plan.py", cwd=checkout)
+                    self.assertEqual(0, result.returncode, result.stderr)
+                    self.assertNotIn("::warning::", result.stdout)
+                    chosen = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                    self.assertEqual((suites, docs, "false", "false", "false"),
+                                     (sorted(json.loads(chosen["suites"])), chosen["docs"], chosen["exact"], chosen["focused"], chosen["reuse"]))
+                report = run("python3", self.IMPACT, "--base", "HEAD^1", "--format", "markdown", cwd=checkout)
+                self.assertEqual(0, report.returncode, report.stdout)
+                self.assertNotIn("hs-expansions", report.stdout)
+
+    def test_only_an_up_to_date_branch_proves_the_tree_of_main(self):
+        env = {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_SHA": "merge", "PR_HEAD": "head"}
+        with patch.object(plan, "git", return_value="merge"), patch.object(plan, "changes", return_value=["docs/guide.md"]), \
+             patch.object(plan, "parents", return_value=("base", "head", True)):
+            self.assertEqual(((), True, False), plan.safe_plan({**env, "PR_BASE": "base"}))
+            self.assertEqual(((), False, False), plan.safe_plan({**env, "PR_BASE": "older"}))
+            self.assertEqual(plan.FULL, plan.safe_plan({**env, "PR_BASE": "base", "PR_HEAD": "other"}))
+
+    def test_every_check_of_a_pull_request_uses_the_merged_base(self):
+        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text()
+        for name in ("CODE_QUALITY_BASE", "CHANGE_IMPACT_BASE"):
+            self.assertIn(f"          {name}: ${{{{ github.event_name == 'pull_request' && 'HEAD^1' ||", workflow)
+
+
 class MergeGroupProofTests(unittest.TestCase):
     full = (plan.SUITES, False, False)
 
@@ -357,7 +548,7 @@ class MergeGroupProofTests(unittest.TestCase):
                     "head_sha": self.sha, "head_branch": f"gh-readonly-queue/main/pr-699-{self.base}",
                     "repository": {"full_name": repo}, "head_repository": {"full_name": repo},
                     "created_at": (now - timedelta(minutes=10)).isoformat(), "updated_at": now.isoformat()}
-        # Derive the executed steps from the workflow, including paired jobs.
+        # Derive the executed steps from the workflow, including shared runners.
         steps = {
             f"plan ({self.sha})": ["Select suites and check prior coverage", "Prepare verified WP-CLI"],
             "check": ["Check repository"],
@@ -375,27 +566,33 @@ class MergeGroupProofTests(unittest.TestCase):
                 steps.setdefault(f"wordpress-integration ({suite})", []).append(name)
         for suite in plan.NIGHTLY:
             del steps[f"wordpress-integration ({suite})"]
-        for runner, companion in plan.PAIRS.items():
-            condition = f"fromJSON(needs.plan.outputs.pairs)[matrix.suite] == '{companion}'"
-            self.assertEqual(1, workflow.count(condition))
+        # Small runs keep one suite per job, wide runs share runners.
+        self.alone = self.finished(steps)
+        for runner, companions in plan.GROUPS.items():
             members = steps[f"wordpress-integration ({runner})"]
-            members.append("Isolate the next WordPress fixture")
-            members.extend(steps.pop(f"wordpress-integration ({companion})"))
-        self.jobs = [
+            members.append("Start WordPress stands side by side")
+            for companion in companions:
+                condition = f" || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], '{companion}')\n"
+                self.assertEqual(1, workflow.count(condition))
+                members.extend(steps.pop(f"wordpress-integration ({companion})"))
+        self.jobs = self.finished(steps)
+        self.listing = {"total_count": 1, "workflow_runs": [self.run]}
+        self.results = {"total_count": len(self.jobs), "jobs": self.jobs}
+        self.latest = self.run.copy()
+        self.paths = ["docs/guide.md"]
+
+    def finished(self, steps):
+        return [
             {"id": i, "run_id": 45, "run_attempt": 1, "head_sha": self.sha, "head_branch": self.run["head_branch"],
              "workflow_name": "Quality", "name": name, "status": "completed",
              "conclusion": "success" if names else "skipped",
              "steps": [{"name": s, "status": "completed", "conclusion": "success"} for s in names]}
             for i, (name, names) in enumerate(steps.items(), 1)
         ]
-        self.listing = {"total_count": 1, "workflow_runs": [self.run]}
-        self.results = {"total_count": len(self.jobs), "jobs": self.jobs}
-        self.latest = self.run.copy()
-        self.paths = ["docs/guide.md"]
 
-    def pr_jobs(self):
+    def pr_jobs(self, jobs=None):
         names = {"reader-package": "reader-pr", "reader-pr": "reader-package"}
-        return [dict(j, name=names.get(j["name"], j["name"])) for j in self.jobs]
+        return [dict(j, name=names.get(j["name"], j["name"])) for j in jobs or self.jobs]
 
     def api(self, endpoint):
         root = f"repos/{self.env['GITHUB_REPOSITORY']}/actions"
@@ -420,7 +617,7 @@ class MergeGroupProofTests(unittest.TestCase):
                      GROUP_TARGET="refs/heads/main", GITHUB_REF="refs/heads/" + self.run["head_branch"])
         pr = dict(self.run, id=46, event="pull_request", head_sha=self.head, head_branch="feature")
         path = "wordpress/mu-plugins/hs-bg-video/video.css"
-        pr_jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in self.pr_jobs()
+        pr_jobs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in self.pr_jobs(self.alone)
                    if not j["name"].startswith("wordpress-integration") or j["name"] in {
                        f"wordpress-integration ({s})" for s in ("behaviour", "visual-1", "visual-2", "bg-video")}]
         def step(name):
@@ -459,7 +656,7 @@ class MergeGroupProofTests(unittest.TestCase):
         self.assertEqual(((), False, True), check(paths=nginx, jobs=core_jobs))
         self.assertEqual(self.full, check(paths=nginx, jobs=core_jobs, same=False))
         self.assertEqual(self.full, check(paths=nginx, jobs=[j for j in core_jobs if j["name"] != "check"]))
-        # A trimmed run is reused with all of its pairs, and main rebuilds the same proof.
+        # A trimmed run is reused with all of its groups, and main rebuilds the same proof.
         about = ["wordpress/mu-plugins/hs-manacost-about/render.php"]
         trimmed = [j for j in full_jobs if j["name"] != "wordpress-integration (card-library)"]
         with patch.object(plan, "unrelated", return_value=True):
@@ -575,7 +772,7 @@ class MergeGroupProofTests(unittest.TestCase):
                 self.assertEqual(self.full, check())
         paired = next(j for j in original if j["name"] == "wordpress-integration (site-header)")
         with patch.dict(paired, conclusion="failure"):
-            self.assertEqual({"matchups", "site-header", "nav-menu"}, set(check()[0]))
+            self.assertEqual({"matchups", "site-header", *plan.GROUPS["site-header"]}, set(check()[0]))
             self.assertEqual(self.full, check(self.env))
 
     @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
@@ -591,7 +788,8 @@ class MergeGroupProofTests(unittest.TestCase):
             pr = event == "pull_request"
             branch = "feature" if pr else f"gh-readonly-queue/main/pr-{identifier}-{base}"
             run = dict(self.run, id=identifier, event=event, head_sha=sha, head_branch=branch)
-            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in (self.pr_jobs() if pr else self.jobs)
+            source = self.jobs if suites == plan.SUITES else self.alone
+            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in (self.pr_jobs(source) if pr else source)
                     if not job["name"].startswith("wordpress-integration") or job["name"] in {
                         f"wordpress-integration ({suite})" for suite in suites}]
             steps = ["Select suites and check prior coverage"]

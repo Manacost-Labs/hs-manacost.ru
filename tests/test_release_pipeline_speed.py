@@ -378,12 +378,12 @@ class PipelineCapacityTests(unittest.TestCase):
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
         self.assertIn("suite: ${{ fromJSON(needs.plan.outputs.suites) }}", job)
         suites = tuple(SUITE_STEPS)
-        full = batches(suites)
-        self.assertLess(len(full), len(suites))
-        self.assertCountEqual([name for batch in full.values() for name in batch], suites)
+        full = batches(SUITES)
+        self.assertLess(len(full), len(SUITES))
+        self.assertCountEqual([name for batch in full.values() for name in batch], SUITES)
         for batch in full.values():
-            if len(batch) == 2:
-                self.assertEqual({batch[1]: (batch[1],)}, batches((batch[1],)))
+            for suite in batch[1:]:
+                self.assertEqual({suite: (suite,)}, batches((suite,)))
         self.assertIn("fail-fast: false", job)
         commands = {
             "behaviour": "Run isolated WordPress behaviour tests",
@@ -788,6 +788,15 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertEqual(4, len(re.findall(pins, inputs)))
         self.assertCountEqual(re.findall(pins, inputs), re.findall(pins, step))
 
+    def test_docker_data_moves_to_memory_only_on_a_disposable_runner(self):
+        quality = (WORKFLOWS / "quality.yml").read_text()
+        step = workflow_step(quality, "Keep Docker data in memory")
+        # On our own server the same commands would stop every container.
+        self.assertIn("        if: runner.environment == 'github-hosted' && ", step)
+        self.assertEqual(1, quality.count("systemctl stop docker"))
+        # Restarting Docker later would drop the downloads.
+        self.assertLess(quality.index("Keep Docker data in memory"), quality.index("Prefetch pinned integration images"))
+
     def test_only_the_host_browser_suite_installs_host_browsers(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         step = workflow_step(quality, "Install reader regression browser")
@@ -899,12 +908,32 @@ class QueueTests(unittest.TestCase):
             self.assertTrue(job <= production)
             self.assertFalse(job <= available)
 
+    def test_a_paid_cloud_is_opt_in_and_pull_requests_never_reach_our_servers(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        runners = dict(re.findall(r"^  ([a-z-]+):\n(?:(?:    .*)?\n)*?    runs-on: (.+)$", quality, re.M))
+        self.assertCountEqual(re.findall(r"^  ([a-z-]+):$", quality.split("\njobs:\n", 1)[1], re.M), runners)
+        switch = runners.pop("code-quality").removeprefix("&runner ")
+        self.assertEqual(["*runner"] * 2, [runners.pop(job) for job in ("check", "wordpress-integration")])
+        # The rest is quick, builds the production package or decides about the release.
+        self.assertEqual({"ubuntu-latest"}, set(runners.values()))
+        self.assertIn(f"    runs-on: {switch}\n", (WORKFLOWS / "prepare-ci.yml").read_text(encoding="utf-8"))
+        ignored = ["", "ubuntu-latest", "self-hosted", "hs-manacost-production", "hs-manacost-admin-perf"]
+        clouds = ["blacksmith-4vcpu-ubuntu-2404", "depot-ubuntu-24.04-4"]
+        # Strings, && and || work in JavaScript as they do in workflow expressions.
+        script = """const startsWith = (text, start) => (text ?? '').startsWith(start);
+const pick = (vars) => """ + re.fullmatch(r"\$\{\{ (.+) \}\}", switch).group(1) + """;
+console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) => ({CI_RUNNER}))].map(pick)));"""
+        result = subprocess.run(["node", "-e", script, json.dumps(ignored + clouds)],
+                                capture_output=True, text=True, check=True, timeout=10)
+        self.assertEqual(["ubuntu-latest"] * (1 + len(ignored)) + clouds, json.loads(result.stdout))
+
     def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
         cap = int(re.search(r"max-parallel: (\d+)", matrix).group(1))
-        # A full run fits in one wave with check, code-quality and Reader.
+        # A wide pull request fits in one wave with check, code-quality and Reader. The nightly
+        # run has a job for every suite, and nobody waits for its second wave.
         # The Team plan allows 60 jobs, so the rest of the queue keeps almost half of them.
-        self.assertLessEqual(len(batches(tuple(SUITE_STEPS))), cap)
+        self.assertLessEqual(len(batches(SUITES)), cap)
         self.assertLessEqual(cap, 28)
         self.assertEqual(len(set(SUITES)), len(SUITES))
         first = list(batches(SUITES))[:cap]

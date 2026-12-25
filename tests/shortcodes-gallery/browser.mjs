@@ -91,7 +91,7 @@ async function waitPreview(page, tag) {
     return frame && ['ready', 'empty', 'error'].includes(frame.dataset.state);
   }, `.mcs-card[data-tag="${tag}"] .mcs-frame`, { timeout: 60000 });
   const state = await item.locator('.mcs-frame').getAttribute('data-state');
-  const status = await item.locator('.mcs-frame__status').textContent().catch(() => '');
+  const status = await item.locator('.mcs-frame__status').textContent({ timeout: 1000 }).catch(() => '');
   report.previews[tag] = state;
   assert.notEqual(state, 'error', `Preview of [${tag}] failed: ${status}`);
   return state;

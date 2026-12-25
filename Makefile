@@ -140,8 +140,7 @@ lightbox-js:
 lightbox-test: lightbox-js
 	@python3 -m unittest tests.test_content_lightbox -v
 
-lightbox-browser-test:
-	@node tests/lightbox/browser.mjs
+lightbox-browser-test: tests/lightbox/browser.mjs
 
 image-frame-js:
 	@node --check wordpress/mu-plugins/hs-article-image-frame/frame.js
@@ -161,17 +160,17 @@ reader-css-check:
 		cmp -s "$$tmp_file" wordpress/mu-plugins/hs-manacost-reader/tailwind.css || \
 		{ echo "Reader Tailwind CSS is stale; run npm run build:reader-css" >&2; exit 1; }
 
-reader-browser-test: lightbox-browser-test
-	@node tests/support/fixture-network.mjs
-	@node tests/cover-intent/browser.mjs
-	@node tests/prerender-guards/browser.mjs
-	@node tests/reader-ui/mcp-oauth-browser.mjs
-	@node tests/reader-ui/browser.mjs
-	@node tests/reader-ui/comments-browser.mjs
-	@node tests/reader-ui/favorite-cover-browser.mjs
-	@node tests/reader-ui/comments-flows.mjs
-	@node tests/reader-ui/community-browser.mjs
-	@node tests/reader-ui/header-session-browser.mjs
+# Each script owns its server, port and browser. They take turns here, CI adds --jobs. Longest first.
+reader_browser_tests := $(addprefix tests/,reader-ui/browser.mjs lightbox/browser.mjs reader-ui/comments-flows.mjs \
+	reader-ui/comments-browser.mjs cover-intent/browser.mjs reader-ui/community-browser.mjs support/fixture-network.mjs \
+	prerender-guards/browser.mjs reader-ui/mcp-oauth-browser.mjs reader-ui/favorite-cover-browser.mjs \
+	reader-ui/header-session-browser.mjs)
+.PHONY: $(reader_browser_tests)
+# The lightbox script judges single animation frames, so in a parallel run its neighbours yield the processor to it.
+$(reader_browser_tests):
+	@$(if $(filter-out tests/lightbox/browser.mjs,$@),$(yield)) node $@
+
+reader-browser-test: $(reader_browser_tests)
 
 web-v2-check:
 	@npm ci --prefix services/web-v2 --ignore-scripts

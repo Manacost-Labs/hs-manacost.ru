@@ -267,7 +267,9 @@ await page.evaluate(() => { window.hsShifts = []; });
 await page.route(/rank=diamond/, async route => { await new Promise(resolve => setTimeout(resolve, 800)); await route.continue().catch(() => {}); });
 swaps = await swapsOf(page);
 await page.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Алмаз 4 – Легенда', exact: true }).click();
+await page.waitForSelector('#hs-archetypes .hs-arch-view.is-loading[aria-busy="true"]', { timeout: 5000 });
 await afterSwap(page, swaps);
+check(await page.locator('#hs-archetypes .hs-arch-view').evaluate(view => !view.classList.contains('is-loading') && view.getAttribute('aria-busy') !== 'true'), 'A slow answer uncovers the table');
 await page.waitForTimeout(600);
 await page.unroute(/rank=diamond/);
 const slowShift = await page.evaluate(() => window.hsShifts.reduce((sum, value) => sum + value, 0));
@@ -968,8 +970,9 @@ check(await still.locator('#hs-arch-decks .hs-view-btn').evaluateAll(buttons => 
 	getComputedStyle(button).transitionDuration.split(',').every(value => parseFloat(value) === 0))), 'Deck view controls respect reduced motion');
 await calm.close();
 
-// Without JavaScript every filter is a plain link to a server-rendered page.
-const plain = await browser.newContext({ viewport: { width: 1024, height: 900 }, javaScriptEnabled: false });
+// Without JavaScript every filter is a plain link to a server-rendered page. A page transition would swallow
+// the second click, and Playwright cannot time its retry in a page without JavaScript: it stalls for 30 seconds.
+const plain = await browser.newContext({ viewport: { width: 1024, height: 900 }, javaScriptEnabled: false, reducedMotion: 'reduce' });
 const bare = await plain.newPage();
 await bare.goto(`${base}/archetypes/`);
 await bare.locator('#hs-archetypes .hs-arch-switch').getByRole('link', { name: 'Легенда', exact: true }).click({ noWaitAfter: true });

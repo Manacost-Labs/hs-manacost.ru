@@ -1,6 +1,8 @@
 // Arena legendary groups in a real browser: route, SEO tags, class filter, search, sorting, shared links,
 // card preview and lightbox, keyboard, dark theme and widths.
+import { reaches } from '../support/interaction.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -59,9 +61,9 @@ check((await page.title()).startsWith('Легендарные группы на 
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Легендарные группы на Арене', 'One page heading');
 const bodyClass = await page.locator('body').getAttribute('class');
 check(!bodyClass.includes('error404') && bodyClass.includes('hs-arena-legendaries-page'), 'Body class of the page, not a 404');
-const robots = await page.locator('meta[name="robots"]').getAttribute('content').catch(() => '');
+const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'Page with groups is indexable');
-const canonical = await page.locator('link[rel="canonical"]').getAttribute('href').catch(() => '');
+const canonical = await headValue(page, 'link[rel="canonical"]', 'href');
 // The canonical tag comes from IndexPilot on the real sites; the integration stack has no plugin that prints
 // one for a virtual page. The filters are covered by the unit fixture and the tag by the staging check.
 if (canonical) {
@@ -72,7 +74,7 @@ if (canonical) {
 check(await page.locator('link[rel="preconnect"][href="https://art.hearthstonejson.com"]').count() >= 1, 'Early connection to the card art host');
 const preload = page.locator('link[rel="preload"][as="image"][fetchpriority="high"]');
 check(await preload.count() === 1 && (await preload.getAttribute('imagesrcset')).includes('gurubashi-1400.webp 1319w'), 'The heading art is preloaded');
-const ogImage = await page.locator('meta[property="og:image"]').first().getAttribute('content').catch(() => '');
+const ogImage = await headValue(page, 'meta[property="og:image"]');
 if (ogImage) {
 	check(ogImage.endsWith('/hs-arena-legendaries/share.jpg'), 'Page picture for social networks is the heading art as JPEG: ' + ogImage);
 	const share = await context.request.get(ogImage);
@@ -191,8 +193,7 @@ check(await page.locator('.hs-alg-class[data-class="shaman"]').getAttribute('ari
 // Hover: the card under the pointer lifts a little.
 await page.goto(`${base}${path}`);
 await page.locator('.hs-alg-group__in').first().hover({ position: { x: 20, y: 20 } });
-await page.waitForTimeout(400);
-check(await page.locator('.hs-alg-group__in').first().evaluate(card => new DOMMatrix(getComputedStyle(card).transform).m42) < -2, 'The hovered card lifts');
+check(await reaches(page, () => new DOMMatrix(getComputedStyle(document.querySelector('.hs-alg-group__in')).transform).m42 < -2), 'The hovered card lifts');
 
 // Card preview and lightbox.
 await page.mouse.move(0, 0);

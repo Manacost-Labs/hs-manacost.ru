@@ -45,7 +45,8 @@ if [[ "${RUN_VISUAL:-0}" == "1" ]]; then
         [[ "$VISUAL_SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || { echo "VISUAL_SHARD must look like 1/2" >&2; exit 2; }
         visual_command+=("--shard=$VISUAL_SHARD")
     fi
-    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+    # The browser of the visual checks fills 1 GB. With Docker data in memory the kernel has nothing to drop and would kill it.
+    "${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=2g --pids-limit=256 \
         --env CI \
         --env-file "$ROOT_DIR/.artifacts/integration/runtime.env" \
         -v "$ROOT_DIR:/work" -w /work \

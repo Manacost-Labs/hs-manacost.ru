@@ -16,9 +16,10 @@ def checks(paths):
     for path in paths:
         if plan.documentation(path):
             continue
-        # Cross-page contracts and the live-host guard live outside page modules.
+        # Cross-page contracts, the live-host guard and the search for silent
+        # waits live outside page modules.
         if path.startswith("tests/"):
-            modules.add("tests.test_fixture_browser")
+            modules.update(("tests.test_browser_stability", "tests.test_fixture_browser"))
         if path.endswith(".css"):
             modules.update(("tests.test_css_charset", "tests.test_tool_ui"))
         if path.endswith(".js"):
@@ -26,7 +27,9 @@ def checks(paths):
         if path == "ops/ci/quick-check.py":
             modules.add("tests.test_ci_flow")
         elif path in ("ops/ci/quality_plan.py", ".github/workflows/quality.yml"):
-            modules.update(("tests.test_quality_plan", "tests.test_release_pipeline_speed"))
+            modules.update(("tests.test_quality_plan", "tests.test_release_pipeline_speed", "tests.test_ci_lanes"))
+        elif path == "ops/ci/lanes.sh":
+            modules.add("tests.test_ci_lanes")
         elif path == "ops/ci/release_queue.py":
             modules.add("tests.test_release_queue")
         elif path in plan.ARCHIVE_FILES:
