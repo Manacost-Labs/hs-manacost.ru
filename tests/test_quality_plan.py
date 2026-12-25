@@ -415,10 +415,14 @@ class QualityPlanTests(unittest.TestCase):
             base = git("rev-parse", "HEAD")
             (Path(repo) / "docs").mkdir()
             git("mv", "shared", "docs/new.md")
-            git("commit", "-qm", "rename")
+            (Path(repo) / "docs/new.md").write_text("shared text")
+            git("commit", "-qam", "rename")
             head = git("rev-parse", "HEAD")
             git("checkout", "-qb", "merged", base)
             git("merge", "-q", "--no-ff", head, "-m", "merge")
+            # The plan job has no old versions of the files. To name the parents it must not download them.
+            old = git("rev-parse", f"{base}:shared")
+            (Path(repo) / ".git/objects" / old[:2] / old[2:]).unlink()
             with patch.object(plan, "ROOT", Path(repo)):
                 self.assertEqual((base, head, True), plan.parents())
                 self.assertEqual({"shared", "docs/new.md"}, set(plan.changes(base)))

@@ -255,8 +255,13 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, timeout=30).decode(errors="surrogateescape")
 
 
+def parent_commits(rev="HEAD"):
+    # git show also looks for renames in a merge. For that it downloads the old versions of the files.
+    return git("log", "-1", "--format=%P", rev).split()
+
+
 def parents(rev="HEAD"):
-    fields = git("show", "-s", "--format=%P", rev).split()
+    fields = parent_commits(rev)
     if len(fields) != 2:
         return None, None, False
     base, head = fields
@@ -543,7 +548,7 @@ def combined_suites(repo, base, head):
     # Exactly one intervening merge, with a tree identical to its PR. The
     # current PR must branch directly from the old main. Depth three suffices.
     old, prior, exact = parents(base)
-    if not exact or git("show", "-s", "--format=%P", head).split() != [old]:
+    if not exact or parent_commits(head) != [old]:
         return False
     suites = page_suites(regular_changes(old, head), old, head)
     prior_paths = regular_changes(old, base, allow_docs=True)
@@ -567,7 +572,7 @@ def combined_suites(repo, base, head):
 def squash_head(repo, sha, before):
     # Squash merges have no second parent. Only accept GitHub's merged PR
     # association and verify Git tree equality independently of its title.
-    if git("show", "-s", "--format=%P", "HEAD").split() != [before]:
+    if parent_commits() != [before]:
         return None
     pulls = api(f"repos/{repo}/commits/{sha}/pulls")
     matches = [p for p in pulls if p["merged_at"] and p["merge_commit_sha"] == sha
