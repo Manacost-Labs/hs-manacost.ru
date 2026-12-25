@@ -7,6 +7,7 @@ updates, which took 40 seconds for services/web-v2. Ask the same question direct
 advisory, an unusual lock file or a doubtful answer leaves the verdict to npm itself.
 """
 
+import http.client
 import json
 import subprocess
 import sys
@@ -49,7 +50,7 @@ def audit(service):
         found = advisories(locked_versions(service))
         severe = [name for name, severity, _ in found if severity not in BELOW_HIGH]
         reason = f"severe advisories for {', '.join(sorted(set(severe)))}" if severe else ""
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
         reason = f"no clear answer ({type(error).__name__}: {error})"
     if not reason:
         for name, severity, url in found:
@@ -63,4 +64,5 @@ def audit(service):
 if __name__ == "__main__":
     if not sys.argv[1:]:
         sys.exit("Usage: npm-audit.py <service directory>...")
-    sys.exit(max([audit(service) for service in sys.argv[1:]]))
+    # Every service, also after a failure. The exit code of a killed npm is negative.
+    sys.exit(any([audit(service) for service in sys.argv[1:]]))

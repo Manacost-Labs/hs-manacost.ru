@@ -33,6 +33,7 @@ class NpmAuditTests(unittest.TestCase):
     def setUp(self):
         self.asked = []
         self.answer = (200, {})
+        self.missing = 0
         case = self
 
         class Registry(BaseHTTPRequestHandler):
@@ -41,7 +42,7 @@ class NpmAuditTests(unittest.TestCase):
                 status, body = case.answer
                 body = body if isinstance(body, bytes) else json.dumps(body).encode()
                 self.send_response(status)
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Length", str(len(body) + case.missing))
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -121,13 +122,15 @@ class NpmAuditTests(unittest.TestCase):
                     self.assertIn("Asking npm", output)
 
     def test_npm_judges_when_the_registry_or_the_lock_file_is_missing(self):
+        self.missing = 100  # The connection breaks in the middle of the answer.
+        self.assertEqual(1, self.run_audit(npm=1)[0])
         self.audit.__globals__["ADVISORIES"] = "http://127.0.0.1:1/bulk"
         self.assertEqual(1, self.run_audit(npm=1)[0])
         (Path(self.service) / "package-lock.json").unlink()
         self.assertEqual(1, self.run_audit(npm=1)[0])
 
     def test_one_bad_service_fails_the_command(self):
-        for codes, expected in (((0, 0), 0), ((1, 0), 1), ((0, 1), 1)):
+        for codes, expected in (((0, 0), 0), ((1, 0), 1), ((0, 1), 1), ((0, -9), 1), ((-6, 0), 1)):
             with self.subTest(codes), mock.patch("sys.argv", ["npm-audit.py", "one", "two"]), \
                     mock.patch("subprocess.run", side_effect=[mock.Mock(returncode=code) for code in codes]) as run, \
                     contextlib.redirect_stdout(io.StringIO()):
@@ -140,6 +143,7 @@ class NpmAuditTests(unittest.TestCase):
         locked = runpy.run_path(str(SCRIPT))["locked_versions"]
         for service, package in (("web-v2", "next"), ("articles-mcp", "hono")):
             self.assertIn(package, locked(ROOT / "services" / service))
+            self.assertFalse((ROOT / "services" / service / "npm-shrinkwrap.json").exists(), "npm reads it first")
 
 
 if __name__ == "__main__":

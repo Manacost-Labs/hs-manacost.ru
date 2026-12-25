@@ -109,6 +109,8 @@ class QualityPlanTests(unittest.TestCase):
             commands = re.sub(r"(?m)^\s*#.*", "", text) if path.endswith((".sh", ".yml")) else text
             for name in plan.OUTSIDE_THE_STAND:
                 self.assertIsNone(names(path, commands, name), f"{path} reads {name}: drop it from OUTSIDE_THE_STAND")
+            # Nor a guide: after a merge that changes only guides main repeats no suite.
+            self.assertNotRegex(commands, r"[\w-]\.md\b|ai-skills\.json|\.(?:claude|codex)/", f"{path} reads a guide, see guide()")
         self.assertGreater(checked, 200)
 
     def test_every_way_to_name_a_skipped_folder_is_found(self):
@@ -214,7 +216,7 @@ class QualityPlanTests(unittest.TestCase):
     def test_sparse_checkout_gives_the_same_plan_and_a_failed_download_runs_everything(self):
         guide, about, card = ("docs/runbooks/check.md", "wordpress/mu-plugins/hs-manacost-about/render.php",
                               "wordpress/mu-plugins/hs-expansions/patches/36.6.json")
-        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text().split("\n  plan:\n")[1].split("\n  # Fresh")[0]
+        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text().split("\n  plan:\n")[1].split("\n  npm-advisories:\n")[0]
         condition, folders = re.search(r"sparse-checkout: \$\{\{ (.+) && fromJSON\('(.+)'\) \|\| '' \}\}", workflow).groups()
         # The queue merges offline. A private repository gives no file without a token.
         self.assertEqual("(github.event_name == 'pull_request' || github.event_name == 'push') && "
@@ -712,7 +714,9 @@ class MergeGroupProofTests(unittest.TestCase):
                   "docs/runbooks/roles.md"]
         self.assertEqual(((), False, True), check(paths=[*nginx, *guides], jobs=core_jobs))
         self.assertEqual(self.full, check(paths=guides, jobs=[j for j in core_jobs if j["name"] != "check"]))
-        self.assertFalse(plan.ships_no_page_code([".agents/skills/a/scripts/a.py"]))
+        # Not every Markdown file is a guide: the editor sends some of them to the language model.
+        for shipped in (".agents/skills/a/scripts/a.py", "wordpress/mu-plugins/hs-editor-ai/editor-team/voice.md"):
+            self.assertFalse(plan.ships_no_page_code([shipped]), shipped)
         # A trimmed run is reused with all of its groups, and main rebuilds the same proof.
         about = ["wordpress/mu-plugins/hs-manacost-about/render.php"]
         trimmed = [j for j in full_jobs if j["name"] != "wordpress-integration (card-library)"]

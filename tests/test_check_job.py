@@ -213,11 +213,19 @@ class CheckJobTests(unittest.TestCase):
         git("checkout", "HEAD")
         self.assertFalse((work / "wordpress").exists())
         # Judge the files of this checkout, not only its last commit.
-        for path in git("ls-files", "-z", "--modified", "--others", "--exclude-standard", cwd=ROOT).split("\0")[:-1]:
-            if path.split("/")[0] in {*folders, "Makefile"} and (ROOT / path).is_file():
-                (work / path).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(ROOT / path, work / path)
-        result = subprocess.run(["bash", "-e", "-c", self.script("Recheck release controls", plan)], cwd=work,
+        changed = git("diff", "--name-only", "--no-renames", "-z", "HEAD", cwd=ROOT)
+        changed += git("ls-files", "-z", "--others", "--exclude-standard", cwd=ROOT)
+        for path in changed.split("\0")[:-1]:
+            if path.split("/")[0] in {*folders, "Makefile"}:
+                (work / path).unlink(missing_ok=True)
+                if (ROOT / path).is_file():
+                    (work / path).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(ROOT / path, work / path)
+        self.assertIn("        if: steps.plan.outputs.reuse == 'true'\n", self.step("Recheck release controls", plan))
+        recheck = self.script("Recheck release controls", plan)
+        for module in ("quality_plan", "release_pipeline_speed", "release_queue"):
+            self.assertIn(f" test_{module}.py", recheck)
+        result = subprocess.run(["bash", "-e", "-c", recheck], cwd=work,
                                 capture_output=True, text=True, env=ENV)
         self.assertEqual(0, result.returncode, result.stdout[-6000:] + result.stderr[-2000:])
         self.assertRegex(result.stdout, r"\nRan \d{2,} tests in 3 modules, ")
