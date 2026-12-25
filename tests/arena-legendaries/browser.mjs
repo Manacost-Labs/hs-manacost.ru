@@ -1,6 +1,7 @@
 // Arena legendary groups in a real browser: route, SEO tags, class filter, search, sorting, shared links,
 // card preview and lightbox, keyboard, dark theme and widths.
 import { reaches } from '../support/interaction.mjs';
+import { openWhole } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -55,7 +56,7 @@ const groups = page.locator('.hs-alg-group:not([hidden])');
 const names = () => groups.locator('h2').allTextContents();
 const count = () => page.locator('[data-count]').textContent();
 
-const response = await page.goto(`${base}${path}`);
+const response = await openWhole(page, `${base}${path}`);
 check(response.status() === 200, 'Page answers 200');
 check((await page.title()).startsWith('Легендарные группы на Арене Hearthstone'), 'Page title');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Легендарные группы на Арене', 'One page heading');

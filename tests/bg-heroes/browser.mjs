@@ -2,6 +2,7 @@
 // details, the hero window, keyboard, white-margin crops, slices, widths, phone, dark theme and reduced motion.
 import { aside } from '../../ops/performance/side-by-side.mjs';
 import { reaches } from '../support/interaction.mjs';
+import { openWhole } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -135,7 +136,7 @@ const visitors = aside(async () => {
 	await phone.addInitScript(recordShifts);
 	const handset = await phone.newPage();
 	handset.on('pageerror', e => report.errors.push(e.message));
-	await handset.goto(url);
+	await openWhole(handset, url);
 	await handset.waitForTimeout(1000);
 	check(await handset.evaluate(() => window.hsBghShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBghShift));
 	check((await spilledNames(handset)).length === 0, 'Names stay inside their tiles on a phone');
@@ -209,7 +210,7 @@ await page.route('https://api.hs-manacost.ru/v1/renders/**', route => route.fulf
 page.on('pageerror', e => report.errors.push(e.message));
 
 // Page, heading and SEO head printed by an IndexPilot-like plugin.
-const response = await page.goto(url);
+const response = await openWhole(page, url);
 check(response.status() === 200, 'Page answers 200 (not the old attachment redirect)');
 check((await page.title()).startsWith('Тир-лист героев Полей сражений'), 'Page title');
 const head = () => page.evaluate(() => ({

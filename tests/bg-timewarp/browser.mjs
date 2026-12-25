@@ -2,6 +2,7 @@
 // lightbox galleries, animations, slices and widths.
 import { aside } from '../../ops/performance/side-by-side.mjs';
 import { reaches } from '../support/interaction.mjs';
+import { openWhole } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -48,7 +49,7 @@ const visitors = aside(async () => {
 	const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 	await phone.addInitScript(recordShifts);
 	const handset = await phone.newPage();
-	await handset.goto(url);
+	await openWhole(handset, url);
 	await handset.waitForTimeout(1000);
 	check(await handset.evaluate(() => window.hsBgtShift) < 0.02, 'Nothing moves on a phone while the page loads: ' + await handset.evaluate(() => window.hsBgtShift));
 	check((await spilledNames(handset)).length === 0, 'Names stay inside their cards on a phone');
@@ -102,7 +103,7 @@ const requestedArts = [];
 page.on('request', req => {
 	if (req.url().includes('art.hearthstonejson.com')) requestedArts.push(req.url());
 });
-const response = await page.goto(url);
+const response = await openWhole(page, url);
 check(response.status() === 200, 'Page answers 200');
 check((await page.title()).startsWith('Хрономальные карты на Полях сражений'), 'Page title');
 const head = () => page.evaluate(() => ({
