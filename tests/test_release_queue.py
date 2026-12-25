@@ -188,6 +188,38 @@ class QueueTests(unittest.TestCase):
         queue.drain()
         self.submit.assert_called_once_with(123, SHA)
 
+    def test_recorded_release_ends_the_wait_for_its_promotion(self):
+        def ago(seconds):
+            return datetime.fromtimestamp(time.time() - seconds, timezone.utc).isoformat()
+        # The checks of main ended a minute ago and its promotion a few seconds ago.
+        quality = dict(updated_at=ago(60))
+        release, record = dict(RELEASE, updated_at=ago(5)), dict(RECORD, created_at=ago(50))
+        other = dict(record, sha="d" * 40, ref="d" * 40)
+        for name, run, releases, records, statuses in (
+                ("promotion is not created yet", quality, [], [other], ["success"]),
+                ("promotion is not listed yet", quality, [], [record], ["success"]),
+                ("promotion was skipped", quality, [dict(release, conclusion="skipped")], [record], ["success"]),
+                ("another revision was released since", quality, [release], [other, record], ["success"]),
+                ("promotion runs", quality, [dict(release, status="in_progress", conclusion=None)], [record], ["success"]),
+                ("release has no result", quality, [release], [record], ["in_progress"]),
+                ("release failed", quality, [dict(release, conclusion="failure")], [record], ["failure"]),
+                # Green checks which somebody ran again start one more promotion.
+                ("promotion precedes these checks", dict(quality, run_attempt=2), [dict(release, updated_at=ago(70))],
+                 [dict(record, created_at=ago(80))], ["success"]),
+                ("checks failed since", dict(quality, conclusion="failure"), [release], [record], ["success"])):
+            with self.subTest(name):
+                self.main_run, self.releases, self.records, self.statuses = dict(MAIN_RUN, **run), releases, records, statuses
+                self.assertIsNone(queue.settled_main())
+        self.records, self.statuses = [record], ["success"]
+        # After two minutes no further promotion will come, so an older one is enough.
+        self.main_run = dict(MAIN_RUN, updated_at=ago(130), run_attempt=2)
+        self.releases = [dict(release, updated_at=ago(200))]
+        self.assertEqual((MAIN, 0), queue.settled_main())
+        self.main_run, self.releases = dict(MAIN_RUN, **quality), [release]
+        self.assertEqual((MAIN, 0), queue.settled_main())
+        queue.drain()
+        self.submit.assert_called_once_with(123, SHA)
+
     def test_failed_or_rolled_back_release_admits_only_a_pr_approved_afterwards(self):
         def ago(seconds):
             return datetime.fromtimestamp(time.time() - seconds, timezone.utc).isoformat()

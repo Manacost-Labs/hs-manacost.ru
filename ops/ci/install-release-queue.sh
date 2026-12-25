@@ -34,7 +34,8 @@ CPUQuota=25%
 MemoryMax=128M
 TimeoutStartSec=5min
 UNIT
-# Approvals which waited for the previous release have no signal of their own.
+# A lost signal holds up an approved PR for about three minutes. Nothing signals the end of a pause, a resolved
+# review thread or a merge state that GitHub was still computing: only the timer finds them.
 cat >/etc/systemd/system/hs-manacost-queue.timer <<'UNIT'
 [Timer]
 OnActiveSec=3min
