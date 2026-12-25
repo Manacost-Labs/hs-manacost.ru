@@ -190,6 +190,7 @@ $entries = [
 ];
 foreach ([
     'http' => 'http://manacost.net/articles/a/',
+    'script before the address' => 'javascript:alert(1)//https://manacost.net/articles/a/',
     'other host' => 'https://evil.example/articles/a/',
     'look-alike host' => 'https://manacost.net.evil.example/articles/a/',
     'dot is literal' => 'https://manacostxnet/articles/a/',
@@ -228,6 +229,7 @@ same($scheduled, $first, 'Booked once');
 // ---------- Reading ----------
 $stats = run(answer($good));
 same($stats, ['articles' => 2, 'skipped' => 0, 'changed' => 2, 'purged' => 2, 'queued' => 0, 'error' => ''], 'First reading');
+check(stored()['updated'] > 0 && stored()['updated'] === stored()['checked'], 'The time of the change is stored');
 [$url, $args] = $requests[0];
 same($url, 'https://manacost.net/originals.json', 'Address of the list');
 check($args['timeout'] <= 5 && $args['redirection'] === 0 && $args['limit_response_size'] === 524288, 'Short, bounded, no redirects');
@@ -237,10 +239,11 @@ same($purged, [['https://hs-manacost.ru/post-9/', 'https://hs-manacost.com/post-
 same(HS_English_Edition_Sync::url(PAIR_ID), PAIR_EN, 'Address by post id');
 same(HS_English_Edition_Sync::url(1), '', 'No translation');
 
-$before = stored();
+$options['hs_english_edition']['updated'] = 5;
 $stats = run(answer($good));
 same([$stats['changed'], $stats['purged'], $purged], [0, 0, []], 'The same list purges nothing');
-same(stored()['updated'], $before['updated'], 'The same list is not an update');
+same(stored()['updated'], 5, 'The same list is not an update');
+$before = stored();
 
 $failures = [
     'http_error' => new WP_Error(),
