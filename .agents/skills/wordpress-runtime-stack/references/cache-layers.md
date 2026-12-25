@@ -30,7 +30,7 @@
 | `robots.txt` старый | Узлы хранят его год. Правду показывает origin. |
 | Картинка тяжёлая в Лондоне и Новосибирске | Узел запомнил оригинал до появления WebP. Проверяйте запросом GET с заголовком `Accept` как у Chrome, см. [media-negotiation.md](../../../../docs/performance/media-negotiation.md). |
 | Из Москвы файл обрывается на 16 КБ | Сбой канала от origin. Проверяйте изнутри России, выкладку не перезапускайте. |
-| Сразу после выкладки старый PHP | OPcache обновляется до 65 секунд, см. [ci-release.md](../../../../docs/operations/ci-release.md). |
+| Сразу после выкладки старый PHP | Если в журнале выкладки нет строки `FPM dropped its copies`, OPcache обновляется до 65 секунд, см. [ci-release.md](../../../../docs/operations/ci-release.md). |
 | Гость видит чужие данные из формы комментария | Проверьте `HS_Edge_Cache_Guard` и тест `tests/test_edge_cache_guard.py`. |
 
 ## Как сравнить слои
