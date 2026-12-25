@@ -20,7 +20,8 @@ def hosted_command():
 class ReaderBrowserSuiteTests(unittest.TestCase):
     def test_every_script_that_opens_a_browser_belongs_to_the_suite(self):
         scripts = [str(path.relative_to(ROOT)) for folder in FOLDERS for path in (ROOT / "tests" / folder).glob("*.mjs")
-                   if "launchFixtureBrowser(" in path.read_text()] + ["tests/support/fixture-network.mjs"]
+                   if "launchFixtureBrowser(" in path.read_text()]
+        scripts += ["tests/support/first-paint-check.mjs", "tests/support/fixture-network.mjs"]
         plan = subprocess.check_output(["make", "-n", "reader-browser-test"], cwd=ROOT, text=True,
                                        env={"PATH": os.environ["PATH"], "GITHUB_ACTIONS": "true"})
         self.assertCountEqual([f"node {script}" for script in scripts], plan.splitlines())
@@ -40,7 +41,7 @@ class ReaderBrowserSuiteTests(unittest.TestCase):
                                             capture_output=True, text=True, timeout=30)
                     self.assertEqual(bool(failing), bool(result.returncode), result.stderr)
                     priority = dict(re.findall(r"^ran (\S+) at (\d+)$", result.stdout, re.M))
-                    self.assertEqual(11, len(priority), "one failure must not hide the others")
+                    self.assertEqual(12, len(priority), "one failure must not hide the others")
                     if own != "19":  # The lowest priority: nothing can yield to it.
                         self.assertEqual(["tests/lightbox/browser.mjs"], [script for script in priority if priority[script] == own],
                                          "frames are judged only in the script that the others yield to")
