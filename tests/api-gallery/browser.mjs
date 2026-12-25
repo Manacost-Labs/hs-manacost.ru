@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import {revealEditorButton} from '../support/editor-menus.mjs';
+import {resizeEditorViewport,revealEditorButton} from '../support/editor-menus.mjs';
 import {base,browser,env,fixture,initialized,observeResponses,openPicker,page,providerImages,report} from './suite.mjs';
 
 const content=()=>page.evaluate(()=>tinymce.get('content').getContent());
@@ -25,7 +25,8 @@ try {
   }
  }
  report.short_viewports=true;
- await page.setViewportSize({width:1440,height:1000});
+ // WordPress answers a resize 200 ms later and moves the focus into the article. The search below must not be typed there.
+ await resizeEditorViewport(page,{width:1440,height:1000});
  const heroResponse=page.waitForResponse(response=>response.url().includes('/admin-ajax.php')&&response.request().postData()?.includes('hs_api_gallery_catalog'));
  await page.locator('#hs-api-gallery-library').selectOption('heroes');
  await heroResponse;
