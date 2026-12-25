@@ -1,5 +1,5 @@
 // Card library on a phone, in the dark theme, with reduced motion, without scripts and in WebKit.
-import { openWhole } from '../support/first-paint.mjs';
+import { openWhole, recordShifts, seenShifts } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { stubArt } from './support.mjs';
 import { addPinnedMenu, base, browser, check, finish, fixture, pick, report, shots, warpCard, warpPath } from './suite.mjs';
@@ -9,10 +9,7 @@ const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, 
 await stubArt(phone, base);
 const handset = await phone.newPage();
 handset.on('pageerror', e => report.errors.push(e.message));
-await handset.addInitScript(() => {
-	window.hsclShift = 0;
-	new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput && e.sources.some(s => (s.node?.nodeType === 1 ? s.node : s.node?.parentElement)?.closest?.('#hs-card-library'))) window.hsclShift += e.value; }).observe({ type: 'layout-shift', buffered: true });
-});
+await handset.addInitScript(recordShifts, '#hs-card-library');
 await handset.goto(`${base}/library/`);
 await handset.waitForLoadState('load');
 check(await handset.locator('.hscl-card__name').first().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'First card caption fits on the phone');
@@ -25,7 +22,8 @@ await openWhole(handset, `${base}/library/`);
 check(await handset.locator('script[src*="/hs-card-library/library.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 const columns = await handset.locator('.hscl-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 check(columns === 2, 'Phones show two readable cards in a row: ' + columns);
-check(await handset.evaluate(() => window.hsclShift) < 0.05, 'Nothing moves while the list loads: ' + await handset.evaluate(() => window.hsclShift));
+const shifts = await seenShifts(handset);
+check(shifts.sum < 0.05, `Nothing moves while the list loads: ${shifts.text}`);
 const target = await handset.locator('.hscl-modes a').first().boundingBox();
 check(target.height >= 24, 'Mode links are large enough to tap');
 await handset.screenshot({ path: `${shots}/standard-phone.png`, animations: 'disabled' });

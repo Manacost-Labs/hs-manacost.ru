@@ -1,7 +1,7 @@
 // Arena card tier list in a real browser: routes, SEO tags, class switch, filters, search, sorting,
 // shared links, card preview and lightbox, keyboard, no-script form, dark theme and widths.
 import { reaches } from '../support/interaction.mjs';
-import { openWhole } from '../support/first-paint.mjs';
+import { openWhole, recordShifts, seenShifts } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { headValue } from '../support/page-head.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -37,8 +37,8 @@ const MAGE = fixture.counts.mage;
 const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await stubArt(context);
+await context.addInitScript(recordShifts, '#hs-arena-card-tiers');
 await context.addInitScript(() => {
-	window.__ctlShift = 0;
 	window.__allShift = 0;
 	window.__long = [];
 	new PerformanceObserver(list => {
@@ -83,13 +83,6 @@ await context.addInitScript(() => {
 			});
 		}
 	}).observe(document, { childList: true, subtree: true });
-	new PerformanceObserver(list => {
-		for (const entry of list.getEntries()) {
-			if (!entry.hadRecentInput && entry.sources.some(source => source.node && source.node.closest && source.node.closest('#hs-arena-card-tiers'))) {
-				window.__ctlShift += entry.value;
-			}
-		}
-	}).observe({ type: 'layout-shift', buffered: true });
 });
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));
@@ -116,7 +109,8 @@ check(await page.locator('.hs-ctl-class').count() === 12, 'Class overview: eleve
 const switcher = page.locator('.hs-ctl-switch a');
 check(await switcher.count() === 13 && await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === path, 'Switcher: thirteen links, the overview current');
 await enhanced();
-check(await page.evaluate(() => window.__ctlShift) < 0.01, 'No layout shift in the page block while it loads');
+const shifts = await seenShifts(page);
+check(shifts.sum < 0.01, `No layout shift in the page block while it loads: ${shifts.text}`);
 writeFileSync(`${out}/overview.html`, await page.content());
 await page.screenshot({ path: `${shots}/overview-1440.png`, fullPage: false });
 
