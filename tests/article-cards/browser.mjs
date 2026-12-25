@@ -2,6 +2,7 @@ import { insertInlineImage, verifyInlineImage, insertBlockInlineImage } from './
 import { insertComponents, verifyComponents, verifyResizeFocus } from './components.mjs';
 import { verifyNativeLinks } from './preview.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { aside } from '../../ops/performance/side-by-side.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { revealEditorButton, waitForFocusReturn } from '../support/editor-menus.mjs';
@@ -55,6 +56,36 @@ async function ajax(target, values) {
 }
 
 try {
+  const otherRoles = aside(async () => {
+    for (const [role, user, password, postId] of [
+      ['author', 'cards-author', process.env.WP_CARDS_AUTHOR_PASSWORD, fixture.author_post],
+      ['subscriber', 'cards-subscriber', process.env.WP_CARDS_SUBSCRIBER_PASSWORD, fixture.draft],
+    ]) {
+      const roleContext = await browser.newContext();
+      const rolePage = await roleContext.newPage();
+      await login(rolePage, user, password);
+      await rolePage.goto(`${base}/wp-admin/post.php?post=${postId}&action=edit`);
+      if (role === 'author') {
+        // The button may sit in the closed «Вставить» menu, where role locators do not see it.
+        await rolePage.locator('.hs-article-cards-open').waitFor({ state: 'attached' });
+        await rolePage.waitForFunction(() => window.tinymce?.get('content')?.initialized);
+        await insertComponents(rolePage);
+        await rolePage.evaluate(() => window.scrollTo(0, 0));
+        await Promise.all([rolePage.waitForNavigation({ waitUntil: 'domcontentloaded' }), rolePage.locator('#save-post:not(.disabled)').click()]);
+        await rolePage.waitForFunction(() => window.tinymce?.get('content')?.initialized);
+        const authorHTML = await rolePage.evaluate(() => tinymce.get('content').getContent());
+        assert.equal((authorHTML.match(/class="hs-article-component /g) || []).length, 12, 'Author KSES preserves every component');
+        assert.match(authorHTML, /<details/);
+        assert.match(authorHTML, /<summary/);
+        assert.equal((await ajax(rolePage, {})).status, 200);
+        assert.equal((await ajax(rolePage, { postId: fixture.draft })).status, 403);
+      } else {
+        assert.equal(await rolePage.locator('.hs-article-cards-open').count(), 0);
+        assert.equal(await rolePage.locator('.hs-components-open').count(), 0);
+      }
+      await roleContext.close();
+    }
+  });
   await login(page, env.WP_TEST_ADMIN_USER, env.WP_TEST_ADMIN_PASSWORD);
   await page.goto(`${base}/wp-admin/post.php?post=${fixture.draft}&action=edit`);
   await editorReady();
@@ -229,6 +260,57 @@ try {
   await page.locator('#hs-v-insert').click();
   assert.equal(await page.frameLocator('#content_ifr').locator('.hs-article-component').count(), 12);
   await insertInlineImage(page);
+  // The block editor reuses the picture uploaded above.
+  const blockEditor = aside(async () => {
+    const blockPage = await context.newPage();
+    let blockPhase = 'baseline';
+    const blockErrors = { baseline: [], withPlugin: [] };
+    blockPage.on('pageerror', error => blockErrors[blockPhase].push({ message: error.message, stack: error.stack?.slice(0, 1000) }));
+    await blockPage.goto(`${base}/wp-admin/post.php?post=${fixture.block_post}&action=edit&hs_cards_baseline=1`);
+    await blockPage.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());
+    assert.equal(await blockPage.locator('.hs-article-cards-open').count(), 0, 'Baseline excludes the new editor integration');
+    blockPhase = 'withPlugin';
+    await blockPage.goto(`${base}/wp-admin/post.php?post=${fixture.block_post}&action=edit`);
+    await blockPage.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());
+    // A fresh site shows the welcome guide a moment after the editor is ready.
+    await blockPage.getByRole('button', { name: 'Close', exact: true }).click({ timeout: 8000 }).catch(() => {});
+    await blockPage.locator('.hs-article-cards-open').click();
+    await blockPage.waitForFunction(() => document.querySelector('#hs-article-cards-dialog').open && document.querySelector('#hs-ac-results').getAttribute('aria-busy') === 'false');
+    assert.ok(await blockPage.locator('.hs-ac-choice').count(), await blockPage.locator('#hs-ac-status').innerText());
+    await blockPage.locator('.hs-ac-choice').first().waitFor();
+    await blockPage.locator('.hs-ac-choice').first().click();
+    await blockPage.locator('#hs-ac-insert').click();
+    await blockPage.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks().some(block => block.name === 'core/html' && block.attributes.content.includes('hs-article-card')));
+    await insertComponents(blockPage);
+    const blockCanvas = await blockPage.locator('iframe[name="editor-canvas"]').count() ? blockPage.frameLocator('iframe[name="editor-canvas"]') : blockPage;
+    await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
+    await insertBlockInlineImage(blockPage, blockCanvas);
+    assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12, 'Gutenberg shows all component previews inline');
+    assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-v-alert').evaluate(el => getComputedStyle(el).borderInlineStartWidth), '3px', 'The iframe preview loads Manacost styles');
+    assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-v-table td').first().evaluate(el => getComputedStyle(el).paddingTop), '20px', 'Gutenberg table reset cannot override component spacing');
+    await blockCanvas.locator('.hs-v-block-preview .hs-v-table').screenshot({ path: '.artifacts/article-cards/screenshots/valyro-gutenberg-table.png' });
+    await blockCanvas.getByRole('button', { name: 'Настроить компонент', exact: true }).nth(2).click();
+    assert.equal(await blockPage.locator('#hs-v-type').inputValue(), 'quote');
+    await blockPage.locator('#hs-v-author').fill('Исправленный автор');
+    await blockPage.locator('#hs-v-insert').click();
+    assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12, 'Editing updates the existing block');
+    assert.match(await blockCanvas.locator('.hs-v-block-preview .hs-v-quote').innerText(), /Исправленный автор/);
+    await blockPage.evaluate(() => wp.data.dispatch('core/editor').savePost());
+    await blockPage.waitForFunction(() => !wp.data.select('core/editor').isSavingPost() && wp.data.select('core/editor').didPostSaveRequestSucceed());
+    const blockStored = await blockPage.evaluate(() => wp.apiFetch({ path: `/wp/v2/posts/${wp.data.select('core/editor').getCurrentPostId()}?context=edit` }));
+    assert.equal((blockStored.content.raw.match(/class="hs-article-component /g) || []).length, 12);
+    assert.match(blockStored.content.raw, /hs-article-cards--compact/, 'The block save reaches stored post_content');
+    await blockPage.reload();
+    await blockPage.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks().some(block => block.name === 'core/html' && block.attributes.content.includes('hs-article-card')));
+    await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
+    assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12);
+    assert.equal(await blockCanvas.locator('.block-editor-warning').count(), 0, 'Saved static blocks remain valid');
+    const errorOrigin = error => error.stack?.replace(/&hs_cards_baseline=1/g, '').replace(/:\d+:\d+/g, ':line:column');
+    assert.ok(blockErrors.withPlugin.every(error => blockErrors.baseline.some(original => original.message === error.message && errorOrigin(original) === errorOrigin(error))), 'The picker introduces no block-editor errors');
+    report.blockEditorErrors = blockErrors;
+    await blockPage.close();
+    report.checks.push('block-editor-insert-save-reload');
+  });
   await page.evaluate(() => { const editor = tinymce.get('content'); editor.selection.select(editor.getBody(), true); editor.selection.collapse(false); });
   await page.evaluate(() => tinymce.get('content').insertContent('<p><a href="https://example.org/guide" target="_blank" rel="noopener">Источник для предпросмотра</a></p>'));
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -339,82 +421,8 @@ try {
   await searchFor('карточек');
   await page.locator('.hs-ac-choice').first().waitFor();
   await page.keyboard.press('Escape');
-  const blockPage = await context.newPage();
-  let blockPhase = 'baseline';
-  const blockErrors = { baseline: [], withPlugin: [] };
-  blockPage.on('pageerror', error => blockErrors[blockPhase].push({ message: error.message, stack: error.stack?.slice(0, 1000) }));
-  await blockPage.goto(`${base}/wp-admin/post.php?post=${fixture.block_post}&action=edit&hs_cards_baseline=1`);
-  await blockPage.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());
-  assert.equal(await blockPage.locator('.hs-article-cards-open').count(), 0, 'Baseline excludes the new editor integration');
-  blockPhase = 'withPlugin';
-  await blockPage.goto(`${base}/wp-admin/post.php?post=${fixture.block_post}&action=edit`);
-  await blockPage.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId());
-  const welcome = blockPage.getByRole('button', { name: 'Close', exact: true });
-  if (await welcome.isVisible()) await welcome.click();
-  await blockPage.locator('.hs-article-cards-open').click();
-  await blockPage.waitForFunction(() => document.querySelector('#hs-article-cards-dialog').open && document.querySelector('#hs-ac-results').getAttribute('aria-busy') === 'false');
-  assert.ok(await blockPage.locator('.hs-ac-choice').count(), await blockPage.locator('#hs-ac-status').innerText());
-  await blockPage.locator('.hs-ac-choice').first().waitFor();
-  await blockPage.locator('.hs-ac-choice').first().click();
-  await blockPage.locator('#hs-ac-insert').click();
-  await blockPage.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks().some(block => block.name === 'core/html' && block.attributes.content.includes('hs-article-card')));
-  await insertComponents(blockPage);
-  const blockCanvas = await blockPage.locator('iframe[name="editor-canvas"]').count() ? blockPage.frameLocator('iframe[name="editor-canvas"]') : blockPage;
-  await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
-  await insertBlockInlineImage(blockPage, blockCanvas);
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12, 'Gutenberg shows all component previews inline');
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-v-alert').evaluate(el => getComputedStyle(el).borderInlineStartWidth), '3px', 'The iframe preview loads Manacost styles');
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-v-table td').first().evaluate(el => getComputedStyle(el).paddingTop), '20px', 'Gutenberg table reset cannot override component spacing');
-  await blockCanvas.locator('.hs-v-block-preview .hs-v-table').screenshot({ path: '.artifacts/article-cards/screenshots/valyro-gutenberg-table.png' });
-  await blockCanvas.getByRole('button', { name: 'Настроить компонент', exact: true }).nth(2).click();
-  assert.equal(await blockPage.locator('#hs-v-type').inputValue(), 'quote');
-  await blockPage.locator('#hs-v-author').fill('Исправленный автор');
-  await blockPage.locator('#hs-v-insert').click();
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12, 'Editing updates the existing block');
-  assert.match(await blockCanvas.locator('.hs-v-block-preview .hs-v-quote').innerText(), /Исправленный автор/);
-  await blockPage.evaluate(() => wp.data.dispatch('core/editor').savePost());
-  await blockPage.waitForFunction(() => !wp.data.select('core/editor').isSavingPost() && wp.data.select('core/editor').didPostSaveRequestSucceed());
-  const blockStored = await blockPage.evaluate(() => wp.apiFetch({ path: `/wp/v2/posts/${wp.data.select('core/editor').getCurrentPostId()}?context=edit` }));
-  assert.equal((blockStored.content.raw.match(/class="hs-article-component /g) || []).length, 12);
-  assert.match(blockStored.content.raw, /hs-article-cards--compact/, 'The block save reaches stored post_content');
-  await blockPage.reload();
-  await blockPage.waitForFunction(() => window.wp?.data?.select('core/block-editor')?.getBlocks().some(block => block.name === 'core/html' && block.attributes.content.includes('hs-article-card')));
-  await blockCanvas.locator('.hs-v-block-preview .hs-article-component').last().waitFor();
-  assert.equal(await blockCanvas.locator('.hs-v-block-preview .hs-article-component').count(), 12);
-  assert.equal(await blockCanvas.locator('.block-editor-warning').count(), 0, 'Saved static blocks remain valid');
-  const errorOrigin = error => error.stack?.replace(/&hs_cards_baseline=1/g, '').replace(/:\d+:\d+/g, ':line:column');
-  assert.ok(blockErrors.withPlugin.every(error => blockErrors.baseline.some(original => original.message === error.message && errorOrigin(original) === errorOrigin(error))), 'The picker introduces no block-editor errors');
-  report.blockEditorErrors = blockErrors;
-  await blockPage.close();
-  report.checks.push('block-editor-insert-save-reload');
-  for (const [role, user, password, postId] of [
-    ['author', 'cards-author', process.env.WP_CARDS_AUTHOR_PASSWORD, fixture.author_post],
-    ['subscriber', 'cards-subscriber', process.env.WP_CARDS_SUBSCRIBER_PASSWORD, fixture.draft],
-  ]) {
-    const roleContext = await browser.newContext();
-    const rolePage = await roleContext.newPage();
-    await login(rolePage, user, password);
-    await rolePage.goto(`${base}/wp-admin/post.php?post=${postId}&action=edit`);
-    if (role === 'author') {
-      // The button may sit in the closed «Вставить» menu, where role locators do not see it.
-      await rolePage.locator('.hs-article-cards-open').waitFor({ state: 'attached' });
-      await rolePage.waitForFunction(() => window.tinymce?.get('content')?.initialized);
-      await insertComponents(rolePage);
-      await rolePage.evaluate(() => window.scrollTo(0, 0));
-      await Promise.all([rolePage.waitForNavigation({ waitUntil: 'domcontentloaded' }), rolePage.locator('#save-post:not(.disabled)').click()]);
-      await rolePage.waitForFunction(() => window.tinymce?.get('content')?.initialized);
-      const authorHTML = await rolePage.evaluate(() => tinymce.get('content').getContent());
-      assert.equal((authorHTML.match(/class="hs-article-component /g) || []).length, 12, 'Author KSES preserves every component');
-      assert.match(authorHTML, /<details/);
-      assert.match(authorHTML, /<summary/);
-      assert.equal((await ajax(rolePage, {})).status, 200);
-      assert.equal((await ajax(rolePage, { postId: fixture.draft })).status, 403);
-    } else {
-      assert.equal(await rolePage.locator('.hs-article-cards-open').count(), 0);
-      assert.equal(await rolePage.locator('.hs-components-open').count(), 0);
-    }
-    await roleContext.close();
-  }
+  await blockEditor();
+  await otherRoles();
   report.checks.push('local-search-category', 'remote-search-category-pagination', 'category-pagination', 'keyboard-escape-focus', 'visual-text-roundtrip', 'save-draft-preview-publish', 'public-render', 'missing-image', '200%-zoom', 'nonce-permission-validation', 'provider-failure-recovery');
   assert.deepEqual(report.errors, []);
   console.log('Article cards browser: PASS');

@@ -31,7 +31,8 @@ row. The selected list remains immediate. Five comparable authenticated AJAX sam
 137 valid fixture objects are saved by the gallery browser suite. For the old
 implementation, run `HS_GALLERY_PERF_PHASE=before` with an exact
 `HS_GALLERY_BASELINE_COMMIT`; only the disposable integration plugin is replaced.
-`HS_GALLERY_PERF_SAMPLES` supports 5–20 samples. Readiness includes the first
+`HS_GALLERY_PERF_SAMPLES` supports 2–20 samples. Pull requests take two, because
+nobody judges time there (`HS_TIME_BUDGETS=report`). Readiness includes the first
 loaded image; initial-library images settle before timing begins.
 Server TTFB is measured through the same authenticated AJAX action with the
 browser idle; browser-request timing is retained separately. SQL and peak memory
@@ -45,7 +46,7 @@ picker stops the queue and cannot open settings in a later creation session.
 Each new snapshot has a unique filename, including when two libraries share a
 provider ID. Existing snapshots and their original bytes remain unchanged.
 
-The import benchmark records five cold six-image galleries after one warmup,
+The import benchmark records five cold six-image galleries after one warmup (two in pull requests),
 including the native settings and all six attachment tiles. Fresh attachment IDs
 are used in every sample. The local provider fixture models one 400 ms and five
 200 ms image responses per gallery; API resolution, WordPress imports, metadata

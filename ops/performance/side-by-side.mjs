@@ -10,8 +10,10 @@ export async function sideBySide(items, work, jobs = Number(process.env.HS_BROWS
 }
 
 // A part with pages of its own starts beside the rest of its script. With one job it waits until the script calls
-// for its end: `const phone = aside(async () => { ... }); ...; await phone();`
+// for its end: `const phone = aside(async () => { ... }); ...; await phone();` An error of the part comes out there,
+// where the script saves its report.
 export function aside(work, jobs = Number(process.env.HS_BROWSER_JOBS || 1)) {
   const started = jobs > 1 ? work() : null;
+  started?.catch(() => {});
   return () => started ?? work();
 }
