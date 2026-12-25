@@ -164,59 +164,42 @@ production logs committed).
 6. Observe at least 24h then seven days before claiming a reduced incident rate.
    A short successful probe is not proof that intermittent 502s are eliminated.
 
-## Moscow HTTPS probe route on the origin
+## Regional route controller
 
-The European origin intermittently received only 16,366 body bytes of large
-HTTP/2 responses from Moscow. The same public endpoint delivered the complete
-files from Novosibirsk. For the RU pool, use the existing Novosibirsk SSH
-jump host to reach **194.67.92.242:443**. Only the probe's source changes.
-TLS verification, SNI, region checks, the three site checks, file hashes and
-the two-cycle quarantine rules stay in force. No visitor routing, DNS,
-nginx, origin tunnels or firewall rules are changed by the service.
+`ops/monitoring/edge-multi-site-monitor.py` is the full source of
+`/usr/local/sbin/edge-multi-site-monitor`, started every minute by
+`edge-multi-site-monitor.timer` on the origin. It probes London, Moscow and
+Novosibirsk and may take one Russian node out of rotation: it creates that
+node's quarantine file, `/_edge_lb_health` answers 503 and Cloudflare stops
+sending readers there.
 
-The root-owned runtime directory is mode 0750. The socket is 0660 for root
-and the existing production runner group. A missing or inaccessible socket
-selects a direct check. A transfer failure on a selected route fails that
-probe. The shared monitor records `transport` per signal. When time permits
-it also records `moscow_direct`, a four-second EU file probe after the
-regional decision. Check that field separately to track the EU path.
-Novosibirsk connectivity is now a dependency of regional measurements.
+- Moscow is `91.198.220.213`. It forwards TCP and serves hs-manacost alone, so
+  its quarantine file is on the origin: `/run/manacost-timeweb/quarantine`. The
+  file of Novosibirsk is `/run/edge-route-quarantine` on that node.
+- The two are compared only on hs-manacost. A Koloda or HearthPulse failure is
+  recorded and moves nobody: those sites have no second Russian node.
+- Two failed runs in a row take a node out, ten clean runs in a row return it.
+  Both nodes are never out at once.
+- State: `/var/lib/koloda-monitor/edge-multi-site-state.json`. Log:
+  `/var/log/edge-multi-site-monitor.jsonl`. A run takes about 22 seconds.
 
-### Activation and rollback
+Until 25 December 2026 it probed the former Moscow node, which had stopped
+answering on 22 December. Each run died on the time limit, so Novosibirsk stayed
+in rotation with half of its packets lost.
 
-1. On the origin, verify the existing SSH alias `koloda-ru-novosibirsk-jump`,
-   pinned host key and runner group. Verify `manacost-moscow-probe.service`
-   with `systemd-analyze verify`. The two installed files in `/usr/local/sbin`
-   must match these pre-change SHA-256 values. Stop on drift.
-   - `hs-manacost-healthcheck` — `f27a5f5dd189268464546bc23acf077c2994b1efab7f1577e09961548d04e6b1`
-   - `edge-multi-site-monitor` — `e57047a5ea516202d8f5c48d45ea0e3fde18accd6b84433dd7f50d80d6a3f637`
-2. Back up both scripts with ownership and modes in a root-only directory.
-   Record the Git SHA and whether the unit existed. The shared controller is
-   host-managed. Apply `ops/monitoring/edge-multi-site-monitor.patch` to a
-   private copy using `patch --batch -F0`. Verify Python syntax and SHA-256
-   `710324ecd71b5a8093a0d0f3ba926da70331e67b483ac999acdaafc7c09ee22a`.
-   Shadow-run with isolated state and logs, `--no-quarantine-act` and a
-   temporary socket. Verify staging, the three regional SHA checks, rejection
-   of a bad hash and an independent direct sample.
-3. Install the reviewed unit under `/etc/systemd/system`, reload systemd and
-   enable it with `--now`. Check socket permissions and run staging smoke as
-   the runner. Atomically replace just the two scripts with their reviewed
-   versions, preserving ownership and modes. Run production smoke and check
-   the next scheduled cycles. Allow the controller to recover automatically.
-   Verify the public Moscow health endpoint and watch all regional signals.
-4. To roll back, restore the two saved scripts atomically after checking for
-   drift. Disable and stop the new unit, remove only that unit if previously
-   absent and reload systemd. The smoke script resumes direct connections
-   when the socket disappears. Verify hashes, probes and controller state.
-   Never change the quarantine file by hand.
+To change it: run `python3 -m unittest tests.test_edge_multi_site_monitor`, then
+the candidate on the origin with `--no-quarantine-act`, which writes neither
+state nor log. Save the installed file, replace it atomically and read the next
+two log lines. To roll back, restore the saved file. Never change a quarantine
+file by hand.
 
 ## Keep direct.hs-manacost.ru independent of apex failover
 
-The two Russian edges run the host-managed `hs-manacost-health-failover`
-oneshot every minute. Moscow is the primary writer. Novosibirsk can take over
-when Moscow fails. Both must manage only the A records for `hs-manacost.ru`.
-Otherwise a healthy Moscow is re-added to `direct.hs-manacost.ru` even after
-the operator has pinned it to Novosibirsk.
+Novosibirsk runs the host-managed `hs-manacost-health-failover` oneshot every
+minute. The second writer lived on the former Moscow node and is gone. It must
+manage only the A records for `hs-manacost.ru`. Otherwise a healthy Moscow is
+re-added to `direct.hs-manacost.ru` even after the operator has pinned it to
+Novosibirsk.
 
 The current DNS policy is one DNS-only A record for the direct hostname (186.246.28.244, TTL 60). The retired test hostname keeps TXT only. Follow [the release runbook](ci-release.md) for its deny-only vhosts. Do not apply historical test routing, staging smoke or listener instructions below.
 
@@ -257,61 +240,3 @@ under the same locks and verify the original checksums. The next primary
 cycle can restore Moscow on `direct`. Recheck authoritative answers and
 regional transfers. Restoring the separate staging A record to Moscow needs
 its own DNS reversal. Never change the staging TXT record.
-
-## Moscow direct HTTPS over HTTP/3
-
-This is an IPv4 transport option for the Moscow edge. Keep the existing
-TCP listeners, the direct TCP monitor, the regional checks, the Russian
-pool and London steering. The WordPress promotion does not deploy edge
-configuration. Never advertise HTTP/3 on an edge that has not passed the
-direct transfer checks.
-
-### Preconditions and offline validation
-
-On Moscow only, take the operations lock and check the following SHA-256
-values on the active files in `/etc/nginx/sites-enabled`. Only the mirror
-is a symlink, to the file of the same name under `sites-available`.
-Keep the three originals in a new root-only backup directory. Stop on
-any drift or destination collision.
-
-| File | Original SHA-256 |
-| --- | --- |
-| test.hs-manacost.ru.conf | `011f82fc7a8f9d7003ef20f4a686866e4ab51ee260c402b35ad7fa8aa975dd14` |
-| hs-manacost.ru.conf | `1ed8fe0e848d7248d28073ebadfe41dc255d1aeae343f38b080ceed480393f07` |
-| hs-manacost.com.conf | `fdbdb319014546ac945acb1059c6609d477bdc4049ce9249d4b6e2e8b103f367` |
-
-Apply `ops/nginx/moscow-http3.patch` and then
-`ops/nginx/moscow-http3-advertise.patch` with `patch --batch --forward -p1 -F0`
-to private, dereferenced copies. Keep each intermediate version. Reverse both
-patches in reverse order on copies and check the original hashes. Verify
-the staging-only, listener and advertised configurations under a temporary
-include directory with `nginx -t`. Preserve the existing first IPv4 QUIC
-listener with its single `reuseport` and the explicit TCP defaults. Stop
-if the listener order, site ownership or warnings differ from the plan.
-
-### Activation and reversal
-
-After the reviewed revision passes staging and production gates, check
-each preimage again and install each phase by atomic replacement with the
-original ownership and permissions. Validate with `nginx -t` before each
-reload. Check HTTP/2 and HTTP/3 after each phase.
-
-1. Install the listener version of staging alone. Verify the TLS hostname,
-   401 Basic challenge and noindex on the protected root.
-2. Install both public listener versions, retaining the mirror symlink.
-   Prefix the two public entries in `sites-enabled` with `moscow-` so they
-   load after the existing QUIC default. Leave staging at its original name.
-   From Germany and London use an HTTP/3-capable curl with `--http3-only`
-   and `--resolve HOST:443:194.67.92.242` for both public hosts. Require
-   verified TLS, HTTP/3, region `ru-moscow`, complete HTML and a matching
-   SHA-256 for `/pwa-icons/icon-512.png`. Compare with Novosibirsk and
-   ordinary DNS. Check the mirror noindex policy and the primary host.
-3. Only on success install the advertised versions. Verify a single
-   `Alt-Svc` with a 60-second lifetime on each public catch-all, unchanged
-   staging protection and successful staging and production smoke checks.
-
-If checks fail, stop promotion. For rollback, restore the previous verified
-phase, first withdrawing discovery, then restoring the original public
-contents and entry names, then the original staging file. Test and reload
-each phase, verify hashes and repeat the probes. Allow at least 60 seconds
-for cached advertisements to expire before withdrawing a working listener.
