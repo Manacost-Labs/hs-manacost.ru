@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 import { launchFixtureBrowser } from '../../tests/support/fixture-browser.cjs';
+import { loginToAdmin } from '../../tests/support/integration-login.mjs';
 import { uploadFixture } from './media-upload-fixture.mjs';
 
 // This harness deliberately has no production/staging URL or storage-state
@@ -29,11 +30,7 @@ try {
     ? route.continue() : route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
-  await page.goto(`${baseURL}/wp-login.php`);
-  await page.locator('#user_login').fill(username);
-  await page.locator('#user_pass').fill(password);
-  await page.getByRole('button', { name: 'Log In', exact: true }).click();
-  await page.waitForURL('**/wp-admin/');
+  await loginToAdmin(page, baseURL, username, password);
   const anonymous = await browser.newContext();
   for (const [client, status] of [[anonymous.request, 302], [context.request, 403]]) {
     const denied = await client.post(`${baseURL}/wp-admin/async-upload.php`, {

@@ -120,7 +120,9 @@ jobs:
   code-quality:
     needs: plan
     if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
-    runs-on: ubuntu-latest
+    # The heavy jobs can move to a paid cloud that starts faster machines. Any
+    # other value is ignored: pull request code must never reach our own servers.
+    runs-on: &runner ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -195,7 +197,7 @@ jobs:
     env:
       npm_config_prefer_offline: 'true'
     if: needs.plan.outputs.reuse != 'true' && needs.plan.outputs.docs != 'true'
-    runs-on: ubuntu-latest
+    runs-on: *runner
     timeout-minutes: 20
     steps:
       # setup-node copies a downloaded version file by file for 8 seconds. Unpack
@@ -382,7 +384,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.integration == 'true'
     name: wordpress-integration (${{ matrix.suite }})
-    runs-on: ubuntu-latest
+    runs-on: *runner
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -398,6 +400,21 @@ jobs:
       # WordPress stand. Slow the page down half as much to keep the limits.
       HS_PERF_CPU: '2'
     steps:
+      # Unpacking and reading the images waits for the runner's disk most of all. A disposable machine
+      # with memory to spare keeps them there. Never on our own server, where other containers live.
+      - name: Keep Docker data in memory
+        if: runner.environment == 'github-hosted' && matrix.suite != 'reader-shell'
+        run: |
+          # A container start changes IPv6 addresses. Chromium then drops requests in flight: ERR_NETWORK_CHANGED.
+          sudo sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
+          if (( $(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo) >= 12 )); then
+            if ! { sudo systemctl stop docker.socket docker containerd &&
+                sudo mount -t tmpfs -o size=12g,mode=711 tmpfs /var/lib/containerd &&
+                sudo mount -t tmpfs -o size=4g,mode=711 tmpfs /var/lib/docker; }; then
+              echo '::notice::Docker data stays on the disk.'
+            fi
+            sudo systemctl start docker
+          fi
       # Warm the ephemeral runner during checkout and tool installation. This
       # is best effort only. start.sh still checks every digest and retries
       # missing pulls before building any fixture.
@@ -418,9 +435,16 @@ jobs:
           persist-credentials: false
           # Keep code, previews and patch data. Only the archive browser
           # decodes patch cards. The full check job validates both image sets.
+          # No suite installs the plugins left out here, see tests/test_integration_harness.py.
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
+            !/wordpress/plugins/cloudflare/
+            !/wordpress/plugins/download-monitor/
+            !/wordpress/plugins/redis-cache/
+            !/wordpress/plugins/wordfence/
+            ${{ matrix.suite != 'reader-shell' && '!/wordpress/plugins/perfmatters/' || '' }}
+            ${{ matrix.suite != 'reader-shell' && '!/wordpress/plugins/wp-rocket/' || '' }}
             !/wordpress/mu-plugins/hs-assets/images/*.png
             !/wordpress/mu-plugins/hs-assets/images/*.webp
             /wordpress/mu-plugins/hs-assets/images/play-icon-battlegrounds.png
@@ -428,6 +452,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          coverage: none
       - uses: actions/cache/restore@v4
         if: matrix.suite != 'reader-shell'
         with:
