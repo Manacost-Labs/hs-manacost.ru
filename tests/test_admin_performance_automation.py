@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tempfile
 import textwrap
@@ -346,38 +347,55 @@ console.log('PASS');
     def test_admin_samples_reuse_one_warmed_tab_per_screen(self) -> None:
         source = (ROOT / "ops/performance/collect-admin-performance.mjs").read_text()
         start = source.index("const measurements = ")
-        loop = source[start:source.index("await context.close()", start)]
+        loop = source[start:source.index("const session = ", start)]
         # Run the collector loop offline. A fresh renderer per round skews the
         # first screen, while keeping all 49 navigations in one tab exhausts CI memory.
-        fixture = """
+        # Several tabs are open at once only where the run records time without judging it.
+        fixture = f"""
             import assert from 'node:assert/strict';
+            import {{ setImmediate as turn }} from 'node:timers/promises';
+            import {{ sideBySide }} from '{ROOT / "ops/performance/side-by-side.mjs"}';
+        """ + """
             const screens = Array.from({length: 7}, (_, i) => ({name: String(i)}));
             const sampleCount = 7;
-            let active = null;
+            const active = new Set();
+            let most = 0;
             const context = { async newPage() {
-                assert.equal(active, null);
-                active = { close() { active = null; } };
-                return active;
+                const page = { close() { active.delete(page); } };
+                active.add(page);
+                most = Math.max(most, active.size);
+                return page;
             }};
             async function warmUp(page, screen) {
-                assert.equal(page, active);
+                assert.ok(active.has(page));
                 assert.equal(page.warmed, undefined);
                 page.warmed = screen;
+                await turn();
             }
             async function measure(page, screen) {
-                assert.equal(page, active);
+                assert.ok(active.has(page));
                 assert.equal(page.warmed, screen);
+                await turn();
                 return screen.name;
             }
         """
         checks = """
-            assert.equal(active, null);
+            assert.equal(active.size, 0);
+            assert.equal(most, Number(process.env.HS_BROWSER_JOBS || 1));
             for (const {name} of screens) {
                 assert.deepEqual(measurements.get(name), Array(sampleCount).fill(name));
             }
+            // The answers keep the order of the screens, whoever finishes first.
+            const slowFirst = async (screen, i = screens.indexOf(screen)) => {
+                await new Promise(done => setTimeout(done, 20 * (screens.length - i)));
+                return screen.name;
+            };
+            assert.deepEqual(await sideBySide(screens, slowFirst), screens.map(screen => screen.name));
         """
-        subprocess.run(["node", "--input-type=module"], input=fixture + loop + checks,
-                       text=True, timeout=10, check=True)
+        for jobs in ("", "1", "4"):
+            with self.subTest(jobs=jobs):
+                subprocess.run(["node", "--input-type=module"], input=fixture + loop + checks, text=True, timeout=10,
+                               check=True, env={**os.environ, "HS_BROWSER_JOBS": jobs})
 
     def test_browser_collector_and_probe_are_safely_wired(self) -> None:
         collector = ROOT / "ops/performance/collect-admin-performance.mjs"

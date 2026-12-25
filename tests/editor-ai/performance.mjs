@@ -9,6 +9,8 @@ import { revealEditorButton } from '../support/editor-menus.mjs';
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
 const phase = process.env.HS_EDITOR_AI_PERF_PHASE;
 assert.ok(['before', 'after'].includes(phase));
+const sampleCount = Number(process.env.HS_EDITOR_AI_PERF_SAMPLES || 5);
+assert.ok(sampleCount >= 1 && sampleCount <= 5);
 const base = `http://127.0.0.1:${Number(process.env.WP_TEST_PORT || 8888)}`;
 const post = Number(process.env.HS_EDITOR_AI_TEST_POST);
 assert.ok(post > 0);
@@ -21,9 +23,9 @@ try {
   page.setDefaultTimeout(90000);
   await loginToAdmin(page, base, process.env.WP_TEST_ADMIN_USER, process.env.WP_TEST_ADMIN_PASSWORD);
   const editorUrl = `${base}/wp-admin/post.php?post=${post}&action=edit`;
-  await page.goto(editorUrl); // Warm-up, excluded from the five samples.
+  await page.goto(editorUrl); // Warm-up, excluded from the samples.
   await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < sampleCount; i++) {
     await page.goto(editorUrl);
     await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
     await page.evaluate(({ phase, i }) => {

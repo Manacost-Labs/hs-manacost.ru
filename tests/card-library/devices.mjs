@@ -1,4 +1,5 @@
 // Card library on a phone, in the dark theme, with reduced motion, without scripts and in WebKit.
+import { openWhole } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { stubArt } from './support.mjs';
 import { addPinnedMenu, base, browser, check, finish, fixture, pick, report, shots, warpCard, warpPath } from './suite.mjs';
@@ -20,7 +21,8 @@ await pick(handset, 'class', 'mage').tap();
 await handset.waitForURL(/class=mage/);
 await handset.locator('.hscl-filter-toggle').tap();
 check(await handset.locator('.hscl-clear').first().isVisible() && await handset.locator('.hscl-filter-toggle').textContent() === 'Фильтры (1)', 'Selected filter stays visible');
-await handset.goto(`${base}/library/`);
+await openWhole(handset, `${base}/library/`);
+check(await handset.locator('script[src*="/hs-card-library/library.js"][defer]').count() === 1, 'The page script is deferred, so openWhole() shows what it moves');
 const columns = await handset.locator('.hscl-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 check(columns === 2, 'Phones show two readable cards in a row: ' + columns);
 check(await handset.evaluate(() => window.hsclShift) < 0.05, 'Nothing moves while the list loads: ' + await handset.evaluate(() => window.hsclShift));

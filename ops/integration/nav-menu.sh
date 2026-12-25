@@ -22,7 +22,8 @@ cp tests/nav-menu/setup.php "$site/.integration/nav-menu-setup.php"
 cp tests/nav-menu/verify.php "$site/.integration/nav-menu-verify.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/nav-menu-setup.php > .artifacts/nav-menu/fixture.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+integration_browsers 1 1
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/nav-menu/browser.mjs

@@ -30,7 +30,8 @@ WP_CARDS_AUTHOR_PASSWORD=$(openssl rand -hex 24)
 WP_CARDS_SUBSCRIBER_PASSWORD=$(openssl rand -hex 24)
 export WP_CARDS_AUTHOR_PASSWORD WP_CARDS_SUBSCRIBER_PASSWORD
 "${compose[@]}" run --rm --env WP_CARDS_AUTHOR_PASSWORD --env WP_CARDS_SUBSCRIBER_PASSWORD cli eval-file /var/www/html/.integration/article-cards-setup.php > .artifacts/article-cards/fixture.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+integration_browsers 1 1
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     --env WP_CARDS_AUTHOR_PASSWORD --env WP_CARDS_SUBSCRIBER_PASSWORD \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \

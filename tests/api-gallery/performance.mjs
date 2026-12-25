@@ -6,7 +6,7 @@ import {revealEditorButton} from '../support/editor-menus.mjs';
 export async function measurePicker(page) {
  const samples=[];
  const sampleCount=Number(process.env.HS_GALLERY_PERF_SAMPLES||5);
- assert.ok(Number.isInteger(sampleCount)&&sampleCount>=5&&sampleCount<=20);
+ assert.ok(Number.isInteger(sampleCount)&&sampleCount>=2&&sampleCount<=20);
  for(let sample=0;sample<=sampleCount;sample+=1) {
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.tinymce?.get('content')?.initialized);

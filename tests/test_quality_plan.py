@@ -1,3 +1,4 @@
+import inspect
 import json
 import os
 import re
@@ -37,7 +38,7 @@ class QualityPlanTests(unittest.TestCase):
         self.assertEqual(core, set(plan.select(["AGENTS.md", "config/ai-skills.json",
             ".agents/skills/a/SKILL.md", ".claude/skills/a/SKILL.md", ".claude/settings.json", ".codex/config.toml"])))
         self.assertEqual(plan.SUITES, plan.select([".agents/skills/a/scripts/verify.py"]))
-        self.assertEqual(core | {"visual-1", "visual-2", "bg-video", "expansions", "card-library", "assemble"}, set(plan.select([
+        self.assertEqual(core | {"visual-1", "visual-2", "bg-video", "expansions", *plan.LIBRARY, "assemble"}, set(plan.select([
             "wordpress/mu-plugins/hs-bg-video.php", "tests/expansions/browser.mjs",
         ])))
         for path in ["wordpress/mu-plugins/hs-soft-nav/soft-nav.js",
@@ -61,12 +62,16 @@ class QualityPlanTests(unittest.TestCase):
             ("wordpress/mu-plugins/hs-bg-timewarp.php", {"bg-games", "bg-strategies", "editor-toolbar"}),
             ("wordpress/mu-plugins/hs-expansions/band/art.webp", {"assemble", "card-library"}),
             ("wordpress/mu-plugins/hs-assemble.php", {"assemble", "archetypes", "card-library", "site-header"}),
+            ("wordpress/mu-plugins/hs-article-image-frame.php", {"image-frame", "shortcodes-gallery"}),
             ("wordpress/mu-plugins/hs-card-library/art.php", {"site-header", "arena-legendaries"}),
             ("wordpress/mu-plugins/hs-meta.php", {"site-header", "meta"}),
             ("wordpress/mu-plugins/hs-matchups.php", {"site-header", "matchups"}),
         ]:
             with self.subTest(path=path):
                 picked = set(plan.select([path]))
+                # Half of a suite proves nothing about the other half.
+                for halves in (plan.LIBRARY, plan.GALLERY):
+                    self.assertIn(picked & set(halves), (set(), set(halves)))
                 self.assertTrue(suites <= picked < set(plan.SUITES), picked)
         for owner, suites in plan.OWNERS.items():
             self.assertFalse(set(suites) - set(plan.SUITES), owner)
@@ -109,6 +114,8 @@ class QualityPlanTests(unittest.TestCase):
             commands = re.sub(r"(?m)^\s*#.*", "", text) if path.endswith((".sh", ".yml")) else text
             for name in plan.OUTSIDE_THE_STAND:
                 self.assertIsNone(names(path, commands, name), f"{path} reads {name}: drop it from OUTSIDE_THE_STAND")
+            # Nor a guide: after a merge that changes only guides main repeats no suite.
+            self.assertNotRegex(commands, r"[\w-]\.md\b|ai-skills\.json|\.(?:claude|codex)/", f"{path} reads a guide, see guide()")
         self.assertGreater(checked, 200)
 
     def test_every_way_to_name_a_skipped_folder_is_found(self):
@@ -147,7 +154,7 @@ class QualityPlanTests(unittest.TestCase):
             with patch.object(plan, "git", return_value=raw):
                 return set(plan.SUITES) - set(plan.select(list(paths), "base"))
 
-        self.assertEqual({"card-library"}, skipped(about, "tests/fixtures/about.php", "tests/test_about.py", "docs/a.md"))
+        self.assertEqual(set(plan.LIBRARY), skipped(about, "tests/fixtures/about.php", "tests/test_about.py", "docs/a.md"))
         # The library fixture activates the deck plugin.
         for shared in (deck, "tests/card-library/browser.mjs", "tests/fixtures/deck-feed-index-integration.php", "wordpress/mu-plugins/hs-soft-nav/soft-nav.js", "wordpress/mu-plugins/hs-card-tile.php",
                        "wordpress/mu-plugins/hs-manacost-lightbox/lightbox.js", "wordpress/plugins/hs-tooltip/a.css",
@@ -214,10 +221,11 @@ class QualityPlanTests(unittest.TestCase):
     def test_sparse_checkout_gives_the_same_plan_and_a_failed_download_runs_everything(self):
         guide, about, card = ("docs/runbooks/check.md", "wordpress/mu-plugins/hs-manacost-about/render.php",
                               "wordpress/mu-plugins/hs-expansions/patches/36.6.json")
-        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text().split("\n  plan:\n")[1].split("\n  # Fresh")[0]
+        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text().split("\n  plan:\n")[1].split("\n  npm-advisories:\n")[0]
         condition, folders = re.search(r"sparse-checkout: \$\{\{ (.+) && fromJSON\('(.+)'\) \|\| '' \}\}", workflow).groups()
-        # The queue and main test the release scripts and merge offline. A private repository gives no file without a token.
-        self.assertEqual("github.event_name == 'pull_request' && !github.event.repository.private", condition)
+        # The queue merges offline. A private repository gives no file without a token.
+        self.assertEqual("(github.event_name == 'pull_request' || github.event_name == 'push') && "
+                         "!github.event.repository.private", condition)
         folders = json.loads(folders).split("\n")
         planner = (plan.ROOT / "ops/ci/quality_plan.py").read_text()
         for name in re.findall(r'ROOT / "([^"]+)"', planner) + re.findall(r"(?:bash|python3) (ops/\S+)", workflow):
@@ -272,17 +280,17 @@ class QualityPlanTests(unittest.TestCase):
                     self.assertIn(everything, results["offline"][1])
 
     def test_trimmed_full_run_keeps_shared_runners(self):
-        suites = tuple(s for s in plan.SUITES if s != "card-library")
+        suites = tuple(s for s in plan.SUITES if s not in plan.LIBRARY)
         groups = plan.batches(suites)
         self.assertCountEqual(suites, [s for batch in groups.values() for s in batch])
-        self.assertEqual(len(plan.batches(plan.SUITES)) - 1, len(groups))
+        self.assertEqual(len(plan.batches(plan.SUITES)) - 2, len(groups))
         self.assertEqual(("expansions",), plan.batches(("behaviour", "expansions", "ad-slots"))["expansions"])
 
     def test_wide_runs_share_runners_and_long_suites_stay_alone(self):
         groups = plan.batches(plan.SUITES)
         self.assertCountEqual(plan.SUITES, [s for batch in groups.values() for s in batch])
         self.assertEqual({r: (r, *c) for r, c in plan.GROUPS.items()}, {r: b for r, b in groups.items() if len(b) > 1})
-        for suite in ("card-library", "archetypes", "shortcodes-gallery", "reader-shell", "behaviour", "admin-perf",
+        for suite in (*plan.LIBRARY, *plan.GALLERY, "archetypes", "reader-shell", "behaviour", "admin-perf",
                       "frontend-perf", "visual-1", "visual-2", "api-gallery", "editor-media", "matchups"):
             self.assertEqual((suite,), groups[suite])
 
@@ -412,10 +420,14 @@ class QualityPlanTests(unittest.TestCase):
             base = git("rev-parse", "HEAD")
             (Path(repo) / "docs").mkdir()
             git("mv", "shared", "docs/new.md")
-            git("commit", "-qm", "rename")
+            (Path(repo) / "docs/new.md").write_text("shared text")
+            git("commit", "-qam", "rename")
             head = git("rev-parse", "HEAD")
             git("checkout", "-qb", "merged", base)
             git("merge", "-q", "--no-ff", head, "-m", "merge")
+            # The plan job has no old versions of the files. To name the parents it must not download them.
+            old = git("rev-parse", f"{base}:shared")
+            (Path(repo) / ".git/objects" / old[:2] / old[2:]).unlink()
             with patch.object(plan, "ROOT", Path(repo)):
                 self.assertEqual((base, head, True), plan.parents())
                 self.assertEqual({"shared", "docs/new.md"}, set(plan.changes(base)))
@@ -568,7 +580,7 @@ class MergeGroupProofTests(unittest.TestCase):
                     "created_at": (now - timedelta(minutes=10)).isoformat(), "updated_at": now.isoformat()}
         # Derive the executed steps from the workflow, including shared runners.
         steps = {
-            f"plan ({self.sha})": ["Select suites and check prior coverage", "Prepare verified WP-CLI"],
+            f"plan ({self.sha})": ["Select suites and check prior coverage"],
             "check": ["Check repository"],
             "code-quality": ["Check first-party WordPress code quality", "Audit locked PHP dependencies",
                              "Build WordPress change impact report"],
@@ -579,6 +591,9 @@ class MergeGroupProofTests(unittest.TestCase):
             "npm-advisories": [],
         }
         workflow = (plan.ROOT / self.run["path"]).read_text()
+        # Main repeats every suite after each merge if the proof asks for a step that no longer exists.
+        for name in re.findall(r'"([A-Z][^"]+)"', inspect.getsource(plan.jobs_passed)):
+            self.assertIn(f"- name: {name}\n", workflow)
         for name, condition in re.findall(r"^      - name: (.+)\n        if: (matrix\.suite == .+)$", workflow, re.MULTILINE):
             for suite in re.findall(r"matrix\.suite == '([^']+)'", condition):
                 steps.setdefault(f"wordpress-integration ({suite})", []).append(name)
@@ -611,6 +626,37 @@ class MergeGroupProofTests(unittest.TestCase):
     def pr_jobs(self, jobs=None):
         names = {"reader-package": "reader-pr", "reader-pr": "reader-package"}
         return [dict(j, name=names.get(j["name"], j["name"])) for j in jobs or self.jobs]
+
+    def proof(self, responses, identifier, event, sha, base, suites):
+        """Record a passed run of these suites the way GitHub reports it."""
+        pr = event == "pull_request"
+        branch = "feature" if pr else f"gh-readonly-queue/main/pr-{identifier}-{base}"
+        run = dict(self.run, id=identifier, event=event, head_sha=sha, head_branch=branch)
+        source = self.jobs if plan.wide(suites) else self.alone
+        jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in (self.pr_jobs(source) if pr else source)
+                if not job["name"].startswith("wordpress-integration") or job["name"] in {
+                    f"wordpress-integration ({suite})" for suite in suites}]
+        steps = ["Select suites and check prior coverage"]
+        if pr:
+            steps.append("Confirm exact PR tree for main")
+        elif not suites:
+            steps.extend(["Confirm verified PR coverage", "Recheck release controls"])
+        elif suites != plan.SUITES:
+            steps.append("Check combined changes")
+        jobs[0].update(name=f"plan ({base if pr else sha})", steps=[
+            dict(name=s, status="completed", conclusion="success") for s in steps])
+        if not suites:
+            for job in jobs[1:]:
+                if job["name"] == "check" or pr and job["name"] != "quality-ready":
+                    job.update(conclusion="skipped", steps=[])
+            jobs.append(dict(jobs[-1], id=100, name="wordpress-integration (${{ matrix.suite }})",
+                             conclusion="skipped", steps=[]))
+        root = f"repos/{self.env['GITHUB_REPOSITORY']}/actions"
+        responses[f"{root}/workflows/quality.yml/runs?event={event}&head_sha={sha}&per_page=1"] = dict(
+            total_count=1, workflow_runs=[run])
+        responses[f"{root}/runs/{identifier}/attempts/1/jobs?per_page=100"] = dict(total_count=len(jobs), jobs=jobs)
+        responses[f"{root}/runs/{identifier}"] = run.copy()
+        return jobs
 
     def api(self, endpoint):
         root = f"repos/{self.env['GITHUB_REPOSITORY']}/actions"
@@ -668,15 +714,22 @@ class MergeGroupProofTests(unittest.TestCase):
             self.assertEqual(self.full, check(paths=[ci], jobs=pr_jobs))
             self.assertEqual(self.full, check(paths=[ci], jobs=full_jobs, same=False))
         self.assertEqual(self.full, check(paths=["shared.php"]))
-        # Tests and server files don't ship page code. Their exact PR tree needs no second full run.
+        # Tests, server files and guides don't ship page code. Their exact PR tree needs no second full run.
         core_jobs = [j for j in pr_jobs if not j["name"].startswith("wordpress-integration") or "(behaviour)" in j["name"]]
         nginx = ["ops/nginx/mirror.conf", "tests/test_nginx_generated_assets.py"]
         self.assertEqual(((), False, True), check(paths=nginx, jobs=core_jobs))
         self.assertEqual(self.full, check(paths=nginx, jobs=core_jobs, same=False))
         self.assertEqual(self.full, check(paths=nginx, jobs=[j for j in core_jobs if j["name"] != "check"]))
+        guides = [".agents/skills/a/SKILL.md", ".claude/skills/a/references/b.md", "AGENTS.md", "config/ai-skills.json",
+                  "docs/runbooks/roles.md"]
+        self.assertEqual(((), False, True), check(paths=[*nginx, *guides], jobs=core_jobs))
+        self.assertEqual(self.full, check(paths=guides, jobs=[j for j in core_jobs if j["name"] != "check"]))
+        # Not every Markdown file is a guide: the editor sends some of them to the language model.
+        for shipped in (".agents/skills/a/scripts/a.py", "wordpress/mu-plugins/hs-editor-ai/editor-team/voice.md"):
+            self.assertFalse(plan.ships_no_page_code([shipped]), shipped)
         # A trimmed run is reused with all of its groups, and main rebuilds the same proof.
         about = ["wordpress/mu-plugins/hs-manacost-about/render.php"]
-        trimmed = [j for j in full_jobs if j["name"] != "wordpress-integration (card-library)"]
+        trimmed = [j for j in full_jobs if "(card-library" not in j["name"]]
         with patch.object(plan, "unrelated", return_value=True):
             self.assertEqual(((), False, True), check(paths=about, jobs=trimmed))
             self.assertEqual(self.full, check(paths=about, jobs=trimmed[:-1]))
@@ -701,7 +754,6 @@ class MergeGroupProofTests(unittest.TestCase):
                             conclusion="skipped", steps=[]))
         docs = [dict(j, run_id=46, head_sha=self.head, head_branch="feature") for j in compact]
         docs[0] = pr_jobs[0].copy()
-        docs[0]["steps"] = [s for s in pr_jobs[0]["steps"] if s["name"] != "Prepare verified WP-CLI"]
         for job in docs[1:]:
             if job["name"] != "quality-ready":
                 job.update(conclusion="skipped", steps=[])
@@ -802,38 +854,6 @@ class MergeGroupProofTests(unittest.TestCase):
         video_suites = common | {"bg-video"}
         meta_suites = common | {"archetypes", "meta", "matchups", "site-header"}
 
-        def proof(identifier, event, sha, base, suites):
-            pr = event == "pull_request"
-            branch = "feature" if pr else f"gh-readonly-queue/main/pr-{identifier}-{base}"
-            run = dict(self.run, id=identifier, event=event, head_sha=sha, head_branch=branch)
-            source = self.jobs if suites == plan.SUITES else self.alone
-            jobs = [dict(job, run_id=identifier, head_sha=sha, head_branch=branch) for job in (self.pr_jobs(source) if pr else source)
-                    if not job["name"].startswith("wordpress-integration") or job["name"] in {
-                        f"wordpress-integration ({suite})" for suite in suites}]
-            steps = ["Select suites and check prior coverage"]
-            if suites:
-                steps.append("Prepare verified WP-CLI")
-            if pr:
-                steps.append("Confirm exact PR tree for main")
-            elif not suites:
-                steps.extend(["Confirm verified PR coverage", "Recheck release controls"])
-            elif suites != plan.SUITES:
-                steps.append("Check combined changes")
-            jobs[0].update(name=f"plan ({base if pr else sha})", steps=[
-                dict(name=s, status="completed", conclusion="success") for s in steps])
-            if not suites:
-                for job in jobs[1:]:
-                    if job["name"] == "check" or pr and job["name"] != "quality-ready":
-                        job.update(conclusion="skipped", steps=[])
-                jobs.append(dict(jobs[-1], id=100, name="wordpress-integration (${{ matrix.suite }})",
-                                 conclusion="skipped", steps=[]))
-            root = f"repos/{self.env['GITHUB_REPOSITORY']}/actions"
-            responses[f"{root}/workflows/quality.yml/runs?event={event}&head_sha={sha}&per_page=1"] = dict(
-                total_count=1, workflow_runs=[run])
-            responses[f"{root}/runs/{identifier}/attempts/1/jobs?per_page=100"] = dict(total_count=len(jobs), jobs=jobs)
-            responses[f"{root}/runs/{identifier}"] = run.copy()
-            return jobs
-
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
 
@@ -886,10 +906,10 @@ class MergeGroupProofTests(unittest.TestCase):
                              GITHUB_REF=f"refs/heads/gh-readonly-queue/main/pr-4-{base}")
                 responses = {}
                 prior_suites = {video: video_suites, viewer: common | {"expansions"}}.get(previous, set())
-                prior_jobs = proof(1, "pull_request", prior, old, prior_suites)
-                previous_jobs = proof(2, "merge_group", base, old, set() if expected else plan.SUITES)
-                current_jobs = proof(3, "pull_request", head, old, meta_suites)
-                queue_jobs = proof(4, "merge_group", sha, base, expected or meta_suites)
+                prior_jobs = self.proof(responses, 1, "pull_request", prior, old, prior_suites)
+                previous_jobs = self.proof(responses, 2, "merge_group", base, old, set() if expected else plan.SUITES)
+                current_jobs = self.proof(responses, 3, "pull_request", head, old, meta_suites)
+                queue_jobs = self.proof(responses, 4, "merge_group", sha, base, expected or meta_suites)
                 if not expected:
                     self.assertEqual(self.full, check(group), previous)
                     self.assertEqual(self.full, check(push), previous)
@@ -916,12 +936,63 @@ class MergeGroupProofTests(unittest.TestCase):
                             self.assertEqual(self.full, check(group))
                             self.assertEqual(self.full, check(push))
                 self.assertEqual(self.full, check(dict(group, GITHUB_RUN_ATTEMPT="2")))
-                proof(2, "merge_group", base, old, plan.SUITES)
+                self.proof(responses, 2, "merge_group", base, old, plan.SUITES)
                 self.assertEqual((suites, False, False), check(group))
                 self.assertEqual(((), False, True), check(push))
                 (root / meta).write_text("unreviewed resolution\n")
                 git("commit", "-qam", "combined", "--amend")
                 self.assertEqual(self.full, check(dict(group, GITHUB_SHA=git("rev-parse", "HEAD"))))
+
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
+    def test_main_fetches_changed_files_of_a_sparse_checkout_on_demand(self):
+        about, card = "wordpress/mu-plugins/hs-manacost-about/render.php", "wordpress/mu-plugins/hs-expansions/patches/36.6.json"
+        trimmed = tuple(s for s in plan.SUITES if s not in plan.LIBRARY)
+        with tempfile.TemporaryDirectory() as directory:
+            origin = Path(directory, "origin")
+
+            def git(*args, repo=origin):
+                return subprocess.check_output(["git", "-C", repo, *args], text=True).strip()
+
+            origin.mkdir()
+            git("init", "-qb", "main")
+            for name, value in [("user.name", "CI"), ("user.email", "ci@example.invalid"),
+                                ("uploadpack.allowFilter", "true"), ("uploadpack.allowAnySHA1InWant", "true")]:
+                git("config", name, value)
+            for path in ("config/change-impact-map.json", "docs/page.md", about, card):
+                (origin / path).parent.mkdir(parents=True, exist_ok=True)
+                (origin / path).write_bytes(
+                    (plan.ROOT / path).read_bytes() if path.startswith("config/") else b'{"name":"Old"}\n')
+            git("add", ".")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            for path, text, suites, reads in [("docs/page.md", "New\n", (), False), (about, "small fix\n", trimmed, True),
+                                              (card, '{"name":"New"}\n', plan.PATCH_SUITES, True),
+                                              ("unknown", "x\n", plan.SUITES, False)]:
+                git("checkout", "-qB", "change", base)
+                (origin / path).write_text(text)
+                git("add", ".")
+                git("commit", "-qm", "change")
+                head = git("rev-parse", "HEAD")
+                git("checkout", "-qB", "merge", base)
+                git("merge", "-q", "--no-ff", "-m", "merge", head)
+                sha = git("rev-parse", "HEAD")
+                queue = f"repos/{self.env['GITHUB_REPOSITORY']}/actions/workflows/quality.yml/runs?event=merge_group"
+                responses = {f"{queue}&head_sha={sha}&per_page=1": {"total_count": 0, "workflow_runs": []}}
+                self.proof(responses, 46, "pull_request", head, base, suites)
+                for kind in ("full", "sparse", "offline"):
+                    clone = Path(directory, kind)
+                    subprocess.run(["rm", "-rf", clone], check=True)
+                    options = [] if kind == "full" else ["--filter=blob:none", "--sparse"]
+                    git("clone", "-q", "--depth=3", "--no-checkout", *options, f"file://{origin}", str(clone), repo=directory)
+                    if options:
+                        git("sparse-checkout", "set", "config", repo=clone)
+                    git("checkout", "-q", "merge", repo=clone)
+                    if kind == "offline":
+                        git("remote", "set-url", "origin", f"file://{directory}/gone", repo=clone)
+                    with self.subTest(path=path, kind=kind), patch.object(plan, "ROOT", clone), \
+                         patch.object(plan, "api", side_effect=responses.__getitem__):
+                        self.assertEqual(self.full if reads and kind == "offline" else ((), False, True),
+                                         plan.safe_plan(dict(self.env, BEFORE=base, GITHUB_SHA=sha)))
 
     def test_exact_merge_group_covers_all_suites_even_when_pr_tree_differs(self):
         for same_tree in (True, False):
@@ -929,8 +1000,8 @@ class MergeGroupProofTests(unittest.TestCase):
 
     def test_only_absent_group_evidence_allows_normal_pr_reuse(self):
         self.listing = {"total_count": 0, "workflow_runs": []}
-        self.paths = ["AGENTS.md"]
-        remaining = tuple(s for s in plan.SUITES if s not in plan.CORE)
+        self.paths = ["wordpress/mu-plugins/hs-bg-video/view.php"]
+        remaining = tuple(s for s in plan.SUITES if s not in {"behaviour", "bg-video", "visual-1", "visual-2"})
         self.assertEqual((remaining, False, True), self.push())
         self.assertEqual(self.full, self.push(same_tree=False))
 
@@ -978,9 +1049,11 @@ class MergeGroupProofTests(unittest.TestCase):
 
     def test_each_job_belongs_to_the_same_attempt_and_ran_its_check(self):
         job = self.jobs[-1]
+        # The halves of one suite have the same steps.
+        other = next(j for j in reversed(self.jobs) if j["steps"] != job["steps"])
         for wrong in [{"run_id": 46}, {"run_id": 45.0}, {"run_attempt": 2}, {"head_sha": self.head}, {"head_branch": "main"},
                       {"workflow_name": "Other"}, {"id": self.jobs[0]["id"]}, {"status": "queued"},
-                      {"name": self.jobs[-2]["name"]}, {"steps": self.jobs[-2]["steps"]}]:
+                      {"name": other["name"]}, {"steps": other["steps"]}]:
             with self.subTest(wrong=wrong), patch.dict(job, wrong):
                 self.assertEqual(self.full, self.push())
         for job in self.jobs:

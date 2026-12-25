@@ -16,6 +16,7 @@ CORE = ("behaviour",)
 SUITE_STEPS = {
     "arena-card-tiers-perf": "Measure arena-card-tiers frame budgets on an independent fixture",
     "card-library": "Check card library modes, filters, card pages, SEO head and port audit",
+    "card-library-2": "Check card library modes, filters, card pages, SEO head and port audit",
     "arena-legendaries": "Check Arena legendary groups page, filters and card preview",
     "expansions": "Check Hearthstone expansions page, cards, hover and widths",
     "archetypes": "Check archetype statistics lists, detail pages, filters and sorting",
@@ -24,6 +25,7 @@ SUITE_STEPS = {
     "reader-shell": "Check reader shell with Newspaper and synthetic identity",
     "bg-games": "Check Battlegrounds games feed, game page and minion layers",
     "shortcodes-gallery": "Check the shortcode gallery, every live preview and that it writes nothing",
+    "shortcodes-gallery-2": "Check the shortcode gallery, every live preview and that it writes nothing",
     "bg-video": "Check Battlegrounds videos page, covers and click-to-play player",
     "card-library-perf": "Measure card-library frame budgets on an independent fixture",
     "api-gallery": "Check native API galleries and reader ratings with full TagDiv",
@@ -56,24 +58,28 @@ SUITE_STEPS = {
 NIGHTLY = ("arena-card-tiers-perf", "card-library-perf")
 SUITES = tuple(s for s in SUITE_STEPS if s not in NIGHTLY)
 FULL = SUITES, False, False
+# The longest suites: two machines share the browser parts of each. See LIBRARY_SHARD and GALLERY_SHARD in their
+# scripts under ops/integration.
+LIBRARY = ("card-library", "card-library-2")
+GALLERY = ("shortcodes-gallery", "shortcodes-gallery-2")
 # Light suites that share a runner: runner -> companions. Every suite still owns a
 # fresh stand (ops/ci/lanes.sh). The long ones stay alone, so a group never sets the
 # length of a run. Editor media and matchups lost races beside other browsers.
 GROUPS = {
-    "site-header": ("nav-menu", "assemble", "page-promos", "meta"),
-    "article-images": ("image-frame", "hs-roles", "hearthpulse-users"),
-    "bg-games": ("bg-strategies",),
-    "bg-video": ("bg-timewarp",),
-    "arena-legendaries": ("arena-class-tiers",),
+    "site-header": ("assemble", "page-promos", "meta"),
+    "article-images": ("image-frame", "hs-roles"),
+    "bg-games": ("bg-strategies", "hearthpulse-users"),
+    "bg-heroes": ("bg-timewarp",),
+    "arena-legendaries": ("arena-class-tiers", "nav-menu"),
     "expansions": ("ad-slots",),
     "card-changes": ("article-cards",),
-    "arena-card-tiers": ("bg-heroes",),
+    "arena-card-tiers": ("bg-video",),
 }
 
 
 def wide(suites):
     # Small changes may leave the slow card library to the nightly run.
-    return set(SUITES) - set(suites) <= {"card-library"}
+    return set(SUITES) - set(suites) <= set(LIBRARY)
 
 
 def batches(suites):
@@ -146,6 +152,13 @@ def documentation(path):
     )
 
 
+def guide(path):
+    """Instructions for people and agents. The check job reads some of them, the site none."""
+    return path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json",
+                    ".claude/settings.json", ".codex/config.toml"} or (
+        path.startswith(("docs/", ".agents/skills/", ".claude/skills/")) and path.endswith(".md"))
+
+
 def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
@@ -188,7 +201,7 @@ def unrelated(paths, base, end="HEAD"):
 def select(paths, base=None, end="HEAD"):
     suites = owned(paths, base, end)
     if suites == SUITES and base and paths and unrelated(paths, base, end):
-        return tuple(s for s in SUITES if s != "card-library")
+        return tuple(s for s in SUITES if s not in LIBRARY)
     return suites
 
 
@@ -211,10 +224,7 @@ def owned(paths, base=None, end="HEAD"):
     rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
     selected = set(CORE)
     for path in paths:
-        if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json",
-                     ".claude/settings.json", ".codex/config.toml"}
-                or path.startswith(("docs/", ".agents/skills/", ".claude/skills/"))
-                and path.endswith(".md")) or inert(path):
+        if guide(path) or inert(path):
             continue
         # Reader CI runs this script. Nothing else in the fixtures does.
         if path == "ops/smoke-check.sh":
@@ -244,6 +254,9 @@ def owned(paths, base=None, end="HEAD"):
                 selected.add("editor-media")
             if rule["owner"] == "hearthpulse-users-admin":
                 selected.add("admin-perf")
+    for halves in (LIBRARY, GALLERY):
+        if halves[0] in selected:
+            selected.update(halves)
     return tuple(s for s in SUITES if s in selected) if paths else SUITES
 
 
@@ -251,8 +264,13 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, timeout=30).decode(errors="surrogateescape")
 
 
+def parent_commits(rev="HEAD"):
+    # git show also looks for renames in a merge. For that it downloads the old versions of the files.
+    return git("log", "-1", "--format=%P", rev).split()
+
+
 def parents(rev="HEAD"):
-    fields = git("show", "-s", "--format=%P", rev).split()
+    fields = parent_commits(rev)
     if len(fields) != 2:
         return None, None, False
     base, head = fields
@@ -292,7 +310,6 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
     else:
         skipped.update(("code-quality", "reader-pr"))
     if suites:
-        plan_steps.add("Prepare verified WP-CLI")
         if not compact:
             required["check"] = {"Check repository"}
             required["code-quality"].update(("Check first-party WordPress code quality",
@@ -305,7 +322,8 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
                 steps.add("Start WordPress stands side by side")
             required[f"wordpress-integration ({runner})"] = steps
         if "reader-shell" in suites:
-            required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
+            required["wordpress-integration (reader-shell)"].update((
+                "Start the analytics check", "Check analytics with intercepted pageviews in Chromium"))
     else:
         skipped.update(("check", "wordpress-integration (${{ matrix.suite }})"))
     jobs = results["jobs"]
@@ -510,7 +528,7 @@ def isolated_assets(base, paths, suites, end="HEAD"):
 
 
 def ships_no_page_code(paths):
-    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or documentation(path)
+    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or guide(path)
                for path in paths)
 
 
@@ -539,7 +557,7 @@ def combined_suites(repo, base, head):
     # Exactly one intervening merge, with a tree identical to its PR. The
     # current PR must branch directly from the old main. Depth three suffices.
     old, prior, exact = parents(base)
-    if not exact or git("show", "-s", "--format=%P", head).split() != [old]:
+    if not exact or parent_commits(head) != [old]:
         return False
     suites = page_suites(regular_changes(old, head), old, head)
     prior_paths = regular_changes(old, base, allow_docs=True)
@@ -563,7 +581,7 @@ def combined_suites(repo, base, head):
 def squash_head(repo, sha, before):
     # Squash merges have no second parent. Only accept GitHub's merged PR
     # association and verify Git tree equality independently of its title.
-    if git("show", "-s", "--format=%P", "HEAD").split() != [before]:
+    if parent_commits() != [before]:
         return None
     pulls = api(f"repos/{repo}/commits/{sha}/pulls")
     matches = [p for p in pulls if p["merged_at"] and p["merge_commit_sha"] == sha

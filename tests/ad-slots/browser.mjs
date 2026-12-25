@@ -1,6 +1,7 @@
 // Advertising slots in a real browser: admin form, public placements, view and click counters, phone bar, showcase.
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { loginToAdmin } from '../support/integration-login.mjs';
+import { aside } from '../../ops/performance/side-by-side.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -16,50 +17,54 @@ const watchErrors = page => page.on('pageerror', e => report.errors.push(`${new 
 const browser = await launchFixtureBrowser({ headless: true });
 
 // The same collector used by WordPress, with a carousel whose active slide is controlled by the test.
-const measurement = await browser.newPage();
-const measured = [];
-await measurement.route('https://ad-measure.test/**', async route => {
-  if (route.request().method() === 'POST') {
-    measured.push(...new URLSearchParams(route.request().postData()).get('ids').split(','));
-    await route.fulfill({ status: 204 });
-  } else if (route.request().url().endsWith('/broken.webp')) {
-    await route.fulfill({ status: 404 });
-  } else {
-    await route.fulfill({
-      contentType: 'text/html',
-      body: '<div class="site-partnership" data-enhanced><div class="site-partnership__item" data-hs-ad="1">Slide</div></div>',
-    });
-  }
+const collector = aside(async () => {
+  const measurement = await browser.newPage();
+  const measured = [];
+  await measurement.route('https://ad-measure.test/**', async route => {
+    if (route.request().method() === 'POST') {
+      measured.push(...new URLSearchParams(route.request().postData()).get('ids').split(','));
+      await route.fulfill({ status: 204 });
+    } else if (route.request().url().endsWith('/broken.webp')) {
+      await route.fulfill({ status: 404 });
+    } else {
+      await route.fulfill({
+        contentType: 'text/html',
+        body: '<div class="site-partnership" data-enhanced><div class="site-partnership__item" data-hs-ad="1">Slide</div></div>',
+      });
+    }
+  });
+  await measurement.goto('https://ad-measure.test/');
+  await measurement.evaluate(() => { window.hsAdSlots = { action: 'hs_ad_view', url: '/collect', maxIds: 12 }; });
+  await measurement.addScriptTag({ content: readFileSync('wordpress/mu-plugins/hs-manacost-ad-slots/public.js', 'utf8') });
+  await measurement.waitForTimeout(800);
+  // The page takes the slide away itself: a busy machine may run the next step of this script a second later.
+  await measurement.locator('[data-hs-ad]').evaluate(slide => {
+    slide.classList.add('is-active');
+    setTimeout(() => slide.classList.remove('is-active'), 500);
+  });
+  await measurement.waitForTimeout(2200);
+  check(measured.length === 0, 'A slide visible for only half a second does not count');
+  const measuredRequest = measurement.waitForRequest(request => request.method() === 'POST');
+  await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.add('is-active'));
+  await measuredRequest;
+  await measurement.waitForTimeout(200);
+  check(measured.length === 1 && measured[0] === '1', 'A full uninterrupted second counts exactly once');
+  const openInPlace = () => measurement.evaluate(() => document.dispatchEvent(new CustomEvent('hs:pageview', { detail: { url: location.href, referrer: location.href } })));
+  await openInPlace();
+  await measurement.waitForTimeout(2800);
+  check(measured.length === 1, 'A page opened in place within two minutes does not count the slide again');
+  await measurement.evaluate(() => sessionStorage.setItem('hs-ad-v:1', String(Date.now() - 121000)));
+  await openInPlace();
+  await measurement.waitForTimeout(2800);
+  check(measured.length === 2 && measured[1] === '1', 'A page opened in place later counts the visible slide once more');
+  await measurement.evaluate(() => {
+    for (const name of ['--mc-full-art', '--mc-compact-src']) document.body.style.setProperty(name, 'url("/broken.webp")');
+    document.body.insertAdjacentHTML('beforeend', '<span style="display:block;width:144px;height:120px" data-hs-ad="2" data-hs-ad-wallpaper></span>');
+  });
+  await measurement.waitForTimeout(2800);
+  check(!measured.includes('2'), 'A visible field whose wallpaper file fails to load produces no impression');
+  await measurement.close();
 });
-await measurement.goto('https://ad-measure.test/');
-await measurement.evaluate(() => { window.hsAdSlots = { action: 'hs_ad_view', url: '/collect', maxIds: 12 }; });
-await measurement.addScriptTag({ content: readFileSync('wordpress/mu-plugins/hs-manacost-ad-slots/public.js', 'utf8') });
-await measurement.waitForTimeout(800);
-await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.add('is-active'));
-await measurement.waitForTimeout(500);
-await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.remove('is-active'));
-await measurement.waitForTimeout(1700);
-check(measured.length === 0, 'A slide visible for only half a second does not count');
-const measuredRequest = measurement.waitForRequest(request => request.method() === 'POST');
-await measurement.locator('[data-hs-ad]').evaluate(slide => slide.classList.add('is-active'));
-await measuredRequest;
-await measurement.waitForTimeout(200);
-check(measured.length === 1 && measured[0] === '1', 'A full uninterrupted second counts exactly once');
-const openInPlace = () => measurement.evaluate(() => document.dispatchEvent(new CustomEvent('hs:pageview', { detail: { url: location.href, referrer: location.href } })));
-await openInPlace();
-await measurement.waitForTimeout(2800);
-check(measured.length === 1, 'A page opened in place within two minutes does not count the slide again');
-await measurement.evaluate(() => sessionStorage.setItem('hs-ad-v:1', String(Date.now() - 121000)));
-await openInPlace();
-await measurement.waitForTimeout(2800);
-check(measured.length === 2 && measured[1] === '1', 'A page opened in place later counts the visible slide once more');
-await measurement.evaluate(() => {
-  for (const name of ['--mc-full-art', '--mc-compact-src']) document.body.style.setProperty(name, 'url("/broken.webp")');
-  document.body.insertAdjacentHTML('beforeend', '<span style="display:block;width:144px;height:120px" data-hs-ad="2" data-hs-ad-wallpaper></span>');
-});
-await measurement.waitForTimeout(2800);
-check(!measured.includes('2'), 'A visible field whose wallpaper file fails to load produces no impression');
-await measurement.close();
 
 // Admin: list, validation, media picker, saving the article banner.
 const admin = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
@@ -231,14 +236,85 @@ await Promise.all([ap.waitForNavigation(), ap.locator('#publish').click()]);
 check(await ap.locator('#hs-ad-slots-article input[value="article_end"]:checked').count() === 0 && await ap.locator('#hs-ad-slots-article input[value="article_lead"]:checked').count() === 1, 'Panel keeps the switched-off place after saving');
 await ap.screenshot({ path: `${shots}/editor-1280.png` });
 
+const wallpaperArticle = new URL(fixture.article);
+wallpaperArticle.searchParams.set('integration-neverest', '1');
+
+// Visitor on a phone: bottom bar, dismissal for a day.
+const phones = aside(async () => {
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const pp = await phone.newPage();
+  watchErrors(pp);
+  const phoneBeacons = [];
+  pp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) phoneBeacons.push(new URLSearchParams(r.postData())); });
+  await pp.goto(wallpaperArticle.href);
+  const bar = pp.locator('.hs-ad--sticky');
+  await bar.waitFor({ state: 'visible' });
+  check(true, 'Phone bar is shown');
+  const overflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(overflow <= 1, `No horizontal scroll on a phone (${overflow})`);
+  await pp.screenshot({ path: `${shots}/article-390.png` });
+  await pp.locator('.hs-ad--article_lead').scrollIntoViewIfNeeded();
+  await pp.screenshot({ path: `${shots}/article-lead-390.png` });
+  await bar.getByRole('button', { name: 'Закрыть рекламу' }).click();
+  check(await bar.isHidden(), 'Phone bar closes');
+  await pp.reload();
+  await pp.waitForTimeout(2800);
+  const hiddenIds = await pp.locator('a.mc-wallpaper-link [data-hs-ad-wallpaper]').evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('data-hs-ad')))]);
+  check(hiddenIds.length === 1 && await pp.locator('a.mc-wallpaper-link').isHidden() && !phoneBeacons.some(params => (params.get('ids') || '').split(',').includes(hiddenIds[0])), 'An invisible phone wallpaper produces no impression');
+  check(await pp.locator('.hs-ad--sticky').isHidden(), 'Closed bar stays hidden after reload');
+
+  // Trial page: every place with a demo creative inside the site theme, nothing counted.
+  const trialBeacons = [];
+  pp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) trialBeacons.push(r.postData()); });
+  await pp.evaluate(() => localStorage.clear());
+  const trial = await pp.goto(`${base}/reklama-na-sajte/primer/`);
+  check(trial.status() === 200 && (trial.headers()['x-robots-tag'] || '').includes('noindex') && (trial.headers()['cache-control'] || '').includes('no-store'), 'Trial page is public, noindex and never cached');
+  check(await pp.locator('.hs-ad-trial__place').count() === 29, 'Trial page shows every place');
+  const empty = await pp.locator('.hs-ad-trial__place').evaluateAll(places => places.filter(p => p.children.length < 2).map(p => p.id));
+  check(empty.length === 0, `Every trial place has a block (${empty.join(',')})`);
+  check(await pp.locator('.hs-ad-trial .hs-ad').count() >= 24, 'Demo blocks render');
+  check(await pp.locator('[data-hs-ad]').count() === 0, 'Trial page has no counters');
+  check(await pp.locator('.site-partnership__items .hs-ad-header').count() === 1, 'Demo slide joins the carousel on the trial page');
+  await pp.locator('.hs-ad--sticky').waitFor({ state: 'visible' });
+  check(true, 'Demo phone bar is shown');
+  await pp.locator('.hs-ad-trial__copy').click();
+  check(await pp.locator('.hs-ad--toast').isVisible(), 'Copy message appears after «Скопировать код»');
+  const trialOverflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(trialOverflow <= 1, `Trial page has no horizontal scroll (${trialOverflow})`);
+  const imgs = await pp.locator('.hs-ad-trial img').evaluateAll(list => list.map(i => { i.loading = 'eager'; return i.src; }));
+  await pp.waitForTimeout(1500);
+  const broken = await pp.locator('.hs-ad-trial img').evaluateAll(list => list.filter(i => !(i.complete && i.naturalWidth > 0)).map(i => i.src));
+  check(imgs.length > 10 && broken.length === 0, `Demo pictures load (${broken.join(',')})`);
+  await pp.screenshot({ path: `${shots}/trial-390.png`, fullPage: true });
+  await pp.waitForTimeout(2000);
+  check(trialBeacons.length === 0, 'Trial page sends no view beacons');
+
+  // Showcase for advertisers.
+  const showcase = await pp.goto(`${base}/reklama-na-sajte/mesta/`);
+  check(showcase.status() === 200 && (showcase.headers()['x-robots-tag'] || '').includes('noindex'), 'Showcase is public and noindex');
+  check(await pp.locator('.hs-ad-sc-card').count() === 29, 'Showcase lists every place');
+  check(await pp.locator('a[href$="/reklama-na-sajte/primer/"]').count() >= 1, 'Showcase links to the trial page');
+  check(await pp.locator('.hs-ad-sc-status').count() === 0, 'Showcase hides the wiring status');
+  await pp.locator('#mesto-11 img').first().scrollIntoViewIfNeeded();
+  await pp.waitForTimeout(500);
+  check(await pp.locator('#mesto-11 img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Showcase screenshots load');
+  const showOverflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(showOverflow <= 1, `Showcase has no horizontal scroll (${showOverflow})`);
+  await pp.screenshot({ path: `${shots}/showcase-390.png`, fullPage: false });
+  await phone.close();
+  const wide = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await wide.goto(`${base}/reklama-na-sajte/mesta/`);
+  await wide.screenshot({ path: `${shots}/showcase-1440.png`, fullPage: true });
+  await wide.goto(`${base}/reklama-na-sajte/primer/`);
+  await wide.screenshot({ path: `${shots}/trial-1440.png`, fullPage: true });
+});
+
 // Visitor on a desktop: placements, label, view beacon, click redirect.
 const visitor = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const vp = await visitor.newPage();
 watchErrors(vp);
 const beacons = [];
 vp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) beacons.push(r.postData()); });
-const wallpaperArticle = new URL(fixture.article);
-wallpaperArticle.searchParams.set('integration-neverest', '1');
 await visitor.route('**/neverest_manacost_wallpaper_2400x1500*.webp', route => route.fulfill({
   contentType: 'image/webp',
   path: 'wordpress/mu-plugins/hs-manacost-ad-slots/demo/wallpaper.webp',
@@ -341,72 +417,7 @@ await vp.locator('.hs-ad--article_end').scrollIntoViewIfNeeded();
 await vp.screenshot({ path: `${shots}/article-dark-1440.png` });
 await visitor.close();
 
-// Visitor on a phone: bottom bar, dismissal for a day.
-const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-const pp = await phone.newPage();
-watchErrors(pp);
-const phoneBeacons = [];
-pp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) phoneBeacons.push(new URLSearchParams(r.postData())); });
-await pp.goto(wallpaperArticle.href);
-const bar = pp.locator('.hs-ad--sticky');
-await bar.waitFor({ state: 'visible' });
-check(true, 'Phone bar is shown');
-const overflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-check(overflow <= 1, `No horizontal scroll on a phone (${overflow})`);
-await pp.screenshot({ path: `${shots}/article-390.png` });
-await pp.locator('.hs-ad--article_lead').scrollIntoViewIfNeeded();
-await pp.screenshot({ path: `${shots}/article-lead-390.png` });
-await bar.getByRole('button', { name: 'Закрыть рекламу' }).click();
-check(await bar.isHidden(), 'Phone bar closes');
-await pp.reload();
-await pp.waitForTimeout(2800);
-check(await pp.locator('a.mc-wallpaper-link').isHidden() && !phoneBeacons.some(params => (params.get('ids') || '').split(',').includes(wallpaperIds[0])), 'An invisible phone wallpaper produces no impression');
-check(await pp.locator('.hs-ad--sticky').isHidden(), 'Closed bar stays hidden after reload');
-
-// Trial page: every place with a demo creative inside the site theme, nothing counted.
-const trialBeacons = [];
-pp.on('request', r => { if (r.url().includes('admin-ajax.php') && (r.postData() || '').includes('action=hs_ad_view')) trialBeacons.push(r.postData()); });
-await pp.evaluate(() => localStorage.clear());
-const trial = await pp.goto(`${base}/reklama-na-sajte/primer/`);
-check(trial.status() === 200 && (trial.headers()['x-robots-tag'] || '').includes('noindex') && (trial.headers()['cache-control'] || '').includes('no-store'), 'Trial page is public, noindex and never cached');
-check(await pp.locator('.hs-ad-trial__place').count() === 29, 'Trial page shows every place');
-const empty = await pp.locator('.hs-ad-trial__place').evaluateAll(places => places.filter(p => p.children.length < 2).map(p => p.id));
-check(empty.length === 0, `Every trial place has a block (${empty.join(',')})`);
-check(await pp.locator('.hs-ad-trial .hs-ad').count() >= 24, 'Demo blocks render');
-check(await pp.locator('[data-hs-ad]').count() === 0, 'Trial page has no counters');
-check(await pp.locator('.site-partnership__items .hs-ad-header').count() === 1, 'Demo slide joins the carousel on the trial page');
-await pp.locator('.hs-ad--sticky').waitFor({ state: 'visible' });
-check(true, 'Demo phone bar is shown');
-await pp.locator('.hs-ad-trial__copy').click();
-check(await pp.locator('.hs-ad--toast').isVisible(), 'Copy message appears after «Скопировать код»');
-const trialOverflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-check(trialOverflow <= 1, `Trial page has no horizontal scroll (${trialOverflow})`);
-const imgs = await pp.locator('.hs-ad-trial img').evaluateAll(list => list.map(i => { i.loading = 'eager'; return i.src; }));
-await pp.waitForTimeout(1500);
-const broken = await pp.locator('.hs-ad-trial img').evaluateAll(list => list.filter(i => !(i.complete && i.naturalWidth > 0)).map(i => i.src));
-check(imgs.length > 10 && broken.length === 0, `Demo pictures load (${broken.join(',')})`);
-await pp.screenshot({ path: `${shots}/trial-390.png`, fullPage: true });
-await pp.waitForTimeout(2000);
-check(trialBeacons.length === 0, 'Trial page sends no view beacons');
-
-// Showcase for advertisers.
-const showcase = await pp.goto(`${base}/reklama-na-sajte/mesta/`);
-check(showcase.status() === 200 && (showcase.headers()['x-robots-tag'] || '').includes('noindex'), 'Showcase is public and noindex');
-check(await pp.locator('.hs-ad-sc-card').count() === 29, 'Showcase lists every place');
-check(await pp.locator('a[href$="/reklama-na-sajte/primer/"]').count() >= 1, 'Showcase links to the trial page');
-check(await pp.locator('.hs-ad-sc-status').count() === 0, 'Showcase hides the wiring status');
-await pp.locator('#mesto-11 img').first().scrollIntoViewIfNeeded();
-await pp.waitForTimeout(500);
-check(await pp.locator('#mesto-11 img').first().evaluate(img => img.complete && img.naturalWidth > 0), 'Showcase screenshots load');
-const showOverflow = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-check(showOverflow <= 1, `Showcase has no horizontal scroll (${showOverflow})`);
-await pp.screenshot({ path: `${shots}/showcase-390.png`, fullPage: false });
-await phone.close();
-const wide = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-await wide.goto(`${base}/reklama-na-sajte/mesta/`);
-await wide.screenshot({ path: `${shots}/showcase-1440.png`, fullPage: true });
-await wide.goto(`${base}/reklama-na-sajte/primer/`);
-await wide.screenshot({ path: `${shots}/trial-1440.png`, fullPage: true });
+await phones();
 
 // «Вернуть прежнего партнёра» brings Playerok back to slide 1.
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_1`);
@@ -426,6 +437,7 @@ check((await ap.locator('.hs-ad-cab__hint').allTextContents()).some(text => text
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-ad-slots&slot=header_2&tab=stats`);
 check((await ap.locator('.hs-ad-cab__kpi', { hasText: 'Клики' }).first().locator('strong').textContent()).trim() === '1', 'Built-in Sirus cabinet displays the same total');
 await admin.close();
+await collector();
 await browser.close();
 
 check(report.errors.length === 0, `No page errors: ${report.errors.join('; ')}`);

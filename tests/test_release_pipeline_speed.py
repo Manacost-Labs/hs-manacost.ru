@@ -10,7 +10,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from ops.ci.quality_plan import SUITES, SUITE_STEPS, batches
+from ops.ci.quality_plan import GALLERY, LIBRARY, SUITES, SUITE_STEPS, batches
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -344,34 +344,58 @@ class PipelineCapacityTests(unittest.TestCase):
     def test_dependency_audit_runs_even_when_reusing_pr_quality(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
-        self.assertEqual(["if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'"],
+        # Main reuses the analysis of the pull request. Its audit is in npm-advisories, see below.
+        self.assertEqual(["if: needs.plan.outputs.docs != 'true' && "
+                          "(github.event_name != 'push' || needs.plan.outputs.reuse != 'true')"],
                          [line.strip() for line in job.split("    steps:", 1)[0].splitlines() if "if:" in line])
         audit = workflow_step(job, "Audit locked PHP dependencies")
         self.assertIn("run: make quality-audit", audit)
         self.assertNotIn("if:", audit)
-        self.assertNotIn("continue-on-error", job)
+        # Only the first try of the checkout may fail.
+        self.assertNotIn("continue-on-error", job.split("with: *php-files\n", 1)[1])
         for name in ("Install locked PHP quality tools", "Check first-party WordPress code quality",
                      "Build WordPress change impact report"):
             self.assertIn("if: needs.plan.outputs.reuse != 'true'", workflow_step(job, name))
 
-    def test_main_refreshes_both_npm_advisory_checks_even_on_reuse(self):
+    def test_main_refreshes_all_advisories_even_on_reuse(self):
         quality = (WORKFLOWS / "quality.yml").read_text()
         job = quality.split("\n  npm-advisories:\n", 1)[1].split("\n  code-quality:\n", 1)[0]
         self.assertNotIn("needs:", job)
-        self.assertIn("if: github.event_name == 'push'\n", job.split("    steps:")[0])
-        step = workflow_step(job, "Refresh npm advisories on main")
-        self.assertNotIn("if:", step)
-        self.assertNotIn("continue-on-error", step)
-        for service in ("web-v2", "articles-mcp"):
-            self.assertIn(f"npm audit --prefix services/{service} --package-lock-only --audit-level=high", step)
-        self.assertNotIn("continue-on-error", job)
-        script = textwrap.dedent(step.split("run: |\n", 1)[1])
-        for failure in ("none", "web-v2", "articles-mcp"):
-            result = subprocess.run(
-                ["bash", "-ec", 'npm() { [[ "$3" != "services/$FAIL" ]]; }\n' + script],
-                env={"FAIL": failure}, capture_output=True, timeout=5)
-            self.assertEqual(result.returncode == 0, failure == "none", result.stderr)
+        header, steps = job.split("    steps:")
+        self.assertEqual(["if: github.event_name == 'push'"], [line.strip() for line in header.splitlines() if "if:" in line])
+        self.assertNotRegex(steps.split("with: *audit-files\n", 1)[1], "if:|continue-on-error")
+        commands = re.findall(r"        run: (\S.+)\n", job)
+        self.assertEqual(2, len(commands))
+        with tempfile.TemporaryDirectory() as directory:
+            # Only the files this job checks out, and tools that fail on request.
+            root = Path(directory)
+            for pattern in re.search(r"sparse-checkout: \|\n((?: {12}/\S+\n)+)", job)[1].split():
+                files = list(ROOT.glob(pattern[1:]))
+                self.assertTrue(files, pattern)
+                for file in files:
+                    target = root / file.relative_to(ROOT)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(file, target)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "npm").write_text('#!/bin/sh\n[ "$3" != "services/$FAIL" ]\n')
+            (tools / "composer").write_text('#!/bin/sh\n[ "$*" = "audit --locked" ] && [ "$FAIL" != composer ]\n')
+            for tool in tools.iterdir():
+                tool.chmod(0o755)
+            for failure in ("none", "web-v2", "articles-mcp", "composer"):
+                # Nothing listens there: without the registry npm has the last word.
+                env = {"PATH": f"{tools}:{os.environ['PATH']}", "FAIL": failure, "GITHUB_ACTIONS": "true",
+                       "https_proxy": "http://127.0.0.1:1"}
+                results = [subprocess.run(["bash", "-ec", command], cwd=root, env=env, capture_output=True,
+                                          text=True, timeout=30) for command in commands]
+                self.assertEqual([failure not in ("web-v2", "articles-mcp"), failure != "composer"],
+                                 [result.returncode == 0 for result in results], results)
 
+    def test_local_gates_use_the_same_npm_audit(self):
+        makefile = (ROOT / "Makefile").read_text()
+        for service in ("web-v2", "articles-mcp"):
+            self.assertIn(f"\t@python3 -B ops/ci/npm-audit.py services/{service}\n", makefile)
+        self.assertNotIn("npm audit", makefile)
 
     def test_every_integration_suite_has_a_dedicated_step(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
@@ -405,6 +429,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "bg-timewarp": "ops/integration/bg-timewarp.sh",
             "bg-heroes": "ops/integration/bg-heroes.sh",
             "card-library": "ops/integration/card-library.sh --functional",
+            "card-library-2": "ops/integration/card-library.sh --functional",
             "card-library-perf": "ops/integration/card-library.sh --perf",
             "archetypes": "ops/integration/archetypes.sh",
             "meta": "ops/integration/meta.sh",
@@ -419,6 +444,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "page-promos": "ops/integration/page-promos.sh",
             "article-images": "ops/integration/article-images.sh",
             "shortcodes-gallery": "ops/integration/shortcodes-gallery.sh",
+            "shortcodes-gallery-2": "ops/integration/shortcodes-gallery.sh",
             "hs-roles": "ops/integration/hs-roles.sh",
             "hearthpulse-users": "ops/integration/hearthpulse-users.sh",
             "image-frame": "ops/integration/image-frame.sh",
@@ -428,39 +454,54 @@ class PipelineCapacityTests(unittest.TestCase):
         for suite, command in commands.items():
             owners = [step for step in steps if command in step]
             self.assertEqual(1, len(owners), command)
-            condition = (
-                "if: matrix.suite == 'visual-1' || matrix.suite == 'visual-2'"
-                if suite.startswith("visual-")
-                else f"if: matrix.suite == '{suite}'"
-            )
-            self.assertIn(condition, owners[0])
+            # Two halves of one suite share its step, which hands each of them its own part.
+            halves = next((pair for pair in (("visual-1", "visual-2"), LIBRARY, GALLERY) if suite in pair), (suite,))
+            self.assertIn("if: " + " || ".join(f"matrix.suite == '{half}'" for half in halves), owners[0])
+            if len(halves) == 2:
+                self.assertIn(f"_SHARD: ${{{{ matrix.suite == '{halves[0]}' && '1/2' || '2/2' }}}}\n", owners[0])
         self.assertIn("name: playwright-report-${{ matrix.suite }}", job)
 
     def test_split_suites_isolate_performance_without_losing_checks(self):
         for suite in ("arena-card-tiers", "card-library"):
             source = (ROOT / f"ops/integration/{suite}.sh").read_text()
             start = source.index('if [[ "$mode" != --perf ]]')
-            middle = source.index('budgets=(-e HS_TIME_BUDGETS)')
-            end = source.index('if [[ "$mode" == --perf ]]')
+            alone = source.index('if [[ "$mode" != --functional ]]')
+            end = source.index('if [[ "$mode" == --perf')
+            parts, = re.findall(r"^shard=.+?; fi$", source, re.M | re.S) or [""]
             self.assertIn(f"{suite}-setup.php", source[:start])
-            self.assertRegex(source[start:middle], rf"tests/{suite}/(\{{[\w,.-]*)?\bbrowser\b")
-            self.assertIn(f"tests/{suite}/perf.mjs", source[middle:end])
+            self.assertIn(f"tests/{suite}/perf.mjs", source[alone:end])
             # Its page checks aren't about time. Run the browser part with a stub Docker in every mode.
             stub = ("docker_command=(echo) compose=(echo) ROOT_DIR=/r; integration_perf_cpus() { echo cpus; }\n"
                     "integration_browsers() { browser_limits=(limits); }; integration_join_reports() { echo joined; }\n")
+            def run(mode, shard=""):
+                result = subprocess.run(["bash", "-euc", f"mode={mode}\n{stub}{parts}\n{source[start:end]}{finish}\necho end"],
+                                        env={**os.environ, "LIBRARY_SHARD": shard}, capture_output=True, text=True)
+                self.assertEqual(0, result.returncode, result.stderr)
+                return result
+
+            finish = ""
             for mode, browser, budgets in (("--functional", 1, "-e HS_TIME_BUDGETS=report -v"),
                                            ("--perf", 0, "-e HS_TIME_BUDGETS -v"), ("--all", 1, "-e HS_TIME_BUDGETS -v")):
                 with self.subTest(suite=suite, mode=mode):
-                    result = subprocess.run(["bash", "-euc", f"mode={mode}\n{stub}{source[start:end]}\necho end"],
-                                            capture_output=True, text=True)
-                    self.assertEqual(0, result.returncode, result.stderr)
+                    result = run(mode)
                     self.assertEqual(browser, result.stdout.count(f"tests/{suite}/browser.mjs"))
                     perf, = [line for line in result.stdout.splitlines() if f"tests/{suite}/perf.mjs" in line]
                     self.assertIn(budgets, perf)
+                    # Where time is judged the measurement has a container of its own, otherwise it runs beside the rest.
+                    self.assertEqual(mode == "--functional", "run-parts.mjs" in perf)
                     # The database check and the way to the SEO audit stay in every mode.
                     self.assertEqual(1, result.stdout.count(f"{suite}-verify.php"))
                     self.assertEqual("end", result.stdout.splitlines()[-1])
-            self.assertIn(f"{suite}-verify.php", source[middle:end])
+            # Which of them go on to the SEO audit. Half of the library measures and audits for both.
+            finish = re.match(r"if .+?\nfi\n", source[end:], re.S)[0]
+            for mode, shard, frames, audits in (("--functional", "", True, True), ("--perf", "", True, False),
+                                                *((("--functional", "1/2", True, True), ("--functional", "2/2", False, False))
+                                                  if parts else ())):
+                with self.subTest(suite=suite, mode=mode, shard=shard):
+                    said = run(mode, shard).stdout
+                    self.assertEqual(1, said.count(f"{suite}-verify.php"))
+                    self.assertEqual((frames, audits), (f"tests/{suite}/perf.mjs" in said, said.endswith("\nend\n")))
+            self.assertIn(f"{suite}-verify.php", source[alone:end])
             self.assertIn("audit_port_page.py", source[end:])
             self.assertIn('mode=${1:---all}', source)
             self.assertIn('trap ', source[:start])
@@ -506,10 +547,14 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("MAKEFLAGS: --jobs=4 --output-sync=target", check)
         script = textwrap.dedent(workflow_step(check.split("\n  reader-package:", 1)[0], "Check repository").split("run: |\n", 1)[1])
         php = textwrap.dedent(workflow_step(code_quality, "Check first-party WordPress code quality").split("run: |\n", 1)[1])
-        for focused, command in (("true", "python3 -B ops/ci/quick-check.py --pr"),
-                                 ("false", "make -o php-lint check"), ("", "make -o php-lint check")):
+        for focused, skip, command in (
+            ("true", "", "python3 -B ops/ci/quick-check.py --pr"), ("false", "", "make --old-file=php-lint check"),
+            ("", "", "make --old-file=php-lint check"),
+            ("false", "web-v2-check articles-mcp-test",
+             "make --old-file=php-lint --old-file=web-v2-check --old-file=articles-mcp-test check"),
+        ):
             harness = 'make() { echo make "$@"; }; python3() { echo python3 "$@"; return 19; }\n'
-            result = subprocess.run(["bash", "-ec", harness + script], env={"FOCUSED": focused},
+            result = subprocess.run(["bash", "-ec", harness + script], env={"FOCUSED": focused, "SKIP": skip},
                                     capture_output=True, text=True)
             self.assertEqual(command, result.stdout.strip())
             self.assertEqual(19 if focused == "true" else 0, result.returncode)
@@ -766,19 +811,63 @@ class PipelineCapacityTests(unittest.TestCase):
         # It re-runs Quality only; deploying stays with the production queue.
         self.assertNotIn("gh workflow run", retry)
 
-    def test_parallel_suites_install_the_pinned_wp_cli_with_retries(self) -> None:
-        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+    def test_suites_take_their_downloads_from_the_kit_that_main_packs(self) -> None:
+        quality, prepare = ((WORKFLOWS / name).read_text(encoding="utf-8") for name in ("quality.yml", "prepare-ci.yml"))
         job = quality.split("\n  wordpress-integration:\n", 1)[1]
-        step = workflow_step(job, "Install pinned WP-CLI")
-        self.assertIn(
-            "WP_CLI_SHA256: ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c",
-            quality,
-        )
-        self.assertIn("actions/cache/restore@", job)
-        self.assertIn("wp-cli-${{ env.WP_CLI_VERSION }}-${{ env.WP_CLI_SHA256 }}", job)
-        self.assertIn("bash ops/ci/prepare-wp-cli.sh", step)
-        self.assertNotIn("tools: wp-cli", job)
-        self.assertLess(job.index("Install pinned WP-CLI"), job.index("ops/integration/run.sh"))
+        stand = prepare.split("\n  stand:\n", 1)[1].split("\n  reader:\n", 1)[0]
+        restore, use = workflow_step(job, "Restore the stand kit"), workflow_step(job, "Put the stand kit in place")
+        # A difference here breaks nothing. Every machine just downloads everything again, and nobody notices.
+        for line in ("          path: ${{ runner.temp }}/stand-kit\n", "          key: stand-kit-v1-${{ runner.arch }}-"):
+            self.assertIn(line, restore)
+            self.assertIn(line, stand)
+        self.assertIn("if: github.ref == 'refs/heads/main' &&", stand)
+        self.assertLess(stand.index("stand-kit.sh build"), stand.index("actions/cache/save@"))
+        files = [re.sub(r"\$\{\{ .+ && '(.+)' \|\| '' \}\}", r"\1", block) for text in (job, stand)
+                 for block in re.findall(r"          sparse-checkout: \|\n((?: {12}.+\n)+)", text)]
+        self.assertGreater(files[0].count("\n"), 8)
+        self.assertEqual(*files)
+        pins = [re.findall(r"^  WP_CLI_\w+: .+$", text, re.M) for text in (quality, prepare)]
+        self.assertEqual(2, len(pins[0]))
+        self.assertEqual(*pins)
+        # A fork could save a prepared entry in one commit and use it in the next.
+        own = "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository"
+        shared = [step for step in job.split("\n      - ") if "actions/cache" in step]
+        self.assertEqual([True, True], [own in step for step in shared])
+        # Without the kit, or with a part of it, the job goes on and downloads what is missing.
+        self.assertIn("continue-on-error: true", restore)
+        self.assertIn("timeout-minutes: 1\n", restore)
+        self.assertIn("steps.kit.outputs.cache-matched-key && format('{0}/stand-kit/objects', runner.temp) || ''", job)
+        self.assertIn("KIT: ${{ steps.kit.outputs.cache-matched-key }}\n        run: bash ops/ci/stand-kit.sh use", use)
+        order = ["Restore the stand kit", "actions/checkout@", "Put the stand kit in place", "ops/integration/run.sh"]
+        self.assertEqual(sorted(map(job.index, order)), list(map(job.index, order)))
+
+    def test_a_checkout_that_crawls_is_cut_short_and_started_again(self):
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        jobs = re.split(r"\n(?=  [a-z-]+:\n)", quality.split("\njobs:\n", 1)[1])
+        guarded = []
+        for job in jobs:
+            name, uses = job.split(":", 1)[0].strip(), "      - uses: actions/checkout@"
+            first, *again = job.split(uses)[1:] or [""]
+            if not again:
+                # The mutation run is manual and may wait.
+                self.assertIn(name, ("mutation", "reader-pr", "quality-ready"))
+                continue
+            guarded.append(name)
+            step = re.split(r"\n      [-#] ", again[0])[0]
+            self.assertIn("        id: checkout\n        continue-on-error: true\n", first, name)
+            self.assertRegex(first, r"env: (&|\*)impatient\n|GIT_HTTP_LOW_SPEED_TIME: '20'\n", name)
+            # The second try downloads the same files and may wait as long as it takes.
+            self.assertIn("        if: steps.checkout.outcome == 'failure'\n", step, name)
+            files = re.search(r"\n        with: &([a-z-]+)\n", first)[1]
+            self.assertTrue(step.rstrip().endswith(f"with: *{files}"), name)
+            self.assertNotRegex(step, "LOW_SPEED|impatient|continue-on-error|stand-kit", name)
+        self.assertEqual(["plan", "npm-advisories", "code-quality", "check", "reader-package", "wordpress-integration"], guarded)
+        # The third place is the early download of the patch cards. Its second try is a step of its own too.
+        self.assertIn("LOW_SPEED", workflow_step(quality, "Start fetching the patch cards"))
+        self.assertNotIn("LOW_SPEED", workflow_step(quality, "Finish fetching the patch cards"))
+        self.assertEqual([3, 3], [quality.count(f"GIT_HTTP_LOW_SPEED_{name}\n") for name in ("LIMIT: '5000000'", "TIME: '20'")])
+        # A step that may fail looks passed when main reuses the checks. The last one is the stand kit.
+        self.assertEqual(len(guarded) + 1, quality.count("continue-on-error:"))
 
     def test_integration_prefetch_uses_the_actual_pinned_images_before_checkout(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n")[1]
@@ -793,7 +882,7 @@ class PipelineCapacityTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text()
         step = workflow_step(quality, "Keep Docker data in memory")
         # On our own server the same commands would stop every container.
-        self.assertIn("        if: runner.environment == 'github-hosted' && ", step)
+        self.assertIn("        if: runner.environment == 'github-hosted'\n", step)
         self.assertEqual(1, quality.count("systemctl stop docker"))
         # Restarting Docker later would drop the downloads.
         self.assertLess(quality.index("Keep Docker data in memory"), quality.index("Prefetch pinned integration images"))
@@ -852,7 +941,7 @@ class PipelineCapacityTests(unittest.TestCase):
                 self.assertEqual(expected, {str(path.relative_to(root)) for path in root.rglob("*")
                                             if path.is_file() and ".git" not in path.parts})
 
-    def test_php_results_move_from_main_to_pull_requests_only(self) -> None:
+    def test_only_php_results_computed_from_scratch_are_shared(self) -> None:
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
         restore = workflow_step(job, "Restore PHP analysis of main")
@@ -861,12 +950,15 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("          coverage: none\n", job)
         self.assertLess(job.index(restore), check)
         self.assertGreater(job.index(save), check)
-        # Main analyses everything from scratch. Its own earlier results must never reach it.
+        # The nightly and manual runs analyse everything from scratch. The first one that passes replaces a wrong result.
         # A fork could save a prepared result in one commit and use it in the next.
-        self.assertIn("(github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')",
-                      restore)
+        reads = restore.split("if: >-\n", 1)[1].split("        id: php-analysis\n", 1)[0]
+        self.assertEqual("needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none' && "
+                         "(github.event.pull_request.head.repo.full_name == github.repository || "
+                         "github.event_name == 'merge_group' || github.event_name == 'push')", " ".join(reads.split()))
         self.assertIn("actions/cache/restore@", restore)
-        self.assertIn("&& github.ref == 'refs/heads/main'\n", save)
+        self.assertIn("if: needs.plan.outputs.reuse != 'true' && github.ref == 'refs/heads/main' && "
+                      "steps.php-analysis.outputs.cache-matched-key == ''\n", save)
         self.assertIn("actions/cache/save@", save)
         self.assertNotIn("always()", save)
         self.assertEqual(1, job.count("actions/cache@"), "only the Composer archives may be read and written at once")
@@ -944,20 +1036,24 @@ console.log(JSON.stringify(JSON.parse(process.argv[1]).map(pick)));"""
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         runners = dict(re.findall(r"^  ([a-z-]+):\n(?:(?:    .*)?\n)*?    runs-on: (.+)$", quality, re.M))
         self.assertCountEqual(re.findall(r"^  ([a-z-]+):$", quality.split("\njobs:\n", 1)[1], re.M), runners)
-        switch = runners.pop("code-quality").removeprefix("&runner ")
-        self.assertEqual(["*runner"] * 2, [runners.pop(job) for job in ("check", "wordpress-integration")])
-        # The rest is quick, builds the production package or decides about the release.
+        light, heavy = runners.pop("plan").removeprefix("&arm "), runners.pop("code-quality").removeprefix("&heavy ")
+        self.assertEqual(["*arm", "*heavy"], [runners.pop(job) for job in ("quality-ready", "check")])
+        stands = runners.pop("wordpress-integration")
+        # The rest is quick or builds the production package.
         self.assertEqual({"ubuntu-latest"}, set(runners.values()))
-        self.assertIn(f"    runs-on: {switch}\n", (WORKFLOWS / "prepare-ci.yml").read_text(encoding="utf-8"))
-        ignored = ["", "ubuntu-latest", "self-hosted", "hs-manacost-production", "hs-manacost-admin-perf"]
+        prepare = re.findall(r"^    runs-on: (.+)$", (WORKFLOWS / "prepare-ci.yml").read_text(encoding="utf-8"), re.M)
+        self.assertEqual([f"&runner {stands}", "*runner"], prepare)
+        ignored = ["", "self-hosted", "hs-manacost-production", "hs-manacost-admin-perf"]
         clouds = ["blacksmith-4vcpu-ubuntu-2404", "depot-ubuntu-24.04-4"]
         # Strings, && and || work in JavaScript as they do in workflow expressions.
         script = """const startsWith = (text, start) => (text ?? '').startsWith(start);
-const pick = (vars) => """ + re.fullmatch(r"\$\{\{ (.+) \}\}", switch).group(1) + """;
+const pick = (vars) => [""" + ", ".join(re.fullmatch(r"\$\{\{ (.+) \}\}", text).group(1) for text in (light, heavy, stands)) + """];
 console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) => ({CI_RUNNER}))].map(pick)));"""
-        result = subprocess.run(["node", "-e", script, json.dumps(ignored + clouds)],
+        result = subprocess.run(["node", "-e", script, json.dumps([*ignored, "ubuntu-latest", *clouds])],
                                 capture_output=True, text=True, check=True, timeout=10)
-        self.assertEqual(["ubuntu-latest"] * (1 + len(ignored)) + clouds, json.loads(result.stdout))
+        arm, usual = "ubuntu-26.04-arm", "ubuntu-latest"
+        self.assertEqual([[arm, arm, usual]] * (1 + len(ignored)) + [[usual] * 3] + [[arm, cloud, cloud] for cloud in clouds],
+                         json.loads(result.stdout))
 
     def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
@@ -978,15 +1074,19 @@ console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) =
                       " && 'enforce' || 'report' }}", job)
         # Every container that judges time must receive the mode, else a pull request is judged again.
         for path in sorted((ROOT / "ops/integration").glob("*.sh")):
-            source = re.sub(r"\\\n\s*", " ", path.read_text())
-            for line in source.splitlines():
+            lines = re.sub(r"\\\n\s*", " ", path.read_text()).splitlines()
+            for line in lines:
                 # The shell opens tests/<suite>/{a,b}.mjs, the way a suite lists its parts.
                 words = re.findall(r"tests/[\w./{},-]+\.mjs", line.split("# ")[0])
                 scripts = subprocess.run(["bash", "-c", "echo " + " ".join(words)], capture_output=True, text=True).stdout.split()
                 # A unit test of the budget rules measures nothing and wants them in force.
                 if any(re.search(r"frameBudget|judgesTime", (ROOT / script).read_text())
                        for script in scripts if not script.endswith(".test.mjs")):
-                    self.assertRegex(line, r'-e HS_TIME_BUDGETS |"\$\{budgets\[@\]\}" ', path.name)
+                    # A list of parts gets the mode where its container starts.
+                    listed = re.search(r"\bparts\+?=\(", line)
+                    starts = [row for row in lines if 'run-parts.mjs "${parts[@]}"' in row] if listed else [line]
+                    self.assertEqual(1, len(starts), path.name)
+                    self.assertRegex(starts[0], r"-e HS_TIME_BUDGETS(=report)? ", path.name)
         self.assertIn("--env HS_TIME_BUDGETS ", (ROOT / "ops/integration/run.sh").read_text())
 
     def test_nightly_failure_opens_one_issue_and_a_green_night_closes_it(self):
@@ -1024,7 +1124,6 @@ console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) =
         self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", header)
         self.assertEqual(2, workflow.count("github.event.merge_group.base_sha || github.event.before"))
         self.assertIn("if: needs.plan.outputs.integration == 'true'", workflow)
-        self.assertEqual(2, workflow.count("if: steps.plan.outputs.integration == 'true'"))
         self.assertIn("if: matrix.suite == 'reader-shell'", workflow_step(
             workflow, "Install Reader server dependencies for OAuth browser fixture"))
 
