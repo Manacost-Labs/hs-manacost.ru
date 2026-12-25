@@ -158,6 +158,67 @@ class QualityPlanTests(unittest.TestCase):
                 self.assertNotIn("card-library", plan.select([about], renamed, fixed))
                 self.assertEqual(plan.SUITES, plan.select([about], renamed))
 
+    @patch.dict(os.environ, {"PATH": os.defpath, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}, clear=True)
+    def test_sparse_checkout_gives_the_same_plan_and_a_failed_download_runs_everything(self):
+        guide, about, card = ("docs/runbooks/check.md", "wordpress/mu-plugins/hs-manacost-about/render.php",
+                              "wordpress/mu-plugins/hs-expansions/patches/36.6.json")
+        workflow = (plan.ROOT / ".github/workflows/quality.yml").read_text().split("\n  plan:\n")[1].split("\n  # Fresh")[0]
+        condition, folders = re.search(r"sparse-checkout: \$\{\{ (.+) && fromJSON\('(.+)'\) \|\| '' \}\}", workflow).groups()
+        # The queue and main test the release scripts and merge offline. A private repository gives no file without a token.
+        self.assertEqual("github.event_name == 'pull_request' && !github.event.repository.private", condition)
+        folders = json.loads(folders).split("\n")
+        planner = (plan.ROOT / "ops/ci/quality_plan.py").read_text()
+        for name in re.findall(r'ROOT / "([^"]+)"', planner) + re.findall(r"(?:bash|python3) (ops/\S+)", workflow):
+            self.assertIn(name.split("/")[0], folders)
+        with tempfile.TemporaryDirectory() as temporary:
+            origin = Path(temporary, "origin")
+
+            def git(*args, repo=origin):
+                return subprocess.check_output(["git", "-C", repo, *args], text=True).strip()
+            origin.mkdir()
+            git("init", "-qb", "main")
+            for name, value in [("user.name", "CI"), ("user.email", "ci@example.invalid"),
+                                ("uploadpack.allowFilter", "true"), ("uploadpack.allowAnySHA1InWant", "true")]:
+                git("config", name, value)
+            for path in ("ops/ci/quality_plan.py", "config/change-impact-map.json", guide, about, card):
+                (origin / path).parent.mkdir(parents=True, exist_ok=True)
+                (origin / path).write_bytes((plan.ROOT / path).read_bytes() if path[:3] in ("ops", "con") else b'{"name":"Old"}\n')
+            git("add", ".")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            for path, text, narrow in [(guide, "New\n", True), (guide, "space at the end \n", None),
+                                       (about, "small fix\n", True), (card, '{"name":"New"}\n', True), ("unknown", "x\n", False)]:
+                git("checkout", "-qB", "change", base)
+                (origin / path).write_text(text)
+                git("add", ".")
+                git("commit", "-qm", "change")
+                head = git("rev-parse", "HEAD")
+                git("checkout", "-qB", "merge", base)
+                git("merge", "-q", "--no-ff", "-m", "merge", head)
+                results = {}
+                for kind in ("full", "sparse", "offline"):
+                    clone, output = Path(temporary, kind), Path(temporary, "output")
+                    subprocess.run(["rm", "-rf", clone, output], check=True)
+                    options = [] if kind == "full" else ["--filter=blob:none", "--sparse"]
+                    git("clone", "-q", "--depth=2", "--no-checkout", *options, f"file://{origin}", str(clone), repo=temporary)
+                    if options:
+                        git("sparse-checkout", "set", *folders, repo=clone)
+                    git("checkout", "-q", "merge", repo=clone)
+                    if kind == "offline":
+                        git("remote", "set-url", "origin", f"file://{temporary}/gone", repo=clone)
+                    result = subprocess.run(
+                        ["python3", "-B", clone / "ops/ci/quality_plan.py"], capture_output=True, text=True,
+                        env=dict(os.environ, GITHUB_EVENT_NAME="pull_request", GITHUB_SHA=git("rev-parse", "HEAD"),
+                                 PR_BASE=base, PR_HEAD=head, GITHUB_OUTPUT=str(output)))
+                    results[kind] = result.returncode, output.read_text() if output.exists() else ""
+                with self.subTest(path=path, text=text):
+                    self.assertEqual(results["full"], results["sparse"])
+                    self.assertEqual(narrow is None, results["full"][0] != 0, "whitespace errors stop a guide")
+                    everything = f"suites={json.dumps(list(plan.batches(plan.SUITES)))}\n"
+                    self.assertEqual(narrow is False, everything in results["full"][1])
+                    self.assertEqual(0, results["offline"][0])
+                    self.assertIn(everything, results["offline"][1])
+
     def test_trimmed_full_run_keeps_shared_runners(self):
         suites = tuple(s for s in plan.SUITES if s != "card-library")
         groups = plan.batches(suites)
