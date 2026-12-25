@@ -19,6 +19,9 @@ async function isolate(context: BrowserContext, failed: string[] = []) {
 
 const rootSelector = '.site-partnership';
 
+// The longest file: its anonymous pages may share the workers.
+test.describe.configure({ mode: 'parallel' });
+
 test('Neverest artwork and its registration link fit both notebook layouts', async ({ page, context }) => {
   test.skip(test.info().project.name !== 'desktop-1440', 'This case resizes the same desktop window.');
   await isolate(context);

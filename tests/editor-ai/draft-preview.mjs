@@ -19,6 +19,7 @@ try {
 	}
 	const editor = await author.newPage();
 	await editor.goto(`${base}/wp-login.php`);
+	await editor.waitForFunction(() => document.activeElement?.id === 'user_login'); // see integration-login.mjs
 	await editor.locator('#user_login').fill('ai-preview-author');
 	await editor.locator('#user_pass').fill(process.env.WP_TEST_ADMIN_PASSWORD);
 	await editor.locator('#wp-submit').click();

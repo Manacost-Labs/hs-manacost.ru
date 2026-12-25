@@ -349,6 +349,10 @@ bash ops/integration/card-library.sh   # disposable WordPress + Newspaper + Play
 PLAYWRIGHT_EXECUTABLE_PATH=/usr/bin/chromium ./ops/smoke-check.sh ci
 ```
 
+The browser part is eight scripts of `tests/card-library/` plus a unit test (`ops/integration/card-library.sh` lists them). A local run
+takes them one by one; `HS_BROWSER_JOBS=4 HS_TIME_BUDGETS=report` runs four at once, as pull requests do.
+`suite.mjs` holds what they share.
+
 `tests/card-library/in-place.mjs` walks a list, two cards and back in Chromium, Firefox and WebKit: one document,
 one page view per step, the scroll position and the focus; and checks that the comparison reuses one panel
 and has its golden pictures before the pointer arrives.

@@ -440,6 +440,8 @@ jobs:
       # Private repositories get two cores instead of four, shared with the
       # WordPress stand. Slow the page down half as much to keep the limits.
       HS_PERF_CPU: '2'
+      # Browser scripts of one suite at a time. Never more than one where time is judged.
+      HS_BROWSER_JOBS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '4' }}
     steps:
       # Image layers and the database wait for the runner's disk most of all. A disposable machine
       # with memory to spare keeps them there. Never on our own server, where other containers live.
@@ -704,7 +706,7 @@ jobs:
             .artifacts/ad-slots/screenshots/
             .artifacts/ad-slots/browser-report.json
             .artifacts/assemble/ui-*.png
-            .artifacts/editor-toolbar/report.json
+            .artifacts/editor-toolbar/report*.json
             .artifacts/editor-toolbar/screenshots/
             .artifacts/bg-games/report.json
             .artifacts/bg-games/screenshots/
@@ -714,7 +716,7 @@ jobs:
             .artifacts/bg-timewarp/screenshots/
             .artifacts/bg-heroes/report.json
             .artifacts/bg-heroes/screenshots/
-            .artifacts/card-library/report.json
+            .artifacts/card-library/report*.json
             .artifacts/card-library/perf*.json
             .artifacts/card-library/screenshots/
             .artifacts/card-library/audit/
@@ -722,7 +724,7 @@ jobs:
             .artifacts/meta/*.png
             .artifacts/matchups/*.png
             .artifacts/matchups/frames*.json
-            .artifacts/archetypes/report.json
+            .artifacts/archetypes/report*.json
             .artifacts/archetypes/screenshots/
             .artifacts/archetypes/html/
             .artifacts/archetypes/video/filters.webm
@@ -751,7 +753,7 @@ jobs:
             .artifacts/hearthpulse-users/screenshots/
             .artifacts/image-frame/report.json
             .artifacts/image-frame/screenshots/
-            .artifacts/shortcodes-gallery/report.json
+            .artifacts/shortcodes-gallery/report*.json
             .artifacts/shortcodes-gallery/screenshots/
           retention-days: 14
 

@@ -166,8 +166,8 @@ check(wrongNonce.status() !== 200, 'File link needs its nonce');
 await ap.screenshot({ path: `${shots}/admin-card.png`, fullPage: true });
 await ap.locator('#hs-fb-status').selectOption('progress');
 await ap.locator('#hs-fb-note').fill('Взял в работу, задача #1');
-await ap.locator('.hs-fb-side .button-primary').click();
-await ap.waitForURL(/saved=1/);
+// WordPress strips the notice from the address about 100 ms after the page arrives, so start looking before the click.
+await Promise.all([ap.waitForURL(/saved=1/), ap.locator('.hs-fb-side .button-primary').click()]);
 check(await ap.locator('#hs-fb-status').inputValue() === 'progress', 'Status is saved');
 
 await ap.goto(`${base}/wp-admin/admin.php?page=hs-feedback&message=${fixture.xss_id}`);
