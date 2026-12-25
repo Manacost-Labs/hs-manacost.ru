@@ -8,7 +8,8 @@ if [[ ${1:-} == run ]]; then
     fi
     network=(--network none)
     if [[ $1 == ./ops/smoke-check.sh ]]; then network=(); fi
-    exec docker run --rm "${network[@]}" --cpus=2 --memory=3g --pids-limit=512 --shm-size=512m \
+    # Room for four browsers at once. The runner has nothing else to do, so every processor is theirs.
+    exec docker run --rm "${network[@]}" --memory=6g --pids-limit=2048 --shm-size=1g \
         --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e GITHUB_ACTIONS=true \
         --cap-drop=ALL --security-opt=no-new-privileges -v "$PWD:/work" "$READER_IMAGE" "$@"
 fi

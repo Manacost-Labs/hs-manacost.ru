@@ -260,8 +260,39 @@ for (const [slug, band] of [['kataklizm', 'cataclysm'], ['exo-beskonechnosti', '
 	}
 }
 
-// Patch data is local, so the controls and comparisons must work without third-party images.
-await page.route('https://api.hs-manacost.ru/**', route => route.abort());
+// Patch data is local. Flat magenta cards stand in for the picture server on its real canvases:
+// a Battlegrounds card fills the picture, a constructed one sits below a transparent gutter,
+// into which legendary art rises (CORE_GIL_836 plays one).
+const flat = (width, height, [x, y, w, h], fill) => ({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/></svg>` });
+await page.route('https://api.hs-manacost.ru/v1/renders/**', route => {
+	const [, id, kind] = /\/renders\/(\w+)\/(normal|golden)_512\.webp/.exec(route.request().url());
+	const height = kind === 'golden' ? 725 : 705;
+	const constructed = id === 'CORE_GIL_836' ? [35, 50, 459, 680] : [26, 109, 445, 620];
+	return route.fulfill(id.startsWith('BG') ? flat(512, height, [0, 0, 512, height], '#f0f') : flat(512, 776, constructed, '#f0f'));
+});
+// Pixels of an element as the reader sees it.
+const pixels = async locator => page.evaluateHandle(async png => {
+	const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), char => char.charCodeAt(0))], { type: 'image/png' }));
+	const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+	ctx.drawImage(image, 0, 0);
+	return ctx.getImageData(0, 0, image.width, image.height);
+}, (await locator.screenshot({ animations: 'disabled' })).toString('base64'));
+// Edges of the flat cards really painted inside an element: magenta from the server, cyan from the plugin.
+const painted = async locator => (await pixels(locator)).evaluate(({ data, width }) => {
+	const cards = {};
+	for (let i = 0; i < data.length; i += 4) {
+		const key = data[i + 2] < 250 ? '' : data[i] > 250 && data[i + 1] < 5 ? 'api' : data[i] < 5 && data[i + 1] > 250 ? 'local' : '';
+		if (!key) continue;
+		const x = i / 4 % width, y = Math.floor(i / 4 / width);
+		const card = cards[key] ||= { left: x, top: y, right: x, bottom: y };
+		card.left = Math.min(card.left, x);
+		card.right = Math.max(card.right, x);
+		card.bottom = y;
+	}
+	return cards;
+});
+const sameSize = ({ api, local }) => [['left', 'right'], ['top', 'bottom']].every(([from, to]) => Math.abs((api[to] - api[from]) / (local[to] - local[from]) - 1) < .05);
+const decoded = locator => locator.evaluateAll(images => Promise.all(images.map(img => img.decode())));
 
 const archiveResponse = await page.goto(base + '/patches/');
 check(archiveResponse.status() === 200 && await page.locator('#hs-patches a[href*="/patches/"]').count() > 160, 'Only client patches have comparisons');
@@ -305,6 +336,11 @@ check((await archive.locator('.hp-face').first().getAttribute('aria-label')).inc
 const golden = archive.locator('.hp-pair img');
 await golden.last().evaluate(img => img.decode());
 check(await golden.first().getAttribute('src') !== await golden.last().getAttribute('src'), 'Separate pre- and post-patch golden renders');
+await page.keyboard.press('Tab');
+check(await archive.locator('.hp-pair:focus-visible').evaluate(pair => {
+	const { outlineOffset, outlineWidth } = getComputedStyle(pair);
+	return pair.getBoundingClientRect().left - parseFloat(outlineOffset) - parseFloat(outlineWidth) >= pair.closest('.hp-change').getBoundingClientRect().left;
+}), 'The cell does not cut the focus ring of its cards');
 await archive.locator('.hp-pair').click();
 const viewer = page.locator('.hs-lightbox[open]');
 check(await viewer.isVisible() && await viewer.locator('.hs-lightbox__pair-image').count() === 2, 'Shared golden comparison');
@@ -360,6 +396,109 @@ await archive.locator('.hp-face').first().click();
 await viewer.waitFor();
 check(await viewer.locator('.hp-cheaper').isVisible(), 'Chronum follows the selected face in the lightbox');
 await page.keyboard.press('Escape');
+await viewer.waitFor({state:'hidden'});
+
+// The two picture sources have different margins, the cards inside them must not. The viewer
+// shows the same frame as the cell on every screen.
+const localCards = '**/hs-expansions/patches/cards/*.webp';
+await page.route(localCards, route => route.fulfill(flat(448, 603, [18, 18, 412, 567], '#0ff')));
+// Where the timewarp cost sits on the local card, as shares of its width and height.
+const costSpot = async (root, { local }) => {
+	const [box, coin] = [await root.boundingBox(), await root.locator('.hp-coin').boundingBox()];
+	return [(coin.x - box.x - local.left) / (local.right - local.left), (coin.y - box.y - local.top) / (local.bottom - local.top)];
+};
+for (const [patch, id] of [['34.4.2','BG34_Giant_031'],['35.6.2','BG33_323'],['36.0.3','JAIL_733']]) {
+	await page.goto(`${base}/patches/${patch}/#card-${id}`);
+	const cell = archive.locator('#card-' + id);
+	const pair = viewer.locator('.hs-lightbox__pair');
+	const warped = id === 'BG34_Giant_031';
+	for (const [width, height] of [[1440,900],[768,1024],[390,844],[844,390]]) {
+		const at = `${id} at ${width}: `;
+		await page.setViewportSize({width,height});
+		await decoded(cell.locator('.hp-face img'));
+		const cards = await painted(cell);
+		const free = await cell.evaluate(box => {
+			const top = box.getBoundingClientRect().top;
+			return (box.querySelector('.hp-versions')?.getBoundingClientRect().bottom ?? top) - top;
+		});
+		check(sameSize(cards) && Math.abs(cards.api.top + cards.api.bottom - cards.local.top - cards.local.bottom) <= 6, 'Both cards have one size and height, ' + at + JSON.stringify(cards));
+		check(cards.api.left > 0 && cards.api.top >= free && cards.api.right < cards.local.left, 'The card is whole and below the version switch, ' + at + free);
+		await cell.locator('.hp-pair').click();
+		await viewer.waitFor();
+		await decoded(viewer.locator('.hs-lightbox__pair-image'));
+		const large = await painted(pair);
+		check(sameSize(large), 'Both cards have one size in the viewer, ' + at + JSON.stringify(large));
+		if (warped) {
+			// A server picture already shows the cost, only the local one gets a coin.
+			check(await cell.locator('.hp-coin').count() === 1 && await viewer.locator('.hp-coin').count() === 1, 'One added timewarp cost, ' + at);
+			const [small, big] = [await costSpot(cell, cards), await costSpot(pair, large)];
+			check(small.every((share, i) => Math.abs(share - big[i]) < .03), 'The timewarp cost keeps its place in the viewer, ' + at + [small, big]);
+		}
+		await page.keyboard.press('Escape');
+		await viewer.waitFor({state:'hidden'});
+	}
+}
+await page.setViewportSize({width:1440,height:900});
+await page.goto(base + '/patches/36.0.3/#card-CORE_GIL_836');
+await archive.locator('#card-CORE_GIL_836 .hp-pair').click();
+await viewer.waitFor();
+await decoded(viewer.locator('.hs-lightbox__pair-image'));
+const legendary = await painted(viewer.locator('.hs-lightbox__pair'));
+const captions = await viewer.locator('.hs-lightbox__pair').evaluate(pair => [...pair.querySelectorAll('figcaption')].map(label => label.getBoundingClientRect().bottom - pair.getBoundingClientRect().top));
+check(captions.length === 2 && Math.abs(captions[0] - captions[1]) < 2 && legendary.api.top >= captions[0], 'Legendary art stays below level captions: ' + [legendary.api.top, ...captions]);
+await page.keyboard.press('Escape');
+await viewer.waitFor({state:'hidden'});
+// Safari 15 and Firefox 120 skip the block with container units and :has().
+const styles = '**/hs-expansions/patches.css*';
+await page.route(styles, async route => {
+	const response = await route.fetch();
+	return route.fulfill({ response, body: (await response.text()).replace('@supports (width:1cqw)', '@supports (width:1none)') });
+});
+await page.goto(base + '/patches/35.6.2/#card-BG33_323');
+// The last two sizes are a phone of that age, upright and on its side, with the browser bars on.
+for (const [width, height] of [[1440,900],[768,1024],[375,553],[667,331]]) {
+	await page.setViewportSize({width,height});
+	await archive.locator('#card-BG33_323 .hp-pair').click();
+	await viewer.waitFor();
+	await decoded(viewer.locator('.hs-lightbox__pair-image'));
+	const comparison = viewer.locator('.hs-lightbox__pair');
+	const old = await painted(comparison);
+	const whole = Math.abs((old.api.bottom - old.api.top) / (old.api.right - old.api.left) - 705 / 512) < .05;
+	// Above its top edge the buttons would cover the captions.
+	const inside = await comparison.evaluate(pair => getComputedStyle(pair.firstElementChild).containerType === 'normal' && [...pair.querySelectorAll('figcaption')].every(label => label.getBoundingClientRect().top >= pair.getBoundingClientRect().top - 1));
+	check(whole && sameSize(old) && inside, 'Older browsers show both cards whole and the captions clear at ' + width + ': ' + JSON.stringify([inside, old]));
+	await page.keyboard.press('Escape');
+	await viewer.waitFor({state:'hidden'});
+}
+await page.unroute(styles);
+await page.unroute(localCards);
+await page.setViewportSize({width:1440,height:900});
+// The pictures of the normal version differ here, although the card itself did not change.
+await page.goto(base + '/patches/34.6/#card-BG27_005');
+const changed = archive.locator('#card-BG27_005 .hp-face img');
+await changed.last().waitFor();
+check(await archive.locator('.hp-versions button[aria-pressed=true]').innerText() === 'Золотая' && await changed.first().getAttribute('src') !== await changed.last().getAttribute('src'), 'A golden-only change opens on the golden version');
+
+// A cold picture may time out. It arrives without a click, and the page does not jump.
+const cold = 'https://api.hs-manacost.ru/v1/renders/BG33_156/**';
+await page.route(cold, route => route.fulfill({status: 504}));
+await page.goto(base + '/patches/35.6/#card-BG33_156');
+await archive.locator('#card-BG33_156 .hp-retry').waitFor();
+const frame = () => archive.locator('#card-BG33_156 .hp-face').evaluate(face => face.getBoundingClientRect().height);
+const waiting = await frame();
+await page.unroute(cold);
+await page.waitForFunction(() => document.querySelector('#card-BG33_156 .hp-face img')?.naturalWidth);
+check(Math.abs(waiting - await frame()) < 1, 'A picture that failed loads by itself into the same place: ' + waiting);
+
+// Square covers have white side margins. They must not show as bars in the header.
+const header = page.locator('.hp-banner .td-container');
+await decoded(header.locator('img'));
+for (const width of [1440, 390]) {
+	await page.setViewportSize({width,height:900});
+	const reds = await (await pixels(header)).evaluate(({ data, width, height }) => [.04, .11, .89, .96].map(part => data[(Math.floor(height / 2) * width + Math.floor(part * width)) * 4]));
+	check(reds.every(red => red < 24), `No light bars beside the header art at ${width}: ` + reds);
+}
+await page.setViewportSize({width:1440,height:900});
 await page.goto(base + '/patches/#patch-36.0');
 const singles = archive.locator('.hp-change:has(.hp-added)');
 await singles.nth(3).waitFor();
@@ -383,9 +522,18 @@ check(await archive.locator('.hp-change').count() > 0, 'Wild-only card opens in 
 await page.goto(base + '/patches/#patch-35.6.2/TIME_446');
 await archive.locator('.hp-face img').last().waitFor();
 check(await archive.locator('[data-hs-mode="standard"]').getAttribute('aria-pressed') === 'true', 'Standard card shared link');
+const selectedGold = archive.locator('.hp-versions button:last-child[aria-pressed=true]').first();
 await page.goto(base + '/patches/#patch-37.2.2/BG37_035/gold');
-await archive.locator('.hp-versions button:last-child[aria-pressed=true]').first().waitFor();
+await selectedGold.waitFor();
 check(await search.inputValue() === 'Бесстрашная авантюристка', 'Shared link selects card and golden version');
+// The dark theme repaints light fills of inserted nodes. The probe tells that its pass is over.
+await page.evaluate(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch (e) {} });
+await page.reload();
+await selectedGold.waitFor();
+await archive.evaluate(root => root.insertAdjacentHTML('beforeend', '<p id="probe" style="background:#fff">.</p>'));
+await page.locator('#probe[data-hs-light-style]').waitFor();
+check(await archive.locator('[data-hs-light-style]:not(#probe)').count() === 0, 'The selected golden version stays visible in the dark theme');
+await page.evaluate(() => { try { localStorage.removeItem('hs-color-scheme'); } catch (e) {} });
 await page.goto(fixture.article);
 const article = page.locator('.hp-article .hp-grid').first();
 await article.waitFor();
@@ -402,10 +550,14 @@ check(await viewer.locator('.hs-lightbox__pair-image').count() === 2, 'Article u
 await page.keyboard.press('Escape');
 await viewer.waitFor({state:'hidden'});
 check(await card.evaluate(el => document.activeElement === el), 'Article lightbox restores focus');
-await page.unroute('https://api.hs-manacost.ru/**');
 await loginToAdmin(page,base,env.WP_TEST_ADMIN_USER,env.WP_TEST_ADMIN_PASSWORD);
 await page.goto(base + '/patches/');
 await tiles.first().click();
+await archive.locator('.hp-copy').first().waitFor();
+for (const width of [390, 1440]) {
+	await page.setViewportSize({width,height:900});
+	check(await archive.locator('.hp-change').evaluateAll(cells => cells.length > 6 && cells.every(cell => cell.querySelector('.hp-copy').getBoundingClientRect().top >= cell.querySelector('.hp-pair').getBoundingClientRect().bottom)), 'The shortcode button stays below the cards at ' + width);
+}
 await context.grantPermissions(['clipboard-write','clipboard-read'],{origin:base});
 await archive.locator('.hp-find').click();
 await archive.getByRole('searchbox').fill('Сильвар-серфер');
@@ -415,6 +567,15 @@ check(await page.evaluate(() => navigator.clipboard.readText()) === '[hs_patch v
 
 
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
-writeFileSync('.artifacts/expansions/report.json', JSON.stringify(report, null, 2));
 await browser.close();
+
+// Firefox drops the height reserved for a card outside the screen if its cell is a query container.
+const firefox = await launchFixtureBrowser({ headless: true, engine: 'firefox' });
+const reader = await firefox.newPage({ viewport: { width: 1440, height: 900 } });
+await reader.goto(base + '/patches/35.6.2/');
+await reader.waitForTimeout(500);
+const heights = await reader.locator('#hs-patches .hp-change').evaluateAll(cells => cells.map(cell => Math.round(cell.getBoundingClientRect().height)));
+check(heights.length === 23 && Math.min(...heights) > 300, 'Cards outside the screen keep their height in Firefox: ' + heights);
+await firefox.close();
+writeFileSync('.artifacts/expansions/report.json', JSON.stringify(report, null, 2));
 console.log(`expansions browser: PASS (${report.checks.length} checks)`);

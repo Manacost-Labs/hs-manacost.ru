@@ -562,6 +562,10 @@ def squash_head(repo, sha, before):
 def plan(env):
     event = env["GITHUB_EVENT_NAME"]
     base, head, same_tree = parents()
+    if event == "pull_request" and base and base != env["PR_BASE"] and head == env["PR_HEAD"]:
+        # The event may still name an older base. GitHub tests a merge with the
+        # current one. Such a run names the wrong base, so main never reuses it.
+        return plan({**env, "PR_BASE": base})[0], False, False
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
         return select(changes(base), base), same_tree, False
     if event == "merge_group":
@@ -627,7 +631,7 @@ if __name__ == "__main__":
     docs = os.environ["GITHUB_EVENT_NAME"] == "pull_request" and not suites and not reuse
     combined = os.environ["GITHUB_EVENT_NAME"] == "merge_group" and not reuse and suites != SUITES
     if docs:
-        git("diff", "--check", os.environ["PR_BASE"], "HEAD", "--")
+        git("diff", "--check", parents()[0], "HEAD", "--")
     focused = (exact and suites and suites != SUITES
                and isolated_assets(os.environ["PR_BASE"], changes(os.environ["PR_BASE"]), suites))
     print(f"Reuse verified Quality jobs: {reuse}. Matrix: {', '.join(suites)}")
