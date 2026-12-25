@@ -212,8 +212,7 @@ for (const width of [390, 1440]) {
     assert.equal((edited.match(/\[vip_locker\b/g) || []).length, 1, 'still one lock');
     assert.equal(await page.evaluate(() => window.tinymce.get('content').getBody().querySelectorAll('p p').length), 0, 'no paragraph nested in another');
     assert.match(edited, /\[vip_locker code="new-code" theme="dark" teaser="Колода \u201dWild\u201d \(гайд\) \/\)"\]/, 'the lock keeps its look and teaser with the new code');
-    await page.locator('#publish').click();
-    await page.waitForURL(/message=1/);
+    await Promise.all([page.waitForURL(/message=1/), page.locator('#publish').click()]);
     report.formatted = true;
   }
   await context.close();

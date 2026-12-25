@@ -33,6 +33,18 @@ class FixtureBrowserTest(unittest.TestCase):
                                             for text in (module.read_text() for module in modules)))
         self.assertIn("launchOptions: { proxy: fixtureProxy }", (ROOT / "playwright.config.ts").read_text())
 
+    def test_a_notice_in_the_address_is_awaited_before_the_click(self):
+        # A script in the head of every wp-admin page drops these arguments from the address. A wait that starts
+        # after the click may look for an address that is already gone, and then it lasts until the timeout.
+        # Right: await Promise.all([page.waitForURL(/message=/), button.click()]).
+        wait = r"waitForURL\(/[^/]*\b(?:message|saved|updated|deleted|notice|hs-ad-slots)="
+        sources = {path.relative_to(ROOT): path.read_text() for path in sorted((ROOT / "tests").rglob("*"))
+                   if path.suffix in {".mjs", ".ts"}}
+        self.assertGreater(sum(len(re.findall(wait, text)) for text in sources.values()), 9)
+        for path, text in sources.items():
+            with self.subTest(path=path):
+                self.assertEqual([], re.findall(rf"await\s+[\w.]+\.{wait}.*", text))
+
     def test_asset_url_stubs_do_not_use_live_hosts(self):
         stub = re.compile(r"function\s+(?:plugin_dir_url|plugins_url|content_url)\s*\([^)]*\)\s*\{[^}]+")
         for path in [*(ROOT / "tests/fixtures").glob("*.php"), *(ROOT / "tests").glob("test_*.py")]:

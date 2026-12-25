@@ -126,7 +126,8 @@ try {
  assert.equal(secondShortcodes[0],existingShortcodes[0],'Second gallery preserves first shortcode');
  assert.match(secondShortcodes[1],new RegExp(`ids="${fixture.attachment_ids[1]}"`),'Second gallery contains only its new selection');
  report.second_gallery=true;
- await page.locator('#save-post').click();await page.waitForURL(/message=/);await initialized();
+ // WordPress strips the notice from the address about 100 ms after the page arrives, so start looking before the click.
+ await Promise.all([page.waitForURL(/message=/),page.locator('#save-post').click()]);await initialized();
  report.saved=await content();assert.match(report.saved,/hs_ratings="1"/);
  const popupPromise=page.waitForEvent('popup');
  await page.locator('#post-preview').click();
@@ -156,14 +157,14 @@ try {
  assert.equal(await page.locator('.media-modal:visible .hs-gallery-ratings-toggle').isChecked(),true);
  assert.equal(await page.locator('.media-modal:visible select[data-setting="columns"]').inputValue(),'2');
  await page.locator('.media-modal:visible .media-modal-close').click();
- await page.locator('#publish').click();await page.waitForURL(/message=/);await initialized();
+ await Promise.all([page.waitForURL(/message=/),page.locator('#publish').click()]);await initialized();
  await page.evaluate(()=>{const e=tinymce.get('content');e.setContent(e.getContent()+'<p>Первая редакция галереи</p>');tinymce.triggerSave();});
- await page.locator('#publish').click();await page.waitForURL(/message=/);await initialized();
+ await Promise.all([page.waitForURL(/message=/),page.locator('#publish').click()]);await initialized();
  const autosaveResponse=page.waitForResponse(r=>r.url().includes('/admin-ajax.php')&&(r.request().postData()||'').includes('wp_autosave'));
  await page.evaluate(()=>{const e=tinymce.get('content');e.setContent(e.getContent()+'<p>Проверка автосохранения галереи</p>');tinymce.triggerSave();wp.autosave.server.triggerSave();});
  const autosaved=await (await autosaveResponse).json();
  assert.equal(autosaved.wp_autosave.success,true);report.autosave=true;
- await page.locator('#publish').click();await page.waitForURL(/message=/);await initialized();
+ await Promise.all([page.waitForURL(/message=/),page.locator('#publish').click()]);await initialized();
  await page.locator('a[href*="revision.php?revision="]:visible').first().click();
  await page.locator('.revisions-previous input').waitFor();
  let restore;
@@ -234,7 +235,7 @@ try {
  await authorPage.getByRole('button',{name:'Настроить галерею',exact:true}).click();
  await authorPage.getByRole('button',{name:'Update gallery',exact:true}).click();
  await authorPage.waitForFunction(()=>tinymce.get('content').getContent().includes('[gallery'));
- await authorPage.locator('#save-post').click();await authorPage.waitForURL(/message=/);
+ await Promise.all([authorPage.waitForURL(/message=/),authorPage.locator('#save-post').click()]);
  const forbidden=await authorPage.evaluate(async other=>{
   const c=hsApiGalleryEditor;
   const response=await fetch(c.url,{method:'POST',body:new URLSearchParams({action:'hs_api_gallery_import',nonce:c.nonce,post_id:other,library:'constructed-cards',object_id:'TEST_CARD_1',variant:'card'})});

@@ -40,7 +40,8 @@ playwright_image='mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814
 if [[ "${RUN_VISUAL:-0}" == "1" ]]; then
     # Every worker opens its own browser. Authenticated cases share one WordPress user and take turns to
     # sign in (tests/support/one-login.mjs), because a login rewrites the session-token store of that user.
-    integration_browsers 1 1
+    # One worker at a time (nightly) fills 1 GB.
+    integration_browsers 1 2
     visual_command=(npx playwright test tests/visual "--workers=$browser_jobs")
     if [[ "${UPDATE_VISUAL:-0}" == "1" ]]; then
         visual_command+=(--update-snapshots)

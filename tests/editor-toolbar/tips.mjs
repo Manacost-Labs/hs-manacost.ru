@@ -200,8 +200,7 @@ import { finish, fixture, openEditor, pressOverSelection, report, shots } from '
   await page.keyboard.press('Escape');
   await tip.waitFor({ state: 'hidden' });
   assert.equal(await content(), html, 'a refused search changes nothing');
-  await page.locator('#publish').click();
-  await page.waitForURL(/message=1/);
+  await Promise.all([page.waitForURL(/message=1/), page.locator('#publish').click()]);
   report.checks.push('card-tips');
   await context.close();
 }

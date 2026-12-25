@@ -335,8 +335,8 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     report.checks.push('final-tab-rebuilds-changed-article');
 
     // Saving does not touch the article markup.
-    await page.locator('#publish').click();
-    await page.waitForURL(/message=1/);
+    // WordPress strips the notice from the address about 100 ms after the page arrives, so start looking before the click.
+    await Promise.all([page.waitForURL(/message=1/), page.locator('#publish').click()]);
     await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
     report.saved = true;
   }

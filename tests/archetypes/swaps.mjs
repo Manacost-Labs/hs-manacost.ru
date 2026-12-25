@@ -213,6 +213,7 @@ const backWins = await page.evaluate(() => ({ search: location.search, depth: hi
 check(backWins.search === '' && backWins.depth === backDepth && backWins.rank === 'Все ранги' && !backWins.busy, 'Back during a slow newer choice wins: no entry pushed over, the view of the address: ' + JSON.stringify(backWins) + ' from ' + backDepth);
 await page.goForward();
 await page.waitForURL(/rank=legend/);
+await page.waitForTimeout(400);
 check(await reaches(page, () => document.querySelector('#hs-archetypes .hs-arch-switch__group [aria-current]').textContent === 'Легенда'), 'Forward after it still leads to the entry kept');
 // Long animation frames of a swap at a slow phone's CPU (4x, HS_PERF_CPU sets another rate): one warm-up swap, then two or three measured swaps to every view. A frame
 // is the swap's when one of its scripts is archetypes.js or a job mark of the script falls inside it.

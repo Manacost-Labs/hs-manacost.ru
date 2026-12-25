@@ -55,7 +55,8 @@ compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-fil
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/card-library-setup.php > .artifacts/card-library/fixture.json
 if [[ "$mode" != --perf ]]; then
     # The parts share only the read-only pages of this stand. The longest ones start first.
-    integration_browsers 1 1
+    # One part at a time (nightly) fills 1 GB.
+    integration_browsers 1 2
     "${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
         -v "$ROOT_DIR:/work" -w /work \
         'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
