@@ -22,7 +22,8 @@ cp tests/ad-slots/setup.php "$site/.integration/ad-slots-setup.php"
 cp tests/ad-slots/verify.php "$site/.integration/ad-slots-verify.php"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 "${compose[@]}" run --rm -T cli eval-file /var/www/html/.integration/ad-slots-setup.php > .artifacts/ad-slots/fixture.json
-"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=1g --pids-limit=256 \
+# The browser of this suite fills 1 GB. With Docker data in memory the kernel has nothing to drop and would kill it.
+"${docker_command[@]}" run --rm --network host --ipc=host --cpus=1 --memory=2g --pids-limit=256 \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/ad-slots/browser.mjs

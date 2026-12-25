@@ -16,9 +16,10 @@ def checks(paths):
     for path in paths:
         if plan.documentation(path):
             continue
-        # Cross-page contracts and the live-host guard live outside page modules.
+        # Cross-page contracts, the live-host guard and the search for silent
+        # waits live outside page modules.
         if path.startswith("tests/"):
-            modules.add("tests.test_fixture_browser")
+            modules.update(("tests.test_browser_stability", "tests.test_fixture_browser"))
         if path.endswith(".css"):
             modules.update(("tests.test_css_charset", "tests.test_tool_ui"))
         if path.endswith(".js"):

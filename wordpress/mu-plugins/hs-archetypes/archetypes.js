@@ -579,6 +579,15 @@
 		return jobs;
 	}
 
+	// End the loading state. A swap replaces the changed parts inside the view, the view itself stays.
+	function uncover() {
+		var view = root.querySelector('.hs-arch-view.is-loading');
+		if (view) {
+			view.classList.remove('is-loading');
+			view.setAttribute('aria-busy', 'false');
+		}
+	}
+
 	// text: the sliced page; mine: the ticket of this swap. A newer choice runs the rest of these jobs at
 	// once, without this swap's history entry or page view.
 	function apply(text, url, add, y, mine) {
@@ -666,6 +675,7 @@
 				queue = viewJobs(nextView).concat(queue);
 			}),
 			light(named('done', function () {
+				uncover();
 				var current = root.querySelector('.hs-arch-view');
 				var caption = current.querySelector('caption');
 				var note = current.querySelector('.hs-arch-note');
@@ -700,11 +710,7 @@
 			inflight = null;
 		}
 		window.clearTimeout(slow);
-		var busy = root.querySelector('.hs-arch-view.is-loading');
-		if (busy) {
-			busy.classList.remove('is-loading');
-			busy.setAttribute('aria-busy', 'false');
-		}
+		uncover();
 		if (filterInPlace(url, y)) {
 			// A bar moved ahead for the aborted choice slides back to the option on screen.
 			placeBars(barStates());
