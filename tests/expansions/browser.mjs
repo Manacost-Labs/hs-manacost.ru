@@ -454,13 +454,18 @@ await page.route(styles, async route => {
 	return route.fulfill({ response, body: (await response.text()).replace('@supports (width:1cqw)', '@supports (width:1none)') });
 });
 await page.goto(base + '/patches/35.6.2/#card-BG33_323');
-for (const [width, height] of [[1024,768],[768,1024],[390,664]]) {
+// The last two sizes are a phone of that age, upright and on its side, with the browser bars on.
+for (const [width, height] of [[1440,900],[768,1024],[375,553],[667,331]]) {
 	await page.setViewportSize({width,height});
 	await archive.locator('#card-BG33_323 .hp-pair').click();
 	await viewer.waitFor();
 	await decoded(viewer.locator('.hs-lightbox__pair-image'));
-	const old = await painted(viewer.locator('.hs-lightbox__pair'));
-	check(await viewer.locator('.hs-lightbox__pair-item').first().evaluate(item => getComputedStyle(item).containerType) === 'normal' && sameSize(old), 'Older browsers show both cards whole at ' + width + ': ' + JSON.stringify(old));
+	const comparison = viewer.locator('.hs-lightbox__pair');
+	const old = await painted(comparison);
+	const whole = Math.abs((old.api.bottom - old.api.top) / (old.api.right - old.api.left) - 705 / 512) < .05;
+	// Above its top edge the buttons would cover the captions.
+	const inside = await comparison.evaluate(pair => getComputedStyle(pair.firstElementChild).containerType === 'normal' && [...pair.querySelectorAll('figcaption')].every(label => label.getBoundingClientRect().top >= pair.getBoundingClientRect().top - 1));
+	check(whole && sameSize(old) && inside, 'Older browsers show both cards whole and the captions clear at ' + width + ': ' + JSON.stringify([inside, old]));
 	await page.keyboard.press('Escape');
 	await viewer.waitFor({state:'hidden'});
 }

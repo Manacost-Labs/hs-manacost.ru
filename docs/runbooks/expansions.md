@@ -58,7 +58,9 @@ pictures come on three canvases, so the script marks each one and the stylesheet
 - The viewer puts every picture into the frame of its cell (`.hp-face`), enlarged to the screen.
   `patches.js` does it on `hs-lightbox:show`, so a size is set once for both places. Legendary art
   rises into the gutter, therefore pairs with `hp-gutter` keep more room below the caption. Without
-  container units or `:has()` (Safari 15, Firefox 120) the window sets the size of the frame.
+  container units or `:has()` (Safari 15, Firefox 120) the size is the window height less the toolbar,
+  paddings and captions of the viewer. After a change of those in `hs-manacost-lightbox` check the
+  two numbers in `patches.css`.
 - A server picture of a timewarp card already shows its cost. Only a local picture gets the coin
   from `hs-bg-timewarp/assets`.
 - A card whose golden version alone changed opens on «Золотая». The script compares the stats and the

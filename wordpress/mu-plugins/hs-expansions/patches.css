@@ -99,9 +99,10 @@
    constructed cards, on a 512 × 776 canvas with a transparent gutter above the card. */
 :is(#hs-patches,.hp-article,.hs-lightbox) .hp-face .hp-api {padding:4%;box-sizing:border-box}
 :is(#hs-patches,.hp-article,.hs-lightbox) .hp-face .hp-gutter {transform:translateY(-4%) scale(1.12)}
-/* Safari 15 and Firefox 120 lack the features below, there the window sets the size. */
-.hs-lightbox .hp-face {width:min(100%,50vh,475px)}
-@media(max-width:600px){.hs-lightbox .hp-face {width:min(100%,21vh)}}
+/* Safari 15 and Firefox 120 lack the features below. There the cards take the window height less
+   the toolbar, paddings and captions. */
+.hs-lightbox .hp-face {width:min(100%,(100vh - 160px)*.72,475px);width:min(100%,(100dvh - 160px)*.72,475px)}
+@media(max-width:600px){.hs-lightbox .hp-face {width:min(100%,(50vh - 124px)*.72);width:min(100%,(50dvh - 124px)*.72)}}
 @supports (width:1cqw) and selector(:has(a)) {
 	/* As large as the screen allows below a 38 px caption. The transparent margins may overlap it. */
 	.hs-lightbox__pair-item:has(.hp-face) {container-type:size}
