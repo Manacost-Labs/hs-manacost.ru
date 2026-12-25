@@ -22,7 +22,8 @@ class QuickCheckTests(unittest.TestCase):
         self.assertIn("tests.test_soft_nav", checks(["wordpress/mu-plugins/hs-bg-heroes/heroes.js"]))
         archive = ["tests/fixtures/seo-recovery.php",
                    "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"]
-        self.assertTrue({"tests.test_fixture_browser", "tests.test_seo_audit_fixes"} <= set(checks(archive)))
+        self.assertTrue({"tests.test_browser_stability", "tests.test_fixture_browser",
+                         "tests.test_seo_audit_fixes"} <= set(checks(archive)))
         card = ["wordpress/mu-plugins/hs-card-tile/tile.css", "tests/archetypes/browser.mjs"]
         self.assertTrue({"tests.test_archetypes", "tests.test_card_library", "tests.test_fixture_browser",
                          "tests.test_arena_card_tiers", "tests.test_tool_ui"} <= set(checks(card)))
