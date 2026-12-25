@@ -86,7 +86,11 @@ jobs:
       - name: Recheck release controls
         if: steps.plan.outputs.reuse == 'true'
         run: |
-          if [[ "$(git config core.sparseCheckout)" == true ]]; then git sparse-checkout add .agents services; fi
+          if [[ "$(git config core.sparseCheckout)" == true ]]; then
+            # Now and then GitHub stops sending files and never closes the connection. Start over after 20 seconds.
+            git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 sparse-checkout add .agents services ||
+              git sparse-checkout add .agents services
+          fi
           python3 ops/ci/run-tests.py test_quality_plan.py test_release_pipeline_speed.py test_release_queue.py
       # Populate once before fan-out. Every consumer verifies the PHAR again.
       - uses: actions/cache@v4

@@ -200,7 +200,7 @@ class CheckJobTests(unittest.TestCase):
     def test_the_release_recheck_of_main_works_on_the_checkout_of_the_plan_job(self):
         """The plan job has a few folders. A test that reads one more passes in this job and stops every release."""
         plan = (ROOT / ".github/workflows/quality.yml").read_text(encoding="utf-8").split("\n  plan:\n", 1)[1]
-        plan = plan.split("\n  npm-advisories:\n", 1)[0]
+        plan = re.split(r"\n  (?=\S)", plan, maxsplit=1)[0] + "\n"
         folders = json.loads(re.search(r"sparse-checkout: .*fromJSON\('(.+)'\)", plan)[1]).split("\n")
         self.assertIn("tests", folders)
         work = self.temp / "work"
@@ -221,12 +221,23 @@ class CheckJobTests(unittest.TestCase):
                 if (ROOT / path).is_file():
                     (work / path).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy(ROOT / path, work / path)
-        self.assertIn("        if: steps.plan.outputs.reuse == 'true'\n", self.step("Recheck release controls", plan))
+        step = self.step("Recheck release controls", plan)
+        self.assertIn("        if: steps.plan.outputs.reuse == 'true'\n", step)
+        self.assertNotIn("continue-on-error", step)
         recheck = self.script("Recheck release controls", plan)
-        for module in ("quality_plan", "release_pipeline_speed", "release_queue"):
-            self.assertIn(f" test_{module}.py", recheck)
-        result = subprocess.run(["bash", "-e", "-c", recheck], cwd=work,
-                                capture_output=True, text=True, env=ENV)
+        self.assertEqual("python3 ops/ci/run-tests.py test_quality_plan.py test_release_pipeline_speed.py test_release_queue.py",
+                         recheck.rstrip().splitlines()[-1])
+        # GitHub sometimes stops sending the files. Here the download that gives up after 20 seconds always fails.
+        tried, shim = self.temp / "tried", self.temp / "bin/git"
+        shim.parent.mkdir()
+        shim.write_text(f'''#!/bin/sh
+case "$*" in *" http.lowSpeedTime=20 sparse-checkout add "*) touch {tried}; exit 128 ;; esac
+exec {shutil.which("git")} "$@"
+''')
+        shim.chmod(0o755)
+        result = subprocess.run(["bash", "-e", "-c", recheck], cwd=work, capture_output=True, text=True,
+                                env=ENV | {"PATH": f"{shim.parent}:{ENV['PATH']}"})
+        self.assertTrue(tried.exists())
         self.assertEqual(0, result.returncode, result.stdout[-6000:] + result.stderr[-2000:])
         self.assertRegex(result.stdout, r"\nRan \d{2,} tests in 3 modules, ")
 

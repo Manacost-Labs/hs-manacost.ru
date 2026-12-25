@@ -888,7 +888,7 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertIn("          coverage: none\n", job)
         self.assertLess(job.index(restore), check)
         self.assertGreater(job.index(save), check)
-        # The nightly and manual runs analyse everything from scratch, so an error in saved results lives a day at most.
+        # The nightly and manual runs analyse everything from scratch. The first one that passes replaces a wrong result.
         # A fork could save a prepared result in one commit and use it in the next.
         reads = restore.split("if: >-\n", 1)[1].split("        id: php-analysis\n", 1)[0]
         self.assertEqual("needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none' && "
