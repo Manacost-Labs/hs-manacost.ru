@@ -105,6 +105,29 @@ class CheckJobTests(unittest.TestCase):
         self.assertEqual({re.search(r"node-version: '(.+)'\n", self.job)[1]}, prefetched)
         self.assertIn("          coverage: none\n", self.job)
 
+    def test_node_is_unpacked_for_the_processor_of_the_machine(self):
+        script = self.script("Prefetch the pinned Node.js") + "\nwait\n"
+        sums = {}
+        for machine, name in (("ARM64", "arm64"), ("X64", "x64")):
+            with self.subTest(machine=machine), tempfile.TemporaryDirectory(dir=self.temp) as folder:
+                cache, tools = Path(folder) / "cache", Path(folder) / "bin"
+                for path in (cache, tools, Path(folder) / "node/bin"):
+                    path.mkdir(parents=True)
+                (Path(folder) / "node/bin/node").touch()
+                subprocess.run(["tar", "czf", f"{folder}/node.tar.gz", "-C", folder, "node"], check=True)
+                for tool, body in (("curl", f'cp {folder}/node.tar.gz node.tar.gz; echo "$*" >{folder}/url'),
+                                   ("sha256sum", f"cat >{folder}/sum")):
+                    (tools / tool).write_text(f"#!/bin/sh\n{body}\n")
+                    (tools / tool).chmod(0o755)
+                subprocess.run(["bash", "-e", "-c", script], check=True, timeout=30, env={
+                    **ENV, "PATH": f"{tools}:{os.environ['PATH']}", "RUNNER_ARCH": machine, "RUNNER_TOOL_CACHE": str(cache)})
+                # setup-node looks for this folder and this mark.
+                self.assertTrue((cache / f"node/22.22.2/{name}/bin/node").is_file())
+                self.assertTrue((cache / f"node/22.22.2/{name}.complete").is_file())
+                self.assertIn(f"/node-v22.22.2-linux-{name}.tar.gz", (Path(folder) / "url").read_text())
+                sums[name] = (Path(folder) / "sum").read_text().split()[0]
+        self.assertEqual(2, len(set(sums.values())))
+
     def test_longest_modules_start_first_and_none_is_lost(self):
         runner = runpy.run_path(str(ROOT / "ops/ci/run-tests.py"))
         names = {path.name for path in (ROOT / "tests").glob("test_*.py")}

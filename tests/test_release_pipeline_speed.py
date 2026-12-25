@@ -913,20 +913,23 @@ class QueueTests(unittest.TestCase):
         quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
         runners = dict(re.findall(r"^  ([a-z-]+):\n(?:(?:    .*)?\n)*?    runs-on: (.+)$", quality, re.M))
         self.assertCountEqual(re.findall(r"^  ([a-z-]+):$", quality.split("\njobs:\n", 1)[1], re.M), runners)
-        switch = runners.pop("code-quality").removeprefix("&runner ")
-        self.assertEqual(["*runner"] * 2, [runners.pop(job) for job in ("check", "wordpress-integration")])
-        # The rest is quick, builds the production package or decides about the release.
+        light, heavy = runners.pop("plan").removeprefix("&arm "), runners.pop("code-quality").removeprefix("&heavy ")
+        self.assertEqual(["*arm", "*heavy"], [runners.pop(job) for job in ("quality-ready", "check")])
+        stands = runners.pop("wordpress-integration")
+        self.assertIn(f"    runs-on: {stands}\n", (WORKFLOWS / "prepare-ci.yml").read_text(encoding="utf-8"))
+        # The rest is quick or builds the production package.
         self.assertEqual({"ubuntu-latest"}, set(runners.values()))
-        self.assertIn(f"    runs-on: {switch}\n", (WORKFLOWS / "prepare-ci.yml").read_text(encoding="utf-8"))
-        ignored = ["", "ubuntu-latest", "self-hosted", "hs-manacost-production", "hs-manacost-admin-perf"]
+        ignored = ["", "self-hosted", "hs-manacost-production", "hs-manacost-admin-perf"]
         clouds = ["blacksmith-4vcpu-ubuntu-2404", "depot-ubuntu-24.04-4"]
         # Strings, && and || work in JavaScript as they do in workflow expressions.
         script = """const startsWith = (text, start) => (text ?? '').startsWith(start);
-const pick = (vars) => """ + re.fullmatch(r"\$\{\{ (.+) \}\}", switch).group(1) + """;
+const pick = (vars) => [""" + ", ".join(re.fullmatch(r"\$\{\{ (.+) \}\}", text).group(1) for text in (light, heavy, stands)) + """];
 console.log(JSON.stringify([{}, ...JSON.parse(process.argv[1]).map((CI_RUNNER) => ({CI_RUNNER}))].map(pick)));"""
-        result = subprocess.run(["node", "-e", script, json.dumps(ignored + clouds)],
+        result = subprocess.run(["node", "-e", script, json.dumps([*ignored, "ubuntu-latest", *clouds])],
                                 capture_output=True, text=True, check=True, timeout=10)
-        self.assertEqual(["ubuntu-latest"] * (1 + len(ignored)) + clouds, json.loads(result.stdout))
+        arm, usual = "ubuntu-26.04-arm", "ubuntu-latest"
+        self.assertEqual([[arm, arm, usual]] * (1 + len(ignored)) + [[usual] * 3] + [[arm, cloud, cloud] for cloud in clouds],
+                         json.loads(result.stdout))
 
     def test_first_wave_includes_long_suites(self):
         matrix = (WORKFLOWS / "quality.yml").read_text().split("\n  wordpress-integration:\n", 1)[1]
