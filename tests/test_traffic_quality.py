@@ -145,6 +145,14 @@ class NetworksTest(unittest.TestCase):
         self.assertEqual(self.nets.robot("192.0.2.200", "node"), ("Свои сервисы", "internal", True))
         self.assertIsNone(self.nets.robot("192.0.2.200", CHROME.format(159)))
 
+    def test_robots_behind_ai_answers_are_told_from_training_robots(self):
+        for name in ("OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Perplexity-User", "Claude-User", "Claude-SearchBot", "DuckAssistBot", "MistralAI-User"):
+            self.assertEqual(self.nets.robot("192.0.2.3", f"Mozilla/5.0 (compatible; {name}/1.0)")[1:], ("answers", True), name)
+            self.assertEqual(self.nets.robot("192.0.2.99", f"Mozilla/5.0 (compatible; {name}/1.0)")[1:], ("fake", False), name)
+        for name in ("GPTBot", "ClaudeBot"):
+            self.assertEqual(self.nets.robot("192.0.2.3", f"Mozilla/5.0 (compatible; {name}/1.3)")[1:], ("ai", True), name)
+        self.assertIn("answers", networks.TRUSTED)
+
     def test_browsers_and_the_yandex_app_are_not_robots(self):
         for agent in (CHROME.format(159), "Mozilla/5.0 (Linux; Android 9; wv) Chrome/99.0.0.0 Mobile Safari/537.36 YandexSearch/9.5",
                       "Mozilla/5.0 (Linux; arm_64; Android 14) Chrome/140.0.0.0 YaBrowser/26.1 Mobile Safari/537.36",
@@ -301,7 +309,7 @@ class Table:
 
     @staticmethod
     def robot(address, agent):
-        return ("Googlebot", "search", True) if agent == "good" else ("OpenAI", "ai", True) if agent == "ai" else ("SomeBot", "declared", False) if agent == "bot" else None
+        return {"good": ("Googlebot", "search", True), "answer": ("ChatGPT", "answers", True), "ai": ("OpenAI", "ai", True), "bot": ("SomeBot", "declared", False)}.get(agent)
 
 
 class RequestsTest(unittest.TestCase):
@@ -385,12 +393,12 @@ class RequestsTest(unittest.TestCase):
         # At once nineteen filters or 271 pages of a network, then one every thirty or two seconds.
         self.assertEqual([sum(rules[rule]["requests"].values()) for rule in ("filters", "network")], [19, 29])
 
-    def test_only_search_robots_count_as_limited_search(self):
+    def test_only_robots_of_search_and_ai_answers_count_as_limited_search(self):
         requests = self.build()
-        for agent, status in (("good", 429), ("good", 403), ("bot", 429)):
+        for agent, status in (("good", 429), ("good", 403), ("answer", 429), ("ai", 429), ("bot", 429)):
             requests.add(9, "20.0.0.3", "GET", "/", status, agent)
         requests.classify({}, Table)
-        self.assertEqual(requests.report()["searchLimited"], 1)
+        self.assertEqual(requests.report()["searchLimited"], 2)
 
     def test_refused_requests_are_counted_by_class(self):
         data = self.build().guard({("10.0.0.1", "bot"): {"64500": [400, 390, 0]}, ("20.0.0.1", "person"): {"64500": [2, 0, 2], "door": [3, 0, 0]}, ("10.9.9.9", "late"): {"64501": [1, 1, 0]}})

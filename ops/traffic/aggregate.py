@@ -297,7 +297,7 @@ class Requests:
                 hours[name][hit % DAY // 3600] += 1
                 views[name][hit // DAY] += 1
         internal = sum(len(c.hits) for c in self.clients.values() if c.robot and c.robot[1] == "internal")
-        search = sum((c.status or {}).get(429, 0) for c in self.clients.values() if c.robot and c.robot[1:] == ("search", True))
+        search = sum((c.status or {}).get(429, 0) for c in self.clients.values() if c.robot and c.robot[2] and c.robot[1] in ("search", "answers"))
         if self.beyond or any(self.missed):
             total[UNKNOWN] += self.beyond
             pages[UNKNOWN] += sum(self.missed)
@@ -365,7 +365,7 @@ class Requests:
             clients[name] += 1
             appeals += any(appealed for _, _, appealed in rules.values())
             for network, (count, denied, _) in rules.items():
-                # These are never to be refused. Collectors for AI services are verified too, but not exempt.
+                # These are never to be refused. Robots that train models are verified too, but not exempt.
                 trusted += denied if c and c.robot and c.robot[2] and c.robot[1] in TRUSTED else 0
                 requests[name] += count
                 refused[name] += denied
@@ -376,7 +376,7 @@ class Requests:
 
     def rehearsal(self):
         """What each proposed limit would have touched. Nothing is blocked by this."""
-        # The rules know these robots by address. Collectors for AI services get no exemption.
+        # The rules know these robots by address. Robots that train models get no exemption.
         judged = [(client[0], c) for client, c in self.clients.items() if not (c.robot and c.robot[2] and c.robot[1] in (*TRUSTED, "internal"))]
         remote = lambda c: c.net and c.net[2] in REMOTE
         catalog = {i for path, i in self.numbers.items() if path.startswith(CATALOG)}

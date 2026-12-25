@@ -45,11 +45,11 @@ def lists(db, feeds, own):
     known = list(own)
     for robot in CURATED["robots"]:
         if robot["group"] in TRUSTED:
-            nets = [net for url in robot.get("ranges", ()) for net in feeds.get(url, {}).get("nets", ())]
-            nets += [net for asn in robot.get("asn", ()) for net in prefixes[asn]]
-            if not nets:
-                raise SystemExit(f"{robot['name']}: no addresses, nothing is written")
-            known += nets
+            published = [feeds.get(url, {}).get("nets") for url in robot.get("ranges", ())]
+            announced = [net for asn in robot.get("asn", ()) for net in prefixes[asn]]
+            if not all(published) or not (published or announced):
+                raise SystemExit(f"{robot['name']}: a list of addresses is missing, nothing is written")
+            known += [net for nets in (*published, announced) for net in nets]
     return {"refuse": text(refused), "known": text({1: known}),
             "remote": text({asn: nets for asn, nets in prefixes.items() if kinds[asn] in REMOTE})}
 

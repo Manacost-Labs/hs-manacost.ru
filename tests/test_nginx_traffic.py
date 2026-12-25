@@ -1,6 +1,7 @@
 """Replay bursts against a disposable origin. The upstream never runs WordPress."""
 import http.client
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -128,8 +129,8 @@ http {{
                    "Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0)", "Mozilla/5.0 (compatible; BacklinksExtendedBot)"):
             self.assertEqual(self.hit("/library/card-123/", ua), 403)
             self.assertEqual(self.hit("/article/", ua, "hs-manacost.com"), 403)
-            # Robots of AI answers may bring readers, so articles stay open to them and closed to the rest.
-            answers = ua.startswith(("meta-externalagent", "GPTBot"))
+            # Robots of AI answers and of search made for AI may bring readers: articles stay open to them, closed to the rest.
+            answers = ua.startswith(("meta-externalagent", "GPTBot", "KeenableBot", "ShapBot"))
             for path in ("/", "/article/", "/wp-json/wp/v2/posts", "/feed/", "/sitemap.xml"):
                 self.assertEqual(self.hit(path, ua), 200 if answers else 403, (ua, path))
             # An edge may keep a refusal of these files and show it to readers.
@@ -175,3 +176,22 @@ http {{
             self.assertIn(429, statuses)
         self.assertEqual(self.hit("/wp-login.php?action=lostpassword", ip="198.51.100.1"), 200)
         self.assertEqual(self.hit("/wp-admin/admin-ajax.php", method="POST"), 200)
+
+
+class EdgeRobotsTest(unittest.TestCase):
+    """The edges refuse robots by name before the origin sees them, so a mistake there costs places in search and in AI answers."""
+
+    def test_edges_agree_and_never_refuse_search_or_answers(self):
+        found = []
+        for path in ("timeweb/relay.conf", "edge-robots.conf"):
+            names = re.search(r"map [$]http_user_agent [$](?:blocked|hs_bad)_bot [{]\s+default 0;\s+~[*][(](.+)[)] 1;", (ROOT / path).read_text())
+            found.append(names[1])
+        self.assertEqual(*found)
+        refused = re.compile(found[0].replace("[[:space:]]", r"\s"), re.I)
+        for name in ("Googlebot", "Google-InspectionTool", "GoogleOther", "YandexBot", "YandexAdditionalBot", "bingbot", "Applebot", "DuckDuckBot", "DuckAssistBot",
+                     "Mail.RU_Bot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Perplexity-User", "Claude-User", "Claude-SearchBot", "MistralAI-User",
+                     "meta-webindexer", "meta-externalfetcher", "facebookexternalhit", "Amzn-SearchBot", "ShapBot", "KeenableBot", "TelegramBot", "vkShare"):
+            self.assertIsNone(refused.search(f"Mozilla/5.0 (compatible; {name}/1.0)"), name)
+        # These train models or collect data for sale and bring no reader.
+        for name in ("GPTBot", "ClaudeBot", "CCBot", "Bytespider", "Applebot-Extended", "SemrushBot", "Screaming Frog SEO Spider"):
+            self.assertIsNotNone(refused.search(f"Mozilla/5.0 (compatible; {name}/1.0)"), name)

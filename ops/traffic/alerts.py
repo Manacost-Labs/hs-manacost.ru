@@ -75,13 +75,14 @@ def evaluate(reports, now, rules=None):
         people, search, appeals = guard["refused"][HUMAN], guard.get("trusted", 0), guard["appeals"]
         if people or search or appeals:
             warn("guard", "networks", "Правило отказа задело не робота",
-                 f"За сегодня об ошибке сообщили с закрытой страницы: {appeals}. Отказано живым посетителям: {people}, настоящим поисковикам: {search}. "
-                 "Отключите правило networks, catalog или headers в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx. Какое сработало, видно в hs-manacost.ru.guard.log.")
+                 f"За сегодня об ошибке сообщили с закрытой страницы: {appeals}. Отказано живым посетителям: {people}, настоящим роботам поиска и ответов ИИ: {search}. "
+                 "Если отказано роботам, сначала обновите списки командой ops.traffic.guard и перезагрузите nginx: их адреса меняются. Если не помогло, отключите "
+                 "правило networks, catalog или headers в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx. Какое сработало, видно в hs-manacost.ru.guard.log.")
     http = current.get("http", {})
     refused, search = http.get("status", {}).get("429", {}).get(HUMAN, 0), http.get("searchLimited", 0)
     if "on" in ((rules or {}).get("pages"), (rules or {}).get("filters")) and max(refused, search) > 10:
         warn("guard", "limits", "Лимиты задевают людей или поисковики",
-             f"За сегодня отказы 429 получили живые посетители: {refused}, настоящие поисковики: {search}. Граница 10. "
+             f"За сегодня отказы 429 получили живые посетители: {refused}, настоящие роботы поиска и ответов ИИ: {search}. Граница 10. "
              "Отключите правила pages и filters в /etc/nginx/hs-traffic/mode.conf и перезагрузите nginx.")
 
     same = [reports.get(str(now.date() - timedelta(days=1 + 7 * week))) for week in range(5)]
