@@ -563,7 +563,12 @@ def plan(env):
     event = env["GITHUB_EVENT_NAME"]
     base, head, same_tree = parents()
     if event == "pull_request" and base and base == env["PR_BASE"] and head == env["PR_HEAD"]:
-        return select(changes(base), base), same_tree, False
+        suites = select(changes(base), base)
+        if suites != SUITES:
+            # A sparse checkout has no old versions of the changed files. Fetch them all
+            # here, where a failure means a full run. The checks below then stay offline.
+            git("diff", "--numstat", "--no-renames", base, "HEAD", "--")
+        return suites, same_tree, False
     if event == "merge_group":
         if (base and env.get("GITHUB_RUN_ATTEMPT") == "1"
                 and env.get("GROUP_TARGET") == "refs/heads/main" and env.get("GROUP_BASE") == base

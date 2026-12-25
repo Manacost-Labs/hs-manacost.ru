@@ -52,6 +52,9 @@ jobs:
           # Queue and main can verify one intervening merge offline.
           fetch-depth: ${{ (github.event_name == 'merge_group' || github.event_name == 'push') && 3 || 2 }}
           persist-credentials: false
+          # A pull request needs the planner, not 850 MB of pictures. Git fetches the few changed
+          # files it compares on demand. That needs no token only while the repository is public.
+          sparse-checkout: ${{ github.event_name == 'pull_request' && !github.event.repository.private && fromJSON('".github\nconfig\nops\ntests"') || '' }}
       - name: Select suites and check prior coverage
         id: plan
         env:
