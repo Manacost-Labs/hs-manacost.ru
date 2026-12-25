@@ -221,6 +221,13 @@ jobs:
       # Advisory data changes independently of the tested tree. Audit every run.
       - name: Audit locked PHP dependencies
         run: make quality-audit
+      # Measurement branch only, never for main.
+      - name: Keep PHP analysis of the measurement branch
+        if: github.head_ref == 'tmp/ci-win-all'
+        uses: actions/cache/save@v4
+        with:
+          path: *php-analysis
+          key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-${{ github.run_id }}
       - name: Build WordPress change impact report
         if: needs.plan.outputs.reuse != 'true'
         env:
