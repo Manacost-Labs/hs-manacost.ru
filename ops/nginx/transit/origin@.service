@@ -1,0 +1,11 @@
+[Unit]
+Description=Manacost transit connection %i
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=-/usr/local/sbin/manacost-transit-accept
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeDirectory=sshd
+RuntimeDirectoryPreserve=yes

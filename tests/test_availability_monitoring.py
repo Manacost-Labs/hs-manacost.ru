@@ -6,7 +6,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import socket
 import subprocess
 import tempfile
 import unittest
@@ -760,7 +759,7 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
         self.assertEqual(code, 1)
         self.assertRegex(log, r"FAIL .*php-fpm81")
 
-    def test_only_moscow_uses_the_probe_socket_and_propagates_transport_errors(self):
+    def test_every_node_is_probed_directly_and_transport_errors_propagate(self):
         # Record the actual curl boundary. Even an HTTP 200 must fail on a partial transfer.
         runner = r'''
             exec 3>&1 >/dev/null
@@ -784,32 +783,16 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
             ("ops/smoke-check.sh", 'request hs-manacost.ru "$1" /_proxy_health 200', 2),
             ("ops/monitoring/hs-manacost-healthcheck.sh", 'check_proxy_edge "$1"', 9),
         )
-        moscow = "194.67.92.242"
-        with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as sock:
-            path = Path(tmp) / "https.sock"
-            sock.bind(str(path))
-            regular = Path(tmp) / "regular"
-            regular.touch()
-            cases = [("91.198.220.213", path, False), (moscow, path, True), (moscow, path.with_suffix(".missing"), False),
-                     (moscow, regular, False), ("186.246.28.244", path, False),
-                     ("57.129.183.118", path, False), ("151.80.21.140", path, False)]
-            with socket.socket(socket.AF_UNIX) as denied:
-                blocked = Path(tmp) / "blocked.sock"
-                denied.bind(str(blocked))
-                blocked.chmod(0)
-                if not os.access(blocked, os.W_OK):
-                    cases.append((moscow, blocked, False))
-
+        with tempfile.TemporaryDirectory() as tmp:
             for script, probe, count in probes:
                 source = (ROOT / script).read_text()
                 if script == "ops/smoke-check.sh":
                     source, marker, _ = source.partition('\nif [[ "$mode" == ci')
                     self.assertTrue(marker, "Do not run the smoke-check entrypoint")
-                for ip, fixture, regional in cases:
-                    with self.subTest(script=script, ip=ip, fixture=fixture):
+                for ip in ("91.198.220.213", "186.246.28.244", "57.129.183.118", "151.80.21.140"):
+                    with self.subTest(script=script, ip=ip):
                         result = subprocess.run(
-                            ["bash", "-c", runner + probe, "test", ip],
-                            input=source.replace("/run/manacost-moscow-probe/https.sock", str(fixture)),
+                            ["bash", "-c", runner + probe, "test", ip], input=source,
                             env={"PATH": "/usr/bin:/bin", "HEALTHCHECK_LOG": str(Path(tmp) / "log")},
                             capture_output=True, text=True, timeout=5)
                         self.assertNotEqual(result.returncode, 0, result.stderr)
@@ -821,12 +804,8 @@ for path in pathlib.Path(sys.argv[1]).glob("*.state"):
                         for line in calls:
                             args = line.rstrip("\t").split("\t")
                             self.assertTrue(any(a.startswith("https://hs-manacost.ru/") for a in args))
-                            self.assertFalse({"--insecure", "-k"}.intersection(args))
+                            self.assertFalse({"--insecure", "-k", "--unix-socket"}.intersection(args))
                             self.assertEqual(args[args.index("--resolve") + 1], f"hs-manacost.ru:443:{ip}")
-                            self.assertEqual(args.count("--unix-socket"), int(regional))
-                            if regional:
-                                self.assertFalse({"-4", "--ipv4", "-6", "--ipv6"}.intersection(args))
-                                self.assertEqual(args[args.index("--unix-socket") + 1], str(fixture))
 
     def test_all_failed_hs_probes_fit_full_deadline_with_local_headroom(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -896,8 +875,8 @@ raise SystemExit(28)
                 "https://hs-manacost.ru/wp-content/uploads/2026/03/bg-separator-2-optimized.png", "200"))
             self.assertEqual(by_name["bg_proxy"][1], "200")
             self.assertEqual(by_name["proxy_rejects_unlisted_host"][1], "403")
-            # 8 HTTP x20s, DNS x3s, legacy 10s, SSH 15s, parser 20s, local 20s.
-            self.assertEqual(len(calls), 8)
+            # 7 HTTP x20s, DNS x3s, legacy 10s, SSH 15s, parser 20s, local 20s.
+            self.assertEqual(len(calls), 7)
             self.assertLessEqual(len(calls) * 20 + 9 + 10 + 15 + 20 + 20, 240)
 
 
