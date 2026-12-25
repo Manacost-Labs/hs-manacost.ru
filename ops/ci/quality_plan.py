@@ -56,16 +56,18 @@ SUITE_STEPS = {
 NIGHTLY = ("arena-card-tiers-perf", "card-library-perf")
 SUITES = tuple(s for s in SUITE_STEPS if s not in NIGHTLY)
 FULL = SUITES, False, False
-# Share setup and image layers only. Both commands still own fresh Compose stacks.
-PAIRS = {
-    "bg-video": "bg-timewarp",
-    "bg-games": "bg-strategies",
-    "arena-legendaries": "arena-class-tiers",
-    "article-images": "image-frame",
-    "assemble": "page-promos",
-    "site-header": "nav-menu",
-    "hs-roles": "hearthpulse-users",
-    "expansions": "ad-slots",
+# Light suites that share a runner: runner -> companions. Every suite still owns a
+# fresh stand (ops/ci/lanes.sh). The long ones stay alone, so a group never sets the
+# length of a run. Editor media and matchups lost races beside other browsers.
+GROUPS = {
+    "site-header": ("nav-menu", "assemble", "page-promos", "meta"),
+    "article-images": ("image-frame", "hs-roles", "hearthpulse-users"),
+    "bg-games": ("bg-strategies",),
+    "bg-video": ("bg-timewarp",),
+    "arena-legendaries": ("arena-class-tiers",),
+    "expansions": ("ad-slots",),
+    "card-changes": ("article-cards",),
+    "arena-card-tiers": ("bg-heroes",),
 }
 
 
@@ -75,11 +77,12 @@ def wide(suites):
 
 
 def batches(suites):
-    # Full runs follow measured job durations, including both halves of pairs.
-    # Small PRs run the selected commands independently.
-    if not wide(suites):
+    # Nightly and manual runs judge time: nothing may run beside their suites.
+    # Small PRs start few suites, so each of them gets a runner of its own.
+    if not wide(suites) or set(NIGHTLY) & set(suites):
         return {s: (s,) for s in suites}
-    return {s: (s, PAIRS[s]) if s in PAIRS else (s,) for s in suites if s not in PAIRS.values()}
+    companions = {s for group in GROUPS.values() for s in group}
+    return {s: (s, *GROUPS.get(s, ())) for s in suites if s not in companions}
 
 
 # Admin screens, or pages and widgets that return early on library pages.
@@ -289,7 +292,7 @@ def jobs_passed(run, results, base, suites, compact, failed=()):
         for runner, batch in batches(suites).items():
             steps = {SUITE_STEPS[s] for s in batch}
             if len(batch) > 1:
-                steps.add("Isolate the next WordPress fixture")
+                steps.add("Start WordPress stands side by side")
             required[f"wordpress-integration ({runner})"] = steps
         if "reader-shell" in suites:
             required["wordpress-integration (reader-shell)"].add("Check analytics with intercepted pageviews in Chromium")
@@ -637,9 +640,9 @@ if __name__ == "__main__":
         print(f"combined={json.dumps(combined)}", file=output)
         print(f"docs={json.dumps(docs)}", file=output)
         print(f"integration={json.dumps(bool(suites))}", file=output)
-        groups = batches(suites)
-        pairs = {host: batch[1] for host, batch in groups.items() if len(batch) == 2}
-        print(f"suites={json.dumps(list(groups) or ['behaviour'])}", file=output)
-        print(f"pairs={json.dumps(pairs)}", file=output)
+        runners = batches(suites)
+        groups = {runner: batch for runner, batch in runners.items() if len(batch) > 1}
+        print(f"suites={json.dumps(list(runners) or ['behaviour'])}", file=output)
+        print(f"groups={json.dumps(groups)}", file=output)
         print(f"exact={json.dumps(exact)}", file=output)
         print(f"reuse={json.dumps(reuse)}", file=output)

@@ -16,6 +16,7 @@ class QuickCheckTests(unittest.TestCase):
         self.assertIn("tests.test_release_pipeline_speed", names)
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(["tests.test_ci_flow"], checks(["ops/ci/quick-check.py"]))
+        self.assertEqual(["tests.test_ci_lanes"], checks(["ops/ci/lanes.sh"]))
         self.assertEqual([], checks(["docs/runbooks/check.md"]))
         self.assertEqual({"tests.test_archetypes", "tests.test_css_charset", "tests.test_tool_ui"},
                          set(checks(["wordpress/mu-plugins/hs-archetypes/archetypes.css"])))
