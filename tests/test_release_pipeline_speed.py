@@ -2,6 +2,7 @@ import json
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -518,6 +519,8 @@ class PipelineCapacityTests(unittest.TestCase):
                                     capture_output=True, text=True, check=True)
             self.assertEqual(command, result.stdout.strip())
         self.assertNotIn("make code-quality", check)
+        self.assertIn("MAKEFLAGS: --jobs=4 --output-sync=target",
+                      workflow_step(code_quality, "Check first-party WordPress code quality"))
         for target in ("make code-quality", "make quality-audit", "make change-impact"):
             self.assertIn(target, code_quality)
 
@@ -582,14 +585,15 @@ class PipelineCapacityTests(unittest.TestCase):
                 git("add", "-A")
                 git("commit", "-qm", path)
                 return subprocess.check_output([sys.executable, str(ROOT / "ops/ci/php-scope.py"), "HEAD^1"],
-                                               cwd=root, env=env, text=True).strip() if path != "Makefile" else ""
+                                               cwd=root, env=env, text=True).strip() if path != ".gitignore" else ""
 
             def lint(base):
                 return subprocess.run(["make", "php-lint", f"PHP_LINT_BASE={base}"], cwd=root, env=env,
                                       capture_output=True, text=True).returncode
 
             git("init", "-q")
-            commit("Makefile", (ROOT / "Makefile").read_text())
+            for path in (".gitignore", "ops/code-quality/php-lint.py", "Makefile"):
+                commit(path, (ROOT / path).read_text())
             self.assertEqual("none", commit("wordpress/mu-plugins/имя файла.css", "a{}"))
             self.assertEqual(0, lint("HEAD^1"))
             self.assertEqual("changed", commit("wordpress/mu-plugins/deep/имя файла.php", "<?php if (\n"))
@@ -601,6 +605,13 @@ class PipelineCapacityTests(unittest.TestCase):
                 self.assertEqual("changed", commit(f"wordpress/{area}", "<?php if (\n"))
                 self.assertNotEqual(0, lint("HEAD^1"), area)
             self.assertNotEqual(0, lint("missing"), "an unreadable base must not pass as an empty diff")
+            # Git may also fail later, while it downloads what a partial clone lacks.
+            git_shim = root / "bin/git"
+            git_shim.parent.mkdir()
+            git_shim.write_text(f'#!/bin/sh\n[ "$1" != diff ] || exit 128\nexec {shutil.which("git")} "$@"\n')
+            git_shim.chmod(0o755)
+            env["PATH"] = f"{git_shim.parent}:{env['PATH']}"
+            self.assertNotEqual(0, lint("HEAD^1"), "a failed search must not pass as an empty diff")
 
     def test_parallel_runner_reports_failures_and_modules_without_tests(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -800,12 +811,84 @@ class PipelineCapacityTests(unittest.TestCase):
             text = (ROOT / script).read_text(encoding="utf-8")
             self.assertIn("mcr.microsoft.com/playwright@sha256:", text, script)
 
-    def test_php_syntax_check_uses_every_core_one_file_per_process(self) -> None:
-        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
-        lint = makefile.split("\nphp-lint:\n", 1)[1].split("\n\n", 1)[0]
-        # PHP before 8.3 lints only the first file given to `php -l`.
-        self.assertIn("xargs -0 -r -n 1 -P", lint)
-        self.assertIn("php -l", lint)
+    def test_php_quality_runs_every_tool_and_all_cores(self) -> None:
+        # A local gate passes its own worker limit down. CI has none.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("MAKE", "HS_LOCAL"))}
+        plan = subprocess.check_output(["make", "-n", "code-quality", "php-lint"], cwd=ROOT, text=True,
+                                       env={**env, "GITHUB_ACTIONS": "true"})
+        for command in ("composer validate --strict", "vendor/bin/phpunit -c config/phpunit.xml",
+                        "python3 ops/code-quality/rector-ratchet.py", "vendor/bin/deptrac analyse",
+                        "ops/code-quality/run.sh changed", "ops/code-quality/run.sh full",
+                        "find wordpress config -type f -name '*.php' -print0 >.artifacts/php-files\npython3 ops/code-quality/php-lint.py --jobs"):
+            self.assertEqual(1, plan.count(command), command)
+        self.assertIn('--jobs "$(getconf _NPROCESSORS_ONLN', plan)
+
+    def test_code_quality_checks_out_everything_except_pictures(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
+        self.assertIn("          sparse-checkout-cone-mode: false\n", job)
+        lines = re.search(r"          sparse-checkout: \|\n((?: {12}\S.*\n)+)", job)[1].splitlines()
+        choice = re.compile(r"\$\{\{ needs\.plan\.outputs\.reuse == 'true' && '([^']+)' \|\| '([^']+)' \}\}")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, check=True,
+                               capture_output=True)
+
+            code = {"Makefile", "composer.lock", "ops/ci/plan.py", "ops/code-quality/run.sh", "tests/phpunit/A.php",
+                    "wordpress/mu-plugins/a.php", "wordpress/mu-plugins/a.json", ".agents/skills/a/SKILL.md"}
+            git("init", "-q")
+            for name in code | {"wordpress/uploads/a.webp", "tests/visual/b.png"}:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(name)
+            git("add", "."), git("commit", "-qm", "all"), git("config", "core.sparseCheckout", "true")
+            for group, expected in ((1, {"Makefile", "composer.lock", "ops/ci/plan.py"}), (2, code)):
+                patterns = [choice.sub(lambda match: match[group], line.strip()) for line in lines]
+                self.assertFalse([line for line in patterns if "$" in line], patterns)
+                (root / ".git/info/sparse-checkout").write_text("\n".join(patterns) + "\n")
+                git("read-tree", "-mu", "HEAD")
+                self.assertEqual(expected, {str(path.relative_to(root)) for path in root.rglob("*")
+                                            if path.is_file() and ".git" not in path.parts})
+
+    def test_php_results_move_from_main_to_pull_requests_only(self) -> None:
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        job = quality.split("\n  code-quality:\n", 1)[1].split("\n  check:\n", 1)[0]
+        restore = workflow_step(job, "Restore PHP analysis of main")
+        save = workflow_step(job, "Keep PHP analysis of main for pull requests")
+        check = job.index("- name: Check first-party WordPress code quality")
+        self.assertIn("          coverage: none\n", job)
+        self.assertLess(job.index(restore), check)
+        self.assertGreater(job.index(save), check)
+        # Main analyses everything from scratch. Its own earlier results must never reach it.
+        # A fork could save a prepared result in one commit and use it in the next.
+        self.assertIn("(github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')",
+                      restore)
+        self.assertIn("actions/cache/restore@", restore)
+        self.assertIn("&& github.ref == 'refs/heads/main'\n", save)
+        self.assertIn("actions/cache/save@", save)
+        self.assertNotIn("always()", save)
+        self.assertEqual(1, job.count("actions/cache@"), "only the Composer archives may be read and written at once")
+        # Rector keeps its results after some changes of its settings or of PHP. The key must not.
+        settings = ("php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-"
+                    "${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-")
+        for step in (restore, save):
+            self.assertIn(f"          key: {settings}${{{{ github.run_id }}}}\n", step + "\n")
+        self.assertIn(f"          restore-keys: {settings}\n", restore + "\n")
+        # A download that broke off may leave some files. None of them may reach the tools.
+        clean = workflow_step(job, "Remove a half restored PHP analysis")
+        self.assertIn("        id: php-analysis\n", restore)
+        self.assertIn("if: steps.php-analysis.outcome != 'skipped' && steps.php-analysis.outputs.cache-matched-key == ''\n", clean)
+        self.assertTrue(job.index(restore) < job.index(clean) < check)
+        owners = {".artifacts/deptrac.cache": "Makefile", ".artifacts/php-lint": "ops/code-quality/php-lint.py",
+                  ".artifacts/rector": "config/rector-quality.php"}
+        # PHPStan does not re-check an unchanged file whose hook names a changed
+        # callback. Its saved results would let a fatal error through.
+        self.assertEqual(list(owners), restore.split("path: &php-analysis |\n", 1)[1].split("          key:", 1)[0].split())
+        self.assertEqual(list(owners), clean.split("run: rm -rf ", 1)[1].split())
+        self.assertIn("path: *php-analysis\n", save)
+        for path, owner in owners.items():
+            self.assertIn(path, (ROOT / owner).read_text(encoding="utf-8"))
 
 
 class QueueTests(unittest.TestCase):
