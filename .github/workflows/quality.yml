@@ -595,7 +595,7 @@ jobs:
             .artifacts/meta/*.png
             .artifacts/matchups/*.png
             .artifacts/matchups/frames*.json
-            .artifacts/archetypes/report.json
+            .artifacts/archetypes/report*.json
             .artifacts/archetypes/screenshots/
             .artifacts/archetypes/html/
             .artifacts/archetypes/video/filters.webm
