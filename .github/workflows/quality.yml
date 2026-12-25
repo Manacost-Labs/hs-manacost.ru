@@ -647,6 +647,7 @@ jobs:
       # It leaves the processors to the next step, which runs beside it. The step after that shows its log.
       - name: Start the analytics check
         if: matrix.suite == 'reader-shell'
+        id: analytics
         run: |
           {
             status=0
@@ -658,7 +659,7 @@ jobs:
         if: matrix.suite == 'reader-shell'
         run: ops/ci/prepare-tools.sh run make reader-browser-test --jobs=4 --keep-going --output-sync=target yield='nice -n 19'
       - name: Check analytics with intercepted pageviews in Chromium
-        if: matrix.suite == 'reader-shell'
+        if: matrix.suite == 'reader-shell' && !cancelled() && steps.analytics.outcome == 'success'
         run: |
           tail --pid="$(<"$RUNNER_TEMP/analytics.pid")" -s 0.2 -n +1 -f "$RUNNER_TEMP/analytics.log"
           exit "$(<"$RUNNER_TEMP/analytics.status")"
