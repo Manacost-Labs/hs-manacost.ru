@@ -314,16 +314,10 @@ check_recent_nginx_incidents() {
     fi
 }
 
-# The regional probe socket is only for the legacy Moscow IP, never Timeweb.
-# curl still negotiates TLS with the requested hostname on that edge.
 edge_curl() {
-    local ip="$1" socket=/run/manacost-moscow-probe/https.sock
+    local ip="$1"
     shift
-    local -a route=(-4)
-    if [[ "$ip" == '194.67.92.242' && -S "$socket" && -w "$socket" ]]; then
-        route=(--unix-socket "$socket")
-    fi
-    curl --noproxy '*' --resolve "$DOMAIN:443:$ip" "${route[@]}" "$@"
+    curl --noproxy '*' --resolve "$DOMAIN:443:$ip" -4 "$@"
 }
 
 curl_headers() {

@@ -15,8 +15,10 @@ LoadCredential=com.key:/etc/letsencrypt/live/hs-manacost.com/privkey.pem
 LoadCredential=ca.pem:/etc/manacost-timeweb/ca.pem
 ExecStartPre=/usr/sbin/nginx -t -e stderr -p %d/ -c relay.conf
 ExecStart=/usr/sbin/nginx -e stderr -p %d/ -c relay.conf -g "daemon off;"
-KillSignal=SIGQUIT
-TimeoutStopSec=60s
+# Moscow has no other endpoint, so stop at once. A graceful stop refuses new
+# visitors while it waits for old connections, and the transit never ends.
+KillSignal=SIGTERM
+TimeoutStopSec=10s
 Restart=on-failure
 RestartSec=5s
 NoNewPrivileges=yes

@@ -1,8 +1,9 @@
 # Moscow public edge
 
 Only hs-manacost.ru, hs-manacost.com and their www redirects use this
-listener. Keep test and direct on Novosibirsk. The legacy Moscow endpoint
-remains available for staging probes, rollback and other sites.
+listener. Keep test and direct on Novosibirsk. The former Moscow node stopped
+answering on 22 December 2026. The provider may give its address to anybody, so
+nothing may trust it, probe it or send it a certificate.
 
 Timeweb runs nginx stream and sends PROXY v1 to three independent loopback
 forwards. Its workers create the source address from the public connection.
@@ -12,6 +13,15 @@ only the dedicated nginx Unix sockets. This separate TLS service checks SNI,
 applies request limits and replaces forwarded addresses before sending the
 request to the fixed, verified origin. WordPress, origin caching and WAF
 continue to own delivery. The relay never caches a page or retries a write.
+
+The relay asks the origin for uncompressed answers and compresses them itself at
+level 5, which makes a page a quarter lighter than the origin's fast setting.
+It also carries the traffic of Novosibirsk to the origin, see
+[transit](../transit/README.md). To install a changed relay.conf, check `nginx -t`
+on a copy of the private folder, save the installed file, replace it and run
+`systemctl restart manacost-timeweb-relay`. Moscow pauses for half a second, so
+no release may be running. The refresh timer restarts it the same way when a
+certificate was renewed.
 
 ## Prepare and test outside DNS
 
@@ -50,34 +60,14 @@ continue to own delivery. The relay never caches a page or retries a write.
    IP and the upstream-backed health route. Stop one transport, repeat and
    restore it. Do not send live form submissions for a probe.
 
-## Cutover
+## Roll back
 
-Keep the geo policy, weights, EU endpoints and Novosibirsk unchanged. Check
-that edge-ru is referenced by these two domains only. Give its Moscow endpoint
-a health check for hs-manacost.ru on /_edge_lb_health. Never attach the other
-site used by the shared monitor to Timeweb. Check the effective health of both
-Russian endpoints and roll back the exact change if the new one fails.
+Take the node out of the `edge-ru` pool in Cloudflare. Novosibirsk receives all
+Russian readers and London stays the reserve. Before that check the health of
+Novosibirsk in the same pool and wait for a running release. Keep the listeners
+for clients with cached DNS. If host configuration changed, restore only the
+saved units and files, and validate nginx and sshd before reloading. Never flush
+the firewall or caches.
 
-The DNS-only A records underneath the balancers also need the new address.
-The active failover controllers on Novosibirsk and legacy Moscow manage the
-.ru apex. Apply ops/monitoring/timeweb-failover.patch to the previously reviewed
-controller (SHA-256 1697694fdcd7797aae7b0cc8fac0b09a9ba67052b72aa48ab281552693775cbd).
-Verify the patched copy with ops/monitoring/verify-edge-failover.py. Serialize
-the record change and installation using the controllers' existing exclusive
-locks. Update only the former Moscow records. Keep timers running. Install the
-project healthcheck and apply timeweb-monitors.patch to the mirror and world
-monitors after digest checks. Keep the multi-site legacy Moscow monitor for
-the remaining sites and rollback endpoint.
-
-After at least one TTL and two controller cycles, check authoritative ECS
-answers for both names in Russia, CIS, Germany and the US, live TLS responses,
-the direct and staging routes, logs and all smoke checks.
-
-## Rollback
-
-Keep the legacy address healthy. On an unsuccessful switch restore the saved
-pool origin and monitor settings, A records, controllers under the same locks,
-and previous monitoring files, guarding against concurrent changes. Verify DNS
-and all regions again. Retain the new listeners for clients with cached DNS.
-If reverting host configuration, restore only the saved units and files and
-validate nginx and sshd before reloading. Never flush the firewall or caches.
+The cutover from the former node is history: commit messages and
+`ops/monitoring/timeweb-*.patch` keep it.
