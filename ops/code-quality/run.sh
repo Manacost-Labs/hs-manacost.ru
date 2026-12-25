@@ -46,12 +46,11 @@ fi
 
 ops/code-quality/check-baseline-ratchet.py --base "$base_ref"
 
-mapfile -t changed_php < <(
-    {
-        git diff --diff-filter=ACMR --name-only "$base_ref" -- wordpress/mu-plugins
-        git ls-files --others --exclude-standard -- wordpress/mu-plugins
-    } | awk '/\.php$/ && !seen[$0]++'
-)
+# A renamed file counts as a new one: comparing names needs no old file version,
+# which CI may still have to download. A failure must not look like an empty list.
+changed=$(git diff --no-renames --diff-filter=ACM --name-only "$base_ref" -- wordpress/mu-plugins)
+untracked=$(git ls-files --others --exclude-standard -- wordpress/mu-plugins)
+mapfile -t changed_php < <(awk '/\.php$/ && !seen[$0]++' <<<"$changed"$'\n'"$untracked")
 
 if (( ${#changed_php[@]} > 0 )); then
     echo "WPCS and PHP compatibility: ${#changed_php[@]} changed first-party PHP file(s)"

@@ -116,9 +116,12 @@ quality-query-monitor:
 # These processes start outside the make jobserver. Cap them when sharing the local slot.
 lint_workers := $(if $(filter check,$(HS_LOCAL_GOAL)),4,"$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)")
 # CI passes PHP_LINT_BASE for a pull request whose base was linted in full.
-lint_files = $(if $(PHP_LINT_BASE),git rev-parse --verify --quiet '$(PHP_LINT_BASE)^{commit}' >/dev/null || exit 1; git diff --diff-filter=d --name-only -z $(PHP_LINT_BASE) HEAD -- 'wordpress/*.php' 'config/*.php',find wordpress config -type f -name '*.php' -print0)
+lint_files = $(if $(PHP_LINT_BASE),git diff --no-renames --diff-filter=d --name-only -z '$(PHP_LINT_BASE)^{commit}' HEAD -- 'wordpress/*.php' 'config/*.php',find wordpress config -type f -name '*.php' -print0)
+# A pipe would hide a failed search, and then there is nothing to check.
 php-lint:
-	@$(lint_files) | python3 ops/code-quality/php-lint.py --jobs $(lint_workers)
+	@mkdir -p .artifacts
+	@$(lint_files) >.artifacts/php-files
+	@python3 ops/code-quality/php-lint.py --jobs $(lint_workers) <.artifacts/php-files
 
 test:
 	@python3 ops/ci/run-tests.py

@@ -169,24 +169,27 @@ jobs:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
       # A pull request starts from the results for main. Each tool compares them
-      # with the files and its own settings, then repeats only what changed.
+      # with the files, then repeats only what changed. The key names the settings,
+      # because Rector does not notice every change of its own.
+      # PHPStan is not here on purpose. It does not record that a hook depends on
+      # a callback given by name, so its saved results can hide a new error.
+      # A pull request from a fork could save such files for its own next commit.
       - name: Restore PHP analysis of main
         if: >-
           needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none' &&
-          (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+          (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')
         id: php-analysis
         uses: actions/cache/restore@v4
         with:
           path: &php-analysis |
             .artifacts/deptrac.cache
             .artifacts/php-lint
-            .artifacts/phpstan
             .artifacts/rector
-          key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
-          restore-keys: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-
+          key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-${{ github.run_id }}
+          restore-keys: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-
       - name: Remove a half restored PHP analysis
         if: steps.php-analysis.outcome != 'skipped' && steps.php-analysis.outputs.cache-matched-key == ''
-        run: rm -rf .artifacts/deptrac.cache .artifacts/php-lint .artifacts/phpstan .artifacts/rector
+        run: rm -rf .artifacts/deptrac.cache .artifacts/php-lint .artifacts/rector
       - name: Check first-party WordPress code quality
         if: needs.plan.outputs.reuse != 'true'
         env:
@@ -207,7 +210,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: *php-analysis
-          key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-${{ github.run_id }}
       # Advisory data changes independently of the tested tree. Audit every run.
       - name: Audit locked PHP dependencies
         run: make quality-audit

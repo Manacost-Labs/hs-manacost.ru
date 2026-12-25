@@ -2,6 +2,7 @@ import json
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -604,6 +605,13 @@ class PipelineCapacityTests(unittest.TestCase):
                 self.assertEqual("changed", commit(f"wordpress/{area}", "<?php if (\n"))
                 self.assertNotEqual(0, lint("HEAD^1"), area)
             self.assertNotEqual(0, lint("missing"), "an unreadable base must not pass as an empty diff")
+            # Git may also fail later, while it downloads what a partial clone lacks.
+            git_shim = root / "bin/git"
+            git_shim.parent.mkdir()
+            git_shim.write_text(f'#!/bin/sh\n[ "$1" != diff ] || exit 128\nexec {shutil.which("git")} "$@"\n')
+            git_shim.chmod(0o755)
+            env["PATH"] = f"{git_shim.parent}:{env['PATH']}"
+            self.assertNotEqual(0, lint("HEAD^1"), "a failed search must not pass as an empty diff")
 
     def test_parallel_runner_reports_failures_and_modules_without_tests(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -802,7 +810,7 @@ class PipelineCapacityTests(unittest.TestCase):
         for command in ("composer validate --strict", "vendor/bin/phpunit -c config/phpunit.xml",
                         "python3 ops/code-quality/rector-ratchet.py", "vendor/bin/deptrac analyse",
                         "ops/code-quality/run.sh changed", "ops/code-quality/run.sh full",
-                        "find wordpress config -type f -name '*.php' -print0 | python3 ops/code-quality/php-lint.py --jobs"):
+                        "find wordpress config -type f -name '*.php' -print0 >.artifacts/php-files\npython3 ops/code-quality/php-lint.py --jobs"):
             self.assertEqual(1, plan.count(command), command)
         self.assertIn('--jobs "$(getconf _NPROCESSORS_ONLN', plan)
 
@@ -844,23 +852,33 @@ class PipelineCapacityTests(unittest.TestCase):
         self.assertLess(job.index(restore), check)
         self.assertGreater(job.index(save), check)
         # Main analyses everything from scratch. Its own earlier results must never reach it.
-        self.assertIn("(github.event_name == 'pull_request' || github.event_name == 'merge_group')", restore)
+        # A fork could save a prepared result in one commit and use it in the next.
+        self.assertIn("(github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')",
+                      restore)
         self.assertIn("actions/cache/restore@", restore)
         self.assertIn("&& github.ref == 'refs/heads/main'\n", save)
         self.assertIn("actions/cache/save@", save)
         self.assertNotIn("always()", save)
         self.assertEqual(1, job.count("actions/cache@"), "only the Composer archives may be read and written at once")
+        # Rector keeps its results after some changes of its settings or of PHP. The key must not.
+        settings = ("php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-"
+                    "${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-")
         for step in (restore, save):
-            self.assertIn("key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}\n", step + "\n")
+            self.assertIn(f"          key: {settings}${{{{ github.run_id }}}}\n", step + "\n")
+        self.assertIn(f"          restore-keys: {settings}\n", restore + "\n")
         # A download that broke off may leave some files. None of them may reach the tools.
         clean = workflow_step(job, "Remove a half restored PHP analysis")
         self.assertIn("        id: php-analysis\n", restore)
         self.assertIn("if: steps.php-analysis.outcome != 'skipped' && steps.php-analysis.outputs.cache-matched-key == ''\n", clean)
         self.assertTrue(job.index(restore) < job.index(clean) < check)
-        for path, owner in ((".artifacts/deptrac.cache", "Makefile"), (".artifacts/php-lint", "ops/code-quality/php-lint.py"),
-                            (".artifacts/phpstan", "phpstan.neon.dist"), (".artifacts/rector", "config/rector-quality.php")):
-            self.assertIn(f"            {path}\n", restore)
-            self.assertIn(path, clean.split("run: rm -rf ", 1)[1].split())
+        owners = {".artifacts/deptrac.cache": "Makefile", ".artifacts/php-lint": "ops/code-quality/php-lint.py",
+                  ".artifacts/rector": "config/rector-quality.php"}
+        # PHPStan does not re-check an unchanged file whose hook names a changed
+        # callback. Its saved results would let a fatal error through.
+        self.assertEqual(list(owners), restore.split("path: &php-analysis |\n", 1)[1].split("          key:", 1)[0].split())
+        self.assertEqual(list(owners), clean.split("run: rm -rf ", 1)[1].split())
+        self.assertIn("path: *php-analysis\n", save)
+        for path, owner in owners.items():
             self.assertIn(path, (ROOT / owner).read_text(encoding="utf-8"))
 
 
