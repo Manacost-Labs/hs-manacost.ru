@@ -215,8 +215,8 @@ jobs:
           sparse-checkout: |
             ${{ needs.plan.outputs.focused != 'true' && '/*' || '' }}
             ${{ needs.plan.outputs.focused != 'true' && '!/wordpress/mu-plugins/hs-expansions/patches/cards/' || '' }}
-      # Long downloads run next to the other steps. "Finish the background steps"
-      # calls each command once more: that waits for the first call, repeats what
+      # Long downloads run next to the other steps. The "Finish" steps call the
+      # same commands once more: that waits for the first call, repeats what
       # failed and stops the job if it fails again.
       - name: Start fetching the patch cards
         if: needs.plan.outputs.focused != 'true'
@@ -293,14 +293,16 @@ jobs:
           fi
           # Without nginx some tests are skipped, so stop here instead.
           /usr/sbin/nginx -v
-      - name: Finish the background steps
+      - name: Finish installing locked PHP quality tools
         if: needs.plan.outputs.focused != 'true'
         env:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
+        run: flock -o "$RUNNER_TEMP/composer.lock" composer install --no-interaction --prefer-dist
+      - name: Finish fetching the patch cards
+        if: needs.plan.outputs.focused != 'true'
+        env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          flock -o "$RUNNER_TEMP/composer.lock" composer install --no-interaction --prefer-dist
-          flock -o "$RUNNER_TEMP/patch-cards.lock" git -c credential.helper='!gh auth git-credential' sparse-checkout disable
+        run: flock -o "$RUNNER_TEMP/patch-cards.lock" git -c credential.helper='!gh auth git-credential' sparse-checkout disable
       - name: Check repository
         env:
           # The `check` prerequisites are independent; run them side by side.

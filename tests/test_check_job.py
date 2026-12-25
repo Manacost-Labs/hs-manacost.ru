@@ -32,15 +32,22 @@ class CheckJobTests(unittest.TestCase):
     def test_everything_started_in_the_background_is_called_again_before_the_checks(self):
         started = re.findall(r"        run: (.+) >/dev/null 2>&1 &\n", self.job)
         self.assertEqual(2, len(started))
-        self.assertEqual(sorted(started), sorted(self.script("Finish the background steps").splitlines()))
+        names = re.findall(r"      - name: (.+)\n", self.job)
+        finish = names[names.index("Check repository") - 2:names.index("Check repository")]
+        self.assertEqual(sorted(started), sorted(re.search(r"        run: (.+)\n", self.step(name))[1] for name in finish))
         for command in started:
             # -o: a helper that Git leaves behind must not keep the lock.
             self.assertRegex(command, r'^flock -o "\$RUNNER_TEMP/[a-z-]+\.lock" ')
-        names = re.findall(r"      - name: (.+)\n", self.job)
-        self.assertEqual(names.index("Check repository"), names.index("Finish the background steps") + 1)
         for name in names:
             if name.startswith(("Start ", "Finish ")):
                 self.assertIn("        if: needs.plan.outputs.focused != 'true'\n", self.step(name))
+
+    def test_only_the_picture_download_sees_the_token(self):
+        """Composer runs scripts that a pull request can change."""
+        steps = [part for part in re.split(r"\n      (?=- )", self.job) if "github.token" in part]
+        self.assertEqual(2, len(steps))
+        for step in steps:
+            self.assertRegex(step, r"\n        run: flock -o \S+ git .* sparse-checkout disable( >/dev/null 2>&1 &)?$")
 
     def test_patch_cards_arrive_although_the_first_fetch_fails(self):
         # The first checkout leaves out the patch cards and nothing else.
@@ -64,7 +71,7 @@ class CheckJobTests(unittest.TestCase):
         self.assertEqual((True, False), ((work / "code.php").exists(), (work / CARDS).exists()))
 
         def fetch():
-            command = self.script("Finish the background steps").splitlines()[-1]
+            command = re.search(r"        run: (.+)\n", self.step("Finish fetching the patch cards"))[1]
             return subprocess.Popen(["bash", "-c", command], cwd=work, stderr=subprocess.DEVNULL,
                                     env={**ENV, "RUNNER_TEMP": str(self.temp)})
 
