@@ -146,6 +146,13 @@ def documentation(path):
     )
 
 
+def guide(path):
+    """Instructions for people and agents. The check job reads some of them, the site none."""
+    return path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json",
+                    ".claude/settings.json", ".codex/config.toml"} or (
+        path.startswith(("docs/", ".agents/skills/", ".claude/skills/")) and path.endswith(".md"))
+
+
 def docs_only(paths):
     return bool(paths) and all(map(documentation, paths))
 
@@ -211,10 +218,7 @@ def owned(paths, base=None, end="HEAD"):
     rules = json.loads((ROOT / "config/change-impact-map.json").read_text())["rules"]
     selected = set(CORE)
     for path in paths:
-        if (path in {"AGENTS.md", "CLAUDE.md", "README.md", "config/ai-skills.json",
-                     ".claude/settings.json", ".codex/config.toml"}
-                or path.startswith(("docs/", ".agents/skills/", ".claude/skills/"))
-                and path.endswith(".md")) or inert(path):
+        if guide(path) or inert(path):
             continue
         # Reader CI runs this script. Nothing else in the fixtures does.
         if path == "ops/smoke-check.sh":
@@ -510,7 +514,7 @@ def isolated_assets(base, paths, suites, end="HEAD"):
 
 
 def ships_no_page_code(paths):
-    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or documentation(path)
+    return all(path == "ops/smoke-check.sh" or path.startswith("tests/") or inert(path) or guide(path)
                for path in paths)
 
 

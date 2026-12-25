@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run every tests/test_*.py module in its own process, several at a time."""
+"""Run the named or all tests/test_*.py modules, each in its own process, several at a time."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 from pathlib import Path
@@ -39,8 +39,8 @@ def order(names):
     return [name for name in FIRST if name in names] + sorted(names - set(FIRST))
 
 
-def main(workers):
-    modules = order({path.name for path in (ROOT / "tests").glob("test_*.py")})
+def main(workers, names=()):
+    modules = order(set(names) or {path.name for path in (ROOT / "tests").glob("test_*.py")})
     total, failed, times = 0, [], []
     with ThreadPoolExecutor(workers) as pool:
         jobs = {pool.submit(run, module): module for module in modules}
@@ -66,4 +66,4 @@ if __name__ == "__main__":
     # The server is shared: a local gate never takes more than three cores. A disposable machine has them all,
     # and half of the modules mostly wait for the programs they start, so it runs one and a half per core.
     cores = os.cpu_count() or 1
-    sys.exit(main(cores * 3 // 2 if os.environ.get("GITHUB_ACTIONS") else min(cores, 3)))
+    sys.exit(main(cores * 3 // 2 if os.environ.get("GITHUB_ACTIONS") else min(cores, 3), sys.argv[1:]))

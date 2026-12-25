@@ -89,7 +89,7 @@ class CheckJobTests(unittest.TestCase):
         for changed, expected in (
             ("wordpress/plugin.php", both), ("services/web-v2/src/lib/a.ts", "articles-mcp-test"),
             ("services/articles-mcp/store.js", "web-v2-check"), ("services/reader/core.js", "web-v2-check"),
-            ("Makefile", ""), (".github/workflows/quality.yml", ""),
+            ("Makefile", ""), (".github/workflows/quality.yml", ""), ("ops/ci/npm-audit.py", ""),
         ):
             with self.subTest(changed=changed), tempfile.TemporaryDirectory(dir=self.temp) as folder:
                 def git(*args):
@@ -118,12 +118,13 @@ class CheckJobTests(unittest.TestCase):
     def test_the_checks_of_a_separate_service_read_nothing_that_the_selection_ignores(self):
         script = self.script("Select the separate services to check")
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        shared = re.search(r'-- (.+) "\$@"; \}\n', script)[1].split()
         for target, service in (("web-v2-check", "services/web-v2"), ("articles-mcp-test", "services/articles-mcp")):
             compared = re.search(rf"if same (.+); then skip\+=\({target}\)", script)[1].split()
             self.assertIn(service, compared)
             recipe = re.search(rf"^{target}:\n((?:\t.*\n)+)", makefile, re.M)[1]
             self.assertEqual({service}, set(re.findall(r"services/[a-z0-9-]+", recipe)))
-            self.assertNotRegex(recipe, r"\b(?:ops|tests|config|wordpress)/")
+            self.assertLessEqual(set(re.findall(r"\b(?:ops|tests|config|wordpress)/\S*", recipe)), set(shared))
             files = [path for path in (ROOT / service).rglob("*") if path.suffix in (".js", ".mjs", ".ts", ".tsx", ".json")
                      and not {"node_modules", ".next"} & set(path.parts)]
             self.assertGreater(len(files), 5)
