@@ -117,7 +117,9 @@ jobs:
   code-quality:
     needs: plan
     if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
-    runs-on: ubuntu-latest
+    # The heavy jobs can move to a paid cloud that starts faster machines. Any
+    # other value is ignored: pull request code must never reach our own servers.
+    runs-on: &runner ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -192,7 +194,7 @@ jobs:
     env:
       npm_config_prefer_offline: 'true'
     if: needs.plan.outputs.reuse != 'true' && needs.plan.outputs.docs != 'true'
-    runs-on: ubuntu-latest
+    runs-on: *runner
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -325,7 +327,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.integration == 'true'
     name: wordpress-integration (${{ matrix.suite }})
-    runs-on: ubuntu-latest
+    runs-on: *runner
     timeout-minutes: 30
     strategy:
       fail-fast: false
