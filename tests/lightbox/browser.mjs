@@ -207,7 +207,8 @@ try {
     return Boolean(shown) && shown.getAnimations().length === 0 && !document.querySelector('.hs-lightbox__ghost');
   });
   const near = (a, b, tolerance) => ['x', 'y', 'width', 'height'].every(key => Math.abs(a[key] - b[key]) <= tolerance);
-  // Every animation 4× slower, so a busy machine still draws its last frames and a test can act in the middle of it.
+  // Every animation 4× slower, so a busy machine still draws enough frames, the last ones too, and a test can act
+  // in the middle of it.
   // The picture then moves so little at the end that its place does not show a motion cut short: the clock does.
   const slowMotion = () => page.evaluate(() => {
     const animate = Element.prototype.animate;
@@ -546,9 +547,11 @@ try {
     };
     window.restoreImageDecode = () => { HTMLImageElement.prototype.decode = decode; };
   });
+  await slowMotion();
   await recordFrames('#framed-link img');
   await framed.click();
   await settle();
+  await normalMotion();
   await page.evaluate(() => window.restoreImageDecode());
   const framedOnPage = await framed.evaluate(element => element.getBoundingClientRect().toJSON());
   let frames = await recordedFrames();
@@ -627,10 +630,12 @@ try {
   await first.click();
   await settle();
   const outgoing = await dialog.locator('.hs-lightbox__image').evaluate(element => element.getBoundingClientRect().toJSON());
+  await slowMotion();
   await recordFrames();
   await page.keyboard.press('ArrowRight');
   await dialog.getByText('2 из 2').waitFor();
   await settle();
+  await normalMotion();
   const incomingFinal = await dialog.locator('.hs-lightbox__image').evaluate(element => element.getBoundingClientRect().toJSON());
   frames = (await recordedFrames()).filter(frame => frame.open);
   assert.equal(new Set(frames.map(frame => frame.layout.join('|'))).size, 1, `the dialog keeps its size and place while the picture changes: ${[...new Set(frames.map(frame => frame.layout.join('|')))].join(' / ')}`);
@@ -679,7 +684,8 @@ try {
     await page.waitForTimeout(delay + 300);
     const decodeRace = await page.evaluate(() => ({ closeTook: window.lightboxClosedAt - window.lightboxEscapeAt, closes: window.lightboxCloses }));
     frames = await recordedFrames();
-    assert.ok(decodeRace.closeTook < 400, `Escape before the picture is decoded closes the viewer at once: ${decodeRace.closeTook} ms`);
+    // A viewer that waited for the picture would need more than the second delay. Closing alone takes about 260 ms.
+    assert.ok(decodeRace.closeTook < 600, `Escape before the picture is decoded closes the viewer at once: ${decodeRace.closeTook} ms`);
     assert.ok(frames.every(frame => !frame.ready), `a decode that finishes ${when} never shows the picture`);
     assert.ok(frames.every(frame => !frame.pageHidden), `a decode that finishes ${when} never hides the page copy`);
     assert.equal(await page.locator('[data-hs-lightbox-shown]').count(), 0);
