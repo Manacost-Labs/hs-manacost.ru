@@ -37,6 +37,12 @@ class MountTest(unittest.TestCase):
         self.assertGreaterEqual(int(workers[1]), 32)
         self.assertIn(" --dir-perms 0711 ", (CONF / "hs-cards-renders-s3.service").read_text())
 
+    def test_the_settings_that_ci_cannot_try(self):
+        # CI has no rclone, so the next test is skipped there.
+        unit = (CONF / "hs-cards-renders-s3.service").read_text()
+        for setting in (" --vfs-cache-mode off ", "\nExecStartPre=-/bin/fusermount -uz ", "\nRestart=always\n"):
+            self.assertIn(setting, unit)
+
     @unittest.skipUnless(RCLONE and shutil.which("fusermount"), "rclone or FUSE is not installed")
     def test_the_mount_keeps_no_files_and_returns_after_a_crash(self):
         tmp = tempfile.TemporaryDirectory(prefix="hs-card-mount-")
@@ -65,21 +71,30 @@ class MountTest(unittest.TestCase):
                                 ("ovh:hs-media-ns3010276-par/api.hs-manacost.ru/renders", f"{root}/storage"),
                                 ("/srv/hs-cards/", f"{root}/"), ("/var/cache/", f"{root}/disk/")):
             unit = unit.replace(installed, here)
+        self.assertNotIn("/srv/", unit, "the test must not touch the real mount")
         commands = re.findall(r"(?m)^Exec(StartPre|Start|Stop)=(-?)(.+)$", unit)
         for _, may_fail, command in (row for row in commands if row[0] == "StartPre"):
             step = subprocess.run(command.split(), capture_output=True, text=True)
             self.assertTrue(may_fail or step.returncode == 0, step.stderr)
         start, stop = (next(row[2].split() for row in commands if row[0] == name) for name in ("Start", "Stop"))
-        mount = subprocess.Popen(start, env={"PATH": os.defpath, "HOME": f"{root}/disk"}, stderr=subprocess.DEVNULL)
-        self.addCleanup(mount.wait, timeout=10)
-        self.addCleanup(subprocess.run, stop, capture_output=True)
-        for _ in range(200):
+        mount = subprocess.Popen(start, env={"PATH": os.defpath, "HOME": f"{root}/disk"},
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(self.clean_up, mount, stop, f"{root}/renders-s3")
+        for _ in range(600):
             if os.path.ismount(root / "renders-s3"):
                 return mount
             if mount.poll() is not None:
                 break
             time.sleep(0.05)
         self.fail("the mount did not start")
+
+    @staticmethod
+    def clean_up(mount, stop, folder):
+        """Leave nothing behind, even if rclone was too slow or the stop command is wrong."""
+        subprocess.run(stop, capture_output=True)
+        mount.kill()
+        mount.wait(timeout=10)
+        subprocess.run(["fusermount", "-uz", folder], capture_output=True)
 
 
 @unittest.skipUnless(Path(NGINX).is_file(), "nginx is not installed")
