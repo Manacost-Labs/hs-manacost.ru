@@ -44,8 +44,8 @@ integration_browsers() {
     browser_limits=("--cpus=$cpus" "--memory=${memory}g" "--pids-limit=$((256 * cpus))" -e "HS_BROWSER_JOBS=$browser_jobs")
 }
 
-# Every browser part leaves its own report-<part>.json. The later steps of a suite read one report.json with
-# all of them. A failed part ends the suite before that, so a failed job uploads every report*.json.
+# Every browser part that passes leaves its own report-<part>.json. The later steps of a suite read one
+# report.json with all of them. A failed part ends the suite before that, so a failed job uploads report*.json.
 integration_join_reports() {
     python3 - "$1" <<'PY'
 import json, pathlib, sys

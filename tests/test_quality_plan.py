@@ -169,6 +169,7 @@ class QualityPlanTests(unittest.TestCase):
         page = "wordpress/mu-plugins/hs-archetypes/archetypes.css"
         browser = "tests/archetypes/browser.mjs"
         for files in ([page, browser], [page, "tests/test_archetypes.py"], [tile, browser],
+                      [page, "tests/archetypes/detail.mjs"], [tile, "tests/card-library/widths.mjs", browser],
                       [page, "docs/page.md"], [page, browser, "README.md"]):
             suites = plan.select(files)
             self.assertLess(len(suites), len(plan.SUITES))
@@ -183,6 +184,8 @@ class QualityPlanTests(unittest.TestCase):
                 self.assertFalse(plan.isolated_assets("base", files, suites))
         for files in ([browser], [page, "tests/meta/browser.mjs"], [tile, page], [page, "docs/example.php"],
                       [page, "docs/operations/stability-phase2.md"], [page, "docs/uploads/guide.md"],
+                      [page, "tests/card-library/widths.mjs"], [page, "tests/archetypes/perf.mjs"],
+                      [tile, "tests/card-library/support.mjs"], [tile, "tests/card-library/frame-metrics.mjs"],
                       [page, "tests/archetypes/setup.php"], [tile, "wordpress/mu-plugins/hs-card-tile/tile.php"]):
             raw = "".join(f":100644 100644 1234567 abcdef0 M\0{path}\0" for path in files)
             with patch.object(plan, "git", return_value=raw):
@@ -193,6 +196,21 @@ class QualityPlanTests(unittest.TestCase):
         for mode, expected in (("100644", True), ("120000", False), ("100755", False)):
             with patch.object(plan, "git", return_value=raw + f":000000 {mode} 0000000 abcdef0 A\0docs/page.md\0"):
                 self.assertEqual(expected, plan.isolated_assets("base", paths, plan.select(paths)))
+
+    def test_a_part_of_a_page_test_is_imported_only_by_its_own_page(self):
+        parts, foreign = set(), set()
+        for folder in ("ops", "tests"):
+            for path in (plan.ROOT / folder).rglob("*"):
+                name = str(path.relative_to(plan.ROOT))
+                if plan.PAGE_TEST.fullmatch(name) and path.parent.name in plan.PAGE_PATHS:
+                    parts.add(name)
+                if path.suffix in {".cjs", ".js", ".mjs", ".py", ".sh", ".ts"} and path.is_file():
+                    for page, file in re.findall(r"""(?:from|import)\s*\(?['"][^'"]*/([a-z-]+)/([\w.-]+\.mjs)['"]""", path.read_text()):
+                        if path.parent != plan.ROOT / "tests" / page:
+                            foreign.add(f"tests/{page}/{file}")
+        self.assertIn("tests/card-library/widths.mjs", parts)
+        self.assertIn("tests/card-library/support.mjs", foreign)
+        self.assertEqual(set(), parts & foreign)
 
     def test_archive_exception_is_limited_to_a_single_post_and_its_fixture(self):
         archive = "wordpress/mu-plugins/hs-manacost-seo-audit/class-archives.php"

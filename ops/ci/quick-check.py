@@ -40,10 +40,13 @@ def checks(paths):
                 modules.add("tests.test_patch_news.PageCandidate")
         elif path == plan.TILE_STYLE and Path(path).is_file():
             modules.update("tests.test_" + page.replace("-", "_") for page in plan.TILE_PAGES)
-        elif asset := re.fullmatch(r"(?:wordpress/mu-plugins/hs-|tests/)([a-z-]+)/(?:[a-z0-9.-]+\.(?:css|js)|browser\.mjs)", path):
+        elif asset := (re.fullmatch(r"(?:wordpress/mu-plugins/hs-|tests/)([a-z-]+)/[a-z0-9.-]+\.(?:css|js)", path)
+                       or plan.PAGE_TEST.fullmatch(path)):
             module = asset[1].replace("-", "_")
             if not Path(f"tests/test_{module}.py").is_file() or not Path(path).is_file():
                 return None
+            if path.endswith(".mjs"):
+                modules.add("tests.test_suite_parts")
             modules.update("tests." + f.stem for f in Path("tests").glob(f"test_{module}*.py"))
         elif re.fullmatch(r"tests/test_\w+\.py", path) and Path(path).is_file():
             modules.add("tests." + Path(path).stem)

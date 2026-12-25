@@ -423,6 +423,9 @@ PAGE_ASSETS = {
 }
 PAGE_PATHS = {page: {f"wordpress/mu-plugins/hs-{page}/{name}" for name in files}
               for page, files in PAGE_ASSETS.items()}
+# One part of a page's browser test. Its measurements run only at night, and
+# the other two names are read outside the page.
+PAGE_TEST = re.compile(r"tests/([a-z-]+)/(?!(?:perf|support|frame-metrics)\.mjs)[a-z-]+\.mjs")
 
 
 def one_card_rename(base, path):
@@ -488,8 +491,9 @@ def isolated_assets(base, paths, suites, end="HEAD"):
     for page in owners:
         if page not in suites:
             return False
-        assets.update((f"tests/{page}/browser.mjs", f"tests/test_{page.replace('-', '_')}.py"))
-    return changed <= assets
+        assets.add(f"tests/test_{page.replace('-', '_')}.py")
+    parts = {path for path in changed if (part := PAGE_TEST.fullmatch(path)) and part[1] in owners}
+    return changed <= assets | parts
 
 
 def ships_no_page_code(paths):
