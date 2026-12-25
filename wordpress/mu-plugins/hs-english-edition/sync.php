@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
  * WP-Cron job: reads the list every 15 minutes and drops cached copies of the articles whose
  * translation changed. Page views only read the stored list; they never call manacost.net.
  *
- * @phpstan-type State array{articles: array<int, string>, purge: list<int>, doubt: array{hash: string, times: int}, updated: int, checked: int, error: string}
+ * @phpstan-type State array{articles: array<int, string>, skipped: int, purge: list<int>, doubt: array{hash: string, times: int}, updated: int, checked: int, error: string, failing: int, reported: int}
  */
 final class HS_English_Edition_Sync {
 
@@ -24,6 +24,8 @@ final class HS_English_Edition_Sync {
 	private const MAX_BYTES = 524288;
 	private const TRUST     = 4;
 	private const PORTION   = 20;
+	private const LASTING   = HOUR_IN_SECONDS;
+	private const REPEAT    = 6 * HOUR_IN_SECONDS;
 	private const HOSTS     = array( 'hs-manacost.ru', 'hs-manacost.com' );
 
 	/** Hook registration. */
@@ -77,7 +79,7 @@ final class HS_English_Edition_Sync {
 	/**
 	 * One bounded pass: read the list, store it, drop cached copies of a portion of articles.
 	 *
-	 * @return array{articles: int, changed: int, purged: int, queued: int, error: string}
+	 * @return array{articles: int, skipped: int, changed: int, purged: int, queued: int, error: string}
 	 */
 	public static function run(): array {
 		$state            = self::state();
@@ -87,18 +89,22 @@ final class HS_English_Edition_Sync {
 		if ( is_string( $answer ) ) {
 			// Keep the stored list: a failed reading never removes a link.
 			$state['error'] = $answer;
-		} elseif ( self::is_doubtful( $state, $answer ) ) {
-			$state['error'] = 'shrunk';
 		} else {
-			$changed           = HS_English_Edition_Map::changed( $state['articles'], $answer );
-			$state['articles'] = $answer;
-			$state['doubt']    = self::no_doubt();
-			$state['error']    = '';
-			if ( array() !== $changed ) {
-				$state['updated'] = $state['checked'];
-				$state['purge']   = array_values( array_unique( array_merge( $state['purge'], $changed ) ) );
+			$state['skipped'] = $answer['skipped'];
+			if ( self::is_doubtful( $state, $answer['articles'] ) ) {
+				$state['error'] = 'shrunk';
+			} else {
+				$changed           = HS_English_Edition_Map::changed( $state['articles'], $answer['articles'] );
+				$state['articles'] = $answer['articles'];
+				$state['doubt']    = self::no_doubt();
+				$state['error']    = '';
+				if ( array() !== $changed ) {
+					$state['updated'] = $state['checked'];
+					$state['purge']   = array_values( array_unique( array_merge( $state['purge'], $changed ) ) );
+				}
 			}
 		}
+		$state = self::report( $state );
 		// The new list goes first: a page rebuilt right after its copy is dropped must already see it.
 		self::save( $state );
 
@@ -111,6 +117,7 @@ final class HS_English_Edition_Sync {
 
 		$stats = array(
 			'articles' => count( $state['articles'] ),
+			'skipped'  => $state['skipped'],
 			'changed'  => count( $changed ),
 			'purged'   => $purged,
 			'queued'   => count( $state['purge'] ),
@@ -123,7 +130,7 @@ final class HS_English_Edition_Sync {
 	/**
 	 * Read the published list.
 	 *
-	 * @return array<int, string>|string Addresses by post id, or a short error code.
+	 * @return array{articles: array<int, string>, skipped: int}|string The list, or a short error code.
 	 */
 	private static function fetch() {
 		$response = wp_safe_remote_get(
@@ -143,7 +150,41 @@ final class HS_English_Edition_Sync {
 		if ( 200 !== $code ) {
 			return 'http_' . $code;
 		}
-		return HS_English_Edition_Map::parse( wp_remote_retrieve_body( $response ) ) ?? 'malformed';
+		$body = wp_remote_retrieve_body( $response );
+		if ( strlen( $body ) >= self::MAX_BYTES ) {
+			return 'too_large';
+		}
+		return HS_English_Edition_Map::parse( $body ) ?? 'malformed';
+	}
+
+	/**
+	 * Tell the PHP log about a problem that lasts: an hour of failed readings or skipped entries,
+	 * then once per six hours. A short failure mends itself and stays quiet.
+	 *
+	 * @param array<string, mixed> $state State after a reading.
+	 * @phpstan-param State $state
+	 * @return State
+	 */
+	private static function report( array $state ): array {
+		if ( '' === $state['error'] && 0 === $state['skipped'] ) {
+			$state['failing'] = 0;
+			return $state;
+		}
+		if ( 0 === $state['failing'] ) {
+			$state['failing'] = $state['checked'];
+		}
+		if ( $state['checked'] - $state['failing'] >= self::LASTING && $state['checked'] - $state['reported'] >= self::REPEAT ) {
+			$state['reported'] = $state['checked'];
+			$line              = sprintf(
+				'hs-english-edition: error=%s skipped=%d kept=%d since %s UTC',
+				'' === $state['error'] ? 'none' : $state['error'],
+				$state['skipped'],
+				count( $state['articles'] ),
+				gmdate( 'Y-m-d H:i', $state['failing'] )
+			);
+			error_log( $line ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- a lasting failure must reach the server log, not only the stored state.
+		}
+		return $state;
 	}
 
 	/**
@@ -212,6 +253,7 @@ final class HS_English_Edition_Sync {
 		$doubt    = is_array( $state['doubt'] ?? null ) ? $state['doubt'] + self::no_doubt() : self::no_doubt();
 		return array(
 			'articles' => array_filter( $articles, 'is_int', ARRAY_FILTER_USE_KEY ),
+			'skipped'  => (int) ( $state['skipped'] ?? 0 ),
 			'purge'    => array_values( array_filter( is_array( $state['purge'] ?? null ) ? $state['purge'] : array(), 'is_int' ) ),
 			'doubt'    => array(
 				'hash'  => (string) $doubt['hash'],
@@ -220,6 +262,8 @@ final class HS_English_Edition_Sync {
 			'updated'  => (int) ( $state['updated'] ?? 0 ),
 			'checked'  => (int) ( $state['checked'] ?? 0 ),
 			'error'    => (string) ( $state['error'] ?? '' ),
+			'failing'  => (int) ( $state['failing'] ?? 0 ),
+			'reported' => (int) ( $state['reported'] ?? 0 ),
 		);
 	}
 

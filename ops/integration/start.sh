@@ -47,6 +47,8 @@ cp "$ROOT_DIR/tests/fixtures/listing-thumbnails-integration.php" "$SITE_DIR/.int
 cp "$ROOT_DIR/tests/fixtures/optimizer-missed-integration.php" "$SITE_DIR/.integration/optimizer-missed.php"
 cp "$ROOT_DIR/tests/fixtures/image-edge-purge-integration.php" "$SITE_DIR/.integration/image-edge-purge.php"
 cp "$ROOT_DIR/tests/fixtures/english-edition-integration.php" "$SITE_DIR/.integration/english-edition.php"
+# Classes of the production SEO plugin for that check; the plugin itself stays inactive here.
+cp -R "$ROOT_DIR/wordpress/plugins/indexpilot/src" "$SITE_DIR/.integration/indexpilot-src"
 cp "$ROOT_DIR/tests/fixtures/search-integration.php" "$SITE_DIR/.integration/search.php"
 mkdir -p "$SITE_DIR/wp-content/uploads"
 mkdir -p "$SITE_DIR/wp-content/cache"

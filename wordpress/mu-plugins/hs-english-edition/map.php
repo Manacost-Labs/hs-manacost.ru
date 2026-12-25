@@ -12,35 +12,39 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_English_Edition_Map {
 
-	private const VERSION   = 1;
-	private const ADDRESS   = '#^https://manacost\.net/articles/[a-z0-9-]+/$#D';
-	private const MAX_TITLE = 300;
-	private const SMALL     = 4;
+	private const VERSION = 1;
+	/** A WordPress slug: lower-case letters, digits, «-» and «_». Percent-encoded slugs are refused. */
+	private const ADDRESS = '#^https://manacost\.net/articles/[a-z0-9_-]+/$#D';
+	private const SMALL   = 4;
 
 	/**
-	 * Read the published file. One wrong entry makes the whole file untrustworthy.
+	 * Read the published file. A wrong entry is skipped and counted, so it cannot stop the others;
+	 * a file with a wrong frame or without a single good entry is not trusted at all.
 	 *
 	 * @param string $json File body.
-	 * @return array<int, string>|null Addresses by post id, or null for a broken file.
+	 * @return array{articles: array<int, string>, skipped: int}|null Addresses by post id, or null for a broken file.
 	 */
 	public static function parse( string $json ): ?array {
-		$data = json_decode( $json, true, 8 );
-		if ( ! is_array( $data ) || self::VERSION !== ( $data['version'] ?? null ) || ! is_array( $data['articles'] ?? null ) ) {
+		$data = json_decode( $json );
+		if ( ! $data instanceof stdClass || self::VERSION !== ( $data->version ?? null ) || ! ( $data->articles ?? null ) instanceof stdClass ) {
 			return null;
 		}
-		$map = array();
-		foreach ( $data['articles'] as $id => $entry ) {
-			if ( ! is_int( $id ) || $id < 1 || ! is_array( $entry ) || ! self::is_title( $entry['title'] ?? null ) ) {
-				return null;
+		$entries  = (array) $data->articles;
+		$articles = array();
+		foreach ( $entries as $id => $entry ) {
+			$url = $entry instanceof stdClass ? ( $entry->url ?? null ) : null;
+			if ( is_int( $id ) && $id > 0 && self::is_address( $url ) ) {
+				$articles[ $id ] = $url;
 			}
-			$url = $entry['url'] ?? null;
-			if ( ! self::is_address( $url ) ) {
-				return null;
-			}
-			$map[ $id ] = $url;
 		}
-		ksort( $map );
-		return $map;
+		if ( array() === $articles && array() !== $entries ) {
+			return null;
+		}
+		ksort( $articles );
+		return array(
+			'articles' => $articles,
+			'skipped'  => count( $entries ) - count( $articles ),
+		);
 	}
 
 	/**
@@ -75,18 +79,5 @@ final class HS_English_Edition_Map {
 	 */
 	public static function shrinks( array $before, array $after ): bool {
 		return count( $before ) > self::SMALL && 2 * count( array_diff_key( $before, $after ) ) > count( $before );
-	}
-
-	/**
-	 * Whether a title is short plain text.
-	 *
-	 * @param mixed $title Title from the file.
-	 */
-	private static function is_title( $title ): bool {
-		return is_string( $title )
-			&& '' !== trim( $title )
-			&& mb_strlen( $title ) <= self::MAX_TITLE
-			&& 1 !== preg_match( '/[\x00-\x1F\x7F]/', $title )
-			&& wp_strip_all_tags( $title ) === trim( $title );
 	}
 }

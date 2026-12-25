@@ -65,7 +65,7 @@ final class HS_English_Edition_Links {
 		$permalink = $post instanceof WP_Post ? (string) get_permalink( $post ) : '';
 		$canonical = self::$canonical ?? ( $post instanceof WP_Post ? (string) wp_get_canonical_url( $post ) : '' );
 		// An article that names another page as canonical has no language pair of its own.
-		if ( $canonical !== $permalink || ! str_starts_with( $canonical, self::SITE ) ) {
+		if ( $canonical !== $permalink || ! str_starts_with( $canonical, self::SITE ) || self::is_closed_from_search() ) {
 			return;
 		}
 		foreach (
@@ -104,6 +104,24 @@ final class HS_English_Edition_Links {
 	}
 
 	/**
+	 * Whether the page prints noindex. This is the value WordPress puts into the robots tag:
+	 * IndexPilot and the site modules join the same filter, and it works without IndexPilot too.
+	 */
+	private static function is_closed_from_search(): bool {
+		$robots = apply_filters( 'wp_robots', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the core filter itself.
+		return is_array( $robots ) && ( ! empty( $robots['noindex'] ) || ! empty( $robots['none'] ) );
+	}
+
+	/**
+	 * Whether an article is published by link only: such an article is not meant to be found.
+	 *
+	 * @param int $post_id Post id.
+	 */
+	private static function is_link_only( int $post_id ): bool {
+		return class_exists( 'HS_Link_Only_Posts' ) && HS_Link_Only_Posts::is_link_only( $post_id );
+	}
+
+	/**
 	 * Address of the translation when the request shows a reader the first page of an open,
 	 * published article that has one.
 	 */
@@ -114,7 +132,7 @@ final class HS_English_Edition_Links {
 			|| is_embed()
 			|| is_preview()
 			|| wp_doing_ajax()
-			|| wp_is_json_request()
+			|| ( defined( 'REST_REQUEST' ) && REST_REQUEST )
 			|| defined( 'MANACOST_GUIDE_PDF_RENDERING' )
 			|| ! is_singular( 'post' )
 			|| (int) get_query_var( 'page' ) > 1
@@ -127,7 +145,7 @@ final class HS_English_Edition_Links {
 			return '';
 		}
 		$english = HS_English_Edition_Sync::url( $post->ID );
-		if ( '' === $english || has_term( 'vip', 'category', $post ) || 1 === preg_match( self::CLOSED, $post->post_content ) ) {
+		if ( '' === $english || self::is_link_only( $post->ID ) || has_term( 'vip', 'category', $post ) || 1 === preg_match( self::CLOSED, $post->post_content ) ) {
 			return '';
 		}
 		return $english;

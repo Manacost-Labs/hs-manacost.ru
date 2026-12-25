@@ -4396,21 +4396,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
-        "line": 71
+        "line": 73
       },
       {
         "name": "hs_english_edition",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
-        "line": 208
+        "line": 249
       },
       {
         "name": "hs_english_edition",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
-        "line": 245
+        "line": 289
       },
       {
         "name": "hs_expansions_disabled",
@@ -8191,7 +8191,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-english-edition/sync.php",
-        "line": 55
+        "line": 57
       },
       {
         "name": "hs_feedback_daily",

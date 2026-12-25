@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 define('ABSPATH', '/');
 define('MINUTE_IN_SECONDS', 60);
+define('HOUR_IN_SECONDS', 3600);
 
 const PAIR_ID = 327522;
 const PAIR_EN = 'https://manacost.net/articles/blood-dk-ghuun/';
@@ -17,6 +18,10 @@ final class WP_Post {
         public string $post_password = '',
         public string $post_content = '<p>Гайд</p>',
     ) {}
+}
+/** The real class keeps the ids in an option; here the page decides. */
+final class HS_Link_Only_Posts {
+    public static function is_link_only(int $id): bool { return $GLOBALS['page']['link_only'] ?? false; }
 }
 /** Host double: the real class decides the same two questions from the request. */
 final class Manacost_Domain_Mirror {
@@ -36,6 +41,10 @@ $scheduled = [];
 function add_action($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['hooks'][$hook] = [$callback, $priority, $args]; }
 function add_filter($hook, $callback, $priority = 10, $args = 1) { add_action($hook, $callback, $priority, $args); }
 function do_action($hook, ...$args) { $GLOBALS['events'][] = [$hook, $args]; }
+function apply_filters($hook, $value) {
+    check($hook === 'wp_robots' && $value === [], 'The robots value is built the way WordPress prints it');
+    return $GLOBALS['page']['robots'] ?? ['index' => true, 'follow' => true, 'max-image-preview' => 'large'];
+}
 function doing_filter($hook) { return in_array($hook, $GLOBALS['filters'], true); }
 function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook][0] ?? false; }
 function wp_schedule_event($time, $schedule, $hook) { $GLOBALS['scheduled'][$hook] = [$time, $schedule]; return true; }
@@ -45,7 +54,6 @@ function is_wp_error($value) { return $value instanceof WP_Error; }
 function wp_safe_remote_get($url, $args = []) { $GLOBALS['requests'][] = [$url, $args]; return $GLOBALS['response']; }
 function wp_remote_retrieve_response_code($response) { return $response['response']['code'] ?? ''; }
 function wp_remote_retrieve_body($response) { return $response['body'] ?? ''; }
-function wp_strip_all_tags($text) { return trim(strip_tags($text)); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function esc_url($url) { return htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8'); }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
@@ -67,10 +75,13 @@ function is_feed() { return $GLOBALS['page']['feed'] ?? false; }
 function is_embed() { return $GLOBALS['page']['embed'] ?? false; }
 function is_preview() { return $GLOBALS['page']['preview'] ?? false; }
 function wp_doing_ajax() { return $GLOBALS['page']['ajax'] ?? false; }
-function wp_is_json_request() { return $GLOBALS['page']['json'] ?? false; }
+/** As in WordPress: true for a plain page view too when the visitor's program accepts JSON. */
+function wp_is_json_request() { return str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json'); }
 function in_the_loop() { return $GLOBALS['page']['loop'] ?? true; }
 function is_main_query() { return $GLOBALS['page']['main'] ?? true; }
-function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+if (($argv[1] ?? '') !== 'without-rocket') {
+    function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
+}
 
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 function same($actual, $expected, $message) {
@@ -128,53 +139,79 @@ open_page();
 require dirname(__DIR__, 2) . '/wordpress/plugins/indexpilot/src/Resolver/Context.php';
 require dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-english-edition.php';
 
+if (($argv[1] ?? '') === 'without-rocket') {
+    $stats = run(answer(listing([PAIR_ID => 'blood-dk-ghuun'])));
+    same([$stats['error'], $stats['purged'], $stats['queued'], $purged], ['', 1, 0, []], 'Without WP Rocket there are no copies to drop');
+    exit("PASS\n");
+}
+if (isset($argv[1])) {
+    // A constant cannot be unset, so every such request gets its own process.
+    $options['hs_english_edition'] = ['articles' => [PAIR_ID => PAIR_EN]];
+    check(head() !== '' && HS_English_Edition_Links::append('x') !== 'x', 'A plain page view has the pair');
+    define($argv[1], true);
+    same([head(), HS_English_Edition_Links::append('x')], ['', 'x'], "$argv[1] stays clean");
+    exit("PASS\n");
+}
+
 // ---------- The published list ----------
 $good = listing([PAIR_ID => 'blood-dk-ghuun', 9 => 'old-post']);
-same(HS_English_Edition_Map::parse($good), [9 => 'https://manacost.net/articles/old-post/', PAIR_ID => PAIR_EN], 'Valid list, ordered by post id');
-same(HS_English_Edition_Map::parse('{"version":1,"articles":{}}'), [], 'An empty list is valid');
-same(HS_English_Edition_Map::parse(listing([5 => 'a'], ['generated' => 'x'])), [5 => 'https://manacost.net/articles/a/'], 'Unknown top-level fields do not matter');
+same(HS_English_Edition_Map::parse($good), ['articles' => [9 => 'https://manacost.net/articles/old-post/', PAIR_ID => PAIR_EN], 'skipped' => 0], 'Valid list, ordered by post id');
+same(HS_English_Edition_Map::parse('{"version":1,"articles":{}}'), ['articles' => [], 'skipped' => 0], 'An empty list is valid');
+same(HS_English_Edition_Map::parse(listing([5 => 'a_b-2'], ['generated' => 'x'])), ['articles' => [5 => 'https://manacost.net/articles/a_b-2/'], 'skipped' => 0], 'Slugs may hold an underscore; unknown fields do not matter');
 
-$entry = static fn (string $id, $url, $title = 'Title'): string => (string) json_encode(['version' => 1, 'articles' => [$id => ['url' => $url, 'title' => $title]]]);
-check(HS_English_Edition_Map::parse($entry('5', 'https://manacost.net/articles/a/', 'Win rate > 50% & more')) !== null, 'Punctuation is plain text');
-$broken = [
+$envelopes = [
     'empty body' => '',
     'HTML page' => '<!doctype html><html></html>',
     'cut answer' => substr($good, 0, -4),
     'scalar' => '1',
+    'list' => '[1]',
     'no version' => '{"articles":{}}',
     'other version' => '{"version":2,"articles":{}}',
     'version as text' => '{"version":"1","articles":{}}',
     'no articles' => '{"version":1}',
     'articles as text' => '{"version":1,"articles":"x"}',
-    'list instead of ids' => '{"version":1,"articles":[{"url":"https://manacost.net/articles/a/","title":"A"}]}',
-    'text id' => $entry('abc', 'https://manacost.net/articles/a/'),
-    'zero id' => $entry('0', 'https://manacost.net/articles/a/'),
-    'negative id' => $entry('-5', 'https://manacost.net/articles/a/'),
-    'padded id' => $entry('007', 'https://manacost.net/articles/a/'),
-    'fractional id' => $entry('5.5', 'https://manacost.net/articles/a/'),
-    'entry is not an object' => '{"version":1,"articles":{"5":"https://manacost.net/articles/a/"}}',
-    'http' => $entry('5', 'http://manacost.net/articles/a/'),
-    'other host' => $entry('5', 'https://evil.example/articles/a/'),
-    'look-alike host' => $entry('5', 'https://manacost.net.evil.example/articles/a/'),
-    'dot is literal' => $entry('5', 'https://manacostxnet/articles/a/'),
-    'user info' => $entry('5', 'https://manacost.net@evil.example/articles/a/'),
-    'other section' => $entry('5', 'https://manacost.net/about/'),
-    'nested path' => $entry('5', 'https://manacost.net/articles/a/b/'),
-    'no closing slash' => $entry('5', 'https://manacost.net/articles/a'),
-    'query' => $entry('5', 'https://manacost.net/articles/a/?x=1'),
-    'upper case' => $entry('5', 'https://manacost.net/articles/A/'),
-    'markup in address' => $entry('5', 'https://manacost.net/articles/a"><script>/'),
-    'line break after address' => $entry('5', "https://manacost.net/articles/a/\n"),
-    'address is not text' => $entry('5', ['https://manacost.net/articles/a/']),
-    'no title' => '{"version":1,"articles":{"5":{"url":"https://manacost.net/articles/a/"}}}',
-    'blank title' => $entry('5', 'https://manacost.net/articles/a/', '  '),
-    'markup in title' => $entry('5', 'https://manacost.net/articles/a/', '<b>A</b>'),
-    'control character in title' => $entry('5', 'https://manacost.net/articles/a/', "A\nB"),
-    'endless title' => $entry('5', 'https://manacost.net/articles/a/', str_repeat('A', 301)),
-    'title is not text' => $entry('5', 'https://manacost.net/articles/a/', 5),
-    'one bad entry spoils the file' => (string) json_encode(['version' => 1, 'articles' => ['5' => ['url' => 'https://manacost.net/articles/a/', 'title' => 'A'], '6' => ['url' => 'https://evil.example/', 'title' => 'B']]]),
+    'articles as an empty list' => '{"version":1,"articles":[]}',
+    'articles as a list' => '{"version":1,"articles":[{"url":"https://manacost.net/articles/a/"},{"url":"https://manacost.net/articles/b/"}]}',
 ];
-foreach ($broken as $case => $body) { same(HS_English_Edition_Map::parse($body), null, "Broken list: $case"); }
+foreach ($envelopes as $case => $body) { same(HS_English_Edition_Map::parse($body), null, "Broken file: $case"); }
+
+$address = 'https://manacost.net/articles/a/';
+$entries = [
+    'text id' => ['abc', ['url' => $address]],
+    'zero id' => ['0', ['url' => $address]],
+    'negative id' => ['-5', ['url' => $address]],
+    'padded id' => ['007', ['url' => $address]],
+    'fractional id' => ['5.5', ['url' => $address]],
+    'endless id' => ['99999999999999999999', ['url' => $address]],
+    'address instead of an entry' => ['5', $address],
+    'list instead of an entry' => ['5', [$address]],
+    'no address' => ['5', ['title' => 'A']],
+    'address is not text' => ['5', ['url' => [$address]]],
+];
+foreach ([
+    'http' => 'http://manacost.net/articles/a/',
+    'other host' => 'https://evil.example/articles/a/',
+    'look-alike host' => 'https://manacost.net.evil.example/articles/a/',
+    'dot is literal' => 'https://manacostxnet/articles/a/',
+    'user info' => 'https://manacost.net@evil.example/articles/a/',
+    'other section' => 'https://manacost.net/about/',
+    'nested path' => 'https://manacost.net/articles/a/b/',
+    'no slug' => 'https://manacost.net/articles//',
+    'no closing slash' => 'https://manacost.net/articles/a',
+    'query' => 'https://manacost.net/articles/a/?x=1',
+    'percent-encoded slug' => 'https://manacost.net/articles/%d0%b3/',
+    'upper case' => 'https://manacost.net/articles/A/',
+    'markup' => 'https://manacost.net/articles/a"><script>/',
+    'line break at the end' => "https://manacost.net/articles/a/\n",
+] as $case => $url) { $entries["address: $case"] = ['5', ['url' => $url]]; }
+foreach ($entries as $case => [$id, $entry]) {
+    $file = static fn (array $articles): string => (string) json_encode(['version' => 1, 'articles' => (object) $articles]);
+    same(HS_English_Edition_Map::parse($file([$id => $entry, '6' => ['url' => $address]])), ['articles' => [6 => $address], 'skipped' => 1], "One bad entry is skipped and counted: $case");
+    same(HS_English_Edition_Map::parse($file([$id => $entry])), null, "No good entry at all is a broken file: $case");
+}
+foreach (['no title' => [], 'markup in the title' => ['title' => '<b>A</b>'], 'title is not text' => ['title' => 5]] as $case => $title) {
+    same(HS_English_Edition_Map::parse((string) json_encode(['version' => 1, 'articles' => ['5' => ['url' => $address] + $title]]))['skipped'] ?? null, 0, "The title is never printed, so it cannot spoil an entry: $case");
+}
 
 // ---------- Cron ----------
 $schedules = HS_English_Edition_Sync::schedules(['hourly' => ['interval' => 3600, 'display' => '']]);
@@ -190,7 +227,7 @@ same($scheduled, $first, 'Booked once');
 
 // ---------- Reading ----------
 $stats = run(answer($good));
-same($stats, ['articles' => 2, 'changed' => 2, 'purged' => 2, 'queued' => 0, 'error' => ''], 'First reading');
+same($stats, ['articles' => 2, 'skipped' => 0, 'changed' => 2, 'purged' => 2, 'queued' => 0, 'error' => ''], 'First reading');
 [$url, $args] = $requests[0];
 same($url, 'https://manacost.net/originals.json', 'Address of the list');
 check($args['timeout'] <= 5 && $args['redirection'] === 0 && $args['limit_response_size'] === 524288, 'Short, bounded, no redirects');
@@ -211,18 +248,34 @@ $failures = [
     'http_404' => answer('<html>', 404),
     'http_503' => answer($good, 503),
     'malformed' => answer('<html></html>'),
+    'too_large' => answer($good . str_repeat(' ', 524288 - strlen($good))),
 ];
 foreach ($failures as $code => $failure) {
     $stats = run($failure);
     same([$stats['error'], $stats['changed'], $purged], [$code, 0, []], "Failure $code");
     same([stored()['error'], stored()['articles']], [$code, $before['articles']], "The last good list stays after $code");
 }
+same(run(answer($good . str_repeat(' ', 524287 - strlen($good))))['error'], '', 'One byte below the limit is still a whole file');
 $stats = run(answer(listing([PAIR_ID => 'blood-dk-new', 9 => 'old-post'])));
 same([$stats['error'], $stats['changed'], $purged], ['', 1, [[PAIR_RU, 'https://hs-manacost.com/dk-krovi-s-guunom-gajd/']]], 'A new address purges only its article');
 $stats = run(answer(listing([9 => 'old-post'])));
 same([$stats['changed'], HS_English_Edition_Sync::url(PAIR_ID)], [1, ''], 'A withdrawn translation disappears');
 same($purged, [[PAIR_RU, 'https://hs-manacost.com/dk-krovi-s-guunom-gajd/']], 'and its article is purged');
 same(run(answer('{"version":1,"articles":{}}'))['articles'], 0, 'A short list may become empty at once');
+
+// ---------- A bad entry beside good ones ----------
+reset_state();
+run(answer(listing(numbered(1, 6))));
+$mixed = json_decode(listing(numbered(1, 7)), true);
+$mixed['articles'][3]['url'] = 'https://evil.example/';
+$stats = run(answer((string) json_encode($mixed)));
+same($stats, ['articles' => 6, 'skipped' => 1, 'changed' => 2, 'purged' => 2, 'queued' => 0, 'error' => ''], 'The new article arrives, the bad one leaves, the rest stay');
+same([stored()['skipped'], HS_English_Edition_Sync::url(3), HS_English_Edition_Sync::url(7)], [1, '', 'https://manacost.net/articles/article-7/'], 'The count is stored');
+foreach ([1, 2, 4, 5] as $id) { $mixed['articles'][$id]['url'] = 'https://evil.example/'; }
+$stats = run(answer((string) json_encode($mixed)));
+same([$stats['error'], $stats['articles'], $stats['skipped']], ['shrunk', 6, 5], 'Many bad entries at once are a doubtful list');
+run(answer(listing(numbered(1, 7))));
+same([stored()['skipped'], stored()['error']], [0, ''], 'A good list clears the count');
 
 // ---------- A list that suddenly shrinks ----------
 reset_state();
@@ -255,6 +308,7 @@ foreach ([1, 2, 3] as $time) { run($short); }
 run(answer(listing(numbered(1, 7))));
 same(run($short)['error'], 'shrunk', 'A normal answer starts the count again');
 foreach ([1, 2] as $time) { run($short); }
+same(run(answer(listing(numbered(8, 14))))['error'], 'shrunk', 'The same number of other articles is a loss too');
 same(run(answer(listing([6 => 'article-6'])))['error'], 'shrunk', 'A different short answer starts the count again');
 same(run(answer('{"version":1,"articles":{}}'))['error'], 'shrunk', 'An empty answer is doubtful too');
 same(count(stored()['articles']), 7, 'The full list is still there');
@@ -269,6 +323,14 @@ $stats = run(new WP_Error());
 same([$stats['purged'], $stats['queued']], [20, 5], 'The rest goes on even when the list is unreachable');
 $stats = run(answer(listing(numbered(1, 45))));
 same([$stats['purged'], $stats['queued']], [5, 0], 'and is finished on the next run');
+reset_state();
+run(answer(listing(numbered(1, 45))));
+same(stored()['purge'], range(21, 45), 'The queue keeps the order');
+$stats = run(answer(listing(numbered(1, 46))));
+same([$stats['changed'], $stats['purged'], $stats['queued'], stored()['purge']], [1, 20, 6, range(41, 46)], 'New changes join the queue, the old ones stay in it');
+same($purged[0][0], 'https://hs-manacost.ru/post-21/', 'and go first');
+$stats = run(answer(listing([41 => 'moved'] + numbered(1, 46))));
+same([$stats['purged'], $stats['queued']], [6, 0], 'An article waits in the queue once');
 $link_host = '127.0.0.1:8888';
 reset_state();
 $link_host = '127.0.0.1:8888';
@@ -284,7 +346,45 @@ reset_state();
 $options['hs_english_edition'] = ['articles' => [PAIR_ID => PAIR_EN, 'x' => 5], 'purge' => 'x', 'doubt' => 1];
 same(run(answer($good))['error'], '', 'A damaged option heals on the next reading');
 
+// ---------- A lasting problem reaches the PHP log ----------
+$log = tempnam(sys_get_temp_dir(), 'english-edition-');
+ini_set('error_log', $log);
+register_shutdown_function(static fn () => @unlink($log));
+$lines = static fn (): array => array_map(static fn (string $line): string => (string) preg_replace('/^\[[^]]*\] /', '', $line), file($log, FILE_IGNORE_NEW_LINES) ?: []);
+$age = static function (int $seconds): void {
+    foreach (['failing', 'reported'] as $key) { if ($GLOBALS['options']['hs_english_edition'][$key] > 0) { $GLOBALS['options']['hs_english_edition'][$key] -= $seconds; } }
+};
+reset_state();
+run(answer($good));
+same([stored()['failing'], stored()['reported']], [0, 0], 'A healthy list reports nothing');
+run(answer('', 503));
+$since = stored()['failing'];
+check($since > 0, 'The start of the trouble is stored');
+$age(3500);
+run(answer('', 503));
+same([stored()['failing'], $lines()], [$since - 3500, []], 'A short failure stays quiet');
+$age(200);
+run(answer('', 503));
+same($lines(), ['hs-english-edition: error=http_503 skipped=0 kept=2 since ' . gmdate('Y-m-d H:i', $since - 3700) . ' UTC'], 'An hour of failures is one line');
+$age(6 * 3600 - 100);
+run(answer('', 503));
+same(count($lines()), 1, 'No second line within six hours');
+$age(200);
+run(answer('', 503));
+same(count($lines()), 2, 'then it is repeated');
+run(answer($good));
+same(stored()['failing'], 0, 'A good answer ends the trouble');
+$bad = json_decode($good, true);
+$bad['articles'][9]['url'] = 'https://evil.example/';
+run(answer((string) json_encode($bad)));
+$age(7 * 3600);
+run(answer((string) json_encode($bad)));
+same([count($lines()), str_starts_with($lines()[2] ?? '', 'hs-english-edition: error=none skipped=1 kept=1 since ')], [3, true], 'A skipped entry is reported as well');
+ini_restore('error_log');
+
 // ---------- hreflang ----------
+reset_state();
+run(answer($good));
 $requests = [];
 same($hooks['wp_head'][1], 2, 'After the canonical of IndexPilot (1)');
 same(\IndexPilot\Resolver\Context::POST, 'post', 'The kind of page the canonical filter looks for');
@@ -315,7 +415,7 @@ $silent = [
     'embed' => ['embed' => true],
     'preview' => ['preview' => true],
     'AJAX' => ['ajax' => true],
-    'JSON' => ['json' => true],
+    'article by link only' => ['link_only' => true],
     'page' => ['type' => 'page'],
     'list' => ['type' => ''],
     'second part' => ['page' => 2],
@@ -346,6 +446,19 @@ foreach (['hs-manacost.com', 'direct.hs-manacost.ru'] as $name) {
     check(HS_English_Edition_Links::append('<p>Text</p>') !== '<p>Text</p>', "Readers of $name still get the link");
 }
 
+foreach (['noindex' => ['noindex' => true, 'follow' => true], 'none' => ['none' => true]] as $case => $robots) {
+    open_page(['robots' => $robots]);
+    same(head(), '', "No hreflang on a page closed from search: $case");
+    check(HS_English_Edition_Links::append('x') !== 'x', 'Its readers still get the link');
+}
+open_page(['robots' => ['noindex' => false, 'index' => true]]);
+same(head(), $tags, 'A directive that is switched off closes nothing');
+open_page();
+$_SERVER['HTTP_ACCEPT'] = 'application/json, text/plain, */*';
+check(wp_is_json_request(), 'WordPress takes this visitor for a JSON client');
+same([head(), str_contains(HS_English_Edition_Links::append('x'), 'Read in English')], [$tags, true], 'The Accept header does not change the page: the first visitor fills the cache for everybody');
+unset($_SERVER['HTTP_ACCEPT']);
+
 // ---------- The visible link ----------
 $link = '<p class="hs-english-edition"><a href="' . PAIR_EN . '" hreflang="en" lang="en">Read in English</a></p>';
 check($hooks['the_content'][1] > 40, 'After the end banner (30) and the Google block (40)');
@@ -361,8 +474,5 @@ open_page();
 $filters = ['the_content', 'get_the_excerpt'];
 same(HS_English_Edition_Links::append('x'), 'x', 'Excerpts stay clean');
 same($requests, [], 'A page view never calls manacost.net');
-open_page();
-define('MANACOST_GUIDE_PDF_RENDERING', true);
-same(HS_English_Edition_Links::append('x'), 'x', 'The PDF of a guide stays clean');
 
 echo "PASS\n";

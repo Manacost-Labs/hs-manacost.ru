@@ -12,14 +12,16 @@ MODULE = ROOT / "wordpress/mu-plugins/hs-english-edition"
 
 class EnglishEditionTest(unittest.TestCase):
     def test_behaviour(self):
-        result = subprocess.run(
-            ["php", "tests/fixtures/english-edition.php"], cwd=ROOT,
-            capture_output=True, text=True, timeout=60,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout.strip(), "PASS")
-        for noise in ("Warning", "Notice", "Deprecated"):
-            self.assertNotIn(noise, result.stderr)
+        for case in ([], ["REST_REQUEST"], ["MANACOST_GUIDE_PDF_RENDERING"], ["without-rocket"]):
+            with self.subTest(case=case):
+                result = subprocess.run(
+                    ["php", "tests/fixtures/english-edition.php", *case], cwd=ROOT,
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.strip(), "PASS")
+                for noise in ("Warning", "Notice", "Deprecated"):
+                    self.assertNotIn(noise, result.stderr)
 
     def test_never_clears_a_whole_cache(self):
         source = "".join(path.read_text(encoding="utf-8") for path in (LOADER, *sorted(MODULE.glob("*.php"))))
