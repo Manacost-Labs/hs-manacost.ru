@@ -264,8 +264,8 @@ try {
 	await settled();
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await settled();
-	await page.locator('#save-post').click();
-	await page.waitForURL(/message=/);
+	// WordPress strips the notice from the address about 100 ms after the page arrives, so start looking before the click.
+	await Promise.all([page.waitForURL(/message=/), page.locator('#save-post').click()]);
 	await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);
 	check(true, 'The author saves the draft');
 	writeFileSync('.artifacts/article-images/editor-content.html', await page.evaluate(() => tinymce.get('content').getContent()));

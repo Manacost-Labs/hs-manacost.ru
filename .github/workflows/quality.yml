@@ -41,7 +41,7 @@ jobs:
       pull-requests: read
     outputs:
       suites: ${{ steps.plan.outputs.suites }}
-      pairs: ${{ steps.plan.outputs.pairs }}
+      groups: ${{ steps.plan.outputs.groups }}
       integration: ${{ steps.plan.outputs.integration }}
       reuse: ${{ steps.plan.outputs.reuse }}
       docs: ${{ steps.plan.outputs.docs }}
@@ -127,14 +127,22 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # On reuse only the root Makefile and Composer manifests are needed.
           # PR and group merge commits have their comparison base as a parent.
           # A main push may span multiple commits, so keep its full history.
           fetch-depth: ${{ needs.plan.outputs.reuse == 'true' && 1 || (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 2 || 0 }}
-          sparse-checkout: ${{ needs.plan.outputs.reuse == 'true' && 'ops/ci' || '' }}
+          # On reuse only the root Makefile and Composer manifests are needed.
+          # Otherwise take everything except pictures: four fifths of the bytes,
+          # and no tool in this job opens them.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            ${{ needs.plan.outputs.reuse == 'true' && '!/*/' || '!*.webp' }}
+            ${{ needs.plan.outputs.reuse == 'true' && '/ops/ci/' || '!*.png' }}
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          # The action turns Xdebug on by default. It slows every PHP process.
+          coverage: none
           tools: composer
       - name: Identify PHP toolchain
         if: needs.plan.outputs.reuse != 'true'
@@ -165,6 +173,28 @@ jobs:
         env:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/composer-cache
         run: composer install --no-interaction --prefer-dist
+      # A pull request starts from the results for main. Each tool compares them
+      # with the files, then repeats only what changed. The key names the settings,
+      # because Rector does not notice every change of its own.
+      # PHPStan is not here on purpose. It does not record that a hook depends on
+      # a callback given by name, so its saved results can hide a new error.
+      # A pull request from a fork could save such files for its own next commit.
+      - name: Restore PHP analysis of main
+        if: >-
+          needs.plan.outputs.reuse != 'true' && steps.php-scope.outputs.scope != 'none' &&
+          (github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'merge_group')
+        id: php-analysis
+        uses: actions/cache/restore@v4
+        with:
+          path: &php-analysis |
+            .artifacts/deptrac.cache
+            .artifacts/php-lint
+            .artifacts/rector
+          key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-${{ github.run_id }}
+          restore-keys: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-
+      - name: Remove a half restored PHP analysis
+        if: steps.php-analysis.outcome != 'skipped' && steps.php-analysis.outputs.cache-matched-key == ''
+        run: rm -rf .artifacts/deptrac.cache .artifacts/php-lint .artifacts/rector
       - name: Check first-party WordPress code quality
         if: needs.plan.outputs.reuse != 'true'
         env:
@@ -172,6 +202,8 @@ jobs:
           # tests a merge with the current one: the first parent.
           CODE_QUALITY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha || github.event.before }}
           PHP_SCOPE: ${{ steps.php-scope.outputs.scope }}
+          # The tools do not depend on each other. Run them side by side.
+          MAKEFLAGS: --jobs=4 --output-sync=target
         run: |
           # Keep the PHP 8.2 lint pass off the runner executing the Python suite.
           case "$PHP_SCOPE" in
@@ -179,6 +211,13 @@ jobs:
             changed) make code-quality php-lint PHP_LINT_BASE=HEAD^1 ;;
             *) make code-quality php-lint ;;
           esac
+      # Main never restores: every night it analyses all files from scratch.
+      - name: Keep PHP analysis of main for pull requests
+        if: needs.plan.outputs.reuse != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: *php-analysis
+          key: php-analysis-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.php-cache.outputs.php }}-${{ hashFiles('composer.json', 'composer.lock', 'config/rector-quality.php', 'config/deptrac-quality.yaml') }}-${{ github.run_id }}
       # Advisory data changes independently of the tested tree. Audit every run.
       - name: Audit locked PHP dependencies
         run: make quality-audit
@@ -390,9 +429,11 @@ jobs:
       fail-fast: false
       max-parallel: 28
       matrix:
-        # Short pairs share downloads but start separate disposable stacks.
+        # Light suites share a runner. Their stands work side by side.
         suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     env:
+      # Suites of this runner for ops/ci/lanes.sh, empty when it has only one.
+      HS_LANES: ${{ join(fromJSON(needs.plan.outputs.groups)[matrix.suite], ' ') }}
       # Time on hosted runners depends on the machine. Pull requests, the queue
       # and main record it. The nightly and manual runs judge it.
       HS_TIME_BUDGETS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'enforce' || 'report' }}
@@ -448,7 +489,7 @@ jobs:
             !/wordpress/mu-plugins/hs-assets/images/*.png
             !/wordpress/mu-plugins/hs-assets/images/*.webp
             /wordpress/mu-plugins/hs-assets/images/play-icon-battlegrounds.png
-            ${{ matrix.suite != 'expansions' && fromJSON(needs.plan.outputs.pairs)[matrix.suite] != 'expansions' && '!/wordpress/mu-plugins/hs-expansions/patches/cards/*.webp' || '' }}
+            ${{ matrix.suite != 'expansions' && !contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'expansions') && '!/wordpress/mu-plugins/hs-expansions/patches/cards/*.webp' || '' }}
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -541,27 +582,32 @@ jobs:
       - name: Check native API galleries and reader ratings with full TagDiv
         if: matrix.suite == 'api-gallery'
         run: ops/integration/api-gallery.sh
+      # Each suite below keeps its own step: it shows the log of its stand and fails
+      # with it. Without a group the same step runs the suite itself.
+      - name: Start WordPress stands side by side
+        if: fromJSON(needs.plan.outputs.groups)[matrix.suite]
+        run: ops/ci/lanes.sh start
       - name: Check article picker, permissions and editor round-trip
-        if: matrix.suite == 'article-cards'
-        run: bash ops/integration/article-cards.sh
+        if: matrix.suite == 'article-cards' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'article-cards')
+        run: ops/ci/lanes.sh run bash ops/integration/article-cards.sh
       - name: Check card changes shortcodes, editor dialog and lightbox
         if: matrix.suite == 'card-changes'
-        run: bash ops/integration/card-changes.sh
+        run: ops/ci/lanes.sh run bash ops/integration/card-changes.sh
       - name: Check Battlegrounds games feed, game page and minion layers
         if: matrix.suite == 'bg-games'
-        run: bash ops/integration/bg-games.sh
+        run: ops/ci/lanes.sh run bash ops/integration/bg-games.sh
       - name: Check the editor toolbar and timewarp card tools
         if: matrix.suite == 'editor-toolbar'
         run: bash ops/integration/editor-toolbar.sh
       - name: Check Assemble and its expansion banner
-        if: matrix.suite == 'assemble'
-        run: bash ops/integration/assemble.sh
+        if: matrix.suite == 'assemble' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'assemble')
+        run: ops/ci/lanes.sh run bash ops/integration/assemble.sh
       - name: Check Battlegrounds videos page, covers and click-to-play player
         if: matrix.suite == 'bg-video'
-        run: bash ops/integration/bg-video.sh
+        run: ops/ci/lanes.sh run bash ops/integration/bg-video.sh
       - name: Check Battlegrounds heroes tier list, hero window, filters and table
-        if: matrix.suite == 'bg-heroes'
-        run: bash ops/integration/bg-heroes.sh
+        if: matrix.suite == 'bg-heroes' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-heroes')
+        run: ops/ci/lanes.sh run bash ops/integration/bg-heroes.sh
       - name: Check card library modes, filters, card pages, SEO head and port audit
         if: matrix.suite == 'card-library'
         run: bash ops/integration/card-library.sh --functional
@@ -572,64 +618,63 @@ jobs:
         if: matrix.suite == 'archetypes'
         run: bash ops/integration/archetypes.sh
       - name: Meta table and filter performance
-        if: matrix.suite == 'meta'
-        run: bash ops/integration/meta.sh
+        if: matrix.suite == 'meta' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'meta')
+        run: ops/ci/lanes.sh run bash ops/integration/meta.sh
       - name: Check matchup snapshots, filters, mobile layout and frame budgets
         if: matrix.suite == 'matchups'
         run: bash ops/integration/matchups.sh
       - name: Check Arena legendary groups page, filters and card preview
         if: matrix.suite == 'arena-legendaries'
-        run: bash ops/integration/arena-legendaries.sh
+        run: ops/ci/lanes.sh run bash ops/integration/arena-legendaries.sh
       - name: Check Arena card tier list pages, filters, sorting and card preview
         if: matrix.suite == 'arena-card-tiers'
-        run: bash ops/integration/arena-card-tiers.sh --functional
+        run: ops/ci/lanes.sh run bash ops/integration/arena-card-tiers.sh --functional
       - name: Measure arena-card-tiers frame budgets on an independent fixture
         if: matrix.suite == 'arena-card-tiers-perf'
         run: bash ops/integration/arena-card-tiers.sh --perf
       - name: Check Hearthstone expansions page, cards, hover and widths
         if: matrix.suite == 'expansions'
-        run: bash ops/integration/expansions.sh
+        run: ops/ci/lanes.sh run bash ops/integration/expansions.sh
       - name: Check the new site header (option on and off) on desktop and phone
         if: matrix.suite == 'site-header'
-        run: bash ops/integration/site-header.sh
+        run: ops/ci/lanes.sh run bash ops/integration/site-header.sh
       - name: Check the image panel, saved pictures and phone layouts
         if: matrix.suite == 'article-images'
-        run: bash ops/integration/article-images.sh
+        run: ops/ci/lanes.sh run bash ops/integration/article-images.sh
       - name: Check the roles screen, the «Автор» workspace and the hidden deck pool
-        if: matrix.suite == 'hs-roles'
-        run: bash ops/integration/hs-roles.sh
+        if: matrix.suite == 'hs-roles' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'hs-roles')
+        run: ops/ci/lanes.sh run bash ops/integration/hs-roles.sh
       - name: Check the shortcode gallery, every live preview and that it writes nothing
         if: matrix.suite == 'shortcodes-gallery'
         run: bash ops/integration/shortcodes-gallery.sh
-      # The first command has torn down its DB. Move the entire disposable
-      # directory aside before creating new files and credentials for the next.
-      - name: Isolate the next WordPress fixture
-        if: fromJSON(needs.plan.outputs.pairs)[matrix.suite]
-        run: mv .artifacts/integration .artifacts/first-integration
       - name: Check Battlegrounds timewarp tier list, filters and table
-        if: matrix.suite == 'bg-timewarp' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'bg-timewarp'
-        run: bash ops/integration/bg-timewarp.sh
+        if: matrix.suite == 'bg-timewarp' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-timewarp')
+        run: ops/ci/lanes.sh run bash ops/integration/bg-timewarp.sh
       - name: Check Battlegrounds strategy pages and embeds
-        if: matrix.suite == 'bg-strategies' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'bg-strategies'
-        run: bash ops/integration/bg-strategies.sh
+        if: matrix.suite == 'bg-strategies' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-strategies')
+        run: ops/ci/lanes.sh run bash ops/integration/bg-strategies.sh
       - name: Check Arena class tier list, charts, trend and table
-        if: matrix.suite == 'arena-class-tiers' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'arena-class-tiers'
-        run: bash ops/integration/arena-class-tiers.sh
+        if: matrix.suite == 'arena-class-tiers' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'arena-class-tiers')
+        run: ops/ci/lanes.sh run bash ops/integration/arena-class-tiers.sh
       - name: Check the article image frame on uploads and a published article
-        if: matrix.suite == 'image-frame' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'image-frame'
-        run: bash ops/integration/image-frame.sh
+        if: matrix.suite == 'image-frame' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'image-frame')
+        run: ops/ci/lanes.sh run bash ops/integration/image-frame.sh
       - name: Check section promo blocks in the editor, the saved article and the published page
-        if: matrix.suite == 'page-promos' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'page-promos'
-        run: bash ops/integration/page-promos.sh
+        if: matrix.suite == 'page-promos' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'page-promos')
+        run: ops/ci/lanes.sh run bash ops/integration/page-promos.sh
       - name: Check header menu picture tiles, keyboard, tablet and mobile sheet
-        if: matrix.suite == 'nav-menu' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'nav-menu'
-        run: bash ops/integration/nav-menu.sh
+        if: matrix.suite == 'nav-menu' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'nav-menu')
+        run: ops/ci/lanes.sh run bash ops/integration/nav-menu.sh
       - name: Check the read-only HearthPulse users screen, its filters and the editor refusal
-        if: matrix.suite == 'hearthpulse-users' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'hearthpulse-users'
-        run: bash ops/integration/hearthpulse-users.sh
+        if: matrix.suite == 'hearthpulse-users' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'hearthpulse-users')
+        run: ops/ci/lanes.sh run bash ops/integration/hearthpulse-users.sh
       - name: Check advertising slots and partner visibility
-        if: matrix.suite == 'ad-slots' || fromJSON(needs.plan.outputs.pairs)[matrix.suite] == 'ad-slots'
-        run: bash ops/integration/ad-slots.sh
+        if: matrix.suite == 'ad-slots' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'ad-slots')
+        run: ops/ci/lanes.sh run bash ops/integration/ad-slots.sh
+      # A failed suite skips the steps of its neighbours, not their results.
+      - name: Report the other suites of this runner
+        if: failure() && fromJSON(needs.plan.outputs.groups)[matrix.suite]
+        run: ops/ci/lanes.sh report
       - name: Upload performance reports
         if: always() && (matrix.suite == 'admin-perf' || matrix.suite == 'editor-media' || matrix.suite == 'frontend-perf')
         uses: actions/upload-artifact@v4
