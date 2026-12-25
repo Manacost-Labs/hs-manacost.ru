@@ -861,6 +861,16 @@
       "checks": ["make code-quality", "make contracts", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-english-edition.php", "wordpress/mu-plugins/hs-english-edition/**", "tests/test_english_edition.py", "tests/fixtures/english-edition.php", "tests/fixtures/english-edition-integration.php", "config/integrations/english-edition.json", "docs/runbooks/english-edition.md"],
+      "owner": "public-english-edition",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-plugin-dev"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_english_edition -v", "make seo-regression-test", "make integration", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-manacost-pwa.php", "public/manifest.webmanifest", "public/service-worker.js", "public/offline.html", "public/favicon.ico", "public/pwa-icons/**", "tests/test_pwa.py"],
       "owner": "public-pwa",
       "classified": true,
