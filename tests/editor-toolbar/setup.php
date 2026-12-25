@@ -49,10 +49,15 @@ $hs_toolbar_format = wp_insert_post(
 // A third article for the card tooltip buttons over selected text (card-tips.js), and the chronum
 // prices hs-bg-timewarp writes with its snapshot.
 update_option( 'hs_bg_timewarp_costs', array( 'BG37_Giant_524' => 2, 'BG37_Giant_526' => 2 ), false );
+// Its last paragraph holds ready-made tooltips. An author gets this HTML by copying from the site, a script by
+// rendering the article in WP-CLI, where Cyr2Lat of the live site lowercases sanitized file names.
+add_filter( 'sanitize_file_name', 'strtolower', 99 );
+$hs_toolbar_ready = do_shortcode( '[hs_card id="CS2_029"]Готовая карта[/hs_card], [hs_bg id="BG19_010"]готовая крыса[/hs_bg] и [hs_bg id="BG19_010" kind="companion"]готовый спутник[/hs_bg].' );
+remove_filter( 'sanitize_file_name', 'strtolower', 99 );
 $hs_toolbar_tips = wp_insert_post(
 	array(
 		'post_title'   => 'Подсказки к картам',
-		'post_content' => "Играем Сточной крысой, героем Вандар и через аксессуар Дарнасский пирог.\n\nПотом Хрономальная гниль, Сакральный дар, [hs_card id=\"CS2_029\" /] и Лирой.\n\nЕщё Черепашонок<br />и всё.\n\nУже готово: [hs_bg id=\"BG19_010\"]Сточная крыса[/hs_bg] в тексте.\n\nСсылка: <a href=\"https://example.test/\">Лирой Дженкинс</a> и значок.\n\nЕщё [hs_card id=\"EX1_116\"] и [hs_card id=\"CS2_029\" /] Сточная крыса после незакрытого тега.\n\nДальше Лирой Дженкинс снова.\n\nПример: [[hs_bg id=\"BG19_010\"]] пишется так, и Мурлок тут.",
+		'post_content' => "Играем Сточной крысой, героем Вандар и через аксессуар Дарнасский пирог.\n\nПотом Хрономальная гниль, Сакральный дар, [hs_card id=\"CS2_029\" /] и Лирой.\n\nЕщё Черепашонок<br />и всё.\n\nУже готово: [hs_bg id=\"BG19_010\"]Сточная крыса[/hs_bg] в тексте.\n\nСсылка: <a href=\"https://example.test/\">Лирой Дженкинс</a> и значок.\n\nЕщё [hs_card id=\"EX1_116\"] и [hs_card id=\"CS2_029\" /] Сточная крыса после незакрытого тега.\n\nДальше Лирой Дженкинс снова.\n\nПример: [[hs_bg id=\"BG19_010\"]] пишется так, и Мурлок тут.\n\n" . $hs_toolbar_ready,
 		'post_status'  => 'publish',
 		'post_author'  => $hs_toolbar_admin ? $hs_toolbar_admin->ID : 1,
 	),
