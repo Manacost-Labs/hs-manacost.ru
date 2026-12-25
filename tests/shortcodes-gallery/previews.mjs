@@ -1,5 +1,5 @@
 // Every live card of the shortcode gallery renders in its preview without an error and shows no unpublished
-// or hidden data. HS_BROWSER_JOBS tabs, less the one that browser.mjs uses at the same time, share the list.
+// or hidden data. HS_BROWSER_JOBS tabs share the list, less one for browser.mjs when it runs on the same stand.
 import assert from 'node:assert/strict';
 import { assertNoSecrets, card, check, env, finish, gallery, login, report, waitPreview, watch } from './suite.mjs';
 
@@ -11,7 +11,7 @@ const live = await page.$$eval('.mcs-group', sections => sections.map(section =>
 const every = live.flatMap(entry => entry.tags);
 assert.ok(every.length > 0, 'The gallery shows no live previews');
 const tabs = [page];
-while (tabs.length < Number(process.env.HS_BROWSER_JOBS || 1) - 1) {
+while (tabs.length < Number(process.env.HS_BROWSER_JOBS || 1) - (process.env.GALLERY_SHARD ? 0 : 1)) {
   tabs.push(watch(await context.newPage(), 1440));
 }
 const sweepStarted = Date.now();

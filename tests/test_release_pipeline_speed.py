@@ -10,7 +10,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from ops.ci.quality_plan import SUITES, SUITE_STEPS, batches
+from ops.ci.quality_plan import GALLERY, LIBRARY, SUITES, SUITE_STEPS, batches
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -444,6 +444,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "page-promos": "ops/integration/page-promos.sh",
             "article-images": "ops/integration/article-images.sh",
             "shortcodes-gallery": "ops/integration/shortcodes-gallery.sh",
+            "shortcodes-gallery-2": "ops/integration/shortcodes-gallery.sh",
             "hs-roles": "ops/integration/hs-roles.sh",
             "hearthpulse-users": "ops/integration/hearthpulse-users.sh",
             "image-frame": "ops/integration/image-frame.sh",
@@ -454,7 +455,7 @@ class PipelineCapacityTests(unittest.TestCase):
             owners = [step for step in steps if command in step]
             self.assertEqual(1, len(owners), command)
             # Two halves of one suite share its step, which hands each of them its own part.
-            halves = next((pair for pair in (("visual-1", "visual-2"), ("card-library", "card-library-2")) if suite in pair), (suite,))
+            halves = next((pair for pair in (("visual-1", "visual-2"), LIBRARY, GALLERY) if suite in pair), (suite,))
             self.assertIn("if: " + " || ".join(f"matrix.suite == '{half}'" for half in halves), owners[0])
             if len(halves) == 2:
                 self.assertIn(f"_SHARD: ${{{{ matrix.suite == '{halves[0]}' && '1/2' || '2/2' }}}}\n", owners[0])

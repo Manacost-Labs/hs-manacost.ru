@@ -758,7 +758,9 @@ jobs:
         if: matrix.suite == 'hs-roles' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'hs-roles')
         run: ops/ci/lanes.sh run bash ops/integration/hs-roles.sh
       - name: Check the shortcode gallery, every live preview and that it writes nothing
-        if: matrix.suite == 'shortcodes-gallery'
+        if: matrix.suite == 'shortcodes-gallery' || matrix.suite == 'shortcodes-gallery-2'
+        env:
+          GALLERY_SHARD: ${{ matrix.suite == 'shortcodes-gallery' && '1/2' || '2/2' }}
         run: bash ops/integration/shortcodes-gallery.sh
       - name: Check Battlegrounds timewarp tier list, filters and table
         if: matrix.suite == 'bg-timewarp' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'bg-timewarp')

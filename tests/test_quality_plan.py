@@ -68,8 +68,9 @@ class QualityPlanTests(unittest.TestCase):
         ]:
             with self.subTest(path=path):
                 picked = set(plan.select([path]))
-                # Half of the library suite proves nothing about the other half.
-                self.assertIn(picked & set(plan.LIBRARY), (set(), set(plan.LIBRARY)))
+                # Half of a suite proves nothing about the other half.
+                for halves in (plan.LIBRARY, plan.GALLERY):
+                    self.assertIn(picked & set(halves), (set(), set(halves)))
                 self.assertTrue(suites <= picked < set(plan.SUITES), picked)
         for owner, suites in plan.OWNERS.items():
             self.assertFalse(set(suites) - set(plan.SUITES), owner)
@@ -288,7 +289,7 @@ class QualityPlanTests(unittest.TestCase):
         groups = plan.batches(plan.SUITES)
         self.assertCountEqual(plan.SUITES, [s for batch in groups.values() for s in batch])
         self.assertEqual({r: (r, *c) for r, c in plan.GROUPS.items()}, {r: b for r, b in groups.items() if len(b) > 1})
-        for suite in (*plan.LIBRARY, "archetypes", "shortcodes-gallery", "reader-shell", "behaviour", "admin-perf",
+        for suite in (*plan.LIBRARY, *plan.GALLERY, "archetypes", "reader-shell", "behaviour", "admin-perf",
                       "frontend-perf", "visual-1", "visual-2", "api-gallery", "editor-media", "matchups"):
             self.assertEqual((suite,), groups[suite])
 
@@ -1047,9 +1048,11 @@ class MergeGroupProofTests(unittest.TestCase):
 
     def test_each_job_belongs_to_the_same_attempt_and_ran_its_check(self):
         job = self.jobs[-1]
+        # The halves of one suite have the same steps.
+        other = next(j for j in reversed(self.jobs) if j["steps"] != job["steps"])
         for wrong in [{"run_id": 46}, {"run_id": 45.0}, {"run_attempt": 2}, {"head_sha": self.head}, {"head_branch": "main"},
                       {"workflow_name": "Other"}, {"id": self.jobs[0]["id"]}, {"status": "queued"},
-                      {"name": self.jobs[-2]["name"]}, {"steps": self.jobs[-2]["steps"]}]:
+                      {"name": other["name"]}, {"steps": other["steps"]}]:
             with self.subTest(wrong=wrong), patch.dict(job, wrong):
                 self.assertEqual(self.full, self.push())
         for job in self.jobs:

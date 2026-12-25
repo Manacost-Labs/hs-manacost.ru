@@ -262,6 +262,22 @@ class SplitSuiteTests(unittest.TestCase):
         for shard, mode in (("1/2", "--all"), ("2/2", "--perf"), ("1/3", "--functional"), ("2", "--functional")):
             self.assertEqual([], parts(shard, mode), (shard, mode))
 
+    def test_two_machines_run_every_part_of_the_shortcode_gallery_once(self):
+        source = (ROOT / "ops/integration/shortcodes-gallery.sh").read_text()
+        choice = re.search(r"^case .+?^esac$", source, re.M | re.S)[0]
+
+        def parts(shard):
+            result = subprocess.run(["bash", "-euc", choice + '\nprintf "%s\\n" "${parts[@]}"'],
+                                    env=os.environ | {"GALLERY_SHARD": shard}, capture_output=True, text=True)
+            self.assertIn(result.returncode, (0, 2), result.stderr)
+            return result.stdout.split()
+
+        self.assertEqual(2, len(parts("")))
+        self.assertCountEqual(parts(""), parts("1/2") + parts("2/2"))
+        self.assertEqual([[], []], [parts("1/3"), parts("2")])
+        # Alone on its stand the sweep takes the tab of the other part too.
+        self.assertIn(" -e GALLERY_SHARD ", source)
+
     def test_logins_wait_until_wordpress_moves_the_focus(self):
         """It goes to the name 200 ms after the page opens. On a busy machine the password was typed there."""
         for suite, _, scripts in split_suites():
