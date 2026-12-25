@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import { loginToAdmin } from '../support/integration-login.mjs';
 import { revealEditorButton } from '../support/editor-menus.mjs';
 
 assert.equal(process.env.HS_EDITOR_AI_TEST_DISPOSABLE, '1');
@@ -18,11 +19,7 @@ try {
   await context.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
-  await page.goto(`${base}/wp-login.php`);
-  await page.locator('#user_login').fill(process.env.WP_TEST_ADMIN_USER);
-  await page.locator('#user_pass').fill(process.env.WP_TEST_ADMIN_PASSWORD);
-  await page.getByRole('button', { name: 'Log In', exact: true }).click();
-  await page.waitForURL('**/wp-admin/');
+  await loginToAdmin(page, base, process.env.WP_TEST_ADMIN_USER, process.env.WP_TEST_ADMIN_PASSWORD);
   const editorUrl = `${base}/wp-admin/post.php?post=${post}&action=edit`;
   await page.goto(editorUrl); // Warm-up, excluded from the five samples.
   await page.waitForFunction(() => window.tinymce?.get('content')?.initialized);

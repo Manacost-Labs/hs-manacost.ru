@@ -274,14 +274,18 @@ class IntegrationSuiteTests(unittest.TestCase):
         workflow = read(ROOT / ".github/workflows/quality.yml")
         self.assertIn("shortcodes-gallery", SUITES)
         self.assertIn("if: matrix.suite == 'shortcodes-gallery'\n        run: bash ops/integration/shortcodes-gallery.sh", workflow)
-        self.assertIn(".artifacts/shortcodes-gallery/report.json", workflow)
+        self.assertIn(".artifacts/shortcodes-gallery/report*.json", workflow)
         self.assertIn("@bash ops/integration/shortcodes-gallery.sh", read(ROOT / "Makefile"))
 
     def test_suite_renders_every_live_preview_and_compares_the_database(self) -> None:
         browser = read(ROOT / "tests/shortcodes-gallery/browser.mjs")
-        self.assertNotIn("live.slice(0, 2)", browser)
-        self.assertIn("[...section.querySelectorAll('.mcs-card[data-mode=\"live\"]')]", browser)
-        self.assertIn("assertNoSecrets(await frame.content()", browser)
+        previews = read(ROOT / "tests/shortcodes-gallery/previews.mjs")
+        self.assertIn("[...section.querySelectorAll('.mcs-card[data-mode=\"live\"]')]", previews)
+        self.assertIn("assertNoSecrets(await frame.content()", previews)
+        # Several tabs share the previews: together they must open every one, and an error in any tab counts.
+        self.assertIn("assert.equal(rendered, every.length", previews)
+        self.assertIn("assert.ok(every.length > 0", previews)
+        self.assertEqual(previews.count("newPage("), previews.count("watch(await context.newPage()"))
         self.assertIn("Нет доступа", browser)
         self.assertIn("mcs_unreviewed_probe", browser)
         runner = read(ROOT / "ops/integration/shortcodes-gallery.sh")
@@ -289,7 +293,7 @@ class IntegrationSuiteTests(unittest.TestCase):
         order = [
             runner.index("playwright tests/shortcodes-gallery/warmup.mjs"),
             runner.index("snapshot.php > \"$out/before.json\""),
-            runner.index("playwright tests/shortcodes-gallery/browser.mjs"),
+            runner.index("playwright tests/support/run-parts.mjs tests/shortcodes-gallery/{browser,previews}.mjs"),
             runner.index("snapshot.php > \"$out/after.json\""),
         ]
         self.assertEqual(order, sorted(order))

@@ -1,108 +1,12 @@
 // «Шорткоды → Все шорткоды» in a real browser: every registered shortcode listed, unsafe and
-// unreviewed ones never executed, every live preview rendered without errors, no unpublished or
-// hidden data in the gallery or any preview, search/filters in the URL, copy, replay, a writer
-// without manage_options, a subscriber refused, phone width, and the preview endpoint closed to
-// guests and caches.
-import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+// unreviewed ones never executed, no unpublished or hidden data in the gallery, search/filters in the
+// URL, copy, replay, a writer without manage_options, a subscriber refused, phone width, and the preview
+// endpoint closed to guests and caches. previews.mjs renders every live preview.
 import assert from 'node:assert/strict';
-
-const env = Object.fromEntries(readFileSync('.artifacts/integration/runtime.env', 'utf8').split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
-const fixture = JSON.parse(readFileSync('.artifacts/shortcodes-gallery/fixture.json', 'utf8'));
-const catalog = JSON.parse(readFileSync('wordpress/plugins/manacost-shortcodes/gallery/catalog.json', 'utf8'));
-const base = `http://127.0.0.1:${env.WP_TEST_PORT}`;
-const gallery = `${base}/wp-admin/admin.php?page=shortcodes-ultimate`;
-const shots = '.artifacts/shortcodes-gallery/screenshots';
-mkdirSync(shots, { recursive: true });
-const report = { checks: [], consoleErrors: [], external: [], previews: {} };
-const check = name => report.checks.push(name);
-const browser = await launchFixtureBrowser({ headless: true });
-
-// Requests that fail only because the disposable stack has no internet (players, maps, fonts).
-// The meta charts read the public Data API from the browser; it allows only the site's own origins.
-const external = text => /Failed to load resource|net::ERR_|ERR_NAME_NOT_RESOLVED|blocked by CORS policy|youtube|vimeo|google|gstatic|placehold\.co|qrserver|api\.kolodahearthstone\.com/i.test(text);
-// Messages raised by third-party scripts inside a preview (the YouTube and Vimeo players warn
-// about permissions of nested frames). An error without a source counts as the site's own.
-const thirdParty = url => /^https?:/.test(url) && !url.startsWith(base);
-
-// Logging in lands on the gallery, not the dashboard: the dashboard writes a Quick Draft post,
-// and the suite proves that nothing is written while the gallery runs.
-async function login(user, password, width = 1440, height = 1000, landing = gallery) {
-  const context = await browser.newContext({ viewport: { width, height }, locale: 'ru-RU' });
-  // The [video] preview loads MediaElement. Its script loader rejects without an
-  // error when YouTube is offline. The gallery checks markup, not video playback.
-  await context.route('https://www.youtube.com/player_api', route => route.fulfill({
-    contentType: 'application/javascript', body: '/* Offline YouTube player */',
-  }));
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
-  context.setDefaultTimeout(90000);
-  const page = await context.newPage();
-  page.on('console', message => {
-    if (message.type() === 'error') {
-      const url = message.location().url || '';
-      (external(message.text()) || thirdParty(url) ? report.external : report.consoleErrors).push(`${width} ${url.slice(0, 120)}: ${message.text().slice(0, 240)}`);
-    }
-  });
-  page.on('pageerror', error => {
-    const source = (String(error.stack || '').match(/https?:\/\/[^\s)]+/) || [''])[0];
-    (thirdParty(source) ? report.external : report.consoleErrors).push(`${width} pageerror: ${error.message.slice(0, 200)} at ${source.slice(0, 160) || '(no source)'}`);
-  });
-  await page.goto(`${base}/wp-login.php?redirect_to=${encodeURIComponent(landing)}`);
-  await page.locator('#user_login').fill(user);
-  await page.locator('#user_pass').fill(password);
-  await page.locator('#wp-submit').click();
-  await page.waitForURL(url => !url.pathname.endsWith('/wp-login.php'));
-  return { context, page };
-}
-
-const card = (page, tag) => page.locator(`.mcs-card[data-tag="${tag}"]`);
-
-// Files, codes and texts of drafts, scheduled and private posts, a paid part, a hidden deck and a
-// menu no location shows: none may reach an example or a preview.
-const secrets = fixture.secrets;
-assert.ok(secrets.files.length >= 4 && secrets.ids.length >= 4 && secrets.texts.length >= 3, 'Secret fixture missing');
-function assertNoSecrets(html, where) {
-  for (const marker of [...secrets.files, ...secrets.texts]) {
-    assert.ok(!html.includes(marker), `${where} shows «${marker}» from unpublished or hidden data`);
-  }
-}
-// IDs as examples use them: ids="…", source="media: …", image="…", attachment_…, id="…", p="…".
-function assertNoSecretIds(code, where) {
-  for (const match of code.matchAll(/(?:\b(?:ids|image|image_id|id|p)="|media:\s*|attachment_)([\d,\s]+)/g)) {
-    for (const id of match[1].split(',').map(value => Number(value.trim())).filter(Boolean)) {
-      assert.ok(!secrets.ids.includes(id), `${where} uses ID ${id} of unpublished or hidden data`);
-    }
-  }
-}
-
-// Presentation screenshots without the disposable stack's licence, update and plugin notices.
-async function shot(page, path, target = page) {
-  const style = await page.addStyleTag({ content: '#wpbody-content > :not(#mcs-gallery):not(.clear), #mcs-gallery .notice, #mcs-gallery .updated, #mcs-gallery .error { display: none !important; }' });
-  await page.waitForTimeout(150);
-  await target.screenshot({ path });
-  await style.evaluate(node => node.remove());
-}
-
-async function waitPreview(page, tag) {
-  const item = card(page, tag);
-  await item.scrollIntoViewIfNeeded();
-  await page.waitForFunction(selector => {
-    const frame = document.querySelector(selector);
-    return frame && ['ready', 'empty', 'error'].includes(frame.dataset.state);
-  }, `.mcs-card[data-tag="${tag}"] .mcs-frame`, { timeout: 60000 });
-  const state = await item.locator('.mcs-frame').getAttribute('data-state');
-  const status = await item.locator('.mcs-frame__status').textContent({ timeout: 1000 }).catch(() => '');
-  report.previews[tag] = state;
-  assert.notEqual(state, 'error', `Preview of [${tag}] failed: ${status}`);
-  return state;
-}
-
-// Unsafe shortcodes from the catalog that are registered in this stack.
-const registered = new Set(fixture.tags);
-const unsafe = [
-  ...Object.entries(catalog.tags).filter(([, spec]) => spec.mode === 'static').map(([tag]) => tag),
-  ...Object.entries(catalog.su).filter(([, spec]) => spec.mode === 'static').map(([id]) => `su_${id}`),
-].filter(tag => registered.has(tag));
+import {
+  assertNoSecretIds, assertNoSecrets, base, browser, card, check, env, finish, fixture, gallery, login,
+  registered, report, shot, shots, unsafe, waitPreview,
+} from './suite.mjs';
 
 // ---------- Administrator, desktop ----------
 {
@@ -330,28 +234,6 @@ const unsafe = [
     check('a link inside a preview does not navigate');
   }
 
-  // Every live card renders in its preview without an error and shows no unpublished or hidden
-  // data. A checked preview is unloaded, so hundreds of theme pages do not pile up in memory.
-  await page.goto(`${gallery}&show=all`);
-  const live = await page.$$eval('.mcs-group', sections => sections.map(section => ({
-    group: section.dataset.group,
-    tags: [...section.querySelectorAll('.mcs-card[data-mode="live"]')].map(node => node.dataset.tag),
-  })));
-  const sweepStarted = Date.now();
-  for (const { group, tags: groupTags } of live) {
-    for (const tag of groupTags) {
-      await waitPreview(page, tag);
-      const frame = await (await card(page, tag).locator('iframe').elementHandle()).contentFrame();
-      assertNoSecrets(await frame.content(), `Preview of [${tag}]`);
-      await card(page, tag).locator('iframe').evaluate(node => { node.src = 'about:blank'; });
-    }
-    check(`group ${group}: all ${groupTags.length} live previews rendered without errors or hidden data`);
-  }
-  const rendered = Object.keys(report.previews).length;
-  assert.equal(rendered, live.reduce((sum, entry) => sum + entry.tags.length, 0));
-  report.sweepMs = Date.now() - sweepStarted;
-  check(`every live preview rendered: ${rendered} in ${Math.round(report.sweepMs / 1000)} s`);
-
   // Performance of the gallery page: five warm samples of the server answer.
   const samples = [];
   for (let index = 0; index < 5; index++) {
@@ -433,7 +315,5 @@ const unsafe = [
   await context.close();
 }
 
-await browser.close();
-writeFileSync('.artifacts/shortcodes-gallery/report.json', JSON.stringify(report, null, 2));
-assert.deepEqual(report.consoleErrors, [], `Console errors:\n${report.consoleErrors.join('\n')}`);
+await finish();
 console.log(`Shortcode gallery browser: ${report.checks.length} checks passed; gallery ${report.galleryServerMs.join('/')} ms, ${report.galleryBytes} bytes`);

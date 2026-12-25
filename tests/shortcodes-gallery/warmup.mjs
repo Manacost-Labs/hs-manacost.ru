@@ -15,6 +15,7 @@ await context.route(url => url.searchParams.has('mcs_sc_preview'), route => rout
 const page = await context.newPage();
 await page.goto(`${base}/`);
 await page.goto(`${base}/wp-login.php?redirect_to=${encodeURIComponent(gallery)}`);
+await page.waitForFunction(() => document.activeElement?.id === 'user_login'); // see integration-login.mjs
 await page.locator('#user_login').fill(env.WP_TEST_ADMIN_USER);
 await page.locator('#user_pass').fill(env.WP_TEST_ADMIN_PASSWORD);
 await page.locator('#wp-submit').click();

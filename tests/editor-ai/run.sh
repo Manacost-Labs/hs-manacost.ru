@@ -14,14 +14,9 @@ trap 'rm -f "$test_fixture"' EXIT
 cp "$task_root/tests/editor-ai/fixture.php" "$test_fixture"
 cp "$task_root/tests/editor-ai/integration.php" "$test_site/.integration/editor-ai.php"
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/editor-ai.php
-post_id=$("${compose[@]}" run --rm cli option get hs_editor_ai_test_post)
-"${compose[@]}" run --rm cli option update hs_editor_ai_test_delay_ms 1200 >/dev/null
-"${docker_command[@]}" run --rm --network host --ipc=host --env-file "$task_env" \
-    -e HS_EDITOR_AI_TEST_DISPOSABLE=1 -e "HS_EDITOR_AI_TEST_POST=$post_id" \
-    -v "$task_root:/work" -w /work \
-    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/editor-ai/browser.mjs
-"${compose[@]}" run --rm cli option delete hs_editor_ai_test_delay_ms >/dev/null
+# Every WP-CLI container costs a second: each step below sets and reads all its options in one.
+# The provider answers the browser parts after a realistic pause.
+post_id=$("${compose[@]}" run --rm -T cli eval 'update_option( "hs_editor_ai_test_delay_ms", 1200 ); echo get_option( "hs_editor_ai_test_post" );')
 # The author fixture uses the existing disposable browser password without putting it in argv.
 cp "$task_root/tests/editor-ai/draft-preview-fixture.php" "$test_site/.integration/draft-preview-fixture.php"
 draft_post=$(
@@ -30,21 +25,21 @@ draft_post=$(
     source "$task_env"
     "${compose[@]}" run --rm -e WP_TEST_ADMIN_PASSWORD cli eval-file /var/www/html/.integration/draft-preview-fixture.php
 )
-"${docker_command[@]}" run --rm --network host --ipc=host --env-file "$task_env" \
+# The administrator's editor and the author's preview link use different users and articles.
+integration_browsers 2 2
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" --env-file "$task_env" \
     -e HS_EDITOR_AI_TEST_DISPOSABLE=1 -e "HS_EDITOR_AI_TEST_POST=$post_id" -e "HS_DRAFT_PREVIEW_TEST_POST=$draft_post" \
     -v "$task_root:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
-    node tests/editor-ai/draft-preview.mjs
+    node tests/support/run-parts.mjs tests/editor-ai/{browser,draft-preview}.mjs
 # Five queue samples with polling unable to run the worker: exercise real dispatch.
-"${compose[@]}" run --rm cli option update hs_editor_ai_test_performance 1 >/dev/null
-"${compose[@]}" run --rm cli option delete hs_editor_ai_budget_1 >/dev/null
+"${compose[@]}" run --rm cli eval 'delete_option( "hs_editor_ai_test_delay_ms" ); update_option( "hs_editor_ai_test_performance", 1 ); delete_option( "hs_editor_ai_budget_1" );'
 "${docker_command[@]}" run --rm --network host --ipc=host --env-file "$task_env" \
     -e HS_EDITOR_AI_TEST_DISPOSABLE=1 -e HS_EDITOR_AI_PERF_PHASE=after -e "HS_EDITOR_AI_TEST_POST=$post_id" \
     -v "$task_root:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/editor-ai/performance.mjs
-"${compose[@]}" run --rm cli option delete hs_editor_ai_test_performance >/dev/null
-"${compose[@]}" run --rm cli option delete hs_editor_ai_budget_1 >/dev/null
+"${compose[@]}" run --rm cli eval 'delete_option( "hs_editor_ai_test_performance" ); delete_option( "hs_editor_ai_budget_1" );'
 cp "$task_root/tests/editor-ai/revisions.php" "$test_site/.integration/editor-ai-revisions.php"
 "${compose[@]}" run --rm cli eval-file /var/www/html/.integration/editor-ai-revisions.php
 cp -a "$task_root/wordpress/plugins/hs-tooltip" "$test_site/wp-content/plugins/hs-tooltip"

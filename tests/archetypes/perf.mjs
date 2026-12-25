@@ -5,7 +5,7 @@
 // thread for up to 100 ms at random, so a per-frame budget there measures the quota, not the page. The slow
 // phone is modelled by CPU throttling (4×; HS_PERF_CPU sets another rate).
 //
-// Clicks are dispatched on the control itself, as in the swap gate of browser.mjs: no pointer move or scroll, so
+// Clicks are dispatched on the control itself, as in the swap gate of swaps.mjs: no pointer move or scroll, so
 // hover and hit testing of the whole page stay out and what is measured is the action. A frame is the action's
 // when archetypes.js or the site lightbox ran in it, a job mark of archetypes.js (the switch marks every step)
 // or of this test (the lightbox open) falls inside it, or it starts within 50 ms after such a mark. No frame of
@@ -95,7 +95,7 @@ const measureActions = async () => {
 	}
 	// The lightbox: a card tile of the mulligan opens the 512 px card in the site dialog. The dialog belongs to the
 	// site lightbox (hs-manacost-lightbox), whose open forces one style pass of the whole document (showModal makes
-	// the page inert): it keeps the budget it had in browser.mjs, at the unthrottled processor.
+	// the page inert): it keeps the budget it had among the page checks, at the unthrottled processor.
 	await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 	await tile.scrollIntoViewIfNeeded();
 	await page.waitForTimeout(300);

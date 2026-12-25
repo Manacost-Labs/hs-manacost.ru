@@ -18,7 +18,8 @@ const open = async (browser, options = {}) => {
 		return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { data: { id, renders: { normal: picture('normal'), golden: picture('golden') } } } });
 	});
 	const page = await context.newPage();
-	page.setDefaultTimeout(8000);
+	// Not a speed limit: next to other parts WebKit alone takes up to 7 s to paint the minion list.
+	page.setDefaultTimeout(30000);
 	page.on('pageerror', error => errors.push(error.message));
 	return page;
 };
