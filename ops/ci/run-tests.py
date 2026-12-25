@@ -63,6 +63,7 @@ def main(workers):
 
 
 if __name__ == "__main__":
-    # The server is shared: a local gate never takes more than three cores.
+    # The server is shared: a local gate never takes more than three cores. A disposable machine has them all,
+    # and half of the modules mostly wait for the programs they start, so it runs one and a half per core.
     cores = os.cpu_count() or 1
-    sys.exit(main(cores if os.environ.get("GITHUB_ACTIONS") else min(cores, 3)))
+    sys.exit(main(cores * 3 // 2 if os.environ.get("GITHUB_ACTIONS") else min(cores, 3)))

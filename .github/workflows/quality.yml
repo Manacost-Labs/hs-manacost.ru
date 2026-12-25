@@ -34,7 +34,10 @@ env:
 jobs:
   plan:
     name: plan (${{ github.event.pull_request.base.sha || github.sha }})
-    runs-on: ubuntu-latest
+    # GitHub's ARM machines are as free for a public repository as its usual ones, but start sooner and have
+    # four real cores instead of two. Jobs without a WordPress stand and without the production package run there.
+    # CI_RUNNER=ubuntu-latest moves all of them back without a commit.
+    runs-on: &arm ${{ startsWith(vars.CI_RUNNER, 'ubuntu-') && vars.CI_RUNNER || 'ubuntu-26.04-arm' }}
     permissions:
       contents: read
       actions: read
@@ -122,7 +125,7 @@ jobs:
     if: github.event_name != 'pull_request' || needs.plan.outputs.docs != 'true'
     # The heavy jobs can move to a paid cloud that starts faster machines. Any
     # other value is ignored: pull request code must never reach our own servers.
-    runs-on: &runner ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: &heavy ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-') || startsWith(vars.CI_RUNNER, 'ubuntu-')) && vars.CI_RUNNER || 'ubuntu-26.04-arm' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -236,7 +239,7 @@ jobs:
     env:
       npm_config_prefer_offline: 'true'
     if: needs.plan.outputs.reuse != 'true' && needs.plan.outputs.docs != 'true'
-    runs-on: *runner
+    runs-on: *heavy
     timeout-minutes: 20
     steps:
       # setup-node copies a downloaded version file by file for 8 seconds. Unpack
@@ -245,12 +248,16 @@ jobs:
         run: |
           (
             set -eo pipefail
+            case "$RUNNER_ARCH" in
+              ARM64) arch=arm64 sum=b2f3a96f31486bfc365192ad65ced14833ad2a3c2e1bcefec4846902f264fa28 ;;
+              X64) arch=x64 sum=978978a635eef872fa68beae09f0aad0bbbae6757e444da80b570964a97e62a3 ;;
+            esac
             cd "$RUNNER_TOOL_CACHE" && mkdir -p node/22.22.2/draft && cd node/22.22.2
-            curl -fsSL --retry 2 -o node.tar.gz https://nodejs.org/dist/v22.22.2/node-v22.22.2-linux-x64.tar.gz
-            echo '978978a635eef872fa68beae09f0aad0bbbae6757e444da80b570964a97e62a3  node.tar.gz' | sha256sum -c
+            curl -fsSL --retry 2 -o node.tar.gz "https://nodejs.org/dist/v22.22.2/node-v22.22.2-linux-$arch.tar.gz"
+            echo "$sum  node.tar.gz" | sha256sum -c
             tar xzf node.tar.gz --strip 1 -C draft
-            mv -T draft x64
-            touch x64.complete
+            mv -T draft "$arch"
+            touch "$arch.complete"
           ) >/dev/null 2>&1 &
       - uses: actions/checkout@v5
         with:
@@ -261,6 +268,21 @@ jobs:
           sparse-checkout: |
             ${{ needs.plan.outputs.focused != 'true' && '/*' || '' }}
             ${{ needs.plan.outputs.focused != 'true' && '!/wordpress/mu-plugins/hs-expansions/patches/cards/' || '' }}
+      # The checks of these two services read only their own code and take up to a third of the job. Main has passed
+      # them: it repeats them every night and audits their packages after every merge. A pull request runs them
+      # when it touches that code. Any doubt runs both.
+      - name: Select the separate services to check
+        if: needs.plan.outputs.focused != 'true'
+        id: services
+        run: |
+          same() { git diff --quiet HEAD^1 HEAD -- Makefile .github/workflows "$@"; }
+          skip=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_BASE_REF" == main ]]; then
+            if same services/web-v2; then skip+=(web-v2-check); fi
+            if same services/articles-mcp services/reader; then skip+=(articles-mcp-test); fi
+          fi
+          echo "Not repeated: ${skip[*]:-nothing}"
+          echo "skip=${skip[*]}" >> "$GITHUB_OUTPUT"
       # Long downloads run next to the other steps. The "Finish" steps call the
       # same commands once more: that waits for the first call, repeats what
       # failed and stops the job if it fails again.
@@ -318,7 +340,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm/_cacache
-          key: npm-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json', 'services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
+          key: npm-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('package-lock.json', 'services/reader/package-lock.json') }}
+      # Four times as large as the cache above. "Check repository" is the only step that uses it.
+      - name: Cache npm downloads of the separate services
+        if: needs.plan.outputs.focused != 'true' && steps.services.outputs.skip != 'web-v2-check articles-mcp-test'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/npm-services/_cacache
+          key: npm-services-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node-cache.outputs.node }}-${{ steps.node-cache.outputs.npm }}-${{ hashFiles('services/articles-mcp/package-lock.json', 'services/web-v2/package-lock.json') }}
       - name: Install frontend build dependencies
         if: needs.plan.outputs.focused != 'true'
         run: npm ci --ignore-scripts
@@ -354,6 +383,8 @@ jobs:
           # The `check` prerequisites are independent; run them side by side.
           MAKEFLAGS: --jobs=4 --output-sync=target
           FOCUSED: ${{ needs.plan.outputs.focused }}
+          SKIP: ${{ steps.services.outputs.skip }}
+          npm_config_cache: ${{ runner.temp }}/npm-services
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -361,7 +392,8 @@ jobs:
             python3 -B ops/ci/quick-check.py --pr
           else
             # code-quality owns php-lint on every full run.
-            make -o php-lint check
+            read -ra skip <<<"php-lint $SKIP"
+            make "${skip[@]/#/--old-file=}" check
           fi
 
   # Every queue and main run needs a fresh package, regardless of the plan.
@@ -423,7 +455,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.integration == 'true'
     name: wordpress-integration (${{ matrix.suite }})
-    runs-on: *runner
+    # The stands stay on the architecture of the site's server.
+    runs-on: ${{ (startsWith(vars.CI_RUNNER, 'blacksmith-') || startsWith(vars.CI_RUNNER, 'depot-')) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -761,7 +794,7 @@ jobs:
   quality-ready:
     needs: [plan, code-quality, check, reader-package, reader-pr, wordpress-integration]
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    runs-on: ubuntu-latest
+    runs-on: *arm
     permissions: {}
     timeout-minutes: 2
     steps:

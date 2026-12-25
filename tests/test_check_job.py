@@ -82,6 +82,56 @@ class CheckJobTests(unittest.TestCase):
         self.assertEqual(30, len(list((work / CARDS).iterdir())))
         self.assertEqual("", git(work, "status", "--porcelain"))
 
+    def test_a_pull_request_repeats_the_checks_of_a_separate_service_only_when_it_touches_it(self):
+        script = self.script("Select the separate services to check")
+        self.assertIn("          SKIP: ${{ steps.services.outputs.skip }}\n", self.step("Check repository"))
+        both = "web-v2-check articles-mcp-test"
+        for changed, expected in (
+            ("wordpress/plugin.php", both), ("services/web-v2/src/lib/a.ts", "articles-mcp-test"),
+            ("services/articles-mcp/store.js", "web-v2-check"), ("services/reader/core.js", "web-v2-check"),
+            ("Makefile", ""), (".github/workflows/quality.yml", ""),
+        ):
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory(dir=self.temp) as folder:
+                def git(*args):
+                    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder, check=True,
+                                   capture_output=True, env=ENV)
+
+                def skipped(event="pull_request", base="main"):
+                    output = Path(folder) / ".git/output"
+                    output.write_text("")
+                    subprocess.run(["bash", "-e", "-c", script], cwd=folder, check=True, capture_output=True, env={
+                        **ENV, "GITHUB_EVENT_NAME": event, "GITHUB_BASE_REF": base, "GITHUB_OUTPUT": str(output)})
+                    return output.read_text()
+
+                git("init", "-q")
+                git("commit", "-q", "--allow-empty", "-m", "first")
+                # A clone that lacks the compared commit cannot tell, so nothing is left out.
+                self.assertEqual("skip=\n", skipped())
+                (Path(folder) / changed).parent.mkdir(parents=True, exist_ok=True)
+                (Path(folder) / changed).write_text("change")
+                git("add", ".")
+                git("commit", "-q", "-m", "change")
+                self.assertEqual(f"skip={expected}\n", skipped())
+                for event, base in (("push", ""), ("schedule", ""), ("merge_group", "main"), ("pull_request", "feature")):
+                    self.assertEqual("skip=\n", skipped(event, base), event)
+
+    def test_the_checks_of_a_separate_service_read_nothing_that_the_selection_ignores(self):
+        script = self.script("Select the separate services to check")
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        for target, service in (("web-v2-check", "services/web-v2"), ("articles-mcp-test", "services/articles-mcp")):
+            compared = re.search(rf"if same (.+); then skip\+=\({target}\)", script)[1].split()
+            self.assertIn(service, compared)
+            recipe = re.search(rf"^{target}:\n((?:\t.*\n)+)", makefile, re.M)[1]
+            self.assertEqual({service}, set(re.findall(r"services/[a-z0-9-]+", recipe)))
+            self.assertNotRegex(recipe, r"\b(?:ops|tests|config|wordpress)/")
+            files = [path for path in (ROOT / service).rglob("*") if path.suffix in (".js", ".mjs", ".ts", ".tsx", ".json")
+                     and not {"node_modules", ".next"} & set(path.parts)]
+            self.assertGreater(len(files), 5)
+            for path in files:
+                for name in re.findall(r"""['"](\.\.?/[^'"\s]*)['"]""", path.read_text(encoding="utf-8")):
+                    target_path = Path(os.path.normpath(path.parent / name)).relative_to(ROOT).as_posix()
+                    self.assertTrue(any(f"{target_path}/".startswith(f"{folder}/") for folder in compared), f"{path}: {name}")
+
     def test_checks_never_start_without_nginx(self):
         nginx, calls = self.temp / "nginx", self.temp / "calls"
         script = self.script("Install isolated media routing test dependency").replace("/usr/sbin/nginx", str(nginx))
@@ -104,6 +154,29 @@ class CheckJobTests(unittest.TestCase):
         prefetched = set(re.findall(r"\d+\.\d+\.\d+", self.step("Prefetch the pinned Node.js")))
         self.assertEqual({re.search(r"node-version: '(.+)'\n", self.job)[1]}, prefetched)
         self.assertIn("          coverage: none\n", self.job)
+
+    def test_node_is_unpacked_for_the_processor_of_the_machine(self):
+        script = self.script("Prefetch the pinned Node.js") + "\nwait\n"
+        sums = {}
+        for machine, name in (("ARM64", "arm64"), ("X64", "x64")):
+            with self.subTest(machine=machine), tempfile.TemporaryDirectory(dir=self.temp) as folder:
+                cache, tools = Path(folder) / "cache", Path(folder) / "bin"
+                for path in (cache, tools, Path(folder) / "node/bin"):
+                    path.mkdir(parents=True)
+                (Path(folder) / "node/bin/node").touch()
+                subprocess.run(["tar", "czf", f"{folder}/node.tar.gz", "-C", folder, "node"], check=True)
+                for tool, body in (("curl", f'cp {folder}/node.tar.gz node.tar.gz; echo "$*" >{folder}/url'),
+                                   ("sha256sum", f"cat >{folder}/sum")):
+                    (tools / tool).write_text(f"#!/bin/sh\n{body}\n")
+                    (tools / tool).chmod(0o755)
+                subprocess.run(["bash", "-e", "-c", script], check=True, timeout=30, env={
+                    **ENV, "PATH": f"{tools}:{os.environ['PATH']}", "RUNNER_ARCH": machine, "RUNNER_TOOL_CACHE": str(cache)})
+                # setup-node looks for this folder and this mark.
+                self.assertTrue((cache / f"node/22.22.2/{name}/bin/node").is_file())
+                self.assertTrue((cache / f"node/22.22.2/{name}.complete").is_file())
+                self.assertIn(f"/node-v22.22.2-linux-{name}.tar.gz", (Path(folder) / "url").read_text())
+                sums[name] = (Path(folder) / "sum").read_text().split()[0]
+        self.assertEqual(2, len(set(sums.values())))
 
     def test_longest_modules_start_first_and_none_is_lost(self):
         runner = runpy.run_path(str(ROOT / "ops/ci/run-tests.py"))
