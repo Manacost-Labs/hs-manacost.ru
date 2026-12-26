@@ -67,7 +67,9 @@ function esc_url($url) { return str_starts_with((string) $url, 'https://') ? htm
 function wp_json_encode($value, $flags = 0) { return json_encode($value, $flags); }
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
-function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-bg-heroes/'; }
+function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function wp_enqueue_style($handle, $url) { $GLOBALS['styles'][$handle] = $url; }
+function wp_enqueue_script($handle, ...$args) {}
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args, '', '&', PHP_QUERY_RFC3986); }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_strip_all_tags($text) { return trim(strip_tags((string) $text)); }
@@ -90,7 +92,6 @@ function check(bool $condition, string $message): void {
     }
 }
 
-require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/replay.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/filters.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-games/page.php';
@@ -268,6 +269,9 @@ check(isset($scheduled[HS_BG_Heroes_Sync::HOOK]) && 'hourly' === $recurrence, 'T
 // --- Routing ------------------------------------------------------------------
 request('/battleground/heroes/');
 check(HS_BG_Heroes_Page::current() && HS_BG_Heroes_Page::is_default(), 'The path is the page (not the old attachment it used to guess)');
+HS_BG_Heroes_Page::enqueue();
+check(str_ends_with($styles['hs-category-archive'], '/hs-manacost-category-archive/category-archive.css')
+    && str_ends_with($styles['hs-bg-heroes'], '/hs-bg-heroes/heroes.css'), 'The shared masthead and hero list keep their assets without the category plugin');
 $GLOBALS['option_reads'] = [];
 request('/battleground/timewarp/');
 check(!HS_BG_Heroes_Page::current(), 'Other paths are untouched');

@@ -9,6 +9,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-virtual-page/masthead.php';
 require_once __DIR__ . '/hs-bg-strategies/sync.php';
 require_once __DIR__ . '/hs-bg-strategies/sources.php';
 require_once __DIR__ . '/hs-bg-strategies/library.php';
@@ -249,7 +250,7 @@ final class HS_BG_Strategies {
 
 	/** Use the category masthead and the strategy component, without theme overrides. */
 	public static function enqueue(): void {
-		HS_Category_Archive::enqueue_style();
+		HS_Section_Masthead::enqueue_style();
 		$base = plugin_dir_url( __FILE__ ) . 'hs-bg-strategies/strategies.';
 		$file = __DIR__ . '/hs-bg-strategies/strategies.';
 		wp_enqueue_style( 'hs-bg-strategies', $base . 'css', array( 'hs-category-archive' ), (string) filemtime( $file . 'css' ) );

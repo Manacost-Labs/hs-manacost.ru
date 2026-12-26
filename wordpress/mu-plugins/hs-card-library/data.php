@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-card-data/taxonomy.php';
+
 /**
  * Dictionaries and access to the snapshots the hourly import keeps in non-autoloaded options.
  * Nothing here makes a network request; provider rows are validated by HS_Card_Library_Parse.
@@ -33,21 +35,7 @@ final class HS_Card_Library_Data {
 
 	public const DEFAULT_RANK = 'legend';
 
-	/** Classes: public slug => [provider enum, Russian name, name in the genitive for headings]. */
-	public const CLASSES = array(
-		'deathknight' => array( 'DEATHKNIGHT', 'Рыцарь смерти', 'Рыцаря смерти' ),
-		'demonhunter' => array( 'DEMONHUNTER', 'Охотник на демонов', 'Охотника на демонов' ),
-		'druid'       => array( 'DRUID', 'Друид', 'Друида' ),
-		'hunter'      => array( 'HUNTER', 'Охотник', 'Охотника' ),
-		'mage'        => array( 'MAGE', 'Маг', 'Мага' ),
-		'paladin'     => array( 'PALADIN', 'Паладин', 'Паладина' ),
-		'priest'      => array( 'PRIEST', 'Жрец', 'Жреца' ),
-		'rogue'       => array( 'ROGUE', 'Разбойник', 'Разбойника' ),
-		'shaman'      => array( 'SHAMAN', 'Шаман', 'Шамана' ),
-		'warlock'     => array( 'WARLOCK', 'Чернокнижник', 'Чернокнижника' ),
-		'warrior'     => array( 'WARRIOR', 'Воин', 'Воина' ),
-		'neutral'     => array( 'NEUTRAL', 'Нейтральная', 'нейтральные' ),
-	);
+	public const CLASSES = HS_Card_Taxonomy::CLASSES;
 
 	/** Site deck pages of each class (the header menu uses the same addresses). */
 	public const CLASS_DECKS = array(
@@ -173,22 +161,7 @@ final class HS_Card_Library_Data {
 		'darkmoon-prizes'    => array( 'darkmoon_prize', 'Призы Ярмарки', 'Приз Ярмарки Новолуния', 'Призы Ярмарки Новолуния' ),
 	);
 
-	/** Battlegrounds minion types: provider slug => [Russian plural, Russian singular]. */
-	public const TRIBES = array(
-		'beast'      => array( 'Звери', 'Зверь' ),
-		'demon'      => array( 'Демоны', 'Демон' ),
-		'dragon'     => array( 'Драконы', 'Дракон' ),
-		'elemental'  => array( 'Элементали', 'Элементаль' ),
-		'mech'       => array( 'Механизмы', 'Механизм' ),
-		'murloc'     => array( 'Мурлоки', 'Мурлок' ),
-		'naga'       => array( 'Наги', 'Нага' ),
-		'pirate'     => array( 'Пираты', 'Пират' ),
-		'quilboar'   => array( 'Свинобразы', 'Свинобраз' ),
-		'undead'     => array( 'Нежить', 'Нежить' ),
-		'aberration' => array( 'Аберрации', 'Аберрация' ),
-		'all'        => array( 'Все типы', 'Все типы' ),
-		'none'       => array( 'Без типа', 'Без типа' ),
-	);
+	public const TRIBES = HS_Card_Taxonomy::TRIBES;
 
 	/**
 	 * Public slug of a Battlegrounds kind key.

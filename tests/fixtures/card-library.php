@@ -184,7 +184,6 @@ function check(bool $condition, string $message): void {
     }
 }
 
-require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
 require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/data.php';
 require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/card.php';
 require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/render.php';
@@ -210,6 +209,12 @@ require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/sitemap.php';
 
 HS_Card_Library_Page::register();
 HS_Card_Library_Sync::register();
+check(!str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare'), 'data-fallback='), 'The tile works without an art provider');
+HS_Card_Library_Art::register();
+check(str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare'), 'data-fallback="https://art.hearthstonejson.com/v1/256x/TILE_TEST.jpg"'), 'The library provides a fallback for the default strip');
+check(str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare', 1, ['fallback'=>'https://example.test/a']), 'data-fallback="https://example.test/a"'), 'Explicit fallback wins over the crop');
+check(!str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare', 1, ['fallback'=>'']), 'data-fallback='), 'Empty fallback disables the crop');
+check(!str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare', 1, ['art'=>'https://example.test/b']), 'data-fallback='), 'Explicit art bypasses the provider');
 
 /**
  * Route a request like WordPress would and build the page.
@@ -336,6 +341,8 @@ check(0 === apply_filters('hs_deck_card_cost', null, 900011, 'SAMPLE_11'), 'A ze
 check(1 === apply_filters('hs_deck_card_cost', null, 900001, 'SAMPLE_1'), 'A missing deck cost comes from the matching catalog card');
 check(null === apply_filters('hs_deck_card_cost', null, 900011, 'OTHER'), 'Never borrow a mana cost from another printing');
 check(null === apply_filters('hs_deck_card_cost', null, 0, 'UNKNOWN'), 'Unknown mana stays unknown');
+$costs = apply_filters('hs_deck_card_costs', [], [900001=>'SAMPLE_1', 900011=>'SAMPLE_11', 900002=>'OTHER', 0=>'UNKNOWN']);
+check([900001=>1, 900011=>0] === $costs, 'Batch refresh accepts a free card, ignores a different printing and omits missing cards');
 check(count($cards) === count(card_library_constructed()), 'Every constructed card is stored: ' . count($cards));
 $manifest = HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION);
 check(count($manifest['chunks']) >= 6 && $manifest['count'] === count($cards) && $manifest['std'] > 0, 'Cards are stored in chunks: ' . count($manifest['chunks']));

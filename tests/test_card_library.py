@@ -9,6 +9,15 @@ PLUGIN = ROOT / "wordpress/mu-plugins/hs-card-library"
 
 
 class CardLibraryTest(unittest.TestCase):
+    def test_class_snapshot_batch(self):
+        result = subprocess.run(
+            ["php", "tests/audit-snapshot.php"], cwd=ROOT,
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "Snapshot batch OK")
+        self.assertEqual(result.stderr, "")
+
     def test_behaviour(self):
         result = subprocess.run(
             ["php", "tests/fixtures/card-library.php"], cwd=ROOT,

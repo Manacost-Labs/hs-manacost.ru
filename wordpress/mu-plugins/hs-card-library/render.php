@@ -80,7 +80,7 @@ final class HS_Card_Library_Render {
 	 * @param int                               $height Height of the smallest banner.
 	 */
 	public static function banner( string $title, array $trail, array $images, array $facts, int $height = 233 ): string {
-		return HS_Category_Archive_View::tier_list_head( $title, $trail, $images, array_values( array_filter( $facts ) ), $height );
+		return HS_Section_Masthead::tier_list_head( $title, $trail, $images, array_values( array_filter( $facts ) ), $height );
 	}
 
 	/**

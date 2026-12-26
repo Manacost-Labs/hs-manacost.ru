@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/head.php';
+
 /**
  * Meta for core, AIOSEO (staging) and IndexPilot (production), following HS_BG_Heroes_Seo.
  * Only the clean state of a page with real data is indexable, every page of a list included; filters
@@ -14,19 +16,14 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Card_Library_Seo {
 
+	use HS_Virtual_Page_Head;
+
 	public const SITEMAP_PATH = '/sitemap-library.xml';
 
 	public const BRAND = ' | Манакост';
 
 	/** Social tags whose content is replaced in the head of the page. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:url|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
-
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -162,19 +159,7 @@ final class HS_Card_Library_Seo {
 
 	/** Buffer the head of the page. */
 	public static function head_start(): void {
-		if ( HS_Card_Library_Page::current() && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with the page's social fields. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_Card_Library_Page::current() );
 	}
 
 	/**

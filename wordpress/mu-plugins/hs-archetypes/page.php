@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/query.php';
+
 /**
  * Virtual pages without WordPress posts, routed like /battleground/heroes/: the request is mapped to
  * private query vars before the main query, so no guessed redirect, attachment or queried object leaks in.
@@ -20,6 +22,8 @@ defined( 'ABSPATH' ) || exit;
  * An unknown archetype answers a plain 404. «wild» is never an archetype slug.
  */
 final class HS_Archetypes_Page {
+
+	use HS_Virtual_Page_Query;
 
 	public const VERSION        = '1.0.0';
 	public const BASE           = '/archetypes/';
@@ -313,44 +317,6 @@ final class HS_Archetypes_Page {
 		return HS_Archetypes_Data::DEFAULT_RANK === $selection['rank'] && HS_Archetypes_Data::DEFAULT_PERIOD === $selection['period']
 			&& '' === $selection['class'] && 'popularity' === $selection['sort'] && 'desc' === $selection['order']
 			&& ! ( isset( $_GET['q'] ) && is_string( $_GET['q'] ) && '' !== trim( wp_unslash( $_GET['q'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only tested for being blank: a search address is not the default list.
-	}
-
-	/**
-	 * The pages are neither home, archive nor 404.
-	 *
-	 * @param WP_Query $query Query being parsed.
-	 */
-	public static function parse_query( WP_Query $query ): void {
-		if ( ! $query->is_main_query() || ! $query->get( self::QUERY_VAR ) ) {
-			return;
-		}
-		$query->is_home     = false;
-		$query->is_archive  = false;
-		$query->is_404      = false;
-		$query->is_singular = false;
-		$query->is_page     = false;
-	}
-
-	/**
-	 * No database query for the pages.
-	 *
-	 * @param mixed    $posts Short-circuit value.
-	 * @param WP_Query $query Query.
-	 * @return mixed
-	 */
-	public static function posts_pre_query( $posts, WP_Query $query ) {
-		return $query->is_main_query() && $query->get( self::QUERY_VAR ) ? array() : $posts;
-	}
-
-	/**
-	 * The empty main query of the pages is not a 404.
-	 *
-	 * @param mixed    $handled Short-circuit value.
-	 * @param WP_Query $query   Main query.
-	 * @return mixed
-	 */
-	public static function pre_handle_404( $handled, WP_Query $query ) {
-		return $query->get( self::QUERY_VAR ) ? true : $handled;
 	}
 
 	/** Redirect old and non-canonical paths, then build the page. */

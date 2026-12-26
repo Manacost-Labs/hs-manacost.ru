@@ -99,7 +99,6 @@ function check(bool $condition, string $message): void {
     }
 }
 
-require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/data.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/card.php';
 require __DIR__ . '/../../wordpress/mu-plugins/hs-bg-timewarp/sync.php';
