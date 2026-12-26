@@ -18,6 +18,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-card-data/image.php';
+
 /**
  * Downloaded card art.
  */
@@ -205,11 +207,7 @@ final class HS_Card_Library_Art {
 	 * @param string $fallback Fallback URL or ''.
 	 */
 	public static function attributes( string $fallback ): string {
-		$fail = "this.onerror=null;this.classList.add('is-broken')";
-		if ( '' === $fallback ) {
-			return ' onerror="' . esc_attr( $fail ) . '"';
-		}
-		return ' data-fallback="' . esc_url( $fallback ) . '" onerror="' . esc_attr( "if(this.hasAttribute('sizes')&&this.currentSrc&&this.currentSrc!==this.src){this.removeAttribute('sizes');this.removeAttribute('srcset');return}var f=this.getAttribute('data-fallback');if(f){this.removeAttribute('data-fallback');this.removeAttribute('srcset');this.src=f}else{" . $fail . '}' ) . '"';
+		return HS_Card_Image::attributes( $fallback );
 	}
 
 	/**
