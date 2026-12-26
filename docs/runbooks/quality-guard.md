@@ -87,7 +87,8 @@ may use these helpers. The helpers must never import a page or vendor class.
 
 `ops/code-quality/check-architecture.py --base origin/main` also checks
 named PHP class, trait and function references across project plugins for
-cycles. Each top-level MU file and its matching folder form one module.
+cycles. This includes type declarations and namespaced calls with PHP's
+global function fallback. Each top-level MU file and its matching folder form one module.
 WordPress hook names, dynamic calls and ambiguous symbols require manual
 review and integration tests. A dependency graph alone cannot establish
 that a callback is dead.

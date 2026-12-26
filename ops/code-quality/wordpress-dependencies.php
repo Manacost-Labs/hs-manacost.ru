@@ -17,6 +17,7 @@ final class References extends NodeVisitorAbstract
 {
     public array $defines = [];
     public array $uses = [];
+    public array $fallbacks = [];
 
     public function enterNode(Node $node): void
     {
@@ -27,7 +28,27 @@ final class References extends NodeVisitorAbstract
             }
         }
         if ($node instanceof Expr\FuncCall && $node->name instanceof Name) {
-            $this->uses['function:' . $node->name->toLowerString()] = $node->getStartLine();
+            // An unqualified call looks in its namespace before the global scope.
+            $local = $node->name->getAttribute('namespacedName');
+            $symbol = 'function:' . ($local ?? $node->name)->toLowerString();
+            $this->uses[$symbol] = $node->getStartLine();
+            if ($local !== null) {
+                $this->fallbacks[$symbol] = 'function:' . $node->name->toLowerString();
+            }
+        }
+        if ($node instanceof Node\Param || $node instanceof Stmt\Property || $node instanceof Stmt\ClassConst) {
+            $this->useClass($node->type);
+        }
+        if ($node instanceof Node\FunctionLike) {
+            $this->useClass($node->getReturnType());
+        }
+        if ($node instanceof Stmt\Catch_) {
+            foreach ($node->types as $type) {
+                $this->useClass($type);
+            }
+        }
+        if ($node instanceof Node\Attribute) {
+            $this->useClass($node->name);
         }
         if ($node instanceof Expr\New_ || $node instanceof Expr\StaticCall ||
             $node instanceof Expr\ClassConstFetch || $node instanceof Expr\StaticPropertyFetch ||
@@ -45,10 +66,16 @@ final class References extends NodeVisitorAbstract
         }
     }
 
-    private function useClass(Node $name): void
+    private function useClass(?Node $name): void
     {
         if ($name instanceof Name && !$name->isSpecialClassName()) {
             $this->uses['class:' . $name->toLowerString()] = $name->getStartLine();
+        } elseif ($name instanceof Node\NullableType) {
+            $this->useClass($name->type);
+        } elseif ($name instanceof Node\UnionType || $name instanceof Node\IntersectionType) {
+            foreach ($name->types as $type) {
+                $this->useClass($type);
+            }
         }
     }
 }
@@ -64,5 +91,6 @@ while (($line = fgets(STDIN)) !== false) {
         fwrite(STDERR, "$name: {$error->getMessage()}\n");
         exit(2);
     }
-    echo json_encode([$name, $references->defines, $references->uses], JSON_THROW_ON_ERROR), "\n";
+    echo json_encode([$name, $references->defines, (object) $references->uses, (object) $references->fallbacks],
+        JSON_THROW_ON_ERROR), "\n";
 }

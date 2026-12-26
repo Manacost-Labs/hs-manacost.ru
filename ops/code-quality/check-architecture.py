@@ -70,19 +70,22 @@ def references(files):
         return {}
     output = subprocess.check_output(["php", "ops/code-quality/wordpress-dependencies.php"],
                                      input=records, cwd=ROOT, text=True)
-    return {path: (defines, uses) for path, defines, uses in map(json.loads, output.splitlines())}
+    return {path: (defines, uses, fallbacks)
+            for path, defines, uses, fallbacks in map(json.loads, output.splitlines())}
 
 
 def edges(files):
     owners = defaultdict(set)
-    for path, (definitions, _) in files.items():
+    for path, (definitions, _, _) in files.items():
         for symbol in definitions:
             owners[symbol].add(module(path))
     graph = {}
-    for path, (_, uses) in files.items():
+    for path, (_, uses, fallbacks) in files.items():
         caller = module(path)
-        for symbol, line in dict(uses).items():
-            matches = owners[symbol]
+        for symbol, line in uses.items():
+            if symbol not in owners:
+                symbol = fallbacks.get(symbol, symbol)
+            matches = owners.get(symbol, ())
             if len(matches) == 1 and caller not in matches:
                 graph[caller, next(iter(matches))] = f"{path}:{line} ({symbol})"
     return graph

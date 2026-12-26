@@ -133,6 +133,31 @@ sys.exit(int(any(row["messages"] for row in files.values())))
                 copy.unlink()
 
     @unittest.skipUnless((ROOT / "vendor/autoload.php").exists(), "requires Composer parser")
+    def test_unqualified_functions_prefer_the_namespace_and_fall_back_to_global(self):
+        (self.root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
+        self.commit()
+        self.write("wordpress/mu-plugins/one.php", "<?php namespace Tools; function one() { two(); }")
+        for namespace in ("namespace Tools;", ""):
+            with self.subTest(namespace=namespace):
+                self.write("wordpress/mu-plugins/two.php", "<?php " + namespace + " function two() { \\Tools\\one(); }")
+                self.assertIn("cycle", self.check("check-architecture.py", 1))
+        # A local declaration shadows the global function without creating an edge to it.
+        self.write("wordpress/mu-plugins/one/functions.php", "<?php namespace Tools; function two() {}")
+        self.check("check-architecture.py", 0)
+
+    @unittest.skipUnless((ROOT / "vendor/autoload.php").exists(), "requires Composer parser")
+    def test_types_mentioning_another_component_also_count_as_dependencies(self):
+        (self.root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
+        self.write("wordpress/mu-plugins/one.php", "<?php namespace Tools; class Card { use \\Render; }")
+        self.commit()
+        for declaration in ("function draw(?Item $card) {}", "function read(): Item|false {}",
+                            "private Item&Countable $card;"):
+            with self.subTest(declaration=declaration):
+                self.write("wordpress/mu-plugins/two.php", "<?php use Tools\\Card as Item; trait Render { "
+                           + declaration + " }")
+                self.assertIn("class:tools\\card", self.check("check-architecture.py", 1))
+
+    @unittest.skipUnless((ROOT / "vendor/autoload.php").exists(), "requires Composer parser")
     def test_imports_traits_and_global_functions_cannot_close_a_cycle(self):
         (self.root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
         self.write("wordpress/mu-plugins/one.php", """<?php
