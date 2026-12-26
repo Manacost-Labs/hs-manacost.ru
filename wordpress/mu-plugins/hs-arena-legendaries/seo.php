@@ -7,12 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/head.php';
+
 /**
  * Meta of the page for core, AIOSEO and IndexPilot. The page is indexable once it lists
  * groups; an empty page is followed only. When the statistics change, the page is offered to
  * IndexNow search engines (Yandex, Bing) through IndexPilot's queue, at most once a day.
  */
 final class HS_Arena_Legendaries_Seo {
+
+	use HS_Virtual_Page_Head;
 
 	public const INDEXNOW_OPTION = 'hs_arena_legendaries_indexnow';
 
@@ -33,13 +37,6 @@ final class HS_Arena_Legendaries_Seo {
 	 * seconds' jitter, so a strict day would skip every other daily slot.
 	 */
 	private const INDEXNOW_GAP = 82800;
-
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -66,19 +63,7 @@ final class HS_Arena_Legendaries_Seo {
 
 	/** Buffer the head of the page. */
 	public static function head_start(): void {
-		if ( HS_Arena_Legendaries_Page::current() && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with this page's social title and description. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_Arena_Legendaries_Page::current() );
 	}
 
 	/**

@@ -83,6 +83,18 @@ final class HS_Card_Library_Art {
 	public static function register(): void {
 		add_action( self::HOOK, array( self::class, 'cron' ) );
 		add_action( 'hs_card_library_sync_result', array( self::class, 'wake' ) );
+		add_filter( 'hs_card_tile_art', array( self::class, 'tile_art' ), 10, 2 );
+	}
+
+	/**
+	 * Use the cached strip and, unless already supplied, the crop as a single fallback.
+	 *
+	 * @param array{string, string|null} $art Framed strip and optional replacement.
+	 * @param string                     $id  Card ID.
+	 * @return array{string, string}
+	 */
+	public static function tile_art( array $art, string $id ): array {
+		return array( self::url( $art[0], false )[0], $art[1] ?? self::tile( $id )[0] );
 	}
 
 	/** Cron entry: the action passes no budget. */

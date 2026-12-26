@@ -9,13 +9,26 @@ function esc_url( $v ) { return preg_match( '#^(https?:)?/#', (string) $v ) ? ht
 function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
 function wp_trim_words( $text, $num, $more ) { $w = preg_split( '/\s+/u', trim( $text ) ); return count( $w ) > $num ? implode( ' ', array_slice( $w, 0, $num ) ) . $more : implode( ' ', $w ); }
 function add_filter( $hook, $callback ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function add_action( $hook, $callback ) { $GLOBALS['actions'][ $hook ][] = $callback; }
+function do_action( $hook, ...$args ) {
+	// Core unwraps a single object in the first array argument for PHP 4 compatibility.
+	if ( is_array( $args[0] ?? null ) && count( $args[0] ) === 1 && is_object( $args[0][0] ?? null ) ) {
+		$args[0] = $args[0][0];
+	}
+	do_action_ref_array( $hook, $args );
+}
+function do_action_ref_array( $hook, $args ) { foreach ( $GLOBALS['actions'][ $hook ] ?? array() as $callback ) { $callback( ...$args ); } }
 function has_category( $slug, $post ) { return in_array( $slug, $post->slugs, true ); }
 function is_page( $slug ) { return $GLOBALS['feed_page'] ?? false; }
 function is_feed() { return false; }
 function is_preview() { return false; }
-function get_option( $key ) { return false; }
+function get_option( $key ) { return 'blog_public' === $key ? '1' : false; }
+function wp_get_environment_type() { return 'production'; }
+function is_user_logged_in() { return false; }
+function get_transient( $key ) { return $GLOBALS['transients'][ $key ] ?? false; }
+function set_transient( $key, $value, $ttl ) { $GLOBALS['transients'][ $key ] = $value; }
 function wp_unslash( $value ) { return $value; }
-function home_url( $path ) { return 'https://example.test' . $path; }
+function home_url( $path = '' ) { return ( $GLOBALS['home'] ?? 'https://example.test' ) . $path; }
 function apply_filters( $hook, $value, ...$args ) { return $GLOBALS['slot_html'][ $args[0] ?? '' ] ?? $value; }
 function wp_cache_get() { return false; }
 function wp_cache_set() { return true; }
@@ -23,6 +36,7 @@ function wp_date( $format, $ts ) { return ( new DateTimeImmutable( '@' . $ts ) )
 function get_the_title( $post ) { return $post->post_title; }
 function get_permalink( $post ) { return 'https://example.test/p/' . $post->ID . '/'; }
 function get_post_time( $f, $gmt, $post ) { return $post->ts; }
+function get_post_modified_time( $f, $gmt, $post ) { return $GLOBALS['modified'][ $post->ID ] ?? $post->ts; }
 function get_the_terms( $post, $tax ) { return array_map( static fn( $s ) => new WP_Term( $s ), $post->slugs ); }
 function get_post_meta( $id, $key, $single ) { return $GLOBALS['meta'][ $id ][ $key ] ?? ''; }
 function get_post_thumbnail_id( $post ) { return $post->ID; }
@@ -139,16 +153,22 @@ check( 0 === substr_count( $html, 'loading="eager"' ), 'feed images lazy' );
 $decks = HS_Site_Feed_Render::rows( array( new WP_Post( 14, 'Топ-10 колод', array( 'top-decks-article' ), $day0, 'AAEC код' ) ) );
 check( ! str_contains( $decks, ' мин' ) && str_contains( $decks, 'Подборка колод' ), 'deck lists without reading time' );
 
-class HS_Manacost_SEO_Feed_Sitemap {
-	public static function news( array $visible ) { $GLOBALS['observed'] = $visible; }
-}
+add_action( 'hs_site_feed_visible_posts', static function ( $visible ) { $GLOBALS['observed'] = $visible; } );
 $latest = HS_Site_Feed_Render::latest( $posts );
 check( ( $GLOBALS['observed'] ?? null ) === $posts, 'visible cards supply sitemap dates' );
 check( 1 === substr_count( $latest, 'loading="eager"' ) && 2 === substr_count( $latest, 'hs-sf-card--big' ), 'latest: first eager, two big' );
 check( str_contains( $latest, 'data-id="11"' ), 'cards carry ids so a stale block can be refreshed' );
 $GLOBALS['slot_html'] = array( 'lenta_tile' => '<i data-slot="tile"></i>', 'lenta_row' => '<i data-slot="row"></i>' );
+require dirname( $root ) . '/hs-manacost-seo-audit/class-feed-sitemap.php';
+$_SERVER['REQUEST_URI'] = '/lenta-sajta-hearthstone/';
+$GLOBALS['home'] = 'https://hs-manacost.ru';
+$GLOBALS['modified'][13] = $day1 + 60;
+HS_Manacost_SEO_Feed_Sitemap::start();
+HS_Site_Feed_Render::latest( array( $posts[1] ) );
+check( $GLOBALS['observed'] === array( $posts[1] ) && get_transient( 'hs_seo_news_lastmod' ) === $posts[1]->ts, 'A single article is still a list for all feed observers' );
 $tiled = HS_Site_Feed_Render::latest( $posts );
 check( $GLOBALS['observed'] === array_slice( $posts, 0, -1 ), 'displaced card must not advance sitemap dates' );
+check( get_transient( 'hs_seo_news_lastmod' ) === $day1, 'The sitemap uses the latest visible date after the partner tile displaced a card' );
 check( substr_count( $tiled, '<article class="hs-sf-card' ) === substr_count( $latest, '<article class="hs-sf-card' ) - 1 && str_contains( $tiled, '<i data-slot="tile"></i></div></section>' ), 'partner tile takes the last card place' );
 $rowed = HS_Site_Feed_Render::rows( $posts );
 check( 1 === substr_count( $rowed, 'data-slot="row"' ), 'one partner row in the feed' );
@@ -157,6 +177,8 @@ $vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
 check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
 
 $feed = HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'rubrika' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 9 ), array(), $base );
+check( get_transient( 'hs_seo_news_lastmod' ) === $day1 + 60, 'Visible regular rows also supply the sitemap date' );
+unset( $GLOBALS['observed'], $GLOBALS['home'] );
 check( ! str_contains( $feed, 'data-feed-more' ) && ! str_contains( $feed, 'Загрузить ещё' ), 'one pager only, no load-more button' );
 check( str_contains( $feed, '<span class="hs-sf-pager__current" aria-current="page">1</span>' ) && str_contains( $feed, '?str=9' ), 'pager current and last' );
 check( str_contains( $feed, 'rel="next" href="' . $base . '?str=2"' ) && ! str_contains( $feed, 'rel="prev"' ), 'next arrow only on the first page' );
@@ -193,6 +215,8 @@ check( 1 === substr_count( $picked, '<ul class="hs-sf-cats__list">' ), 'one top-
 $plain = HS_Site_Feed_Render::feed( array( 'tip' => 'arena', 'klass' => '', 'rubrika' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 1 ), array(), $base, $rubrics );
 check( str_contains( $plain, '<summary><span>Все рубрики</span>' ) && str_contains( $plain, 'aria-current="page">Арена</a>' ), 'tab stays current without a category' );
 check( 1 === substr_count( $plain, 'aria-current="page"' ), 'only the tab is marked current, not the reset link too' );
+HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'rubrika' => '', 'page' => 2 ), array( 'posts' => $posts, 'pages' => 3 ), array(), $base );
+check( ! isset( $GLOBALS['observed'] ), 'Filter and pagination variants do not publish their rows' );
 
 require $root . '/feed.php';
 HS_Site_Feed::metadata();

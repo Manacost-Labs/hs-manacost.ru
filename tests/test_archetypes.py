@@ -10,6 +10,15 @@ SOURCE_TERMS = re.compile(r"hearthpulse|hsguru|hsreplay|firestone|vicious|d0nkey
 
 
 class ArchetypesTest(unittest.TestCase):
+    def test_distinct_mage_names(self):
+        result = subprocess.run(
+            ["php", "tests/audit-identity.php"], cwd=ROOT,
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "Mage identity OK")
+        self.assertEqual(result.stderr, "")
+
     def test_behaviour(self):
         result = subprocess.run(
             ["php", "tests/fixtures/archetypes.php"], cwd=ROOT,

@@ -7,11 +7,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/head.php';
+
 /**
  * Meta of the page for core, AIOSEO and IndexPilot. The page is indexable once it has
  * assembly statistics; an empty page is followed only.
  */
 final class HS_Assemble_Seo {
+
+	use HS_Virtual_Page_Head;
 
 	private const TITLE       = 'Сборка в Hearthstone — какую способность выбрать | Манакост';
 	private const DESCRIPTION = 'Выберите карту с механикой «Собирает» и существо в центре. Сравните условия, эффекты, частоту выбора и винрейт в Стандартном и Вольном форматах Hearthstone.';
@@ -25,13 +29,6 @@ final class HS_Assemble_Seo {
 		'/hearthstone-top-decks/' => 'Колоды',
 		HS_Assemble_Page::PATH    => 'Сборка',
 	);
-
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -66,19 +63,7 @@ final class HS_Assemble_Seo {
 
 	/** Buffer the head of the page. */
 	public static function head_start(): void {
-		if ( HS_Assemble_Page::current() && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with this page's social title and description. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_Assemble_Page::current() );
 	}
 
 	/**

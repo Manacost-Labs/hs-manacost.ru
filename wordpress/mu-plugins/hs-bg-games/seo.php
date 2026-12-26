@@ -7,12 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/head.php';
+
 /**
  * Meta of the feed, build pages, hero pages and game pages for core, AIOSEO and IndexPilot.
  * Only landing pages (the first feed page, qualifying minion-type pages and qualifying named
  * hero pages) are indexable.
  */
 final class HS_BG_Games_Seo {
+
+	use HS_Virtual_Page_Head;
 
 	private const TITLE = 'финальные столы Полей сражений';
 
@@ -21,13 +25,6 @@ final class HS_BG_Games_Seo {
 
 	/** Social tags whose content is replaced in the head of these pages. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
-
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -54,19 +51,7 @@ final class HS_BG_Games_Seo {
 
 	/** Buffer the head of the feed and game pages. */
 	public static function head_start(): void {
-		if ( HS_BG_Games_Page::current() > 0 && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with this page's social title, description and image. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_BG_Games_Page::current() > 0 );
 	}
 
 	/**

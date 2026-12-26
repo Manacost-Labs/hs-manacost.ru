@@ -7,22 +7,19 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/head.php';
+
 /**
  * Meta of the video page for core, AIOSEO and IndexPilot. The page is indexable once it
  * lists a video; an empty page is followed only.
  */
 final class HS_BG_Video_Seo {
 
+	use HS_Virtual_Page_Head;
+
 	private const TITLE = 'Видео по Полям сражений Hearthstone — партии и разборы на русском | Манакост';
 	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|twitter:title|twitter:description|og:image|og:image:secure_url|og:image:width|og:image:height|twitter:image)"\s+content=")[^"]*(")/i';
-
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
 
 	private const DESCRIPTION = 'Ролики по Полям сражений Hearthstone на русском: партии и разборы сильных игроков с дубляжом и переведёнными картами. Новые видео с YouTube-канала Манакоста появляются автоматически.';
 
@@ -52,19 +49,7 @@ final class HS_BG_Video_Seo {
 
 	/** Buffer the head of the page. */
 	public static function head_start(): void {
-		if ( HS_BG_Video_Page::current() && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with this page's social title, description and image. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_BG_Video_Page::current() );
 	}
 
 	/**

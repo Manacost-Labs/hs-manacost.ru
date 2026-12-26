@@ -40,6 +40,16 @@ final class HS_Site_Feed_Render {
 	);
 
 	/**
+	 * Notify observers about the actual first-page rows. Core's do_action() would unwrap
+	 * a list containing just one WP_Post into a single object.
+	 *
+	 * @param WP_Post[] $posts Visible articles.
+	 */
+	private static function visible_posts( array $posts ): void {
+		do_action_ref_array( 'hs_site_feed_visible_posts', array( $posts ) );
+	}
+
+	/**
 	 * «Последние статьи»: two large and three medium cards.
 	 *
 	 * @param WP_Post[] $posts Newest posts.
@@ -51,9 +61,7 @@ final class HS_Site_Feed_Render {
 		// A live partner tile takes the place of the last medium card.
 		$tile  = (string) apply_filters( 'hs_ad_slot_html', '', 'lenta_tile' );
 		$posts = '' !== $tile && count( $posts ) > 2 ? array_slice( array_values( $posts ), 0, count( $posts ) - 1 ) : $posts;
-		if ( class_exists( 'HS_Manacost_SEO_Feed_Sitemap' ) ) {
-			HS_Manacost_SEO_Feed_Sitemap::news( $posts );
-		}
+		self::visible_posts( $posts );
 		$cards = '';
 		foreach ( array_values( $posts ) as $index => $post ) {
 			$item   = self::item( $post );
@@ -87,9 +95,7 @@ final class HS_Site_Feed_Render {
 		// Only this part changes when a tab, crest or page is chosen; the heading and tabs stay.
 		$list = 'gaidy' === $request['tip'] ? self::classes( $request, $classes, $base ) : '';
 		if ( 1 === $request['page'] && '' === $request['tip'] && '' === $request['rubrika'] ) {
-			if ( class_exists( 'HS_Manacost_SEO_Feed_Sitemap' ) ) {
-				HS_Manacost_SEO_Feed_Sitemap::news( $feed['posts'] );
-			}
+			self::visible_posts( $feed['posts'] );
 		}
 		$list .= '<div class="hs-sf-rows" data-feed-rows>' . self::rows( $feed['posts'] ) . '</div>';
 		if ( ! $feed['posts'] ) {

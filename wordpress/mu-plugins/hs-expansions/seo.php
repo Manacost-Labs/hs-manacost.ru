@@ -7,12 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/head.php';
+
 /**
  * Meta of the page for core, AIOSEO and IndexPilot. The page is a fixed, indexable list, so the
  * site's robots directives stay as they are (index on the primary host; the mirror and staging
  * keep their own noindex rules).
  */
 final class HS_Expansions_Seo {
+
+	use HS_Virtual_Page_Head;
 
 	/**
 	 * Per page: title, description (within IndexPilot's 156 characters, so search results show it
@@ -53,13 +57,6 @@ final class HS_Expansions_Seo {
 	/** Size of the link preview pictures. */
 	private const SHARE_SIZE = array( 1200, 630 );
 
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
-
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
@@ -82,19 +79,7 @@ final class HS_Expansions_Seo {
 
 	/** Buffer the head of the page. */
 	public static function head_start(): void {
-		if ( HS_Expansions_Page::current() && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with this page's social title, description and picture. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_Expansions_Page::current() );
 	}
 
 	/**

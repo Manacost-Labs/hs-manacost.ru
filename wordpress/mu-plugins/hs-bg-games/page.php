@@ -7,11 +7,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/query.php';
+
 /**
  * Virtual page without a WordPress post: the request is mapped to a private query var
  * before the main query, so no 404, guessed redirect or unrelated queried object leaks in.
  */
 final class HS_BG_Games_Page {
+
+	use HS_Virtual_Page_Query;
 
 	public const VERSION        = '1.0.0';
 	public const PATH           = '/battleground/games/';
@@ -242,44 +246,6 @@ final class HS_BG_Games_Page {
 	public static function is_game_request(): bool {
 		global $wp_query;
 		return self::current() > 0 && '' !== (string) $wp_query->get( self::GAME_VAR );
-	}
-
-	/**
-	 * The feed is neither home, archive nor 404.
-	 *
-	 * @param WP_Query $query Query being parsed.
-	 */
-	public static function parse_query( WP_Query $query ): void {
-		if ( ! $query->is_main_query() || ! $query->get( self::QUERY_VAR ) ) {
-			return;
-		}
-		$query->is_home     = false;
-		$query->is_archive  = false;
-		$query->is_404      = false;
-		$query->is_singular = false;
-		$query->is_page     = false;
-	}
-
-	/**
-	 * No database query for the feed request.
-	 *
-	 * @param mixed    $posts Short-circuit value.
-	 * @param WP_Query $query Query.
-	 * @return mixed
-	 */
-	public static function posts_pre_query( $posts, WP_Query $query ) {
-		return $query->is_main_query() && $query->get( self::QUERY_VAR ) ? array() : $posts;
-	}
-
-	/**
-	 * The empty main query of the feed is not a 404.
-	 *
-	 * @param mixed    $handled Short-circuit value.
-	 * @param WP_Query $query   Main query.
-	 * @return mixed
-	 */
-	public static function pre_handle_404( $handled, WP_Query $query ) {
-		return $query->get( self::QUERY_VAR ) ? true : $handled;
 	}
 
 	/** Build the feed or game page; pages past the end and unknown games are a 404. */

@@ -86,14 +86,13 @@ final class HS_Card_Tile {
 	 * @return array{string, string}
 	 */
 	private static function art( string $id, array $args ): array {
-		$strip = self::TILE . rawurlencode( $id ) . '.webp';
-		if ( isset( $args['art'] ) || ! class_exists( 'HS_Card_Library_Art' ) ) {
-			return array( (string) ( $args['art'] ?? $strip ), (string) ( $args['fallback'] ?? '' ) );
+		if ( isset( $args['art'] ) ) {
+			return array( (string) $args['art'], (string) ( $args['fallback'] ?? '' ) );
 		}
-		return array(
-			HS_Card_Library_Art::url( $strip, false )[0],
-			(string) ( $args['fallback'] ?? HS_Card_Library_Art::tile( $id )[0] ),
-		);
+		$strip = self::TILE . rawurlencode( $id ) . '.webp';
+		// A null fallback invites the art provider to supply one. An empty string disables it.
+		$art = apply_filters( 'hs_card_tile_art', array( $strip, $args['fallback'] ?? null ), $id );
+		return array( (string) $art[0], (string) ( $art[1] ?? '' ) );
 	}
 
 	/**

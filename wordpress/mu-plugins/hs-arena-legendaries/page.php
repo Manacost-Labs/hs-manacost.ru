@@ -7,12 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/query.php';
+
 /**
  * Virtual page without a WordPress post: the request is mapped to a private query var before
  * the main query, so no 404, guessed redirect (/arena/ redirects to an old attachment) or
  * unrelated queried object leaks in.
  */
 final class HS_Arena_Legendaries_Page {
+
+	use HS_Virtual_Page_Query;
 
 	public const VERSION        = '1.1.1';
 	public const PATH           = '/arena/legendary-groups/';
@@ -107,44 +111,6 @@ final class HS_Arena_Legendaries_Page {
 		return $wp_query instanceof WP_Query && $wp_query->is_main_query() && ! $wp_query->is_404() && ! self::disabled() && (bool) $wp_query->get( self::QUERY_VAR );
 	}
 
-	/**
-	 * The page is neither home, archive nor 404.
-	 *
-	 * @param WP_Query $query Query being parsed.
-	 */
-	public static function parse_query( WP_Query $query ): void {
-		if ( ! $query->is_main_query() || ! $query->get( self::QUERY_VAR ) ) {
-			return;
-		}
-		$query->is_home     = false;
-		$query->is_archive  = false;
-		$query->is_404      = false;
-		$query->is_singular = false;
-		$query->is_page     = false;
-	}
-
-	/**
-	 * No database query for the page request.
-	 *
-	 * @param mixed    $posts Short-circuit value.
-	 * @param WP_Query $query Query.
-	 * @return mixed
-	 */
-	public static function posts_pre_query( $posts, WP_Query $query ) {
-		return $query->is_main_query() && $query->get( self::QUERY_VAR ) ? array() : $posts;
-	}
-
-	/**
-	 * The empty main query of the page is not a 404.
-	 *
-	 * @param mixed    $handled Short-circuit value.
-	 * @param WP_Query $query   Main query.
-	 * @return mixed
-	 */
-	public static function pre_handle_404( $handled, WP_Query $query ) {
-		return $query->get( self::QUERY_VAR ) ? true : $handled;
-	}
-
 	/** Redirect variants of the path to the canonical one and build the page. */
 	public static function prepare(): void {
 		if ( ! self::current() ) {
@@ -180,16 +146,18 @@ final class HS_Arena_Legendaries_Page {
 		self::$body = null;
 	}
 
-	/** Scoped styles and the filter script on the page only. */
-	public static function enqueue(): void {
-		if ( ! self::current() && ! self::on_hub() ) {
-			return;
-		}
+	/** Styles for the legendary groups, including those embedded in the Arena overview. */
+	public static function enqueue_tiles(): void {
 		HS_Card_Tile::enqueue();
 		wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( __FILE__ ) . 'tiles.css', array( HS_Card_Tile::HANDLE ), self::version( 'tiles.css' ) );
+	}
+
+	/** Scoped styles and the filter script on the page only. */
+	public static function enqueue(): void {
 		if ( ! self::current() ) {
 			return;
 		}
+		self::enqueue_tiles();
 		wp_enqueue_style( 'hs-arena-legendaries', plugin_dir_url( __FILE__ ) . 'legendaries.css', array(), self::version( 'legendaries.css' ) );
 		wp_enqueue_script(
 			'hs-arena-legendaries',
@@ -294,12 +262,7 @@ final class HS_Arena_Legendaries_Page {
 	 * @param mixed $enqueue Default decision.
 	 */
 	public static function lightbox( $enqueue ): bool {
-		return (bool) $enqueue || self::current() || self::on_hub();
-	}
-
-	/** The overview uses the same tiles and lightbox when groups are enabled. */
-	private static function on_hub(): bool {
-		return class_exists( HS_Arena_Class_Tiers_Page::class ) && HS_Arena_Class_Tiers_Page::hub() && HS_Arena_Class_Tiers_Page::current() && ! self::disabled();
+		return (bool) $enqueue || self::current();
 	}
 
 	/**

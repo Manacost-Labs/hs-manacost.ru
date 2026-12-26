@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-virtual-page/masthead.php';
+
 /**
  * Replaces the Newspaper category and tag templates with the Manacost header and article list.
  *
@@ -140,7 +142,7 @@ final class HS_Category_Archive {
 
 	/** Category styling is also used by tier lists without archive pagination. */
 	public static function enqueue_style(): void {
-		wp_enqueue_style( 'hs-category-archive', plugin_dir_url( __FILE__ ) . 'category-archive.css', array(), self::VERSION );
+		HS_Section_Masthead::enqueue_style();
 	}
 
 	/** Scoped stylesheet and the «Показать ещё» script, only on category, tag and hub pages. */

@@ -10,6 +10,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/hs-card-data/renders.php';
 require_once __DIR__ . '/hs-bg-heroes/data.php';
 require_once __DIR__ . '/hs-bg-heroes/hero.php';
 require_once __DIR__ . '/hs-bg-heroes/sync.php';
