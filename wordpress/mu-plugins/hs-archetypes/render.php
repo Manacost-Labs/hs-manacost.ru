@@ -26,7 +26,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 	 */
 	public static function listing( string $format, array $selection ): string {
 		$meta     = HS_Archetypes_Data::format_meta( $format );
-		$all_rows = HS_Archetypes_Data::rows( $format, $selection['rank'], $selection['period'] );
+		$all_rows = HS_Archetypes_Data::listing_rows( $format, $selection['rank'], $selection['period'] );
 		$slice    = HS_Archetypes_Data::slice( $format, $selection['rank'], $selection['period'] );
 		$fetched  = null !== $slice ? (int) $slice['fetched'] : $meta['fetched'];
 		// The selected rank and period are shown by the switches: the facts do not repeat them.

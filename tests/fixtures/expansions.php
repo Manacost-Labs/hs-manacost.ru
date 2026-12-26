@@ -485,7 +485,7 @@ ob_start();
 HS_Expansions_Page::head();
 check(str_contains((string) ob_get_clean(), 'band/season-15-700.webp'), 'The seasons header art is preloaded');
 check(HS_Expansions_Seo::social([])['og:url'] === 'https://hs-manacost.ru/battleground/seasons/', 'Seasons og:url');
-$graphSeasons = new Fixture_Graph([['@type' => 'WebPage', '@id' => 'https://hs-manacost.ru/#webpage', 'url' => 'https://hs-manacost.ru/']]);
+$graphSeasons = new Fixture_Graph([['@type' => 'WebPage', '@id' => 'https://hs-manacost.ru/battleground/seasons/#webpage', 'url' => 'https://hs-manacost.ru/battleground/seasons/']]);
 HS_Expansions_Seo::schema_graph($graphSeasons);
 [$seasonCrumbs, $seasonList, $seasonImage, $seasonNode] = $graphSeasons->added;
 check($seasonCrumbs['@id'] === 'https://hs-manacost.ru/battleground/seasons/#breadcrumb' && count($seasonCrumbs['itemListElement']) === 3, 'Seasons crumbs node');

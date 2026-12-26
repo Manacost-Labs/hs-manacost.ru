@@ -29,6 +29,7 @@ final class HS_Matchups_Seo {
 		add_filter( 'indexpilot_title', array( self::class, 'title' ), 20 );
 		add_filter( 'indexpilot_description', array( self::class, 'description' ), 20 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'canonical' ), 20 );
+		add_filter( 'indexpilot_own_url', array( self::class, 'canonical' ), 20 );
 		add_filter( 'indexpilot_robots', array( self::class, 'indexpilot_robots' ), 20, 2 );
 		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
 		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
@@ -361,7 +362,7 @@ final class HS_Matchups_Seo {
 			);
 		}
 		foreach ( (array) $graph->nodes() as $node ) {
-			if ( ! is_array( $node ) || ( $node['url'] ?? '' ) !== $home || ! str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
+			if ( ! is_array( $node ) || ! in_array( $node['url'] ?? '', array( $canonical, $home ), true ) || ! str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
 				continue;
 			}
 			$node['@type']      = 'CollectionPage';

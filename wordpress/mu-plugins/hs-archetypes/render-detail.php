@@ -17,19 +17,22 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 	/**
 	 * Page of one archetype.
 	 *
-	 * @param string $format Public format value.
-	 * @param string $slug   Archetype slug.
+	 * @param string             $format   Public format value.
+	 * @param string             $slug     Archetype slug.
+	 * @param array<string, int> $sections Visible sections and the number of builds.
 	 */
-	public static function detail( string $format, string $slug ): string {
-		$item   = HS_Archetypes_Data::item( $format, $slug );
-		$meta   = HS_Archetypes_Data::format_meta( $format );
-		$detail = HS_Archetypes_Data::detail( $format, $slug );
+	public static function detail( string $format, string $slug, array &$sections = array() ): string {
+		$sections = array();
+		$item     = HS_Archetypes_Data::item( $format, $slug );
+		$meta     = HS_Archetypes_Data::format_meta( $format );
+		$detail   = HS_Archetypes_Data::detail( $format, $slug );
 		if ( null === $item ) {
 			return '';
 		}
-		$item += HS_Archetypes_Data::extra( $format, $slug );
-		$name  = (string) $item['name'];
-		$class = (string) $item['class'];
+		$item         += HS_Archetypes_Data::extra( $format, $slug );
+		$item['decks'] = HS_Archetypes_Data::builds( $item, $detail );
+		$name          = (string) $item['name'];
+		$class         = (string) $item['class'];
 		// Format and class are in the subtitle line already.
 		$facts = array();
 		if ( '' !== $meta['patch'] ) {
@@ -45,14 +48,29 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		foreach ( (array) ( $analysis['cards'] ?? array() ) as $card ) {
 			$stats[ (int) $card['dbf'] ] = $card;
 		}
-		$html  = self::toc( $format, $item, $detail );
-		$html .= self::summary( $item );
-		$html .= self::decks( $format, $item, $stats );
-		$html .= self::ranks( $format, $slug );
-		$html .= self::mulligan( $analysis, $item );
-		$html .= self::matchups( $format, $item, $analysis );
-		$html .= self::history( $detail['history'] );
-		$html .= self::related( $format, $item );
+		$blocks   = array(
+			'decks'    => self::decks( $format, $item, $stats ),
+			'ranks'    => self::ranks( $format, $slug ),
+			'mulligan' => self::mulligan( $analysis, $item ),
+			'matchups' => self::matchups( $format, $item, $analysis ),
+			'history'  => self::history( $detail['history'] ),
+		);
+		$labels   = array(
+			'decks'    => count( $item['decks'] ) === 1 ? 'Сборка' : 'Сборки',
+			'ranks'    => 'По рангам',
+			'mulligan' => 'Муллиган',
+			'matchups' => 'Матчапы',
+			'history'  => 'Динамика',
+		);
+		$toc      = array_intersect_key( $labels, array_filter( $blocks ) );
+		$sections = array_fill_keys( array_keys( $toc ), 1 );
+		if ( isset( $sections['decks'] ) ) {
+			$sections['decks'] = count( $item['decks'] );
+			if ( isset( $item['decks'][0]['added'] ) ) {
+				$sections['example'] = 1;
+			}
+		}
+		$html = self::toc( $toc ) . self::summary( $item ) . implode( '', $blocks ) . self::related( $format, $item );
 		return $head . self::frame( $html, 'detail' );
 	}
 
@@ -70,33 +88,15 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 	/**
 	 * Links to the sections present on the page.
 	 *
-	 * @param string               $format Public format value.
-	 * @param array<string, mixed> $item   Archetype.
-	 * @param array<string, mixed> $detail Stored detail.
+	 * @param array<string, string> $parts Labels keyed by section name.
 	 */
-	protected static function toc( string $format, array $item, array $detail ): string {
-		$parts = array();
-		if ( array() !== $item['decks'] ) {
-			$parts['hs-arch-decks'] = 'Сборки';
-		}
-		if ( count( HS_Archetypes_Data::by_rank( $format, (string) $item['slug'], 'patch' ) ) > 1 ) {
-			$parts['hs-arch-ranks'] = 'По рангам';
-		}
-		if ( ! empty( $detail['analysis']['cards'] ) ) {
-			$parts['hs-arch-mulligan'] = 'Муллиган';
-		}
-		if ( ! empty( $detail['analysis']['classes'] ) || array() !== HS_Archetypes_Matchups::row( $format, (string) $item['slug'], (string) ( $item['en'] ?? '' ) ) ) {
-			$parts['hs-arch-matchups'] = 'Матчапы';
-		}
-		if ( count( $detail['history'] ) >= 3 ) {
-			$parts['hs-arch-history'] = 'Динамика';
-		}
+	protected static function toc( array $parts ): string {
 		if ( count( $parts ) < 2 ) {
 			return '';
 		}
 		$html = '<nav class="hs-arch-toc" aria-label="Разделы страницы"><ul>';
 		foreach ( $parts as $id => $label ) {
-			$html .= '<li><a href="#' . esc_attr( $id ) . '">' . esc_html( $label ) . '</a></li>';
+			$html .= '<li><a href="#hs-arch-' . esc_attr( $id ) . '">' . esc_html( $label ) . '</a></li>';
 		}
 		return $html . '</ul></nav>';
 	}
@@ -189,6 +189,9 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 		$top   = max( array_map( static fn( array $card ): int => (int) $card['mn'], $cards ) );
 		$floor = max( 20, (int) round( $top / 100 ) );
 		$cards = array_values( array_filter( $cards, static fn( array $card ): bool => (int) $card['mn'] >= $floor ) );
+		if ( ! $cards && ! $keep && ! $drop ) {
+			return '';
+		}
 		usort( $cards, static fn( array $a, array $b ): int => ( $b['mi'] ?? -100 ) <=> ( $a['mi'] ?? -100 ) );
 
 		$html = '<section class="hs-arch-section" id="hs-arch-mulligan" aria-labelledby="hs-arch-mulligan-h"><h2 class="hs-arch-h2" id="hs-arch-mulligan-h">Муллиган</h2>'
@@ -207,6 +210,9 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 				$html .= '</ul></div>';
 			}
 			$html .= '</div>';
+		}
+		if ( ! $cards ) {
+			return $html . '</section>';
 		}
 		$html .= '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="Статистика карт"><table class="hs-arch-table hs-arch-table--cards" data-hs-arch-sortable><caption class="screen-reader-text">' . esc_html( 'Статистика карт архетипа ' . $item['name'] ) . '</caption><thead><tr>'
 			. '<th scope="col" class="hs-arch-table__text"><button type="button" data-hs-arch-sort="text">Карта</button></th>'

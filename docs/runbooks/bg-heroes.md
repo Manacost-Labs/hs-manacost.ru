@@ -91,6 +91,17 @@ added at `robots_txt` priority 10010, after AIOSEO (10000) rebuilds the file and
    slice has statistics the page is `noindex` and out of `robots.txt`. After an import that changed
    anything the page is purged from WP Rocket on the primary host and the mirror. Page views never
    call the provider.
+5. The hourly event verifies the stored snapshot before purging. On a transient failure or
+   an unconfirmed write it can schedule one extra `hs_bg_heroes_sync` with argument `true`.
+   Recovery is limited to missing, stale or over-24-hour-old slices. A 429 stops further
+   requests in the pass. Wait at least seven minutes and respect a longer Retry-After.
+   Skip the extra event if it would be within five minutes of the next hourly run.
+   The same lock, switch and time budget apply. Recovery never schedules another retry.
+6. The `hs_bg_heroes_sync_result` action receives counts for `updated`, `unchanged` and
+   `failed`, a `skipped` reason, `write_failed` and the requested delay `retry_after` in
+   seconds. This is a per-run signal without response bodies. Confirm an actual retry by
+   checking the scheduled event with argument `true`. A successful hourly result can be
+   compared with the upstream time in the eight stored slices and the two public hosts.
 
 The Data API collects the slices from HSReplay (`/api/v1/battlegrounds/heroes/` with the premium
 session) every 6 hours and adds the ruRU hero name, hero power and key minions and the best build's

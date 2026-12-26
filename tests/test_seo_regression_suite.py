@@ -94,6 +94,49 @@ class SeoRegressionSuiteTests(unittest.TestCase):
         self.assertIn("SCHEMA_WRONG_WEBPAGE_URL", codes)
         self.assertIn("SELF_LOOP_BREADCRUMB", codes)
 
+    def test_term_archive_or_one_indexable_redirect_to_its_own_archetype(self):
+        mod = _load_module()
+        host = "https://hs-manacost.ru"
+        spec = next(row for row in json.loads(MANIFEST_PATH.read_text())["urls"] if row["id"] == "arch-04")
+        source = host + spec["path"]
+        target = "/archetypes/face-hunter/"
+
+        def issues(status=301, path=target, final=200, hops=1, robots="", canonical="", graph="", mime="text/html", extra=""):
+            url = host + path if path else source
+            canonical = canonical or url
+            graph = graph or canonical
+            html = f"""<title>Фейс Охотник</title><link rel="canonical" href="{canonical}">
+            <meta property="og:url" content="{canonical}">
+            <meta property="og:title" content="Фейс Охотник"><meta name="description" content="Колоды охотника">
+            <meta property="og:description" content="Колоды охотника">
+            <script type="application/ld+json">{{"@graph":[{{"@type":"CollectionPage","url":"{graph}"}},
+            {{"@type":"BreadcrumbList","itemListElement":[{{"item":"{host}/"}},{{"item":"{graph}"}}]}}]}}</script>
+            <h1>Фейс Охотник</h1>""" + extra + "x" * 2500
+            result = mod.evaluate_entry(spec, {
+                "requested_url": source, "first_status": status, "first_location": path, "redirect_hops": hops,
+                "chain": [], "final_url": url, "final_status": final, "x_robots_tag": robots,
+                "content_type": mime, "body": html.encode(),
+            }, host)
+            return {f["code"] for f in result["findings"] if f["severity"] == "CRITICAL"}
+
+        self.assertEqual(issues(), set())
+        direct = dict(status=200, path="", hops=0, canonical=source + "?hs_mode=standart")
+        self.assertEqual(issues(**direct), set())
+        conflict = f"""<script type="application/ld+json">{{"@graph":[{{"@type":"WebPage","url":"{source}"}},
+            {{"@type":"BreadcrumbList","itemListElement":[{{"item":"{host}/"}},{{"item":"{source}"}}]}}]}}</script>"""
+        self.assertIn("BREADCRUMB_WRONG_URL", issues(**direct, extra=conflict))
+        self.assertIn("SCHEMA_WRONG_WEBPAGE_URL", issues(**direct, extra=conflict))
+        self.assertIn("REDIRECT_TARGET_MISMATCH", issues(path="/archetypes/other/"))
+        self.assertIn("REDIRECT_CHAIN", issues(hops=2))
+        self.assertIn("STATUS_MISMATCH", issues(status=302))
+        self.assertIn("REDIRECT_FINAL_NOT_200", issues(final=404))
+        self.assertIn("UNEXPECTED_NOINDEX", issues(robots="noindex"))
+        self.assertIn("UNEXPECTED_NOINDEX", issues(**direct, robots="noindex"))
+        self.assertIn("CANONICAL_DIFFERS_FROM_URL", issues(canonical=host + "/archetypes/"))
+        self.assertIn("ARCHIVE_NOT_HTML", issues(mime="image/png"))
+        self.assertIn("SCHEMA_WRONG_WEBPAGE_URL", issues(**direct, graph=source))
+        self.assertIn("BREADCRUMB_WRONG_URL", issues(**direct, graph=source))
+
     def test_compare_snapshots_tracks_resolved_and_introduced_findings(self):
         mod = _load_module()
         before = {

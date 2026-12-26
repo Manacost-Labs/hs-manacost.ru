@@ -111,9 +111,10 @@ final class Manacost_Performance_Optimizer {
 			return;
 		}
 
-		// WordPress keeps a blocking strategy if a synchronous dependent needs it.
+		// Newspaper's sidebar reads tdUtil immediately but declares only jQuery as a dependency.
+		// Defer it alongside the theme so it cannot run first on pages bypassing WP Rocket.
 		if ( function_exists( 'wp_script_add_data' ) && self::feature_enabled( 'MANACOST_FAST_VIEW_ENABLED', true ) ) {
-			foreach ( array( 'td-site-min', 'tdMenu' ) as $handle ) {
+			foreach ( array( 'td-site-min', 'tdSmartSidebar', 'tdMenu' ) as $handle ) {
 				wp_script_add_data( $handle, 'strategy', 'defer' );
 			}
 		}

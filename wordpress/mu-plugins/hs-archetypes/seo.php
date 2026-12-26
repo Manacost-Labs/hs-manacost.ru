@@ -34,6 +34,7 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 		add_filter( 'indexpilot_title', array( self::class, 'indexpilot' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
+		add_filter( 'indexpilot_own_url', array( self::class, 'indexpilot_canonical' ), 20, 2 );
 		add_filter( 'indexpilot_robots', array( self::class, 'indexpilot_robots' ), 20, 2 );
 		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
 		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
@@ -98,14 +99,41 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 		$item   = self::item();
 		$format = HS_Archetypes_Page::format();
 		if ( null !== $item ) {
-			$name  = (string) $item['name'];
-			$title = 'wild' === $format ? $name . ' (Вольный) — колоды и винрейт' : $name . ' — колоды, винрейт и муллиган';
-			if ( mb_strlen( $title . self::BRAND ) > 65 ) {
-				$title = $name . ( 'wild' === $format ? ' (Вольный)' : '' ) . ' — колоды';
+			$name     = $item['name'] . ( 'wild' === $format ? ' (Вольный)' : '' );
+			$sections = HS_Archetypes_Page::sections();
+			$topics   = array_filter(
+				array(
+					isset( $sections['decks'] ) ? ( 1 === $sections['decks'] ? 'колода' : 'колоды' ) : '',
+					null !== $item['wr'] ? 'винрейт' : '',
+					isset( $sections['mulligan'] ) ? 'муллиган' : '',
+				)
+			);
+			if ( ! $topics ) {
+				$topics[] = 'статистика игр';
 			}
-			return $title . self::BRAND;
+			$title = self::with_topics( $name . ' — ', array_values( $topics ), self::BRAND, 65 );
+			return mb_strlen( $title ) > 65 ? $name . self::BRAND : $title;
 		}
 		return ( 'wild' === $format ? 'Архетипы Вольного формата Hearthstone: винрейт' : 'Архетипы Hearthstone: винрейт и популярность колод' ) . self::BRAND;
+	}
+
+	/**
+	 * Drop whole trailing topics to fit a snippet, keeping the archetype name intact.
+	 *
+	 * @param string   $lead   Required facts or page name.
+	 * @param string[] $topics Available subjects in priority order.
+	 * @param string   $end    Punctuation or brand.
+	 * @param int      $limit  Target length.
+	 */
+	private static function with_topics( string $lead, array $topics, string $end, int $limit ): string {
+		while ( isset( $topics[1] ) ) {
+			$last = array_pop( $topics );
+			$text = $lead . implode( ', ', $topics ) . ' и ' . $last . $end;
+			if ( mb_strlen( $text ) <= $limit ) {
+				return $text;
+			}
+		}
+		return $lead . implode( '', $topics ) . $end;
 	}
 
 	/** Description of the current page, 70–170 characters, from the data. */
@@ -113,16 +141,32 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 		$item   = self::item();
 		$format = HS_Archetypes_Page::format();
 		if ( null !== $item ) {
-			$text = $item['name'] . ': ' . ( null !== $item['wr'] ? 'винрейт ' . HS_Archetypes_Render::pct( $item['wr'] ) . ', ' : '' )
-				. HS_Archetypes_Render::number( (int) $item['games'] ) . ' ' . HS_Archetypes_Render::plural( (int) $item['games'], 'игра', 'игры', 'игр' ) . ' за период. '
-				. ( 'wild' === $format ? 'Лучшие колоды Вольного формата с кодами, статистика по рангам и динамика.' : 'Лучшие колоды с кодами, муллиган и матчапы против классов.' );
-			return mb_strlen( $text ) > 170 ? rtrim( mb_substr( $text, 0, 169 ) ) . '…' : $text;
+			$games    = (int) $item['games'];
+			$text     = $item['name'] . ( 'wild' === $format ? ' в Вольном формате' : ' в Стандарте' ) . ' Hearthstone. В выборке '
+				. HS_Archetypes_Render::number( $games ) . ' ' . HS_Archetypes_Render::plural( $games, 'игра', 'игры', 'игр' );
+			$text    .= null !== $item['wr'] ? ', винрейт ' . HS_Archetypes_Render::pct( $item['wr'] ) : '';
+			$sections = HS_Archetypes_Page::sections();
+			$topics   = array_intersect_key(
+				array(
+					'decks'    => 1 === ( $sections['decks'] ?? 0 ) ? 'колода с кодом' : 'колоды с кодами',
+					'mulligan' => 'муллиган',
+					'matchups' => 'матчапы',
+					'ranks'    => 'статистика по рангам',
+					'history'  => 'динамика по дням',
+				),
+				$sections
+			);
+			if ( ! $topics ) {
+				return $text . ( null !== $item['pop'] ? ', популярность ' . HS_Archetypes_Render::pct( $item['pop'] ) : '' ) . '.';
+			}
+			$topics    = array_values( $topics );
+			$topics[0] = mb_strtoupper( mb_substr( $topics[0], 0, 1 ) ) . mb_substr( $topics[0], 1 );
+			$summary   = self::with_topics( $text . '. ', $topics, '.', 170 );
+			return mb_strlen( $summary ) > 170 ? $text . '.' : $summary;
 		}
 		$count = count( HS_Archetypes_Data::items( $format ) );
 		$lead  = $count > 0 ? $count . ' ' . HS_Archetypes_Render::plural( $count, 'архетип', 'архетипа', 'архетипов' ) : 'Архетипы';
-		return 'wild' === $format
-			? $lead . ' Вольного формата Hearthstone: винрейт, популярность и число игр по рангам. Лучшие колоды с кодами по архетипам.'
-			: $lead . ' Стандарта Hearthstone: винрейт, популярность и игры по рангам. Лучшие колоды, муллиган и матчапы.';
+		return $lead . ( 'wild' === $format ? ' Вольного формата' : ' Стандарта' ) . ' Hearthstone. Винрейт, популярность и число игр по рангам и периодам. Поиск по названию и фильтр по классу.';
 	}
 
 	/** Whether the current page may be indexed. */
@@ -136,7 +180,7 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 
 	/** Update time of the data shown. */
 	private static function modified(): int {
-		return HS_Archetypes_Data::format_meta( HS_Archetypes_Page::format() )['fetched'];
+		return HS_Archetypes_Data::modified( HS_Archetypes_Page::format(), HS_Archetypes_Page::slug() );
 	}
 
 	/**
@@ -391,11 +435,12 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 			$graph->add( $main );
 		}
 		foreach ( (array) $graph->nodes() as $node ) {
-			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
-				$node['@type']      = null === $item ? 'CollectionPage' : 'WebPage';
-				$node['url']        = $canonical;
-				$node['name']       = self::page_title();
-				$node['breadcrumb'] = array( '@id' => $crumb );
+			if ( is_array( $node ) && in_array( $node['url'] ?? '', array( $canonical, $home ), true ) && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
+				$node['@type']       = null === $item ? 'CollectionPage' : 'WebPage';
+				$node['url']         = $canonical;
+				$node['name']        = self::page_title();
+				$node['description'] = self::page_description();
+				$node['breadcrumb']  = array( '@id' => $crumb );
 				if ( self::modified() > 0 ) {
 					$node['dateModified'] = gmdate( 'c', self::modified() );
 				}
@@ -441,7 +486,7 @@ final class HS_Archetypes_Seo extends HS_Archetypes_Seo_Sitemap {
 	 * @return array<string, mixed>|null
 	 */
 	public static function item_list( string $id, string $format ): ?array {
-		$rows = HS_Archetypes_Data::rows( $format, HS_Archetypes_Data::DEFAULT_RANK, HS_Archetypes_Data::DEFAULT_PERIOD );
+		$rows = HS_Archetypes_Data::listing_rows( $format, HS_Archetypes_Data::DEFAULT_RANK, HS_Archetypes_Data::DEFAULT_PERIOD );
 		$top  = array_slice( HS_Archetypes_Data::sort( $rows, 'popularity' ), 0, 10 );
 		if ( array() === $top ) {
 			return null;

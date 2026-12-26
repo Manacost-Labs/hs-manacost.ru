@@ -100,6 +100,26 @@ final class HS_Category_Archive_Seo {
 	}
 
 	/**
+	 * Place the two live tables beside the latest editorial reports.
+	 *
+	 * @param WP_Term $term  Current category or tag.
+	 * @param int     $paged Archive page number.
+	 * @param string  $sort  Current listing sort.
+	 */
+	public static function meta_links( WP_Term $term, int $paged, string $sort ): string {
+		if ( 1 !== $paged || 'new' !== $sort || 'category' !== $term->taxonomy || 'meta-game' !== $term->slug
+			|| ! class_exists( 'HS_Meta_Page' ) || HS_Meta_Page::disabled() ) {
+			return '';
+		}
+		return HS_Category_Archive_View::links(
+			array(
+				array( 'Мета Стандарта', 'Винрейт и популярность по рангам', HS_Meta_Page::PATHS['standard'] ),
+				array( 'Мета Вольного формата', 'Статистика классов и архетипов', HS_Meta_Page::PATHS['wild'] ),
+			)
+		);
+	}
+
+	/**
 	 * Top Battlegrounds hub placed above the «Новые / Популярные» tabs on page 1 only.
 	 *
 	 * Four tiles advertise the key BG pages: hero tier list, final boards, strategy guides and the latest

@@ -810,10 +810,10 @@ check(isset(HS_Card_Library_Sync::related('CATA_553')['EX1_116t']) && $transient
 check(str_contains($card, 'fetchpriority="high"'), 'Card art is the LCP image');
 request('/library/ebyssian-122871/?rank=diamond');
 check(!HS_Card_Library_Meta::indexable(), 'Other rank groups are noindex');
-// A vanilla card without statistics: a real page, kept out of the index and the sitemap.
+// A Wild-only vanilla card without statistics: a real page, kept out of the index and the sitemap.
 $vanilla = null;
 foreach (HS_Card_Library_Snapshot::cards() as $candidate) {
-    if (empty($candidate['txt']) && !isset(HS_Card_Library_Snapshot::stats('wild')['rows'][$candidate['dbf']]) && !isset(HS_Card_Library_Snapshot::stats('standard')['rows'][$candidate['dbf']])) {
+    if (!$candidate['std'] && empty($candidate['txt']) && !isset(HS_Card_Library_Snapshot::stats('wild')['rows'][$candidate['dbf']]) && !isset(HS_Card_Library_Snapshot::stats('standard')['rows'][$candidate['dbf']])) {
         $vanilla = $candidate;
         break;
     }
@@ -1047,6 +1047,7 @@ check(str_contains(HS_Card_Library_Sitemap::robots_txt("User-agent: *\n", true),
 $mirror = true;
 check(!str_contains(HS_Card_Library_Sitemap::robots_txt('', true), 'sitemap-library'), 'The mirror advertises no sitemap');
 $mirror = false;
+require __DIR__ . '/card-library/discovery.php';
 
 // ---------- Related sections as picture tiles ----------
 $html = (string) request('/library/');

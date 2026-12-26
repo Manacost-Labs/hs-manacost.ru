@@ -19,6 +19,9 @@ abstract class HS_Archetypes_Values {
 	public const SLICE_PREFIX  = 'hs_archetypes_s_';
 	public const EXTRA_PREFIX  = 'hs_archetypes_k_';
 
+	/** General feed examples have no sample period. Show only builds published within a week. */
+	public const EXAMPLE_TTL = 7 * DAY_IN_SECONDS;
+
 	/** Archetype fields kept out of the index: only the archetype page reads them. */
 	public const HEAVY = array( 'decks', 'term' );
 
@@ -158,6 +161,34 @@ abstract class HS_Archetypes_Values {
 	// --- Validation -----------------------------------------------------------------
 
 	/**
+	 * Reject a conflicting hero in the actual code, including stored catalogue builds.
+	 * The catalogue can run without the decks plugin. Optional feed examples require
+	 * the complete decoder, a known class, and a 30-card Standard deck.
+	 *
+	 * @param string $code    Candidate deck code.
+	 * @param string $hero    Expected class key.
+	 * @param bool   $example Optional example from the general deck feed.
+	 * @return string|null Validated class (empty if unknown), null for a conflicting or invalid code.
+	 */
+	protected static function deck_class( string $code, string $hero, bool $example = false ): ?string {
+		$deck = apply_filters( 'hs_archetypes_decode_deck', null, $code );
+		if ( null === $deck ) {
+			return $example ? null : $hero;
+		}
+		if ( ! is_array( $deck ) || empty( $deck['complete'] ) || ! is_array( $deck['heroes'] ?? null ) || 1 !== count( $deck['heroes'] ) ) {
+			return null;
+		}
+		$actual = self::normalize_class( $deck['hero_class'] ?? null );
+		if ( '' !== $hero && $actual !== $hero ) {
+			return null;
+		}
+		if ( $example && ( '' === $hero || 2 !== ( $deck['format'] ?? 0 ) || ! is_array( $deck['cards'] ?? null ) || 30 !== array_sum( $deck['cards'] ) ) ) {
+			return null;
+		}
+		return $actual;
+	}
+
+	/**
 	 * Number in a closed range, else null.
 	 *
 	 * @param mixed $value Raw value.
@@ -219,25 +250,39 @@ abstract class HS_Archetypes_Values {
 	/**
 	 * Validated deck: code, games, winrate and the cards it holds.
 	 *
-	 * @param mixed $deck Provider deck.
-	 * @return array{code: string, games: int, wr: float|null, cards: list<array{0: int, 1: int}>}|null
+	 * @param mixed  $deck   Provider deck.
+	 * @param string $format Expected game format, if known.
+	 * @param string $hero   Expected class key.
+	 * @return array{code: string, class?: string, games: int, wr: float|null, cards: list<array{0: int, 1: int}>}|null
 	 */
-	public static function deck( $deck ): ?array {
+	public static function deck( $deck, string $format = '', string $hero = '' ): ?array {
 		if ( ! is_array( $deck ) || ! is_string( $deck['deck_code'] ?? null ) ) {
+			return null;
+		}
+		$own = self::normalize_class( $deck['class'] ?? null );
+		if ( '' !== $hero && '' !== $own && $hero !== $own ) {
 			return null;
 		}
 		$code  = trim( $deck['deck_code'] );
 		$cards = self::decode( $code );
 		$games = self::count_at( $deck, 'games' );
-		if ( null === $cards || null === $games || $games < 1 ) {
+		if ( null === $cards || null === $games || $games < 1 || ( '' !== $format && ( 'standard' === $format ? 2 : 1 ) !== $cards['format'] ) ) {
 			return null;
 		}
-		return array(
+		$class = self::deck_class( $code, '' !== $hero ? $hero : $own );
+		if ( null === $class ) {
+			return null;
+		}
+		$valid = array(
 			'code'  => $code,
 			'games' => $games,
 			'wr'    => self::num_at( $deck, 'win_rate', 0, 100 ),
 			'cards' => $cards['cards'],
 		);
+		if ( '' === $hero && '' !== $class ) {
+			$valid['class'] = $class;
+		}
+		return $valid;
 	}
 
 	/**

@@ -277,6 +277,17 @@ check( array( 'Все', 'Поля сражений', 'Новости допол�
 HS_Category_Archive_Data::tabs( $T[26], 1514 );
 check( 1 === $GLOBALS['wpdb']->queries, 'related rubrics are cached' );
 
+class HS_Meta_Page {
+	public static bool $off = false;
+	public static function disabled() { return self::$off; }
+	public const PATHS = ['standard' => '/meta/', 'wild' => '/meta/wild/'];
+}
+$reports = new WP_Term(9999, 'Мета', 'meta-game');
+$table = HS_Category_Archive_Seo::meta_links($reports, 1, 'new');
+check(str_contains($table, 'href="https://example.test/meta/"') && str_contains($table, 'href="https://example.test/meta/wild/"') && !str_contains($table, 'target="_blank"'), 'Link reports to both ranked tables on the local site');
+check('' === HS_Category_Archive_Seo::meta_links($reports, 2, 'new') && '' === HS_Category_Archive_Seo::meta_links($reports, 1, 'popular') && '' === HS_Category_Archive_Seo::meta_links($T[26], 1, 'new'), 'Only on the first meta report page');
+HS_Meta_Page::$off = true;
+check('' === HS_Category_Archive_Seo::meta_links($reports, 1, 'new'), 'No links to disabled meta tables');
 foreach (['novosti' => 'Новости и патчи Hearthstone', 'meta-game' => 'Мета Hearthstone'] as $slug => $heading) {
 	$GLOBALS['category_slug'] = $slug;
 	$term = new WP_Term(9999, 'Original', $slug);

@@ -2477,7 +2477,29 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     /* At extreme text zoom, keep every action reachable even if the labels alone exceed the screen. */
     overflow: auto;
 }
-/* The article shortcode also sets display:block !important in its inline style. */
+/* Standalone article decks have no feed view switch. Share these rules across all shortcodes. */
+.hs-single-deck-container:not(.hs-deck-page-panel) { max-width: 600px; margin: 20px auto; }
+.hs-single-deck-container > .deck-card.deck-single { display: block; margin: 0; }
+.hs-single-deck-container .deck-code-input { box-sizing: border-box; max-width: 100%; }
+.deck-contents {
+    max-width: 100%;
+    min-width: 0;
+    font: 400 0.875rem/1.5 var(--mc-card-body-font);
+    overflow-wrap: anywhere;
+}
+.deck-contents summary {
+    color: var(--mc-card-blue);
+    font-weight: 600;
+    cursor: pointer;
+}
+.deck-contents[open] { flex-basis: 100%; }
+.deck-contents ul { margin: 6px 0 0; padding-inline-start: 1.25em; }
+.deck-contents li { margin: 0; line-height: 1.6; }
+.deck-contents a { color: var(--mc-card-blue); text-decoration: underline; }
+.deck-contents :focus-visible { outline: 2px solid var(--mc-card-focus); outline-offset: 2px; }
+@media (pointer: coarse) {
+    .deck-contents summary { padding-block: 0.75rem; }
+}
 .deck-card.deck-single:not(.hs-view-list *):has(> .hs-deckview),
 .deck-card.deck-single:not(.hs-view-list *, .hs-single-deck-container > *):has(> .deck-image:not(.deck-image--cards)) {
     display: grid !important;
