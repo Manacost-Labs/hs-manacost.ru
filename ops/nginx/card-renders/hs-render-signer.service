@@ -1,0 +1,40 @@
+[Unit]
+Description=Signs requests for card pictures
+# Both restart together: systemd does not open the socket again while the service runs.
+Requires=hs-render-signer.socket
+# Without a signature no new picture arrives. Never give up on it.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/hs-render-signer/sign.py
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+# systemd reads the key of the storage and gives the service a private copy.
+LoadCredential=storage:/home/debian/.config/hs-manacost/object-storage-media.json
+Restart=always
+RestartSec=1s
+DynamicUser=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+PrivateDevices=yes
+PrivateTmp=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+LimitCORE=0
+MemoryMax=256M
