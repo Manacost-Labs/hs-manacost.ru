@@ -74,10 +74,21 @@ def settings_patch(before, after):
                                         'b/config/site-settings.json'))
 
 
+def enrollment_warning(enrolled):
+    if enrolled is True:
+        return ''
+    if enrolled is False:
+        return 'Wordfence: an administrator has neither an authenticator nor a passkey enrolled.'
+    return 'Wordfence administrator enrollment check unavailable. Check the origin collector.'
+
+
 def compare():
     if not fresh(REPORT.stat().st_mtime, time.time()):
         raise ValueError('Stale report')
     live = json.loads(REPORT.read_text())
+    warning = enrollment_warning(live.get('admin_enrollment'))
+    if warning:
+        print('::warning::' + warning)
     config = ROOT / 'config'
     site = json.loads((config / 'site.json').read_text())
     prod = Path(site['paths']['production'])

@@ -16,17 +16,28 @@ REDIS = Path('/etc/redis/redis.conf')
 
 
 def host():
-    paths = [POOL, REDIS, Path('/opt/php84/etc/php.ini'),
+    monitors = {Path('/usr/local/sbin/hs-manacost-healthcheck'),
+                Path('/usr/local/lib/hs-manacost/nginx_recent.py')}
+    paths = [POOL, REDIS, Path('/opt/php84/etc/php.ini'), *monitors,
              *Path('/etc/mysql/mariadb.conf.d').glob('*.cnf'),
              *Path('/etc/cron.d').glob('hs-manacost-*'),
              *Path('/etc/systemd/system').glob('hs-manacost-*.service'),
              *Path('/etc/systemd/system').glob('hs-manacost-*.timer'),
+             *Path('/etc/nginx/hs-media-negotiation').glob('*.conf'),
              *Path('/etc/nginx/vhosts-resources/hs-manacost.ru').rglob('*.conf')]
     result = {}
     for path in sorted(paths):
         if '.bak' in path.name or path.name.startswith('hs-manacost-site-audit.'):
             continue
-        result[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            # A missing monitor belongs in the inventory diff, even if it
+            # disappears during collection. Fail on any other read error.
+            if path in monitors:
+                continue
+            raise
+        result[str(path)] = hashlib.sha256(data).hexdigest()
     for path, pattern in [(POOL, r'(pm(?:\.\w+)?)\s*=\s*(dynamic|static|ondemand|\d+)'),
                           (REDIS, r'(databases|appendonly|maxmemory|maxmemory-policy)\s+([\w-]+)')]:
         for line in path.read_text().splitlines():
@@ -55,6 +66,29 @@ def verified_check():
     return int(datetime.fromisoformat(stamp).timestamp())
 
 
+def admin_enrollment(wp):
+    """Whether every single-site administrator enrolled in Wordfence TOTP or passkeys."""
+    try:
+        prefix = wordpress(*wp, 'db', 'prefix')
+        if not re.fullmatch(r'[A-Za-z0-9_]+', prefix):
+            return None
+        # Return only counts. Do not select identities, credentials or recovery data.
+        query = f"""SELECT COUNT(DISTINCT u.ID),
+            COUNT(DISTINCT CASE WHEN t.user_id IS NULL AND p.user_id IS NULL THEN u.ID END)
+            FROM {prefix}users u JOIN {prefix}usermeta m ON m.user_id=u.ID
+            LEFT JOIN {prefix}wfls_2fa_secrets t ON t.user_id=u.ID
+            LEFT JOIN {prefix}wfls_passkeys p ON p.user_id=u.ID
+            WHERE m.meta_key='{prefix}capabilities'
+            AND m.meta_value LIKE '%s:13:"administrator";b:1;%'"""
+        output = wordpress(*wp, 'db', 'query', query, '--skip-column-names', '--batch')
+        total, missing = map(int, output.split())
+        if total > 0 and 0 <= missing <= total:
+            return missing == 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 def skill_digests(root):
     """Stat global entrypoints without copying their content into the runner."""
     return sorted(hashlib.sha256(path.name.encode()).hexdigest()
@@ -74,6 +108,7 @@ def collect():
     settings = json.loads(wordpress('/usr/bin/python3', '-I', str(BASE / 'ops/site-settings/check.py'),
                                     '--export'))
     return dict(check_time=verified_check(), host=host(),
+                admin_enrollment=admin_enrollment(wp) if 'wordfence' in active else None,
                 skill_digests=skill_digests(Path('/opt/ai-agent-resources/skills')),
                 plugins=active, theme=theme, settings=settings)
 
