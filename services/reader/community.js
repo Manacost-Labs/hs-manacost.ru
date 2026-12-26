@@ -3,8 +3,8 @@ import { ReaderCommentAttachments } from './comment-attachments.js';
 import { ReaderArticleFavorites } from './article-favorites.js';
 import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient } from './community-clients.js';
 
-/** Validate the complete pilot boundary before an additive schema migration. */
-export function createCommunity({ options, db, env = process.env, transport = fetch }) {
+/** Validate the deployment and identity boundary before creating the community tables. */
+export function createCommunity({ options, db, cursorKey, env = process.env, transport = fetch }) {
   if (env.READER_COMMENTS_ENABLED !== '1') return null;
   const staging = options.deployment === 'staging' && options.origin === 'https://test.hs-manacost.ru'
     && options.issuer === 'https://hearthpulse.net/identity' && options.clientId === 'manacost-reader-staging';
@@ -22,7 +22,7 @@ export function createCommunity({ options, db, env = process.env, transport = fe
   const permissions = createReaderPermissionsClient(options, transport);
   const attachments = new ReaderCommentAttachments({ db, issuer: options.issuer });
   const comments = new ReaderComments({ db, issuer: options.issuer, origin: options.origin, attachments });
-  const favorites = new ReaderArticleFavorites({ db, issuer: options.issuer });
+  const favorites = new ReaderArticleFavorites({ db, issuer: options.issuer, cursorKey });
   const boundary = Object.freeze({ origin: options.origin, deployment: options.deployment });
   return { comments, attachments, favorites, editorial, favoriteEditorial, entitlements, permissions, boundary };
 }

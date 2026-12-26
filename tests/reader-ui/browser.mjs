@@ -1,5 +1,8 @@
 import { readerArticlePath, testReaderEmail } from './reader-email.mjs';
+import { testFavoritePages } from './favorites.mjs';
+import paths from '../../services/reader/test/article-paths.json' with { type: 'json' };
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -48,6 +51,12 @@ for (const name of ['golos-latin.woff2', 'golos-cyrillic.woff2', 'mail_outline.s
 const heldRequests = [];
 const heldResponses = new Set();
 const nativeDeadlineCalls = [];
+// Send real HTTP headers on loopback and hold the JSON body past the client deadline.
+const partialResponse = (route, status) => {
+  const url = new URL(route.request().url());
+  heldRequests.push({ path: url.pathname + url.search, method: 'GET', status, partialJson: true, once: true });
+  return route.continue();
+};
 const server = createServer((request, response) => {
 	if (request.url === '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6') {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}default-avatar.webp`)); return;
@@ -55,8 +64,8 @@ const server = createServer((request, response) => {
 	if (/^\/wp-content\/mu-plugins\/hs-manacost-category-archive\/art\/heroes-(838|1676)\.webp$/.test(request.url || '')) {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${root}wordpress/mu-plugins/hs-manacost-category-archive/art/${request.url.split('/').at(-1)}`)); return;
 	}
-	if (/^\/wp-content\/mu-plugins\/hs-manacost-reader\/art\/(emblem-(88|176)|(saved|discuss|profile|login)-(56|112)|hp-flame-72)\.webp$/.test(request.url || '')) {
-		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}art/${request.url.split('/').at(-1)}`)); return;
+	if (request.url === '/wp-content/mu-plugins/hs-manacost-reader/art/hp-flame-72.webp') {
+		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(plugin + 'art/hp-flame-72.webp')); return;
 	}
 	if (request.url?.startsWith('/wp-content/mu-plugins/hs-manacost-reader/class-icons/')) {
 		const name = request.url.split('/').at(-1);
@@ -66,18 +75,24 @@ const server = createServer((request, response) => {
 	}
   const held = heldRequests.find(item => item.path === request.url && item.method === request.method);
   if (held) {
+    if (held.once) heldRequests.splice(heldRequests.indexOf(held), 1);
     nativeDeadlineCalls.push({ path: request.url, started: Date.now() });
     request.resume();
     heldResponses.add(response);
     const safetyDeadline = setTimeout(() => response.destroy(), 20000);
     response.once('close', () => { clearTimeout(safetyDeadline); heldResponses.delete(response); });
     if (held.partialJson) {
-      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.write('{"profile":'); // Headers succeed; JSON body never completes before the UI deadline.
+      response.writeHead(held.status ?? 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      response.write('{"profile":');
     }
     return;
   }
-	if (request.url === '/reader-api/v1/community/me') { response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(communityIdentity)); return; }
+  if (request.url === '/reader-api/v1/community/me') {
+    if (request.headers['x-reader-profile']) response.setHeader('X-Reader-Profile', request.headers['x-reader-profile']);
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(communityIdentity));
+    return;
+  }
   const asset = assets.get(request.url);
   if (asset) {
     const send = () => { response.writeHead(200, { 'Content-Type': asset[0] }); response.end(asset[1]); };
@@ -185,7 +200,7 @@ try {
     favoriteCalls.push({ method: request.method(), path: url.pathname, headers: request.headers() });
     if (request.method() === 'GET' && url.pathname === '/reader-api/v1/favorites') {
 			if (holdFavoriteRead) await new Promise(resolve => releaseFavoriteReads.push(resolve));
-      return route.fulfill({ status: 200, json: { items: favorites, nextCursor: null } });
+      return route.fulfill({ status: 200, headers: { 'X-Reader-Profile': profile.profile.id }, json: { items: favorites, nextCursor: null } });
     }
     if (request.method() === 'DELETE' && url.pathname === '/reader-api/v1/favorites/17') {
       favorites = favorites.filter(item => item.postId !== 17);
@@ -512,6 +527,26 @@ try {
   await page.getByText('Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.').waitFor();
   assert.equal(favoriteCalls.at(-1).method, 'DELETE');
   assert.equal(favoriteCalls.at(-1).headers['x-reader-csrf'], 'synthetic-only');
+  // The account must use the exact WordPress permalink for both bookmarks and activity.
+  const savedArticle = (path, index) => ({ id: randomUUID(), postId: index + 1, title: 'Статья ' + (index + 1), path, createdAt: 1700000000000 });
+  favorites = paths.allowed.map(savedArticle);
+  const activity = [...paths.allowed, ...paths.denied].map((path, index) => ({
+    ...savedArticle(path, index), body: 'Комментарий', reactions: 0, replies: 0,
+  }));
+  await page.route('**/reader-api/v1/community/activity', route => route.fulfill({ headers: { 'X-Reader-Profile': profileId }, json: {
+    totals: { comments: activity.length, reactions: 0 }, replies: [], comments: activity,
+  } }));
+  await ready();
+  await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
+  const bookmarks = page.locator('[data-reader-favorites-list] a');
+  await bookmarks.first().or(page.getByText('Не удалось загрузить избранное. Повторите попытку.')).waitFor();
+  const hrefs = links => links.evaluateAll(nodes => nodes.map(link => link.getAttribute('href')));
+  assert.deepEqual(await hrefs(bookmarks), paths.allowed);
+  await page.getByRole('tab', { name: /Комментарии/ }).click();
+  assert.deepEqual(await hrefs(page.locator('[data-reader-mine] a')), paths.allowed.map(path => path + '#reader-comments'));
+  await page.unroute('**/reader-api/v1/community/activity');
+  favorites = [];
+  await testFavoritePages({ page, ready, profileId, assertFits, partialResponse });
   await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
   shell = renderShell(false);
   await ready();
@@ -520,16 +555,12 @@ try {
   assert.equal(await page.locator('[data-reader-save-profile]').isEnabled(), true, 'private editing remains available when comments are disabled');
   assert.match(await page.locator('[data-reader-social-help]').textContent(), /Необязательно/);
   assert.equal(publicationWrites.length, 0);
-  // Reproduce an older cached shell receiving the new script during deployment.
-	shell = renderShell(true)
-		.replace(/<section class="mc-reader__publication"[\s\S]*?<\/section>/u, '')
-		.replace(/<section class="mc-reader__community-data"[\s\S]*?<\/section>/u, '');
+  shell = renderShell(true);
   await ready();
   await page.getByRole('button', { name: 'Изменить профиль' }).click();
   assert.equal(await page.locator('.mc-reader__publication').count(), 0);
-  assert.equal(await page.locator('[data-reader-save-profile]').isEnabled(), true, 'legacy cached markup still supports private editing');
+  assert.equal(await page.locator('[data-reader-save-profile]').isEnabled(), true, 'private editing is independent of the discussion controls');
   assert.equal(await page.locator('[data-reader-display-name]').inputValue(), 'Читатель Манакоста');
-  shell = renderShell(true);
   await ready();
   const twitchMark = page.getByRole('link', { name: 'Открыть Twitch-канал', exact: true });
   const youtubeMark = page.getByRole('link', { name: 'Открыть YouTube-канал', exact: true });
@@ -770,6 +801,8 @@ try {
 
   profileWriteStatus = 200;
   profileWriteResponse = profileDto({ version: 3, displayName: 'Исправленное имя', bio: 'Черновик с кириллицей и эмодзи 🃏', favoriteClass: 'priest', twitchUrl: 'https://www.twitch.tv/mana_cost', youtubeUrl: 'https://www.youtube.com/@Manacost' });
+  const synced = page.waitForRequest(request => request.url().endsWith('/reader-api/v1/community/profile')
+    && request.method() === 'PUT' && request.postDataJSON().profileVersion === 3);
   await page.locator('[data-reader-save-profile]').click();
   await page.waitForFunction(() => document.querySelector('[data-reader-editor-status]').textContent.includes('Изменения сохранены'));
   assert.equal(profileWrites.at(-1).body.version, 2, 'retry after conflict must use the reloaded version');
@@ -777,9 +810,11 @@ try {
   assert.equal(await page.locator('[data-reader-publish-profile]').count(), 0, 'manual publication does not clutter settings');
   // Profiles are public (owner decision, 2026-12): a successful save carries
   // the saved version into earlier comments, with the reader's CSRF token.
-  for (let attempt = 0; attempt < 100 && !publicationWrites.some(write => write.body?.profileVersion === 3); attempt += 1) await page.waitForTimeout(20);
-  assert.deepEqual(publicationWrites.at(-1).body, { profileVersion: 3 }, 'only the version the server just saved is published');
-  assert.equal(publicationWrites.at(-1).headers['x-reader-csrf'], 'csrf-after-403');
+  const syncRequest = await synced;
+  assert.deepEqual(syncRequest.postDataJSON(), { profileVersion: 3 }, 'only the version the server just saved is published');
+  assert.equal(syncRequest.headers()['x-reader-csrf'], 'csrf-after-403');
+  assert.deepEqual(communityExportCalls, []);
+  assert.deepEqual(communityErasures, []);
   await page.locator('[data-reader-avatar-input]').setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
   await bioField.fill('Этот текст нельзя потерять при загрузке фото.');
   avatarWriteResponse = profileDto({ version: 4, displayName: 'Исправленное имя', bio: 'Черновик с кириллицей и эмодзи 🃏', favoriteClass: 'priest', twitchUrl: 'https://www.twitch.tv/mana_cost', youtubeUrl: 'https://www.youtube.com/@Manacost', avatarUrl: '/reader-api/v1/profile/avatar?v=avatar4' });

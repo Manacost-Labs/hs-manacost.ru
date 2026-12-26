@@ -27,10 +27,15 @@
   const counted = (n, forms) => `${n} ${plural(n, forms)}`;
   // A same-origin article path; WordPress may percent-encode Cyrillic slugs.
   function articlePath(value) {
-    if (typeof value !== 'string' || value.length > 2000 || !/^\/(?!\/)/.test(value) || /[\\\s?#\u0000-\u001f\u007f]/.test(value)
-      || /%(?![0-9a-f]{2})/i.test(value) || /%(?:2f|5c|3f|23)/i.test(value) || /^\/(?:wp-|reader-|account(?:\/|$))/i.test(value)) return null;
-    try { const url = new URL(value, location.origin); return url.origin === location.origin && url.pathname === value ? value : null; }
-    catch { return null; }
+    if (typeof value !== 'string' || value.length > 2000 || !/^\/(?!\/)[a-z0-9._~!$&'()*+,;=:@%/-]+$/i.test(value)
+      || /%2f/i.test(value)) return null;
+    try {
+      const decoded = decodeURIComponent(value);
+      if (/[\\\s?#%\u0000-\u001f\u007f-\u009f]/.test(decoded) || /\/\.{1,2}(?:\/|$)/.test(decoded)
+        || /^\/(?:wp-|reader-|account(?:\/|$))/i.test(decoded)) return null;
+      const url = new URL(value, location.origin);
+      return url.origin === location.origin && url.pathname === value ? value : null;
+    } catch { return null; }
   }
   function shortDate(createdAt) {
     const date = new Date(createdAt);

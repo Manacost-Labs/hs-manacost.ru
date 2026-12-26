@@ -48,7 +48,7 @@ test('wrong browser does not consume and expired attempt fails at exact expiry',
   } finally { store.close(); }
 });
 
-test('invalid TTLs are rejected and cookie descriptor is host-only', () => {
+test('invalid TTLs are rejected and the serialized session cookie is host-only', () => {
   const { store } = memory();
   try {
     for (const ttl of [0, -1, NaN, Infinity, 600001]) assert.throws(() => store.createLoginAttempt({ returnTo: '/', browserNonce: 'browser-nonce-aa', ttlMs: ttl }), /TTL/);
