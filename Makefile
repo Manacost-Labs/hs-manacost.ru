@@ -126,6 +126,12 @@ php-lint:
 test:
 	@python3 ops/ci/run-tests.py
 
+# The MCP OAuth round trip imports Reader's HTTP server. A fresh checkout needs
+# its locked dependencies even when running just the article tests.
+articles-mcp-test reader-test: | services/reader/node_modules/.package-lock.json
+services/reader/node_modules/.package-lock.json: services/reader/package-lock.json services/reader/package.json
+	@npm ci --prefix services/reader --ignore-scripts --no-fund
+
 reader-test:
 	@for source in services/reader/*.js; do node --check "$$source" || exit; done
 	@node --test services/reader/test/*.test.js
