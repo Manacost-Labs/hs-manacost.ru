@@ -20,7 +20,7 @@ ECS_PROBES=(
     "us:3.3.3.0/24:eu"
 )
 LOG="${HEALTHCHECK_LOG:-/var/log/hs-manacost-healthcheck.log}"
-NGINX_HELPER="${HEALTHCHECK_NGINX_HELPER:-/usr/local/libexec/manacost-monitoring/nginx_recent.py}"
+NGINX_HELPER="${HEALTHCHECK_NGINX_HELPER:-/usr/local/lib/hs-manacost/nginx_recent.py}"
 ATTRIBUTION_LOG="${HEALTHCHECK_ATTRIBUTION_LOG:-/var/www/httpd-logs/hs-manacost.ru.5xx-attribution.log}"
 PLAUSIBLE_ACCESS_LOG="${HEALTHCHECK_PLAUSIBLE_ACCESS_LOG:-/var/www/httpd-logs/hs-manacost.ru.plausible.access.log}"
 FPM_HELPER="${HEALTHCHECK_FPM_HELPER:-/usr/local/libexec/manacost-monitoring/fpm_status.py}"

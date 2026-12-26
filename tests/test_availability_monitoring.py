@@ -606,6 +606,17 @@ class FpmStatusTests(unittest.TestCase):
 
 class ShellHealthcheckTests(unittest.TestCase):
 
+    def test_hs_manual_and_scheduled_runs_use_the_same_dedicated_parser(self):
+        wrapper = ROOT / "ops/monitoring/hs-manacost-healthcheck.sh"
+        schedule = ROOT / "ops/site-audit/origin/etc/cron.d/hs-manacost-healthcheck"
+        scheduled = next(line.split("=", 1)[1] for line in schedule.read_text().splitlines()
+                         if line.startswith("HEALTHCHECK_NGINX_HELPER="))
+        manual = subprocess.check_output(
+            ["bash", "-c", 'source "$1"; printf "%s" "$NGINX_HELPER"', "test", str(wrapper)],
+            env={"PATH": os.environ["PATH"]}, text=True, timeout=5)
+        self.assertEqual(scheduled, manual)
+        self.assertIn(manual, json.loads((ROOT / "config/site-host.json").read_text()))
+
     def test_monitoring_rollback_backs_up_the_parser_it_restores(self):
         runbook = (ROOT / "docs/operations/availability-monitoring.md").read_text()
 

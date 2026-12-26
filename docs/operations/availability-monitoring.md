@@ -139,11 +139,15 @@ The procedure below covers a full installation for both sites.
    the candidate helper. This writes no production configuration. Fixtures
    simulate inactive PHP, unreadable logs and corrupt rotations; never stop the
    shared production PHP service as a fault test.
-3. Back up the exact two sbin scripts, two cron files, libexec runner and the
+3. Back up the exact two sbin scripts, two cron files, libexec runner, dedicated
+   HS parser at `/usr/local/lib/hs-manacost/nginx_recent.py` and the
    existing `/usr/local/libexec/manacost-monitoring/nginx_recent.py`, retaining
    modes and ownership. Record whether `fpm_status.py` already exists, plus the
    candidate Git SHA and source/live SHA-256 per file.
-4. Install `nginx_recent.py`, `fpm_status.py` and the runner into
+4. Install the HS copy of `nginx_recent.py` at
+   `/usr/local/lib/hs-manacost/nginx_recent.py` before updating its caller.
+   The manual HS command uses the same path as the scheduled check.
+   Install `nginx_recent.py`, `fpm_status.py` and the runner into
    `/usr/local/libexec/manacost-monitoring`;
    scripts into `/usr/local/sbin/{hs-manacost-healthcheck,koloda-healthcheck.sh}`;
    tmpfiles definition into `/etc/tmpfiles.d/manacost-monitoring.conf`.
@@ -166,7 +170,7 @@ state directory; never stop or saturate a production pool as a fault test.
 
 Rollback: disable the two candidate cron entries first. Restore the exact
 recorded pre-state of `hs-manacost-healthcheck`, `koloda-healthcheck.sh`,
-`nginx_recent.py`, `run-healthcheck.sh`, `hs-manacost-healthcheck.cron` and
+both copies of `nginx_recent.py`, `run-healthcheck.sh`, `hs-manacost-healthcheck.cron` and
 `koloda-healthcheck.cron`; an originally absent target is moved into the release
 backup rather than left active. Then restore the named Nginx files in the order
 defined by the attribution runbook, run `nginx -t` and reload gracefully. This
