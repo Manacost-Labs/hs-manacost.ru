@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const rows = 15;
 const portrait = '<li class="deck-list-card"><a class="deck-list-card-face hs-card-tooltip" href="#card">Карта</a></li>';
@@ -63,3 +63,83 @@ for (const view of ['list', 'cards']) {
     }
   });
 }
+
+const cardArt = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>' };
+const face = (id: number) => `<a class="deck-list-card-face" href="#card-${id}">
+  <span class="deck-list-card-art" data-cost="3">
+    <img alt="Карта ${id}" src="https://art.invalid/${id}" data-fallback="https://proxy.invalid/${id}" width="40" height="40">
+  </span></a>`;
+
+async function loadDecks(page: Page) {
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+  await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
+  await expect(page.locator('#image-modal')).toBeAttached();
+}
+
+test('portraits that failed before the feed script ran still get a retry', async ({ page }) => {
+  const retries: string[] = [];
+  await page.route('https://art.invalid/**', route =>
+    route.request().url().endsWith('/1') ? route.fulfill(cardArt) : route.abort());
+  await page.route('https://proxy.invalid/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    retries.push(path);
+    return path === '/2' ? route.fulfill({ status: 404 }) : route.fulfill(cardArt);
+  });
+  await page.setContent(`<div class="deck-card">${face(0)}${face(1)}${face(2)}</div>`);
+  const decoded = (index: number) => page.locator('.deck-list-card-art img').nth(index)
+    .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+  expect(await decoded(0)).toBe(false);
+  await loadDecks(page);
+  await expect.poll(() => decoded(0)).toBe(true);
+  await expect(page.getByRole('link', { name: 'Карта 0' })).toBeVisible();
+  expect(await decoded(1)).toBe(true);
+  const missing = page.locator('.deck-list-card-art').nth(2);
+  await expect(missing.locator('img')).toBeHidden();
+  await expect.poll(() => missing.evaluate(el => getComputedStyle(el, '::after').content)).toContain('3');
+  await expect(page.getByRole('link', { name: 'Карта 2' })).toBeVisible();
+  expect(retries.sort()).toEqual(['/0', '/2']);
+});
+
+test('a failed art host cannot send the whole list to PHP at once', async ({ page }) => {
+  const count = 40;
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="deck-card"><div id="visible" style="display:grid;grid-template-columns:repeat(6,40px)"></div>
+    <div id="row" style="display:flex;gap:640px;overflow:auto;width:160px">
+      <span>Ещё</span><div id="more"></div>
+    </div></div>`);
+  await loadDecks(page);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const requests: string[] = [];
+  let current = 0;
+  let peak = 0;
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.route('https://proxy.invalid/**', async route => {
+    // Failed retries also have to free a slot for later pictures.
+    const fail = requests.length < 16;
+    requests.push(new URL(route.request().url()).pathname);
+    peak = Math.max(peak, ++current);
+    await hold;
+    current--;
+    return route.fulfill(fail ? { status: 503 } : cardArt);
+  });
+  await page.locator('#visible').evaluate((el, html) => { el.innerHTML = html; },
+    Array.from({ length: count }, (_, n) => face(n)).join(''));
+  await page.locator('#more').evaluate((el, html) => { el.innerHTML = html; }, face(count));
+  try {
+    await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
+      images.every(img => img.complete || img.src.startsWith('https://proxy.invalid/')))).toBe(true);
+    await expect.poll(() => requests.length).toBeGreaterThan(0);
+  } finally {
+    release();
+  }
+  await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
+    images.filter(img => img.naturalWidth).length)).toBe(count - 16);
+  await expect(page.locator('#visible .is-broken img')).toHaveCount(16);
+  expect(peak).toBeLessThanOrEqual(16);
+  expect(requests).toHaveLength(count);
+  await page.locator('#more').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('#more img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
+  expect(requests).toHaveLength(count + 1);
+});

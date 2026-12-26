@@ -240,6 +240,41 @@ jQuery(document).ready(function($) {
 
     ensureImageModal();
 
+    // A blocked art host can fail a whole feed together. Only retry portraits in view,
+    // including the visible part of each horizontally scrolling row.
+    const portraits = new Set();
+    let activePortraits = 0;
+    const portraitObserver = window.IntersectionObserver && new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+            if (isIntersecting) portraits.add(target);
+            else portraits.delete(target);
+        }
+        retryPortraits();
+    });
+
+    function retryPortraits() {
+        for (const img of portraits) {
+            if (activePortraits >= 16) break;
+            portraits.delete(img);
+            portraitObserver.unobserve(img);
+            if (!img.isConnected || !img.dataset.fallback || img.naturalWidth) continue;
+
+            activePortraits++;
+            const finish = () => {
+                img.removeEventListener('load', finish);
+                img.removeEventListener('error', finish);
+                activePortraits--;
+                retryPortraits();
+            };
+            img.addEventListener('load', finish);
+            img.addEventListener('error', finish);
+            img.src = img.dataset.fallback;
+            img.removeAttribute('data-fallback');
+            // A view change must not leave a lazy request holding a slot indefinitely.
+            img.loading = 'eager';
+        }
+    }
+
     function handleImageError(img) {
         if (!img || !img.matches) {
             return;
@@ -263,6 +298,12 @@ jQuery(document).ready(function($) {
             const face = img.closest('.deck-list-card-face');
             if (face) {
                 face.classList.add('is-broken');
+                // The hidden image no longer gives the link its accessible name.
+                const art = img.closest('.deck-list-card-art');
+                if (img.alt) {
+                    art.setAttribute('role', 'img');
+                    art.setAttribute('aria-label', img.alt);
+                }
             }
             return;
         }
@@ -276,14 +317,18 @@ jQuery(document).ready(function($) {
             return;
         }
 
-        img.removeAttribute('data-fallback');
         img.removeAttribute('srcset');
+        if (portraitObserver && img.matches('.deck-list-card-art img')) {
+            portraitObserver.observe(img);
+            return;
+        }
+        img.removeAttribute('data-fallback');
         img.src = fallback;
     }
 
     document.addEventListener('error', event => handleImageError(event.target), true);
-    // The eagerly loaded first preview can fail before jQuery's ready callback.
-    document.querySelectorAll('.deck-feed-preview img').forEach(img => {
+    // Cached errors and a blocked art host can beat jQuery's ready callback.
+    document.querySelectorAll('.deck-feed-preview img, .deck-list-card-art img').forEach(img => {
         if (img.complete && img.naturalWidth === 0 && img.currentSrc) handleImageError(img);
     });
 
