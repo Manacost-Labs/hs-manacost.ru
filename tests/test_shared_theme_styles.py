@@ -61,7 +61,10 @@ class SharedThemeStylesTest(unittest.TestCase):
         function is_customize_preview() { return false; }
         function wp_doing_ajax() { return false; }
         function is_user_logged_in() { return $GLOBALS['logged']; }
-        function is_singular($type) { return $type === 'hs_deck' && $GLOBALS['deck']; }
+        function is_singular($type) {
+            return $type === 'hs_deck' ? $GLOBALS['deck'] : ($type === 'post' && $GLOBALS['article']);
+        }
+        function is_embed() { return $GLOBALS['embed']; }
         function post_password_required() { return $GLOBALS['protected']; }
         function wp_parse_url($url, $part) { return parse_url($url, $part); }
         function esc_attr($v) { return $v; }
@@ -75,6 +78,8 @@ class SharedThemeStylesTest(unittest.TestCase):
             $render = fn() => Manacost_Shared_Theme_Styles::inline_critical_rules('<link original>', $handle, $href, 'all');
             $logged = false;
             $protected = false;
+            $article = false;
+            $embed = false;
             $permalink = '/deck/harold-warlock-19/';
             foreach (['/post/', '/?x=1', '/', '/battleground/games/', '/hearthstone-top-decks/',
                       $permalink, $permalink.'?x=1', $permalink.'embed/', '/deck/'] as $path) {
@@ -89,8 +94,24 @@ class SharedThemeStylesTest(unittest.TestCase):
             $protected = true;
             $out[$handle]['protected'] = $render();
             $protected = false;
-            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/', $permalink] as $path) {
+            $deck = false;
+            $article = true;
+            $story = '/kolody-dikogo-zverya-37-2-2/';
+            foreach ([$story, $story.'?preview=true', $story.'2/', $story.'feed/'] as $path) {
                 $_SERVER['REQUEST_URI'] = $path;
+                $out[$handle][$path] = $render();
+            }
+            $_SERVER['REQUEST_URI'] = $story;
+            $protected = true;
+            $out[$handle]['protected-post'] = $render();
+            $protected = false;
+            $embed = true;
+            $out[$handle]['embed-post'] = $render();
+            $embed = false;
+            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/', $permalink, $story] as $path) {
+                $_SERVER['REQUEST_URI'] = $path;
+                $deck = $path === $permalink;
+                $article = $path === $story;
                 $logged = true;
                 $out[$handle]['logged'.$path] = $render();
                 $logged = false;
@@ -107,7 +128,8 @@ class SharedThemeStylesTest(unittest.TestCase):
                 for path, html in renders.items():
                     with self.subTest(mode=mode, handle=handle, path=path):
                         if mode == 'default' and handle != 'td-theme' and path in (
-                            '/', '/battleground/games/', '/hearthstone-top-decks/', '/deck/harold-warlock-19/'
+                            '/', '/battleground/games/', '/hearthstone-top-decks/', '/deck/harold-warlock-19/',
+                            '/kolody-dikogo-zverya-37-2-2/'
                         ):
                             self.assertIn(f'<style id="{handle}-critical-css">', html)
                             if path.startswith('/deck/') and handle == 'td-standard-pack-framework-front-style':
