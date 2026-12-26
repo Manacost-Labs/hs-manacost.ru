@@ -117,7 +117,7 @@ final class HS_Assets {
 	/** Scoped styles. */
 	public static function enqueue(): void {
 		$base = plugin_dir_url( __FILE__ ) . 'hs-assets/';
-		wp_enqueue_style( 'hs-assets', $base . 'catalog.css', array(), '1.2.0' );
+		wp_enqueue_style( 'hs-assets', $base . 'catalog.css', array(), '1.2.1' );
 	}
 }
 

@@ -88,12 +88,11 @@
   filter: brightness(1.12);
 }
 
-@media (prefers-color-scheme: dark) {
-  .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-common    { --hs-rarity-color: #9ca3af; }
-  .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-rare      { --hs-rarity-color: #60a5fa; }
-  .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-epic      { --hs-rarity-color: #c084fc; }
-  .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-legendary { --hs-rarity-color: #d97706; }
-}
+/* Тёмная тема сайта. Тема устройства не считается: страница у такого читателя остаётся светлой. */
+html[data-hs-theme="dark"] .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-common    { --hs-rarity-color: #9ca3af; }
+html[data-hs-theme="dark"] .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-rare      { --hs-rarity-color: #60a5fa; }
+html[data-hs-theme="dark"] .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-epic      { --hs-rarity-color: #c084fc; }
+html[data-hs-theme="dark"] .hs-card-tooltip:not(.hs-card-tooltip-bg).hs-rarity-legendary { --hs-rarity-color: #d97706; }
 
 /* Тема-специфичные перекрытия для редкостей: повышенная специфичность,
    чтобы перебить любые !important со стороны Newspaper/Blocksy. */
@@ -291,7 +290,8 @@
   vertical-align: -0.22em !important;
 }
 
-/* Корона Полей сражений нарисована чёрным: в тёмной теме — светлая. */
+/* Знаки дополнений и корона Полей сражений нарисованы чёрным: в тёмной теме — светлые. */
+html[data-hs-theme="dark"] .hs-set-icon,
 html[data-hs-theme="dark"] .hs-bg-mark--trinket,
 html[data-hs-theme="dark"] .hs-bg-mark--anomaly {
   filter: invert(1) !important;
