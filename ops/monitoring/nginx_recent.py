@@ -197,13 +197,14 @@ def category(uri):
     if is_root_image_proxy(uri):
         return "media_5xx"
     uri, _, query = uri.partition("?")
+    # Match the nginx media routes before interpreting page query parameters.
+    if uri.startswith(("/wp-content/", "/wp-includes/")) or uri in ("/wp-content", "/wp-includes"):
+        return "media_5xx"
     keys = {item.partition("=")[0] for item in query.split("&")}
     if "view_counter" in keys or uri.startswith(("/api/event", "/mca/", "/views/hit", "/view-counter", "/views-counter", "/wp-json/hs-views")):
         return "analytics_5xx"
     if uri.startswith(("/wp-admin/", "/wp-login.php")):
         return "admin_5xx"
-    if uri.startswith(("/wp-content/", "/wp-includes/")):
-        return "media_5xx"
     return "page_5xx"
 
 
@@ -314,7 +315,8 @@ def recovered_sample(counts):
     """Keep ambiguous, recurring and uncorrelated events at incident level."""
     return (counts["attribution_enabled"]
             and counts["attributed_5xx"] == counts["fivexx"]
-            and not (counts["gateway_5xx"] or counts["media_5xx"] or counts["home_5xx"] or counts["root_other403"])
+            and not (counts["gateway_5xx"] or counts["media_5xx"] or counts["media_fallback_5xx"]
+                     or counts["home_5xx"] or counts["root_other403"])
             and counts["upstream_errors"] == counts["matched_variant_timeouts"]
             and counts["upstream_errors"] + counts["root403"] <= 2
             and (not counts["root403"] or (counts["home_200_after_denial"]

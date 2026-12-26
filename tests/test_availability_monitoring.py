@@ -315,6 +315,29 @@ class NginxRecentTests(unittest.TestCase):
         self.assertEqual(self.run_window(sample, policy=False).returncode, 1)
         self.assertEqual(self.run_window(sample, attributed=False).returncode, 1)
 
+    def test_media_failures_prevent_recovery_even_with_a_view_counter(self):
+        sample = access(status=403, uri="/") + access(status=200, uri="/") * 4
+        image = "/wp-content/uploads/2026/12/test.jpg"
+        article = "/article/?view_counter=1"
+        timestamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        for uri, owner, level in (
+                (image, "media_fallback", "FAIL"),
+                (image + "?v=1", "media_fallback", "FAIL"),
+                (image + "?view_counter=1", "media_fallback", "FAIL"),
+                (image + "?view_counter=1", "nginx", "FAIL"),
+                # Equal totals across logs do not guarantee the same events at the window boundary.
+                (article, "media_fallback", "FAIL"),
+                (article, "wordpress", "WARN")):
+            with self.subTest(uri=uri, owner=owner):
+                self.attribution.write_text(attribution(
+                    endpoint="page" if owner == "wordpress" else "media", owner=owner,
+                    upstream_status="" if owner == "nginx" else "503", retry_after_present=0, timestamp=timestamp))
+                result = self.run_window(sample + access(status=503, uri=uri))
+                self.assertEqual(result.returncode, int(level == "FAIL"), result.stdout)
+                self.assertTrue(result.stdout.startswith(level + " nginx_recent "), result.stdout)
+                self.assertIn("analytics_5xx=1" if uri == article else "media_5xx=1", result.stdout)
+                self.assertNotIn("view_counter", result.stdout)
+
     def test_optional_timeout_must_have_a_matching_recent_success(self):
         path = "/wp-content/uploads/2026/12/private.jpg"
         image = access(status=200, uri=path)
