@@ -5,17 +5,30 @@
  * changing the parent theme or generated tagDiv styles.
  */
 
-/* A wide table of an article scrolls inside its frame, see Manacost_Mobile_Layout::frame_tables(). */
+/* A wide table of an article scrolls inside its frame, see Manacost_Mobile_Layout::frame_tables(). The frame takes
+   over the space under the table: inside it the margin would be added to the one of the next block. */
 .hs-table-scroll {
+	margin-block-end: 21px;
 	overflow: auto hidden;
+}
+
+div.hs-table-scroll > table {
+	margin-block-end: 0;
 }
 
 /* The table component of the editor scrolls by itself. */
 .hs-v-table > .hs-table-scroll {
+	margin-block-end: 0;
 	overflow: visible;
 }
 
 @media (min-width: 768px) {
+	/* Two hundred articles of 2015–2017 are built from Composer rows. A row is as wide as the page, so their text ran
+	   under the sidebar. */
+	.td-post-content .tdc-row {
+		inline-size: auto;
+	}
+
 	/* The tallest real covers are 4:3; an upright picture used to push the article off the first screen. */
 	body.single-post .td-post-template-3 .td-post-featured-image .entry-thumb {
 		max-block-size: min(873px, 75vw);

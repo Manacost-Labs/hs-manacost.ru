@@ -24,6 +24,7 @@ final class Manacost_Mobile_Layout {
 	 * Puts every table an editor typed into a frame that scrolls sideways.
 	 *
 	 * The theme hides whatever is wider than the page, so on a phone the right columns could not be reached.
+	 * A table with text beside it stays as it is: a frame would push that text under the table.
 	 *
 	 * @param mixed $content Post content after wpautop.
 	 */
@@ -34,16 +35,21 @@ final class Manacost_Mobile_Layout {
 		}
 
 		$depth  = 0;
+		$alone  = true;
 		$framed = preg_replace_callback(
 			'~<!--.*?-->|<script\b.*?</script>|<(/?)table\b[^>]*>~is',
-			static function ( array $tag ) use ( &$depth ): string {
+			static function ( array $tag ) use ( &$depth, &$alone ): string {
 				if ( ! isset( $tag[1] ) || ( '' !== $tag[1] && 0 === $depth ) ) {
 					return $tag[0];
 				}
-				if ( '' === $tag[1] ) {
-					return 0 === $depth++ ? '<div class="hs-table-scroll">' . $tag[0] : $tag[0];
+				if ( '' !== $tag[1] ) {
+					return 0 === --$depth && $alone ? $tag[0] . '</div>' : $tag[0];
 				}
-				return 0 === --$depth ? $tag[0] . '</div>' : $tag[0];
+				if ( 0 !== $depth++ ) {
+					return $tag[0];
+				}
+				$alone = ! preg_match( '~\balign(?:\s*=\s*["\']?)?(?:left|right)\b|\bfloat\s*:~i', $tag[0] );
+				return $alone ? '<div class="hs-table-scroll">' . $tag[0] : $tag[0];
 			},
 			$content
 		);
