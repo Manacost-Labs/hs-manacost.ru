@@ -6960,7 +6960,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-ad-slots/render.php",
-        "line": 42
+        "line": 44
       },
       {
         "name": "hs_ad_formats",
@@ -9958,20 +9958,6 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
         "line": 827
-      },
-      {
-        "name": "manage_options",
-        "resolved": true,
-        "api": "current_user_can",
-        "file": "wordpress/mu-plugins/manacost-guide-pdf.php",
-        "line": 26
-      },
-      {
-        "name": "manage_options",
-        "resolved": true,
-        "api": "current_user_can",
-        "file": "wordpress/mu-plugins/manacost-guide-pdf.php",
-        "line": 55
       },
       {
         "name": "manage_options",

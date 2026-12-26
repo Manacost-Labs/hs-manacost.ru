@@ -1,5 +1,5 @@
 {
-  "notice": "Six pre-existing modernization proposals at 487d9394; unchanged source and proposal only. Never auto-update this baseline.",
+  "notice": "Remaining modernization proposals at 487d9394. Unchanged source and proposal only. Never auto-update this baseline.",
   "entries": [
     {
       "path": "wordpress/mu-plugins/hs-lcp-background-preload.php",
@@ -20,11 +20,6 @@
       "path": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
       "source_sha256": "3673d5e24d29da9c7b440d71ec4014664ea00a0b61d404b22e3265349c8f4e89",
       "diff_sha256": "3e36fb19c20048ba89ee57f54cb1aee8ab6bd48b4d9ae6ae88f25c56a8a940fb"
-    },
-    {
-      "path": "wordpress/mu-plugins/manacost-guide-pdf.php",
-      "source_sha256": "93f7cb38c2d934f18a2ad33112a3bf869e3853833b27ffa191eb7bc5b1d74449",
-      "diff_sha256": "afb8ef091740b9b5d5b498c2422f5bb4b89279b528894ee486665d16b8eaa10e"
     },
     {
       "path": "wordpress/mu-plugins/plausible-analytics.php",

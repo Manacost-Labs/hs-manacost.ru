@@ -27,9 +27,9 @@
     },
     {
       "id": "guide-pdf",
-      "query": "export article guide as PDF and plain text",
-      "source": ["wordpress/mu-plugins/manacost-guide-pdf.php"],
-      "expected_path": "wordpress/mu-plugins/manacost-guide-pdf.php"
+      "query": "block legacy article guide PDF and TXT export requests",
+      "source": ["wordpress/mu-plugins/hs-guide-export-policy.php"],
+      "expected_path": "wordpress/mu-plugins/hs-guide-export-policy.php"
     },
     {
       "id": "absent-billing-refund",
