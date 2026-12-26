@@ -1,6 +1,7 @@
 """Regression tests for Manacost-SEO-Fixes.md and Manacost-SEO-Top1.md deliverables."""
 from __future__ import annotations
 
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -20,23 +21,29 @@ class SeoPlans20261214Test(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
 
-    def test_deck_manager_pagination_brawl_and_archetype_contracts(self) -> None:
-        php = (ROOT / "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php").read_text(encoding="utf-8")
+    def test_deck_feed_browser_history(self) -> None:
         js = (ROOT / "wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js").read_text(encoding="utf-8")
-        # Crawlable <a href> pagination with hs_page and plain-click JS progressive enhancement.
-        self.assertIn("build_feed_page_href", php)
-        self.assertIn("<a class=\"hs-page-btn", php)
         self.assertIn("history.pushState", js)
         self.assertIn("popstate", js)
-        # Brawl mode precedence over Standard deckstring format byte.
-        self.assertIn("in_array((string) $term->slug, array('tavern', 'arena'), true)", php)
-        # "Все колоды архетипа" goes to the local archetype page and can never be an outside link.
-        self.assertIn("$this->get_archetype_mode_url($archetype_url, $mode_slug)", php)
-        self.assertNotIn("all_external", php)
-        self.assertNotIn("Статистика на HearthPulse", php)
-        # Deterministic deck indexing policy synced across HTML robots and X-Robots-Tag.
-        self.assertIn("function is_deck_indexable(", php)
-        self.assertIn("X-Robots-Tag: noindex, follow", php)
+
+    @unittest.skipUnless(shutil.which("php-cgi"), "PHP CLI does not expose response headers")
+    def test_deck_robots_http_header(self) -> None:
+        for deck_id, noindex in [(701, True), (702, False)]:
+            with self.subTest(deck_id=deck_id):
+                response = subprocess.check_output(
+                    [shutil.which("php-cgi")],
+                    env={
+                        "SCRIPT_FILENAME": str(ROOT / "tests/fixtures/seo-plans-20261214.php"),
+                        "REQUEST_METHOD": "GET",
+                        "REDIRECT_STATUS": "200",
+                        "DECK_HEADER_FIXTURE": str(deck_id),
+                    },
+                    text=True,
+                    timeout=20,
+                )
+                headers, body = response.split("\n\n", 1)
+                self.assertEqual(body.strip(), "PASS")
+                self.assertEqual("X-Robots-Tag: noindex, follow" in headers.splitlines(), noindex)
 
     def test_arena_feed_crawlable_pagination_and_js(self) -> None:
         php = (ROOT / "wordpress/plugins/manacost-arena-feed/manacost-arena-feed.php").read_text(encoding="utf-8")

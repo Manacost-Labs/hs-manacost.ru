@@ -55,8 +55,18 @@ class Unified_HS_Installer {
         // Автомиграция при апгрейде плагина (если файлы залили без деактивации).
         add_action('init', array(__CLASS__, 'maybe_upgrade'), 20);
 
+        // Выполняется и при обновлении файлов без смены версии схемы.
+        if (wp_doing_cron() || (defined('WP_CLI') && WP_CLI) || (is_admin() && !wp_doing_ajax())) {
+            add_action('init', array(__CLASS__, 'unschedule_legacy_archetypes'));
+        }
+
         // Страховка для всех новых вставок hs_deck.
         add_action('wp_insert_post', array(__CLASS__, 'ensure_default_meta'), 10, 3);
+    }
+
+    /** Карточки используют локальный справочник. Снимаем только прежнее задание без аргументов. */
+    public static function unschedule_legacy_archetypes() {
+        wp_clear_scheduled_hook('unified_hs_refresh_hearthpulse_archetypes');
     }
 
     /**

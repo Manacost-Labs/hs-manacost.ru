@@ -14,98 +14,52 @@ if (!post_type_exists('hs_deck')) {
     $card_manager->register_taxonomies();
 }
 
-// Name normalization shared by the index and the lookup.
-hs_integration_assert(
-    Unified_HS_Hearthpulse_Archetypes::name_key('  Чистый  Паладин ') === Unified_HS_Hearthpulse_Archetypes::name_key('чистый паладин'),
-    'archetype names must match case and whitespace insensitively'
-);
-hs_integration_assert(
-    Unified_HS_Hearthpulse_Archetypes::name_key('Ёлка Жрец') === Unified_HS_Hearthpulse_Archetypes::name_key('Елка Жрец'),
-    'archetype names must treat ё as е'
-);
-hs_integration_assert(
-    Unified_HS_Hearthpulse_Archetypes::name_key('UUB Egg Death Knight') === Unified_HS_Hearthpulse_Archetypes::name_key('UUB Egg DK'),
-    'English archetype names must match DK/DH abbreviations'
-);
-hs_integration_assert(
-    Unified_HS_Hearthpulse_Archetypes::name_key('C’Thun Zee Shaman') === Unified_HS_Hearthpulse_Archetypes::name_key("C'Thun Zee Shaman"),
-    'archetype names must ignore apostrophe variants'
-);
-
-// Stub the HearthPulse API: one archetype per format, an invalid slug that must be skipped.
+// Upgrades can leave a scheduled refresh and a saved remote index. Neither powers the cards.
+$card_legacy_hook = 'unified_hs_refresh_hearthpulse_archetypes';
+$card_saved_index = array('standard' => array('old' => 'saved'));
+$card_seeded = add_option('hs_decks_hearthpulse_archetypes', $card_saved_index, '', false);
+$card_saved_index = get_option('hs_decks_hearthpulse_archetypes');
 $card_api_calls = array();
-$card_api_mode = 'ok';
-$card_api_stub = function ($preempt, $args, $url) use (&$card_api_calls, &$card_api_mode) {
-    if (strpos($url, 'https://hearthpulse.net/api/constructed-archetypes/teaser') !== 0) {
-        return $preempt;
+$card_api_stub = static function ($preempt, $args, $url) use (&$card_api_calls) {
+    if (str_starts_with($url, 'https://hearthpulse.net/api/constructed-archetypes/teaser')) {
+        $card_api_calls[] = $url;
+        return new WP_Error('unexpected_request', 'Deck cards use the local lookup');
     }
-    $card_api_calls[] = $url;
-    if ($card_api_mode === 'fail') {
-        return new WP_Error('http_request_failed', 'stubbed outage');
-    }
-    $format = strpos($url, 'format=wild') !== false ? 'wild' : 'standard';
-    $items = $format === 'wild'
-        ? array(array('slug' => 'rafaamlock', 'archetype' => 'Rafaamlock', 'archetypeLabel' => 'Рафаам Чернокнижник'))
-        : array(
-            array('slug' => 'pure-paladin', 'archetype' => 'Pure Paladin', 'archetypeLabel' => 'Чистый Паладин'),
-            array('slug' => 'Bad Slug/../x', 'archetype' => 'Broken', 'archetypeLabel' => 'Сломанный'),
-        );
-    return array(
-        'headers' => array(),
-        'body' => wp_json_encode(array('format' => $format, 'items' => $items)),
-        'response' => array('code' => 200, 'message' => 'OK'),
-        'cookies' => array(),
-        'filename' => null,
-    );
+    return $preempt;
 };
 add_filter('pre_http_request', $card_api_stub, 10, 3);
 
-delete_option(Unified_HS_Hearthpulse_Archetypes::OPTION);
-Unified_HS_Hearthpulse_Archetypes::flush_runtime_cache();
 $card_cache_version = HS_Decks_Manager::get_decks_cache_version();
-hs_integration_assert(Unified_HS_Hearthpulse_Archetypes::refresh() === true, 'HearthPulse index refresh failed');
-hs_integration_assert(count($card_api_calls) === 2, 'refresh must request the standard and wild indexes');
-hs_integration_assert(
-    HS_Decks_Manager::get_decks_cache_version() > $card_cache_version,
-    'a changed HearthPulse index must invalidate the cached feed HTML'
-);
+do_action($card_legacy_hook);
+do_action('unified_hs_hearthpulse_archetypes_updated');
+hs_integration_assert(!$card_api_calls, 'retired archetype refresh still makes HTTP requests');
+hs_integration_assert(HS_Decks_Manager::get_decks_cache_version() === $card_cache_version, 'retired index still invalidates feed HTML');
+do_action('hs_archetypes_lookup_updated');
+hs_integration_assert(HS_Decks_Manager::get_decks_cache_version() > $card_cache_version, 'local links must invalidate feed HTML');
 
-$card_link = Unified_HS_Hearthpulse_Archetypes::link_for_deck(array('чистый паладин'), 'standard');
-hs_integration_assert(
-    $card_link['matched'] === true && $card_link['url'] === 'https://hearthpulse.net/standard/archetypes/standard/pure-paladin/',
-    'Russian archetype name does not resolve to its HearthPulse page'
-);
-$card_link = Unified_HS_Hearthpulse_Archetypes::link_for_deck(array('Черновик', 'Pure Paladin'), 'standard');
-hs_integration_assert($card_link['matched'] === true && $card_link['label'] === 'Чистый Паладин', 'fallback name (deck title) is not used');
-$card_link = Unified_HS_Hearthpulse_Archetypes::link_for_deck(array('Чистый Паладин'), 'wild');
-hs_integration_assert(
-    $card_link['matched'] === false && $card_link['url'] === 'https://hearthpulse.net/standard/archetypes/?format=wild',
-    'archetype missing from the wild index must link to the wild archetype list'
-);
-$card_link = Unified_HS_Hearthpulse_Archetypes::link_for_deck(array('Сломанный'), 'standard');
-hs_integration_assert($card_link['matched'] === false, 'invalid HearthPulse slugs must be ignored');
-hs_integration_assert(Unified_HS_Hearthpulse_Archetypes::link_for_deck(array('Чистый Паладин'), '') === null, 'non constructed modes must not get a link');
-
-// An outage keeps the previous index and does not invalidate caches.
-$card_api_mode = 'fail';
-$card_cache_version = HS_Decks_Manager::get_decks_cache_version();
-hs_integration_assert(Unified_HS_Hearthpulse_Archetypes::refresh() === false, 'failed refresh must report failure');
-Unified_HS_Hearthpulse_Archetypes::flush_runtime_cache();
-$card_link = Unified_HS_Hearthpulse_Archetypes::link_for_deck(array('Рафаам Чернокнижник'), 'wild');
-hs_integration_assert($card_link['matched'] === true, 'HearthPulse outage must keep the previous index');
-hs_integration_assert(HS_Decks_Manager::get_decks_cache_version() === $card_cache_version, 'failed refresh must not invalidate caches');
-$card_api_mode = 'ok';
-
-// Unchanged data must not invalidate caches either.
-Unified_HS_Hearthpulse_Archetypes::refresh();
-$card_cache_version = HS_Decks_Manager::get_decks_cache_version();
-Unified_HS_Hearthpulse_Archetypes::refresh();
-hs_integration_assert(HS_Decks_Manager::get_decks_cache_version() === $card_cache_version, 'unchanged index must not invalidate caches');
+$card_next = time() + HOUR_IN_SECONDS;
+$card_other_args = array('fixture');
+wp_schedule_event($card_next, 'twicedaily', $card_legacy_hook);
+wp_schedule_event($card_next + HOUR_IN_SECONDS, 'twicedaily', $card_legacy_hook);
+wp_schedule_event($card_next, 'twicedaily', $card_legacy_hook, $card_other_args);
+hs_integration_assert(wp_next_scheduled($card_legacy_hook) !== false, 'could not seed legacy event');
+// The plugin is loaded after init in this CLI fixture. Exercise its registered cleanup twice.
+$card_cleanup = array(Unified_HS_Installer::class, 'unschedule_legacy_archetypes');
+hs_integration_assert(has_action('init', $card_cleanup) !== false, 'scheduler cleanup is not registered');
+foreach (array(1, 2) as $card_pass) {
+    call_user_func($card_cleanup);
+    hs_integration_assert(false === wp_next_scheduled($card_legacy_hook), 'the retired event must not keep recurring');
+    hs_integration_assert(wp_next_scheduled($card_legacy_hook, $card_other_args) === $card_next, 'unrelated scheduled arguments were cleared');
+    hs_integration_assert(get_option('hs_decks_hearthpulse_archetypes') === $card_saved_index, 'saved remote index was changed');
+}
+wp_unschedule_event($card_next, $card_legacy_hook, $card_other_args);
+if ($card_seeded) {
+    delete_option('hs_decks_hearthpulse_archetypes');
+}
 
 // Like-based sorts went away with voting; stale links fall back to the newest decks.
-$card_read_filters = new ReflectionMethod($card_manager, 'read_deck_feed_filters');
 foreach (array('likes', 'dislikes') as $card_sort) {
-    $card_filters = $card_read_filters->invoke($card_manager, array(), array('hs_sort' => $card_sort));
+    $card_filters = HS_Decks_Feed_Filters::read(array(), array('hs_sort' => $card_sort));
     hs_integration_assert($card_filters['sort'] === 'date', 'public feed still accepts the ' . $card_sort . ' sort');
 }
 
@@ -159,8 +113,16 @@ add_filter('hs_decks_archetype_page', function ($page, $deck) use (&$card_page_l
 }, 10, 2);
 
 $card_render = new ReflectionMethod($card_manager, 'render_deck_card');
+$card_old_label = '1 & "legacy"';
+update_post_meta($card_deck_ids[0], '_deck_dislikes', $card_old_label);
 $card_html = $card_render->invoke($card_manager, $card_deck_ids[0]);
 
+hs_integration_assert(
+    str_contains($card_html, 'data-likes="5"')
+        && str_contains($card_html, 'data-dislikes="' . esc_attr($card_old_label) . '"')
+        && get_post_meta($card_deck_ids[0], '_deck_dislikes', true) === $card_old_label,
+    'historical votes must stay in post meta and be safe in existing card attributes'
+);
 hs_integration_assert(
     strpos($card_html, 'deck-voting') === false && strpos($card_html, 'vote-btn') === false && strpos($card_html, 'Лайк') === false,
     'deck card still renders likes and dislikes'
@@ -361,8 +323,7 @@ delete_post_thumbnail($card_deck_ids[0]);
 wp_delete_attachment($card_image_id, true);
 
 remove_filter('pre_http_request', $card_api_stub, 10);
-delete_option(Unified_HS_Hearthpulse_Archetypes::OPTION);
-Unified_HS_Hearthpulse_Archetypes::flush_runtime_cache();
+hs_integration_assert(!$card_api_calls, 'deck and archetype rendering fetched the retired index');
 foreach ($card_deck_ids as $card_deck_id) {
     wp_delete_post($card_deck_id, true);
 }

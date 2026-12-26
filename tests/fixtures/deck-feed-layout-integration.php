@@ -85,8 +85,7 @@ try {
     wp_set_current_user(0);
     hs_integration_assert(!$feed_manager->warm_public_feed('unknown-class'), 'noncanonical feed accepted');
     hs_integration_assert($feed_manager->warm_public_feed('voin'), 'anonymous feed was not persisted');
-    $feed_args = new ReflectionMethod($feed_manager, 'read_deck_feed_filters');
-    $feed_filters = $feed_args->invoke($feed_manager, array(), array('hs_class' => 'voin'));
+    $feed_filters = HS_Decks_Feed_Filters::read(array(), array('hs_class' => 'voin'));
     $feed_render = new ReflectionMethod($feed_manager, 'render_decks_feed');
     $feed_per_page = (int) get_option('hs_decks_per_page', HS_Decks_Manager::DEFAULT_PER_PAGE);
     $feed_cache_key = null;
@@ -101,6 +100,64 @@ try {
     delete_post_meta($feed_deck_ids[0], '_use_feed_shortcode');
     delete_post_meta($feed_deck_ids[0], '_feed_shortcode');
 }
+
+// Random rows use the card renderer without the feed form, pagination or promotional slots.
+$feed_filter_scans = 0;
+$feed_watch_scans = static function ($query) use (&$feed_filter_scans) {
+    if ($query->get('post_type') === 'hs_deck' && $query->get('fields') === 'ids' && $query->get('orderby') === 'ID') {
+        ++$feed_filter_scans;
+    }
+};
+add_action('pre_get_posts', $feed_watch_scans);
+foreach (array('[hs_decks_random count="2" class="voin"]', '[hs_decks random_row="2" class="voin"]') as $feed_random) {
+    $feed_row = do_shortcode($feed_random);
+    hs_integration_assert(
+        str_contains($feed_row, 'data-random-columns="2"')
+            && str_contains($feed_row, 'Integration Feed Deck 1')
+            && !str_contains($feed_row, 'Integration Feed Deck 2')
+            && !str_contains($feed_row, 'hs-decks-filter-form')
+            && !str_contains($feed_row, 'hs-load-more')
+            && !str_contains($feed_row, 'hs-ad-deck-card'),
+        'random rows must only show matching deck cards'
+    );
+}
+remove_action('pre_get_posts', $feed_watch_scans);
+hs_integration_assert($feed_filter_scans === 0, 'a random row scanned decks for an unused filter form');
+
+// Sites that still consume the old filter options can continue setting a scan limit.
+$feed_limits = array();
+$feed_limit_callback = static function ($limit) use (&$feed_limits) {
+    $feed_limits[] = $limit;
+    return 5;
+};
+add_filter('hs_decks_tag_scan_max_posts', $feed_limit_callback);
+$feed_row_date = gmdate('d.m.Y', time() - DAY_IN_SECONDS * 3);
+$feed_dated_row = do_shortcode('[hs_decks_random count="1" class="voin" time="' . $feed_row_date . '"]');
+remove_filter('hs_decks_tag_scan_max_posts', $feed_limit_callback);
+hs_integration_assert($feed_limits === array(2000) && str_contains($feed_dated_row, 'Integration Feed Deck 1'), 'a legacy tag scan subscriber or the date filter was ignored');
+hs_integration_assert(
+    str_contains(do_shortcode('[hs_decks_random class="voin" time="01.01.2015,31.12.2015"]'), 'Колоды не найдены'),
+    'a random row must respect its date range'
+);
+update_post_meta($feed_deck_ids[0], '_exclude_from_random', '1');
+hs_integration_assert(
+    str_contains(do_shortcode('[hs_decks_random count="1" class="voin"]'), 'Колоды не найдены'),
+    'random rows must respect the exclusion flag'
+);
+delete_post_meta($feed_deck_ids[0], '_exclude_from_random');
+
+$feed_saved_query = $_GET;
+foreach (array('likes', 'dislikes') as $feed_legacy_sort) {
+    $_GET = array('hs_sort' => $feed_legacy_sort);
+    $feed_legacy_html = do_shortcode('[hs_decks deck="2"]');
+    hs_integration_assert(
+        (bool) preg_match('#<option value="date" selected=[\'"]selected[\'"]>Сначала новые</option>#', $feed_legacy_html)
+            && str_contains($feed_legacy_html, 'href="/hearthstone-top-decks/?hs_page=2"')
+            && !str_contains($feed_legacy_html, 'hs_sort=' . $feed_legacy_sort),
+        'old ' . $feed_legacy_sort . ' links must select newest first and paginate without the retired sort'
+    );
+}
+$_GET = $feed_saved_query;
 
 $feed_card = new ReflectionMethod($feed_manager, 'render_deck_card');
 $feed_card_html = $feed_card->invoke($feed_manager, $feed_deck_ids[0]);
@@ -290,11 +347,10 @@ foreach (array(
     }
     wp_set_object_terms($feed_deck_ids[3], $feed_term[2], $feed_term[0], true);
 }
-$feed_filter_read = new ReflectionMethod($feed_manager, 'read_deck_feed_filters');
-$feed_by_name = $feed_filter_read->invoke($feed_manager, array(), array('hs_streamer' => 'pizzaHS', 'hs_archetype' => 'Coin Rogue'));
+$feed_by_name = HS_Decks_Feed_Filters::read(array(), array('hs_streamer' => 'pizzaHS', 'hs_archetype' => 'Coin Rogue'));
 hs_integration_assert($feed_by_name['streamer'] === 'pizzahs', 'streamer typed by name does not resolve to its term');
 hs_integration_assert($feed_by_name['archetype'] === 'coin-rogue', 'archetype typed by name does not resolve to its term');
-$feed_by_slug = $feed_filter_read->invoke($feed_manager, array(), array('hs_streamer' => 'pizzahs'));
+$feed_by_slug = HS_Decks_Feed_Filters::read(array(), array('hs_streamer' => 'pizzahs'));
 hs_integration_assert($feed_by_slug['streamer'] === 'pizzahs', 'old streamer slug links stopped working');
 
 $_GET = array('hs_streamer' => 'pizzahs', 'hs_games_min' => '20', 'hs_tags' => 'kombo,mill-tag', 'hs_dust_max' => '9000');

@@ -16,14 +16,13 @@
  *   includes/class-deck-events.php   — анонимные события интереса к колодам
  *   includes/class-deckstring-helper.php — декодирование deckstring и автоназначение класса/режима
  *   includes/class-archetype-detector.php — автоархетипы по названиям колод
- *   includes/class-hearthpulse-archetypes.php — ссылки «Об архетипе» на HearthPulse
  *   includes/class-ad-tracker.php     — показы и клики рекламного блока в [hs_decks]
  *   includes/class-deck-feed-index.php — ключи сортировки ленты и режим по коду колоды
  *   includes/class-rest-controller.php— REST endpoints (/manacost/v1/*)
  *   includes/class-installer.php      — активация, миграции, backfill, дефолтные термины
  *   includes/class-admin-dashboard.php— админ-меню и страницы
  *   includes/class-deck-list-table.php — колонки и действия «Списка колод»
- *   hs-deck-manager/hs-decks-manager.php — CPT, шорткоды, AJAX, метабоксы (legacy-монолит)
+ *   hs-deck-manager/ — менеджер, данные колод, лента, карточки, SEO и админка
  *
  * Главный файл оставлен максимально тонким: подключение зависимостей + bootstrap.
  */
@@ -49,7 +48,6 @@ require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deck-copy-events.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deck-events.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-deckstring-helper.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-archetype-detector.php';
-require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-hearthpulse-archetypes.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-twitch-directory.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-unified-hs-deck-style.php';
 require_once UNIFIED_HS_PLUGINS_DIR . 'includes/class-auto-tags.php';
@@ -74,7 +72,6 @@ Unified_HS_Capabilities::init();
 Unified_HS_Deck_Activity_Log::init();
 Unified_HS_Deckstring_Helper::init();
 Unified_HS_Archetype_Detector::init();
-Unified_HS_Hearthpulse_Archetypes::init();
 Unified_HS_Twitch_Directory::init();
 Unified_HS_Auto_Tags::init();
 Unified_HS_Archetype_Translations::init();

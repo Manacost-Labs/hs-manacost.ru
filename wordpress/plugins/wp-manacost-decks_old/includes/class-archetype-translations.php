@@ -7,7 +7,7 @@
  *   the insert; the original stays in _hs_english_title_source.
  * - Archetype terms: renamed to Russian or merged into the Russian term with the same
  *   name. English keys stay on the surviving term, so new English decks keep landing
- *   in it and HearthPulse links still match; removed slugs redirect to it.
+ *   in it and local archetype links still match. Removed slugs redirect to it.
  */
 
 if (!defined('ABSPATH')) {
@@ -1587,7 +1587,7 @@ class Unified_HS_Archetype_Translations {
         return implode(' ', $tokens);
     }
 
-    /** English names kept on a term (original names, then detector keys) for HearthPulse lookups. */
+    /** English names kept on a term (original names, then detector keys) for local archetype lookups. */
     public static function english_names_for_term($term_id) {
         $names = get_term_meta((int) $term_id, self::NAME_EN_META, false);
         $names = array_merge(is_array($names) ? array_map('strval', $names) : array(), self::term_keys($term_id));
