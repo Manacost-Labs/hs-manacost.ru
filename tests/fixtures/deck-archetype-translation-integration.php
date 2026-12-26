@@ -258,8 +258,8 @@ hs_integration_assert(
     'removed archetype slug must redirect to the surviving archetype with a clean query string'
 );
 hs_integration_assert(Unified_HS_Archetype_Translations::redirect_target('at-raza-demon-hunter') === get_term_link($at_raza_dh, 'deck_archetype'), 'every removed slug must redirect');
-$at_resolve = new ReflectionMethod($at_manager, 'resolve_filter_term_slug');
-hs_integration_assert($at_resolve->invoke($at_manager, 'deck_archetype', 'at-raza-ohotnik') === 'at-raza-dh', 'feed filter links with a removed archetype slug must keep working');
+$at_filters = HS_Decks_Feed_Filters::read(array(), array('hs_archetype' => 'at-raza-ohotnik'));
+hs_integration_assert($at_filters['archetype'] === 'at-raza-dh', 'feed filter links with a removed archetype slug must keep working');
 
 // A later merge re-points older redirects (no chains, no loops).
 $at_raza_big = $at_term('Раза Охотник на демонов', 'at-raza-big');
@@ -278,12 +278,12 @@ $at_late = $at_new_deck('Raza DH');
 hs_integration_assert(get_post_field('post_title', $at_late) === 'Раза Охотник на демонов', 'late deck title must be translated');
 hs_integration_assert(wp_get_object_terms($at_late, 'deck_archetype', array('fields' => 'ids')) === array($at_raza_big), 'a new English deck must land in the merged archetype');
 
-// HearthPulse lookups keep the English names.
+// The local archetype lookup keeps the English names.
 $at_names = new ReflectionMethod($at_manager, 'get_archetype_lookup_names');
 $at_lookup = $at_names->invoke($at_manager, $at_raza_decks[0], 'Раза 1', array(get_term($at_raza_big, 'deck_archetype')));
 hs_integration_assert(
     $at_lookup[0] === 'Раза Охотник на демонов' && in_array('Raza DH', $at_lookup, true) && in_array('Raza Demon Hunter', $at_lookup, true),
-    'HearthPulse lookup must try the Russian name first, then the English names'
+    'The local archetype lookup must try the Russian name first, then the English names'
 );
 
 // --- Deck added time ------------------------------------------------------------------

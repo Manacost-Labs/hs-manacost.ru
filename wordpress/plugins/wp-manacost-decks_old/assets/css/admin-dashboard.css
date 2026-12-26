@@ -602,14 +602,6 @@ button.unified-hs-rank-link {
     color: #64748b;
 }
 
-.unified-hs-trend-panel {
-    margin-bottom: 24px;
-    padding: 20px;
-    background: #fff;
-    border: 1px solid #d7dee8;
-    border-radius: 8px;
-}
-
 body.unified-hs-modal-open {
     overflow: hidden;
 }

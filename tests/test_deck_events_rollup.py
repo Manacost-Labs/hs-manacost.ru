@@ -32,6 +32,7 @@ $GLOBALS['hs_test_state'] = array(
     'transients' => array(),
     'options' => array('unified_hs_deck_events_db_version' => '2'),
     'actions' => array(),
+    'shortcodes' => array(),
     'scheduled' => array(),
     'dbdelta_sql' => array(),
     'taxonomies' => array('deck_archetype' => true),
@@ -42,6 +43,9 @@ function add_action($hook, $cb, $prio = 10) {
 }
 function add_filter($hook, $cb, $prio = 10) {
     $GLOBALS['hs_test_state']['filters'][] = array('hook' => $hook, 'cb' => $cb, 'prio' => $prio);
+}
+function add_shortcode($tag, $cb) {
+    $GLOBALS['hs_test_state']['shortcodes'][$tag] = $cb;
 }
 function get_post_type($id) {
     return 'hs_deck';
@@ -670,6 +674,24 @@ if ($scenario === 'invariance') {
         'rows_after_disconnected' => $rows_after_disconnected,
         'push_calls_after_second' => $push_calls_after_second,
     );
+} elseif (in_array($scenario, array('manager_front', 'manager_admin'), true)) {
+    $GLOBALS['hs_test_state']['is_admin'] = $scenario === 'manager_admin';
+    require $argv[4];
+    $manager = new HS_Decks_Manager();
+    $state = $GLOBALS['hs_test_state'];
+    $callbacks = array_merge(array_column($state['actions'], 'cb'), array_column($state['filters'], 'cb'), array_values($state['shortcodes']));
+    foreach ($callbacks as $callback) {
+        if (!is_callable($callback)) {
+            throw new RuntimeException('Invalid deck callback');
+        }
+    }
+    $out = array(
+        'actions' => array_column($state['actions'], 'hook'),
+        'filters' => array_column($state['filters'], 'hook'),
+        'shortcodes' => array_map(static function ($cb) use ($manager) {
+            return $cb[0] === $manager ? $cb[1] : '';
+        }, $state['shortcodes']),
+    );
 } elseif (in_array($scenario, array('cron_front', 'cron_admin', 'cron_ajax', 'cron_doing_cron'), true)) {
     Unified_HS_Deck_Events::register_cron();
     Unified_HS_Deck_Events::maybe_schedule_rollup();
@@ -695,7 +717,7 @@ class DeckEventsRollupTest(unittest.TestCase):
             harness = tmp / "harness.php"
             harness.write_text(PHP_HARNESS, encoding="utf-8")
             completed = subprocess.run(
-                [PHP_BINARY, str(harness), str(DECK_EVENTS), str(tmp), scenario],
+                [PHP_BINARY, str(harness), str(DECK_EVENTS), str(tmp), scenario, str(DECKS_MANAGER)],
                 check=False,
                 capture_output=True,
                 text=True,
@@ -821,9 +843,26 @@ class DeckEventsRollupTest(unittest.TestCase):
         cron = self.run_scenario("cron_doing_cron")
         self.assertEqual(cron["hooks"], expected_base + ["init"])
 
-    def test_decks_manager_registers_rollup_cron(self) -> None:
-        source = DECKS_MANAGER.read_text(encoding="utf-8")
-        self.assertIn("Unified_HS_Deck_Events::register_cron();", source)
+    def test_standalone_manager_registers_public_callbacks_in_the_right_context(self) -> None:
+        for scenario in ("manager_front", "manager_admin"):
+            with self.subTest(scenario=scenario):
+                hooks = self.run_scenario(scenario)
+                self.assertIn("unified_hs_deck_events_rollup_daily", hooks["actions"])
+                self.assertIn("unified_hs_deck_events_flush_views", hooks["actions"])
+                self.assertIn("hs_archetypes_lookup_updated", hooks["actions"])
+                self.assertIn("wp_ajax_hs_decks_filter", hooks["actions"])
+                self.assertIn("wp_ajax_nopriv_hs_decks_filter", hooks["actions"])
+                self.assertIn("hs_decks_embed", hooks["filters"])
+                self.assertEqual("add_meta_boxes" in hooks["actions"], scenario == "manager_admin")
+                self.assertEqual("indexpilot_description" in hooks["filters"], scenario == "manager_front")
+                self.assertEqual(hooks["shortcodes"], {
+                    "hs_decks": "decks_shortcode",
+                    "hs_deck": "single_deck_shortcode",
+                    "tape-deck": "single_deck_shortcode",
+                    "hs_deck_group": "deck_group_shortcode",
+                    "hs_decks_random": "decks_random_shortcode",
+                    "hs_deck_archetype": "archetype_shortcode",
+                })
 
 
 if __name__ == "__main__":
