@@ -1056,7 +1056,7 @@
       "checks": ["make contract-check", "python3 -B -m unittest tests.test_wordpress_contracts tests.test_wordpress_change_impact_skill"]
     },
     {
-      "patterns": ["ops/code-quality/**", "config/deptrac-quality.yaml", "config/rector-baseline.json", "phpcompat.xml.dist", "tests/test_project_architecture.py", "phpcs*.xml.dist", "phpstan*.neon*"],
+      "patterns": ["ops/code-quality/**", "config/deptrac-quality.yaml", "config/rector-*", "phpcompat.xml.dist", "tests/test_project_architecture.py", "tests/test_rector_ratchet.py", "phpcs*.xml.dist", "phpstan*.neon*"],
       "owner": "php-quality",
       "classified": true,
       "risk": "medium",

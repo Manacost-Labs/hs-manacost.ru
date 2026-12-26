@@ -78,9 +78,8 @@ checks supplement the full isolated WordPress suite and do not certify productio
 
 `make code-quality` includes PHPUnit, Rector dry-run and Deptrac. PHPUnit
 reuses the real metadata-cache fixture and adds default/upper/coerced-limit
-regressions. `config/rector-baseline.json` records the remaining proposals from
-487d9394 with source and proposal hashes. Changed source or new proposals fail;
-never regenerate this file to silence a failure. Deptrac permits the two explicit
+regressions. Rector has no remaining exceptions. Every proposed change or
+incomplete report fails the check. Deptrac permits the two explicit
 Newspaper adapters to use vendor APIs and forbids that dependency for other
 first-party code. It reports unassigned WordPress and global functions.
 Separate rules cover shared card data, static assets and virtual pages. Pages

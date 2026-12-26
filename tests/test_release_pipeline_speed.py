@@ -606,7 +606,7 @@ class PipelineCapacityTests(unittest.TestCase):
             ("changed", [plugin + "x.php", plugin + "x/style.css", "config/wordpress-contracts.json"]),
             ("changed", ["tests/phpunit/MetaKeyCacheTest.php"]),
             ("full", []), ("full", ["composer.lock"]), ("full", ["phpstan-baseline.neon"]), ("full", ["Makefile"]),
-            ("full", ["config/rector-quality.php"]), ("full", ["config/rector-baseline.json"]),
+            ("full", ["config/rector-quality.php"]),
             ("full", ["config/deptrac-quality.yaml", plugin + "x.php"]), ("full", ["phpcs.xml.dist"]),
             ("full", ["composer.json"]), ("full", ["config/phpunit.xml"]), ("full", ["tests/phpunit/cases.json"]),
             ("full", ["ops/ci/php-scope.py"]), ("full", ["ops/ci/tool.php"]),
