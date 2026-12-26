@@ -22,12 +22,13 @@ cp tests/fixtures/archetypes/*.json "$site/.integration/archetypes/"
 cp tests/archetypes/setup.php "$site/.integration/archetypes-setup.php"
 cp tests/archetypes/verify.php "$site/.integration/archetypes-verify.php"
 # Fresh copies of the code under test, also when reusing a stack.
+integration_refresh_tool_modules "$site/wp-content/mu-plugins"
 cp wordpress/mu-plugins/hs-archetypes.php wordpress/mu-plugins/manacost-koloda-api.php "$site/wp-content/mu-plugins/"
 cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$site/wp-content/mu-plugins/hs-manacost-site-header/"
 rm -rf "$site/wp-content/mu-plugins/hs-archetypes"
 cp -a wordpress/mu-plugins/hs-archetypes "$site/wp-content/mu-plugins/"
 cp wordpress/plugins/wp-manacost-decks_old/templates/taxonomy-deck-archetype.php "$site/wp-content/plugins/wp-manacost-decks_old/templates/"
-cp wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php "$site/wp-content/plugins/wp-manacost-decks_old/hs-deck-manager/"
+cp -a wordpress/plugins/wp-manacost-decks_old/hs-deck-manager "$site/wp-content/plugins/wp-manacost-decks_old/"
 cp wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js "$site/wp-content/plugins/wp-manacost-decks_old/assets/js/"
 cp wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/"
 chmod 0644 "$site/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js" "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css"
@@ -44,7 +45,7 @@ find "$site/wp-content/mu-plugins/hs-manacost-lightbox" "$site/wp-content/mu-plu
 # The site card tooltip: its dictionary gives Russian names, its script the card hover.
 rm -rf "$site/wp-content/plugins/hs-tooltip"
 cp -a wordpress/plugins/hs-tooltip "$site/wp-content/plugins/hs-tooltip"
-find "$site/wp-content/plugins/hs-tooltip" -type d -exec chmod 0755 {} +
+find "$site/wp-content/plugins/hs-tooltip" "$site/wp-content/plugins/wp-manacost-decks_old/hs-deck-manager" -type d -exec chmod 0755 {} +
 find "$site/wp-content/plugins/hs-tooltip" "$site/wp-content/plugins/wp-manacost-decks_old/hs-deck-manager" -type f -exec chmod 0644 {} +
 find "$site/wp-content/mu-plugins/hs-archetypes" -type d -exec chmod 0755 {} +
 find "$site/wp-content/mu-plugins/hs-archetypes" "$site/wp-content/mu-plugins/hs-archetypes.php" "$site/wp-content/mu-plugins/manacost-koloda-api.php" -type f -exec chmod 0644 {} +

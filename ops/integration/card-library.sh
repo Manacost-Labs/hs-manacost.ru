@@ -44,6 +44,7 @@ cp tests/card-library/sample.php "$site/.integration/card-library-sample.php"
 cp tests/card-library/setup.php "$site/.integration/card-library-setup.php"
 cp tests/card-library/verify.php "$site/.integration/card-library-verify.php"
 # Fresh copies of the module, the shared client and the menu, also when reusing a stack.
+integration_refresh_tool_modules "$mu"
 cp wordpress/mu-plugins/hs-card-library.php wordpress/mu-plugins/manacost-koloda-api.php "$mu/"
 rm -rf "$mu/hs-card-library"
 cp -a wordpress/mu-plugins/hs-card-library "$mu/"
