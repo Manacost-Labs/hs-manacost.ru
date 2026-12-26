@@ -18,7 +18,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
   const status = page.locator('[data-reader-favorites-status]');
   const links = page.locator('[data-reader-favorites-list] a');
   const last = page.getByRole('link', { name: 'Закладка 1', exact: true });
-  let empty = false, legacy = false, failOnce = false, pendingRemoval;
+  let empty = false, legacy = false, failOnce = false, pendingRemoval, pendingRetry;
   const handler = async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -31,6 +31,11 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     }
     assert.equal(request.headers()['x-reader-favorites-cursor'], 'v1');
     const cursor = url.searchParams.get('cursor');
+    if (!cursor && pendingRetry) {
+      const waiting = pendingRetry;
+      pendingRetry = null;
+      await waiting.promise;
+    }
     if (!cursor) return route.fulfill({ json: {
       items: empty ? [] : first.items,
       nextCursor: legacy ? first.items.at(-1).id : first.nextCursor,
@@ -97,7 +102,18 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     await more.getByText('Повторить').waitFor();
     first = store.list(subject, profileId);
     legacy = false;
-    await more.click();
+    // Refocusing while retrying from the top supersedes that response.
+    const retry = Promise.withResolvers();
+    pendingRetry = retry;
+    try {
+      await Promise.all([page.waitForRequest('**/reader-api/v1/favorites'), more.click()]);
+      await Promise.all([
+        page.waitForResponse('**/reader-api/v1/{me,bootstrap}'),
+        page.evaluate(() => window.dispatchEvent(new Event('focus'))),
+      ]);
+    } finally {
+      retry.resolve();
+    }
     await last.waitFor({ timeout: 3000 });
     assert.deepEqual(await links.allTextContents(), first.items.map(item => item.title));
     assert.equal(await more.isHidden(), true);

@@ -328,7 +328,11 @@
 				window.clearTimeout( deadline );
 				const stale = favoritesController === requestController && sessionActive && ticket !== generation;
 				if ( favoritesController === requestController ) favoritesController = null;
-				if ( stale && favoritesLoaded ) renderFavorites();
+				if ( stale && favoritesLoaded ) {
+					// A retry after invalid_cursor has no continuation to restore.
+					if ( append ) renderFavorites();
+					else void loadFavorites();
+				}
 				if ( stale && ! favoritesLoaded ) queueMicrotask( () => {
 					if ( sessionActive && profileOverview && ! profileOverview.hidden && ! favoritesLoaded && ! favoritesController ) revealFavorites();
 				} );
