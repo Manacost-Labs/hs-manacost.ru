@@ -352,7 +352,7 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 	--muted: var(--hs-dark-muted);
 	--accent: var(--hs-dark-link);
 }
-html[data-hs-theme="dark"] #hs-bg-catalog :is(.controls>button, .find, #view .pager button):not(:hover, :focus-within, [aria-expanded=true], [aria-pressed=true]) {
+html[data-hs-theme="dark"] #hs-bg-catalog :is(.controls>button, .find, #view .pager button):not(:hover, :focus-within, [aria-expanded=true], [aria-pressed=true], .used) {
 	border-color: var(--hs-dark-line-strong);
 }
 html[data-hs-theme="dark"] #hs-bg-catalog .find input {
@@ -1524,6 +1524,11 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 	color: var(--ink);
 	background: var(--paper);
 	box-shadow: 0 1px 5px #002b4e24,0 0 0 1px #00294d0a;
+}
+/* The chosen source was dark on dark: the same gold as in the list of strategies. */
+html[data-hs-theme="dark"] #hs-bg-catalog #view .switch button[aria-pressed=true]:not(:disabled) {
+	background: var(--hs-tool-current);
+	color: var(--hs-tool-panel);
 }
 #hs-bg-catalog .switch button:disabled {
 	box-shadow: none;

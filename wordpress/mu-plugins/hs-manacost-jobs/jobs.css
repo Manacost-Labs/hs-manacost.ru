@@ -271,4 +271,5 @@ html[data-hs-theme="dark"] #mc-jobs .mcj-hot:not(.is-closed){background-image:li
 html[data-hs-theme="dark"] #mc-jobs :is(.mcj-hot.is-closed,.mcj-error){background:color-mix(in srgb,var(--red) 16%,var(--card));color:var(--ink)}
 html[data-hs-theme="dark"] #mc-jobs .mcj-note{background:var(--hs-dark-note);color:var(--text)}
 html[data-hs-theme="dark"] #mc-jobs .mcj-f .is-bad{border-color:var(--red)!important}
+html[data-hs-theme="dark"] #mc-jobs :is(.mcj-search,.mcj-f) :is(input,textarea):focus{border-color:var(--blue)!important;outline-color:color-mix(in srgb,var(--blue) 35%,transparent)}
 html[data-hs-theme="dark"] #mc-jobs a.mcj-back:hover{color:var(--hs-dark-link-hover)}

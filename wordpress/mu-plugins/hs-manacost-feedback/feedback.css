@@ -145,5 +145,6 @@ html[data-hs-theme="dark"] #mc-feedback :is(.mcf-f,.mcf-file-t b,.mcf-btn.is-sof
 html[data-hs-theme="dark"] #mc-feedback :is(.mcf-drop:hover,.mcf-drop:focus-within,.mcf-drop.is-over,.mcf-drop-ico,.mcf-del:hover,.mcf-btn.is-soft:hover,.mcf-ring){background:var(--soft)}
 html[data-hs-theme="dark"] #mc-feedback .mcf-drop:not(:hover,:focus-within,.is-over){border-color:var(--edge)}
 html[data-hs-theme="dark"] #mc-feedback .mcf-f [aria-invalid="true"]{border-color:var(--red)!important}
+html[data-hs-theme="dark"] #mc-feedback .mcf-f :is(input,textarea):focus{border-color:var(--blue)!important;outline-color:color-mix(in srgb,var(--blue) 35%,transparent)}
 html[data-hs-theme="dark"] #mc-feedback .mcf-error{background:color-mix(in srgb,var(--red) 16%,var(--card));color:var(--ink)}
 html[data-hs-theme="dark"] #mc-feedback .mcf-note{background:var(--hs-dark-note);color:var(--text)}
