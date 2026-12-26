@@ -17,13 +17,13 @@ from contextlib import suppress
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 NGINX = shutil.which("nginx") or "/usr/sbin/nginx"
 CONF = ROOT / "ops/nginx/card-renders"
 STAMP = "?v=0123456789ab"
 KEY = {"access_key": "reader", "secret_key": "not-a-secret"}
+TAG, CHANGED = '"tag"', "Sat, 26 Dec 2026 12:00:00 GMT"
 
 spec = importlib.util.spec_from_file_location("card_render_sign", CONF / "sign.py")
 sign = importlib.util.module_from_spec(spec)
@@ -55,14 +55,16 @@ class Door(BaseHTTPRequestHandler):
         if mood in ("silent", "closed"):
             self.server.over.wait(30 if mood == "silent" else 0)
             self.close_connection = True
-        elif mood == "busy":
-            self.answer(503, b"<Error><Code>SlowDown</Code></Error>")
+        elif isinstance(mood, int):
+            self.answer(mood, b"<Error><Code>Trouble</Code></Error>", Location="https://example.org/")
         elif not self.signed():
             self.answer(403, b"<Error><Code>SignatureDoesNotMatch</Code></Error>")
         elif picture is None:
             self.answer(404, b"<Error><Code>NoSuchKey</Code></Error>")
+        elif self.headers["If-None-Match"] == TAG or self.headers["If-Modified-Since"] == CHANGED:
+            self.answer(304, b"")
         elif part := re.fullmatch(r"bytes=(\d+)-(\d+)", self.headers.get("Range", "")):
-            start, end = map(int, part.groups())
+            start, end = map(int, part.groups())  # like S3 without a look at If-Range
             self.answer(206, picture[start:end + 1], **{"Content-Range": f"bytes {start}-{end}/{len(picture)}"})
         else:
             self.answer(200, picture, cut=mood == "cut")
@@ -79,8 +81,9 @@ class Door(BaseHTTPRequestHandler):
     def answer(self, status, body, cut=False, **headers):
         self.send_response(status)
         kind = "video/webm" if self.path.endswith("webm") else "image/webp"
-        for name, value in {"Content-Type": "application/xml" if status >= 400 else kind, "X-Amz-Request-Id": "tx1",
-                            "Content-Length": len(body), **headers}.items():
+        for name, value in {"Content-Type": "application/xml" if status >= 400 else kind, "ETag": TAG,
+                            "Last-Modified": CHANGED, "Content-Length": len(body), "X-Amz-Request-Id": "tx1",
+                            "X-Amz-Id-2": "tx1", "X-Amz-Version-Id": "1", "X-Amz-Meta-Mtime": "1", **headers}.items():
             self.send_header(name, str(value))
         self.end_headers()
         if self.command == "GET":
@@ -98,6 +101,7 @@ class Storage(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Door)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(certificate)
+        context.sni_callback = lambda _, name, __: None if name == sign.HOST else ssl.ALERT_DESCRIPTION_UNRECOGNIZED_NAME
         self.socket = context.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
         self.mood = "good"
         self.pictures, self.moods, self.asked, self.over = shared
@@ -127,6 +131,11 @@ class SignerTest(unittest.TestCase):
 
 @unittest.skipUnless(Path(NGINX).is_file() and shutil.which("openssl"), "nginx or openssl is not installed")
 class CardRendersTest(unittest.TestCase):
+    def test_nginx_takes_the_file_as_it_is_installed(self):
+        # The chain below has other addresses in it. Only this test sees the installed ones.
+        with tempfile.TemporaryDirectory(prefix="hs-card-") as folder:
+            self.check([NGINX, "-e", "stderr", "-p", f"{folder}/", "-c", str(CONF / "origin.conf")])
+
     def serve(self, keep="30d", trusted=None):
         """Start the whole chain on a temporary folder. The shared nginx keeps files open, so this one does too."""
         tmp = tempfile.TemporaryDirectory(prefix="hs-card-")
@@ -188,9 +197,9 @@ class CardRendersTest(unittest.TestCase):
         with socket.socket(socket.AF_UNIX) as door:
             door.bind(f"{self.root}/signer.sock")
             door.listen(64)
-            signer = subprocess.Popen([sys.executable, "-I", CONF / "sign.py"], stdin=door,
-                                      env={"CREDENTIALS_DIRECTORY": str(self.root)})
-        self.addCleanup(lambda: (signer.terminate(), signer.wait(timeout=10)))
+            self.signer = subprocess.Popen([sys.executable, "-I", CONF / "sign.py"], stdin=door,
+                                           env={"CREDENTIALS_DIRECTORY": str(self.root)})
+        self.addCleanup(self.stop, self.signer)
 
     def test_every_kind_has_its_zone_and_outlives_the_storage(self):
         self.serve()
@@ -223,6 +232,9 @@ class CardRendersTest(unittest.TestCase):
             self.assertEqual("immutable" in answer["Cache-Control"], query == STAMP)
         status, headers, body = self.get(path + STAMP, Range="bytes=0-1")
         self.assertEqual((status, headers["X-Render-Cache"], body), (206, "BYPASS", b"ne"))
+        # The rest of a new picture must not be glued to the beginning of the old one.
+        status, _, body = self.get(path + STAMP, Range="bytes=2-2", **{"If-Range": '"old"'})
+        self.assertEqual((status, body), (200, b"new"))
         # Nothing above was kept, not even the missing picture. Another stamp is another picture.
         self.expect(path + STAMP, "MISS", b"new")
         self.pictures[path] = b"newest"
@@ -276,7 +288,7 @@ class CardRendersTest(unittest.TestCase):
 
     def test_a_bad_address_of_the_storage_costs_no_picture(self):
         self.serve()
-        for mood in ("busy", "silent", "closed"):
+        for mood in (503, "silent", "closed"):
             for door in self.doors[:2]:
                 door.mood = mood
                 if mood == "closed":
@@ -300,21 +312,34 @@ class CardRendersTest(unittest.TestCase):
         self.expect(path + STAMP, "MISS", picture)
         self.expect(path + STAMP, "HIT", picture)
 
-    def test_the_storage_learns_nothing_about_the_reader_and_the_reader_nothing_about_it(self):
+    def test_the_storage_learns_nothing_about_the_reader(self):
         self.serve()
         path = "H_8/normal.webp"
         self.pictures[path] = b"picture"
-        answer = self.expect(path, "BYPASS", b"picture", Cookie="a=b", Referer="https://hs-manacost.ru/",
-                             Authorization="Basic eDp4", **{"User-Agent": "reader", "X-Forwarded-For": "192.0.2.1"})
+        answer = self.expect(path, "BYPASS", b"picture", body=b"a=b", Cookie="a=b", Authorization="Basic eDp4",
+                             Referer="https://hs-manacost.ru/", **{"User-Agent": "reader", "X-Forwarded-For": "192.0.2.1"})
         self.assertEqual({name.lower() for name in self.asked.pop()},
                          {"host", "authorization", "x-amz-date", "x-amz-content-sha256"})
         self.assertEqual([name for name in answer if name.lower().startswith("x-amz")], [])
-        status, _, body = self.get("H_8/golden.webp")
-        self.assertEqual((status, b"NoSuchKey" in body), (404, False))
-        # A lost key is our own trouble. Nobody may remember it as a missing picture.
-        with patch.object(Door, "signed", return_value=False):
-            status, _, body = self.get(path)
-        self.assertEqual((status, b"Signature" in body), (502, False))
+
+    def test_the_reader_hears_nothing_from_the_storage_but_pictures(self):
+        self.serve()
+        path = "J_10/normal.webp"
+        self.pictures[path] = b"picture"
+        # A redirect, a lost key or a busy storage is our own trouble. Nobody may remember it.
+        ours = dict.fromkeys((*range(300, 304), 307, 308, 400, 401, 403, *range(409, 413), 429, *range(500, 504)), 502)
+        for said, heard in {404: 404, 416: 416, **ours}.items():
+            self.moods[path] = said
+            status, headers, body = self.get(path + STAMP)
+            self.assertEqual((status, headers["Location"], headers["Cache-Control"], b"Trouble" in body),
+                             (heard, None, None, False), said)
+        self.moods.clear()
+        for known in ({"If-None-Match": TAG}, {"If-Modified-Since": CHANGED}):
+            self.assertEqual(self.get(path, door="origin", **known)[0], 304)
+        status, headers, body = self.get(path, method="HEAD", door="origin")
+        self.assertEqual((status, headers["Content-Length"], body), (200, "7", b""))
+        self.stop(self.signer)
+        self.assertEqual(self.get(path)[0], 502)
 
     def test_a_stranger_in_place_of_the_storage_gets_no_request(self):
         self.serve(trusted="/etc/ssl/certs/ca-certificates.crt")
@@ -324,6 +349,10 @@ class CardRendersTest(unittest.TestCase):
 
     def test_only_reading_of_card_pictures_is_signed(self):
         self.serve()
+        # Whoever comes and says nothing must not hold up the others.
+        mute = socket.socket(socket.AF_UNIX)
+        self.addCleanup(mute.close)
+        mute.connect(f"{self.root}/signer.sock")
         for asked, signed in (("/GET/A_1/normal.webp", True), ("/HEAD/en/A_1/golden-0a.webm", True),
                               ("/PUT/A_1/normal.webp", False), ("/DELETE/A_1/normal.webp", False),
                               ("/GET/../normal.webp", False), ("/GET/en/../../backup/normal.webp", False),
@@ -344,10 +373,10 @@ class CardRendersTest(unittest.TestCase):
         self.assertEqual((status, answer["X-Render-Cache"], body), (200, state, picture), address)
         return answer
 
-    def get(self, address, method="GET", **headers):
-        client = Client(f"{self.root}/front.sock")
+    def get(self, address, method="GET", door="front", body=None, **headers):
+        client = Client(f"{self.root}/{door}.sock")
         try:
-            client.request(method, f"/v1/renders/{address}", headers=headers)
+            client.request(method, f"/v1/renders/{address}", body, headers)
             answer = client.getresponse()
             return answer.status, answer.headers, answer.read()
         finally:
@@ -355,12 +384,18 @@ class CardRendersTest(unittest.TestCase):
 
     def start(self, folder):
         args = [NGINX, "-e", "stderr", "-p", f"{folder}/", "-c", str(folder / "nginx.conf")]
-        check = subprocess.run([*args, "-t"], check=False, capture_output=True, text=True)
-        self.assertEqual(check.returncode, 0, check.stderr)
-        server = subprocess.Popen([*args, "-g", "daemon off;"], stderr=subprocess.DEVNULL)
-        self.addCleanup(lambda: (server.terminate(), server.wait(timeout=10)))
+        self.check(args)
+        self.addCleanup(self.stop, subprocess.Popen([*args, "-g", "daemon off;"], stderr=subprocess.DEVNULL))
         # It writes its number there as soon as it can be asked.
         self.until(lambda: (folder / "nginx.pid").stat().st_size)
+
+    def check(self, args):
+        done = subprocess.run([*args, "-t"], check=False, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def stop(self, process):
+        process.terminate()
+        process.wait(timeout=10)
 
     def until(self, done):
         for _ in range(500):

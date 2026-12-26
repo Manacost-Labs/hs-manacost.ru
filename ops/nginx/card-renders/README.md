@@ -47,10 +47,17 @@ had asked for before, each page through both chains.
 
 300 new pictures at the same moment arrive within 2 s.
 
-What still gets lost: a picture that is not on the disk while all three addresses of the
-storage stay silent for 3 s each. The next request asks again. If the signer dies,
-systemd starts it again after 1 s, and requests wait for it in its socket. If the name
-server is silent, the origin goes on with the addresses it knows.
+If the signer dies, systemd starts it again after 1 s, and requests wait for it in its
+socket. What can still go wrong with a picture that is not on the disk yet (nothing of
+this is kept, the next request asks again):
+
+- All three addresses of the storage stay silent for 3 s each: 504.
+- The storage pauses for 3 s in the middle of a picture: the reader gets only its beginning.
+- The origin restarts: 502. It first finishes the open downloads. This takes about a second,
+  or up to 9 s if one of them waits for a silent storage.
+- The name server denies that the storage exists: 502, also for some seconds afterwards. If
+  it is only silent, the origin goes on with the addresses it knows. An origin that has just
+  started knows none and answers 502 until it learns them.
 
 After 30 days a copy is renewed in the background, and the reader gets the old one at
 once. Only the next request on the same connection waits for that renewal, for 10 s at
@@ -91,10 +98,11 @@ runs or shortly before the nightly restart (04:00 UTC).
    and compare them with the previous revision of this folder. Stop on any drift.
 3. Signer: install `sign.py` and both units, run `systemctl daemon-reload` and
    `systemctl enable --now hs-render-signer.socket`. After a change of `sign.py` or of the
-   key restart `hs-render-signer`: requests wait in the socket meanwhile.
+   key restart `hs-render-signer`: requests wait in the socket meanwhile. After a change of
+   the socket unit restart `hs-render-signer.socket`, this restarts the signer too.
 4. Origin: replace `nginx.conf`, then `systemctl reload hs-render-origin`. Open downloads
    get 15 s to finish. A new unit needs `systemctl daemon-reload` and a restart instead:
-   for about a second new pictures get 502, which nobody remembers.
+   meanwhile new pictures get 502, which nobody remembers.
 5. Cache rules: replace the two `.inc` files, run `nginx -t`, then
    `systemctl reload nginx`. Sizes may change freely. A zone with another folder also
    needs another name: nginx refuses such a reload, and neither `nginx -t` nor
@@ -108,7 +116,8 @@ than about 50 GiB free.
 ## Check
 
 - The same stamped address twice: `X-Render-Cache` is `MISS`, then `HIT`. An address
-  without `?v=` is always `BYPASS`.
+  without `?v=` is always `BYPASS`. Ask the server itself with `curl --resolve`, because
+  Cloudflare repeats the header of the answer it keeps.
 - One tile and one full size picture on hs-manacost.ru, hs-manacost.com and manacost.net.
 - `sudo journalctl -u hs-render-origin | grep -c 'upstream timed out'` counts silent
   answers of the storage. Most of them were repeated at another address and cost 3 s.

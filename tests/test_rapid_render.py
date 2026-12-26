@@ -117,6 +117,54 @@ class Rapid(unittest.TestCase):
             dispatch.cache_key(a), dispatch.cache_key(dict(reversed(list(a.items()))))
         )
 
+    def test_a_finished_card_comes_from_the_site_and_not_from_the_gpu(self):
+        import hashlib
+        import io
+        import json
+        from unittest.mock import ANY, patch
+
+        import dispatch
+
+        site = {f"CS2_029/{name}": name.encode() for name in rapid.SIZES}
+        sums = {name: [hashlib.sha256(data).hexdigest()] for name, data in site.items()}
+        stamp = hashlib.sha1(site["CS2_029/normal.webp"]).hexdigest()[:12]
+
+        def urlopen(address, timeout):
+            name = address.removeprefix("http://127.0.0.1:18197/v1/renders/")
+            if name not in site:
+                raise ConnectionError
+            return io.BytesIO(site[name])
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(dispatch, "HERE", Path(tmp) / "ops/card-render"),
+            patch.object(dispatch, "FULL", Path(tmp) / "full"),
+            patch.object(dispatch, "ROOT", Path(tmp) / "rapid"),
+            patch.object(dispatch, "catalog", return_value=self.book),
+            patch.object(dispatch, "cache_key", return_value="none"),
+            patch.object(dispatch, "digest", return_value=ANY),
+            patch("urllib.request.urlopen", side_effect=urlopen),
+        ):
+            for name, content in {
+                "wordpress/mu-plugins/hs-card-library/renders.json": {
+                    "CS2_029": f"{stamp}#frame404"
+                },
+                "publish-20261220/new-files.json": sums,
+            }.items():
+                path = Path(tmp) / name
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps(content))
+            target = Path(tmp) / "files"
+            self.assertEqual(dispatch.reuse(self.book, target), {"CS2_029"})
+            for name, data in site.items():
+                self.assertEqual((target / name).read_bytes(), data)
+            changed = {"CS2_029": dict(self.book["CS2_029"], text_ru="Новый текст")}
+            self.assertEqual(dispatch.reuse(changed, target), set())
+            site["CS2_029/normal_256.webp"] = b"another picture"
+            self.assertEqual(dispatch.reuse(self.book, target), set())
+            site.clear()
+            self.assertEqual(dispatch.reuse(self.book, target), set())
+
     def test_metadata(self):
         import release
 

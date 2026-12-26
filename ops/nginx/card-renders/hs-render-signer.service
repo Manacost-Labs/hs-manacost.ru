@@ -1,5 +1,7 @@
 [Unit]
 Description=Signs requests for card pictures
+# Both restart together: systemd does not open the socket again while the service runs.
+Requires=hs-render-signer.socket
 # Without a signature no new picture arrives. Never give up on it.
 StartLimitIntervalSec=0
 
