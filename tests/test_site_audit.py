@@ -70,6 +70,43 @@ class SiteAudit(unittest.TestCase):
         self.assertNotIn(retired, manifest.keys())
         self.assertEqual([retired], audit.changes(manifest, {**manifest, retired: 'f' * 64}))
 
+    def test_delivery_inventory_detects_changed_or_missing_deployed_files(self):
+        manifest = json.loads((ROOT / 'config/site-host.json').read_text())
+        deployed = {
+            '/etc/systemd/system/hs-manacost-restore-drill.service': 'ops/systemd/hs-manacost-restore-drill.service',
+            '/etc/nginx/vhosts-resources/hs-manacost.ru/00-security-hardening.conf':
+                'ops/nginx/resources/00-security-hardening.conf',
+            '/usr/local/sbin/hs-manacost-healthcheck': 'ops/monitoring/hs-manacost-healthcheck.sh',
+            '/usr/local/lib/hs-manacost/nginx_recent.py': 'ops/monitoring/nginx_recent.py',
+        }
+        for name in ('http.conf', 'headers.conf', 'proxy.conf', 'server.conf'):
+            deployed['/etc/nginx/hs-media-negotiation/' + name] = 'ops/nginx/media-negotiation/' + name
+        with tempfile.TemporaryDirectory() as temp:
+            def local(*parts):
+                return Path(temp) / str(Path(*parts)).lstrip('/')
+
+            for name, source in deployed.items():
+                local(name).parent.mkdir(parents=True, exist_ok=True)
+                local(name).write_bytes((ROOT / source).read_bytes())
+            version = local(collect.SITE, 'wp-includes/version.php')
+            version.parent.mkdir(parents=True)
+            version.write_text("$wp_version = '6.9';")
+            for path in (collect.POOL, collect.REDIS, '/opt/php84/etc/php.ini'):
+                local(path).parent.mkdir(parents=True, exist_ok=True)
+                local(path).touch()
+
+            with patch.object(collect, 'Path', local), patch.object(collect, 'POOL', local(collect.POOL)), \
+                    patch.object(collect, 'REDIS', local(collect.REDIS)):
+                before = collect.host()
+                for name in deployed:
+                    self.assertIn(str(local(name)), before)
+                    self.assertEqual(manifest[name], before[str(local(name))], name)
+                changed = local('/usr/local/lib/hs-manacost/nginx_recent.py')
+                missing = local('/etc/nginx/hs-media-negotiation/proxy.conf')
+                changed.write_text('different')
+                missing.unlink()
+                self.assertCountEqual([str(changed), str(missing)], audit.changes(before, collect.host()))
+
     def test_drill_proof_survives_reboot_and_is_invalidated_before_next_attempt(self):
         unit = 'hs-manacost-restore-drill.service'
         service = ROOT / 'ops/systemd' / unit

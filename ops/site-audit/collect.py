@@ -17,10 +17,13 @@ REDIS = Path('/etc/redis/redis.conf')
 
 def host():
     paths = [POOL, REDIS, Path('/opt/php84/etc/php.ini'),
+             Path('/usr/local/sbin/hs-manacost-healthcheck'),
+             Path('/usr/local/lib/hs-manacost/nginx_recent.py'),
              *Path('/etc/mysql/mariadb.conf.d').glob('*.cnf'),
              *Path('/etc/cron.d').glob('hs-manacost-*'),
              *Path('/etc/systemd/system').glob('hs-manacost-*.service'),
              *Path('/etc/systemd/system').glob('hs-manacost-*.timer'),
+             *Path('/etc/nginx/hs-media-negotiation').glob('*.conf'),
              *Path('/etc/nginx/vhosts-resources/hs-manacost.ru').rglob('*.conf')]
     result = {}
     for path in sorted(paths):

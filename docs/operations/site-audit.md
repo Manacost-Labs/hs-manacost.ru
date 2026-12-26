@@ -44,6 +44,13 @@ WP-CLI от koloda и не имеет внешней сети. Снимок до
 и файлы из проверенного коммита. Обновляйте эталон только для проверенных
 изменений. Повторите сбор и сравнение после установки.
 
+Снимок охватывает четыре файла профиля в `/etc/nginx/hs-media-negotiation/`,
+а также `/usr/local/sbin/hs-manacost-healthcheck` и
+`/usr/local/lib/hs-manacost/nginx_recent.py`. При замене сверяйте комплект
+с [профилем медиатеки](../../ops/nginx/media-negotiation/README.md)
+и [инструкцией мониторинга](availability-monitoring.md#verification-and-release).
+Общий обработчик второго сайта в этот комплект не входит.
+
 Для `00-security-hardening.conf` отдельно проверьте `nginx -t` до
 перезагрузки. На обоих доменах убедитесь, что политика CSP разрешает
 просмотр через панель `https://views.manacost.app` и запрещает внешний
