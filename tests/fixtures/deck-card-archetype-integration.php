@@ -548,6 +548,24 @@ hs_integration_assert(
         };
         $_GET = array();
         $default = apply_filters('indexpilot_canonical', $base, $context);
+        // The same shortcode supplies the archive title and a subordinate heading in articles.
+        $archive = $GLOBALS['wp_query'];
+        $visitor = get_current_user_id();
+        wp_set_current_user(0);
+        try {
+            foreach (array(2 => array('h1', 'h2'), 3 => array('h2', 'h1')) as $size => $headings) {
+                foreach ($headings as $heading) {
+                    $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = 'h1' === $heading ? $archive : new WP_Query();
+                    $html = do_shortcode('[hs_deck_archetype slug="' . $slug . '" per_page="' . $size . '"]');
+                    if (!str_contains($html, "<$heading>$term->name</$heading>")) {
+                        $failures[] = "incorrect $heading after warming " . $headings[0] . ' as a guest';
+                    }
+                }
+            }
+        } finally {
+            $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = $archive;
+            wp_set_current_user($visitor);
+        }
         $sitemap = static function () use ($base) {
             return array_values(array_filter(HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), static fn($u) => str_starts_with($u, $base)));
         };

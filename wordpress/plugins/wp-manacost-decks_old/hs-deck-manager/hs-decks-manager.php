@@ -4599,6 +4599,7 @@ class HS_Decks_Manager {
 
         $this->enqueue_front_assets();
 
+        $heading_tag = is_tax('deck_archetype') ? 'h1' : 'h2';
         $cache_ttl = Unified_HS_Deck_Visibility::cache_ttl(
             (int) apply_filters('hs_deck_archetype_page_cache_ttl', 12 * HOUR_IN_SECONDS),
             $filters
@@ -4609,6 +4610,7 @@ class HS_Decks_Manager {
                 'v' => self::get_decks_cache_version(),
                 'plugin' => $this->get_frontend_version(''),
                 'home' => home_url(),
+                'heading' => $heading_tag,
                 'term' => $term->term_id,
                 'slug' => $term->slug,
                 'filters' => $this->normalize_deck_feed_filters_for_cache($filters),
@@ -4631,8 +4633,6 @@ class HS_Decks_Manager {
             $image_url = wp_get_attachment_image_url($image_id, 'large');
         }
 
-        $is_tax_page = is_tax('deck_archetype');
-        $heading_tag = $is_tax_page ? 'h1' : 'h2';
         $class_data = $this->get_archetype_primary_class_data($term->term_id);
         $class_slug = !empty($class_data['slug']) ? sanitize_title((string) $class_data['slug']) : '';
         $class_name = !empty($class_data['name']) ? (string) $class_data['name'] : '';

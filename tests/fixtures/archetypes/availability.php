@@ -37,6 +37,20 @@
         && !str_contains($meta(), 'против классов') && !str_contains($meta(), 'муллиган'),
         'An opponents-only matrix is a real matchup section, without claiming class statistics');
 
+    $summary = HS_Archetypes_Matchups::PREFIX . 'standard';
+    $payload = Manacost_Koloda_API::$files['matchups-legend'];
+    unset($payload['fetched_at'], $payload['data']['fetched_at']);
+    $options[$summary]['fetched'] = HS_Archetypes_Matchups::parse($payload)['fetched'];
+    $html = page($url);
+    check(str_contains($html, '<p class="hs-arch-sample">Легенда</p>') && str_contains($html, ', Легенда</caption>'),
+        'An undated matchup table must not present a placeholder as 1 January in either label');
+    $options[$summary]['fetched'] = strtotime('2026-12-14T06:21:00Z');
+    $html = page($url);
+    $sample = 'Легенда · ' . wp_date('j F, H:i', $options[$summary]['fetched']);
+    check(str_contains($html, $sample . '</p>') && str_contains($html, ', ' . $sample . '</caption>'),
+        'Both matchup labels show the real sample date when available');
+    $options[$summary] = $initial[$summary];
+
     $options[$detail]['analysis'] = $analysis;
     $html = page($url);
     check(str_contains($html, 'id="hs-arch-mulligan"') && str_contains($meta(), 'муллиган')
