@@ -176,6 +176,11 @@ function calls(string $file): Generator
             $constants = $declarations[$i] ?? $constants;
             $bindings = ($loops[$i] ?? []) + $bindings;
         }
+        // A callback can shadow a loop variable or capture it by reference.
+        // Stop inferring its values for the rest of this loop, including the callback.
+        if ($bindings && $token->is([T_FUNCTION, T_FN])) {
+            $bindings = [];
+        }
         if ($token->id === T_FOREACH) {
             $end = $pairs[$i + 1];
             $head = array_slice($tokens, $i + 2, $end - $i - 2);

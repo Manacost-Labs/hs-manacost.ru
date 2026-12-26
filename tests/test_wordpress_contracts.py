@@ -79,6 +79,27 @@ class WordPressContractsTests(unittest.TestCase):
         self.assertEqual(["first", "second"], sorted(row["name"] for row in found["shortcodes"] if row["resolved"]))
         self.assertEqual(1, sum(not row["resolved"] for row in found["shortcodes"]))
 
+    def test_nested_callbacks_cannot_inherit_a_loop_value_for_their_parameter(self):
+        for callback in ("function ($tag) { add_shortcode($tag, 'cb'); }",
+                         "static fn(string $tag) => add_shortcode($tag, 'cb')"):
+            with self.subTest(callback=callback):
+                found = self.scan("""<?php
+                    class Component {
+                        const TAGS = ['article', 'deck'];
+                        function register() {
+                            foreach (self::TAGS as $tag) {
+                                get_option($tag);
+                                $register = %s;
+                                $register('component_' . $tag);
+                            }
+                            foreach (self::TAGS as $tag) { current_user_can($tag); }
+                        }
+                    }
+                """ % callback)
+                self.assertEqual([False], [row["resolved"] for row in found["shortcodes"]])
+                for kind in ("options", "capabilities"):
+                    self.assertEqual(["article", "deck"], [row["name"] for row in found[kind] if row["resolved"]])
+
     def test_ambiguous_values_stay_dynamic_and_named_parameters_do_not_swap_arguments(self):
         found = self.scan(r"""<?php
             get_post_meta(key: 'article_code', post_id: $id);
