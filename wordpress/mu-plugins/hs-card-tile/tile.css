@@ -187,8 +187,8 @@
 	}
 }
 
-/* Narrow rows wrap the name by whole words. Roboto is on every page and is narrower than the body
-   fonts, so «Обеззараживание» fits. */
+/* Narrow rows wrap the name between words, a word that is still too long by syllables with a hyphen.
+   Roboto is on every page and is narrower than the body fonts, so «Обеззараживание» fits. */
 @container card-tile (max-width: 280px) {
 	:is(#hs-card-tile, body) .hs-alg-tile__name {
 		display: -webkit-box;
