@@ -841,6 +841,16 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-lost-images.php", "wordpress/mu-plugins/hs-lost-images/**", "tests/test_lost_images.py", "tests/lost-images/**"],
+      "owner": "public-lost-images",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "responsive-ui", "media"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wordpress-media-integrity", "wp-plugin-development", "playwright"],
+      "checks": ["make code-quality", "make contracts", "node tests/lost-images/browser.mjs", "bash ops/integration/image-frame.sh", "make visual", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-related-tag-tabs.php", "wordpress/mu-plugins/hs-related-tag-tabs/**", "tests/test_related_tag_tabs.py"],
       "owner": "public-related-tag-tabs",
       "classified": true,
