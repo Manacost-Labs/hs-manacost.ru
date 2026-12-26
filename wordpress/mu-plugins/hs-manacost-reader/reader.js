@@ -294,9 +294,18 @@
 			return { Accept: 'application/json', 'X-Reader-Profile': favoritesOwnerId };
 		}
 
-		// Only the first conflict starts an automatic check. Further changes
-		// require a manual retry, even if several account requests were in flight.
-		function profileChanged( response ) {
+		function rejectAccountResponse( response ) {
+			if ( response.status === 401 ) {
+				guest( 'Сессия завершена. Войдите через HearthPulse снова.' );
+				return true;
+			}
+			// A tab can outlive a rollback to a server that ignores X-Reader-Profile.
+			// Never apply its data or restart from its rejected cursor.
+			if ( ( response.ok || response.status === 400 ) && response.headers.get( 'X-Reader-Profile' ) !== favoritesOwnerId ) {
+				showRetry( 'Версия кабинета изменилась. Обновите страницу.', () => window.location.reload(), 'Обновить страницу' );
+				return true;
+			}
+			// Only the first conflict starts an automatic session check.
 			if ( response.status !== 409 ) return false;
 			if ( recoveringProfile ) {
 				showRetry( 'Аккаунт изменился. Обновите вход.' );
@@ -334,8 +343,7 @@
 				const body = await response.text();
 				if ( ! favoriteRequestCurrent( requestController, ticket ) ) return;
 				if ( requestController.signal.aborted ) throw new Error( 'favorites_timeout' );
-				if ( profileChanged( response ) ) return;
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
+				if ( rejectAccountResponse( response ) ) return;
 				if ( body.length > 65536 ) throw new Error( 'favorites_unavailable' );
 				const data = JSON.parse( body );
 				// Retry from the beginning if an old UUID no longer has a row.
@@ -440,7 +448,7 @@
 				const response = await fetch( '/reader-api/v1/community/activity', { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: accountHeaders() } );
 				const body = await response.text();
 				if ( activityController !== requestController || ticket !== generation || ! sessionActive ) return;
-				if ( profileChanged( response ) || ! response.ok || body.length > 131072 ) return;
+				if ( rejectAccountResponse( response ) || ! response.ok || body.length > 131072 ) return;
 				const data = JSON.parse( body );
 				const mine = Array.isArray( data?.comments ) ? data.comments.filter( item => validActivity( item, false ) ) : null;
 				const replies = Array.isArray( data?.replies ) ? data.replies.filter( item => validActivity( item, true ) ) : null;
@@ -475,8 +483,7 @@
 				const response = await fetch( '/reader-api/v1/community/me', { credentials: 'same-origin', cache: 'no-store', signal: permissionRequest.signal, headers: accountHeaders() } );
 				const body = await response.text();
 				if ( permissionRequest.signal.aborted || permissionsController !== permissionRequest || ticket !== generation || token !== currentCsrfToken || ! sessionActive ) return;
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-				if ( profileChanged( response ) || ! response.ok || body.length > 1024 ) return;
+				if ( rejectAccountResponse( response ) || ! response.ok || body.length > 1024 ) return;
 				const data = JSON.parse( body );
 				if ( ( data?.canModerateComments !== true && data?.canModerateComments !== false )
 					|| ( data?.paidSubscriber !== true && data?.paidSubscriber !== false ) ) return;
@@ -538,11 +545,11 @@
 			email.show();
 		}
 
-		function showRetry( message, retryAction = refresh ) {
+		function showRetry( message, retryAction = refresh, label = 'Повторить' ) {
 			clearPrivate();
 			checking( false );
 			status.textContent = message;
-			const retry = actionButton( 'Повторить', 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
+			const retry = actionButton( label, 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
 			retry.addEventListener( 'click', retryAction );
 			actions.append( retry );
 		}

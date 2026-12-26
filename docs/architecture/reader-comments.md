@@ -101,6 +101,11 @@ ID in `X-Reader-Profile` for bookmarks, activity and permissions. A mismatch
 returns `409 profile_changed` before any private data lookup. The tab clears
 private state and requests a fresh bootstrap once, leaving the current session
 cookie intact. The server always determines ownership from the session.
+When the tab supplies that header, the server confirms the profile ID in
+the response to a successful read or a rejected cursor. The tab checks
+this confirmation before displaying data or accepting a cursor reset.
+If the header is missing or different, it clears the account view and offers
+a page reload. A 401 on any of these reads also clears the private view.
 During a session check, the account defers reads until the same owner is
 confirmed. A change of owner or logout discards deferred requests.
 
@@ -112,11 +117,18 @@ contains a compatible bookmark, these older tabs need a refresh to continue.
 The service accepts a legacy UUID
 while the corresponding bookmark still belongs to the reader. A missing
 legacy row, a foreign cursor or a malformed token yields `400 invalid_cursor`.
-In the account, retry starts at the beginning in that case. A transient failure
-keeps the previous rows and position. HTTP 401 clears private state.
+After a confirmed cursor rejection the account retries from the beginning.
+A transient failure keeps the previous rows and position.
 Late reads cannot restore a removed bookmark. Removing a bookmark marks its
 UUID for that account view. A failure restores the row, and saving the article
 again creates a distinct bookmark.
+
+For an approved recovery, retain the compatible Reader service while
+restoring the previous WordPress client. Earlier Reader versions ignore
+the owner header, reject position cursors and fail to reconcile an entire
+page when WordPress returns a percent-encoded permalink. A recovery that
+also changes Reader must preserve these three contracts. Keep the existing
+SQLite data and verify the old tab, the current tab and a change of account.
 
 ## Retention and operations
 

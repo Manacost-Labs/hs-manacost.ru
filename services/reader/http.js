@@ -129,11 +129,10 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
     }
     // A previous tab must neither read a new profile nor clear its valid cookie
     // through the shared 401 handler. Normal authentication still runs on a match.
-    if (localSession && request.method === 'GET' && accountReads.has(url.pathname)) {
-      const expected = request.headers.get('x-reader-profile');
-      if (expected !== null && expected !== profiles?.row(localSession.userId)?.id) {
-        return json(409, { error: 'profile_changed' });
-      }
+    const expectedProfile = localSession && request.method === 'GET' && accountReads.has(url.pathname)
+      ? request.headers.get('x-reader-profile') : null;
+    if (expectedProfile !== null && expectedProfile !== profiles?.row(localSession.userId)?.id) {
+      return json(409, { error: 'profile_changed' });
     }
     if (mcpOAuth) {
       const response = await mcpOAuth(request, url, id, signal);
@@ -211,11 +210,19 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       response.headers.append('Set-Cookie', store.serializeCookie('', 0));
       return response;
     }
-    return await profileRoutes(request, url, id, signal)
+    const response = await profileRoutes(request, url, id, signal)
       ?? await attachmentRoutes(request, url, id, signal)
       ?? await communityControls(request, url, id, signal)
       ?? await favoriteRoutes(request, url, id, signal)
       ?? await commentRoutes(request, url, id, signal) ?? json(404, { error: 'not_found' });
+    // Older servers ignore the request header. A tab needs positive confirmation
+    // on every private result, including a rejected cursor before restarting.
+    if (expectedProfile !== null && (response.ok || response.status === 400)) {
+      const owner = profiles?.row(localSession.userId)?.id;
+      if (owner !== expectedProfile) return json(409, { error: 'profile_changed' });
+      response.headers.set('X-Reader-Profile', owner);
+    }
+    return response;
   }
   return async request => {
     const startedAt = metrics.start();

@@ -28,6 +28,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
   };
   page.on('request', trackProfile);
   let switched = false;
+  const headers = { 'X-Reader-Profile': profileId };
   const handler = async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -50,7 +51,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
       waiting.started?.resolve();
       await waiting.promise;
     }
-    if (!cursor) return route.fulfill({ json: {
+    if (!cursor) return route.fulfill({ headers, json: {
       items: empty ? [] : first.items,
       nextCursor: legacy ? first.items.at(-1).id : first.nextCursor,
     } });
@@ -58,8 +59,8 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
       failOnce = false;
       return route.fulfill({ status: 503, json: { error: 'unavailable' } });
     }
-    try { return await route.fulfill({ json: store.list(subject, profileId, { cursor }) }); }
-    catch { return route.fulfill({ status: 400, json: { error: 'invalid_cursor' } }); }
+    try { return await route.fulfill({ headers, json: store.list(subject, profileId, { cursor }) }); }
+    catch { return route.fulfill({ status: 400, headers, json: { error: 'invalid_cursor' } }); }
   };
   await page.route(pattern, handler);
   const open = async () => {
@@ -253,6 +254,68 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     await page.locator('[data-reader-actions]').getByRole('button', { name: 'Повторить' }).click();
     await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
     await last.waitFor({ timeout: 3000 });
+
+    // A cached tab can outlive an API rollback. A legacy server ignores the
+    // expected profile and may return another account's otherwise valid page.
+    const reload = page.getByRole('button', { name: 'Обновить страницу', exact: true });
+    const foreign = { items: [{ ...cached.items[0], title: 'Чужая закладка' }], nextCursor: null };
+    for (const reply of [
+      { json: foreign },
+      { headers: { 'X-Reader-Profile': '223e4567-e89b-42d3-a456-426614174001' }, json: foreign },
+    ]) {
+      first = cached;
+      legacy = true;
+      await open();
+      await more.click();
+      await more.getByText('Повторить').waitFor();
+      const oldReader = route => route.fulfill(reply);
+      await page.route(pattern, oldReader, { times: 1 });
+      try {
+        await Promise.all([page.waitForResponse('**/reader-api/v1/favorites'), more.click()]);
+        await page.waitForFunction(() => document.body.textContent.includes('Чужая закладка')
+          || document.querySelector('[data-reader-actions]').textContent.includes('Обновить страницу'));
+        assert.equal(await page.getByText('Чужая закладка').count(), 0, 'unconfirmed pages stay private');
+        assert.equal(await links.count(), 0);
+        assert.equal(await reload.isVisible(), true);
+      } finally {
+        await page.unroute(pattern, oldReader);
+      }
+    }
+    for (const code of ['invalid_cursor', 'invalid_input']) {
+      legacy = code === 'invalid_cursor';
+      await open();
+      const oldReader = route => route.fulfill({ status: 400, json: { error: code } });
+      await page.route(pattern, oldReader, { times: 1 });
+      try {
+        await more.click();
+        await reload.waitFor({ timeout: 3000 });
+        assert.equal(await links.count(), 0);
+        assert.equal(await more.isVisible(), false, 'a rollback cannot loop over an unsupported cursor');
+      } finally {
+        await page.unroute(pattern, oldReader);
+      }
+    }
+    const activity = '**/reader-api/v1/community/activity';
+    const releaseActivity = Promise.withResolvers();
+    const expired = async route => {
+      await releaseActivity.promise;
+      await route.fulfill({ status: 401, json: { error: 'not_authenticated' } });
+    };
+    await page.route(activity, expired);
+    try {
+      const pending = page.waitForRequest(activity, { timeout: 5000 });
+      await open();
+      await pending;
+      const done = page.waitForResponse(activity);
+      releaseActivity.resolve();
+      await done;
+      await page.getByText('Сессия завершена. Войдите через HearthPulse снова.').waitFor({ timeout: 3000 });
+      assert.equal(await links.count(), 0, '401 on activity clears prior bookmarks');
+    } finally {
+      releaseActivity.resolve();
+      await page.unroute(activity, expired);
+    }
+    await open();
   } finally {
     page.off('request', trackProfile);
     pendingRemoval?.resolve();

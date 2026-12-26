@@ -48,6 +48,7 @@ function fixture(t) {
       if (favoriteHook) await favoriteHook(ids);
       return records;
     } },
+    permissions: { get: async ids => new Map(ids.map(id => [id, false])) },
     entitlements: { get: async () => new Map() },
   };
   let verifyCalls = 0;
@@ -342,6 +343,7 @@ test('a stale tab cannot read another account or expire its valid cookie', async
     for (const url of [favoritesUrl, favoritesUrl + '?cursor=' + f.saved[0].id,
       '/reader-api/v1/community/activity', '/reader-api/v1/community/me']) {
       const conflict = await f.call(url, { headers });
+      assert.equal(conflict.headers.get('x-reader-profile'), null);
       assert.equal(conflict.headers.get('set-cookie'), null, 'the current session must remain signed in');
       assert.equal(conflict.status, 409);
       assert.deepEqual(await conflict.json(), { error: 'profile_changed' });
@@ -352,6 +354,27 @@ test('a stale tab cannot read another account or expire its valid cookie', async
   assert.deepEqual(batches, []);
   const same = await f.list(null, { ...b.headers, 'x-reader-profile': b.me.profile.id });
   assert.deepEqual(await same.json(), { items: f.saved, nextCursor: null });
+  assert.equal(same.headers.get('x-reader-profile'), b.me.profile.id);
+});
+
+test('only an authenticated matching account receives confirmation on a private read', async t => {
+  const f = await savedArticles(t, 1);
+  const { headers, me } = await f.reader('owner');
+  const expected = { ...headers, 'x-reader-profile': me.profile.id };
+  for (const path of [favoritesUrl, '/reader-api/v1/community/activity', '/reader-api/v1/community/me']) {
+    const result = await f.call(path, { headers: expected });
+    assert.equal(result.status, 200, path);
+    assert.equal(result.headers.get('x-reader-profile'), me.profile.id, path);
+    assert.match(result.headers.get('cache-control'), /private, no-store/);
+    const old = await f.call(path, { headers });
+    assert.equal(old.headers.get('x-reader-profile'), null, 'legacy responses stay unchanged');
+    const guest = await f.call(path, { headers: { 'x-reader-profile': me.profile.id } });
+    assert.equal(guest.headers.get('x-reader-profile'), null, 'a guest cannot manufacture a confirmation');
+  }
+  const cursor = await f.list('not-a-cursor', expected);
+  assert.equal(cursor.status, 400);
+  assert.equal(cursor.headers.get('x-reader-profile'), me.profile.id);
+  assert.deepEqual(await cursor.json(), { error: 'invalid_cursor' });
 });
 
 for (const scenario of ['removed after reading', 'withdrawn by WordPress', 'first 20 withdrawn']) {

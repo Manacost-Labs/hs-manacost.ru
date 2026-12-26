@@ -80,7 +80,12 @@ const server = createServer((request, response) => {
     }
     return;
   }
-	if (request.url === '/reader-api/v1/community/me') { response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(communityIdentity)); return; }
+  if (request.url === '/reader-api/v1/community/me') {
+    if (request.headers['x-reader-profile']) response.setHeader('X-Reader-Profile', request.headers['x-reader-profile']);
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(communityIdentity));
+    return;
+  }
   const asset = assets.get(request.url);
   if (asset) {
     const send = () => { response.writeHead(200, { 'Content-Type': asset[0] }); response.end(asset[1]); };
@@ -188,7 +193,7 @@ try {
     favoriteCalls.push({ method: request.method(), path: url.pathname, headers: request.headers() });
     if (request.method() === 'GET' && url.pathname === '/reader-api/v1/favorites') {
 			if (holdFavoriteRead) await new Promise(resolve => releaseFavoriteReads.push(resolve));
-      return route.fulfill({ status: 200, json: { items: favorites, nextCursor: null } });
+      return route.fulfill({ status: 200, headers: { 'X-Reader-Profile': profile.profile.id }, json: { items: favorites, nextCursor: null } });
     }
     if (request.method() === 'DELETE' && url.pathname === '/reader-api/v1/favorites/17') {
       favorites = favorites.filter(item => item.postId !== 17);
@@ -521,7 +526,7 @@ try {
   const activity = [...paths.allowed, ...paths.denied].map((path, index) => ({
     ...savedArticle(path, index), body: 'Комментарий', reactions: 0, replies: 0,
   }));
-  await page.route('**/reader-api/v1/community/activity', route => route.fulfill({ json: {
+  await page.route('**/reader-api/v1/community/activity', route => route.fulfill({ headers: { 'X-Reader-Profile': profileId }, json: {
     totals: { comments: activity.length, reactions: 0 }, replies: [], comments: activity,
   } }));
   await ready();
