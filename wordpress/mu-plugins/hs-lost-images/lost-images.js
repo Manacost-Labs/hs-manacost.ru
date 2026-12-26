@@ -5,23 +5,37 @@
 	const ads = 'a[href*="/ad-go/"], [data-hs-ad], .site-opening-note, .code-block';
 	const lists = '.td-module-thumb, .hs-cat-row__thumb, .hs-sf-thumb, .hs-article-card';
 	const texts = '.td-post-content, .td-page-content';
-	const wrappers = ':is(a, p, strong, b, em, u, font, center, h1, h2, h3, h4, h5, h6, ul, ol, li, table, thead, tbody, tr, td, th, :is(div, span, i):not([class]), .su-table, .su-note, .su-note-inner, .hs-table-scroll):not([id], [name], [rowspan])';
-	const blanks = 'br, wbr, col, colgroup, noscript, script, style, .hs-lost';
+	// A wrapper with an id is the target of a link. WordPress gives every caption an id of its own: «attachment_123».
+	const wrappers = ':is(a, p, strong, b, em, u, font, center, h1, h2, h3, h4, h5, h6, ul, ol, li, table, thead, tbody, tr, td, th, figure, picture, .wp-caption, .gallery-item, .gallery-icon, .su-custom-gallery, .su-custom-gallery-slide, :is(div, span, i):not([class]), .su-table, .su-note, .su-note-inner, .hs-table-scroll):not([id]:not([id^="attachment_"]), [name])';
+	const blanks = 'br, wbr, col, colgroup, source, noscript, script, style, figcaption, .wp-caption-text, .su-custom-gallery-title, .su-clear, .hs-lost';
+	const sliders = '.td-gallery, .su-slider';
 	const panels = '.su-spoiler-content, .su-box-content, .su-tabs-pane, .sue-content-slide';
 	const answers = new Map();
+	// By default a browser stops after 250 records, and an old one would answer for a later request of the same file.
+	performance.setResourceTimingBufferSize( 2000 );
 
 	// Only an answer «there is no such file» counts: a dropped connection or a busy server gives the picture back later.
 	function isGone( url ) {
+		// The status is 0 when there was no answer at all; Safari has no such field.
+		const { responseStatus } = performance.getEntriesByName( url ).pop() || {};
+		if ( undefined !== responseStatus ) {
+			return Promise.resolve( 404 === responseStatus );
+		}
 		if ( ! answers.has( url ) ) {
-			const entry = performance.getEntriesByName( url ).pop();
-			answers.set( url, entry && entry.responseStatus
-				? Promise.resolve( 404 === entry.responseStatus )
-				: fetch( url, { method: 'HEAD' } ).then( ( response ) => 404 === response.status, () => false ) );
+			answers.set( url, fetch( url, { method: 'HEAD' } ).then(
+				( response ) => 404 === response.status,
+				() => {
+					answers.delete( url );
+					return false;
+				}
+			) );
 		}
 		return answers.get( url );
 	}
 
 	function show( img, src ) {
+		// A <source> outranks src: left in place, it would ask for the lost file again and again.
+		( img.closest( 'picture' ) || img ).querySelectorAll( 'source' ).forEach( ( source ) => source.remove() );
 		img.removeAttribute( 'srcset' );
 		img.removeAttribute( 'sizes' );
 		img.src = src;
@@ -38,16 +52,24 @@
 		if ( 1 !== node.nodeType ) {
 			return 3 !== node.nodeType || '' === node.data.trim();
 		}
-		return node.matches( blanks ) || ( node.matches( wrappers ) && [ ...node.childNodes ].every( isBlank ) );
+		return node.matches( blanks )
+			|| ( node.matches( wrappers ) && [ ...node.childNodes ].every( isBlank ) )
+			|| ( node.matches( sliders ) && [ ...node.querySelectorAll( 'img' ) ].every( ( img ) => img.matches( '.hs-lost' ) ) );
 	}
 
 	function hide( img, root ) {
-		const figure = img.closest( 'figure, .wp-caption' );
-		let top = figure && root.contains( figure ) && 1 === figure.querySelectorAll( 'img' ).length ? figure : img;
+		let top = img;
 		top.classList.add( 'hs-lost' );
-		for ( let box = top.parentElement; box !== root && isBlank( box ); box = box.parentElement ) {
-			// A cell alone would pull the rest of its row aside.
-			if ( ! box.matches( 'td, th' ) ) {
+		const slider = img.closest( sliders );
+		if ( slider ) {
+			// The other slides wait to be turned to: ask for them now to learn whether the slider has anything to show.
+			slider.querySelectorAll( 'img[data-lazy-src][src^="data:"]' ).forEach( ( other ) => {
+				other.src = other.dataset.lazySrc;
+			} );
+		}
+		for ( let box = slider || top.parentElement; box !== root && isBlank( box ); box = box.parentElement ) {
+			// A cell alone would pull the rest of its row aside, a row beside a tall cell the rows below it.
+			if ( ! box.matches( 'td, th' ) && ! ( box.matches( 'tr' ) && box.closest( 'table' ).querySelector( '[rowspan]' ) ) ) {
 				top = box;
 				top.classList.add( 'hs-lost' );
 			}
@@ -64,7 +86,7 @@
 	function settle( img, url ) {
 		const root = img.closest( texts );
 		// Another file of the same picture: the one in src, then the original of a lost thumbnail.
-		const next = img.srcset && img.src && img.src !== url ? img.src : url.replace( /-\d+x\d+(?=\.\w+$)/, '' );
+		const next = /^http/.test( img.src ) && img.src !== url ? img.src : url.replace( /-\d+x\d+(?=\.\w+$)/, '' );
 		if ( next !== url ) {
 			show( img, next );
 		} else if ( img.closest( '.td-post-featured-image' ) ) {

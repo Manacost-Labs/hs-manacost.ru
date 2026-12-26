@@ -49,7 +49,7 @@ class LostImagesTest(unittest.TestCase):
         self.assertEqual(page["hooks"], [["wp_head", 2]])
         self.assertIn(SCRIPT.read_text(encoding="utf-8"), page["html"])
         self.assertNotIn(" src=", page["html"].split("<script", 1)[1].split(">", 1)[0])
-        self.assertLess(len(page["html"]), 6000, "the code is part of every page")
+        self.assertLess(len(page["html"]), 6500, "the code is part of every page")
 
     def test_the_art_of_a_lost_cover_comes_from_the_same_host_and_exists(self) -> None:
         art = re.findall(r'url\("([^"]+)"\)', run_plugin()["html"])

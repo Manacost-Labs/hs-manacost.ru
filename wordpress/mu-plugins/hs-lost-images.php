@@ -13,10 +13,13 @@
  * What lost-images.js does with a picture that is gone:
  * - first tries another file of the same picture: `src` instead of a lost `srcset` size, the original instead of a
  *   lost «-300x200» copy;
- * - the cover of an article becomes the art that rubrics without their own picture have, in the same box, so nothing
- *   moves; a thumbnail in a list becomes the navy plate of articles without a cover;
- * - in the text the picture is hidden with the link, paragraph, table row or note box around it, as long as nothing else
- *   is there; a spoiler, tab or slide with nothing else inside says «Картинка не сохранилась».
+ * - the cover of an article becomes the art that rubrics without their own picture have, under the same shade for the
+ *   white title and in the same box, so nothing moves; a thumbnail in a list becomes the navy plate of articles without
+ *   a cover;
+ * - in the text the picture is hidden with its caption and the link, paragraph, table row or note box around it, as long
+ *   as nothing else is there; the target of a link from the contents stays, and so does a row beside a tall cell; a
+ *   slider goes when all its pictures are lost; a spoiler, tab or slide with nothing else inside says «Картинка не
+ *   сохранилась».
  *
  * Advertising is left to its own modules.
  *
@@ -65,8 +68,8 @@ final class HS_Lost_Images {
 			.hs-lost { display: none !important; }
 			.hs-lost-note { margin: 0; font-size: 14px; opacity: .75; }
 			img.hs-lost-thumb { background: linear-gradient(135deg, #0d3c5b, #072035); }
-			img.hs-lost-cover { background: #072035 url("<?php echo esc_url( $art . '1676.webp' ); ?>") center / cover; }
-			@media (max-width: 767px) { img.hs-lost-cover { background-image: url("<?php echo esc_url( $art . '838.webp' ); ?>"); } }
+			img.hs-lost-cover { background: linear-gradient(0deg, rgba(0, 20, 36, .85), rgba(0, 20, 36, .35) 50%, rgba(0, 20, 36, 0)), #072035 url("<?php echo esc_url( $art . '1676.webp' ); ?>") center / cover; }
+			@media (max-width: 767px) { img.hs-lost-cover { background: #072035 url("<?php echo esc_url( $art . '838.webp' ); ?>") center / cover; } }
 			/* Another file may have taken the name of a lost cover: the header keeps the size the cover was registered with. */
 			@media (min-width: 768px) { .td-post-featured-image .entry-thumb { aspect-ratio: attr(width type(<number>)) / attr(height type(<number>)); object-fit: cover; } }
 		</style>
