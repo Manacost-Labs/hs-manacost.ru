@@ -216,7 +216,7 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                             "analytics_5xx", "root403", "image_proxy403", "admin403",
                             "upstream_errors", "matched_variant_timeouts", "upload_404",
                             "home_get_200", "home_5xx", "home_200_after_denial", "root_other403",
-                            "attribution_enabled", "attributed_5xx",
+                            "attribution_enabled", "attributed_5xx", "media_endpoint_5xx",
                             "waf_503_candidate", "gateway_5xx", "non_waf_5xx",
                             "unattributed_5xx", "wordpress_5xx", "plausible_5xx", "views_5xx",
                             "media_fallback_5xx", "nginx_5xx", "filter_get", "min_asset_404",
@@ -292,6 +292,8 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
             for entry in attribution_records(Path(attribution_log), since, now, byte_limit):
                 counts["attributed_5xx"] += 1
                 counts[entry["owner"] + "_5xx"] += 1
+                if entry["endpoint"] == "media":
+                    counts["media_endpoint_5xx"] += 1
                 upstream_codes = {int(code) for code in re.findall(r"[1-5]\d\d",
                                                                    entry["upstream_status"])}
                 is_waf_candidate = (entry["status"] == 503 and entry["owner"] == "wordpress"
@@ -313,10 +315,13 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
 
 def recovered_sample(counts):
     """Keep ambiguous, recurring and uncorrelated events at incident level."""
+    # Equal totals cannot pair individual requests across the two logs.
+    # A gateway or media failure reported in either one rules out recovery.
+    blockers = ("http_502", "http_504", "gateway_5xx", "media_5xx", "media_endpoint_5xx",
+                "media_fallback_5xx", "home_5xx", "root_other403")
     return (counts["attribution_enabled"]
             and counts["attributed_5xx"] == counts["fivexx"]
-            and not (counts["gateway_5xx"] or counts["media_5xx"] or counts["media_fallback_5xx"]
-                     or counts["home_5xx"] or counts["root_other403"])
+            and not any(counts[key] for key in blockers)
             and counts["upstream_errors"] == counts["matched_variant_timeouts"]
             and counts["upstream_errors"] + counts["root403"] <= 2
             and (not counts["root403"] or (counts["home_200_after_denial"]

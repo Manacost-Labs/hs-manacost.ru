@@ -338,6 +338,24 @@ class NginxRecentTests(unittest.TestCase):
                 self.assertIn("analytics_5xx=1" if uri == article else "media_5xx=1", result.stdout)
                 self.assertNotIn("view_counter", result.stdout)
 
+    def test_either_log_can_prevent_recovery_with_equal_5xx_totals(self):
+        sample = access(status=403, uri="/") + access(status=200, uri="/") * 4
+        timestamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        for uri, status, endpoint, owner, upstream in (
+                ("https://hs-manacost.ru/wp-content/uploads/photo.jpg", 503, "media", "nginx", ""),
+                ("/article/", 503, "media", "wordpress", "503"),
+                ("/article/", 503, "page", "media_fallback", "503"),
+                ("/article/", 502, "page", "wordpress", "503"),
+                ("/article/", 504, "page", "wordpress", "503")):
+            with self.subTest(status=status, endpoint=endpoint, owner=owner):
+                self.attribution.write_text(attribution(
+                    endpoint=endpoint, owner=owner, upstream_status=upstream, timestamp=timestamp))
+                result = self.run_window(sample + access(status=status, uri=uri))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertTrue(result.stdout.startswith("FAIL nginx_recent "), result.stdout)
+                self.assertIn("attributed_5xx=1", result.stdout)
+                self.assertIn("fivexx=1", result.stdout)
+
     def test_optional_timeout_must_have_a_matching_recent_success(self):
         path = "/wp-content/uploads/2026/12/private.jpg"
         image = access(status=200, uri=path)
