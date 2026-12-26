@@ -174,7 +174,7 @@ trait HS_Decks_Archetype_SEO_Data {
         if ($mode_slug !== '') {
             $post__in = $this->get_archetype_deck_ids_for_decoded_mode($term_id, $mode_slug);
             if (empty($post__in)) {
-                set_transient($cache_key, array(), 12 * HOUR_IN_SECONDS);
+                self::cache_mode_result($cache_key, array(), 12 * HOUR_IN_SECONDS);
                 return array();
             }
         }
@@ -223,7 +223,7 @@ trait HS_Decks_Archetype_SEO_Data {
             );
         }
 
-        set_transient($cache_key, $items, 12 * HOUR_IN_SECONDS);
+        self::cache_mode_result($cache_key, $items, 12 * HOUR_IN_SECONDS);
         return $items;
     }
 

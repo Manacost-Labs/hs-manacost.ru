@@ -63,7 +63,7 @@ trait HS_Decks_Archetypes {
             isset($row['post_id']) ? absint($row['post_id']) : 0
         );
 
-        set_transient($cache_key, $data, 12 * HOUR_IN_SECONDS);
+        self::cache_mode_result($cache_key, $data, 12 * HOUR_IN_SECONDS);
         return $data;
     }
 
@@ -192,7 +192,7 @@ trait HS_Decks_Archetypes {
             return strnatcasecmp((string) $a['term_name'], (string) $b['term_name']);
         });
 
-        set_transient($cache_key, $entries, 12 * HOUR_IN_SECONDS);
+        self::cache_mode_result($cache_key, $entries, 12 * HOUR_IN_SECONDS);
         return $entries;
     }
 
@@ -270,7 +270,7 @@ trait HS_Decks_Archetypes {
         }
 
         $ids = array_values(array_unique(array_filter(array_map('absint', $ids))));
-        set_transient($cache_key, $ids, 12 * HOUR_IN_SECONDS);
+        self::cache_mode_result($cache_key, $ids, 12 * HOUR_IN_SECONDS);
         return $ids;
     }
 

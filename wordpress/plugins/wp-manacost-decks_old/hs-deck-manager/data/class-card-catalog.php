@@ -6,6 +6,13 @@
 defined('ABSPATH') || exit;
 
 final class HS_Decks_Card_Catalog {
+    /** A failed generator query makes the fallback format valid only for this request. */
+    private static bool $format_query_failed = false;
+
+    public static function can_cache_formats(): bool {
+        return !self::$format_query_failed;
+    }
+
     /**
      * Стоимость маны карт по dbfId из базы карт генератора (кэш на сутки).
      *
@@ -87,6 +94,7 @@ final class HS_Decks_Card_Catalog {
         $candidate->suppress_errors(true);
         $has_cards = $candidate->get_var("SHOW TABLES LIKE 'cards'");
         if ($has_cards !== 'cards') {
+            self::$format_query_failed = true;
             return null;
         }
 
@@ -106,7 +114,9 @@ final class HS_Decks_Card_Catalog {
             $raw_sets = (string) $db->get_var(
                 "SELECT option_value FROM options WHERE option_name IN ('hs_standard_sets', 'standard_sets', 'current_standard_sets') ORDER BY FIELD(option_name, 'hs_standard_sets', 'standard_sets', 'current_standard_sets') LIMIT 1"
             );
-            if ($raw_sets !== '') {
+            if (!empty($db->last_error)) {
+                self::$format_query_failed = true;
+            } elseif ($raw_sets !== '') {
                 $decoded = json_decode($raw_sets, true);
                 if (is_array($decoded)) {
                     $sets = $decoded;
@@ -129,8 +139,7 @@ final class HS_Decks_Card_Catalog {
     }
 
     private static function get_generator_all_card_format_rows() {
-        static $unavailable = false;
-        if ($unavailable) {
+        if (self::$format_query_failed) {
             return array();
         }
 
@@ -165,7 +174,7 @@ final class HS_Decks_Card_Catalog {
 
         // Не повторяем сбой на каждой колоде страницы. Следующий запрос попробует снова.
         if (!$map || !empty($db->last_error)) {
-            $unavailable = true;
+            self::$format_query_failed = true;
             return array();
         }
         set_transient($cache_key, $map, 24 * HOUR_IN_SECONDS);

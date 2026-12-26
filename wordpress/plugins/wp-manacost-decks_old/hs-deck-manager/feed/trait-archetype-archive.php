@@ -185,7 +185,7 @@ trait HS_Decks_Archetype_Archive {
         <?php
         $html = ob_get_clean();
         if ($cache_key !== '' && $cache_ttl > 0) {
-            set_transient($cache_key, $html, $cache_ttl);
+            self::cache_mode_result($cache_key, $html, $cache_ttl);
         }
         return $html;
     }
@@ -228,7 +228,7 @@ trait HS_Decks_Archetype_Archive {
         if ($mode_slug !== '') {
             $post__in = $this->get_archetype_deck_ids_for_decoded_mode($term_id, $mode_slug);
             if (empty($post__in)) {
-                set_transient($cache_key, array(), 12 * HOUR_IN_SECONDS);
+                self::cache_mode_result($cache_key, array(), 12 * HOUR_IN_SECONDS);
                 return array();
             }
         }
@@ -290,7 +290,7 @@ trait HS_Decks_Archetype_Archive {
         }
 
         if (empty($scores)) {
-            set_transient($cache_key, array(), 12 * HOUR_IN_SECONDS);
+            self::cache_mode_result($cache_key, array(), 12 * HOUR_IN_SECONDS);
             return array();
         }
 
@@ -308,7 +308,7 @@ trait HS_Decks_Archetype_Archive {
             }
         }
 
-        set_transient($cache_key, $cards, 12 * HOUR_IN_SECONDS);
+        self::cache_mode_result($cache_key, $cards, 12 * HOUR_IN_SECONDS);
         return $cards;
     }
 }

@@ -169,7 +169,7 @@ trait HS_Decks_Deck_Page {
         $args['no_found_rows'] = true;
         $ids = array_map('absint', (array) get_posts($args));
 
-        set_transient($cache_key, $ids, 6 * HOUR_IN_SECONDS);
+        self::cache_mode_result($cache_key, $ids, 6 * HOUR_IN_SECONDS);
         return $ids;
     }
 

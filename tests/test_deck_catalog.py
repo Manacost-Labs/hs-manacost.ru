@@ -14,7 +14,9 @@ define('ARRAY_A', 'ARRAY_A');
 require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/data/class-card-catalog.php';
 
 function absint($value) { return abs((int) $value); }
-function apply_filters($hook, $value) { return $GLOBALS['argv'][1] . '/config.php'; }
+function apply_filters($hook, $value) {
+    return $hook === 'hs_decks_kolodahs_db_config_path' ? $GLOBALS['argv'][1] . '/config.php' : $value;
+}
 function transient_path($key) { return $GLOBALS['argv'][1] . '/' . $key; }
 function get_transient($key) {
     $file = transient_path($key);
@@ -26,7 +28,11 @@ class wpdb {
     public static $queries = 0;
     public $last_error = '';
     public function suppress_errors($value) {}
-    public function get_var($sql) { return 'cards'; }
+    public function get_var($sql) {
+        if (str_starts_with($sql, 'SHOW')) return $GLOBALS['argv'][2] === 'table-failure' ? null : 'cards';
+        if ($GLOBALS['argv'][2] === 'sets-failure') { $this->last_error = 'unavailable'; return null; }
+        return '["STANDARD"]';
+    }
     public function get_results($sql, $mode) {
         ++self::$queries;
         switch ($GLOBALS['argv'][2]) {
@@ -40,21 +46,77 @@ class wpdb {
                 ['dbf' => 2, 'set' => 'core', 'is_core' => 1]];
     }
 }
+"""
+
+FORMATS = REQUEST + r"""
 $one = HS_Decks_Card_Catalog::get_generator_card_format_rows([1]);
 $two = HS_Decks_Card_Catalog::get_generator_card_format_rows([2]);
 echo json_encode([$one, $two, wpdb::$queries], JSON_THROW_ON_ERROR);
 """
 
+ARCHIVE = REQUEST + r"""
+require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/data/trait-deck-mode.php';
+require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/data/trait-archetypes.php';
+
+function is_wp_error($item) { return false; }
+function sanitize_title($slug) { return $slug; }
+function get_the_terms(...$args) { return []; }
+function get_term($id, $type) { return (object)['term_id' => $id, 'slug' => 'mage', 'name' => 'Mage', 'count' => 1]; }
+function get_term_by(...$args) { return false; }
+class Unified_HS_Deckstring_Helper {
+    public static function decode($code) { return ['format' => 2, 'cards' => [1 => 2]]; }
+}
+$wpdb = new class {
+    public $posts = 'posts', $term_relationships = 'tr', $term_taxonomy = 'tt', $postmeta = 'pm', $queries = 0;
+    public function prepare($sql, ...$args) { return $sql; }
+    public function get_row(...$args) {
+        ++$this->queries;
+        return ['term_id' => 7, 'post_id' => 42, 'deck_code' => 'sample', 'latest_date' => '2026-01-01'];
+    }
+    public function get_results(...$args) { return [$this->get_row()]; }
+};
+$archive = new class {
+    use HS_Decks_Archetypes, HS_Decks_Deck_Mode;
+    private static function get_decks_cache_version() { return 1; }
+    public function results() {
+        return [
+            $this->get_archetype_deck_ids_for_decoded_mode(7, 'standart'),
+            $this->get_archetype_deck_ids_for_decoded_mode(7, 'volnyj'),
+            $this->get_latest_archetype_mode_data(7)['slug'],
+            $this->get_archetype_index_mode_entries([get_term(7, 'deck_archetype')])[0]['mode_slug'],
+        ];
+    }
+};
+echo json_encode([$archive->results(), $wpdb->queries], JSON_THROW_ON_ERROR);
+"""
+
 
 class DeckCatalogTest(unittest.TestCase):
-    def request(self, directory, source):
+    def request(self, directory, source, script=FORMATS):
         result = subprocess.run(
-            ['php', '-d', 'error_reporting=E_ALL', '-r', REQUEST, directory, source],
+            ['php', '-d', 'error_reporting=E_ALL', '-r', script, directory, source],
             cwd=ROOT, capture_output=True, text=True, timeout=5,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, '')
         return json.loads(result.stdout)
+
+    def test_archive_rechecks_the_format_after_an_outage_and_caches_the_recovery(self):
+        for failure in ('error', 'table-failure', 'sets-failure', 'empty', 'partial'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
+                (Path(directory) / 'config.php').write_text(
+                    "<?php return ['dsn' => 'mysql:dbname=fixture', 'username' => 'fixture'];")
+                fallback = [[42], [], 'standart', 'standart']
+                corrected = [[], [42], 'volnyj', 'volnyj']
+                self.assertEqual(self.request(directory, failure, ARCHIVE), [fallback, 4])
+                self.assertEqual(self.request(directory, 'restored', ARCHIVE), [corrected, 4])
+                self.assertEqual(self.request(directory, 'error', ARCHIVE), [corrected, 0])
+
+    def test_a_site_without_generator_configuration_can_cache_the_deck_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fallback = [[42], [], 'standart', 'standart']
+            self.assertEqual(self.request(directory, 'absent', ARCHIVE), [fallback, 4])
+            self.assertEqual(self.request(directory, 'absent', ARCHIVE), [fallback, 0])
 
     def test_bad_reads_are_bounded_to_one_request_and_a_good_read_is_cached(self):
         for failure in ('error', 'partial', 'missing', 'empty', 'invalid'):

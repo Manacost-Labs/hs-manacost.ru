@@ -498,7 +498,7 @@ class HS_Decks_Manager {
         );
 
         if ($cache_ttl > 0) {
-            set_transient($cache_key, $result, $cache_ttl);
+            self::cache_mode_result($cache_key, $result, $cache_ttl);
         }
 
         return $result;
@@ -561,7 +561,7 @@ class HS_Decks_Manager {
 
         $response = $this->render_decks_feed($filters, $per_page);
         if ($cache_ttl > 0 && $cache_key !== '') {
-            set_transient($cache_key, $response, $cache_ttl);
+            self::cache_mode_result($cache_key, $response, $cache_ttl);
         }
         if (!headers_sent()) {
             header('X-HS-Decks-Filter-Cache: MISS');

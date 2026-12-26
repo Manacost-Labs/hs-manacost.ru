@@ -160,4 +160,11 @@ trait HS_Decks_Deck_Mode {
         $runtime[$runtime_key] = $mode;
         return $mode;
     }
+
+    /** Do not persist a fallback in indexes, previews or rendered feeds after a catalog error. */
+    private static function cache_mode_result($key, $value, $ttl) {
+        if (HS_Decks_Card_Catalog::can_cache_formats()) {
+            set_transient($key, $value, $ttl);
+        }
+    }
 }
