@@ -165,9 +165,7 @@ trait HS_Decks_Deck_Page {
         } else {
             $args['post__not_in'] = array(absint($post_id));
         }
-        $args['fields'] = 'ids';
-        $args['no_found_rows'] = true;
-        $ids = array_map('absint', (array) get_posts($args));
+        $ids = array_map('absint', self::query_deck_ids_for_transient($args));
 
         self::cache_mode_result($cache_key, $ids, 6 * HOUR_IN_SECONDS);
         return $ids;

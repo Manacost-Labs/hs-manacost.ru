@@ -109,6 +109,61 @@ echo json_encode([$result, $wpdb->queries], JSON_THROW_ON_ERROR);
 """
 
 
+DECK_LISTS = REQUEST + r"""
+require 'wordpress/plugins/wp-manacost-decks_old/components/data/trait-deck-mode.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/data/trait-archetypes.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/feed/trait-query.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/feed/trait-archetype-archive.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/seo/trait-archetype-data.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php';
+
+$wpdb = (object) ['queries' => 0, 'last_error' => ''];
+function get_posts($args) {
+    global $wpdb;
+    if ($args['fields'] !== 'ids' || $args['post__in'] !== [42]) throw new RuntimeException('mode scope lost');
+    // WP_Query can cache an empty ID list before get_posts returns it.
+    $key = 'posts-' . md5(json_encode($args));
+    if (($args['cache_results'] ?? true) && is_array($ids = get_transient($key))) return $ids;
+    ++$wpdb->queries;
+    $state = $GLOBALS['argv'][2];
+    $wpdb->last_error = in_array($state, ['error', 'partial'], true) ? 'interrupted' : '';
+    $ids = in_array($state, ['error', 'empty'], true) ? [] : [42];
+    if ($args['cache_results'] ?? true) set_transient($key, $ids, 0);
+    return $ids;
+}
+function get_the_title($id) { return 'Mage'; }
+function get_permalink($id) { return '/mage/'; }
+function wp_strip_all_tags($text) { return $text; }
+function sanitize_title($slug) { return $slug; }
+function is_wp_error($result) { return false; }
+function update_meta_cache(...$args) {}
+function get_post_meta(...$args) { return 'code'; }
+class Unified_HS_Deckstring_Helper {
+    public static function decode($code) { return ['cards' => [1 => 2]]; }
+}
+class HS_Decks_Feed_Filters {
+    public static function read(...$args) { return []; }
+}
+$manager = new class {
+    use HS_Decks_Archetypes, HS_Decks_Deck_Mode, HS_Decks_Feed_Query, HS_Decks_Archetype_Archive;
+    use HS_Decks_Archetype_SEO_Data, HS_Decks_Deck_Page;
+    const RELATED_DECKS_LIMIT = 4;
+    private static function get_decks_cache_version() { return 1; }
+    private function get_archetype_deck_ids_for_decoded_mode(...$args) { return [42]; }
+    private function get_tooltip_card_data($id) { return ['id' => $id]; }
+    private function build_deck_feed_query_args(...$args) { return ['post__in' => [17, 42]]; }
+    public function read() {
+        return [
+            $this->get_archetype_seo_deck_items(7, 3, 'standart'),
+            $this->get_archetype_preview_cards(7, 3, 'standart'),
+            $this->get_related_deck_ids(17, ['filters' => []]),
+        ];
+    }
+};
+echo json_encode([$manager->read(), $wpdb->queries], JSON_THROW_ON_ERROR);
+"""
+
+
 class DeckCatalogTest(unittest.TestCase):
     def request(self, directory, source, script=FORMATS):
         result = subprocess.run(
@@ -142,6 +197,18 @@ class DeckCatalogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(self.request(directory, 'wp-empty', ARCHIVE), [empty, 5])
             self.assertEqual(self.request(directory, 'wp-restored', ARCHIVE), [empty, 0])
+
+    def test_failed_id_reads_cannot_poison_seo_previews_or_related_decks(self):
+        empty = [[], [], []]
+        found = [[{'name': 'Mage', 'url': '/mage/'}], [{'id': 1, 'score': 2}], [42]]
+        for state in ('error', 'partial'):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as directory:
+                self.assertEqual(self.request(directory, state, DECK_LISTS), [empty, 3])
+                self.assertEqual(self.request(directory, 'restored', DECK_LISTS), [found, 3])
+                self.assertEqual(self.request(directory, 'error', DECK_LISTS), [found, 0])
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.request(directory, 'empty', DECK_LISTS), [empty, 3])
+            self.assertEqual(self.request(directory, 'restored', DECK_LISTS), [empty, 0])
 
     def test_a_site_without_generator_configuration_can_cache_the_deck_code(self):
         with tempfile.TemporaryDirectory() as directory:

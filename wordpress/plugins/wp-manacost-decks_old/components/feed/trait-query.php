@@ -68,15 +68,13 @@ trait HS_Decks_Feed_Query {
         return array_values(array_unique(array_filter($ids)));
     }
 
-    private function build_deck_feed_query_args(array $filters, $per_page, array $shortcode_atts = array()) {
-        $args = array(
+    /** Keep publication, visibility and archive rules identical in all deck lists. */
+    private static function visible_deck_query_args(array $tax_query): array {
+        return array(
             'post_type' => 'hs_deck',
             'post_status' => 'publish',
-            'posts_per_page' => max(1, absint($per_page)),
-            'paged' => max(1, absint($filters['page'])),
             'ignore_sticky_posts' => true,
-            'update_post_meta_cache' => true,
-            'update_post_term_cache' => true,
+            'tax_query' => $tax_query,
             'meta_query' => array(
                 'relation' => 'AND',
                 array(
@@ -90,8 +88,49 @@ trait HS_Decks_Feed_Query {
                     array('key' => '_hs_deck_archived', 'value' => '1', 'compare' => '!='),
                 ),
             ),
-            'tax_query' => array('relation' => 'AND'),
         );
+    }
+
+    /**
+     * Cache only the checked result in the caller's transient. WP_Query
+     * otherwise caches an empty ID list even when the SELECT failed.
+     */
+    private static function query_deck_ids_for_transient(array $args): array {
+        $args['fields'] = 'ids';
+        $args['no_found_rows'] = true;
+        $args['cache_results'] = false;
+        $ids = get_posts($args);
+
+        return self::mode_query_succeeded() ? $ids : array();
+    }
+
+    private function get_visible_archetype_deck_ids($term_id, $mode_slug, $limit): array {
+        $args = self::visible_deck_query_args(array(
+            array(
+                'taxonomy' => 'deck_archetype',
+                'field' => 'term_id',
+                'terms' => $term_id,
+            ),
+        ));
+        $args['posts_per_page'] = $limit;
+        $args['orderby'] = 'date';
+        $args['order'] = 'DESC';
+        if ($mode_slug !== '') {
+            $args['post__in'] = $this->get_archetype_deck_ids_for_decoded_mode($term_id, $mode_slug);
+            if (!$args['post__in']) {
+                return array();
+            }
+        }
+
+        return self::query_deck_ids_for_transient($args);
+    }
+
+    private function build_deck_feed_query_args(array $filters, $per_page, array $shortcode_atts = array()) {
+        $args = self::visible_deck_query_args(array('relation' => 'AND'));
+        $args['posts_per_page'] = max(1, absint($per_page));
+        $args['paged'] = max(1, absint($filters['page']));
+        $args['update_post_meta_cache'] = true;
+        $args['update_post_term_cache'] = true;
 
         if ($filters['search'] !== '') {
             $search_ids = $this->get_search_post_ids($filters['search']);

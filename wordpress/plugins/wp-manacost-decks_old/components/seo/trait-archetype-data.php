@@ -163,51 +163,7 @@ trait HS_Decks_Archetype_SEO_Data {
             return $cached;
         }
 
-        $tax_query = array(
-            array(
-                'taxonomy' => 'deck_archetype',
-                'field' => 'term_id',
-                'terms' => $term_id,
-            ),
-        );
-        $post__in = array();
-        if ($mode_slug !== '') {
-            $post__in = $this->get_archetype_deck_ids_for_decoded_mode($term_id, $mode_slug);
-            if (empty($post__in)) {
-                self::cache_mode_result($cache_key, array(), 12 * HOUR_IN_SECONDS);
-                return array();
-            }
-        }
-
-        $query_args = array(
-            'post_type' => 'hs_deck',
-            'post_status' => 'publish',
-            'fields' => 'ids',
-            'posts_per_page' => $limit,
-            'orderby' => 'date',
-            'order' => 'DESC',
-            'no_found_rows' => true,
-            'ignore_sticky_posts' => true,
-            'tax_query' => $tax_query,
-            'meta_query' => array(
-                'relation' => 'AND',
-                array(
-                    'relation' => 'OR',
-                    array('key' => '_hide_from_feed', 'compare' => 'NOT EXISTS'),
-                    array('key' => '_hide_from_feed', 'value' => '1', 'compare' => '!='),
-                ),
-                array(
-                    'relation' => 'OR',
-                    array('key' => '_hs_deck_archived', 'compare' => 'NOT EXISTS'),
-                    array('key' => '_hs_deck_archived', 'value' => '1', 'compare' => '!='),
-                ),
-            ),
-        );
-        if (!empty($post__in)) {
-            $query_args['post__in'] = $post__in;
-        }
-
-        $ids = get_posts($query_args);
+        $ids = $this->get_visible_archetype_deck_ids($term_id, $mode_slug, $limit);
 
         $items = array();
         foreach ($ids as $post_id) {

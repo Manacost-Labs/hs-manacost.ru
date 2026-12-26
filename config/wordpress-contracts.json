@@ -1013,7 +1013,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/feed/trait-archetype-archive.php",
-        "line": 270
+        "line": 226
       },
       {
         "name": "_deck_code",
@@ -1349,7 +1349,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php",
-        "line": 203
+        "line": 201
       },
       {
         "name": "_deck_streamer",
@@ -1517,7 +1517,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php",
-        "line": 202
+        "line": 200
       },
       {
         "name": "_dust_cost",
@@ -3619,7 +3619,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php",
-        "line": 284
+        "line": 282
       },
       {
         "name": "@dynamic:$worker_lock",
@@ -4872,7 +4872,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php",
-        "line": 253
+        "line": 251
       },
       {
         "name": "hs_decks_announcement_button_url",
@@ -4886,7 +4886,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php",
-        "line": 254
+        "line": 252
       },
       {
         "name": "hs_decks_announcement_image",
@@ -4900,7 +4900,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php",
-        "line": 252
+        "line": 250
       },
       {
         "name": "hs_decks_announcement_text",
@@ -4914,7 +4914,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-deck-page.php",
-        "line": 251
+        "line": 249
       },
       {
         "name": "hs_decks_cache_version",
