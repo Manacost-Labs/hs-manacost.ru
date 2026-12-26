@@ -105,7 +105,7 @@ final class HS_Card_Library_Render_Card {
 			'Формат'        => $card['std'] ? 'Стандартный и Вольный' : 'Только Вольный',
 			'На английском' => $card['en'] ?? '',
 			'Художник'      => $texts['artist'],
-			'Механики'      => json_decode( $texts['media'], true )['terms'] ?? '',
+			'Механики'      => HS_Card_Library_Parse::mechanics( (string) ( json_decode( $texts['media'], true )['terms'] ?? '' ) ),
 		);
 		return array_filter( $rows, static fn( $value ) => '' !== (string) $value );
 	}

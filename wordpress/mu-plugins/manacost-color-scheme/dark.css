@@ -39,6 +39,8 @@ html[data-hs-theme="dark"] {
 	--hs-dark-rarity-rare: #73adff;
 	--hs-dark-rarity-common: #b8bec7;
 	--hs-dark-placeholder: #2c3236;
+	/* Laid over a line an editor painted near-black: it turns grey, gold and red ones keep their colour. */
+	--hs-dark-veil: rgba(255, 255, 255, 0.28);
 }
 
 /* ---------- Newspaper frame: content column, article, sidebar ---------- */
@@ -46,6 +48,8 @@ html[data-hs-theme="dark"] {
 html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) {
 	--td_text_color: var(--hs-dark-ink);
 	--td_grid_border_color: var(--hs-dark-line);
+	/* The theme paints .post white with this token: left alone, a post became a lighter plate without padding. */
+	--td_container_transparent: var(--hs-dark-surface);
 	background-color: var(--hs-dark-surface);
 	color: var(--hs-dark-ink-2);
 }
@@ -67,6 +71,21 @@ html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) 
 /* Block titles sit either on the blue theme chip or on the dark surface: white reads on both. */
 html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(.td-block-title, .td-block-title span, .td-pulldown-size, .block-title span) {
 	color: var(--hs-dark-on-accent) !important;
+}
+
+/* Lines beside block titles, separators and arrows of the blocks carry the editor's dark blue and black. */
+html[data-hs-theme="dark"] .td_block_template_8 .td-block-title > *::before,
+html[data-hs-theme="dark"] .td_block_template_8 .td-block-title > *::after {
+	background-image: linear-gradient(var(--hs-dark-veil), var(--hs-dark-veil));
+}
+
+html[data-hs-theme="dark"] .td_block_separator span {
+	border-color: var(--hs-dark-line-strong) !important;
+}
+
+html[data-hs-theme="dark"] .td-next-prev-wrap a {
+	border-color: var(--hs-dark-line-strong) !important;
+	color: var(--hs-dark-ink-2) !important;
 }
 
 html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) .td_block_wrap :is(.entry-title a, .td-module-title a) {
@@ -100,11 +119,12 @@ html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) 
 	border-color: var(--hs-dark-line-strong) !important;
 }
 
-html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(table thead th, table tr:nth-child(even) td) {
+/* The matchup matrix is left out: these stripes covered the red and green scale of every second row. */
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) :is(table thead th, table tr:nth-child(even) td):not([data-hs-swap="matchups"] *) {
 	background-color: var(--hs-dark-surface-2) !important;
 }
 
-html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article, .td-drop-down-search) :is(input, select, textarea) {
+html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article, .td-header-wrap .td-drop-down-search) :is(input, select, textarea) {
 	border-color: var(--hs-dark-line-strong) !important;
 	background-color: var(--hs-dark-surface-2) !important;
 	color: var(--hs-dark-ink) !important;
@@ -114,12 +134,13 @@ html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) 
 	color: var(--hs-dark-muted);
 }
 
-html[data-hs-theme="dark"] .td-drop-down-search {
+/* The phone search sheet uses the same markup over its own navy backdrop. */
+html[data-hs-theme="dark"] .td-header-wrap .td-drop-down-search {
 	background-color: var(--hs-dark-surface) !important;
 }
 
 /* Pagination (Newspaper and the category pager). */
-html[data-hs-theme="dark"] :is(.page-numbers, .hs-cat-pages a, .hs-cat-pages span) {
+html[data-hs-theme="dark"] .page-numbers {
 	border-color: var(--hs-dark-line-strong) !important;
 	background-color: var(--hs-dark-surface-2) !important;
 	color: var(--hs-dark-ink) !important;
@@ -151,6 +172,33 @@ html[data-hs-theme="dark"] :is(.su-note, .su-note-inner) {
 
 html[data-hs-theme="dark"] .su-quote-inner {
 	color: var(--hs-dark-ink-2) !important;
+}
+
+/* Light skins lay a gloss picture over the plate. The toggle script takes such a plate for a photo and leaves it alone. */
+html[data-hs-theme="dark"] :is([class*="su-quote-style-"][class*="-light"], .su-quote-style-modern-blue, .su-quote-style-modern-orange, .su-quote-style-modern-violet, .su-quote-style-grid, .su-quote-style-wood) {
+	border-color: var(--hs-dark-line-strong);
+	background: var(--hs-dark-surface-2);
+	color: var(--hs-dark-ink-2);
+	text-shadow: none;
+}
+
+html[data-hs-theme="dark"] :is([class*="su-quote-style-"][class*="-light"], .su-quote-style-modern-blue, .su-quote-style-modern-orange, .su-quote-style-modern-violet) .su-quote-inner {
+	border-color: var(--hs-dark-line);
+}
+
+html[data-hs-theme="dark"] :is(.su-box-title, .su-spoiler-style-grid > *, .su-spoiler-style-wood > *) {
+	background-image: none !important;
+}
+
+/* Two-column tables of the site's own shortcode: a white film over the right column made it grey. */
+html[data-hs-theme="dark"] .td-post-content .mtp-table :is(td, tr:hover td) {
+	background-color: var(--hs-dark-surface-2) !important;
+	color: var(--hs-dark-ink-2) !important;
+}
+
+html[data-hs-theme="dark"] .td-post-content .mtp-table :is(td:first-child, tr:hover td:first-child) {
+	background-color: var(--hs-dark-surface-3) !important;
+	color: var(--hs-dark-ink) !important;
 }
 
 /* ---------- Inline article colours (the toggle script lifts the long tail) ---------- */
@@ -332,10 +380,15 @@ html[data-hs-theme="dark"] .maf-arena-feed {
 	--maf-line-soft: var(--hs-dark-line);
 	--maf-field: var(--hs-dark-surface);
 	--maf-soft: var(--hs-dark-surface-3);
+	--maf-star-empty: var(--hs-dark-muted);
 }
 
-html[data-hs-theme="dark"] .maf-arena-feed :is(.maf-filters, .maf-chip, .maf-card, .maf-page-btn) {
+html[data-hs-theme="dark"] .maf-arena-feed :is(.maf-filters, .maf-chip:not(.is-checked, :has(input:checked)), .maf-card, .maf-page-btn:not(.is-active)) {
 	background-color: var(--hs-dark-surface-2);
+}
+
+html[data-hs-theme="dark"] .maf-arena-feed :is(.maf-chip.is-checked, .maf-chip:has(input:checked), .maf-page-btn.is-active) {
+	border-color: var(--hs-dark-teal);
 }
 
 /* ---------- Category archive (hs-manacost-category-archive) ---------- */
@@ -345,7 +398,6 @@ html[data-hs-theme="dark"] :is(.hs-cat, .hs-cat-body) {
 	--hs-cat-meta: var(--hs-dark-muted);
 	--hs-cat-line: var(--hs-dark-line);
 	--hs-cat-line-2: var(--hs-dark-line-strong);
-	--hs-cat-vip: var(--hs-dark-gold);
 }
 
 html[data-hs-theme="dark"] :is(.hs-cat, .hs-cat .hs-cat-tabs, .hs-cat-body .hs-cat-more__btn) {
@@ -428,7 +480,6 @@ html[data-hs-theme="dark"] #hs-site-feed {
 	--hs-sf-meta: var(--hs-dark-muted);
 	--hs-sf-line: var(--hs-dark-line);
 	--hs-sf-line2: var(--hs-dark-line-strong);
-	--hs-sf-vip: var(--hs-dark-gold);
 }
 
 html[data-hs-theme="dark"] #hs-site-feed :is(.hs-sf-card__title a, .hs-sf-row__title a, .hs-sf-time) {

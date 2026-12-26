@@ -2,7 +2,7 @@
   "captured_at": "2026-12-21",
   "custom_plugins_in_repository": [
     { "slug": "hs-manacost-inline-deck", "version": "1.0.1", "production_status": "active" },
-    { "slug": "hs-tooltip", "version": "1.2.4", "production_status": "active" },
+    { "slug": "hs-tooltip", "version": "1.2.5", "production_status": "active" },
     { "slug": "indexpilot", "version": "1.0.0-rc15.3", "production_status": "active" },
     { "slug": "koloda-content-shortcodes", "version": "1.0.0", "production_status": "active" },
     { "slug": "hs-parses-graphs-wp", "version": "1.4.1", "production_status": "active" },

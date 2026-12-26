@@ -344,19 +344,20 @@
 	color: var(--accent);
 }
 html[data-hs-theme="dark"] #hs-bg-catalog {
-	--paper: #0e2234;
-	--ink: #eff6ff;
-	--secondary: #c6d6e5;
-	--line: #28425a;
-	--pale: #19364c;
-	--muted: #a3b8c9;
-	--accent: #80c8ff;
-	--hs-cat-meta: #aabed2;
-	--hs-cat-ink: white;
-	--hs-cat-line: #324558;
-	--hs-cat-accent: #66b2eb;
-	background: #0e2234!important;
-	color: white;
+	--paper: var(--hs-dark-surface);
+	--ink: var(--hs-dark-ink);
+	--secondary: var(--hs-dark-ink-2);
+	--line: var(--hs-dark-line);
+	--pale: var(--hs-dark-surface-2);
+	--muted: var(--hs-dark-muted);
+	--accent: var(--hs-dark-link);
+}
+html[data-hs-theme="dark"] #hs-bg-catalog :is(.controls>button, .find, #view .pager button):not(:hover, :focus-within, [aria-expanded=true], [aria-pressed=true], .used) {
+	border-color: var(--hs-dark-line-strong);
+}
+html[data-hs-theme="dark"] #hs-bg-catalog .find input {
+	border-color: transparent!important;
+	background: transparent!important;
 }
 
 @media (min-width:768px) and (max-width:1140px) {
@@ -1524,6 +1525,11 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 	background: var(--paper);
 	box-shadow: 0 1px 5px #002b4e24,0 0 0 1px #00294d0a;
 }
+/* The chosen source was dark on dark: the same gold as in the list of strategies. */
+html[data-hs-theme="dark"] #hs-bg-catalog #view .switch button[aria-pressed=true]:not(:disabled) {
+	background: var(--hs-tool-current);
+	color: var(--hs-tool-panel);
+}
 #hs-bg-catalog .switch button:disabled {
 	box-shadow: none;
 	background: transparent;
@@ -1905,6 +1911,10 @@ html[data-hs-theme="dark"] #hs-bg-catalog {
 #hs-bg-catalog #options button[aria-pressed=true] {
 	background: #e8f4ff;
 	color: #095e9d;
+}
+html[data-hs-theme="dark"] #hs-bg-catalog #options button[aria-pressed=true] {
+	background: var(--hs-dark-navy);
+	color: var(--hs-dark-on-accent);
 }
 #hs-bg-catalog .metrics strong {
 	color: var(--ink);

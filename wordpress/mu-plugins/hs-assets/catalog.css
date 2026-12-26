@@ -65,7 +65,8 @@ html[data-hs-theme="dark"] .hs-assets {
 	--line: var(--hs-dark-line, #343b40);
 	--link: var(--hs-dark-link, #79b8ec);
 }
-html[data-hs-theme="dark"] .hs-assets-hero { background: var(--hs-dark-navy, #0f3b50) }
+html[data-hs-theme="dark"] .hs-assets-hero,
+html[data-hs-theme="dark"] .hs-assets-pages [aria-current] { background: var(--hs-dark-navy, #0f3b50); color: var(--ink) }
 html[data-hs-theme="dark"] .hs-assets-grid a:not(:hover):not(:focus-visible) { background: var(--hs-dark-surface, #1b1f22) }
 html[data-hs-theme="dark"] .hs-assets-grid small,
 html[data-hs-theme="dark"] .hs-assets-search input::placeholder { color: #b6c1c8 }

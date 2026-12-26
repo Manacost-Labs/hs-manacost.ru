@@ -14,6 +14,7 @@ PLUGIN = ROOT / "wordpress/mu-plugins/manacost-color-scheme.php"
 ASSETS = ROOT / "wordpress/mu-plugins/manacost-color-scheme"
 DARK_CSS = ASSETS / "dark.css"
 TOGGLE_JS = ASSETS / "toggle.js"
+BOX_SKINS = ROOT / "wordpress/plugins/manacost-shortcodes/addons/skins/includes/css/shortcodes.css"
 PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 DARK_ROOT = 'html[data-hs-theme="dark"]'
 
@@ -192,11 +193,35 @@ class DarkStylesheetContractTest(unittest.TestCase):
             self.assertNotIn("filter:", body)
 
 
+    def test_no_stylesheet_follows_the_device_theme(self) -> None:
+        # The page stays light for a reader whose device is dark: a device query would repaint only a part of it.
+        plugins = ("hs-tooltip", "koloda-content-shortcodes", "manacost-arena-feed", "wp-manacost-decks_old")
+        folders = [ROOT / "wordpress/mu-plugins", *(ROOT / "wordpress/plugins" / name for name in plugins)]
+        sheets = [sheet for folder in folders for sheet in folder.rglob("*.css")]
+        self.assertGreater(len(sheets), 50)
+        following = [str(sheet.relative_to(ROOT)) for sheet in sheets if "prefers-color-scheme" in sheet.read_text(encoding="utf-8")]
+        self.assertEqual(following, [])
+
     def test_layout_rows_keep_the_light_theme_transparency(self) -> None:
         # Block titles overflow their Newspaper row (home «Поля сражений»); an opaque dark row painted over them.
         for selector_list, body in self.rules():
             if "background" in body:
                 self.assertNotRegex(selector_list, r"\.(tdc-row|td-pb-row|td-ss-row|vc_row)\b", selector_list)
+
+
+class ArticleBoxSkinsContractTest(unittest.TestCase):
+    def test_dark_boxes_keep_their_text_colour_in_paragraphs_and_headings(self) -> None:
+        # The theme paints `.td-post-content p` #333 and headings #111: both were invisible in a #333 quote of the light theme.
+        css = re.sub(r"/\*.*?\*/", "", BOX_SKINS.read_text(encoding="utf-8"), flags=re.S)
+        rules = [(selectors.strip(), body) for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)]
+        text_box = r"\.su-(?:quote|tabs|spoiler)-style-[\w-]+(?: \.su-tabs-pane|>\.su-spoiler-content)?"
+        dark = {selector for selector, body in rules if re.fullmatch(text_box, selector) and re.search(r"(?:^|;)color:#eee\b", body)}
+        self.assertEqual(len(dark), 8, sorted(dark))
+        readable = [selectors for selectors, body in rules if selectors.startswith(".td-post-content :is(") and body == "color:inherit"]
+        self.assertEqual(len(readable), 1)
+        boxes, _, texts = readable[0].removeprefix(".td-post-content :is(").partition(") ")
+        self.assertEqual(texts, ":is(p,h1,h2,h3,h4,h5,h6)")
+        self.assertEqual(set(boxes.split(",")), dark)
 
 
 class ToggleScriptContractTest(unittest.TestCase):

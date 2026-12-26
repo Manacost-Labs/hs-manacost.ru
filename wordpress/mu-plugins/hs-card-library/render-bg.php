@@ -495,7 +495,7 @@ final class HS_Card_Library_Render_BG {
 			'На английском'    => $media['en'] ?? '',
 			'Золотая версия'   => $media['premium'] ?? '',
 			'Художник'         => $media['artist'] ?? '',
-			'Механики'         => $media['terms'] ?? '',
+			'Механики'         => HS_Card_Library_Parse::mechanics( (string) ( $media['terms'] ?? '' ) ),
 			'Уровень таверны'  => $tavern ? $tier : '',
 			'Уровень приза'    => 'darkmoon_prize' === $card['kind'] ? $tier : '',
 			'Тип существа'     => in_array( $card['kind'], array( 'minion', 'timewarped' ), true ) && isset( HS_Card_Library_Data::TRIBES[ $card['tribe'] ] ) ? HS_Card_Library_Data::TRIBES[ $card['tribe'] ][1] : '',

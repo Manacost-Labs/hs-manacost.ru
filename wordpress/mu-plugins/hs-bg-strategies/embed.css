@@ -19,12 +19,12 @@
 	margin: 1.25em 0;
 }
 html[data-hs-theme="dark"] .hs-bgs-embed {
-	--bgs-ink: #eff6ff;
-	--bgs-accent: #80c8ff;
-	--bgs-line: #28425a;
-	--bgs-pale: #19364c;
-	--bgs-paper: #0e2234;
-	--bgs-muted: #a3b8c9;
+	--bgs-ink: var(--hs-dark-ink);
+	--bgs-accent: var(--hs-dark-link);
+	--bgs-line: var(--hs-dark-line);
+	--bgs-pale: var(--hs-dark-surface-3);
+	--bgs-paper: var(--hs-dark-surface-2);
+	--bgs-muted: var(--hs-dark-muted);
 }
 .hs-bgs-embed * {
 	box-sizing: border-box;

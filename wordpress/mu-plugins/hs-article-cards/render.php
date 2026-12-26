@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Article_Cards_Render {
 
 	/** Version of the component assets: they are cached for a year, so every edit raises it. */
-	public const VERSION = '1.5.0';
+	public const VERSION = '1.5.1';
 
 	/**
 	 * Allowlisted presentation presets. First value is the default.

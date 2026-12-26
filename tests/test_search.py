@@ -10,7 +10,7 @@ JS = (PLUGIN / "search.js").read_text(encoding="utf-8")
 CSS = (PLUGIN / "search.css").read_text(encoding="utf-8")
 SCOPES = (
     ".hss", ".td-header-wrap .td-drop-down-search", "#td-mobile-nav .hss-host", "#td-aj-search-mob .hss",
-    ".td-search-opened .td-search-wrap-mob .td-drop-down-search",
+    ".td-search-opened .td-search-wrap-mob .td-drop-down-search", "body .td-search-background",
 )
 
 
@@ -47,6 +47,15 @@ class SearchTest(unittest.TestCase):
             before, after = JS[max(0, match.start() - 250):match.start()], JS[match.end():match.end() + 250]
             self.assertIn("try {", before)
             self.assertIn("catch", after)
+
+    def test_phone_search_sheet_hides_the_page_like_the_menu_does(self):
+        # The theme paints this layer with see-through site colours, so the field lay on top of the page text.
+        rule = r"body \.td-%s-background::before \{\s*background: (linear-gradient\(.+\))(?: !important)?;\s*opacity: 1(?: !important)?;"
+        menu = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu/nav-menu.css").read_text(encoding="utf-8")
+        sheets = [re.search(rule % name, css) for name, css in (("menu", menu), ("search", CSS))]
+        self.assertTrue(all(sheets), "Both phone sheets need an opaque backdrop")
+        self.assertEqual(sheets[0].group(1), sheets[1].group(1), "One backdrop for the menu and the search")
+        self.assertNotIn("rgba", sheets[1].group(1))
 
     def test_early_path_runs_before_other_plugins_and_admin_loads_no_ui(self):
         loader = (ROOT / "wordpress/mu-plugins/hs-manacost-search.php").read_text(encoding="utf-8")

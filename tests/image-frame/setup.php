@@ -150,6 +150,8 @@ $hs_frame_content = implode(
 		'Видео из медиатеки и ролик YouTube.',
 		'[video width="640" height="360" mp4="' . esc_url( home_url( '/wp-content/uploads/hs-frame-missing.mp4' ) ) . '"][/video]',
 		'<iframe data-hs-fixture="youtube" src="https://www.youtube.com/embed/k4iTRXKT26I" width="676" height="380" allowfullscreen="allowfullscreen"></iframe>',
+		'Картинка, файла которой больше нет ни на диске, ни в хранилище.',
+		'<img data-hs-fixture="lost" class="aligncenter" src="' . esc_url( home_url( '/wp-content/uploads/2015/03/hs-frame-gone-300x200.jpg' ) ) . '" alt="" width="300" height="200" />',
 		'Последний абзац статьи.',
 	)
 );

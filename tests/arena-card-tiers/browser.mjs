@@ -529,12 +529,28 @@ await page.keyboard.press('Escape');
 await lightbox.waitFor({ state: 'detached' }).catch(() => lightbox.waitFor({ state: 'hidden' }));
 
 // ---------- Widths ----------
+// Every word of a label stays on one line: «Чернокнижник» and «56,5%» never break in the middle.
+const wholeWords = labels => labels.length > 0 && labels.every(label => {
+	const range = document.createRange();
+	const text = label.firstChild;
+	return [...text.data.matchAll(/\S+/g)].every(word => {
+		range.setStart(text, word.index);
+		range.setEnd(text, word.index + word[0].length);
+		return range.getClientRects().length === 1;
+	});
+});
 for (const [route, name] of [[path, 'overview'], [`${path}mage/`, 'mage']]) {
 	await page.goto(`${base}${route}`);
 	await enhanced();
 	for (const width of [320, 390, 768, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		check(await overflow(page) <= 0, `No horizontal page scroll on ${name} at ${width}px`);
+		if (width >= 768) {
+			check(await page.locator('.hs-ctl-switch__name').evaluateAll(wholeWords), `Whole class names in the switcher on ${name} at ${width}px`);
+		}
+		if (name === 'overview') {
+			check(await page.locator('.hs-ctl-best b').evaluateAll(wholeWords), `Whole win rates of the best cards at ${width}px`);
+		}
 		if (width === 320) {
 			check(await page.locator('[data-field="cost"] label').evaluateAll(labels =>
 				labels.length === 9 && labels[7].offsetTop === labels[8].offsetTop
