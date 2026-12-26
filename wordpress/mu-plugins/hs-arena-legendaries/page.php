@@ -41,7 +41,8 @@ final class HS_Arena_Legendaries_Page {
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		// After tdc_template_include (99), like the category pages.
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
-		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		// The optional Arena overview enqueues its own stylesheet at priority 10.
+		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ), 11 );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
 		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		// Cards open full size in the site lightbox, which loads on posts only by default.
@@ -110,18 +111,17 @@ final class HS_Arena_Legendaries_Page {
 		self::$body = null;
 	}
 
-	/** Styles for the legendary groups, including those embedded in the Arena overview. */
-	public static function enqueue_tiles(): void {
-		HS_Card_Tile::enqueue();
-		wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( __FILE__ ) . 'tiles.css', array( HS_Card_Tile::HANDLE ), self::version( 'tiles.css' ) );
-	}
-
-	/** Scoped styles and the filter script on the page only. */
+	/** The overview shares the group tiles, but not the standalone filter controls. */
 	public static function enqueue(): void {
-		if ( ! self::current() ) {
+		$current = self::current();
+		if ( ! $current && ( ! wp_style_is( 'hs-arena-hub', 'enqueued' ) || self::disabled() ) ) {
 			return;
 		}
-		self::enqueue_tiles();
+		HS_Card_Tile::enqueue();
+		wp_enqueue_style( 'hs-arena-tiles', plugin_dir_url( __FILE__ ) . 'tiles.css', array( HS_Card_Tile::HANDLE ), self::version( 'tiles.css' ) );
+		if ( ! $current ) {
+			return;
+		}
 		wp_enqueue_style( 'hs-arena-legendaries', plugin_dir_url( __FILE__ ) . 'legendaries.css', array(), self::version( 'legendaries.css' ) );
 		wp_enqueue_script(
 			'hs-arena-legendaries',

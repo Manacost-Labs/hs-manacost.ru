@@ -190,9 +190,6 @@ final class HS_Arena_Class_Tiers_Page {
 				'strategy'  => 'defer',
 			)
 		);
-		if ( self::hub() && class_exists( HS_Arena_Legendaries_Page::class ) && ! HS_Arena_Legendaries_Page::disabled() ) {
-			HS_Arena_Legendaries_Page::enqueue_tiles();
-		}
 	}
 
 	/**

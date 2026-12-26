@@ -129,15 +129,6 @@ final class HS_Ad_Slots_Render {
 	}
 
 	/**
-	 * Version shared by the theme, standalone pages and admin screens.
-	 *
-	 * @param string $file Bundled stylesheet or script.
-	 */
-	public static function asset_version( string $file ): string {
-		return hs_static_asset_version( __DIR__ . '/' . $file, self::VERSION );
-	}
-
-	/**
 	 * Stylesheet and view counter when at least one slot is live; cached deck
 	 * feeds and blocks loaded later by AJAX are counted by the same script.
 	 */
@@ -145,8 +136,8 @@ final class HS_Ad_Slots_Render {
 		if ( ! HS_Ad_Slots_Preview::active() && ! self::any_live() ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-ad-slots', plugins_url( 'public.css', __FILE__ ), array(), self::asset_version( 'public.css' ) );
-		wp_enqueue_script( 'hs-ad-slots', plugins_url( 'public.js', __FILE__ ), array(), self::asset_version( 'public.js' ), true );
+		wp_enqueue_style( 'hs-ad-slots', plugins_url( 'public.css', __FILE__ ), array(), hs_static_asset_version( __DIR__ . '/public.css', self::VERSION ) );
+		wp_enqueue_script( 'hs-ad-slots', plugins_url( 'public.js', __FILE__ ), array(), hs_static_asset_version( __DIR__ . '/public.js', self::VERSION ), true );
 		wp_localize_script(
 			'hs-ad-slots',
 			'hsAdSlots',

@@ -84,20 +84,32 @@ class AssetHashTest(unittest.TestCase):
         class HS_Ad_Slots_Preview {static function active(){return true;}}
         class HS_Ad_Slots_Stats {const ACTION='hit', MAX_IDS=10;}
         class HS_Ad_Slots_Model {const CAP='manage_options'; static function attention(){return [];}}
-        class HS_Ad_Slots_Catalog {static function all(){return [];}}
-        require 'render.php';
+        class HS_Ad_Slots_Catalog {const GROUPS=[]; static function all(){return [];}}
+        class HS_Ad_Slots_Route {static function trial_url(){return '/trial/';}}
+        function get_site_icon_url(){return '';}
+        function esc_url($value){return htmlspecialchars($value);}
+        function esc_html($value){return htmlspecialchars($value);}
+        function esc_attr($value){return htmlspecialchars($value);}
+        function home_url($path=''){return $path;}
+        if ($argv[1] === 'cached') {
+            class HS_Ad_Slots_Render {const VERSION='1.4.0';}
+        } else {
+            require 'render.php';
+            HS_Ad_Slots_Render::styles();
+        }
         require 'editor.php';
         require 'admin.php';
-        HS_Ad_Slots_Render::styles();
+        require 'showcase.php';
+        require 'report.php';
         HS_Ad_Slots_Admin::menu();
         HS_Ad_Slots_Admin::assets(HS_Ad_Slots_Admin::SLUG);
         HS_Ad_Slots_Editor::assets('post.php');
-        echo json_encode($versions);
+        echo json_encode([$versions, HS_Ad_Slots_Showcase::document(), HS_Ad_Slots_Report::document(null)]);
         """
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / plugin.name
             directory.mkdir()
-            for name in ("render.php", "editor.php", "admin.php"):
+            for name in ("render.php", "editor.php", "admin.php", "showcase.php", "report.php"):
                 shutil.copy(plugin / name, directory)
             shared = plugin.parent / "common-static-assets"
             shutil.copytree(shared, directory.parent / shared.name)
@@ -109,9 +121,16 @@ class AssetHashTest(unittest.TestCase):
                     (directory / "public.js").write_text("new script")
                 for name in assets:
                     os.utime(directory / name, (stamp, stamp))
-                versions = json.loads(subprocess.check_output(["php", "-r", probe], cwd=directory))
-                expected = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()[:16] for name in assets}
-                self.assertEqual(expected, versions)
+                for renderer in ("live", "cached"):
+                    with self.subTest(renderer=renderer, stamp=stamp, change=change):
+                        output = subprocess.run(["php", "-r", probe, renderer], cwd=directory, capture_output=True, text=True)
+                        self.assertEqual(0, output.returncode, output.stderr)
+                        versions, showcase, report = json.loads(output.stdout)
+                        files = assets if renderer == "live" else assets[2:]
+                        expected = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()[:16] for name in files}
+                        self.assertEqual(expected, versions)
+                        for html in (showcase, report):
+                            self.assertIn("showcase.css?ver=" + expected["showcase.css"], html)
 
     def test_asset_versions(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -71,7 +71,10 @@ function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? h
 function wp_date($format, $timestamp) { return (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone('Europe/Moscow'))->format($format); }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
-function wp_style_is($handle, $status) { return $handle === 'hs-card-tile' && $status === 'registered'; }
+function wp_style_is($handle, $status = 'enqueued') {
+    if ($status === 'registered') return $handle === 'hs-card-tile';
+    return $status === 'enqueued' && isset($GLOBALS['styles'][$handle]);
+}
 function wp_enqueue_style($handle, $url = '', $deps = []) { $GLOBALS['styles'][$handle] = [$url, $deps]; }
 function wp_enqueue_script($handle, ...$args) { $GLOBALS['scripts'][] = $handle; }
 class WP_Term { public function __construct(public string $name, public string $slug) {} }
@@ -501,8 +504,12 @@ HS_Arena_Class_Tiers_Page::enqueue();
 check(array_keys($styles) === ['hs-arena-hub'] && HS_Arena_Class_Tiers_Page::lightbox(false), 'The hub does not require the groups module');
 require $base . '../hs-card-tile/tile.php';
 require $base . '../hs-arena-legendaries/page.php';
+$styles = ['hs-arena-hub' => ['hub.css', []]];
+HS_Arena_Legendaries_Page::enqueue();
+check(array_keys($styles) === ['hs-arena-hub', 'hs-card-tile', 'hs-arena-tiles'], 'A cached overview only enqueues its own handle');
 $styles = [];
 HS_Arena_Class_Tiers_Page::enqueue();
+HS_Arena_Legendaries_Page::enqueue();
 check(array_keys($styles) === ['hs-arena-hub', 'hs-card-tile', 'hs-arena-tiles']
     && str_ends_with($styles['hs-arena-tiles'][0], '/hs-arena-legendaries/tiles.css')
     && $styles['hs-arena-tiles'][1] === ['hs-card-tile'], 'The hub loads the shared tiles in order');
@@ -510,6 +517,7 @@ check(!in_array('hs-arena-legendaries', $scripts, true), 'The hub does not load 
 $styles = [];
 $options[HS_Arena_Legendaries_Page::DISABLE_OPTION] = 1;
 HS_Arena_Class_Tiers_Page::enqueue();
+HS_Arena_Legendaries_Page::enqueue();
 check(array_keys($styles) === ['hs-arena-hub'] && HS_Arena_Class_Tiers_Page::lightbox(false), 'Disabled groups leave the deck lightbox working');
 unset($options[HS_Arena_Legendaries_Page::DISABLE_OPTION]);
 $styles = [];
@@ -520,6 +528,7 @@ check(HS_Arena_Class_Tiers_Page::request(['paged' => 2]) === ['paged' => 2], 'Ne
 $_SERVER['REQUEST_URI'] = '/arena/class-tier-list/';
 $wp_query->vars = ['hs_arena_class_tiers' => 1];
 HS_Arena_Class_Tiers_Page::enqueue();
+HS_Arena_Legendaries_Page::enqueue();
 check(array_keys($styles) === ['hs-arena-class-tiers'] && !HS_Arena_Class_Tiers_Page::lightbox(false), 'No groups or hub assets on the class ranking');
 $wp_query->vars = ['hs_arena_legendaries' => 1];
 $styles = [];

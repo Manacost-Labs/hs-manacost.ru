@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 require_once __DIR__ . '/render-controls.php';
