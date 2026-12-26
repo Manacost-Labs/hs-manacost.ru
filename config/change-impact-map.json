@@ -941,6 +941,26 @@
       "checks": ["make integration", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/plugins/wp-manacost-decks_old/**", "tests/test_deck*.py", "tests/fixtures/deck*.php"],
+      "owner": "decks",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "wp-admin", "seo", "cache", "shortcodes"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-plugin-dev", "wordpress-site-ui", "wordpress-seo-editorial", "wordpress-admin-ui"],
+      "checks": ["make code-quality", "make contracts", "python3 -B -m unittest tests.test_deck_seo", "make integration", "make visual", "make seo-regression-test"]
+    },
+    {
+      "patterns": ["wordpress/plugins/indexpilot/**"],
+      "owner": "indexpilot",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "wp-admin", "seo", "wordpress-runtime"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-plugin-dev", "wordpress-seo-editorial", "wordpress-admin-ui"],
+      "checks": ["make code-quality", "make contracts", "python3 -B -m unittest tests.test_deck_seo", "make integration", "make visual", "make seo-regression-test"]
+    },
+    {
       "patterns": ["wordpress/plugins/**"],
       "owner": "regular-plugin",
       "classified": true,

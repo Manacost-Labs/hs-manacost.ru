@@ -43,6 +43,9 @@ def findings(directory: Path, files: list[str]):
         for filename, entry in report(tool, flags, paths).items():
             if not entry["messages"]:
                 continue
+            # PHPStan reports the consuming class after the source path for trait methods.
+            if tool == "phpstan" and filename.endswith(")"):
+                filename = filename.rpartition(" (in context of class ")[0] or filename
             path = directory / filename
             lines = path.read_text().splitlines()
             for item in entry["messages"]:

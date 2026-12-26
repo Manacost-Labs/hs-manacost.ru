@@ -127,6 +127,16 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertIn(check, json.loads(result.stdout)["checks"])
 
+    def test_deck_and_indexpilot_implementations_require_a_joint_seo_check(self) -> None:
+        for path in ("wp-manacost-decks_old/hs-deck-manager/seo/trait-archetype-meta.php", "indexpilot/src/Plugin.php"):
+            with self.subTest(path=path):
+                result = analyze("wordpress/plugins/" + path)
+                self.assertEqual(0, result.returncode, result.stderr)
+                checks = json.loads(result.stdout)["checks"]
+                self.assertIn("python3 -B -m unittest tests.test_deck_seo", checks)
+                self.assertIn("make code-quality", checks)
+                self.assertIn("make seo-regression-test", checks)
+
     def test_all_mu_php_sources_have_an_explicit_owner(self) -> None:
         paths = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "wordpress/mu-plugins").rglob("*.php"))
         result = analyze(*paths)

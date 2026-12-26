@@ -100,12 +100,15 @@ sys.exit(int(any(row["messages"] for row in files.values())))
         self.commit()
         (self.root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
         shutil.copy(ROOT / "phpcs-strict.xml.dist", self.root)
+        self.write("wordpress/plugins/two/render.php", "<?php\ntrait Renderer {\n"
+                   "    public function label(): string { return []; }\n}\n")
         self.write(source, "<?php\necho $_GET['old'];\necho $_GET['new'];\n"
-                           "class Example { private function orphan() {} }\n")
+                           "class Example { use Renderer; private function orphan() {} }\n")
         output = self.check("check-plugins.py", 1)
         self.assertIn("two/main.php:3: WordPress.Security.EscapeOutput", output)
         self.assertNotIn("two/main.php:2: WordPress.Security", output)
         self.assertIn("method.unused", output)
+        self.assertIn("two/render.php:3: return.type", output)
 
     @unittest.skipUnless((ROOT / "vendor/autoload.php").exists(), "requires Composer parser")
     def test_duplicates_follow_occurrences_across_moves_but_ignore_vendored_or_existing_copies(self):
