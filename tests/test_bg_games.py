@@ -18,7 +18,7 @@ class BattlegroundsGamesTest(unittest.TestCase):
             class HS_BG_Games_Catalog {
                 public static function preview_id($id) { return $id; }
             }
-            require 'hs-card-data/renders.php';
+            require 'common-card-data/renders.php';
             require 'hs-bg-games/render.php';
             echo HS_BG_Games_Render::source('BG21_025', 256), "\\n";
             echo HS_BG_Games_Render::source('BG21_025', 512), "\\n";

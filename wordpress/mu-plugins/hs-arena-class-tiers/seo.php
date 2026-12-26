@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/head.php';
+require_once __DIR__ . '/../common-virtual-page/head.php';
 
 /**
  * Meta of the page for core, AIOSEO and IndexPilot. The page is indexable once it has

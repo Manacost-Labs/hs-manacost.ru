@@ -20,20 +20,20 @@ deptrac:
             - type: directory
               value: wordpress/mu-plugins/hs-archetypes/decks-adapter\.php
             - type: directory
-              value: wordpress/mu-plugins/hs-(card-data|static-assets|virtual-page)/
+              value: wordpress/mu-plugins/common-(card-data|static-assets|virtual-page)/
     # Leaf components must not reach back into a page or into vendor plugins.
     - name: CardData
       collectors:
         - type: directory
-          value: wordpress/mu-plugins/hs-card-data/
+          value: wordpress/mu-plugins/common-card-data/
     - name: StaticAssets
       collectors:
         - type: directory
-          value: wordpress/mu-plugins/hs-static-assets/
+          value: wordpress/mu-plugins/common-static-assets/
     - name: VirtualPage
       collectors:
         - type: directory
-          value: wordpress/mu-plugins/hs-virtual-page/
+          value: wordpress/mu-plugins/common-virtual-page/
     # These two adapters intentionally integrate the installed Newspaper API.
     - name: NewspaperAdapters
       collectors:

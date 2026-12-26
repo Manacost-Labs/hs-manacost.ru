@@ -20,12 +20,40 @@ def card(key, v, marked):
 
 
 class FrameTest(unittest.TestCase):
+    def test_one_render_index_when_the_library_entry_is_still_cached(self):
+        # A request may see an older implementation at the original require_once path.
+        source = ROOT / 'wordpress/mu-plugins'
+        with tempfile.TemporaryDirectory() as tmp:
+            mu = Path(tmp)
+            for path in (source / 'hs-card-tile.php', *source.glob('hs-card-tile/*.php'),
+                         *source.glob('*card-data/*.php')):
+                target = mu / path.relative_to(source)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(path, target)
+            library = mu / 'hs-card-library'
+            library.mkdir()
+            (library / 'renders.php').write_text('''<?php final class HS_Card_Renders {
+                public static function url($id) { return "/cached/" . $id; }
+            }''')
+            for first, second in [('hs-card-tile.php', 'hs-card-library/renders.php'),
+                                  ('hs-card-library/renders.php', 'hs-card-tile.php')]:
+                with self.subTest(first=first):
+                    output = subprocess.run(['php', '-r', """
+                        define('ABSPATH', __DIR__);
+                        function add_action(...$args) {}
+                        require_once $argv[1];
+                        require_once $argv[2];
+                        echo HS_Card_Renders::url('BG21_025');
+                    """, first, second], cwd=mu, text=True, capture_output=True, timeout=10)
+                    self.assertEqual(0, output.returncode, output.stderr)
+                    self.assertEqual('/cached/BG21_025', output.stdout)
+
     def test_publish_and_rollback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             lib = root / 'wordpress/mu-plugins/hs-card-library'
             lib.mkdir(parents=True)
-            for name in ('hs-soft-nav/controls.php', 'hs-card-data/renders.php', 'hs-card-data/image.php'):
+            for name in ('hs-soft-nav/controls.php', 'common-card-data/renders.php', 'common-card-data/image.php'):
                 helper = lib.parent / name
                 helper.parent.mkdir(exist_ok=True)
                 shutil.copy(ROOT / helper.relative_to(root), helper)

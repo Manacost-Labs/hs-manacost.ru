@@ -10,6 +10,24 @@ PLUGIN = ROOT / 'wordpress/mu-plugins/hs-bg-strategies'
 
 
 class StrategiesTest(unittest.TestCase):
+    def test_strategy_cover_is_local_and_independent_of_the_archive(self):
+        result = subprocess.run(['php', '-r', """
+            define('ABSPATH', __DIR__);
+            function add_shortcode(...$args) {}
+            function add_action(...$args) {}
+            function add_filter($tag, $callback) { $GLOBALS['filters'][$tag] = $callback; }
+            function wp_json_file_decode(...$args) { return ['rows' => $GLOBALS['rows']]; }
+            function plugin_dir_url($path) { return '/mu/' . basename(dirname($path)) . '/'; }
+            require 'hs-bg-strategies.php';
+            $cover = $filters['hs_bg_strategy_cover'];
+            $rows = [['cover'=>'https://example.test/x.webp'], ['cover'=>'assets/../x.webp'], false];
+            $empty = $cover('');
+            $rows[] = ['cover'=>'assets/abc123.webp'];
+            echo json_encode([$empty, $cover('')]);
+        """], cwd=PLUGIN.parent, text=True, capture_output=True, timeout=10)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(['', '/mu/hs-bg-strategies/assets/abc123.webp'], json.loads(result.stdout))
+
     def test_snapshot(self):
         data = json.loads((PLUGIN / 'catalog.json').read_text())
         rows = data['rows']

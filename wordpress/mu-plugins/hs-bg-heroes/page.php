@@ -7,8 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/masthead.php';
-require_once __DIR__ . '/../hs-virtual-page/route.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+require_once __DIR__ . '/../common-virtual-page/route.php';
 
 /**
  * Virtual page without a WordPress post, routed like /battleground/games/: the request is mapped to a

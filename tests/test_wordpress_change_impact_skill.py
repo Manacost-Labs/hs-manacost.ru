@@ -117,9 +117,9 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
             "hs-editor-cloudflare-deferred-purge/class-cf-deleted-url-purger.php": "make integration",
             "hs-manacost-s3-rest-restore.php": "make integration",
             "manacost-social-links.php": "make visual",
-            "hs-card-data/renders.php": "bash ops/integration/card-library.sh",
-            "hs-virtual-page/query.php": "make visual",
-            "hs-static-assets/version.php": "make visual",
+            "common-card-data/renders.php": "bash ops/integration/card-library.sh",
+            "common-virtual-page/query.php": "make visual",
+            "common-static-assets/version.php": "make visual",
         }
         for path, check in paths.items():
             with self.subTest(path=path):

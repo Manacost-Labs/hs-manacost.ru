@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/query.php';
+require_once __DIR__ . '/../common-virtual-page/query.php';
 
 /**
  * Virtual pages without a WordPress post: the request is mapped to a private query var before the

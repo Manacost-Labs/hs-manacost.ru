@@ -9,7 +9,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/hs-virtual-page/masthead.php';
 require_once __DIR__ . '/hs-bg-strategies/sync.php';
 require_once __DIR__ . '/hs-bg-strategies/sources.php';
 require_once __DIR__ . '/hs-bg-strategies/library.php';
@@ -90,6 +89,18 @@ final class HS_BG_Strategies {
 			'rows'  => array(),
 			'cards' => array(),
 		);
+	}
+
+	/** First bundled cover for the guides tile, independent of live overlays. */
+	public static function cover(): string {
+		$data = self::bundled();
+		foreach ( (array) ( $data['rows'] ?? array() ) as $row ) {
+			$art = is_array( $row ) && is_string( $row['cover'] ?? null ) ? $row['cover'] : '';
+			if ( 1 === preg_match( '#^assets/[a-z0-9]+\.webp$#D', $art ) ) {
+				return plugin_dir_url( __DIR__ . '/hs-bg-strategies/embed.php' ) . $art;
+			}
+		}
+		return '';
 	}
 
 	/** Selected strategy, or the listing. */
@@ -250,7 +261,7 @@ final class HS_BG_Strategies {
 
 	/** Use the category masthead and the strategy component, without theme overrides. */
 	public static function enqueue(): void {
-		HS_Section_Masthead::enqueue_style();
+		HS_Category_Archive::enqueue_style();
 		$base = plugin_dir_url( __FILE__ ) . 'hs-bg-strategies/strategies.';
 		$file = __DIR__ . '/hs-bg-strategies/strategies.';
 		wp_enqueue_style( 'hs-bg-strategies', $base . 'css', array( 'hs-category-archive' ), (string) filemtime( $file . 'css' ) );
@@ -267,6 +278,7 @@ final class HS_BG_Strategies {
 	}
 }
 
+add_filter( 'hs_bg_strategy_cover', array( HS_BG_Strategies::class, 'cover' ), 10, 0 );
 add_filter( 'request', array( HS_BG_Strategies::class, 'request' ) );
 add_action( 'parse_query', array( HS_BG_Strategies::class, 'parse' ) );
 add_filter( 'posts_pre_query', static fn( $posts, WP_Query $query ) => HS_BG_Strategies::matches( $query ) ? array() : $posts, 10, 2 );

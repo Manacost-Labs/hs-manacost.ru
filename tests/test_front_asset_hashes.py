@@ -34,7 +34,7 @@ echo json_encode($versions);
 
 class AssetHashTest(unittest.TestCase):
     def copy_page_helpers(self, root):
-        for name in ("hs-virtual-page", "hs-static-assets"):
+        for name in ("common-virtual-page", "common-static-assets"):
             shutil.copytree(PAGE.parent.parent / name, Path(root) / name)
 
     def test_virtual_pages_get_only_the_masthead_and_archives_also_get_a_fresh_pager(self):
@@ -99,7 +99,7 @@ class AssetHashTest(unittest.TestCase):
             directory.mkdir()
             for name in ("render.php", "editor.php", "admin.php"):
                 shutil.copy(plugin / name, directory)
-            shared = plugin.parent / "hs-static-assets"
+            shared = plugin.parent / "common-static-assets"
             shutil.copytree(shared, directory.parent / shared.name)
             assets = ["public.css", "public.js", "showcase.css", "admin.css", "admin.js", "editor.css", "editor.js"]
             for name in assets:

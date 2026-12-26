@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-card-data/taxonomy.php';
+require_once __DIR__ . '/../common-card-data/taxonomy.php';
 
 /**
  * Dictionaries and access to the snapshots the hourly import keeps in non-autoloaded options.

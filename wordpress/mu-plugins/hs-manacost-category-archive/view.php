@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/masthead.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
 
 /**
  * Renders the header, tabs and article list from the arrays built by HS_Category_Archive_Data.

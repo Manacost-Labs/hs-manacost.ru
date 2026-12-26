@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-static-assets/version.php';
+require_once __DIR__ . '/../common-static-assets/version.php';
 
 /**
  * Renders nothing unless the owner has a live creative in the slot, so an

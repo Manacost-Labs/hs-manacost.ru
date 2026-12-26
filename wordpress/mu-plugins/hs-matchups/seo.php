@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/head.php';
+require_once __DIR__ . '/../common-virtual-page/head.php';
 
 /** Metadata for core, AIOSEO and IndexPilot. */
 final class HS_Matchups_Seo {

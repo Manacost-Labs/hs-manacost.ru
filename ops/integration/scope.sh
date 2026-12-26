@@ -10,9 +10,10 @@ integration_project_name() {
 # A reused fixture may predate the extraction of shared tool modules.
 integration_refresh_tool_modules() {
     local mu=${1:?fixture MU directory required}
-    cp -a wordpress/mu-plugins/{hs-card-data,hs-static-assets,hs-virtual-page} "$mu/"
-    find "$mu"/{hs-card-data,hs-static-assets,hs-virtual-page} -type d -exec chmod 0755 {} +
-    find "$mu"/{hs-card-data,hs-static-assets,hs-virtual-page} -type f -exec chmod 0644 {} +
+    # Shared packages sort before their consumers during production file sync.
+    cp -a wordpress/mu-plugins/{common-card-data,common-static-assets,common-virtual-page} "$mu/"
+    find "$mu"/{common-card-data,common-static-assets,common-virtual-page} -type d -exec chmod 0755 {} +
+    find "$mu"/{common-card-data,common-static-assets,common-virtual-page} -type f -exec chmod 0644 {} +
 }
 
 # A quota alone can exhaust a frame's CPU time in a burst on many cores.

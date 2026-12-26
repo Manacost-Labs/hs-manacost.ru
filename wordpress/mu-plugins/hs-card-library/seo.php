@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/head.php';
+require_once __DIR__ . '/../common-virtual-page/head.php';
 
 /**
  * Meta for core, AIOSEO (staging) and IndexPilot (production), following HS_BG_Heroes_Seo.

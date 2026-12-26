@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/masthead.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
 
 /**
  * Every value is escaped while the markup is built. The tier list works without the script:

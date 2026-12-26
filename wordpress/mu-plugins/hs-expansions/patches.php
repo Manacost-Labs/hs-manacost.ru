@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-card-data/taxonomy.php';
+require_once __DIR__ . '/../common-card-data/taxonomy.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /** Archive navigation, independently addressable releases and article embeds. */

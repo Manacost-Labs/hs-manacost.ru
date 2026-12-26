@@ -1,10 +1,10 @@
 <?php
 /**
- * Compatibility entry point for integrations loading the library's render resolver.
+ * Keep a single require_once path while OPcache may still serve the original class here.
  *
  * @package HSManacost
  */
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-card-data/renders.php';
+require_once __DIR__ . '/../common-card-data/renders.php';

@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-card-data/image.php';
+require_once __DIR__ . '/../common-card-data/image.php';
 
 /**
  * Pure HTML builders of the feed, game pages and tiers. Every value is escaped where

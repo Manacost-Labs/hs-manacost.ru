@@ -252,7 +252,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_bg_heroes tests.test_koloda_api -v", "bash ops/integration/bg-heroes.sh", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/plugins/hs-tooltip/hs-smart-tooltip.php", "wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/hs-card-data/**", "tests/test_frame404.py", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "tests/support/mode-contrast.mjs", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
+      "patterns": ["wordpress/plugins/hs-tooltip/hs-smart-tooltip.php", "wordpress/mu-plugins/hs-card-library.php", "wordpress/mu-plugins/hs-card-library/**", "wordpress/mu-plugins/common-card-data/**", "tests/test_frame404.py", "wordpress/mu-plugins/hs-card-tile.php", "wordpress/mu-plugins/hs-card-tile/**", "tests/test_card_library.py", "tests/fixtures/card-library.php", "tests/fixtures/card-library/**", "tests/card-library/**", "tests/support/mode-contrast.mjs", "ops/integration/card-library.sh", "docs/runbooks/card-library.md"],
       "owner": "public-card-library",
       "classified": true,
       "risk": "high",
@@ -322,7 +322,7 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_arena_legendaries tests.test_koloda_api -v", "bash ops/integration/arena-legendaries.sh", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-virtual-page/**", "tests/test_virtual_pages.py"],
+      "patterns": ["wordpress/mu-plugins/common-virtual-page/**", "tests/test_virtual_pages.py"],
       "owner": "public-tool-pages",
       "classified": true,
       "risk": "high",
@@ -332,7 +332,7 @@
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "make seo-regression-test", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-static-assets/**", "tests/test_front_asset_hashes.py"],
+      "patterns": ["wordpress/mu-plugins/common-static-assets/**", "tests/test_front_asset_hashes.py"],
       "owner": "static-asset-versions",
       "classified": true,
       "risk": "medium",

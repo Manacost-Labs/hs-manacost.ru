@@ -247,29 +247,15 @@ final class HS_Category_Archive_Seo {
 		$last  = $count % 10;
 		$teen  = $count % 100 >= 11 && $count % 100 <= 14;
 		$form  = $teen || 0 === $last || $last >= 5 ? $forms[2] : ( 1 === $last ? $forms[0] : $forms[1] );
+		$cover = apply_filters( 'hs_bg_strategy_cover', '' );
 		return array(
 			'href' => home_url( '/category/polya-srazhenij/' . $slug . '/' ),
 			'name' => 'Гайды по стратегиям',
-			'art'  => self::bg_strategy_art(),
+			'art'  => is_string( $cover ) ? $cover : '',
 			'zoom' => '1',
 			'lead' => $count > 0 ? '<b>' . esc_html( (string) $count ) . '</b> ' . $form . ' по сборкам' : 'Как собрать сильный стол',
 			'note' => 'Что собирать под каждый тип существ',
 		);
-	}
-
-	/** Cover art of the first strategy in the bundled editorial catalog (no live overlays needed for one image), or empty string. */
-	private static function bg_strategy_art(): string {
-		if ( ! class_exists( 'HS_BG_Strategies' ) || ! defined( 'WPMU_PLUGIN_DIR' ) ) {
-			return '';
-		}
-		$data = HS_BG_Strategies::bundled();
-		foreach ( (array) ( $data['rows'] ?? array() ) as $row ) {
-			$art = is_array( $row ) && is_string( $row['cover'] ?? null ) ? $row['cover'] : '';
-			if ( 1 === preg_match( '#^assets/[a-z0-9]+\.webp$#D', $art ) ) {
-				return plugin_dir_url( WPMU_PLUGIN_DIR . '/hs-bg-strategies/embed.php' ) . $art;
-			}
-		}
-		return '';
 	}
 
 	/**

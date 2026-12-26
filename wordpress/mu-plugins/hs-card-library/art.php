@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-card-data/image.php';
+require_once __DIR__ . '/../common-card-data/image.php';
 
 /**
  * Downloaded card art.
