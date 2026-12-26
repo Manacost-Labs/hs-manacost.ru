@@ -359,7 +359,7 @@ function svl_render_locker($atts, $content = null) {
     // svl-input(-wrap), svl-btn-submit, svl-btn-label/-loader, svl-error, svl-success, svl-content-protector.
     ob_start();
     ?>
-    <div class="svl-wrapper svl-theme-<?php echo esc_attr($theme); ?>" id="<?php echo esc_attr($locker_id); ?>" data-post-id="<?php echo esc_attr($locker_post); ?>" data-index="<?php echo esc_attr($locker_index); ?>">
+    <div class="svl-wrapper svl-theme-<?php echo esc_attr($theme); ?>" id="<?php echo esc_attr($locker_id); ?>" data-post-id="<?php echo esc_attr((string) $locker_post); ?>" data-index="<?php echo esc_attr((string) $locker_index); ?>">
         <input type="text" name="vip_check" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; opacity:0; pointer-events:none;" aria-hidden="true">
 
         <?php echo $teaser_html; ?>
