@@ -87,14 +87,18 @@ final class HS_Archetypes_Names {
 	 * @return array<int, array<int, mixed>>
 	 */
 	public static function refresh_costs( array $cards, array $dbfs ): array {
-		$library = class_exists( 'HS_Card_Library_Snapshot' ) ? HS_Card_Library_Snapshot::cards() : array();
+		$ids = array();
 		foreach ( $dbfs as $dbf ) {
-			if ( ! isset( $cards[ $dbf ] ) ) {
-				continue;
+			if ( isset( $cards[ $dbf ] ) ) {
+				$ids[ $dbf ] = $cards[ $dbf ][0];
 			}
-			$row = $library[ $dbf ] ?? array();
-			if ( ( $row['id'] ?? null ) === $cards[ $dbf ][0] && is_int( $row['cost'] ?? null ) && $row['cost'] >= 0 ) {
-				$cards[ $dbf ][2] = $row['cost'];
+		}
+		// Ask once per sync, without reading individual card partitions in a loop.
+		$costs = apply_filters( 'hs_deck_card_costs', array(), $ids );
+		foreach ( $ids as $dbf => $id ) {
+			$cost = $costs[ $dbf ] ?? null;
+			if ( is_int( $cost ) && $cost >= 0 ) {
+				$cards[ $dbf ][2] = $cost;
 			} elseif ( null === $cards[ $dbf ][2] ) {
 				$cards[ $dbf ][2] = self::mana( $dbf );
 			}

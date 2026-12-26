@@ -475,8 +475,12 @@ check(str_contains($corrected, '<meta property="og:url" content="https://hs-mana
 $levels = ob_get_level();
 ob_start();
 HS_BG_Video_Seo::head_start();
+HS_BG_Video_Seo::head_start();
+check(ob_get_level() === $levels + 2, 'A second head_start keeps the same buffer');
 echo $indexpilot_head;
 HS_BG_Video_Seo::head_finish();
+HS_BG_Video_Seo::head_finish();
+check(ob_get_level() === $levels + 1, 'A second head_finish leaves the enclosing buffer alone');
 $printed = (string) ob_get_clean();
 check(ob_get_level() === $levels && str_contains($printed, '<meta property="og:title" content="Видео по Полям сражений'), 'The head is buffered and printed corrected');
 final class Fixture_Graph {

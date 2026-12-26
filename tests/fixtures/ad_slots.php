@@ -386,6 +386,7 @@ check( $robots === HS_Ad_Slots_Route::robots( $robots, false ), 'Private sites k
 
 // Showcase: noindex, every place with its screenshots.
 $doc = HS_Ad_Slots_Showcase::document();
+check( str_contains( $doc, 'showcase.css?ver=' . substr( hash_file( 'sha256', $root . '/showcase.css' ), 0, 16 ) ), 'Public showcase uses the current stylesheet' );
 check( false !== strpos( $doc, '<meta name="robots" content="noindex, nofollow">' ), 'Showcase is noindex' );
 check( 29 === substr_count( $doc, 'class="hs-ad-sc-card"' ), 'Showcase lists every place once' );
 check( 54 === substr_count( $doc, '<img src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-ad-slots/mockups/' ), 'Showcase shows all 54 screenshots' );

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 define('ABSPATH', '/');
-require_once dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-card-library/data.php';
 function content_url($path) { return 'https://fixture.invalid/wp-content/' . $path; }
 
 $options = [];
@@ -348,6 +347,9 @@ $_SERVER['REQUEST_URI'] = '/patches/37.2.2/';
 HS_Expansions_Page::forget();
 HS_Expansions_Page::prepare();
 $detail = HS_Expansions_Page::body();
+check(str_contains($detail, 'data-field="classes" value="mage" aria-label="Маг"')
+    && str_contains($detail, 'data-field="tribes" value="beast" aria-label="Звери"')
+    && str_contains($detail, 'data-field="tribes" value="totem" aria-label="Тотемы"'), 'Patch filters include shared and patch-specific labels without the library page');
 ob_start();
 HS_Expansions_Page::head();
 $detailHead = ob_get_clean();
