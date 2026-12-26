@@ -44,8 +44,8 @@ class LegacyShortcodesRemovedTests(unittest.TestCase):
         self.assertIn(".hs-vs-index", css)
 
     def test_hs_deck_archetypes_is_removed_while_other_deck_shortcodes_remain(self) -> None:
-        manager = DECKS_PLUGIN / "hs-deck-manager"
-        php = "\n".join(source.read_text(encoding="utf-8") for source in manager.rglob("*.php"))
+        folders = (DECKS_PLUGIN / "hs-deck-manager", DECKS_PLUGIN / "components")
+        php = "\n".join(source.read_text(encoding="utf-8") for folder in folders for source in folder.rglob("*.php"))
         for forbidden in (
             "add_shortcode('hs_deck_archetypes'",
             "wp_ajax_hs_deck_archetypes_page",

@@ -26,31 +26,32 @@ if (!function_exists('hs_mb_lower')) {
     }
 }
 
+// При пофайловой выкладке components/ попадает на диск раньше hs-deck-manager/.
 // Менеджер также подключают напрямую из тем, служебных скриптов и тестов.
-require_once __DIR__ . '/data/class-card-catalog.php';
-require_once __DIR__ . '/data/trait-deck-type.php';
-require_once __DIR__ . '/data/trait-feed-index.php';
-require_once __DIR__ . '/data/trait-deck-mode.php';
-require_once __DIR__ . '/data/trait-archetypes.php';
-require_once __DIR__ . '/feed/class-filters.php';
-require_once __DIR__ . '/feed/trait-form.php';
-require_once __DIR__ . '/feed/trait-query.php';
-require_once __DIR__ . '/feed/trait-pagination.php';
-require_once __DIR__ . '/feed/trait-archetype-archive.php';
-require_once __DIR__ . '/feed/trait-random-row.php';
-require_once __DIR__ . '/feed/trait-events.php';
-require_once __DIR__ . '/cards/trait-labels.php';
-require_once __DIR__ . '/cards/trait-list.php';
-require_once __DIR__ . '/cards/trait-card.php';
-require_once __DIR__ . '/cards/trait-images.php';
-require_once __DIR__ . '/cards/trait-embeds.php';
-require_once __DIR__ . '/cards/trait-deck-page.php';
-require_once __DIR__ . '/seo/trait-robots.php';
-require_once __DIR__ . '/seo/trait-archetype-data.php';
-require_once __DIR__ . '/seo/trait-archetype-meta.php';
-require_once __DIR__ . '/admin/trait-editor.php';
-require_once __DIR__ . '/admin/trait-settings.php';
-require_once __DIR__ . '/admin/trait-actions.php';
+require_once __DIR__ . '/../components/data/class-card-catalog.php';
+require_once __DIR__ . '/../components/data/trait-deck-type.php';
+require_once __DIR__ . '/../components/data/trait-feed-index.php';
+require_once __DIR__ . '/../components/data/trait-deck-mode.php';
+require_once __DIR__ . '/../components/data/trait-archetypes.php';
+require_once __DIR__ . '/../components/feed/class-filters.php';
+require_once __DIR__ . '/../components/feed/trait-form.php';
+require_once __DIR__ . '/../components/feed/trait-query.php';
+require_once __DIR__ . '/../components/feed/trait-pagination.php';
+require_once __DIR__ . '/../components/feed/trait-archetype-archive.php';
+require_once __DIR__ . '/../components/feed/trait-random-row.php';
+require_once __DIR__ . '/../components/feed/trait-events.php';
+require_once __DIR__ . '/../components/cards/trait-labels.php';
+require_once __DIR__ . '/../components/cards/trait-list.php';
+require_once __DIR__ . '/../components/cards/trait-card.php';
+require_once __DIR__ . '/../components/cards/trait-images.php';
+require_once __DIR__ . '/../components/cards/trait-embeds.php';
+require_once __DIR__ . '/../components/cards/trait-deck-page.php';
+require_once __DIR__ . '/../components/seo/trait-robots.php';
+require_once __DIR__ . '/../components/seo/trait-archetype-data.php';
+require_once __DIR__ . '/../components/seo/trait-archetype-meta.php';
+require_once __DIR__ . '/../components/admin/trait-editor.php';
+require_once __DIR__ . '/../components/admin/trait-settings.php';
+require_once __DIR__ . '/../components/admin/trait-actions.php';
 
 /**
  * Точка входа плагина колод. Шорткоды и хуки WordPress привязаны к одному объекту,

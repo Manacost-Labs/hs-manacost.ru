@@ -128,7 +128,7 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
                 self.assertIn(check, json.loads(result.stdout)["checks"])
 
     def test_deck_and_indexpilot_implementations_require_a_joint_seo_check(self) -> None:
-        for path in ("wp-manacost-decks_old/hs-deck-manager/seo/trait-archetype-meta.php", "indexpilot/src/Plugin.php"):
+        for path in ("wp-manacost-decks_old/components/seo/trait-archetype-meta.php", "indexpilot/src/Plugin.php"):
             with self.subTest(path=path):
                 result = analyze("wordpress/plugins/" + path)
                 self.assertEqual(0, result.returncode, result.stderr)

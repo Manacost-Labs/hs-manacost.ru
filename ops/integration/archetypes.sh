@@ -28,7 +28,7 @@ cp wordpress/mu-plugins/hs-manacost-site-header/tree.php "$site/wp-content/mu-pl
 rm -rf "$site/wp-content/mu-plugins/hs-archetypes"
 cp -a wordpress/mu-plugins/hs-archetypes "$site/wp-content/mu-plugins/"
 cp wordpress/plugins/wp-manacost-decks_old/templates/taxonomy-deck-archetype.php "$site/wp-content/plugins/wp-manacost-decks_old/templates/"
-cp -a wordpress/plugins/wp-manacost-decks_old/hs-deck-manager "$site/wp-content/plugins/wp-manacost-decks_old/"
+cp -a wordpress/plugins/wp-manacost-decks_old/{components,hs-deck-manager} "$site/wp-content/plugins/wp-manacost-decks_old/"
 cp wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js "$site/wp-content/plugins/wp-manacost-decks_old/assets/js/"
 cp wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/"
 chmod 0644 "$site/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js" "$site/wp-content/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css"
@@ -45,8 +45,8 @@ find "$site/wp-content/mu-plugins/hs-manacost-lightbox" "$site/wp-content/mu-plu
 # The site card tooltip: its dictionary gives Russian names, its script the card hover.
 rm -rf "$site/wp-content/plugins/hs-tooltip"
 cp -a wordpress/plugins/hs-tooltip "$site/wp-content/plugins/hs-tooltip"
-find "$site/wp-content/plugins/hs-tooltip" "$site/wp-content/plugins/wp-manacost-decks_old/hs-deck-manager" -type d -exec chmod 0755 {} +
-find "$site/wp-content/plugins/hs-tooltip" "$site/wp-content/plugins/wp-manacost-decks_old/hs-deck-manager" -type f -exec chmod 0644 {} +
+find "$site/wp-content/plugins/hs-tooltip" "$site/wp-content/plugins/wp-manacost-decks_old/"{components,hs-deck-manager} -type d -exec chmod 0755 {} +
+find "$site/wp-content/plugins/hs-tooltip" "$site/wp-content/plugins/wp-manacost-decks_old/"{components,hs-deck-manager} -type f -exec chmod 0644 {} +
 find "$site/wp-content/mu-plugins/hs-archetypes" -type d -exec chmod 0755 {} +
 find "$site/wp-content/mu-plugins/hs-archetypes" "$site/wp-content/mu-plugins/hs-archetypes.php" "$site/wp-content/mu-plugins/manacost-koloda-api.php" -type f -exec chmod 0644 {} +
 # IndexPilot-like head: timing on template_redirect, social tags of the home page and the schema graph.

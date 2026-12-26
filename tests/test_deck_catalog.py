@@ -11,7 +11,7 @@ REQUEST = r"""
 define('ABSPATH', __DIR__);
 define('HOUR_IN_SECONDS', 3600);
 define('ARRAY_A', 'ARRAY_A');
-require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/data/class-card-catalog.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/data/class-card-catalog.php';
 
 function absint($value) { return abs((int) $value); }
 function apply_filters($hook, $value) {
@@ -55,8 +55,8 @@ echo json_encode([$one, $two, wpdb::$queries], JSON_THROW_ON_ERROR);
 """
 
 ARCHIVE = REQUEST + r"""
-require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/data/trait-deck-mode.php';
-require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/data/trait-archetypes.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/data/trait-deck-mode.php';
+require 'wordpress/plugins/wp-manacost-decks_old/components/data/trait-archetypes.php';
 
 function is_wp_error($item) { return false; }
 function sanitize_title($slug) { return $slug; }
