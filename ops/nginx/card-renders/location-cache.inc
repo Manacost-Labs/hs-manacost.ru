@@ -4,7 +4,7 @@
         access_log /var/log/nginx/hs-render-timing.log hs_render_cached;
         proxy_pass http://127.0.0.1:18197;
         proxy_connect_timeout 1s;
-        # Must stay longer than --timeout of the mount, so that it can ask the storage again.
+        # Must stay longer than all tries of origin.conf together.
         proxy_read_timeout 10s;
         proxy_next_upstream off;
         proxy_buffering on;
