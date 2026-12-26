@@ -317,15 +317,32 @@ async function savedArticles(t, count) {
   return { ...f, headers, sessionId, saved, list };
 }
 
-test('cached account pages still receive a visible bookmark UUID and can load the last page', async t => {
-  const f = await savedArticles(t, 21);
+test('cached account pages receive a UUID and only links they can render, without deleting newer links', async t => {
+  const f = await savedArticles(t, 23);
   f.denyFavorite(f.saved[19].postId);
   const { headers } = f;
   const first = await (await f.call(favoritesUrl, { headers })).json();
   assert.equal(first.nextCursor, f.saved[18].id);
   assert.equal(first.items.length, 19);
   const second = await f.call(favoritesUrl + '?cursor=' + first.nextCursor, { headers });
-  assert.deepEqual(await second.json(), { items: f.saved.slice(20), nextCursor: null });
+  assert.match(f.saved.at(-1).path, /%/);
+  assert.deepEqual(await second.json(), { items: f.saved.slice(20, -1), nextCursor: null });
+  const modern = await f.list(first.nextCursor);
+  assert.deepEqual(await modern.json(), { items: f.saved.slice(20), nextCursor: null });
+});
+
+test('a stale profile cannot read another session’s bookmarks, even on a first-page retry', async t => {
+  const f = await savedArticles(t, 2);
+  const a = await f.reader('previous-owner');
+  const b = await f.reader('owner');
+  const batches = [];
+  f.onFavorites(ids => batches.push(ids));
+  const mismatched = await f.list(null, { ...b.headers, 'x-reader-favorites-profile': a.me.profile.id });
+  assert.equal(mismatched.status, 401);
+  assert.deepEqual(await mismatched.json(), { error: 'not_authenticated' });
+  assert.deepEqual(batches, []);
+  const same = await f.list(null, { ...b.headers, 'x-reader-favorites-profile': b.me.profile.id });
+  assert.deepEqual(await same.json(), { items: f.saved, nextCursor: null });
 });
 
 for (const scenario of ['removed after reading', 'withdrawn by WordPress', 'first 20 withdrawn']) {

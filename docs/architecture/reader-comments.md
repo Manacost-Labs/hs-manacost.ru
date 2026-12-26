@@ -96,9 +96,17 @@ rows intact. If an empty page still has a cursor, the reader can continue
 with «Показать ещё». Only a null cursor ends the list.
 
 Updated clients request positions with `X-Reader-Favorites-Cursor: v1` and
-pass the cursor back unchanged. Previously opened tabs without this header
-receive the last visible bookmark UUID when more rows remain. If neither
-batch contains a visible bookmark, these older tabs need a refresh to continue.
+pass the cursor back unchanged. They send the last confirmed profile ID in
+`X-Reader-Favorites-Profile`. A mismatch returns 401 before the list or
+editorial lookup. The server always determines ownership from the session.
+During a session check, the account defers reads until the same owner is
+confirmed. A change of owner or logout discards deferred requests.
+
+Previously opened tabs without the cursor header receive the last visible
+bookmark UUID when more rows remain. Those tabs reject a whole list if one
+link contains a percent escape. The API omits such entries from the legacy
+response and keeps the bookmarks for updated clients. If neither batch
+contains a compatible bookmark, these older tabs need a refresh to continue.
 The service accepts a legacy UUID
 while the corresponding bookmark still belongs to the reader. A missing
 legacy row, a foreign cursor or a malformed token yields `400 invalid_cursor`.

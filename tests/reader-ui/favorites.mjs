@@ -19,6 +19,8 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
   const links = page.locator('[data-reader-favorites-list] a');
   const last = page.getByRole('link', { name: 'Закладка 1', exact: true });
   let empty = false, legacy = false, failOnce = false, pendingRemoval, pendingRetry;
+  const reads = [];
+  let switched = false;
   const handler = async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -30,10 +32,15 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
       return route.fulfill({ json: store.remove(subject, profileId, Number(url.pathname.split('/').at(-1))) });
     }
     assert.equal(request.headers()['x-reader-favorites-cursor'], 'v1');
+    reads.push(request.headers()['x-reader-favorites-profile']);
+    if (switched) {
+      return route.fulfill({ json: { items: [{ ...first.items[0], title: 'Чужая закладка' }], nextCursor: null } });
+    }
     const cursor = url.searchParams.get('cursor');
     if (!cursor && pendingRetry) {
       const waiting = pendingRetry;
       pendingRetry = null;
+      waiting.started?.resolve();
       await waiting.promise;
     }
     if (!cursor) return route.fulfill({ json: {
@@ -96,6 +103,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     // A cached UUID cannot be resumed after its bookmark disappears. Retry from the top.
     empty = false;
     legacy = true;
+    const cached = first;
     await open();
     store.remove(subject, profileId, first.items.at(-1).postId);
     await more.click();
@@ -117,6 +125,49 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     await last.waitFor({ timeout: 3000 });
     assert.deepEqual(await links.allTextContents(), first.items.map(item => item.title));
     assert.equal(await more.isHidden(), true);
+
+    // Reverse the response order. On focus the browser now has another session's cookie.
+    first = cached;
+    legacy = true;
+    await open();
+    await more.click();
+    await more.getByText('Повторить').waitFor();
+    first = store.list(subject, profileId);
+    legacy = false;
+    const restarted = Promise.withResolvers();
+    const started = Promise.withResolvers();
+    pendingRetry = { ...restarted, started };
+    const bootstrap = '**/reader-api/v1/{me,bootstrap}';
+    const refresh = Promise.withResolvers();
+    const failRefresh = async route => {
+      await refresh.promise;
+      await route.fulfill({ status: 503, json: { error: 'unavailable' } });
+    };
+    await page.route(bootstrap, failRefresh);
+    try {
+      await Promise.all([page.waitForRequest('**/reader-api/v1/favorites'), more.click()]);
+      await started.promise;
+      const before = reads.length;
+      switched = true;
+      await Promise.all([page.waitForRequest(bootstrap), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
+      const oldResponse = page.waitForResponse('**/reader-api/v1/favorites');
+      restarted.resolve();
+      await (await oldResponse).finished();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      refresh.resolve();
+      await page.locator('[data-reader-refresh-session]').waitFor();
+      assert.equal(reads.length, before, 'a pending or unavailable identity must not trigger a retry');
+      assert.equal(await page.getByText('Чужая закладка').count(), 0);
+    } finally {
+      switched = false;
+      restarted.resolve();
+      refresh.resolve();
+      await page.unroute(bootstrap, failRefresh);
+    }
+    await page.locator('[data-reader-refresh-session]').click();
+    await last.waitFor({ timeout: 3000 });
+    assert.deepEqual(await links.allTextContents(), first.items.map(item => item.title));
+    assert.ok(reads.every(owner => owner === profileId), 'each read is tied to the last verified profile');
   } finally {
     pendingRemoval?.resolve();
     await page.unroute(pattern, handler);

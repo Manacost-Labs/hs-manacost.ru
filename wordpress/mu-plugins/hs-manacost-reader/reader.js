@@ -84,6 +84,8 @@
 		let favoritesLoaded = false;
 		let favoritesFailed = false;
 		let favoritesOwnerId = '';
+		let favoritesConfirmed = false;
+		let pendingFavoritesLoad = null;
 		let favoritesObserver = null;
 		let favoritesScheduleCancel = null;
 
@@ -122,10 +124,14 @@
 		}
 
 		function revealFavorites() {
-			if ( ! favoritesPanel || ! sessionActive ) return;
+			if ( ! favoritesPanel || ! sessionActive || ! favoritesConfirmed ) return;
 			favoritesPanel.hidden = false;
 			void loadActivity();
 			cancelDeferredFavoritesLoad();
+			if ( pendingFavoritesLoad !== null ) {
+				void loadFavorites( pendingFavoritesLoad.append );
+				return;
+			}
 			if ( favoritesLoaded || favoritesController ) return;
 			if ( ! favoritesSentinel || ! ( 'IntersectionObserver' in window ) ) {
 				scheduleFavoritesLoad();
@@ -149,6 +155,8 @@
 			favoritesLoaded = false;
 			favoritesFailed = false;
 			favoritesOwnerId = '';
+			favoritesConfirmed = false;
+			pendingFavoritesLoad = null;
 			favoritesList?.replaceChildren();
 			if ( favoritesStatus ) favoritesStatus.textContent = '';
 			if ( favoritesMore ) {
@@ -280,6 +288,12 @@
 
 		async function loadFavorites( append = false ) {
 			if ( ! sessionActive || favoritesController || ! favoritesStatus ) return;
+			// A focus refresh keeps the form visible, but the cookie may have changed.
+			if ( ! favoritesConfirmed ) {
+				pendingFavoritesLoad = { append };
+				return;
+			}
+			pendingFavoritesLoad = null;
 			const ticket = generation;
 			const requestController = new AbortController();
 			favoritesController = requestController;
@@ -294,7 +308,7 @@
 				const query = append && favoritesCursor ? `?cursor=${ encodeURIComponent( favoritesCursor ) }` : '';
 				const response = await fetch( `/reader-api/v1/favorites${ query }`, {
 					credentials: 'same-origin', cache: 'no-store', signal: requestController.signal,
-					headers: { Accept: 'application/json', 'X-Reader-Favorites-Cursor': 'v1' },
+					headers: { Accept: 'application/json', 'X-Reader-Favorites-Cursor': 'v1', 'X-Reader-Favorites-Profile': favoritesOwnerId },
 				} );
 				const body = await response.text();
 				if ( ! favoriteRequestCurrent( requestController, ticket ) ) return;
@@ -340,7 +354,7 @@
 		}
 
 		async function removeFavorite( item, button ) {
-			if ( ! sessionActive || ! currentCsrfToken || ! favoritesRows.some( value => value.id === item.id ) ) return;
+			if ( ! sessionActive || ! favoritesConfirmed || ! currentCsrfToken || ! favoritesRows.some( value => value.id === item.id ) ) return;
 			const ticket = generation;
 			favoritesRows = favoritesRows.filter( value => value.id !== item.id );
 			button.disabled = true;
@@ -557,6 +571,7 @@
 			logout.addEventListener( 'click', () => logoutRequest( currentCsrfToken ) );
 			accountActions.append( logout );
 			sessionActive = true;
+			favoritesConfirmed = true;
 			if ( profileOverview && ! profileOverview.hidden ) revealFavorites();
 			void refreshAdministrator();
 		}
@@ -600,6 +615,7 @@
 
 		async function refresh( refreshOptions = {} ) {
 			if ( logoutInFlight ) return;
+			favoritesConfirmed = false;
 			clearAdministrator();
 			if ( controller ) controller.abort();
 			const requestController = new AbortController();
@@ -659,7 +675,9 @@
 			if ( favoritesPanel ) favoritesPanel.hidden = true;
 		} );
 		root.querySelector( '[data-reader-cancel-editor]' )?.addEventListener( 'click', () => {
-			if ( sessionActive ) revealFavorites();
+			// A profile mutation may have interrupted a pending session check.
+			if ( sessionActive && ! favoritesConfirmed && ! controller ) void refresh( { preserveDraft: true } );
+			else if ( sessionActive ) revealFavorites();
 		} );
 		favoritesMore?.addEventListener( 'click', () => { void loadFavorites( Boolean( favoritesCursor ) ); } );
 		search?.addEventListener( 'input', renderFavorites );

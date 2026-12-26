@@ -39,6 +39,11 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
         if (request.method !== 'GET' || [...url.searchParams.keys()].some(key => key !== 'cursor') || url.searchParams.getAll('cursor').length > 1) return null;
         if (!store.getSession(id)) fail(401, 'not_authenticated');
         const { session, profile } = await reader(id, signal);
+        // A tab may still show the previous account after a cookie change.
+        // The session alone grants access. The expected profile can only restrict it.
+        const expectedProfile = request.headers.get('x-reader-favorites-profile');
+        if (expectedProfile !== null && expectedProfile !== profile.id) fail(401, 'not_authenticated');
+        const supportsPosition = request.headers.get('x-reader-favorites-cursor') === 'v1';
         let cursor = url.searchParams.get('cursor');
         const items = [];
         // Skip a fully withdrawn batch without letting a large list monopolize the request.
@@ -55,7 +60,8 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
               favorites.remove(session.userId, profile.id, favorite.postId, favorite.id);
             } else if (article?.allowed === true) {
               const reconciled = favorites.reconcile(session.userId, profile.id, favorite.id, article);
-              if (reconciled) items.push(reconciled);
+              // Older tabs reject the entire page for one percent-encoded permalink.
+              if (reconciled && (supportsPosition || !reconciled.path.includes('%'))) items.push(reconciled);
             } else {
               fail(503, 'comments_unavailable');
             }
@@ -64,7 +70,6 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
         }
         // Older open account pages validate every continuation as a bookmark UUID.
         // Never substitute the ID of an unpublished or concurrently removed row.
-        const supportsPosition = request.headers.get('x-reader-favorites-cursor') === 'v1';
         const nextCursor = cursor && !supportsPosition ? items.at(-1)?.id ?? null : cursor;
         return json(200, { items, nextCursor });
       }
