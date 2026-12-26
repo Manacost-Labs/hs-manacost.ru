@@ -1,6 +1,7 @@
 import json
 import os
 import shlex
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -12,9 +13,57 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'ops/site-audit'))
 import site_audit as audit
 import backups
+import collect
 
 
 class SiteAudit(unittest.TestCase):
+    def test_inventory_warns_for_unenrolled_administrators_without_exposing_accounts(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE site_users (ID integer);
+            CREATE TABLE site_usermeta (user_id integer, meta_key text, meta_value text);
+            CREATE TABLE site_wfls_2fa_secrets (user_id integer);
+            CREATE TABLE site_wfls_passkeys (user_id integer);
+            INSERT INTO site_users VALUES (11), (22), (33);
+            INSERT INTO site_usermeta VALUES
+                (11,'site_capabilities','a:1:{s:13:"administrator";b:1;}'),
+                (22,'site_capabilities','a:2:{s:6:"editor";b:1;s:13:"administrator";b:1;}'),
+                (33,'site_capabilities','a:1:{s:6:"editor";b:1;}'),
+                (33,'other_capabilities','a:1:{s:13:"administrator";b:1;}');
+            INSERT INTO site_wfls_passkeys VALUES (11), (11);
+        """)
+
+        def cli(*args):
+            if 'plugin' in args:
+                return '[{"name":"wordfence","version":"9.2.0"}]'
+            if 'option' in args:
+                return 'theme'
+            if '--export' in args:
+                return '{}'
+            if args[-2:] == ('db', 'prefix'):
+                return 'site_'
+            row = db.execute(next(arg for arg in args if arg.startswith('SELECT '))).fetchone()
+            return '\t'.join(map(str, row))
+
+        with patch.object(collect, 'wordpress', side_effect=cli), patch.object(collect, 'host', return_value={}), \
+                patch.object(collect, 'verified_check', return_value=0), patch.object(collect, 'skill_digests', return_value=[]):
+            self.assertIs(collect.collect().get('admin_enrollment'), False)
+            db.execute('INSERT INTO site_wfls_2fa_secrets VALUES (22)')
+            self.assertIs(collect.collect().get('admin_enrollment'), True)
+            db.execute('DELETE FROM site_usermeta')
+            self.assertIsNone(collect.admin_enrollment([]))
+        with patch.object(collect, 'wordpress', return_value='unexpected prefix'):
+            self.assertIsNone(collect.admin_enrollment([]))
+        with patch.object(collect, 'wordpress', side_effect=subprocess.TimeoutExpired('wp', 1)):
+            self.assertIsNone(collect.admin_enrollment([]))
+        self.assertIn('Wordfence', audit.enrollment_warning(False))
+        self.assertEqual('', audit.enrollment_warning(True))
+        for value in (None, 'unexpected', 1):
+            message = audit.enrollment_warning(value)
+            self.assertIn('unavailable', message)
+            self.assertNotIn('unexpected', message)
+
     def test_retired_tunnel_stays_absent_and_reappearing_unit_is_drift(self):
         manifest = json.loads((ROOT / 'config/site-host.json').read_text())
         retired = '/etc/systemd/system/hs-manacost-db-reverse-tunnel.service'
