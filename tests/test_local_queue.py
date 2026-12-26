@@ -3,6 +3,7 @@ import fcntl
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -219,6 +220,41 @@ print(sys.argv[-1])
             quick.unlink()
             quick.symlink_to(root / "gate.py")
             self.assertEqual(run(0, "check"), full)
+
+    def test_installed_analyzers_run_only_in_the_memory_checked_queue(self):
+        # Exercise discovery with a fake Composer installation in an isolated checkout.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            for name in ("Makefile", "ops/ci/run-tests.py", "tests/test_project_architecture.py", "phpcs-strict.xml.dist"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(ROOT / name, root / name)
+            for name in ("ops/code-quality", "ops/contracts"):
+                shutil.copytree(ROOT / name, root / name)
+            (root / "ops/code-quality/local-queue.py").write_text(f"""
+import runpy, sys
+main = runpy.run_path({str(SCRIPT)!r})['main']
+main.__globals__.update(SERVER=main.__globals__['Path']('no-host-services'))
+main(sys.argv[1:])
+""")
+            (root / "ops/code-quality/run.sh").write_text("#!/bin/sh\nexit 0\n")
+            probe = root / "vendor/bin/phpstan"
+            probe.parent.mkdir(parents=True)
+            probe.write_text('#!/bin/sh\necho "$HS_LOCAL_GOAL" >> "$HOME/calls"\nexit 2\n')
+            probe.chmod(0o700)
+
+            def run(target):
+                return subprocess.run(["make", "-s", target], cwd=root, env=env, timeout=90,
+                                      capture_output=True, text=True)
+
+            ordinary = run("test")
+            calls = root / "calls"
+            self.assertFalse(calls.exists(), "make test started Composer's PHPStan without a memory reservation")
+            self.assertEqual(0, ordinary.returncode, ordinary.stdout + ordinary.stderr)
+            checked = run("quality-changed")
+            self.assertNotEqual(0, checked.returncode, "an analyzer failure must stop the quality gate")
+            self.assertEqual(["quality-changed"], calls.read_text().splitlines())
 
     def test_queue_is_local_and_leaves_the_test_recipes_intact(self):
         for ci in ("", "true"):

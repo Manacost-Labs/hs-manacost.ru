@@ -152,8 +152,9 @@ sys.exit(int(any(row["messages"] for row in files.values())))
                 install("phpcs", clean["phpcs"], dict.fromkeys(paths, no_findings))
                 self.check("check-plugins.py", result)
 
-    @unittest.skipUnless((ROOT / "vendor/bin/phpstan").exists(), "requires Composer quality tools")
-    def test_real_tools_resolve_temporary_base_and_detect_private_and_escaping_regressions(self):
+    # Explicitly selected by quality-changed. Ordinary test discovery has no PHPStan memory reservation.
+    def check_installed_analyzers(self):
+        """Real tools must compare the old tree and detect unused methods, unsafe output and wrong types."""
         source = "wordpress/plugins/two/main.php"
         self.write(source, "<?php\necho $_GET['old'];\n")
         self.commit()

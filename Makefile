@@ -94,6 +94,7 @@ quality-deptrac:
 
 quality-changed:
 	@ops/code-quality/run.sh changed
+	@cd tests && python3 -B -m unittest test_project_architecture.ArchitectureTests.check_installed_analyzers
 
 quality-phpstan:
 	@ops/code-quality/run.sh full
