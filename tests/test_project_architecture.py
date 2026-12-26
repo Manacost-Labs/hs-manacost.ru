@@ -106,3 +106,56 @@ sys.exit(int(any(row["messages"] for row in files.values())))
         self.assertIn("two/main.php:3: WordPress.Security.EscapeOutput", output)
         self.assertNotIn("two/main.php:2: WordPress.Security", output)
         self.assertIn("method.unused", output)
+
+    @unittest.skipUnless((ROOT / "vendor/autoload.php").exists(), "requires Composer parser")
+    def test_duplicates_follow_occurrences_across_moves_but_ignore_vendored_or_existing_copies(self):
+        (self.root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
+        for suffix in ("php", "js"):
+            with self.subTest(suffix=suffix):
+                sample = "\n".join(f"render_card_heading({i}, 'regular');" for i in range(24))
+                if suffix == "php":
+                    sample = "<?php\n" + sample
+                # A pre-existing pair can move unchanged.
+                first = self.write("wordpress/mu-plugins/one/shared." + suffix, sample)
+                self.write("wordpress/plugins/two/render." + suffix, sample)
+                self.commit()
+                first.rename(first.with_name("moved." + suffix))
+                self.write("wordpress/plugins/other/copy." + suffix, sample)
+                self.write("wordpress/plugins/one/vendor/skip." + suffix, sample)
+                self.check("check-architecture.py", 0)
+                copy = self.write("wordpress/plugins/one/more." + suffix, sample.replace("\n", "\n  "))
+                report = self.check("check-architecture.py", 1)
+                self.assertIn("duplicate", report)
+                self.assertIn("more." + suffix, report)
+                copy.unlink()
+
+    @unittest.skipUnless((ROOT / "vendor/autoload.php").exists(), "requires Composer parser")
+    def test_imports_traits_and_global_functions_cannot_close_a_cycle(self):
+        (self.root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
+        self.write("wordpress/mu-plugins/one.php", """<?php
+            namespace Tools;
+            use Other\\Page as Section;
+            class Cards { public function data() { Section::head(); } }
+            function costs() {}
+        """)
+        self.write("wordpress/mu-plugins/two/page.php", """<?php
+            namespace Other;
+            class Page { use \\Render; }
+        """)
+        path = "wordpress/plugins/two/main.php"
+        self.write(path, "<?php trait Render { public static function head() {} }")
+        self.commit()
+        self.write("wordpress/mu-plugins/one/init.php", "<?php new Tools\\Cards();")
+        self.write(path, "<?php trait Render { public static function head() { echo 'Tools\\Cards'; } }")
+        self.check("check-architecture.py", 0)
+        for call in ("new \\Tools\\Cards()", "\\Tools\\costs()"):
+            self.write(path, "<?php trait Render { public static function head() { " + call + "; } }")
+            report = self.check("check-architecture.py", 1)
+            for name in ("cycle", "mu/one", "mu/two", "plugins/two"):
+                self.assertIn(name, report)
+        # A remaining cycle cannot pass just because an unrelated line changed.
+        self.commit()
+        self.write(path, "<?php trait Render { public static function head() { \\Tools\\costs(); return; } }")
+        self.assertIn("cycle", self.check("check-architecture.py", 1))
+        self.write(path, "<?php trait Render { public static function head() {} }")
+        self.check("check-architecture.py", 0)

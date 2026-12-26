@@ -66,6 +66,7 @@ else
 fi
 
 ops/code-quality/check-plugins.py --base "$base_ref"
+ops/code-quality/check-architecture.py --base "$base_ref"
 
 if [[ "$half" == both ]]; then
     "${phpstan[@]}"

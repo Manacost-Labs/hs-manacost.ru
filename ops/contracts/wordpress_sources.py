@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-EXCLUDED = frozenset({"docs", "tests", "test-fixtures", "vendor", "node_modules"})
+EXCLUDED = frozenset({"docs", "test", "tests", "test-fixtures", "vendor", "node_modules"})
 
 
 def source_roots() -> list[Path]:

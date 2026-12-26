@@ -82,8 +82,23 @@ regressions. `config/rector-baseline.json` records the remaining proposals from
 487d9394 with source and proposal hashes. Changed source or new proposals fail;
 never regenerate this file to silence a failure. Deptrac permits the two explicit
 Newspaper adapters to use vendor APIs and forbids that dependency for other
-first-party code. Its unassigned WordPress/global functions are reported; this
-initial direction rule is not complete architectural classification.
+first-party code. It reports unassigned WordPress and global functions.
+Separate rules cover shared card data, static assets and virtual pages. Pages
+may use these helpers. The helpers must never import a page or vendor class.
+
+`ops/code-quality/check-architecture.py --base origin/main` also checks
+named PHP class, trait and function references across project plugins for
+cycles. Each top-level MU file and its matching folder form one module.
+WordPress hook names, dynamic calls and ambiguous symbols require manual
+review and integration tests. A dependency graph alone cannot establish
+that a callback is dead.
+
+The same command compares PHP and JavaScript with the base revision. It
+reports extra copies of 20 consecutive nonblank source lines totalling
+at least 450 characters after trimming indentation and skipping common
+comment lines. Existing copies can move. The search covers project-owned
+WordPress sources and the JavaScript in Reader and Articles MCP. Use the
+two reported source locations to identify the owner of the common logic.
 
 The contract scanner and static checks read the active `custom` and `legacy`
 plugin roots from `config/wordpress-plugins.json`. Changes to a PHP file in

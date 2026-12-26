@@ -10,14 +10,9 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "contracts"))
-from wordpress_sources import ROOT, is_source, php_files, source_roots
+from source_changes import ROOT, Sources, source_roots
 
 HERE = Path(__file__).resolve().parent
-
-
-def git_paths(*args: str) -> set[str]:
-    return set(subprocess.check_output(["git", *args], cwd=ROOT, text=True).split("\0")) - {""}
 
 
 def report(tool: str, flags: list[str], paths: list[Path]) -> dict:
@@ -59,29 +54,22 @@ def findings(directory: Path, files: list[str]):
                 yield (code, message, source), f"{path.relative_to(directory)}:{line}: {code} {message}"
 
 
-def compare(base: str, plugin: Path, changed: set[str]) -> int:
-    current = list(php_files([plugin]))
-    relative = plugin.relative_to(ROOT)
-    previous = sorted(name for name in git_paths("ls-tree", "-r", "--name-only", "-z", base, "--", str(relative))
-                      if is_source(Path(name), relative))
-    # Hydrate old blobs together on partial clones. An unreadable base must fail.
-    subprocess.run(["git", "diff", "--shortstat", "--no-renames", base, "--", *sorted(changed)],
-                   cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-    changed_files = sorted(changed.intersection(current))
+def compare(sources: Sources, plugin: str) -> int:
+    current = sorted(name for name in sources.current if name.startswith(plugin + "/"))
+    previous = sorted(name for name in sources.previous if name.startswith(plugin + "/"))
+    changed_files = sorted(sources.changed.intersection(current))
     if changed_files:
-        check = subprocess.run([HERE / "check-php-structure.py", "--base", base, *changed_files], cwd=ROOT)
+        check = subprocess.run([HERE / "check-php-structure.py", "--base", sources.base, *changed_files], cwd=ROOT)
         if check.returncode:
             return check.returncode
 
-    print(f"Checking {plugin.name} ({len(current)} PHP files)", flush=True)
+    print(f"Checking {plugin} ({len(current)} PHP files)", flush=True)
     with tempfile.TemporaryDirectory() as work:
         old = Path(work)
         for name in previous:
             before = old / name
             before.parent.mkdir(parents=True, exist_ok=True)
-            data = (subprocess.check_output(["git", "show", f"{base}:{name}"], cwd=ROOT)
-                    if name in changed else (ROOT / name).read_bytes())
-            before.write_bytes(data)
+            before.write_bytes(sources.before(name))
         known = Counter(key for key, _ in findings(old, previous))
     new = []
     for key, detail in findings(ROOT, current):
@@ -95,14 +83,11 @@ def compare(base: str, plugin: Path, changed: set[str]) -> int:
 
 
 def main(base: str) -> int:
-    files = git_paths("diff", "--no-renames", "--name-only", "-z", base, "--", "wordpress/plugins")
-    files |= git_paths("ls-files", "--others", "--exclude-standard", "-z", "--", "wordpress/plugins")
+    sources = Sources(base, source_roots()[1:], (".php",))
     result = 0
-    for plugin in source_roots()[1:]:
-        relative = plugin.relative_to(ROOT)
-        changed = {name for name in files if is_source(Path(name), relative)}
-        if changed:
-            result = max(result, compare(base, plugin, changed))
+    for plugin in sources.roots:
+        if any(name.startswith(plugin + "/") for name in sources.changed):
+            result = max(result, compare(sources, plugin))
     return result
 
 

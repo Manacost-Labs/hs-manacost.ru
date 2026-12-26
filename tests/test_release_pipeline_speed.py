@@ -599,7 +599,9 @@ class PipelineCapacityTests(unittest.TestCase):
         scope = source["scope"]
         plugin = "wordpress/mu-plugins/"
         for expected, paths in (
-            ("none", ["tests/test_about.py", "docs/a.md", plugin + "x/style.css", plugin + "x/app.js"]),
+            ("none", ["tests/test_about.py", "docs/a.md", plugin + "x/style.css", "tests/reader-ui/mock.js"]),
+            ("changed", [plugin + "x/app.js"]), ("changed", ["services/reader/session.js"]),
+            ("changed", ["services/articles-mcp/sync.js", "wordpress/plugins/one/card.js"]),
             ("none", [plugin + "hs-expansions/patches/36.2.json", "ops/nginx/a.conf", "ops/ci/release_queue.py"]),
             ("changed", [plugin + "x.php", plugin + "x/style.css", "config/wordpress-contracts.json"]),
             ("changed", ["tests/phpunit/MetaKeyCacheTest.php"]),

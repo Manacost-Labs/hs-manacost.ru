@@ -19,10 +19,17 @@ UNREAD = {".avif", ".conf", ".css", ".gif", ".jpeg", ".jpg", ".js", ".md", ".mjs
 UNREAD_CONFIG = {"config/change-impact-map.json", "config/wordpress-contracts.json"}
 
 
+def javascript(path):
+    return (path.endswith((".js", ".mjs")) and
+            path.startswith(("wordpress/mu-plugins/", "wordpress/plugins/", "services/reader/", "services/articles-mcp/")))
+
+
 def unread(path):
     if path in UNREAD_CONFIG:
         return True
-    if path in {"ops/ci/php-scope.py", "ops/contracts/wordpress_sources.py"} or path.startswith(("ops/code-quality/", "tests/phpunit/")):
+    if javascript(path) or path in {"ops/ci/php-scope.py", "ops/contracts/wordpress_sources.py"}:
+        return False
+    if path.startswith(("ops/code-quality/", "tests/phpunit/")):
         return False
     suffix = PurePosixPath(path).suffix
     return suffix in UNREAD or suffix == ".json" and path.startswith(("tests/", "wordpress/mu-plugins/"))
@@ -34,7 +41,7 @@ def scope(changes):
     analysed = [path for _, path in changes if not unread(path)]
     if not analysed:
         return "none"
-    if all(path.endswith(".php") and path.startswith(("tests/", "wordpress/")) for path in analysed):
+    if all(javascript(path) or path.endswith(".php") and path.startswith(("tests/", "wordpress/")) for path in analysed):
         return "changed"
     return "full"
 
