@@ -117,7 +117,8 @@ class MobileLayoutTest(unittest.TestCase):
                     f'{beside}<p>Рядом</p><div class="hs-table-scroll">{plain}</div>',
                     self.run_plugin(content=f"{beside}<p>Рядом</p>{plain}")["content"],
                 )
-        for own_line in ('<table align="center">', '<table class="aligncenter">', '<table style="text-align: left">'):
+        for own_line in ('<table align="center">', '<table class="aligncenter">', '<table style="text-align: left">',
+                         '<table style="float: none">', '<table data-align="left">'):
             with self.subTest(own_line=own_line):
                 self.assertIn(f'<div class="hs-table-scroll">{own_line}', self.run_plugin(content=f"{own_line}</table>")["content"])
 

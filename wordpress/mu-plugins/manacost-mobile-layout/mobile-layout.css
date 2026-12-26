@@ -22,11 +22,21 @@ div.hs-table-scroll > table {
 	overflow: visible;
 }
 
+/* The code of a deck under its picture is one long word. */
+.td-post-content .wp-caption-text {
+	overflow-wrap: break-word;
+}
+
 @media (min-width: 768px) {
 	/* Two hundred articles of 2015–2017 are built from Composer rows. A row is as wide as the page, so their text ran
 	   under the sidebar. */
 	.td-post-content .tdc-row {
 		inline-size: auto;
+	}
+
+	/* An empty third beside the text used to lie under the sidebar as well. */
+	.td-post-content .td-pb-span8:has(+ .td-pb-span4 > .wpb_wrapper:empty) {
+		inline-size: 100%;
 	}
 
 	/* The tallest real covers are 4:3; an upright picture used to push the article off the first screen. */

@@ -48,7 +48,7 @@ final class Manacost_Mobile_Layout {
 				if ( 0 !== $depth++ ) {
 					return $tag[0];
 				}
-				$alone = ! preg_match( '~\balign(?:\s*=\s*["\']?)?(?:left|right)\b|\bfloat\s*:~i', $tag[0] );
+				$alone = ! preg_match( '~(?<![\w-])align(?:\s*=\s*["\']?)?(?:left|right)\b|\bfloat\s*:\s*(?:left|right)~i', $tag[0] );
 				return $alone ? '<div class="hs-table-scroll">' . $tag[0] : $tag[0];
 			},
 			$content
