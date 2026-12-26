@@ -80,11 +80,13 @@
 		let permissionsController = null;
 		let favoritesController = null;
 		let favoritesRows = [];
+		let removedFavoriteIds = new Set();
 		let favoritesCursor = null;
 		let favoritesLoaded = false;
 		let favoritesFailed = false;
 		let favoritesOwnerId = '';
 		let favoritesConfirmed = false;
+		let recoveringProfile = false;
 		let pendingFavoritesLoad = null;
 		let favoritesObserver = null;
 		let favoritesScheduleCancel = null;
@@ -151,6 +153,7 @@
 			favoritesController?.abort();
 			favoritesController = null;
 			favoritesRows = [];
+			removedFavoriteIds = new Set();
 			favoritesCursor = null;
 			favoritesLoaded = false;
 			favoritesFailed = false;
@@ -170,6 +173,7 @@
 			activityLoaded = false;
 			for ( const name of [ 'replies', 'mine' ] ) { $( `[data-reader-${ name }]` )?.replaceChildren(); if ( $( `[data-reader-${ name }-block]` ) ) $( `[data-reader-${ name }-block]` ).hidden = true; }
 			if ( activityStatus ) activityStatus.textContent = '';
+			for ( const name of [ 'favorites', 'comments', 'reactions' ] ) setCount( name, 0 );
 			if ( stats ) stats.hidden = true;
 			const numberBadge = $( '[data-reader-public-number]' );
 			if ( numberBadge ) { numberBadge.hidden = true; numberBadge.textContent = ''; numberBadge.removeAttribute( 'href' ); }
@@ -286,6 +290,23 @@
 			return favoritesController === requestController && sessionActive && ticket === generation;
 		}
 
+		function accountHeaders() {
+			return { Accept: 'application/json', 'X-Reader-Profile': favoritesOwnerId };
+		}
+
+		// Only the first conflict starts an automatic check. Further changes
+		// require a manual retry, even if several account requests were in flight.
+		function profileChanged( response ) {
+			if ( response.status !== 409 ) return false;
+			if ( recoveringProfile ) {
+				showRetry( 'Аккаунт изменился. Обновите вход.' );
+			} else {
+				clearPrivate();
+				void refresh( { recoverProfile: true } );
+			}
+			return true;
+		}
+
 		async function loadFavorites( append = false ) {
 			if ( ! sessionActive || favoritesController || ! favoritesStatus ) return;
 			// A focus refresh keeps the form visible, but the cookie may have changed.
@@ -308,11 +329,12 @@
 				const query = append && favoritesCursor ? `?cursor=${ encodeURIComponent( favoritesCursor ) }` : '';
 				const response = await fetch( `/reader-api/v1/favorites${ query }`, {
 					credentials: 'same-origin', cache: 'no-store', signal: requestController.signal,
-					headers: { Accept: 'application/json', 'X-Reader-Favorites-Cursor': 'v1', 'X-Reader-Favorites-Profile': favoritesOwnerId },
+					headers: { ...accountHeaders(), 'X-Reader-Favorites-Cursor': 'v1' },
 				} );
 				const body = await response.text();
 				if ( ! favoriteRequestCurrent( requestController, ticket ) ) return;
 				if ( requestController.signal.aborted ) throw new Error( 'favorites_timeout' );
+				if ( profileChanged( response ) ) return;
 				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
 				if ( body.length > 65536 ) throw new Error( 'favorites_unavailable' );
 				const data = JSON.parse( body );
@@ -321,8 +343,11 @@
 				if ( ! response.ok || ! Array.isArray( data?.items ) || data.items.length > 20 || ( data.nextCursor !== null && ! validCursor( data.nextCursor ) ) ) throw new Error( 'invalid_favorites' );
 				const items = data.items.map( favorite ).filter( Boolean );
 				if ( items.length !== data.items.length || new Set( items.map( item => item.id ) ).size !== items.length ) throw new Error( 'invalid_favorites' );
+				// A GET snapshot can predate an optimistic or completed removal. Saving
+				// the same article again gives it a new bookmark ID, which remains visible.
 				const known = new Set( append ? favoritesRows.map( item => item.id ) : [] );
-				favoritesRows = append ? [ ...favoritesRows, ...items.filter( item => ! known.has( item.id ) ) ] : items;
+				const visible = items.filter( item => ! removedFavoriteIds.has( item.id ) && ! known.has( item.id ) );
+				favoritesRows = append ? [ ...favoritesRows, ...visible ] : visible;
 				favoritesCursor = data.nextCursor;
 				favoritesLoaded = true;
 				favoritesController = null;
@@ -356,6 +381,8 @@
 		async function removeFavorite( item, button ) {
 			if ( ! sessionActive || ! favoritesConfirmed || ! currentCsrfToken || ! favoritesRows.some( value => value.id === item.id ) ) return;
 			const ticket = generation;
+			const removed = removedFavoriteIds;
+			removed.add( item.id );
 			favoritesRows = favoritesRows.filter( value => value.id !== item.id );
 			button.disabled = true;
 			renderFavorites();
@@ -366,11 +393,11 @@
 					method: 'DELETE', credentials: 'same-origin', cache: 'no-store', signal: requestController.signal,
 					headers: { Accept: 'application/json', 'X-Reader-CSRF': currentCsrfToken },
 				} );
-				if ( ticket !== generation || ! sessionActive ) return;
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
+				if ( removed !== removedFavoriteIds || ! sessionActive ) return;
+				if ( response.status === 401 && ticket === generation ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
 				if ( ! response.ok ) throw new Error( 'favorite_remove_failed' );
 			} catch ( error ) {
-				if ( ticket === generation && sessionActive && ! favoritesRows.some( row => row.postId === item.postId ) ) {
+				if ( removed === removedFavoriteIds && sessionActive && removed.delete( item.id ) && ! favoritesRows.some( row => row.postId === item.postId ) ) {
 					// Restore just this row in the service's (createdAt, id) order. Another page may have arrived.
 					const older = favoritesRows.findIndex( row => row.createdAt < item.createdAt || ( row.createdAt === item.createdAt && row.id < item.id ) );
 					favoritesRows.splice( older === -1 ? favoritesRows.length : older, 0, item );
@@ -410,10 +437,10 @@
 			activityController = requestController;
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
-				const response = await fetch( '/reader-api/v1/community/activity', { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: { Accept: 'application/json' } } );
+				const response = await fetch( '/reader-api/v1/community/activity', { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: accountHeaders() } );
 				const body = await response.text();
 				if ( activityController !== requestController || ticket !== generation || ! sessionActive ) return;
-				if ( ! response.ok || body.length > 131072 ) return;
+				if ( profileChanged( response ) || ! response.ok || body.length > 131072 ) return;
 				const data = JSON.parse( body );
 				const mine = Array.isArray( data?.comments ) ? data.comments.filter( item => validActivity( item, false ) ) : null;
 				const replies = Array.isArray( data?.replies ) ? data.replies.filter( item => validActivity( item, true ) ) : null;
@@ -445,11 +472,11 @@
 			permissionsController = permissionRequest;
 			const deadline = window.setTimeout( () => permissionRequest.abort(), requestTimeoutMs );
 			try {
-				const response = await fetch( '/reader-api/v1/community/me', { credentials: 'same-origin', cache: 'no-store', signal: permissionRequest.signal } );
+				const response = await fetch( '/reader-api/v1/community/me', { credentials: 'same-origin', cache: 'no-store', signal: permissionRequest.signal, headers: accountHeaders() } );
 				const body = await response.text();
 				if ( permissionRequest.signal.aborted || permissionsController !== permissionRequest || ticket !== generation || token !== currentCsrfToken || ! sessionActive ) return;
 				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-				if ( ! response.ok || body.length > 1024 ) return;
+				if ( profileChanged( response ) || ! response.ok || body.length > 1024 ) return;
 				const data = JSON.parse( body );
 				if ( ( data?.canModerateComments !== true && data?.canModerateComments !== false )
 					|| ( data?.paidSubscriber !== true && data?.paidSubscriber !== false ) ) return;
@@ -615,6 +642,7 @@
 
 		async function refresh( refreshOptions = {} ) {
 			if ( logoutInFlight ) return;
+			recoveringProfile = Boolean( refreshOptions.recoverProfile );
 			favoritesConfirmed = false;
 			clearAdministrator();
 			if ( controller ) controller.abort();

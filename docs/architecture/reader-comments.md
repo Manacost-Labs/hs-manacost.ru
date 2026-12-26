@@ -96,9 +96,11 @@ rows intact. If an empty page still has a cursor, the reader can continue
 with «Показать ещё». Only a null cursor ends the list.
 
 Updated clients request positions with `X-Reader-Favorites-Cursor: v1` and
-pass the cursor back unchanged. They send the last confirmed profile ID in
-`X-Reader-Favorites-Profile`. A mismatch returns 401 before the list or
-editorial lookup. The server always determines ownership from the session.
+pass the cursor back unchanged. The account sends the last confirmed profile
+ID in `X-Reader-Profile` for bookmarks, activity and permissions. A mismatch
+returns `409 profile_changed` before any private data lookup. The tab clears
+private state and requests a fresh bootstrap once, leaving the current session
+cookie intact. The server always determines ownership from the session.
 During a session check, the account defers reads until the same owner is
 confirmed. A change of owner or logout discards deferred requests.
 
@@ -112,6 +114,9 @@ while the corresponding bookmark still belongs to the reader. A missing
 legacy row, a foreign cursor or a malformed token yields `400 invalid_cursor`.
 In the account, retry starts at the beginning in that case. A transient failure
 keeps the previous rows and position. HTTP 401 clears private state.
+Late reads cannot restore a removed bookmark. Removing a bookmark marks its
+UUID for that account view. A failure restores the row, and saving the article
+again creates a distinct bookmark.
 
 ## Retention and operations
 

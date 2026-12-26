@@ -331,17 +331,26 @@ test('cached account pages receive a UUID and only links they can render, withou
   assert.deepEqual(await modern.json(), { items: f.saved.slice(20), nextCursor: null });
 });
 
-test('a stale profile cannot read another session’s bookmarks, even on a first-page retry', async t => {
+test('a stale tab cannot read another account or expire its valid cookie', async t => {
   const f = await savedArticles(t, 2);
   const a = await f.reader('previous-owner');
   const b = await f.reader('owner');
   const batches = [];
   f.onFavorites(ids => batches.push(ids));
-  const mismatched = await f.list(null, { ...b.headers, 'x-reader-favorites-profile': a.me.profile.id });
-  assert.equal(mismatched.status, 401);
-  assert.deepEqual(await mismatched.json(), { error: 'not_authenticated' });
+  for (const [stale, current] of [[a, b], [b, a]]) {
+    const headers = { ...current.headers, 'x-reader-profile': stale.me.profile.id };
+    for (const url of [favoritesUrl, favoritesUrl + '?cursor=' + f.saved[0].id,
+      '/reader-api/v1/community/activity', '/reader-api/v1/community/me']) {
+      const conflict = await f.call(url, { headers });
+      assert.equal(conflict.headers.get('set-cookie'), null, 'the current session must remain signed in');
+      assert.equal(conflict.status, 409);
+      assert.deepEqual(await conflict.json(), { error: 'profile_changed' });
+      const session = await f.call('/reader-api/v1/bootstrap', { headers: current.headers });
+      assert.equal((await session.json()).profile.id, current.me.profile.id);
+    }
+  }
   assert.deepEqual(batches, []);
-  const same = await f.list(null, { ...b.headers, 'x-reader-favorites-profile': b.me.profile.id });
+  const same = await f.list(null, { ...b.headers, 'x-reader-profile': b.me.profile.id });
   assert.deepEqual(await same.json(), { items: f.saved, nextCursor: null });
 });
 
@@ -389,6 +398,7 @@ test('favorites recheck the session after each editorial batch and before purgin
   f.onFavorites(ids => { if (ids.includes(1)) f.revoke(f.sessionId); });
   const rejected = await f.list();
   assert.equal(rejected.status, 401);
+  assert.match(rejected.headers.get('set-cookie'), /__Host-manacost_reader=; Max-Age=0/);
   assert.deepEqual(await rejected.json(), { error: 'not_authenticated' });
   f.onFavorites(null);
   f.allowFavorite(1);

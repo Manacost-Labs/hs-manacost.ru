@@ -20,6 +20,13 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
   const last = page.getByRole('link', { name: 'Закладка 1', exact: true });
   let empty = false, legacy = false, failOnce = false, pendingRemoval, pendingRetry;
   const reads = [];
+  const accountReads = [];
+  const trackProfile = request => {
+    if (/\/reader-api\/v1\/community\/(me|activity)$/.test(request.url())) {
+      accountReads.push(request.headers()['x-reader-profile']);
+    }
+  };
+  page.on('request', trackProfile);
   let switched = false;
   const handler = async route => {
     const request = route.request();
@@ -27,12 +34,12 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     if (request.method() === 'DELETE') {
       if (pendingRemoval) {
         await pendingRemoval.promise;
-        return route.fulfill({ status: 503, json: { error: 'unavailable' } });
+        if (pendingRemoval.fail) return route.fulfill({ status: 503, json: { error: 'unavailable' } });
       }
       return route.fulfill({ json: store.remove(subject, profileId, Number(url.pathname.split('/').at(-1))) });
     }
     assert.equal(request.headers()['x-reader-favorites-cursor'], 'v1');
-    reads.push(request.headers()['x-reader-favorites-profile']);
+    reads.push(request.headers()['x-reader-profile']);
     if (switched) {
       return route.fulfill({ json: { items: [{ ...first.items[0], title: 'Чужая закладка' }], nextCursor: null } });
     }
@@ -79,6 +86,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     first = store.list(subject, profileId, { limit: 19 });
     await open();
     pendingRemoval = Promise.withResolvers();
+    pendingRemoval.fail = true;
     await Promise.all([page.waitForRequest('**/reader-api/v1/favorites/21'),
       page.getByRole('button', { name: 'Убрать «Закладка 21» из избранного' }).click()]);
     await more.click();
@@ -168,7 +176,85 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     await last.waitFor({ timeout: 3000 });
     assert.deepEqual(await links.allTextContents(), first.items.map(item => item.title));
     assert.ok(reads.every(owner => owner === profileId), 'each read is tied to the last verified profile');
+
+    // A replacement GET may still contain the item the reader has just removed.
+    for (const [postId, deleteFirst] of [[21, true], [20, false]]) {
+      first = cached;
+      legacy = true;
+      await open();
+      await more.click();
+      await more.getByText('Повторить').waitFor();
+      first = store.list(subject, profileId);
+      legacy = false;
+      const read = Promise.withResolvers(), remove = Promise.withResolvers();
+      pendingRetry = read;
+      pendingRemoval = remove;
+      const deleteUrl = '**/reader-api/v1/favorites/' + postId;
+      const title = 'Закладка ' + postId;
+      try {
+        await Promise.all([page.waitForRequest('**/reader-api/v1/favorites'), more.click()]);
+        await Promise.all([page.waitForRequest(deleteUrl),
+          page.getByRole('button', { name: 'Убрать «' + title + '» из избранного' }).click()]);
+        const completeRemoval = async () => {
+          const response = page.waitForResponse(deleteUrl);
+          remove.resolve();
+          assert.equal((await response).status(), 200);
+        };
+        if (deleteFirst) await completeRemoval();
+        read.resolve();
+        await last.waitFor({ timeout: 3000 });
+        if (!deleteFirst) await completeRemoval();
+        assert.equal(await page.getByRole('link', { name: title, exact: true }).count(), 0);
+        assert.deepEqual(await links.allTextContents(), store.list(subject, profileId).items.map(item => item.title));
+      } finally {
+        read.resolve();
+        remove.resolve();
+      }
+    }
+
+    // The cookie now belongs to a different profile. Clear the old rows and counters before bootstrap.
+    first = cached;
+    legacy = true;
+    await open();
+    first = store.list(subject, profileId);
+    legacy = false;
+    const changed = route => route.fulfill({ status: 409, json: { error: 'profile_changed' } });
+    const resume = Promise.withResolvers();
+    const holdBootstrap = async route => { await resume.promise; await route.fallback(); };
+    await page.route(pattern, changed, { times: 1 });
+    await page.route(bootstrap, holdBootstrap);
+    try {
+      await Promise.all([page.waitForRequest(bootstrap, { timeout: 3000 }), more.click()]);
+      assert.equal(await links.count(), 0);
+      assert.equal(await page.locator('[data-reader-count="favorites"]').textContent(), '');
+      assert.equal(await page.locator('[data-reader-stat="favorites"]').textContent(), '0');
+    } finally {
+      resume.resolve();
+      await page.unroute(bootstrap, holdBootstrap);
+      await page.unroute(pattern, changed);
+    }
+    await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
+    await last.waitFor({ timeout: 3000 });
+    assert.ok(accountReads.length > 0 && accountReads.every(owner => owner === profileId));
+
+    // Repeated conflicts must stop instead of starting an automatic refresh loop.
+    let conflicts = 0;
+    const changeAgain = route => { conflicts++; return changed(route); };
+    const permissions = '**/reader-api/v1/community/me';
+    await page.route(permissions, changeAgain);
+    try {
+      await ready();
+      await page.getByText('Аккаунт изменился. Обновите вход.').waitFor({ timeout: 5000 });
+      assert.equal(conflicts, 2);
+      assert.equal(await links.count(), 0);
+    } finally {
+      await page.unroute(permissions, changeAgain);
+    }
+    await page.locator('[data-reader-actions]').getByRole('button', { name: 'Повторить' }).click();
+    await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
+    await last.waitFor({ timeout: 3000 });
   } finally {
+    page.off('request', trackProfile);
     pendingRemoval?.resolve();
     await page.unroute(pattern, handler);
     await page.setViewportSize({ width: 1440, height: 900 });

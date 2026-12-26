@@ -39,10 +39,6 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
         if (request.method !== 'GET' || [...url.searchParams.keys()].some(key => key !== 'cursor') || url.searchParams.getAll('cursor').length > 1) return null;
         if (!store.getSession(id)) fail(401, 'not_authenticated');
         const { session, profile } = await reader(id, signal);
-        // A tab may still show the previous account after a cookie change.
-        // The session alone grants access. The expected profile can only restrict it.
-        const expectedProfile = request.headers.get('x-reader-favorites-profile');
-        if (expectedProfile !== null && expectedProfile !== profile.id) fail(401, 'not_authenticated');
         const supportsPosition = request.headers.get('x-reader-favorites-cursor') === 'v1';
         let cursor = url.searchParams.get('cursor');
         const items = [];
