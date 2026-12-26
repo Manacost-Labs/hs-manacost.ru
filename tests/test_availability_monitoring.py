@@ -315,6 +315,27 @@ class NginxRecentTests(unittest.TestCase):
         self.assertEqual(self.run_window(sample, policy=False).returncode, 1)
         self.assertEqual(self.run_window(sample, attributed=False).returncode, 1)
 
+    def test_absolute_request_targets_cannot_hide_failures_or_prove_recovery(self):
+        denied = access(status=403, uri="/")
+        good = access(status=200, uri="/")
+        sample = denied + good * 4
+        root = "https://hs-manacost.ru/"
+        self.assertEqual(self.run_window(denied + good * 3 + access(status=200, uri=root)).returncode, 1)
+        with self.subTest(denial="admin"):
+            admin = self.run_window(sample + access(status=403, uri=root + "wp-admin/edit.php?opaque=private"))
+            self.assertEqual(admin.returncode, 1, admin.stdout)
+            self.assertIn("admin403=1", admin.stdout)
+            self.assertNotIn("private", admin.stdout)
+        timestamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        self.attribution.write_text(attribution(
+            endpoint="page", owner="nginx", upstream_status="", retry_after_present=0, timestamp=timestamp))
+        for uri in (root, "HTTP://hs-manacost.ru:80", "https://hs-manacost.ru?opaque=private"):
+            with self.subTest(uri=uri):
+                result = self.run_window(sample + access(status=503, uri=uri))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("home_5xx=1", result.stdout)
+                self.assertNotIn("private", result.stdout)
+
     def test_media_failures_prevent_recovery_even_with_a_view_counter(self):
         sample = access(status=403, uri="/") + access(status=200, uri="/") * 4
         image = "/wp-content/uploads/2026/12/test.jpg"
@@ -374,6 +395,8 @@ class NginxRecentTests(unittest.TestCase):
             self.assertNotIn(address, result.stdout)
         for records, error in (
                 (image, timeout.replace(".avif", "")),
+                (image + access(status=404, uri="https://hs-manacost.ru" + path), timeout),
+                (access(status=200, uri="https://hs-manacost.ru" + path), timeout),
                 (image, timeout.replace("private.jpg.avif", "other.jpg.avif")),
                 (image, timeout.replace("GET ", "POST ")),
                 (image.replace("GET", "HEAD"), timeout),

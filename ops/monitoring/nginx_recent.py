@@ -20,6 +20,7 @@ import zlib
 UTC = dt.timezone.utc
 ACCESS = re.compile(r'^\S+ \S+ \S+ \[([^\]]+)\] "((?:\\.|[^"\\])*)" (\d{3}) ')
 ERROR = re.compile(r'^(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) ')
+ABSOLUTE_TARGET = re.compile(r'https?://[^/?#]+(/[^?#]*)?(\?[^#]*)?(?:#.*)?', re.ASCII | re.IGNORECASE)
 MAX_ERROR_CONTINUATION_LINES = 200
 UPSTREAM_STATUS = re.compile(r'^(?:|[1-5]\d\d(?:(?:,\s*|\s+:\s+)[1-5]\d\d)*)$')
 UPSTREAM = ("Resource temporarily unavailable", "recv() failed", "upstream timed out",
@@ -232,8 +233,14 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
             for match, _line, stamp in records(access_path, "access", since, now, byte_limit):
                 fields = match[2].split()
                 target = fields[1] if len(fields) >= 2 else ""
-                uri = target.split("?", 1)[0]
                 code = int(match[3])
+                # nginx logs the original request line. Include absolute-form
+                # failures, but only accept origin-form GETs as recovery evidence.
+                if code >= 400 and not target.startswith("/"):
+                    absolute = ABSOLUTE_TARGET.fullmatch(target)
+                    if absolute:
+                        target = (absolute[1] or "/") + (absolute[2] or "")
+                uri = target.split("?", 1)[0]
                 counts["requests"] += 1
                 if code in (404, 429, 500, 502, 503, 504):
                     counts[f"http_{code}"] += 1
