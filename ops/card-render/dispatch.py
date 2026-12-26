@@ -13,8 +13,10 @@ import sys
 import tarfile
 import tempfile
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from http.client import HTTPException
 from pathlib import Path
 
 from bundle_cache import COMMON, definitions, inventory, prefetch, valid
@@ -35,6 +37,8 @@ from rapid import (
 ROOT = FULL.parents[1] / "rapid"
 CLI = Path.home() / ".local/bin/colab"
 SESSION = ROOT / "session"
+# Pictures of the site as they are in the storage now, see ops/nginx/card-renders.
+SITE = "http://127.0.0.1:18197/v1/renders"
 ASSETS = {
     OB / "code.tgz": "a1bb13ba59e6a27e9713e3a094910c6bf5acf6833843d97dc36d1506218e6bfb",
     FULL
@@ -271,6 +275,11 @@ def cache_key(card):
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
 
 
+def picture(cid, name):
+    with urllib.request.urlopen(f"{SITE}/{cid}/{name}", timeout=30) as answer:
+        return answer.read()
+
+
 def reuse(cards, target):
     published = FULL.parent / "publish-20261220"
     current = json.loads(
@@ -293,15 +302,16 @@ def reuse(cards, target):
             source = ROOT / record["job"] / "files" / cid
             expected = record["files"]
         elif original.get(cid) == cards[cid] and cid + "/normal.webp" in hashes:
-            source = published / "new" / cid
-            if not source.is_dir():
-                source = Path("/srv/hs-cards/renders-s3") / cid
+            source = None
             expected = {f: hashes[cid + "/" + f][0] for f in SIZES}
         else:
             return None
         try:
-            contents = {f: (source / f).read_bytes() for f in SIZES}
-        except OSError:
+            contents = {
+                f: (source / f).read_bytes() if source else picture(cid, f)
+                for f in SIZES
+            }
+        except (OSError, HTTPException):
             return None
         if not all(
             hashlib.sha256(data).hexdigest() == expected[f]

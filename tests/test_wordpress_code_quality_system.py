@@ -90,12 +90,13 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
                 subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *command], cwd=root, check=True)
             changed.write_text("<?php\necho 1;\n", encoding="utf-8")
 
-            def run(*half: str, fail: str = "", base: str = "HEAD") -> tuple[int, list[str]]:
+            def run(*half: str, fail: str = "", base: str = "HEAD", hosted: bool = True) -> tuple[int, list[str]]:
                 calls = root / "calls"
                 calls.write_text("", encoding="utf-8")
                 result = subprocess.run(
                     ["ops/code-quality/run.sh", *half], cwd=root, capture_output=True, text=True, timeout=30, check=False,
-                    env={**os.environ, "GITHUB_ACTIONS": "true", "CODE_QUALITY_BASE": base, "CALLS": str(calls), "FAIL": fail})
+                    env={**os.environ, "GITHUB_ACTIONS": "true" if hosted else "", "CODE_QUALITY_BASE": base,
+                         "CALLS": str(calls), "FAIL": fail})
                 return result.returncode, calls.read_text(encoding="utf-8").splitlines()
 
             _, whole = run()
@@ -109,6 +110,26 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
             self.assertNotEqual(0, run("full", fail="phpstan")[0])
             self.assertNotEqual(0, run("changed", base="0" * 40)[0])
             self.assertEqual((2, []), run("fast"))
+
+            # A local cold start may split setup into a separate process, but
+            # the unfiltered pass and its exit status must always be retained.
+            cold_status, cold = run("full", hosted=False)
+            self.assertEqual(0, cold_status)
+            self.assertIn("wordpress/mu-plugins/changed.php", cold[0])
+            self.assertNotIn("wordpress/mu-plugins/", cold[-1])
+            self.assertTrue(all("--memory-limit=2G" in call for call in cold))
+            self.assertNotEqual(0, run("full", hosted=False, fail="phpstan")[0])
+            self.assertEqual((0, run("changed", hosted=False)[1] + cold), run(hosted=False))
+            cache = root / ".artifacts/phpstan/resultCache.php"
+            cache.parent.mkdir(parents=True)
+            cache.write_text("populated")
+            self.assertEqual((0, [cold[-1]]), run("full", hosted=False))
+            self.assertNotEqual(0, run("full", hosted=False, fail="phpstan")[0])
+            stubs = root / "vendor/php-stubs/wordpress-stubs/wordpress-stubs.php"
+            stubs.parent.mkdir(parents=True)
+            stubs.touch()
+            os.utime(cache, (1, 1))
+            self.assertEqual((0, cold), run("full", hosted=False))
 
     def test_changed_files_are_found_without_old_versions_and_a_failed_search_stops_the_gate(self) -> None:
         # CI clones without old file versions and may fail to download one later.

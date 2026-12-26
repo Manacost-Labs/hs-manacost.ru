@@ -25,8 +25,21 @@ else
     phpstan+=(--configuration=phpstan.neon.dist)
 fi
 
-if [[ "$half" == full ]]; then
+full_phpstan() {
+    local cache=.artifacts/phpstan/resultCache.php
+    local stubs=vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
+    # On a cold worker, reading the 5 MiB WordPress stubs for each new symbol
+    # exhausts 2 GiB. Prime reflection data in a separate, sequential process.
+    # Explicit file arguments cannot populate the full analysis result cache.
+    if [[ -z "${GITHUB_ACTIONS:-}" && ( ! -s "$cache" || "$stubs" -nt "$cache" ||
+            ops/code-quality/phpstan-local.neon -nt "$cache" ) ]]; then
+        "${phpstan[@]}" wordpress/mu-plugins/*.php
+    fi
     exec "${phpstan[@]}"
+}
+
+if [[ "$half" == full ]]; then
+    full_phpstan
 fi
 
 base_ref=${CODE_QUALITY_BASE:-}
@@ -69,5 +82,5 @@ ops/code-quality/check-plugins.py --base "$base_ref"
 ops/code-quality/check-architecture.py --base "$base_ref"
 
 if [[ "$half" == both ]]; then
-    "${phpstan[@]}"
+    full_phpstan
 fi

@@ -281,6 +281,140 @@ class NginxRecentTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("waf_503_candidate=25", result.stdout)
 
+    def run_window(self, accesses, errors="", *, attributed=True, policy=True):
+        then = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=35)
+        before = then - dt.timedelta(seconds=60)
+        self.access.write_text(accesses.replace("10/Sep/2026:11:59:00 +0000", then.strftime("%d/%b/%Y:%H:%M:%S %z"))
+                               .replace("10/Sep/2026:11:58:00 +0000", before.strftime("%d/%b/%Y:%H:%M:%S %z")))
+        self.error.write_text(errors.replace("2026/09/10 11:59:00", then.strftime("%Y/%m/%d %H:%M:%S")))
+        args = ["python3", str(HELPER), "--access-log", str(self.access), "--error-log", str(self.error)]
+        if attributed:
+            args.extend(["--attribution-log", str(self.attribution)])
+        if policy:
+            args.append("--warn-recovered")
+        return subprocess.run(args, capture_output=True, text=True, timeout=5)
+
+    def test_occasional_root_denial_keeps_warning_only_with_healthy_home_sample(self):
+        good = access(status=200, uri="/")
+        denied = access(status=403, uri="/?opaque=private")
+        sample = denied + good * 4
+        result = self.run_window(sample)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith("WARN nginx_recent "), result.stdout)
+        self.assertIn("root403=1", result.stdout)
+        self.assertIn("home_get_200=4", result.stdout)
+        self.assertNotIn("private", result.stdout)
+        for records in (denied + good * 3, denied * 3 + good * 30,
+                        denied.replace("GET", "POST") + good * 4,
+                        denied + good.replace("11:59:00", "11:58:00") * 7,
+                        denied + access(status=200, uri="/?x=1") * 7,
+                        denied + good.replace("GET", "HEAD") * 7,
+                        sample + access(status=403, uri="/wp-admin/post.php"),
+                        sample + access(status=503, uri="/"), sample + access(status=502)):
+            self.assertEqual(self.run_window(records).returncode, 1)
+        self.assertEqual(self.run_window(sample, policy=False).returncode, 1)
+        self.assertEqual(self.run_window(sample, attributed=False).returncode, 1)
+
+    def test_absolute_request_targets_cannot_hide_failures_or_prove_recovery(self):
+        denied = access(status=403, uri="/")
+        good = access(status=200, uri="/")
+        sample = denied + good * 4
+        root = "https://hs-manacost.ru/"
+        self.assertEqual(self.run_window(denied + good * 3 + access(status=200, uri=root)).returncode, 1)
+        with self.subTest(denial="admin"):
+            admin = self.run_window(sample + access(status=403, uri=root + "wp-admin/edit.php?opaque=private"))
+            self.assertEqual(admin.returncode, 1, admin.stdout)
+            self.assertIn("admin403=1", admin.stdout)
+            self.assertNotIn("private", admin.stdout)
+        timestamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        self.attribution.write_text(attribution(
+            endpoint="page", owner="nginx", upstream_status="", retry_after_present=0, timestamp=timestamp))
+        for uri in (root, "HTTP://hs-manacost.ru:80", "https://hs-manacost.ru?opaque=private"):
+            with self.subTest(uri=uri):
+                result = self.run_window(sample + access(status=503, uri=uri))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("home_5xx=1", result.stdout)
+                self.assertNotIn("private", result.stdout)
+
+    def test_media_failures_prevent_recovery_even_with_a_view_counter(self):
+        sample = access(status=403, uri="/") + access(status=200, uri="/") * 4
+        image = "/wp-content/uploads/2026/12/test.jpg"
+        article = "/article/?view_counter=1"
+        timestamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        for uri, owner, level in (
+                (image, "media_fallback", "FAIL"),
+                (image + "?v=1", "media_fallback", "FAIL"),
+                (image + "?view_counter=1", "media_fallback", "FAIL"),
+                (image + "?view_counter=1", "nginx", "FAIL"),
+                # Equal totals across logs do not guarantee the same events at the window boundary.
+                (article, "media_fallback", "FAIL"),
+                (article, "wordpress", "WARN")):
+            with self.subTest(uri=uri, owner=owner):
+                self.attribution.write_text(attribution(
+                    endpoint="page" if owner == "wordpress" else "media", owner=owner,
+                    upstream_status="" if owner == "nginx" else "503", retry_after_present=0, timestamp=timestamp))
+                result = self.run_window(sample + access(status=503, uri=uri))
+                self.assertEqual(result.returncode, int(level == "FAIL"), result.stdout)
+                self.assertTrue(result.stdout.startswith(level + " nginx_recent "), result.stdout)
+                self.assertIn("analytics_5xx=1" if uri == article else "media_5xx=1", result.stdout)
+                self.assertNotIn("view_counter", result.stdout)
+
+    def test_either_log_can_prevent_recovery_with_equal_5xx_totals(self):
+        sample = access(status=403, uri="/") + access(status=200, uri="/") * 4
+        timestamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        for uri, status, endpoint, owner, upstream in (
+                ("https://hs-manacost.ru/wp-content/uploads/photo.jpg", 503, "media", "nginx", ""),
+                ("/article/", 503, "media", "wordpress", "503"),
+                ("/article/", 503, "page", "media_fallback", "503"),
+                ("/article/", 502, "page", "wordpress", "503"),
+                ("/article/", 504, "page", "wordpress", "503")):
+            with self.subTest(status=status, endpoint=endpoint, owner=owner):
+                self.attribution.write_text(attribution(
+                    endpoint=endpoint, owner=owner, upstream_status=upstream, timestamp=timestamp))
+                result = self.run_window(sample + access(status=status, uri=uri))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertTrue(result.stdout.startswith("FAIL nginx_recent "), result.stdout)
+                self.assertIn("attributed_5xx=1", result.stdout)
+                self.assertIn("fivexx=1", result.stdout)
+
+    def test_optional_timeout_must_have_a_matching_recent_success(self):
+        path = "/wp-content/uploads/2026/12/private.jpg"
+        image = access(status=200, uri=path)
+        timeout = ('2026/09/10 11:59:00 [error] 1#1: *42 upstream timed out (110: Connection timed out) '
+                   'while SSL handshaking to upstream, client: 127.0.0.1, server: hs-manacost.ru, '
+                   f'request: "GET {path} HTTP/2.0", upstream: "https://[::1]:443{path}.avif", host: "hs-manacost.ru"\n')
+        for address, extension in (("[::1]", ".avif"), ("127.0.0.1", ".webp")):
+            error = timeout.replace("[::1]", address).replace(".avif", extension)
+            result = self.run_window(image + access(status=404, uri=path + ".png"), error)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(result.stdout.startswith("WARN nginx_recent "), result.stdout)
+            self.assertIn("upstream_errors=1", result.stdout)
+            self.assertIn("matched_variant_timeouts=1", result.stdout)
+            self.assertIn("upload_404=1", result.stdout)
+            self.assertNotIn("private", result.stdout)
+            self.assertNotIn(address, result.stdout)
+        for records, error in (
+                (image, timeout.replace(".avif", "")),
+                (image + access(status=404, uri="https://hs-manacost.ru" + path), timeout),
+                (access(status=200, uri="https://hs-manacost.ru" + path), timeout),
+                (image, timeout.replace("private.jpg.avif", "other.jpg.avif")),
+                (image, timeout.replace("GET ", "POST ")),
+                (image.replace("GET", "HEAD"), timeout),
+                (image.replace("private.jpg", "other.jpg"), timeout),
+                (image.replace("11:59:00", "11:58:00"), timeout),
+                (access(status=404, uri=path), timeout),
+                (image, timeout * 2), (image * 3, timeout * 3),
+                (image + access(status=504, uri=path), timeout),
+                (image, timeout + "2026/09/10 11:59:00 [error] upstream timed out\n")):
+            self.assertEqual(self.run_window(records, error).returncode, 1)
+        for code in (403, 404, 429, 499):
+            with self.subTest(status=code):
+                result = self.run_window(image + access(status=code, uri=path), timeout)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("matched_variant_timeouts=0", result.stdout)
+        self.assertEqual(self.run_window(image, timeout, policy=False).returncode, 1)
+        self.assertEqual(self.run_window(image, timeout, attributed=False).returncode, 1)
+
     def test_cli_pages_for_three_gateway_failures(self):
         timestamp = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=30)
         access_time = timestamp.strftime("%d/%b/%Y:%H:%M:%S %z")
@@ -536,6 +670,17 @@ class FpmStatusTests(unittest.TestCase):
 
 class ShellHealthcheckTests(unittest.TestCase):
 
+    def test_hs_manual_and_scheduled_runs_use_the_same_dedicated_parser(self):
+        wrapper = ROOT / "ops/monitoring/hs-manacost-healthcheck.sh"
+        schedule = ROOT / "ops/site-audit/origin/etc/cron.d/hs-manacost-healthcheck"
+        scheduled = next(line.split("=", 1)[1] for line in schedule.read_text().splitlines()
+                         if line.startswith("HEALTHCHECK_NGINX_HELPER="))
+        manual = subprocess.check_output(
+            ["bash", "-c", 'source "$1"; printf "%s" "$NGINX_HELPER"', "test", str(wrapper)],
+            env={"PATH": os.environ["PATH"]}, text=True, timeout=5)
+        self.assertEqual(scheduled, manual)
+        self.assertIn(manual, json.loads((ROOT / "config/site-host.json").read_text()))
+
     def test_monitoring_rollback_backs_up_the_parser_it_restores(self):
         runbook = (ROOT / "docs/operations/availability-monitoring.md").read_text()
 
@@ -610,6 +755,30 @@ exit "$CURL_EXIT"
         self.assertEqual(code, 1)
         self.assertIn("UNKNOWN", log)
 
+    def test_hs_records_warning_but_rejects_mismatched_helper_status(self):
+        for level, rc, expected in (("WARN", 0, 0), ("FAIL", 0, 1), ("WARN", 1, 1), ("OK", 2, 1)):
+            code, log = self.check_function("hs-manacost-healthcheck.sh", "check_recent_nginx_incidents",
+                                            helper_output=level + " nginx_recent root403=1", helper_rc=rc)
+            self.assertEqual(code, expected)
+            self.assertIn("UNKNOWN" if expected else "WARN nginx_recent", log)
+
+    def test_io_pressure_is_reported_without_claiming_an_outage(self):
+        for psi, level in (("2.11", "OK"), ("5.00", "WARN"), ("17.42", "WARN"), ("bad", "WARN")):
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                pressure = root / "io"
+                pressure.write_text(f"some avg10=1.00 avg60=8.00 avg300=3.00 total=1\n"
+                                    f"full avg10=2.00 avg60={psi} avg300=4.00 total=2\n")
+                log = root / "monitor.log"
+                result = subprocess.run(
+                    ["bash", "-c", 'source "$1"; check_io_pressure "$2"; exit "$STATUS"', "test",
+                     str(ROOT / "ops/monitoring/hs-manacost-healthcheck.sh"), str(pressure)],
+                    env=dict(os.environ, HEALTHCHECK_LOG=str(log)), capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(log.exists(), result.stderr)
+                self.assertIn(level + " origin_io ", log.read_text())
+                self.assertIn("unavailable" if psi == "bad" else "full_avg60=" + psi, log.read_text())
+
     def test_hs_nginx_wrapper_requires_the_sanitized_attribution_log(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
@@ -636,6 +805,7 @@ exit "$CURL_EXIT"
             self.assertEqual(result.returncode, 0, log.read_text())
             arguments = trace.read_text().splitlines()
             self.assertIn("--attribution-log", arguments)
+            self.assertIn("--warn-recovered", arguments)
             self.assertIn(str(directory / "attribution.log"), arguments)
             self.assertIn("--additional-access-log", arguments)
             self.assertIn(str(directory / "plausible.access.log"), arguments)
@@ -828,7 +998,7 @@ raise SystemExit(28)
             logger = directory / "logger"
             logger.write_text("#!/bin/sh\nexit 0\n")
             logger.chmod(0o700)
-            local_checks = ("check_dns", "check_origin_services", "check_php_sockets", "check_swap_pressure",
+            local_checks = ("check_dns", "check_origin_services", "check_php_sockets", "check_swap_pressure", "check_io_pressure",
                             "check_origin_firewall", "check_admin_monitor_freshness", "check_rkn_checker_freshness",
                             "check_recent_nginx_incidents", "check_php_fpm_status")
             overrides = " ".join(f"{name}() {{ :; }};" for name in local_checks)

@@ -109,7 +109,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-21.shared-deck-tiles';
+    const FEED_MARKUP_VERSION = '2026-12-26.feed-tile-rows';
 
     public function __construct() {
         $this->register_data_hooks();
@@ -154,17 +154,17 @@ class HS_Decks_Manager {
         return HS_Decks_Card_Catalog::get_deck_style_cards($ids);
     }
 
-    /** Use the saved picture instead of showing an incomplete set of cards. */
+    /** Keep the saved cover when the tile list is empty or incomplete. */
     private function render_feed_tiles(array $list, string $title): string {
         if (empty($list['cards']) || !empty($list['incomplete']) || !function_exists('hs_deck_tiles')) {
             return '';
         }
-        return $this->render_tile_image(hs_deck_tiles($list['cards'], $title));
+        return $this->render_tile_image(hs_deck_tiles($list['cards'], $title), count($list['cards']));
     }
 
-    /** An empty list must not hide the saved cover. */
-    private function render_tile_image(string $tiles): string {
-        return $tiles !== '' ? '<div class="deck-image deck-image--cards">' . $tiles . '</div>' : '';
+    private function render_tile_image(string $tiles, int $rows = 0): string {
+        $size = $rows > 0 ? ' data-tile-rows="' . $rows . '"' : '';
+        return $tiles !== '' ? '<div class="deck-image deck-image--cards"' . $size . '>' . $tiles . '</div>' : '';
     }
 
     public function save_meta_boxes($post_id) {

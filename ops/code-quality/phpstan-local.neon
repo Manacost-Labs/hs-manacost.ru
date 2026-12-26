@@ -2,5 +2,9 @@ includes:
     - ../../phpstan.neon.dist
 
 parameters:
+    # Reuse the WordPress extension's own stubs for indexed symbol lookup.
+    # The bootstrap and all project rules still come from phpstan.neon.dist.
+    scanFiles:
+        - ../../vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
     parallel:
         maximumNumberOfProcesses: 1
