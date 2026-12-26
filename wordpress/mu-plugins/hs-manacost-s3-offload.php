@@ -88,7 +88,7 @@ function hs_manacost_s3_hydrator(): Hydrator {
  * @return string|false Unchanged path, including when restoration fails.
  */
 function hs_manacost_s3_restore_file( string|false $file ): string|false {
-	if ( false === $file || '' === $file || file_exists( $file ) || ! hs_manacost_s3_restore_context() ) {
+	if ( false === $file || '' === $file || ! hs_manacost_s3_restore_context() || file_exists( $file ) ) {
 		return $file;
 	}
 
