@@ -25,6 +25,9 @@ def verify_report(tool: str, data: dict) -> int:
     """A truncated diagnostic list cannot be used as either side of the comparison."""
     if not isinstance(data, dict) or not isinstance(data.get("files"), dict) or not isinstance(data.get("totals"), dict):
         raise ValueError(f"Malformed {tool} report")
+    # PHPStan always includes a list for errors not associated with a file.
+    if tool == "phpstan" and not isinstance(data.get("errors"), list):
+        raise ValueError("Malformed PHPStan error list")
     if data.get("errors"):
         raise ValueError(f"{tool} failed. {data['errors']}")
     errors = warnings = fixable = 0

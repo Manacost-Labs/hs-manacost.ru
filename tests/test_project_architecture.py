@@ -102,15 +102,22 @@ sys.exit(int(any(row["messages"] for row in files.values())))
         clean = {"phpstan": {"errors": 0, "file_errors": 0}, "phpcs": {"errors": 0, "warnings": 0, "fixable": 0}}
         no_findings = {"errors": 0, "warnings": 0, "messages": []}
 
-        def install(tool, totals, files=None):
+        def install(tool, totals, files=None, error_field=None):
             if files is None:
                 files = {source: no_findings} if tool == "phpcs" else {}
-            report = {"totals": totals, "files": files, "errors": []}
+            if error_field is None:
+                error_field = {"errors": []} if tool == "phpstan" else {}
+            report = {"totals": totals, "files": files, **error_field}
             self.write("vendor/bin/" + tool, f"#!/usr/bin/env python3\nprint({json.dumps(report)!r})\n").chmod(0o755)
 
         for tool, totals in clean.items():
             install(tool, totals)
         self.check("check-plugins.py", 0)
+        for field in ({}, {"errors": None}, {"errors": False}, {"errors": {}}, {"errors": ""}):
+            with self.subTest(phpstan=field):
+                install("phpstan", clean["phpstan"], error_field=field)
+                self.assertIn("analysis incomplete", self.check("check-plugins.py", 2))
+        install("phpstan", clean["phpstan"])
         for tool, totals in clean.items():
             for field in totals:
                 for value in (1, False):
