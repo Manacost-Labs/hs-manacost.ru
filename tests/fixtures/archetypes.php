@@ -731,9 +731,13 @@ $sitemap_terms = [(object)['term_id'=>77,'slug'=>'mapped','count'=>1], (object)[
 check([home_url('/deck-archetype/legacy/')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), 'Only unmapped archives in legacy sitemap');
 HS_Manacost_SEO_Sections_Sitemap::register();
 apply_filters('update_option_hs_decks_cache_version', 2);
+$hooks['hs_decks_archetype_sitemap_cacheable'][] = static fn() => false;
+$hooks['hs_decks_archetype_primary_modes'][] = static fn() => [];
+check([] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), 'No fabricated formats during a failed lookup');
+unset($hooks['hs_decks_archetype_sitemap_cacheable'], $hooks['hs_decks_archetype_primary_modes']);
 $hooks['hs_decks_archetype_primary_modes'][] = static fn($fallback, $ids) => in_array(78, $ids, true) ? [78 => 'volnyj'] : [];
 check([home_url('/deck-archetype/legacy/?hs_mode=volnyj')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(),
-    'The sitemap uses the public archive format and skips empty terms');
+    'After recovery the sitemap uses the public archive format and skips empty terms');
 unset($hooks['hs_decks_archetype_primary_modes']);
 apply_filters('update_option_hs_decks_cache_version', 3);
 $sitemap_terms = [];
