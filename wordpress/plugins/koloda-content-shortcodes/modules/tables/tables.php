@@ -5,49 +5,8 @@ if (!class_exists('KHSH_Tables')) {
 
 class KHSH_Tables {
 
-    private $plugin_dir;
-    private $plugin_url;
-
     public function __construct() {
-        $this->plugin_dir = KHSH_PLUGIN_DIR . 'modules/tables/';
-        $this->plugin_url = KHSH_PLUGIN_URL . '/modules/tables/';
-        
         add_shortcode('table', [$this, 'render_table']);
-        add_action('wp_enqueue_scripts', [$this, 'enqueue_styles']);
-        add_action('admin_init', [$this, 'add_tinymce_button']);
-    }
-
-    public function enqueue_styles() {
-        // Шрифт подключим через @font-face в шорткоде
-    }
-
-    public function add_tinymce_button() {
-        // Кнопка убрана из панели - теперь доступна только через "Кастомные шорткоды"
-        // if (current_user_can('edit_posts') || current_user_can('edit_pages')) {
-        //     add_filter('mce_external_plugins', [$this, 'add_tinymce_plugin'], 10);
-        //     add_filter('mce_buttons', [$this, 'register_tinymce_button'], 10);
-        //     add_filter('mce_buttons_2', [$this, 'register_tinymce_button'], 10);
-        //     add_filter('mce_css', [$this, 'add_tinymce_css'], 10);
-        // }
-    }
-
-    public function add_tinymce_plugin($plugin_array) {
-        $plugin_path = $this->plugin_url . 'tinymce-table.js';
-        if (file_exists($this->plugin_dir . 'tinymce-table.js')) {
-            $plugin_array['mtp_table'] = $plugin_path . '?v=' . filemtime($this->plugin_dir . 'tinymce-table.js');
-        }
-        return $plugin_array;
-    }
-
-    public function add_tinymce_css($mce_css) {
-        if (!empty($mce_css)) $mce_css .= ',';
-        $mce_css .= $this->plugin_url . 'tinymce-table.css';
-        return $mce_css;
-    }
-
-    public function register_tinymce_button($buttons) {
-        array_push($buttons, 'mtp_table');
-        return $buttons;
     }
 
     public function render_table($atts, $content = null) {

@@ -7,6 +7,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-static-assets/version.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+require_once __DIR__ . '/../common-virtual-page/query.php';
+
 /**
  * Virtual pages without WordPress posts, routed like /battleground/heroes/:
  *
@@ -19,6 +23,8 @@ defined( 'ABSPATH' ) || exit;
  * Card slugs always end with digits, so they never collide with the reserved segments.
  */
 final class HS_Card_Library_Page {
+
+	use HS_Virtual_Page_Query;
 
 	public const VERSION        = '1.0.0';
 	public const PATH           = '/library/';
@@ -71,10 +77,32 @@ final class HS_Card_Library_Page {
 		return ( $row['id'] ?? null ) === $id ? $row['cost'] : null;
 	}
 
+	/**
+	 * Refresh the costs of matching printings in one catalog read during a deck sync.
+	 *
+	 * @param array<int, int>    $costs Known costs by game database ID.
+	 * @param array<int, string> $ids   Requested card art IDs by game database ID.
+	 * @return array<int, int>
+	 */
+	public static function deck_card_costs( array $costs, array $ids ): array {
+		if ( ! $ids ) {
+			return $costs;
+		}
+		$cards = HS_Card_Library_Snapshot::cards();
+		foreach ( $ids as $dbf => $id ) {
+			$row = $cards[ $dbf ] ?? array();
+			if ( ( $row['id'] ?? null ) === $id && is_int( $row['cost'] ?? null ) && $row['cost'] >= 0 ) {
+				$costs[ $dbf ] = $row['cost'];
+			}
+		}
+		return $costs;
+	}
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'hs_deck_card_path', array( self::class, 'deck_card_path' ), 10, 2 );
 		add_filter( 'hs_deck_card_cost', array( self::class, 'deck_card_cost' ), 10, 3 );
+		add_filter( 'hs_deck_card_costs', array( self::class, 'deck_card_costs' ), 10, 2 );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -293,44 +321,6 @@ final class HS_Card_Library_Page {
 	}
 
 	/**
-	 * The page is neither home, archive nor 404.
-	 *
-	 * @param WP_Query $query Query being parsed.
-	 */
-	public static function parse_query( WP_Query $query ): void {
-		if ( ! $query->is_main_query() || ! $query->get( self::QUERY_VAR ) ) {
-			return;
-		}
-		$query->is_home     = false;
-		$query->is_archive  = false;
-		$query->is_404      = false;
-		$query->is_singular = false;
-		$query->is_page     = false;
-	}
-
-	/**
-	 * No database query for the page.
-	 *
-	 * @param mixed    $posts Short-circuit value.
-	 * @param WP_Query $query Query.
-	 * @return mixed
-	 */
-	public static function posts_pre_query( $posts, WP_Query $query ) {
-		return $query->is_main_query() && $query->get( self::QUERY_VAR ) ? array() : $posts;
-	}
-
-	/**
-	 * The empty main query of the page is not a 404.
-	 *
-	 * @param mixed    $handled Short-circuit value.
-	 * @param WP_Query $query   Main query.
-	 * @return mixed
-	 */
-	public static function pre_handle_404( $handled, WP_Query $query ) {
-		return $query->get( self::QUERY_VAR ) ? true : $handled;
-	}
-
-	/**
 	 * Redirect variants to the canonical path, then build the page once.
 	 */
 	public static function prepare(): void {
@@ -517,7 +507,7 @@ final class HS_Card_Library_Page {
 		if ( ! self::current() ) {
 			return;
 		}
-		HS_Category_Archive::enqueue_style();
+		HS_Section_Masthead::enqueue_style();
 		$deps = array();
 		if ( class_exists( 'HS_Card_Tile' ) ) {
 			HS_Card_Tile::enqueue();
@@ -562,9 +552,7 @@ final class HS_Card_Library_Page {
 	 * @param string $file File name in the plugin folder.
 	 */
 	private static function version( string $file ): string {
-		$path = __DIR__ . '/' . $file;
-		$hash = is_readable( $path ) ? hash_file( 'sha256', $path ) : false;
-		return false === $hash ? self::VERSION : substr( $hash, 0, 16 );
+		return hs_static_asset_version( __DIR__ . '/' . $file, self::VERSION );
 	}
 
 	/**
@@ -619,12 +607,5 @@ final class HS_Card_Library_Page {
 			$urls[] = 'https://hs-manacost.com' . self::PATH;
 		}
 		rocket_clean_files( $urls );
-	}
-
-	/** Normalized request path without the query string. */
-	private static function request_path(): string {
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared only against strict route patterns.
-		$path = wp_parse_url( $uri, PHP_URL_PATH );
-		return is_string( $path ) && '' !== $path ? $path : '/';
 	}
 }

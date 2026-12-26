@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-static-assets/version.php';
+
 /**
  * Each creative has a secret link derived from the site salt; the page shows
  * the place, the creative, its dates and the views and clicks by day.
@@ -128,7 +130,7 @@ final class HS_Ad_Slots_Report {
 	 * @phpstan-param Creative|null $creative
 	 */
 	public static function document( ?array $creative ): string {
-		$css  = plugins_url( 'showcase.css', __FILE__ ) . '?ver=' . rawurlencode( HS_Ad_Slots_Render::VERSION );
+		$css  = plugins_url( 'showcase.css', __FILE__ ) . '?ver=' . rawurlencode( hs_static_asset_version( __DIR__ . '/showcase.css', HS_Ad_Slots_Render::VERSION ) );
 		$icon = get_site_icon_url( 64 );
 		$body = null === $creative
 			? '<section class="hs-ad-sc-hero"><h1>Отчёт не найден</h1><p>Ссылка устарела или в ней опечатка. Попросите у редакции новую ссылку: ' . esc_html( HS_Ad_Slots_Showcase::CONTACT_EMAIL ) . '.</p></section>'

@@ -7,11 +7,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/query.php';
+
 /**
  * Virtual pages without a WordPress post: the request is mapped to a private query var before the
  * main query, so no 404, guessed redirect or unrelated queried object leaks in.
  */
 final class HS_Arena_Card_Tiers_Page {
+
+	use HS_Virtual_Page_Query;
 
 	public const VERSION        = '1.0.1';
 	public const PATH           = '/arena/card-tier-list/';
@@ -153,33 +157,6 @@ final class HS_Arena_Card_Tiers_Page {
 	/** Whether the main query is one of the pages. */
 	public static function current(): bool {
 		return '' !== self::key();
-	}
-
-	/**
-	 * The page is neither home, archive nor 404.
-	 *
-	 * @param WP_Query $query Query being parsed.
-	 */
-	public static function parse_query( WP_Query $query ): void {
-		if ( ! $query->is_main_query() || ! $query->get( self::QUERY_VAR ) ) {
-			return;
-		}
-		$query->is_home     = false;
-		$query->is_archive  = false;
-		$query->is_404      = false;
-		$query->is_singular = false;
-		$query->is_page     = false;
-	}
-
-	/**
-	 * No database query for the page request.
-	 *
-	 * @param mixed    $posts Short-circuit value.
-	 * @param WP_Query $query Query.
-	 * @return mixed
-	 */
-	public static function posts_pre_query( $posts, WP_Query $query ) {
-		return $query->is_main_query() && $query->get( self::QUERY_VAR ) ? array() : $posts;
 	}
 
 	/**
@@ -422,12 +399,5 @@ final class HS_Arena_Card_Tiers_Page {
 			}
 		}
 		rocket_clean_files( array_values( array_unique( $urls ) ) );
-	}
-
-	/** Normalized request path without the query string. */
-	private static function request_path(): string {
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared only against the strict route pattern and the canonical paths.
-		$path = wp_parse_url( $uri, PHP_URL_PATH );
-		return is_string( $path ) && '' !== $path ? $path : '/';
 	}
 }

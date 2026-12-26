@@ -15,9 +15,9 @@ PROC = Path("/proc")
 SYSTEM_SLICE = Path("/sys/fs/cgroup/system.slice")
 
 # Host admission keeps 7 GiB for production in addition to the job budget.
-# Local PHPStan uses one worker and a 2 GiB limit per process in run.sh.
-# Allow an extra GiB for native allocations. Other suites still need 16 GiB.
-JOB_GIB = {"focused": 1, "check": 5, "code-quality": 5}
+# PHPStan runs one coordinator and one worker, each capped at 2 GiB.
+# Allow one GiB for native allocations in both full and standalone checks.
+JOB_GIB = {"focused": 1, "check": 5, "quality-changed": 5, "code-quality": 5, "quality-phpstan": 5}
 
 
 def busy(available_gib, memory_full, io_full, queue, utilization, goal="code-quality"):
@@ -159,7 +159,7 @@ def lock_file(path):
 
 
 def lane_for(goal):
-    return "preflight" if goal in ("check", "code-quality") else "suites"
+    return "preflight" if goal in ("check", "code-quality", "quality-changed", "quality-phpstan") else "suites"
 
 
 def focused_check(common, checkout, legacy, prefix):

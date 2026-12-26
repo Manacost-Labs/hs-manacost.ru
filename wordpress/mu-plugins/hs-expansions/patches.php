@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-card-data/taxonomy.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /** Archive navigation, independently addressable releases and article embeds. */
@@ -252,11 +253,11 @@ final class HS_Patch_Archive {
 		$html  .= '</div><button type="button" class="hp-find" hidden aria-expanded="false">Поиск</button>';
 		$html  .= '<a id="hp-source" target="_blank" rel="noopener" href="' . esc_url( $entry['url'] ) . '">' . esc_html( $source ) . ' ↗</a></div>';
 		$html  .= '<template class="hp-options">';
-		foreach ( HS_Card_Library_Data::CLASSES as $slug => $info ) {
+		foreach ( HS_Card_Taxonomy::CLASSES as $slug => $info ) {
 			$file  = 'neutral' === $slug ? 'hs-arena-card-tiers/neutral.webp' : 'hs-arena-legendaries/classes/' . $slug . '.webp';
 			$html .= self::option( 'classes', $slug, $info[1], $file );
 		}
-		$tribes = HS_Card_Library_Data::TRIBES + array(
+		$tribes = HS_Card_Taxonomy::TRIBES + array(
 			'draenei' => array( 'Дренеи' ),
 			'totem'   => array( 'Тотемы' ),
 		);

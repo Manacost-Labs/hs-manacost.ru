@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-static-assets/version.php';
+
 /**
  * The button opens a list of places that go inside an article and inserts
  * [hs_ad slot="…"] at the cursor; the side panel switches automatic ads off
@@ -73,8 +75,8 @@ final class HS_Ad_Slots_Editor {
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || 'post' !== get_current_screen()?->post_type || ! self::allowed() ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-ad-slots-editor', plugins_url( 'editor.css', __FILE__ ), array(), HS_Ad_Slots_Render::VERSION );
-		wp_enqueue_script( 'hs-ad-slots-editor', plugins_url( 'editor.js', __FILE__ ), array( 'jquery', 'mce-view' ), HS_Ad_Slots_Render::VERSION, true );
+		wp_enqueue_style( 'hs-ad-slots-editor', plugins_url( 'editor.css', __FILE__ ), array(), hs_static_asset_version( __DIR__ . '/editor.css', HS_Ad_Slots_Render::VERSION ) );
+		wp_enqueue_script( 'hs-ad-slots-editor', plugins_url( 'editor.js', __FILE__ ), array( 'jquery', 'mce-view' ), hs_static_asset_version( __DIR__ . '/editor.js', HS_Ad_Slots_Render::VERSION ), true );
 		wp_localize_script( 'hs-ad-slots-editor', 'hsAdSlotsEditor', array( 'places' => self::picker_data() ) );
 	}
 

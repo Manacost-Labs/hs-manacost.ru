@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+
 /**
  * Renders the header, tabs and article list from the arrays built by HS_Category_Archive_Data.
  */
@@ -31,63 +33,7 @@ final class HS_Category_Archive_View {
 	 * @param int                               $height Height of the smallest banner in pixels.
 	 */
 	public static function tier_list_head( string $title, array $trail, array $images, array $facts, int $height = 315 ): string {
-		$crumbs = array();
-		foreach ( $trail as $index => list( $name, $url ) ) {
-			$crumbs[] = array(
-				'label' => $name,
-				'url'   => array_key_last( $trail ) === $index ? '' : $url,
-			);
-		}
-		$small   = array_key_first( $images );
-		$sources = array();
-		foreach ( $images as $width => $image ) {
-			$sources[] = esc_url( $image ) . ' ' . (int) $width . 'w';
-		}
-		$page = array(
-			'title'  => $title,
-			'crumbs' => $crumbs,
-			'crest'  => '',
-			'art'    => array(
-				'kind'   => 'wide',
-				'src'    => $images[ $small ],
-				'srcset' => implode( ', ', $sources ),
-				'sizes'  => '(max-width: 767px) 100vw, 78vw',
-				'focus'  => 50,
-				'width'  => $small,
-				'height' => $height,
-			),
-		);
-		$html = '<div class="hs-cat td-container-wrap">' . self::heading( $page, true );
-		if ( $facts ) {
-			$html .= '<ul class="hs-cat-head__stats">';
-			foreach ( $facts as $fact ) {
-				$html .= '<li>' . esc_html( $fact ) . '</li>';
-			}
-			$html .= '</ul>';
-		}
-		return $html . '</div></div></section></div>';
-	}
-
-	/**
-	 * Open the shared masthead through the title row.
-	 *
-	 * @param array<string, mixed> $page  Art, breadcrumbs, crest and title.
-	 * @param bool                 $eager Keep the tier list banner out of lazy loading.
-	 */
-	private static function heading( array $page, bool $eager = false ): string {
-		$art   = $page['art'];
-		$html  = '<section class="hs-cat-head hs-cat-head--' . esc_attr( $art['kind'] ) . '">';
-		$html .= '<img class="hs-cat-head__art" src="' . esc_url( $art['src'] ) . '"'
-			. ( '' !== $art['srcset'] ? ' srcset="' . esc_attr( $art['srcset'] ) . '" sizes="' . esc_attr( $art['sizes'] ) . '"' : '' )
-			. ( 'wide' === $art['kind'] && 50 !== $art['focus'] ? ' style="object-position:' . (int) $art['focus'] . '% 50%"' : '' )
-			. ' width="' . (int) $art['width'] . '" height="' . (int) $art['height'] . '" alt=""'
-			. ( $eager ? ' loading="eager"' : '' )
-			. ' fetchpriority="high" decoding="async" data-no-lazy="1">';
-		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">' . self::crumbs( $page['crumbs'] );
-		// The class crest sits in the title line, so crumbs, description and counters share the page's left edge.
-		$crest = '' !== $page['crest'] ? '<img class="hs-cat-head__crest" src="' . esc_url( $page['crest'] ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '';
-		$html .= '<div class="hs-cat-head__titlerow">' . $crest . '<h1 class="hs-cat-head__title">' . esc_html( $page['title'] ) . '</h1></div>';
-		return $html;
+		return HS_Section_Masthead::tier_list_head( $title, $trail, $images, $facts, $height );
 	}
 
 	/**
@@ -97,7 +43,7 @@ final class HS_Category_Archive_View {
 	 */
 	public static function head( array $page ): string {
 		$stats = $page['stats'];
-		$html  = self::heading( $page );
+		$html  = HS_Section_Masthead::heading( $page );
 		if ( '' !== $page['description'] ) {
 			$html .= '<p class="hs-cat-head__desc">' . esc_html( $page['description'] ) . '</p>';
 		}
@@ -391,21 +337,6 @@ final class HS_Category_Archive_View {
 	private static function month( int $time ): string {
 		$names = array( 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь' );
 		return $names[ (int) wp_date( 'n', $time ) - 1 ] . ' ' . wp_date( 'Y', $time );
-	}
-
-	/**
-	 * Breadcrumbs.
-	 *
-	 * @param list<array{label: string, url: string}> $crumbs Trail.
-	 */
-	private static function crumbs( array $crumbs ): string {
-		$parts = array();
-		foreach ( $crumbs as $crumb ) {
-			$parts[] = '' !== $crumb['url']
-				? '<a href="' . esc_url( $crumb['url'] ) . '">' . esc_html( $crumb['label'] ) . '</a>'
-				: '<span aria-current="page">' . esc_html( $crumb['label'] ) . '</span>';
-		}
-		return '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $parts ) . '</nav>';
 	}
 
 	/**

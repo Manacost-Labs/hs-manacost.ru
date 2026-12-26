@@ -78,7 +78,9 @@ function get_post_meta($id, $key, $single = false) { return $GLOBALS['post_meta'
 function get_term_meta($id, $key, $single = false) { return $GLOBALS['term_meta'][(int) $id][$key] ?? ''; }
 function get_term($id, $tax = '') { return $GLOBALS['terms_by_id'][(int) $id] ?? null; }
 function get_queried_object() { return $GLOBALS['queried_term']; }
-function get_queried_object_id() { return 0; }
+function get_queried_object_id() { return $GLOBALS['deck_id'] ?? 0; }
+function absint($v) { return abs((int) $v); }
+function number_format_i18n($v) { return (string) $v; }
 function is_tax($tax = '') { return $tax === 'deck_archetype' && !empty($GLOBALS['is_tax_arch']); }
 function is_singular($type = '') { return $type === 'hs_deck' && !empty($GLOBALS['is_singular_deck']); }
 function get_the_terms($id, $tax) { return $GLOBALS['terms'][(int) $id][$tax] ?? false; }
@@ -217,6 +219,30 @@ check($rollback['target']['redirect_1067']['enabled'] === 1 && $rollback['target
 // 6. Executable HS_Decks_Manager archetype/deck robots contract (real, placeholder, noindex, blog_public=0, nofollow preservation).
 require $root . '/wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php';
 $mgr = (new ReflectionClass(HS_Decks_Manager::class))->newInstanceWithoutConstructor();
+foreach ([701, 702] as $id) {
+    $GLOBALS['posts'][$id] = new WP_Post($id);
+    $GLOBALS['post_meta'][$id]['_deck_code'] = 'fixture';
+}
+$GLOBALS['post_meta'][702]['_hs_deck_indexable'] = '1';
+if (PHP_SAPI === 'cgi-fcgi' && getenv('DECK_HEADER_FIXTURE')) {
+    $GLOBALS['is_singular_deck'] = true;
+    $GLOBALS['deck_id'] = (int) getenv('DECK_HEADER_FIXTURE');
+    $mgr->send_deck_robots_header();
+    echo 'PASS';
+    return;
+}
+foreach ([701 => 'noindex', 702 => 'index'] as $id => $directive) {
+    $ctx = (object) ['type' => 'post', 'subtype' => 'hs_deck', 'object_id' => $id];
+    check($mgr->filter_indexpilot_robots(['follow'], $ctx) === [$directive, 'follow'], 'Incorrect deck indexing policy');
+}
+foreach (['tavern', 'arena'] as $i => $slug) {
+    $GLOBALS['terms'][701 + $i]['deck_mode'] = [new WP_Term(201 + $i, $slug, $slug, 'deck_mode')];
+    check($mgr->get_deck_display_mode(701 + $i)['slug'] === $slug, 'The editorial deck mode must win');
+}
+$pagination = new ReflectionMethod($mgr, 'render_decks_feed_pagination');
+$html = $pagination->invoke($mgr, 1, 3, 40, 16, ['mode' => 'volnyj']);
+check((bool) preg_match('#<a [^>]*href="/hearthstone-top-decks/\?hs_mode=volnyj&amp;hs_page=2"#', $html), 'Feed pages need crawlable filter links');
+
 $real_term = new WP_Term(101, 'aura-paladin', 'Аура Паладин', 'deck_archetype');
 $placeholder_term = new WP_Term(102, 'chernovik', 'Черновик', 'deck_archetype');
 $closed_term = new WP_Term(103, 'closed-arch', 'Закрытый', 'deck_archetype');

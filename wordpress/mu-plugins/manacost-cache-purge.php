@@ -85,23 +85,6 @@ final class Manacost_Cache_Purge {
 	}
 
 	/**
-	 * Sets WordPress cache bypass constants for the decks listing when possible.
-	 *
-	 * @return void
-	 */
-	private static function maybe_disable_top_decks_page_cache(): void {
-		if ( ! self::current_request_is_top_decks_page() ) {
-			return;
-		}
-
-		foreach ( array( 'DONOTCACHEPAGE', 'DONOTCDN', 'DONOTCACHEOBJECT' ) as $constant ) {
-			if ( ! defined( $constant ) ) {
-				define( $constant, true );
-			}
-		}
-	}
-
-	/**
 	 * Sends no-store response headers for the decks listing.
 	 *
 	 * @return void

@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-card-data/image.php';
+
 /**
  * Pure HTML builders of the feed, game pages and tiers. Every value is escaped where
  * it is printed. Elements with data-card show the rendered card on hover, focus or
@@ -44,7 +46,7 @@ final class HS_BG_Games_Render {
 		if ( 512 === $size ) {
 			return $url ? 'href="' . esc_url( $url ) . '" data-zoom-legacy="' . esc_url( $legacy ) . '"' : 'href="' . esc_url( $legacy ) . '"';
 		}
-		return $url ? 'src="' . esc_url( $url ) . '"' . HS_Card_Library_Art::attributes( $legacy ) : 'src="' . esc_url( $legacy ) . '"';
+		return $url ? 'src="' . esc_url( $url ) . '"' . HS_Card_Image::attributes( $legacy ) : 'src="' . esc_url( $legacy ) . '"';
 	}
 
 

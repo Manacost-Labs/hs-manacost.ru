@@ -7,12 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/head.php';
+
 /**
  * Meta of the page for core, AIOSEO and IndexPilot. The page is a fixed, indexable list, so the
  * site's robots directives stay as they are (index on the primary host; the mirror and staging
  * keep their own noindex rules).
  */
 final class HS_Expansions_Seo {
+
+	use HS_Virtual_Page_Head;
 
 	/**
 	 * Per page: title, description (within IndexPilot's 156 characters, so search results show it
@@ -53,48 +57,21 @@ final class HS_Expansions_Seo {
 	/** Size of the link preview pictures. */
 	private const SHARE_SIZE = array( 1200, 630 );
 
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
-
 	/** Hook registration. */
 	public static function register(): void {
-		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
-		add_filter( 'aioseo_title', array( self::class, 'title' ), 1000 );
-		add_filter( 'aioseo_description', array( self::class, 'description' ), 1000 );
+		self::register_titles();
 		// IndexPilot prints title (also through wp_title for Newspaper), description, canonical and social tags.
 		add_filter( 'indexpilot_title', array( self::class, 'indexpilot_title' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
-		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
-		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
-		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );
-		add_filter( 'aioseo_twitter_tags', array( self::class, 'social' ), 20 );
-		// IndexPilot resolves a virtual page as the home page and has no filter for its social tags: they are
-		// corrected in the printed head, inside its own dedupe buffer (PHP_INT_MIN … PHP_INT_MAX).
-		add_action( 'wp_head', array( self::class, 'head_start' ), PHP_INT_MIN + 1 );
-		add_action( 'wp_head', array( self::class, 'head_finish' ), PHP_INT_MAX - 1 );
+		self::register_social_meta();
+		self::register_head_buffer();
 		add_action( 'indexpilot_schema_graph', array( self::class, 'schema_graph' ), 20, 2 );
 	}
 
 	/** Buffer the head of the page. */
 	public static function head_start(): void {
-		if ( HS_Expansions_Page::current() && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with this page's social title, description and picture. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_Expansions_Page::current() );
 	}
 
 	/**

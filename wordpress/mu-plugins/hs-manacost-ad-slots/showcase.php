@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-static-assets/version.php';
+
 /**
  * One gallery is used by the public showcase page and by the admin screen.
  *
@@ -18,7 +20,7 @@ final class HS_Ad_Slots_Showcase {
 
 	/** Full standalone HTML page for advertisers. */
 	public static function document(): string {
-		$css   = plugins_url( 'showcase.css', __FILE__ ) . '?ver=' . rawurlencode( HS_Ad_Slots_Render::VERSION );
+		$css   = plugins_url( 'showcase.css', __FILE__ ) . '?ver=' . rawurlencode( hs_static_asset_version( __DIR__ . '/showcase.css', HS_Ad_Slots_Render::VERSION ) );
 		$rates = home_url( '/reklama-na-sajte/' );
 		$icon  = get_site_icon_url( 64 );
 		return '<!doctype html><html lang="ru"><head><meta charset="utf-8">'

@@ -7,12 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/head.php';
+
 /**
  * Meta of the feed, build pages, hero pages and game pages for core, AIOSEO and IndexPilot.
  * Only landing pages (the first feed page, qualifying minion-type pages and qualifying named
  * hero pages) are indexable.
  */
 final class HS_BG_Games_Seo {
+
+	use HS_Virtual_Page_Head;
 
 	private const TITLE = 'финальные столы Полей сражений';
 
@@ -22,51 +26,24 @@ final class HS_BG_Games_Seo {
 	/** Social tags whose content is replaced in the head of these pages. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
 
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
-
 	/** Hook registration. */
 	public static function register(): void {
-		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
-		add_filter( 'aioseo_title', array( self::class, 'title' ), 1000 );
-		add_filter( 'aioseo_description', array( self::class, 'description' ), 1000 );
+		self::register_titles();
 		// IndexPilot prints title (also through wp_title for Newspaper), description, canonical and social tags.
 		add_filter( 'indexpilot_title', array( self::class, 'indexpilot_title' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
-		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
-		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
-		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );
-		add_filter( 'aioseo_twitter_tags', array( self::class, 'social' ), 20 );
+		self::register_social_meta();
 		// After IndexPilot (999), which replaces the whole directive set.
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ), 1000 );
-		// IndexPilot resolves a virtual page as the home page and has no filter for its social tags: they are
-		// corrected in the printed head, inside its own dedupe buffer (PHP_INT_MIN … PHP_INT_MAX).
-		add_action( 'wp_head', array( self::class, 'head_start' ), PHP_INT_MIN + 1 );
-		add_action( 'wp_head', array( self::class, 'head_finish' ), PHP_INT_MAX - 1 );
+		self::register_head_buffer();
 		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 20, 2 );
 	}
 
 	/** Buffer the head of the feed and game pages. */
 	public static function head_start(): void {
-		if ( HS_BG_Games_Page::current() > 0 && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with this page's social title, description and image. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_BG_Games_Page::current() > 0 );
 	}
 
 	/**

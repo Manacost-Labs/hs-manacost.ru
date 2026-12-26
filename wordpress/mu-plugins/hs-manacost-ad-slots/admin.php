@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-static-assets/version.php';
+
 /** Controller for «Рекламные места» and «Витрина мест». */
 final class HS_Ad_Slots_Admin {
 
@@ -66,10 +68,10 @@ final class HS_Ad_Slots_Admin {
 		if ( ! in_array( $hook, self::$hooks, true ) ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-ad-slots-admin', plugins_url( 'admin.css', __FILE__ ), array(), HS_Ad_Slots_Render::VERSION );
-		wp_enqueue_style( 'hs-ad-slots-showcase', plugins_url( 'showcase.css', __FILE__ ), array(), HS_Ad_Slots_Render::VERSION );
+		wp_enqueue_style( 'hs-ad-slots-admin', plugins_url( 'admin.css', __FILE__ ), array(), hs_static_asset_version( __DIR__ . '/admin.css', HS_Ad_Slots_Render::VERSION ) );
+		wp_enqueue_style( 'hs-ad-slots-showcase', plugins_url( 'showcase.css', __FILE__ ), array(), hs_static_asset_version( __DIR__ . '/showcase.css', HS_Ad_Slots_Render::VERSION ) );
 		wp_enqueue_media();
-		wp_enqueue_script( 'hs-ad-slots-admin', plugins_url( 'admin.js', __FILE__ ), array( 'jquery' ), HS_Ad_Slots_Render::VERSION, true );
+		wp_enqueue_script( 'hs-ad-slots-admin', plugins_url( 'admin.js', __FILE__ ), array( 'jquery' ), hs_static_asset_version( __DIR__ . '/admin.js', HS_Ad_Slots_Render::VERSION ), true );
 	}
 
 	/** Saves one slot; a failed validation keeps the entered values for correction. */

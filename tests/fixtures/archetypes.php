@@ -805,14 +805,14 @@ Manacost_Koloda_API::$files['catalog-standard']['data'][0]['decks'] = $catalog['
 check('updated' === $reload() && 'arcane_seal_nerf' === $row['decks_period'], 'Prefer current builds as soon as available');
 HS_Archetypes_Data::save($snapshot);
 
-if (!class_exists('HS_Card_Library_Snapshot')) {
-    final class HS_Card_Library_Snapshot {
-        public static function cards(): array {
-            return [132663 => ['id'=>'BE_EVENT_106','cost'=>5], 2 => ['id'=>'OTHER','cost'=>1], 3 => ['id'=>'FREE','cost'=>0]];
-        }
-    }
-}
+$known = [2 => ['OLD', 'B', 7, '']];
+check($known === HS_Archetypes_Names::refresh_costs($known, [2]), 'No provider leaves the known cost intact');
+add_filter('hs_deck_card_costs', static function ($costs, $ids) {
+    $GLOBALS['bulk'][] = $ids;
+    return [132663 => 5, 3 => 0] + $costs;
+});
 $costs = HS_Archetypes_Names::refresh_costs([132663=>['BE_EVENT_106','Чародейская печать',4,'epic'], 2=>['OLD','B',7,''], 3=>['FREE','C',1,''], 4=>['KEEP','D',2,'']], [132663,2,3,4,5]);
+check(($bulk ?? []) === [[132663=>'BE_EVENT_106',2=>'OLD',3=>'FREE',4=>'KEEP']], 'Request current costs once, only for known printings in use');
 check([5,7,0,2] === array_column($costs, 2), 'Refresh nerfed cards, accept zero and preserve missing or mismatched cards');
 
 echo "PASS\n";

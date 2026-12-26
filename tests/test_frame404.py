@@ -20,14 +20,58 @@ def card(key, v, marked):
 
 
 class FrameTest(unittest.TestCase):
+    def test_library_can_draw_a_heading_with_cached_page_loaders(self):
+        source = ROOT / 'wordpress/mu-plugins/hs-card-library'
+        output = subprocess.run(['php', '-r', """
+            define('ABSPATH', __DIR__);
+            function esc_url($value) { return htmlspecialchars($value); }
+            function esc_html($value) { return htmlspecialchars($value); }
+            function esc_attr($value) { return htmlspecialchars($value); }
+            require 'render.php';
+            echo HS_Card_Library_Render::banner('Library', [['Cards','/']], [700=>'/test.webp'], ['Fact']);
+        """], cwd=source, text=True, capture_output=True, timeout=10)
+        self.assertEqual(0, output.returncode, output.stderr)
+        for content in ('Library', '/test.webp', 'Fact'):
+            self.assertIn(content, output.stdout)
+
+    def test_one_render_index_when_the_library_entry_is_still_cached(self):
+        # A request may see an older implementation at the original require_once path.
+        source = ROOT / 'wordpress/mu-plugins'
+        with tempfile.TemporaryDirectory() as tmp:
+            mu = Path(tmp)
+            for path in (source / 'hs-card-tile.php', *source.glob('hs-card-tile/*.php'),
+                         *source.glob('*card-data/*.php')):
+                target = mu / path.relative_to(source)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(path, target)
+            library = mu / 'hs-card-library'
+            library.mkdir()
+            (library / 'renders.php').write_text('''<?php final class HS_Card_Renders {
+                public static function url($id) { return "/cached/" . $id; }
+            }''')
+            for first, second in [('hs-card-tile.php', 'hs-card-library/renders.php'),
+                                  ('hs-card-library/renders.php', 'hs-card-tile.php')]:
+                with self.subTest(first=first):
+                    output = subprocess.run(['php', '-r', """
+                        define('ABSPATH', __DIR__);
+                        function add_action(...$args) {}
+                        require_once $argv[1];
+                        require_once $argv[2];
+                        echo HS_Card_Renders::url('BG21_025');
+                    """, first, second], cwd=mu, text=True, capture_output=True, timeout=10)
+                    self.assertEqual(0, output.returncode, output.stderr)
+                    self.assertEqual('/cached/BG21_025', output.stdout)
+
     def test_publish_and_rollback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             lib = root / 'wordpress/mu-plugins/hs-card-library'
             lib.mkdir(parents=True)
-            controls = lib.parent / 'hs-soft-nav/controls.php'
-            controls.parent.mkdir()
-            shutil.copy(ROOT / controls.relative_to(root), controls)
+            for name in ('hs-soft-nav/controls.php', 'common-card-data/renders.php', 'common-card-data/image.php',
+                         'common-virtual-page/masthead.php', 'common-static-assets/version.php'):
+                helper = lib.parent / name
+                helper.parent.mkdir(exist_ok=True)
+                shutil.copy(ROOT / helper.relative_to(root), helper)
             script = root / 'tests/card-library/render-index.py'
             script.parent.mkdir(parents=True)
             shutil.copy(ROOT / 'tests/card-library/render-index.py', script)

@@ -2,6 +2,7 @@
 	'use strict';
 	const requestTimeoutMs = 7000;
 	const favoriteId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+	const validCursor = value => typeof value === 'string' && ( favoriteId.test( value ) || /^v1\.[A-Za-z0-9_-]{1,128}$/.test( value ) );
 
 	const endpoint = ( root, name, fallback ) => {
 		const value = root.dataset[ name ] || fallback;
@@ -20,8 +21,12 @@
 	}
 
 	function allowedArticlePath( value ) {
-		if ( typeof value !== 'string' || ! /^\/(?!\/)/.test( value ) || /[\\\s?#%\u0000-\u001f\u007f]/.test( value ) ) return null;
+		if ( typeof value !== 'string' || value.length > 2000 || ! /^\/(?!\/)[a-z0-9._~!$&'()*+,;=:@%/-]+$/i.test( value )
+			|| /%2f/i.test( value ) ) return null;
 		try {
+			const decoded = decodeURIComponent( value );
+			if ( /[\\\s?#%\u0000-\u001f\u007f-\u009f]/.test( decoded ) || /\/\.{1,2}(?:\/|$)/.test( decoded )
+				|| /^\/(?:wp-|reader-|account(?:\/|$))/i.test( decoded ) ) return null;
 			const url = new URL( value, window.location.origin );
 			return url.origin === window.location.origin && url.pathname === value ? value : null;
 		} catch ( error ) {
@@ -53,10 +58,6 @@
 		const favoritesStatus = root.querySelector( '[data-reader-favorites-status]' );
 		const favoritesList = root.querySelector( '[data-reader-favorites-list]' );
 		const favoritesMore = root.querySelector( '[data-reader-favorites-more]' );
-		const communityData = root.querySelector( '[data-reader-community-data]' );
-		const communityDataStatus = root.querySelector( '[data-reader-community-data-status]' );
-		const commentsExport = root.querySelector( '[data-reader-comments-export]' );
-		const commentsErase = root.querySelector( '[data-reader-comments-erase]' );
 		const $ = selector => root.querySelector( selector );
 		const tabs = [ ...root.querySelectorAll( '[data-reader-tab]' ) ];
 		const search = $( '[data-reader-favorites-search]' ), stats = $( '[data-reader-stats]' );
@@ -79,14 +80,16 @@
 		let permissionsController = null;
 		let favoritesController = null;
 		let favoritesRows = [];
+		let removedFavoriteIds = new Set();
 		let favoritesCursor = null;
 		let favoritesLoaded = false;
+		let favoritesFailed = false;
 		let favoritesOwnerId = '';
+		let favoritesConfirmed = false;
+		let recoveringProfile = false;
+		let pendingFavoritesLoad = false;
 		let favoritesObserver = null;
 		let favoritesScheduleCancel = null;
-		let communityDataController = null;
-		let communityDataBusy = false;
-		let currentProfileId = '';
 
 		// While the sign-in check runs the cabinet shows a quiet placeholder card, not the message.
 		function checking( on ) {
@@ -123,10 +126,14 @@
 		}
 
 		function revealFavorites() {
-			if ( ! favoritesPanel || ! sessionActive ) return;
+			if ( ! favoritesPanel || ! sessionActive || ! favoritesConfirmed ) return;
 			favoritesPanel.hidden = false;
 			void loadActivity();
 			cancelDeferredFavoritesLoad();
+			if ( pendingFavoritesLoad ) {
+				void loadFavorites();
+				return;
+			}
 			if ( favoritesLoaded || favoritesController ) return;
 			if ( ! favoritesSentinel || ! ( 'IntersectionObserver' in window ) ) {
 				scheduleFavoritesLoad();
@@ -142,13 +149,25 @@
 		}
 
 		function clearFavorites() {
+			removedFavoriteIds = new Set();
+			favoritesOwnerId = '';
+			clearAccountLists();
+		}
+
+		function resetFavoritesPagination() {
 			cancelDeferredFavoritesLoad();
 			favoritesController?.abort();
 			favoritesController = null;
-			favoritesRows = [];
 			favoritesCursor = null;
+			pendingFavoritesLoad = false;
+		}
+
+		function clearAccountLists() {
+			resetFavoritesPagination();
+			favoritesRows = [];
 			favoritesLoaded = false;
-			favoritesOwnerId = '';
+			favoritesFailed = false;
+			favoritesConfirmed = false;
 			favoritesList?.replaceChildren();
 			if ( favoritesStatus ) favoritesStatus.textContent = '';
 			if ( favoritesMore ) {
@@ -162,6 +181,7 @@
 			activityLoaded = false;
 			for ( const name of [ 'replies', 'mine' ] ) { $( `[data-reader-${ name }]` )?.replaceChildren(); if ( $( `[data-reader-${ name }-block]` ) ) $( `[data-reader-${ name }-block]` ).hidden = true; }
 			if ( activityStatus ) activityStatus.textContent = '';
+			for ( const name of [ 'favorites', 'comments', 'reactions' ] ) setCount( name, 0 );
 			if ( stats ) stats.hidden = true;
 			const numberBadge = $( '[data-reader-public-number]' );
 			if ( numberBadge ) { numberBadge.hidden = true; numberBadge.textContent = ''; numberBadge.removeAttribute( 'href' ); }
@@ -216,74 +236,6 @@
 			} catch ( error ) { /* Covers are decoration. */ }
 		}
 
-		function setCommunityDataBusy( busy ) {
-			communityDataBusy = busy;
-			if ( commentsExport ) commentsExport.disabled = busy;
-			if ( commentsErase ) commentsErase.disabled = busy;
-			communityData?.setAttribute( 'aria-busy', String( busy ) );
-		}
-
-		async function communityDataRequest( url, options = {} ) {
-			communityDataController?.abort();
-			const requestController = new AbortController();
-			communityDataController = requestController;
-			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
-			try {
-				const response = await fetch( url, { ...options, credentials: 'same-origin', cache: 'no-store', signal: requestController.signal } );
-				const body = await response.text();
-				if ( body.length > 524288 ) throw new Error( 'response_too_large' );
-				return { response, data: body ? JSON.parse( body ) : null };
-			} finally { window.clearTimeout( deadline ); if ( communityDataController === requestController ) communityDataController = null; }
-		}
-
-		async function exportComments() {
-			if ( ! sessionActive || communityDataBusy ) return;
-			const ticket = generation, items = [], seen = new Set();
-			let next = null, complete = false, reactions = [];
-			setCommunityDataBusy( true );
-			communityDataStatus.textContent = 'Готовим выгрузку…';
-			try {
-				for ( let page = 0; page < 50; page++ ) {
-					const { response, data } = await communityDataRequest( `/reader-api/v1/community/export${ next ? `?cursor=${ encodeURIComponent( next ) }` : '' }`, { headers: { Accept: 'application/json' } } );
-					if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-					if ( ! response.ok || ! Array.isArray( data?.items ) || data.items.length > 100 ) throw new Error( 'export_failed' );
-					if ( 0 === page && data.reactions !== undefined ) {
-						if ( ! Array.isArray( data.reactions ) || data.reactions.length > 1000 ) throw new Error( 'export_failed' );
-						reactions = data.reactions;
-					}
-					items.push( ...data.items );
-					if ( data.nextCursor === null ) { complete = true; break; }
-					if ( ! favoriteId.test( data.nextCursor || '' ) || seen.has( data.nextCursor ) ) throw new Error( 'export_cursor' );
-					next = data.nextCursor;
-					seen.add( next );
-				}
-				if ( ! complete || ticket !== generation || ! sessionActive ) throw new Error( 'export_incomplete' );
-				const url = URL.createObjectURL( new Blob( [ JSON.stringify( { items, reactions }, null, 2 ) ], { type: 'application/json' } ) );
-				const download = document.createElement( 'a' );
-				download.href = url; download.download = 'manacost-comments.json'; download.click();
-				window.setTimeout( () => URL.revokeObjectURL( url ), 1000 );
-				communityDataStatus.textContent = 'Выгрузка подготовлена.';
-			} catch ( error ) { if ( 'AbortError' !== error.name && ticket === generation && sessionActive ) communityDataStatus.textContent = 'Не удалось подготовить полную выгрузку. Ничего не скачано.'; }
-			finally { if ( ticket === generation && sessionActive ) setCommunityDataBusy( false ); }
-		}
-
-		async function eraseComments() {
-			if ( ! sessionActive || communityDataBusy || ! currentProfileId || ! window.confirm( 'Удалить все мои комментарии и публичный профиль? Кабинет читателя останется без изменений.' ) ) return;
-			const ticket = generation, profileId = currentProfileId;
-			setCommunityDataBusy( true );
-			communityDataStatus.textContent = 'Удаляем данные обсуждений…';
-			try {
-				const { response, data } = await communityDataRequest( '/reader-api/v1/community/profile', {
-					method: 'DELETE', body: JSON.stringify( { profileId, confirm: 'erase-community' } ),
-					headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Reader-CSRF': currentCsrfToken },
-				} );
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-				if ( ! response.ok || data?.erased !== true ) throw new Error( 'erase_failed' );
-				if ( ticket === generation && sessionActive ) communityDataStatus.textContent = 'Комментарии и публичный профиль удалены. Кабинет сохранён.';
-			} catch ( error ) { if ( 'AbortError' !== error.name && ticket === generation && sessionActive ) communityDataStatus.textContent = 'Не удалось удалить данные. Повторите попытку позже.'; }
-			finally { if ( ticket === generation && sessionActive ) setCommunityDataBusy( false ); }
-		}
-
 		function savedDate( createdAt ) {
 			const date = new Date( createdAt );
 			if ( ! createdAt || Number.isNaN( date.getTime() ) ) return '';
@@ -324,52 +276,108 @@
 
 		function renderFavorites() {
 			if ( ! favoritesList ) return;
+			// Hide removals without changing the order or metadata of the last server response.
+			const visible = favoritesRows.filter( item => ! removedFavoriteIds.has( item.id ) );
 			const query = search?.value.trim().toLocaleLowerCase( 'ru-RU' ) || '';
-			const shown = query ? favoritesRows.filter( item => item.title.toLocaleLowerCase( 'ru-RU' ).includes( query ) ) : favoritesRows;
+			const shown = query ? visible.filter( item => item.title.toLocaleLowerCase( 'ru-RU' ).includes( query ) ) : visible;
 			favoritesList.replaceChildren( ...shown.map( favoriteRow ) );
-			if ( favoritesLoaded ) setCount( 'favorites', favoritesRows.length + ( favoritesCursor ? '+' : '' ) );
-			if ( favoritesLoaded && favoritesStatus ) favoritesStatus.textContent = shown.length ? '' : query ? 'Ничего не нашлось среди загруженных закладок.' : 'Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.';
-			if ( favoritesMore && favoritesLoaded ) {
+			if ( favoritesLoaded ) setCount( 'favorites', visible.length + ( favoritesCursor ? '+' : '' ) );
+			if ( ! favoritesLoaded || favoritesController || favoritesFailed ) return;
+			if ( favoritesStatus ) {
+				if ( shown.length ) favoritesStatus.textContent = '';
+				else if ( query ) favoritesStatus.textContent = 'Ничего не нашлось среди загруженных закладок.';
+				else if ( favoritesCursor ) favoritesStatus.textContent = 'В этой части списка нет доступных статей.';
+				else favoritesStatus.textContent = 'Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.';
+			}
+			if ( favoritesMore ) {
 				favoritesMore.hidden = ! favoritesCursor;
 				favoritesMore.disabled = false;
 				favoritesMore.textContent = 'Показать ещё';
 			}
 		}
 
-		function favoriteRequestCurrent( requestController, ticket ) {
-			return favoritesController === requestController && sessionActive && ticket === generation && ! requestController.signal.aborted;
+		async function readAccount( url, { signal, isCurrent, maxLength, headers } ) {
+			const response = await fetch( url, {
+				credentials: 'same-origin', cache: 'no-store', signal,
+				headers: { ...headers, Accept: 'application/json', 'X-Reader-Profile': favoritesOwnerId },
+			} );
+			// A changed or expired session invalidates this view even if the body never arrives.
+			if ( ! isCurrent() || rejectAccountResponse( response ) ) return null;
+			const body = await response.text();
+			if ( signal.aborted || body.length > maxLength ) throw new Error( 'account_unavailable' );
+			return { response, data: JSON.parse( body ) };
 		}
 
-		async function loadFavorites( append = false ) {
+		function rejectAccountResponse( response ) {
+			if ( response.status === 401 ) {
+				guest( 'Сессия завершена. Войдите через HearthPulse снова.' );
+				return true;
+			}
+			// A tab can outlive a rollback to a server that ignores X-Reader-Profile.
+			// Never apply its data or restart from its rejected cursor.
+			if ( ( response.ok || response.status === 400 ) && response.headers.get( 'X-Reader-Profile' ) !== favoritesOwnerId ) {
+				showRetry( 'Версия кабинета изменилась. Обновите страницу.', () => window.location.reload(), 'Обновить страницу' );
+				return true;
+			}
+			// Only the first conflict starts an automatic session check.
+			if ( response.status !== 409 ) return false;
+			if ( recoveringProfile ) {
+				showRetry( 'Аккаунт изменился. Обновите вход.' );
+			} else {
+				clearPrivate();
+				void refresh( { recoverProfile: true } );
+			}
+			return true;
+		}
+
+		async function loadFavorites() {
 			if ( ! sessionActive || favoritesController || ! favoritesStatus ) return;
+			// A focus refresh keeps the form visible, but the cookie may have changed.
+			if ( ! favoritesConfirmed ) {
+				pendingFavoritesLoad = true;
+				return;
+			}
+			pendingFavoritesLoad = false;
+			// The cursor is the next page to read, including on a deferred load or retry.
+			const cursor = favoritesCursor;
 			const ticket = generation;
 			const requestController = new AbortController();
+			const isCurrent = () => favoritesController === requestController && sessionActive && ticket === generation;
 			favoritesController = requestController;
+			favoritesFailed = false;
 			if ( favoritesMore ) {
 				favoritesMore.disabled = true;
-				favoritesMore.textContent = append ? 'Загружаем…' : 'Загружаем…';
+				favoritesMore.textContent = 'Загружаем…';
 			}
-			if ( ! append ) favoritesStatus.textContent = 'Загружаем сохранённые статьи…';
+			if ( ! cursor ) favoritesStatus.textContent = 'Загружаем сохранённые статьи…';
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
-				const query = append && favoritesCursor ? `?cursor=${ encodeURIComponent( favoritesCursor ) }` : '';
-				const response = await fetch( `/reader-api/v1/favorites${ query }`, { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: { Accept: 'application/json' } } );
-				const body = await response.text();
-				if ( ! favoriteRequestCurrent( requestController, ticket ) ) return;
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-				if ( ! response.ok || body.length > 65536 ) throw new Error( 'favorites_unavailable' );
-				const data = JSON.parse( body );
-				if ( ! Array.isArray( data?.items ) || data.items.length > 20 || ( data.nextCursor !== null && ! favoriteId.test( data.nextCursor || '' ) ) ) throw new Error( 'invalid_favorites' );
+				const query = cursor ? `?cursor=${ encodeURIComponent( cursor ) }` : '';
+				const result = await readAccount( `/reader-api/v1/favorites${ query }`, {
+					signal: requestController.signal, isCurrent, maxLength: 65536,
+					headers: { 'X-Reader-Favorites-Cursor': 'v1' },
+				} );
+				if ( ! result || ! isCurrent() ) return;
+				const { response, data } = result;
+				// Retry from the beginning if an old UUID no longer has a row.
+				if ( response.status === 400 && data?.error === 'invalid_cursor' ) favoritesCursor = null;
+				if ( ! response.ok || ! Array.isArray( data?.items ) || data.items.length > 20 || ( data.nextCursor !== null && ! validCursor( data.nextCursor ) ) ) throw new Error( 'invalid_favorites' );
 				const items = data.items.map( favorite ).filter( Boolean );
 				if ( items.length !== data.items.length || new Set( items.map( item => item.id ) ).size !== items.length ) throw new Error( 'invalid_favorites' );
-				const known = new Set( append ? favoritesRows.map( item => item.id ) : [] );
-				favoritesRows = append ? [ ...favoritesRows, ...items.filter( item => ! known.has( item.id ) ) ] : items;
+				if ( cursor ) {
+					const known = new Set( favoritesRows.map( item => item.id ) );
+					favoritesRows.push( ...items.filter( item => ! known.has( item.id ) ) );
+				} else {
+					favoritesRows = items;
+				}
 				favoritesCursor = data.nextCursor;
 				favoritesLoaded = true;
+				favoritesController = null;
 				renderFavorites();
 				void loadCards( items.map( item => item.postId ) );
 			} catch ( error ) {
-				if ( error.name !== 'AbortError' && favoriteRequestCurrent( requestController, ticket ) ) {
+				if ( isCurrent() ) {
+					favoritesFailed = true;
 					favoritesStatus.textContent = 'Не удалось загрузить избранное. Повторите попытку.';
 					if ( favoritesMore ) {
 						favoritesMore.hidden = false;
@@ -379,20 +387,25 @@
 				}
 			} finally {
 				window.clearTimeout( deadline );
-				const retryAfterSessionRefresh = favoritesController === requestController && ! append && sessionActive
-					&& ! favoritesLoaded && ticket !== generation && ! requestController.signal.aborted;
+				const stale = favoritesController === requestController && sessionActive && ticket !== generation;
 				if ( favoritesController === requestController ) favoritesController = null;
-				if ( retryAfterSessionRefresh ) queueMicrotask( () => {
+				if ( stale && favoritesLoaded ) {
+					// A first-page refresh must survive another identity check.
+					if ( cursor ) renderFavorites();
+					else void loadFavorites();
+				}
+				if ( stale && ! favoritesLoaded ) queueMicrotask( () => {
 					if ( sessionActive && profileOverview && ! profileOverview.hidden && ! favoritesLoaded && ! favoritesController ) revealFavorites();
 				} );
 			}
 		}
 
 		async function removeFavorite( item, button ) {
-			if ( ! sessionActive || ! currentCsrfToken || ! favoritesRows.some( value => value.id === item.id ) ) return;
+			if ( ! sessionActive || ! favoritesConfirmed || ! currentCsrfToken ) return;
+			if ( removedFavoriteIds.has( item.id ) || ! favoritesRows.includes( item ) ) return;
 			const ticket = generation;
-			const before = favoritesRows;
-			favoritesRows = favoritesRows.filter( value => value.id !== item.id );
+			const removed = removedFavoriteIds;
+			removed.add( item.id );
 			button.disabled = true;
 			renderFavorites();
 			const requestController = new AbortController();
@@ -402,15 +415,22 @@
 					method: 'DELETE', credentials: 'same-origin', cache: 'no-store', signal: requestController.signal,
 					headers: { Accept: 'application/json', 'X-Reader-CSRF': currentCsrfToken },
 				} );
-				if ( ticket !== generation || ! sessionActive ) return;
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
+				if ( removed !== removedFavoriteIds || ! sessionActive ) return;
+				if ( response.status === 401 && ticket === generation ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
 				if ( ! response.ok ) throw new Error( 'favorite_remove_failed' );
 			} catch ( error ) {
-				if ( error.name !== 'AbortError' && ticket === generation && sessionActive ) {
-					favoritesRows = before;
-					renderFavorites();
-					favoritesStatus.textContent = 'Не удалось убрать статью. Повторите попытку.';
+				if ( removed !== removedFavoriteIds || ! sessionActive || ! removed.delete( item.id ) ) return;
+				if ( ticket !== generation || ! favoritesConfirmed ) {
+					// Supersede any continuation. Only a fresh, owner-confirmed first
+					// page can restore the row, even if the reload itself needs a retry.
+					favoritesRows = favoritesRows.filter( row => row.id !== item.id );
+					resetFavoritesPagination();
+					void loadFavorites();
+					return;
 				}
+				// A newer list can have renamed, moved or dropped this bookmark.
+				renderFavorites();
+				if ( ! favoritesFailed && ! favoritesController ) favoritesStatus.textContent = 'Не удалось убрать статью. Повторите попытку.';
 			} finally {
 				window.clearTimeout( deadline );
 			}
@@ -441,14 +461,15 @@
 		async function loadActivity() {
 			if ( activityLoaded || activityController || ! sessionActive ) return;
 			const ticket = generation, requestController = new AbortController();
+			const isCurrent = () => activityController === requestController && ticket === generation && sessionActive;
 			activityController = requestController;
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
-				const response = await fetch( '/reader-api/v1/community/activity', { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: { Accept: 'application/json' } } );
-				const body = await response.text();
-				if ( activityController !== requestController || ticket !== generation || ! sessionActive ) return;
-				if ( ! response.ok || body.length > 131072 ) return;
-				const data = JSON.parse( body );
+				const result = await readAccount( '/reader-api/v1/community/activity', {
+					signal: requestController.signal, isCurrent, maxLength: 131072,
+				} );
+				if ( ! result?.response.ok || ! isCurrent() ) return;
+				const { data } = result;
 				const mine = Array.isArray( data?.comments ) ? data.comments.filter( item => validActivity( item, false ) ) : null;
 				const replies = Array.isArray( data?.replies ) ? data.replies.filter( item => validActivity( item, true ) ) : null;
 				if ( ! mine || ! replies || ! Number.isSafeInteger( data.totals?.comments ) || ! Number.isSafeInteger( data.totals?.reactions ) ) return;
@@ -476,15 +497,15 @@
 			if ( ! administrator || ! paid || ! sessionActive ) return;
 			const ticket = generation, token = currentCsrfToken;
 			const permissionRequest = new AbortController();
+			const isCurrent = () => permissionsController === permissionRequest && ticket === generation && token === currentCsrfToken && sessionActive;
 			permissionsController = permissionRequest;
 			const deadline = window.setTimeout( () => permissionRequest.abort(), requestTimeoutMs );
 			try {
-				const response = await fetch( '/reader-api/v1/community/me', { credentials: 'same-origin', cache: 'no-store', signal: permissionRequest.signal } );
-				const body = await response.text();
-				if ( permissionRequest.signal.aborted || permissionsController !== permissionRequest || ticket !== generation || token !== currentCsrfToken || ! sessionActive ) return;
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-				if ( ! response.ok || body.length > 1024 ) return;
-				const data = JSON.parse( body );
+				const result = await readAccount( '/reader-api/v1/community/me', {
+					signal: permissionRequest.signal, isCurrent, maxLength: 1024,
+				} );
+				if ( ! result?.response.ok || ! isCurrent() ) return;
+				const { data } = result;
 				if ( ( data?.canModerateComments !== true && data?.canModerateComments !== false )
 					|| ( data?.paidSubscriber !== true && data?.paidSubscriber !== false ) ) return;
 				administrator.hidden = data.canModerateComments !== true;
@@ -505,12 +526,6 @@
 			accountMenu.open = false;
 			accountMenu.hidden = true;
 			profileEditor?.clear();
-			communityDataController?.abort();
-			communityDataController = null;
-			setCommunityDataBusy( false );
-			if ( communityData ) communityData.hidden = true;
-			if ( communityDataStatus ) communityDataStatus.textContent = '';
-			currentProfileId = '';
 			currentCsrfToken = '';
 			sessionActive = false;
 		}
@@ -551,11 +566,11 @@
 			email.show();
 		}
 
-		function showRetry( message, retryAction = refresh ) {
+		function showRetry( message, retryAction = refresh, label = 'Повторить' ) {
 			clearPrivate();
 			checking( false );
 			status.textContent = message;
-			const retry = actionButton( 'Повторить', 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
+			const retry = actionButton( label, 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary' );
 			retry.addEventListener( 'click', retryAction );
 			actions.append( retry );
 		}
@@ -583,7 +598,6 @@
 			} );
 			loginFailed = false;
 			favoritesOwnerId = nextFavoritesOwnerId;
-			currentProfileId = nextFavoritesOwnerId;
 			currentCsrfToken = data.csrfToken;
 			// Every profile is public at /user/<number>/ from the first sign-in.
 			const publicNumber = Number.isSafeInteger( data.profile.number ) && data.profile.number > 0 ? data.profile.number : 0;
@@ -612,7 +626,7 @@
 			logout.addEventListener( 'click', () => logoutRequest( currentCsrfToken ) );
 			accountActions.append( logout );
 			sessionActive = true;
-			if ( communityData ) communityData.hidden = false;
+			favoritesConfirmed = true;
 			if ( profileOverview && ! profileOverview.hidden ) revealFavorites();
 			void refreshAdministrator();
 		}
@@ -650,12 +664,20 @@
 		}
 
 		function identityRetry( preservePrivate, timeout = false ) {
-			if ( preservePrivate ) showPreservedRetry( 'Не удалось обновить вход. Изменения в форме сохранены.' );
-			else showRetry( timeout ? 'Проверка входа заняла слишком много времени. Повторите попытку.' : 'Не удалось проверить вход. Повторите попытку.' );
+			if ( preservePrivate ) {
+				// Keep the draft and outstanding removals for the same owner, but
+				// discard the private lists and counts until identity is confirmed.
+				clearAccountLists();
+				showPreservedRetry( 'Не удалось обновить вход. Изменения в форме сохранены.' );
+			} else {
+				showRetry( timeout ? 'Проверка входа заняла слишком много времени. Повторите попытку.' : 'Не удалось проверить вход. Повторите попытку.' );
+			}
 		}
 
 		async function refresh( refreshOptions = {} ) {
 			if ( logoutInFlight ) return;
+			recoveringProfile = Boolean( refreshOptions.recoverProfile );
+			favoritesConfirmed = false;
 			clearAdministrator();
 			if ( controller ) controller.abort();
 			const requestController = new AbortController();
@@ -715,9 +737,11 @@
 			if ( favoritesPanel ) favoritesPanel.hidden = true;
 		} );
 		root.querySelector( '[data-reader-cancel-editor]' )?.addEventListener( 'click', () => {
-			if ( sessionActive ) revealFavorites();
+			// A profile mutation may have interrupted a pending session check.
+			if ( sessionActive && ! favoritesConfirmed && ! controller ) void refresh( { preserveDraft: true } );
+			else if ( sessionActive ) revealFavorites();
 		} );
-		favoritesMore?.addEventListener( 'click', () => { void loadFavorites( favoritesLoaded ); } );
+		favoritesMore?.addEventListener( 'click', () => { void loadFavorites(); } );
 		search?.addEventListener( 'input', renderFavorites );
 		for ( const tab of tabs ) {
 			tab.addEventListener( 'click', () => selectTab( tab.dataset.readerTab ) );
@@ -729,8 +753,6 @@
 				selectTab( visible[ ( index + next + visible.length ) % visible.length ].dataset.readerTab, true );
 			} );
 		}
-		commentsExport?.addEventListener( 'click', () => { void exportComments(); } );
-		commentsErase?.addEventListener( 'click', () => { void eraseComments(); } );
 		accountMenu.addEventListener( 'keydown', ( event ) => {
 			if ( 'Escape' !== event.key || ! accountMenu.open ) return;
 			event.preventDefault();

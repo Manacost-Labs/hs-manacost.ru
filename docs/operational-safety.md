@@ -19,7 +19,9 @@ Visual baselines live beside `tests/visual/wordpress.spec.ts`. Regenerate them o
 
 ## WordPress contracts
 
-`config/wordpress-contracts.json` records statically resolvable post meta, options, shortcodes, AJAX actions, REST routes, cron hooks and capabilities owned by this project. Third-party WordPress.org/commercial internals are intentionally excluded.
+`config/wordpress-contracts.json` records post meta, options, shortcodes, AJAX actions, REST routes, cron hooks and capabilities in MU plugins and active custom or legacy plugins. The scanner uses PHP tokens and never loads plugin code. It recognizes direct calls, local string constants, literal branches, concatenation and simple loops over constant tag lists. It ignores commented examples and object methods.
+
+An entry with `resolved: false` needs a runtime test. `@constant:` marks an external constant, while `@dynamic:` marks a variable or a fingerprint of a more complex expression. Check the recorded file and line to find the registration. Arbitrary callbacks, variable function names and action names without a known AJAX prefix still require manual tracing.
 
 After intentionally changing a contract:
 

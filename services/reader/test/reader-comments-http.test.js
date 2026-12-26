@@ -164,8 +164,15 @@ test('erasure during public profile or avatar reads wins over their earlier snap
 test('own deletion/export/erasure are authorized and clear public snapshots and images', async t => {
   const f = fixture(t); const user = await f.reader('one'); const other = await f.reader('two');
   const { comment } = await (await f.submit(user)).json();
+  assert.equal((await f.call('/reader-api/v1/community/export')).status, 401);
+  assert.equal((await f.call('/reader-api/v1/community/profile', {
+    method: 'DELETE', headers: { ...user.headers, 'x-reader-csrf': 'wrong' },
+    body: { profileId: user.me.profile.id, confirm: 'erase-community' },
+  })).status, 403);
   assert.equal((await f.call(`/reader-api/v1/comments/${comment.id}`, { method: 'DELETE', headers: other.headers, body: { version: 2 } })).status, 404);
-  assert.equal((await (await f.call('/reader-api/v1/community/export', { headers: user.headers })).json()).items.length, 1);
+  const exported = await f.call('/reader-api/v1/community/export', { headers: user.headers });
+  assert.match(exported.headers.get('cache-control'), /private, no-store/);
+  assert.deepEqual((await exported.json()).items.map(item => item.id), [comment.id]);
   assert.equal((await (await f.call('/reader-api/v1/community/export', { headers: other.headers })).json()).items.length, 0);
   assert.equal((await f.call('/reader-api/v1/community/profile', { method: 'DELETE', headers: user.headers, body: { profileId: other.me.profile.id, confirm: 'erase-community' } })).status, 400);
   assert.equal((await f.call('/reader-api/v1/community/profile', { method: 'DELETE', headers: user.headers, body: { profileId: user.me.profile.id, confirm: 'erase-community' } })).status, 200);

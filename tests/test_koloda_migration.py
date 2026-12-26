@@ -15,6 +15,12 @@ SHORTCODES = ROOT / "wordpress/plugins/koloda-content-shortcodes"
 PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 
 
+def rendered_shortcodes() -> dict:
+    return json.loads(subprocess.check_output(
+        [PHP_BINARY, "tests/fixtures/koloda-shortcodes.php"], cwd=ROOT, timeout=10,
+    ))
+
+
 def transform(content: str, decks: dict, attachments: dict, urls: dict, links: dict) -> dict:
     script = f"""
     require {json.dumps(str(TRANSFORM))};
@@ -213,12 +219,19 @@ class LockerServerUnlockTest(unittest.TestCase):
         self.assertIn("get_param('vip_check')", src)
 
     def test_public_stat_handlers_and_buffers(self) -> None:
-        main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
+        rendered = rendered_shortcodes()
         for hook in ("wp_ajax_nopriv_svl_track_stat", "wp_ajax_svl_track_stat", "wp_ajax_nopriv_svl_track_fail", "wp_ajax_svl_track_fail"):
-            self.assertIn(f"// add_action('{hook}'", main)
-            self.assertNotIn(f"\nadd_action('{hook}'", main)
-        self.assertIn("while (ob_get_level() > $svl_ob_level)", main)
-        self.assertIn("add_filter('the_content', 'svl_reset_locker_counter', 0);", main)
+            self.assertNotIn(hook, rendered["actions"])
+        self.assertEqual("POST", rendered["routes"]["svl/v1/unlock"])
+        self.assertIn("/wp-json/svl/v1/unlock", rendered["script"])
+        for index, lock in enumerate(rendered["locks"]):
+            self.assertIn('data-post-id="73"', lock)
+            self.assertIn(f'data-index="{index}"', lock)
+            for private in ("nested-output", "hidden-fixture-body", "hidden-fixture-code"):
+                self.assertNotIn(private, lock + rendered["script"])
+        self.assertIn('data-index="0"', rendered["rerender"])
+        self.assertNotIn("obsolete-value", "".join(rendered["locks"]))
+        self.assertNotIn("admin-ajax.php", rendered["script"])
 
     def test_listings_never_show_locked_text(self) -> None:
         for rel in ("wordpress/mu-plugins/hs-manacost-category-archive/data.php", "wordpress/mu-plugins/hs-manacost-site-feed/render.php"):
@@ -334,6 +347,10 @@ class VsRadarPagesTest(unittest.TestCase):
 
 
 class KolodaPluginsTest(unittest.TestCase):
+    def test_both_table_syntaxes_keep_escaped_cells(self) -> None:
+        for html in rendered_shortcodes()["tables"]:
+            self.assertEqual(["Класс", "Маг", "Режим", "A &amp; B"], re.findall(r"<td>(.*?)</td>", html))
+
     def test_locker_drops_koloda_home_redesign_and_defers_seo_to_indexpilot(self) -> None:
         main = (LOCKER / "simple-vip-locker.php").read_text(encoding="utf-8")
         seo = (LOCKER / "svl-seo.php").read_text(encoding="utf-8")

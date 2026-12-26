@@ -36,12 +36,10 @@ export class ProfileCardBusyError extends Error {
 const XML_INVALID = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
 const escapeXml = value => String(value).replace(XML_INVALID, '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
 
-function commentsWord(count) {
+export function commentsWord(count) {
   const n = Math.abs(count) % 100; const last = n % 10;
   return n > 10 && n < 20 ? 'комментариев' : last === 1 ? 'комментарий' : last >= 2 && last <= 4 ? 'комментария' : 'комментариев';
 }
-
-export function commentsLabel(count) { return `${count} ${commentsWord(count)}`; }
 
 /** Fit the name on one line: shrink the font, then cut with an ellipsis. */
 export function fitName(name, width = TEXT_WIDTH) {

@@ -76,14 +76,46 @@ are not integration test fixtures.
 Visual baselines require explicit review. The browser's fixture/synthetic-identity
 checks supplement the full isolated WordPress suite and do not certify production.
 
-`make code-quality` now includes PHPUnit, Rector dry-run and Deptrac. PHPUnit
+`make code-quality` includes PHPUnit, Rector dry-run and Deptrac. PHPUnit
 reuses the real metadata-cache fixture and adds default/upper/coerced-limit
-regressions. `config/rector-baseline.json` records six existing proposals from
-487d9394 with source and proposal hashes. Changed source or new proposals fail;
-never regenerate this file to silence a failure. Deptrac permits the two explicit
+regressions. Rector has no remaining exceptions. Every proposed change or
+incomplete report fails the check. Deptrac permits the two explicit
 Newspaper adapters to use vendor APIs and forbids that dependency for other
-first-party code. Its unassigned WordPress/global functions are reported; this
-initial direction rule is not complete architectural classification.
+first-party code. It reports unassigned WordPress and global functions.
+Separate rules cover shared card data, static assets and virtual pages. Pages
+may use these helpers. The helpers must never import a page or vendor class.
+
+`ops/code-quality/check-architecture.py --base origin/main` also checks
+named PHP class, trait and function references across project plugins for
+cycles. This includes type declarations and namespaced calls with PHP's
+global function fallback. Each top-level MU file and its matching folder form one module.
+WordPress hook names, dynamic calls and ambiguous symbols require manual
+review and integration tests. A dependency graph alone cannot establish
+that a callback is dead.
+
+The same command compares PHP and JavaScript with the base revision. It
+reports extra copies of 20 consecutive nonblank source lines totalling
+at least 450 characters after trimming indentation and skipping common
+comment lines. Existing copies can move. The search covers project-owned
+WordPress sources and the JavaScript in Reader and Articles MCP. Use the
+two reported source locations to identify the owner of the common logic.
+
+The contract scanner and static checks read the active `custom` and `legacy`
+plugin roots from `config/wordpress-plugins.json`. Changes to a PHP file in
+one of these plugins check the entire plugin, including unchanged callers.
+Run `ops/code-quality/check-plugins.py --base origin/main` for just this step.
+It checks each plugin separately to keep the 2 GiB PHPStan worker limit.
+Both revisions use the same tools and configuration. PHPStan level 5
+(including unused private methods), WordPress.Security, WordPress.DB,
+PHPCompatibilityWP and complexity checks reject additional occurrences
+of a diagnostic on the same trimmed source line. A function moved within
+its plugin keeps its history. A new plugin starts with no allowances.
+Source files also obey the size checks for MU plugins. Existing MU checks
+and their stricter coding standards still run independently.
+
+Review a reported unused method against calls, hook registration, traits
+and behavior tests before removing it. An incorrect type inference can
+make a live path look unreachable. Do not copy tool output into a baseline.
 
 `make quality-audit` checks locked Composer dependencies. `make quality-mutation`
 requires CLI-only Xdebug or PCOV, regenerates coverage and runs Infection against

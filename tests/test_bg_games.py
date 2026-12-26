@@ -10,6 +10,28 @@ SCOPE = ":is(#hs-bg-games, .hs-bgg-embed)"
 
 
 class BattlegroundsGamesTest(unittest.TestCase):
+    def test_preview_falls_back_with_only_the_render_index_loaded(self):
+        result = subprocess.run(["php", "-r", """
+            define('ABSPATH', __DIR__);
+            function esc_url($url) { return htmlspecialchars($url); }
+            function esc_attr($value) { return htmlspecialchars($value); }
+            class HS_BG_Games_Catalog {
+                public static function preview_id($id) { return $id; }
+            }
+            require 'common-card-data/renders.php';
+            require 'hs-bg-games/render.php';
+            echo HS_BG_Games_Render::source('BG21_025', 256), "\\n";
+            echo HS_BG_Games_Render::source('BG21_025', 512), "\\n";
+            echo HS_BG_Games_Render::source('SYNTHETIC_999', 256);
+        """], cwd=PLUGIN.parent, capture_output=True, text=True, timeout=10)
+        self.assertEqual(0, result.returncode, result.stderr)
+        thumb, zoom, missing = result.stdout.splitlines()
+        for html, size, fallback in ((thumb, 256, "data-fallback"), (zoom, 512, "data-zoom-legacy")):
+            self.assertIn(f"/BG21_025/normal_{size}.webp?v=", html)
+            self.assertIn(f'{fallback}="https://art.hearthstonejson.com/v1/bgs/latest/ruRU/{size}x/BG21_025.png"', html)
+        self.assertIn("is-broken", thumb)
+        self.assertEqual('src="https://art.hearthstonejson.com/v1/bgs/latest/ruRU/256x/SYNTHETIC_999.png"', missing)
+
     def test_behaviour(self):
         result = subprocess.run(
             ["php", "tests/fixtures/bg-games.php"], cwd=ROOT,

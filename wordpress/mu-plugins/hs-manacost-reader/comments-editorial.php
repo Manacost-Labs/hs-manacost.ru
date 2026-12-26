@@ -1,6 +1,6 @@
 <?php
 /**
- * Read-only editorial boundary for the isolated reader discussion pilot.
+ * Read-only editorial boundary for Reader discussions and saved articles.
  *
  * @package Manacost
  */
@@ -129,12 +129,12 @@ function hs_reader_public_article( int $post_id, bool $allow_shortcodes = false 
 	}
 	$favorite_safe[ $post_id ] = hs_reader_comment_content_is_safe( $post->post_content );
 	$url                       = filter_var( get_permalink( $post ), FILTER_VALIDATE_URL );
-	if ( ! is_string( $url ) || ! str_starts_with( $url, home_url() . '/' ) ) {
+	if ( ! is_string( $url ) ) {
 		$articles[ $post_id ] = $denied;
 		return $articles[ $post_id ];
 	}
 	$path = wp_parse_url( $url, PHP_URL_PATH );
-	if ( ! is_string( $path ) || ! str_starts_with( $path, '/' ) || str_starts_with( $path, '//' ) ) {
+	if ( ! is_string( $path ) || home_url() . $path !== $url || ! hs_reader_public_article_path_is_valid( $path ) ) {
 		$articles[ $post_id ] = $denied;
 		return $articles[ $post_id ];
 	}
@@ -251,9 +251,9 @@ function hs_reader_editorial_response( WP_REST_Request $request, callable $artic
 }
 
 /**
- * Signed discussion-pilot metadata.
+ * Signed discussion metadata.
  *
- * @param WP_REST_Request $request Signed discussion-pilot batch.
+ * @param WP_REST_Request $request Signed discussion batch.
  * @return WP_REST_Response|WP_Error
  */
 function hs_reader_editorial_threads( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -293,4 +293,21 @@ function hs_reader_editorial_routes(): void {
 			'permission_callback' => 'hs_reader_editorial_permission',
 		)
 	);
+}
+
+/**
+ * Validate decoded UTF-8 without changing the permalink sent to Reader.
+ *
+ * @param string $path WordPress permalink path without an origin.
+ */
+function hs_reader_public_article_path_is_valid( string $path ): bool {
+	if ( strlen( $path ) > 2000 || 1 !== preg_match( '/\A\/(?!\/)[a-z0-9._~!$&\'()*+,;=:@%\/-]+\z/i', $path )
+		|| preg_match( '/%(?![0-9a-f]{2})|%2f/i', $path ) ) {
+		return false;
+	}
+	$decoded = rawurldecode( $path );
+	// A malformed UTF-8 sequence fails the Unicode check as well.
+	return 0 === preg_match( '/[\\\\\s?#%\p{Cc}\x{feff}]/u', $decoded )
+		&& ! preg_match( '/\/\.{1,2}(?:\/|$)/', $decoded )
+		&& ! preg_match( '/^\/(?:wp-|reader-|account(?:\/|$))/i', $decoded );
 }

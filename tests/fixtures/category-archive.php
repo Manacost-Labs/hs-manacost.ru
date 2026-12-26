@@ -180,7 +180,7 @@ final class HS_BG_Games_Render {
 	public static function art( $card ) { return 'https://art.example/hero/' . $card . '.webp'; }
 }
 final class HS_BG_Games_Catalog { public static function name( $card ) { return array( 'BG_HERO_1' => "Дест'агат", 'BG_HERO_2' => 'Король-лич', 'BG_HERO_9' => 'Механо-усилитель' )[ $card ] ?? ''; } }
-final class HS_BG_Strategies { public static function bundled() { return empty( $GLOBALS['bg_stub'] ) ? array( 'rows' => array(), 'cards' => array() ) : array( 'rows' => array( 'up' => array( 'cover' => 'hs-bg-strategies/x.webp' ), 'ok' => array( 'cover' => 'assets/abc123.webp' ) ), 'cards' => array() ); } }
+$GLOBALS['filters']['hs_bg_strategy_cover'] = static fn() => empty( $GLOBALS['bg_stub'] ) ? '' : 'https://example.test/p/assets/abc123.webp';
 define( 'WPMU_PLUGIN_DIR', '/srv/mu-plugins' );
 final class HS_BG_Games_Filters { public static function hero_of( $game ) { return $game['hero']; } }
 final class HS_Expansions_Seasons { public static function sets() { return empty( $GLOBALS['bg_stub'] ) ? array() : array( array( 'name' => '15-й сезон' ) ); } }
@@ -205,7 +205,7 @@ $bg_live = HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 1, 'new', array(
 unset($GLOBALS['bg_stub']);
 check(str_contains($bg_live, 'Лидер: Дест&#039;агат, ср. место <b>3,57</b>') && str_contains($bg_live, 'https://art.example/256x/BG_HERO_1.webp'), 'BG tier tile shows the leader by average place with hero art');
 check(str_contains($bg_live, 'Свежий стол: Король-лич') && str_contains($bg_live, 'Звери · 4' . "\u{00A0}" . '471 MMR') && str_contains($bg_live, 'https://art.example/hero/BG_HERO_2.webp'), 'BG boards tile prefers a known minion type and another hero than the tier leader');
-check(str_contains($bg_live, 'hs-cat-bg-hub__art--zoom"><img src="https://example.test/p/assets/abc123.webp"') && 1 === substr_count($bg_live, '__art--zoom'), 'BG guides tile uses a bundled plugin cover, skips upload covers, and crops it');
+check(str_contains($bg_live, 'hs-cat-bg-hub__art--zoom"><img src="https://example.test/p/assets/abc123.webp"') && 1 === substr_count($bg_live, '__art--zoom'), 'BG guides tile uses the provider cover and crops it');
 $GLOBALS['bg_stub'] = 'untyped';
 $bg_untyped = HS_Category_Archive_Seo::battlegrounds_hub($T[2238], 1, 'new', array());
 unset($GLOBALS['bg_stub']);

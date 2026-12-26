@@ -1,6 +1,6 @@
 # Shared slots for preflight and other work. Each checkout runs one gate at a time.
 # GitHub Actions already isolates jobs. Keep its original recipes and parallelism.
-heavy_goals := check test reader-test code-quality quality-extended quality-unit quality-rector quality-deptrac quality-changed quality-phpstan quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
+heavy_goals := check test reader-test articles-mcp-test code-quality quality-extended quality-unit quality-rector quality-deptrac quality-changed quality-phpstan quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
 local_goals := $(or $(MAKECMDGOALS),check)
 ifeq ($(GITHUB_ACTIONS)$(HS_LOCAL_SLOT),)
 ifeq ($(local_goals),integration)
@@ -125,6 +125,12 @@ php-lint:
 
 test:
 	@python3 ops/ci/run-tests.py
+
+# The MCP OAuth round trip imports Reader's HTTP server. A fresh checkout needs
+# its locked dependencies even when running just the article tests.
+articles-mcp-test reader-test: | services/reader/node_modules/.package-lock.json
+services/reader/node_modules/.package-lock.json: services/reader/package-lock.json services/reader/package.json
+	@npm ci --prefix services/reader --ignore-scripts --no-fund
 
 reader-test:
 	@for source in services/reader/*.js; do node --check "$$source" || exit; done

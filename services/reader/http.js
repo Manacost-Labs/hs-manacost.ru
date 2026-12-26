@@ -9,6 +9,7 @@ import { ReaderSessionEnded, SESSION_TTL } from './session-tokens.js';
 import { ReaderMetrics } from './metrics.js';
 
 const SESSION_COOKIE = '__Host-manacost_reader';
+const accountReads = new Set(['/reader-api/v1/favorites', '/reader-api/v1/community/activity', '/reader-api/v1/community/me']);
 const ATTEMPT_COOKIE = '__Host-manacost_reader_login';
 const TTL = 300_000;
 const securityHeaders = { 'Cache-Control': 'private, no-store', Pragma: 'no-cache',
@@ -126,6 +127,13 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       const count = (buckets.get(bucket) ?? 0) + 1; buckets.set(bucket, count);
       if (count > (localSession ? 120 : 1000)) return new Response(null, { status: 429, headers: { ...securityHeaders, 'Retry-After': '60' } });
     }
+    // A previous tab must neither read a new profile nor clear its valid cookie
+    // through the shared 401 handler. Normal authentication still runs on a match.
+    const expectedProfile = localSession && request.method === 'GET' && accountReads.has(url.pathname)
+      ? request.headers.get('x-reader-profile') : null;
+    if (expectedProfile !== null && expectedProfile !== profiles?.row(localSession.userId)?.id) {
+      return json(409, { error: 'profile_changed' });
+    }
     if (mcpOAuth) {
       const response = await mcpOAuth(request, url, id, signal);
       if (response) return response;
@@ -202,11 +210,19 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       response.headers.append('Set-Cookie', store.serializeCookie('', 0));
       return response;
     }
-    return await profileRoutes(request, url, id, signal)
+    const response = await profileRoutes(request, url, id, signal)
       ?? await attachmentRoutes(request, url, id, signal)
       ?? await communityControls(request, url, id, signal)
       ?? await favoriteRoutes(request, url, id, signal)
       ?? await commentRoutes(request, url, id, signal) ?? json(404, { error: 'not_found' });
+    // Older servers ignore the request header. A tab needs positive confirmation
+    // on every private result, including a rejected cursor before restarting.
+    if (expectedProfile !== null && (response.ok || response.status === 400)) {
+      const owner = profiles?.row(localSession.userId)?.id;
+      if (owner !== expectedProfile) return json(409, { error: 'profile_changed' });
+      response.headers.set('X-Reader-Profile', owner);
+    }
+    return response;
   }
   return async request => {
     const startedAt = metrics.start();

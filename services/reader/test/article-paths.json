@@ -1,0 +1,16 @@
+{
+  "allowed": [
+    "/novoe-dopolnenie-hearthstone-%c2%abvlast-temnoj-imperii%c2%bb/",
+    "/%D0%B3%d0%b0%d0%b9%d0%b4/",
+    "/guides/battlegrounds/",
+    "/accounting-for-changes/"
+  ],
+  "denied": [
+    "", "/", "article/", "https://evil.example/", "//evil.example/", "/\\evil.example/",
+    "/wp-admin/", "/WP-Json/", "/reader-api/v1/me", "/reader-auth/", "/account", "/Account/settings/",
+    "/%77p-admin/", "/%72eader-api/", "/%61ccount/", "/a/../account/", "/./article/", "/%2E%2e/wp-admin/",
+    "/article/?query", "/article/#fragment", "/a b/", "/a\u0000b/", "/a\u007fb/",
+    "/a%/", "/a%2/", "/a%zz/", "/a%c2/", "/a%c0%af/", "/a%2Fb/", "/a%5cb/", "/a%3Fb/", "/a%23b/",
+    "/a%252fb/", "/a%00b/", "/a%0Ab/", "/a%7fb/", "/a%20b/", "/a%c2%a0b/"
+  ]
+}

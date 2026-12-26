@@ -4,6 +4,7 @@ import { requireSameSession } from './community-session.js';
 
 const favoriteRoute = /^\/reader-api\/v1\/favorites\/([1-9][0-9]{0,15})$/;
 const listRoute = '/reader-api/v1/favorites';
+const maxEditorialBatches = 2;
 
 async function noBody(request) {
   if (Number(request.headers.get('content-length') ?? 0) > 0) return false;
@@ -37,24 +38,36 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
       if (list) {
         if (request.method !== 'GET' || [...url.searchParams.keys()].some(key => key !== 'cursor') || url.searchParams.getAll('cursor').length > 1) return null;
         if (!store.getSession(id)) fail(401, 'not_authenticated');
-        const current = await reader(id, signal);
-        const page = favorites.list(current.session.userId, current.profile.id, { cursor: url.searchParams.get('cursor') });
-        if (!page.items.length) return json(200, page);
-        const articles = await favoriteEditorial.get(page.items.map(item => item.postId), signal);
-        requireSameSession(store, id, current.session, signal);
+        const { session, profile } = await reader(id, signal);
+        const supportsPosition = request.headers.get('x-reader-favorites-cursor') === 'v1';
+        let cursor = url.searchParams.get('cursor');
         const items = [];
-        for (const favorite of page.items) {
-          const article = articles.get(favorite.postId);
-          if (article?.allowed === true) {
-            const reconciled = favorites.reconcile(current.session.userId, current.profile.id, favorite.id, article);
-            if (reconciled) items.push(reconciled);
-          } else {
-            // Never retain an inaccessible title/path in the private Reader
-            // store after WordPress has withdrawn the article.
-            favorites.remove(current.session.userId, current.profile.id, favorite.postId);
+        // Skip a fully withdrawn batch without letting a large list monopolize the request.
+        for (let batch = 0; batch < maxEditorialBatches; batch++) {
+          const page = favorites.list(session.userId, profile.id, { cursor });
+          cursor = page.nextCursor;
+          if (!page.items.length) break;
+          const articles = await favoriteEditorial.get(page.items.map(item => item.postId), signal);
+          requireSameSession(store, id, session, signal);
+          for (const favorite of page.items) {
+            const article = articles.get(favorite.postId);
+            if (article?.allowed === false) {
+              // A newer bookmark for the same post may have replaced this one during the request.
+              favorites.remove(session.userId, profile.id, favorite.postId, favorite.id);
+            } else if (article?.allowed === true) {
+              const reconciled = favorites.reconcile(session.userId, profile.id, favorite.id, article);
+              // Older tabs reject the entire page for one percent-encoded permalink.
+              if (reconciled && (supportsPosition || !reconciled.path.includes('%'))) items.push(reconciled);
+            } else {
+              fail(503, 'comments_unavailable');
+            }
           }
+          if (items.length || !cursor) break;
         }
-        return json(200, { ...page, items });
+        // Older open account pages validate every continuation as a bookmark UUID.
+        // Never substitute the ID of an unpublished or concurrently removed row.
+        const nextCursor = cursor && !supportsPosition ? items.at(-1)?.id ?? null : cursor;
+        return json(200, { items, nextCursor });
       }
       const postId = Number(match[1]);
       if (!Number.isSafeInteger(postId) || postId < 1 || url.search) fail(400, 'invalid_input');

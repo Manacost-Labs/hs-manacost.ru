@@ -18,6 +18,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-card-data/image.php';
+
 /**
  * Downloaded card art.
  */
@@ -83,6 +85,18 @@ final class HS_Card_Library_Art {
 	public static function register(): void {
 		add_action( self::HOOK, array( self::class, 'cron' ) );
 		add_action( 'hs_card_library_sync_result', array( self::class, 'wake' ) );
+		add_filter( 'hs_card_tile_art', array( self::class, 'tile_art' ), 10, 2 );
+	}
+
+	/**
+	 * Use the cached strip and, unless already supplied, the crop as a single fallback.
+	 *
+	 * @param array{string, string|null} $art Framed strip and optional replacement.
+	 * @param string                     $id  Card ID.
+	 * @return array{string, string}
+	 */
+	public static function tile_art( array $art, string $id ): array {
+		return array( self::url( $art[0], false )[0], $art[1] ?? self::tile( $id )[0] );
 	}
 
 	/** Cron entry: the action passes no budget. */
@@ -193,11 +207,7 @@ final class HS_Card_Library_Art {
 	 * @param string $fallback Fallback URL or ''.
 	 */
 	public static function attributes( string $fallback ): string {
-		$fail = "this.onerror=null;this.classList.add('is-broken')";
-		if ( '' === $fallback ) {
-			return ' onerror="' . esc_attr( $fail ) . '"';
-		}
-		return ' data-fallback="' . esc_url( $fallback ) . '" onerror="' . esc_attr( "if(this.hasAttribute('sizes')&&this.currentSrc&&this.currentSrc!==this.src){this.removeAttribute('sizes');this.removeAttribute('srcset');return}var f=this.getAttribute('data-fallback');if(f){this.removeAttribute('data-fallback');this.removeAttribute('srcset');this.src=f}else{" . $fail . '}' ) . '"';
+		return HS_Card_Image::attributes( $fallback );
 	}
 
 	/**

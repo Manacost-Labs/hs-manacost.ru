@@ -110,6 +110,48 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
         self.assertIn("isolated-ci", cast(list[str], report["domains"]))
         self.assertFalse(report["manual_review_required"])
 
+    def test_existing_mu_sources_including_retired_export_keep_their_release_checks(self) -> None:
+        paths = {
+            "manacost-guide-pdf.php": "make integration",
+            "hs-editor-cloudflare-deferred-purge.php": "make admin-performance",
+            "hs-editor-cloudflare-deferred-purge/class-cf-deleted-url-purger.php": "make integration",
+            "hs-manacost-s3-rest-restore.php": "make integration",
+            "manacost-social-links.php": "make visual",
+            "common-card-data/renders.php": "bash ops/integration/card-library.sh",
+            "common-virtual-page/query.php": "make visual",
+            "common-static-assets/version.php": "make visual",
+        }
+        for path, check in paths.items():
+            with self.subTest(path=path):
+                result = analyze("wordpress/mu-plugins/" + path)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertIn(check, json.loads(result.stdout)["checks"])
+
+    def test_deck_and_indexpilot_implementations_require_a_joint_seo_check(self) -> None:
+        for path in ("wp-manacost-decks_old/components/seo/trait-archetype-meta.php", "indexpilot/src/Plugin.php"):
+            with self.subTest(path=path):
+                result = analyze("wordpress/plugins/" + path)
+                self.assertEqual(0, result.returncode, result.stderr)
+                checks = json.loads(result.stdout)["checks"]
+                self.assertIn("python3 -B -m unittest tests.test_deck_seo", checks)
+                self.assertIn("make code-quality", checks)
+                self.assertIn("make seo-regression-test", checks)
+
+    def test_all_mu_php_sources_have_an_explicit_owner(self) -> None:
+        paths = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "wordpress/mu-plugins").rglob("*.php"))
+        result = analyze(*paths)
+        self.assertEqual([], json.loads(result.stdout)["unclassified_first_party"])
+
+    def test_contract_and_recovery_tools_trigger_their_safety_checks(self) -> None:
+        for path, check in [
+            ("ops/contracts/scan-wordpress-contracts.py", "make contract-check"),
+            ("ops/backup/restore-drill.sh", "python3 -B -m unittest tests.test_operational_safety_system"),
+        ]:
+            with self.subTest(path=path):
+                report = json.loads(analyze(path).stdout)
+                self.assertIn(check, report["checks"])
+                self.assertNotEqual("low", report["risk"])
+
     def test_analyzer_escalates_new_unclassified_first_party_php(self) -> None:
         result = analyze("wordpress/mu-plugins/unclassified-feature.php")
         self.assertEqual(1, result.returncode, result.stderr)

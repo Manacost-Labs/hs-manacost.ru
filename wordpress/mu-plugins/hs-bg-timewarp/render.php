@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+
 /**
  * Every value is escaped while the markup is built. The tier list works without the script:
  * filters, details, animations and the table view are enhancements added by timewarp.js.
@@ -95,7 +97,7 @@ final class HS_BG_Timewarp_Render {
 			820  => HS_BG_Timewarp_Page::asset( 'banner-820.webp' ),
 			1640 => HS_BG_Timewarp_Page::asset( 'banner-1640.webp' ),
 		);
-		return HS_Category_Archive_View::tier_list_head( 'Хрономальные карты', HS_BG_Timewarp_Seo::trail(), $images, $facts );
+		return HS_Section_Masthead::tier_list_head( 'Хрономальные карты', HS_BG_Timewarp_Seo::trail(), $images, $facts );
 	}
 
 	/** Compact internal links to the neighbouring Battlegrounds sections. */

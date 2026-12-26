@@ -1142,7 +1142,11 @@ jQuery(document).ready(function($) {
             });
             $('#deck-search').val(url.searchParams.get('hs_search') || '');
             $('#filter-period').val(url.searchParams.get('hs_period') || '');
-            $('#filter-sort').val(url.searchParams.get('hs_sort') || 'date');
+            const sort = $('#filter-sort').val(url.searchParams.get('hs_sort') || 'date');
+            // Old bookmarked sort values may no longer be present in the select.
+            if (!sort.val()) {
+                sort.val('date');
+            }
             ['hs_archetype', 'hs_streamer', 'hs_source', 'hs_dust_max', 'hs_games_min', 'hs_winrate_min', 'hs_tags'].forEach(function(param) {
                 const field = form.find('[name="' + param + '"]');
                 if (field.length) {
@@ -1528,15 +1532,7 @@ jQuery(document).ready(function($) {
                 const cardA = $(a);
                 const cardB = $(b);
                 
-                if (sortBy === 'likes') {
-                    const likesA = parseInt(cardA.attr('data-likes')) || 0;
-                    const likesB = parseInt(cardB.attr('data-likes')) || 0;
-                    return likesB - likesA;
-                } else if (sortBy === 'dislikes') {
-                    const dislikesA = parseInt(cardA.attr('data-dislikes')) || 0;
-                    const dislikesB = parseInt(cardB.attr('data-dislikes')) || 0;
-                    return dislikesB - dislikesA;
-                } else if (sortBy === 'dust') {
+                if (sortBy === 'dust') {
                     const dustA = parseInt(cardA.attr('data-dust')) || 0;
                     const dustB = parseInt(cardB.attr('data-dust')) || 0;
                     return dustA - dustB;

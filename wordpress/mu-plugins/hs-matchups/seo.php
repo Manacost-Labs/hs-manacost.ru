@@ -7,39 +7,30 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/head.php';
+
 /** Metadata for core, AIOSEO and IndexPilot. */
 final class HS_Matchups_Seo {
+
+	use HS_Virtual_Page_Head;
+
 	private const SITEMAP_PATH = '/sitemap-matchups.xml';
 
 	/** Social tags whose content is replaced in the head of the pages. */
 	private const SOCIAL = '/(<meta\s+(?:property|name)="(og:title|og:description|og:url|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
 
-	/**
-	 * Whether head_start() opened a buffer.
-	 *
-	 * @var bool
-	 */
-	private static $buffering = false;
-
 	/** Hook registration. */
 	public static function register(): void {
-		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
-		add_filter( 'aioseo_title', array( self::class, 'title' ), 1000 );
-		add_filter( 'aioseo_description', array( self::class, 'description' ), 1000 );
+		self::register_titles();
 		add_filter( 'indexpilot_title', array( self::class, 'title' ), 20 );
 		add_filter( 'indexpilot_description', array( self::class, 'description' ), 20 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'canonical' ), 20 );
 		add_filter( 'indexpilot_robots', array( self::class, 'indexpilot_robots' ), 20, 2 );
-		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
-		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
-		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );
-		add_filter( 'aioseo_twitter_tags', array( self::class, 'social' ), 20 );
+		self::register_social_meta();
 		// After IndexPilot (999), which replaces the whole directive set.
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ), 1000 );
-		// IndexPilot resolves a virtual page as the home page and has no filter for its social tags.
-		add_action( 'wp_head', array( self::class, 'head_start' ), PHP_INT_MIN + 1 );
-		add_action( 'wp_head', array( self::class, 'head_finish' ), PHP_INT_MAX - 1 );
+		self::register_head_buffer();
 		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 20, 2 );
 		add_action( 'parse_request', array( self::class, 'serve_sitemap' ), 10 );
 		// After AIOSEO rebuilds robots.txt at 10000.
@@ -287,19 +278,7 @@ final class HS_Matchups_Seo {
 
 	/** Buffer the head of the page. */
 	public static function head_start(): void {
-		if ( HS_Matchups_Page::current() && ! self::$buffering ) {
-			self::$buffering = ob_start();
-		}
-	}
-
-	/** Print the buffered head with the page's social fields. */
-	public static function head_finish(): void {
-		if ( ! self::$buffering ) {
-			return;
-		}
-		self::$buffering = false;
-		$html            = ob_get_clean();
-		echo self::social_head( false === $html ? '' : $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head printed by WordPress and plugins; only attribute values are replaced, escaped.
+		self::buffer_head( HS_Matchups_Page::current() );
 	}
 
 	/**

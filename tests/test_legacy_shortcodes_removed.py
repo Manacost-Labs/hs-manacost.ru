@@ -44,7 +44,8 @@ class LegacyShortcodesRemovedTests(unittest.TestCase):
         self.assertIn(".hs-vs-index", css)
 
     def test_hs_deck_archetypes_is_removed_while_other_deck_shortcodes_remain(self) -> None:
-        php = (DECKS_PLUGIN / "hs-deck-manager/hs-decks-manager.php").read_text(encoding="utf-8")
+        folders = (DECKS_PLUGIN / "hs-deck-manager", DECKS_PLUGIN / "components")
+        php = "\n".join(source.read_text(encoding="utf-8") for folder in folders for source in folder.rglob("*.php"))
         for forbidden in (
             "add_shortcode('hs_deck_archetypes'",
             "wp_ajax_hs_deck_archetypes_page",
@@ -55,7 +56,7 @@ class LegacyShortcodesRemovedTests(unittest.TestCase):
             "hs_deck_archetypes_index_cache_ttl",
             "hs-archetypes-index",
         ):
-            self.assertNotIn(forbidden, php, f"Unexpected legacy reference in hs-decks-manager.php: {forbidden}")
+            self.assertNotIn(forbidden, php, f"Unexpected legacy reference in hs-deck-manager: {forbidden}")
 
         for required in (
             "add_shortcode('hs_decks', array($this, 'decks_shortcode'));",
