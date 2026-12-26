@@ -952,16 +952,33 @@ wp_delete_post($feed_page_id, true);
         // Core only auto-primes full post objects for split queries when result caching is off.
         $first = $build->invoke($manager, HS_Decks_Feed_Filters::read([], []), $perPage);
         wp_cache_delete_multiple($ids, 'posts');
+        wp_cache_delete_multiple($ids, 'deck_class_relationships');
+        wp_cache_delete_multiple($ids, 'deck_archetype_relationships');
+        $repeatReads = 0;
+        $countReads = static function ($sql) use (&$repeatReads) {
+            global $wpdb;
+            if (str_contains($sql, "FROM {$wpdb->posts} WHERE ID IN (")) {
+                ++$repeatReads;
+            }
+            return $sql;
+        };
+        add_filter('query', $countReads);
         add_filter('split_the_query', '__return_false');
         try {
             $visible = $page->invoke($manager, $first, $perPage);
         } finally {
             remove_filter('split_the_query', '__return_false');
+            remove_filter('query', $countReads);
         }
+        hs_integration_assert($repeatReads === 0, 'the unsplit feed must reuse the rows it already selected');
         $reads = get_num_queries();
         $cards = array_map('get_post', $visible['post_ids']);
+        foreach ($cards as $card) {
+            get_the_terms($card, 'deck_class');
+            get_the_terms($card, 'deck_archetype');
+        }
         hs_integration_assert(count($cards) === $perPage && $reads === get_num_queries(),
-            'an unsplit feed must not require a separate post query for each card');
+            'an unsplit feed must not require separate post or taxonomy queries per card');
 
         remove_filter('hs_decks_disable_filtering', '__return_true');
         update_post_meta($ids[16], '_deck_games', 1);

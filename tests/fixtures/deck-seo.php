@@ -60,7 +60,7 @@ function wp_json_encode($value) { return json_encode($value, JSON_THROW_ON_ERROR
 function sanitize_key($value) { return strtolower($value); }
 function get_the_title($id) { return 'Mage ' . $id; }
 function update_meta_cache(...$args) {}
-function _prime_post_caches(...$args) {}
+function update_post_caches(...$args) {}
 function wp_list_pluck($rows, $key) { return array_column($rows, $key); }
 class WP_Query {
     public static int $queries = 0;
@@ -70,7 +70,9 @@ class WP_Query {
         ++self::$queries;
         check($args['post_status'] === 'publish' && $args['has_password'] === false, 'Only public decks can appear in the graph');
         check($args['post__in'] === [42, 43], 'Use the current archive format');
-        $this->posts = $GLOBALS['scenario'] === 'empty' ? [] : [(object) ['ID' => 42], (object) ['ID' => 43]];
+        $this->posts = $GLOBALS['scenario'] === 'empty' ? [] : array_map(static fn($id) => (object) [
+            'ID' => $id, 'post_type' => 'hs_deck', 'post_status' => 'publish', 'post_password' => '',
+        ], [42, 43]);
         $this->found_posts = count($this->posts);
     }
 }

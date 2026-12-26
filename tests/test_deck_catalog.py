@@ -174,7 +174,17 @@ require 'wordpress/plugins/wp-manacost-decks_old/components/data/trait-deck-mode
 require 'wordpress/plugins/wp-manacost-decks_old/components/feed/trait-query.php';
 require 'wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-deck-visibility.php';
 function update_meta_cache(...$args) {}
-function _prime_post_caches(...$args) {}
+function _prime_post_caches($ids, ...$args) {
+    // The full scan already returned these rows. A redundant fetch can fail.
+    if ($GLOBALS['argv'][2] === 'full-rows') $GLOBALS['wpdb']->last_error = 'batch unavailable';
+}
+function update_post_caches(&$posts, $type = 'post', $terms = true, $meta = true) {
+    foreach ($posts as $post) {
+        $GLOBALS['titles'][$post->ID] = $post->post_title;
+        if ($terms && $type === 'hs_deck') $GLOBALS['terms'][$post->ID] = true;
+    }
+    if ($GLOBALS['argv'][2] === 'terms-error') $GLOBALS['wpdb']->last_error = 'terms unavailable';
+}
 function wp_list_pluck($rows, $key) { return array_column($rows, $key); }
 function get_post_meta(...$args) { return ''; }
 $wpdb = new class {
@@ -208,7 +218,13 @@ class WP_Query {
             // WordPress stores even the empty result of a failed SELECT in post-queries.
             if ($cache) set_transient($key, [$ids, $this->found_posts], 0);
         }
-        $this->posts = array_map(fn($id) => (object) ['ID' => $id], $ids);
+        $this->posts = array_map(fn($id) => (object) [
+            'ID' => $id, 'post_title' => 'Deck ' . $id, 'post_type' => 'hs_deck',
+            'post_status' => 'publish', 'post_password' => '',
+        ], $ids);
+        if ($test === 'missing-post') $this->posts[0] = null;
+        if ($test === 'unrelated-post') $this->posts[0]->post_type = 'page';
+        if ($test === 'protected') $this->posts[0]->post_password = 'protected';
     }
 }
 $reader = new class {
@@ -222,6 +238,9 @@ $reader = new class {
             $number = str_contains($test, 'fallback') ? 400 : 1;
             $page = $this->get_filtered_feed_page_data(['posts_per_page' => 2, 'paged' => $number], 2);
             $ids = $page['post_ids'];
+            if ($test === 'full-rows') {
+                return array_map(fn($id) => [$GLOBALS['titles'][$id] ?? '', isset($GLOBALS['terms'][$id])], $ids);
+            }
             if ($test === 'ready' && ($page['pages'] !== 32 || $page['total'] !== 63)) {
                 throw new RuntimeException('count must reflect all 64 candidates except the duplicate');
             }
@@ -244,6 +263,18 @@ class DeckCatalogTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, '')
         return json.loads(result.stdout)
+
+    def test_unsplit_scan_uses_the_posts_and_terms_it_already_fetched(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.request(directory, 'full-rows', FEED), [['Deck 1', True], ['Deck 3', True]])
+
+    def test_feed_cache_rejects_partially_loaded_decks(self):
+        for stage in ('missing-post', 'unrelated-post', 'protected', 'terms-error'):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as directory:
+                ids, cached = self.request(directory, stage, FEED)
+                self.assertIs(cached, False)
+                self.assertNotIn(1, ids)
+                self.assertEqual(self.request(directory, 'ready', FEED), [[1, 3], [1, 3]])
 
     def test_partial_search_and_pagination_results_do_not_enter_the_feed_cache(self):
         for stage in ('search-1', 'search-2', 'scan-1', 'scan-2', 'fallback'):

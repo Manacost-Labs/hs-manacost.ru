@@ -232,13 +232,25 @@ trait HS_Decks_Feed_Query {
     }
 
     private static function visible_feed_ids(WP_Query $query): array {
-        $ids = Unified_HS_Deck_Visibility::feed_ids(wp_list_pluck((array) $query->posts, 'ID'));
-        if ($ids) {
-            // Unsplit queries without a result cache do not prime the post objects.
-            // Load missing rows in one batch before filtering or rendering by ID.
-            _prime_post_caches($ids, false, false);
+        $posts = (array) $query->posts;
+        $ids = array();
+        foreach ($posts as $post) {
+            // Hydration may fail after the ID query or fall back to the global post.
+            if (empty($post->ID) || $post->post_type !== 'hs_deck' || $post->post_status !== 'publish' || $post->post_password !== '') {
+                self::$mode_query_failed = true;
+                return array();
+            }
+            $ids[] = $post->ID;
         }
-        return $ids;
+
+        // Reuse the full rows even when WP_Query did not split the query. Cards
+        // need terms independently of filtering. feed_ids primes the metadata.
+        update_post_caches($posts, 'hs_deck', true, false);
+        if (!self::mode_query_succeeded()) {
+            return array();
+        }
+        $visible = Unified_HS_Deck_Visibility::feed_ids($ids);
+        return self::mode_query_succeeded() ? $visible : array();
     }
 
     private function get_filtered_feed_page_data(array $query_args, $per_page) {
@@ -341,7 +353,8 @@ trait HS_Decks_Feed_Query {
         foreach ($post_ids as $post_id) {
             $post = get_post($post_id);
             if (!$post) {
-                continue; // Пост не найден
+                self::$mode_query_failed = true;
+                continue;
             }
 
             $deck_name = $post->post_title;
