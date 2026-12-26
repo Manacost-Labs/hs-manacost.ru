@@ -7,16 +7,18 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-static-assets/version.php';
+
 /** A page supplies its own art, trail and statistics. */
 final class HS_Section_Masthead {
 
-	/** Keep the existing stylesheet URL and cache key, independently of the archive pager script. */
+	/** Fallback for an unavailable local stylesheet. */
 	private const STYLE_VERSION = '1.2.5';
 
 	/** Load only the shared styles. The archive owns its pagination script. */
 	public static function enqueue_style(): void {
 		$file = dirname( __DIR__ ) . '/hs-manacost-category-archive/category-archive.css';
-		wp_enqueue_style( 'hs-category-archive', plugin_dir_url( $file ) . basename( $file ), array(), self::STYLE_VERSION );
+		wp_enqueue_style( 'hs-category-archive', plugin_dir_url( $file ) . basename( $file ), array(), hs_static_asset_version( $file, self::STYLE_VERSION ) );
 	}
 
 	/**

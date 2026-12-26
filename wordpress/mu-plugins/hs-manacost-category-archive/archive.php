@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-static-assets/version.php';
 require_once __DIR__ . '/../hs-virtual-page/masthead.php';
 
 /**
@@ -155,7 +156,7 @@ final class HS_Category_Archive {
 			'hs-category-archive',
 			plugin_dir_url( __FILE__ ) . 'category-archive.js',
 			array(),
-			self::VERSION,
+			hs_static_asset_version( __DIR__ . '/category-archive.js', self::VERSION ),
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',

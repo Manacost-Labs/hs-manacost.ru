@@ -25,9 +25,10 @@ class FrameTest(unittest.TestCase):
             root = Path(tmp)
             lib = root / 'wordpress/mu-plugins/hs-card-library'
             lib.mkdir(parents=True)
-            controls = lib.parent / 'hs-soft-nav/controls.php'
-            controls.parent.mkdir()
-            shutil.copy(ROOT / controls.relative_to(root), controls)
+            for name in ('hs-soft-nav/controls.php', 'hs-card-data/renders.php'):
+                helper = lib.parent / name
+                helper.parent.mkdir()
+                shutil.copy(ROOT / helper.relative_to(root), helper)
             script = root / 'tests/card-library/render-index.py'
             script.parent.mkdir(parents=True)
             shutil.copy(ROOT / 'tests/card-library/render-index.py', script)

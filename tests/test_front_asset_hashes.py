@@ -33,6 +33,41 @@ echo json_encode($versions);
 
 
 class AssetHashTest(unittest.TestCase):
+    def copy_page_helpers(self, root):
+        for name in ("hs-virtual-page", "hs-static-assets"):
+            shutil.copytree(PAGE.parent.parent / name, Path(root) / name)
+
+    def test_virtual_pages_get_only_the_masthead_and_archives_also_get_a_fresh_pager(self):
+        probe = """
+        define('ABSPATH', __DIR__);
+        class WP_Term {}
+        function get_queried_object(){return new WP_Term();}
+        function is_category(){return true;}
+        function is_feed(){return false;}
+        function plugin_dir_url($file){return basename(dirname($file)).'/';}
+        function wp_enqueue_style($id,$file,$deps,$ver){$GLOBALS['versions'][]=[$id,$file,$ver];}
+        function wp_enqueue_script($id,$file,$deps,$ver){$GLOBALS['versions'][]=[$id,$file,$ver];}
+        require 'archive.php';
+        HS_Section_Masthead::enqueue_style();
+        HS_Category_Archive::enqueue();
+        echo json_encode($versions);
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            self.copy_page_helpers(tmp)
+            archive = Path(tmp) / "hs-manacost-category-archive"
+            archive.mkdir()
+            shutil.copy(PAGE.parent.parent / archive.name / "archive.php", archive)
+            css, js = (archive / ("category-archive." + extension) for extension in ("css", "js"))
+            css.write_text("shared")
+            for script in ("initial", "replacement"):
+                js.write_text(script)
+                os.utime(js, (100, 100))
+                versions = json.loads(subprocess.check_output(["php", "-r", probe], cwd=archive))
+                self.assertEqual(versions, [
+                    ["hs-category-archive", f"{archive.name}/{p.name}", hashlib.sha256(p.read_bytes()).hexdigest()[:16]]
+                    for p in (css, css, js)
+                ])
+
     def test_ad_assets_follow_bytes_on_public_and_admin_screens(self):
         plugin = ROOT / "wordpress/mu-plugins/hs-manacost-ad-slots"
         probe = """
@@ -80,8 +115,11 @@ class AssetHashTest(unittest.TestCase):
 
     def test_asset_versions(self):
         with tempfile.TemporaryDirectory() as tmp:
-            shutil.copy(PAGE, tmp)
-            paths = [Path(tmp) / name for name in FILES]
+            self.copy_page_helpers(tmp)
+            directory = Path(tmp) / PAGE.parent.name
+            directory.mkdir()
+            shutil.copy(PAGE, directory)
+            paths = [directory / name for name in FILES]
             for path in paths:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(path.name.encode())
@@ -90,5 +128,5 @@ class AssetHashTest(unittest.TestCase):
                     if change:
                         path.write_bytes(path.read_bytes().upper())
                     os.utime(path, (stamp, stamp))
-                actual = subprocess.check_output(["php", "-r", PROBE, str(DECK)], cwd=tmp)
+                actual = subprocess.check_output(["php", "-r", PROBE, str(DECK)], cwd=directory)
                 self.assertEqual(json.loads(actual), [hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in paths])

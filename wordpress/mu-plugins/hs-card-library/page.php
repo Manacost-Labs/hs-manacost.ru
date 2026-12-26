@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-static-assets/version.php';
 require_once __DIR__ . '/../hs-virtual-page/masthead.php';
 require_once __DIR__ . '/../hs-virtual-page/query.php';
 
@@ -551,9 +552,7 @@ final class HS_Card_Library_Page {
 	 * @param string $file File name in the plugin folder.
 	 */
 	private static function version( string $file ): string {
-		$path = __DIR__ . '/' . $file;
-		$hash = is_readable( $path ) ? hash_file( 'sha256', $path ) : false;
-		return false === $hash ? self::VERSION : substr( $hash, 0, 16 );
+		return hs_static_asset_version( __DIR__ . '/' . $file, self::VERSION );
 	}
 
 	/**
