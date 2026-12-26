@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
-import { childOptions, commentsLabel, createChildRenderer, createProfileCards, fitName, ProfileCardBusyError, renderProfileCard } from '../profile-card.js';
+import { childOptions, commentsWord, createChildRenderer, createProfileCards, fitName, ProfileCardBusyError, renderProfileCard } from '../profile-card.js';
 import { avatarPresetBytes } from '../avatar-presets.js';
 
 test('comment counts are declined in Russian', () => {
-  assert.deepEqual([0, 1, 2, 5, 11, 21, 104, 112].map(commentsLabel),
-    ['0 комментариев', '1 комментарий', '2 комментария', '5 комментариев', '11 комментариев', '21 комментарий', '104 комментария', '112 комментариев']);
+  assert.deepEqual([0, 1, 2, 5, 11, 21, 104, 112].map(commentsWord),
+    ['комментариев', 'комментарий', 'комментария', 'комментариев', 'комментариев', 'комментарий', 'комментария', 'комментариев']);
 });
 
 test('long names shrink and then end with an ellipsis', () => {

@@ -10,6 +10,7 @@ import { ReaderStore } from '../core.js';
 import { createReaderHandler } from '../http.js';
 import { ReaderProfiles } from '../profiles.js';
 import { createReaderServer } from '../server.js';
+import paths from './article-paths.json' with { type: 'json' };
 
 const origin = 'https://test.hs-manacost.ru';
 
@@ -30,16 +31,23 @@ function fixture(t) {
     return attachment;
   };
   const comments = new ReaderComments({ db: store.db, issuer, attachments });
-  const favorites = new ReaderArticleFavorites({ db: store.db, issuer });
+  let savedAt = 1700000000000;
+  const favorites = new ReaderArticleFavorites({ db: store.db, issuer, now: () => ++savedAt });
   const commentAllowed = new Set([17]);
   const favoriteAllowed = new Set([17]);
+  let favoriteHook;
   const article = (postId, allowed) => ({ postId, allowed, ...(allowed ? { title: 'Гайд по Полям сражений', path: '/guides/battlegrounds/' } : {}) });
   const community = {
     comments,
     attachments,
     favorites,
     editorial: { get: async ids => new Map(ids.map(id => [id, article(id, commentAllowed.has(id))])) },
-    favoriteEditorial: { get: async ids => new Map(ids.map(id => [id, article(id, favoriteAllowed.has(id))])) },
+    favoriteEditorial: { get: async ids => {
+      const records = new Map(ids.map(id => [id, article(id, favoriteAllowed.has(id))]));
+      if (records.get(1)?.allowed) records.get(1).path = paths.allowed[0];
+      if (favoriteHook) await favoriteHook(ids);
+      return records;
+    } },
     entitlements: { get: async () => new Map() },
   };
   let verifyCalls = 0;
@@ -72,7 +80,10 @@ function fixture(t) {
     revokeAfterStage: sessionId => { revokeAfterAttachmentStage = sessionId; },
     pendingAttachments: () => store.db.prepare('SELECT count(*) count FROM reader_comment_attachments WHERE attached_comment_id IS NULL').get().count,
     denyComment: postId => commentAllowed.delete(postId),
+    allowFavorite: postId => favoriteAllowed.add(postId),
     denyFavorite: postId => favoriteAllowed.delete(postId),
+    onFavorites: hook => { favoriteHook = hook; },
+    revoke: sessionId => store.revokeSession(sessionId),
   };
 }
 
@@ -282,4 +293,102 @@ test('favorites use signed article data, are private, and accept no browser-cont
   assert.deepEqual((await (await f.call('/reader-api/v1/favorites', { headers: reader.headers })).json()).items, [],
     'a withdrawn article is purged before a private list can reveal its old title or path');
   assert.deepEqual(await (await f.call('/reader-api/v1/favorites/17', { method: 'DELETE', headers: reader.headers })).json(), { postId: 17, saved: false });
+});
+
+const favoritesUrl = '/reader-api/v1/favorites';
+
+async function savedArticles(t, count) {
+  const f = fixture(t);
+  const { headers, sessionId } = await f.reader('owner');
+  const saved = [];
+  for (let postId = 1; postId <= count; postId++) {
+    f.allowFavorite(postId);
+    const response = await f.call(favoritesUrl + '/' + postId, { method: 'PUT', headers });
+    assert.equal(response.status, 201);
+    saved.unshift((await response.json()).favorite);
+  }
+  const list = async (cursor, readerHeaders = headers) => {
+    const response = await f.call(favoritesUrl + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { headers: readerHeaders });
+    assert.match(response.headers.get('cache-control'), /private, no-store/);
+    return response;
+  };
+  return { ...f, headers, sessionId, saved, list };
+}
+
+for (const scenario of ['removed after reading', 'withdrawn by WordPress', 'first 20 withdrawn']) {
+  test('favorites still reach article 21 with the page boundary ' + scenario, async t => {
+    const f = await savedArticles(t, 21);
+    const boundary = f.saved[19];
+    if (scenario === 'withdrawn by WordPress') f.denyFavorite(boundary.postId);
+    if (scenario === 'first 20 withdrawn') f.saved.slice(0, 20).forEach(item => f.denyFavorite(item.postId));
+    const first = await (await f.list()).json();
+    if (scenario === 'first 20 withdrawn') {
+      assert.deepEqual(first, { items: f.saved.slice(20), nextCursor: null });
+      return;
+    }
+    assert.deepEqual(first.items, f.saved.slice(0, scenario === 'removed after reading' ? 20 : 19));
+    if (scenario === 'removed after reading') {
+      assert.equal((await f.call(favoritesUrl + '/' + boundary.postId, { method: 'DELETE', headers: f.headers })).status, 200);
+    }
+    const second = await f.list(first.nextCursor);
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), { items: f.saved.slice(20), nextCursor: null });
+    assert.equal((await f.list(first.nextCursor, {})).status, 401);
+    const foreign = await f.reader('other-reader');
+    assert.equal((await f.list(first.nextCursor, foreign.headers)).status, 400);
+  });
+}
+
+test('favorites bound editorial work and never expose withdrawn rows in an empty page', async t => {
+  const f = await savedArticles(t, 41);
+  f.saved.slice(0, 40).forEach(item => f.denyFavorite(item.postId));
+  const batches = [];
+  f.onFavorites(ids => batches.push(ids.length));
+  const first = await (await f.list()).json();
+  assert.deepEqual(batches, [20, 20]);
+  assert.deepEqual(first.items, []);
+  assert.ok(first.nextCursor && first.nextCursor.length <= 256);
+  for (const item of f.saved) assert.ok(!first.nextCursor.includes(item.id));
+  assert.deepEqual(await (await f.list(first.nextCursor)).json(), { items: f.saved.slice(40), nextCursor: null });
+  assert.deepEqual(batches, [20, 20, 1]);
+});
+
+test('favorites recheck the session after each editorial batch and before purging', async t => {
+  const f = await savedArticles(t, 21);
+  f.saved.forEach(item => f.denyFavorite(item.postId));
+  f.onFavorites(ids => { if (ids.includes(1)) f.revoke(f.sessionId); });
+  const rejected = await f.list();
+  assert.equal(rejected.status, 401);
+  assert.deepEqual(await rejected.json(), { error: 'not_authenticated' });
+  f.onFavorites(null);
+  f.allowFavorite(1);
+  const fresh = await f.reader('owner');
+  assert.deepEqual(await (await f.list(null, fresh.headers)).json(), { items: f.saved.slice(20), nextCursor: null });
+});
+
+test('a failed second editorial batch leaks no saved data and can be retried', async t => {
+  const f = await savedArticles(t, 21);
+  f.saved.slice(0, 20).forEach(item => f.denyFavorite(item.postId));
+  f.onFavorites(ids => { if (ids.includes(1)) throw new Error('editorial unavailable'); });
+  const response = await f.list();
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'comments_unavailable' });
+  f.onFavorites(null);
+  assert.deepEqual(await (await f.list()).json(), { items: f.saved.slice(20), nextCursor: null });
+});
+
+test('a stale editorial denial cannot remove a newly saved favorite', async t => {
+  const f = await savedArticles(t, 1);
+  f.denyFavorite(1);
+  let replacement;
+  f.onFavorites(async () => {
+    f.onFavorites(null);
+    f.allowFavorite(1);
+    const url = favoritesUrl + '/1';
+    await f.call(url, { method: 'DELETE', headers: f.headers });
+    replacement = (await (await f.call(url, { method: 'PUT', headers: f.headers })).json()).favorite;
+  });
+  assert.deepEqual(await (await f.list()).json(), { items: [], nextCursor: null });
+  assert.notEqual(replacement.id, f.saved[0].id);
+  assert.deepEqual(await (await f.list()).json(), { items: [replacement], nextCursor: null });
 });

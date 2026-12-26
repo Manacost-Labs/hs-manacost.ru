@@ -185,6 +185,27 @@ echo json_encode(array(hs_reader_editorial_permission($request), hs_reader_edito
             result = self.evaluate('$r = new WP_REST_Request(); $r->body=' + json.dumps(body) + '; echo json_encode(hs_reader_editorial_threads($r));')
             self.assertEqual(result['data']['status'], 400)
 
+    def test_discussion_and_favorites_emit_only_canonical_article_paths(self):
+        examples = json.loads((ROOT / 'services/reader/test/article-paths.json').read_text())
+        allowed = examples['allowed'] + ['/' + 'a' * 1999]
+        paths = allowed + examples['denied'] + ['/' + 'a' * 2000]
+        result = self.evaluate('$paths = json_decode(' + json.dumps(json.dumps(paths)) + ');' + '''
+$result = array();
+foreach ($paths as $index => $path) {
+    $id = 100 + $index;
+    $posts[$id] = clone $post;
+    $posts[$id]->ID = $id;
+    $permalink = home_url() . $path;
+    $result[] = array(hs_reader_comment_article($id), hs_reader_favorite_article($id));
+}
+echo json_encode($result);''')
+        for index, path in enumerate(paths):
+            with self.subTest(path=path[:80]):
+                expected = {'postId': 100 + index, 'allowed': path in allowed}
+                if path in allowed:
+                    expected.update(path=path, title='Тестовая статья')
+                self.assertEqual(result[index], [expected, expected])
+
     def test_missing_bad_expired_and_browser_signatures_are_denied(self):
         for headers in ({}, {'x-reader-signature': 'bad'}, {'x-reader-time': '1', 'x-reader-signature': 'a' * 64}, {'origin': 'https://test.hs-manacost.ru'}):
             result = self.evaluate('$r = new WP_REST_Request(); $r->headers = json_decode(' + json.dumps(json.dumps(headers)) + ', true); echo json_encode(hs_reader_editorial_permission($r));')

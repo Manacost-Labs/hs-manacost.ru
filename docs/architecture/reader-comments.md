@@ -1,187 +1,120 @@
-# Reader comments — isolated staging pilot
+# Reader discussions, public profiles and saved articles
 
-Status: implemented behind default-OFF switches. Source, fixtures and a merged
-release do not establish live activation. Record deployed SHAs, pilot article IDs
-and actual runtime checks in the release task.
+HearthPulse authenticates readers and supplies current permissions and paid
+status. The Reader service owns sessions, profiles, comments, attachments,
+reactions and private bookmarks in SQLite. WordPress renders cacheable shells
+and decides which articles each feature can use. Reader sessions are independent
+of WordPress users and cookies.
 
-## Ownership and public identity
+## Public identity and discussion
 
-HearthPulse authenticates readers; the Manacost BFF owns local sessions, private
-profiles, comments and consented public profiles. WordPress supplies fresh
-editorial visibility and an identity-free shell inside the article container.
-No reader wp_users, WordPress auth cookies, native comments, Cackle import or
-moderation HTTP endpoint. Production WordPress stays off.
-
-Public IDs are local random profile UUIDs, never email or HearthPulse subjects.
-Published comments show an avatar, name, profile link and, when verified, the title
-**«Платный подписчик»**. The public screen at `/account/?reader=<UUID>` includes
-consented name, bio, favorite class and avatar, never another reader's editor.
-
-## User flow and direct publication
-
-1. Guests read published comments. Login through production HearthPulse returns
-   to the same article and `#reader-comments`.
-2. A reader enters 2–1000 Unicode code points of plain text and explicitly agrees
-   to publish profile fields/title (unchecked by default). Every new message is
-   immediately published, together with the exact consented profile version.
-   POST returns status `published`, version 1 and the public author links. It does
-   not fetch paid decoration (`paidSubscriber:false`); the UI immediately reloads
-   the list through GET, which verifies the badge without delaying publication.
-3. Private profile edits do not silently update public fields. The next explicitly
-   consented comment updates the author's public snapshot for all their comments.
-   The account editor can also explicitly refresh that snapshot without posting:
-   save private edits, check the initially unchecked publication consent, then
-   choose «Обновить в комментариях». Any edit or refreshed session clears consent.
-   This requires an existing published comment in an allowed article; it cannot
-   create a public identity before the first comment or undo community erasure.
-   Stale profile versions fail before publication; snapshot and comment commit
-   atomically. An identical retry never consents to later private edits.
-4. Replies target a published root in the same article; deeper replies fail.
-   Lists are oldest first, 20 items/page with a cursor.
-5. Owners can delete messages and export/erase their community data. Erasure
-   keeps their private account and login session.
-
-There is no premoderation for new submissions. Existing pending/rejected rows
-are not bulk-published during deployment. Pending rows stay owner-only and can
-still be reviewed through the legacy operator workflow. Takedown remains available.
-
-Operator entrypoint: `services/reader/comments-admin.js`, commands `pending`,
-`inspect`, `review`, `takedown`. Requires an existing absolute staging DB and
-exact staging origin/issuer/enabled environment. Publishing requires inspected
-`--expected-profile-version`, `--expected-avatar-version` (literal `null` when
-absent), comment `--version`, `--decision publish` and explicit `--actor`.
-Use `--include-avatar` only for deliberate private inspection. Never paste
-inspection output into public issues/logs. Reader input cannot grant moderation.
+- A numbered profile at `/user/<number>/` shows the reader's current public
+  fields from the account editor. A comment ban hides this profile. Its optional
+  recent feed shows up to ten published comments on eligible articles. A failed
+  editorial lookup hides the feed and leaves the profile available.
+- Old `/account/?reader=<UUID>` links still resolve through the legacy snapshot
+  API. It requires a published comment in an eligible article. Where the API
+  supplies a matching numbered address, the browser goes to that profile.
+- Guests can read published comments. A reader signs in and posts 2–1000
+  Unicode code points of plain text, with an optional staged image. A reply
+  targets a published root in the same article. Each new comment and the
+  author's versioned snapshot are committed together. Replaying a successful
+  operation with the same input cannot publish later profile edits.
+- Saving a profile or avatar also requests an update of the author's existing
+  discussion snapshot. A missing eligible comment gives HTTP 404. The account
+  save still succeeds. The editor has no manual publication control.
+- The thread shows social link indicators. The public profile displays the
+  links. The service verifies paid and administrator badges separately. A
+  failed entitlement check omits the badge. Privileged actions require a
+  current permission check regardless of any displayed badge.
 
 ## API contracts
 
-| Boundary | Contract |
+All Reader paths in this table start with `/reader-api/v1`. Private reads
+require an active Reader session. Writes require same-origin and CSRF checks
+and online identity verification. Responses containing reader data use
+`private, no-store`. The cookie-free public profile preview JPEG has its own
+ten-minute public cache policy.
+
+| Method and path | Contract |
 | --- | --- |
-| GET/POST `/reader-api/v1/threads/{postId}/comments` | GET cursor page; POST exact `{body,parentId,operationId,profileVersion,publicConsent:true}` |
-| DELETE `/reader-api/v1/comments/{UUID}` | Owner only, exact `{version}`, compare-and-swap |
-| GET `/reader-api/v1/readers/{UUID}` | Allowlisted public profile |
-| GET `/reader-api/v1/readers/{UUID}/avatar?v={version}` | Exact current 32-character version; consented WebP |
-| GET `/reader-api/v1/community/export` | Online authenticated owner, 100 rows/page |
-| DELETE `/reader-api/v1/community/profile` | Online owner, exact `{profileId,confirm:"erase-community"}` |
-| PUT `/reader-api/v1/community/profile` | Online owner, exact `{profileVersion,publicConsent:true}`; atomically refresh existing public snapshot; returns private `{profile}` |
-| POST WP `/wp-json/manacost-reader/v1/threads` | Private server-only `{ids:[1..20 unique positive integers]}` |
-| POST HP `/identity/reader-entitlements` | Confidential staging client, `{subjects:[1..20 unique opaque subjects]}` |
+| GET `/threads/{postId}/comments` | Oldest first, 20 per page, public reaction counts |
+| POST `/threads/{postId}/comments` | Exact `{body,parentId,operationId,profileVersion,attachmentId}`. Use null for absent parent and attachment. The server publishes immediately. |
+| DELETE `/comments/{UUID}` | Owner only, exact `{version}` |
+| GET `/readers/{number}` or `/readers/{UUID}` | Live numbered profile or legacy snapshot. The matching `/avatar?v={version}` endpoint checks the current version. |
+| GET `/community/activity` | Own comments, replies and totals. Listed articles pass a fresh editorial check. |
+| GET `/community/export` | Owner's discussion data, 100 comments per page plus reactions |
+| DELETE `/community/profile` | Owner only, exact `{profileId,confirm:"erase-community"}` |
+| PUT `/community/profile` | Refresh the existing snapshot with `{profileVersion}`. Older callers may also send `publicConsent:true`. |
+| GET `/favorites/{postId}` | Saved status and CSRF token for an eligible article |
+| PUT or DELETE `/favorites/{postId}` | Save or remove a bookmark with an empty body. Only WordPress supplies metadata. |
+| GET `/favorites` | Private `{items,nextCursor}` page with at most one optional `cursor` query parameter |
 
-Writes use existing same-origin session, CSRF and online HearthPulse verification.
-Wrong owners, unknown fields, stale versions, controls and oversized inputs fail.
-Idempotency binds operation UUID to owner and exact input. Ambiguous failures
-lock the draft until explicit byte-identical retry. HTTP 401 wipes private state;
-409 retains text but requires fresh profile/consent. Request deadlines include
-response bodies. Page hide aborts/clears state; restored pages reload identity.
-Rendering uses text nodes and exact same-origin avatar/profile paths, not HTML.
+Export and erasure remain available through authenticated APIs. The account
+does not initiate either operation. Community erasure removes discussion data,
+including the snapshot, attachments and reactions. The account, numbered
+profile, bookmarks and login session are separate.
 
-Public responses are private/no-store and noindex, with no email, HP subject,
-subscription details, tokens or private-avatar URL. The BFF rechecks local
-deletion/visibility/session state after upstream awaits. Public profile/avatar
-access requires a published comment in a currently allowed article. Editorial
-failures hide data; payment-service failures only hide the title.
+## Editorial boundary and article links
 
-## Paid title
+The service sends a signed POST to the loopback WordPress routes
+`/wp-json/manacost-reader/v1/threads` and `/wp-json/manacost-reader/v1/favorites`.
+Each request contains 1–20 unique positive post IDs. WordPress verifies the
+HMAC-SHA256 of the method, REST route, Unix timestamp and raw body joined by
+newlines, with a 60-second tolerance. The [internal nginx location](../../ops/reader/internal-editorial.conf)
+keeps browser credentials and Basic authentication out of PHP. A denial
+contains only `postId` and `allowed:false`.
 
-Only current, confirmed **Boosty OR Patreon** entitlement counts. Manual access,
-Telegram, grace, stale/failed checks, blocked or malformed evidence do not.
-HearthPulse reads its existing cache (up to 30 minutes, capped by provider expiry),
-without provider HTTP calls while rendering comments. Response fields:
-`subject`, strict boolean `paid`, `checkedAt`, `validUntil`. The BFF independently
-validates freshness and does not persist the title. This is decoration, not
-access control. Existing identity/login behavior is unchanged.
+Both features require a published, password-free post with a permalink on
+the configured WordPress origin. Editors can disable discussion per post.
+Favorites additionally restrict shortcodes to the reviewed presentation
+list. Decisions are cached only inside the current WordPress request.
 
-## Editorial and nginx boundary
+WordPress, the signed clients, storage, the account and public profiles share
+[article path examples](../../services/reader/test/article-paths.json).
+The original origin-relative path is preserved, including the case of UTF-8
+percent escapes such as `%c2%ab`. The maximum is 2000 ASCII characters. Each
+validator inspects the decoded path once and rejects malformed encodings,
+encoded separators, double escaping, dot segments, whitespace, controls,
+queries, fragments and reserved WordPress, Reader and account routes.
 
-An explicit reviewed article-ID allowlist and feature flag are both required.
-The current post must be published, password-free and have an exact staging URL.
-Content containing `[` and encoded/unsupported paths fail closed in this pilot.
-This is not a general legacy VIP/paywall classifier. Browser URLs are not trusted.
+## Bookmark pagination
 
-The BFF sends a dedicated staging Basic principal plus HMAC-SHA256 over
-`POST + "\\n" + "/manacost-reader/v1/threads" + "\\n" + unixSeconds + "\\n" + rawBody`.
-WordPress requires a valid signature within 60 seconds; Origin/cross-site fails.
-The principal is not a WP user. The inherited shared staging Basic gate intentionally
-accepts any valid staging credential, including the separately provisioned BFF
-credential; it is not the endpoint's BFF authorization. Only the separate HMAC
-permits the WordPress operation. On the exact route nginx validates that Basic
-gate, then clears Authorization, PHP_AUTH_USER and PHP_AUTH_PW
-before FastCGI; otherwise WP application-password authentication may reject it
-before HMAC permission. HMAC identifies the BFF, not a reader.
-Use reviewed `services/reader/editorial-staging.nginx.conf`. Normal WP/BFF
-deployment does not apply it. Preserve all other PHP and regional TLS rules.
+The service orders the owner's rows by `created_at DESC, id DESC` using the
+existing index. It reads one extra row to decide whether there is another
+page. A `v1.` continuation stores the last scanned timestamp and UUID under
+authenticated encryption. The server derives a dedicated key from its
+existing encryption key and binds each position to issuer, subject and
+profile. The next query starts strictly below that pair, even after the
+bookmark was removed. No cursor table, extra secret or migration is needed.
 
-## Storage, retention and pilot limits
+WordPress checks at most 20 candidates per batch. If a batch yields no
+visible items the service may check one more batch within the same request.
+After each lookup the service rechecks the session and updates or discards
+only the exact bookmarks it inspected. An editorial failure leaves unverified
+rows intact. If an empty page still has a cursor, the reader can continue
+with «Показать ещё». Only a null cursor ends the list.
 
-Additive transactional SQLite tables: comments, consented profile snapshots,
-audit, erased-operation hashes and pseudonymous rate events. No existing profile
-or session schema is dropped. Identity queries are issuer-scoped.
+Clients pass the cursor back unchanged. The service accepts a legacy UUID
+while the corresponding bookmark still belongs to the reader. A missing
+legacy row, a foreign cursor or a malformed token yields `400 invalid_cursor`.
+In the account, retry starts at the beginning in that case. A transient failure
+keeps the previous rows and position. HTTP 401 clears private state.
 
-- Published content remains until owner deletion, erasure or takedown. Removal
-  clears body immediately; tombstones preserve reply structure.
-- Pending/rejected bodies expire after 30 days; audit entries after 90 days.
-- Erased-operation hashes/rate events expire after 24 hours to prevent retry
-  resurrection and erase-to-reset abuse.
-- New-message limits: 5/minute and 50/day per issuer/subject.
-- Erasure is atomic up to 5000 rows; larger accounts fail before mutation and
-  need a separately implemented batched/operator path before general rollout.
-- Browser export is complete-only, up to 5000 rows. Repeated/malformed cursors
-  or service failure never generate a partial download.
-- After the last qualifying comment, snapshots are inaccessible publicly but
-  remain privately stored until community erasure. Private-profile edits do not
-  automatically erase/replace a public snapshot; the privacy notice must say so.
-- Backups can retain old content/avatars. Before accepting real community data,
-  record backup expiry, access ownership and deletion replay after restore.
-  Do not promise physical deletion from backups or silently delete existing backups.
+## Retention and operations
 
-## Release and rollback
-
-Required before pilot activation:
-
-1. Canonical `make check`, `make code-quality`, contracts, staged secret check,
-   full reader browser target, isolated `make visual`, focused tests, independent
-   HIGH-risk review and green exact-SHA CI on both repositories.
-2. Real ephemeral nginx/FPM Basic-to-PHP proof, then actual `nginx -t` and exact
-   staging-route checks. No production WP routing changes.
-3. Fresh consistent BFF DB backup, integrity check and isolated restore drill;
-   record current/previous immutable artifacts and separately retained rollback DB.
-4. Provision server-only keys outside Git/logs. BFF:
-   `READER_COMMENTS_ENABLED=1`, `READER_EDITORIAL_KEY`,
-   `READER_EDITORIAL_USERNAME`, `READER_EDITORIAL_PASSWORD`.
-   WP: `HS_MANACOST_READER_COMMENTS_ENABLED`, `HS_MANACOST_READER_EDITORIAL_KEY`,
-   `HS_MANACOST_READER_COMMENT_POSTS`. HP: `READER_ENTITLEMENTS_ENABLED=1`,
-   existing browser-identity flag and confidential staging client registration.
-5. Enable only a disposable reviewed plain staging article; verify login return,
-   immediate guest visibility, legacy pending isolation, avatar/profile, paid/nonpaid fixtures,
-   deletion/unpublishing/erasure, mobile and keyboard. Distinguish synthetic
-   evidence from a real user's completed login/subscription flow.
-
-Rollback: disable comment/title flags, restore the exact backed-up staging nginx
-location, validate/reload, switch BFF to the recorded previous immutable artifact
-and restart only its staging service. Additive tables can remain unused. Never
-restore an old DB over newer user data just to roll back binaries. HearthPulse
-release/rollback follows its own immutable deployment workflow.
-
-Deferred: self-service editing, reactions, reporting/moderator UI, profile
-directory, cabinet activity tab, notifications, legacy import, general paywall
-mapping, large-account erasure and automatic snapshot-retention cleanup.
-Saved articles remain unavailable. The approved v3 account layout uses the real
-versioned editor, never the prototype's in-memory JavaScript. See
-`config/reader-profile-design-contract.json` for its visual boundaries.
-
-### Direct-publication release (2026-09-09)
-
-User requested immediate publication and implementation of the already approved
-dark profile v3. No new schema, provider, identity flow, rate limit or production
-WordPress activation is required. The same staging pilot allowlist remains in use.
-Rollback binaries/UI to `2ddeb949fc9466c910b28cdbc6f8ab9587ce82a0`; keep the live
-DB and new published rows. The previous binary understands their status/snapshots.
-Backup/restore must never erase comments or profiles created after the backup.
-
-Verification covers direct submit/list/profile/avatar, refused/stale consent,
-atomic snapshot failure, duplicate retry, erase replay, cross-article replies,
-paid-service failure, no entitlement traffic from POST and logout during editorial requests. Legacy moderation
-tests seed explicitly named legacy fixtures, not a hidden runtime moderation flag.
-Required skills exceed the normal budget because project policy mandates the
-WordPress baseline plus privacy/security/UI/release routes; no unrelated vendor,
-editor, media, cache or infrastructure redesign is included.
+- Deleted comments lose their text. Tombstones preserve the reply structure.
+  Legacy pending and rejected bodies expire after 30 days, audit records
+  after 90 days. Erased operation hashes and rate events last up to 24 hours.
+- New messages are limited to five per minute and 50 per day per issuer
+  and subject. Community erasure handles up to 5000 rows atomically. Larger
+  requests stop before mutation and require operator assistance.
+- `services/reader/comments-admin.js` is restricted to an isolated staging
+  database. Use synthetic data for inspection and tests. Keep private data,
+  credentials, inspection output and backups out of logs and Git.
+- Production requires the separate community gates on both WordPress and
+  Reader. See [Reader readiness](../reader-production-readiness.md) and the
+  [current release and rollback procedure](../operations/ci-release.md).
+  The former standalone staging site is retired. A source change provides
+  no evidence of live activation. Preserve the current database, sessions,
+  keys and backups when reverting application code.

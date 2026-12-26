@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+import paths from '../../services/reader/test/article-paths.json' with { type: 'json' };
 
 // Synthetic HTTP only: exercise the shipped shells and browser code without a WP runtime,
 // browser storage, a real session, or reader data. READER_UI_SOURCE_ROOT lets integration
@@ -618,6 +619,12 @@ try {
   assert.match(await posts.nth(0).innerText(), /^Ответ в статье Гайд по магу · 15 июня/);
   assert.equal(await posts.nth(0).locator('b').count(), 0, 'comment bodies render as text');
   assert.equal(await posts.nth(1).locator('.mc-public-profile__post-facts').textContent(), '3 реакции · 1 ответ');
+  for (let offset = 0; offset < paths.denied.length; offset += 15) {
+    numberedRecent = [...paths.allowed, ...paths.denied.slice(offset, offset + 15)].map(path => feedRow({ path }));
+    await page.reload(); await page.getByRole('heading', { name: 'Последние комментарии' }).waitFor();
+    assert.deepEqual(await posts.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+      paths.allowed.map(path => path + '#reader-comments'));
+  }
   numberedProfile = { ...numberedProfile, comments: 0 }; numberedRecent = [];
   await page.reload(); await page.getByText('Пока без комментариев.').waitFor();
   numberedRecent = undefined;

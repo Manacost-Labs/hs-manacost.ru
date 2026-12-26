@@ -2,6 +2,7 @@
 	'use strict';
 	const requestTimeoutMs = 7000;
 	const favoriteId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+	const validCursor = value => typeof value === 'string' && ( favoriteId.test( value ) || /^v1\.[A-Za-z0-9_-]{1,128}$/.test( value ) );
 
 	const endpoint = ( root, name, fallback ) => {
 		const value = root.dataset[ name ] || fallback;
@@ -20,8 +21,12 @@
 	}
 
 	function allowedArticlePath( value ) {
-		if ( typeof value !== 'string' || ! /^\/(?!\/)/.test( value ) || /[\\\s?#%\u0000-\u001f\u007f]/.test( value ) ) return null;
+		if ( typeof value !== 'string' || value.length > 2000 || ! /^\/(?!\/)[a-z0-9._~!$&'()*+,;=:@%/-]+$/i.test( value )
+			|| /%2f/i.test( value ) ) return null;
 		try {
+			const decoded = decodeURIComponent( value );
+			if ( /[\\\s?#%\u0000-\u001f\u007f-\u009f]/.test( decoded ) || /\/\.{1,2}(?:\/|$)/.test( decoded )
+				|| /^\/(?:wp-|reader-|account(?:\/|$))/i.test( decoded ) ) return null;
 			const url = new URL( value, window.location.origin );
 			return url.origin === window.location.origin && url.pathname === value ? value : null;
 		} catch ( error ) {
@@ -53,10 +58,6 @@
 		const favoritesStatus = root.querySelector( '[data-reader-favorites-status]' );
 		const favoritesList = root.querySelector( '[data-reader-favorites-list]' );
 		const favoritesMore = root.querySelector( '[data-reader-favorites-more]' );
-		const communityData = root.querySelector( '[data-reader-community-data]' );
-		const communityDataStatus = root.querySelector( '[data-reader-community-data-status]' );
-		const commentsExport = root.querySelector( '[data-reader-comments-export]' );
-		const commentsErase = root.querySelector( '[data-reader-comments-erase]' );
 		const $ = selector => root.querySelector( selector );
 		const tabs = [ ...root.querySelectorAll( '[data-reader-tab]' ) ];
 		const search = $( '[data-reader-favorites-search]' ), stats = $( '[data-reader-stats]' );
@@ -81,12 +82,10 @@
 		let favoritesRows = [];
 		let favoritesCursor = null;
 		let favoritesLoaded = false;
+		let favoritesFailed = false;
 		let favoritesOwnerId = '';
 		let favoritesObserver = null;
 		let favoritesScheduleCancel = null;
-		let communityDataController = null;
-		let communityDataBusy = false;
-		let currentProfileId = '';
 
 		// While the sign-in check runs the cabinet shows a quiet placeholder card, not the message.
 		function checking( on ) {
@@ -148,6 +147,7 @@
 			favoritesRows = [];
 			favoritesCursor = null;
 			favoritesLoaded = false;
+			favoritesFailed = false;
 			favoritesOwnerId = '';
 			favoritesList?.replaceChildren();
 			if ( favoritesStatus ) favoritesStatus.textContent = '';
@@ -216,74 +216,6 @@
 			} catch ( error ) { /* Covers are decoration. */ }
 		}
 
-		function setCommunityDataBusy( busy ) {
-			communityDataBusy = busy;
-			if ( commentsExport ) commentsExport.disabled = busy;
-			if ( commentsErase ) commentsErase.disabled = busy;
-			communityData?.setAttribute( 'aria-busy', String( busy ) );
-		}
-
-		async function communityDataRequest( url, options = {} ) {
-			communityDataController?.abort();
-			const requestController = new AbortController();
-			communityDataController = requestController;
-			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
-			try {
-				const response = await fetch( url, { ...options, credentials: 'same-origin', cache: 'no-store', signal: requestController.signal } );
-				const body = await response.text();
-				if ( body.length > 524288 ) throw new Error( 'response_too_large' );
-				return { response, data: body ? JSON.parse( body ) : null };
-			} finally { window.clearTimeout( deadline ); if ( communityDataController === requestController ) communityDataController = null; }
-		}
-
-		async function exportComments() {
-			if ( ! sessionActive || communityDataBusy ) return;
-			const ticket = generation, items = [], seen = new Set();
-			let next = null, complete = false, reactions = [];
-			setCommunityDataBusy( true );
-			communityDataStatus.textContent = 'Готовим выгрузку…';
-			try {
-				for ( let page = 0; page < 50; page++ ) {
-					const { response, data } = await communityDataRequest( `/reader-api/v1/community/export${ next ? `?cursor=${ encodeURIComponent( next ) }` : '' }`, { headers: { Accept: 'application/json' } } );
-					if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-					if ( ! response.ok || ! Array.isArray( data?.items ) || data.items.length > 100 ) throw new Error( 'export_failed' );
-					if ( 0 === page && data.reactions !== undefined ) {
-						if ( ! Array.isArray( data.reactions ) || data.reactions.length > 1000 ) throw new Error( 'export_failed' );
-						reactions = data.reactions;
-					}
-					items.push( ...data.items );
-					if ( data.nextCursor === null ) { complete = true; break; }
-					if ( ! favoriteId.test( data.nextCursor || '' ) || seen.has( data.nextCursor ) ) throw new Error( 'export_cursor' );
-					next = data.nextCursor;
-					seen.add( next );
-				}
-				if ( ! complete || ticket !== generation || ! sessionActive ) throw new Error( 'export_incomplete' );
-				const url = URL.createObjectURL( new Blob( [ JSON.stringify( { items, reactions }, null, 2 ) ], { type: 'application/json' } ) );
-				const download = document.createElement( 'a' );
-				download.href = url; download.download = 'manacost-comments.json'; download.click();
-				window.setTimeout( () => URL.revokeObjectURL( url ), 1000 );
-				communityDataStatus.textContent = 'Выгрузка подготовлена.';
-			} catch ( error ) { if ( 'AbortError' !== error.name && ticket === generation && sessionActive ) communityDataStatus.textContent = 'Не удалось подготовить полную выгрузку. Ничего не скачано.'; }
-			finally { if ( ticket === generation && sessionActive ) setCommunityDataBusy( false ); }
-		}
-
-		async function eraseComments() {
-			if ( ! sessionActive || communityDataBusy || ! currentProfileId || ! window.confirm( 'Удалить все мои комментарии и публичный профиль? Кабинет читателя останется без изменений.' ) ) return;
-			const ticket = generation, profileId = currentProfileId;
-			setCommunityDataBusy( true );
-			communityDataStatus.textContent = 'Удаляем данные обсуждений…';
-			try {
-				const { response, data } = await communityDataRequest( '/reader-api/v1/community/profile', {
-					method: 'DELETE', body: JSON.stringify( { profileId, confirm: 'erase-community' } ),
-					headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Reader-CSRF': currentCsrfToken },
-				} );
-				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-				if ( ! response.ok || data?.erased !== true ) throw new Error( 'erase_failed' );
-				if ( ticket === generation && sessionActive ) communityDataStatus.textContent = 'Комментарии и публичный профиль удалены. Кабинет сохранён.';
-			} catch ( error ) { if ( 'AbortError' !== error.name && ticket === generation && sessionActive ) communityDataStatus.textContent = 'Не удалось удалить данные. Повторите попытку позже.'; }
-			finally { if ( ticket === generation && sessionActive ) setCommunityDataBusy( false ); }
-		}
-
 		function savedDate( createdAt ) {
 			const date = new Date( createdAt );
 			if ( ! createdAt || Number.isNaN( date.getTime() ) ) return '';
@@ -328,8 +260,14 @@
 			const shown = query ? favoritesRows.filter( item => item.title.toLocaleLowerCase( 'ru-RU' ).includes( query ) ) : favoritesRows;
 			favoritesList.replaceChildren( ...shown.map( favoriteRow ) );
 			if ( favoritesLoaded ) setCount( 'favorites', favoritesRows.length + ( favoritesCursor ? '+' : '' ) );
-			if ( favoritesLoaded && favoritesStatus ) favoritesStatus.textContent = shown.length ? '' : query ? 'Ничего не нашлось среди загруженных закладок.' : 'Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.';
-			if ( favoritesMore && favoritesLoaded ) {
+			if ( ! favoritesLoaded || favoritesController || favoritesFailed ) return;
+			if ( favoritesStatus ) {
+				if ( shown.length ) favoritesStatus.textContent = '';
+				else if ( query ) favoritesStatus.textContent = 'Ничего не нашлось среди загруженных закладок.';
+				else if ( favoritesCursor ) favoritesStatus.textContent = 'В этой части списка нет доступных статей.';
+				else favoritesStatus.textContent = 'Пока пусто. Нажмите «Сохранить» в начале любой статьи, и она появится здесь.';
+			}
+			if ( favoritesMore ) {
 				favoritesMore.hidden = ! favoritesCursor;
 				favoritesMore.disabled = false;
 				favoritesMore.textContent = 'Показать ещё';
@@ -337,7 +275,7 @@
 		}
 
 		function favoriteRequestCurrent( requestController, ticket ) {
-			return favoritesController === requestController && sessionActive && ticket === generation && ! requestController.signal.aborted;
+			return favoritesController === requestController && sessionActive && ticket === generation;
 		}
 
 		async function loadFavorites( append = false ) {
@@ -345,9 +283,10 @@
 			const ticket = generation;
 			const requestController = new AbortController();
 			favoritesController = requestController;
+			favoritesFailed = false;
 			if ( favoritesMore ) {
 				favoritesMore.disabled = true;
-				favoritesMore.textContent = append ? 'Загружаем…' : 'Загружаем…';
+				favoritesMore.textContent = 'Загружаем…';
 			}
 			if ( ! append ) favoritesStatus.textContent = 'Загружаем сохранённые статьи…';
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
@@ -356,20 +295,25 @@
 				const response = await fetch( `/reader-api/v1/favorites${ query }`, { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: { Accept: 'application/json' } } );
 				const body = await response.text();
 				if ( ! favoriteRequestCurrent( requestController, ticket ) ) return;
+				if ( requestController.signal.aborted ) throw new Error( 'favorites_timeout' );
 				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
-				if ( ! response.ok || body.length > 65536 ) throw new Error( 'favorites_unavailable' );
+				if ( body.length > 65536 ) throw new Error( 'favorites_unavailable' );
 				const data = JSON.parse( body );
-				if ( ! Array.isArray( data?.items ) || data.items.length > 20 || ( data.nextCursor !== null && ! favoriteId.test( data.nextCursor || '' ) ) ) throw new Error( 'invalid_favorites' );
+				// Retry from the beginning if an old UUID no longer has a row.
+				if ( response.status === 400 && data?.error === 'invalid_cursor' ) favoritesCursor = null;
+				if ( ! response.ok || ! Array.isArray( data?.items ) || data.items.length > 20 || ( data.nextCursor !== null && ! validCursor( data.nextCursor ) ) ) throw new Error( 'invalid_favorites' );
 				const items = data.items.map( favorite ).filter( Boolean );
 				if ( items.length !== data.items.length || new Set( items.map( item => item.id ) ).size !== items.length ) throw new Error( 'invalid_favorites' );
 				const known = new Set( append ? favoritesRows.map( item => item.id ) : [] );
 				favoritesRows = append ? [ ...favoritesRows, ...items.filter( item => ! known.has( item.id ) ) ] : items;
 				favoritesCursor = data.nextCursor;
 				favoritesLoaded = true;
+				favoritesController = null;
 				renderFavorites();
 				void loadCards( items.map( item => item.postId ) );
 			} catch ( error ) {
-				if ( error.name !== 'AbortError' && favoriteRequestCurrent( requestController, ticket ) ) {
+				if ( favoriteRequestCurrent( requestController, ticket ) ) {
+					favoritesFailed = true;
 					favoritesStatus.textContent = 'Не удалось загрузить избранное. Повторите попытку.';
 					if ( favoritesMore ) {
 						favoritesMore.hidden = false;
@@ -379,10 +323,10 @@
 				}
 			} finally {
 				window.clearTimeout( deadline );
-				const retryAfterSessionRefresh = favoritesController === requestController && ! append && sessionActive
-					&& ! favoritesLoaded && ticket !== generation && ! requestController.signal.aborted;
+				const stale = favoritesController === requestController && sessionActive && ticket !== generation;
 				if ( favoritesController === requestController ) favoritesController = null;
-				if ( retryAfterSessionRefresh ) queueMicrotask( () => {
+				if ( stale && favoritesLoaded ) renderFavorites();
+				if ( stale && ! favoritesLoaded ) queueMicrotask( () => {
 					if ( sessionActive && profileOverview && ! profileOverview.hidden && ! favoritesLoaded && ! favoritesController ) revealFavorites();
 				} );
 			}
@@ -391,7 +335,6 @@
 		async function removeFavorite( item, button ) {
 			if ( ! sessionActive || ! currentCsrfToken || ! favoritesRows.some( value => value.id === item.id ) ) return;
 			const ticket = generation;
-			const before = favoritesRows;
 			favoritesRows = favoritesRows.filter( value => value.id !== item.id );
 			button.disabled = true;
 			renderFavorites();
@@ -406,8 +349,10 @@
 				if ( response.status === 401 ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
 				if ( ! response.ok ) throw new Error( 'favorite_remove_failed' );
 			} catch ( error ) {
-				if ( error.name !== 'AbortError' && ticket === generation && sessionActive ) {
-					favoritesRows = before;
+				if ( ticket === generation && sessionActive && ! favoritesRows.some( row => row.postId === item.postId ) ) {
+					// Restore just this row in the service's (createdAt, id) order. Another page may have arrived.
+					const older = favoritesRows.findIndex( row => row.createdAt < item.createdAt || ( row.createdAt === item.createdAt && row.id < item.id ) );
+					favoritesRows.splice( older === -1 ? favoritesRows.length : older, 0, item );
 					renderFavorites();
 					favoritesStatus.textContent = 'Не удалось убрать статью. Повторите попытку.';
 				}
@@ -505,12 +450,6 @@
 			accountMenu.open = false;
 			accountMenu.hidden = true;
 			profileEditor?.clear();
-			communityDataController?.abort();
-			communityDataController = null;
-			setCommunityDataBusy( false );
-			if ( communityData ) communityData.hidden = true;
-			if ( communityDataStatus ) communityDataStatus.textContent = '';
-			currentProfileId = '';
 			currentCsrfToken = '';
 			sessionActive = false;
 		}
@@ -583,7 +522,6 @@
 			} );
 			loginFailed = false;
 			favoritesOwnerId = nextFavoritesOwnerId;
-			currentProfileId = nextFavoritesOwnerId;
 			currentCsrfToken = data.csrfToken;
 			// Every profile is public at /user/<number>/ from the first sign-in.
 			const publicNumber = Number.isSafeInteger( data.profile.number ) && data.profile.number > 0 ? data.profile.number : 0;
@@ -612,7 +550,6 @@
 			logout.addEventListener( 'click', () => logoutRequest( currentCsrfToken ) );
 			accountActions.append( logout );
 			sessionActive = true;
-			if ( communityData ) communityData.hidden = false;
 			if ( profileOverview && ! profileOverview.hidden ) revealFavorites();
 			void refreshAdministrator();
 		}
@@ -717,7 +654,7 @@
 		root.querySelector( '[data-reader-cancel-editor]' )?.addEventListener( 'click', () => {
 			if ( sessionActive ) revealFavorites();
 		} );
-		favoritesMore?.addEventListener( 'click', () => { void loadFavorites( favoritesLoaded ); } );
+		favoritesMore?.addEventListener( 'click', () => { void loadFavorites( Boolean( favoritesCursor ) ); } );
 		search?.addEventListener( 'input', renderFavorites );
 		for ( const tab of tabs ) {
 			tab.addEventListener( 'click', () => selectTab( tab.dataset.readerTab ) );
@@ -729,8 +666,6 @@
 				selectTab( visible[ ( index + next + visible.length ) % visible.length ].dataset.readerTab, true );
 			} );
 		}
-		commentsExport?.addEventListener( 'click', () => { void exportComments(); } );
-		commentsErase?.addEventListener( 'click', () => { void eraseComments(); } );
 		accountMenu.addEventListener( 'keydown', ( event ) => {
 			if ( 'Escape' !== event.key || ! accountMenu.open ) return;
 			event.preventDefault();
