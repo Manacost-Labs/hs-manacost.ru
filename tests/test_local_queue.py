@@ -52,7 +52,13 @@ class LocalQueueTests(unittest.TestCase):
             (group / 'memory.current').write_text(str(8 * gib))
             self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
             self.assertFalse(queue.short_on_memory(scope, root, 'check'))
+            (group / 'memory.current').write_text(str(9 * gib))
+            for goal in ('quality-phpstan', 'code-quality'):
+                self.assertTrue(queue.short_on_memory(scope, root, goal))
+            for goal in ('quality-changed', 'check'):
+                self.assertFalse(queue.short_on_memory(scope, root, goal))
             (group / 'memory.current').write_text(str(14 * gib))
+            self.assertTrue(queue.short_on_memory(scope, root, 'quality-changed'))
             self.assertTrue(queue.short_on_memory(scope, root, 'check'))
             self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
             self.assertFalse(queue.short_on_memory(scope, root, 'focused'))
@@ -105,13 +111,14 @@ sys.exit(17)
                                                    cwd=linked, env=env, text=True).strip())
             locks = [common / "hs-local-suites.lock", common / "hs-local-preflight.lock",
                      private / "hs-worktree.lock", common / "hs-local-checks.lock"]
-            for goal in ("check", "code-quality", "visual", "ops/integration/run.sh"):
+            preflight = ("check", "code-quality", "quality-phpstan", "quality-changed")
+            for goal in (*preflight, "visual", "ops/integration/run.sh"):
                 with self.subTest(goal=goal):
                     result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable,
                                              "-c", probe, *locks, goal], cwd=linked, env=env, timeout=5,
                                             text=True, capture_output=True)
                     self.assertEqual(result.returncode, 17, result.stderr)
-                    lanes = ["free", "busy"] if goal in ("check", "code-quality") else ["busy", "free"]
+                    lanes = ["free", "busy"] if goal in preflight else ["busy", "free"]
                     self.assertEqual(result.stdout.splitlines(), lanes + ["busy", "busy"])
                     for lock in locks:
                         with lock.open() as handle:
@@ -256,7 +263,9 @@ print(sys.argv[-1])
 
     def test_memory_admission_separates_short_checks_serial_phpstan_and_other_jobs(self):
         for goal, available, blocked in (("focused", 11, False), ("check", 11, True),
-                                         ("check", 13, False), ("code-quality", 13, False),
+                                         ("check", 13, False), ("code-quality", 14, True),
+                                         ("code-quality", 15, False), ("quality-phpstan", 15, False),
+                                         ("quality-phpstan", 14, True), ("quality-changed", 12, False),
                                          ("code-quality", 11, True), ("visual", 13, True),
                                          ("focused", 7, True)):
             with self.subTest(goal=goal, available=available):

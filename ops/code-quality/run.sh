@@ -19,14 +19,20 @@ fi
 
 # Bound the local coordinator and its single worker. Hosted CI stays parallel.
 phpstan=(vendor/bin/phpstan analyse --no-progress)
+changed_limit=()
+full_limit=()
 if [[ -z "${GITHUB_ACTIONS:-}" ]]; then
-    phpstan+=(--configuration=ops/code-quality/phpstan-local.neon --memory-limit=2G)
+    phpstan+=(--configuration=ops/code-quality/phpstan-local.neon)
+    # Cold analysis retains reflections for the full WordPress API.
+    # Keep both memory budgets in sync with local-queue.py.
+    changed_limit=(--memory-limit=2G)
+    full_limit=(--memory-limit=3584M)
 else
     phpstan+=(--configuration=phpstan.neon.dist)
 fi
 
 if [[ "$half" == full ]]; then
-    exec "${phpstan[@]}"
+    exec "${phpstan[@]}" "${full_limit[@]}"
 fi
 
 base_ref=${CODE_QUALITY_BASE:-}
@@ -57,7 +63,7 @@ if (( ${#changed_php[@]} > 0 )); then
     vendor/bin/phpcs --standard=phpcs.xml.dist "${changed_php[@]}"
     vendor/bin/phpcs --standard=phpcompat.xml.dist "${changed_php[@]}"
     vendor/bin/phpcs --standard=phpcs-strict.xml.dist "${changed_php[@]}"
-    "${phpstan[@]}" --level=7 "${changed_php[@]}"
+    "${phpstan[@]}" "${changed_limit[@]}" --level=7 "${changed_php[@]}"
     # CI clones without old file versions. This gets all of them in one request.
     git diff --shortstat "$base_ref" -- "${changed_php[@]}"
     ops/code-quality/check-php-structure.py --base "$base_ref" "${changed_php[@]}"
@@ -69,5 +75,5 @@ ops/code-quality/check-plugins.py --base "$base_ref"
 ops/code-quality/check-architecture.py --base "$base_ref"
 
 if [[ "$half" == both ]]; then
-    "${phpstan[@]}"
+    "${phpstan[@]}" "${full_limit[@]}"
 fi
