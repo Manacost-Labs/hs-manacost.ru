@@ -90,7 +90,7 @@ html[data-hs-theme="dark"] #hs-matchups {
 	background: transparent;
 	color: var(--ink);
 }
-#hs-matchups th { background: var(--paper); overflow-wrap: anywhere; }
+#hs-matchups th { background: var(--paper); overflow-wrap: break-word; }
 /* Pin the whole header once. Only the corner also needs to follow horizontal scrolling. */
 #hs-matchups thead {
 	position: sticky;
@@ -99,9 +99,10 @@ html[data-hs-theme="dark"] #hs-matchups {
 }
 #hs-matchups thead th {
 	vertical-align: top;
-	font-size: 12px;
+	font-size: 11px;
+	letter-spacing: -.01em;
 	border-bottom: 2px solid var(--line);
-	padding: 8px 2px;
+	padding: 8px 0;
 }
 #hs-matchups th:first-child { position: sticky; left: 0; text-align: left; padding: 7px; font-size: 14px; }
 #hs-matchups thead th:first-child { z-index: 3; }
@@ -109,6 +110,10 @@ html[data-hs-theme="dark"] #hs-matchups {
 /* When the table fits, row labels only need a positioning context for their crests. */
 @container (min-width: 940px) {
 	#hs-matchups tbody th:first-child { position: relative; }
+}
+/* On a small laptop the row labels give their room to the class names above the columns. */
+@container (max-width: 1019px) {
+	#hs-matchups .mu-axis { width: 170px; }
 }
 #hs-matchups thead th:not(:first-child) a { display: block; min-height: 96px; }
 #hs-matchups .hs-arch-crest { display: block; width: 32px; height: 32px; border-radius: 50%; background: var(--paper) center / cover no-repeat; }

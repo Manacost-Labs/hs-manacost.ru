@@ -187,17 +187,75 @@
 	}
 }
 
+/* Narrow rows wrap the name by whole words. Roboto is on every page and is narrower than the body
+   fonts, so «Обеззараживание» fits. */
 @container card-tile (max-width: 280px) {
 	:is(#hs-card-tile, body) .hs-alg-tile__name {
 		display: -webkit-box;
 		padding-inline: 5px;
+		font-family: Roboto, Arial, sans-serif;
 		font-size: 13px;
 		line-height: var(--hs-tile-line, 13px);
 		white-space: normal;
-		overflow-wrap: anywhere;
+		overflow-wrap: break-word;
+		-webkit-hyphens: auto;
+		hyphens: auto;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
+	}
+}
+
+/* Two rows side by side on a phone: the end boxes give the name the room for a long word. */
+@container card-tile (max-width: 200px) {
+	:is(#hs-card-tile, body) .hs-alg-tile__cost {
+		flex-basis: 26px;
+		font-size: 18px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__cost--wide {
+		font-size: 12px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__name {
+		padding-inline: 4px;
+		font-size: 12px;
+		letter-spacing: -.01em;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__count {
+		flex-basis: 18px;
+		font-size: 15px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__count + .hs-alg-tile__art {
+		margin-right: 18px;
+	}
+}
+
+/* The narrowest rows: a second class crest beside the tile or a 320px screen. */
+@container card-tile (max-width: 136px) {
+	:is(#hs-card-tile, body) .hs-alg-tile__cost {
+		flex-basis: 22px;
+		font-size: 16px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__cost--wide {
+		font-size: 11px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__name {
+		padding-inline: 3px;
+		font-size: 11px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__count {
+		flex-basis: 14px;
+		font-size: 12px;
+	}
+
+	:is(#hs-card-tile, body) .hs-alg-tile__count + .hs-alg-tile__art {
+		margin-right: 14px;
 	}
 }
 
