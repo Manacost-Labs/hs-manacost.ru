@@ -17,9 +17,9 @@
  *   white title and in the same box, so nothing moves; a thumbnail in a list becomes the navy plate of articles without
  *   a cover;
  * - in the text the picture is hidden with its caption and the link, paragraph, table row or note box around it, as long
- *   as nothing else is there; a caption with the code of a deck stays, and so does the target of a link from the contents
- *   and a row beside a tall cell; a slider goes when all its pictures are lost; a spoiler, tab or slide with nothing else
- *   inside says «Картинка не сохранилась».
+ *   as nothing else is there; a caption that is a sentence, an address, a long text or the code of a deck stays, and
+ *   so does the target of a link from the contents and a row beside a tall cell; a slider goes when all its pictures are
+ *   lost; a spoiler, tab or slide with nothing else inside says «Картинка не сохранилась».
  *
  * Advertising is left to its own modules.
  *

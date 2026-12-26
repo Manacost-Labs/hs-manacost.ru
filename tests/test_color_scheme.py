@@ -210,8 +210,8 @@ class DarkStylesheetContractTest(unittest.TestCase):
 
 
 class ArticleBoxSkinsContractTest(unittest.TestCase):
-    def test_dark_boxes_keep_their_text_colour_in_paragraphs_and_headings(self) -> None:
-        # The theme paints `.td-post-content p` #333 and headings #111: both were invisible in a #333 quote of the light theme.
+    def test_dark_boxes_keep_their_text_colour_in_paragraphs_captions_and_headings(self) -> None:
+        # The theme paints `.td-post-content p` #333, captions #444 and headings #111: all were invisible in a #333 quote of the light theme.
         css = re.sub(r"/\*.*?\*/", "", BOX_SKINS.read_text(encoding="utf-8"), flags=re.S)
         rules = [(selectors.strip(), body) for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)]
         text_box = r"\.su-(?:quote|tabs|spoiler)-style-[\w-]+(?: \.su-tabs-pane|>\.su-spoiler-content)?"
@@ -220,7 +220,7 @@ class ArticleBoxSkinsContractTest(unittest.TestCase):
         readable = [selectors for selectors, body in rules if selectors.startswith(".td-post-content :is(") and body == "color:inherit"]
         self.assertEqual(len(readable), 1)
         boxes, _, texts = readable[0].removeprefix(".td-post-content :is(").partition(") ")
-        self.assertEqual(texts, ":is(p,h1,h2,h3,h4,h5,h6)")
+        self.assertEqual(texts, ":is(p,figcaption,h1,h2,h3,h4,h5,h6)")
         self.assertEqual(set(boxes.split(",")), dark)
 
 

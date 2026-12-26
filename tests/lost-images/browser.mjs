@@ -21,6 +21,7 @@ const plate = 'data:image/svg+xml,%3Csvg%20xmlns=\'http://www.w3.org/2000/svg\'%
 
 const lazy = name => `<img src="${plate}" data-lazy-src="/wp-content/uploads/${name}.jpg" width="300" height="200" alt="">`;
 const slider = (id, first, second) => `<div class="td-gallery" id="tdi_${id}" data-case="${id}"><div class="td-gallery-slide-top">1 из 2</div>${[lost(first), lazy(second)].map(slide => `<div class="td-slide-item"><figure class="td-slide-galery-figure"><a>${slide}</a></figure></div>`).join('')}</div>`;
+const told = (id, text) => `<figure data-case="${id}" class="wp-caption">${lost(`lost-${id}`)}<figcaption class="wp-caption-text">${text}</figcaption></figure>`;
 const grid = (id, ...names) => `<div class="su-custom-gallery" data-case="${id}">${names.map(name => `<div class="su-custom-gallery-slide" style="width:90px;height:60px"><a>${lost(name)}<span class="su-custom-gallery-title">Название файла</span></a></div>`).join('')}<div class="su-clear"></div></div>`;
 
 const head = `<style>${css}</style><script>${readFileSync(`${plugins}hs-lost-images/lost-images.js`, 'utf8')}</script>
@@ -35,6 +36,7 @@ ${cover('cover', 'lost-cover', 1200, 600)}${cover('tall', 'lost-tall', 878, 1171
 <figure data-case="figure" class="wp-caption">${lost('lost-figure')}<figcaption>Подпись к пропавшей картинке</figcaption></figure>
 <div data-case="caption" class="wp-caption" id="attachment_77">${lost('lost-caption')}<p class="wp-caption-text">Подпись редактора</p></div>
 <div class="su-spoiler"><div class="su-spoiler-content"><figure data-case="code" class="wp-caption hs-caption-over" id="attachment_78"><a>${lost('lost-code', 'class="hs-img-full" width="300" height="200"')}</a><figcaption class="wp-caption-text">AAECAZ8FApG8ArnBAg7TvALbA+PLAtOqArPBArEIncICpwWnCNmuAqgF+NICAA==</figcaption></figure></div></div>
+${told('sentence', 'Рада, что эту колоду ослабили!')}${told('address', 'https://example.org/status/1071')}${told('story', 'Пример расстановки провокаций вокруг существ, которые бьют сразу по всему столу')}
 <figure data-case="figure-text">${lost('lost-figure-text')}<div>Состав колоды</div><figcaption>Колода недели</figcaption></figure>
 <figure data-case="figure-pair">${lost('lost-pair')}${lost('good', 'class="pair" width="60" height="40"')}<figcaption>Две картинки</figcaption></figure>
 <p data-case="picture"><picture><source srcset="/wp-content/uploads/lost-wide.jpg" media="(min-width: 1px)">${lost('lost-narrow-300x200')}</picture></p>
@@ -122,7 +124,7 @@ try {
           left: ['hero', 'below'].map(id => find(id).getBoundingClientRect().x), pair: document.querySelector('.pair').getBoundingClientRect().height,
           slides: [...find('slider-kept').querySelectorAll('img')].map(img => [img.naturalWidth, img.getBoundingClientRect().height > 0]),
           carousel: [...find('carousel').querySelectorAll('.su-carousel-slide span')].map(title => title.getBoundingClientRect().height > 0),
-          code: [find('code', ' figcaption').getBoundingClientRect().height > 0, find('code').matches('.hs-caption-over')],
+          told: ['sentence', 'address', 'story', 'code'].map(id => find(id, ' figcaption').getBoundingClientRect().height > 0), over: find('code').matches('.hs-caption-over'),
           tiles: [...find('grid-kept').querySelectorAll('.su-custom-gallery-slide')].map(tile => tile.getBoundingClientRect().height),
           targets: ['[name="deck"]', '#cards'].every(target => !document.querySelector(target).closest('.hs-lost')), overflow: document.documentElement.scrollWidth - innerWidth };
       });
@@ -136,7 +138,7 @@ try {
       assert.equal(seen.left[0], seen.left[1], `the row below a tall cell keeps its columns, ${say(seen.left)}`);
       assert.deepEqual([seen.slides[1], boxes['slider-kept'].height > 0], [[600, true], true], `a slider shows the pictures it still has, ${say(seen.slides)}`);
       assert.deepEqual(seen.carousel, [false, true], `a lost slide leaves with its title, ${say(seen.carousel)}`);
-      assert.deepEqual(seen.code, [true, false], `the code of a deck stays readable without its picture, ${say(seen.code)}`);
+      assert.deepEqual([seen.told, seen.over], [[true, true, true, true], false], `a sentence, an address, a long text and the code of a deck stay readable without the picture, ${say([seen.told, seen.over])}`);
       assert.deepEqual(seen.tiles, [0, 60], `a gallery closes up around a lost picture, ${say(seen.tiles)}`);
       assert.ok(seen.targets, `${where}: a link from the contents still has its target`);
       assert.deepEqual(seen.notes, [['spoiler', 'Картинка не сохранилась', true]], `only an emptied spoiler explains itself, ${say(seen.notes)}`);
