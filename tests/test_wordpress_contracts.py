@@ -100,6 +100,26 @@ class WordPressContractsTests(unittest.TestCase):
                 for kind in ("options", "capabilities"):
                     self.assertEqual(["article", "deck"], [row["name"] for row in found[kind] if row["resolved"]])
 
+    def test_nested_loop_cannot_restore_an_outer_value_changed_inside_it(self):
+        for change in ("$tag = 'renamed';", "(function () use (&$tag) { $tag = 'renamed'; })();"):
+            with self.subTest(change=change):
+                found = self.scan("""<?php
+                    class Plugin {
+                        const TAGS = ['article', 'deck'];
+                        function load() {
+                            foreach (self::TAGS as $tag) {
+                                foreach (self::TAGS as $other) { get_option($other); }
+                                current_user_can($tag);
+                                foreach (self::TAGS as $other) { %s }
+                                add_shortcode($tag, 'cb');
+                            }
+                        }
+                    }
+                """ % change)
+                self.assertEqual([False], [row["resolved"] for row in found["shortcodes"]])
+                for kind in ("options", "capabilities"):
+                    self.assertEqual(["article", "deck"], [row["name"] for row in found[kind] if row["resolved"]])
+
     def test_ambiguous_values_stay_dynamic_and_named_parameters_do_not_swap_arguments(self):
         found = self.scan(r"""<?php
             get_post_meta(key: 'article_code', post_id: $id);

@@ -169,7 +169,9 @@ function calls(string $file): Generator
     $constants = $bindings = $loops = $restore = [];
     foreach ($tokens as $i => $token) {
         if (isset($restore[$i])) {
-            [$constants, $bindings] = $restore[$i];
+            // A nested loop can invalidate a variable in the enclosing PHP scope.
+            [$constants, $outer] = $restore[$i];
+            $bindings = array_intersect_key($outer, $bindings);
         }
         if (isset($declarations[$i]) || isset($loops[$i])) {
             $restore[$pairs[$i]] = [$constants, $bindings];

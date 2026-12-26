@@ -95,6 +95,15 @@ sys.exit(int(any(row["messages"] for row in files.values())))
         self.write("wordpress/plugins/two/new.php", "<?php\n" + "// comment\n" * 500)
         self.assertIn("new PHP file", run(1))
 
+    def test_interrupted_structure_check_cannot_certify_a_plugin(self):
+        self.commit()
+        self.write("wordpress/plugins/one/main.php", "<?php\n// Changed\n")
+        for signal_name in ("TERM", "KILL"):
+            with self.subTest(signal_name=signal_name):
+                self.write("ops/code-quality/check-php-structure.py",
+                           f"#!/bin/sh\nkill -{signal_name} $$\n").chmod(0o755)
+                self.assertIn("analysis incomplete", self.check("check-plugins.py", 2))
+
     def test_incomplete_json_reports_do_not_certify_an_empty_diff(self):
         source = "wordpress/plugins/one/main.php"
         self.commit()

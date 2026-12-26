@@ -107,6 +107,8 @@ def compare(sources: Sources, plugin: str) -> int:
     changed_files = sorted(sources.changed.intersection(current))
     if changed_files:
         check = subprocess.run([HERE / "check-php-structure.py", "--base", sources.base, *changed_files], cwd=ROOT)
+        if check.returncode < 0:
+            raise ValueError(f"{plugin} structure check interrupted by signal {-check.returncode}")
         if check.returncode:
             return check.returncode
 
