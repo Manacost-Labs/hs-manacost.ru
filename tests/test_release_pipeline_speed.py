@@ -599,15 +599,18 @@ class PipelineCapacityTests(unittest.TestCase):
         scope = source["scope"]
         plugin = "wordpress/mu-plugins/"
         for expected, paths in (
-            ("none", ["tests/test_about.py", "docs/a.md", plugin + "x/style.css", plugin + "x/app.js"]),
+            ("none", ["tests/test_about.py", "docs/a.md", plugin + "x/style.css", "tests/reader-ui/mock.js"]),
+            ("changed", [plugin + "x/app.js"]), ("changed", ["services/reader/session.js"]),
+            ("changed", ["services/articles-mcp/sync.js", "wordpress/plugins/one/card.js"]),
             ("none", [plugin + "hs-expansions/patches/36.2.json", "ops/nginx/a.conf", "ops/ci/release_queue.py"]),
             ("changed", [plugin + "x.php", plugin + "x/style.css", "config/wordpress-contracts.json"]),
             ("changed", ["tests/phpunit/MetaKeyCacheTest.php"]),
             ("full", []), ("full", ["composer.lock"]), ("full", ["phpstan-baseline.neon"]), ("full", ["Makefile"]),
-            ("full", ["config/rector-quality.php"]), ("full", ["config/rector-baseline.json"]),
+            ("full", ["config/rector-quality.php"]),
             ("full", ["config/deptrac-quality.yaml", plugin + "x.php"]), ("full", ["phpcs.xml.dist"]),
             ("full", ["composer.json"]), ("full", ["config/phpunit.xml"]), ("full", ["tests/phpunit/cases.json"]),
             ("full", ["ops/ci/php-scope.py"]), ("full", ["ops/ci/tool.php"]),
+            ("full", ["ops/contracts/wordpress_sources.py"]),
             ("full", ["ops/code-quality/rector-ratchet.py"]), ("full", [".github/workflows/quality.yml"]),
         ):
             with self.subTest(paths=paths):
