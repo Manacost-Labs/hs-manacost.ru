@@ -50,7 +50,7 @@ def verify_report(tool: str, data: dict) -> int:
     return errors + warnings
 
 
-def report(tool: str, flags: list[str], paths: list[Path]) -> dict:
+def report(tool: str, flags: list[str], paths: list[Path], directory: Path) -> dict:
     process = subprocess.run([ROOT / "vendor/bin" / tool, *flags, *paths], cwd=ROOT, capture_output=True, text=True)
     try:
         data = json.loads(process.stdout)
@@ -60,6 +60,14 @@ def report(tool: str, flags: list[str], paths: list[Path]) -> dict:
     allowed = (0, 1) if tool == "phpstan" else (0, 1, 2, 3)
     if process.returncode not in allowed or bool(process.returncode) != bool(count):
         raise ValueError(f"{tool} failed with status {process.returncode}. {process.stderr[:500]}")
+    # PHPCS includes every requested file, even one with no diagnostics.
+    # PHPStan only lists files with findings and can add a trait context.
+    if tool == "phpcs":
+        reported = {directory / name for name in data["files"]}
+        difference = set(paths) ^ reported
+        if difference or len(data["files"]) != len(paths):
+            example = min(difference) if difference else "duplicate path"
+            raise ValueError(f"PHPCS file list differs from the requested sources. Check {example}")
     return data["files"]
 
 
@@ -73,7 +81,7 @@ def findings(directory: Path, files: list[str]):
         ("phpcs", ["-q", "--report=json", "--no-colors", f"--basepath={directory}",
                    f"--standard={HERE / 'phpcs-plugins.xml'}"]),
     ):
-        for filename, entry in report(tool, flags, paths).items():
+        for filename, entry in report(tool, flags, paths, directory).items():
             if not entry["messages"]:
                 continue
             # PHPStan reports the consuming class after the source path for trait methods.

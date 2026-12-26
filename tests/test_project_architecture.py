@@ -100,9 +100,12 @@ sys.exit(int(any(row["messages"] for row in files.values())))
         self.commit()
         self.write(source, "<?php\n// Changed, but still legal PHP.\n")
         clean = {"phpstan": {"errors": 0, "file_errors": 0}, "phpcs": {"errors": 0, "warnings": 0, "fixable": 0}}
+        no_findings = {"errors": 0, "warnings": 0, "messages": []}
 
         def install(tool, totals, files=None):
-            report = {"totals": totals, "files": files or {}, "errors": []}
+            if files is None:
+                files = {source: no_findings} if tool == "phpcs" else {}
+            report = {"totals": totals, "files": files, "errors": []}
             self.write("vendor/bin/" + tool, f"#!/usr/bin/env python3\nprint({json.dumps(report)!r})\n").chmod(0o755)
 
         for tool, totals in clean.items():
@@ -117,6 +120,21 @@ sys.exit(int(any(row["messages"] for row in files.values())))
             install(tool, totals, {source: {"errors": 1, "warnings": 0, "messages": []}})
             self.assertIn("analysis incomplete", self.check("check-plugins.py", 2))
             install(tool, totals)
+
+        # PHPCS lists even files without diagnostics. A missing file on either
+        # side can leave all counters correct and still conceal a regression.
+        extra = "wordpress/plugins/one/extra.php"
+        self.write(extra, "<?php\n")
+        for paths in ([], [source], [source, extra], [source, "other.php"]):
+            with self.subTest(paths=paths):
+                install("phpcs", clean["phpcs"], dict.fromkeys(paths, no_findings))
+                self.assertIn("PHPCS file list", self.check("check-plugins.py", 2))
+        self.commit()
+        self.write(extra, "<?php\n// Changed again.\n")
+        for paths, result in (([source, extra], 0), ([source], 2), ([source, "other.php"], 2)):
+            with self.subTest(paths=paths, result=result):
+                install("phpcs", clean["phpcs"], dict.fromkeys(paths, no_findings))
+                self.check("check-plugins.py", result)
 
     @unittest.skipUnless((ROOT / "vendor/bin/phpstan").exists(), "requires Composer quality tools")
     def test_real_tools_resolve_temporary_base_and_detect_private_and_escaping_regressions(self):
