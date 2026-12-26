@@ -43,10 +43,10 @@ the sanitized attribution format at the same location level. The monitor reads
 that standard log as an additional input so its total and attributed counts
 remain comparable without copying analytics requests into the main access log.
 
-Return 0 means below the thresholds, not proof that the site works. Return 1
+Return 0 means below the thresholds. It can include a logged warning. Return 1
 means at least three 502/504 responses, more than 20 attributed non-WAF 5xx,
 more than two unattributed 5xx, more than 350 likely WAF 503 responses, any
-observed root/admin 403, or any matched upstream error. The 350 threshold is a
+observed root/admin 403, or any matched upstream error by default. The 350 threshold is a
 bounded security-surge guard above the measured seven-day five-minute maximum;
 ordinary WAF blocks do not page availability on-call. Without an attribution
 argument, the helper retains the legacy >20 total-5xx threshold for Koloda and
@@ -57,6 +57,26 @@ Unprefixed error-log lines after a record (PHP stack traces, `print_r()`
 dumps copied from FastCGI stderr) belong to that record; more than 200 of
 them, or a log that does not start with a record, is still `UNKNOWN`.
 Shell wrappers make either nonzero result fail the overall check.
+
+The HS wrapper explicitly passes `--warn-recovered`. Only with matching access
+and attributed 5xx totals, no home or media 5xx, no gateway errors and no
+admin 403 can up to two events combined in five minutes result in a `WARN`.
+
+- For each GET/HEAD 403 on the root, require at least four successful plain
+  GETs of the home page and one such success at or after the latest denial.
+  Requests with a query do not constitute evidence of recovery.
+- For each optional AVIF/WebP timeout, require an nginx connection, handshake
+  or header timeout on exactly the corresponding upstream sidecar and a 200
+  for the same unversioned upload path within eight seconds. Count a success
+  only once. This is time correlation and cannot identify an individual client.
+  Original, ambiguous or unmatched upstream errors still fail the check.
+
+Keep the raw event totals, `matched_variant_timeouts` and `upload_404` in the
+aggregate log. Investigate sustained warnings alongside regional probes.
+Removing the flag restores strict thresholds. The Koloda wrapper stays strict.
+Quick and full HS checks also report kernel I/O pressure from `/proc/pressure/io`.
+Warn if the full-stall 60-second average reaches 5% or the reading is missing.
+Check the competing disk workloads and free space before tuning PHP workers.
 
 `fpm_status.py` accepts only the fixed PHP-FPM status fields and persists a
 root-private aggregate state under `/run/lock/manacost-monitoring`. It returns

@@ -180,6 +180,18 @@ check_swap_pressure() {
     fi
 }
 
+check_io_pressure() {
+    local avg60
+    avg60="$(awk '/^full / && $3 ~ /^avg60=[0-9]+[.][0-9]+$/ {print substr($3,7)}' "$1" 2>/dev/null)"
+    if [[ ! "$avg60" =~ ^[0-9]{1,3}\.[0-9]{2}$ ]]; then
+        warn "origin_io pressure=unavailable"
+    elif (( 10#${avg60%.*} >= 5 )); then
+        warn "origin_io full_avg60=$avg60"
+    else
+        ok "origin_io full_avg60=$avg60"
+    fi
+}
+
 check_origin_firewall() {
     if /usr/sbin/iptables -C INPUT -p tcp -m multiport --dports 80,443 -j HS_MANACOST_WEB 2>/dev/null; then
         ok "origin_firewall ipv4_web_guard=present"
@@ -302,10 +314,10 @@ check_recent_nginx_incidents() {
     output="$(timeout --kill-after=2s 20s python3 "$NGINX_HELPER" \
         --access-log "/var/www/httpd-logs/hs-manacost.ru.access.log" \
         --error-log "/var/www/httpd-logs/hs-manacost.ru.error.log" \
-        --attribution-log "$ATTRIBUTION_LOG" \
+        --attribution-log "$ATTRIBUTION_LOG" --warn-recovered \
         --additional-access-log "$PLAUSIBLE_ACCESS_LOG" 2>/dev/null)"
     rc=$?
-    if [[ "$rc" -gt 2 || ! "$output" =~ ^(OK|FAIL|UNKNOWN)\ nginx_recent\  || "$output" == *$'\n'* || ( "$rc" -eq 0 && "$output" != "OK nginx_recent "* ) ]]; then
+    if [[ ! "$rc $output" =~ ^(0\ (OK|WARN)|1\ FAIL|2\ UNKNOWN)\ nginx_recent\  || "$output" == *$'\n'* ]]; then
         STATUS=1
         log "UNKNOWN nginx_recent helper_exit=$rc"
     else
@@ -454,6 +466,7 @@ main() {
         check_php_sockets
         check_php_fpm_status
         check_swap_pressure
+        check_io_pressure /proc/pressure/io
         check_recent_nginx_incidents
         log "END mode=quick status=$STATUS"
         return "$STATUS"
@@ -464,6 +477,7 @@ main() {
     check_php_sockets
     check_php_fpm_status
     check_swap_pressure
+    check_io_pressure /proc/pressure/io
     check_origin_firewall
     check_admin_monitor_freshness
     check_rkn_checker_freshness
