@@ -24,10 +24,15 @@ def source_roots() -> list[Path]:
     return roots
 
 
+def is_source(path: Path, root: Path, suffixes: tuple[str, ...] = (".php",)) -> bool:
+    return (path.suffix in suffixes and path.is_relative_to(root)
+            and not EXCLUDED.intersection(path.relative_to(root).parts))
+
+
 def php_files(roots: list[Path]) -> Iterator[str]:
     for root in roots:
         if not root.is_dir():
             raise FileNotFoundError(f"Missing WordPress source root {root.relative_to(ROOT)}")
         for path in sorted(root.rglob("*.php")):
-            if not EXCLUDED.intersection(path.relative_to(root).parts):
+            if is_source(path, root):
                 yield path.relative_to(ROOT).as_posix()

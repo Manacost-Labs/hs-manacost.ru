@@ -1,0 +1,108 @@
+"""Exercise WordPress component checks in a small, isolated Git repository."""
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ArchitectureTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "MAKE"))}
+        for folder in ("ops/code-quality", "ops/contracts"):
+            shutil.copytree(ROOT / folder, self.root / folder)
+        self.write("config/wordpress-plugins.json", json.dumps({"plugins": [
+            {"slug": "one", "status": "active", "origin": "custom"},
+            {"slug": "two", "status": "active", "origin": "legacy"},
+            {"slug": "other", "status": "active", "origin": "commercial"},
+        ]}))
+        self.write("wordpress/mu-plugins/one.php", "<?php\n")
+        for slug in ("one", "two", "other"):
+            self.write(f"wordpress/plugins/{slug}/main.php", "<?php\n")
+        self.git("init", "-q")
+
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                       cwd=self.root, env=self.env, check=True, capture_output=True)
+
+    def commit(self):
+        self.git("add", ".")
+        self.git("commit", "-qm", "reference")
+
+    def write(self, name, source):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source)
+        return path
+
+    def check(self, script, expected):
+        result = subprocess.run(["python3", "-B", "ops/code-quality/" + script, "--base", "HEAD"],
+                                env=self.env, cwd=self.root, text=True, capture_output=True, timeout=30)
+        self.assertEqual(expected, result.returncode, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def test_only_project_plugins_can_introduce_diagnostics_and_old_ones_cannot_multiply(self):
+        # Both tools report real source locations. No Composer installation needed here.
+        for tool in ("phpstan", "phpcs"):
+            self.write("vendor/bin/" + tool, r'''#!/usr/bin/env python3
+import json, pathlib, sys
+stan = sys.argv[0].endswith('phpstan')
+files = {}
+for path in map(pathlib.Path, sys.argv[1:]):
+    if path.suffix != '.php':
+        continue
+    findings = []
+    for line, text in enumerate(path.read_text().splitlines(), 1):
+        if "CRASH" in text:
+            print(json.dumps({"files": {}, "totals": {}, "errors": ["memory exhausted"]}))
+            sys.exit(1)
+        if ("UNUSED" if stan else "UNSAFE") in text:
+            findings.append({"message":"diagnostic", "line":line,
+              **({"identifier":"method.unused"} if stan else {"source":"WordPress.Security.Example"})})
+    files[str(path)] = {"messages": findings}
+print(json.dumps({"files": files, "totals": {}, "errors": []}))
+sys.exit(int(any(row["messages"] for row in files.values())))
+''').chmod(0o755)
+        def run(code):
+            return self.check("check-plugins.py", code)
+
+        existing = "wordpress/plugins/one/main.php"
+        self.write(existing, "<?php\n// UNUSED\n")
+        self.commit()
+        for folder in ("other", "one/vendor", "two/test-fixtures", "two/tests", "two/node_modules"):
+            self.write(f"wordpress/plugins/{folder}/skip.php", "<?php\n// CRASH\n")
+        self.write(existing, "<?php\n\n// UNUSED\n")
+        run(0)
+        self.write(existing, "<?php\n\n// UNUSED\n// UNUSED\n")
+        self.assertIn("method.unused", run(1))
+        self.write(existing, "<?php\n")
+        self.write("wordpress/plugins/two/new.php", "<?php\n// UNUSED\n// UNSAFE\n")
+        output = run(1)
+        for key in ("method.unused", "WordPress.Security.Example", "two/new.php"):
+            self.assertIn(key, output)
+        self.write("wordpress/plugins/two/new.php", "<?php\n// CRASH\n")
+        self.assertIn("memory exhausted", run(2))
+        self.write("wordpress/plugins/two/new.php", "<?php\n" + "// comment\n" * 500)
+        self.assertIn("new PHP file", run(1))
+
+    @unittest.skipUnless((ROOT / "vendor/bin/phpstan").exists(), "requires Composer quality tools")
+    def test_real_tools_resolve_temporary_base_and_detect_private_and_escaping_regressions(self):
+        source = "wordpress/plugins/two/main.php"
+        self.write(source, "<?php\necho $_GET['old'];\n")
+        self.commit()
+        (self.root / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
+        shutil.copy(ROOT / "phpcs-strict.xml.dist", self.root)
+        self.write(source, "<?php\necho $_GET['old'];\necho $_GET['new'];\n"
+                           "class Example { private function orphan() {} }\n")
+        output = self.check("check-plugins.py", 1)
+        self.assertIn("two/main.php:3: WordPress.Security.EscapeOutput", output)
+        self.assertNotIn("two/main.php:2: WordPress.Security", output)
+        self.assertIn("method.unused", output)

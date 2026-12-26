@@ -74,7 +74,7 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
         # Every tool only writes down how it was called.
         stub = '#!/bin/sh\necho "$(basename "$0") $*" >>"$CALLS"\n[ "$FAIL" != "$(basename "$0")" ]\n'
         tools = ("vendor/bin/phpcs", "vendor/bin/phpstan", "ops/code-quality/check-baseline-ratchet.py",
-                 "ops/code-quality/check-php-structure.py")
+                 "ops/code-quality/check-php-structure.py", "ops/code-quality/check-plugins.py")
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             changed = root / "wordpress/mu-plugins/changed.php"
@@ -99,7 +99,7 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
 
             _, whole = run()
             self.assertEqual(["check-baseline-ratchet.py", "phpcs", "phpcs", "phpcs", "phpstan", "check-php-structure.py",
-                              "phpstan"], [call.split()[0] for call in whole])
+                              "check-plugins.py", "phpstan"], [call.split()[0] for call in whole])
             self.assertEqual((0, whole[:-1]), run("changed"))
             self.assertEqual((0, whole[-1:]), run("full"))
             for name in dict.fromkeys(call.split()[0] for call in whole):
@@ -116,7 +116,7 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
             for folder in (modules, root / "vendor/bin", root / "ops/code-quality"):
                 folder.mkdir(parents=True)
             for tool in ("vendor/bin/phpcs", "vendor/bin/phpstan", "ops/code-quality/check-baseline-ratchet.py",
-                         "ops/code-quality/check-php-structure.py"):
+                         "ops/code-quality/check-php-structure.py", "ops/code-quality/check-plugins.py"):
                 (root / tool).write_text('#!/bin/sh\necho "$*" >>calls\n', encoding="utf-8")
                 (root / tool).chmod(0o755)
             shutil.copy(ROOT / "ops/code-quality/run.sh", root / "ops/code-quality/run.sh")

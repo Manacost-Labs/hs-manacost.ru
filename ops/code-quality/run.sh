@@ -65,6 +65,8 @@ else
     echo "WPCS and PHP compatibility: no changed first-party PHP files"
 fi
 
+ops/code-quality/check-plugins.py --base "$base_ref"
+
 if [[ "$half" == both ]]; then
     "${phpstan[@]}"
 fi

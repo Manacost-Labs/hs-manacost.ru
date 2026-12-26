@@ -22,7 +22,7 @@ UNREAD_CONFIG = {"config/change-impact-map.json", "config/wordpress-contracts.js
 def unread(path):
     if path in UNREAD_CONFIG:
         return True
-    if path == "ops/ci/php-scope.py" or path.startswith(("ops/code-quality/", "tests/phpunit/")):
+    if path in {"ops/ci/php-scope.py", "ops/contracts/wordpress_sources.py"} or path.startswith(("ops/code-quality/", "tests/phpunit/")):
         return False
     suffix = PurePosixPath(path).suffix
     return suffix in UNREAD or suffix == ".json" and path.startswith(("tests/", "wordpress/mu-plugins/"))

@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<ruleset name="Project-owned regular WordPress plugins">
+    <description>Compare security, database, compatibility and complexity diagnostics per plugin.</description>
+    <rule ref="WordPress.Security"/>
+    <rule ref="WordPress.DB"/>
+    <rule ref="PHPCompatibilityWP"/>
+    <rule ref="../../phpcs-strict.xml.dist"/>
+    <config name="testVersion" value="8.2-8.4"/>
+    <config name="minimum_supported_wp_version" value="6.9"/>
+</ruleset>

@@ -608,6 +608,7 @@ class PipelineCapacityTests(unittest.TestCase):
             ("full", ["config/deptrac-quality.yaml", plugin + "x.php"]), ("full", ["phpcs.xml.dist"]),
             ("full", ["composer.json"]), ("full", ["config/phpunit.xml"]), ("full", ["tests/phpunit/cases.json"]),
             ("full", ["ops/ci/php-scope.py"]), ("full", ["ops/ci/tool.php"]),
+            ("full", ["ops/contracts/wordpress_sources.py"]),
             ("full", ["ops/code-quality/rector-ratchet.py"]), ("full", [".github/workflows/quality.yml"]),
         ):
             with self.subTest(paths=paths):
