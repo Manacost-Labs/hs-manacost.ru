@@ -20,6 +20,53 @@ class ApiGalleryPolicy(unittest.TestCase):
     def test_only_known_libraries(self):
         self.assertEqual(self.evaluate("count(Manacost\\ApiGallery\\Catalog::libraries())"), 14)
 
+    def test_picker_is_loaded_only_with_an_authorized_classic_editor(self):
+        setup = r'''
+        require 'wordpress/mu-plugins/hs-api-gallery/class-admin.php';
+        class WP_Post { public $ID = 5, $post_type = 'post'; }
+        class Screen {
+            public $base = 'post', $block = false;
+            function is_block_editor() { return $this->block; }
+        }
+        $post = new WP_Post();
+        $screen = new Screen();
+        function get_current_screen() { return $GLOBALS['screen']; }
+        function current_user_can($permission, $id = 0) {
+            return $permission !== $GLOBALS['denied'] && ('upload_files' === $permission || 5 === $id);
+        }
+        function wp_enqueue_media($options) { $GLOBALS['assets']['post'] = $options['post']; }
+        function wp_enqueue_script($key) { $GLOBALS['assets']['script'] = $key; }
+        function wp_enqueue_style($key) { $GLOBALS['assets']['style'] = $key; }
+        function wp_add_inline_script($key) { $GLOBALS['assets']['settings'] = $key; }
+        function wp_create_nonce($key) { return 'fixture'; }
+        function wp_json_encode($value) { return json_encode($value); }
+        function admin_url($path) { return $path; }
+        function plugins_url($path) { return $path; }
+        function esc_attr($value) { return htmlspecialchars($value); }
+        function esc_html($value) { return htmlspecialchars($value); }
+        function esc_html__($value) { return $value; }
+        function esc_html_e($value) { echo esc_html($value); }
+        function esc_attr_e($value) { echo esc_attr($value); }
+        function picker($type, $block, $deny = '') {
+            global $assets, $screen, $post, $denied;
+            $screen->block = $block;
+            $post->post_type = $type;
+            $denied = $deny;
+            $assets = [];
+            ob_start();
+            Manacost\ApiGallery\Admin::assets();
+            Manacost\ApiGallery\Admin::button('content');
+            Manacost\ApiGallery\Admin::dialog();
+            $ui = ob_get_clean();
+            return [$assets, str_contains($ui, 'id="hs-api-gallery-open"'), str_contains($ui, 'id="hs-api-gallery-dialog"')];
+        }
+        '''
+        results = self.evaluate("""[picker('post', false), picker('page', false), picker('post', true),
+            picker('page', true), picker('book', false), picker('post', false, 'upload_files'),
+            picker('post', false, 'edit_post')]""", setup)
+        enabled = [{'post': 5, **dict.fromkeys(('script', 'style', 'settings'), 'hs-api-gallery-editor')}, True, True]
+        self.assertEqual([enabled, enabled] + [[[], False, False]] * 5, results)
+
     def test_constructed_search_uses_provider_without_loading_the_library(self):
         setup = '''
         function is_wp_error($value){return false;}

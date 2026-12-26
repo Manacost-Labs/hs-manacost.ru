@@ -28,7 +28,11 @@ final class Admin {
 	private static function post_id(): int {
 		global $post;
 		$screen = get_current_screen();
-		if ( ! $screen || 'post' !== $screen->base || ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+		// The opener belongs to media_buttons, which Gutenberg does not render.
+		if ( ! $screen || 'post' !== $screen->base || $screen->is_block_editor() ) {
+			return 0;
+		}
+		if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
 			return 0;
 		}
 		return current_user_can( 'upload_files' ) && current_user_can( 'edit_post', $post->ID ) ? $post->ID : 0;
