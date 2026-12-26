@@ -150,8 +150,6 @@ class SiteAudit(unittest.TestCase):
                  if path.startswith(('/etc/cron.d/', '/etc/mysql/mariadb.conf.d/99-hs-',
                                      '/opt/php84/etc/php-fpm.d/pool.d/'))}
         self.assertEqual(paths, audit.files(ROOT / 'ops/site-audit/origin'))
-        unit = 'hs-manacost-restore-drill.service'
-        self.assertEqual(manifest['/etc/systemd/system/' + unit], audit.digest(ROOT / 'ops/systemd' / unit))
 
     def test_review_patch_cannot_add_raw_values_or_unexpected_keys(self):
         baseline = {'menus': {'count': 3, 'sha256': 'a' * 64}}

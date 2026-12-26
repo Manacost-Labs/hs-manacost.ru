@@ -121,6 +121,15 @@ the tests. No request records means no observed traffic, not proven health.
 
 ## Verification and release
 
+For the HS-only recovery warning policy, check the installed HS cron entry
+first. Its `HEALTHCHECK_NGINX_HELPER` points to
+`/usr/local/lib/hs-manacost/nginx_recent.py`. Back up that file and the HS
+wrapper, record both digests and shadow-test the new parser on the same
+logs. Install the helper before its caller. The previous caller omits
+`--warn-recovered` and keeps strict behavior. Restore the caller first if
+reverting the policy. Leave the shared Koloda helper and cron unchanged.
+The procedure below covers a full installation for both sites.
+
 1. Run `python3 -m unittest discover -s tests -p test_availability_monitoring.py -v`,
    `python3 -m unittest discover -s tests -p test_nginx_wordfence_attribution.py -v`,
    `make check`, staged security scan and independent HIGH-risk review.
