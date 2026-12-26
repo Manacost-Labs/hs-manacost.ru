@@ -71,7 +71,7 @@ html[data-hs-theme="dark"] #hs-card-library {
 	color: var(--hscl-link);
 }
 
-#hs-card-library :is(a, button, input, select, [tabindex]):focus-visible {
+#hs-card-library :is(a, button, input, select, .hscl-archive summary, [tabindex]):focus-visible {
 	outline: 2px solid var(--hscl-focus);
 	outline-offset: 2px;
 }
@@ -1346,8 +1346,9 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 
 #hs-card-library .hscl-pages :is(a, span) {
 	display: inline-block;
-	min-width: 40px;
-	padding: 8px 10px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 10px;
 	border: 1px solid var(--hscl-line);
 	border-radius: 4px;
 	color: var(--hscl-ink);
@@ -1436,6 +1437,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 	background: var(--hscl-page);
 }
 
+#hs-card-library :is(.hscl-pages a, .hscl-archive, .hscl-archive a, .hscl-archive summary),
 #hs-card-library :is(.hscl-results, .hscl-links a, .hscl-card a, .hscl-summary a, .hs-alg-tile) {
 	scroll-margin-top: calc(84px + var(--wp-admin--admin-bar--height, 0px));
 }
@@ -1449,6 +1451,11 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 }
 
 @media (max-width: 1019px), (max-height: 500px) {
+	/* Without the script the full form would cover the links when focus moves back up. */
+	#hs-card-library .hscl-filters {
+		position: static;
+	}
+
 	.hscl-js #hs-card-library .hscl-filters,
 	.hscl-js #hs-card-library .hscl-filters__row {
 		display: contents;
@@ -1825,11 +1832,23 @@ html[data-hscl-busy="page"] #hs-card-library::after {
 	display: none;
 }
 
-#hs-card-library .hscl-effects {
+#hs-card-library :is(.hscl-effects, .hscl-archive ul) {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
 	gap: 8px 16px;
 	margin: 0;
+}
+
+#hs-card-library .hscl-archive summary {
+	display: list-item;
+	min-height: 44px;
+}
+
+#hs-card-library .hscl-archive a {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	overflow-wrap: anywhere;
 }
 
 #hs-card-library .hscl-effects dt {

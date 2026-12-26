@@ -22,10 +22,13 @@ if ( array() !== $hs_cat_page ) {
 					if ( array() !== $hs_cat_page ) {
 						$hs_cat_term = get_queried_object();
 						if ( $hs_cat_term instanceof WP_Term ) {
+							$hs_cat_number = (int) ( $hs_cat_page['paged'] ?? 1 );
+							$hs_cat_sort   = (string) ( $hs_cat_page['sort'] ?? 'new' );
+							echo HS_Category_Archive_Seo::meta_links( $hs_cat_term, $hs_cat_number, $hs_cat_sort ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
 							$hs_cat_bg_hub = HS_Category_Archive_Seo::battlegrounds_hub(
 								$hs_cat_term,
-								(int) ( $hs_cat_page['paged'] ?? 1 ),
-								(string) ( $hs_cat_page['sort'] ?? 'new' ),
+								$hs_cat_number,
+								$hs_cat_sort,
 								is_array( $hs_cat_page['rows'] ?? null ) ? $hs_cat_page['rows'] : array()
 							);
 							echo $hs_cat_bg_hub; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.

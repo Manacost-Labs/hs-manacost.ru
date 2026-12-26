@@ -45,6 +45,13 @@ final class HS_Archetypes_Page {
 	 */
 	private static $body = null;
 
+	/**
+	 * Visible sections of the prepared detail page and the number of builds.
+	 *
+	 * @var array<string, int>
+	 */
+	private static array $sections = array();
+
 	/** Hook registration. */
 	public static function register(): void {
 		add_filter( 'request', array( self::class, 'request' ) );
@@ -66,6 +73,7 @@ final class HS_Archetypes_Page {
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_asset' ) );
 		add_filter( 'rocket_use_native_lazyload_images', array( self::class, 'native_lazyload' ) );
+		add_filter( 'do_rocket_generate_caching_files', array( self::class, 'cacheable' ) );
 		// Card tiles open the full card in the site lightbox, which loads on posts only by default.
 		add_filter( 'hs_manacost_lightbox_should_enqueue', static fn( $enqueue ): bool => (bool) $enqueue || ( self::current() && ! self::disabled() ) );
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
@@ -80,8 +88,35 @@ final class HS_Archetypes_Page {
 
 	/** Drop cached copies after the switch changes, also the feed's deck cards with their archetype links. */
 	public static function switched(): void {
-		self::purge( array( self::list_path( 'standard' ), self::list_path( 'wild' ) ) );
+		self::purge( self::paths() );
+		HS_Archetypes_Links::invalidate_archives();
 		do_action( 'hs_archetypes_lookup_updated' );
+	}
+
+	/**
+	 * Paths in the currently published index, including its sitemap.
+	 *
+	 * @return list<string>
+	 */
+	public static function paths(): array {
+		$paths = array( HS_Archetypes_Seo::SITEMAP_PATH );
+		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
+			$paths[] = self::list_path( $format );
+			foreach ( array_keys( HS_Archetypes_Data::items( $format ) ) as $slug ) {
+				$paths[] = self::detail_path( $format, (string) $slug );
+			}
+		}
+		return $paths;
+	}
+
+	/**
+	 * A small sample may cross the indexing threshold before a cached noindex page expires.
+	 * An optional feed example expires even when the next import fails.
+	 *
+	 * @param mixed $cache Existing WP Rocket decision.
+	 */
+	public static function cacheable( $cache ): bool {
+		return $cache && ( ! self::is_detail() || ( ! isset( self::$sections['example'] ) && HS_Archetypes_Seo::indexable() ) );
 	}
 
 	/**
@@ -233,10 +268,20 @@ final class HS_Archetypes_Page {
 			return $query_vars;
 		}
 		if ( '' !== $target ) {
-			return array(
-				self::QUERY_VAR  => 'redirect',
-				self::TARGET_VAR => $target,
-			);
+			$alias = self::route( $target );
+			$item  = 'detail' === ( $alias['type'] ?? '' ) ? HS_Archetypes_Data::item( $alias['format'], $alias['slug'] ) : null;
+			if ( null === $item && 'detail' === ( $alias['type'] ?? '' ) ) {
+				return array( 'error' => '404' );
+			}
+			if ( null === $item || HS_Archetypes_Data::indexable( $item ) ) {
+				return array(
+					self::QUERY_VAR  => 'redirect',
+					self::TARGET_VAR => $target,
+				);
+			}
+			// A temporary small sample still has a useful page. Serve it with the clean canonical
+			// and the same noindex instead of committing the old address to a permanent redirect.
+			$route = $alias;
 		}
 		if ( 'detail' === $route['type'] && null === HS_Archetypes_Data::item( $route['format'], $route['slug'] ) ) {
 			// Unknown archetype: a plain 404 without guessed redirects to old attachments.
@@ -369,9 +414,13 @@ final class HS_Archetypes_Page {
 			wp_safe_redirect( $route['canonical'] . ( '' === $query ? '' : '?' . $query ), 301, 'Manacost' );
 			exit;
 		}
-		self::$body = self::is_detail()
-			? HS_Archetypes_Render::detail( self::format(), self::slug() )
+		self::$sections = array();
+		self::$body     = self::is_detail()
+			? HS_Archetypes_Render::detail( self::format(), self::slug(), self::$sections )
 			: HS_Archetypes_Render::listing( self::format(), self::current_selection() );
+		if ( ! self::cacheable( true ) ) {
+			nocache_headers();
+		}
 		status_header( 200 );
 	}
 
@@ -389,9 +438,19 @@ final class HS_Archetypes_Page {
 		return self::$body ?? '';
 	}
 
+	/**
+	 * Only advertise sections the renderer actually produced, even on a partial import.
+	 *
+	 * @return array<string, int>
+	 */
+	public static function sections(): array {
+		return self::$sections;
+	}
+
 	/** Forget the built page (tests and long CLI runs). */
 	public static function forget(): void {
-		self::$body = null;
+		self::$body     = null;
+		self::$sections = array();
 	}
 
 	/** Scoped styles and the small table script on the pages only. */
@@ -464,12 +523,15 @@ final class HS_Archetypes_Page {
 		if ( ! function_exists( 'rocket_clean_files' ) || array() === $paths ) {
 			return;
 		}
-		$urls   = array();
-		$mirror = 'hs-manacost.ru' === wp_parse_url( home_url(), PHP_URL_HOST );
+		$urls  = array();
+		$other = array(
+			'hs-manacost.ru'  => 'https://hs-manacost.com',
+			'hs-manacost.com' => 'https://hs-manacost.ru',
+		)[ (string) wp_parse_url( home_url(), PHP_URL_HOST ) ] ?? '';
 		foreach ( $paths as $path ) {
 			$urls[] = home_url( $path );
-			if ( $mirror ) {
-				$urls[] = 'https://hs-manacost.com' . $path;
+			if ( '' !== $other ) {
+				$urls[] = $other . $path;
 			}
 		}
 		rocket_clean_files( $urls );

@@ -14,40 +14,40 @@ final class HS_Card_Library_Sitemap {
 
 
 	/**
-	 * Every indexable address with its update time.
+	 * Every indexable address with its update time, or zero to omit lastmod.
+	 * Catalog and statistics import times cannot tell us when a page actually changed.
 	 *
 	 * @return list<array{0: string, 1: int}>
 	 */
 	public static function sitemap_urls(): array {
 		$urls  = array();
 		$cards = HS_Card_Library_Snapshot::cards();
-		$time  = HS_Card_Library_Snapshot::cards_fetched();
 		if ( array() !== $cards ) {
-			$urls[] = array( HS_Card_Library_Page::PATH, max( $time, (int) ( HS_Card_Library_Snapshot::stats_info( 'standard' )['fetched'] ?? 0 ) ) );
-			$urls[] = array( HS_Card_Library_Page::WILD_PATH, max( $time, (int) ( HS_Card_Library_Snapshot::stats_info( 'wild' )['fetched'] ?? 0 ) ) );
+			$urls[] = array( HS_Card_Library_Page::PATH, 0 );
+			$urls[] = array( HS_Card_Library_Page::WILD_PATH, 0 );
 		}
 		$bg = HS_Card_Library_Snapshot::bg();
 		if ( array() !== $bg['counts'] ) {
-			$urls[] = array( HS_Card_Library_Page::BG_PATH, $bg['fetched'] );
+			$urls[] = array( HS_Card_Library_Page::BG_PATH, 0 );
 			foreach ( HS_Card_Library_Data::BG_KINDS as $slug => $info ) {
 				if ( array() !== HS_Card_Library_Snapshot::bg_cards( $info[0] ) ) {
-					$urls[] = array( HS_Card_Library_Page::BG_PATH . $slug . '/', $bg['fetched'] );
+					$urls[] = array( HS_Card_Library_Page::BG_PATH . $slug . '/', 0 );
 				}
 			}
 		}
 		$standard = HS_Card_Library_Snapshot::stats( 'standard' );
 		$wild     = HS_Card_Library_Snapshot::stats( 'wild' );
 		foreach ( $cards as $dbf => $card ) {
-			$played = (int) ( $standard['rows'][ $dbf ]['played'] ?? 0 ) + (int) ( $wild['rows'][ $dbf ]['played'] ?? 0 );
-			if ( ! empty( $card['txt'] ) || $played > 0 ) {
-				$urls[] = array( HS_Card_Library_Page::card_path( $card ), $time );
+			$played = ( $wild['rows'][ $dbf ]['played'] ?? 0 ) > 0 || ( $card['std'] && ( $standard['rows'][ $dbf ]['played'] ?? 0 ) > 0 );
+			if ( ! empty( $card['txt'] ) || $played ) {
+				$urls[] = array( HS_Card_Library_Page::card_path( $card ), 0 );
 			}
 		}
 		foreach ( HS_Card_Library_Data::BG_KINDS as $info ) {
-			$stats = HS_Card_Library_Snapshot::bg_stats( $info[0] );
+			$stats = 'trinket' === $info[0] ? null : HS_Card_Library_Snapshot::bg_stats( $info[0] );
 			foreach ( HS_Card_Library_Snapshot::bg_cards( $info[0] ) as $dbf => $card ) {
 				if ( '' !== $card['text'] || ( $card['pool'] && isset( $stats['rows'][ $dbf ] ) ) ) {
-					$urls[] = array( HS_Card_Library_Page::bg_card_path( $card ), $bg['fetched'] );
+					$urls[] = array( HS_Card_Library_Page::bg_card_path( $card ), 0 );
 				}
 			}
 		}

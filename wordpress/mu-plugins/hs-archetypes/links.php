@@ -50,16 +50,26 @@ final class HS_Archetypes_Links {
 		$lookup    = array();
 		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
 			$set = array(
-				'terms' => array(),
-				'names' => array(),
-				'items' => array(),
+				'terms'     => array(),
+				'names'     => array(),
+				'items'     => array(),
+				'redirects' => array(),
 			);
 			foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
 				$slug                  = (string) $slug;
 				$set['items'][ $slug ] = array( (string) $item['name'], (string) $item['class'] );
 				$term                  = (int) ( $item['term']['id'] ?? 0 );
 				if ( $term > 0 ) {
-					$set['terms'][ $term ] = $slug;
+					// When two names share a term, retain the archive regardless of API ordering.
+					if ( isset( $set['terms'][ $term ] ) ) {
+						$set['terms'][ $term ] = '';
+						unset( $set['redirects'][ $term ] );
+					} else {
+						$set['terms'][ $term ] = $slug;
+					}
+					if ( '' !== $set['terms'][ $term ] && HS_Archetypes_Data::indexable( $item ) ) {
+						$set['redirects'][ $term ] = (string) ( $item['term']['url'] ?? '' );
+					}
 				}
 				foreach ( array_unique( array( $normalize( (string) $item['en'] ), $normalize( (string) $item['name'] ) ) ) as $key ) {
 					if ( '' !== $key ) {
@@ -70,6 +80,7 @@ final class HS_Archetypes_Links {
 			// Stored in a fixed order: the same archetypes in another API order are no change, so the feed
 			// cache is only rebuilt when a link really changes.
 			ksort( $set['terms'] );
+			ksort( $set['redirects'] );
 			ksort( $set['items'] );
 			ksort( $set['names'] );
 			foreach ( $set['names'] as $key => $slugs ) {
@@ -79,11 +90,58 @@ final class HS_Archetypes_Links {
 			}
 			$lookup[ $format ] = $set;
 		}
-		if ( get_option( self::LOOKUP ) !== $lookup ) {
+		self::save_default_terms( $lookup );
+		$previous = get_option( self::LOOKUP );
+		if ( $previous !== $lookup ) {
 			update_option( self::LOOKUP, $lookup, false );
 			self::$lookup = null;
+			self::invalidate_archives( is_array( $previous ) ? $previous : array() );
 			do_action( 'hs_archetypes_lookup_updated' );
 		}
+	}
+
+	/**
+	 * Prefer Standard for bare archive links. Never let a shared Standard term
+	 * fall through to a different format just because its mapping is ambiguous.
+	 *
+	 * @param array<string, mixed> $lookup Verified term mappings by format.
+	 */
+	private static function save_default_terms( array $lookup ): void {
+		$map = array();
+		foreach ( array( 'wild', 'standard' ) as $format ) {
+			foreach ( $lookup[ $format ]['terms'] as $term => $slug ) {
+				if ( '' === $slug ) {
+					unset( $map[ $term ] );
+				} else {
+					$map[ $term ] = array( $format, $slug );
+				}
+			}
+		}
+		if ( get_option( self::OPTION ) !== $map ) {
+			update_option( self::OPTION, $map, false );
+		}
+	}
+
+	/**
+	 * The legacy sitemap excludes redirected archives. Its short cache and stored archive
+	 * pages must follow a route change on the same import.
+	 *
+	 * @param array<mixed> $previous Previous lookup or empty when the section is toggled.
+	 */
+	public static function invalidate_archives( array $previous = array() ): void {
+		$current = get_option( self::LOOKUP, array() );
+		$paths   = array( '/sitemap-deck-archetypes.xml' );
+		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
+			$old = $previous[ $format ]['redirects'] ?? array();
+			$new = $current[ $format ]['redirects'] ?? array();
+			foreach ( array_merge( array_diff_assoc( $old, $new ), array_diff_assoc( $new, $old ) ) as $path ) {
+				if ( is_string( $path ) && preg_match( '~^/deck-archetype/[a-zA-Z0-9_%\p{L}-]+/$~uD', $path ) ) {
+					$paths[] = $path;
+				}
+			}
+		}
+		delete_transient( 'hs_seo_archetype_sitemap_urls_v2' );
+		HS_Archetypes_Page::purge( array_values( array_unique( $paths ) ) );
 	}
 
 	/**
@@ -118,7 +176,7 @@ final class HS_Archetypes_Links {
 		$art = HS_Archetypes_Assets::art( $format, $slug );
 		return array(
 			'url'  => HS_Archetypes_Page::detail_url( $format, $slug ),
-			'name' => $set['items'][ $slug ][0],
+			'name' => HS_Archetypes_Data::display_name( $slug, $set['items'][ $slug ][0] ),
 			'art'  => (string) ( $art['webp'][128] ?? '' ),
 		);
 	}
@@ -130,13 +188,15 @@ final class HS_Archetypes_Links {
 	 * @param array<string, mixed>                                                                                                    $deck Deck.
 	 */
 	private static function match( array $set, array $deck ): string {
-		foreach ( (array) ( $deck['terms'] ?? array() ) as $term ) {
-			if ( isset( $set['terms'][ (int) $term ] ) ) {
-				return $set['terms'][ (int) $term ];
-			}
-		}
 		$class = (string) ( $deck['class'] ?? '' );
 		$class = self::DECK_CLASSES[ $class ] ?? $class;
+		foreach ( (array) ( $deck['terms'] ?? array() ) as $term ) {
+			$slug = $set['terms'][ (int) $term ] ?? '';
+			$own  = $set['items'][ $slug ][1] ?? '';
+			if ( '' !== $slug && ( '' === $class || '' === $own || $own === $class ) ) {
+				return $slug;
+			}
+		}
 		foreach ( (array) ( $deck['names'] ?? array() ) as $name ) {
 			$key = trim( (string) apply_filters( 'hs_archetypes_term_key', '', (string) $name ) );
 			foreach ( '' !== $key ? ( $set['names'][ $key ] ?? array() ) : array() as $slug ) {
@@ -155,18 +215,6 @@ final class HS_Archetypes_Links {
 	 * @param array<string, mixed> $snapshot Snapshot.
 	 */
 	public static function save( array $snapshot ): void {
-		$map = array();
-		foreach ( array( 'wild', 'standard' ) as $format ) {
-			foreach ( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) as $slug => $item ) {
-				$term = (int) ( $item['term']['id'] ?? 0 );
-				if ( $term > 0 && ( ! isset( $map[ $term ] ) || 'standard' === $format ) ) {
-					$map[ $term ] = array( $format, (string) $slug );
-				}
-			}
-		}
-		if ( get_option( self::OPTION ) !== $map ) {
-			update_option( self::OPTION, $map, false );
-		}
 		self::save_lookup( $snapshot );
 		self::index_builds( $snapshot );
 	}
@@ -193,7 +241,7 @@ final class HS_Archetypes_Links {
 					$row = array(
 						'name'   => $item['name'],
 						'format' => $format,
-						'class'  => $item['class'],
+						'class'  => $deck['class'] ?? $item['class'],
 						'slug'   => $slug,
 						'code'   => $deck['code'],
 						'games'  => $deck['games'],
@@ -256,14 +304,18 @@ final class HS_Archetypes_Links {
 	 * @param string $mode    Deck feed format.
 	 */
 	public static function archive_path( int $term_id, string $mode ): string {
-		$target = self::target( $term_id );
-		if ( null === $target || ! in_array( $mode, array( '', 'standart', 'volnyj' ), true ) ) {
+		if ( HS_Archetypes_Page::disabled() || ! in_array( $mode, array( '', 'standart', 'volnyj' ), true ) ) {
 			return '';
 		}
-		$format = '' === $mode ? $target['format'] : ( 'volnyj' === $mode ? 'wild' : 'standard' );
+		$format = '' === $mode ? ( self::target( $term_id )['format'] ?? '' ) : ( 'volnyj' === $mode ? 'wild' : 'standard' );
 		$lookup = get_option( self::LOOKUP, array() );
-		$slug   = (string) ( $lookup[ $format ]['terms'][ $term_id ] ?? '' );
-		return '' !== $slug && null !== HS_Archetypes_Data::item( $format, $slug ) ? HS_Archetypes_Page::detail_path( $format, $slug ) : '';
+		// Old snapshots lack the uniqueness check. Wait for the next local lookup rebuild.
+		if ( ! isset( $lookup[ $format ]['redirects'][ $term_id ] ) ) {
+			return '';
+		}
+		$slug = (string) ( $lookup[ $format ]['terms'][ $term_id ] ?? '' );
+		$item = '' !== $slug ? HS_Archetypes_Data::item( $format, $slug ) : null;
+		return null !== $item && HS_Archetypes_Data::indexable( $item ) ? HS_Archetypes_Page::detail_path( $format, $slug ) : '';
 	}
 
 	/** Preserve feeds, unsupported modes and terms outside the catalogue. */

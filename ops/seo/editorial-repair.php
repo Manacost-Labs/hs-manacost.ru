@@ -1,6 +1,7 @@
 <?php
 /**
  * wp --path=<site> --user=<administrator> eval-file ops/seo/editorial-repair.php mode=dry_run
+ * Add batch=20261226 to every command for the four article links and eleven IndexPilot fields.
  * Repeat with mode=apply backup=/private/unique.json after staging and a restore drill.
  * Use mode=rollback backup=/private/unique.json on the same site, including after interruption.
  * Use a private 0700 directory outside the web root. Resume apply with a fresh backup
@@ -126,8 +127,40 @@ final class HS_Editorial_Repair {
 		299979 => array( '_indexpilot_description', null, 'Новости Hearthstone о патчах, турнирах и игровых событиях. Читайте краткие обзоры на русском языке и переходите к публикациям Blizzard.' ),
 	);
 
+	private const AUDIT_HASHES = array(
+		14315  => array( 'bdb9361c978c3c0542d9a36b0de8beaa42bf4ac7598567edcf433ef4490513c9', '9879e52675a7c46e1800f619eccef696be9dc9a0489cd0e33ae31119a9f3e8a4' ),
+		45888  => array( 'ccea7af2a4a5697ff04db8bada1e2d84a69a7b5092f3a5e760baf30584fa2681', '53d52689251c0819620e3b116da19cb78345b29575083a8ece9e9693ad09e5c9' ),
+		50198  => array( '58b3e30c294b0e438a05aaa8aaad886f7c52ce648350495923fcb86c0c2ec246', '6025c7000ba799db2c4b10e4942e4c4ca7b479cbb098d72ca45a822263c1bf5b' ),
+		135059 => array( 'e508dbcc1400c91a877f67bb541c71d6fd6c9b6ea04c21590afb4214cf846f84', '6fe1cf0d09c45f9959fc994815108c65d0491fcc4c09de3628d040f4b82e0eb7' ),
+	);
+
+	private const AUDIT_LINKS = array(
+		14315  => array( '<a href="http://hs-manacost.ru/category/adventure/bolshoj-turnir/" target="_blank" rel="nofollow">', '<a href="https://hs-manacost.ru/tag/bolshoj-turnir/" target="_blank" rel="noopener">' ),
+		45888  => array( 'href="hs-manacost.ru"', 'href="https://hs-manacost.ru/"' ),
+		50198  => array( 'href="hs-manacost.ru"', 'href="https://hs-manacost.ru/"' ),
+		135059 => array( 'с опорой на статистику HSReplay.</p>', 'с опорой на статистику HSReplay. Сравните их оценки со <a href="https://hs-manacost.ru/battleground/heroes/">статистикой героев по рейтингу игроков</a>.</p>' ),
+	);
+
+	private const AUDIT_META = array(
+		42255  => array( '_indexpilot_description', 'Мы подготовили для вас расписание самых лучших и интересных соревнований. Бесплатные турниры Hearthstone. Возможность в них выиграть привлекает много игроков.', 'Расписание турниров Hearthstone на 13 сентября 2016 года. В таблице указаны время начала соревнований, призовые фонды и очки HSC.' ),
+		47696  => array( '_indexpilot_description', 'Мы подготовили для вас расписание самых лучших и интересных соревнований. Бесплатные турниры Hearthstone. Возможность в них выиграть привлекает много игроков.', 'Какие турниры Hearthstone проходили 27 ноября 2016 года? В архиве анонсов Манакоста собраны время старта и призы каждого соревнования.' ),
+		62904  => array( '_indexpilot_description', 'Новая подборка Funny and Lucky Moments от Trolden. Самые сочные и лучшие моменты. Больше видео у нас на сайте!', 'Funny and Lucky Moments № 262 от Trolden. Июльская подборка смешных моментов и неожиданных исходов партий в Hearthstone за 2017 год.' ),
+		79109  => array( '_indexpilot_description', 'Новая подборка Funny and Lucky Moments от Trolden. Самые сочные и лучшие моменты. Больше видео у нас на сайте!', 'Случайные победы и забавные ситуации в Hearthstone в выпуске № 346 Funny and Lucky Moments. Видео Trolden за март 2018 года.' ),
+		319083 => array( '_indexpilot_description', 'Дополнение «Власть Темной Империи» уже в игре, а значит самое время отправиться в ладдер, чтобы опробовать новые колоды в деле!', 'Чем играли в первый день «Власти Темной Империи»? Колоды стримеров и профессиональных игроков с составами и кодами для Hearthstone.' ),
+		319394 => array( '_indexpilot_description', 'Дополнение «Власть Темной Империи» уже в игре, а значит самое время отправиться в ладдер, чтобы опробовать новые колоды в деле!', 'Второй день «Власти Темной Империи» в Hearthstone. Посмотрите, какие сборки пробовали стримеры после старта дополнения, и скопируйте код колоды.' ),
+		313190 => array( '_indexpilot_description', 'Дополнение «Побег из Аметистовой крепости» уже в игре, а значит самое время отправиться в ладдер, чтобы опробовать новые колоды в деле!', 'Колоды второго дня «Побега из Аметистовой крепости». Составы и коды сборок, которые стримеры и профессиональные игроки тестировали в ладдере Hearthstone.' ),
+		312901 => array( '_indexpilot_description', 'Дополнение «Побег из Аметистовой крепости» уже в игре, а значит самое время отправиться в ладдер, чтобы опробовать новые колоды в деле!', 'Первые колоды Hearthstone с картами «Побега из Аметистовой крепости». На чём играли стримеры и профессионалы в день выхода дополнения.' ),
+		306509 => array( '_indexpilot_description', 'Дополнение «КАТАКЛИЗМ» уже в игре, а значит самое время отправиться в ладдер, чтобы опробовать новые колоды в деле!', 'Какие колоды выбрали стримеры и профессионалы на второй день «КАТАКЛИЗМА»? Подборка сборок Hearthstone с картами и кодами для импорта.' ),
+		306218 => array( '_indexpilot_description', 'Дополнение «КАТАКЛИЗМ» уже в игре, а значит самое время отправиться в ладдер, чтобы опробовать новые колоды в деле!', 'Колоды стримеров и профессиональных игроков на старте «КАТАКЛИЗМА» в Hearthstone. Списки карт и коды сборок за первый день дополнения.' ),
+		319755 => array( '_indexpilot_title', '10 лучших бюджетных колод Темной Империи', '10 бюджетных колод Темной Империи до 5 000 пыли | Hearthstone' ),
+	);
+
 	/** Operate only on the exact markup represented by the two audited hashes. */
 	public static function content( int $id, string $html ): string {
+		if ( isset( self::AUDIT_LINKS[ $id ] ) ) {
+			[ $from, $to ] = self::AUDIT_LINKS[ $id ];
+			return str_replace( $from, $to, $html );
+		}
 		if ( 299979 === $id ) {
 			return str_replace(
 				array(
@@ -170,23 +203,23 @@ final class HS_Editorial_Repair {
 	}
 
 	/** Recompute the only permitted target, including when validating a backup. */
-	private static function target( int $id, string $field, ?string $before ): string {
-		if ( 'post_content' === $field && isset( self::HASHES[ $id ] ) && null !== $before ) {
-			if ( hash( 'sha256', $before ) === self::HASHES[ $id ][0] ) {
+	private static function target( int $id, string $field, ?string $before, array $hashes, array $meta ): string {
+		if ( 'post_content' === $field && isset( $hashes[ $id ] ) && null !== $before ) {
+			if ( hash( 'sha256', $before ) === $hashes[ $id ][0] ) {
 				$after = self::content( $id, $before );
-				if ( hash( 'sha256', $after ) === self::HASHES[ $id ][1] ) {
+				if ( hash( 'sha256', $after ) === $hashes[ $id ][1] ) {
 					return $after;
 				}
 			}
-		} elseif ( isset( self::META[ $id ] ) && self::META[ $id ][0] === $field && self::META[ $id ][1] === $before ) {
-			return self::META[ $id ][2];
+		} elseif ( isset( $meta[ $id ] ) && $meta[ $id ][0] === $field && $meta[ $id ][1] === $before ) {
+			return $meta[ $id ][2];
 		}
 		throw new RuntimeException( "Unapproved change for $id." );
 	}
 
-	private static function plan( array &$skipped ): array {
+	private static function plan( array &$skipped, array $hashes, array $meta ): array {
 		$rows = array();
-		foreach ( self::HASHES as $id => [ $original, $applied ] ) {
+		foreach ( $hashes as $id => [ $original, $applied ] ) {
 			$value = self::read( $id, 'post_content' );
 			$hash  = hash( 'sha256', $value );
 			if ( $hash === $original ) {
@@ -195,7 +228,7 @@ final class HS_Editorial_Repair {
 				$skipped[] = "$id:post_content";
 			}
 		}
-		foreach ( self::META as $id => [ $key, $original, $applied ] ) {
+		foreach ( $meta as $id => [ $key, $original, $applied ] ) {
 			$value = self::read( $id, $key );
 			if ( $value === $original ) {
 				$rows[ $id ][ $key ] = $value;
@@ -284,12 +317,17 @@ final class HS_Editorial_Repair {
 	public static function run( array $args ): array {
 		$options = array();
 		foreach ( $args as $arg ) {
-			if ( ! preg_match( '/^(mode|backup)=(.+)$/D', $arg, $match ) || isset( $options[ $match[1] ] ) ) {
+			if ( ! preg_match( '/^(mode|backup|batch)=(.+)$/D', $arg, $match ) || isset( $options[ $match[1] ] ) ) {
 				throw new RuntimeException( 'Invalid or duplicate argument.' );
 			}
 			$options[ $match[1] ] = $match[2];
 		}
-		$mode = $options['mode'] ?? 'dry_run';
+		if ( isset( $options['batch'] ) && '20261226' !== $options['batch'] ) {
+			throw new RuntimeException( 'Unknown editorial batch.' );
+		}
+		$hashes = isset( $options['batch'] ) ? self::AUDIT_HASHES : self::HASHES;
+		$meta   = isset( $options['batch'] ) ? self::AUDIT_META : self::META;
+		$mode   = $options['mode'] ?? 'dry_run';
 		if ( ! in_array( $mode, array( 'dry_run', 'apply', 'rollback' ), true ) ||
 			( 'dry_run' !== $mode && ( empty( $options['backup'] ) || ! current_user_can( 'manage_options' ) ) ) ) {
 			throw new RuntimeException( 'Expected dry_run or administrator with apply/rollback and backup.' );
@@ -299,14 +337,14 @@ final class HS_Editorial_Repair {
 		}
 		$skipped  = array();
 		$rollback = 'rollback' === $mode;
-		$rows     = $rollback ? self::backup( $options['backup'], $mode, array() ) : self::plan( $skipped );
+		$rows     = $rollback ? self::backup( $options['backup'], $mode, array() ) : self::plan( $skipped, $hashes, $meta );
 		$changes  = array();
 		foreach ( $rows as $id => $fields ) {
 			if ( ! is_int( $id ) || ! is_array( $fields ) || ! $fields ) {
 				throw new RuntimeException( 'Malformed backup row.' );
 			}
 			foreach ( $fields as $field => $before ) {
-				$after = self::target( $id, $field, $before );
+				$after = self::target( $id, $field, $before, $hashes, $meta );
 				if ( $rollback ) {
 					$current = self::read( $id, $field );
 					if ( $current === $before ) {
