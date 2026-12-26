@@ -16,6 +16,10 @@ class RectorRatchetTests(unittest.TestCase):
         for report, code, status in (
             (clean, 0, 0),  # Rector omits file_diffs if there are no proposals.
             ({**clean, 'file_diffs': []}, 0, 0),
+            ({**clean, 'errors': [], 'changed_files': []}, 0, 0),
+            ({**clean, 'errors': [{'message': 'failed to process'}]}, 0, 2),
+            ({**clean, 'changed_files': ['a.php']}, 0, 2),
+            ({'totals': {'errors': False, 'changed_files': 0}}, 0, 2),
             ({**proposed, 'file_diffs': [{'file': 'a.php', 'diff': 'change'}]}, 2, 1),
             (proposed, 2, 2),
             ({'totals': {'errors': 0}}, 0, 2),

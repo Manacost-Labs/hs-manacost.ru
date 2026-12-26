@@ -30,11 +30,14 @@ def main():
         totals = report['totals']
         # Rector omits file_diffs entirely when there is nothing to fix.
         proposals = report.get('file_diffs', [])
-        if (totals['errors'] != 0 or not isinstance(proposals, list)
+        if (type(totals['errors']) is not int or totals['errors'] != 0 or report.get('errors', []) != []
+                or not isinstance(proposals, list)
                 or type(totals['changed_files']) is not int or totals['changed_files'] != len(proposals)
                 or result.returncode != (2 if proposals else 0)):
             raise ValueError
         files = [item['file'] for item in proposals]
+        if report.get('changed_files', files) != files:
+            raise ValueError
     except (KeyError, TypeError, ValueError):
         print('Rector reported errors or returned an incomplete report', file=sys.stderr)
         return 2
