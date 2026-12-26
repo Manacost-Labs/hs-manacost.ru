@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-virtual-page/query.php';
+require_once __DIR__ . '/../hs-virtual-page/route.php';
 
 /**
  * Virtual page without a WordPress post: the request is mapped to a private query var before
@@ -16,7 +16,7 @@ require_once __DIR__ . '/../hs-virtual-page/query.php';
  */
 final class HS_Arena_Class_Tiers_Page {
 
-	use HS_Virtual_Page_Query;
+	use HS_Virtual_Page_Route;
 
 	public const VERSION        = '1.0.0';
 	public const HUB_PATH       = '/arena/';
@@ -76,15 +76,6 @@ final class HS_Arena_Class_Tiers_Page {
 		return (bool) get_option( self::DISABLE_OPTION );
 	}
 
-	/**
-	 * Whether a request path is the page (with or without the trailing slash).
-	 *
-	 * @param string $path Request path without the query string.
-	 */
-	public static function matches( string $path ): bool {
-		return 1 === preg_match( '#^/arena/class-tier-list/?$#D', $path );
-	}
-
 	/** Public URL of the page. */
 	public static function url(): string {
 		return home_url( self::PATH );
@@ -121,24 +112,13 @@ final class HS_Arena_Class_Tiers_Page {
 		return self::hub() ? home_url( self::HUB_PATH ) : self::url();
 	}
 
-	/** Whether the main query is the page. */
-	public static function current(): bool {
-		global $wp_query;
-		return $wp_query instanceof WP_Query && $wp_query->is_main_query() && ! $wp_query->is_404() && (bool) $wp_query->get( self::QUERY_VAR ) && ! self::disabled();
-	}
-
 	/** Redirect variants of the path to the canonical one and build the page. */
 	public static function prepare(): void {
 		if ( ! self::current() ) {
 			return;
 		}
 		$path = self::hub() ? self::HUB_PATH : self::PATH;
-		if ( self::request_path() !== $path ) {
-			// Campaign tags (utm, yclid, gclid) survive the redirect.
-			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
-			wp_safe_redirect( $path . ( '' === $query ? '' : '?' . $query ), 301 );
-			exit;
-		}
+		self::redirect_to_path( $path );
 		$stored = HS_Arena_Class_Tiers_Sync::stored();
 		if ( self::hub() ) {
 			require_once __DIR__ . '/hub.php';
@@ -291,12 +271,5 @@ final class HS_Arena_Class_Tiers_Page {
 			$urls[] = substr( $url, 0, -strlen( self::PATH ) ) . '/arena/';
 		}
 		rocket_clean_files( array_values( array_unique( $urls ) ) );
-	}
-
-	/** Normalized request path without the query string. */
-	private static function request_path(): string {
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared only against the strict route pattern and the canonical path.
-		$path = wp_parse_url( $uri, PHP_URL_PATH );
-		return is_string( $path ) && '' !== $path ? $path : '/';
 	}
 }

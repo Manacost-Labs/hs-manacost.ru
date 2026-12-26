@@ -608,11 +608,4 @@ final class HS_Card_Library_Page {
 		}
 		rocket_clean_files( $urls );
 	}
-
-	/** Normalized request path without the query string. */
-	private static function request_path(): string {
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared only against strict route patterns.
-		$path = wp_parse_url( $uri, PHP_URL_PATH );
-		return is_string( $path ) && '' !== $path ? $path : '/';
-	}
 }

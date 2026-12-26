@@ -28,23 +28,15 @@ final class HS_BG_Timewarp_Seo {
 
 	/** Hook registration. */
 	public static function register(): void {
-		add_filter( 'pre_get_document_title', array( self::class, 'document_title' ), 1000 );
-		add_filter( 'aioseo_title', array( self::class, 'title' ), 1000 );
-		add_filter( 'aioseo_description', array( self::class, 'description' ), 1000 );
+		self::register_titles();
 		add_filter( 'indexpilot_title', array( self::class, 'indexpilot' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
-		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
-		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
-		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );
-		add_filter( 'aioseo_twitter_tags', array( self::class, 'social' ), 20 );
+		self::register_social_meta();
 		// After IndexPilot (999), which replaces the whole directive set.
 		add_filter( 'wp_robots', array( self::class, 'robots' ), 1000 );
 		add_filter( 'aioseo_robots_meta', array( self::class, 'aioseo_robots' ), 1000 );
-		// IndexPilot resolves a virtual page as the home page and has no filter for its social tags: they are
-		// corrected in the printed head, inside its own dedupe buffer (PHP_INT_MIN … PHP_INT_MAX).
-		add_action( 'wp_head', array( self::class, 'head_start' ), PHP_INT_MIN + 1 );
-		add_action( 'wp_head', array( self::class, 'head_finish' ), PHP_INT_MAX - 1 );
+		self::register_head_buffer();
 		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 20, 2 );
 		// After Manacost_Domain_Mirror::redirect_mirror_sitemaps (-1000), which redirects .com sitemaps to .ru.
 		add_action( 'parse_request', array( self::class, 'serve_sitemap' ), 10 );

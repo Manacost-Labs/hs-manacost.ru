@@ -3864,7 +3864,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/seo.php",
-        "line": 318
+        "line": 311
       },
       {
         "name": "blog_public",
@@ -3878,7 +3878,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 257
+        "line": 249
       },
       {
         "name": "blog_public",
@@ -3892,14 +3892,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
-        "line": 375
+        "line": 367
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
-        "line": 395
+        "line": 387
       },
       {
         "name": "blog_public",
@@ -3913,7 +3913,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-heroes/seo.php",
-        "line": 440
+        "line": 432
       },
       {
         "name": "blog_public",
@@ -3927,7 +3927,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
-        "line": 447
+        "line": 439
       },
       {
         "name": "blog_public",
@@ -3983,7 +3983,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-matchups/seo.php",
-        "line": 281
+        "line": 274
       },
       {
         "name": "blog_public",
@@ -4312,7 +4312,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/page.php",
-        "line": 82
+        "line": 84
       },
       {
         "name": "hs_archetypes_lookup",
@@ -4452,14 +4452,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 236
+        "line": 228
       },
       {
         "name": "hs_arena_legendaries_indexnow",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 251
+        "line": 243
       },
       {
         "name": "hs_assemble_disabled",
@@ -4788,56 +4788,56 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 354
+        "line": 352
       },
       {
         "name": "hs_card_library_art_miss",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 410
+        "line": 408
       },
       {
         "name": "hs_card_library_art_queue",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 307
+        "line": 305
       },
       {
         "name": "hs_card_library_art_queue",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 329
+        "line": 327
       },
       {
         "name": "hs_card_library_art_queue",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 342
+        "line": 340
       },
       {
         "name": "hs_card_library_art_queue",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 388
+        "line": 386
       },
       {
         "name": "hs_card_library_art_queue",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/art.php",
+        "line": 403
+      },
+      {
+        "name": "hs_card_library_art_queue",
+        "resolved": true,
+        "api": "update_option",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
         "line": 405
-      },
-      {
-        "name": "hs_card_library_art_queue",
-        "resolved": true,
-        "api": "update_option",
-        "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 407
       },
       {
         "name": "hs_card_library_build",
@@ -5446,7 +5446,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-matchups/page.php",
-        "line": 70
+        "line": 72
       },
       {
         "name": "hs_meta_disabled",
@@ -9003,28 +9003,28 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 109
+        "line": 111
       },
       {
         "name": "hs_card_library_art",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 344
+        "line": 342
       },
       {
         "name": "hs_card_library_art",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 381
+        "line": 379
       },
       {
         "name": "hs_card_library_art",
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-card-library/art.php",
-        "line": 414
+        "line": 412
       },
       {
         "name": "hs_card_library_sync",
@@ -9185,7 +9185,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 249
+        "line": 241
       },
       {
         "name": "indexpilot_indexnow_send",
