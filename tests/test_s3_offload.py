@@ -51,6 +51,37 @@ class S3RestoreContextTest(unittest.TestCase):
     def test_explicit_maintenance_override_is_preserved(self):
         self.assertTrue(self.context(override=True))
 
+    def test_only_restore_callbacks_probe_the_filesystem(self):
+        code = r"""
+        define('ABSPATH', '/');
+        putenv('HS_MANACOST_S3_RESTORE');
+        function add_filter($name, $callback, $priority) { $GLOBALS['filters'][$name] = $callback; }
+        function doing_action($name) { return $name === $GLOBALS['hook']; }
+        function is_admin() { return false; }
+        function wp_get_upload_dir() { return []; }
+        class UploadProbe {
+            public $context;
+            public static $lookups = [];
+            public function url_stat($path, $flags) {
+                self::$lookups[] = $path;
+                return false;
+            }
+        }
+        stream_wrapper_register('uploadprobe', UploadProbe::class);
+        require $argv[1];
+        foreach (['' => 'get_attached_file', 'wp_cron' => 'wp_get_original_image_path',
+                  'hs_local_image_optimizer_process_attachment' => 'hs_local_image_optimizer_source_file'] as $hook => $filter) {
+            $path = "uploadprobe://media/$filter.jpg";
+            if ($filters[$filter]($path) !== $path) { exit(1); }
+        }
+        echo json_encode(UploadProbe::$lookups);
+        """
+        result = subprocess.run([shutil.which("php"), "-n", "-r", code, str(PLUGIN)],
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout), [
+            "uploadprobe://media/hs_local_image_optimizer_source_file.jpg"
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()
