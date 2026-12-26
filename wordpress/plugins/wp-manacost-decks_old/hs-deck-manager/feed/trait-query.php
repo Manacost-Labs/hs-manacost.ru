@@ -153,6 +153,10 @@ trait HS_Decks_Feed_Query {
             unset($args['tax_query']);
         }
 
+        return $this->apply_feed_stats_and_order($args, $filters);
+    }
+
+    private function apply_feed_stats_and_order(array $args, array $filters) {
         if ($filters['dust_max'] > 0) {
             $args['meta_query'][] = array('key' => '_dust_cost', 'value' => $filters['dust_max'], 'compare' => '<=', 'type' => 'NUMERIC');
         }
@@ -267,7 +271,7 @@ trait HS_Decks_Feed_Query {
         }
 
         // Заголовки берём напрямую из объекта поста без второго get_posts():
-        // WP_Cache уже содержит их после основного WP_Query в get_decks_html().
+        // WP_Cache уже содержит их после основного WP_Query.
         // Фильтруем по исходному порядку
         foreach ($post_ids as $post_id) {
             $post = get_post($post_id);

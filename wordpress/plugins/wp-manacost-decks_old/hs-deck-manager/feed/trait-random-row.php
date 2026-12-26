@@ -13,23 +13,13 @@ trait HS_Decks_Random_Row {
             $this->prime_legacy_filter_options($atts);
         }
         $this->enqueue_front_assets();
-        $random_args = array(
-            'posts_per_page' => $random_count * 6,
-            'orderby' => 'rand',
-            'date_query' => array(
-                array(
-                    'after' => date('Y-m-d', strtotime('-2 days')),
-                    'inclusive' => true
-                )
-            )
-        );
         ?>
         <div class="hs-decks-container hs-decks-container-random">
             <div class="hs-decks-grid hs-decks-grid-random"
                  id="decks-grid"
-                 data-per-page="<?php echo $per_page; ?>"
-                 data-random-columns="<?php echo $random_count; ?>">
-                <?php echo $this->get_decks_html($random_args, $atts); ?>
+                 data-per-page="<?php echo esc_attr((string) $per_page); ?>"
+                 data-random-columns="<?php echo esc_attr((string) $random_count); ?>">
+                <?php $this->render_random_cards($atts, $random_count); ?>
             </div>
         </div>
         <?php
@@ -154,88 +144,32 @@ trait HS_Decks_Random_Row {
         return $this->decks_shortcode($atts);
     }
 
-    private function get_decks_html($args = array(), $shortcode_atts = array()) {
-        $default_args = array(
+    /** Random rows never use feed HTML transients, promotions or pagination. */
+    private function render_random_cards(array $atts, int $count) {
+        $args = $this->apply_row_filters(array(
             'post_type' => 'hs_deck',
-            'posts_per_page' => (int) apply_filters('hs_decks_feed_max_posts', 250),
-            'orderby' => 'date',
+            'posts_per_page' => $count * 6,
+            'orderby' => 'rand',
             'order' => 'DESC',
             'no_found_rows' => true,
             'ignore_sticky_posts' => true,
-            // Прогреваем term cache: render_deck_card() ниже зовёт get_the_terms()
-            // для deck_class/deck_mode на каждую колоду — без префетча это N+1.
             'update_post_term_cache' => true,
-        );
+            'date_query' => array(array(
+                'after' => date('Y-m-d', strtotime('-2 days')),
+                'inclusive' => true,
+            )),
+        ), $atts);
 
-        $args = wp_parse_args($args, $default_args);
-
-        // --- Транзиент-кэш HTML карточек ---
-        // Ключ привязан к версии (bump_decks_cache_version на save/delete колоды) и к параметрам.
-        // НЕ кэшируем random-режим (orderby=rand) — иначе все посетители увидят одинаковую "случайность".
-        // TTL увеличен до 12 часов для оптимальной производительности — кэш сбрасывается автоматически при сохранении колод
-        $is_random = (isset($args['orderby']) && $args['orderby'] === 'rand');
-        $cache_ttl = (int) apply_filters('hs_decks_html_cache_ttl', 12 * HOUR_IN_SECONDS);
-        $cache_key = '';
-        if (!$is_random && $cache_ttl > 0) {
-            $key_payload = array(
-                'v'    => self::get_decks_cache_version(),
-                'plugin' => $this->get_frontend_version(''),
-                'args' => $args,
-                'sc'   => $shortcode_atts,
-            );
-            // Транзиенты в WP-БД ограничены 172 байтами на ключ — md5 укладывается.
-            $cache_key = 'hs_decks_html_' . md5(wp_json_encode($key_payload));
-            $cached = get_transient($cache_key);
-            if (false !== $cached && is_string($cached)) {
-                return $cached;
-            }
-        }
-
-        $args = $this->apply_row_filters($args, $shortcode_atts);
         $query = new WP_Query($args);
-
-        ob_start();
-
-        if ($query->have_posts()) {
-            // Собираем ID без the_post()/wp_reset_postdata() — нам не нужен глобальный $post,
-            // и get_post() ниже работает из object cache, который WP_Query уже прогрел.
-            $all_posts = wp_list_pluck($query->posts, 'ID');
-
-            $all_posts = $this->filter_deck_feed_flags($all_posts, $is_random);
-
-            // Фильтруем колоды: убираем последовательные дубликаты и колоды с малым числом игр
-            $filtered_posts = $this->filter_decks($all_posts);
-            if ($is_random && !empty($shortcode_atts['random_row'])) {
-                $filtered_posts = array_slice($filtered_posts, 0, max(1, absint($shortcode_atts['random_row'])));
-            }
-
-            $show_feed_ads = $this->should_render_feed_ads($args, $shortcode_atts);
-
-            // Выводим отфильтрованные колоды
-            if (!empty($filtered_posts)) {
-                $deck_index = 0;
-                $ad_index = 0;
-                foreach ($filtered_posts as $post_id) {
-                    echo $this->render_deck_card($post_id, true);
-                    $deck_index++;
-                    if ($show_feed_ads && $this->should_insert_feed_ad_after($deck_index)) {
-                        $ad_index++;
-                        echo $this->render_feed_ad_card($ad_index);
-                    }
-                }
-            } else {
-                echo '<p class="no-decks">Колоды не найдены</p>';
-            }
-        } else {
+        $ids = $this->filter_deck_feed_flags(wp_list_pluck((array) $query->posts, 'ID'), true);
+        $ids = array_slice($this->filter_decks($ids), 0, $count);
+        if (!$ids) {
             echo '<p class="no-decks">Колоды не найдены</p>';
+            return;
         }
 
-        $html = ob_get_clean();
-
-        if ($cache_key !== '') {
-            set_transient($cache_key, $html, $cache_ttl);
+        foreach ($ids as $post_id) {
+            echo $this->render_deck_card($post_id, true);
         }
-
-        return $html;
     }
 }

@@ -180,6 +180,22 @@ final class HS_Decks_Feed_Filters {
         return '';
     }
 
+    private static function active_chips(array $filters, array $labels) {
+        $chips = array();
+        foreach (array('archetype' => 'Архетип', 'streamer' => 'Стример', 'source' => 'Источник') as $key => $title) {
+            if ($filters[$key] !== '') {
+                $chips[] = array($key, '', $title . ': ' . ($labels[$key] !== '' ? $labels[$key] : $filters[$key]));
+            }
+        }
+        if ($filters['games_min'] > 0) {
+            $chips[] = array('games', '', 'Игр от ' . $filters['games_min']);
+        }
+        if ($filters['winrate_min'] > 0) {
+            $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, '.', ''), '0'), '.') . '%');
+        }
+        return $chips;
+    }
+
     /**
      * Выбранные фильтры из «Ещё фильтров» — видны и при свёрнутой панели.
      * Тот же набор строит JS после каждого изменения (renderActiveFilters).
@@ -189,22 +205,7 @@ final class HS_Decks_Feed_Filters {
      * @param array<string, string> $tag_names slug → имя тега.
      */
     public static function render_active_filters(array $filters, array $labels, array $tag_names, array $style_slugs = array(), $budget_dust = 0) {
-        $chips = array();
-        if ($filters['archetype'] !== '') {
-            $chips[] = array('archetype', '', 'Архетип: ' . ($labels['archetype'] !== '' ? $labels['archetype'] : $filters['archetype']));
-        }
-        if ($filters['streamer'] !== '') {
-            $chips[] = array('streamer', '', 'Стример: ' . ($labels['streamer'] !== '' ? $labels['streamer'] : $filters['streamer']));
-        }
-        if ($filters['source'] !== '') {
-            $chips[] = array('source', '', 'Источник: ' . ($labels['source'] !== '' ? $labels['source'] : $filters['source']));
-        }
-        if ($filters['games_min'] > 0) {
-            $chips[] = array('games', '', 'Игр от ' . $filters['games_min']);
-        }
-        if ($filters['winrate_min'] > 0) {
-            $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, '.', ''), '0'), '.') . '%');
-        }
+        $chips = self::active_chips($filters, $labels);
         // With scripts off the style and budget buttons are unavailable. Keep their values in the summary.
         $summary = array_column($chips, 2);
         if ($filters['dust_max'] > 0) {
@@ -239,16 +240,8 @@ final class HS_Decks_Feed_Filters {
         return $html . '</div>';
     }
 
-    public static function read(array $atts = array(), ?array $source = null) {
-        $source = $source === null ? $_GET : $source;
-        $read = static function($key, $default = '') use ($source) {
-            if (!isset($source[$key])) {
-                return $default;
-            }
-            return is_array($source[$key]) ? $source[$key] : wp_unslash($source[$key]);
-        };
-
-        $tags = $read('hs_tags', array());
+    /** Selected slug => taxonomy ID. Only hs_tags accepts an array. */
+    private static function selected_tags($tags) {
         $tags = is_array($tags) ? $tags : explode(',', (string) $tags);
         $slugs = array_filter(array_map('sanitize_title_for_query', array_filter($tags, 'is_string')));
         $by_slug = $by_name = array();
@@ -262,8 +255,18 @@ final class HS_Decks_Feed_Filters {
             $term = $by_slug[$slug] ?? $by_name[rawurldecode($slug)] ?? $by_slug[sanitize_title($slug)] ?? null;
             $selected[$term->slug ?? $slug] = (int) ($term->term_taxonomy_id ?? 0);
         }
+        return $selected;
+    }
 
-        $route_class = $source === $_GET ? (string) apply_filters('hs_decks_route_class', '') : '';
+    public static function read(array $atts = array(), ?array $source = null) {
+        $route_class = $source === null ? (string) apply_filters('hs_decks_route_class', '') : '';
+        $source = $source === null ? $_GET : $source;
+        $read = static function($key, $default = '') use ($source) {
+            $value = $source[$key] ?? null;
+            return is_scalar($value) ? wp_unslash($value) : $default;
+        };
+        $tags = $source['hs_tags'] ?? array();
+        $selected = self::selected_tags(is_array($tags) ? $tags : $read('hs_tags'));
         $default_class = isset($atts['class']) && $atts['class'] !== '' ? $atts['class'] : $route_class;
 
         $filters = array(

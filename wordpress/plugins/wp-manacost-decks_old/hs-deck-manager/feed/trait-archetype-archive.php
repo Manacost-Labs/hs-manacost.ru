@@ -33,7 +33,7 @@ trait HS_Decks_Archetype_Archive {
             return '<p class="no-decks">Архетип не найден.</p>';
         }
 
-        $filters = HS_Decks_Feed_Filters::read(array(), $_GET);
+        $filters = HS_Decks_Feed_Filters::read();
         $filters['archetype'] = $term->slug;
         $mode_data = $this->get_archetype_page_mode_data($term->term_id, $filters['mode']);
         $filters['mode'] = !empty($mode_data['slug']) ? sanitize_title($mode_data['slug']) : '';
@@ -45,10 +45,13 @@ trait HS_Decks_Archetype_Archive {
 
         $this->enqueue_front_assets();
 
-        $cache_ttl = (int) apply_filters('hs_deck_archetype_page_cache_ttl', 12 * HOUR_IN_SECONDS);
+        $is_tax_page = is_tax('deck_archetype');
+        $term_link = get_term_link($term, 'deck_archetype');
+        $atts['_pagination_base'] = !is_wp_error($term_link) && is_string($term_link) ? $term_link : '';
+        $cache_ttl = $this->outer_feed_cache_ttl((int) apply_filters('hs_deck_archetype_page_cache_ttl', 12 * HOUR_IN_SECONDS));
         $cache_key = '';
         if ($cache_ttl > 0) {
-            $cache_key = 'hs_arch_page_' . md5(wp_json_encode(array(
+            $cache_key = 'hs_arch_page_' . md5(wp_json_encode($this->with_feed_ad_salt(array(
                 'v' => self::get_decks_cache_version(),
                 'plugin' => $this->get_frontend_version(''),
                 'term' => $term->term_id,
@@ -56,15 +59,14 @@ trait HS_Decks_Archetype_Archive {
                 'filters' => $this->normalize_deck_feed_filters_for_cache($filters),
                 'per_page' => $per_page,
                 'atts' => $atts,
-            )));
+                'taxonomy_page' => $is_tax_page,
+            ))));
             $cached_html = get_transient($cache_key);
             if (is_string($cached_html) && $cached_html !== '') {
                 return $cached_html;
             }
         }
 
-        $term_link = get_term_link($term, 'deck_archetype');
-        $atts['_pagination_base'] = !is_wp_error($term_link) && is_string($term_link) ? $term_link : '';
         $feed = $this->render_decks_feed($filters, $per_page, $atts);
 
         $image_id = absint(get_term_meta($term->term_id, '_hs_archetype_image_id', true));
@@ -73,7 +75,6 @@ trait HS_Decks_Archetype_Archive {
             $image_url = wp_get_attachment_image_url($image_id, 'large');
         }
 
-        $is_tax_page = is_tax('deck_archetype');
         $heading_tag = $is_tax_page ? 'h1' : 'h2';
         $class_data = $this->get_archetype_primary_class_data($term->term_id);
         $class_slug = !empty($class_data['slug']) ? sanitize_title((string) $class_data['slug']) : '';

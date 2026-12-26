@@ -33,6 +33,7 @@ require_once __DIR__ . '/data/trait-feed-index.php';
 require_once __DIR__ . '/data/trait-deck-mode.php';
 require_once __DIR__ . '/data/trait-archetypes.php';
 require_once __DIR__ . '/feed/class-filters.php';
+require_once __DIR__ . '/feed/trait-form.php';
 require_once __DIR__ . '/feed/trait-query.php';
 require_once __DIR__ . '/feed/trait-pagination.php';
 require_once __DIR__ . '/feed/trait-archetype-archive.php';
@@ -61,6 +62,7 @@ class HS_Decks_Manager {
     use HS_Decks_Feed_Index;
     use HS_Decks_Deck_Mode;
     use HS_Decks_Archetypes;
+    use HS_Decks_Feed_Form;
     use HS_Decks_Feed_Query;
     use HS_Decks_Pagination;
     use HS_Decks_Archetype_Archive;
@@ -440,11 +442,16 @@ class HS_Decks_Manager {
 
     private function render_decks_feed(array $filters, $per_page, array $shortcode_atts = array(), &$cache_key = null) {
         $query_args = $this->build_deck_feed_query_args($filters, $per_page, $shortcode_atts);
+        $show_ads = $this->should_render_feed_ads($query_args, $shortcode_atts);
         $cache_ttl = (int) apply_filters('hs_decks_server_feed_cache_ttl', 12 * HOUR_IN_SECONDS);
+        // The same query can produce different links and different promotional slots.
         $cache_key = 'hs_decks_server_' . md5(wp_json_encode($this->with_feed_ad_salt(array(
             'v' => self::get_decks_cache_version(),
             'plugin' => $this->get_frontend_version(''),
             'args' => $query_args,
+            'filters' => $this->normalize_deck_feed_filters_for_cache($filters),
+            'pagination_base' => $shortcode_atts['_pagination_base'] ?? '',
+            'show_ads' => $show_ads,
         ))));
 
         if ($cache_ttl > 0) {
@@ -473,7 +480,7 @@ class HS_Decks_Manager {
             foreach ($deck_ids as $post_id) {
                 $deck_index++;
                 echo $this->render_deck_card($post_id, true, true, $filters['page'] <= 1 && $deck_index === 1, false, feed_card: true);
-                if ($this->should_render_feed_ads($query_args, $shortcode_atts) && $this->should_insert_feed_ad_after($deck_index)) {
+                if ($show_ads && $this->should_insert_feed_ad_after($deck_index)) {
                     $ad_index++;
                     echo $this->render_feed_ad_card($ad_index);
                 }
@@ -535,7 +542,7 @@ class HS_Decks_Manager {
             $per_page = self::DEFAULT_PER_PAGE;
         }
 
-        $cache_ttl = (int) apply_filters('hs_decks_filter_ajax_cache_ttl', 12 * HOUR_IN_SECONDS);
+        $cache_ttl = $this->outer_feed_cache_ttl((int) apply_filters('hs_decks_filter_ajax_cache_ttl', 12 * HOUR_IN_SECONDS));
         $cache_key = '';
         if ($cache_ttl > 0) {
             $cache_key = $this->get_filter_decks_ajax_cache_key($filters, $per_page);
@@ -589,10 +596,7 @@ class HS_Decks_Manager {
         $filters = HS_Decks_Feed_Filters::read($atts);
         $classes = HS_Decks_Feed_Filters::terms('deck_class');
         $modes = HS_Decks_Feed_Filters::terms('deck_mode');
-        $archetypes = HS_Decks_Feed_Filters::terms('deck_archetype');
-        $streamers = HS_Decks_Feed_Filters::terms('deck_streamer');
-        $sources = HS_Decks_Feed_Filters::terms('deck_source');
-        $tags = HS_Decks_Feed_Filters::tag_terms(HS_Decks_Feed_Filters::terms('deck_custom_tag'), $streamers, $filters['tags']);
+        $options = $this->feed_filter_options($filters);
         $help_text = get_option('hs_decks_help_text', 'Используйте фильтры для поиска колод по классу, режиму или тегам.');
         $feed = $this->render_decks_feed($filters, $per_page, $atts);
 
@@ -616,18 +620,7 @@ class HS_Decks_Manager {
             $filters['source'] !== '',
             !empty($filters['tags']),
         )));
-        $active_labels = array(
-            'archetype' => HS_Decks_Feed_Filters::term_name_by_slug($archetypes, $filters['archetype']),
-            'streamer' => HS_Decks_Feed_Filters::term_name_by_slug($streamers, $filters['streamer']),
-            'source' => HS_Decks_Feed_Filters::source_label(HS_Decks_Feed_Filters::term_name_by_slug($sources, $filters['source'])),
-        );
-        $tag_names = array();
-        foreach ($tags as $tag) {
-            $tag_names[$tag->slug] = $tag->name;
-        }
-        list($style_tags, $tags) = HS_Decks_Feed_Filters::split_style_tags($tags);
         $budget_dust = class_exists('Unified_HS_Auto_Tags') ? Unified_HS_Auto_Tags::BUDGET_DUST : 7000;
-        $budget_active = $filters['dust_max'] > 0 && $filters['dust_max'] <= $budget_dust;
         // On a class landing the path itself selects a class. A native GET must be able to clear it.
         $filter_action = '' !== (string) apply_filters('hs_decks_route_class', '')
             ? wp_make_link_relative($this->get_decks_feed_url()) : '?';
@@ -698,16 +691,7 @@ class HS_Decks_Manager {
                     </div>
                 </div>
 
-                <div class="hs-filter-chips hs-filter-chips--styles" role="group" aria-labelledby="hs-filter-style-label">
-                    <span class="hs-filter-chips-label" id="hs-filter-style-label">Стиль</span>
-                    <div class="hs-chip-row">
-                        <?php foreach ($style_tags as $style): ?>
-                        <?php $style_on = in_array($style['term']->slug, $filters['tags'], true); ?>
-                        <button type="button" class="tag-filter-btn hs-style-chip<?php echo $style_on ? ' active' : ''; ?>" data-tag="<?php echo esc_attr($style['term']->slug); ?>" aria-pressed="<?php echo $style_on ? 'true' : 'false'; ?>"><?php echo esc_html($style['label']); ?></button>
-                        <?php endforeach; ?>
-                        <button type="button" class="hs-style-chip hs-budget-chip<?php echo $budget_active ? ' active' : ''; ?>" data-dust="<?php echo esc_attr($budget_dust); ?>" aria-pressed="<?php echo $budget_active ? 'true' : 'false'; ?>" title="<?php echo esc_attr('До ' . number_format($budget_dust, 0, ',', ' ') . ' пыли'); ?>">Бюджетные</button>
-                    </div>
-                </div>
+                <?php $this->render_style_filters($filters, $options['style_tags'], $budget_dust); ?>
 
                 <div class="hs-filters-footer">
                     <noscript><button type="submit" class="hs-filter-toggle">Применить фильтры</button></noscript>
@@ -727,69 +711,7 @@ class HS_Decks_Manager {
                     </div>
                 </div>
 
-                <?php echo HS_Decks_Feed_Filters::render_active_filters($filters, $active_labels, $tag_names, wp_list_pluck(wp_list_pluck($style_tags, 'term'), 'slug'), $budget_dust); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_active_filters() экранирует сам. ?>
-
-                <div class="hs-advanced-filters" id="hs-advanced-filters"<?php echo $advanced_active ? '' : ' hidden'; ?>>
-                    <label class="hs-filter-field">
-                        <span>Игр от</span>
-                        <input type="number" id="filter-games" name="hs_games_min" value="<?php echo esc_attr($filters['games_min'] ?: ''); ?>" placeholder="20" min="0" step="1" inputmode="numeric">
-                    </label>
-                    <label class="hs-filter-field">
-                        <span>Winrate от, %</span>
-                        <input type="number" id="filter-winrate" name="hs_winrate_min" value="<?php echo esc_attr($filters['winrate_min'] ?: ''); ?>" placeholder="55" min="0" max="100" step="0.1" inputmode="decimal">
-                    </label>
-                    <label class="hs-filter-field">
-                        <span>Пыль до</span>
-                        <input type="number" id="filter-dust" name="hs_dust_max" value="<?php echo esc_attr($filters['dust_max'] ?: ''); ?>" placeholder="4000" min="0" step="100" inputmode="numeric">
-                    </label>
-
-                    <label class="hs-filter-field">
-                        <span>Архетип</span>
-                        <input type="search" id="filter-archetype" name="hs_archetype" list="hs-archetype-options" value="<?php echo esc_attr($active_labels['archetype'] !== '' ? $active_labels['archetype'] : $filters['archetype']); ?>" placeholder="Например, Coin Rogue" autocomplete="off" spellcheck="false" enterkeyhint="search">
-                        <datalist id="hs-archetype-options">
-                            <?php foreach ($archetypes as $archetype): ?>
-                                <option value="<?php echo esc_attr($archetype->name); ?>" data-slug="<?php echo esc_attr($archetype->slug); ?>"></option>
-                            <?php endforeach; ?>
-                        </datalist>
-                    </label>
-
-                    <label class="hs-filter-field hs-filter-streamer">
-                        <span>Стример / автор</span>
-                        <input type="search" id="filter-streamer" name="hs_streamer" list="hs-streamer-options" value="<?php echo esc_attr($active_labels['streamer'] !== '' ? $active_labels['streamer'] : $filters['streamer']); ?>" placeholder="Начните вводить имя" autocomplete="off" spellcheck="false" enterkeyhint="search">
-                        <datalist id="hs-streamer-options">
-                            <?php foreach ($streamers as $streamer): ?>
-                                <option value="<?php echo esc_attr($streamer->name); ?>" data-slug="<?php echo esc_attr($streamer->slug); ?>"></option>
-                            <?php endforeach; ?>
-                        </datalist>
-                    </label>
-
-                    <label class="hs-filter-field">
-                        <span>Источник</span>
-                        <select id="filter-source" name="hs_source">
-                            <option value="">Все источники</option>
-                            <?php foreach ($sources as $source): ?>
-                                <option value="<?php echo esc_attr($source->slug); ?>"<?php selected($filters['source'], $source->slug); ?>><?php echo esc_html(HS_Decks_Feed_Filters::source_label($source->name)); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
-
-                    <div class="hs-tags-filter" id="tags-filter"<?php echo empty($tags) ? ' hidden' : ''; ?>>
-                        <div class="tags-filter-header">
-                            <div class="tags-filter-title">Ещё теги</div>
-                            <label class="tags-filter-logic" id="tags-logic-label"<?php echo count($filters['tags']) >= 2 ? '' : ' style="display:none;"'; ?>>
-                                <input type="checkbox" id="tags-all-checkbox"<?php checked($filters['tags_mode'], 'all'); ?>>
-                                <span>Только колоды со всеми выбранными тегами</span>
-                            </label>
-                        </div>
-                        <div class="tags-filter-list">
-                            <?php foreach ($tags as $tag): ?>
-                                <button type="button" class="tag-filter-btn<?php echo in_array($tag->slug, $filters['tags'], true) ? ' active' : ''; ?>" data-tag="<?php echo esc_attr($tag->slug); ?>">
-                                    <?php echo esc_html($tag->name); ?>
-                                </button>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                </div>
+                <?php $this->render_advanced_filters($filters, $options, $advanced_active, $budget_dust); ?>
             </form>
 
             <div class="hs-decks-grid" id="decks-grid" data-server-feed="1" data-per-page="<?php echo esc_attr($per_page); ?>">
@@ -809,6 +731,11 @@ class HS_Decks_Manager {
 
         <?php
         return ob_get_clean();
+    }
+
+    private function outer_feed_cache_ttl(int $configured_ttl): int {
+        // Only the inner feed has the query needed to evaluate dynamic ad visibility.
+        return has_filter('hs_decks_feed_ads_enabled') ? 0 : $configured_ttl;
     }
 
     private function should_render_feed_ads(array $args, array $shortcode_atts) {

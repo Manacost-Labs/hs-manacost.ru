@@ -224,6 +224,18 @@ $feed_managed_salt = static function () {
 add_filter('hs_decks_feed_ad_card_html', $feed_managed_ad, 10, 2);
 add_filter('hs_decks_feed_ad_cache_salt', $feed_managed_salt);
 $feed_with_ad_html = do_shortcode('[hs_decks deck="16"]');
+$feed_without_ad_html = do_shortcode('[hs_decks deck="16" ads="0"]');
+hs_integration_assert(!str_contains($feed_without_ad_html, 'hs-decks-ad-card'), 'a cached ad leaked into an ads="0" feed');
+hs_integration_assert(
+    str_contains(do_shortcode('[hs_decks deck="16"]'), 'hs-decks-ad-card'),
+    'ads="0" disabled the next public feed'
+);
+add_filter('hs_decks_feed_ads_enabled', '__return_false');
+hs_integration_assert(
+    !str_contains(do_shortcode('[hs_decks deck="16"]'), 'hs-decks-ad-card'),
+    'a cache hit bypassed the ad visibility filter'
+);
+remove_filter('hs_decks_feed_ads_enabled', '__return_false');
 remove_filter('hs_decks_feed_ad_card_html', $feed_managed_ad, 10);
 remove_filter('hs_decks_feed_ad_cache_salt', $feed_managed_salt);
 $feed_ad_offset = strpos($feed_with_ad_html, 'hs-decks-ad-card');
@@ -231,6 +243,16 @@ hs_integration_assert(substr_count($feed_with_ad_html, 'class="deck-card hs-deck
 hs_integration_assert(
     $feed_ad_offset !== false && substr_count(substr($feed_with_ad_html, 0, $feed_ad_offset), 'data-deck-id="') === 8,
     'managed feed ad card is not placed after the eighth deck'
+);
+
+// The same query can be displayed on the main feed and on an archive. Pagination must keep its own path.
+$feed_links_filters = HS_Decks_Feed_Filters::read(array(), array());
+$feed_links = $feed_render->invoke($feed_manager, $feed_links_filters, 2, array());
+$feed_archive = $feed_render->invoke($feed_manager, $feed_links_filters, 2, array('_pagination_base' => '/deck-archetype/example/'));
+hs_integration_assert(
+    str_contains($feed_archive['pagination'], '/deck-archetype/example/?hs_page=2')
+        && !str_contains($feed_links['pagination'], '/deck-archetype/example/'),
+    'a cache hit redirected archive pagination to the main feed'
 );
 
 // Twitch: directory sync through the Data API, link from deck meta or the directory, never guessed from a name.
