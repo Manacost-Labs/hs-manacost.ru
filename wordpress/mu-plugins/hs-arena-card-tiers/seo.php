@@ -38,6 +38,7 @@ final class HS_Arena_Card_Tiers_Seo {
 		add_filter( 'indexpilot_title', array( self::class, 'indexpilot_title' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
+		add_filter( 'indexpilot_own_url', array( self::class, 'indexpilot_canonical' ), 20, 2 );
 		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
 		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
 		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );
@@ -197,7 +198,7 @@ final class HS_Arena_Card_Tiers_Seo {
 		}
 		foreach ( (array) $graph->nodes() as $node ) {
 			$id = is_array( $node ) ? (string) ( $node['@id'] ?? '' ) : '';
-			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( $id, '#webpage' ) ) {
+			if ( is_array( $node ) && in_array( $node['url'] ?? '', array( $url, $home ), true ) && str_ends_with( $id, '#webpage' ) ) {
 				$node['@type']      = 'CollectionPage';
 				$node['url']        = $url;
 				$node['name']       = HS_Arena_Card_Tiers_Render::heading( $page );

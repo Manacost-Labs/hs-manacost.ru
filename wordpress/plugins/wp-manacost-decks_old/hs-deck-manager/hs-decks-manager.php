@@ -8,6 +8,8 @@ Author: Manacost Dev
 
 if (!defined('ABSPATH')) exit;
 
+require_once __DIR__ . '/../includes/class-unified-hs-deck-visibility.php';
+
 if (!function_exists('hs_mb_lower')) {
     function hs_mb_lower($value) {
         $value = (string) $value;
@@ -46,7 +48,7 @@ if (!function_exists('hs_mb_lower')) {
  *   ├─ Шорткоды (рендеринг + helpers) ────────────────── строки 1093 – 1822
  *   │   decks_shortcode, decks_random_shortcode, single_deck_shortcode,
  *   │   deck_group_shortcode, get_decks_html, get_single_deck_html,
- *   │   render_deck_card, filter_decks, get_total_games
+ *   │   render_deck_card, filter_decks, meets_game_threshold
  *   ├─ AJAX (копирование, события) ──────────────────── строки 1823 – 1908
  *   │   track_copy, track_event, get_voter_id
  *   ├─ Bulk-действия ────────────────────────────────── строки 1909 – 1953
@@ -92,7 +94,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-26.feed-tile-rows';
+    const FEED_MARKUP_VERSION = '2026-12-26.deck-links-by-host';
 
     public function __construct() {
         // --- Общие хуки (фронт + админка) ---
@@ -103,8 +105,11 @@ class HS_Decks_Manager {
         add_action('after_setup_theme', array($this, 'register_archetype_image_sizes'));
         add_action('save_post', array($this, 'save_meta_boxes'));
         add_action('save_post_hs_deck', array($this, 'bump_decks_cache_version'));
+        // A public card may embed a legacy deck via [tape-deck].
+        add_action('save_post_top_deck_legend', array($this, 'bump_decks_cache_version'));
         add_action('save_post_hs_deck', array($this, 'sync_filter_taxonomies'), 20);
         add_action('before_delete_post', array($this, 'bump_decks_cache_version_on_delete'));
+        add_action('set_object_terms', array($this, 'bump_decks_cache_version_on_term_change'), 10, 6);
         add_action('added_post_meta', array($this, 'bump_decks_cache_version_on_meta_change'), 10, 4);
         add_action('updated_post_meta', array($this, 'bump_decks_cache_version_on_meta_change'), 10, 4);
         add_action('deleted_post_meta', array($this, 'bump_decks_cache_version_on_meta_change'), 10, 4);
@@ -134,6 +139,18 @@ class HS_Decks_Manager {
         add_filter('hs_decks_archetype_ids', function ($ids, $term_id, $mode) {
             return $this->get_archetype_deck_ids_for_decoded_mode($term_id, $mode);
         }, 10, 3);
+        add_filter('hs_decks_public_feed_pages', function ($pages, $slug, $per_page) {
+            return $this->public_feed_pages($slug, $per_page);
+        }, 10, 3);
+        // The sitemap and IndexPilot consume the same public selection as the archive.
+        add_filter('hs_decks_archetype_primary_modes', function ($unused, $term_ids) {
+            return wp_list_pluck($this->primary_archetype_modes($term_ids), 'slug');
+        }, 10, 2);
+        add_filter('hs_decks_archetype_schema_items', function ($items, $term_id) {
+            $term = $this->get_current_archetype_term_for_seo();
+            return $term && (int) $term->term_id === $term_id
+                ? $this->get_archetype_seo_deck_items($this->archetype_filters($term)[0]) : $items;
+        }, 10, 2);
         // Mana costs of the feed's card database (dbf => cost) for sections whose card names come without costs.
         add_filter('hs_decks_card_mana', array($this, 'card_mana_filter'));
         add_action('wp_ajax_copy_deck_code', array($this, 'track_copy'));
@@ -201,6 +218,8 @@ class HS_Decks_Manager {
      * чтобы инвалидировать весь пул одним инкрементом без сканирования wp_options.
      */
     public static function get_decks_cache_version() {
+        // A later edit must invalidate any feed or sitemap built using this version.
+        self::$meta_invalidated = false;
         $ver = get_option('hs_decks_cache_version');
         if (!$ver) {
             $ver = 1;
@@ -232,16 +251,19 @@ class HS_Decks_Manager {
     }
 
     public function bump_decks_cache_version_on_delete($post_id) {
-        if (get_post_type($post_id) === 'hs_deck') {
+        if (in_array(get_post_type($post_id), array('hs_deck', 'top_deck_legend'), true)) {
             $this->bump_decks_cache_version($post_id);
         }
     }
+
+    /** Coalesce metadata writes only until this request reads the public cache again. */
+    private static $meta_invalidated = false;
 
     public function bump_decks_cache_version_on_meta_change($meta_id, $post_id, $meta_key = '', $meta_value = null) {
         unset($meta_id, $meta_value);
 
         $post_id = absint($post_id);
-        if (!$post_id || get_post_type($post_id) !== 'hs_deck') {
+        if (!$post_id || !in_array(get_post_type($post_id), array('hs_deck', 'top_deck_legend'), true)) {
             return;
         }
 
@@ -249,13 +271,22 @@ class HS_Decks_Manager {
             return;
         }
 
-        static $bumped_in_request = false;
-        if ($bumped_in_request) {
+        if (self::$meta_invalidated && !in_array($meta_key, array('_hs_deck_archived', '_hide_from_feed'), true)) {
             return;
         }
-        $bumped_in_request = true;
 
         $this->bump_decks_cache_version($post_id);
+        self::$meta_invalidated = true;
+    }
+
+    /** Importers can assign the final mode and archetype after saving the post. */
+    public function bump_decks_cache_version_on_term_change($id, $terms, $term_ids, $taxonomy, $append, $old_ids) {
+        if (!in_array($taxonomy, array('deck_mode', 'deck_archetype', 'deck_class'), true) || get_post_type($id) !== 'hs_deck') {
+            return;
+        }
+        if ($append || $term_ids !== $old_ids) {
+            $this->bump_decks_cache_version($id);
+        }
     }
 
     private function deck_meta_key_affects_feed_cache($meta_key) {
@@ -903,7 +934,7 @@ class HS_Decks_Manager {
         $out = '';
         if (!empty($args['posts']) && is_array($args['posts'])) {
             $ids = array_values(array_filter(array_map('absint', $args['posts']), static function ($id) {
-                return $id > 0 && get_post_type($id) === 'hs_deck' && get_post_status($id) === 'publish';
+                return $id > 0 && get_post_type($id) === 'hs_deck' && get_post_status($id) === 'publish' && Unified_HS_Deck_Visibility::can_show($id);
             }));
             update_object_term_cache($ids, 'hs_deck');
             // Embedded on the site's own archetype page: no outside «Об архетипе» link.
@@ -992,6 +1023,9 @@ class HS_Decks_Manager {
     }
 
     private function render_copy_code_button($deck_code) {
+        if (!is_string($deck_code) || trim($deck_code) === '') {
+            return '';
+        }
         return '<button type="button" class="copy-code-btn" data-code="' . esc_attr($deck_code) . '">'
             . '<span class="copy-code-icon" aria-hidden="true">'
             . '<svg class="copy-code-icon-copy" viewBox="0 0 24 24" width="18" height="18" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>'
@@ -2359,33 +2393,6 @@ class HS_Decks_Manager {
         <?php
     }
     
-    private function is_deck_visible_in_feed($post_id) {
-        return get_post_meta($post_id, '_hide_from_feed', true) !== '1'
-            && get_post_meta($post_id, '_hs_deck_archived', true) !== '1';
-    }
-
-    private function filter_deck_feed_flags(array $post_ids, $exclude_random = false) {
-        $post_ids = array_values(array_filter(array_map('absint', $post_ids)));
-        if (empty($post_ids)) {
-            return array();
-        }
-
-        update_meta_cache('post', $post_ids);
-
-        $filtered = array();
-        foreach ($post_ids as $post_id) {
-            if (!$this->is_deck_visible_in_feed($post_id)) {
-                continue;
-            }
-            if ($exclude_random && get_post_meta($post_id, '_exclude_from_random', true) === '1') {
-                continue;
-            }
-            $filtered[] = $post_id;
-        }
-
-        return $filtered;
-    }
-
     private function should_insert_feed_ad_after($deck_index) {
         return $deck_index > 0 && $deck_index % self::FEED_AD_INTERVAL === 0;
     }
@@ -2666,6 +2673,7 @@ class HS_Decks_Manager {
             "SELECT ID FROM {$wpdb->posts}
              WHERE post_type = %s
                AND post_status = %s
+               AND post_password = ''
                AND post_title LIKE %s
              LIMIT 500",
             'hs_deck',
@@ -2692,6 +2700,7 @@ class HS_Decks_Manager {
         $args = array(
             'post_type' => 'hs_deck',
             'post_status' => 'publish',
+            'has_password' => false,
             'posts_per_page' => max(1, absint($per_page)),
             'paged' => max(1, absint($filters['page'])),
             'ignore_sticky_posts' => true,
@@ -2839,13 +2848,14 @@ class HS_Decks_Manager {
 
     private function render_decks_feed(array $filters, $per_page, array $shortcode_atts = array(), &$cache_key = null) {
         $query_args = $this->build_deck_feed_query_args($filters, $per_page, $shortcode_atts);
-        $cache_ttl = $this->cap_vote_sort_cache_ttl(
+        $cache_ttl = Unified_HS_Deck_Visibility::cache_ttl(
             (int) apply_filters('hs_decks_server_feed_cache_ttl', 12 * HOUR_IN_SECONDS),
             $filters
         );
         $cache_key = 'hs_decks_server_' . md5(wp_json_encode($this->with_feed_ad_salt(array(
             'v' => self::get_decks_cache_version(),
             'plugin' => $this->get_frontend_version(''),
+            'home' => home_url(),
             'args' => $query_args,
         ))));
 
@@ -2860,13 +2870,6 @@ class HS_Decks_Manager {
         $deck_ids = $page_data['post_ids'];
         $total_items = $page_data['total'];
         $total_pages = $page_data['pages'];
-
-        if (empty($deck_ids) && $page_data['raw_total'] > 0 && !$page_data['exhaustive']) {
-            $query = new WP_Query($query_args);
-            $deck_ids = $this->filter_deck_feed_flags(wp_list_pluck((array) $query->posts, 'ID'));
-            $total_items = (int) $query->found_posts;
-            $total_pages = max(1, (int) $query->max_num_pages);
-        }
 
         ob_start();
         if (!empty($deck_ids)) {
@@ -2899,6 +2902,23 @@ class HS_Decks_Manager {
         return $result;
     }
 
+    /** The route must use the same filtering as the visible feed, including duplicate titles. */
+    private function public_feed_pages(string $slug, int $per_page): int {
+        $key = sprintf('hs_decks_public_pages_v2_%s_%d_%d', $slug ?: 'all', $per_page, self::get_decks_cache_version());
+        $ttl = Unified_HS_Deck_Visibility::cache_ttl(2 * MINUTE_IN_SECONDS);
+        $cached = $ttl > 0 ? get_transient($key) : false;
+        if (is_int($cached) && $cached > 0) {
+            return $cached;
+        }
+        $filters = $this->read_deck_feed_filters(array(), array('hs_class' => $slug));
+        $args = $this->build_deck_feed_query_args($filters, $per_page);
+        $pages = $this->get_filtered_feed_page_data($args, $per_page)['pages'];
+        if ($ttl > 0) {
+            set_transient($key, $pages, $ttl);
+        }
+        return $pages;
+    }
+
     private function get_filtered_feed_page_data(array $query_args, $per_page) {
         $current_page = isset($query_args['paged']) ? max(1, absint($query_args['paged'])) : 1;
         $per_page = max(1, absint($per_page));
@@ -2913,21 +2933,32 @@ class HS_Decks_Manager {
         unset($scan_args['offset']);
 
         $scan_query = new WP_Query($scan_args);
+        // If the whole selection fits the existing cap, count only the decks the reader can reach.
+        // Keep the bounded initial scan for larger feeds instead of loading the entire archive.
+        if ($scan_query->found_posts > $candidate_limit && $scan_query->found_posts <= $scan_limit) {
+            $candidate_limit = $scan_limit;
+            $scan_args['posts_per_page'] = $candidate_limit;
+            $scan_query = new WP_Query($scan_args);
+        }
         $raw_ids = wp_list_pluck((array) $scan_query->posts, 'ID');
-        $raw_ids = $this->filter_deck_feed_flags($raw_ids);
+        $raw_ids = Unified_HS_Deck_Visibility::feed_ids($raw_ids);
         $filtered_ids = $this->filter_decks($raw_ids);
 
         $offset = ($current_page - 1) * $per_page;
         $exhaustive = (int) $scan_query->found_posts <= $candidate_limit;
         $total_items = $exhaustive ? count($filtered_ids) : (int) $scan_query->found_posts;
 
-        return array(
-            'post_ids' => array_slice($filtered_ids, $offset, $per_page),
-            'total' => $total_items,
-            'pages' => max(1, (int) ceil($total_items / $per_page)),
-            'raw_total' => (int) $scan_query->found_posts,
-            'exhaustive' => $exhaustive,
-        );
+        $page_ids = array_slice($filtered_ids, $offset, $per_page);
+        if (!$page_ids && $total_items > 0 && !$exhaustive) {
+            $query = new WP_Query($query_args);
+            $page_ids = Unified_HS_Deck_Visibility::feed_ids(wp_list_pluck((array) $query->posts, 'ID'));
+            $total_items = (int) $query->found_posts;
+            $pages = max(1, (int) $query->max_num_pages);
+        } else {
+            $pages = max(1, (int) ceil($total_items / $per_page));
+        }
+
+        return array('post_ids' => $page_ids, 'total' => $total_items, 'pages' => $pages);
     }
 
     /**
@@ -3121,24 +3152,11 @@ class HS_Decks_Manager {
         return $filters;
     }
 
-    /**
-     * Сортировка по голосам должна реагировать быстрее обычного 12-часового
-     * HTML-cache. Числа на карточках при этом гидратируются отдельным batch AJAX.
-     */
-    private function cap_vote_sort_cache_ttl($cache_ttl, array $filters) {
-        $cache_ttl = (int) $cache_ttl;
-        $sort = isset($filters['sort']) ? sanitize_key((string) $filters['sort']) : '';
-        if ($cache_ttl > 5 * MINUTE_IN_SECONDS && in_array($sort, array('likes', 'dislikes'), true)) {
-            return 5 * MINUTE_IN_SECONDS;
-        }
-
-        return $cache_ttl;
-    }
-
     private function get_filter_decks_ajax_cache_key(array $filters, $per_page) {
         return 'hs_decks_filter_ajax_' . md5(wp_json_encode($this->with_feed_ad_salt(array(
             'v' => self::get_decks_cache_version(),
             'plugin' => $this->get_frontend_version(''),
+            'home' => home_url(),
             'filters' => $this->normalize_deck_feed_filters_for_cache($filters),
             'per_page' => max(1, absint($per_page)),
         ))));
@@ -3165,7 +3183,7 @@ class HS_Decks_Manager {
             $per_page = self::DEFAULT_PER_PAGE;
         }
 
-        $cache_ttl = $this->cap_vote_sort_cache_ttl(
+        $cache_ttl = Unified_HS_Deck_Visibility::cache_ttl(
             (int) apply_filters('hs_decks_filter_ajax_cache_ttl', 12 * HOUR_IN_SECONDS),
             $filters
         );
@@ -3452,6 +3470,8 @@ class HS_Decks_Manager {
         // Получаем все уникальные теги с учетом фильтра по классу и дате
         $deck_args = array(
             'post_type' => 'hs_deck',
+            'post_status' => 'publish',
+            'has_password' => false,
             'posts_per_page' => 500,
             'fields' => 'ids',
             'no_found_rows' => true,
@@ -3542,7 +3562,7 @@ class HS_Decks_Manager {
                     break;
                 }
 
-                $deck_ids = $this->filter_deck_feed_flags($raw_deck_ids);
+                $deck_ids = Unified_HS_Deck_Visibility::feed_ids($raw_deck_ids);
 
                 foreach ($deck_ids as $deck_id) {
                     $tags = get_post_meta($deck_id, '_custom_tags', true);
@@ -3997,7 +4017,7 @@ class HS_Decks_Manager {
     private function get_deck_code_mode_data($deck_code, $post_id = 0) {
         $deck_code = trim((string) $deck_code);
         $post_id = absint($post_id);
-        $runtime_key = md5($deck_code . '|' . $post_id);
+        $runtime_key = self::get_decks_cache_version() . ':' . md5($deck_code . '|' . $post_id);
         static $runtime = array();
         if (isset($runtime[$runtime_key])) {
             return $runtime[$runtime_key];
@@ -4058,21 +4078,27 @@ class HS_Decks_Manager {
         return $mode;
     }
 
-    private function get_latest_archetype_mode_data($term_id) {
-        $term_id = absint($term_id);
-        if (!$term_id) {
+    /** Shared, newest-first source for archive modes, feed candidates and XML. */
+    private function public_archetype_rows(array $term_ids) {
+        $term_ids = array_values(array_unique(array_filter(array_map('absint', $term_ids))));
+        if (!$term_ids) {
             return array();
         }
-
-        $cache_key = 'hs_arch_latest_mode_decoded_v3_' . $term_id . '_v' . self::get_decks_cache_version();
-        $cached = get_transient($cache_key);
-        if (is_array($cached)) {
-            return $cached;
+        static $runtime = array();
+        $floor = $this->feed_game_threshold();
+        $key = self::get_decks_cache_version() . ':' . $floor . ':' . implode(',', $term_ids);
+        if (isset($runtime[$key])) {
+            return $runtime[$key];
         }
 
         global $wpdb;
-        $row = $wpdb->get_row($wpdb->prepare(
-            "SELECT p.ID AS post_id, code.meta_value AS deck_code
+        $ids_sql = implode(',', array_map('absint', $term_ids));
+        $rows = $wpdb->get_results(
+            "SELECT
+                tt_arch.term_id AS term_id,
+                p.ID AS post_id,
+                p.post_date AS latest_date,
+                code.meta_value AS deck_code
              FROM {$wpdb->posts} p
              INNER JOIN {$wpdb->term_relationships} tr_arch
                 ON tr_arch.object_id = p.ID
@@ -4080,43 +4106,62 @@ class HS_Decks_Manager {
                 ON tt_arch.term_taxonomy_id = tr_arch.term_taxonomy_id
              LEFT JOIN {$wpdb->postmeta} code
                 ON code.post_id = p.ID
-               AND code.meta_key = %s
-             WHERE p.post_type = %s
-                AND p.post_status = %s
-                AND tt_arch.taxonomy = %s
-                AND tt_arch.term_id = %d
+               AND code.meta_key = '_deck_code'
+             WHERE p.post_type = 'hs_deck'
+                AND p.post_status = 'publish'
+                AND p.post_password = ''
+                AND tt_arch.taxonomy = 'deck_archetype'
+                AND tt_arch.term_id IN ({$ids_sql})
                 AND NOT EXISTS (
                     SELECT 1 FROM {$wpdb->postmeta} hidden
                     WHERE hidden.post_id = p.ID
-                       AND hidden.meta_key = %s
-                       AND hidden.meta_value = %s
+                       AND hidden.meta_key = '_hide_from_feed'
+                       AND hidden.meta_value = '1'
                 )
                 AND NOT EXISTS (
                     SELECT 1 FROM {$wpdb->postmeta} archived
                     WHERE archived.post_id = p.ID
-                       AND archived.meta_key = %s
-                       AND archived.meta_value = %s
+                       AND archived.meta_key = '_hs_deck_archived'
+                       AND archived.meta_value = '1'
                 )
-             ORDER BY p.post_date DESC, p.ID DESC
-             LIMIT 1",
-            '_deck_code',
-            'hs_deck',
-            'publish',
-            'deck_archetype',
-            $term_id,
-            '_hide_from_feed',
-            '1',
-            '_hs_deck_archived',
-            '1'
-        ), ARRAY_A);
-
-        $data = empty($row) ? array() : $this->get_deck_code_mode_data(
-            isset($row['deck_code']) ? (string) $row['deck_code'] : '',
-            isset($row['post_id']) ? absint($row['post_id']) : 0
+             ORDER BY p.post_date DESC, p.ID DESC",
+            ARRAY_A
         );
 
-        set_transient($cache_key, $data, 12 * HOUR_IN_SECONDS);
-        return $data;
+        if (!$rows) {
+            return array();
+        }
+
+        $ids = array_unique(array_map('absint', array_column($rows, 'post_id')));
+        update_meta_cache('post', $ids);
+        update_object_term_cache($ids, 'hs_deck');
+        $runtime[$key] = array_filter($rows, function ($row) use ($floor) {
+            return $this->meets_game_threshold((int) $row['post_id'], $floor);
+        });
+        return $runtime[$key];
+    }
+
+    /** Also used in bulk by the sitemap, with one query for the whole term set. */
+    private function primary_archetype_modes(array $term_ids) {
+        $key = 'hs_arch_primary_modes_' . self::get_decks_cache_version() . '_' . md5(implode(',', $term_ids) . '|' . $this->feed_game_threshold());
+        $modes = get_transient($key);
+        if (is_array($modes)) {
+            return $modes;
+        }
+
+        $modes = array();
+        foreach ($this->public_archetype_rows($term_ids) as $row) {
+            $id = (int) $row['term_id'];
+            if (isset($modes[$id])) {
+                continue;
+            }
+            $mode = $this->get_deck_code_mode_data((string) $row['deck_code'], (int) $row['post_id']);
+            if (!empty($mode['slug'])) {
+                $modes[$id] = $mode;
+            }
+        }
+        set_transient($key, $modes, 12 * HOUR_IN_SECONDS);
+        return $modes;
     }
 
     private function get_archetype_page_mode_data($term_id, $mode_slug = '') {
@@ -4125,7 +4170,7 @@ class HS_Decks_Manager {
             return $mode;
         }
 
-        return $this->get_latest_archetype_mode_data($term_id);
+        return $this->primary_archetype_modes(array($term_id))[$term_id] ?? array();
     }
 
     private function get_archetype_mode_url($url, $mode_slug) {
@@ -4158,48 +4203,13 @@ class HS_Decks_Manager {
             return array();
         }
 
-        $cache_key = 'hs_arch_mode_entries_decoded_v3_' . md5(implode(',', $term_ids) . '|v' . self::get_decks_cache_version());
+        $cache_key = 'hs_arch_mode_entries_decoded_v3_' . md5(implode(',', $term_ids) . '|v' . self::get_decks_cache_version() . '|' . $this->feed_game_threshold());
         $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return $cached;
         }
 
-        global $wpdb;
-        $ids_sql = implode(',', array_map('absint', $term_ids));
-        $rows = $wpdb->get_results(
-            "SELECT
-                tt_arch.term_id AS term_id,
-                p.ID AS post_id,
-                p.post_date AS latest_date,
-                code.meta_value AS deck_code
-             FROM {$wpdb->posts} p
-             INNER JOIN {$wpdb->term_relationships} tr_arch
-                ON tr_arch.object_id = p.ID
-             INNER JOIN {$wpdb->term_taxonomy} tt_arch
-                ON tt_arch.term_taxonomy_id = tr_arch.term_taxonomy_id
-             LEFT JOIN {$wpdb->postmeta} code
-                ON code.post_id = p.ID
-               AND code.meta_key = '_deck_code'
-             WHERE p.post_type = 'hs_deck'
-                AND p.post_status = 'publish'
-                AND tt_arch.taxonomy = 'deck_archetype'
-                AND tt_arch.term_id IN ({$ids_sql})
-                AND NOT EXISTS (
-                    SELECT 1 FROM {$wpdb->postmeta} hidden
-                    WHERE hidden.post_id = p.ID
-                       AND hidden.meta_key = '_hide_from_feed'
-                       AND hidden.meta_value = '1'
-                )
-                AND NOT EXISTS (
-                    SELECT 1 FROM {$wpdb->postmeta} archived
-                    WHERE archived.post_id = p.ID
-                       AND archived.meta_key = '_hs_deck_archived'
-                       AND archived.meta_value = '1'
-                )
-             ORDER BY p.post_date DESC, p.ID DESC",
-            ARRAY_A
-        );
-
+        $rows = $this->public_archetype_rows($term_ids);
         $entries = array();
         foreach ((array) $rows as $row) {
             $term_id = absint($row['term_id']);
@@ -4264,51 +4274,13 @@ class HS_Decks_Manager {
         }
 
         $term_id = absint($term->term_id);
-        $cache_key = 'hs_arch_decoded_mode_ids_v3_' . $term_id . '_' . md5($mode_slug) . '_v' . self::get_decks_cache_version();
+        $cache_key = 'hs_arch_decoded_mode_ids_v4_' . $term_id . '_' . md5($mode_slug . '|' . $this->feed_game_threshold()) . '_v' . self::get_decks_cache_version();
         $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return array_values(array_filter(array_map('absint', $cached)));
         }
 
-        global $wpdb;
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT p.ID AS post_id, code.meta_value AS deck_code
-             FROM {$wpdb->posts} p
-             INNER JOIN {$wpdb->term_relationships} tr_arch
-                ON tr_arch.object_id = p.ID
-             INNER JOIN {$wpdb->term_taxonomy} tt_arch
-                ON tt_arch.term_taxonomy_id = tr_arch.term_taxonomy_id
-             LEFT JOIN {$wpdb->postmeta} code
-                ON code.post_id = p.ID
-               AND code.meta_key = %s
-             WHERE p.post_type = %s
-                AND p.post_status = %s
-                AND tt_arch.taxonomy = %s
-                AND tt_arch.term_id = %d
-                AND NOT EXISTS (
-                    SELECT 1 FROM {$wpdb->postmeta} hidden
-                    WHERE hidden.post_id = p.ID
-                       AND hidden.meta_key = %s
-                       AND hidden.meta_value = %s
-                )
-                AND NOT EXISTS (
-                    SELECT 1 FROM {$wpdb->postmeta} archived
-                    WHERE archived.post_id = p.ID
-                       AND archived.meta_key = %s
-                       AND archived.meta_value = %s
-                )
-             ORDER BY p.post_date DESC, p.ID DESC",
-            '_deck_code',
-            'hs_deck',
-            'publish',
-            'deck_archetype',
-            $term_id,
-            '_hide_from_feed',
-            '1',
-            '_hs_deck_archived',
-            '1'
-        ), ARRAY_A);
-
+        $rows = $this->public_archetype_rows(array($term_id));
         $ids = array();
         foreach ((array) $rows as $row) {
             $post_id = isset($row['post_id']) ? absint($row['post_id']) : 0;
@@ -4357,6 +4329,7 @@ class HS_Decks_Manager {
                 AND tt_class.taxonomy = %s
                 AND p.post_type = %s
                 AND p.post_status = %s
+                AND p.post_password = ''
              GROUP BY t.term_id
              ORDER BY deck_count DESC, t.name ASC
              LIMIT 1",
@@ -4480,7 +4453,7 @@ class HS_Decks_Manager {
             return array();
         }
 
-        $cache_key = 'hs_arch_cards_img5_' . $term_id . '_' . $limit . '_' . md5($mode_slug) . '_v' . self::get_decks_cache_version();
+        $cache_key = 'hs_arch_cards_img5_' . $term_id . '_' . $limit . '_' . md5(home_url() . '|' . $mode_slug) . '_v' . self::get_decks_cache_version();
         $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return $cached;
@@ -4505,6 +4478,7 @@ class HS_Decks_Manager {
         $deck_query_args = array(
             'post_type' => 'hs_deck',
             'post_status' => 'publish',
+            'has_password' => false,
             'fields' => 'ids',
             'posts_per_page' => 12,
             'orderby' => 'date',
@@ -4581,15 +4555,23 @@ class HS_Decks_Manager {
         return $cards;
     }
 
-    public function archetype_shortcode($atts) {
-        $default_per_page = (int) get_option('hs_decks_per_page', self::DEFAULT_PER_PAGE);
-        if ($default_per_page < 1) {
-            $default_per_page = self::DEFAULT_PER_PAGE;
-        }
+    private function archetype_per_page() {
+        $limit = (int) get_option('hs_decks_per_page', self::DEFAULT_PER_PAGE);
+        return $limit > 0 ? $limit : self::DEFAULT_PER_PAGE;
+    }
 
+    private function archetype_filters($term) {
+        $filters = $this->read_deck_feed_filters(array(), $_GET);
+        $filters['archetype'] = $term->slug;
+        $mode = $this->get_archetype_page_mode_data($term->term_id, $filters['mode']);
+        $filters['mode'] = sanitize_title($mode['slug'] ?? '');
+        return array($filters, $mode);
+    }
+
+    public function archetype_shortcode($atts) {
         $atts = shortcode_atts(array(
             'slug' => '',
-            'per_page' => $default_per_page,
+            'per_page' => $this->archetype_per_page(),
             'ads' => '1',
         ), $atts);
 
@@ -4608,10 +4590,7 @@ class HS_Decks_Manager {
             return '<p class="no-decks">Архетип не найден.</p>';
         }
 
-        $filters = $this->read_deck_feed_filters(array(), $_GET);
-        $filters['archetype'] = $term->slug;
-        $mode_data = $this->get_archetype_page_mode_data($term->term_id, $filters['mode']);
-        $filters['mode'] = !empty($mode_data['slug']) ? sanitize_title($mode_data['slug']) : '';
+        list($filters, $mode_data) = $this->archetype_filters($term);
         $per_page = max(1, absint($atts['per_page']));
 
         if (class_exists('Unified_HS_Deck_Events')) {
@@ -4620,7 +4599,7 @@ class HS_Decks_Manager {
 
         $this->enqueue_front_assets();
 
-        $cache_ttl = $this->cap_vote_sort_cache_ttl(
+        $cache_ttl = Unified_HS_Deck_Visibility::cache_ttl(
             (int) apply_filters('hs_deck_archetype_page_cache_ttl', 12 * HOUR_IN_SECONDS),
             $filters
         );
@@ -4629,6 +4608,7 @@ class HS_Decks_Manager {
             $cache_key = 'hs_arch_page_' . md5(wp_json_encode(array(
                 'v' => self::get_decks_cache_version(),
                 'plugin' => $this->get_frontend_version(''),
+                'home' => home_url(),
                 'term' => $term->term_id,
                 'slug' => $term->slug,
                 'filters' => $this->normalize_deck_feed_filters_for_cache($filters),
@@ -4832,6 +4812,18 @@ class HS_Decks_Manager {
         }
     }
 
+    private function archetype_noindex($term) {
+        if (!$term instanceof WP_Term) {
+            return true;
+        }
+        if (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN)) {
+            return true;
+        }
+        // Only the queried archive has a selected mode. A term count includes hidden decks.
+        return is_tax('deck_archetype') && get_queried_object_id() === $term->term_id
+            && !$this->get_archetype_seo_deck_items($this->archetype_filters($term)[0]);
+    }
+
     public function filter_indexpilot_robots($robots, $context = null) {
         if (!is_array($robots) || '0' === (string) get_option('blog_public')) {
             return $robots;
@@ -4857,7 +4849,7 @@ class HS_Decks_Manager {
 
         if (($type === 'term' && $subtype === 'deck_archetype') || is_tax('deck_archetype')) {
             $term = $obj_id > 0 ? get_term($obj_id, 'deck_archetype') : $this->get_current_archetype_term_for_seo();
-            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+            if ($this->archetype_noindex($term)) {
                 return array('noindex', $follow);
             }
             $clean = array_values(array_diff($robots, array('noindex', 'follow', 'nofollow')));
@@ -4894,7 +4886,7 @@ class HS_Decks_Manager {
 
         if (is_tax('deck_archetype')) {
             $term = $this->get_current_archetype_term_for_seo();
-            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+            if ($this->archetype_noindex($term)) {
                 unset($robots['index'], $robots['max-image-preview'], $robots['max-snippet'], $robots['max-video-preview']);
                 $robots['noindex'] = true;
                 if (!$keep_nofollow) {
@@ -4937,7 +4929,7 @@ class HS_Decks_Manager {
 
         if (is_tax('deck_archetype')) {
             $term = $this->get_current_archetype_term_for_seo();
-            if ($term instanceof WP_Term && (self::is_placeholder_archetype_slug($term->slug) || filter_var(get_term_meta($term->term_id, '_indexpilot_noindex', true), FILTER_VALIDATE_BOOLEAN))) {
+            if ($this->archetype_noindex($term)) {
                 unset($attributes['index']);
                 $attributes['noindex'] = 'noindex';
             } else {
@@ -5100,66 +5092,16 @@ class HS_Decks_Manager {
         return '';
     }
 
-    private function get_archetype_seo_deck_items($term_id, $limit = 8, $mode_slug = '') {
-        $term_id = absint($term_id);
-        $limit = max(1, min(12, absint($limit)));
-        $mode_slug = sanitize_title((string) $mode_slug);
-        if (!$term_id) {
-            return array();
+    private function get_archetype_seo_deck_items(array $filters) {
+        static $runtime = array();
+        $per_page = $this->archetype_per_page();
+        $key = self::get_decks_cache_version() . ':' . $per_page . ':' . md5(home_url() . wp_json_encode($filters));
+        if (isset($runtime[$key])) {
+            return $runtime[$key];
         }
-
-        $cache_key = 'hs_arch_seo_decks_' . $term_id . '_' . $limit . '_' . md5($mode_slug) . '_v' . self::get_decks_cache_version();
-        $cached = get_transient($cache_key);
-        if (is_array($cached)) {
-            return $cached;
-        }
-
-        $tax_query = array(
-            array(
-                'taxonomy' => 'deck_archetype',
-                'field' => 'term_id',
-                'terms' => $term_id,
-            ),
-        );
-        $post__in = array();
-        if ($mode_slug !== '') {
-            $post__in = $this->get_archetype_deck_ids_for_decoded_mode($term_id, $mode_slug);
-            if (empty($post__in)) {
-                set_transient($cache_key, array(), 12 * HOUR_IN_SECONDS);
-                return array();
-            }
-        }
-
-        $query_args = array(
-            'post_type' => 'hs_deck',
-            'post_status' => 'publish',
-            'fields' => 'ids',
-            'posts_per_page' => $limit,
-            'orderby' => 'date',
-            'order' => 'DESC',
-            'no_found_rows' => true,
-            'ignore_sticky_posts' => true,
-            'tax_query' => $tax_query,
-            'meta_query' => array(
-                'relation' => 'AND',
-                array(
-                    'relation' => 'OR',
-                    array('key' => '_hide_from_feed', 'compare' => 'NOT EXISTS'),
-                    array('key' => '_hide_from_feed', 'value' => '1', 'compare' => '!='),
-                ),
-                array(
-                    'relation' => 'OR',
-                    array('key' => '_hs_deck_archived', 'compare' => 'NOT EXISTS'),
-                    array('key' => '_hs_deck_archived', 'value' => '1', 'compare' => '!='),
-                ),
-            ),
-        );
-        if (!empty($post__in)) {
-            $query_args['post__in'] = $post__in;
-        }
-
-        $ids = get_posts($query_args);
-
+        $args = $this->build_deck_feed_query_args($filters, $per_page);
+        $page = $this->get_filtered_feed_page_data($args, $per_page);
+        $ids = array_slice($page['post_ids'], 0, 8);
         $items = array();
         foreach ($ids as $post_id) {
             $post_id = absint($post_id);
@@ -5169,12 +5111,13 @@ class HS_Decks_Manager {
                 continue;
             }
             $items[] = array(
+                'id' => $post_id,
                 'name' => wp_strip_all_tags($title),
                 'url' => $url,
             );
         }
 
-        set_transient($cache_key, $items, 12 * HOUR_IN_SECONDS);
+        $runtime[$key] = $items;
         return $items;
     }
 
@@ -5238,10 +5181,9 @@ class HS_Decks_Manager {
 
         static $runtime = array();
         $term_id = absint($term->term_id);
-        $requested_mode_slug = isset($_GET['hs_mode']) ? sanitize_title(wp_unslash($_GET['hs_mode'])) : '';
-        $mode_data = $this->get_archetype_page_mode_data($term_id, $requested_mode_slug);
-        $mode_slug = !empty($mode_data['slug']) ? sanitize_title($mode_data['slug']) : '';
-        $runtime_key = $term_id . ':' . $mode_slug;
+        list($filters, $mode_data) = $this->archetype_filters($term);
+        $mode_slug = $filters['mode'];
+        $runtime_key = $term_id . ':' . self::get_decks_cache_version() . ':' . md5(home_url() . wp_json_encode($filters));
         if (isset($runtime[$runtime_key])) {
             return $runtime[$runtime_key];
         }
@@ -5265,8 +5207,9 @@ class HS_Decks_Manager {
             }
         }
         $card_names = array_slice(array_values(array_unique($card_names)), 0, 5);
-        $deck_count = absint($term->count);
-        if ($mode_slug !== '') {
+        $deck_items = $this->get_archetype_seo_deck_items($filters);
+        $deck_count = $deck_items ? absint($term->count) : 0;
+        if ($deck_items && $mode_slug !== '') {
             foreach ($this->get_archetype_index_mode_entries(array($term)) as $entry) {
                 if (!empty($entry['mode_slug']) && sanitize_title($entry['mode_slug']) === $mode_slug) {
                     $deck_count = absint($entry['deck_count']);
@@ -5296,7 +5239,9 @@ class HS_Decks_Manager {
         }
 
         $description_parts = array();
-        if (!empty($term->description)) {
+        if (!$deck_items) {
+            $description_parts[] = sprintf('%s%s. В этой подборке пока нет доступных колод.', $term->name, $mode_title);
+        } elseif (!empty($term->description)) {
             $description_parts[] = wp_strip_all_tags($term->description);
         } else {
             $description_parts[] = sprintf(
@@ -5332,7 +5277,6 @@ class HS_Decks_Manager {
         );
         $keywords = $this->normalize_archetype_aliases($keywords);
 
-        $deck_items = $this->get_archetype_seo_deck_items($term_id, 8, $mode_slug);
         $image = $this->get_archetype_seo_image($term_id, $preview_cards);
 
         $list_items = array();
@@ -5399,7 +5343,7 @@ class HS_Decks_Manager {
                 '@type' => 'ItemList',
                 '@id' => $url . '#deck-list',
                 'name' => sprintf('Колоды архетипа %s%s', $term->name, $mode_name !== '' ? ' — ' . $mode_name : ''),
-                'numberOfItems' => $deck_count,
+                'numberOfItems' => count($list_items),
                 'itemListElement' => $list_items,
             );
         }
@@ -5528,7 +5472,7 @@ class HS_Decks_Manager {
         
         $deck_id = intval($atts['id']);
         
-        if (!$deck_id || !in_array(get_post_type($deck_id), array('hs_deck', 'top_deck_legend'), true)) {
+        if (!Unified_HS_Deck_Visibility::can_show($deck_id)) {
             return '<p style="color:red;">Колода не найдена</p>';
         }
 
@@ -5538,26 +5482,26 @@ class HS_Decks_Manager {
         
         $show_announcement_single = get_post_meta($deck_id, '_show_announcement_single', true) === '1';
         
-        ob_start();
-
         $this->enqueue_front_assets();
-        // Маленький per-shortcode тюнинг — добавляем как inline style к нашему handle,
-        // чтобы основной CSS-файл оставался кэшируемым и одинаковым для всех страниц.
-        wp_add_inline_style(
-            'hs-decks-front',
-            '.hs-single-deck-container{max-width:600px;margin:20px auto}'
-            . '.hs-single-deck-container .deck-card{margin:0}'
-            . '.hs-single-deck-container .deck-card.deck-single{display:block !important}'
-        );
+        require_once __DIR__ . '/../includes/class-unified-hs-article-deck.php';
+
+        $announcement_box = $show_announcement_single
+            ? $this->get_global_announcement_box(true)
+            : '';
+
+        // [hs_deck] и [tape-deck] всегда выводят одну колоду. Настройки вида
+        // ленты на этой же странице не должны подменять её шорткодом из ленты.
+        $card = $this->get_single_deck_html($deck_id);
+
+        ob_start();
         ?>
         <div class="hs-single-deck-container">
-            <?php $announcement_box = $show_announcement_single ? $this->get_global_announcement_box(true) : ''; ?>
             <?php if ($announcement_box): ?>
             <div class="hs-announcement-wrapper">
-                <?php echo $announcement_box; ?>
+                <?php echo $announcement_box; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rendered announcement. ?>
             </div>
             <?php endif; ?>
-            <?php echo $this->get_single_deck_html($deck_id); ?>
+            <?php echo $card; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Rendered deck. ?>
         </div>
         
         <?php
@@ -5586,11 +5530,8 @@ class HS_Decks_Manager {
         $filtered = array();
         $previous_deck_name = null;
         // Минимальное количество игр для показа колоды (можно изменить через фильтр)
-        $min_games = apply_filters('hs_decks_min_games_filter', self::FEED_MIN_GAMES);
-        // Можно отключить фильтрацию дубликатов отдельно
+        $min_games = $this->feed_game_threshold();
         $filter_duplicates = apply_filters('hs_decks_filter_duplicates', true);
-        // Можно отключить фильтрацию по количеству игр отдельно
-        $filter_low_games = apply_filters('hs_decks_filter_low_games', true);
         $archetype_window_size = max(1, absint(apply_filters('hs_decks_archetype_window_size', 6)));
         $archetype_window_limit = max(1, absint(apply_filters('hs_decks_archetype_window_max', 2)));
         $filter_archetype_window = apply_filters('hs_decks_filter_archetype_window', true)
@@ -5599,9 +5540,9 @@ class HS_Decks_Manager {
         $recent_archetypes = array();
         $archetype_lookback = max(0, $archetype_window_size - 1);
 
-        // Прогреваем мета-кэш одним запросом — get_total_games() ниже делает несколько
+        // Прогреваем мета-кэш одним запросом — get_deck_stats() ниже делает несколько
         // get_post_meta() на пост, без префетча это N×3+ запросов к БД.
-        if ($filter_low_games) {
+        if ($min_games > 0) {
             update_meta_cache('post', $post_ids);
         }
         if ($filter_archetype_window) {
@@ -5625,13 +5566,8 @@ class HS_Decks_Manager {
                 continue;
             }
             
-            // Проверяем количество игр.
-            if ($filter_low_games) {
-                $total_games = $this->get_total_games($post_id);
-                // Фильтруем только если есть статистика и она меньше минимума.
-                if ($total_games > 0 && $total_games < $min_games) {
-                    continue; // Пропускаем колоды с малым числом игр.
-                }
+            if (!$this->meets_game_threshold($post_id, $min_games)) {
+                continue;
             }
 
             $archetype_key = '';
@@ -5726,18 +5662,25 @@ class HS_Decks_Manager {
         return $formatted === '' ? '0' : $formatted;
     }
     
-    /**
-     * Получение общего количества игр для колоды
-     * Проверяет различные возможные мета-поля для хранения статистики
-     */
-    private function get_total_games($post_id) {
-        $stats = $this->get_deck_stats($post_id);
-        return (int) $stats['games'];
+    private function feed_game_threshold() {
+        return apply_filters('hs_decks_filter_low_games', true)
+            ? (int) apply_filters('hs_decks_min_games_filter', self::FEED_MIN_GAMES) : 0;
     }
-    
+
+    /** A zero game count means no statistics; these decks remain eligible. */
+    private function meets_game_threshold($post_id, $min_games) {
+        if ($min_games <= 0) {
+            return true;
+        }
+        $games = (int) self::get_deck_stats($post_id)['games'];
+        return $games === 0 || $games >= $min_games;
+    }
+
     private function get_decks_html($args = array(), $shortcode_atts = array()) {
         $default_args = array(
             'post_type' => 'hs_deck',
+            'post_status' => 'publish',
+            'has_password' => false,
             'posts_per_page' => (int) apply_filters('hs_decks_feed_max_posts', 250),
             'orderby' => 'date',
             'order' => 'DESC',
@@ -5755,12 +5698,13 @@ class HS_Decks_Manager {
         // НЕ кэшируем random-режим (orderby=rand) — иначе все посетители увидят одинаковую "случайность".
         // TTL увеличен до 12 часов для оптимальной производительности — кэш сбрасывается автоматически при сохранении колод
         $is_random = (isset($args['orderby']) && $args['orderby'] === 'rand');
-        $cache_ttl = (int) apply_filters('hs_decks_html_cache_ttl', 12 * HOUR_IN_SECONDS);
+        $cache_ttl = Unified_HS_Deck_Visibility::cache_ttl(apply_filters('hs_decks_html_cache_ttl', 12 * HOUR_IN_SECONDS));
         $cache_key = '';
         if (!$is_random && $cache_ttl > 0) {
             $key_payload = array(
                 'v'    => self::get_decks_cache_version(),
                 'plugin' => $this->get_frontend_version(''),
+                'home' => home_url(),
                 'args' => $args,
                 'sc'   => $shortcode_atts,
             );
@@ -5824,7 +5768,7 @@ class HS_Decks_Manager {
             // и get_post() ниже работает из object cache, который WP_Query уже прогрел.
             $all_posts = wp_list_pluck($query->posts, 'ID');
 
-            $all_posts = $this->filter_deck_feed_flags($all_posts, $is_random);
+            $all_posts = Unified_HS_Deck_Visibility::feed_ids($all_posts, $is_random);
 
             // Фильтруем колоды: убираем последовательные дубликаты и колоды с малым числом игр
             $filtered_posts = $this->filter_decks($all_posts);
@@ -5900,6 +5844,9 @@ class HS_Decks_Manager {
     }
 
     private function render_deck_page_panel($post_id) {
+        if (!Unified_HS_Deck_Visibility::can_show_panel($post_id)) {
+            return '';
+        }
         if (get_post_meta($post_id, '_hs_deck_archived', true) === '1' && !current_user_can('edit_post', $post_id)) {
             return '<p class="no-decks">Колода находится в архиве</p>';
         }
@@ -6084,7 +6031,7 @@ class HS_Decks_Manager {
 
     private function get_single_deck_html($post_id) {
         $show_proof_option = get_post_meta($post_id, '_show_proof_single', true);
-        return $this->render_deck_card($post_id, $show_proof_option === '1', false);
+        return $this->render_deck_card($post_id, $show_proof_option === '1', article: true);
     }
 
     private function get_legacy_deck_terms($post_id, $taxonomy) {
@@ -6293,16 +6240,17 @@ class HS_Decks_Manager {
      * @param bool $deck_page Своя страница колоды: заголовок и картинку уже выводит тема,
      *                        поэтому карточка становится панелью с кодом, статистикой и ссылками.
      */
-    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false, $feed_card = false) {
+    private function render_deck_card($post_id, $show_proof = true, $show_dust = true, $priority_image = false, $wide_image = null, $deck_page = false, $feed_card = false, $article = false) {
         $post_type = get_post_type($post_id);
         // AJAX и WP-CLI формируют ту же ленту до первого вызова шорткода.
-        $is_single = $deck_page || (!$feed_card && !did_action('hs_decks_shortcode_called'));
+        $is_single = $article || $deck_page || (!$feed_card && !did_action('hs_decks_shortcode_called'));
         $use_wide_image = is_bool($wide_image) ? $wide_image : $is_single;
         $single_class = ($is_single ? ' deck-single' : '') . ($deck_page ? ' deck-page' : '');
         $deck_code = get_post_meta($post_id, '_deck_code', true);
         if (empty($deck_code) && $post_type === 'top_deck_legend') {
             $deck_code = get_post_meta($post_id, 'code', true);
         }
+        $deck_code = is_string($deck_code) ? trim($deck_code) : '';
         $rank_proof = get_post_meta($post_id, '_rank_proof', true);
         if (empty($rank_proof) && $post_type === 'top_deck_legend') {
             $rank_proof = get_post_meta($post_id, 'evidence', true);
@@ -6318,12 +6266,12 @@ class HS_Decks_Manager {
             $custom_tags_array = Unified_HS_Auto_Tags::merge($custom_tags_array, Unified_HS_Auto_Tags::stored_tags($post_id));
         }
         $title = get_the_title($post_id);
-        $dust_cost = get_post_meta($post_id, '_dust_cost', true) ?: 0;
+        $dust_cost = get_post_meta($post_id, '_dust_cost', true);
         $likes = get_post_meta($post_id, '_deck_likes', true) ?: 0;
         $dislikes = get_post_meta($post_id, '_deck_dislikes', true) ?: 0;
         $thumbnail_id = get_post_thumbnail_id($post_id);
         $deck_image = ($thumbnail_id && !$deck_page) ? $this->render_deck_image_markup($thumbnail_id, $title, $priority_image, $use_wide_image) : '';
-        
+        $dust_cost = $article ? Unified_HS_Article_Deck::dust((string) $deck_code, $dust_cost) : (int) $dust_cost;
         $stats = $this->get_deck_stats($post_id);
         $wins = $stats['wins'];
         $losses = $stats['losses'];
@@ -6413,24 +6361,29 @@ class HS_Decks_Manager {
         }
         
         $list_cards = $deck_page ? array() : $this->get_deck_list_cards((string) $deck_code);
+        $manual = ($article || $deck_page) && $deck_code !== ''
+            ? '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($deck_code) . '"></noscript>'
+            : '';
         ob_start();
         ?>
         <div class="deck-card<?php echo $single_class; ?>"
              data-deck-id="<?php echo $post_id; ?>" 
              data-copy-class="<?php echo esc_attr($copy_class); ?>"
              data-class="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $class_slugs)); ?>"
-             data-mode="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $mode_slugs)); ?>" 
-             data-likes="<?php echo $likes; ?>"
-             data-dislikes="<?php echo $dislikes; ?>"
-             data-dust="<?php echo $dust_cost; ?>" 
+             data-mode="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $mode_slugs)); ?>"
+             data-title="<?php echo esc_attr(hs_mb_lower($title)); ?>"
+             <?php if ($dust_cost !== null): ?>data-dust="<?php echo esc_attr($dust_cost); ?>"<?php endif; ?>
+             <?php if (!$article): ?>
+             data-likes="<?php echo esc_attr($likes); ?>"
+             data-dislikes="<?php echo esc_attr($dislikes); ?>"
              data-games="<?php echo esc_attr($total_games); ?>"
              data-winrate="<?php echo esc_attr($winrate); ?>"
              data-date="<?php echo esc_attr($date_timestamp); ?>"
              data-streamer="<?php echo esc_attr($streamer_key); ?>"
              data-tags="<?php echo esc_attr(wp_json_encode($tag_keys)); ?>"
-             data-title="<?php echo esc_attr(hs_mb_lower($title)); ?>"
-             data-search="<?php echo esc_attr($search_string); ?>">
-            
+             data-search="<?php echo esc_attr($search_string); ?>"
+             <?php endif; ?>>
+
             <div class="deck-header">
                 <?php if (!$deck_page): ?>
                 <h3 class="deck-title">
@@ -6470,15 +6423,14 @@ class HS_Decks_Manager {
                     <?php if ($display_player): ?>
                     <span class="deck-player"><?php echo $deck_page ? '<span class="deck-meta-label">Игрок</span> ' : ''; ?><?php echo esc_html($display_player); ?></span>
                     <?php endif; ?>
+                    <?php if ($article) { echo Unified_HS_Article_Deck::contents($list_cards); } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped card names and links. ?>
                 </div>
                 <?php endif; ?>
                 <?php if (!empty($custom_tags_array)): ?>
                 <div class="deck-tags">
-                    <?php 
-                    foreach ($custom_tags_array as $tag) {
-                        echo '<span class="deck-tag">' . esc_html($tag) . '</span>';
-                    }
-                    ?>
+                    <?php foreach ($custom_tags_array as $tag): ?>
+                    <span class="deck-tag"><?php echo esc_html($tag); ?></span>
+                    <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
             </div>
@@ -6494,16 +6446,12 @@ class HS_Decks_Manager {
             
             <?php if ($deck_page && $deck_code !== ''): ?>
             <div class="deck-code-field">
-                <?php
-                $manual = '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($deck_code) . '"></noscript>';
-                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-                echo $this->render_copy_code_button($deck_code) . $manual;
-                ?>
+                <?php echo $this->render_copy_code_button($deck_code) . $manual; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
             </div>
             <?php endif; ?>
             <?php if (!$deck_page || ($show_proof && $rank_proof)): ?>
             <div class="deck-actions">
-                <?php if (!$deck_page) { echo $this->render_copy_code_button($deck_code); } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                <?php if (!$deck_page) { echo $this->render_copy_code_button($deck_code) . $manual; } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                 <?php if ($show_proof && $rank_proof): ?>
                     <button type="button" class="proof-btn" data-proof="<?php echo esc_url($rank_proof); ?>">
                         Доказательство Легенды
@@ -6531,7 +6479,7 @@ class HS_Decks_Manager {
 
             <?php echo $show_all_class_modes ? '' : $this->render_deck_archetype_link($post_id, $title, $mode_slugs, $this->get_deck_class_key($class_slugs, $class_names)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
             <?php
-            if (!$deck_page) {
+            if (!$deck_page && !$article) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_deck_list_row() экранирует сам.
                 echo $this->render_deck_list_row(array(
                     'post_id' => $post_id,
@@ -6997,7 +6945,7 @@ class HS_Decks_Manager {
             'view' => ''
         ), $atts);
         
-        $deck_ids = array_map('intval', explode(',', $atts['ids']));
+        $deck_ids = array_filter(array_map('intval', explode(',', $atts['ids'])), array(Unified_HS_Deck_Visibility::class, 'can_show'));
         if ($atts['view'] === 'list') {
             $visible = array_filter($deck_ids, static function ($deck_id) {
                 return get_post_meta($deck_id, '_hs_deck_archived', true) !== '1' || current_user_can('edit_post', $deck_id);

@@ -159,6 +159,12 @@ add_filter('hs_decks_archetype_page', function ($page, $deck) use (&$card_page_l
 }, 10, 2);
 
 $card_render = new ReflectionMethod($card_manager, 'render_deck_card');
+$card_without_code = $card_manager->single_deck_shortcode(array('id' => $card_deck_ids[0]));
+hs_integration_assert(
+    str_contains($card_without_code, 'Чистый Паладин') && !str_contains($card_without_code, 'copy-code-btn') && !str_contains($card_without_code, 'deck-code-input'),
+    'an illustrated deck without a code must keep its title and omit the unusable copy control'
+);
+update_post_meta($card_deck_ids[0], '_deck_code', 'AAECAZ8FBLSBB+XBB53dBwAA');
 $card_html = $card_render->invoke($card_manager, $card_deck_ids[0]);
 
 hs_integration_assert(
@@ -191,7 +197,7 @@ hs_integration_assert(
     'dust chip has no dust icon'
 );
 hs_integration_assert(
-    (bool) preg_match('#<button type="button" class="copy-code-btn" data-code="[^"]*"><span class="copy-code-icon" aria-hidden="true">.*</span><span class="copy-code-label">Скопировать код</span></button>#s', $card_html),
+    (bool) preg_match('#<button type="button" class="copy-code-btn" data-code="[^"]+"><span class="copy-code-icon" aria-hidden="true">.*</span><span class="copy-code-label">Скопировать код</span></button>#s', $card_html),
     'copy button has no icon and visible label'
 );
 
@@ -230,7 +236,6 @@ hs_integration_assert(str_contains($group_html, 'data-copy-class="voin"') && str
 delete_post_meta($copy_fixture, '_deck_code');
 
 // Own deck page: the theme already prints the title, date and image, so the panel must not repeat them.
-update_post_meta($card_deck_ids[0], '_deck_code', 'AAECAZ8FBLSBB+XBB53dBwAA');
 update_post_meta($card_deck_ids[0], '_deck_streamer', 'Dmoney');
 $card_page_panel = new ReflectionMethod($card_manager, 'render_deck_page_panel');
 $card_page_html = $card_page_panel->invoke($card_manager, $card_deck_ids[0]);
@@ -313,12 +318,381 @@ foreach ($card_related_ids as $card_related_id) {
     wp_delete_post($card_related_id, true);
 }
 
-// Decks embedded into articles ([hs_deck id=…]) keep their own title.
+// The feed shortcode has already run. Single article decks keep their own title,
+// copy action and known price regardless of the feed's selected view.
+update_post_meta($card_deck_ids[0], '_use_feed_shortcode', '1');
+update_post_meta($card_deck_ids[0], '_feed_shortcode', 'Only for the feed');
 $card_embed_html = do_shortcode('[hs_deck id="' . (int) $card_deck_ids[0] . '"]');
+delete_post_meta($card_deck_ids[0], '_use_feed_shortcode');
+delete_post_meta($card_deck_ids[0], '_feed_shortcode');
 hs_integration_assert(
-    strpos($card_embed_html, 'class="deck-title"') !== false && strpos($card_embed_html, 'deck-page') === false,
-    'embedded deck card lost its title'
+    str_contains($card_embed_html, 'class="deck-card deck-single"')
+        && !str_contains($card_embed_html, 'Only for the feed')
+        && str_contains($card_embed_html, 'class="deck-title"')
+        && str_contains($card_embed_html, 'href="' . esc_url(get_permalink($card_deck_ids[0])) . '"')
+        && str_contains($card_embed_html, '27 840 пыли')
+        && str_contains($card_embed_html, 'data-dust="27840"'),
+    'article deck lost its title, link or stored price after the feed'
 );
+
+// A deck can become private after the article was published. Even in an
+// article that also contains a feed, its old code and proof must stay hidden.
+(static function ($code, $manager) {
+    $operator = get_current_user_id();
+    $editor = wp_insert_user(array('user_login' => 'deck-test-' . wp_generate_uuid4(), 'user_pass' => wp_generate_password(), 'role' => 'editor'));
+    hs_integration_assert(!is_wp_error($editor), 'Could not set up a deck editor');
+    $account = get_user_by('id', $editor);
+    foreach (array('edit_hs_decks', 'edit_published_hs_decks', 'edit_private_hs_decks', 'publish_hs_decks') as $cap) {
+        $account->add_cap($cap);
+    }
+    // An editable shortcode inside a public deck must never populate the shared
+    // feed, archive, or AJAX cache with its editor's preview.
+    $wrapper = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Публичный контейнер'));
+    wp_set_object_terms($wrapper, 'chistyj-paladin', 'deck_archetype');
+    wp_set_object_terms($wrapper, 'standart', 'deck_mode');
+    update_post_meta($wrapper, '_deck_code', 'AAECAZ8FBLSBB+XBB53dBwAA');
+    update_post_meta($wrapper, '_hide_from_feed', '0');
+    update_post_meta($wrapper, '_use_feed_shortcode', '1');
+    $filters = (new ReflectionMethod($manager, 'read_deck_feed_filters'))->invoke($manager, array(), array());
+    $render = new ReflectionMethod($manager, 'render_decks_feed');
+    $legacy = new ReflectionMethod($manager, 'get_decks_html');
+    $ajax = static function () use ($manager) {
+        $post = $_POST;
+        $request = $_REQUEST;
+        $_POST = $_REQUEST = array('nonce' => wp_create_nonce('hs_decks_nonce'), 'per_page' => 33);
+        $stop = static fn() => static function () { throw new RuntimeException('fixture-ajax-complete'); };
+        add_filter('wp_doing_ajax', '__return_true');
+        add_filter('wp_die_ajax_handler', $stop, PHP_INT_MAX);
+        ob_start();
+        try {
+            $manager->handle_filter_decks_ajax();
+        } catch (RuntimeException $error) {
+            if ($error->getMessage() !== 'fixture-ajax-complete') {
+                throw $error;
+            }
+        } finally {
+            $response = json_decode(ob_get_clean(), true);
+            remove_filter('wp_die_ajax_handler', $stop, PHP_INT_MAX);
+            remove_filter('wp_doing_ajax', '__return_true');
+            $_POST = $post;
+            $_REQUEST = $request;
+        }
+        hs_integration_assert(!empty($response['success']), 'Missing AJAX feed result');
+        return $response['data']['html'];
+    };
+    $views = static function () use ($manager, $render, $legacy, $filters, $ajax) {
+        return array(
+            'server' => $render->invoke($manager, $filters, 31)['html'],
+            'classic' => $legacy->invoke($manager, array('posts_per_page' => 32)),
+            'archive' => $manager->archetype_shortcode(array('slug' => 'chistyj-paladin', 'per_page' => 34)),
+            'ajax' => $ajax(),
+        );
+    };
+    $leaks = array();
+    foreach (array('hs_deck', 'top_deck_legend') as $type) {
+        $temporary = !post_type_exists($type);
+        if ($temporary) {
+            register_post_type($type, array('public' => true));
+        }
+        wp_set_current_user($editor);
+        $id = wp_insert_post(array('post_type' => $type, 'post_status' => 'publish', 'post_title' => 'Эталон доступа'), true);
+        hs_integration_assert(!is_wp_error($id), 'Could not set up a deck for access checks');
+        update_post_meta($id, '_deck_code', $code);
+        update_post_meta($id, '_use_feed_shortcode', '1');
+        update_post_meta($id, '_feed_shortcode', 'Подмена ленты');
+        update_post_meta($id, '_show_proof_single', '1');
+        update_post_meta($id, '_hide_from_feed', '0');
+        update_post_meta($wrapper, '_feed_shortcode', '[hs_deck id="' . $id . '"]');
+        wp_set_current_user(0);
+        $manager->bump_decks_cache_version();
+        $public = $views();
+        foreach ($public as $name => $html) {
+            hs_integration_assert(str_contains($html, 'data-deck-id="' . $wrapper . '"')
+                && str_contains($html, 'Эталон доступа'), "Missing public controls in $name");
+        }
+        foreach (array('publish', 'draft', 'pending', 'private', 'password', 'archive') as $state) {
+            wp_set_current_user($editor);
+            wp_update_post(array(
+                'ID' => $id,
+                'post_status' => in_array($state, array('draft', 'pending', 'private'), true) ? $state : 'publish',
+                'post_password' => 'password' === $state ? 'fixture-only' : '',
+            ));
+            update_post_meta($id, '_hs_deck_archived', 'archive' === $state ? '1' : '0');
+            if ('publish' !== $state) {
+                $views();
+                wp_set_current_user(0);
+                foreach ($views() as $name => $html) {
+                    if (!str_contains($html, 'data-deck-id="' . $wrapper . '"') || str_contains($html, 'Эталон доступа')
+                        || str_contains($html, 'data-deck-id="' . $id . '"')) {
+                        $leaks[] = "$type/$name/$state/after-editor";
+                    }
+                }
+            }
+            foreach (array(0, $editor) as $visitor) {
+                wp_set_current_user($visitor);
+                if (!$visitor && 'publish' !== $state) {
+                    if ('hs_deck' === $type) {
+                        $panel = (new ReflectionMethod($manager, 'render_deck_page_panel'))->invoke($manager, $id);
+                        if (str_contains($panel, 'data-code="' . $code . '"') || str_contains($panel, 'Эталон доступа')) {
+                            $leaks[] = "$type/single-page/$state/guest";
+                        }
+                        if ('password' === $state) {
+                            add_filter('post_password_required', '__return_false');
+                            try {
+                                $panel = (new ReflectionMethod($manager, 'render_deck_page_panel'))->invoke($manager, $id);
+                                hs_integration_assert(str_contains($panel, 'data-code="' . $code . '"')
+                                    && !str_contains(do_shortcode('[hs_deck id="' . $id . '"]'), $code), 'Unlock only the requested single post');
+                            } finally {
+                                remove_filter('post_password_required', '__return_false');
+                            }
+                        }
+                    }
+                    foreach (array('grid', 'list') as $view) {
+                        $group = do_shortcode('[hs_deck_group ids="' . $id . '" view="' . $view . '"]');
+                        hs_integration_assert(!str_contains($group, $code) && !str_contains($group, 'Эталон доступа'), 'No hidden deck in ' . $view);
+                    }
+                }
+                foreach (array('hs_deck', 'tape-deck') as $tag) {
+                    $html = do_shortcode('[' . $tag . ' id="' . $id . '"]');
+                    $expected = $visitor || 'publish' === $state;
+                    if ($expected ? !str_contains($html, 'data-code="' . $code . '"')
+                        : (str_contains($html, $code) || str_contains($html, 'Эталон доступа') || str_contains($html, 'class="deck-card'))) {
+                        $leaks[] = $type . '/' . $tag . '/' . $state . '/' . ($visitor ? 'editor' : 'guest');
+                    }
+                }
+            }
+        }
+        wp_delete_post($id, true);
+        if ($temporary) {
+            unregister_post_type($type);
+        }
+    }
+    wp_set_current_user($operator);
+    wp_delete_post($wrapper, true);
+    require_once ABSPATH . 'wp-admin/includes/user.php';
+    wp_delete_user($editor);
+    hs_integration_assert(!$leaks, 'Published decks only for guests, editable decks for editors: ' . implode(', ', $leaks));
+})($list_code, $card_manager);
+
+// IndexPilot removes the deck plugin's competing head callback. Exercise that
+// hook and the real list builder together, using only this fixture's callbacks.
+(static function ($manager) {
+    $load = static function ($class) {
+        $file = __DIR__ . '/indexpilot-src/' . str_replace('\\', '/', substr($class, strlen('IndexPilot\\'))) . '.php';
+        if (str_starts_with($class, 'IndexPilot\\') && is_readable($file)) {
+            require_once $file;
+        }
+    };
+    spl_autoload_register($load);
+    $prior = $GLOBALS['wp_query'];
+    $main = $GLOBALS['wp_the_query'];
+    $get = $_GET;
+    $head = $GLOBALS['wp_filter']['wp_head'];
+    $GLOBALS['wp_filter']['wp_head'] = new WP_Hook();
+    // Keep IndexPilot's actual game module, including current-version selection,
+    // without booting its unrelated admin, cron, network and database setup hooks.
+    $singleton = new ReflectionProperty(IndexPilot\Plugin::class, 'instance');
+    $original = $singleton->getValue();
+    $plugin = new IndexPilot\Plugin();
+    $singleton->setValue(null, $plugin);
+    $module = $plugin->game();
+    add_action('indexpilot_schema_graph', array($module, 'schema'), 10, 2);
+    $prior_versions = get_option('indexpilot_deck_versions', null);
+    $fixtures = array();
+    $failures = array();
+    $slug = 'public-format-fixture';
+    try {
+        $inserted = wp_insert_term('Пример режима', 'deck_archetype', array('slug' => $slug));
+        $term = get_term($inserted['term_id'], 'deck_archetype');
+        foreach (array(
+            'previous' => 'standart', 'wild' => 'volnyj', 'standard' => 'standart',
+            'few-games' => 'tavern', 'archived' => 'volnyj', 'hidden' => 'volnyj', 'password' => 'volnyj',
+        ) as $label => $mode) {
+            $id = wp_insert_post(array(
+                'post_type' => 'hs_deck', 'post_status' => 'publish',
+                'post_title' => 'Режим ' . $label,
+                'post_date' => '2025-12-01 10:0' . count($fixtures) . ':00',
+                'post_password' => 'password' === $label ? wp_generate_password(12) : '',
+            ));
+            $fixtures[$label] = $id;
+            wp_set_object_terms($id, array((int) $term->term_id), 'deck_archetype');
+            wp_set_object_terms($id, $mode, 'deck_mode');
+            update_post_meta($id, '_hide_from_feed', 'hidden' === $label ? '1' : '0');
+        }
+        update_post_meta($fixtures['archived'], '_hs_deck_archived', '1');
+        update_post_meta($fixtures['few-games'], '_deck_games', '8');
+        update_post_meta($fixtures['standard'], '_deck_games', '10');
+        update_option('indexpilot_deck_versions', array('map' => array($fixtures['previous'] => $fixtures['standard'])));
+        $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = new WP_Query(array('deck_archetype' => $slug, 'post_type' => 'hs_deck'));
+        hs_integration_assert(is_tax('deck_archetype') && class_exists('IndexPilot\Plugin'), 'Missing term or IndexPilot fixture');
+        $base = get_term_link($term);
+        $context = new IndexPilot\Resolver\Context('term', (int) $term->term_id, 'deck_archetype');
+        $crumbs = array(array('name' => 'Главная', 'url' => home_url('/')), array('name' => $term->name, 'url' => $base));
+        // Exercise the three public-host filters only in this CLI call. The disposable
+        // site's settings, HTTP responses and indexing policy stay unchanged.
+        $robots = static function (bool $visible) use ($manager, $context, &$failures) {
+            $public = static fn() => '1';
+            add_filter('pre_option_blog_public', $public, PHP_INT_MAX);
+            try {
+                $ip = $manager->filter_indexpilot_robots(array('index', 'nofollow'), $context);
+                $wp = $manager->filter_wp_robots(array('index' => true, 'nofollow' => true));
+                $aio = $manager->filter_aioseo_robots_meta(array('index' => 'index', 'nofollow' => 'nofollow'));
+                $want = $visible ? 'index' : 'noindex';
+                if (!in_array($want, $ip, true) || !in_array('nofollow', $ip, true) || empty($wp[$want])
+                    || empty($wp['nofollow']) || empty($aio[$want]) || empty($aio['nofollow'])) {
+                    $failures[] = 'unexpected robots for ' . ($_GET['hs_mode'] ?? 'default') . ' ' . json_encode(array($ip, $wp, $aio));
+                }
+            } finally {
+                remove_filter('pre_option_blog_public', $public, PHP_INT_MAX);
+            }
+        };
+        $_GET = array();
+        $default = apply_filters('indexpilot_canonical', $base, $context);
+        $sitemap = static function () use ($base) {
+            return array_values(array_filter(HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), static fn($u) => str_starts_with($u, $base)));
+        };
+        $standard = add_query_arg('hs_mode', 'standart', $base);
+        $wild = add_query_arg('hs_mode', 'volnyj', $base);
+        if ($default !== $standard || $sitemap() !== array($standard)) {
+            $failures[] = 'initial sitemap does not use public mode ' . json_encode($sitemap());
+        }
+        add_action('wp_head', array($manager, 'render_archetype_seo_meta'), 2);
+        (new IndexPilot\Compat\ForeignHead())->register();
+        ob_start();
+        do_action('wp_head');
+        $extra = trim(ob_get_clean());
+        hs_integration_assert($extra === '', 'The deck manager must leave this head to IndexPilot');
+        foreach (array('standart' => 'standard', 'volnyj' => 'wild', 'tavern' => '') as $mode => $label) {
+            $_GET = array('hs_mode' => $mode);
+            $url = apply_filters('indexpilot_canonical', $base, $context);
+            $graph = (new IndexPilot\Schema\GraphBuilder())->build(array(
+                'site' => array('url' => home_url('/')),
+                'page' => array('type' => 'CollectionPage', 'url' => apply_filters('indexpilot_own_url', $base, $context)),
+                'breadcrumbs' => apply_filters('indexpilot_breadcrumbs', $crumbs, $context),
+            ));
+            do_action('indexpilot_schema_graph', $graph, $context);
+            $types = array_count_values(array_column($graph->nodes(), '@type'));
+            $trail = $graph->first('BreadcrumbList')['itemListElement'];
+            hs_integration_assert(($types['BreadcrumbList'] ?? 0) === 1 && ($types['CollectionPage'] ?? 0) === 1
+                && count($trail) === 3 && $trail[2]['item'] === $url && $url === add_query_arg('hs_mode', $mode, $base)
+                && !$graph->dangling(), 'One mode-specific page and trail ' . json_encode($types));
+            $list = $graph->node($url . '#decks');
+            $items = $list['itemListElement'] ?? array();
+            $expected = $label ? array(get_permalink($fixtures[$label])) : array();
+            if (array_column($items, 'url') !== $expected || ($list['numberOfItems'] ?? 0) !== count($expected)
+                || ($label && (1 !== ($types['ItemList'] ?? 0) || $graph->first('CollectionPage')['mainEntity']['@id'] !== $url . '#decks'))) {
+                $failures[] = 'public ' . $mode . ' ItemList ' . json_encode(array_column($items, 'url'));
+            }
+            $robots('' !== $label);
+            $feed = $manager->archetype_shortcode(array('slug' => $slug));
+            foreach (array('standard', 'wild', 'few-games', 'archived', 'hidden', 'password') as $key) {
+                if (str_contains($feed, 'data-deck-id="' . $fixtures[$key] . '"') !== ($key === $label)) {
+                    $failures[] = 'visible ' . $mode . ' ' . $key;
+                }
+            }
+        }
+        // A warmed XML list must also stop advertising a newly hidden last deck.
+        wp_update_post(array('ID' => $fixtures['standard'], 'post_password' => wp_generate_password(12)));
+        update_post_meta($fixtures['previous'], '_hs_deck_archived', '1');
+        if ($sitemap() !== array($wild)) {
+            $failures[] = 'the remaining wild deck must own the archive';
+        }
+        update_post_meta($fixtures['wild'], '_hide_from_feed', '1');
+        $_GET = array();
+        $robots(false);
+        if ($sitemap()) {
+            $failures[] = 'an archive without public decks cannot be listed';
+        }
+        update_post_meta($fixtures['few-games'], '_deck_games', '10');
+        if ($sitemap() !== array(add_query_arg('hs_mode', 'tavern', $base))) {
+            $failures[] = 'a deck at the game threshold must restore the archive';
+        }
+        update_post_meta($fixtures['few-games'], '_deck_games', '9');
+        if ($sitemap()) {
+            $failures[] = 'falling below the game threshold must unlist the archive';
+        }
+        update_post_meta($fixtures['few-games'], '_deck_games', '0');
+        if ($sitemap() !== array(add_query_arg('hs_mode', 'tavern', $base))) {
+            $failures[] = 'decks without statistics must remain eligible';
+        }
+        wp_set_object_terms($fixtures['few-games'], 'volnyj', 'deck_mode');
+        if ($sitemap() !== array($wild) || apply_filters('indexpilot_canonical', $base, $context) !== $wild) {
+            $failures[] = 'changing the only public mode must refresh the archive and sitemap together';
+        }
+    } finally {
+        remove_action('indexpilot_schema_graph', array($module, 'schema'), 10);
+        $singleton->setValue(null, $original);
+        if ($prior_versions === null) {
+            delete_option('indexpilot_deck_versions');
+        } else {
+            update_option('indexpilot_deck_versions', $prior_versions);
+        }
+        foreach ($fixtures as $id) {
+            wp_delete_post($id, true);
+        }
+        wp_delete_term($term->term_id, 'deck_archetype');
+        $GLOBALS['wp_filter']['wp_head'] = $head;
+        $GLOBALS['wp_query'] = $prior;
+        $GLOBALS['wp_the_query'] = $main;
+        $_GET = $get;
+        spl_autoload_unregister($load);
+    }
+    hs_integration_assert(!$failures, implode(' | ', $failures));
+})($card_manager);
+
+// Use the feed fixture's known cards and sideboards in a long article. Leave
+// 500 kB for the theme and surrounding copy within a 1.8 MB HTML budget.
+$article_id = $card_deck_ids[1];
+$article_shortcode = '[hs_deck id="' . (int) $article_id . '"]';
+update_post_meta($article_id, '_deck_code', $list_code);
+update_post_meta($article_id, '_dust_cost', 0);
+$article_card_path = static fn($path, $dbf) => 1000 === $dbf ? '/library/test-card/' : $path;
+add_filter('hs_deck_card_path', $article_card_path, 20, 2);
+$article_html = do_shortcode(str_repeat($article_shortcode, 152));
+remove_filter('hs_deck_card_path', $article_card_path, 20);
+hs_integration_assert(
+    strlen($article_html) <= 1300000
+        && substr_count($article_html, 'class="copy-code-btn" data-code="' . $list_code . '"') === 152
+        && str_contains($article_html, 'href="/library/test-card/">Карта А</a>')
+        && str_contains($article_html, 'Модуль А')
+        && str_contains($article_html, 'Музыкант Б')
+        && str_contains($article_html, '×3'),
+    'article must fit every code and linked card list, including sideboards, before the HTML cutoff (' . strlen($article_html) . ' bytes)'
+);
+hs_integration_assert(
+    !str_contains($article_html, 'data-dust=') && !str_contains($article_html, ' пыли'),
+    'missing dust must not be presented as a free deck'
+);
+
+// The ten codes and the price labels on the corresponding December 2026 budget diagrams, in reading order.
+$article_examples = array(
+    array('AAECAZICBN3YB/zuB+X2B6f3Bw31gQfXlwfIrgeqrwfWwAffwAep2Af92QfK5wet9gep+AeggQicgggAAA==', '4 360 пыли'),
+    array('AAECAf0EBLKHB4i+B63aB+H2Bw2zhwf5mwfopQeLsQfWsgfWvAeSxAesxgeqyQed2QeT2gf79Qe/jAgAAA==', '3 580 пыли'),
+    array('AAECAfHhBALtnweI3QcOkeQEhfYEsvcE1J4G1uUGyIwHupUHopcH0q0H4rEH/78H9sEHrNoHptwHAAA=', '2 400 пыли'),
+    array('AAECAR8EmacHmqcHm6cHhesHDamfBM6bB+6fB7TAB9faB9vaB8XwB4D2B5z2B532B572B6SBCNGICAAA', '4 640 пыли'),
+    array('AAECAQcE4+YG69YHstgH3fEHDaWFB8eHB+iHB9CyB5XCB5vCB5zCB6ngB/vgB5L3B5v3B4f8B7WLCAAA', '4 640 пыли'),
+    array('AAECAea5AwLTngbziQgO4fgF0J4G3v8GtpcH4rEH6LEHkr8Hlb8H1+kH+PwHqf0HvoEI6III+4kIAAA=', '4 480 пыли'),
+    array('AAECAea5AwaYoASongbjyAeD2gen9wfziQgM4fgF0J4G3v8GtpcHzpsHm7AHlb8H1+kHqvoHqf0HvoEI+4kIAAA=', '5 000 пыли'),
+    array('AAECAaoIBOCdB9DbB4jdB6f3Bw3t5gbIhwfOmweYrAexsAe1wAfJwAfI5Qe16AfX6Qfm/Qe3/gfA/wcAAA==', '4 300 пыли'),
+    array('AAECAaoIBNPAB83bB9DbB+D2Bw2vnwTRmwfQnQfwqgf8rQe8sQfLtgfDwAfH2wfK2wfa3we3/gf1/wcAAA==', '4 800 пыли'),
+    array('AAECAa0GAqiWB9z7Bw7FlAfkngfSrwebvweyxQevyQeT3wew3wfV4AfZ4Af04Afo8Qfh+gfk+gcAAA==', '4 540 пыли'),
+);
+foreach ($article_examples as [$article_code, $article_price]) {
+    update_post_meta($article_id, '_deck_code', $article_code);
+    $article_html = do_shortcode('[tape-deck id="' . (int) $article_id . '"]');
+    hs_integration_assert(
+        str_contains($article_html, $article_price)
+            && str_contains($article_html, 'data-dust="' . str_replace(array(' ', 'пыли'), '', $article_price) . '"')
+            && str_contains($article_html, 'data-code="' . $article_code . '"')
+            && str_contains($article_html, 'readonly value="' . $article_code . '"'),
+        'the article is missing the verified price (' . $article_price . ') or complete code for manual copying'
+    );
+}
+update_post_meta($article_id, '_dust_cost', 4000);
+hs_integration_assert(str_contains(do_shortcode($article_shortcode), '4 000 пыли'), 'a saved price must supersede the diagram');
+delete_post_meta($article_id, '_dust_cost');
+update_post_meta($article_id, '_deck_code', $list_code);
+hs_integration_assert(!str_contains(do_shortcode($article_shortcode), ' пыли'), 'changing a deck must retire its diagram price');
 
 // Decks embedded in another section (archetype pages) open their image in the site lightbox, not the feed modal.
 $card_image_id = wp_insert_attachment(array('post_title' => 'Disposable deck image', 'post_mime_type' => 'image/png', 'post_status' => 'inherit'));
@@ -343,6 +717,10 @@ hs_integration_assert(
     'deck rows must keep the list view: ' . substr($card_rows, 0, 300)
 );
 update_post_meta($card_deck_ids[0], '_hs_deck_archived', '1');
+hs_integration_assert(
+    !str_contains(do_shortcode('[hs_deck id="' . (int) $card_deck_ids[0] . '"]'), 'data-code='),
+    'the article shortcode leaked an archived code'
+);
 hs_integration_assert(
     substr_count(do_shortcode('[hs_deck_group ids="' . implode(',', array_map('intval', $card_deck_ids)) . '" view="list"]'), 'class="deck-list-row"') === count($card_deck_ids) - 1,
     'an archived deck must not appear among the rows'

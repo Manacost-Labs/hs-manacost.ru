@@ -188,6 +188,9 @@ luminance .45 and `#e2ac40` sits just above it.
   canonical, title («… — страница 2») and description, and the schema lists the cards of that page. They
   used to be `noindex` with the canonical on page 1, two signals that contradict each other, and the cards
   behind them had no indexable list leading to them. They stay out of the sitemap.
+- Long lists link to the middle of each gap in the page numbers. Clean Battlegrounds lists
+  also link to a selection of archived effects. Archived cards link to nearby names in
+  alphabetical order so discovery works with JavaScript off and the archive filter stays optional.
 - `noindex, follow` (meta robots and `X-Robots-Tag`) with the canonical on the clean path: any filter,
   search, sort, view, rank or archive state, with or without a page number; a page past the end of the list; vanilla cards without
   statistics; every page before the first import.
@@ -196,7 +199,9 @@ luminance .45 and `#e2ac40` sits just above it.
 - Own title (≤ 65 characters with « | Манакост») and description (≤ 165) per page; social tags
   rewritten in the buffered head; `og:url` added when the SEO plugin leaves it out.
 - IndexPilot graph (`indexpilot_schema_graph`): `BreadcrumbList` matching the visible crumbs,
-  `ImageObject`, an `ItemList` of the first ten cards of the shown page (lists) or a `Thing` (card URL, name, description and the same preview as Open Graph and Twitter; refresh `render-heights.json` with both render indexes via `tests/card-library/render-index.py`, or the existing cover is used for unknown versions), web page url/name/description/`dateModified`.
+  `ImageObject`, an `ItemList` of the first ten cards of the shown page (lists) or a `Thing` (card URL, name, description and the same preview as Open Graph and Twitter; refresh `render-heights.json` with both render indexes via `tests/card-library/render-index.py`, or the existing cover is used for unknown versions), web page URL, name and description.
+- Omit `dateModified` and XML `lastmod` until the source can identify a meaningful change
+  to the individual page. Catalog and statistics import times apply to entire snapshots.
 - `/sitemap-library.xml` lists every indexable address (no query strings) and is added to
   `robots.txt` at priority 10010 on the public primary host only; the `.com` mirror and staging do
   not advertise it.

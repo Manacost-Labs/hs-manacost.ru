@@ -17,10 +17,11 @@ final class HS_BG_Heroes_Sync {
 
 	public const PATH = '/v1/battlegrounds/heroes/stats';
 
-	private const BUDGET   = 40;
-	private const LOCK     = 'hs_bg_heroes_sync_lock';
-	private const LOCK_TTL = 300;
-	private const KEEP     = 300;
+	private const BUDGET      = 40;
+	private const LOCK        = 'hs_bg_heroes_sync_lock';
+	private const LOCK_TTL    = 300;
+	private const KEEP        = 300;
+	private const RETRY_DELAY = 7 * MINUTE_IN_SECONDS;
 
 	/** Hook registration. */
 	public static function register(): void {
@@ -40,63 +41,103 @@ final class HS_BG_Heroes_Sync {
 		}
 	}
 
-	/** Cron entry point. */
-	public static function cron(): void {
-		self::run();
+	/**
+	 * A shared quota can be exhausted at the same minute every hour. Give overdue slices
+	 * one separate chance after the cooldown, leaving the recurring event in place.
+	 *
+	 * @param bool $retry True only for the single recovery event.
+	 */
+	public static function cron( bool $retry = false ): void {
+		$stats = self::run( $retry );
+		if ( ! $retry && $stats['retry_after'] > 0 ) {
+			$at   = time() + $stats['retry_after'];
+			$next = wp_next_scheduled( self::HOOK );
+			if ( false !== $next && $at + self::LOCK_TTL < $next && false === wp_next_scheduled( self::HOOK, array( true ) ) ) {
+				wp_schedule_single_event( $at, self::HOOK, array( true ) );
+			}
+		}
+		do_action( 'hs_bg_heroes_sync_result', $stats );
+	}
+
+	/** Check the switches and lock again when a deferred task actually runs. */
+	private static function skip(): string {
+		if ( HS_BG_Heroes_Page::disabled() ) {
+			wp_clear_scheduled_hook( self::HOOK );
+			wp_clear_scheduled_hook( self::HOOK, array( true ) );
+			return 'disabled';
+		}
+		if ( ! class_exists( 'Manacost_Koloda_API' ) ) {
+			return 'disabled';
+		}
+		return false !== get_transient( self::LOCK ) ? 'locked' : '';
 	}
 
 	/**
 	 * One bounded import pass over every slice.
 	 *
-	 * @return array{updated: int, unchanged: int, failed: int, skipped: string}
+	 * @param bool $retry Only revisit missing and overdue slices on the recovery pass.
+	 * @return array{updated: int, unchanged: int, failed: int, skipped: string, write_failed: bool, retry_after: int}
 	 */
-	public static function run(): array {
+	public static function run( bool $retry = false ): array {
 		$stats = array(
-			'updated'   => 0,
-			'unchanged' => 0,
-			'failed'    => 0,
-			'skipped'   => '',
+			'updated'      => 0,
+			'unchanged'    => 0,
+			'failed'       => 0,
+			'skipped'      => self::skip(),
+			'write_failed' => false,
+			'retry_after'  => 0,
 		);
-		if ( HS_BG_Heroes_Page::disabled() ) {
-			wp_clear_scheduled_hook( self::HOOK );
-			$stats['skipped'] = 'disabled';
-			return $stats;
-		}
-		if ( ! class_exists( 'Manacost_Koloda_API' ) ) {
-			$stats['skipped'] = 'disabled';
-			return $stats;
-		}
-		if ( false !== get_transient( self::LOCK ) ) {
-			$stats['skipped'] = 'locked';
+		if ( '' !== $stats['skipped'] ) {
 			return $stats;
 		}
 		set_transient( self::LOCK, time(), self::LOCK_TTL );
 		try {
-			$started  = time();
-			$snapshot = HS_BG_Heroes_Data::snapshot();
+			$started        = time();
+			$snapshot       = HS_BG_Heroes_Data::snapshot();
+			$saving_overdue = false;
+			$limited        = null;
 			foreach ( HS_BG_Heroes_Data::slices() as $slice ) {
-				if ( time() - $started > self::BUDGET ) {
-					break;
-				}
-				$key    = HS_BG_Heroes_Data::key( $slice['mmr'], $slice['period'] );
-				$parsed = self::fetch( $slice['mmr'], $slice['period'] );
-				if ( null === $parsed ) {
-					++$stats['failed'];
+				$key     = HS_BG_Heroes_Data::key( $slice['mmr'], $slice['period'] );
+				$stored  = $snapshot['slices'][ $key ] ?? null;
+				$overdue = ! empty( $stored['stale'] ) || (int) ( $stored['fetched'] ?? 0 ) < $started - DAY_IN_SECONDS;
+				if ( $retry && ! $overdue ) {
 					continue;
 				}
-				$stored = $snapshot['slices'][ $key ] ?? null;
-				if ( self::same( $stored, $parsed ) || self::older( $stored, $parsed ) ) {
-					// The provider has not refreshed this slice, or fell back to an older copy: no write and no cache purge.
+				$parsed = $limited ?? self::fetch( $slice['mmr'], $slice['period'], $started );
+				if ( is_wp_error( $parsed ) ) {
+					++$stats['failed'];
+					// A 429 applies to every remaining slice. Do not copy it into other per-query caches.
+					if ( 'koloda_http_429' === $parsed->get_error_code() ) {
+						$limited = $parsed;
+					}
+					if ( $overdue ) {
+						$stats['retry_after'] = max( $stats['retry_after'], self::delay( $parsed ) );
+					}
+					continue;
+				}
+				if ( self::unchanged( $stored, $parsed ) ) {
 					++$stats['unchanged'];
 					continue;
 				}
-				$snapshot = self::merge( $snapshot, $key, $parsed );
+				if ( null === $parsed || $parsed['stale'] ) {
+					++$stats['failed'];
+					continue;
+				}
+				$saving_overdue = $saving_overdue || $overdue;
+				$snapshot       = self::merge( $snapshot, $key, $parsed );
 				++$stats['updated'];
 			}
-			if ( $stats['updated'] > 0 ) {
-				$snapshot['updated'] = time();
-				HS_BG_Heroes_Data::save( self::prune( $snapshot ) );
-				HS_BG_Heroes_Page::purge();
+			if ( $stats['updated'] > 0 && ! self::publish( $snapshot ) ) {
+				$stats['failed']      += $stats['updated'];
+				$stats['updated']      = 0;
+				$stats['write_failed'] = true;
+				if ( $saving_overdue ) {
+					$stats['retry_after'] = max( $stats['retry_after'], self::RETRY_DELAY );
+				}
+			}
+			// A later shared limit also covers the slices that failed earlier in this pass.
+			if ( null !== $limited && $stats['retry_after'] > 0 ) {
+				$stats['retry_after'] = max( $stats['retry_after'], self::delay( $limited ) );
 			}
 		} finally {
 			delete_transient( self::LOCK );
@@ -105,44 +146,74 @@ final class HS_BG_Heroes_Sync {
 	}
 
 	/**
+	 * Invalidate both domains once, only after a confirmed write.
+	 *
+	 * @param array<string, mixed> $snapshot Updated snapshot.
+	 */
+	private static function publish( array $snapshot ): bool {
+		$snapshot['updated'] = time();
+		if ( ! HS_BG_Heroes_Data::save( self::prune( $snapshot ) ) ) {
+			return false;
+		}
+		HS_BG_Heroes_Page::purge();
+		return true;
+	}
+
+	/**
+	 * Allow transient failures only. The shared client still controls every request.
+	 *
+	 * @param WP_Error $error Client error or exhausted pass budget.
+	 */
+	private static function delay( WP_Error $error ): int {
+		$code = (string) $error->get_error_code();
+		if ( ! in_array( $code, array( 'budget', 'koloda_unavailable', 'koloda_invalid_response', 'koloda_http_429' ), true ) && ! preg_match( '/^koloda_http_5\d{2}$/D', $code ) ) {
+			return 0;
+		}
+		return max( self::RETRY_DELAY, (int) ( $error->get_error_data()['retry_after'] ?? 0 ) );
+	}
+
+	/**
 	 * Read and validate one slice.
 	 *
-	 * @param string $mmr    Public MMR value.
-	 * @param string $period Public period value.
-	 * @return array<string, mixed>|null
+	 * @param string $mmr     Public MMR value.
+	 * @param string $period  Public period value.
+	 * @param int    $started Start time of this bounded import pass.
+	 * @return array<string, mixed>|WP_Error|null
 	 */
-	private static function fetch( string $mmr, string $period ): ?array {
+	private static function fetch( string $mmr, string $period, int $started ): array|WP_Error|null {
+		if ( time() - $started >= self::BUDGET ) {
+			return new WP_Error( 'budget' );
+		}
 		$request = array(
 			'mmr'    => HS_BG_Heroes_Data::MMR[ $mmr ][0],
 			'period' => HS_BG_Heroes_Data::PERIODS[ $period ][0],
 		);
 		// The provider's default page (300 rows) holds the whole pool of about 120 heroes; a cut list is rejected.
 		$result = Manacost_Koloda_API::get( self::PATH, $request, self::KEEP );
-		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
-			// Stale client copies are not newer than what the snapshot already holds.
-			return null;
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( ! empty( $result['stale'] ) ) {
+			return new WP_Error( (string) ( $result['error'] ?? 'koloda_unavailable' ) );
 		}
 		return HS_BG_Heroes_Data::parse( $result['data'] ?? null, $request );
 	}
 
 	/**
-	 * Whether a validated slice predates the stored one (a provider fallback copy, say).
+	 * Keep newer samples and avoid a write when the provider repeats the last good one.
+	 * An explicitly fresh copy can clear an old provider warning at the same sample time.
 	 *
-	 * @param mixed                $stored Stored slice.
-	 * @param array<string, mixed> $parsed Validated slice.
+	 * @param mixed                     $stored Stored slice.
+	 * @param array<string, mixed>|null $parsed Validated slice.
 	 */
-	private static function older( $stored, array $parsed ): bool {
-		return is_array( $stored ) && $parsed['fetched'] < (int) ( $stored['fetched'] ?? 0 );
-	}
-
-	/**
-	 * Whether a validated slice equals the stored one.
-	 *
-	 * @param mixed                $stored Stored slice.
-	 * @param array<string, mixed> $parsed Validated slice.
-	 */
-	private static function same( $stored, array $parsed ): bool {
-		return is_array( $stored )
+	private static function unchanged( $stored, ?array $parsed ): bool {
+		if ( ! is_array( $stored ) || null === $parsed ) {
+			return false;
+		}
+		if ( $parsed['fetched'] < (int) ( $stored['fetched'] ?? 0 ) ) {
+			return true;
+		}
+		return ! $parsed['stale'] && empty( $stored['stale'] )
 			&& ( $stored['fetched'] ?? null ) === $parsed['fetched']
 			&& ( $stored['level'] ?? null ) === $parsed['level']
 			&& ( $stored['rows'] ?? null ) === $parsed['rows'];

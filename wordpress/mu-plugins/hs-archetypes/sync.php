@@ -102,6 +102,7 @@ final class HS_Archetypes_Sync {
 		try {
 			$started  = time();
 			$snapshot = HS_Archetypes_Data::snapshot();
+			$previous = HS_Archetypes_Page::paths();
 			$cursor   = get_transient( 'hs_archetypes_next_slice' );
 			$resume   = is_int( $cursor ) || is_numeric( $cursor );
 			$changed  = ( $lists || $resume ) && self::import_lists( $snapshot, $stats, $started, $resume ? (int) $cursor : null );
@@ -110,9 +111,6 @@ final class HS_Archetypes_Sync {
 			// Every attempted detail records its time, imported or not.
 			$changed = $changed || ( $snapshot['details'] ?? array() ) !== $before;
 			$left    = self::import_cards( $snapshot, $stats, $started );
-			if ( $stats['cards'] > 0 ) {
-				$purge = array_merge( $purge, self::all_paths( $snapshot ) );
-			}
 			if ( $changed ) {
 				$snapshot            = self::prune( $snapshot );
 				$snapshot['updated'] = time();
@@ -121,19 +119,22 @@ final class HS_Archetypes_Sync {
 			}
 			// Every run: an unchanged map writes nothing, and a new deploy gets its map without new data.
 			HS_Archetypes_Links::save( $snapshot );
-			if ( $stats['updated'] > 0 ) {
-				$purge = array_merge( $purge, self::all_paths( $snapshot ) );
-			}
-			if ( array() !== $purge ) {
-				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
+			if ( $stats['updated'] > 0 || $stats['cards'] > 0 ) {
+				// Include pages removed since the last snapshot so stale HTML cannot survive a 404.
+				$purge = array_merge( $purge, $previous, HS_Archetypes_Page::paths() );
 			}
 			$stats['backlog'] = false !== get_transient( 'hs_archetypes_next_slice' ) || null !== self::next_detail( $snapshot ) || $left;
-			// Matchups and art: a step of their own after the core data is saved and purged, on their own clock.
+			// Publish matchups and art before clearing HTML, so a cache miss sees the whole update.
 			$assets            = HS_Archetypes_Assets::sync( $snapshot, time() + self::ASSET_BUDGET );
 			$stats['art']      = $assets['downloaded'];
 			$stats['art_left'] = $assets['left'];
 			if ( array() !== $assets['paths'] ) {
-				HS_Archetypes_Page::purge( array_values( array_diff( $assets['paths'], $purge ) ) );
+				HS_Archetypes_Data::mark_updated( $assets['paths'] );
+				$purge = array_merge( $purge, $assets['paths'] );
+			}
+			if ( $purge ) {
+				$purge[] = HS_Archetypes_Seo::SITEMAP_PATH;
+				HS_Archetypes_Page::purge( array_values( array_unique( $purge ) ) );
 			}
 			$stats['elapsed'] = time() - $started;
 			if ( ( $stats['backlog'] || $stats['art_left'] ) && false === wp_next_scheduled( self::MORE_HOOK ) ) {
@@ -262,26 +263,42 @@ final class HS_Archetypes_Sync {
 	}
 
 	/**
-	 * Extend lists truncated by the old three-build limit without replacing existing data.
+	 * Recheck legacy builds before the equal-time shortcut. Extend truncated lists only
+	 * where the surviving prefix matches, preserving local links and statistics.
 	 *
 	 * @param array<string, mixed> $stored Stored format from the same provider snapshot.
 	 * @param array<string, mixed> $items Validated catalogue entries.
+	 * @param string               $format Expected game format.
+	 * @param array<mixed>         $rejected Invalid builds reported by the provider, grouped by slug.
 	 * @return 'updated'|'unchanged'
 	 */
-	private static function extend_builds( array &$stored, array $items ): string {
+	private static function extend_builds( array &$stored, array $items, string $format, array $rejected ): string {
 		$expanded = array();
 		$changed  = false;
 		foreach ( $items as $slug => $item ) {
-			$old = $stored['items'][ $slug ]['decks'] ?? array();
-			if ( ! empty( $item['decks'] ) && isset( $stored['items'][ $slug ] ) && ( ! $old || ( $stored['items'][ $slug ]['decks_period'] ?? '' ) !== $item['decks_period'] ) ) {
+			if ( ( $stored['items'][ $slug ]['en'] ?? '' ) !== $item['en'] ) {
+				continue;
+			}
+			$before = $stored['items'][ $slug ]['decks'] ?? array();
+			$old    = self::saved_builds( $before, $item, $format, $rejected[ $slug ] ?? array() );
+			$hero   = HS_Archetypes_Data::build_class( HS_Archetypes_Data::class_of( $item['en'] ), $old );
+			if ( $old !== $before || $stored['items'][ $slug ]['class'] !== $hero ) {
+				$stored['items'][ $slug ]['decks'] = $old;
+				$stored['items'][ $slug ]['class'] = $hero;
+				$changed                           = true;
+			}
+			if ( ! $item['decks'] ) {
+				continue;
+			}
+			if ( ! $old || ( $stored['items'][ $slug ]['decks_period'] ?? '' ) !== $item['decks_period'] ) {
 				self::copy_builds( $stored['items'][ $slug ], $item );
 				$changed = true;
 				continue;
 			}
-			if ( 3 !== count( $old ) || count( $item['decks'] ) <= 3 ) {
+			if ( array_column( $old, 'code' ) !== array_column( array_slice( $item['decks'], 0, count( $old ) ), 'code' ) ) {
 				continue;
 			}
-			if ( array_column( $old, 'code' ) === array_column( array_slice( $item['decks'], 0, 3 ), 'code' ) ) {
+			if ( 3 === count( $old ) && count( $item['decks'] ) > 3 ) {
 				$expanded[ $slug ] = $item;
 			}
 		}
@@ -291,6 +308,7 @@ final class HS_Archetypes_Sync {
 		foreach ( HS_Archetypes_Links::link( $expanded ) as $slug => $item ) {
 			$decks                             = $stored['items'][ $slug ]['decks'];
 			$stored['items'][ $slug ]['decks'] = array_merge( $decks, array_slice( $item['decks'], 3 ) );
+			$stored['items'][ $slug ]['class'] = $item['class'];
 		}
 		return 'updated';
 	}
@@ -303,9 +321,10 @@ final class HS_Archetypes_Sync {
 	 * @return array<string, mixed>|null
 	 */
 	private static function catalogue( string $format, string $period ): ?array {
-		$items  = array();
-		$offset = 0;
-		$extra  = '' === $period ? array() : array(
+		$items    = array();
+		$rejected = array();
+		$offset   = 0;
+		$extra    = '' === $period ? array() : array(
 			'period'    => $period,
 			'has_decks' => 'true',
 		);
@@ -329,18 +348,20 @@ final class HS_Archetypes_Sync {
 			if ( null === $page || $key !== $expected || ( isset( $stamp ) && $stamp !== $page['fetched'] ) ) {
 				return null;
 			}
-			$stamp   = $page['fetched'];
-			$items  += $page['items'];
-			$offset += $limit;
+			$stamp     = $page['fetched'];
+			$rejected += array_diff_key( $page['rejected'], $items );
+			$items    += $page['items'];
+			$offset   += $limit;
 			if ( $offset >= $page['total'] || ! $page['items'] ) {
 				break;
 			}
 		} while ( $offset < self::MAX_PAGES * self::PAGE );
 		return array(
-			'items'   => $items,
-			'fetched' => $stamp,
-			'period'  => $page['patch'],
-			'windows' => $body['meta']['available_periods'] ?? array(),
+			'items'    => $items,
+			'rejected' => $rejected,
+			'fetched'  => $stamp,
+			'period'   => $page['patch'],
+			'windows'  => $body['meta']['available_periods'] ?? array(),
 		);
 	}
 
@@ -352,6 +373,7 @@ final class HS_Archetypes_Sync {
 	 */
 	private static function copy_builds( array &$item, array $source ): void {
 		$item['decks']        = $source['decks'];
+		$item['class']        = HS_Archetypes_Data::build_class( HS_Archetypes_Data::class_of( $item['en'] ), $source['decks'] );
 		$item['ndeck']        = $source['ndeck'];
 		$item['decks_period'] = $source['decks_period'];
 	}
@@ -363,30 +385,83 @@ final class HS_Archetypes_Sync {
 	 * @param string       $format Requested format.
 	 * @param array<mixed> $current Catalogue metadata.
 	 * @param array<mixed> $stored Previous snapshot.
+	 * @return array<mixed> Rejected codes for this pass only. Never persist them in the index.
 	 */
-	private static function fill_builds( array &$items, string $format, array $current, array $stored ): void {
-		$missing = array_filter( $items, static fn( array $row ): bool => empty( $row['decks'] ) );
+	private static function fill_builds( array &$items, string $format, array $current, array $stored ): array {
+		$rejected = $current['rejected'] ?? array();
+		$missing  = array_filter( $items, static fn( array $row ): bool => empty( $row['decks'] ) );
 		foreach ( array_slice( (array) $current['windows'], 0, 6 ) as $window ) {
 			if ( ! $missing ) {
-				return;
+				break;
 			}
 			if ( ! is_string( $window ) || $window === $current['period'] || ! preg_match( '/^[a-z][a-z0-9_.]{0,63}$/D', $window ) ) {
 				continue;
 			}
 			$other = self::catalogue( $format, $window );
 			if ( null === $other ) {
-				self::restore_builds( $items, $missing, $stored, $window );
+				self::restore_builds( $items, $missing, $stored, $format, $rejected, $window );
 				continue;
 			}
 			foreach ( $missing as $slug => $row ) {
 				$source = $other['items'][ $slug ] ?? null;
-				if ( ! empty( $source['decks'] ) && $row['en'] === $source['en'] ) {
+				if ( ! is_array( $source ) || $row['en'] !== $source['en'] ) {
+					continue;
+				}
+				$blocked = ( $rejected[ $slug ] ?? array() ) + ( $other['rejected'][ $slug ] ?? array() );
+				if ( $blocked ) {
+					$rejected[ $slug ] = $blocked;
+					$source['decks']   = array_values( array_filter( $source['decks'], static fn( array $deck ): bool => ! isset( $blocked[ $deck['code'] ] ) ) );
+				}
+				if ( $source['decks'] ) {
 					self::copy_builds( $items[ $slug ], $source );
 					unset( $missing[ $slug ] );
 				}
 			}
 		}
-		self::restore_builds( $items, $missing, $stored );
+		self::restore_builds( $items, $missing, $stored, $format, $rejected );
+		return $rejected;
+	}
+
+	/**
+	 * Do not recover explicitly rejected codes. Revalidate unconfirmed saved builds
+	 * even when a legacy snapshot and the latest catalogue have the same timestamp.
+	 *
+	 * @param array<mixed> $decks Saved builds, possibly including site links.
+	 * @param array<mixed> $item Current validated archetype.
+	 * @param string       $format Expected game format.
+	 * @param array<mixed> $rejected Codes rejected for this archetype.
+	 * @return list<array<mixed>>
+	 */
+	private static function saved_builds( array $decks, array $item, string $format, array $rejected ): array {
+		$builds    = array();
+		$confirmed = array_column( $item['decks'], null, 'code' );
+		$hero      = HS_Archetypes_Data::class_of( $item['en'] );
+		foreach ( $decks as $deck ) {
+			$code = $deck['code'] ?? '';
+			if ( ! is_string( $code ) || isset( $rejected[ $code ] ) ) {
+				continue;
+			}
+			if ( isset( $confirmed[ $code ] ) ) {
+				if ( isset( $confirmed[ $code ]['class'] ) ) {
+					$deck['class'] = $confirmed[ $code ]['class'];
+				} elseif ( '' !== $hero ) {
+					unset( $deck['class'] );
+				}
+				$builds[] = $deck;
+				continue;
+			}
+			$source = array(
+				'deck_code' => $code,
+				'games'     => $deck['games'] ?? 0,
+				'win_rate'  => $deck['wr'] ?? null,
+				'class'     => $deck['class'] ?? null,
+			);
+			$valid  = HS_Archetypes_Data::deck( $source, $format, $hero );
+			if ( null !== $valid ) {
+				$builds[] = array_replace( $deck, $valid );
+			}
+		}
+		return $builds;
 	}
 
 	/**
@@ -395,17 +470,25 @@ final class HS_Archetypes_Sync {
 	 * @param array<mixed> $items Current rows.
 	 * @param array<mixed> $missing Rows without builds.
 	 * @param array<mixed> $stored Previous snapshot.
+	 * @param string       $format Expected game format.
+	 * @param array<mixed> $rejected Codes excluded from recovery by slug.
 	 * @param string       $window Failed period or empty for any.
 	 */
-	private static function restore_builds( array &$items, array &$missing, array $stored, string $window = '' ): void {
+	private static function restore_builds( array &$items, array &$missing, array $stored, string $format, array $rejected, string $window = '' ): void {
 		foreach ( $missing as $slug => $row ) {
 			$old = $stored['items'][ $slug ] ?? null;
-			if ( ! empty( $old['decks'] ) && $row['en'] === $old['en'] ) {
-				$old['decks_period'] ??= $stored['patch'];
-				if ( '' === $window || $window === $old['decks_period'] ) {
-					self::copy_builds( $items[ $slug ], $old );
-					unset( $missing[ $slug ] );
-				}
+			if ( empty( $old['decks'] ) || $row['en'] !== $old['en'] ) {
+				continue;
+			}
+			$old['decks_period'] ??= $stored['patch'];
+			if ( '' !== $window && $window !== $old['decks_period'] ) {
+				continue;
+			}
+			$builds = self::saved_builds( $old['decks'], $row, $format, $rejected[ $slug ] ?? array() );
+			if ( $builds ) {
+				$old['decks'] = $builds;
+				self::copy_builds( $items[ $slug ], $old );
+				unset( $missing[ $slug ] );
 			}
 		}
 	}
@@ -429,10 +512,10 @@ final class HS_Archetypes_Sync {
 		if ( array() === $items ) {
 			return 'failed';
 		}
-		$stored = $snapshot['formats'][ $format ] ?? null;
-		self::fill_builds( $items, $format, $current, $stored ?? array() );
+		$stored   = $snapshot['formats'][ $format ] ?? null;
+		$rejected = self::fill_builds( $items, $format, $current, $stored ?? array() );
 		if ( is_array( $stored ) && ( $stored['fetched'] ?? 0 ) === $fetched && ( $stored['patch'] ?? '' ) === $patch ) {
-			return self::extend_builds( $snapshot['formats'][ $format ], $items );
+			return self::extend_builds( $snapshot['formats'][ $format ], $items, $format, $rejected );
 		}
 		if ( is_array( $stored ) && (int) ( $stored['fetched'] ?? 0 ) >= $fetched ) {
 			return 'unchanged';
@@ -441,6 +524,10 @@ final class HS_Archetypes_Sync {
 		foreach ( $items as $slug => $item ) {
 			if ( isset( $stored['items'][ $slug ]['weekly'] ) ) {
 				$items[ $slug ]['weekly'] = $stored['items'][ $slug ]['weekly'];
+			}
+			if ( HS_Archetypes_Data::indexable( $item ) && isset( $stored['items'][ $slug ] ) && ! HS_Archetypes_Data::indexable( $stored['items'][ $slug ] ) ) {
+				// Newly public guides join the prioritised detail queue immediately.
+				unset( $snapshot['details'][ $format . ':' . $slug ] );
 			}
 		}
 		$snapshot['formats'][ $format ] = array(
@@ -492,12 +579,35 @@ final class HS_Archetypes_Sync {
 		if ( is_array( $stored ) && (int) ( $stored['fetched'] ?? 0 ) >= $parsed['fetched'] && ( $stored['period'] ?? '' ) === $api_period ) {
 			return 'unchanged';
 		}
+		if ( isset( $snapshot['formats'][ $format ] ) ) {
+			self::rank_updates( $snapshot['formats'][ $format ], $stored['rows'] ?? array(), $parsed['rows'], 'all' === $rank && 'patch' === $period );
+		}
 		$snapshot['slices'][ $key ] = array(
 			'fetched' => $parsed['fetched'],
 			'period'  => $api_period,
 			'rows'    => $parsed['rows'],
 		);
 		return 'updated';
+	}
+
+	/**
+	 * The rank table changes only for the guides that gained, lost or changed a row.
+	 *
+	 * @param array<mixed> $meta     Current format.
+	 * @param array<mixed> $old      Previous rows.
+	 * @param array<mixed> $incoming Incoming rows.
+	 * @param bool         $listing  Whether these rows are also on the main listing.
+	 */
+	private static function rank_updates( array &$meta, array $old, array $incoming, bool $listing ): void {
+		$now = time();
+		foreach ( array_keys( $meta['items'] ) as $slug ) {
+			if ( ( $old[ $slug ] ?? null ) !== ( $incoming[ $slug ] ?? null ) ) {
+				$meta['items'][ $slug ]['modified'] = $now;
+				if ( $listing ) {
+					$meta['modified'] = $now;
+				}
+			}
+		}
 	}
 
 	/**
@@ -525,6 +635,73 @@ final class HS_Archetypes_Sync {
 	}
 
 	/**
+	 * Search the public feed only when every statistics window lacked builds. The query also
+	 * matches partial titles, so recheck every candidate before selecting the newest one.
+	 *
+	 * @param array<string, mixed> $item   Catalogue archetype.
+	 * @param array<mixed>|null    $stored Previously validated example.
+	 * @return array<mixed>|null
+	 */
+	private static function example( array $item, ?array $stored ): ?array {
+		if ( ! empty( $item['decks'] ) || ! HS_Archetypes_Data::indexable( $item ) ) {
+			return null;
+		}
+		if ( ( $stored['added'] ?? 0 ) < time() - HS_Archetypes_Data::EXAMPLE_TTL ) {
+			$stored = null;
+		}
+		$query  = array(
+			'format_name' => 'Standard',
+			'q'           => rawurlencode( $item['en'] ),
+			'limit'       => '10',
+		);
+		$result = Manacost_Koloda_API::get( '/v1/constructed/decks', $query, self::KEEP );
+		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) || ! empty( $result['data']['meta']['stale'] ) || ! is_array( $result['data']['data'] ?? null ) ) {
+			return $stored;
+		}
+		foreach ( array_slice( $result['data']['data'], 0, 10 ) as $row ) {
+			$deck = is_array( $row ) ? HS_Archetypes_Data::example( $row, $item ) : null;
+			if ( null !== $deck && ( $stored['added'] ?? 0 ) < $deck['added'] ) {
+				$stored = $deck;
+			}
+		}
+		return $stored;
+	}
+
+	/**
+	 * Only compare dates of two samples with the same verified identity.
+	 * Older imports did not record the identity and could contain unrelated results.
+	 *
+	 * @param array<mixed>      $query Provider request.
+	 * @param string            $name English archetype name before encoding.
+	 * @param array<mixed>|null $stored Saved analysis.
+	 */
+	private static function import_analysis( array $query, string $name, ?array &$stored ): bool {
+		$result = Manacost_Koloda_API::get( self::ANALYSIS_PATH, $query, self::KEEP );
+		if ( is_wp_error( $result ) ) {
+			if ( 'koloda_http_404' !== $result->get_error_code() ) {
+				return false;
+			}
+			$stored = null;
+			return true;
+		}
+		$body = $result['data'] ?? null;
+		// The API's last dated sample may be marked meta.stale. Ignore client
+		// fallbacks and compare the actual sample dates for an identified response.
+		if ( ! empty( $result['stale'] )
+			|| ( $body['data']['format'] ?? '' ) !== $query['format'] || ( $body['data']['archetype'] ?? '' ) !== $name ) {
+			return false;
+		}
+		$analysis = HS_Archetypes_Data::parse_analysis( $body );
+		$same     = ( $stored['archetype'] ?? '' ) === $name && ( $stored['format'] ?? '' ) === $query['format'];
+		$previous = $stored['updated'] ?? 0;
+		if ( null === $analysis || ( $same && HS_Archetypes_Data::valid_analysis_time( $previous ) && $analysis['updated'] < $previous ) ) {
+			return false;
+		}
+		$stored = $analysis;
+		return true;
+	}
+
+	/**
 	 * Import the history and analysis of one archetype. A failed part keeps its stored copy.
 	 *
 	 * @param string               $format Public format value.
@@ -533,14 +710,15 @@ final class HS_Archetypes_Sync {
 	 */
 	private static function import_detail( string $format, string $slug, array &$item ): bool {
 		$stored = HS_Archetypes_Data::detail( $format, $slug );
+		$before = $stored;
 		$query  = array(
-			'archetype' => (string) $item['en'],
+			'archetype' => rawurlencode( $item['en'] ),
 			'format'    => HS_Archetypes_Data::FORMATS[ $format ][0],
 		);
 		$ok     = false;
 		$result = Manacost_Koloda_API::get( self::HISTORY_PATH, $query + array( 'limit' => '100' ), self::KEEP );
 		if ( ! is_wp_error( $result ) && empty( $result['stale'] ) ) {
-			$history = HS_Archetypes_Data::parse_history( $result['data'] ?? null, $query['format'], $query['archetype'] );
+			$history = HS_Archetypes_Data::parse_history( $result['data'] ?? null, $query['format'], $item['en'] );
 			if ( null !== $history ) {
 				$stored['history'] = $history;
 				$item['weekly']    = HS_Archetypes_Data::weekly_change( $history );
@@ -549,19 +727,17 @@ final class HS_Archetypes_Sync {
 		}
 		if ( 'standard' === $format ) {
 			// Mulligan statistics and class matchups exist for Standard only; Wild answers 404.
-			$result = Manacost_Koloda_API::get( self::ANALYSIS_PATH, $query, self::KEEP );
-			if ( ! is_wp_error( $result ) && empty( $result['stale'] ) ) {
-				$analysis = HS_Archetypes_Data::parse_analysis( $result['data'] ?? null );
-				if ( null !== $analysis ) {
-					$stored['analysis'] = $analysis;
-					$ok                 = true;
-				}
-			} elseif ( is_wp_error( $result ) && 'koloda_http_404' === $result->get_error_code() ) {
-				$stored['analysis'] = null;
-				$ok                 = true;
+			$ok      = self::import_analysis( $query, $item['en'], $stored['analysis'] ) || $ok;
+			$example = self::example( $item, $stored['example'] );
+			if ( $stored['example'] !== $example ) {
+				$stored['example'] = $example;
+				$ok                = true;
 			}
 		}
-		if ( $ok ) {
+		if ( $ok && ( $stored !== $before || ! $stored['fetched'] ) ) {
+			if ( $stored !== $before ) {
+				$item['modified'] = time();
+			}
 			$stored['fetched'] = time();
 			update_option( HS_Archetypes_Data::detail_option( $format, $slug ), $stored, false );
 		}
@@ -582,7 +758,8 @@ final class HS_Archetypes_Sync {
 			$items = (array) ( $snapshot['formats'][ $format ]['items'] ?? array() );
 			uasort( $items, static fn( array $a, array $b ): int => $b['games'] <=> $a['games'] );
 			foreach ( $items as $slug => $item ) {
-				foreach ( (array) $item['decks'] as $deck ) {
+				$detail = 'standard' === $format && isset( $snapshot['details'][ $format . ':' . $slug ] ) ? HS_Archetypes_Data::detail( $format, (string) $slug ) : null;
+				foreach ( HS_Archetypes_Data::builds( $item, $detail ) as $deck ) {
 					foreach ( HS_Archetypes_Data::sideboard_ids( $deck['code'] ) as $extra ) {
 						$queue[ $extra ] ??= 0;
 					}
@@ -590,11 +767,8 @@ final class HS_Archetypes_Sync {
 						$queue[ (int) $card[0] ] = $queue[ (int) $card[0] ] ?? $item['games'];
 					}
 				}
-				if ( 'standard' === $format && isset( $snapshot['details'][ $format . ':' . $slug ] ) ) {
-					$analysis = HS_Archetypes_Data::detail( $format, (string) $slug )['analysis'];
-					foreach ( (array) ( $analysis['cards'] ?? array() ) as $card ) {
-						$queue[ (int) $card['dbf'] ] = $queue[ (int) $card['dbf'] ] ?? 0;
-					}
+				foreach ( (array) ( $detail['analysis']['cards'] ?? array() ) as $card ) {
+					$queue[ (int) $card['dbf'] ] = $queue[ (int) $card['dbf'] ] ?? 0;
 				}
 			}
 		}
@@ -629,22 +803,5 @@ final class HS_Archetypes_Sync {
 			}
 		}
 		return $snapshot;
-	}
-
-	/**
-	 * Paths of every page of the section.
-	 *
-	 * @param array<string, mixed> $snapshot Snapshot.
-	 * @return list<string>
-	 */
-	private static function all_paths( array $snapshot ): array {
-		$paths = array();
-		foreach ( array_keys( HS_Archetypes_Data::FORMATS ) as $format ) {
-			$paths[] = HS_Archetypes_Page::list_path( $format );
-			foreach ( array_keys( (array) ( $snapshot['formats'][ $format ]['items'] ?? array() ) ) as $slug ) {
-				$paths[] = HS_Archetypes_Page::detail_path( $format, (string) $slug );
-			}
-		}
-		return $paths;
 	}
 }
