@@ -129,9 +129,14 @@ final class HS_Decks_Card_Catalog {
     }
 
     private static function get_generator_all_card_format_rows() {
+        static $unavailable = false;
+        if ($unavailable) {
+            return array();
+        }
+
         $cache_key = 'hs_generator_all_card_sets_v1';
         $cached = get_transient($cache_key);
-        if (is_array($cached)) {
+        if (is_array($cached) && $cached) {
             return $cached;
         }
 
@@ -146,12 +151,8 @@ final class HS_Decks_Card_Catalog {
              LEFT JOIN corecard cc ON cc.dbf = c.dbf",
             ARRAY_A
         );
-        if (!is_array($rows)) {
-            $rows = array();
-        }
-
         $map = array();
-        foreach ($rows as $row) {
+        foreach ((array) $rows as $row) {
             $dbf = isset($row['dbf']) ? absint($row['dbf']) : 0;
             if (!$dbf) {
                 continue;
@@ -162,6 +163,11 @@ final class HS_Decks_Card_Catalog {
             );
         }
 
+        // Не повторяем сбой на каждой колоде страницы. Следующий запрос попробует снова.
+        if (!$map || !empty($db->last_error)) {
+            $unavailable = true;
+            return array();
+        }
         set_transient($cache_key, $map, 24 * HOUR_IN_SECONDS);
         return $map;
     }
