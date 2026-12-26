@@ -38,11 +38,15 @@ function batch(values, valid) {
     || new Set(values).size !== values.length || !values.every(valid)) throw new Error('Invalid community batch');
 }
 
-/** A WordPress permalink may percent-encode non-ASCII slug characters. */
-function validPublicArticlePath(path) {
-  return typeof path === 'string' && path.length <= 2000 && /^\/(?!\/)/.test(path)
-    && !/[\\\s?#]/.test(path) && !/%(?![0-9a-f]{2})/i.test(path)
-    && !/%(?:2f|5c|3f|23)/i.test(path) && !/^\/(?:wp-|reader-|account(?:\/|$))/i.test(path);
+/** Inspect decoded UTF-8 once, but store and return the exact WordPress permalink. */
+export function validPublicArticlePath(path) {
+  if (typeof path !== 'string' || path.length > 2000 || !/^\/(?!\/)[a-z0-9._~!$&'()*+,;=:@%/-]+$/i.test(path)
+    || /%2f/i.test(path)) return false;
+  try {
+    const decoded = decodeURIComponent(path);
+    return !/[\\\s?#%\u0000-\u001f\u007f-\u009f]/.test(decoded) && !/\/\.{1,2}(?:\/|$)/.test(decoded)
+      && !/^\/(?:wp-|reader-|account(?:\/|$))/i.test(decoded);
+  } catch { return false; }
 }
 
 /** Only an authenticated, freshly checked editorial response can permit article data. */
@@ -79,7 +83,7 @@ function createArticleClient({ key, username, password, origin, editorialOrigin 
   };
 }
 
-/** The manually reviewed discussion pilot is the only eligible comment surface. */
+/** Discussion eligibility is independent of whether the post can be bookmarked. */
 export function createEditorialClient(config, transport = fetch) {
   return createArticleClient(config, '/manacost-reader/v1/threads', transport);
 }

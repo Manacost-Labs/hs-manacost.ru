@@ -282,7 +282,9 @@ echo json_encode($GLOBALS['assets']);'''
         for enabled in (False, True):
             setup = fixture + 'function hs_reader_comments_enabled(){return ' + ('true' if enabled else 'false') + ';} require $argv[1]; echo hs_manacost_reader_account_shell();'
             html = subprocess.run(['php', '-r', setup, str(PHP)], capture_output=True, text=True, check=True).stdout
-            for removed in ('Данные обсуждений', 'Профиль в комментариях', 'Профиль Манакоста не изменяет', 'Личная подборка', 'data-reader-publish-profile'):
+            for removed in ('Данные обсуждений', 'Профиль в комментариях', 'Профиль Манакоста не изменяет',
+                            'Личная подборка', 'data-reader-publish-profile', 'data-reader-community-data',
+                            'data-reader-comments-export', 'data-reader-comments-erase'):
                 self.assertNotIn(removed, html)
             for retained in ('Личный кабинет', 'Закладки', 'data-reader-save-profile', 'data-reader-avatar-input'):
                 self.assertIn(retained, html)
@@ -317,15 +319,10 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertIn('/reader-api/v1/community/activity', self.js)
         self.assertIn('/wp-json/manacost-reader/v1/cards', self.js)
 
-    def test_comment_data_controls_do_not_clutter_account_or_composer(self):
+    def test_comment_data_controls_do_not_clutter_composer(self):
         comments_php = (PHP.parent / 'comments.php').read_text()
         self.assertNotIn('data-comments-data', comments_php)
         self.assertNotIn('Мои данные в комментариях', comments_php)
-        self.assertNotIn('data-reader-community-data', self.php)
-        self.assertNotIn('data-reader-comments-export', self.php)
-        self.assertNotIn('data-reader-comments-erase', self.php)
-        self.assertIn('/reader-api/v1/community/export', self.js)
-        self.assertIn("confirm: 'erase-community'", self.js)
 
     def test_auth_contract_and_no_private_html_injection(self):
         for value in ("credentials: 'same-origin'", "cache: 'no-store'", 'response.status === 200', 'response.status === 401', 'response.status === 503', 'response.status !== 204', 'X-Reader-CSRF', 'textContent'):

@@ -85,7 +85,7 @@ function start() {
   if (!filename || !isAbsolute(filename)) throw new Error('An absolute private READER_DATABASE path is required');
   const store = new ReaderStore({ filename, encryptionKey: Buffer.from(process.env.READER_ENCRYPTION_KEY ?? '', 'base64url') });
   const profiles = new ReaderProfiles({ db: store.db, issuer: options.issuer });
-  const community = createCommunity({ options, db: store.db });
+  const community = createCommunity({ options, db: store.db, cursorKey: store.key });
   const mcpOAuth = createMcpOAuth({ options, store, identity });
   const handle = createReaderHandler({ origin: options.origin, identity, store, profiles, community,
     communityProductionEnabled: process.env.READER_ALLOW_PRODUCTION_COMMUNITY === '1',
