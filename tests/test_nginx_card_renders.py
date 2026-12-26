@@ -128,6 +128,13 @@ class SignerTest(unittest.TestCase):
         self.assertGreater(tries, 1)
         self.assertLess(silence * tries, int(reader[1]))
 
+    def test_the_signer_never_loses_its_socket(self):
+        origin, service, door = ((CONF / name).read_text() for name in (
+            "origin.conf", "hs-render-signer.service", "hs-render-signer.socket"))
+        # Without this line systemd restarts the socket alone, and the next signer has none.
+        self.assertIn("\nRequires=hs-render-signer.socket\n", service)
+        self.assertIn(f"server unix:{re.search('ListenStream=(.+)', door)[1]} ", origin)
+
 
 @unittest.skipUnless(Path(NGINX).is_file() and shutil.which("openssl"), "nginx or openssl is not installed")
 class CardRendersTest(unittest.TestCase):
@@ -167,6 +174,7 @@ class CardRendersTest(unittest.TestCase):
                  " ".join(f"server 127.0.0.1:{door.server_port} max_fails=0;" for door in self.doors)),
                 ("/etc/ssl/certs/ca-certificates.crt", trusted or f"{self.root}/storage.crt"),
                 ("/run/hs-render-signer.sock", f"{self.root}/signer.sock"),
+                ("syslog:server=unix:/dev/log,nohostname", f"{self.root}/refused.log"),
                 ("proxy_read_timeout 3s;", "proxy_read_timeout 1s;")):
             self.assertIn(installed, back)
             back = back.replace(installed, here)
@@ -333,6 +341,9 @@ class CardRendersTest(unittest.TestCase):
             status, headers, body = self.get(path + STAMP)
             self.assertEqual((status, headers["Location"], headers["Cache-Control"], b"Trouble" in body),
                              (heard, None, None, False), said)
+        # What the storage said is only in the journal.
+        for said in ("403", "503, 503, 503"):
+            self.until(lambda said=said: f"refused: {said} /v1/renders/{path}\n" in (self.root / "refused.log").read_text())
         self.moods.clear()
         for known in ({"If-None-Match": TAG}, {"If-Modified-Since": CHANGED}):
             self.assertEqual(self.get(path, door="origin", **known)[0], 304)

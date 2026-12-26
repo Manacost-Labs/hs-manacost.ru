@@ -53,6 +53,9 @@ this is kept, the next request asks again):
 
 - All three addresses of the storage stay silent for 3 s each: 504.
 - The storage pauses for 3 s in the middle of a picture: the reader gets only its beginning.
+- The storage refuses the request (the key was replaced, the clock is wrong) or answers all
+  three tries with an error: 502. The journal of `hs-render-origin` has a line with the
+  answer, such as `refused: 403 /v1/renders/…`. After a new key restart `hs-render-signer`.
 - The origin restarts: 502. It first finishes the open downloads. This takes about a second,
   or up to 9 s if one of them waits for a silent storage.
 - The name server denies that the storage exists: 502, also for some seconds afterwards. If
@@ -97,11 +100,12 @@ runs or shortly before the nightly restart (04:00 UTC).
 2. Copy the installed files with `cp -a` into a dated private folder outside nginx
    and compare them with the previous revision of this folder. Stop on any drift.
 3. Signer: install `sign.py` and both units, run `systemctl daemon-reload` and
-   `systemctl enable --now hs-render-signer.socket`. After a change of `sign.py` or of the
-   key restart `hs-render-signer`: requests wait in the socket meanwhile. After a change of
-   the socket unit restart `hs-render-signer.socket`, this restarts the signer too.
+   `systemctl enable --now hs-render-signer.socket`. After a change of `sign.py`, of the key
+   or of the service unit restart `hs-render-signer`: requests wait in the socket meanwhile.
+   After a change of the socket unit restart `hs-render-signer.socket`, this restarts the
+   signer too. A changed unit needs `systemctl daemon-reload` first.
 4. Origin: replace `nginx.conf`, then `systemctl reload hs-render-origin`. Open downloads
-   get 15 s to finish. A new unit needs `systemctl daemon-reload` and a restart instead:
+   get 15 s to finish. A changed unit needs `systemctl daemon-reload` and a restart instead:
    meanwhile new pictures get 502, which nobody remembers.
 5. Cache rules: replace the two `.inc` files, run `nginx -t`, then
    `systemctl reload nginx`. Sizes may change freely. A zone with another folder also
