@@ -233,6 +233,68 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
       assert.equal(await bio.inputValue(), draft);
     }
 
+    // A failed DELETE across a focus check must restart with a fresh first page.
+    for (const overlap of ['in-flight page', 'pending focus', 'retry first page']) {
+      first = store.list(subject, profileId, { limit: 10 });
+      await open();
+      const item = first.items[0];
+      const url = '**/reader-api/v1/favorites/' + item.postId;
+      pendingRemoval = { ...Promise.withResolvers(), status: 503 };
+      const resume = Promise.withResolvers();
+      const pages = [];
+      const holdCheck = async route => { await resume.promise; await route.fallback(); };
+      const intercept = async route => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const next = new URL(route.request().url()).searchParams.has('cursor');
+        pages.push(next ? 'more' : 'first');
+        if (next && overlap === 'in-flight page') {
+          await resume.promise;
+        }
+        if (overlap === 'retry first page' && pages.length === 1) return route.fulfill({ status: 503 });
+        await route.fallback();
+      };
+      const settled = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      if (overlap === 'pending focus') await page.route(bootstrap, holdCheck);
+      await page.route(pattern, intercept);
+      try {
+        await Promise.all([page.waitForRequest(url),
+          page.getByRole('button', { name: 'Убрать «' + item.title + '» из избранного' }).click()]);
+        const pending = overlap === 'pending focus';
+        await Promise.all([pending ? page.waitForRequest(bootstrap) : page.waitForResponse(bootstrap),
+          page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
+        if (!pending) await settled();
+        if (overlap === 'in-flight page') {
+          await Promise.all([page.waitForRequest('**/reader-api/v1/favorites?cursor=*', { timeout: 3000 }), more.click()]);
+        }
+        first.items[0] = { ...item, title: 'Свежая закладка' };
+        const failed = page.waitForResponse(url);
+        pendingRemoval.resolve();
+        await (await failed).finished();
+        await settled();
+        if (overlap === 'pending focus') {
+          await more.click();
+          assert.deepEqual(pages, [], 'no private reads while the session is unconfirmed');
+        }
+        resume.resolve();
+        if (overlap === 'retry first page') {
+          await more.getByText('Повторить').waitFor({ timeout: 3000 });
+          await more.click();
+        }
+        await page.getByRole('link', { name: 'Свежая закладка', exact: true }).waitFor({ timeout: 3000 });
+        const expected = overlap === 'in-flight page' ? ['more', 'first'] : overlap === 'pending focus' ? ['first'] : ['first', 'first'];
+        assert.deepEqual(pages, expected, overlap);
+        assert.deepEqual(await links.allTextContents(), first.items.map(value => value.title));
+        await more.click();
+        await last.waitFor({ timeout: 3000 });
+        assert.equal(await links.count(), store.list(subject, profileId).items.length);
+      } finally {
+        pendingRemoval.resolve();
+        resume.resolve();
+        if (overlap === 'pending focus') await page.unroute(bootstrap, holdCheck);
+        await page.unroute(pattern, intercept);
+      }
+    }
+
     // A replacement GET may still contain the item the reader has just removed.
     for (const [postId, deleteFirst] of [[21, true], [20, false]]) {
       first = cached;

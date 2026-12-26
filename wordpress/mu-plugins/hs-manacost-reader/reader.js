@@ -87,7 +87,7 @@
 		let favoritesOwnerId = '';
 		let favoritesConfirmed = false;
 		let recoveringProfile = false;
-		let pendingFavoritesLoad = null;
+		let pendingFavoritesLoad = false;
 		let favoritesObserver = null;
 		let favoritesScheduleCancel = null;
 
@@ -130,8 +130,8 @@
 			favoritesPanel.hidden = false;
 			void loadActivity();
 			cancelDeferredFavoritesLoad();
-			if ( pendingFavoritesLoad !== null ) {
-				void loadFavorites( pendingFavoritesLoad.append );
+			if ( pendingFavoritesLoad ) {
+				void loadFavorites();
 				return;
 			}
 			if ( favoritesLoaded || favoritesController ) return;
@@ -154,16 +154,20 @@
 			clearAccountLists();
 		}
 
-		function clearAccountLists() {
+		function resetFavoritesPagination() {
 			cancelDeferredFavoritesLoad();
 			favoritesController?.abort();
 			favoritesController = null;
-			favoritesRows = [];
 			favoritesCursor = null;
+			pendingFavoritesLoad = false;
+		}
+
+		function clearAccountLists() {
+			resetFavoritesPagination();
+			favoritesRows = [];
 			favoritesLoaded = false;
 			favoritesFailed = false;
 			favoritesConfirmed = false;
-			pendingFavoritesLoad = null;
 			favoritesList?.replaceChildren();
 			if ( favoritesStatus ) favoritesStatus.textContent = '';
 			if ( favoritesMore ) {
@@ -320,14 +324,16 @@
 			return true;
 		}
 
-		async function loadFavorites( append = false ) {
+		async function loadFavorites() {
 			if ( ! sessionActive || favoritesController || ! favoritesStatus ) return;
 			// A focus refresh keeps the form visible, but the cookie may have changed.
 			if ( ! favoritesConfirmed ) {
-				pendingFavoritesLoad = { append };
+				pendingFavoritesLoad = true;
 				return;
 			}
-			pendingFavoritesLoad = null;
+			pendingFavoritesLoad = false;
+			// The cursor is the next page to read, including on a deferred load or retry.
+			const cursor = favoritesCursor;
 			const ticket = generation;
 			const requestController = new AbortController();
 			favoritesController = requestController;
@@ -336,10 +342,10 @@
 				favoritesMore.disabled = true;
 				favoritesMore.textContent = 'Загружаем…';
 			}
-			if ( ! append ) favoritesStatus.textContent = 'Загружаем сохранённые статьи…';
+			if ( ! cursor ) favoritesStatus.textContent = 'Загружаем сохранённые статьи…';
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
-				const query = append && favoritesCursor ? `?cursor=${ encodeURIComponent( favoritesCursor ) }` : '';
+				const query = cursor ? `?cursor=${ encodeURIComponent( cursor ) }` : '';
 				const response = await fetch( `/reader-api/v1/favorites${ query }`, {
 					credentials: 'same-origin', cache: 'no-store', signal: requestController.signal,
 					headers: { ...accountHeaders(), 'X-Reader-Favorites-Cursor': 'v1' },
@@ -357,9 +363,9 @@
 				if ( items.length !== data.items.length || new Set( items.map( item => item.id ) ).size !== items.length ) throw new Error( 'invalid_favorites' );
 				// A GET snapshot can predate an optimistic or completed removal. Saving
 				// the same article again gives it a new bookmark ID, which remains visible.
-				const known = new Set( append ? favoritesRows.map( item => item.id ) : [] );
+				const known = new Set( cursor ? favoritesRows.map( item => item.id ) : [] );
 				const visible = items.filter( item => ! removedFavoriteIds.has( item.id ) && ! known.has( item.id ) );
-				favoritesRows = append ? [ ...favoritesRows, ...visible ] : visible;
+				favoritesRows = cursor ? [ ...favoritesRows, ...visible ] : visible;
 				favoritesCursor = data.nextCursor;
 				favoritesLoaded = true;
 				favoritesController = null;
@@ -380,8 +386,8 @@
 				const stale = favoritesController === requestController && sessionActive && ticket !== generation;
 				if ( favoritesController === requestController ) favoritesController = null;
 				if ( stale && favoritesLoaded ) {
-					// A retry after invalid_cursor has no continuation to restore.
-					if ( append ) renderFavorites();
+					// A first-page refresh must survive another identity check.
+					if ( cursor ) renderFavorites();
 					else void loadFavorites();
 				}
 				if ( stale && ! favoritesLoaded ) queueMicrotask( () => {
@@ -411,8 +417,9 @@
 			} catch ( error ) {
 				if ( removed !== removedFavoriteIds || ! sessionActive || ! removed.delete( item.id ) ) return;
 				if ( ticket !== generation || ! favoritesConfirmed ) {
-					// Never restore a previous session's private row from memory.
-					// loadFavorites defers the read while the owner is unconfirmed.
+					// Supersede any continuation. Only a fresh, owner-confirmed first
+					// page can restore the row, even if the reload itself needs a retry.
+					resetFavoritesPagination();
 					void loadFavorites();
 					return;
 				}
@@ -730,7 +737,7 @@
 			if ( sessionActive && ! favoritesConfirmed && ! controller ) void refresh( { preserveDraft: true } );
 			else if ( sessionActive ) revealFavorites();
 		} );
-		favoritesMore?.addEventListener( 'click', () => { void loadFavorites( Boolean( favoritesCursor ) ); } );
+		favoritesMore?.addEventListener( 'click', () => { void loadFavorites(); } );
 		search?.addEventListener( 'input', renderFavorites );
 		for ( const tab of tabs ) {
 			tab.addEventListener( 'click', () => selectTab( tab.dataset.readerTab ) );

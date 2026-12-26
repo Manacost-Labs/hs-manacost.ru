@@ -124,8 +124,11 @@ keeps the profile draft, and waits for confirmation before reloading.
 Late reads cannot restore a removed bookmark. Removing a bookmark marks its
 UUID for that account view. Only a failed removal in the same confirmed
 session can restore a local row. A late failure across a session check
-requires a fresh list from the server. Saving the article again creates a
-distinct bookmark.
+requires a fresh list from the server. This cancels any in-flight continuation
+and clears its cursor. While the owner is unconfirmed, a click on “Load more”
+cannot change the restart into a continuation. A failed restart retries the
+first page. A failed continuation retries its own cursor. Saving the article
+again creates a distinct bookmark.
 
 For an approved recovery, retain the compatible Reader service while
 restoring the previous WordPress client. Earlier Reader versions ignore
