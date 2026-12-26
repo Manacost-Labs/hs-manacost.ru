@@ -276,10 +276,12 @@
 
 		function renderFavorites() {
 			if ( ! favoritesList ) return;
+			// Hide removals without changing the order or metadata of the last server response.
+			const visible = favoritesRows.filter( item => ! removedFavoriteIds.has( item.id ) );
 			const query = search?.value.trim().toLocaleLowerCase( 'ru-RU' ) || '';
-			const shown = query ? favoritesRows.filter( item => item.title.toLocaleLowerCase( 'ru-RU' ).includes( query ) ) : favoritesRows;
+			const shown = query ? visible.filter( item => item.title.toLocaleLowerCase( 'ru-RU' ).includes( query ) ) : visible;
 			favoritesList.replaceChildren( ...shown.map( favoriteRow ) );
-			if ( favoritesLoaded ) setCount( 'favorites', favoritesRows.length + ( favoritesCursor ? '+' : '' ) );
+			if ( favoritesLoaded ) setCount( 'favorites', visible.length + ( favoritesCursor ? '+' : '' ) );
 			if ( ! favoritesLoaded || favoritesController || favoritesFailed ) return;
 			if ( favoritesStatus ) {
 				if ( shown.length ) favoritesStatus.textContent = '';
@@ -361,11 +363,12 @@
 				if ( ! response.ok || ! Array.isArray( data?.items ) || data.items.length > 20 || ( data.nextCursor !== null && ! validCursor( data.nextCursor ) ) ) throw new Error( 'invalid_favorites' );
 				const items = data.items.map( favorite ).filter( Boolean );
 				if ( items.length !== data.items.length || new Set( items.map( item => item.id ) ).size !== items.length ) throw new Error( 'invalid_favorites' );
-				// A GET snapshot can predate an optimistic or completed removal. Saving
-				// the same article again gives it a new bookmark ID, which remains visible.
-				const known = new Set( cursor ? favoritesRows.map( item => item.id ) : [] );
-				const visible = items.filter( item => ! removedFavoriteIds.has( item.id ) && ! known.has( item.id ) );
-				favoritesRows = cursor ? [ ...favoritesRows, ...visible ] : visible;
+				if ( cursor ) {
+					const known = new Set( favoritesRows.map( item => item.id ) );
+					favoritesRows.push( ...items.filter( item => ! known.has( item.id ) ) );
+				} else {
+					favoritesRows = items;
+				}
 				favoritesCursor = data.nextCursor;
 				favoritesLoaded = true;
 				favoritesController = null;
@@ -397,11 +400,11 @@
 		}
 
 		async function removeFavorite( item, button ) {
-			if ( ! sessionActive || ! favoritesConfirmed || ! currentCsrfToken || ! favoritesRows.some( value => value.id === item.id ) ) return;
+			if ( ! sessionActive || ! favoritesConfirmed || ! currentCsrfToken ) return;
+			if ( removedFavoriteIds.has( item.id ) || ! favoritesRows.includes( item ) ) return;
 			const ticket = generation;
 			const removed = removedFavoriteIds;
 			removed.add( item.id );
-			favoritesRows = favoritesRows.filter( value => value.id !== item.id );
 			button.disabled = true;
 			renderFavorites();
 			const requestController = new AbortController();
@@ -419,16 +422,14 @@
 				if ( ticket !== generation || ! favoritesConfirmed ) {
 					// Supersede any continuation. Only a fresh, owner-confirmed first
 					// page can restore the row, even if the reload itself needs a retry.
+					favoritesRows = favoritesRows.filter( row => row.id !== item.id );
 					resetFavoritesPagination();
 					void loadFavorites();
 					return;
 				}
-				if ( favoritesRows.some( row => row.postId === item.postId ) ) return;
-				// Restore just this row in the service's (createdAt, id) order. Another page may have arrived.
-				const older = favoritesRows.findIndex( row => row.createdAt < item.createdAt || ( row.createdAt === item.createdAt && row.id < item.id ) );
-				favoritesRows.splice( older === -1 ? favoritesRows.length : older, 0, item );
+				// A newer list can have renamed, moved or dropped this bookmark.
 				renderFavorites();
-				favoritesStatus.textContent = 'Не удалось убрать статью. Повторите попытку.';
+				if ( ! favoritesFailed && ! favoritesController ) favoritesStatus.textContent = 'Не удалось убрать статью. Повторите попытку.';
 			} finally {
 				window.clearTimeout( deadline );
 			}

@@ -121,9 +121,10 @@ After a confirmed cursor rejection the account retries from the beginning.
 A transient page failure keeps the previous rows and position. If the
 identity check itself fails, the account clears private lists and counts,
 keeps the profile draft, and waits for confirmation before reloading.
-Late reads cannot restore a removed bookmark. Removing a bookmark marks its
-UUID for that account view. Only a failed removal in the same confirmed
-session can restore a local row. A late failure across a session check
+Late reads cannot restore a removed bookmark. The account hides a removed
+UUID from the list and the count. If removal fails in the same confirmed
+session, the account shows only rows in the latest server response, using
+their current titles and order. A late failure across a session check
 requires a fresh list from the server. This cancels any in-flight continuation
 and clears its cursor. While the owner is unconfirmed, a click on “Load more”
 cannot change the restart into a continuation. A failed restart retries the

@@ -432,12 +432,87 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
       releaseActivity.resolve();
       await page.unroute(activity, expired);
     }
+    for (const scenario of ['withdrawn', 'renamed', 'older page']) {
+      await concurrentRemovals({ page, ready, profileId, pattern, links, more, permissions, status }, scenario);
+    }
     await open();
   } finally {
     page.off('request', trackProfile);
     pendingRemoval?.resolve();
     await page.unroute(pattern, handler);
     await page.setViewportSize({ width: 1440, height: 900 });
+    db.close();
+  }
+}
+
+// A failed optimistic removal can only reveal a row in the latest server list.
+async function concurrentRemovals({ page, ready, profileId, pattern, links, more, permissions, status }, scenario) {
+  const size = scenario === 'older page' ? 45 : 3;
+  const second = size === 45 ? 1 : 2;
+  const subject = 'parallel';
+  const db = new DatabaseSync(':memory:');
+  let now = 1700000000000;
+  const store = new ReaderArticleFavorites({ db, issuer: 'parallel', now: () => ++now });
+  const gates = new Map([size, second].map(id => [id, Promise.withResolvers()]));
+  const row = postId => ({ postId, title: 'Статья ' + postId, path: '/story-' + postId + '/' });
+  for (let id = 1; id <= size; ++id) store.save(subject, profileId, row(id));
+  const respond = async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === 'DELETE') {
+      await gates.get(Number(url.pathname.split('/').at(-1))).promise;
+      return route.fulfill({ status: 503, json: { error: 'unavailable' } });
+    }
+    const cursor = url.searchParams.get('cursor') || null;
+    return route.fulfill({ headers: { 'X-Reader-Profile': profileId }, json: store.list(subject, profileId, { cursor }) });
+  };
+  const title = id => page.getByRole('link', { name: row(id).title, exact: true });
+  const endpoint = id => '**/reader-api/v1/favorites/' + id;
+  const remove = id => Promise.all([page.waitForRequest(endpoint(id)),
+    page.getByRole('button', { name: 'Убрать «' + row(id).title + '» из избранного' }).click()]);
+  await page.route(pattern, respond);
+  try {
+    await ready();
+    await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
+    await title(size).waitFor();
+    if (size === 45) {
+      await more.click();
+      await title(6).waitFor();
+      await more.click();
+      await title(1).waitFor();
+    }
+    await remove(size);
+    // The role lookup starts only after the account has accepted the session.
+    await Promise.all([page.waitForRequest(permissions),
+      page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
+    await remove(second);
+    if (scenario === 'withdrawn') store.remove(subject, profileId, second);
+    if (scenario === 'renamed') store.save(subject, profileId, { ...row(second), title: 'Новое название' });
+    gates.get(size).resolve();
+    await title(size).waitFor({ timeout: 3000 });
+    const pending = store.list(subject, profileId).items.filter(item => item.postId !== second);
+    assert.deepEqual(await links.allTextContents(), pending.map(item => item.title), 'pending removal remains hidden');
+    gates.get(second).resolve();
+    await status.filter({ hasText: 'Не удалось убрать статью' }).waitFor({ timeout: 3000 });
+    const expected = [];
+    let cursor = null;
+    do {
+      const current = store.list(subject, profileId, { cursor });
+      expected.push(...current.items.map(item => item.title));
+      assert.deepEqual(await links.allTextContents(), expected, scenario + ' keeps the order of the current list');
+      assert.equal(await page.locator('[data-reader-count="favorites"]').textContent(),
+        expected.length + (current.nextCursor ? '+' : ''), scenario);
+      cursor = current.nextCursor;
+      if (cursor) {
+        const next = store.list(subject, profileId, { cursor }).items.at(-1);
+        await more.click();
+        await title(next.postId).waitFor({ timeout: 3000 });
+      }
+    } while (cursor);
+    assert.ok(await more.isHidden());
+  } finally {
+    for (const gate of gates.values()) gate.resolve();
+    await page.unroute(pattern, respond);
     db.close();
   }
 }
