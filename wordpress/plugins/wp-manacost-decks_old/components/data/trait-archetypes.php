@@ -58,6 +58,9 @@ trait HS_Decks_Archetypes {
             '1'
         ), ARRAY_A);
 
+        if (!self::mode_query_succeeded()) {
+            return array();
+        }
         $data = empty($row) ? array() : $this->get_deck_code_mode_data(
             isset($row['deck_code']) ? (string) $row['deck_code'] : '',
             isset($row['post_id']) ? absint($row['post_id']) : 0
@@ -148,8 +151,18 @@ trait HS_Decks_Archetypes {
             ARRAY_A
         );
 
+        if (!self::mode_query_succeeded()) {
+            return array();
+        }
+        $entries = $this->group_archetype_modes((array) $rows, $term_map);
+        self::cache_mode_result($cache_key, $entries, 12 * HOUR_IN_SECONDS);
+        return $entries;
+    }
+
+    /** Group published decks by archetype and decoded mode, ordered by popularity and recency. */
+    private function group_archetype_modes(array $rows, array $term_map) {
         $entries = array();
-        foreach ((array) $rows as $row) {
+        foreach ($rows as $row) {
             $term_id = absint($row['term_id']);
             if (empty($term_map[$term_id])) {
                 continue;
@@ -192,7 +205,6 @@ trait HS_Decks_Archetypes {
             return strnatcasecmp((string) $a['term_name'], (string) $b['term_name']);
         });
 
-        self::cache_mode_result($cache_key, $entries, 12 * HOUR_IN_SECONDS);
         return $entries;
     }
 
@@ -257,6 +269,9 @@ trait HS_Decks_Archetypes {
             '1'
         ), ARRAY_A);
 
+        if (!self::mode_query_succeeded()) {
+            return array();
+        }
         $ids = array();
         foreach ((array) $rows as $row) {
             $post_id = isset($row['post_id']) ? absint($row['post_id']) : 0;
@@ -315,6 +330,9 @@ trait HS_Decks_Archetypes {
             'publish'
         ), ARRAY_A);
 
+        if (!self::mode_query_succeeded()) {
+            return array();
+        }
         if (empty($row)) {
             set_transient($cache_key, array(), 6 * HOUR_IN_SECONDS);
             return array();
@@ -326,7 +344,7 @@ trait HS_Decks_Archetypes {
         );
         $data['icon_url'] = $this->get_deck_class_icon_url(array($data['slug']), array($data['name']));
 
-            set_transient($cache_key, $data, 12 * HOUR_IN_SECONDS);
+        set_transient($cache_key, $data, 12 * HOUR_IN_SECONDS);
         return $data;
     }
 

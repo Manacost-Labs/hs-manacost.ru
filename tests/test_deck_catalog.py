@@ -1,4 +1,4 @@
-"""An unavailable generator must not hide format checks until the transient expires."""
+"""A failed WordPress or generator query must not outlive the request."""
 
 import json
 from pathlib import Path
@@ -68,26 +68,44 @@ class Unified_HS_Deckstring_Helper {
 }
 $wpdb = new class {
     public $posts = 'posts', $term_relationships = 'tr', $term_taxonomy = 'tt', $postmeta = 'pm', $queries = 0;
+    public $terms = 'terms', $last_error = '';
     public function prepare($sql, ...$args) { return $sql; }
     public function get_row(...$args) {
         ++$this->queries;
-        return ['term_id' => 7, 'post_id' => 42, 'deck_code' => 'sample', 'latest_date' => '2026-01-01'];
+        $source = $GLOBALS['argv'][2];
+        $this->last_error = in_array($source, ['wp-error', 'wp-partial'], true) ? 'interrupted' : '';
+        if (in_array($source, ['wp-empty', 'wp-error'], true)) return null;
+        return ['term_id' => 7, 'post_id' => 42, 'deck_code' => 'sample', 'latest_date' => '2026-01-01',
+            'slug' => 'mage', 'name' => 'Mage'];
     }
-    public function get_results(...$args) { return [$this->get_row()]; }
+    public function get_results(...$args) {
+        $row = $this->get_row();
+        return $row === null ? [] : [$row];
+    }
 };
 $archive = new class {
     use HS_Decks_Archetypes, HS_Decks_Deck_Mode;
     private static function get_decks_cache_version() { return 1; }
+    private function get_deck_class_icon_url(...$args) { return '/mage.webp'; }
     public function results() {
         return [
             $this->get_archetype_deck_ids_for_decoded_mode(7, 'standart'),
             $this->get_archetype_deck_ids_for_decoded_mode(7, 'volnyj'),
-            $this->get_latest_archetype_mode_data(7)['slug'],
-            $this->get_archetype_index_mode_entries([get_term(7, 'deck_archetype')])[0]['mode_slug'],
+            $this->get_latest_archetype_mode_data(7)['slug'] ?? '',
+            $this->get_archetype_index_mode_entries([get_term(7, 'deck_archetype')])[0]['mode_slug'] ?? '',
         ];
     }
+    public function withClass() {
+        $data = $this->results();
+        $data[] = $this->get_archetype_primary_class_data(7)['slug'] ?? '';
+        // A later successful query can clear last_error before the HTML is cached.
+        $GLOBALS['wpdb']->last_error = '';
+        self::cache_mode_result('preview', $data, 600);
+        return $data;
+    }
 };
-echo json_encode([$archive->results(), $wpdb->queries], JSON_THROW_ON_ERROR);
+$result = str_starts_with($argv[2], 'wp-') ? $archive->withClass() : $archive->results();
+echo json_encode([$result, $wpdb->queries], JSON_THROW_ON_ERROR);
 """
 
 
@@ -111,6 +129,19 @@ class DeckCatalogTest(unittest.TestCase):
                 self.assertEqual(self.request(directory, failure, ARCHIVE), [fallback, 4])
                 self.assertEqual(self.request(directory, 'restored', ARCHIVE), [corrected, 4])
                 self.assertEqual(self.request(directory, 'error', ARCHIVE), [corrected, 0])
+
+    def test_failed_wordpress_queries_are_retried_but_valid_empty_results_are_cached(self):
+        empty = [[], [], '', '', '']
+        restored = [[42], [], 'standart', 'standart', 'mage']
+        for failure in ('wp-error', 'wp-partial'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
+                self.assertEqual(self.request(directory, failure, ARCHIVE), [empty, 5])
+                self.assertEqual(list(Path(directory).iterdir()), [], 'no derived preview or index after an error')
+                self.assertEqual(self.request(directory, 'wp-restored', ARCHIVE), [restored, 5])
+                self.assertEqual(self.request(directory, 'wp-error', ARCHIVE), [restored, 0])
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.request(directory, 'wp-empty', ARCHIVE), [empty, 5])
+            self.assertEqual(self.request(directory, 'wp-restored', ARCHIVE), [empty, 0])
 
     def test_a_site_without_generator_configuration_can_cache_the_deck_code(self):
         with tempfile.TemporaryDirectory() as directory:

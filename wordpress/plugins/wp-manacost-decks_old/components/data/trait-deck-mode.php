@@ -161,9 +161,21 @@ trait HS_Decks_Deck_Mode {
         return $mode;
     }
 
-    /** Do not persist a fallback in indexes, previews or rendered feeds after a catalog error. */
+    private static bool $mode_query_failed = false;
+
+    /** Check immediately, before the next query overwrites wpdb::last_error. */
+    private static function mode_query_succeeded(): bool {
+        global $wpdb;
+        if (empty($wpdb->last_error)) {
+            return true;
+        }
+        self::$mode_query_failed = true;
+        return false;
+    }
+
+    /** Do not persist derived indexes, previews or feeds after a database error. */
     private static function cache_mode_result($key, $value, $ttl) {
-        if (HS_Decks_Card_Catalog::can_cache_formats()) {
+        if (!self::$mode_query_failed && HS_Decks_Card_Catalog::can_cache_formats()) {
             set_transient($key, $value, $ttl);
         }
     }
