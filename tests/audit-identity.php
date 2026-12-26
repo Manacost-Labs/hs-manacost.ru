@@ -1,6 +1,7 @@
 <?php
 /** Standalone regression test for the catalogue and its imported snapshots. */
 define( 'ABSPATH', __DIR__ );
+define( 'DAY_IN_SECONDS', 86400 );
 function get_option( $key, $default = null ) {
 	return array( 'formats' => array( 'standard' => array( 'items' => $GLOBALS['mages'] ) ) );
 }
