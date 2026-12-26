@@ -33,7 +33,7 @@ skip_edge_for_maintenance() {
 
 # Each worker owns a sequential curl batch. --next resets transfer options
 # but keeps the connection pool. --fail-early stops at a transport error,
-# so a timeout can resume at that URL without replaying successful requests.
+# so the batch can resume at that URL without replaying successful requests.
 fetch_batch() {
   local domain="$1" ip="$2" insecure="$3" retry="$4"
   local -a options=(--noproxy '*' --compressed --silent --show-error
@@ -82,8 +82,13 @@ request() {
   if (( next_request == 0 )); then
     fetch_batch "$domain" "$ip" "$insecure" false
   fi
-  if (( batch_exit == 28 && next_request + 1 >= ${#statuses[@]} )); then
-    echo "RETRY: $domain via $ip$path timed out (curl 28), retrying once in 2 s" >&2
+  # A node with its own cache reloads nginx on every purge, and a release ends with a purge. The
+  # reload closes open connections, and a request already on its way ends with curl 16. HTTP/2 lets
+  # a client repeat it on a new connection (RFC 9113, section 8.7).
+  if (( (batch_exit == 28 || batch_exit == 16) && next_request + 1 >= ${#statuses[@]} )); then
+    local reason='timed out'
+    if (( batch_exit == 16 )); then reason='lost its connection'; fi
+    echo "RETRY: $domain via $ip$path $reason (curl $batch_exit), retrying once in 2 s" >&2
     sleep 2
     : > "$temporary_directory/headers"
     : > "$temporary_directory/body"
