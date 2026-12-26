@@ -1,7 +1,7 @@
 <?php
 /*
 Plugin Name: Koloda Content Shortcodes
-Description: Шорткоды [table] и [khs_poll] для статей, перенесённых с kolodahearthstone.com. Модули взяты без изменений из KolodaHearthstone: Shortcodes; баннеры и спойлеры на hs-manacost.ru уже дают wp-kolodahearthstone-banner и wp-kolodahearthstone-spoilers.
+Description: Шорткоды [table] и [khs_poll] для статей, перенесённых с kolodahearthstone.com.
 Version: 1.0.0
 Author: Manacost Labs
 */

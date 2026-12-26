@@ -7147,14 +7147,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 314
+        "line": 313
       },
       {
         "name": "svl_code_posts",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 320
+        "line": 319
       },
       {
         "name": "svl_code_posts_scanned_at",
@@ -7251,20 +7251,6 @@
         "name": "svl_failed_attempts",
         "resolved": true,
         "api": "get_option",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 831
-      },
-      {
-        "name": "svl_failed_attempts",
-        "resolved": true,
-        "api": "update_option",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 839
-      },
-      {
-        "name": "svl_failed_attempts",
-        "resolved": true,
-        "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-unlock.php",
         "line": 292
       },
@@ -7336,21 +7322,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 355
-      },
-      {
-        "name": "svl_locker_stats",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 784
-      },
-      {
-        "name": "svl_locker_stats",
-        "resolved": true,
-        "api": "update_option",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 786
+        "line": 351
       },
       {
         "name": "svl_locker_stats",
@@ -8038,7 +8010,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/koloda-content-shortcodes/modules/tables/tables.php",
-        "line": 15
+        "line": 9
       },
       {
         "name": "tape-deck",

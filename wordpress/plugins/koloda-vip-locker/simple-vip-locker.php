@@ -307,7 +307,6 @@ function svl_render_locker($atts, $content = null) {
     $GLOBALS['svl_locker_counter'][$locker_post] = $locker_index;
 
     // Регистрируем связь "код → ID статьи" для статистики
-    $current_post_id = 0;
     if (is_singular()) {
         $current_post_id = (int) get_the_ID();
         if ($current_post_id && $correct_code) {
@@ -342,9 +341,6 @@ function svl_render_locker($atts, $content = null) {
     }
     // --- КОНЕЦ БУФЕРИЗАЦИИ ---
 
-    $nonce = wp_create_nonce('svl_track_stat');
-
-
     // Публичный тизер для индексации
     $teaser_html = '';
     if (!empty($atts['teaser'])) {
@@ -363,7 +359,7 @@ function svl_render_locker($atts, $content = null) {
     // svl-input(-wrap), svl-btn-submit, svl-btn-label/-loader, svl-error, svl-success, svl-content-protector.
     ob_start();
     ?>
-    <div class="svl-wrapper svl-theme-<?php echo esc_attr($theme); ?>" id="<?php echo esc_attr($locker_id); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-post-id="<?php echo esc_attr($locker_post); ?>" data-index="<?php echo esc_attr($locker_index); ?>">
+    <div class="svl-wrapper svl-theme-<?php echo esc_attr($theme); ?>" id="<?php echo esc_attr($locker_id); ?>" data-post-id="<?php echo esc_attr($locker_post); ?>" data-index="<?php echo esc_attr($locker_index); ?>">
         <input type="text" name="vip_check" tabindex="-1" autocomplete="off" style="position:absolute; left:-9999px; opacity:0; pointer-events:none;" aria-hidden="true">
 
         <?php echo $teaser_html; ?>
@@ -441,14 +437,12 @@ function svl_footer_scripts() {
     ?>
     <script type="text/javascript">
     document.addEventListener("DOMContentLoaded", function() {
-        var ajaxUrl = "<?php echo esc_url_raw(admin_url('admin-ajax.php')); ?>";
         var unlockUrl = "<?php echo esc_url_raw(rest_url('svl/v1/unlock')); ?>";
 
         // Находим все локеры
         var lockers = document.querySelectorAll('.svl-wrapper');
 
         lockers.forEach(function(locker) {
-            var nonce       = locker.getAttribute('data-nonce') || '';
             var postId      = locker.getAttribute('data-post-id') || '0';
             var lockerIndex = locker.getAttribute('data-index') || '0';
 
@@ -458,7 +452,6 @@ function svl_footer_scripts() {
             var btn              = locker.querySelector('.svl-btn-submit') || locker.querySelector('.svl-btn');
             var errorMsg         = locker.querySelector('.svl-error');
             var successMsg      = locker.querySelector('.svl-success');
-            var sparkleEl       = locker.querySelector('.svl-sparkles');
             var formContainer    = locker.querySelector('.svl-form-container');
             var contentContainer = locker.querySelector('.svl-content-protector');
 
@@ -517,25 +510,6 @@ function svl_footer_scripts() {
                 }
             });
 
-            function spawnSparkles() {
-                if (!sparkleEl) return;
-                var icons = ['✨', '⭐', '🌟', '💫', '✨'];
-                for (var i = 0; i < 12; i++) {
-                    var s = document.createElement('span');
-                    s.className = 'svl-sparkle';
-                    s.textContent = icons[Math.floor(Math.random() * icons.length)];
-                    var angle = (Math.PI * 2) * (i / 12) + Math.random() * 0.4;
-                    var dist = 80 + Math.random() * 60;
-                    s.style.left = (50 + Math.random() * 10 - 5) + '%';
-                    s.style.top = (40 + Math.random() * 20) + '%';
-                    s.style.setProperty('--svl-tx', Math.cos(angle) * dist + 'px');
-                    s.style.setProperty('--svl-ty', Math.sin(angle) * dist + 'px');
-                    s.style.animationDelay = (Math.random() * 0.2) + 's';
-                    sparkleEl.appendChild(s);
-                    setTimeout((function(el){ return function(){ if (el.parentNode) el.parentNode.removeChild(el); }; })(s), 1500);
-                }
-            }
-
             function setLoading(state) {
                 if (!btn) return;
                 btn.classList.toggle('is-loading', !!state);
@@ -576,9 +550,7 @@ function svl_footer_scripts() {
                 requestUnlock(userVal, function(res) {
                     if (res.ok) {
                         setCookie('kh_review_access_source', 'code', <?php echo intval(svl_opt('svl_cookie_days') ?: 7); ?>);
-                        // Показываем success + sparkles, потом раскрываем
                         if (successMsg) successMsg.classList.add('show');
-                        spawnSparkles();
                         setTimeout(function(){ unlockContent(res.html); }, 700);
                     } else {
                         setLoading(false);
@@ -759,93 +731,4 @@ function svl_footer_scripts() {
     });
     </script>
     <?php
-}
-
-// ==========================================
-// 4. AJAX ОБРАБОТЧИК
-// ==========================================
-
-// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
-// handler let anyone raise the counter of any guessed code and read the result.
-// add_action('wp_ajax_svl_track_stat', 'svl_track_stat_handler');
-// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
-// handler let anyone raise the counter of any guessed code and read the result.
-// add_action('wp_ajax_nopriv_svl_track_stat', 'svl_track_stat_handler');
-
-function svl_track_stat_handler() {
-    if (!empty($_POST['nonce'])) {
-        check_ajax_referer('svl_track_stat', 'nonce', false);
-    }
-    // Honeypot
-    if (function_exists('svl_pro_honeypot_tripped') && svl_pro_honeypot_tripped()) wp_die();
-
-    $code = isset($_POST['code']) ? sanitize_text_field(wp_unslash($_POST['code'])) : '';
-    if ($code !== '') {
-        $stats = get_option('svl_locker_stats', array());
-        $stats[$code] = isset($stats[$code]) ? $stats[$code] + 1 : 1;
-        update_option('svl_locker_stats', $stats);
-
-        if (function_exists('svl_pro_log')) {
-            svl_pro_log(array(
-                'code'    => $code,
-                'post_id' => isset($_POST['post_id']) ? intval($_POST['post_id']) : 0,
-                'referer' => isset($_POST['referer']) ? esc_url_raw(wp_unslash($_POST['referer'])) : '',
-                'is_fail' => 0,
-            ));
-        }
-    }
-    wp_die();
-}
-
-// Логирование неудачных попыток
-// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
-// handler let anyone raise the counter of any guessed code and read the result.
-// add_action('wp_ajax_svl_track_fail', 'svl_track_fail_handler');
-// hs-manacost.ru: unhooked; the unlock endpoint records statistics. A public
-// handler let anyone raise the counter of any guessed code and read the result.
-// add_action('wp_ajax_nopriv_svl_track_fail', 'svl_track_fail_handler');
-
-function svl_track_fail_handler() {
-    // Honeypot — тихо игнорируем (бот не должен знать что сработал)
-    if (function_exists('svl_pro_honeypot_tripped') && svl_pro_honeypot_tripped()) wp_die();
-
-    // Throttle: не более 30 неудачных попыток с одного IP в минуту
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
-    if ($ip) {
-        $tk = 'svl_fail_thr_' . md5($ip);
-        $cnt = (int) get_transient($tk);
-        if ($cnt >= 30) wp_die();
-        set_transient($tk, $cnt + 1, MINUTE_IN_SECONDS);
-    }
-
-    $attempted = isset($_POST['attempted']) ? sanitize_text_field(wp_unslash($_POST['attempted'])) : '';
-    $code      = isset($_POST['code'])      ? sanitize_text_field(wp_unslash($_POST['code']))      : '';
-    $pid       = isset($_POST['post_id'])   ? intval($_POST['post_id'])                            : 0;
-    $referer   = isset($_POST['referer'])   ? esc_url_raw(wp_unslash($_POST['referer']))           : '';
-    if ($attempted === '' || $code === '') wp_die();
-
-    // Защита от dos: ограничение длины
-    $attempted = mb_substr($attempted, 0, 64);
-    $code      = mb_substr($code, 0, 64);
-
-    $fails = get_option('svl_failed_attempts', array());
-    $fails[] = array(
-        't' => time(),
-        'a' => $attempted,
-        'c' => $code,
-        'p' => $pid,
-    );
-    if (count($fails) > 1000) $fails = array_slice($fails, -1000);
-    update_option('svl_failed_attempts', $fails, false);
-
-    if (function_exists('svl_pro_log')) {
-        svl_pro_log(array(
-            'code'      => $code,
-            'post_id'   => $pid,
-            'referer'   => $referer,
-            'is_fail'   => 1,
-            'attempted' => $attempted,
-        ));
-    }
-    wp_die();
 }
