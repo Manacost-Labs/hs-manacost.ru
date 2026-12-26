@@ -85,6 +85,16 @@ class SiteAudit(unittest.TestCase):
             def local(*parts):
                 return Path(temp) / str(Path(*parts)).lstrip('/')
 
+            def failing_read(target, error):
+                read_bytes = Path.read_bytes
+
+                def read(path):
+                    if path == target:
+                        raise error(path.name)
+                    return read_bytes(path)
+
+                return patch.object(Path, 'read_bytes', read)
+
             for name, source in deployed.items():
                 local(name).parent.mkdir(parents=True, exist_ok=True)
                 local(name).write_bytes((ROOT / source).read_bytes())
@@ -104,6 +114,11 @@ class SiteAudit(unittest.TestCase):
                 for name, source in deployed.items():
                     if not source.startswith('ops/monitoring/'):
                         continue
+                    with self.subTest(disappeared=name), failing_read(local(name), FileNotFoundError):
+                        self.assertEqual([str(local(name))], audit.changes(before, collect.host()))
+                    with self.subTest(inaccessible=name), failing_read(local(name), PermissionError):
+                        with self.assertRaises(PermissionError):
+                            collect.host()
                     with self.subTest(missing=name):
                         local(name).unlink()
                         try:
@@ -111,6 +126,8 @@ class SiteAudit(unittest.TestCase):
                         finally:
                             local(name).write_bytes((ROOT / source).read_bytes())
                         self.assertEqual([], audit.changes(before, collect.host()))
+                with failing_read(collect.POOL, FileNotFoundError), self.assertRaises(FileNotFoundError):
+                    collect.host()
                 changed = local('/usr/local/lib/hs-manacost/nginx_recent.py')
                 missing = local('/etc/nginx/hs-media-negotiation/proxy.conf')
                 changed.write_text('different')

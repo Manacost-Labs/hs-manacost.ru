@@ -16,10 +16,9 @@ REDIS = Path('/etc/redis/redis.conf')
 
 
 def host():
-    paths = [POOL, REDIS, Path('/opt/php84/etc/php.ini'),
-             # A missing monitor should appear in the next inventory diff.
-             *Path('/usr/local/sbin').glob('hs-manacost-healthcheck'),
-             *Path('/usr/local/lib/hs-manacost').glob('nginx_recent.py'),
+    monitors = {Path('/usr/local/sbin/hs-manacost-healthcheck'),
+                Path('/usr/local/lib/hs-manacost/nginx_recent.py')}
+    paths = [POOL, REDIS, Path('/opt/php84/etc/php.ini'), *monitors,
              *Path('/etc/mysql/mariadb.conf.d').glob('*.cnf'),
              *Path('/etc/cron.d').glob('hs-manacost-*'),
              *Path('/etc/systemd/system').glob('hs-manacost-*.service'),
@@ -30,7 +29,15 @@ def host():
     for path in sorted(paths):
         if '.bak' in path.name or path.name.startswith('hs-manacost-site-audit.'):
             continue
-        result[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            # A missing monitor belongs in the inventory diff, even if it
+            # disappears during collection. Fail on any other read error.
+            if path in monitors:
+                continue
+            raise
+        result[str(path)] = hashlib.sha256(data).hexdigest()
     for path, pattern in [(POOL, r'(pm(?:\.\w+)?)\s*=\s*(dynamic|static|ondemand|\d+)'),
                           (REDIS, r'(databases|appendonly|maxmemory|maxmemory-policy)\s+([\w-]+)')]:
         for line in path.read_text().splitlines():
