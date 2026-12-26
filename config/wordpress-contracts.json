@@ -603,6 +603,237 @@
         "line": 59
       },
       {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-jobs/seo.php",
+        "line": 141
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-search/index.php",
+        "line": 340
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
+        "line": 421
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-roles/author-scope.php",
+        "line": 139
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 235
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Authors/AuthorPages.php",
+        "line": 120
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Game/WpPostReader.php",
+        "line": 46
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Import/MetaSource.php",
+        "line": 74
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Import/WpMetaStore.php",
+        "line": 37
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Import/WpMetaStore.php",
+        "line": 48
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Resolver/WpDataSource.php",
+        "line": 29
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Variables/CoreVariables.php",
+        "line": 325
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-fixtures.php",
+        "line": 418
+      },
+      {
+        "name": "@dynamic:$legacy_key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 5692
+      },
+      {
+        "name": "@dynamic:$meta",
+        "resolved": false,
+        "api": "delete_post_meta",
+        "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
+        "line": 1039
+      },
+      {
+        "name": "@dynamic:$meta",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
+        "line": 1041
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 461
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 465
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 184
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
+        "line": 186
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 6865
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 6866
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
+        "line": 1682
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-activity-log.php",
+        "line": 184
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-feed-index.php",
+        "line": 137
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-deck-feed-index.php",
+        "line": 142
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-installer.php",
+        "line": 234
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-installer.php",
+        "line": 265
+      },
+      {
+        "name": "@dynamic:$meta_key",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-rest-controller.php",
+        "line": 321
+      },
+      {
+        "name": "@dynamic:90af5698a34a",
+        "resolved": false,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Rest/BulkController.php",
+        "line": 184
+      },
+      {
+        "name": "@dynamic:b6cf0ad17712",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/shortcodes/meta.php",
+        "line": 95
+      },
+      {
+        "name": "@dynamic:f63a4d5c94a5",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Admin/ClassicMetabox.php",
+        "line": 567
+      },
+      {
+        "name": "@dynamic:f63a4d5c94a5",
+        "resolved": false,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/indexpilot/src/Meta/SearchImages.php",
+        "line": 98
+      },
+      {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
@@ -3055,6 +3286,545 @@
         "line": 90
       },
       {
+        "name": "@dynamic:$indexpilot_option",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/plugins/indexpilot/uninstall.php",
+        "line": 90
+      },
+      {
+        "name": "@dynamic:$k",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
+        "line": 92
+      },
+      {
+        "name": "@dynamic:$k",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
+        "line": 98
+      },
+      {
+        "name": "@dynamic:$k",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
+        "line": 50
+      },
+      {
+        "name": "@dynamic:$k",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
+        "line": 1135
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
+        "line": 67
+      },
+      {
+        "name": "@dynamic:$lock",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 141
+      },
+      {
+        "name": "@dynamic:$lock",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 152
+      },
+      {
+        "name": "@dynamic:$lock",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 165
+      },
+      {
+        "name": "@dynamic:$lock",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 348
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 131
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 146
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 147
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/build.php",
+        "line": 190
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/snapshot.php",
+        "line": 89
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/snapshot.php",
+        "line": 102
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/store.php",
+        "line": 39
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-card-library/store.php",
+        "line": 39
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-card-library/store.php",
+        "line": 53
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 410
+      },
+      {
+        "name": "@dynamic:$name",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 415
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 137
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 142
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 145
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-matchups/sync.php",
+        "line": 100
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-matchups/sync.php",
+        "line": 109
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/koloda-vip-locker/admin/links.php",
+        "line": 153
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-fixtures.php",
+        "line": 181
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 520
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 532
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 559
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 566
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate-activator.php",
+        "line": 99
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate-activator.php",
+        "line": 100
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate-upgrade.php",
+        "line": 146
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate-upgrade.php",
+        "line": 147
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.9.1.php",
+        "line": 11
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.9.1.php",
+        "line": 15
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.9.1.php",
+        "line": 17
+      },
+      {
+        "name": "@dynamic:$option",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/upgrade/5.9.1.php",
+        "line": 18
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-editor-cloudflare-deferred-purge/class-cf-deleted-url-purger.php",
+        "line": 314
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
+        "line": 102
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
+        "line": 115
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
+        "line": 150
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
+        "line": 163
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
+        "line": 196
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
+        "line": 243
+      },
+      {
+        "name": "@dynamic:$option_name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 7102
+      },
+      {
+        "name": "@dynamic:$worker_lock",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 228
+      },
+      {
+        "name": "@dynamic:$worker_lock",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 258
+      },
+      {
+        "name": "@dynamic:159cfb3474cb",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
+        "line": 385
+      },
+      {
+        "name": "@dynamic:159cfb3474cb",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/separator-placeholder-quick-insert/includes/class-spqi-store.php",
+        "line": 418
+      },
+      {
+        "name": "@dynamic:62ad7c042ad8",
+        "resolved": false,
+        "api": "add_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 181
+      },
+      {
+        "name": "@dynamic:62ad7c042ad8",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 250
+      },
+      {
+        "name": "@dynamic:6c1520cd72ab",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
+        "line": 566
+      },
+      {
+        "name": "@dynamic:6c1520cd72ab",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
+        "line": 628
+      },
+      {
+        "name": "@dynamic:6f4a82598374",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 115
+      },
+      {
+        "name": "@dynamic:705d9adde4be",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 204
+      },
+      {
+        "name": "@dynamic:7c5e1fc64020",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 264
+      },
+      {
+        "name": "@dynamic:90437f8c1ffa",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-notice.php",
+        "line": 128
+      },
+      {
+        "name": "@dynamic:90437f8c1ffa",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-notice.php",
+        "line": 261
+      },
+      {
+        "name": "@dynamic:9523cdcdfb34",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/build.php",
+        "line": 421
+      },
+      {
+        "name": "@dynamic:98dd7957aeb4",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 283
+      },
+      {
+        "name": "@dynamic:9c63594b6d14",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 85
+      },
+      {
+        "name": "@dynamic:a644384bc4f4",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 108
+      },
+      {
+        "name": "@dynamic:ce04b2438eb0",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/gallery/class-mcs-gallery-fixtures.php",
+        "line": 450
+      },
+      {
+        "name": "@dynamic:d18f169fb326",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/partials/settings/fields/checkbox-group.php",
+        "line": 11
+      },
+      {
+        "name": "@dynamic:d18f169fb326",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/partials/settings/fields/checkbox.php",
+        "line": 3
+      },
+      {
+        "name": "@dynamic:d18f169fb326",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/partials/settings/fields/css.php",
+        "line": 3
+      },
+      {
+        "name": "@dynamic:d18f169fb326",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/partials/settings/fields/text.php",
+        "line": 3
+      },
+      {
+        "name": "@dynamic:d1cd4cde6a98",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/build.php",
+        "line": 205
+      },
+      {
+        "name": "@dynamic:d1cd4cde6a98",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/build.php",
+        "line": 282
+      },
+      {
+        "name": "@dynamic:d1cd4cde6a98",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-card-library/build.php",
+        "line": 297
+      },
+      {
+        "name": "@dynamic:dd8b4c1b3006",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate-upgrade.php",
+        "line": 120
+      },
+      {
+        "name": "@dynamic:dd8b4c1b3006",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate-upgrade.php",
+        "line": 134
+      },
+      {
+        "name": "@dynamic:f40596789cbb",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-roles/store.php",
+        "line": 302
+      },
+      {
+        "name": "@dynamic:f624e87b7303",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 68
+      },
+      {
         "name": "aioseo_options",
         "resolved": true,
         "api": "get_option",
@@ -3573,6 +4343,27 @@
         "line": 264
       },
       {
+        "name": "hs_archetypes_m_@dynamic:$format",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 36
+      },
+      {
+        "name": "hs_archetypes_m_@dynamic:$format",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 72
+      },
+      {
+        "name": "hs_archetypes_m_@dynamic:$format",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/matchups.php",
+        "line": 110
+      },
+      {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "get_option",
@@ -3690,6 +4481,20 @@
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-assemble/sync.php",
         "line": 188
+      },
+      {
+        "name": "hs_assemble_top_@dynamic:$format_@dynamic:$id",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-assemble/sync.php",
+        "line": 43
+      },
+      {
+        "name": "hs_assemble_top_@dynamic:$format_@dynamic:$id",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-assemble/sync.php",
+        "line": 238
       },
       {
         "name": "hs_bg_games_catalog",
@@ -4336,6 +5141,13 @@
         "line": 298
       },
       {
+        "name": "hs_editor_ai_worker_@dynamic:$id",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-editor-ai/class-jobs.php",
+        "line": 398
+      },
+      {
         "name": "hs_english_edition",
         "resolved": true,
         "api": "get_option",
@@ -4434,6 +5246,20 @@
         "line": 312
       },
       {
+        "name": "hs_ip_freshness_@dynamic:$patch",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 60
+      },
+      {
+        "name": "hs_ip_freshness_@dynamic:$patch",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
+        "line": 148
+      },
+      {
         "name": "hs_ip_freshness_patches",
         "resolved": true,
         "api": "get_option",
@@ -4446,20 +5272,6 @@
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
         "line": 154
-      },
-      {
-        "name": "hs_ip_review_{$patch}_{$id}",
-        "resolved": true,
-        "api": "add_option",
-        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
-        "line": 181
-      },
-      {
-        "name": "hs_ip_review_{$patch}_{$id}",
-        "resolved": true,
-        "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/freshness.php",
-        "line": 250
       },
       {
         "name": "hs_jobs_closed_signature",
@@ -4621,6 +5433,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header.php",
         "line": 63
+      },
+      {
+        "name": "hs_matchups_@dynamic:$format_@dynamic:a68983b57332",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-matchups/data.php",
+        "line": 128
       },
       {
         "name": "hs_matchups_disabled",
@@ -5027,6 +5846,20 @@
         "api": "delete_option",
         "file": "wordpress/plugins/indexpilot/uninstall.php",
         "line": 38
+      },
+      {
+        "name": "indexpilot_health_@dynamic:$name",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/indexpilot/src/Health/WpStore.php",
+        "line": 160
+      },
+      {
+        "name": "indexpilot_health_@dynamic:$name",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/plugins/indexpilot/src/Health/WpStore.php",
+        "line": 166
       },
       {
         "name": "indexpilot_health_db_version",
@@ -6247,6 +7080,20 @@
         "line": 47
       },
       {
+        "name": "su_presets_@dynamic:$shortcode",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 475
+      },
+      {
+        "name": "su_presets_@dynamic:$shortcode",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 593
+      },
+      {
         "name": "su_vote",
         "resolved": true,
         "api": "get_option",
@@ -6886,6 +7733,13 @@
     ],
     "shortcodes": [
       {
+        "name": "@dynamic:$prefix@dynamic:$id",
+        "resolved": false,
+        "api": "add_shortcode",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/class-shortcodes-ultimate-shortcodes.php",
+        "line": 96
+      },
+      {
         "name": "banner",
         "resolved": true,
         "api": "add_shortcode",
@@ -7166,6 +8020,13 @@
         "line": 272
       },
       {
+        "name": "quick-chat",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
+      },
+      {
         "name": "spoiler",
         "resolved": true,
         "api": "add_shortcode",
@@ -7194,11 +8055,46 @@
         "line": 37
       },
       {
+        "name": "ult_buttons",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
+      },
+      {
         "name": "vc_button",
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
         "line": 59
+      },
+      {
+        "name": "vc_column",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 50
+      },
+      {
+        "name": "vc_column_inner",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 50
+      },
+      {
+        "name": "vc_column_text",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 50
+      },
+      {
+        "name": "vc_empty_space",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
       },
       {
         "name": "vc_message",
@@ -7208,11 +8104,74 @@
         "line": 65
       },
       {
+        "name": "vc_posts_slider",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
+      },
+      {
+        "name": "vc_raw_html",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
+      },
+      {
+        "name": "vc_raw_js",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
+      },
+      {
+        "name": "vc_row",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 50
+      },
+      {
+        "name": "vc_row_inner",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 50
+      },
+      {
+        "name": "vc_single_image",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
+      },
+      {
         "name": "vc_text_separator",
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
         "line": 62
+      },
+      {
+        "name": "vc_tta_section",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 50
+      },
+      {
+        "name": "vc_tta_tabs",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 50
+      },
+      {
+        "name": "vc_widget_sidebar",
+        "resolved": true,
+        "api": "add_shortcode",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-legacy-shortcodes.php",
+        "line": 55
       },
       {
         "name": "vip_locker",
@@ -7229,6 +8188,13 @@
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 139
+      },
+      {
+        "name": "wp_ajax_hs_ad_view",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
+        "line": 28
       },
       {
         "name": "wp_ajax_hs_api_gallery_catalog",
@@ -7308,6 +8274,13 @@
         "line": 19
       },
       {
+        "name": "wp_ajax_hs_editor_activity_ping",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-tracker.php",
+        "line": 30
+      },
+      {
         "name": "wp_ajax_hs_indexpilot_brief",
         "resolved": true,
         "api": "add_action",
@@ -7327,6 +8300,13 @@
         "api": "add_action",
         "file": "wordpress/plugins/hs-manacost-inline-deck/includes/class-hs-manacost-inline-deck.php",
         "line": 23
+      },
+      {
+        "name": "wp_ajax_hs_media_favorite",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-media-favorites.php",
+        "line": 36
       },
       {
         "name": "wp_ajax_hs_tooltip_search",
@@ -7383,6 +8363,13 @@
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 140
+      },
+      {
+        "name": "wp_ajax_nopriv_hs_ad_view",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-manacost-ad-slots/stats.php",
+        "line": 29
       },
       {
         "name": "wp_ajax_nopriv_hs_api_gallery_state",
@@ -7453,20 +8440,6 @@
         "api": "add_action",
         "file": "wordpress/plugins/manacost-shortcodes/modules/posts-grid/posts-grid.php",
         "line": 18
-      },
-      {
-        "name": "wp_ajax_nopriv_svl_track_fail",
-        "resolved": true,
-        "api": "add_action",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 806
-      },
-      {
-        "name": "wp_ajax_nopriv_svl_track_stat",
-        "resolved": true,
-        "api": "add_action",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 773
       },
       {
         "name": "wp_ajax_nopriv_td_ajax_block",
@@ -7565,20 +8538,6 @@
         "api": "add_action",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
         "line": 347
-      },
-      {
-        "name": "wp_ajax_svl_track_fail",
-        "resolved": true,
-        "api": "add_action",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 803
-      },
-      {
-        "name": "wp_ajax_svl_track_stat",
-        "resolved": true,
-        "api": "add_action",
-        "file": "wordpress/plugins/koloda-vip-locker/simple-vip-locker.php",
-        "line": 770
       },
       {
         "name": "wp_ajax_td_ajax_get_views",
@@ -8355,6 +9314,13 @@
         "line": 29
       },
       {
+        "name": "unified_hs_check_english_titles_soon",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-english-title-monitor.php",
+        "line": 79
+      },
+      {
         "name": "unified_hs_deck_events_flush_views",
         "resolved": true,
         "api": "wp_schedule_event",
@@ -8882,6 +9848,125 @@
         "line": 20
       },
       {
+        "name": "@dynamic:$cap",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/Menu.php",
+        "line": 253
+      },
+      {
+        "name": "@dynamic:$cap",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/OverviewPage.php",
+        "line": 422
+      },
+      {
+        "name": "@dynamic:$capability",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Meta/MetaRegistrar.php",
+        "line": 114
+      },
+      {
+        "name": "@dynamic:$required_capability",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/inc/core/generator.php",
+        "line": 404
+      },
+      {
+        "name": "@dynamic:$required_capability",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/includes/functions-helpers.php",
+        "line": 131
+      },
+      {
+        "name": "@dynamic:0df6dc8a2cd0",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/BulkEditor.php",
+        "line": 106
+      },
+      {
+        "name": "@dynamic:0df6dc8a2cd0",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/BulkController.php",
+        "line": 110
+      },
+      {
+        "name": "@dynamic:255fa3a3252a",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-admin-gallery.php",
+        "line": 39
+      },
+      {
+        "name": "@dynamic:255fa3a3252a",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-english-title-monitor.php",
+        "line": 90
+      },
+      {
+        "name": "@dynamic:255fa3a3252a",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-english-title-monitor.php",
+        "line": 249
+      },
+      {
+        "name": "@dynamic:4e6e59e39cad",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/dictionary.php",
+        "line": 248
+      },
+      {
+        "name": "@dynamic:78bdb4781c31",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-admin-gallery.php",
+        "line": 48
+      },
+      {
+        "name": "@dynamic:88957c861957",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/manacost-shortcodes/admin/class-shortcodes-ultimate-notice.php",
+        "line": 286
+      },
+      {
+        "name": "@dynamic:95ae66a16820",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Admin/BulkEditor.php",
+        "line": 99
+      },
+      {
+        "name": "@dynamic:ad571c088867",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/BulkController.php",
+        "line": 115
+      },
+      {
+        "name": "@dynamic:d913e8892a28",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-admin-settings-hub/class-hs-admin-settings-hub.php",
+        "line": 106
+      },
+      {
+        "name": "@dynamic:e0fa464384eb",
+        "resolved": false,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-admin-dashboard.php",
+        "line": 215
+      },
+      {
         "name": "delete_post",
         "resolved": true,
         "api": "current_user_can",
@@ -9013,13 +10098,6 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/koloda-content-shortcodes/modules/polls/polls.php",
         "line": 53
-      },
-      {
-        "name": "edit_pages",
-        "resolved": true,
-        "api": "current_user_can",
-        "file": "wordpress/plugins/koloda-content-shortcodes/modules/tables/tables.php",
-        "line": 26
       },
       {
         "name": "edit_pages",
@@ -9319,6 +10397,13 @@
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 157
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
         "line": 1023
       },
@@ -9522,13 +10607,6 @@
         "name": "edit_posts",
         "resolved": true,
         "api": "current_user_can",
-        "file": "wordpress/plugins/koloda-content-shortcodes/modules/tables/tables.php",
-        "line": 26
-      },
-      {
-        "name": "edit_posts",
-        "resolved": true,
-        "api": "current_user_can",
         "file": "wordpress/plugins/koloda-vip-locker/svl-pro.php",
         "line": 305
       },
@@ -9650,6 +10728,13 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/indexpilot/src/Rest/BulkController.php",
         "line": 168
+      },
+      {
+        "name": "edit_term",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
+        "line": 157
       },
       {
         "name": "edit_user",
@@ -10259,13 +11344,6 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-admin-rocket-managed-config.php",
         "line": 48
-      },
-      {
-        "name": "term' === $kind ? 'edit_term' : 'edit_post",
-        "resolved": true,
-        "api": "current_user_can",
-        "file": "wordpress/plugins/indexpilot/src/Rest/RestField.php",
-        "line": 157
       },
       {
         "name": "unfiltered_html",

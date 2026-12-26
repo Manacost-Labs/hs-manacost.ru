@@ -1033,7 +1033,7 @@
       "risk": "medium",
       "surfaces": ["wordpress-contracts", "quality-gates"],
       "skills": ["wordpress-change-impact", "wp-plugin-development"],
-      "checks": ["make contract-check", "python3 -B -m unittest tests.test_wordpress_change_impact_skill"]
+      "checks": ["make contract-check", "python3 -B -m unittest tests.test_wordpress_contracts tests.test_wordpress_change_impact_skill"]
     },
     {
       "patterns": ["ops/code-quality/**", "config/deptrac-quality.yaml", "config/rector-baseline.json", "phpcompat.xml.dist", "tests/test_project_architecture.py", "phpcs*.xml.dist", "phpstan*.neon*"],
