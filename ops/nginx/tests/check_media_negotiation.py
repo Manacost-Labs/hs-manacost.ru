@@ -143,6 +143,7 @@ def check_uncacheable_responses(request):
         (200, "image/webp", b"no-store", {"Cache-Control": "public, no-store"}),
         (200, "image/webp", b"no-cache", {"Cache-Control": "no-cache"}),
         (200, "image/webp", b"short", {"Cache-Control": "public, max-age=5"}),
+        (200, "image/webp", b"one-hour", {"Cache-Control": "public, max-age=3600"}),
         (200, "image/webp", b"cookie", {"Set-Cookie": "synthetic=1"}),
         (200, "image/webp", b"varies", {"Vary": "Cookie"}),
         (200, "image/webp", b"disabled", {"X-Accel-Expires": "0"}),
@@ -194,6 +195,34 @@ def check_edge_recovery(request, edge):
         for expected in ("MISS", "HIT"):
             code, response, body = request(name, MODERN, target=edge)
             assert (code, response["X-Test-Cache"], body) == (200, expected, b"published"), (index, response)
+
+
+def check_fallback_cache_policy(request):
+    results = {}
+    for transient in (429, 503):
+        name = f"revalidate-{transient}.jpg"
+        webp = PREFIX + name + ".webp"
+        ObjectStorage.objects[PREFIX + name + ".avif"] = (transient, "text/plain", b"busy")
+        ObjectStorage.objects[webp] = (200, "image/webp", b"webp")
+        ObjectStorage.response_headers[webp] = {"ETag": '"webp-v1"'}
+        status, headers, body = request(name, MODERN)
+        assert (status, body, headers["Cache-Control"]) == (200, b"webp", "no-store")
+        status, headers, body = request(name, MODERN, extra={"If-None-Match": headers["ETag"]})
+        assert (status, body) == (304, b""), headers
+        results[f"conditional-{transient}"] = headers.get("Cache-Control")
+
+    for key, policy in (("private", {"Cache-Control": "private"}),
+                        ("no-store", {"Cache-Control": "no-store"}),
+                        ("short", {"Cache-Control": "public, max-age=3600"}),
+                        ("cookie", {"Set-Cookie": "synthetic=1"}),
+                        ("vary", {"Vary": "Cookie"})):
+        name = f"original-{key}.jpg"
+        ObjectStorage.objects[PREFIX + name] = (200, "image/jpeg", b"original")
+        ObjectStorage.response_headers[PREFIX + name] = policy
+        status, headers, body = request(name, MODERN)
+        assert (status, body) == (200, b"original") and "Set-Cookie" not in headers
+        results[key] = headers.get("Cache-Control")
+    assert set(results.values()) == {"no-store"}, results
 
 
 def check_variant_recovery(request):
@@ -518,6 +547,7 @@ def main(real_ttl=False):
             # while real storage errors (503) preserve their upstream status.
             check_sidecar_cache(request, work / "public", authenticated)
             check_uncacheable_responses(request)
+            check_fallback_cache_policy(request)
             check_variant_recovery(request)
             check_timeout_and_expiry(request, work / "error.log", real_ttl)
             status, headers, _ = request("missing.jpg", "image/avif,image/webp")

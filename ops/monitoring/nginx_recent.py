@@ -223,6 +223,7 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
     # Correlation is local to this bounded window. Do not retain client data,
     # query strings or URLs in the returned result.
     completed = Counter()
+    failed_uploads = set()
     last_home_ok = last_denial = None
     try:
         access_logs = (Path(access_log), *(Path(item) for item in additional_access_logs))
@@ -236,12 +237,15 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                 if code in (404, 429, 500, 502, 503, 504):
                     counts[f"http_{code}"] += 1
                 if fields and fields[0] == "GET":
-                    if access_path == access_logs[0] and code == 200:
-                        if target == "/":
+                    if access_path == access_logs[0] and target == uri:
+                        if code == 200 and target == "/":
                             counts["home_get_200"] += 1
                             last_home_ok = max(stamp, last_home_ok or stamp)
-                        elif target == uri and uri.startswith("/wp-content/uploads/"):
-                            completed[uri, stamp] += 1
+                        elif uri.startswith("/wp-content/uploads/"):
+                            if code == 200:
+                                completed[uri, stamp] += 1
+                            elif code >= 400:
+                                failed_uploads.add((uri, stamp))
                     if code == 404 and uri.startswith("/wp-content/uploads/"):
                         counts["upload_404"] += 1
                     if uri in FILTER_PATHS and target.partition("?")[2]:
@@ -274,8 +278,10 @@ def collect(access_log, error_log, *, attribution_log=None, additional_access_lo
                 if variant:
                     # The access log records completion, with second precision.
                     # One successful GET can explain at most one timeout.
-                    for offset in range(9):
-                        key = (variant[1], stamp + offset)
+                    window_keys = [(variant[1], stamp + offset) for offset in range(9)]
+                    if not failed_uploads.isdisjoint(window_keys):
+                        continue
+                    for key in window_keys:
                         if completed[key]:
                             completed[key] -= 1
                             counts["matched_variant_timeouts"] += 1

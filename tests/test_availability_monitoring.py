@@ -343,6 +343,11 @@ class NginxRecentTests(unittest.TestCase):
                 (image + access(status=504, uri=path), timeout),
                 (image, timeout + "2026/09/10 11:59:00 [error] upstream timed out\n")):
             self.assertEqual(self.run_window(records, error).returncode, 1)
+        for code in (403, 404, 429, 499):
+            with self.subTest(status=code):
+                result = self.run_window(image + access(status=code, uri=path), timeout)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("matched_variant_timeouts=0", result.stdout)
         self.assertEqual(self.run_window(image, timeout, policy=False).returncode, 1)
         self.assertEqual(self.run_window(image, timeout, attributed=False).returncode, 1)
 

@@ -68,7 +68,8 @@ admin 403 can up to two events combined in five minutes result in a `WARN`.
 - For each optional AVIF/WebP timeout, require an nginx connection, handshake
   or header timeout on exactly the corresponding upstream sidecar and a 200
   for the same unversioned upload path within eight seconds. Count a success
-  only once. This is time correlation and cannot identify an individual client.
+  only once. Any 4xx or 5xx for the same unversioned GET in those eight
+  seconds rules out recovery. Correlation cannot identify an individual client.
   Original, ambiguous or unmatched upstream errors still fail the check.
 
 Keep the raw event totals, `matched_variant_timeouts` and `upload_404` in the
