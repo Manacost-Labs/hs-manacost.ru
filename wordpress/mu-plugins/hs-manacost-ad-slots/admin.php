@@ -66,10 +66,10 @@ final class HS_Ad_Slots_Admin {
 		if ( ! in_array( $hook, self::$hooks, true ) ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-ad-slots-admin', plugins_url( 'admin.css', __FILE__ ), array(), HS_Ad_Slots_Render::VERSION );
-		wp_enqueue_style( 'hs-ad-slots-showcase', plugins_url( 'showcase.css', __FILE__ ), array(), HS_Ad_Slots_Render::VERSION );
+		wp_enqueue_style( 'hs-ad-slots-admin', plugins_url( 'admin.css', __FILE__ ), array(), HS_Ad_Slots_Render::asset_version( 'admin.css' ) );
+		wp_enqueue_style( 'hs-ad-slots-showcase', plugins_url( 'showcase.css', __FILE__ ), array(), HS_Ad_Slots_Render::asset_version( 'showcase.css' ) );
 		wp_enqueue_media();
-		wp_enqueue_script( 'hs-ad-slots-admin', plugins_url( 'admin.js', __FILE__ ), array( 'jquery' ), HS_Ad_Slots_Render::VERSION, true );
+		wp_enqueue_script( 'hs-ad-slots-admin', plugins_url( 'admin.js', __FILE__ ), array( 'jquery' ), HS_Ad_Slots_Render::asset_version( 'admin.js' ), true );
 	}
 
 	/** Saves one slot; a failed validation keeps the entered values for correction. */

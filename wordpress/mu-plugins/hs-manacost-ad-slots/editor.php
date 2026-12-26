@@ -73,8 +73,8 @@ final class HS_Ad_Slots_Editor {
 		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || 'post' !== get_current_screen()?->post_type || ! self::allowed() ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-ad-slots-editor', plugins_url( 'editor.css', __FILE__ ), array(), HS_Ad_Slots_Render::VERSION );
-		wp_enqueue_script( 'hs-ad-slots-editor', plugins_url( 'editor.js', __FILE__ ), array( 'jquery', 'mce-view' ), HS_Ad_Slots_Render::VERSION, true );
+		wp_enqueue_style( 'hs-ad-slots-editor', plugins_url( 'editor.css', __FILE__ ), array(), HS_Ad_Slots_Render::asset_version( 'editor.css' ) );
+		wp_enqueue_script( 'hs-ad-slots-editor', plugins_url( 'editor.js', __FILE__ ), array( 'jquery', 'mce-view' ), HS_Ad_Slots_Render::asset_version( 'editor.js' ), true );
 		wp_localize_script( 'hs-ad-slots-editor', 'hsAdSlotsEditor', array( 'places' => self::picker_data() ) );
 	}
 

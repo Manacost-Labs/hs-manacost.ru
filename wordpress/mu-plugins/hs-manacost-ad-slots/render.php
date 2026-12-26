@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../hs-static-assets/version.php';
+
 /**
  * Renders nothing unless the owner has a live creative in the slot, so an
  * empty configuration leaves every page exactly as it was. On the trial page
@@ -127,6 +129,15 @@ final class HS_Ad_Slots_Render {
 	}
 
 	/**
+	 * Version shared by the theme, standalone pages and admin screens.
+	 *
+	 * @param string $file Bundled stylesheet or script.
+	 */
+	public static function asset_version( string $file ): string {
+		return hs_static_asset_version( __DIR__ . '/' . $file, self::VERSION );
+	}
+
+	/**
 	 * Stylesheet and view counter when at least one slot is live; cached deck
 	 * feeds and blocks loaded later by AJAX are counted by the same script.
 	 */
@@ -134,8 +145,8 @@ final class HS_Ad_Slots_Render {
 		if ( ! HS_Ad_Slots_Preview::active() && ! self::any_live() ) {
 			return;
 		}
-		wp_enqueue_style( 'hs-ad-slots', plugins_url( 'public.css', __FILE__ ), array(), self::VERSION );
-		wp_enqueue_script( 'hs-ad-slots', plugins_url( 'public.js', __FILE__ ), array(), self::VERSION, true );
+		wp_enqueue_style( 'hs-ad-slots', plugins_url( 'public.css', __FILE__ ), array(), self::asset_version( 'public.css' ) );
+		wp_enqueue_script( 'hs-ad-slots', plugins_url( 'public.js', __FILE__ ), array(), self::asset_version( 'public.js' ), true );
 		wp_localize_script(
 			'hs-ad-slots',
 			'hsAdSlots',

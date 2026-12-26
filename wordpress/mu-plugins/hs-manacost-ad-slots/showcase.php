@@ -18,7 +18,7 @@ final class HS_Ad_Slots_Showcase {
 
 	/** Full standalone HTML page for advertisers. */
 	public static function document(): string {
-		$css   = plugins_url( 'showcase.css', __FILE__ ) . '?ver=' . rawurlencode( HS_Ad_Slots_Render::VERSION );
+		$css   = plugins_url( 'showcase.css', __FILE__ ) . '?ver=' . rawurlencode( HS_Ad_Slots_Render::asset_version( 'showcase.css' ) );
 		$rates = home_url( '/reklama-na-sajte/' );
 		$icon  = get_site_icon_url( 64 );
 		return '<!doctype html><html lang="ru"><head><meta charset="utf-8">'
