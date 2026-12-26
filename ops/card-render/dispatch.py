@@ -294,8 +294,6 @@ def reuse(cards, target):
             expected = record["files"]
         elif original.get(cid) == cards[cid] and cid + "/normal.webp" in hashes:
             source = published / "new" / cid
-            if not source.is_dir():
-                source = Path("/srv/hs-cards/renders-s3") / cid
             expected = {f: hashes[cid + "/" + f][0] for f in SIZES}
         else:
             return None

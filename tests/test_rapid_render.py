@@ -229,7 +229,7 @@ class Rapid(unittest.TestCase):
             with patch("subprocess.run", side_effect=run), patch("time.sleep") as wait:
                 release.transfer(release.REMOTE, target, listing)
                 wait.assert_not_called()
-                # An upload ends only when the picture server sees the new files.
+                # An upload ends only when the storage surely shows the new files.
                 release.transfer(target, release.REMOTE, listing)
                 wait.assert_called_once_with(release.SETTLE)
 
