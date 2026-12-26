@@ -342,8 +342,12 @@ print(sys.argv[-1])
             self.assertEqual(1, line.count("local-queue.py"))
             self.assertIn("make --jobs=3 --output-sync=target", line)
             self.assertTrue(line.strip().endswith('"$HS_LOCAL_GOAL"'))
-        for target in ("test", "reader-test", "code-quality", "quality-phpstan"):
+        for target in ("test", "reader-test", "articles-mcp-test", "code-quality", "quality-phpstan"):
             self.assertIn("local-queue.py", dry(target))
             self.assertNotIn("--jobs=3", dry(target))
+        for environment in ({"GITHUB_ACTIONS": "true"}, {"HS_LOCAL_SLOT": "1"}):
+            article_tests = dry("articles-mcp-test", **environment)
+            self.assertNotIn("local-queue.py", article_tests)
+            self.assertIn("npm test --prefix services/articles-mcp", article_tests)
         self.assertIn("php-lint.py --jobs 4", dry("php-lint", HS_LOCAL_SLOT="1", HS_LOCAL_GOAL="check"))
         self.assertIn("getconf", dry("php-lint", GITHUB_ACTIONS="true"))

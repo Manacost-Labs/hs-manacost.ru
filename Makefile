@@ -1,6 +1,6 @@
 # Shared slots for preflight and other work. Each checkout runs one gate at a time.
 # GitHub Actions already isolates jobs. Keep its original recipes and parallelism.
-heavy_goals := check test reader-test code-quality quality-extended quality-unit quality-rector quality-deptrac quality-changed quality-phpstan quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
+heavy_goals := check test reader-test articles-mcp-test code-quality quality-extended quality-unit quality-rector quality-deptrac quality-changed quality-phpstan quality-mutation integration visual admin-performance php-lint web-v2-check web-v2-browser-test reader-browser-test image-frame-browser-test lightbox-browser-test
 local_goals := $(or $(MAKECMDGOALS),check)
 ifeq ($(GITHUB_ACTIONS)$(HS_LOCAL_SLOT),)
 ifeq ($(local_goals),integration)
