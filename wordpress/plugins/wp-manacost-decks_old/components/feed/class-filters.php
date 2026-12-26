@@ -258,8 +258,8 @@ final class HS_Decks_Feed_Filters {
         return $selected;
     }
 
-    public static function read(array $atts = array(), ?array $source = null) {
-        $route_class = $source === null ? (string) apply_filters('hs_decks_route_class', '') : '';
+    public static function read(array $atts = array(), ?array $source = null, bool $inherit_route = true) {
+        $route_class = $source === null && $inherit_route ? (string) apply_filters('hs_decks_route_class', '') : '';
         $source = $source === null ? $_GET : $source;
         $read = static function($key, $default = '') use ($source) {
             $value = $source[$key] ?? null;

@@ -15,7 +15,8 @@ trait HS_Decks_Feed_Query {
         }
 
         $like = '%' . $wpdb->esc_like($search) . '%';
-        $title_sql = $wpdb->prepare(
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bounded title substring scan. Do not retain arbitrary search terms as cache keys.
+        $titles = $wpdb->get_col($wpdb->prepare(
             "SELECT ID FROM {$wpdb->posts}
              WHERE post_type = %s
                AND post_status = %s
@@ -25,24 +26,24 @@ trait HS_Decks_Feed_Query {
             'hs_deck',
             'publish',
             $like
-        );
-        $meta_sql = $wpdb->prepare(
+        ));
+        if (!self::mode_query_succeeded()) {
+            return array();
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Separate 500-match budget for metadata. Only the public feed can cache the combined selection.
+        $metadata = $wpdb->get_col($wpdb->prepare(
             "SELECT DISTINCT post_id FROM {$wpdb->postmeta}
              WHERE meta_key IN ('_deck_code', '_custom_tags', '_deck_streamer', '_deck_player', '_deck_source_url')
                AND meta_value LIKE %s
              LIMIT 500",
             $like
-        );
-
-        $ids = array();
-        foreach (array($title_sql, $meta_sql) as $sql) {
-            $matches = $wpdb->get_col($sql);
-            if (!self::mode_query_succeeded()) {
-                return array();
-            }
-            $ids = array_merge($ids, array_map('absint', (array) $matches));
+        ));
+        if (!self::mode_query_succeeded()) {
+            return array();
         }
 
+        $ids = array_map('absint', array_merge((array) $titles, (array) $metadata));
         return array_values(array_unique(array_filter($ids)));
     }
 

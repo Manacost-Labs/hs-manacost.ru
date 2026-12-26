@@ -12,7 +12,7 @@ trait HS_Decks_Archetype_Archive {
     }
 
     private function archetype_filters($term) {
-        $filters = HS_Decks_Feed_Filters::read(array(), $_GET);
+        $filters = HS_Decks_Feed_Filters::read(inherit_route: false);
         $filters['archetype'] = $term->slug;
         $mode = $this->get_archetype_page_mode_data($term->term_id, $filters['mode']);
         $filters['mode'] = sanitize_title($mode['slug'] ?? '');

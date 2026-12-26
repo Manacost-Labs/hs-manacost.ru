@@ -183,7 +183,7 @@ $wpdb = new class {
     public function get_col($sql) {
         ++$this->queries;
         $this->last_error = $GLOBALS['argv'][2] === ('search-' . $this->queries) ? 'interrupted' : '';
-        return [$this->queries];
+        return [$this->queries, 2, 0];
     }
 };
 class WP_Query {
@@ -235,6 +235,10 @@ class DeckCatalogTest(unittest.TestCase):
             with self.subTest(stage=stage), tempfile.TemporaryDirectory() as directory:
                 self.assertEqual(self.request(directory, stage, FEED), [[], False])
                 self.assertEqual(self.request(directory, 'ready', FEED), [[1, 3], [1, 3]])
+
+    def test_title_and_metadata_search_produce_one_ordered_list_of_valid_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.request(directory, 'search-ok', FEED), [[1, 2], [1, 2]])
 
     def test_archive_rechecks_the_format_after_an_outage_and_caches_the_recovery(self):
         for failure in ('error', 'table-failure', 'sets-failure', 'empty', 'partial'):

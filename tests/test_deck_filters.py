@@ -22,6 +22,7 @@ echo json_encode([
     HS_Decks_Feed_Filters::read(),
     HS_Decks_Feed_Filters::read(['class' => 'voin']),
     HS_Decks_Feed_Filters::read([], $_GET),
+    HS_Decks_Feed_Filters::read(inherit_route: false),
 ], JSON_THROW_ON_ERROR);
 """
 
@@ -37,8 +38,10 @@ class DeckFiltersTest(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_only_a_native_request_inherits_the_class_landing(self):
-        page, shortcode, other = self.read(hs_page="2")
+        page, shortcode, other, archive = self.read(hs_page="2")
         self.assertEqual([page["class"], shortcode["class"], other["class"]], ["mag", "voin", ""])
+        self.assertEqual(archive, other)
+        self.assertEqual(self.read(hs_class="druid")[-1]["class"], "druid")
         for request in self.read(hs_class=""):
             self.assertEqual(request["class"], "")
 

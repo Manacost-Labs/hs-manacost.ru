@@ -114,7 +114,7 @@ trait HS_Decks_Card {
                  data-mode="<?php echo esc_attr($show_all_class_modes ? 'all' : implode(',', $mode_slugs)); ?>"
                  data-likes="<?php echo esc_attr($likes); ?>"
                  data-dislikes="<?php echo esc_attr($dislikes); ?>"
-                 data-dust="<?php echo esc_attr($dust_cost); ?>"
+                 data-dust="<?php echo esc_attr((string) $dust_cost); ?>"
                  data-games="<?php echo esc_attr($total_games); ?>"
                  data-winrate="<?php echo esc_attr($winrate); ?>"
                  data-date="<?php echo esc_attr($date_timestamp); ?>"

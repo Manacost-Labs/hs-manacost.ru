@@ -163,7 +163,11 @@ trait HS_Decks_Deck_Mode {
 
     private static bool $mode_query_failed = false;
 
-    /** Check immediately, before the next query overwrites wpdb::last_error. */
+    /**
+     * Read wpdb::last_error immediately. Each query replaces this value.
+     *
+     * @phpstan-impure
+     */
     private static function mode_query_succeeded(): bool {
         global $wpdb;
         if (empty($wpdb->last_error)) {
