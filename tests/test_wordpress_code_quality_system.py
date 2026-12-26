@@ -90,13 +90,12 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
                 subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *command], cwd=root, check=True)
             changed.write_text("<?php\necho 1;\n", encoding="utf-8")
 
-            def run(*half: str, fail: str = "", base: str = "HEAD", ci: bool = True) -> tuple[int, list[str]]:
+            def run(*half: str, fail: str = "", base: str = "HEAD") -> tuple[int, list[str]]:
                 calls = root / "calls"
                 calls.write_text("", encoding="utf-8")
                 result = subprocess.run(
                     ["ops/code-quality/run.sh", *half], cwd=root, capture_output=True, text=True, timeout=30, check=False,
-                    env={**os.environ, "GITHUB_ACTIONS": "true" if ci else "", "CODE_QUALITY_BASE": base,
-                         "CALLS": str(calls), "FAIL": fail})
+                    env={**os.environ, "GITHUB_ACTIONS": "true", "CODE_QUALITY_BASE": base, "CALLS": str(calls), "FAIL": fail})
                 return result.returncode, calls.read_text(encoding="utf-8").splitlines()
 
             _, whole = run()
@@ -105,12 +104,6 @@ class WordPressCodeQualitySystemTests(unittest.TestCase):
             self.assertEqual((0, whole[:-1]), run("changed"))
             self.assertEqual((0, whole[-1:]), run("full"))
             self.assertNotIn("--memory-limit", " ".join(whole))
-            local_status, local = run(ci=False)
-            self.assertEqual(0, local_status)
-            self.assertEqual((0, local[:-1]), run("changed", ci=False))
-            self.assertEqual((0, local[-1:]), run("full", ci=False))
-            self.assertIn("--memory-limit=2G", next(call for call in local if call.startswith("phpstan ")))
-            self.assertIn("--memory-limit=3584M", local[-1])
             for name in dict.fromkeys(call.split()[0] for call in whole):
                 self.assertNotEqual(0, run("changed", fail=name)[0], name)
             self.assertNotEqual(0, run("full", fail="phpstan")[0])

@@ -25,11 +25,6 @@ trait HS_Decks_Card_Images {
         }, 20, 4);
     }
 
-    /** An empty list must not hide the saved cover. */
-    private function render_tile_image(string $tiles): string {
-        return $tiles !== '' ? '<div class="deck-image deck-image--cards">' . $tiles . '</div>' : '';
-    }
-
     private function get_attachment_image_render_data($attachment_id, array $preferred_sizes = array('large', 'medium_large', 'full')) {
         $attachment_id = absint($attachment_id);
         if (!$attachment_id) {

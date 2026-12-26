@@ -49,18 +49,12 @@ class LocalQueueTests(unittest.TestCase):
             gib = 1024 ** 3
             (scope / 'memory.high').write_text('max')
             (group / 'memory.high').write_text(str(16 * gib))
-            (group / 'memory.current').write_text(str(8 * gib))
-            self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
-            self.assertFalse(queue.short_on_memory(scope, root, 'check'))
-            (group / 'memory.current').write_text(str(9 * gib))
-            for goal in ('quality-phpstan', 'code-quality'):
-                self.assertTrue(queue.short_on_memory(scope, root, goal))
-            for goal in ('quality-changed', 'check'):
+            (group / 'memory.current').write_text(str(11 * gib))
+            for goal in ('quality-phpstan', 'code-quality', 'quality-changed', 'check'):
                 self.assertFalse(queue.short_on_memory(scope, root, goal))
-            (group / 'memory.current').write_text(str(14 * gib))
-            self.assertTrue(queue.short_on_memory(scope, root, 'quality-changed'))
-            self.assertTrue(queue.short_on_memory(scope, root, 'check'))
-            self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
+            (group / 'memory.current').write_text(str(12 * gib))
+            for goal in ('quality-phpstan', 'code-quality', 'quality-changed', 'check'):
+                self.assertTrue(queue.short_on_memory(scope, root, goal))
             self.assertFalse(queue.short_on_memory(scope, root, 'focused'))
             (group / 'memory.current').write_text(str(6 * gib))
             self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
@@ -263,9 +257,9 @@ print(sys.argv[-1])
 
     def test_memory_admission_separates_short_checks_serial_phpstan_and_other_jobs(self):
         for goal, available, blocked in (("focused", 11, False), ("check", 11, True),
-                                         ("check", 13, False), ("code-quality", 14, True),
-                                         ("code-quality", 15, False), ("quality-phpstan", 15, False),
-                                         ("quality-phpstan", 14, True), ("quality-changed", 12, False),
+                                         ("check", 13, False), ("code-quality", 12, False),
+                                         ("quality-changed", 11, True), ("quality-phpstan", 12, False),
+                                         ("quality-phpstan", 11, True), ("quality-changed", 12, False),
                                          ("code-quality", 11, True), ("visual", 13, True),
                                          ("focused", 7, True)):
             with self.subTest(goal=goal, available=available):

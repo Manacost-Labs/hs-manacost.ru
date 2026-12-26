@@ -154,6 +154,19 @@ class HS_Decks_Manager {
         return HS_Decks_Card_Catalog::get_deck_style_cards($ids);
     }
 
+    /** Use the saved picture instead of showing an incomplete set of cards. */
+    private function render_feed_tiles(array $list, string $title): string {
+        if (empty($list['cards']) || !empty($list['incomplete']) || !function_exists('hs_deck_tiles')) {
+            return '';
+        }
+        return $this->render_tile_image(hs_deck_tiles($list['cards'], $title));
+    }
+
+    /** An empty list must not hide the saved cover. */
+    private function render_tile_image(string $tiles): string {
+        return $tiles !== '' ? '<div class="deck-image deck-image--cards">' . $tiles . '</div>' : '';
+    }
+
     public function save_meta_boxes($post_id) {
         if (!isset($_POST['hs_deck_nonce']) || !wp_verify_nonce($_POST['hs_deck_nonce'], 'hs_deck_nonce')) {
             return;
@@ -431,14 +444,6 @@ class HS_Decks_Manager {
 
     private function should_insert_feed_ad_after($deck_index) {
         return $deck_index > 0 && $deck_index % self::FEED_AD_INTERVAL === 0;
-    }
-
-    /** Use the saved picture instead of showing an incomplete set of cards. */
-    private function render_feed_tiles(array $list, string $title): string {
-        if (empty($list['cards']) || !empty($list['incomplete']) || !function_exists('hs_deck_tiles')) {
-            return '';
-        }
-        return $this->render_tile_image(hs_deck_tiles($list['cards'], $title));
     }
 
     private function render_decks_feed(array $filters, $per_page, array $shortcode_atts = array(), &$cache_key = null) {
