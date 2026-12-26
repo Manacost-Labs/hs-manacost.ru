@@ -308,12 +308,25 @@ async function savedArticles(t, count) {
     saved.unshift((await response.json()).favorite);
   }
   const list = async (cursor, readerHeaders = headers) => {
-    const response = await f.call(favoritesUrl + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { headers: readerHeaders });
+    const response = await f.call(favoritesUrl + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), {
+      headers: { ...readerHeaders, 'x-reader-favorites-cursor': 'v1' },
+    });
     assert.match(response.headers.get('cache-control'), /private, no-store/);
     return response;
   };
   return { ...f, headers, sessionId, saved, list };
 }
+
+test('cached account pages still receive a visible bookmark UUID and can load the last page', async t => {
+  const f = await savedArticles(t, 21);
+  f.denyFavorite(f.saved[19].postId);
+  const { headers } = f;
+  const first = await (await f.call(favoritesUrl, { headers })).json();
+  assert.equal(first.nextCursor, f.saved[18].id);
+  assert.equal(first.items.length, 19);
+  const second = await f.call(favoritesUrl + '?cursor=' + first.nextCursor, { headers });
+  assert.deepEqual(await second.json(), { items: f.saved.slice(20), nextCursor: null });
+});
 
 for (const scenario of ['removed after reading', 'withdrawn by WordPress', 'first 20 withdrawn']) {
   test('favorites still reach article 21 with the page boundary ' + scenario, async t => {

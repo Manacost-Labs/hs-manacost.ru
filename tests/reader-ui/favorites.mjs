@@ -29,6 +29,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
       }
       return route.fulfill({ json: store.remove(subject, profileId, Number(url.pathname.split('/').at(-1))) });
     }
+    assert.equal(request.headers()['x-reader-favorites-cursor'], 'v1');
     const cursor = url.searchParams.get('cursor');
     if (!cursor) return route.fulfill({ json: {
       items: empty ? [] : first.items,

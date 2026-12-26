@@ -62,7 +62,11 @@ export function createFavoriteRoutes({ community, store, profiles, identity, val
           }
           if (items.length || !cursor) break;
         }
-        return json(200, { items, nextCursor: cursor });
+        // Older open account pages validate every continuation as a bookmark UUID.
+        // Never substitute the ID of an unpublished or concurrently removed row.
+        const supportsPosition = request.headers.get('x-reader-favorites-cursor') === 'v1';
+        const nextCursor = cursor && !supportsPosition ? items.at(-1)?.id ?? null : cursor;
+        return json(200, { items, nextCursor });
       }
       const postId = Number(match[1]);
       if (!Number.isSafeInteger(postId) || postId < 1 || url.search) fail(400, 'invalid_input');

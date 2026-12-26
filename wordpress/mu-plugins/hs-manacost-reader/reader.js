@@ -292,7 +292,10 @@
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
 				const query = append && favoritesCursor ? `?cursor=${ encodeURIComponent( favoritesCursor ) }` : '';
-				const response = await fetch( `/reader-api/v1/favorites${ query }`, { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: { Accept: 'application/json' } } );
+				const response = await fetch( `/reader-api/v1/favorites${ query }`, {
+					credentials: 'same-origin', cache: 'no-store', signal: requestController.signal,
+					headers: { Accept: 'application/json', 'X-Reader-Favorites-Cursor': 'v1' },
+				} );
 				const body = await response.text();
 				if ( ! favoriteRequestCurrent( requestController, ticket ) ) return;
 				if ( requestController.signal.aborted ) throw new Error( 'favorites_timeout' );

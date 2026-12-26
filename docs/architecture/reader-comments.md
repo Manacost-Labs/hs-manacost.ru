@@ -95,7 +95,11 @@ only the exact bookmarks it inspected. An editorial failure leaves unverified
 rows intact. If an empty page still has a cursor, the reader can continue
 with «Показать ещё». Only a null cursor ends the list.
 
-Clients pass the cursor back unchanged. The service accepts a legacy UUID
+Updated clients request positions with `X-Reader-Favorites-Cursor: v1` and
+pass the cursor back unchanged. Previously opened tabs without this header
+receive the last visible bookmark UUID when more rows remain. If neither
+batch contains a visible bookmark, these older tabs need a refresh to continue.
+The service accepts a legacy UUID
 while the corresponding bookmark still belongs to the reader. A missing
 legacy row, a foreign cursor or a malformed token yields `400 invalid_cursor`.
 In the account, retry starts at the beginning in that case. A transient failure
