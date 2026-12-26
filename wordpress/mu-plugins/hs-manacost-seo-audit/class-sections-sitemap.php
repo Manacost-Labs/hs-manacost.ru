@@ -25,7 +25,6 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 	 * @var array<string, string>
 	 */
 	private const SECTIONS = array(
-		'/arena/class-tier-list/'  => 'HS_Arena_Class_Tiers_Page',
 		'/arena/legendary-groups/' => 'HS_Arena_Legendaries_Page',
 		'/expansions/'             => 'HS_Expansions_Page',
 		'/patches/'                => 'HS_Expansions_Page',
@@ -39,6 +38,12 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 		add_filter( 'robots_txt', array( self::class, 'robots' ), 30, 2 );
 		// IndexPilot's own send event, right before it takes the queue (10).
 		add_action( 'indexpilot_indexnow_send', array( self::class, 'offer' ), 5, 0 );
+		add_action( 'update_option_hs_decks_cache_version', array( self::class, 'invalidate_archives' ), 10, 0 );
+	}
+
+	/** A change in archive visibility can remove its last public mode. */
+	public static function invalidate_archives(): void {
+		delete_transient( 'hs_seo_archetype_sitemap_urls_v2' );
 	}
 
 	/**
@@ -74,6 +79,18 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 	 */
 	public static function section_urls(): array {
 		$urls = array();
+		// Check the same local data as the default pages, independent of filters on the XML request.
+		if ( class_exists( 'HS_Arena_Class_Tiers_Page' ) && ! HS_Arena_Class_Tiers_Page::disabled()
+			&& HS_Arena_Class_Tiers_Sync::stored()['classes'] ) {
+			$urls[] = home_url( HS_Arena_Class_Tiers_Page::HUB_PATH );
+			$urls[] = home_url( HS_Arena_Class_Tiers_Page::PATH );
+		}
+		if ( class_exists( 'HS_Assemble_Page' ) && ! HS_Assemble_Page::disabled() && HS_Assemble_Render::cards( 'standard' ) ) {
+			$urls[] = home_url( HS_Assemble_Page::PATH );
+		}
+		if ( class_exists( 'HS_Assets' ) ) {
+			$urls[] = home_url( '/assets/' );
+		}
 		foreach ( self::SECTIONS as $path => $owner_class ) {
 			if ( class_exists( $owner_class ) && method_exists( $owner_class, 'disabled' ) && $owner_class::disabled() ) {
 				continue;
@@ -123,6 +140,8 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 			return array();
 		}
 
+		// The deck manager resolves the newest eligible mode for all terms at once.
+		$modes        = apply_filters( 'hs_decks_archetype_primary_modes', null, array_column( $terms, 'term_id' ) );
 		$placeholders = array( 'chernovik', 'bez-arhetipa', 'other', 'draft' );
 		$urls         = array();
 		foreach ( $terms as $term ) {
@@ -136,13 +155,17 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 			if ( ! is_string( $link ) || '' === $link ) {
 				continue;
 			}
-			$mode = self::primary_mode_for_archetype( (int) $term->term_id );
+			// Without the manager, preserve the original bare link for public terms.
+			$mode = is_array( $modes ) ? ( $modes[ $term->term_id ] ?? null ) : '';
+			if ( ! is_string( $mode ) ) {
+				continue;
+			}
 			// The canonical stats detail has its own sitemap and indexability rules.
 			if ( class_exists( 'HS_Archetypes_Links' ) && '' !== HS_Archetypes_Links::archive_path( (int) $term->term_id, $mode ) ) {
 				continue;
 			}
 			if ( '' !== $mode ) {
-				$link = add_query_arg( 'hs_mode', $mode, $link );
+				$link = add_query_arg( array( 'hs_mode' => $mode ), $link );
 			}
 			$urls[] = $link;
 		}
@@ -210,70 +233,5 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 		}
 		echo '</urlset>' . "\n";
 		exit;
-	}
-
-	/**
-	 * Resolves the latest non-archived deck's mode slug for an archetype term.
-	 *
-	 * @param int $term_id Archetype term ID.
-	 */
-	private static function primary_mode_for_archetype( int $term_id ): string {
-		if ( $term_id < 1 || ! function_exists( 'get_posts' ) ) {
-			return '';
-		}
-		$ids = get_posts(
-			array(
-				'post_type'      => 'hs_deck',
-				'post_status'    => 'publish',
-				'fields'         => 'ids',
-				'posts_per_page' => 1,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-				'no_found_rows'  => true,
-				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- single-row ID lookup cached for 15 minutes in archetype_urls().
-					array(
-						'taxonomy' => 'deck_archetype',
-						'field'    => 'term_id',
-						'terms'    => $term_id,
-					),
-				),
-				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- single-row ID lookup excluding hidden/archived decks, cached 15 minutes.
-					'relation' => 'AND',
-					array(
-						'relation' => 'OR',
-						array(
-							'key'     => '_hide_from_feed',
-							'compare' => 'NOT EXISTS',
-						),
-						array(
-							'key'     => '_hide_from_feed',
-							'value'   => '1',
-							'compare' => '!=',
-						),
-					),
-					array(
-						'relation' => 'OR',
-						array(
-							'key'     => '_hs_deck_archived',
-							'compare' => 'NOT EXISTS',
-						),
-						array(
-							'key'     => '_hs_deck_archived',
-							'value'   => '1',
-							'compare' => '!=',
-						),
-					),
-				),
-			)
-		);
-		if ( array() === $ids ) {
-			return '';
-		}
-		$modes = get_the_terms( (int) $ids[0], 'deck_mode' );
-		if ( ! is_array( $modes ) || array() === $modes ) {
-			return '';
-		}
-		$slug = sanitize_title( (string) ( $modes[0]->slug ?? '' ) );
-		return in_array( $slug, array( 'standart', 'volnyj', 'tavern' ), true ) ? $slug : '';
 	}
 }

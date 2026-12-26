@@ -51,7 +51,7 @@ final class HS_Meta_Seo {
 		foreach ( array( 'indexpilot_description', 'aioseo_description' ) as $hook ) {
 			add_filter( $hook, static fn(): string => $description, 1000 );
 		}
-		foreach ( array( 'indexpilot_canonical', 'aioseo_canonical_url' ) as $hook ) {
+		foreach ( array( 'indexpilot_canonical', 'indexpilot_own_url', 'aioseo_canonical_url' ) as $hook ) {
 			add_filter( $hook, static fn(): string => $canonical, 20 );
 		}
 		self::robots( $filtered || ! $view['rows'] );
@@ -165,7 +165,7 @@ final class HS_Meta_Seo {
 			static function ( $graph ) use ( $page, $crumb ): void {
 				$graph->add( $crumb );
 				foreach ( $graph->nodes() as $node ) {
-					if ( ( $node['url'] ?? '' ) === home_url( '/' ) && str_ends_with( $node['@id'] ?? '', '#webpage' ) ) {
+					if ( in_array( $node['url'] ?? '', array( $page['url'], home_url( '/' ) ), true ) && str_ends_with( $node['@id'] ?? '', '#webpage' ) ) {
 						$page['@id'] = $node['@id'];
 						$graph->add( $page + $node );
 						return;

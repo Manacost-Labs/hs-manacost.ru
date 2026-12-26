@@ -25,6 +25,7 @@ abstract class HS_Archetypes_Seo_Sitemap {
 			return;
 		}
 		status_header( 200 );
+		nocache_headers();
 		header( 'Content-Type: application/xml; charset=UTF-8' );
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'X-Robots-Tag: noindex, follow' );
@@ -40,17 +41,28 @@ abstract class HS_Archetypes_Seo_Sitemap {
 			if ( array() === $items ) {
 				continue;
 			}
-			$fetched = HS_Archetypes_Data::format_meta( $format )['fetched'];
-			$lastmod = $fetched > 0 ? '<lastmod>' . gmdate( 'c', $fetched ) . '</lastmod>' : '';
-			$xml    .= "\t<url><loc>" . esc_url( HS_Archetypes_Page::list_url( $format ) ) . '</loc>' . $lastmod . "</url>\n";
+			$xml .= self::entry( $format );
 			uasort( $items, static fn( array $a, array $b ): int => $b['games'] <=> $a['games'] );
 			foreach ( $items as $item ) {
 				if ( HS_Archetypes_Data::indexable( $item ) ) {
-					$xml .= "\t<url><loc>" . esc_url( HS_Archetypes_Page::detail_url( $format, (string) $item['slug'] ) ) . '</loc>' . $lastmod . "</url>\n";
+					$xml .= self::entry( $format, (string) $item['slug'] );
 				}
 			}
 		}
 		return $xml . "</urlset>\n";
+	}
+
+	/**
+	 * One canonical URL with the same modification date as its WebPage node.
+	 *
+	 * @param string $format Format key.
+	 * @param string $slug   Empty for the list.
+	 */
+	private static function entry( string $format, string $slug = '' ): string {
+		$url     = '' === $slug ? HS_Archetypes_Page::list_url( $format ) : HS_Archetypes_Page::detail_url( $format, $slug );
+		$updated = HS_Archetypes_Data::modified( $format, $slug );
+		$lastmod = $updated > 0 ? '<lastmod>' . gmdate( 'c', $updated ) . '</lastmod>' : '';
+		return "\t<url><loc>" . esc_url( $url ) . '</loc>' . $lastmod . "</url>\n";
 	}
 
 	/**
@@ -70,7 +82,7 @@ abstract class HS_Archetypes_Seo_Sitemap {
 
 	/** Whether the sitemap may be served and advertised on the current host. */
 	private static function sitemap_enabled(): bool {
-		if ( HS_Archetypes_Page::disabled() || array() === HS_Archetypes_Data::items( 'standard' ) ) {
+		if ( HS_Archetypes_Page::disabled() || ( ! HS_Archetypes_Data::items( 'standard' ) && ! HS_Archetypes_Data::items( 'wild' ) ) ) {
 			return false;
 		}
 		if ( class_exists( 'Manacost_Domain_Mirror' ) && Manacost_Domain_Mirror::is_mirror() ) {

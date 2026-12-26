@@ -607,70 +607,70 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 356
+        "line": 387
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1449
+        "line": 1483
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1724
+        "line": 1758
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 3548
+        "line": 3568
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6310
+        "line": 6258
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7117
+        "line": 7065
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7141
+        "line": 7089
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7159
+        "line": 7107
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7174
+        "line": 7122
       },
       {
         "name": "_custom_tags",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7177
+        "line": 7125
       },
       {
         "name": "_custom_tags",
@@ -747,56 +747,56 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1447
+        "line": 1481
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1695
+        "line": 1729
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 3994
+        "line": 4014
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4539
+        "line": 4513
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4805
+        "line": 4785
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5929
+        "line": 5876
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6302
+        "line": 6249
       },
       {
         "name": "_deck_code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7043
+        "line": 6991
       },
       {
         "name": "_deck_code",
@@ -817,14 +817,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6575
+        "line": 6523
       },
       {
         "name": "_deck_copies",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6576
+        "line": 6524
       },
       {
         "name": "_deck_copies",
@@ -845,14 +845,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1470
+        "line": 1504
       },
       {
         "name": "_deck_dislikes",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6323
+        "line": 6271
       },
       {
         "name": "_deck_dislikes",
@@ -873,28 +873,28 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1454
+        "line": 1488
       },
       {
         "name": "_deck_games",
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1708
+        "line": 1742
       },
       {
         "name": "_deck_games",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1710
+        "line": 1744
       },
       {
         "name": "_deck_games",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5703
+        "line": 5639
       },
       {
         "name": "_deck_games",
@@ -929,21 +929,21 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6337
+        "line": 6285
       },
       {
         "name": "_deck_likes",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1469
+        "line": 1503
       },
       {
         "name": "_deck_likes",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6322
+        "line": 6270
       },
       {
         "name": "_deck_likes",
@@ -978,7 +978,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5684
+        "line": 5620
       },
       {
         "name": "_deck_losses",
@@ -1020,7 +1020,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6336
+        "line": 6284
       },
       {
         "name": "_deck_player",
@@ -1034,28 +1034,28 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 344
+        "line": 375
       },
       {
         "name": "_deck_player",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1452
+        "line": 1486
       },
       {
         "name": "_deck_player",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1732
+        "line": 1766
       },
       {
         "name": "_deck_player",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6342
+        "line": 6290
       },
       {
         "name": "_deck_player",
@@ -1069,28 +1069,28 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 361
+        "line": 392
       },
       {
         "name": "_deck_source_url",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1453
+        "line": 1487
       },
       {
         "name": "_deck_source_url",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1736
+        "line": 1770
       },
       {
         "name": "_deck_source_url",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4818
+        "line": 4798
       },
       {
         "name": "_deck_source_url",
@@ -1104,49 +1104,49 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 343
+        "line": 374
       },
       {
         "name": "_deck_streamer",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1451
+        "line": 1485
       },
       {
         "name": "_deck_streamer",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1728
+        "line": 1762
       },
       {
         "name": "_deck_streamer",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 3560
+        "line": 3580
       },
       {
         "name": "_deck_streamer",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4817
+        "line": 4797
       },
       {
         "name": "_deck_streamer",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6024
+        "line": 5971
       },
       {
         "name": "_deck_streamer",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6341
+        "line": 6289
       },
       {
         "name": "_deck_streamer",
@@ -1167,28 +1167,28 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1455
+        "line": 1489
       },
       {
         "name": "_deck_winrate",
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1717
+        "line": 1751
       },
       {
         "name": "_deck_winrate",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1719
+        "line": 1753
       },
       {
         "name": "_deck_winrate",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5704
+        "line": 5640
       },
       {
         "name": "_deck_winrate",
@@ -1223,7 +1223,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5683
+        "line": 5619
       },
       {
         "name": "_deck_wins",
@@ -1258,7 +1258,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6338
+        "line": 6286
       },
       {
         "name": "_dust_cost",
@@ -1272,28 +1272,28 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1450
+        "line": 1484
       },
       {
         "name": "_dust_cost",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1702
+        "line": 1736
       },
       {
         "name": "_dust_cost",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6023
+        "line": 5970
       },
       {
         "name": "_dust_cost",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6321
+        "line": 6269
       },
       {
         "name": "_dust_cost",
@@ -1307,21 +1307,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1466
+        "line": 1500
       },
       {
         "name": "_exclude_from_random",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1769
-      },
-      {
-        "name": "_exclude_from_random",
-        "resolved": true,
-        "api": "get_post_meta",
-        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2380
+        "line": 1803
       },
       {
         "name": "_exclude_from_random",
@@ -1331,32 +1324,39 @@
         "line": 93
       },
       {
+        "name": "_exclude_from_random",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-deck-visibility.php",
+        "line": 58
+      },
+      {
         "name": "_feed_shortcode",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1464
+        "line": 1498
       },
       {
         "name": "_feed_shortcode",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1759
+        "line": 1793
       },
       {
         "name": "_feed_shortcode",
         "resolved": true,
         "api": "delete_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1761
+        "line": 1795
       },
       {
         "name": "_feed_shortcode",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6344
+        "line": 6292
       },
       {
         "name": "_hide_from_feed",
@@ -1405,28 +1405,21 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1457
+        "line": 1491
       },
       {
         "name": "_hide_from_feed",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1747
+        "line": 1781
       },
       {
         "name": "_hide_from_feed",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2363
-      },
-      {
-        "name": "_hide_from_feed",
-        "resolved": true,
-        "api": "get_post_meta",
-        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4799
+        "line": 4779
       },
       {
         "name": "_hide_from_feed",
@@ -1455,6 +1448,13 @@
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-rest-controller.php",
         "line": 218
+      },
+      {
+        "name": "_hide_from_feed",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-deck-visibility.php",
+        "line": 55
       },
       {
         "name": "_hs_ad_off",
@@ -1524,77 +1524,70 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1467
+        "line": 1501
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1772
+        "line": 1806
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2364
+        "line": 4779
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4799
+        "line": 5479
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5535
+        "line": 5850
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5903
+        "line": 6653
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6705
-      },
-      {
-        "name": "_hs_deck_archived",
-        "resolved": true,
-        "api": "get_post_meta",
-        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6737
+        "line": 6685
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6738
+        "line": 6686
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7003
+        "line": 6951
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7040
+        "line": 6988
       },
       {
         "name": "_hs_deck_archived",
@@ -1611,11 +1604,18 @@
         "line": 91
       },
       {
+        "name": "_hs_deck_archived",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-deck-visibility.php",
+        "line": 55
+      },
+      {
         "name": "_hs_deck_indexable",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4809
+        "line": 4789
       },
       {
         "name": "_hs_draft_preview",
@@ -1706,7 +1706,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1069
+        "line": 1103
       },
       {
         "name": "_hs_english_title_source",
@@ -2196,7 +2196,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4802
+        "line": 4782
       },
       {
         "name": "_indexpilot_promo_off",
@@ -2224,98 +2224,98 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1448
+        "line": 1482
       },
       {
         "name": "_rank_proof",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1740
+        "line": 1774
       },
       {
         "name": "_rank_proof",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 6254
+      },
+      {
+        "name": "_show_all_class_modes",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 1499
+      },
+      {
+        "name": "_show_all_class_modes",
+        "resolved": true,
+        "api": "update_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
+        "line": 1800
+      },
+      {
+        "name": "_show_all_class_modes",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 6306
       },
       {
-        "name": "_show_all_class_modes",
-        "resolved": true,
-        "api": "get_post_meta",
-        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1465
-      },
-      {
-        "name": "_show_all_class_modes",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1766
-      },
-      {
-        "name": "_show_all_class_modes",
-        "resolved": true,
-        "api": "get_post_meta",
-        "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6358
-      },
-      {
         "name": "_show_announcement_single",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1468
+        "line": 1502
       },
       {
         "name": "_show_announcement_single",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1775
+        "line": 1809
       },
       {
         "name": "_show_announcement_single",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5539
+        "line": 5483
       },
       {
         "name": "_show_announcement_single",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5908
+        "line": 5855
       },
       {
         "name": "_show_proof_single",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1456
+        "line": 1490
       },
       {
         "name": "_show_proof_single",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1744
+        "line": 1778
       },
       {
         "name": "_show_proof_single",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5911
+        "line": 5858
       },
       {
         "name": "_show_proof_single",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6086
+        "line": 6033
       },
       {
         "name": "_spqi_source_url",
@@ -2476,21 +2476,21 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1463
+        "line": 1497
       },
       {
         "name": "_use_feed_shortcode",
         "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1750
+        "line": 1784
       },
       {
         "name": "_use_feed_shortcode",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6343
+        "line": 6291
       },
       {
         "name": "_wp_attached_file",
@@ -2581,21 +2581,21 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5890
+        "line": 5834
       },
       {
         "name": "code",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6304
+        "line": 6251
       },
       {
         "name": "evidence",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6308
+        "line": 6256
       },
       {
         "name": "post_view_7days_last_day",
@@ -2954,7 +2954,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2430
+        "line": 2437
       },
       {
         "name": "@constant:WpQueryStore::SUMMARY",
@@ -2989,21 +2989,28 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 299
+        "line": 447
       },
       {
         "name": "@constant:self::CARDS_OPTION",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 312
+        "line": 460
       },
       {
         "name": "@constant:self::OPTION",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 52
+        "line": 61
+      },
+      {
+        "name": "@constant:self::OPTION",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/data.php",
+        "line": 126
       },
       {
         "name": "@constant:self::SCHEMA_OPTION",
@@ -3108,7 +3115,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 90
+        "line": 105
       },
       {
         "name": "aioseo_options",
@@ -3143,14 +3150,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/seo-sitemap.php",
-        "line": 79
+        "line": 91
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/seo.php",
-        "line": 321
+        "line": 365
       },
       {
         "name": "blog_public",
@@ -3164,7 +3171,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 272
+        "line": 273
       },
       {
         "name": "blog_public",
@@ -3178,14 +3185,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
-        "line": 390
+        "line": 391
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-games/seo.php",
-        "line": 410
+        "line": 411
       },
       {
         "name": "blog_public",
@@ -3199,7 +3206,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-heroes/seo.php",
-        "line": 455
+        "line": 456
       },
       {
         "name": "blog_public",
@@ -3213,7 +3220,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/seo.php",
-        "line": 462
+        "line": 463
       },
       {
         "name": "blog_public",
@@ -3262,14 +3269,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php",
-        "line": 67
+        "line": 72
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-matchups/seo.php",
-        "line": 283
+        "line": 284
       },
       {
         "name": "blog_public",
@@ -3311,28 +3318,28 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4826
+        "line": 4806
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4836
+        "line": 4828
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4875
+        "line": 4867
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4917
+        "line": 4909
       },
       {
         "name": "cloudflare_api_email",
@@ -3598,56 +3605,63 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/page.php",
-        "line": 78
+        "line": 86
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 82
+        "line": 94
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 83
+        "line": 96
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 102
+        "line": 132
       },
       {
         "name": "hs_archetypes_lookup",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 264
+        "line": 160
+      },
+      {
+        "name": "hs_archetypes_lookup",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-archetypes/links.php",
+        "line": 311
       },
       {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 167
+        "line": 120
       },
       {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 168
+        "line": 121
       },
       {
         "name": "hs_archetypes_terms",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 241
+        "line": 289
       },
       {
         "name": "hs_arena_card_tiers",
@@ -3717,14 +3731,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 251
+        "line": 252
       },
       {
         "name": "hs_arena_legendaries_indexnow",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 266
+        "line": 267
       },
       {
         "name": "hs_assemble_disabled",
@@ -4116,77 +4130,84 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2169
+        "line": 2203
       },
       {
         "name": "hs_decks_announcement_button_text",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7071
+        "line": 7019
       },
       {
         "name": "hs_decks_announcement_button_url",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2170
+        "line": 2204
       },
       {
         "name": "hs_decks_announcement_button_url",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7072
+        "line": 7020
       },
       {
         "name": "hs_decks_announcement_image",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2168
+        "line": 2202
       },
       {
         "name": "hs_decks_announcement_image",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7070
+        "line": 7018
       },
       {
         "name": "hs_decks_announcement_text",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2167
+        "line": 2201
       },
       {
         "name": "hs_decks_announcement_text",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7069
+        "line": 7017
+      },
+      {
+        "name": "hs_decks_cache_version",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
+        "line": 840
       },
       {
         "name": "hs_decks_cache_version",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 204
+        "line": 223
       },
       {
         "name": "hs_decks_cache_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 207
+        "line": 226
       },
       {
         "name": "hs_decks_cache_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 222
+        "line": 241
       },
       {
         "name": "hs_decks_cache_version",
@@ -4228,14 +4249,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 227
+        "line": 246
       },
       {
         "name": "hs_decks_feed_markup_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 230
+        "line": 249
       },
       {
         "name": "hs_decks_hearthpulse_archetypes",
@@ -4256,63 +4277,63 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2019
+        "line": 2053
       },
       {
         "name": "hs_decks_help_text",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 3228
+        "line": 3246
       },
       {
         "name": "hs_decks_help_text",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 3450
+        "line": 3468
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-decks-routes.php",
-        "line": 822
+        "line": 828
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2055
+        "line": 2089
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 3163
+        "line": 3181
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 3202
+        "line": 3220
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 4585
+        "line": 4559
       },
       {
         "name": "hs_decks_per_page",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7263
+        "line": 7211
       },
       {
         "name": "hs_decks_per_page",
@@ -4333,49 +4354,49 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1179
+        "line": 1213
       },
       {
         "name": "hs_decks_post_type_version",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1184
+        "line": 1218
       },
       {
         "name": "hs_decks_rewrite_flush_needed",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1128
+        "line": 1162
       },
       {
         "name": "hs_decks_rewrite_flush_needed",
         "resolved": true,
         "api": "delete_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1132
+        "line": 1166
       },
       {
         "name": "hs_decks_rewrite_flush_needed",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1183
+        "line": 1217
       },
       {
         "name": "hs_decks_single_bottom_content",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2247
+        "line": 2281
       },
       {
         "name": "hs_decks_single_top_content",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2246
+        "line": 2280
       },
       {
         "name": "hs_decks_twitch_directory",
@@ -4816,14 +4837,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php",
-        "line": 55
+        "line": 60
       },
       {
         "name": "hs_sections_indexnow",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php",
-        "line": 59
+        "line": 64
       },
       {
         "name": "hs_site_feed_disabled",
@@ -7037,14 +7058,14 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 126
+        "line": 131
       },
       {
         "name": "hs_deck_archetype",
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 130
+        "line": 135
       },
       {
         "name": "hs_deck_copy",
@@ -7058,7 +7079,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 128
+        "line": 133
       },
       {
         "name": "hs_deck_link",
@@ -7072,14 +7093,14 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 125
+        "line": 130
       },
       {
         "name": "hs_decks_random",
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 129
+        "line": 134
       },
       {
         "name": "hs_feedback",
@@ -7240,7 +7261,7 @@
         "resolved": true,
         "api": "add_shortcode",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 127
+        "line": 132
       },
       {
         "name": "td_flex_block_1",
@@ -7284,7 +7305,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 139
+        "line": 156
       },
       {
         "name": "wp_ajax_hs_api_gallery_catalog",
@@ -7347,14 +7368,14 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 141
+        "line": 158
       },
       {
         "name": "wp_ajax_hs_decks_track_event",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 143
+        "line": 160
       },
       {
         "name": "wp_ajax_hs_draft_preview",
@@ -7438,7 +7459,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 140
+        "line": 157
       },
       {
         "name": "wp_ajax_nopriv_hs_api_gallery_state",
@@ -7466,14 +7487,14 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 142
+        "line": 159
       },
       {
         "name": "wp_ajax_nopriv_hs_decks_track_event",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 144
+        "line": 161
       },
       {
         "name": "wp_ajax_nopriv_khs_poll_cancel_vote",
@@ -8037,7 +8058,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 140
+        "line": 141
       },
       {
         "name": "hs_arena_card_tiers_sync",
@@ -8079,7 +8100,14 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-bg-heroes/sync.php",
-        "line": 39
+        "line": 40
+      },
+      {
+        "name": "hs_bg_heroes_sync",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-bg-heroes/sync.php",
+        "line": 56
       },
       {
         "name": "hs_bg_strategies_guides",
@@ -8310,7 +8338,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 264
+        "line": 265
       },
       {
         "name": "indexpilot_indexnow_send",
@@ -8725,14 +8753,14 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6761
+        "line": 6709
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_ASSIGN_TERMS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6828
+        "line": 6776
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_CLEAR_ACTIVITY_LOG",
@@ -8809,21 +8837,21 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2162
+        "line": 2196
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_DECKS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6812
+        "line": 6760
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_DECKS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6891
+        "line": 6839
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_DECKS",
@@ -8844,28 +8872,28 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2242
+        "line": 2276
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_SETTINGS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1108
+        "line": 1142
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_SETTINGS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1999
+        "line": 2033
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_TAGS",
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2277
+        "line": 2311
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_MANAGE_TERMS",
@@ -8907,7 +8935,7 @@
         "resolved": false,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 2068
+        "line": 2102
       },
       {
         "name": "@constant:Unified_HS_Capabilities::CAP_VIEW_SHORTCODES",
@@ -9390,63 +9418,63 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1689
+        "line": 1723
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5535
+        "line": 5479
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 5903
+        "line": 5850
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6701
+        "line": 6649
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6732
+        "line": 6680
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6841
+        "line": 6789
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 6862
+        "line": 6810
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7003
+        "line": 6951
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 7040
+        "line": 6988
       },
       {
         "name": "edit_post",
@@ -9454,6 +9482,13 @@
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-rest-controller.php",
         "line": 85
+      },
+      {
+        "name": "edit_post",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-deck-visibility.php",
+        "line": 23
       },
       {
         "name": "edit_posts",
@@ -10342,7 +10377,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
-        "line": 1754
+        "line": 1788
       },
       {
         "name": "upload_files",

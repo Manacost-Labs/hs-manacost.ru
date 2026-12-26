@@ -43,6 +43,7 @@ final class HS_Assemble_Seo {
 		add_filter( 'indexpilot_title', array( self::class, 'indexpilot_title' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
+		add_filter( 'indexpilot_own_url', array( self::class, 'indexpilot_canonical' ), 20, 2 );
 		// Before the mirror filter (1000), which maps the mirror host back to the primary one.
 		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
 		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );

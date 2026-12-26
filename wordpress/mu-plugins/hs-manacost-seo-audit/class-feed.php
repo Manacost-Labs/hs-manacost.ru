@@ -246,9 +246,37 @@ final class HS_Manacost_SEO_Feed {
 		echo '<li>' . esc_html( self::MODES[ $mode ] ?? ( '' === $mode ? 'Все режимы' : 'Выбранный режим' ) ) . '</li>';
 		if ( $updated > 0 ) {
 			HS_Manacost_SEO_Feed_Sitemap::deck( $updated );
-			echo '<li>Последняя колода <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( (string) wp_date( 'd.m.Y H:i T', $updated ) ) . '</time></b></li>';
+			echo '<li>';
+			self::latest( $updated );
+			echo '</li>';
 		}
+		self::meta_link( $mode, true );
 		echo '</ul>';
+	}
+
+	/**
+	 * Print the time supplied by the date-sorted feed.
+	 *
+	 * @param int $updated Publication timestamp of the first visible deck.
+	 */
+	public static function latest( int $updated ): void {
+		echo 'Последняя колода <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( (string) wp_date( 'd.m.Y H:i T', $updated ) ) . '</time></b>';
+	}
+
+	/**
+	 * Link to the corresponding ranked table alongside the feed's own filters.
+	 *
+	 * @param string $mode Feed mode.
+	 * @param bool   $item Wrap in a banner list item.
+	 */
+	public static function meta_link( string $mode, bool $item = false ): void {
+		if ( ! in_array( $mode, array( '', 'standart', 'volnyj' ), true ) || ! class_exists( 'HS_Meta_Page' ) || HS_Meta_Page::disabled() ) {
+			return;
+		}
+		$path = HS_Meta_Page::PATHS[ 'volnyj' === $mode ? 'wild' : 'standard' ];
+		echo $item ? '<li><a' : '<a class="hs-decks-context"';
+		echo ' href="' . esc_url( home_url( $path ) ) . '">Мета по рангам</a>';
+		echo $item ? '</li>' : '';
 	}
 
 	/**

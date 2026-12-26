@@ -55,7 +55,71 @@ function get_permalink($p) { return home_url($p->post_name ? '/' . $p->post_name
 function get_post_meta($id, $key) { return $GLOBALS['metadata'][$key] ?? ''; }
 function get_the_terms($p, $tax) { return [(object) ['slug' => 'deck_mode' === $tax ? 'standart' : 'tempo-' . $p->ID]]; }
 
-if ('library' === $argv[1]) {
+if ('modes' === $argv[1]) {
+	function is_tax($type) { return 'deck_archetype' === $type; }
+	foreach (['Graph', 'VideoData', 'IdFactory', 'GraphBuilder'] as $file) {
+		require __DIR__ . '/../../wordpress/plugins/indexpilot/src/Schema/' . $file . '.php';
+	}
+	require __DIR__ . '/../../wordpress/plugins/indexpilot/src/Game/DeckSchema.php';
+	$base = home_url('/deck-archetype/pig-warlock/');
+	$_SERVER['REQUEST_URI'] = '/deck-archetype/pig-warlock/';
+	$crumbs = [['name'=>'Главная', 'url'=>home_url('/')], ['name'=>'Кабан Чернокнижник', 'url'=>$base]];
+	$context = (object) ['type'=>'term','subtype'=>'deck_archetype','object_id'=>123];
+	$schema = HS_Manacost_SEO_Decks_Schema::class;
+	foreach (['standart', 'volnyj', ''] as $mode) {
+		$_GET['hs_mode'] = 'untrusted';
+		$url = $values['indexpilot_canonical'] = $base . ($mode ? '?hs_mode=' . $mode : '');
+		$graph = (new IndexPilot\Schema\GraphBuilder())->build([
+			'site' => ['url' => home_url('/')],
+			'page' => ['type' => 'CollectionPage', 'url' => $schema::filter_indexpilot_own_url($base, $context)],
+			'breadcrumbs' => $schema::filter_indexpilot_breadcrumbs($crumbs, $context),
+		]);
+		IndexPilot\Game\DeckSchema::add_deck_list($graph, $url, [
+			['name' => 'Mixed list', 'url' => home_url('/deck/hidden/')],
+		]);
+		$visible = $mode ? [['name' => 'Deck for ' . $mode, 'url' => home_url('/deck/' . $mode . '/')]] : [];
+		$values['hs_decks_archetype_schema_items'] = $visible;
+		$schema::filter_class_schema_graph($graph, $context);
+		$list = $graph->node($url . '#decks');
+		check(($list['numberOfItems'] ?? 0) === count($visible)
+			&& array_column($list['itemListElement'] ?? [], 'url') === array_column($visible, 'url') && !$graph->dangling(),
+			'The graph must list only the visible archive items even when this format is empty');
+		$page = $graph->first('CollectionPage');
+		$trail = $graph->first('BreadcrumbList');
+		check($url === $page['url'] && $url . '#webpage' === $page['@id'], 'The deck mode is part of the archive URL');
+		check(count($trail['itemListElement']) === 3 && $url === $trail['itemListElement'][2]['item'] && home_url('/') === $trail['itemListElement'][0]['item'] && home_url('/hearthstone-top-decks/') === $trail['itemListElement'][1]['item'] && $page['breadcrumb']['@id'] === $trail['@id'], 'Breadcrumb links to the same mode');
+	}
+	$values['indexpilot_canonical'] = home_url('/different/');
+	$context->object_id = 124;
+	check($base === $schema::filter_indexpilot_own_url($base, $context), 'Keep other terms in the same request intact');
+	$context->object_id = 123;
+	$context->subtype = 'category';
+	check($base === $schema::filter_indexpilot_own_url($base, $context) && $crumbs === $schema::filter_indexpilot_breadcrumbs($crumbs, $context), 'Unrelated canonicals do not change the object URL');
+} elseif ('forms' === $argv[1]) {
+	$theme = '<div class="td-page-header">' . "\n" . '<h1 class="entry-title td-page-title"><span>Название</span></h1></div>';
+	$render = static function ($html) {
+		ob_start();
+		$level = ob_get_level();
+		HS_Manacost_SEO_Article::prepare();
+		echo $html;
+		if (ob_get_level() > $level) ob_end_flush();
+		return ob_get_clean();
+	};
+	$post->post_type = 'page';
+	$post->post_modified_gmt = $post->post_date_gmt = '2026-01-01 10:00:00';
+	foreach (['jobs', 'feedback'] as $slug) {
+		$post->post_name = $slug;
+		$body = '<div class="td-page-content tagdiv-type"><div id="mc-' . $slug . '" data-view="list"><header><h1>Форма</h1></header></div></div>';
+		check($render($theme . $body) === $body, 'Keep the visible H1 of the ' . $slug . ' form');
+		$missing = str_replace(['<h1>', '</h1>'], ['<h2>', '</h2>'], $body);
+		check($render($theme . $missing) === $theme . $missing, 'Retain the theme fallback');
+		$GLOBALS['preview'] = true;
+		check($render($theme . $body) === $theme . $body, 'Preview is unchanged');
+		unset($GLOBALS['preview']);
+		$post->post_name = 'other';
+		check($render($theme . $body) === $theme . $body, 'Leave unrelated pages intact');
+	}
+} elseif ('library' === $argv[1]) {
 	function get_post($id) { return $GLOBALS['library'][$id] ?? null; }
 	function url_to_postid($url) { return home_url('/biblioteka-kart/') === $url ? $GLOBALS['owner'] : 0; }
 	$owner = 295404;
@@ -263,7 +327,13 @@ if ('library' === $argv[1]) {
 	check(!defined('DONOTCACHEPAGE') && empty($no_cache), 'feed stays cacheable after picks removal');
 	check(!class_exists('HS_Manacost_SEO_Ladder'), 'ladder picks pilot class removed');
 	check(['home', 'hs-decks-feed'] === ($GLOBALS['registered']['body_class'])(['home']), 'the main feed marks its body for the banner spacing');
+	class HS_Meta_Page {
+		public static bool $off = false;
+		public static function disabled() { return self::$off; }
+		public const PATHS = ['standard' => '/meta/', 'wild' => '/meta/wild/'];
+	}
 	$html = $render(['page' => 1, 'updated' => 1796480000]);
+	check(str_contains($html, 'href="' . home_url('/meta/') . '">Мета по рангам</a>'), 'Direct link from the catalog to the live meta table');
 	check(str_contains($html, 'Топ колоды Hearthstone</h1>'), 'main H1 missing');
 	check(!str_contains($html, 'hs-decks-picks') && !str_contains($html, 'Лучшие колоды текущего патча'), 'picks card is not rendered on the deck feed');
 	check(str_ends_with($html, '</section>') && !str_contains($html, 'hs-decks-leaders') && !str_contains($html, 'hs-decks-feed-heading'), 'no insert above search');
@@ -294,9 +364,22 @@ if ('library' === $argv[1]) {
 	check(HS_Manacost_SEO_Feed::logo($logo) === '<div class="td-logo"><a href="/">Манакост</a></div><h1>Название</h1>', 'logo only');
 	foreach (HS_Manacost_SEO_Audit::CLASSES as $slug => $info) {
 		$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . $slug . '/';
-		$html = $render(['class' => $slug]);
+		$html = $render(['class' => $slug, 'page' => 1, 'updated' => 1796480000]);
+		check(str_contains($html, 'href="' . home_url('/meta/') . '"') && str_contains($html, 'Последняя колода') && str_contains($html, gmdate('c', 1796480000)), 'Class date and meta link ' . $slug);
 		check(substr_count($html, '<h1') === 1 && str_contains($html, $info[1]) && str_contains($html, 'Все классы'), $slug);
 	}
+	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';
+	$wild = $render(['class' => 'mag', 'mode' => 'volnyj', 'page' => 2, 'updated' => 1796480000]);
+	check(!str_contains($wild, 'Последняя колода') && str_contains($wild, 'href="' . home_url('/meta/wild/') . '"'), 'Wild meta and no misleading latest date on page two');
+	check(str_contains($wild, '<a class="hs-decks-context" href="' . home_url('/meta/wild/') . '"'), 'Changing class filters hides a link that belongs to the initial format');
+	foreach (['druid' => 'arena', 'mag' => 'tavern'] as $class => $mode) {
+		$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . $class . '/';
+		$unsupported = $render(['class' => $class, 'mode' => $mode]);
+		check(str_contains($unsupported, 'Все классы') && !str_contains($unsupported, '/meta/'), 'Do not offer a constructed meta in ' . $mode);
+	}
+	HS_Meta_Page::$off = true;
+	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/zhrec/';
+	check(!str_contains($render(['class' => 'zhrec']), '/meta/'), 'Skip disabled meta section');
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/?hs_class=';
 	$reset = $render(['class' => '']);
 	ob_start();
@@ -387,6 +470,10 @@ if ('library' === $argv[1]) {
 	$legacy = '<h1 id="cards"><strong>135/135 карт</strong></h1><h1 style="text-align:center"><img src="witchwood.jpg"></h1><h1></h1><h2>Раздел</h2>';
 	$fixed = '<h2 id="cards"><strong>135/135 карт</strong></h2><div style="text-align:center"><img src="witchwood.jpg"></div><div></div><h2>Раздел</h2>';
 	check($fixed === $filter($legacy) && $fixed === $filter($fixed), 'retain links and images without extra headings or notices');
+	foreach ([316460, 66834, 319201, 57069, 315284, 309802, 316437, 320424, 311009, 65692] as $id) {
+		$post->ID = $id;
+		check($fixed === $filter($legacy), 'Body sections below the main template heading on ' . $id);
+	}
 	$post->post_password = 'protected';
 	check($legacy === $filter($legacy), 'keep protected content intact');
 	$post->post_password = '';

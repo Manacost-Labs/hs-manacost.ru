@@ -61,6 +61,7 @@ function esc_attr($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'
 function esc_url($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 function esc_xml($s) { return htmlspecialchars((string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8'); }
 function wp_get_environment_type() { return 'production'; }
+function wp_date($format, $time) { return gmdate($format, $time); }
 function add_filter(...$args) { return true; }
 function add_action(...$args) { $GLOBALS['actions'][$args[0]][] = $args; return true; }
 function add_shortcode(...$args) { return true; }
@@ -102,8 +103,26 @@ check(str_contains(HS_Manacost_SEO_Decks_Routes::feed_title(2), 'страниц�
 $qs = HS_Manacost_SEO_Decks_Routes::filter_rocket_query_strings(['utm_test']);
 check(in_array('hs_page', $qs, true) && in_array('hs_mode', $qs, true) && in_array('arena_page', $qs, true), 'Rocket query strings include hs_page, hs_mode, arena_page');
 
-// 2. Missing 4 section URLs in sitemap-sections.xml.
+// The sitemap and IndexNow must not expose modules with an empty catalogue or a disabled route.
+foreach (['hs-arena-class-tiers/data', 'hs-arena-class-tiers/sync', 'hs-arena-class-tiers/page',
+          'hs-assemble/sync', 'hs-assemble/render', 'hs-assemble/page', 'hs-assets'] as $module) {
+    require $root . '/wordpress/mu-plugins/' . $module . '.php';
+}
+$modules = [home_url('/arena/'), home_url('/arena/class-tier-list/'), home_url('/standard/assemble/')];
+$GLOBALS['options']['hs_assemble_index'] = ['standard' => [['count' => 0]]];
+$GLOBALS['options']['hs_arena_class_tiers'] = ['classes' => ['mage' => ['broken']]];
+check(!array_intersect($modules, HS_Manacost_SEO_Sections_Sitemap::section_urls()), 'No empty Arena or Assemble pages in XML');
+$GLOBALS['options']['hs_assemble_index']['standard'][0]['count'] = 1;
+$GLOBALS['options']['hs_arena_class_tiers']['classes']['mage'] = [51.0, 10.1, 21.3, 7800];
+$GLOBALS['options']['hs_arena_class_tiers_disabled'] = $GLOBALS['options']['hs_assemble_disabled'] = 1;
+check(!array_intersect($modules, HS_Manacost_SEO_Sections_Sitemap::section_urls()), 'Disabled sections are omitted even with stored data');
+unset($GLOBALS['options']['hs_arena_class_tiers_disabled'], $GLOBALS['options']['hs_assemble_disabled']);
+$_GET['card'] = 'test';
 $section_urls = HS_Manacost_SEO_Sections_Sitemap::section_urls();
+unset($_GET['card']);
+foreach (array_merge($modules, [home_url('/assets/')]) as $url) {
+    check(1 === (array_count_values($section_urls)[$url] ?? 0), 'Missing or duplicate section ' . $url);
+}
 foreach ([
     'https://hs-manacost.ru/arena/class-tier-list/',
     'https://hs-manacost.ru/arena/legendary-groups/',

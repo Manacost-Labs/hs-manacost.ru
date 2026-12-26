@@ -36,6 +36,7 @@ final class HS_Card_Library_Seo {
 		add_filter( 'indexpilot_title', array( self::class, 'indexpilot' ), 20, 2 );
 		add_filter( 'indexpilot_description', array( self::class, 'indexpilot_description' ), 20, 2 );
 		add_filter( 'indexpilot_canonical', array( self::class, 'indexpilot_canonical' ), 20, 2 );
+		add_filter( 'indexpilot_own_url', array( self::class, 'indexpilot_canonical' ), 20, 2 );
 		add_filter( 'aioseo_canonical_url', array( self::class, 'canonical' ), 20 );
 		add_filter( 'aioseo_facebook_tags', array( self::class, 'social' ), 20 );
 		add_filter( 'aioseo_twitter_tags', array( self::class, 'social' ), 20 );
@@ -249,7 +250,7 @@ final class HS_Card_Library_Seo {
 	/* ---------- Schema ---------- */
 
 	/**
-	 * Enrich IndexPilot's graph: canonical URL, breadcrumbs, image, update time and the visible
+	 * Enrich IndexPilot's graph: canonical URL, breadcrumbs, image and the visible
 	 * list (lists) or the card the page is about (card pages).
 	 *
 	 * @param mixed $graph   IndexPilot schema graph.
@@ -293,15 +294,14 @@ final class HS_Card_Library_Seo {
 			}
 		}
 		foreach ( $nodes as $node ) {
-			if ( is_array( $node ) && ( $node['url'] ?? '' ) === $home && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
+			if ( is_array( $node ) && in_array( $node['url'] ?? '', array( $canonical, $home ), true ) && str_ends_with( (string) ( $node['@id'] ?? '' ), '#webpage' ) ) {
 				$node['url']                = $canonical;
 				$node['name']               = preg_replace( '/ \| Манакост$/u', '', $meta['title'] );
 				$node['description']        = $meta['description'];
 				$node['breadcrumb']         = array( '@id' => $crumb );
 				$node['primaryImageOfPage'] = array( '@id' => $image_id );
-				if ( $meta['modified'] > 0 ) {
-					$node['dateModified'] = gmdate( 'c', $meta['modified'] );
-				}
+				// Neither the home page's date nor a snapshot import dates this library page.
+				unset( $node['dateModified'] );
 				if ( null !== $main ) {
 					$node[ 'ItemList' === $main['@type'] ? 'mainEntity' : 'about' ] = array( '@id' => $main['@id'] );
 					if ( 'ItemList' === $main['@type'] ) {

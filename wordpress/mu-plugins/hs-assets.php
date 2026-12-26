@@ -93,7 +93,7 @@ final class HS_Assets {
 		foreach ( array( 'aioseo_description', 'indexpilot_description' ) as $hook ) {
 			add_filter( $hook, static fn(): string => 'Скачайте значки рангов Hearthstone, типов существ и уровней таверны в PNG и WebP.', 1000 );
 		}
-		foreach ( array( 'aioseo_canonical_url', 'indexpilot_canonical' ) as $hook ) {
+		foreach ( array( 'aioseo_canonical_url', 'indexpilot_canonical', 'indexpilot_own_url' ) as $hook ) {
 			add_filter( $hook, static fn(): string => 'https://hs-manacost.ru/assets/', 20 );
 		}
 	}

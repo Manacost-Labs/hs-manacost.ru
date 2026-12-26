@@ -76,7 +76,7 @@ if (!term_exists('voin', 'deck_class')) {
 wp_set_object_terms($feed_deck_ids[0], 'voin', 'deck_class');
 
 $feed_original_user = get_current_user_id();
-add_shortcode('hs_warm_marker', static fn() => '<span>Warm feed marker</span>');
+add_shortcode('hs_warm_marker', static fn() => '<span>Warm feed marker</span><a href="' . esc_url(home_url('/deck/example/')) . '">Deck</a>');
 update_post_meta($feed_deck_ids[0], '_use_feed_shortcode', '1');
 update_post_meta($feed_deck_ids[0], '_feed_shortcode', '[hs_warm_marker]');
 try {
@@ -95,6 +95,20 @@ try {
     hs_integration_assert(get_transient($feed_cache_key) === $feed_result, 'visitor result differs from the server cache');
     hs_integration_assert(!str_contains($feed_result['html'], 'deck-single'), 'CLI cached single-deck markup in a feed');
     hs_integration_assert(str_contains($feed_result['html'], '<span>Warm feed marker</span>'), 'CLI skipped the feed shortcode');
+    // Both public hosts share the same transients. The first visitor must not choose the links for both.
+    $feed_ajax = new ReflectionMethod($feed_manager, 'get_filter_decks_ajax_cache_key');
+    $feed_primary_ajax = $feed_ajax->invoke($feed_manager, $feed_filters, $feed_per_page);
+    $feed_mirror = static fn($url) => 'https://mirror.example' . wp_parse_url($url, PHP_URL_PATH);
+    add_filter('home_url', $feed_mirror);
+    try {
+        $feed_other = $feed_render->invoke($feed_manager, $feed_filters, $feed_per_page);
+        hs_integration_assert(str_contains($feed_other['html'], 'https://mirror.example/deck/example/'), 'mirror got primary deck links from the shared feed cache');
+        hs_integration_assert($feed_primary_ajax !== $feed_ajax->invoke($feed_manager, $feed_filters, $feed_per_page), 'filter responses can leak deck links between hosts');
+    } finally {
+        remove_filter('home_url', $feed_mirror);
+    }
+    $feed_again = $feed_render->invoke($feed_manager, $feed_filters, $feed_per_page);
+    hs_integration_assert(str_contains($feed_again['html'], home_url('/deck/example/')) && !str_contains($feed_again['html'], 'mirror.example'), 'primary feed now sends readers to the mirror');
 } finally {
     wp_set_current_user($feed_original_user);
     remove_shortcode('hs_warm_marker');
@@ -776,6 +790,91 @@ $GLOBALS['wp_the_query'] = $previous_main;
 $GLOBALS['post'] = $previous_post;
 $_SERVER['REQUEST_URI'] = $previous_uri;
 wp_delete_post($feed_page_id, true);
+
+// Changing the seventeenth deck's visibility must change both page 2 and its canonical immediately.
+(static function (HS_Decks_Manager $manager): void {
+    $ids = [];
+    $scope = static function (WP_Query $query) use (&$ids): void {
+        if ('hs_deck' === $query->get('post_type')) {
+            $query->set('post__in', $ids);
+        }
+    };
+    $perPage = 16;
+    $limit = static function () use (&$perPage) { return $perPage; };
+    $filters = new ReflectionMethod($manager, 'read_deck_feed_filters');
+    $build = new ReflectionMethod($manager, 'build_deck_feed_query_args');
+    $page = new ReflectionMethod($manager, 'get_filtered_feed_page_data');
+    $failures = [];
+    $archetypes = ['Amber', 'Birch', 'Cloud', 'Dune', 'Elm', 'Fjord', 'Grove'];
+    $assign = static function (int $id, int $i) use ($archetypes): void {
+        wp_set_object_terms($id, 'Pager ' . $archetypes[$i % count($archetypes)], 'deck_archetype');
+    };
+    $add = static function (int $until) use (&$ids, $assign): void {
+        for ($i = count($ids) + 1; $i <= $until; ++$i) {
+            $id = wp_insert_post(['post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Boundary ' . $i,
+                'post_date' => gmdate('Y-m-d H:i:s', time() - $i * MINUTE_IN_SECONDS)], true);
+            hs_integration_assert(!is_wp_error($id), 'boundary deck creation failed');
+            $ids[] = $id;
+            update_post_meta($id, '_hide_from_feed', '0');
+            wp_set_object_terms($id, 'voin', 'deck_class');
+            $assign($id, $i - 1);
+        }
+    };
+    $verify = static function (string $case, int $expected) use (&$perPage, $filters, $build, $page, $manager, &$failures): void {
+        $last = (int) ceil($expected / $perPage);
+        $editor = get_current_user_id();
+        wp_set_current_user(0);
+        foreach (['/hearthstone-top-decks/' => '', '/hearthstone-top-decks/voin/' => 'voin'] as $path => $class) {
+            foreach (array_unique([1, $last, $last + 1]) as $number) {
+                $state = HS_Manacost_SEO_Decks_Routes::inspect_feed_page($path, ['hs_page' => (string) $number]);
+                $selected = $filters->invoke($manager, [], ['hs_class' => $class, 'hs_page' => $number]);
+                $visible = $page->invoke($manager, $build->invoke($manager, $selected, $perPage), $perPage);
+                $size = max(0, min($perPage, $expected - ($number - 1) * $perPage));
+                $canonical = home_url($path . ($number > 1 && $size ? '?hs_page=' . $number : ''));
+                if ($visible['total'] !== $expected || $visible['pages'] !== $last || count($visible['post_ids']) !== $size
+                    || $state['not_found'] !== (0 === $size) || $state['canonical'] !== $canonical) {
+                    $failures[] = $case . ' ' . $path . ' page ' . $number . ' of ' . $visible['pages'];
+                }
+            }
+        }
+        wp_set_current_user($editor);
+    };
+    try {
+        $add(17);
+        add_filter('pre_option_hs_decks_per_page', $limit);
+        add_action('pre_get_posts', $scope);
+        foreach ([true, false, true, false] as $protected) {
+            $saved = wp_update_post(['ID' => $ids[16], 'post_password' => $protected ? wp_generate_password(16, false) : ''], true);
+            hs_integration_assert($ids[16] === $saved, 'could not change deck password protection');
+            $verify($protected ? 'protected' : 'public', $protected ? 16 : 17);
+        }
+        remove_filter('hs_decks_disable_filtering', '__return_true');
+        update_post_meta($ids[16], '_deck_games', 1);
+        $verify('one game', 16);
+        update_post_meta($ids[16], '_deck_games', 10);
+        $verify('ten games', 17);
+        $assign($ids[14], 13);
+        $assign($ids[15], 13);
+        $verify('three consecutive builds of one archetype', 16);
+        $assign($ids[14], 14);
+        $assign($ids[15], 15);
+        wp_update_post(['ID' => $ids[16], 'post_title' => 'Boundary 16']);
+        $verify('duplicate', 16);
+        // The first pass of a two-deck page scans 60 candidates. Page 1 must not link to an empty page 32.
+        remove_action('pre_get_posts', $scope);
+        $add(63);
+        add_action('pre_get_posts', $scope);
+        $perPage = 2;
+        $verify('beyond the first scan', 62);
+        hs_integration_assert(!$failures, 'canonical or pagination disagrees with visible decks on ' . implode(', ', $failures));
+    } finally {
+        remove_action('pre_get_posts', $scope);
+        remove_filter('pre_option_hs_decks_per_page', $limit);
+        foreach ($ids as $id) {
+            wp_delete_post($id, true);
+        }
+    }
+})($feed_manager);
 
 remove_filter('hs_decks_disable_filtering', '__return_true');
 foreach ($feed_deck_ids as $feed_deck_id) {

@@ -250,8 +250,16 @@ final class HS_Card_Library_Render {
 		if ( $pages < 2 ) {
 			return '';
 		}
-		$numbers = array_unique( array_filter( array( 1, $page - 2, $page - 1, $page, $page + 1, $page + 2, $pages ), static fn( int $n ): bool => $n >= 1 && $n <= $pages ) );
-		sort( $numbers );
+		if ( $pages <= 7 ) {
+			$numbers = range( 1, $pages );
+		} else {
+			// Jump halfway across each gap without printing hundreds of page links.
+			$start   = max( 1, $page - 2 );
+			$end     = min( $pages, $page + 2 );
+			$jumps   = array( 1, intdiv( 1 + $start, 2 ), intdiv( $end + $pages, 2 ), $pages );
+			$numbers = array_unique( array_merge( range( $start, $end ), $jumps ) );
+			sort( $numbers );
+		}
 		$html = '<nav class="hscl-pages" aria-label="Страницы списка"><ul>';
 		if ( $page > 1 ) {
 			$html .= '<li><a href="' . esc_url( HS_Card_Library_Filters::url( $path, $selection, array( 'page' => $page - 1 ) ) ) . '" rel="prev">Назад</a></li>';

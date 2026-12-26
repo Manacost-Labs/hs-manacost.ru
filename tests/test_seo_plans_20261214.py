@@ -20,6 +20,13 @@ class SeoPlans20261214Test(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.strip(), "PASS")
 
+    def test_virtual_pages_have_their_own_graph_ids(self) -> None:
+        result = subprocess.run(
+            ["php", "tests/fixtures/seo-virtual-pages.php"], cwd=ROOT, capture_output=True, text=True, timeout=20
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
+
     def test_deck_manager_pagination_brawl_and_archetype_contracts(self) -> None:
         php = (ROOT / "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php").read_text(encoding="utf-8")
         js = (ROOT / "wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js").read_text(encoding="utf-8")

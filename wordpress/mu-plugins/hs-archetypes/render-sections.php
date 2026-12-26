@@ -73,8 +73,11 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	 */
 	private static function archetype_matchups( string $format, array $item ): string {
 		$matrix = HS_Archetypes_Matchups::get( $format );
-		$own    = null !== $matrix ? HS_Archetypes_Matchups::row( $format, (string) $item['slug'], (string) ( $item['en'] ?? '' ) ) : array();
-		$known  = array();
+		if ( null === $matrix ) {
+			return '';
+		}
+		$own   = HS_Archetypes_Matchups::row( $format, (string) $item['slug'], (string) ( $item['en'] ?? '' ) );
+		$known = array();
 		foreach ( HS_Archetypes_Data::items( $format ) as $slug => $other ) {
 			$known[ (string) $other['en'] ] = array( (string) $slug, $other );
 		}
@@ -92,9 +95,10 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		foreach ( $rows as $row ) {
 			++$tally[ $row[2] >= 52 ? 0 : ( $row[2] < 48 ? 2 : 1 ) ];
 		}
-		$html = '<h3 class="hs-arch-h3">Против архетипов</h3><p class="hs-arch-sample">Легенда · текущий патч</p>'
+		$date = $matrix['fetched'] > 1 ? ' · ' . self::date( $matrix['fetched'] ) : '';
+		$html = '<h3 class="hs-arch-h3">Против архетипов</h3><p class="hs-arch-sample">Легенда' . esc_html( $date ) . '</p>'
 			. '<dl class="hs-arch-tally"><div><dt>Выгодных</dt><dd class="is-up">' . $tally[0] . '</dd></div><div><dt>Ровных</dt><dd>' . $tally[1] . '</dd></div><div><dt>Сложных</dt><dd class="is-down">' . $tally[2] . '</dd></div></dl>'
-			. '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="Матчапы против архетипов"><table class="hs-arch-table hs-arch-table--versus" data-hs-arch-sortable data-hs-arch-folded><caption class="screen-reader-text">' . esc_html( 'Винрейт архетипа ' . $item['name'] . ' против других архетипов, Легенда, текущий патч' ) . '</caption><thead><tr>'
+			. '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="Матчапы против архетипов"><table class="hs-arch-table hs-arch-table--versus" data-hs-arch-sortable data-hs-arch-folded><caption class="screen-reader-text">' . esc_html( 'Винрейт архетипа ' . $item['name'] . ' против других архетипов, Легенда' . $date ) . '</caption><thead><tr>'
 			. '<th scope="col" class="hs-arch-table__text"><button type="button" data-hs-arch-sort="text">Противник</button></th>'
 			. '<th scope="col" class="hs-arch-table__num"><button type="button" data-hs-arch-sort="num">Винрейт</button></th>'
 			. '<th scope="col" class="hs-arch-table__num" aria-sort="descending"><button type="button" data-hs-arch-sort="num">Встречается</button></th>'
@@ -244,10 +248,10 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		foreach ( array_slice( array_values( $item['decks'] ), $offset, self::PER_PAGE ) as $position => $deck ) {
 			$index  = $offset + $position;
 			$list   = 0 === $index ? $top : HS_Archetypes_Data::deck_cards( $deck, $stats );
-			$title  = self::build_name( $index, $list, $top );
-			$rows[] = self::feed_row( $deck, $list, $title, $item['class'], $format );
+			$title  = isset( $deck['added'] ) ? 'Сборка от ' . wp_date( 'd.m.Y', $deck['added'] ) : self::build_name( $index, $list, $top );
+			$rows[] = self::feed_row( $deck, $list, $title, $deck['class'] ?? $item['class'], $format );
 		}
-		$html  = (string) apply_filters(
+		$html    = (string) apply_filters(
 			'hs_decks_embed',
 			'',
 			array(
@@ -255,10 +259,15 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				'wrap' => 'hs-arch-builds',
 			)
 		);
-		$pager = self::pager( $format, $item, 'builds', $page, $total );
-		$head  = '<section class="hs-arch-section" id="hs-arch-decks" aria-labelledby="hs-arch-decks-h"><div class="hs-arch-section__head"><h2 class="hs-arch-h2" id="hs-arch-decks-h">Лучшие колоды</h2>';
+		$pager   = self::pager( $format, $item, 'builds', $page, $total );
+		$example = isset( $item['decks'][0]['added'] );
+		$heading = $example ? 'Пример колоды' : 'Лучшие колоды';
+		$head    = '<section class="hs-arch-section" id="hs-arch-decks" aria-labelledby="hs-arch-decks-h"><div class="hs-arch-section__head"><h2 class="hs-arch-h2" id="hs-arch-decks-h">' . esc_html( $heading ) . '</h2>';
+		$period  = (string) ( $item['decks_period'] ?? '' );
+		$note    = ! $example && '' !== $period && HS_Archetypes_Data::format_meta( $format )['patch'] !== $period
+			? '<p class="hs-arch-sample">' . esc_html( self::patch( $period ) ) . '</p>' : '';
 		if ( '' !== $html ) {
-			return $head . hs_deck_view_switch( true ) . '</div>' . $html . $pager . '</section>';
+			return $head . hs_deck_view_switch( true ) . '</div>' . $note . $html . $pager . '</section>';
 		}
 		// Without the decks plugin: each build's name, code and cards.
 		foreach ( $rows as $index => $row ) {
@@ -266,7 +275,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				. '<p class="hs-arch-code-field"><label for="hs-arch-code-' . (int) $index . '">Код колоды</label> <input id="hs-arch-code-' . (int) $index . '" class="hs-arch-code" type="text" value="' . esc_attr( $row['code'] ) . '" readonly spellcheck="false" autocomplete="off"></p>'
 				. $row['cards_html'] . '</div>';
 		}
-		return $head . '</div><div class="hs-arch-keep">' . $html . '</div>' . $pager . '</section>';
+		return $head . '</div>' . $note . '<div class="hs-arch-keep">' . $html . '</div>' . $pager . '</section>';
 	}
 
 	/**
@@ -296,6 +305,29 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	// --- Related ---------------------------------------------------------------------------
 
 	/**
+	 * Prefer large samples by popularity, but keep a link to the next guide even deep in the
+	 * class list. This makes every eligible guide reachable from a sibling without adding rows.
+	 *
+	 * @param string               $format Format.
+	 * @param array<string, mixed> $item   Current archetype.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function siblings( string $format, array $item ): array {
+		$rows = array_filter( HS_Archetypes_Data::items( $format ), static fn( array $other ): bool => $other['class'] === $item['class'] );
+		uasort( $rows, static fn( array $a, array $b ): int => array( HS_Archetypes_Data::indexable( $b ), $b['pop'] ?? 0 ) <=> array( HS_Archetypes_Data::indexable( $a ), $a['pop'] ?? 0 ) );
+		$slugs = array_keys( $rows );
+		$index = array_search( $item['slug'], $slugs, true );
+		$next  = false === $index ? '' : ( $slugs[ $index + 1 ] ?? '' );
+		unset( $rows[ $item['slug'] ] );
+		$top = array_slice( $rows, 0, self::SIBLINGS, true );
+		if ( isset( $rows[ $next ] ) && ! isset( $top[ $next ] ) && HS_Archetypes_Data::indexable( $rows[ $next ] ) ) {
+			array_pop( $top );
+			$top[ $next ] = $rows[ $next ];
+		}
+		return $top;
+	}
+
+	/**
 	 * Other archetypes of the class as rows, by popularity.
 	 *
 	 * @param string               $format Public format value.
@@ -305,11 +337,10 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		$html = '';
 		$more = self::more_links( $format, $item );
 		if ( '' !== $item['class'] ) {
-			$siblings = array_filter( HS_Archetypes_Data::items( $format ), static fn( array $other ): bool => $other['class'] === $item['class'] && $other['slug'] !== $item['slug'] );
-			uasort( $siblings, static fn( array $a, array $b ): int => ( $b['pop'] ?? 0 ) <=> ( $a['pop'] ?? 0 ) );
+			$siblings = self::siblings( $format, $item );
 			if ( array() !== $siblings ) {
 				$html .= '<section class="hs-arch-section" id="hs-arch-siblings" aria-labelledby="hs-arch-siblings-h"><h2 class="hs-arch-h2" id="hs-arch-siblings-h">' . esc_html( 'Другие архетипы: ' . HS_Archetypes_Data::CLASSES[ $item['class'] ] ) . '</h2><ul class="hs-arch-rows">';
-				foreach ( array_slice( $siblings, 0, self::SIBLINGS, true ) as $slug => $other ) {
+				foreach ( $siblings as $slug => $other ) {
 					$html .= '<li><a class="hs-arch-name" href="' . esc_url( HS_Archetypes_Page::detail_url( $format, (string) $slug ) ) . '">' . self::thumb( $format, (string) $slug, (string) $other['class'] ) . '<span>' . esc_html( (string) $other['name'] ) . '</span></a>'
 						. '<span class="hs-arch-rows__wr ' . self::tone( $other['wr'] ) . '"><span class="screen-reader-text">Винрейт </span>' . esc_html( self::pct( $other['wr'] ) ) . '</span>'
 						. '<span class="hs-arch-rows__pop"><span class="screen-reader-text">Популярность </span>' . esc_html( self::pct( $other['pop'] ) ) . '</span></li>';

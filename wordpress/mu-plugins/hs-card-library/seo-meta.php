@@ -160,7 +160,7 @@ final class HS_Card_Library_Meta {
 	 * Title, description, canonical path, image and indexability of a route.
 	 *
 	 * @param array<string, mixed> $route Route.
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	public static function meta( array $route ): array {
 		$view = (string) $route['view'];
@@ -234,7 +234,7 @@ final class HS_Card_Library_Meta {
 	 * Meta of a constructed card page.
 	 *
 	 * @param array<string, mixed> $card Card.
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	private static function card_meta( array $card ): array {
 		$set   = HS_Card_Library_Data::SETS[ $card['set'] ] ?? array( HS_Card_Library_Data::set_name( (string) $card['set'] ), '' );
@@ -259,7 +259,6 @@ final class HS_Card_Library_Meta {
 			'path'        => HS_Card_Library_Page::card_path( $card ),
 			'image'       => self::band_image( HS_Card_Library_Render::band( $set[1] ), 'Набор «' . $set[0] . '»' ),
 			'data'        => ! empty( $card['txt'] ) || null !== $stats,
-			'modified'    => max( HS_Card_Library_Snapshot::cards_fetched(), (int) ( HS_Card_Library_Snapshot::stats_info( $card['std'] ? 'standard' : 'wild' )['fetched'] ?? 0 ) ),
 		);
 	}
 
@@ -267,7 +266,7 @@ final class HS_Card_Library_Meta {
 	 * Meta of a Battlegrounds card page.
 	 *
 	 * @param array<string, mixed> $card Card.
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	private static function bg_card_meta( array $card ): array {
 		$info  = HS_Card_Library_Data::BG_KINDS[ HS_Card_Library_Data::bg_kind_slug( (string) $card['kind'] ) ];
@@ -288,7 +287,6 @@ final class HS_Card_Library_Meta {
 			'path'        => HS_Card_Library_Page::bg_card_path( $card ),
 			'image'       => self::bg_image(),
 			'data'        => '' !== $card['text'] || is_array( $stats ),
-			'modified'    => HS_Card_Library_Snapshot::bg()['fetched'],
 		);
 	}
 
@@ -296,7 +294,7 @@ final class HS_Card_Library_Meta {
 	 * Meta of a Battlegrounds kind list.
 	 *
 	 * @param string $slug Kind slug.
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	private static function kind_meta( string $slug ): array {
 		$info    = HS_Card_Library_Data::BG_KINDS[ $slug ];
@@ -314,14 +312,13 @@ final class HS_Card_Library_Meta {
 			'path'        => HS_Card_Library_Page::BG_PATH . $slug . '/',
 			'image'       => self::bg_image(),
 			'data'        => array() !== $cards,
-			'modified'    => HS_Card_Library_Snapshot::bg()['fetched'],
 		);
 	}
 
 	/**
 	 * Meta of the Battlegrounds overview.
 	 *
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	private static function bg_meta(): array {
 		$bg = HS_Card_Library_Snapshot::bg();
@@ -331,7 +328,6 @@ final class HS_Card_Library_Meta {
 			'path'        => HS_Card_Library_Page::BG_PATH,
 			'image'       => self::bg_image(),
 			'data'        => array() !== $bg['counts'],
-			'modified'    => $bg['fetched'],
 		);
 	}
 
@@ -339,7 +335,7 @@ final class HS_Card_Library_Meta {
 	 * Meta of a constructed list.
 	 *
 	 * @param string $format Public format.
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	private static function list_meta( string $format ): array {
 		$wild  = 'wild' === $format;
@@ -354,7 +350,6 @@ final class HS_Card_Library_Meta {
 			'path'        => $wild ? HS_Card_Library_Page::WILD_PATH : HS_Card_Library_Page::PATH,
 			'image'       => $image,
 			'data'        => $count > 0,
-			'modified'    => max( HS_Card_Library_Snapshot::cards_fetched(), (int) ( $stats['fetched'] ?? 0 ) ),
 		);
 	}
 
@@ -388,7 +383,7 @@ final class HS_Card_Library_Meta {
 	 * Meta of the current route with the list page on screen.
 	 *
 	 * @param array<string, mixed> $route Current route.
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	public static function shown( array $route ): array {
 		$page = HS_Card_Library_Page::list_page();
@@ -400,7 +395,7 @@ final class HS_Card_Library_Meta {
 	 *
 	 * @param array<string, mixed> $route Route of a list.
 	 * @param int                  $page  Page number.
-	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool, modified: int}
+	 * @return array{title: string, description: string, path: string, image: array{0: string, 1: int, 2: int, 3: string}, data: bool}
 	 */
 	private static function numbered( array $route, int $page ): array {
 		$meta = self::meta( $route );

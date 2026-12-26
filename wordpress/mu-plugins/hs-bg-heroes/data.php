@@ -99,12 +99,12 @@ final class HS_BG_Heroes_Data {
 	}
 
 	/**
-	 * Write the snapshot; it is read only by the page, so it is not autoloaded.
+	 * Confirm that readers see the new, non-autoloaded snapshot before purging the page.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot in the shape of snapshot().
 	 */
-	public static function save( array $snapshot ): void {
-		update_option( self::OPTION, $snapshot, false );
+	public static function save( array $snapshot ): bool {
+		return update_option( self::OPTION, $snapshot, false ) && self::snapshot() === $snapshot;
 	}
 
 	/**

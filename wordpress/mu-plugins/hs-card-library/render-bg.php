@@ -15,6 +15,9 @@ final class HS_Card_Library_Render_BG {
 
 	private const EAGER = 4;
 
+	/** Maximum number of text links in the archive preview. */
+	private const ARCHIVE_LINKS = 12;
+
 	/** Neighbouring Battlegrounds sections. */
 	private const RELATED = array(
 		array( '/battleground/heroes/', 'Тир-лист героев' ),
@@ -178,19 +181,72 @@ final class HS_Card_Library_Render_BG {
 			$html .= '<p class="hscl-empty">Раздел обновляется. Загляните через несколько минут.</p>';
 			return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
 		}
-		$list  = HS_Card_Library_Filters::battlegrounds( $cards, $selection, null === $stats ? null : $stats['rows'] );
-		$page  = HS_Card_Library_Filters::paginate( $list, (int) $selection['page'] );
-		$html .= self::form( $path, $kind, $selection, null === $stats ? array() : $stats['rows'], $archive > 0 );
-		$found = '<div class="hscl-summary">' . HS_Card_Library_Controls::summary( count( $list ), $path, $selection ) . HS_Card_Library_Controls::density() . '</div>';
-		if ( array() === $list ) {
+		$list    = HS_Card_Library_Filters::battlegrounds( $cards, $selection, null === $stats ? null : $stats['rows'] );
+		$page    = HS_Card_Library_Filters::paginate( $list, (int) $selection['page'] );
+		$html   .= self::form( $path, $kind, $selection, null === $stats ? array() : $stats['rows'], $archive > 0 );
+		$preview = $archive > 0 && HS_Card_Library_Page::is_clean();
+		$found   = '<div class="hscl-summary">' . HS_Card_Library_Controls::summary( count( $list ), $path, $selection ) . HS_Card_Library_Controls::density() . '</div>';
+		if ( $preview && 0 === $pool ) {
+			$found = '<p><a class="hscl-more" href="' . esc_url( HS_Card_Library_Filters::url( $path, array(), array( 'pool' => 'archive' ) ) ) . '">Открыть архив</a></p>';
+		} elseif ( array() === $list ) {
 			$found .= '<p class="hscl-empty">Таких карт нет. <a href="' . esc_url( home_url( $path ) ) . '">Сбросить фильтры</a></p>';
 		} elseif ( 'tier' === $selection['sort'] ) {
 			$found .= self::tiers( $page['items'], $kind );
 		} else {
 			$found .= self::grid( $page['items'] );
 		}
-		$html .= HS_Card_Library_Render::results( $found . HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] ) );
+		$found .= HS_Card_Library_Render::pages( $path, $selection, $page['page'], $page['pages'] );
+		if ( $preview ) {
+			$found .= self::archive_links( $cards, 0, $page['page'], $page['pages'] );
+		}
+		$html .= HS_Card_Library_Render::results( $found );
 		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', self::RELATED ) );
+	}
+
+	/**
+	 * The archive filter is noindex. Spread a preview across the unfiltered list pages
+	 * and let readers continue alphabetically from any archived card with an effect.
+	 *
+	 * @param array<int, array<string, mixed>> $cards   Cards of this kind keyed by dbf.
+	 * @param int                              $current Archived card, or zero on a list.
+	 * @param int                              $page    Pool list page.
+	 * @param int                              $pages   Number of pool list pages.
+	 */
+	private static function archive_links( array $cards, int $current, int $page = 1, int $pages = 1 ): string {
+		$names = array();
+		foreach ( $cards as $dbf => $card ) {
+			if ( ! $card['pool'] && '' !== $card['text'] ) {
+				$names[ $dbf ] = mb_strtolower( $card['name'] );
+			}
+		}
+		asort( $names, SORT_STRING );
+		$ids   = array_keys( $names );
+		$count = count( $ids );
+		$links = array();
+		if ( $current ) {
+			$at = array_search( $current, $ids, true );
+			if ( false === $at || $count <= self::ARCHIVE_LINKS ) {
+				return '';
+			}
+			$start = max( 0, $at - intdiv( self::ARCHIVE_LINKS, 2 ) );
+			$links = array_diff( array_slice( $ids, $start, self::ARCHIVE_LINKS + 1 ), array( $current ) );
+		} else {
+			$size = (int) ceil( $count / $pages );
+			$step = max( 1, (int) ceil( $size / self::ARCHIVE_LINKS ) );
+			$end  = min( $count, $page * $size );
+			for ( $i = ( $page - 1 ) * $size; $i < $end; $i += $step ) {
+				$links[] = $ids[ $i ];
+			}
+		}
+		if ( array() === $links ) {
+			return '';
+		}
+		$html = '<details class="hscl-extra hscl-archive"><summary>' . ( $current ? 'Рядом по алфавиту в архиве' : 'Карты из архива' ) . '</summary><ul>';
+		foreach ( $links as $dbf ) {
+			$row   = $cards[ $dbf ];
+			$html .= '<li><a href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $row ) ) ) . '">' . esc_html( HS_Card_Library_Meta::card_heading( $row ) ) . '</a></li>';
+		}
+		return $html . '</ul></details>';
 	}
 
 	/**
@@ -424,7 +480,10 @@ final class HS_Card_Library_Render_BG {
 		}
 		$html .= HS_Card_Library_Render_Card::gallery( $card, $card['media'] ?? '' );
 		$html .= self::similar( $card );
-		$back  = array( array( HS_Card_Library_Page::BG_PATH . $slug . '/', 'Все: ' . mb_strtolower( $info[1] ) ) );
+		if ( ! $card['pool'] ) {
+			$html .= self::archive_links( HS_Card_Library_Snapshot::bg_cards( $info[0] ), $dbf );
+		}
+		$back = array( array( HS_Card_Library_Page::BG_PATH . $slug . '/', 'Все: ' . mb_strtolower( $info[1] ) ) );
 		return $header . HS_Card_Library_Render::frame( $html . HS_Card_Library_Render::related( 'Ещё по Полям сражений', array_merge( $back, self::RELATED ) ), 'hscl--detail' );
 	}
 
