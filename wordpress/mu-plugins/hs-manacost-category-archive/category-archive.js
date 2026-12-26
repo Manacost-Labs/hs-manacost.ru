@@ -20,7 +20,8 @@
 	var LIMIT = 6;
 	var cache = {};
 	var order = [];
-	var pending = '';
+	// Clicks can reuse the same prefetched URL, but only the latest action owns the list.
+	var navigation = 0;
 	var label = 'Показать ещё';
 	var connection = navigator.connection || {};
 	var thrifty = !! connection.saveData || /(^|-)2g$/.test( connection.effectiveType || '' );
@@ -189,13 +190,17 @@
 	/** Open a page of the rubric in place; push is false when going back or forward. */
 	function open( url, push ) {
 		var referer = window.location.href;
-		pending = url;
+		var ticket = ++navigation;
+		// During Back/Forward the URL has changed but the old list is still on screen.
+		var button = document.querySelector( '.hs-cat-more__btn' );
+		if ( ! push && button ) {
+			button.disabled = true;
+		}
 		document.documentElement.classList.add( 'hs-cat-loading' );
 		return load( url ).then( function ( doc ) {
-			if ( pending !== url ) {
+			if ( ticket !== navigation ) {
 				return;
 			}
-			pending = '';
 			document.documentElement.classList.remove( 'hs-cat-loading' );
 			if ( push ) {
 				window.history.pushState( { hsCat: true }, '', url );
@@ -203,7 +208,9 @@
 			show( doc );
 			count( url, referer );
 		} ).catch( function () {
-			window.location.assign( url );
+			if ( ticket === navigation ) {
+				window.location.assign( url );
+			}
 		} );
 	}
 
@@ -212,14 +219,22 @@
 		if ( ! url || button.disabled ) {
 			return;
 		}
+		var ticket = ++navigation;
+		document.documentElement.classList.remove( 'hs-cat-loading' );
 		button.disabled = true;
 		button.textContent = 'Загружаю…';
 		load( url ).then( function ( doc ) {
+			if ( ticket !== navigation ) {
+				return;
+			}
 			var result = append( doc );
 			replaceControls( doc );
 			setStatus( 'Добавлено ' + result.added + ' ' + plural( result.added ) + '.' );
 			focusFirst( result.first );
 		} ).catch( function () {
+			if ( ticket !== navigation ) {
+				return;
+			}
 			button.disabled = false;
 			button.textContent = label;
 			setStatus( 'Не получилось загрузить. Откройте следующую страницу по номеру ниже.' );
