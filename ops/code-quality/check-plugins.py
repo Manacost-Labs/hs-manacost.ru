@@ -15,19 +15,52 @@ from source_changes import ROOT, Sources, source_roots
 HERE = Path(__file__).resolve().parent
 
 
+def check_counts(summary: dict, **expected: int) -> None:
+    for key, count in expected.items():
+        if type(summary.get(key)) is not int or summary[key] != count:
+            raise ValueError(f"Inconsistent {key} count, expected {count}")
+
+
+def verify_report(tool: str, data: dict) -> int:
+    """A truncated diagnostic list cannot be used as either side of the comparison."""
+    if not isinstance(data, dict) or not isinstance(data.get("files"), dict) or not isinstance(data.get("totals"), dict):
+        raise ValueError(f"Malformed {tool} report")
+    if data.get("errors"):
+        raise ValueError(f"{tool} failed. {data['errors']}")
+    errors = warnings = fixable = 0
+    for entry in data["files"].values():
+        if not isinstance(entry, dict) or not isinstance(entry.get("messages"), list):
+            raise ValueError(f"Malformed {tool} file diagnostics")
+        messages = entry["messages"]
+        if tool == "phpstan":
+            check_counts(entry, errors=len(messages))
+            errors += len(messages)
+        else:
+            types = Counter(item["type"] for item in messages)
+            if types.keys() - {"ERROR", "WARNING"}:
+                raise ValueError("Unknown PHPCS diagnostic type")
+            check_counts(entry, errors=types["ERROR"], warnings=types["WARNING"])
+            errors += types["ERROR"]
+            warnings += types["WARNING"]
+            fixable += sum(item.get("fixable") is True for item in messages)
+    if tool == "phpstan":
+        check_counts(data["totals"], errors=0, file_errors=errors)
+    else:
+        check_counts(data["totals"], errors=errors, warnings=warnings, fixable=fixable)
+    return errors + warnings
+
+
 def report(tool: str, flags: list[str], paths: list[Path]) -> dict:
     process = subprocess.run([ROOT / "vendor/bin" / tool, *flags, *paths], cwd=ROOT, capture_output=True, text=True)
     try:
         data = json.loads(process.stdout)
     except ValueError as exc:
         raise ValueError(f"{tool} did not return JSON. {process.stderr[:500]}") from exc
-    if data.get("errors"):
-        raise ValueError(f"{tool} failed. {data['errors']}")
-    messages = data["files"]
+    count = verify_report(tool, data)
     allowed = (0, 1) if tool == "phpstan" else (0, 1, 2, 3)
-    if process.returncode not in allowed or (process.returncode and not any(m["messages"] for m in messages.values())):
+    if process.returncode not in allowed or bool(process.returncode) != bool(count):
         raise ValueError(f"{tool} failed with status {process.returncode}. {process.stderr[:500]}")
-    return messages
+    return data["files"]
 
 
 def findings(directory: Path, files: list[str]):
@@ -99,6 +132,6 @@ if __name__ == "__main__":
     parser.add_argument("--base", required=True)
     try:
         sys.exit(main(parser.parse_args().base))
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         print(f"Plugin analysis incomplete. {error}", file=sys.stderr)
         sys.exit(2)

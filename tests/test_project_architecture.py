@@ -66,9 +66,11 @@ for path in map(pathlib.Path, sys.argv[1:]):
             sys.exit(1)
         if ("UNUSED" if stan else "UNSAFE") in text:
             findings.append({"message":"diagnostic", "line":line,
-              **({"identifier":"method.unused"} if stan else {"source":"WordPress.Security.Example"})})
-    files[str(path)] = {"messages": findings}
-print(json.dumps({"files": files, "totals": {}, "errors": []}))
+              **({"identifier":"method.unused"} if stan else {"source":"WordPress.Security.Example", "type":"ERROR"})})
+    files[str(path)] = {"messages": findings, "errors": len(findings), "warnings": 0}
+count = sum(item["errors"] for item in files.values())
+totals = {"errors": 0, "file_errors": count} if stan else {"errors": count, "warnings": 0, "fixable": 0}
+print(json.dumps({"files": files, "totals": totals, "errors": []}))
 sys.exit(int(any(row["messages"] for row in files.values())))
 ''').chmod(0o755)
         def run(code):
@@ -92,6 +94,29 @@ sys.exit(int(any(row["messages"] for row in files.values())))
         self.assertIn("memory exhausted", run(2))
         self.write("wordpress/plugins/two/new.php", "<?php\n" + "// comment\n" * 500)
         self.assertIn("new PHP file", run(1))
+
+    def test_incomplete_json_reports_do_not_certify_an_empty_diff(self):
+        source = "wordpress/plugins/one/main.php"
+        self.commit()
+        self.write(source, "<?php\n// Changed, but still legal PHP.\n")
+        clean = {"phpstan": {"errors": 0, "file_errors": 0}, "phpcs": {"errors": 0, "warnings": 0, "fixable": 0}}
+
+        def install(tool, totals, files=None):
+            report = {"totals": totals, "files": files or {}, "errors": []}
+            self.write("vendor/bin/" + tool, f"#!/usr/bin/env python3\nprint({json.dumps(report)!r})\n").chmod(0o755)
+
+        for tool, totals in clean.items():
+            install(tool, totals)
+        self.check("check-plugins.py", 0)
+        for tool, totals in clean.items():
+            for field in totals:
+                for value in (1, False):
+                    with self.subTest(tool=tool, field=field, value=value):
+                        install(tool, {**totals, field: value})
+                        self.assertIn("analysis incomplete", self.check("check-plugins.py", 2))
+            install(tool, totals, {source: {"errors": 1, "warnings": 0, "messages": []}})
+            self.assertIn("analysis incomplete", self.check("check-plugins.py", 2))
+            install(tool, totals)
 
     @unittest.skipUnless((ROOT / "vendor/bin/phpstan").exists(), "requires Composer quality tools")
     def test_real_tools_resolve_temporary_base_and_detect_private_and_escaping_regressions(self):
