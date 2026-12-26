@@ -174,6 +174,7 @@ require 'wordpress/plugins/wp-manacost-decks_old/components/data/trait-deck-mode
 require 'wordpress/plugins/wp-manacost-decks_old/components/feed/trait-query.php';
 require 'wordpress/plugins/wp-manacost-decks_old/includes/class-unified-hs-deck-visibility.php';
 function update_meta_cache(...$args) {}
+function _prime_post_caches(...$args) {}
 function wp_list_pluck($rows, $key) { return array_column($rows, $key); }
 function get_post_meta(...$args) { return ''; }
 $wpdb = new class {
@@ -190,12 +191,24 @@ class WP_Query {
     public $posts, $found_posts, $max_num_pages = 500;
     public function __construct($args) {
         global $wpdb;
-        ++$wpdb->queries;
         $test = $GLOBALS['argv'][2];
-        $this->found_posts = $test === 'fallback' ? 1000 : 64;
-        $this->posts = array_map(fn($id) => (object) ['ID' => $id], range(1, min(64, $args['posts_per_page'])));
-        $wpdb->last_error = $test === 'scan-' . $wpdb->queries || ($test === 'fallback' && $wpdb->queries === 2)
-            ? 'interrupted' : '';
+        $deep = str_contains($test, 'fallback');
+        $key = 'posts-' . (int) $deep . '-' . $args['posts_per_page'] . '-' . $args['paged'];
+        $cache = $args['cache_results'] ?? true;
+        if ($cache && is_array($stored = get_transient($key))) {
+            // A hit leaves the error from an unrelated earlier query untouched.
+            [$ids, $this->found_posts] = $stored;
+        } else {
+            ++$wpdb->queries;
+            $failed = $test === 'scan-' . $wpdb->queries || ($test === 'fallback' && $wpdb->queries === 2);
+            $wpdb->last_error = $failed ? 'interrupted' : '';
+            $this->found_posts = $failed ? 0 : ($deep ? 1000 : 64);
+            $first = 1 + ($args['paged'] - 1) * $args['posts_per_page'];
+            $ids = $failed ? [] : range($first, min($this->found_posts, $first + $args['posts_per_page'] - 1));
+            // WordPress stores even the empty result of a failed SELECT in post-queries.
+            if ($cache) set_transient($key, [$ids, $this->found_posts], 0);
+        }
+        $this->posts = array_map(fn($id) => (object) ['ID' => $id], $ids);
     }
 }
 $reader = new class {
@@ -205,7 +218,9 @@ $reader = new class {
         if (str_starts_with($test, 'search-')) {
             $ids = $this->get_search_post_ids('mage');
         } else {
-            $page = $this->get_filtered_feed_page_data(['posts_per_page' => 2, 'paged' => $test === 'fallback' ? 400 : 1], 2);
+            if ($test === 'unrelated') $GLOBALS['wpdb']->last_error = 'previous query';
+            $number = str_contains($test, 'fallback') ? 400 : 1;
+            $page = $this->get_filtered_feed_page_data(['posts_per_page' => 2, 'paged' => $number], 2);
             $ids = $page['post_ids'];
             if ($test === 'ready' && ($page['pages'] !== 32 || $page['total'] !== 63)) {
                 throw new RuntimeException('count must reflect all 64 candidates except the duplicate');
@@ -234,7 +249,15 @@ class DeckCatalogTest(unittest.TestCase):
         for stage in ('search-1', 'search-2', 'scan-1', 'scan-2', 'fallback'):
             with self.subTest(stage=stage), tempfile.TemporaryDirectory() as directory:
                 self.assertEqual(self.request(directory, stage, FEED), [[], False])
-                self.assertEqual(self.request(directory, 'ready', FEED), [[1, 3], [1, 3]])
+                if stage == 'fallback':
+                    self.assertEqual(self.request(directory, 'ready-fallback', FEED), [[799, 800], [799, 800]])
+                else:
+                    self.assertEqual(self.request(directory, 'ready', FEED), [[1, 3], [1, 3]])
+
+    def test_unrelated_database_error_cannot_hide_a_previously_loaded_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.request(directory, 'ready', FEED), [[1, 3], [1, 3]])
+            self.assertEqual(self.request(directory, 'unrelated', FEED), [[1, 3], [1, 3]])
 
     def test_title_and_metadata_search_produce_one_ordered_list_of_valid_ids(self):
         with tempfile.TemporaryDirectory() as directory:

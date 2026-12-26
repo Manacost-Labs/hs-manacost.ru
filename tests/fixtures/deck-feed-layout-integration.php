@@ -933,6 +933,36 @@ wp_delete_post($feed_page_id, true);
             hs_integration_assert($ids[16] === $saved, 'could not change deck password protection');
             $verify($protected ? 'protected' : 'public', $protected ? 16 : 17);
         }
+
+        // A warmed query must not borrow a previous error and turn page two into a 404.
+        $stale = static function ($posts, WP_Query $query) {
+            if ('hs_deck' === $query->get('post_type')) {
+                $GLOBALS['wpdb']->last_error = 'earlier unrelated request';
+            }
+            return $posts;
+        };
+        add_filter('posts_pre_query', $stale, 10, 2);
+        try {
+            $verify('after an unrelated SQL error', 17);
+        } finally {
+            remove_filter('posts_pre_query', $stale);
+            $GLOBALS['wpdb']->last_error = '';
+        }
+
+        // Core only auto-primes full post objects for split queries when result caching is off.
+        $first = $build->invoke($manager, HS_Decks_Feed_Filters::read([], []), $perPage);
+        wp_cache_delete_multiple($ids, 'posts');
+        add_filter('split_the_query', '__return_false');
+        try {
+            $visible = $page->invoke($manager, $first, $perPage);
+        } finally {
+            remove_filter('split_the_query', '__return_false');
+        }
+        $reads = get_num_queries();
+        $cards = array_map('get_post', $visible['post_ids']);
+        hs_integration_assert(count($cards) === $perPage && $reads === get_num_queries(),
+            'an unsplit feed must not require a separate post query for each card');
+
         remove_filter('hs_decks_disable_filtering', '__return_true');
         update_post_meta($ids[16], '_deck_games', 1);
         $verify('one game', 16);

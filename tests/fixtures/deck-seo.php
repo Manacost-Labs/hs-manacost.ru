@@ -60,6 +60,7 @@ function wp_json_encode($value) { return json_encode($value, JSON_THROW_ON_ERROR
 function sanitize_key($value) { return strtolower($value); }
 function get_the_title($id) { return 'Mage ' . $id; }
 function update_meta_cache(...$args) {}
+function _prime_post_caches(...$args) {}
 function wp_list_pluck($rows, $key) { return array_column($rows, $key); }
 class WP_Query {
     public static int $queries = 0;

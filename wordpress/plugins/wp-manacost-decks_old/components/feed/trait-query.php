@@ -231,6 +231,16 @@ trait HS_Decks_Feed_Query {
         return $pages;
     }
 
+    private static function visible_feed_ids(WP_Query $query): array {
+        $ids = Unified_HS_Deck_Visibility::feed_ids(wp_list_pluck((array) $query->posts, 'ID'));
+        if ($ids) {
+            // Unsplit queries without a result cache do not prime the post objects.
+            // Load missing rows in one batch before filtering or rendering by ID.
+            _prime_post_caches($ids, false, false);
+        }
+        return $ids;
+    }
+
     private function get_filtered_feed_page_data(array $query_args, $per_page) {
         $current_page = isset($query_args['paged']) ? max(1, absint($query_args['paged'])) : 1;
         $per_page = max(1, absint($per_page));
@@ -239,6 +249,9 @@ trait HS_Decks_Feed_Query {
         $candidate_limit = max(60, $per_page * max(6, $current_page * 4));
         $candidate_limit = min($candidate_limit, $scan_limit);
 
+        // Only cache the checked feed and page count. A post-queries hit leaves
+        // wpdb's previous error intact and a failed SELECT can cache an empty list.
+        $query_args['cache_results'] = false;
         $scan_args = $query_args;
         $scan_args['posts_per_page'] = $candidate_limit;
         $scan_args['paged'] = 1;
@@ -259,9 +272,7 @@ trait HS_Decks_Feed_Query {
                 return $unavailable;
             }
         }
-        $raw_ids = wp_list_pluck((array) $scan_query->posts, 'ID');
-        $raw_ids = Unified_HS_Deck_Visibility::feed_ids($raw_ids);
-        $filtered_ids = $this->filter_decks($raw_ids);
+        $filtered_ids = $this->filter_decks(self::visible_feed_ids($scan_query));
 
         $offset = ($current_page - 1) * $per_page;
         $exhaustive = (int) $scan_query->found_posts <= $candidate_limit;
@@ -273,7 +284,7 @@ trait HS_Decks_Feed_Query {
             if (!self::mode_query_succeeded()) {
                 return $unavailable;
             }
-            $page_ids = Unified_HS_Deck_Visibility::feed_ids(wp_list_pluck((array) $query->posts, 'ID'));
+            $page_ids = self::visible_feed_ids($query);
             $total_items = (int) $query->found_posts;
             $pages = max(1, (int) $query->max_num_pages);
         } else {
