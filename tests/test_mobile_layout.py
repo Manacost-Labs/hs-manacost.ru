@@ -14,18 +14,26 @@ PHP_BINARY = shutil.which("php") or "/usr/bin/php"
 
 
 class MobileLayoutTest(unittest.TestCase):
-    def run_plugin(self, *, admin: bool = False, feed: bool = False) -> dict[str, object]:
+    def run_plugin(
+        self, *, admin: bool = False, feed: bool = False, singular: bool = True, content: str = ""
+    ) -> dict[str, object]:
         script = f"""
         define('ABSPATH', '/');
         $actions = [];
         $styles = [];
         $admin = {json.dumps(admin)};
         $feed = {json.dumps(feed)};
+        $singular = {json.dumps(singular)};
+        $filters = [];
 
         function add_action($hook, $callback, $priority = 10, $accepted_args = 1) {{
             $GLOBALS['actions'][$hook][] = [$callback, $priority, $accepted_args];
         }}
+        function add_filter($hook, $callback, $priority = 10, $accepted_args = 1) {{
+            $GLOBALS['filters'][$hook][] = [$callback, $priority, $accepted_args];
+        }}
         function is_admin() {{ return $GLOBALS['admin']; }}
+        function is_singular() {{ return $GLOBALS['singular']; }}
         function is_feed() {{ return $GLOBALS['feed']; }}
         function is_preview() {{ return false; }}
         function is_robots() {{ return false; }}
@@ -44,8 +52,14 @@ class MobileLayoutTest(unittest.TestCase):
             call_user_func($entry[0]);
         }}
         $head = ob_get_clean();
+        $content = {json.dumps(content, ensure_ascii=False)};
+        foreach ($filters['the_content'] ?? [] as $entry) {{
+            $content = call_user_func($entry[0], $content);
+        }}
 
         echo json_encode([
+            'content' => $content,
+            'content_priority' => $filters['the_content'][0][1] ?? null,
             'actions' => array_keys($actions),
             'styles' => $styles,
             'head' => $head,
@@ -69,10 +83,25 @@ class MobileLayoutTest(unittest.TestCase):
             "/wp-content/mu-plugins/manacost-mobile-layout/mobile-layout.css",
             result["styles"]["manacost-mobile-layout"][0],
         )
-        self.assertEqual("1.0.9", result["styles"]["manacost-mobile-layout"][2])
+        self.assertEqual("1.1.0", result["styles"]["manacost-mobile-layout"][2])
 
         self.assertEqual([], self.run_plugin(admin=True)["styles"])
         self.assertEqual([], self.run_plugin(feed=True)["styles"])
+
+    def test_article_tables_scroll_inside_their_own_frame(self) -> None:
+        # A table wider than the phone ran under the hidden edge of the page: its right columns could not be reached.
+        table = '<table border="1"><tr><td>1<table><tr><td>2</td></tr></table></td></tr></table>'
+        framed = f'<div class="hs-table-scroll">{table}</div>'
+        result = self.run_plugin(content=f"<p>До</p>{table}[su_spoiler]{table}[/su_spoiler]<p>После</p>")
+
+        self.assertEqual(f"<p>До</p>{framed}[su_spoiler]{framed}[/su_spoiler]<p>После</p>", result["content"])
+        # Between wpautop (10, core registers first) and shortcodes (11): tables printed by site sections stay as they are.
+        self.assertEqual(10, result["content_priority"])
+        for broken in ("<table><tr><td>1</td></tr>", "<p>1</p></table>", "<p>&lt;table&gt;</p>", "<!-- <table></table> -->"):
+            self.assertEqual(broken, self.run_plugin(content=broken)["content"])
+        self.assertEqual(table, self.run_plugin(content=table, singular=False)["content"])
+        self.assertEqual(table, self.run_plugin(content=table, feed=True)["content"])
+        self.assertRegex(STYLESHEET.read_text(encoding="utf-8"), r"(?m)^\.hs-table-scroll \{\n\toverflow: auto hidden;\n\}")
 
     def test_prints_critical_mobile_overrides_after_theme_styles(self) -> None:
         result = self.run_plugin()

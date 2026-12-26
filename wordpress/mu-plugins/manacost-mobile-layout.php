@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Mobile Layout
  * Description: Applies update-safe mobile presentation fixes to public Newspaper surfaces.
- * Version: 1.0.5
+ * Version: 1.1.0
  * Author: Manacost
  *
  * @package Manacost
@@ -10,12 +10,46 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** Loads the project-owned responsive stylesheet on eligible public pages. */
+/** Loads the project-owned responsive stylesheet and frames the tables of an article. */
 final class Manacost_Mobile_Layout {
 	/** Registers the public stylesheet at the normal frontend asset hook. */
 	public static function boot(): void {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_styles' ), 25 );
 		add_action( 'wp_head', array( __CLASS__, 'render_critical_styles' ), 999 );
+		// After wpautop, which core adds first, and before shortcodes: tables of site sections keep their own scrolling.
+		add_filter( 'the_content', array( __CLASS__, 'frame_tables' ), 10 );
+	}
+
+	/**
+	 * Puts every table an editor typed into a frame that scrolls sideways.
+	 *
+	 * The theme hides whatever is wider than the page, so on a phone the right columns could not be reached.
+	 *
+	 * @param mixed $content Post content after wpautop.
+	 */
+	public static function frame_tables( $content ): string {
+		$content = (string) $content;
+		if ( false === stripos( $content, '<table' ) || is_feed() || ! is_singular() ) {
+			return $content;
+		}
+
+		$depth  = 0;
+		$framed = preg_replace_callback(
+			'~<!--.*?-->|<script\b.*?</script>|<(/?)table\b[^>]*>~is',
+			static function ( array $tag ) use ( &$depth ): string {
+				if ( ! isset( $tag[1] ) || ( '' !== $tag[1] && 0 === $depth ) ) {
+					return $tag[0];
+				}
+				if ( '' === $tag[1] ) {
+					return 0 === $depth++ ? '<div class="hs-table-scroll">' . $tag[0] : $tag[0];
+				}
+				return 0 === --$depth ? $tag[0] . '</div>' : $tag[0];
+			},
+			$content
+		);
+
+		// An unclosed table would leave the frame open around the rest of the page.
+		return null === $framed || 0 !== $depth ? $content : $framed;
 	}
 
 	/** Enqueues no layout assets for admin, feed, preview, robots or trackback requests. */
@@ -28,7 +62,7 @@ final class Manacost_Mobile_Layout {
 			'manacost-mobile-layout',
 			plugin_dir_url( __FILE__ ) . 'manacost-mobile-layout/mobile-layout.css',
 			array(),
-			'1.0.9'
+			'1.1.0'
 		);
 	}
 

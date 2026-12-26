@@ -5,6 +5,24 @@
  * changing the parent theme or generated tagDiv styles.
  */
 
+/* A wide table of an article scrolls inside its frame, see Manacost_Mobile_Layout::frame_tables(). */
+.hs-table-scroll {
+	overflow: auto hidden;
+}
+
+/* The table component of the editor scrolls by itself. */
+.hs-v-table > .hs-table-scroll {
+	overflow: visible;
+}
+
+@media (min-width: 768px) {
+	/* The tallest real covers are 4:3; an upright picture used to push the article off the first screen. */
+	body.single-post .td-post-template-3 .td-post-featured-image .entry-thumb {
+		max-block-size: min(873px, 75vw);
+		object-fit: cover;
+	}
+}
+
 @media (min-width: 768px) and (max-width: 1140px) {
 	/* Keep the Newspaper grid white without painting its tablet side gutters. */
 	body.single-post .td-post-template-3 {
