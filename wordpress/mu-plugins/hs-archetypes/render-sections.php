@@ -73,8 +73,11 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 	 */
 	private static function archetype_matchups( string $format, array $item ): string {
 		$matrix = HS_Archetypes_Matchups::get( $format );
-		$own    = null !== $matrix ? HS_Archetypes_Matchups::row( $format, (string) $item['slug'], (string) ( $item['en'] ?? '' ) ) : array();
-		$known  = array();
+		if ( null === $matrix ) {
+			return '';
+		}
+		$own   = HS_Archetypes_Matchups::row( $format, (string) $item['slug'], (string) ( $item['en'] ?? '' ) );
+		$known = array();
 		foreach ( HS_Archetypes_Data::items( $format ) as $slug => $other ) {
 			$known[ (string) $other['en'] ] = array( (string) $slug, $other );
 		}
@@ -92,7 +95,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		foreach ( $rows as $row ) {
 			++$tally[ $row[2] >= 52 ? 0 : ( $row[2] < 48 ? 2 : 1 ) ];
 		}
-		$date = ( $matrix['fetched'] ?? 0 ) > 1 ? ' · ' . self::date( $matrix['fetched'] ) : '';
+		$date = $matrix['fetched'] > 1 ? ' · ' . self::date( $matrix['fetched'] ) : '';
 		$html = '<h3 class="hs-arch-h3">Против архетипов</h3><p class="hs-arch-sample">Легенда' . esc_html( $date ) . '</p>'
 			. '<dl class="hs-arch-tally"><div><dt>Выгодных</dt><dd class="is-up">' . $tally[0] . '</dd></div><div><dt>Ровных</dt><dd>' . $tally[1] . '</dd></div><div><dt>Сложных</dt><dd class="is-down">' . $tally[2] . '</dd></div></dl>'
 			. '<div class="hs-arch-scroll" tabindex="0" role="region" aria-label="Матчапы против архетипов"><table class="hs-arch-table hs-arch-table--versus" data-hs-arch-sortable data-hs-arch-folded><caption class="screen-reader-text">' . esc_html( 'Винрейт архетипа ' . $item['name'] . ' против других архетипов, Легенда' . $date ) . '</caption><thead><tr>'
