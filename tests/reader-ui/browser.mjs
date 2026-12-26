@@ -51,6 +51,12 @@ for (const name of ['golos-latin.woff2', 'golos-cyrillic.woff2', 'mail_outline.s
 const heldRequests = [];
 const heldResponses = new Set();
 const nativeDeadlineCalls = [];
+// Send real HTTP headers on loopback and hold the JSON body past the client deadline.
+const partialResponse = (route, status) => {
+  const url = new URL(route.request().url());
+  heldRequests.push({ path: url.pathname + url.search, method: 'GET', status, partialJson: true, once: true });
+  return route.continue();
+};
 const server = createServer((request, response) => {
 	if (request.url === '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6') {
 		response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}default-avatar.webp`)); return;
@@ -69,14 +75,15 @@ const server = createServer((request, response) => {
 	}
   const held = heldRequests.find(item => item.path === request.url && item.method === request.method);
   if (held) {
+    if (held.once) heldRequests.splice(heldRequests.indexOf(held), 1);
     nativeDeadlineCalls.push({ path: request.url, started: Date.now() });
     request.resume();
     heldResponses.add(response);
     const safetyDeadline = setTimeout(() => response.destroy(), 20000);
     response.once('close', () => { clearTimeout(safetyDeadline); heldResponses.delete(response); });
     if (held.partialJson) {
-      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.write('{"profile":'); // Headers succeed; JSON body never completes before the UI deadline.
+      response.writeHead(held.status ?? 200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      response.write('{"profile":');
     }
     return;
   }
@@ -539,7 +546,7 @@ try {
   assert.deepEqual(await hrefs(page.locator('[data-reader-mine] a')), paths.allowed.map(path => path + '#reader-comments'));
   await page.unroute('**/reader-api/v1/community/activity');
   favorites = [];
-  await testFavoritePages({ page, ready, profileId, assertFits });
+  await testFavoritePages({ page, ready, profileId, assertFits, partialResponse });
   await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
   shell = renderShell(false);
   await ready();

@@ -4,7 +4,7 @@ import { ReaderArticleFavorites } from '../../services/reader/article-favorites.
 import paths from '../../services/reader/test/article-paths.json' with { type: 'json' };
 
 // Use the service's real ordering and cursors. Only the HTTP boundary is synthetic.
-export async function testFavoritePages({ page, ready, profileId, assertFits }) {
+export async function testFavoritePages({ page, ready, profileId, assertFits, partialResponse }) {
   const db = new DatabaseSync(':memory:');
   let now = 1700000000000;
   const store = new ReaderArticleFavorites({ db, issuer: 'fixture', now: () => ++now });
@@ -336,7 +336,8 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     await open();
     first = store.list(subject, profileId);
     legacy = false;
-    const changed = route => route.fulfill({ status: 409, json: { error: 'profile_changed' } });
+    // A changed session invalidates the displayed list as soon as the status arrives.
+    const changed = route => partialResponse(route, 409);
     const resume = Promise.withResolvers();
     const holdBootstrap = async route => { await resume.promise; await route.fallback(); };
     await page.route(pattern, changed, { times: 1 });
@@ -357,7 +358,10 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
 
     // Repeated conflicts must stop instead of starting an automatic refresh loop.
     let conflicts = 0;
-    const changeAgain = route => { conflicts++; return changed(route); };
+    const changeAgain = route => {
+      conflicts++;
+      return conflicts === 1 ? route.fulfill({ status: 409, json: { error: 'profile_changed' } }) : changed(route);
+    };
     const permissions = '**/reader-api/v1/community/me';
     await page.route(permissions, changeAgain);
     try {
@@ -416,7 +420,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     const releaseActivity = Promise.withResolvers();
     const expired = async route => {
       await releaseActivity.promise;
-      await route.fulfill({ status: 401, json: { error: 'not_authenticated' } });
+      await partialResponse(route, 401);
     };
     await page.route(activity, expired);
     try {

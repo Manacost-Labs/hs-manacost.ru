@@ -106,6 +106,9 @@ the response to a successful read or a rejected cursor. The tab checks
 this confirmation before displaying data or accepting a cursor reset.
 If the header is missing or different, it clears the account view and offers
 a page reload. A 401 on any of these reads also clears the private view.
+The client handles these decisions as soon as the response headers arrive,
+even if the body stalls or the connection closes. It checks again that the
+request is still current before displaying the data.
 During a session check, the account defers reads until the same owner is
 confirmed. A change of owner or logout discards deferred requests.
 

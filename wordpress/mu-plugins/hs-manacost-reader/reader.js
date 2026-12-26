@@ -296,12 +296,16 @@
 			}
 		}
 
-		function favoriteRequestCurrent( requestController, ticket ) {
-			return favoritesController === requestController && sessionActive && ticket === generation;
-		}
-
-		function accountHeaders() {
-			return { Accept: 'application/json', 'X-Reader-Profile': favoritesOwnerId };
+		async function readAccount( url, { signal, isCurrent, maxLength, headers } ) {
+			const response = await fetch( url, {
+				credentials: 'same-origin', cache: 'no-store', signal,
+				headers: { ...headers, Accept: 'application/json', 'X-Reader-Profile': favoritesOwnerId },
+			} );
+			// A changed or expired session invalidates this view even if the body never arrives.
+			if ( ! isCurrent() || rejectAccountResponse( response ) ) return null;
+			const body = await response.text();
+			if ( signal.aborted || body.length > maxLength ) throw new Error( 'account_unavailable' );
+			return { response, data: JSON.parse( body ) };
 		}
 
 		function rejectAccountResponse( response ) {
@@ -338,6 +342,7 @@
 			const cursor = favoritesCursor;
 			const ticket = generation;
 			const requestController = new AbortController();
+			const isCurrent = () => favoritesController === requestController && sessionActive && ticket === generation;
 			favoritesController = requestController;
 			favoritesFailed = false;
 			if ( favoritesMore ) {
@@ -348,16 +353,12 @@
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
 				const query = cursor ? `?cursor=${ encodeURIComponent( cursor ) }` : '';
-				const response = await fetch( `/reader-api/v1/favorites${ query }`, {
-					credentials: 'same-origin', cache: 'no-store', signal: requestController.signal,
-					headers: { ...accountHeaders(), 'X-Reader-Favorites-Cursor': 'v1' },
+				const result = await readAccount( `/reader-api/v1/favorites${ query }`, {
+					signal: requestController.signal, isCurrent, maxLength: 65536,
+					headers: { 'X-Reader-Favorites-Cursor': 'v1' },
 				} );
-				const body = await response.text();
-				if ( ! favoriteRequestCurrent( requestController, ticket ) ) return;
-				if ( requestController.signal.aborted ) throw new Error( 'favorites_timeout' );
-				if ( rejectAccountResponse( response ) ) return;
-				if ( body.length > 65536 ) throw new Error( 'favorites_unavailable' );
-				const data = JSON.parse( body );
+				if ( ! result || ! isCurrent() ) return;
+				const { response, data } = result;
 				// Retry from the beginning if an old UUID no longer has a row.
 				if ( response.status === 400 && data?.error === 'invalid_cursor' ) favoritesCursor = null;
 				if ( ! response.ok || ! Array.isArray( data?.items ) || data.items.length > 20 || ( data.nextCursor !== null && ! validCursor( data.nextCursor ) ) ) throw new Error( 'invalid_favorites' );
@@ -375,7 +376,7 @@
 				renderFavorites();
 				void loadCards( items.map( item => item.postId ) );
 			} catch ( error ) {
-				if ( favoriteRequestCurrent( requestController, ticket ) ) {
+				if ( isCurrent() ) {
 					favoritesFailed = true;
 					favoritesStatus.textContent = 'Не удалось загрузить избранное. Повторите попытку.';
 					if ( favoritesMore ) {
@@ -460,14 +461,15 @@
 		async function loadActivity() {
 			if ( activityLoaded || activityController || ! sessionActive ) return;
 			const ticket = generation, requestController = new AbortController();
+			const isCurrent = () => activityController === requestController && ticket === generation && sessionActive;
 			activityController = requestController;
 			const deadline = window.setTimeout( () => requestController.abort(), requestTimeoutMs );
 			try {
-				const response = await fetch( '/reader-api/v1/community/activity', { credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers: accountHeaders() } );
-				const body = await response.text();
-				if ( activityController !== requestController || ticket !== generation || ! sessionActive ) return;
-				if ( rejectAccountResponse( response ) || ! response.ok || body.length > 131072 ) return;
-				const data = JSON.parse( body );
+				const result = await readAccount( '/reader-api/v1/community/activity', {
+					signal: requestController.signal, isCurrent, maxLength: 131072,
+				} );
+				if ( ! result?.response.ok || ! isCurrent() ) return;
+				const { data } = result;
 				const mine = Array.isArray( data?.comments ) ? data.comments.filter( item => validActivity( item, false ) ) : null;
 				const replies = Array.isArray( data?.replies ) ? data.replies.filter( item => validActivity( item, true ) ) : null;
 				if ( ! mine || ! replies || ! Number.isSafeInteger( data.totals?.comments ) || ! Number.isSafeInteger( data.totals?.reactions ) ) return;
@@ -495,14 +497,15 @@
 			if ( ! administrator || ! paid || ! sessionActive ) return;
 			const ticket = generation, token = currentCsrfToken;
 			const permissionRequest = new AbortController();
+			const isCurrent = () => permissionsController === permissionRequest && ticket === generation && token === currentCsrfToken && sessionActive;
 			permissionsController = permissionRequest;
 			const deadline = window.setTimeout( () => permissionRequest.abort(), requestTimeoutMs );
 			try {
-				const response = await fetch( '/reader-api/v1/community/me', { credentials: 'same-origin', cache: 'no-store', signal: permissionRequest.signal, headers: accountHeaders() } );
-				const body = await response.text();
-				if ( permissionRequest.signal.aborted || permissionsController !== permissionRequest || ticket !== generation || token !== currentCsrfToken || ! sessionActive ) return;
-				if ( rejectAccountResponse( response ) || ! response.ok || body.length > 1024 ) return;
-				const data = JSON.parse( body );
+				const result = await readAccount( '/reader-api/v1/community/me', {
+					signal: permissionRequest.signal, isCurrent, maxLength: 1024,
+				} );
+				if ( ! result?.response.ok || ! isCurrent() ) return;
+				const { data } = result;
 				if ( ( data?.canModerateComments !== true && data?.canModerateComments !== false )
 					|| ( data?.paidSubscriber !== true && data?.paidSubscriber !== false ) ) return;
 				administrator.hidden = data.canModerateComments !== true;
