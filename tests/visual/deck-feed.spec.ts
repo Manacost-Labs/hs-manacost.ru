@@ -101,16 +101,21 @@ test('portraits that failed before the feed script ran still get a retry', async
   expect(retries.sort()).toEqual(['/0', '/2']);
 });
 
+function holdResponses() {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  return { hold, release };
+}
+
 test('a failed art host cannot send the whole list to PHP at once', async ({ page }) => {
+  const { hold, release } = holdResponses();
   const count = 40;
   await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
     <div class="deck-card"><div id="visible" style="display:grid;grid-template-columns:repeat(6,40px)"></div>
-    <div id="row" style="display:flex;gap:640px;overflow:auto;width:160px">
+    <div id="row" style="display:grid;grid-template-columns:160px 40px;overflow:auto;width:160px">
       <span>Ещё</span><div id="more"></div>
     </div></div>`);
   await loadDecks(page);
-  let release!: () => void;
-  const hold = new Promise<void>(resolve => { release = resolve; });
   const requests: string[] = [];
   let current = 0;
   let peak = 0;
@@ -130,16 +135,46 @@ test('a failed art host cannot send the whole list to PHP at once', async ({ pag
   try {
     await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
       images.every(img => img.complete || img.src.startsWith('https://proxy.invalid/')))).toBe(true);
-    await expect.poll(() => requests.length).toBeGreaterThan(0);
+    // Let visibility callbacks finish before releasing the first responses.
+    await page.evaluate(() => new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(page.locator('#visible img[src^="https://proxy.invalid/"]')).toHaveCount(16);
+    // Hide the list in the same event that frees the first slot, before the next frame.
+    await page.locator('#visible').evaluate(el =>
+      el.addEventListener('error', () => { el.style.display = 'none'; }, { capture: true, once: true }));
   } finally {
     release();
   }
+  await expect(page.locator('#visible .is-broken img')).toHaveCount(16);
+  await expect(page.locator('#visible')).toBeHidden();
+  await expect(page.locator('#visible img[src^="https://proxy.invalid/"]')).toHaveCount(16);
+  expect(requests).toHaveLength(16);
+  await page.locator('#visible').evaluate(el => { el.style.display = 'grid'; });
   await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
     images.filter(img => img.naturalWidth).length)).toBe(count - 16);
-  await expect(page.locator('#visible .is-broken img')).toHaveCount(16);
   expect(peak).toBeLessThanOrEqual(16);
   expect(requests).toHaveLength(count);
-  await page.locator('#more').scrollIntoViewIfNeeded();
+  // Merely touching the clip edge is not enough. Scrolling must wake the observer.
+  await page.locator('#row').evaluate(el => { el.scrollLeft = 20; });
   await expect.poll(() => page.locator('#more img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
   expect(requests).toHaveLength(count + 1);
+});
+
+test('one popular card does not occupy all retry slots', async ({ page }) => {
+  const rows = face(0).repeat(16) + face(1);
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.setContent(`<div class="deck-card" style="display:grid;grid-template-columns:repeat(4,40px)">${rows}</div>`);
+  const { hold, release } = holdResponses();
+  await page.route('https://proxy.invalid/**', async route => {
+    if (route.request().url().endsWith('/0')) await hold;
+    return route.fulfill(cardArt);
+  });
+  try {
+    await loadDecks(page);
+    await expect.poll(() => page.locator('img[alt="Карта 1"]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
+  } finally {
+    release();
+  }
+  await expect.poll(() => page.locator('.deck-list-card-art img').evaluateAll((images: HTMLImageElement[]) =>
+    images.every(img => img.naturalWidth === 40))).toBe(true);
 });

@@ -240,39 +240,49 @@ jQuery(document).ready(function($) {
 
     ensureImageModal();
 
-    // A blocked art host can fail a whole feed together. Only retry portraits in view,
-    // including the visible part of each horizontally scrolling row.
-    const portraits = new Set();
-    let activePortraits = 0;
+    // A blocked art host can fail a whole feed together. Retry only visible portraits.
+    const waitingPortraits = new Set();
+    const activePortraits = new Set();
+    const minVisible = 0.001;
     const portraitObserver = window.IntersectionObserver && new IntersectionObserver(entries => {
-        for (const { target, isIntersecting } of entries) {
-            if (isIntersecting) portraits.add(target);
-            else portraits.delete(target);
+        for (const { target: img, intersectionRatio } of entries) {
+            waitingPortraits.delete(img);
+            if (intersectionRatio >= minVisible && img.isConnected) retryPortrait(img);
         }
-        retryPortraits();
-    });
+    }, { threshold: minVisible });
 
-    function retryPortraits() {
-        for (const img of portraits) {
-            if (activePortraits >= 16) break;
-            portraits.delete(img);
-            portraitObserver.unobserve(img);
-            if (!img.isConnected || !img.dataset.fallback || img.naturalWidth) continue;
+    function retryPortrait(img) {
+        const url = img.dataset.fallback;
+        const starting = !activePortraits.has(url);
+        if (starting && activePortraits.size >= 16) {
+            waitingPortraits.add(img);
+            return;
+        }
 
-            activePortraits++;
+        portraitObserver.unobserve(img);
+        if (!url || img.naturalWidth) return;
+
+        // Several decks can share a portrait. Count each in-flight URL once.
+        if (starting) {
+            activePortraits.add(url);
             const finish = () => {
                 img.removeEventListener('load', finish);
                 img.removeEventListener('error', finish);
-                activePortraits--;
-                retryPortraits();
+                activePortraits.delete(url);
+                // Recheck visibility after a view change or a horizontal scroll.
+                for (const next of waitingPortraits) {
+                    portraitObserver.unobserve(next);
+                    if (next.isConnected) portraitObserver.observe(next);
+                }
+                waitingPortraits.clear();
             };
             img.addEventListener('load', finish);
             img.addEventListener('error', finish);
-            img.src = img.dataset.fallback;
-            img.removeAttribute('data-fallback');
-            // A view change must not leave a lazy request holding a slot indefinitely.
-            img.loading = 'eager';
         }
+        img.src = url;
+        img.removeAttribute('data-fallback');
+        // A view change must not leave a lazy request holding a slot indefinitely.
+        img.loading = 'eager';
     }
 
     function handleImageError(img) {
