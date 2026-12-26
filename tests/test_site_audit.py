@@ -101,6 +101,16 @@ class SiteAudit(unittest.TestCase):
                 for name in deployed:
                     self.assertIn(str(local(name)), before)
                     self.assertEqual(manifest[name], before[str(local(name))], name)
+                for name, source in deployed.items():
+                    if not source.startswith('ops/monitoring/'):
+                        continue
+                    with self.subTest(missing=name):
+                        local(name).unlink()
+                        try:
+                            self.assertEqual([str(local(name))], audit.changes(before, collect.host()))
+                        finally:
+                            local(name).write_bytes((ROOT / source).read_bytes())
+                        self.assertEqual([], audit.changes(before, collect.host()))
                 changed = local('/usr/local/lib/hs-manacost/nginx_recent.py')
                 missing = local('/etc/nginx/hs-media-negotiation/proxy.conf')
                 changed.write_text('different')

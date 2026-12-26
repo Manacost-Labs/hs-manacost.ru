@@ -17,8 +17,9 @@ REDIS = Path('/etc/redis/redis.conf')
 
 def host():
     paths = [POOL, REDIS, Path('/opt/php84/etc/php.ini'),
-             Path('/usr/local/sbin/hs-manacost-healthcheck'),
-             Path('/usr/local/lib/hs-manacost/nginx_recent.py'),
+             # A missing monitor should appear in the next inventory diff.
+             *Path('/usr/local/sbin').glob('hs-manacost-healthcheck'),
+             *Path('/usr/local/lib/hs-manacost').glob('nginx_recent.py'),
              *Path('/etc/mysql/mariadb.conf.d').glob('*.cnf'),
              *Path('/etc/cron.d').glob('hs-manacost-*'),
              *Path('/etc/systemd/system').glob('hs-manacost-*.service'),
