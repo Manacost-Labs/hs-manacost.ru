@@ -1,36 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			message: '#^Call to function is_array\(\) with array\<string\> will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: wordpress/mu-plugins/hs-admin-ajax-guard.php
-
-		-
-			message: '#^Found usage of constant DOING_AJAX\. Use wp_doing_ajax\(\) instead\.$#'
-			identifier: phpstanWP.wpConstant.fetch
-			count: 1
-			path: wordpress/mu-plugins/hs-admin-ajax-guard.php
-
-		-
-			message: '#^Static method HS_Admin_Ajax_Guard\:\:record_lightweight_newspaper_view_from_monitoring\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: wordpress/mu-plugins/hs-admin-ajax-guard.php
-
-		-
-			message: '#^Static method HS_Admin_Ajax_Guard\:\:update_newspaper_rolling_counters\(\) is unused\.$#'
-			identifier: method.unused
-			count: 1
-			path: wordpress/mu-plugins/hs-admin-ajax-guard.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between non\-empty\-string and '''' will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: wordpress/mu-plugins/hs-admin-ajax-guard.php
-
-		-
 			message: '#^Function hs_smart_tooltip_render_bgs_search_box not found\.$#'
 			identifier: function.notFound
 			count: 1
@@ -93,12 +63,6 @@ parameters:
 		-
 			message: '#^Offset ''status'' on array\{name\: string, status\: string, message\: string\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
-			count: 1
-			path: wordpress/mu-plugins/manacost-cache-purge.php
-
-		-
-			message: '#^Static method Manacost_Cache_Purge\:\:maybe_disable_top_decks_page_cache\(\) is unused\.$#'
-			identifier: method.unused
 			count: 1
 			path: wordpress/mu-plugins/manacost-cache-purge.php
 

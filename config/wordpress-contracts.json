@@ -2598,13 +2598,6 @@
         "line": 6308
       },
       {
-        "name": "post_view_7days_last_day",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 561
-      },
-      {
         "name": "post_views_count",
         "resolved": true,
         "api": "get_post_meta",
@@ -2638,55 +2631,6 @@
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
         "line": 397
-      },
-      {
-        "name": "post_views_count_7_day_arr",
-        "resolved": true,
-        "api": "get_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 538
-      },
-      {
-        "name": "post_views_count_7_day_arr",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 581
-      },
-      {
-        "name": "post_views_count_7_day_last_date",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 562
-      },
-      {
-        "name": "post_views_count_7_day_total",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 582
-      },
-      {
-        "name": "post_views_last_24_hours",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 583
-      },
-      {
-        "name": "post_views_last_48_hours",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 584
-      },
-      {
-        "name": "post_views_last_72_hours",
-        "resolved": true,
-        "api": "update_post_meta",
-        "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 585
       },
       {
         "name": "su_slide_link",
@@ -3129,14 +3073,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 120
+        "line": 156
       },
       {
         "name": "blog_charset",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 369
+        "line": 465
       },
       {
         "name": "blog_public",
@@ -5796,7 +5740,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 868
+        "line": 851
       },
       {
         "name": "manacost_cloudflare_api_key",
@@ -7536,7 +7480,7 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 33
+        "line": 48
       },
       {
         "name": "wp_ajax_nopriv_td_ajax_loop",
@@ -7550,14 +7494,14 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 29
+        "line": 44
       },
       {
         "name": "wp_ajax_nopriv_td_ajax_update_views",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 31
+        "line": 46
       },
       {
         "name": "wp_ajax_su_generator_add_preset",
@@ -7641,21 +7585,21 @@
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 32
+        "line": 47
       },
       {
         "name": "wp_ajax_td_ajax_update_post_views",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 28
+        "line": 43
       },
       {
         "name": "wp_ajax_td_ajax_update_views",
         "resolved": true,
         "api": "add_action",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 30
+        "line": 45
       }
     ],
     "rest_routes": [
@@ -8387,14 +8331,14 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 606
+        "line": 589
       },
       {
         "name": "manacost_cache_purge_cron",
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 234
+        "line": 217
       },
       {
         "name": "manacost_cache_purge_images",
@@ -9460,7 +9404,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-admin-ajax-guard.php",
-        "line": 482
+        "line": 591
       },
       {
         "name": "edit_posts",
@@ -9943,21 +9887,21 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 647
+        "line": 630
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 675
+        "line": 658
       },
       {
         "name": "manage_options",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/manacost-cache-purge.php",
-        "line": 827
+        "line": 810
       },
       {
         "name": "manage_options",

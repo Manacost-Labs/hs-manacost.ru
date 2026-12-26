@@ -12,11 +12,6 @@
       "diff_sha256": "ecc45ace67a049254c3b1dffc60828322ab09284353204959a275414549b913f"
     },
     {
-      "path": "wordpress/mu-plugins/manacost-cache-purge.php",
-      "source_sha256": "574ae1d721e1c41f95515521aa4d03093350556693ec1a68e7c0b042025c4e46",
-      "diff_sha256": "af6af622ac109359c4f649ff32fe695ac530e2a41a3ad355f39e2f90d288c14c"
-    },
-    {
       "path": "wordpress/mu-plugins/manacost-cache-purge/runtime.php",
       "source_sha256": "3673d5e24d29da9c7b440d71ec4014664ea00a0b61d404b22e3265349c8f4e89",
       "diff_sha256": "3e36fb19c20048ba89ee57f54cb1aee8ab6bd48b4d9ae6ae88f25c56a8a940fb"
