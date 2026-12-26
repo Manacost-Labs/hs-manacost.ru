@@ -2242,6 +2242,7 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     padding: 0 16px;
 }
 .deck-card .deck-list-cards {
+    --deck-list-size: 40px;
     grid-area: cards;
     display: flex;
     flex-wrap: wrap;
@@ -2260,7 +2261,6 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     display: block;
     width: var(--deck-list-size);
     height: var(--deck-list-size);
-    --deck-list-size: 40px;
     --deck-list-rarity: #9aa7ae;
 }
 /* hs-tooltip.css делает .hs-card-tooltip строчным (display: inline !important) для подписей в тексте статей. */
@@ -2516,6 +2516,27 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 }
 .hs-view-cards .deck-feed-preview + .deck-image--cards {
     display: block;
+}
+
+/* Only the inner lists have a predictable height. Keep focus rings outside paint containment. */
+@media screen and (max-width: 767px) and (pointer: coarse) {
+    @supports (contain-intrinsic-block-size: auto 1px) {
+        .hs-decks-feed .hs-view-list > [data-server-feed] > .deck-card > .deck-list-row > .deck-list-cards:not(:focus-within) {
+            content-visibility: auto;
+            contain-intrinsic-block-size: auto var(--deck-list-size);
+        }
+    }
+    /* Leave the first deck uncontained to preserve text rendering at the top of the feed.
+       hs-card-tile/tile.css sets 32px touch targets with a 1px gap between rows. */
+    @supports (contain-intrinsic-block-size: auto calc(attr(data-tile-rows type(<integer>)) * 1px)) {
+        .hs-decks-feed .hs-view-cards > [data-server-feed] > .deck-card:not(:first-child) > .deck-image--cards[data-tile-rows] {
+            --deck-tile-rows: attr(data-tile-rows type(<integer>));
+            & > .hs-alg-tiles:not(:focus-within) {
+                content-visibility: auto;
+                contain-intrinsic-block-size: auto calc(var(--deck-tile-rows) * (32px + 1px) - 1px);
+            }
+        }
+    }
 }
 
 /* Keep the ordinary picture available until Deckview has decoded. */

@@ -685,6 +685,7 @@ hs_integration_assert(
 );
 hs_integration_assert(
     str_contains($feed_with_tiles, 'class="deck-image deck-image--cards"')
+        && str_contains($feed_with_tiles, 'data-tile-rows="' . count($list_main_cards) . '"')
         && substr_count($feed_with_tiles, 'class="hs-alg-tile__name"') === count($list_main_cards)
         && substr_count($feed_with_tiles, '<li class="hs-card-tooltip" data-image="') === count($list_main_cards)
         && str_contains($feed_with_tiles, 'data-image-raw="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/LIST_D.png"')
