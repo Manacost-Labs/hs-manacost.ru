@@ -118,10 +118,14 @@ The service accepts a legacy UUID
 while the corresponding bookmark still belongs to the reader. A missing
 legacy row, a foreign cursor or a malformed token yields `400 invalid_cursor`.
 After a confirmed cursor rejection the account retries from the beginning.
-A transient failure keeps the previous rows and position.
+A transient page failure keeps the previous rows and position. If the
+identity check itself fails, the account clears private lists and counts,
+keeps the profile draft, and waits for confirmation before reloading.
 Late reads cannot restore a removed bookmark. Removing a bookmark marks its
-UUID for that account view. A failure restores the row, and saving the article
-again creates a distinct bookmark.
+UUID for that account view. Only a failed removal in the same confirmed
+session can restore a local row. A late failure across a session check
+requires a fresh list from the server. Saving the article again creates a
+distinct bookmark.
 
 For an approved recovery, retain the compatible Reader service while
 restoring the previous WordPress client. Earlier Reader versions ignore

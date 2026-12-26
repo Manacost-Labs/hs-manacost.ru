@@ -35,7 +35,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     if (request.method() === 'DELETE') {
       if (pendingRemoval) {
         await pendingRemoval.promise;
-        if (pendingRemoval.fail) return route.fulfill({ status: 503, json: { error: 'unavailable' } });
+        if (pendingRemoval.status) return route.fulfill({ status: pendingRemoval.status, json: { error: 'unavailable' } });
       }
       return route.fulfill({ json: store.remove(subject, profileId, Number(url.pathname.split('/').at(-1))) });
     }
@@ -87,7 +87,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     first = store.list(subject, profileId, { limit: 19 });
     await open();
     pendingRemoval = Promise.withResolvers();
-    pendingRemoval.fail = true;
+    pendingRemoval.status = 503;
     await Promise.all([page.waitForRequest('**/reader-api/v1/favorites/21'),
       page.getByRole('button', { name: 'Убрать «Закладка 21» из избранного' }).click()]);
     await more.click();
@@ -177,6 +177,61 @@ export async function testFavoritePages({ page, ready, profileId, assertFits }) 
     await last.waitFor({ timeout: 3000 });
     assert.deepEqual(await links.allTextContents(), first.items.map(item => item.title));
     assert.ok(reads.every(owner => owner === profileId), 'each read is tied to the last verified profile');
+
+    // A revoked session can fail a DELETE on either side of a failed focus check.
+    // Do not display the old row again until the server confirms the list owner.
+    for (const [failure, deleteFirst] of [[401, true], [401, false], [503, true], [403, false]]) {
+      first = store.list(subject, profileId, { limit: 10 });
+      await open();
+      const item = first.items[0];
+      const row = page.getByRole('link', { name: item.title, exact: true });
+      const url = '**/reader-api/v1/favorites/' + item.postId;
+      pendingRemoval = { ...Promise.withResolvers(), status: failure };
+      const check = Promise.withResolvers();
+      const outage = async route => {
+        await check.promise;
+        await route.fulfill({ status: 503, json: { error: 'unavailable' } });
+      };
+      const retrySession = page.locator('[data-reader-refresh-session]');
+      const bio = page.locator('[data-reader-bio]');
+      const draft = 'Черновик во время проверки входа';
+      await page.route(bootstrap, outage);
+      try {
+        await Promise.all([page.waitForRequest(url),
+          page.getByRole('button', { name: 'Убрать «' + item.title + '» из избранного' }).click()]);
+        assert.equal(await row.count(), 0);
+        await page.locator('[data-reader-open-editor]').click();
+        await bio.fill(draft);
+        await page.locator('[data-reader-cancel-editor]').click();
+        await Promise.all([page.waitForRequest(bootstrap), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
+        const before = reads.length;
+        const rejectRemoval = async () => {
+          const response = page.waitForResponse(url);
+          pendingRemoval.resolve();
+          await (await response).finished();
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          assert.equal(await row.count(), 0, 'a stale DELETE failure cannot reinsert a private row');
+        };
+        if (deleteFirst) await rejectRemoval();
+        check.resolve();
+        await retrySession.waitFor();
+        if (!deleteFirst) await rejectRemoval();
+        assert.equal(await links.count(), 0, 'the unconfirmed session cannot keep private rows');
+        assert.equal(await page.locator('[data-reader-stat="favorites"]').textContent(), '0');
+        assert.equal(reads.length, before);
+        assert.equal(await bio.inputValue(), draft);
+      } finally {
+        check.resolve();
+        pendingRemoval.resolve();
+        await page.unroute(bootstrap, outage);
+      }
+      first.items[0] = { ...item, title: 'Проверенная закладка' };
+      await retrySession.click();
+      await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
+      await page.getByRole('link', { name: 'Проверенная закладка', exact: true }).waitFor({ timeout: 3000 });
+      assert.equal(await row.count(), 0);
+      assert.equal(await bio.inputValue(), draft);
+    }
 
     // A replacement GET may still contain the item the reader has just removed.
     for (const [postId, deleteFirst] of [[21, true], [20, false]]) {

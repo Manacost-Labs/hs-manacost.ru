@@ -149,15 +149,19 @@
 		}
 
 		function clearFavorites() {
+			removedFavoriteIds = new Set();
+			favoritesOwnerId = '';
+			clearAccountLists();
+		}
+
+		function clearAccountLists() {
 			cancelDeferredFavoritesLoad();
 			favoritesController?.abort();
 			favoritesController = null;
 			favoritesRows = [];
-			removedFavoriteIds = new Set();
 			favoritesCursor = null;
 			favoritesLoaded = false;
 			favoritesFailed = false;
-			favoritesOwnerId = '';
 			favoritesConfirmed = false;
 			pendingFavoritesLoad = null;
 			favoritesList?.replaceChildren();
@@ -405,13 +409,19 @@
 				if ( response.status === 401 && ticket === generation ) { guest( 'Сессия завершена. Войдите через HearthPulse снова.' ); return; }
 				if ( ! response.ok ) throw new Error( 'favorite_remove_failed' );
 			} catch ( error ) {
-				if ( removed === removedFavoriteIds && sessionActive && removed.delete( item.id ) && ! favoritesRows.some( row => row.postId === item.postId ) ) {
-					// Restore just this row in the service's (createdAt, id) order. Another page may have arrived.
-					const older = favoritesRows.findIndex( row => row.createdAt < item.createdAt || ( row.createdAt === item.createdAt && row.id < item.id ) );
-					favoritesRows.splice( older === -1 ? favoritesRows.length : older, 0, item );
-					renderFavorites();
-					favoritesStatus.textContent = 'Не удалось убрать статью. Повторите попытку.';
+				if ( removed !== removedFavoriteIds || ! sessionActive || ! removed.delete( item.id ) ) return;
+				if ( ticket !== generation || ! favoritesConfirmed ) {
+					// Never restore a previous session's private row from memory.
+					// loadFavorites defers the read while the owner is unconfirmed.
+					void loadFavorites();
+					return;
 				}
+				if ( favoritesRows.some( row => row.postId === item.postId ) ) return;
+				// Restore just this row in the service's (createdAt, id) order. Another page may have arrived.
+				const older = favoritesRows.findIndex( row => row.createdAt < item.createdAt || ( row.createdAt === item.createdAt && row.id < item.id ) );
+				favoritesRows.splice( older === -1 ? favoritesRows.length : older, 0, item );
+				renderFavorites();
+				favoritesStatus.textContent = 'Не удалось убрать статью. Повторите попытку.';
 			} finally {
 				window.clearTimeout( deadline );
 			}
@@ -643,8 +653,14 @@
 		}
 
 		function identityRetry( preservePrivate, timeout = false ) {
-			if ( preservePrivate ) showPreservedRetry( 'Не удалось обновить вход. Изменения в форме сохранены.' );
-			else showRetry( timeout ? 'Проверка входа заняла слишком много времени. Повторите попытку.' : 'Не удалось проверить вход. Повторите попытку.' );
+			if ( preservePrivate ) {
+				// Keep the draft and outstanding removals for the same owner, but
+				// discard the private lists and counts until identity is confirmed.
+				clearAccountLists();
+				showPreservedRetry( 'Не удалось обновить вход. Изменения в форме сохранены.' );
+			} else {
+				showRetry( timeout ? 'Проверка входа заняла слишком много времени. Повторите попытку.' : 'Не удалось проверить вход. Повторите попытку.' );
+			}
 		}
 
 		async function refresh( refreshOptions = {} ) {
