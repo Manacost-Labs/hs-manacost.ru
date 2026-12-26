@@ -34,6 +34,7 @@ ${cover('cover', 'lost-cover', 1200, 600)}${cover('tall', 'lost-tall', 878, 1171
 <p data-case="beside">Текст рядом ${lost('lost-beside')} остаётся.</p>
 <figure data-case="figure" class="wp-caption">${lost('lost-figure')}<figcaption>Подпись к пропавшей картинке</figcaption></figure>
 <div data-case="caption" class="wp-caption" id="attachment_77">${lost('lost-caption')}<p class="wp-caption-text">Подпись редактора</p></div>
+<div class="su-spoiler"><div class="su-spoiler-content"><figure data-case="code" class="wp-caption hs-caption-over" id="attachment_78"><a>${lost('lost-code', 'class="hs-img-full" width="300" height="200"')}</a><figcaption class="wp-caption-text">AAECAZ8FApG8ArnBAg7TvALbA+PLAtOqArPBArEIncICpwWnCNmuAqgF+NICAA==</figcaption></figure></div></div>
 <figure data-case="figure-text">${lost('lost-figure-text')}<div>Состав колоды</div><figcaption>Колода недели</figcaption></figure>
 <figure data-case="figure-pair">${lost('lost-pair')}${lost('good', 'class="pair" width="60" height="40"')}<figcaption>Две картинки</figcaption></figure>
 <p data-case="picture"><picture><source srcset="/wp-content/uploads/lost-wide.jpg" media="(min-width: 1px)">${lost('lost-narrow-300x200')}</picture></p>
@@ -54,6 +55,7 @@ ${cover('cover', 'lost-cover', 1200, 600)}${cover('tall', 'lost-tall', 878, 1171
 <p data-case="lazy">${lazy('lost-lazy')}</p>
 <div class="su-note" data-case="slider-note"><div class="su-note-inner">${slider('slider', 'lost-slide-1', 'lost-slide-2')}</div></div>
 ${slider('slider-kept', 'lost-slide-3', 'good')}
+<div class="su-carousel" id="su_carousel_1" data-case="carousel">${[lost('lost-slide-4'), lost('good')].map(slide => `<div class="su-carousel-slide"><a>${slide}<span class="su-carousel-slide-title">Агро Шаман</span></a></div>`).join('')}<div class="su-carousel-nav">Дальше</div></div>
 ${grid('grid', 'lost-tile-1', 'lost-tile-2')}${grid('grid-kept', 'lost-tile-3', 'good')}
 <p data-case="late"><img width="300" height="200" alt=""></p>
 <p data-case="own">${lost('lost-own', 'class="own" width="300" height="200"')}</p><script>document.querySelector('.own').addEventListener('error', event => { event.target.src = '/wp-content/uploads/good.jpg'; }, { once: true });</script>
@@ -65,7 +67,8 @@ ${grid('grid', 'lost-tile-1', 'lost-tile-2')}${grid('grid-kept', 'lost-tile-3', 
 let asked = [], loads = {}, online = false;
 const server = createServer((request, response) => {
   const name = request.url.replace('/wp-content/uploads/', '');
-  const send = (status, type, body) => { response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' }); response.end(body); };
+  // One request per connection: WebKit repeats a broken one on another open connection and would lose the requests there.
+  const send = (status, type, body) => { response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', connection: 'close' }); response.end(body); };
   if (request.url === '/article/') return send(200, 'text/html; charset=utf-8', article(`http://localhost:${server.address().port}`));
   if (request.url === '/mobile-layout.css') return send(200, 'text/css', readFileSync(`${plugins}manacost-mobile-layout/mobile-layout.css`));
   if (request.url === '/art/online') online = true;
@@ -118,6 +121,8 @@ try {
           notes: [...document.querySelectorAll('.hs-lost-note')].map(note => [note.parentElement.dataset.case, note.textContent, note.getBoundingClientRect().height > 0]),
           left: ['hero', 'below'].map(id => find(id).getBoundingClientRect().x), pair: document.querySelector('.pair').getBoundingClientRect().height,
           slides: [...find('slider-kept').querySelectorAll('img')].map(img => [img.naturalWidth, img.getBoundingClientRect().height > 0]),
+          carousel: [...find('carousel').querySelectorAll('.su-carousel-slide span')].map(title => title.getBoundingClientRect().height > 0),
+          code: [find('code', ' figcaption').getBoundingClientRect().height > 0, find('code').matches('.hs-caption-over')],
           tiles: [...find('grid-kept').querySelectorAll('.su-custom-gallery-slide')].map(tile => tile.getBoundingClientRect().height),
           targets: ['[name="deck"]', '#cards'].every(target => !document.querySelector(target).closest('.hs-lost')), overflow: document.documentElement.scrollWidth - innerWidth };
       });
@@ -130,6 +135,8 @@ try {
       assert.ok(seen.pair > 30, `the second picture of a figure stays, ${say(seen.pair)}`);
       assert.equal(seen.left[0], seen.left[1], `the row below a tall cell keeps its columns, ${say(seen.left)}`);
       assert.deepEqual([seen.slides[1], boxes['slider-kept'].height > 0], [[600, true], true], `a slider shows the pictures it still has, ${say(seen.slides)}`);
+      assert.deepEqual(seen.carousel, [false, true], `a lost slide leaves with its title, ${say(seen.carousel)}`);
+      assert.deepEqual(seen.code, [true, false], `the code of a deck stays readable without its picture, ${say(seen.code)}`);
       assert.deepEqual(seen.tiles, [0, 60], `a gallery closes up around a lost picture, ${say(seen.tiles)}`);
       assert.ok(seen.targets, `${where}: a link from the contents still has its target`);
       assert.deepEqual(seen.notes, [['spoiler', 'Картинка не сохранилась', true]], `only an emptied spoiler explains itself, ${say(seen.notes)}`);

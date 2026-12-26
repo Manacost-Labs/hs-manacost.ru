@@ -6,9 +6,10 @@
 	const lists = '.td-module-thumb, .hs-cat-row__thumb, .hs-sf-thumb, .hs-article-card';
 	const texts = '.td-post-content, .td-page-content';
 	// A wrapper with an id is the target of a link. WordPress gives every caption an id of its own: «attachment_123».
-	const wrappers = ':is(a, p, strong, b, em, u, font, center, h1, h2, h3, h4, h5, h6, ul, ol, li, table, thead, tbody, tr, td, th, figure, picture, .wp-caption, .gallery-item, .gallery-icon, .su-custom-gallery, .su-custom-gallery-slide, :is(div, span, i):not([class]), .su-table, .su-note, .su-note-inner, .hs-table-scroll):not([id]:not([id^="attachment_"]), [name])';
-	const blanks = 'br, wbr, col, colgroup, source, noscript, script, style, figcaption, .wp-caption-text, .su-custom-gallery-title, .su-clear, .hs-lost';
-	const sliders = '.td-gallery, .su-slider';
+	const wrappers = ':is(a, p, strong, b, em, u, font, center, h1, h2, h3, h4, h5, h6, ul, ol, li, table, thead, tbody, tr, td, th, figure, picture, .wp-caption, .gallery-item, .gallery-icon, .su-custom-gallery, .su-custom-gallery-slide, .su-carousel-slide, .su-slider-slide, :is(div, span, i):not([class]), .su-table, .su-note, .su-note-inner, .hs-table-scroll):not([id]:not([id^="attachment_"]), [name])';
+	const blanks = 'br, wbr, col, colgroup, source, noscript, script, style, .su-clear, .hs-lost';
+	const captions = 'figcaption, .wp-caption-text, .su-custom-gallery-title, .su-carousel-slide-title, .su-slider-slide-title';
+	const sliders = '.td-gallery, .su-slider, .su-carousel';
 	const panels = '.su-spoiler-content, .su-box-content, .su-tabs-pane, .sue-content-slide';
 	const answers = new Map();
 	// By default a browser stops after 250 records, and an old one would answer for a later request of the same file.
@@ -52,6 +53,10 @@
 		if ( 1 !== node.nodeType ) {
 			return 3 !== node.nodeType || '' === node.data.trim();
 		}
+		if ( node.matches( captions ) ) {
+			// The code of a deck is of use without its picture.
+			return ! /\bAA[\w+/]{20,}/.test( node.textContent );
+		}
 		return node.matches( blanks )
 			|| ( node.matches( wrappers ) && [ ...node.childNodes ].every( isBlank ) )
 			|| ( node.matches( sliders ) && [ ...node.querySelectorAll( 'img' ) ].every( ( img ) => img.matches( '.hs-lost' ) ) );
@@ -59,20 +64,26 @@
 
 	function hide( img, root ) {
 		let top = img;
-		top.classList.add( 'hs-lost' );
+		const climb = ( box ) => {
+			for ( ; box !== root && isBlank( box ); box = box.parentElement ) {
+				// A cell alone would pull the rest of its row aside, a row beside a tall cell the rows below it.
+				if ( ! box.matches( 'td, th' ) && ! ( box.matches( 'tr' ) && box.closest( 'table' ).querySelector( '[rowspan]' ) ) ) {
+					top = box;
+					top.classList.add( 'hs-lost' );
+				}
+			}
+		};
+		img.classList.add( 'hs-lost' );
+		climb( img.parentElement );
+		// A caption that stays was drawn over the picture, white.
+		img.closest( '.hs-caption-over' )?.classList.remove( 'hs-caption-over' );
 		const slider = img.closest( sliders );
 		if ( slider ) {
 			// The other slides wait to be turned to: ask for them now to learn whether the slider has anything to show.
 			slider.querySelectorAll( 'img[data-lazy-src][src^="data:"]' ).forEach( ( other ) => {
 				other.src = other.dataset.lazySrc;
 			} );
-		}
-		for ( let box = slider || top.parentElement; box !== root && isBlank( box ); box = box.parentElement ) {
-			// A cell alone would pull the rest of its row aside, a row beside a tall cell the rows below it.
-			if ( ! box.matches( 'td, th' ) && ! ( box.matches( 'tr' ) && box.closest( 'table' ).querySelector( '[rowspan]' ) ) ) {
-				top = box;
-				top.classList.add( 'hs-lost' );
-			}
+			climb( slider );
 		}
 		const panel = top.parentElement;
 		if ( panel.matches( panels ) && [ ...panel.childNodes ].every( isBlank ) ) {
