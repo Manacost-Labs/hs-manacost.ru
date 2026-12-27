@@ -2426,3 +2426,57 @@ html[data-hscl-busy="page"] #hs-card-library::after {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
+
+#hs-card-library :is(.hscl-card, .hscl-detail__card):has(.hscl-download) { position: relative; }
+#hs-card-library :is(.hscl-download, .hscl-files button) {
+	min-height: 44px;
+	border: 0;
+	border-radius: 4px;
+	background: #0b3a52;
+	color: white;
+	cursor: pointer;
+}
+#hs-card-library .hscl-download {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 2;
+	width: 44px;
+	padding: 0;
+}
+/* Google Material Icons, download. Apache 2.0, see ../hs-manacost-reader/art/material-LICENSE.txt */
+#hs-card-library .hscl-download::before {
+	content: "";
+	display: block;
+	margin: auto;
+	width: 24px;
+	height: 24px;
+	background: currentColor;
+	clip-path: path("M5,20h14v-2H5V20z M19,9h-4V3H9v6H5l7,7L19,9z");
+}
+@media (hover: hover) and (pointer: fine) {
+	#hs-card-library :is(.hscl-card, .hscl-detail__card):not(:hover, :focus-within) .hscl-download {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+#hs-card-library .hscl-files {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	box-sizing: border-box;
+	width: 168px;
+	max-height: calc(100dvh - 16px);
+	padding: 4px;
+	border: 0;
+	border-radius: 4px;
+	background: #072035;
+	color: white;
+	font: 14px/20px Roboto, sans-serif;
+}
+#hs-card-library .hscl-files button { display: block; width: 100%; font: inherit; }
+#hs-card-library .hscl-files span:not(:empty) { display: block; padding: 6px; }
+#hs-card-library :is(.hscl-download, .hscl-files button):is(:hover, :focus-visible) {
+	color: #072035;
+	background: #e2ac40;
+}

@@ -1,6 +1,150 @@
-// Only a card page needs fresh variant metadata. Keep the server image on any failure.
+// Card pages and on-demand downloads share the same verified render metadata.
 (function () {
 	'use strict';
+	const api = 'https://api.hs-manacost.ru/v1/';
+	const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_]{2,40}$/.test(value);
+	const labels = { normal: 'Обычная', golden: 'Золотая', diamond: 'Алмазная', signature: 'Сигнатурная' };
+	function media(url, kind, extension, owner) {
+		const base = api + 'renders/' + owner + '/';
+		if (typeof url !== 'string' || !url.startsWith(base + kind)) return '';
+		const tail = url.slice(base.length + kind.length);
+		// The frame marker is valid only on static normal thumbnails.
+		const candidate = kind === 'normal' && /^_(256|512)\.webp/.test(tail) ? tail.replace(/#frame404$/, '') : tail;
+		return extension.test(candidate) ? url : '';
+	}
+
+	async function metadata(cardId) {
+		const key = 'hscl:metadata:' + cardId;
+		const ttl = 15 * 60 * 1000;
+		try {
+			const cached = JSON.parse(sessionStorage.getItem(key));
+			if (cached?.data?.id === cardId && cached.expires > Date.now()) return cached.data;
+		} catch { /* Storage can be disabled. */ }
+		const response = await fetch(api + 'cards/' + cardId, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+		if (!response.ok) throw new Error();
+		const { data } = await response.json();
+		if (data?.id !== cardId) return;
+		try {
+			sessionStorage.setItem(key, JSON.stringify({ data, expires: Date.now() + ttl }));
+		} catch { /* Quota or privacy mode. */ }
+		return data;
+	}
+
+	// Keep the cached page identical for everyone. Only the private Reader response enables controls.
+	function downloads() {
+		if (window.hsCardDownloads !== true || !('popover' in HTMLElement.prototype)) return;
+		document.querySelectorAll('#hs-card-library :is([data-download-id], .hscl-detail__card[data-render-id])').forEach(card => {
+			const id = card.dataset.downloadId || card.dataset.renderId;
+			if (!validId(id) || card.querySelector('.hscl-download')?.popoverTargetElement) return;
+			// A restored HTML snapshot can contain inert copies without their handlers.
+			card.querySelectorAll('.hscl-download, .hscl-files').forEach(node => node.remove());
+			const name = card.querySelector('img')?.alt || id;
+			const trigger = document.createElement('button');
+			trigger.type = 'button';
+			trigger.className = 'hscl-download';
+			trigger.setAttribute('aria-label', 'Скачать карту «' + name + '»');
+			const panel = document.createElement('div');
+			panel.className = 'hscl-files';
+			panel.popover = 'auto';
+			panel.setAttribute('role', 'group');
+			panel.setAttribute('aria-label', 'Версия карты для скачивания');
+			trigger.popoverTargetElement = panel;
+			const status = document.createElement('span');
+			status.setAttribute('role', 'status');
+			panel.append(status);
+			card.append(trigger, panel);
+
+			let request;
+			function prepare() {
+				if (request) return;
+				status.textContent = 'Загрузка…';
+				request = metadata(id).then(info => {
+					if (!info?.renders) throw new Error();
+					for (const kind of ['normal', 'golden', 'signature']) {
+						const data = info.renders[kind];
+						const golden = info.battlegrounds?.golden_card_id;
+						const owners = kind === 'golden' && validId(golden) ? [id, golden] : [id];
+						const url = owners.map(owner => media(data?.full?.url, kind, /^\.webp\?v=[a-f0-9]+$/, owner)).find(Boolean);
+						if (!url) continue;
+						const button = document.createElement('button');
+						button.type = 'button';
+						button.textContent = labels[kind];
+						let pending;
+						panel.addEventListener('toggle', () => {
+							if (!panel.matches(':popover-open')) pending = null;
+						});
+						const load = () => pending ||= downloadPng(url).catch(() => { pending = null; });
+						button.addEventListener('pointerenter', load);
+						button.onclick = () => save(panel, status, load, id + '-' + kind + '.png');
+						panel.append(button);
+					}
+					status.textContent = panel.querySelector('button') ? '' : 'Нет доступных версий';
+				}).catch(() => {
+					request = null;
+					status.textContent = 'Не удалось загрузить версии. Откройте ещё раз.';
+				});
+			}
+			trigger.addEventListener('pointerenter', prepare);
+			trigger.addEventListener('focus', prepare);
+			panel.addEventListener('beforetoggle', event => {
+				if (event.newState !== 'open') return;
+				prepare();
+				const rect = trigger.getBoundingClientRect();
+				panel.style.left = Math.max(8, Math.min(innerWidth - 176, rect.right - 168)) + 'px';
+				panel.style.top = Math.max(8, Math.min(innerHeight - 184, rect.bottom + 4)) + 'px';
+			});
+		});
+	}
+
+	async function downloadPng(url) {
+		const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(15000) });
+		if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/webp') throw new Error();
+		const blob = await response.blob();
+		if (!blob.size || blob.size > 16000000) throw new Error();
+		const image = await createImageBitmap(blob);
+		try {
+			const canvas = document.createElement('canvas');
+			canvas.width = image.width;
+			canvas.height = image.height;
+			canvas.getContext('2d').drawImage(image, 0, 0);
+			return new Promise((resolve, reject) => {
+				canvas.toBlob(png => png ? resolve(png) : reject(new Error()), 'image/png');
+			});
+		} finally {
+			image.close();
+		}
+	}
+
+	async function save(panel, status, load, filename) {
+		if (panel.hasAttribute('aria-busy')) return;
+		panel.setAttribute('aria-busy', 'true');
+		status.textContent = 'Скачивание…';
+		try {
+			const blob = await load();
+			if (!blob) throw new Error();
+			if (!panel.isConnected) return;
+			const link = document.createElement('a');
+			link.download = filename;
+			link.href = URL.createObjectURL(blob);
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+			status.textContent = '';
+			panel.hidePopover();
+		} catch {
+			status.textContent = 'Не удалось скачать. Попробуйте ещё раз.';
+		} finally {
+			panel.removeAttribute('aria-busy');
+		}
+	}
+
+	window.addEventListener('pagehide', () => {
+		window.hsCardDownloads = false;
+		document.querySelectorAll('#hs-card-library :is(.hscl-download, .hscl-files)').forEach(node => node.remove());
+	});
+	document.addEventListener('hscl:downloads', downloads);
+	document.addEventListener('hscl:navigated', downloads);
+	downloads();
+
 	const started = new WeakSet();
 	function start() {
 		const figure = document.querySelector('#hs-card-library [data-render-id]');
@@ -13,22 +157,10 @@
 	function versions(figure) {
 		const id = figure.dataset.renderId;
 		if (!/^[a-zA-Z0-9_]{2,40}$/.test(id)) return;
-		const api = 'https://api.hs-manacost.ru/v1/';
-		const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_]{2,40}$/.test(value);
-		const labels = { normal: 'Обычная', golden: 'Золотая', diamond: 'Алмазная', signature: 'Сигнатурная' };
 		const link = figure.querySelector('a');
 		let image = link?.querySelector('img');
 		if (!image) return;
 		const name = image.alt;
-
-		function media(url, kind, extension, owner = id) {
-			const base = api + 'renders/' + owner + '/';
-			if (typeof url !== 'string' || !url.startsWith(base + kind)) return '';
-			const tail = url.slice(base.length + kind.length);
-			// The frame marker is valid only on static normal thumbnails.
-			const candidate = kind === 'normal' && /^_(256|512)\.webp/.test(tail) ? tail.replace(/#frame404$/, '') : tail;
-			return extension.test(candidate) ? url : '';
-		}
 
 		function retireGoldFallback() {
 			const fallback = figure.closest('#hs-card-library')?.querySelector('.hscl-gold-fallback');
@@ -237,23 +369,6 @@
 				article.after(section);
 			}
 			list.append(box);
-		}
-
-		async function metadata(cardId) {
-			const key = 'hscl:metadata:' + cardId;
-			const ttl = 15 * 60 * 1000;
-			try {
-				const cached = JSON.parse(sessionStorage.getItem(key));
-				if (cached?.data?.id === cardId && cached.expires > Date.now()) return cached.data;
-			} catch { /* Storage can be disabled. */ }
-			const response = await fetch(api + 'cards/' + cardId, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-			if (!response.ok) return;
-			const { data } = await response.json();
-			if (data?.id !== cardId) return;
-			try {
-				sessionStorage.setItem(key, JSON.stringify({ data, expires: Date.now() + ttl }));
-			} catch { /* Quota or privacy mode. */ }
-			return data;
 		}
 
 		metadata(id).then(async data => {

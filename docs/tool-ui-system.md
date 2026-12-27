@@ -49,6 +49,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Нужно | Берём | Живой образец |
 | --- | --- | --- |
 | Открыть картинку крупно | Атрибут `data-hs-lightbox` на ссылке. Вне записей включите просмотр фильтром `hs_manacost_lightbox_should_enqueue`, порядок в [описании](content-lightbox.md) | `/archetypes/` |
+| Скачивание изображения карты | [versions.js](../wordpress/mu-plugins/hs-card-library/versions.js) и [library.css](../wordpress/mu-plugins/hs-card-library/library.css). Кнопка в углу сетки и на странице карты по разрешению Reader `canDownloadCards`. Доступные версии сохраняются в PNG с исходными размерами и прозрачностью | `/library/` |
 | Карта при наведении | Класс `hs-card-tooltip` с `data-image`. На своей странице подключите ассеты `hs-tooltip`, как [библиотека](../wordpress/mu-plugins/hs-card-library/page.php) | `/library/` |
 | Реклама раздела в статье | Окно «Баннер раздела», [hs-page-promos](runbooks/page-promos.md) | Любая статья с баннером |
 | Карточка статьи, изменение карты, галерея, картинка в тексте | [article-cards](runbooks/article-cards.md), [card-changes](runbooks/card-changes.md), [api-gallery](runbooks/api-gallery.md), [article-images](runbooks/article-images.md) | Меню «Вставить» в редакторе |
