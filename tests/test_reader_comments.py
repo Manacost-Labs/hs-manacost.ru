@@ -43,7 +43,7 @@ function get_post_meta($post_id, $key, $single = true) { global $comment_meta; r
 $permalink = ORIGIN . '/test-article/';
 function get_permalink($post) { global $permalink; return $permalink; }
 function wp_strip_all_tags($text) { return strip_tags($text); }
-function shortcode_exists($tag) { return in_array($tag, ['закрыто', '42', 'vip_locker', 'hs_bg_game'], true); }
+function shortcode_exists($tag) { global $shortcode_tags; return isset($shortcode_tags[$tag]) || in_array($tag, ['закрыто', '42', 'vip_locker', 'hs_bg_game'], true); }
 function __($text, $domain = '') { return $text; }
 require ADAPTER;
 '''.replace('ENABLED);', ('true' if enabled else 'false') + ');').replace('PRODUCTION_GATE);', ('true' if production_gate else 'false') + ');').replace('ENVIRONMENT;', json.dumps(environment) + ';').replace('ORIGIN', json.dumps(origin)).replace('require ADAPTER;', 'require ' + json.dumps(str(ADAPTER)) + '; require ' + json.dumps(str(CONTROL)) + ';')
@@ -91,6 +91,24 @@ $response = hs_reader_editorial_favorites(new WP_REST_Request());
 echo json_encode([$shell, $response->data['threads'][0]]);
 ''')
 
+    def article_plugins(self):
+        # Use the actual registered handlers and FAQ item selection. Neither
+        # the table nor IndexPilot's nested shortcode renderer may run here.
+        return r'''
+function add_shortcode($name, $handler) { global $shortcode_tags; $shortcode_tags[$name] = $handler; }
+function add_action(...$args) {}
+function add_filter(...$args) {}
+function get_post_field($name, $post_id) { return get_post($post_id)->$name; }
+function post_password_required($post) { return $post->post_password !== ''; }
+$plugins = ''' + json.dumps(str(ROOT / 'wordpress/plugins')) + r''';
+require $plugins . '/koloda-content-shortcodes/modules/tables/tables.php';
+foreach (['Settings/Settings', 'Settings/Defaults', 'Meta/MetaKeys', 'Frontend/FaqBlock'] as $name) {
+    require $plugins . '/indexpilot/src/' . $name . '.php';
+}
+(new \IndexPilot\Frontend\FaqBlock(new \IndexPilot\Settings\Settings()))->register();
+$comment_meta[17]['_indexpilot_faq'] = [['question'=>'Как играть?', 'answer'=>'Соберите колоду.']];
+'''
+
     def test_open_article_actions_allow_editorial_notes_and_public_embeds(self):
         for content in ('Источник [1], характеристики [3/4], бонус [+2/+2].',
                         'Цена [до обновления] и [Прим. ред.] […]',
@@ -101,6 +119,45 @@ echo json_encode([$shell, $response->data['threads'][0]]);
                 self.assertIn('Сохранить статью', shell)
                 self.assertIn('href="#reader-comments"', shell)
                 self.assertEqual(favorite, {'postId': 17, 'allowed': True, 'title': 'Тестовая статья', 'path': '/test-article/'})
+
+    def test_article_actions_return_for_reviewed_tables_faq_and_game_labels(self):
+        for content in ('[su_note][indexpilot_faq][/su_note]',
+                        '[table color="blue"]Заголовок|Описание[row]Маг|Колода[/table]',
+                        '[Tier 1] [1 Cost] [2 Cost. Tier 3] [Elemental] [No Minion Type]',
+                        '[Tier ?] Карта', '<ul><li>[Hearthstone] Обновление</li></ul>'):
+            with self.subTest(content=content):
+                shell, favorite = self.article_actions(content, self.article_plugins())
+                self.assertIn('Сохранить статью', shell)
+                self.assertIn('href="#reader-comments"', shell)
+                self.assertEqual(favorite, {'postId': 17, 'allowed': True, 'title': 'Тестовая статья', 'path': '/test-article/'})
+
+    def test_reviewed_embeds_do_not_hide_unknown_or_incomplete_markup(self):
+        for content in ('[table]А[row]Б', '[row]', '[/table]', '[table secret="1"]А[/table]',
+                        '[table]А[row][vip_locker]Б[/vip_locker][/table]', '[table]А[unknown][/table]',
+                        '[table]А[/table][panelVIP]', '[table]А[/table][row]', '[[table]А[/table]]',
+                        '[indexpilot_faq custom="1"]', '[indexpilot_faq][private]', '[indexpilot_faq]<!-- wp:svl/locker /-->',
+                        '[td_block_raw_css content="Ym9keXt9"]', '[<b>su_note</b>]', '[Tier 1] [unknown',
+                        '[Tier 1 role="vip"]', '[Tier 1]]', '[1 Cost. Tier', '[No Access]', '[Elemental id="1"]',
+                        '<li>[Hearthstone] [private]</li>', '<li>[OtherGame]</li>'):
+            with self.subTest(content=content):
+                self.assertEqual(self.article_actions(content, self.article_plugins()), ['', {'postId': 17, 'allowed': False}])
+
+    def test_article_actions_fail_closed_if_shortcode_ownership_changes(self):
+        for name, content in (('table', '[table]А[/table]'), ('row', '[table]А[row]Б[/table]'),
+                              ('indexpilot_faq', '[indexpilot_faq]'), ('Hearthstone', '<li>[Hearthstone] Игра</li>'),
+                              ('Tier', '[Tier ?]'), ('2', '[2 Cost]'), ('No', '[No Minion Type]'), ('Elemental', '[Elemental]')):
+            with self.subTest(tag=name):
+                setup = self.article_plugins() + f"add_shortcode('{name}', fn() => 'private');"
+                self.assertEqual(self.article_actions(content, setup), ['', {'postId': 17, 'allowed': False}])
+
+    def test_faq_requires_visible_plain_questions_and_answers_for_this_post(self):
+        for setup in ("unset($comment_meta[17]);", "$comment_meta[17]['_indexpilot_faq'][0]['question']='[private]';",
+                      "$comment_meta[17]['_indexpilot_faq'][0]['answer']='[vip_locker';",
+                      "$comment_meta[17]['_indexpilot_faq'][]=['question'=>'Вопрос','answer'=>'<!-- wp:svl/locker /-->'];",
+                      "$post->post_status='private';", "$post->post_password='protected';"):
+            with self.subTest(setup=setup):
+                self.assertEqual(self.article_actions('[indexpilot_faq]', self.article_plugins() + setup),
+                                 ['', {'postId': 17, 'allowed': False}])
 
     def test_article_actions_reject_unreviewed_or_nested_gates_without_leaking_metadata(self):
         for content in ('[1][vip_locker]Закрыто[/vip_locker]', '[hs_bg_game id="ba83a873"][panelVIP]Закрыто[/panelVIP]',

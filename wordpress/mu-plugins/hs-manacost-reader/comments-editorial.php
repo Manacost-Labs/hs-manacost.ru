@@ -23,13 +23,13 @@ function hs_reader_comments_enabled(): bool {
  * Block VIP markup and check every bracket pair, including inside embeds.
  *
  * @param string $content Stored article content.
+ * @param int    $post_id Published post whose FAQ can be checked.
  */
-function hs_reader_comment_content_is_safe( string $content ): bool {
+function hs_reader_comment_content_is_safe( string $content, int $post_id = 0 ): bool {
 	$locked = 0 !== preg_match( '~wp:svl/|svl-locker~i', $content );
-	if ( $locked || ! str_contains( $content, '[' ) ) {
+	if ( $locked || false === strpbrk( $content, '[]' ) ) {
 		return ! $locked;
 	}
-
 	$presentation = array_flip(
 		array(
 			'su_note',
@@ -80,11 +80,11 @@ function hs_reader_comment_content_is_safe( string $content ): bool {
 		)
 	);
 	$remaining    = preg_replace_callback(
-		'/\[([^\[\]]*)\]/',
-		static fn( array $pair ): string => hs_reader_is_public_bracket( $pair[1], $presentation ) ? '' : $pair[0],
+		hs_reader_bracket_pattern( $content, $post_id ),
+		static fn( array $pair ): string => ! isset( $pair[1] ) || hs_reader_is_public_bracket( $pair[1], $presentation ) ? '' : $pair[0],
 		$content
 	);
-	return is_string( $remaining ) && ! str_contains( $remaining, '[' );
+	return is_string( $remaining ) && false === strpbrk( $remaining, '[]' );
 }
 
 /**
@@ -127,7 +127,7 @@ function hs_reader_public_article( int $post_id, bool $allow_shortcodes = false 
 		$articles[ $post_id ] = $denied;
 		return $articles[ $post_id ];
 	}
-	$favorite_safe[ $post_id ] = hs_reader_comment_content_is_safe( $post->post_content );
+	$favorite_safe[ $post_id ] = hs_reader_comment_content_is_safe( $post->post_content, $post_id );
 	$url                       = filter_var( get_permalink( $post ), FILTER_VALIDATE_URL );
 	if ( ! is_string( $url ) ) {
 		$articles[ $post_id ] = $denied;
@@ -313,7 +313,59 @@ function hs_reader_public_article_path_is_valid( string $path ): bool {
 }
 
 /**
- * Allow only reviewed tags or literal Russian notes, references and card stats.
+ * Match complete, reviewed forms before the fallback that captures each other
+ * bracket's text. A single pass cannot join fragments into a new approved tag.
+ *
+ * @param string $content Stored article content.
+ * @param int    $post_id Published post identifier.
+ */
+function hs_reader_bracket_pattern( string $content, int $post_id ): string {
+	global $shortcode_tags;
+	$forms = array();
+	if ( str_contains( $content, '<li>[Hearthstone]' ) && ! shortcode_exists( 'Hearthstone' ) ) {
+		$forms[] = '<li>\[Hearthstone\]';
+	}
+	if ( str_contains( $content, '[indexpilot_faq]' ) && hs_reader_public_faq( $post_id ) ) {
+		$forms[] = '\[indexpilot_faq\]';
+	}
+	// KHSH_Tables splits escaped text on [row]. Never allow a standalone
+	// separator, a different handler, nested brackets or an unfinished table.
+	$table = $shortcode_tags['table'] ?? null;
+	if ( str_contains( $content, '[table' ) && is_array( $table ) && 'KHSH_Tables' === get_debug_type( $table[0] ?? null )
+		&& 'render_table' === ( $table[1] ?? null ) && ! shortcode_exists( 'row' ) ) {
+		$forms[] = '\[table(?: color="(?:default|blue|green|red|purple|orange|yellow|brown)")?\][^\[\]]++(?:\[row\][^\[\]]++)*\[/table\]';
+	}
+	$forms[] = '\[([^\[\]]*+)\]';
+	return '~' . implode( '|', $forms ) . '~';
+}
+
+/**
+ * IndexPilot can run shortcodes inside both questions and answers. Read the
+ * registered block's visible pairs without rendering the post or the FAQ.
+ *
+ * @param int $post_id Published post identifier.
+ */
+function hs_reader_public_faq( int $post_id ): bool {
+	global $shortcode_tags;
+	$handler = $shortcode_tags['indexpilot_faq'] ?? null;
+	if ( $post_id < 1 || ! $handler instanceof Closure ) {
+		return false;
+	}
+	$block = ( new ReflectionFunction( $handler ) )->getClosureThis();
+	if ( 'IndexPilot\Frontend\FaqBlock' !== get_debug_type( $block ) || ! is_callable( array( $block, 'visible_items' ) ) ) {
+		return false;
+	}
+	$items = $block->visible_items( $post_id );
+	foreach ( $items as $item ) {
+		if ( 0 !== preg_match( '~[\[\]]|wp:svl/|svl-locker~i', $item['question'] . "\n" . $item['answer'] ) ) {
+			return false;
+		}
+	}
+	return ! empty( $items );
+}
+
+/**
+ * Allow only reviewed tags or literal editorial notes, references and card stats.
  * WordPress also accepts numeric and Cyrillic tag names, so check the registry
  * without invoking any handler. Unknown Latin shortcode names stay blocked.
  *
@@ -324,7 +376,8 @@ function hs_reader_is_public_bracket( string $text, array $presentation ): bool 
 	if ( preg_match( '~\A/?([a-z][a-z0-9_-]*)(?:\s.*)?/?\z~s', $text, $tag ) ) {
 		return isset( $presentation[ $tag[1] ] );
 	}
-	if ( ! preg_match( '~\A(?!/)[\p{Cyrillic}0-9 +.,:;!?…%()/«»–—-]*\z~u', $text ) ) {
+	if ( ! preg_match( '~\A(?!/)[\p{Cyrillic}0-9 +.,:;!?…%()/«»–—-]*\z~u', $text )
+		&& ! preg_match( '~\A(?:Tier [1-7?]|[0-9] Cost(?:\. Tier [1-7])?|No Minion Type|Elemental)\z~', $text ) ) {
 		return false;
 	}
 	$name = substr( $text, 0, strcspn( $text, ' /' ) );

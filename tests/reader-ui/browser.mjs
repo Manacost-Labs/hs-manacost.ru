@@ -4,7 +4,7 @@ import paths from '../../services/reader/test/article-paths.json' with { type: '
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
@@ -47,6 +47,9 @@ const assets = new Map([
 ]);
 for (const name of ['golos-latin.woff2', 'golos-cyrillic.woff2', 'mail_outline.svg', 'visibility.svg', 'visibility_off.svg']) {
   assets.set('/art/' + name, [name.endsWith('.woff2') ? 'font/woff2' : 'image/svg+xml', readFileSync(plugin + 'art/' + name)]);
+}
+for (const name of readdirSync(plugin + 'avatars').filter(name => name.endsWith('.webp'))) {
+  assets.set('/wp-content/mu-plugins/hs-manacost-reader/avatars/' + name, ['image/webp', readFileSync(plugin + 'avatars/' + name)]);
 }
 const heldRequests = [];
 const heldResponses = new Set();
@@ -466,7 +469,7 @@ try {
     }),
   });
   communityIdentity = { canModerateComments: true, paidSubscriber: true, commentingBlocked: false };
-	for (const width of [1440, 1024, 768, 560, 390, 320]) {
+  for (const width of [1440, 1024, 768, 560, 390, 361, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await ready();
     await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });
@@ -487,14 +490,22 @@ try {
       `saved articles must follow the profile as a separate section at ${width}px: ${stackedGap}`);
     const geometry = await page.evaluate(() => {
       const rect = selector => { const { x, y, width, height, bottom, right } = document.querySelector(selector).getBoundingClientRect(); return { x, y, width, height, bottom, right }; };
-      return { favorite: rect('.mc-reader__class-mark'), edit: rect('[data-reader-open-editor]') };
+      const label = document.createRange();
+      label.selectNodeContents(document.querySelector('[data-reader-open-editor] span'));
+      const face = document.querySelector('.mc-reader__face');
+      const badge = getComputedStyle(face, '::after');
+      const badgeLeft = face.getBoundingClientRect().right - parseFloat(badge.right) - parseFloat(badge.width);
+      return { favorite: rect('.mc-reader__class-mark'), edit: rect('[data-reader-open-editor]'),
+        avatar: rect('[data-reader-avatar-image]'), badgeLeft, editLines: label.getClientRects().length };
     });
     const { favorite, edit } = geometry;
     assert.ok(edit.y >= favorite.bottom + 12 || edit.x >= favorite.right + 12,
       `class and edit action need a deliberate gap at ${width}px: ${JSON.stringify(geometry)}`);
     assert.ok(favorite.height <= 48, 'favorite class must stay compact instead of becoming a large control tile');
+    assert.ok(geometry.badgeLeft < geometry.avatar.right, `class badge must overlap the avatar at ${width}px`);
+    assert.equal(geometry.editLines, 1, `the edit label fits on one line at ${width}px`);
     await capture(`authenticated-${width}`);
-	}
+  }
 
 	await page.setViewportSize({ width: 1024, height: 900 });
 	await ready();
@@ -535,7 +546,8 @@ try {
   }));
   const activityURL = '**/reader-api/v1/community/activity';
   await page.route(activityURL, route => route.fulfill({ headers: { 'X-Reader-Profile': profileId }, json: {
-    totals: { comments: activity.length, reactions: 0 }, replies: [], comments: activity,
+    totals: { comments: 12345, reactions: 15893 }, comments: activity,
+    replies: [{ ...activity[0], author: { name: 'Читатель' }, createdAt: Date.now() }],
   } }));
   await ready();
   await page.locator('[data-reader-favorites-sentinel]').scrollIntoViewIfNeeded();
@@ -543,6 +555,20 @@ try {
   await bookmarks.first().or(page.getByText('Не удалось загрузить избранное. Повторите попытку.')).waitFor();
   const hrefs = links => links.evaluateAll(nodes => nodes.map(link => link.getAttribute('href')));
   assert.deepEqual(await hrefs(bookmarks), paths.allowed);
+  await page.locator('[data-reader-new]').waitFor();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await assertFits();
+    const stats = await page.locator('[data-reader-stats] dd').evaluateAll(nodes => nodes.map(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects().length === 1 ? node.textContent : null;
+    }));
+    assert.deepEqual(stats.slice(1), ['12345', '15893'], `activity totals must remain readable at ${width}px`);
+    const sections = await page.locator('[data-reader-favorites]').boundingBox();
+    const tabs = await page.getByRole('tablist').boundingBox();
+    assert.ok(tabs.x + tabs.width <= sections.x + sections.width + 1, `both account tabs fit at ${width}px`);
+  }
   await page.getByRole('tab', { name: /Комментарии/ }).click();
   assert.deepEqual(await hrefs(page.locator('[data-reader-mine] a')), paths.allowed.map(path => path + '#reader-comments'));
   // An unfinished activity read must not hide comments after a successful session refresh.
@@ -727,6 +753,7 @@ try {
   await page.getByRole('button', { name: 'Изменить профиль' }).click();
   assert.equal(await page.locator('[data-reader-profile-overview]').isVisible(), false, 'editing is a dedicated view, not another duplicate profile panel');
   assert.equal(await page.locator('[data-reader-favorites]').isVisible(), false, 'saved articles stay below the profile instead of interrupting its editor');
+  await page.locator('[data-reader-avatar-preset] img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
 
   for (const width of [320, 390, 560, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
