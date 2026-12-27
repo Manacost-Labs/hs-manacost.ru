@@ -147,13 +147,35 @@ html[data-hs-theme="dark"] #hs-streamers {
 /* ---------- Controls ---------- */
 #hs-streamers .hs-stream-controls {
 	display: flex;
-	gap: 10px 20px;
+	gap: 8px 16px;
 	flex-wrap: wrap;
-	align-items: flex-end;
+	align-items: center;
+	margin-top: 8px;
+	margin-bottom: 16px;
 }
 
 #hs-streamers .hs-stream-controls nav {
 	min-width: 0;
+}
+
+#hs-streamers .hs-stream-controls [data-hs-swap-nav] > strong {
+	font-size: 13px;
+	color: var(--st-muted);
+}
+
+#hs-streamers .hs-stream-controls [data-hs-swap-nav="class"] a {
+	background: transparent;
+	padding-inline: 7px;
+}
+
+#hs-streamers .hs-stream-controls [data-hs-swap-nav="class"] a:hover {
+	background: var(--hs-filter-panel);
+	color: var(--hs-filter-text);
+}
+
+#hs-streamers .hs-stream-controls [data-hs-swap-nav="class"] a[aria-current] {
+	background: var(--hs-filter-current);
+	color: #fff;
 }
 
 #hs-streamers .hs-stream-controls form {
@@ -181,12 +203,33 @@ html[data-hs-theme="dark"] #hs-streamers {
 	width: min(100%, 300px);
 	flex: 1 1 200px;
 	max-width: 340px;
+	height: 44px;
 	min-height: 44px;
+	padding: 0 12px;
+	margin: 0;
+	border: 1px solid var(--st-line);
+	border-radius: var(--hs-tool-radius, 6px);
+	background: var(--st-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 15px;
 }
 
 #hs-streamers .hs-stream-controls button {
+	height: 44px;
 	min-height: 44px;
 	padding-inline: 16px;
+	border: 0;
+	border-radius: var(--hs-tool-radius, 6px);
+	background: var(--hs-filter-current, #09384f);
+	color: #fff;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#hs-streamers .hs-stream-controls button:hover {
+	background: var(--hs-filter-hover, #24536c);
 }
 
 #hs-streamers .hs-stream-reset {
@@ -375,14 +418,16 @@ html[data-hs-theme="dark"] #hs-streamers {
 }
 
 #hs-streamers .hs-stream-socials {
-	margin-top: 14px;
-	padding-top: 12px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-top: 12px;
+	padding-top: 10px;
 	border-top: 1px solid var(--st-line);
 }
 
 #hs-streamers .hs-stream-socials__label {
-	display: block;
-	margin-bottom: 8px;
 	font-size: 13px;
 	font-weight: 700;
 	color: var(--st-muted);
@@ -423,8 +468,8 @@ html[data-hs-theme="dark"] #hs-streamers {
 }
 
 #hs-streamers .hs-stream-socials__empty {
-	margin: 8px 0 0;
-	font-size: 13px;
+	margin: 0;
+	font-size: 12.5px;
 	color: var(--st-muted);
 }
 
@@ -491,6 +536,16 @@ html[data-hs-theme="dark"] #hs-streamers {
 #hs-streamers .hs-stream-plot line.is-mid {
 	stroke: var(--st-mid);
 	stroke-dasharray: 4 4;
+}
+
+#hs-streamers .hs-stream-plot__area--rank {
+	fill: var(--st-rank);
+	fill-opacity: .11;
+}
+
+#hs-streamers .hs-stream-plot__area--winrate {
+	fill: var(--st-wr);
+	fill-opacity: .12;
 }
 
 #hs-streamers .hs-stream-plot__line {
@@ -675,6 +730,33 @@ html[data-hs-theme="dark"] #hs-streamers {
 /* ---------- Decks, VODs & pager ---------- */
 #hs-streamers .hs-decks-view-switch {
 	margin-block: 12px;
+}
+
+#hs-streamers .hs-stream-decks .hs-decks-grid {
+	align-items: stretch;
+	gap: 20px;
+}
+
+#hs-streamers .hs-stream-decks .deck-card {
+	display: flex;
+	flex-direction: column;
+	border-color: var(--st-line);
+	box-shadow: none;
+}
+
+#hs-streamers .hs-stream-decks .deck-card .copy-code-btn {
+	margin-top: auto;
+}
+
+#hs-streamers .hs-stream-decks .hs-view-deckview .hs-alg-tiles {
+	max-height: 440px;
+	overflow-y: auto;
+}
+
+@media (min-width: 860px) {
+	#hs-streamers .hs-stream-decks .hs-stream-builds:not(.hs-view-cards):not(.hs-view-list) .hs-decks-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 
 #hs-streamers .hs-stream-vods {

@@ -328,15 +328,36 @@ final class HS_Streamers_Charts {
 		string $y_ticks,
 		array $days
 	): string {
-		$coords = implode(
+		$coords  = implode(
 			' ',
 			array_map(
 				static fn( array $pt ): string => self::coord( $pt[0] * 10 ) . ',' . self::coord( $pt[1] * 10 ),
 				$points
 			)
 		);
-		$dots   = '';
-		foreach ( $points as $pt ) {
+		$first_x = self::coord( $points[0][0] * 10 );
+		$last_x  = self::coord( $points[ count( $points ) - 1 ][0] * 10 );
+		$area    = $first_x . ',1000 ' . $coords . ' ' . $last_x . ',1000';
+		$dots    = '';
+		$total   = count( $points );
+		$keep    = array();
+		if ( $total > 28 ) {
+			$min_i = 0;
+			$max_i = 0;
+			foreach ( $points as $i => $pt ) {
+				if ( $pt[1] < $points[ $min_i ][1] ) {
+					$min_i = $i;
+				}
+				if ( $pt[1] > $points[ $max_i ][1] ) {
+					$max_i = $i;
+				}
+			}
+			$keep = array_fill_keys( array( 0, $min_i, $max_i, $total - 1 ), true );
+		}
+		foreach ( $points as $i => $pt ) {
+			if ( $keep && ! isset( $keep[ $i ] ) ) {
+				continue;
+			}
 			$dots .= '<i class="hs-stream-plot__dot" style="left:' . self::coord( $pt[0] ) . '%;top:' . self::coord( $pt[1] ) . '%"></i>';
 		}
 		$x_ticks = '';
@@ -351,7 +372,9 @@ final class HS_Streamers_Charts {
 			. '<p>' . esc_html( $meta ) . '</p></figcaption>'
 			. '<div class="hs-stream-plot">'
 			. '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" role="img" aria-label="' . esc_attr( $summary ) . '">'
-			. $grid . '<polyline class="hs-stream-plot__line hs-stream-plot__line--' . esc_attr( $kind ) . '" points="' . esc_attr( $coords ) . '" fill="none" vector-effect="non-scaling-stroke"/>'
+			. $grid
+			. '<polygon class="hs-stream-plot__area hs-stream-plot__area--' . esc_attr( $kind ) . '" points="' . esc_attr( $area ) . '"/>'
+			. '<polyline class="hs-stream-plot__line hs-stream-plot__line--' . esc_attr( $kind ) . '" points="' . esc_attr( $coords ) . '" fill="none" vector-effect="non-scaling-stroke"/>'
 			. '</svg>' . $dots . $y_ticks . $x_ticks . '</div></figure>';
 	}
 

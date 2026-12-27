@@ -47,15 +47,15 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 
 #hs-fun-decks .hs-tools {
 	display: grid;
-	gap: 10px;
-	margin-bottom: 16px;
+	gap: 8px;
+	margin-bottom: 12px;
 }
 
 #hs-fun-decks .hs-fun-controls-top {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 10px 24px;
+	gap: 8px 18px;
 }
 
 #hs-fun-decks .hs-tools nav strong {
@@ -89,6 +89,17 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 	min-height: 44px;
 	padding: 4px 6px;
 	box-sizing: border-box;
+	background: transparent;
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a:hover {
+	background: var(--hs-filter-panel);
+	color: var(--hs-filter-text);
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a[aria-current] {
+	background: var(--hs-filter-current);
+	color: #fff;
 }
 
 #hs-fun-decks .hs-tools [data-hs-swap-nav="class"] img.hs-arch-crest {
@@ -156,6 +167,28 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 
 #hs-fun-decks .hs-fun-builds {
 	margin-block: 0 28px;
+}
+
+#hs-fun-decks .hs-fun-builds .hs-decks-grid {
+	align-items: stretch;
+	gap: 20px;
+}
+
+#hs-fun-decks .hs-fun-builds .deck-card {
+	display: flex;
+	flex-direction: column;
+	border-color: var(--fun-line);
+	box-shadow: none;
+}
+
+#hs-fun-decks .hs-fun-builds .deck-card .copy-code-btn {
+	margin-top: auto;
+}
+
+@media (min-width: 860px) {
+	#hs-fun-decks .hs-fun-builds:not(.hs-view-cards):not(.hs-view-list) .hs-decks-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 
 /* Sideboard group inside the card-tile list (Zilliax modules, E.T.C. band). */

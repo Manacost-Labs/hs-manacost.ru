@@ -101,8 +101,8 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		foreach ( $seasons as $id ) {
 			$html .= '<option value="' . (int) $id . '"' . selected( $active, $id, false ) . '>' . (int) $id . '</option>';
 		}
-		return $html . '</select></label><label>Ник игрока<input type="search" maxlength="32" name="q" value="' . esc_attr( (string) $args['q'] ) . '"></label>'
-			. '<label>Место<input type="number" min="1" max="50000" name="rank" value="' . esc_attr( (string) ( $args['rank'] ? $args['rank'] : '' ) ) . '"></label>'
+		return $html . '</select></label><label>Ник игрока<input type="search" maxlength="32" name="q" placeholder="Поиск ника" value="' . esc_attr( (string) $args['q'] ) . '"></label>'
+			. '<label>Место<input type="number" min="1" max="50000" name="rank" placeholder="№" value="' . esc_attr( (string) ( $args['rank'] ? $args['rank'] : '' ) ) . '"></label>'
 			. '<button type="submit">Показать</button>' . self::link( $base, 'Сбросить' ) . '</form>';
 	}
 
@@ -133,8 +133,10 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			. ( $rated ? '<th scope="col">' . esc_html( $rating[ $args['mode'] ] ?? 'Рейтинг' ) . '</th>' : '' )
 			. ( $show_delta ? '<th scope="col">За сутки</th>' : '' ) . '</tr></thead><tbody>';
 		foreach ( $view['rows'] as $row ) {
-			$active = $args['rank'] === $row['rank'] || $args['player'] === $row['name'];
-			$html  .= '<tr' . ( $active ? ' aria-current="true"' : '' ) . '><td>' . (int) $row['rank'] . '</td><th scope="row">'
+			$rank   = (int) $row['rank'];
+			$active = $args['rank'] === $rank || $args['player'] === $row['name'];
+			$medal  = $rank >= 1 && $rank <= 3 ? ' class="lb-rank lb-rank--' . $rank . '"' : ' class="lb-rank"';
+			$html  .= '<tr' . ( $active ? ' aria-current="true"' : '' ) . '><td' . $medal . '>' . $rank . '</td><th scope="row">'
 				. self::link( array( 'player' => $row['name'] ) + $args, $row['name'] ) . '</th>'
 				. ( $rated ? '<td>' . esc_html( (string) ( $row['rating'] ?? '—' ) ) . '</td>' : '' )
 				. ( $show_delta ? self::delta_cell( $row, $has_days ) : '' ) . '</tr>';

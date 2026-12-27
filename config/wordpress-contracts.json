@@ -3409,14 +3409,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 156
+        "line": 245
       },
       {
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 189
+        "line": 294
       },
       {
         "name": "@dynamic:$key",
@@ -5607,7 +5607,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/data.php",
-        "line": 79
+        "line": 80
       },
       {
         "name": "hs_link_only_ids",
@@ -5852,21 +5852,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 205
+        "line": 345
       },
       {
         "name": "hs_streamers_cursor",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 225
+        "line": 355
       },
       {
         "name": "hs_streamers_decks_@dynamic:$slug",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 602
+        "line": 350
       },
       {
         "name": "hs_streamers_disabled",
@@ -5887,56 +5887,56 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 527
+        "line": 734
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 208
+        "line": 346
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 223
+        "line": 352
       },
       {
         "name": "hs_streamers_index",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 335
+        "line": 339
       },
       {
         "name": "hs_streamers_index",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 201
+        "line": 341
       },
       {
         "name": "hs_streamers_live",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 591
+        "line": 924
       },
       {
         "name": "hs_streamers_live",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 104
+        "line": 107
       },
       {
         "name": "hs_streamers_live",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 121
+        "line": 124
       },
       {
         "name": "hs_tooltip_logs",
@@ -9535,7 +9535,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 39
+        "line": 41
       },
       {
         "name": "indexpilot_bridge_batch",

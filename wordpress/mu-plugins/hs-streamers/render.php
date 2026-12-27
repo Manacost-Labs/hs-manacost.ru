@@ -146,7 +146,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	 */
 	private static function broadcasts( array $view ): string {
 		if ( ! $view['live'] ) {
-			return '<p class="hs-stream-live-note">' . ( $view['expires'] <= time() ? 'Сведения об эфирах временно недоступны.' : 'Сейчас нет трансляций.' ) . '</p>';
+			return '';
 		}
 		$by_login = is_array( $view['by_login'] ?? null ) ? $view['by_login'] : array();
 		$html     = '<details class="hs-stream-live-box" data-stream-live><summary>Сейчас в эфире · ' . count( $view['live'] ) . '</summary><div class="hs-stream-live-grid">';
@@ -598,7 +598,9 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		$record = ! empty( $week['has_record'] )
 			? ' · ' . (int) $week['wins'] . '–' . (int) $week['losses']
 			: '';
-		$html   = '<details class="hs-stream-week"><summary>Колоды за 7 дней' . esc_html( $range ) . ' · ' . (int) $week['decks'] . esc_html( $record ) . '</summary><ul>';
+		$decks  = (int) $week['decks'];
+		$count  = $decks . ' ' . self::plural( $decks, 'колода', 'колоды', 'колод' );
+		$html   = '<details class="hs-stream-week"><summary>Колоды за 7 дней' . esc_html( $range ) . ' · ' . esc_html( $count . $record ) . '</summary><ul>';
 		foreach ( $week['groups'] as $group ) {
 			$wl    = ! empty( $group['has_record'] ) ? ' · ' . (int) $group['wins'] . '–' . (int) $group['losses'] : '';
 			$html .= '<li>' . esc_html( self::label( $group['deck'] ) . ' · ' . HS_Streamers_Data::FORMATS[ $group['deck']['format'] ] . ' × ' . $group['count'] . $wl ) . '</li>';
