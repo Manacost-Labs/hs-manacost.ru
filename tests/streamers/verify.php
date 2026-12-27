@@ -104,6 +104,13 @@ class Manacost_Koloda_API {
 					$data['streamer']['slug'] = 'Snow_Ice';
 				}
 				break;
+			case 'slow_paged':
+				if ( '/v1/hsguru/streamers/pocketbacon_tv/decks' === $path ) {
+					$data['meta']['count'] = 400;
+					$data['data']          = array_fill( 0, 200, $data['data'][0] );
+					usleep( 1100000 );
+				}
+				break;
 		}
 		return array( 'data' => $data, 'stale' => false );
 	}
@@ -370,6 +377,21 @@ HS_Streamers_Sync::run();
 check( isset( $options['hs_streamers_decks_pocketbacon_tv']['decks'] ), 'Missing history at end of directory was not prioritized ahead of synced channels' );
 $options                   = $saved_opts;
 Manacost_Koloda_API::$mode = '';
+
+// Aborted first queued streamer must still advance rotation cursor so subsequent channels are not starved.
+$slow_map = array(
+	'pocketbacon_tv' => $options['hs_streamers_index']['players']['pocketbacon_tv'],
+	'snow_ice'       => $options['hs_streamers_index']['players']['snow_ice'],
+);
+$slow_facets = array();
+$sync_method = new ReflectionMethod( HS_Streamers_Sync::class, 'sync_histories' );
+$batch_method = new ReflectionMethod( HS_Streamers_Sync::class, 'select_batch' );
+Manacost_Koloda_API::$mode = 'slow_paged';
+$slow_res = $sync_method->invokeArgs( null, array( $slow_map, &$slow_facets, 0, time(), 1 ) );
+Manacost_Koloda_API::$mode = '';
+check( 1 === (int) ( $slow_res['advance'] ?? 0 ) && empty( $slow_res['updated'] ), 'Aborted first streamer did not advance history cursor' );
+$next_queue = $batch_method->invoke( null, $slow_map, $slow_facets, 1, time() );
+check( 'snow_ice' === ( $next_queue[0]['slug'] ?? '' ), 'Advanced cursor did not rotate past aborted streamer' );
 
 Manacost_Koloda_API::$mode = 'paged';
 HS_Streamers_Sync::run();

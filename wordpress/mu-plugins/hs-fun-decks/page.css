@@ -89,17 +89,6 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 	min-height: 44px;
 	padding: 4px 6px;
 	box-sizing: border-box;
-	background: transparent;
-}
-
-#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a:hover {
-	background: var(--hs-filter-panel);
-	color: var(--hs-filter-text);
-}
-
-#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a[aria-current] {
-	background: var(--hs-filter-current);
-	color: #fff;
 }
 
 #hs-fun-decks .hs-tools [data-hs-swap-nav="class"] img.hs-arch-crest {

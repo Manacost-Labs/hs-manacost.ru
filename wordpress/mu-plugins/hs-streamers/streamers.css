@@ -164,18 +164,7 @@ html[data-hs-theme="dark"] #hs-streamers {
 }
 
 #hs-streamers .hs-stream-controls [data-hs-swap-nav="class"] a {
-	background: transparent;
 	padding-inline: 7px;
-}
-
-#hs-streamers .hs-stream-controls [data-hs-swap-nav="class"] a:hover {
-	background: var(--hs-filter-panel);
-	color: var(--hs-filter-text);
-}
-
-#hs-streamers .hs-stream-controls [data-hs-swap-nav="class"] a[aria-current] {
-	background: var(--hs-filter-current);
-	color: #fff;
 }
 
 #hs-streamers .hs-stream-controls form {

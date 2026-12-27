@@ -305,18 +305,22 @@ final class HS_Streamers_Sync {
 	 * @param array<mixed>                      $facets        Mutable facets map.
 	 * @param int                               $cursor        Current rotation cursor.
 	 * @param int                               $index_fetched Directory snapshot timestamp.
+	 * @param int                               $budget        Maximum seconds before aborting the batch.
 	 * @return array{updated:list<string>,advance:int}
 	 */
-	private static function sync_histories( array $active_map, array &$facets, int $cursor, int $index_fetched ): array {
+	private static function sync_histories( array $active_map, array &$facets, int $cursor, int $index_fetched, int $budget = 15 ): array {
 		$updated  = array();
 		$advance  = 0;
-		$deadline = time() + 15;
+		$deadline = time() + $budget;
 		foreach ( self::select_batch( $active_map, $facets, $cursor, $index_fetched ) as $item ) {
 			if ( time() >= $deadline ) {
 				break;
 			}
 			$result = self::history( $active_map[ $item['slug'] ], $facets, $deadline );
 			if ( $result['aborted'] ) {
+				if ( 0 === $advance && empty( $updated ) ) {
+					++$advance;
+				}
 				break;
 			}
 			if ( $result['saved'] ) {

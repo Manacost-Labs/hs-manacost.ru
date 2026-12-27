@@ -91,6 +91,15 @@ html[data-hs-theme="dark"] {
 	color: #fff;
 }
 
+.hs-tools [data-hs-swap-nav="class"] li > a:not([aria-current]) {
+	background: transparent;
+}
+
+.hs-tools [data-hs-swap-nav="class"] li > a:not([aria-current]):hover {
+	background: var(--hs-filter-panel);
+	color: var(--hs-filter-text);
+}
+
 .hs-tools [data-hs-swap-nav] li > a:focus-visible {
 	outline: 3px solid var(--hs-filter-focus);
 	outline-offset: 1px;

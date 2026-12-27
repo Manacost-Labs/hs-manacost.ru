@@ -5852,14 +5852,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 345
+        "line": 349
       },
       {
         "name": "hs_streamers_cursor",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 355
+        "line": 359
       },
       {
         "name": "hs_streamers_decks_@dynamic:$slug",
@@ -5894,14 +5894,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 346
+        "line": 350
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 352
+        "line": 356
       },
       {
         "name": "hs_streamers_index",
@@ -5915,7 +5915,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 341
+        "line": 345
       },
       {
         "name": "hs_streamers_live",
