@@ -95,14 +95,26 @@ use `/var/www/php-fpm/6.sock`, the same status path and `pm.max_children=48`.
 These values are explicit monitor inputs, not auto-discovered limits. Any drift
 holds the release until the source defaults and tests are deliberately updated.
 
-Reads are bounded to a 4 MiB tail per regular log, plus only recent `.1`–`.7`
-plain/gzip rotations. Compressed input has a 4 MiB decompressed limit; exceeding
-it is UNKNOWN, not a full-file decompression. A timestamp before the requested
-window must be present at a clipped boundary. Worst case: 15 files per log,
-bounded individually, and an independent 20s process deadline.
-Current host error-log timezone is UTC. Rotated-file mtime must retain last-write
-time (current logrotate behavior); a different rotation scheme requires adapting
-the tests. No request records means no observed traffic, not proven health.
+The parser considers the active log and only those plain or gzip rotations
+(`.1`–`.7`) whose last write falls at or after the window start. This relies
+on logrotate preserving mtime and the origin logging errors in UTC.
+Plain files keep a 4 MiB tail. By default a gzip rotation that expands beyond
+4 MiB yields `UNKNOWN`. Koloda keeps this default.
+
+Only the HS wrapper passes `--gzip-tail`. During the first five minutes after
+rotation this lets the parser reach recent requests behind a large old prefix.
+It streams each eligible gzip through EOF to verify the CRC and retains only
+its final 4 MiB. All gzip inputs together share 32 MiB compressed and 256 MiB
+expanded per run, including old records in the main and Plausible access logs,
+error log and attribution log. One extra decoded byte detects overflow. The
+20s process deadline and alarm thresholds stay unchanged. `--warn-recovered`
+has no effect on these limits.
+
+For every clipped file the parser drops the first fragment and requires the
+first complete timestamp to precede the window. Insufficient coverage, a
+partial last row, corrupt gzip, a changed rotation, ambiguous copies or either
+budget overrun yield `UNKNOWN` without emitting records or partial counts.
+An empty sample means only that the parser observed no traffic.
 
 ## Alert triage
 
@@ -122,14 +134,26 @@ the tests. No request records means no observed traffic, not proven health.
 
 ## Verification and release
 
-For the HS-only recovery warning policy, check the installed HS cron entry
-first. Its `HEALTHCHECK_NGINX_HELPER` points to
-`/usr/local/lib/hs-manacost/nginx_recent.py`. Back up that file and the HS
-wrapper, record both digests and shadow-test the new parser on the same
-logs. Install the helper before its caller. The previous caller omits
-`--warn-recovered` and keeps strict behavior. Restore the caller first if
-reverting the policy. Leave the shared Koloda helper and cron unchanged.
-The procedure below covers a full installation for both sites.
+### HS-only gzip activation
+
+After the checks and review in step 1 below, confirm that the HS cron entry
+sets `HEALTHCHECK_NGINX_HELPER` to `/usr/local/lib/hs-manacost/nginx_recent.py`.
+Back up this helper and `/usr/local/sbin/hs-manacost-healthcheck` with their
+ownership, modes and SHA-256 digests. Shadow-test the pair with a synthetic
+large rotation and compare only aggregates and exit codes.
+
+For an authorized host installation, replace the dedicated HS helper first,
+then its caller, each by atomic rename in its own directory. The old caller
+omits `--gzip-tail` and remains compatible. Verify both installed digests
+against `config/site-host.json`, quick and full checks, and the five scheduled
+samples after the next rotation. Leave cron, logrotate, nginx and the shared
+Koloda helper and wrapper unchanged.
+
+For an authorized rollback restore the saved caller first, then the saved
+helper. Verify both original digests and scheduled checks. The old pair can
+again report `compressed_rotation_exceeds_budget` after rotation.
+
+### Full installation for both sites
 
 1. Run `python3 -m unittest discover -s tests -p test_availability_monitoring.py -v`,
    `python3 -m unittest discover -s tests -p test_nginx_wordfence_attribution.py -v`,
