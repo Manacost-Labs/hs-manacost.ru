@@ -22,6 +22,7 @@ class SmartSidebarTest(unittest.TestCase):
         function remove_filter($hook) {{ unset($GLOBALS['filters'][$hook]); }}
         function is_admin() {{ return false; }}
         function get_template() {{ return 'Newspaper_new'; }}
+        function is_front_page() {{ return $GLOBALS['home'] ?? false; }}
         class WP_Term {{
             public $taxonomy = 'category';
             public $slug = 'vip';
@@ -33,13 +34,17 @@ class SmartSidebarTest(unittest.TestCase):
         class WP_Widget {{ public $id_base = 'td_block_popular_categories_widget'; }}
         $widget = new WP_Widget();
         $render = $GLOBALS['filters']['widget_display_callback'] ?? static fn($value) => $value;
+        $home = true;
+        $render([], $widget);
+        $changed_home = isset($GLOBALS['filters']['get_terms']);
+        $home = false;
         $render([], $widget);
         $terms = $GLOBALS['filters']['get_terms'] ?? static fn($value) => $value;
         $listed = $terms([$term], ['category'], ['show_count' => true, 'orderby' => 'count']);
-        echo json_encode([$listed[0]->name, $term->name, isset($GLOBALS['filters']['get_terms'])]);
+        echo json_encode([$listed[0]->name, $term->name, isset($GLOBALS['filters']['get_terms']), $changed_home]);
         '''
         self.assertEqual(json.loads(subprocess.check_output(['php', '-r', script])),
-                         ['VIP-раздел', 'Vip Раздел', False])
+                         ['VIP-раздел', 'Vip Раздел', False, False])
 
     def test_public_newspaper_heading_preserves_editor_changes_and_disabled_widgets(self):
         script = f'''
@@ -48,6 +53,7 @@ class SmartSidebarTest(unittest.TestCase):
         function add_filter($hook, $callback) {{ $GLOBALS['filters'][$hook] = $callback; }}
         function is_admin() {{ return false; }}
         function get_template() {{ return 'Newspaper_new'; }}
+        function is_front_page() {{ return $GLOBALS['home'] ?? false; }}
         require {json.dumps(str(PLUGIN))};
         $filter = $GLOBALS['filters']['widget_display_callback'] ?? static fn($value) => $value;
         class WP_Widget {{ public function __construct(public $id_base) {{}} }}

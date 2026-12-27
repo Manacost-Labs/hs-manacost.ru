@@ -74,16 +74,16 @@ html[data-hs-theme="dark"] :is(.td-main-content-wrap, .td-theme-wrap > article) 
 }
 
 /* Lines beside block titles, separators and arrows of the blocks carry the editor's dark blue and black. */
-html[data-hs-theme="dark"] .td_block_template_8 .td-block-title > *::before,
-html[data-hs-theme="dark"] .td_block_template_8 .td-block-title > *::after {
+html[data-hs-theme="dark"] :where(body:not(.home)) .td_block_template_8 .td-block-title > *::before,
+html[data-hs-theme="dark"] :where(body:not(.home)) .td_block_template_8 .td-block-title > *::after {
 	background-image: linear-gradient(var(--hs-dark-veil), var(--hs-dark-veil));
 }
 
-html[data-hs-theme="dark"] .td_block_separator span {
+html[data-hs-theme="dark"] :where(body:not(.home)) .td_block_separator span {
 	border-color: var(--hs-dark-line-strong) !important;
 }
 
-html[data-hs-theme="dark"] .td-next-prev-wrap a {
+html[data-hs-theme="dark"] :where(body:not(.home)) .td-next-prev-wrap a {
 	border-color: var(--hs-dark-line-strong) !important;
 	color: var(--hs-dark-ink-2) !important;
 }

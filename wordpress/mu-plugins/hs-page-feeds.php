@@ -41,33 +41,6 @@ final class HS_Page_Feeds {
 				}
 			);
 		}
-		add_filter( 'td_data_source_blocks_query_args', array( __CLASS__, 'home_grid' ), 31, 2 );
-	}
-
-	/** Load Composer layout corrections only on the front page. */
-	public static function home_styles(): void {
-		if ( is_front_page() ) {
-			wp_enqueue_style( 'hs-home-feeds', plugin_dir_url( __FILE__ ) . 'hs-page-feeds/home.css', array(), '1.0.0' );
-		}
-	}
-
-	/**
-	 * The standalone VIP grid used an offset of one as a guess at how many
-	 * VIP stories appeared above. Keep the offsets of the successive lead rows.
-	 *
-	 * @param mixed $args Query built by Newspaper.
-	 * @param mixed $atts Grid attributes.
-	 * @return mixed
-	 */
-	public static function home_grid( $args, $atts ) {
-		if ( ! is_array( $args ) || empty( $atts['grid_layout'] ) || empty( $atts['category_id'] )
-			|| 1 !== (int) ( $atts['offset'] ?? 0 ) || ! empty( $atts['installed_post_types'] )
-			|| ! empty( $atts['ajax_pagination'] ) || ! empty( $atts['post_ids'] ) || ! empty( $atts['sort'] )
-			|| 'vip' !== ( get_category( (int) $atts['category_id'] )->slug ?? '' ) ) {
-			return $args;
-		}
-		unset( $args['offset'] );
-		return self::exclude( $args );
 	}
 
 	/**
@@ -80,11 +53,6 @@ final class HS_Page_Feeds {
 	 * @return array<array-key, mixed>|string
 	 */
 	private static function home_block( $atts ) {
-		if ( 'td_category_ids_filter' === ( $atts['td_ajax_filter_type'] ?? '' )
-			&& 'Все классы' === trim( (string) ( $atts['td_filter_default_txt'] ?? '' ) )
-			&& 'Сортировка:' === ( $atts['custom_title'] ?? '' ) ) {
-			$atts['custom_title'] = 'Класс:';
-		}
 		if ( self::$seen && 'next_prev' === ( $atts['ajax_pagination'] ?? '' )
 			&& ( ! empty( $atts['category_id'] ) || ! empty( $atts['category_ids'] ) )
 			&& empty( $atts['post_ids'] ) && empty( $atts['offset'] ) && empty( $atts['sort'] )
@@ -136,4 +104,3 @@ final class HS_Page_Feeds {
 }
 
 add_action( 'td_wp_booster_after_header', array( HS_Page_Feeds::class, 'start' ), 30 );
-add_action( 'wp_enqueue_scripts', array( HS_Page_Feeds::class, 'home_styles' ), 20 );

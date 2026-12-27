@@ -25,7 +25,8 @@ class PageFeeds(unittest.TestCase):
         bg, guides, curated = map(json.loads, result[:3])
         self.assertEqual(curated['post_ids'], '1,2')
         self.assertEqual(guides['td_ajax_filter_type'], 'td_category_ids_filter')
-        self.assertEqual(guides['custom_title'], 'Класс:')
+        self.assertEqual(guides['custom_title'], 'Сортировка:')
+        self.assertEqual(result[4], [], 'Composer owns the homepage layout')
 
         # Use module positions as IDs. Later candidates are synthetic.
         def pages(attrs, candidates):
@@ -42,16 +43,12 @@ class PageFeeds(unittest.TestCase):
         self.assertEqual(len(home), 41)
         self.assertEqual(len(set(home)), 41)
 
-    def test_vip_grid_skips_all_lead_stories_without_skipping_unseen_stories(self):
+    def test_vip_grid_honours_the_offset_set_in_composer(self):
         fixture = Path(__file__).parent / 'fixtures/page-feeds.php'
         result = json.loads(subprocess.check_output(['php', str(fixture), 'home']))
         vip, continuation, other, curated, paged, custom_type = result[3]
         self.assertEqual(vip['post_status'], 'publish')
         self.assertEqual(vip['meta_query'], [{'key': 'visibility', 'compare': 'NOT EXISTS'}])
-        available = [post for post in (2, 3, 6, 101, 15, 16, 17, 18)
-                     if post not in vip['post__not_in']]
-        start = vip.get('offset', 0)
-        self.assertEqual(available[start:start + vip['posts_per_page']], [15, 16, 17])
-        for grid, offset in ((continuation, 5), (other, 1), (curated, 1), (paged, 1), (custom_type, 1)):
+        for grid, offset in ((vip, 1), (continuation, 5), (other, 1), (curated, 1), (paged, 1), (custom_type, 1)):
             self.assertEqual(grid['post__not_in'], [101])
             self.assertEqual(grid['offset'], offset)
