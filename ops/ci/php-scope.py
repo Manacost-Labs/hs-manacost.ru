@@ -27,7 +27,10 @@ def javascript(path):
 def unread(path):
     if path in UNREAD_CONFIG:
         return True
-    if javascript(path) or path in {"ops/ci/php-scope.py", "ops/contracts/wordpress_sources.py"}:
+    if javascript(path) or path in {
+        "ops/ci/php-scope.py", "ops/contracts/wordpress_sources.py",
+        "tests/test_project_architecture.py",  # Includes the installed-tool check run only by quality-changed.
+    }:
         return False
     if path.startswith(("ops/code-quality/", "tests/phpunit/")):
         return False
