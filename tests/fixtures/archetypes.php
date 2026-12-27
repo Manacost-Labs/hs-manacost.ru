@@ -169,6 +169,8 @@ function wp_safe_redirect($location, $status = 302) { throw new Redirected($stat
 function get_post_type($id) { return 328131 === $id ? 'hs_deck' : 'post'; }
 function get_post_status($id) { return $GLOBALS['deck_status'] ?? 'publish'; }
 function is_admin() { return $GLOBALS['admin'] ?? false; }
+function wp_doing_cron() { return $GLOBALS['cron'] ?? false; }
+function get_post_meta($id, $key, $single = false) { return $GLOBALS['title_meta'][$id][$key] ?? ''; }
 function wp_doing_ajax() { return $GLOBALS['ajax'] ?? false; }
 
 function check(bool $condition, string $message): void {
@@ -191,9 +193,27 @@ check('Cannon Warrior' === apply_filters('post_title', 'Cannon Warrior', 328131,
 check('Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 5), 'Do not rename an article');
 check('Cannon Warrior от MildreldHS' === apply_filters('the_title', 'Cannon Warrior от MildreldHS', 328131), 'Keep editorial wording');
 $term = new WP_Term(13, 'Cannon Warrior', 'cannon-warrior');
-$shown = apply_filters('get_the_terms', [$term], 328131, 'deck_archetype')[0];
-check('Воин с Главным канониром' === $shown->name && $shown->slug === $term->slug && $shown->term_id === $term->term_id
-    && $term->name === 'Cannon Warrior', 'Related deck heading keeps the term identity and leaves the cached object intact');
+$cron = true;
+check('Cannon Warrior' === apply_filters('post_title', 'Cannon Warrior', 328131, 'display')
+    && 'Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131)
+    && $term === apply_filters('get_the_terms', [$term], 328131, 'deck_archetype')[0], 'Cron needs the original deck title and term to persist translations');
+unset($cron);
+check($term === apply_filters('get_the_terms', [$term], 328131, 'deck_archetype')[0]
+    && 'Cannon Warrior' === $term->name
+    && 'Воин с Главным канониром' === apply_filters('hs_decks_related_archetype_name', $term->name),
+    'Translate the related heading only, preserving terms for importers and matching');
+foreach ([
+    ['Cannon Warrior', 'Cannon Воин', 'Воин с Главным канониром'],
+    ['Archmage Paladin', 'Чистый Паладин', 'Паладин с Пленным верховным магом'],
+    ['Pure Paladin', 'Чистый Паладин', 'Чистый Паладин'],
+] as [$source, $stored, $expected]) {
+    $title_meta[328131] = ['_hs_english_title_source' => $source, '_hs_english_title_auto' => $stored];
+    check($expected === apply_filters('the_title', $stored, 328131) && $expected === apply_filters('post_title', $stored, 328131, 'display'),
+        'Translate a known stale automatic label only for its source');
+    $title_meta[328131]['_hs_english_title_auto'] = 'Другой перевод';
+    check($stored === apply_filters('the_title', $stored, 328131), 'Do not replace an editorial correction after automatic translation');
+}
+unset($title_meta);
 $deck_status = 'draft';
 check('Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Leave drafts as written');
 unset($deck_status);
@@ -699,6 +719,8 @@ $first_build = $snap['formats']['standard']['items']['c-thun-druid']['decks'][0]
 HS_Archetypes_Links::register();
 check(empty($hooks['redis_object_cache_flush']), 'Frontend requests never warm the index');
 define('WP_CLI', true);
+check('Cannon Warrior' === apply_filters('post_title', 'Cannon Warrior', 328131, 'display')
+    && 'Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Command-line imports retain the English source');
 HS_Archetypes_Links::register();
 $transients = [];
 $beforeWarm = [$requests, $options];

@@ -1886,6 +1886,13 @@
       {
         "name": "_hs_english_title_auto",
         "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
+        "line": 210
+      },
+      {
+        "name": "_hs_english_title_auto",
+        "resolved": true,
         "api": "update_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-archetype-translations.php",
         "line": 1059
@@ -1931,6 +1938,13 @@
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-english-title-monitor.php",
         "line": 321
+      },
+      {
+        "name": "_hs_english_title_source",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
+        "line": 208
       },
       {
         "name": "_hs_english_title_source",

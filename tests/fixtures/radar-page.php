@@ -68,6 +68,8 @@ require $wp . 'mu-plugins/hs-archetypes.php';
 require $wp . 'mu-plugins/hs-manacost-category-archive/archive.php';
 require $wp . 'mu-plugins/hs-soft-nav.php';
 require $wp . 'plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php';
+$identity = apply_filters( 'hs_parses_graphs_archetype_labels', array( 'Beast Demon Hunter' => 'Beast Demon Hunter' ) );
+check( 'Охотник на демонов со зверями' === $identity['Beast Demon Hunter'], 'Replace an untranslated full class name as well as the DH abbreviation' );
 $page = new WP_Post();
 $old_names = array(
 	'Pure Paladin' => 'Чистый Паладин', 'Archmage Paladin' => 'Чистый Паладин',

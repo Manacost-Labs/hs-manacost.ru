@@ -40,7 +40,7 @@ trait HS_Decks_Card {
         $likes = get_post_meta($post_id, '_deck_likes', true) ?: 0;
         $dislikes = get_post_meta($post_id, '_deck_dislikes', true) ?: 0;
         $thumbnail_id = get_post_thumbnail_id($post_id);
-        $deck_image = ($thumbnail_id && !$deck_page) ? $this->render_deck_image_markup($thumbnail_id, $title, $priority_image, $use_wide_image, $feed_card ? $post_id : 0, $deck_code) : '';
+        $deck_image = ($thumbnail_id && !$deck_page) ? $this->render_deck_image_markup($thumbnail_id, $title, $priority_image, $use_wide_image, $post_id, $deck_code, $feed_card) : '';
         $dust_cost = $article ? Unified_HS_Article_Deck::dust((string) $deck_code, $dust_cost) : (int) $dust_cost;
         $stats = $this->get_deck_stats($post_id);
         $wins = $stats['wins'];

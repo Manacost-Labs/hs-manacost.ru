@@ -40,6 +40,30 @@ $nav = HS_Manacost_Archive_Media::repair($button . $remote . $button, 98001);
 if ($stable . $remote . $stable !== $nav || $nav !== HS_Manacost_Archive_Media::repair($nav, 98001)) {
     throw new RuntimeException('Each back-to-top link must keep its working 198px image without broken 300px and 320px candidates.');
 }
+// Only historical crops survived for these slides. Never request one under the original filename.
+foreach ([
+    [37567, '2016/07/6.gif', '2016/07/6-600x360.gif'],
+    [37786, '2016/07/14.jpg', '2016/07/14-600x360.jpg'],
+    [34363, '2016/05/Koloda_Ktun_Voina_1.jpg', '2016/05/Koloda_Ktun_Voina_1-600x360.jpg'],
+    [50678, '2016/12/АвианаКунМиниатюра.jpg', '2016/12/АвианаКунМиниатюра-198x101.jpg'],
+    [51730, '2016/12/Gayd_Controll_Miracle_Rogue.jpg', '2016/12/Gayd_Controll_Miracle_Rogue-218x150.jpg'],
+] as [$article, $original, $survivor]) {
+    $source = '<a href="https://hs-manacost.com/wp-content/uploads/' . $original . '">'
+        . '<img src="blur.gif" data-lazy-src="/wp-content/uploads/' . $original . '" alt="Слайд"></a>';
+    $expectedSlide = str_replace($original, $survivor, $source);
+    $outside = '<img src="https://example.org/wp-content/uploads/' . $original . '">';
+    if (HS_Manacost_Archive_Media::repair($source . $outside, $article) !== $expectedSlide . $outside
+        || HS_Manacost_Archive_Media::repair($expectedSlide, $article) !== $expectedSlide
+        || HS_Manacost_Archive_Media::repair($source, 39357) !== $source) {
+        throw new RuntimeException("Wrong archive slide for $article.");
+    }
+}
+$base = '/wp-content/uploads/2016/07/';
+$photo = '<img src="' . $base . '15.jpg" srcset="' . $base . '15-240x300.jpg 240w, ' . $base . '15.jpg 1729w">';
+$absent = '<img src="' . $base . '14.gif">';
+if (HS_Manacost_Archive_Media::repair($photo . $absent, 37567) !== str_replace($base . '15-240x300.jpg 240w, ', '', $photo) . $absent) {
+    throw new RuntimeException('Do not substitute another DreamHack photograph for the missing fourteenth one.');
+}
 // Missing 2015 card thumbnails must resolve only in the reviewed articles.
 foreach ([
     'Огненный-шар-227x300.png' => [11893, 14119, 16647, 18176, 19385, 61691],
@@ -120,7 +144,7 @@ foreach ([
     [20501, 1116, '2015/02/Доктор-Бум.png', '', ''],
     [20501, 243, '2015/02/Ноздорму.png', '198x300', ''],
     [20501, 317, '2015/02/Хранитель-истории-Чо.png', '198x300', 'EX1_100'],
-    [20501, 337, '2015/02/EX1_557.png', '198x300', 'EX1_557'],
+    [20501, 337, '2015/02/EX1_557.png', '198x300', ''],
     [20501, 14312, '2015/08/fine.png', '', ''],
     [21867, 14312, '2015/08/fine.png', '', ''],
     [21867, 10615, '2015/05/Paladinicon.png', '', ''],
@@ -157,8 +181,9 @@ $pair = '<a href="' . $nat . '.png"><img class="wp-image-337" src="placeholder.g
 $tags = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($pair, 20501));
 $wrongCard = str_replace('wp-image-337', 'wp-image-317', $pair);
 if (!$tags->next_tag('IMG') || $tags->get_attribute('src') !== 'placeholder.gif'
-    || $tags->get_attribute('data-lazy-src') !== HS_Card_Renders::url('EX1_557', 512)
-    || $tags->get_attribute('data-lazy-srcset') !== null || $tags->get_attribute('data-lazy-sizes') !== null
+    || $tags->get_attribute('data-lazy-src') !== '/wp-content/uploads/2015/02/EX1_557-198x300.png'
+    || $tags->get_attribute('data-lazy-srcset') !== $local . '-198x300.png 198w, ' . $local . '.png 307w'
+    || $tags->get_attribute('data-lazy-sizes') !== '100vw' || $tags->get_attribute('title') !== null
     || HS_Manacost_Archive_Media::repair($wrongCard, 20501) !== $wrongCard) {
     throw new RuntimeException('Do not let lazy loading select a missing Nat Pagle PNG.');
 }

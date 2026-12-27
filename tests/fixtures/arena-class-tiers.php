@@ -68,7 +68,8 @@ function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false); }
 function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8', false) : ''; }
 // The site runs on Moscow time: a reading at 21:30 UTC belongs to the next Moscow day.
-function wp_date($format, $timestamp) { return (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone('Europe/Moscow'))->format($format); }
+function wp_timezone() { return new DateTimeZone('Europe/Moscow'); }
+function wp_date($format, $timestamp) { return (new DateTimeImmutable('@' . $timestamp))->setTimezone(wp_timezone())->format($format); }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return str_replace(dirname(__DIR__, 2) . '/wordpress/mu-plugins', 'https://fixture.invalid/wp-content/mu-plugins', dirname($file)) . '/'; }
 function wp_style_is($handle, $status = 'enqueued') {
@@ -438,6 +439,7 @@ $late['patches'] = [['version' => '37.2.2', 'at' => strtotime('2026-12-10T22:03:
 $report = HS_Arena_Class_Tiers_Render::page($late);
 check(str_contains($report, '<a href="https://hs-manacost.ru/report/">патч <b>37.2.2</b> от 10 декабря</a>'), 'Use the release date even when the report came out after midnight');
 check(str_contains($report, 'style="left:33.33%">Патч 37.2.2</span>'), 'Chart and heading use the same release day');
+check($late['patches'][0]['at'] === strtotime('2026-12-10T22:03:35Z'), 'The original publication timestamp is unchanged');
 $late['patches'][0]['version'] = '99.9.9';
 check(str_contains(HS_Arena_Class_Tiers_Render::page($late), 'патч <b>99.9.9</b> от 11 декабря'), 'A new patch without a catalog entry uses the local article date');
 

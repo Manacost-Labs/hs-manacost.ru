@@ -44,7 +44,18 @@ final class HS_Arena_Class_Tiers_Render {
 	public static function page( array $stored ): string {
 		$classes = $stored['classes'];
 		$history = $stored['history'];
-		$head    = self::masthead( $classes, $stored['fetched_at'], $stored['patches'][0] ?? null );
+		// Both the chart and the heading format local timestamps. Only this copy
+		// uses the release day, since the linked report can arrive after midnight.
+		if ( $stored['patches'] && class_exists( 'HS_Patch_Archive' ) ) {
+			$catalog = HS_Patch_Archive::catalog();
+			foreach ( $stored['patches'] as $index => $patch ) {
+				$day = $catalog[ $patch['version'] ]['date'] ?? '';
+				if ( '' !== $day ) {
+					$stored['patches'][ $index ]['at'] = ( new DateTimeImmutable( $day, wp_timezone() ) )->getTimestamp();
+				}
+			}
+		}
+		$head = self::masthead( $classes, $stored['fetched_at'], $stored['patches'][0] ?? null );
 		if ( array() === $classes ) {
 			return self::frame( '<p class="hs-act-empty">Статистика классов загружается и появится здесь в течение часа. Пока можно посмотреть <a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">колоды для Арены на 12 побед</a>.</p>', $head );
 		}
@@ -114,8 +125,7 @@ final class HS_Arena_Class_Tiers_Render {
 			$stats .= '<li>' . self::ICON_RUNS . '<b>' . esc_html( HS_Arena_Class_Tiers_Format::number( $runs ) ) . '</b> ' . esc_html( HS_Arena_Class_Tiers_Format::plural( $runs, 'забег', 'забега', 'забегов' ) ) . ' за сутки</li>';
 		}
 		if ( null !== $patch ) {
-			$day     = HS_Arena_Class_Tiers_Format::patch_day( $patch );
-			$version = 'патч <b>' . esc_html( $patch['version'] ) . '</b> от ' . esc_html( HS_Arena_Class_Tiers_Format::long_day( $day ) );
+			$version = 'патч <b>' . esc_html( $patch['version'] ) . '</b> от ' . esc_html( HS_Arena_Class_Tiers_Format::day( $patch['at'] ) );
 			$stats  .= '<li>' . self::ICON_PATCH . ( '' !== $patch['url'] ? '<a href="' . esc_url( $patch['url'] ) . '">' . $version . '</a>' : $version ) . '</li>';
 		}
 		return '<header class="hs-act-band">' . self::band_art()

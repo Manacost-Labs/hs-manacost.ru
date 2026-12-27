@@ -146,7 +146,7 @@ trait HS_Decks_Card_Images {
         return false;
     }
 
-    private function render_deck_image_markup($thumbnail_id, $title, $priority_image = false, $wide_image = false, $feed_post_id = 0, $deck_code = '') {
+    private function render_deck_image_markup($thumbnail_id, $title, $priority_image = false, $wide_image = false, $post_id = 0, $deck_code = '', $feed_card = false) {
         $image = $this->get_attachment_image_render_data($thumbnail_id);
         if (empty($image['src'])) {
             return '';
@@ -175,7 +175,7 @@ trait HS_Decks_Card_Images {
             'sizes' => $responsive_sizes,
         );
 
-        if ($this->needs_russian_preview($feed_post_id, $title, $deck_code, $image['fallback_src'])) {
+        if ($feed_card && $this->needs_russian_preview($post_id, $title, $deck_code, $image['fallback_src'])) {
             $attributes['data-deckview-ru'] = '1';
         }
         if ($image['fallback_src'] !== '' && $image['fallback_src'] !== $image['src']) {

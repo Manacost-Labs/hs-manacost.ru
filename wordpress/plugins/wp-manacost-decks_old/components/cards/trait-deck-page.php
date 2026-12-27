@@ -129,7 +129,7 @@ trait HS_Decks_Deck_Page {
 
                 return array(
                     'filters' => array('hs_archetype' => $archetype->slug, 'hs_mode' => $mode_slug),
-                    'title' => sprintf('Другие колоды архетипа «%s»', $archetype->name),
+                    'title' => sprintf('Другие колоды архетипа «%s»', apply_filters('hs_decks_related_archetype_name', $archetype->name)),
                     'all_url' => $all_url,
                     'all_label' => 'Все колоды архетипа',
                 );

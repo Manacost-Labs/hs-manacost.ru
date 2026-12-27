@@ -45,7 +45,7 @@ class SeoAuditFixesTests(unittest.TestCase):
             self.assertTrue(post.isdigit())
             for path, target in missing.items():
                 self.assertNotIn(path, restored)
-                self.assertRegex(path, r"^201[5-9]/[01]\d/[^/%?#\\]+\.(?:png|jpe?g)$")
+                self.assertRegex(path, r"^201[5-9]/[01]\d/[^/%?#\\]+\.(?:png|jpe?g|gif)$")
                 if target:
                     self.assertIn(target, restored)
                     self.assertEqual(re.sub(r"-\d+x\d+(?=\.[^.]+$)", "", path),

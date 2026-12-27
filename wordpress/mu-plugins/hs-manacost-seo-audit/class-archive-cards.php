@@ -32,16 +32,11 @@ final class HS_Manacost_Archive_Cards {
 	/** Printed cards identified by their attachment names in the 2015 guide. */
 	private const LIBRARY = array(
 		317 => 'EX1_100',
-		337 => 'EX1_557',
 	);
 
 	/** Remove failed WordPress candidates only on the confirmed proxy image. */
 	private const SIZES = array(
-		337   => array(
-			'2015/02/EX1_557.png'         => '',
-			'2015/02/EX1_557-198x300.png' => '',
-			'2015/02/EX1_557-236x357.png' => '',
-		),
+		337   => array( '2015/02/EX1_557-236x357.png' => '' ),
 		14312 => array( '2015/08/fine-198x61.png' => '' ),
 		10615 => array(
 			'2015/05/Paladinicon-198x198.png' => '',
@@ -116,7 +111,7 @@ final class HS_Manacost_Archive_Cards {
 	 */
 	private static function repair_image( WP_HTML_Tag_Processor $tags, string $file, int $id ): bool {
 		$card = self::LIBRARY[ $id ] ?? '';
-		if ( $card || 243 === $id ) {
+		if ( $card || 243 === $id || 337 === $id ) {
 			$file = substr( $file, 0, -4 ) . '-198x300.png';
 		}
 		$target = $card ? HS_Card_Renders::url( $card, 512 ) : '/wp-content/uploads/' . $file;

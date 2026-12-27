@@ -320,6 +320,17 @@ hs_integration_assert(
 );
 hs_integration_assert(substr_count($card_page_html, 'class="hs-deck-related-item"') === 2, 'related block must list only visible decks of the same archetype and format');
 
+$related_label = static fn($name) => $name === 'Чистый Паладин' ? 'Паладин для проверки' : $name;
+add_filter('hs_decks_related_archetype_name', $related_label, 99);
+$related_html = $card_page_panel->invoke($card_manager, $card_deck_ids[0]);
+remove_filter('hs_decks_related_archetype_name', $related_label, 99);
+hs_integration_assert(
+    str_contains($related_html, '>Другие колоды архетипа «Паладин для проверки»</h2>')
+        && str_contains($related_html, '/deck-archetype/chistyj-paladin/?hs_mode=standart')
+        && get_the_terms($card_deck_ids[0], 'deck_archetype')[0]->name === 'Чистый Паладин',
+    'Changing a related heading must preserve the original term and query'
+);
+
 // The archetype term page links its statistics on the site, found by the same lookup; never HearthPulse.
 $_GET['hs_mode'] = 'standart';
 $card_term_html = $card_manager->archetype_shortcode(array('slug' => 'chistyj-paladin'));

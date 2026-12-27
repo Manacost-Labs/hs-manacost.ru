@@ -153,7 +153,7 @@ final class HS_Archetypes_Labels {
 		add_filter( 'hs_parses_graphs_archetype_labels', array( self::class, 'dictionary' ) );
 		add_filter( 'the_title', array( self::class, 'deck_title' ), 9, 2 );
 		add_filter( 'post_title', array( self::class, 'deck_title' ), 9, 3 );
-		add_filter( 'get_the_terms', array( self::class, 'deck_terms' ), 10, 3 );
+		add_filter( 'hs_decks_related_archetype_name', array( self::class, 'heading' ) );
 	}
 
 	/**
@@ -192,33 +192,38 @@ final class HS_Archetypes_Labels {
 	 * @param string $context Post field context.
 	 */
 	public static function deck_title( string $title, int $post_id = 0, string $context = 'display' ): string {
-		if ( ! isset( self::NAMES[ $title ] ) || 'display' !== $context || ! $post_id || ( is_admin() && ! wp_doing_ajax() )
-			|| 'hs_deck' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+		static $stale = null;
+		$stale      ??= array_fill_keys( array_column( self::NAMES, 1 ), true );
+		if ( ( ! isset( self::NAMES[ $title ] ) && ! isset( $stale[ $title ] ) ) || 'display' !== $context || ! $post_id
+			|| wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+			|| ( is_admin() && ! wp_doing_ajax() ) || 'hs_deck' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+			return $title;
+		}
+		if ( isset( self::NAMES[ $title ] ) ) {
+			return self::heading( $title );
+		}
+
+		// A Russian label can belong to several archetypes. Verify the source
+		// and the last automated title so a later editorial change wins.
+		$source = get_post_meta( $post_id, '_hs_english_title_source', true );
+		if ( ! is_string( $source ) || ( self::NAMES[ $source ][1] ?? '' ) !== $title
+			|| get_post_meta( $post_id, '_hs_english_title_auto', true ) !== $title ) {
+			return $title;
+		}
+		return self::heading( $source );
+	}
+
+	/**
+	 * Translate a display label without filtering terms used for imports or matching.
+	 *
+	 * @param string $title Unmodified name.
+	 */
+	public static function heading( string $title ): string {
+		if ( ! isset( self::NAMES[ $title ] ) ) {
 			return $title;
 		}
 		$name = trim( wp_strip_all_tags( (string) apply_filters( 'hs_archetypes_russian_name', '', $title ) ) );
 		return self::resolve( $title, '' !== $name && mb_strlen( $name ) <= 80 ? $name : $title );
-	}
-
-	/**
-	 * Translate related-deck headings without mutating objects from the term cache.
-	 *
-	 * @param WP_Term[]|false|WP_Error $terms    Terms of this deck.
-	 * @param int                      $post_id WordPress ID.
-	 * @param string                   $taxonomy Taxonomy name.
-	 * @return WP_Term[]|false|WP_Error
-	 */
-	public static function deck_terms( $terms, int $post_id, string $taxonomy ) {
-		if ( 'deck_archetype' === $taxonomy && is_array( $terms ) ) {
-			foreach ( $terms as $i => $term ) {
-				$name = self::deck_title( $term->name, $post_id );
-				if ( $name !== $term->name ) {
-					$terms[ $i ]       = clone $term;
-					$terms[ $i ]->name = $name;
-				}
-			}
-		}
-		return $terms;
 	}
 
 	/**
@@ -245,7 +250,7 @@ final class HS_Archetypes_Labels {
 		foreach ( $names as $original => $name ) {
 			$english = $keys[ self::key( (string) $original ) ] ?? null;
 			if ( null !== $english ) {
-				$names[ $original ] = self::resolve( $english, $name );
+				$names[ $original ] = self::resolve( $english, self::key( $name ) === self::key( $english ) ? $english : $name );
 				unset( $missing[ $english ] );
 			}
 		}
