@@ -75,6 +75,13 @@ final class HS_Manacost_SEO_Content {
 	public const BRAND_ALTERNATE_NAMES = array( 'Манакост', 'Manacost', 'HS Manacost', 'ХС Манакост' );
 
 	/**
+	 * Official brand profiles merged into Organization.sameAs.
+	 *
+	 * @var array<int, string>
+	 */
+	public const BRAND_SAME_AS = array( 'https://vk.com/manacost', 'https://t.me/manacost_ru' );
+
+	/**
 	 * Curated fallback titles for bare-titled hub pages when no custom SEO title is configured.
 	 *
 	 * @var array<string, string>
@@ -117,6 +124,10 @@ final class HS_Manacost_SEO_Content {
 		add_filter( 'robots_txt', array( self::class, 'filter_robots_txt_clean_param' ), 900, 2 );
 		add_action( 'indexpilot_schema_graph', array( self::class, 'filter_schema_graph' ), 20, 2 );
 		add_action( 'template_redirect', array( self::class, 'send_feed_robots_header' ), 20 );
+		add_filter( 'feed_links_show_comments_feed', '__return_false' );
+		add_action( 'rss2_ns', array( self::class, 'render_rss_media_namespace' ) );
+		add_filter( 'the_excerpt_rss', array( self::class, 'filter_rss_excerpt' ), 20 );
+		add_action( 'rss2_item', array( self::class, 'render_rss_media_item' ) );
 		add_filter( 'the_content', array( self::class, 'fill_content_image_alts' ), 95 );
 		add_action( 'wp_head', array( self::class, 'render_adsense_cls_css' ), 5 );
 	}
@@ -463,9 +474,11 @@ final class HS_Manacost_SEO_Content {
 		}
 
 		$org = $graph->first( 'Organization' );
-		if ( is_array( $org ) && empty( $org['alternateName'] ) ) {
-			$org['alternateName'] = self::BRAND_ALTERNATE_NAMES;
-			$graph->add( $org );
+		if ( is_array( $org ) ) {
+			$updated_org = self::enrich_organization_schema( $org );
+			if ( null !== $updated_org ) {
+				$graph->add( $updated_org );
+			}
 		}
 
 		$node = $graph->first( 'NewsArticle' );
@@ -487,6 +500,29 @@ final class HS_Manacost_SEO_Content {
 			$node['@type'] = 'Article';
 			$graph->add( $node );
 		}
+	}
+
+	/**
+	 * Enriches Organization schema with brand alternateName and official sameAs profiles.
+	 *
+	 * @param array<string, mixed> $org Organization schema node.
+	 * @return array<string, mixed>|null Updated node, or null when already complete.
+	 */
+	private static function enrich_organization_schema( array $org ): ?array {
+		$changed = false;
+		if ( empty( $org['alternateName'] ) ) {
+			$org['alternateName'] = self::BRAND_ALTERNATE_NAMES;
+			$changed              = true;
+		}
+		$same_as = isset( $org['sameAs'] ) && is_array( $org['sameAs'] )
+			? array_values( array_filter( array_map( 'strval', $org['sameAs'] ), static fn( string $u ): bool => '' !== $u ) )
+			: array();
+		$merged  = array_values( array_unique( array_merge( $same_as, self::BRAND_SAME_AS ) ) );
+		if ( $merged !== $same_as ) {
+			$org['sameAs'] = $merged;
+			$changed       = true;
+		}
+		return $changed ? $org : null;
 	}
 
 	/**
@@ -587,6 +623,186 @@ final class HS_Manacost_SEO_Content {
 
 		$card_id = strtoupper( $matches[1] );
 		return $card_names[ $card_id ] ?? '';
+	}
+
+	/**
+	 * Declares the Media RSS namespace on RSS 2.0 feeds so Google Discover and feed readers parse cover images.
+	 */
+	public static function render_rss_media_namespace(): void {
+		echo "xmlns:media=\"http://search.yahoo.com/mrss/\"\n";
+	}
+
+	/**
+	 * Fills empty RSS item descriptions from IndexPilot meta description or the public lead without leaking locked VIP text.
+	 *
+	 * @param mixed $excerpt Existing RSS excerpt.
+	 * @return mixed
+	 */
+	public static function filter_rss_excerpt( $excerpt ) {
+		if ( is_string( $excerpt ) && '' !== trim( $excerpt ) ) {
+			return $excerpt;
+		}
+		if ( ! function_exists( 'get_post' ) ) {
+			return $excerpt;
+		}
+		$post = get_post();
+		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || '' !== (string) $post->post_password ) {
+			return $excerpt;
+		}
+		$meta_desc = function_exists( 'get_post_meta' )
+			? (string) get_post_meta( $post->ID, '_indexpilot_description', true )
+			: '';
+		$built     = self::build_rss_description(
+			$meta_desc,
+			(string) $post->post_content,
+			(string) $post->post_title,
+			(string) $post->post_type,
+			(string) $post->post_name
+		);
+		return '' !== $built ? $built : $excerpt;
+	}
+
+	/**
+	 * Pure RSS description builder: prefers explicit SEO description, then unlocked body lead, then title fallback.
+	 *
+	 * @param string $meta_description Saved IndexPilot meta description.
+	 * @param string $content          Raw post_content.
+	 * @param string $title            Post title.
+	 * @param string $post_type        Post type.
+	 * @param string $slug             Post slug.
+	 * @return string
+	 */
+	public static function build_rss_description(
+		string $meta_description,
+		string $content,
+		string $title,
+		string $post_type = 'post',
+		string $slug = ''
+	): string {
+		$clean_meta = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $meta_description ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+		if ( '' !== $clean_meta ) {
+			return $clean_meta;
+		}
+
+		$public = self::strip_locked_blocks( $content );
+		if ( function_exists( 'strip_shortcodes' ) ) {
+			$public = strip_shortcodes( $public );
+		}
+		// Drop any unregistered shortcodes so raw tags never leak into RSS.
+		$public = (string) preg_replace( '/\[\/?[a-zA-Z][a-zA-Z0-9_\-]*(?:\s[^\]]*)?\]/', ' ', $public );
+		$plain  = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $public ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+
+		if ( '' !== $plain ) {
+			$limit = 220;
+			$len   = function_exists( 'mb_strlen' ) ? mb_strlen( $plain, 'UTF-8' ) : strlen( $plain );
+			if ( $len <= $limit ) {
+				return $plain;
+			}
+			$slice   = function_exists( 'mb_substr' ) ? mb_substr( $plain, 0, $limit - 1, 'UTF-8' ) : substr( $plain, 0, $limit - 1 );
+			$cut     = preg_replace( '/\s+\S*$/u', '', $slice );
+			$base    = is_string( $cut ) && '' !== trim( $cut ) ? $cut : $slice;
+			$trimmed = preg_replace( '/[\s.,;:–—-]+$/u', '', $base );
+			return ( is_string( $trimmed ) && '' !== $trimmed ? $trimmed : $base ) . '…';
+		}
+
+		return self::build_fallback_description( $title, $post_type, $slug );
+	}
+
+	/**
+	 * Strips VIP/paywall shortcode blocks before text extraction so locked content never leaks into RSS.
+	 *
+	 * @param string $content Raw post_content.
+	 * @return string
+	 */
+	public static function strip_locked_blocks( string $content ): string {
+		if ( ! str_contains( $content, '[' ) ) {
+			return $content;
+		}
+		$tag_pattern = '(?:panelVIP|vip_locker|(?:[a-zA-Z0-9_-]*(?:lock|paywall|premium|restrict|members|boosty)[a-zA-Z0-9_-]*))';
+		// Remove paired locked shortcode blocks first, preserving tags containing "block" (matching IndexPilot Paywall::is_lock).
+		$stripped = (string) preg_replace_callback(
+			'/\[\s*(' . $tag_pattern . ')(?![a-zA-Z0-9_-])(?:\s[^\]]*)?\][\s\S]*?\[\/\s*\1\s*\]/i',
+			static fn( array $found ): string => str_contains( strtolower( (string) $found[1] ), 'block' ) ? (string) $found[0] : ' ',
+			$content
+		);
+		// If an unclosed locker tag remains, drop everything from it onward rather than risking a leak.
+		if ( preg_match_all( '/\[\s*(' . $tag_pattern . ')(?![a-zA-Z0-9_-])(?:\s[^\]]*)?\]/i', $stripped, $matches, PREG_OFFSET_CAPTURE ) > 0 ) {
+			foreach ( $matches[1] as $index => $tag_match ) {
+				if ( ! str_contains( strtolower( (string) $tag_match[0] ), 'block' ) ) {
+					return substr( $stripped, 0, (int) $matches[0][ $index ][1] );
+				}
+			}
+		}
+		return $stripped;
+	}
+
+	/**
+	 * Emits a Media RSS <media:content> element for the post cover image using attachment metadata only (no disk I/O).
+	 */
+	public static function render_rss_media_item(): void {
+		if ( ! function_exists( 'get_post' ) || ! function_exists( 'wp_get_attachment_image_src' ) ) {
+			return;
+		}
+		$post = get_post();
+		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status || '' !== (string) $post->post_password ) {
+			return;
+		}
+		$image_id = function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $post ) : 0;
+		if ( $image_id <= 0 && function_exists( 'get_post_meta' ) ) {
+			$image_id = (int) get_post_meta( $post->ID, '_indexpilot_og_image_id', true );
+		}
+		if ( $image_id <= 0 ) {
+			return;
+		}
+		$src = wp_get_attachment_image_src( $image_id, 'full' );
+		if ( ! is_array( $src ) || '' === $src[0] ) {
+			return;
+		}
+		$mime = function_exists( 'get_post_mime_type' ) ? (string) get_post_mime_type( $image_id ) : '';
+		$tag  = self::format_rss_media_tag(
+			$src[0],
+			$mime,
+			(int) $src[1],
+			(int) $src[2]
+		);
+		if ( '' !== $tag ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- format_rss_media_tag escapes every attribute for XML context.
+			echo $tag . "\n";
+		}
+	}
+
+	/**
+	 * Formats a safe <media:content /> XML element for a validated HTTP(S) image URL.
+	 *
+	 * @param string $url    Image URL.
+	 * @param string $mime   Attachment MIME type.
+	 * @param int    $width  Image width in pixels.
+	 * @param int    $height Image height in pixels.
+	 * @return string
+	 */
+	public static function format_rss_media_tag( string $url, string $mime = '', int $width = 0, int $height = 0 ): string {
+		$clean = trim( explode( '#', $url, 2 )[0] );
+		if ( '' === $clean || 1 !== preg_match( '/^https?:\/\//i', $clean ) ) {
+			return '';
+		}
+		$esc_url = function_exists( 'esc_url' ) ? esc_url( $clean ) : htmlspecialchars( $clean, ENT_XML1 | ENT_QUOTES, 'UTF-8' );
+		if ( '' === $esc_url ) {
+			return '';
+		}
+		$attrs = array(
+			'url="' . $esc_url . '"',
+			'medium="image"',
+		);
+		if ( 1 === preg_match( '/^image\/[a-z0-9.+-]+$/i', $mime ) ) {
+			$attrs[] = 'type="' . strtolower( $mime ) . '"';
+		}
+		if ( $width > 0 ) {
+			$attrs[] = 'width="' . $width . '"';
+		}
+		if ( $height > 0 ) {
+			$attrs[] = 'height="' . $height . '"';
+		}
+		return "\t\t<media:content " . implode( ' ', $attrs ) . ' />';
 	}
 
 	/**

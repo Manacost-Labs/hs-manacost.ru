@@ -12,6 +12,7 @@ namespace IndexPilot\Sitemap;
 use IndexPilot\Redirects\RedirectedPosts;
 use IndexPilot\Resolver\Context;
 use IndexPilot\Resolver\MetaResolver;
+use IndexPilot\Schema\Paywall;
 
 /**
  * Записи, опубликованные за последние 48 часов. Закрытые от индексации, перенаправленные,
@@ -79,7 +80,19 @@ final class NewsProvider {
 			$post = get_post( $row['id'] );
 			$url  = $post instanceof \WP_Post ? (string) get_permalink( $post ) : '';
 
-			if ( '' === $url || ! EntryPolicy::allows( $url, $this->resolver->indexing( new Context( Context::POST, $row['id'], $row['type'] ) ), isset( $redirected[ $row['id'] ] ) ) ) {
+			if ( '' === $url || ! $post instanceof \WP_Post
+				|| ! EntryPolicy::allows( $url, $this->resolver->indexing( new Context( Context::POST, $row['id'], $row['type'] ) ), isset( $redirected[ $row['id'] ] ) )
+				|| Paywall::has_locked( (string) $post->post_content ) ) {
+				continue;
+			}
+
+			/**
+			 * Разрешает исключить отдельную запись из карты новостей.
+			 *
+			 * @param bool     $include Включать ли запись в карту новостей.
+			 * @param \WP_Post $post    Запись.
+			 */
+			if ( ! (bool) apply_filters( 'indexpilot_news_sitemap_include_post', true, $post ) ) {
 				continue;
 			}
 

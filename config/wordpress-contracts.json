@@ -2409,6 +2409,13 @@
         "line": 436
       },
       {
+        "name": "_indexpilot_description",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
+        "line": 653
+      },
+      {
         "name": "_indexpilot_game",
         "resolved": true,
         "api": "get_post_meta",
@@ -2456,6 +2463,20 @@
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/seo/trait-robots.php",
         "line": 28
+      },
+      {
+        "name": "_indexpilot_og_image_id",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
+        "line": 179
+      },
+      {
+        "name": "_indexpilot_og_image_id",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
+        "line": 752
       },
       {
         "name": "_indexpilot_promo_off",
@@ -2784,7 +2805,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 614
+        "line": 830
       },
       {
         "name": "_wp_attachment_image_alt",
@@ -4053,7 +4074,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 343
+        "line": 354
       },
       {
         "name": "blog_public",
@@ -10566,14 +10587,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
-        "line": 87
+        "line": 92
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
-        "line": 98
+        "line": 141
       },
       {
         "name": "edit_post",

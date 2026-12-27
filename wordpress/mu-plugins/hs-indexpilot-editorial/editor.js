@@ -25,7 +25,14 @@
       status.textContent = 'Поле изменено. Для сохранения обновите запись.';
     };
   }
-  function show({ brief, terms }) {
+  function show({ brief, terms, cover_warnings }) {
+    if (Array.isArray(cover_warnings) && cover_warnings.length) {
+      for (const note of cover_warnings) {
+        const line = add(result, 'p', '');
+        add(line, 'strong', 'Обложка: ');
+        line.append(document.createTextNode(note));
+      }
+    }
     if (!brief.topic) {
       status.textContent = brief.conflict ? 'Совпали несколько тем. Уточните рубрики и метки.' :
         'Нет однозначной темы. Проверьте сочетание рубрик и меток.';
@@ -68,8 +75,16 @@
       const { signal } = controller;
       const categories = [...document.querySelectorAll('#categorychecklist input:checked')].map(el => el.value);
       const tags = [value('tax-input-post_tag'), value('new-tag-post_tag')];
-      const body = new URLSearchParams({action: 'hs_indexpilot_brief', post_id: root.dataset.post,
-        _ajax_nonce: root.dataset.nonce, categories: categories.join(','), tags: tags.join(',')});
+      const params = {
+        action: 'hs_indexpilot_brief',
+        post_id: root.dataset.post,
+        _ajax_nonce: root.dataset.nonce,
+        categories: categories.join(','),
+        tags: tags.join(','),
+      };
+      if (document.getElementById('_thumbnail_id')) params.thumbnail_id = value('_thumbnail_id');
+      if (document.getElementById('indexpilot_og_image_id')) params.og_image_id = value('indexpilot_og_image_id');
+      const body = new URLSearchParams(params);
       try {
         const response = await fetch(window.ajaxurl, { method: 'POST', body, signal });
         const data = await response.json();
@@ -84,13 +99,15 @@
     }, 350);
   }
   document.addEventListener('change', event => {
-    if (event.target.matches('#categorydiv input, #tax-input-post_tag')) refresh();
+    if (event.target.matches('#categorydiv input, #tax-input-post_tag, #_thumbnail_id, #indexpilot_og_image_id')) refresh();
   });
   document.addEventListener('input', event => {
     if (event.target.matches('#new-tag-post_tag, #title, #excerpt')) refresh();
   });
   const tags = document.querySelector('#tagsdiv-post_tag .tagchecklist');
   if (tags) new MutationObserver(refresh).observe(tags, {childList: true, subtree: true});
+  const featured = document.querySelector('#postimagediv .inside');
+  if (featured) new MutationObserver(refresh).observe(featured, {childList: true, subtree: true});
   root.querySelector('button').onclick = refresh;
   refresh();
 })();

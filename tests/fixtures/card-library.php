@@ -1222,8 +1222,8 @@ foreach (['standard','wild'] as $mode) {
 check(str_contains(request('/library/?q=' . rawurlencode('Чародейская')), 'Чародейская печать'), 'Arcane Seal in search');
 request(HS_Card_Library_Page::card_path(HS_Card_Library_Snapshot::card(132663)));
 $tags = HS_Card_Library_Seo::social([]);
-$preview = HS_Card_Renders::url('BE_EVENT_106', 512);
-check($preview !== '' && $tags['og:image'] === $preview && $tags['twitter:image'] === $preview, 'Same indexed render on both networks');
+$preview = explode('#', HS_Card_Renders::url('BE_EVENT_106', 512), 2)[0];
+check($preview !== '' && !str_contains($preview, '#') && $tags['og:image'] === $preview && $tags['twitter:image'] === $preview, 'Same clean indexed render on both networks');
 check($tags['og:image:width'] === '512' && $tags['og:image:height'] === '776' && $tags['og:image:alt'] === 'Чародейская печать — карта Hearthstone на Манакост', 'Actual dimensions and card name');
 $head = HS_Card_Library_Seo::social_head('<meta property="og:image" content="old">');
 check(substr_count($head, $preview) === 2 && str_contains($head, 'property="og:image:height" content="776"'), 'Complete partial head');
@@ -1231,6 +1231,10 @@ $entity = (new ReflectionMethod(HS_Card_Library_Seo::class, 'main_entity'))->inv
 check($entity['@type'] === 'Thing' && $entity['@id'] === $entity['url'].'#card' && $entity['image'] === $preview && $entity['name'] === 'Чародейская печать' && $entity['description'] !== '', 'Stable card schema');
 $picker = new ReflectionMethod(HS_Card_Library_Meta::class, 'card_preview');
 check(null === $picker->invoke(null, ['id'=>'ZZZ_NOT_RENDERED']), 'Unknown card keeps cover');
-check($picker->invoke(null, ['id'=>'BG20_101', 'name'=>'Турбохряк'])[0] === HS_Card_Renders::url('BG20_101', 512), 'BG preview');
+check($picker->invoke(null, ['id'=>'BG20_101', 'name'=>'Турбохряк'])[0] === explode('#', HS_Card_Renders::url('BG20_101', 512), 2)[0], 'BG preview');
+$rawFrame404 = HS_Card_Renders::url('VAC_446', 512);
+check(str_ends_with($rawFrame404, '#frame404'), 'Fixture render keeps #frame404 for CSS');
+$cleanFrame404 = $picker->invoke(null, ['id'=>'VAC_446', 'name'=>'Тест']);
+check(is_array($cleanFrame404) && !str_contains($cleanFrame404[0], '#') && $cleanFrame404[0] === explode('#', $rawFrame404, 2)[0], 'Card preview strips #frame404 from OG/schema URL');
 
 echo "PASS\n";

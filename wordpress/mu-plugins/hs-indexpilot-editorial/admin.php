@@ -79,6 +79,11 @@ final class HS_IndexPilot_Admin {
 	}
 
 	/**
+	 * Minimum cover width in pixels recommended for large Google Discover cards.
+	 */
+	public const DISCOVER_MIN_COVER_WIDTH = 1200;
+
+	/**
 	 * Use the native Analysis pane. The existing IndexPilot form owns saving.
 	 *
 	 * @param WP_Post $post Edited article.
@@ -87,8 +92,46 @@ final class HS_IndexPilot_Admin {
 		if ( 'post' !== $post->post_type || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return;
 		}
-		wp_enqueue_script( 'hs-indexpilot', plugins_url( 'editor.js', __FILE__ ), array(), '1.0', true );
+		wp_enqueue_script( 'hs-indexpilot', plugins_url( 'editor.js', __FILE__ ), array(), '1.1', true );
 		printf( '<section id="hs-ip" data-post="%d" data-nonce="%s"><h3>Тема и запросы</h3><div role="status"></div><div class="hs-ip-result"></div><button type="button" class="button">Обновить подсказки</button></section>', (int) $post->ID, esc_attr( wp_create_nonce( 'hs-ip-' . $post->ID ) ) );
+	}
+
+	/**
+	 * Checks featured and Open Graph cover images against Google Discover requirements without disk I/O.
+	 *
+	 * @param int $thumbnail_id Post featured image attachment ID.
+	 * @param int $og_image_id  Explicit IndexPilot Open Graph image attachment ID.
+	 * @return list<string>
+	 */
+	public static function cover_warnings( int $thumbnail_id, int $og_image_id ): array {
+		$warnings     = array();
+		$effective_id = $og_image_id > 0 ? $og_image_id : $thumbnail_id;
+		if ( $effective_id > 0 ) {
+			$width  = 0;
+			$height = 0;
+			if ( function_exists( 'wp_get_attachment_metadata' ) ) {
+				$meta = wp_get_attachment_metadata( $effective_id );
+				if ( is_array( $meta ) ) {
+					$width  = ! empty( $meta['width'] ) ? (int) $meta['width'] : 0;
+					$height = ! empty( $meta['height'] ) ? (int) $meta['height'] : 0;
+				}
+			}
+			if ( $width <= 0 && function_exists( 'wp_get_attachment_image_src' ) ) {
+				$src = wp_get_attachment_image_src( $effective_id, 'full' );
+				if ( is_array( $src ) ) {
+					$width  = (int) $src[1];
+					$height = (int) $src[2];
+				}
+			}
+			if ( $width > 0 && $width < self::DISCOVER_MIN_COVER_WIDTH ) {
+				$dims       = $height > 0 ? $width . '×' . $height . ' px' : $width . ' px';
+				$warnings[] = 'Обложка ' . $dims . ': для крупных карточек Google Discover нужна ширина не меньше ' . self::DISCOVER_MIN_COVER_WIDTH . ' px.';
+			}
+		}
+		if ( $og_image_id > 0 && $thumbnail_id > 0 && $og_image_id !== $thumbnail_id ) {
+			$warnings[] = 'Картинка для соцсетей (og:image) отличается от миниатюры записи — проверьте после замены обложки.';
+		}
+		return $warnings;
 	}
 
 	/** Resolve only the unsaved taxonomy selection. No post body is needed. */
@@ -128,10 +171,17 @@ final class HS_IndexPilot_Admin {
 		$pending = array_udiff( $names, array_column( $tags, 'name' ), 'strcasecmp' );
 		$brief   = HS_IndexPilot_Topics::selection( $cats, $tags, $pending );
 		$terms   = array_merge( array_column( $cats, 'name' ), $names );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via check_ajax_referer() above.
+		$thumb_raw = isset( $_POST['thumbnail_id'] ) ? sanitize_text_field( wp_unslash( $_POST['thumbnail_id'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via check_ajax_referer() above.
+		$og_raw = isset( $_POST['og_image_id'] ) ? sanitize_text_field( wp_unslash( $_POST['og_image_id'] ) ) : '';
+		$thumb  = '' !== $thumb_raw ? max( 0, (int) $thumb_raw ) : ( function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $id ) : 0 );
+		$og     = '' !== $og_raw ? max( 0, (int) $og_raw ) : (int) get_post_meta( $id, '_indexpilot_og_image_id', true );
 		wp_send_json_success(
 			array(
-				'terms' => $terms,
-				'brief' => $brief,
+				'terms'          => $terms,
+				'brief'          => $brief,
+				'cover_warnings' => self::cover_warnings( $thumb, $og ),
 			)
 		);
 	}

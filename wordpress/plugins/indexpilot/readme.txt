@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, hearthstone, indexnow
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 1.0.0-rc15.3
+Stable tag: 1.0.0-rc15.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,6 +50,9 @@ SEO для Hearthstone-сайтов: мета-теги, предпросмотр
 Удаление плагина стирает его данные только если в «IndexPilot» → «Настройки» отмечено «Удаление плагина: при удалении плагина стереть все его данные и настройки». Без этой настройки мета, настройки и таблицы остаются в базе.
 
 == Changelog ==
+
+= 1.0.0-rc15.4 =
+* Карта новостей /sitemap-news.xml не включает закрытые записи с paywall-шорткодами и поддерживает фильтр indexpilot_news_sitemap_include_post.
 
 = 1.0.0-rc15.3 =
 * Проверка индексации узнаёт статьи с тире и кириллицей в адресе.
