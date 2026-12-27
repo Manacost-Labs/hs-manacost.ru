@@ -1,3 +1,332 @@
-#hs-fun-decks { margin-block: 20px 40px; overflow-wrap: anywhere; }
-#hs-fun-decks .hs-tools { display: grid; gap: 12px; margin-bottom: 20px; }
-#hs-fun-decks .hs-fun-builds { margin-block: 16px 28px; }
+@charset "UTF-8";
+
+/* Scoped layout and Newspaper resets for /fun-decks/. Shared controls come from hs-soft-nav/tools.css. */
+#hs-fun-decks {
+	--fun-muted: #526371;
+	--fun-line: #d6e1e8;
+	--fun-surface: #fff;
+	--fun-link: #0b5f86;
+	margin-block: 16px 40px;
+	color: var(--hs-tool-text);
+	font: 400 15px/1.45 Roboto, Arial, sans-serif;
+	overflow-wrap: anywhere;
+}
+
+html[data-hs-theme="dark"] [data-hs-swap="fun-decks"] .td-main-content-wrap {
+	background: var(--hs-dark-surface, #191e22);
+}
+
+html[data-hs-theme="dark"] #hs-fun-decks {
+	--fun-muted: #b6c4cf;
+	--fun-line: #364754;
+	--fun-surface: var(--hs-dark-surface-2, #23282c);
+	--fun-link: var(--hs-dark-link, #79b8ec);
+}
+
+/* Neutralize Newspaper's global ul/li indentation (margin-left: 21px, line-height: 24px). */
+#hs-fun-decks .screen-reader-text {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+#hs-fun-decks ul,
+#hs-fun-decks li {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	line-height: inherit;
+}
+
+#hs-fun-decks .hs-tools {
+	display: grid;
+	gap: 10px;
+	margin-bottom: 16px;
+}
+
+#hs-fun-decks .hs-fun-controls-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 24px;
+}
+
+#hs-fun-decks .hs-tools nav strong {
+	color: var(--fun-muted);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav] ul {
+	position: relative;
+	gap: 4px;
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav] li > a {
+	position: relative;
+	z-index: 1;
+}
+
+#hs-fun-decks .hs-tools nav .hs-swap-bar {
+	background: var(--hs-filter-panel);
+	border-radius: var(--hs-tool-radius);
+	box-shadow: none;
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a {
+	display: inline-flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 2px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 4px 6px;
+	box-sizing: border-box;
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] img.hs-arch-crest {
+	display: block;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+}
+
+#hs-fun-decks .hs-fun-class-count {
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.85;
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a.is-empty {
+	opacity: 0.48;
+}
+
+#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a.is-empty:is(:hover, :focus-visible, [aria-current]) {
+	opacity: 1;
+}
+
+/* Results summary and shared view switcher share one compact row. */
+#hs-fun-decks .hs-fun-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 16px;
+	margin-bottom: 14px;
+}
+
+#hs-fun-decks .hs-fun-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	margin: 0;
+	color: var(--fun-muted);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+#hs-fun-decks .hs-fun-reset,
+#hs-fun-decks .hs-fun-foot a {
+	color: var(--fun-link);
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+#hs-fun-decks .hs-fun-reset:focus-visible,
+#hs-fun-decks .hs-fun-foot a:focus-visible,
+#hs-fun-decks .hs-fun-action:focus-visible {
+	outline: 3px solid var(--hs-filter-focus);
+	outline-offset: 2px;
+}
+
+#hs-fun-decks .hs-decks-view-switch {
+	margin: 0;
+}
+
+#hs-fun-decks .hs-fun-builds {
+	margin-block: 0 28px;
+}
+
+/* Sideboard group inside the card-tile list (Zilliax modules, E.T.C. band). */
+#hs-fun-decks .hs-fun-sideboard {
+	margin-top: 8px;
+	padding-top: 6px;
+	border-top: 1px solid var(--fun-line);
+}
+
+#hs-fun-decks .hs-fun-sideboard__label {
+	display: block;
+	margin-bottom: 4px;
+	color: var(--fun-muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+/* Actionable empty state. */
+#hs-fun-decks .hs-fun-empty {
+	padding: 20px;
+	margin-bottom: 24px;
+	border: 1px solid var(--fun-line);
+	border-top: 4px solid var(--hs-tool-action);
+	border-radius: var(--hs-tool-radius);
+	background: var(--fun-surface);
+}
+
+#hs-fun-decks .hs-fun-empty p {
+	margin: 0;
+	color: inherit;
+	font: inherit;
+}
+
+#hs-fun-decks .hs-fun-empty__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+#hs-fun-decks .hs-fun-action {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 8px 16px;
+	box-sizing: border-box;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 4px;
+	background: var(--hs-filter-panel);
+	color: var(--hs-filter-text);
+	font-weight: 700;
+	text-decoration: none;
+}
+
+#hs-fun-decks .hs-fun-action--primary {
+	border-color: transparent;
+	background: var(--hs-tool-action);
+	color: var(--hs-tool-panel);
+}
+
+#hs-fun-decks .hs-fun-action:hover {
+	background: var(--hs-filter-hover);
+	color: #fff;
+}
+
+#hs-fun-decks .hs-fun-action--primary:hover {
+	background: var(--hs-filter-accent);
+	color: var(--hs-tool-panel);
+}
+
+/* Structured fallback when wp-manacost-decks_old is inactive. */
+#hs-fun-decks .hs-fun-fallback {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+	gap: 16px;
+	margin-bottom: 28px;
+}
+
+#hs-fun-decks .hs-fun-fallback-card {
+	display: grid;
+	gap: 10px;
+	padding: 16px;
+	border: 1px solid var(--fun-line);
+	border-radius: var(--hs-tool-radius);
+	background: var(--fun-surface);
+}
+
+#hs-fun-decks .hs-fun-fallback-card h3 {
+	margin: 0;
+	font-size: 16px;
+	line-height: 1.3;
+}
+
+#hs-fun-decks .hs-fun-fallback-meta {
+	margin: 0;
+	color: var(--fun-muted);
+	font-size: 13px;
+}
+
+#hs-fun-decks .hs-fun-fallback-copyrow {
+	display: grid;
+	gap: 8px;
+}
+
+#hs-fun-decks .hs-fun-code-input {
+	width: 100%;
+	min-width: 0;
+	min-height: 40px;
+	padding: 6px 8px;
+	box-sizing: border-box;
+	border: 1px solid var(--fun-line);
+	border-radius: 4px;
+	background: var(--hs-tool-tint);
+	color: inherit;
+	font: 12.5px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+#hs-fun-decks .hs-fun-foot {
+	padding-top: 16px;
+	border-top: 1px solid var(--fun-line);
+}
+
+/* Compact mobile controls: format stays 2-up, classes form two clean 6-column rows. */
+@media (max-width: 767px) {
+	#hs-fun-decks .hs-fun-controls-top {
+		gap: 8px;
+	}
+
+	#hs-fun-decks .hs-tools [data-hs-swap-nav="format"] {
+		width: 100%;
+	}
+
+	#hs-fun-decks .hs-tools [data-hs-swap-nav="format"] ul {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		width: 100%;
+	}
+
+	#hs-fun-decks .hs-tools [data-hs-swap-nav="format"] [data-hs-mode] {
+		width: 100%;
+		padding-inline: 6px;
+		font-size: 14px;
+	}
+
+	#hs-fun-decks .hs-tools [data-hs-swap-nav="sort"] a {
+		padding-inline: 10px;
+		font-size: 14px;
+	}
+
+	#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] ul {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		width: 100%;
+		gap: 4px;
+	}
+
+	#hs-fun-decks .hs-tools [data-hs-swap-nav="class"] a {
+		width: 100%;
+		min-width: 0;
+		padding: 4px 2px;
+	}
+}
+
+@media (max-width: 400px) {
+	#hs-fun-decks .hs-tools [data-hs-swap-nav] > strong {
+		width: 100%;
+	}
+
+	#hs-fun-decks .hs-tools [data-hs-swap-nav="sort"] a {
+		padding-inline: 8px;
+		font-size: 13px;
+	}
+}
