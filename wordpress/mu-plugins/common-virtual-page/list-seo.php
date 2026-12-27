@@ -15,10 +15,10 @@ trait HS_Virtual_List_Seo {
 	 * @param string $title Title.
 	 * @param string $description Search description.
 	 * @param string $canonical Absolute canonical URL.
-	 * @param string $art Category art identifier.
+	 * @param string $image Absolute banner URL.
 	 * @param bool   $noindex Empty or filtered.
 	 */
-	private static function list_meta( string $title, string $description, string $canonical, string $art, bool $noindex ): void {
+	private static function list_meta( string $title, string $description, string $canonical, string $image, bool $noindex ): void {
 		foreach ( array( 'indexpilot_title', 'aioseo_title', 'pre_get_document_title' ) as $hook ) {
 			add_filter( $hook, static fn(): string => $title, 1000 );
 		}
@@ -29,7 +29,7 @@ trait HS_Virtual_List_Seo {
 			add_filter( $hook, static fn(): string => $canonical, 20 );
 		}
 		self::robots( $noindex );
-		self::social( $title, $description, $canonical, $art );
+		self::social( $title, $description, $canonical, $image );
 	}
 
 	/**
@@ -55,11 +55,10 @@ trait HS_Virtual_List_Seo {
 	 * @param string $title Page title.
 	 * @param string $description Search description.
 	 * @param string $canonical Public URL.
-	 * @param string $art Banner name.
+	 * @param string $image Absolute banner URL.
 	 */
-	private static function social( string $title, string $description, string $canonical, string $art ): void {
-		$image = HS_Archetypes_Render::category_base() . 'art/' . $art . '-1400.webp';
-		$tags  = array(
+	private static function social( string $title, string $description, string $canonical, string $image ): void {
+		$tags = array(
 			'og:title'            => $title,
 			'og:description'      => $description,
 			'og:url'              => $canonical,
