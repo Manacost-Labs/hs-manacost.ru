@@ -108,6 +108,8 @@
   if (tags) new MutationObserver(refresh).observe(tags, {childList: true, subtree: true});
   const featured = document.querySelector('#postimagediv .inside');
   if (featured) new MutationObserver(refresh).observe(featured, {childList: true, subtree: true});
+  const ogCard = document.querySelector('[data-indexpilot-card-image]');
+  if (ogCard) new MutationObserver(refresh).observe(ogCard, {childList: true, subtree: true});
   root.querySelector('button').onclick = refresh;
   refresh();
 })();

@@ -71,7 +71,7 @@ final class NewsProvider {
 
 		$recent = News::recent( $recent, $now );
 
-		_prime_post_caches( array_column( $recent, 'id' ), false, true );
+		_prime_post_caches( array_column( $recent, 'id' ), true, true );
 
 		$redirected = array() === $recent ? array() : $this->redirected->map();
 		$entries    = array();

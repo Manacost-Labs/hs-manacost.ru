@@ -225,6 +225,22 @@ $vip_rss = HS_Manacost_SEO_Content::build_rss_description(
 	'VIP-гайд'
 );
 check( 'Публичный лид.' === $vip_rss && ! str_contains( $vip_rss, 'Секрет' ), 'RSS strips paired and unclosed VIP blocks' );
+$nested_vip = HS_Manacost_SEO_Content::build_rss_description(
+	'',
+	'Начало [vip_locker]Внутри 1 [vip_locker]Внутри 2[/vip_locker] УТЕЧКА[/vip_locker] Финал',
+	'Вложенный VIP'
+);
+check( 'Начало Финал' === $nested_vip && ! str_contains( $nested_vip, 'УТЕЧКА' ), 'RSS strips nested same-tag VIP lockers without leaking outer content' );
+$attr_vip = HS_Manacost_SEO_Content::build_rss_description(
+	'',
+	'Лид [vip_locker=123]Секрет A[/vip_locker] [panelVIP=1]Секрет B[/panelVIP] [private]Секрет C[/private] [onp-sl]Секрет D[/onp-sl] [vip_locker /] Хвост [unreg=5]',
+	'Атрибутный VIP'
+);
+check( 'Лид Хвост' === $attr_vip && ! str_contains( $attr_vip, 'Секрет' ) && ! str_contains( $attr_vip, 'unreg' ), 'RSS strips [tag=val], private, onp-sl, self-closing lockers and unregistered [tag=val]' );
+$xml_unsafe = HS_Manacost_SEO_Content::build_rss_description( "Тест ]]&gt; <tag> & \x1F конец", '', 'Заголовок' );
+check( ! str_contains( $xml_unsafe, "\x1F" ), 'RSS strips illegal XML 1.0 control characters' );
+$xml_encoded = HS_Manacost_SEO_Content::encode_rss_text( $xml_unsafe );
+check( ! str_contains( $xml_encoded, ']]>' ) && str_contains( $xml_encoded, ']]&gt;' ) && str_contains( $xml_encoded, '&amp;' ), 'RSS XML encoding prevents CDATA breakout and escapes XML entities' );
 $block_rss = HS_Manacost_SEO_Content::build_rss_description(
 	'',
 	'[quote_block]Важная цитата.[/quote_block] [hs_deck id=1]',
@@ -242,5 +258,23 @@ check(
 	'RSS media:content strips fragment and includes dimensions/mime'
 );
 check( '' === HS_Manacost_SEO_Content::format_rss_media_tag( 'javascript:alert(1)', 'image/jpeg', 1200, 630 ), 'RSS media:content rejects non-HTTP URLs' );
+check( '' === HS_Manacost_SEO_Content::format_rss_media_tag( "https://hs-manacost.ru/a b.jpg", 'image/jpeg', 1200, 630 ), 'RSS media:content rejects URLs with whitespace' );
+
+// 8. Organization.sameAs string coercion & trailing-slash deduplication.
+$org_str_graph        = clone $graph;
+$org_str_graph->nodes = array(
+	'https://hs-manacost.ru/#organization' => array(
+		'@id'    => 'https://hs-manacost.ru/#organization',
+		'@type'  => 'Organization',
+		'name'   => 'Manacost',
+		'sameAs' => 'https://t.me/manacost_ru/',
+	),
+);
+HS_Manacost_SEO_Content::filter_schema_graph( $org_str_graph, null );
+$str_same_as = $org_str_graph->nodes['https://hs-manacost.ru/#organization']['sameAs'] ?? array();
+check(
+	2 === count( $str_same_as ) && in_array( 'https://t.me/manacost_ru/', $str_same_as, true ) && in_array( 'https://vk.com/manacost', $str_same_as, true ),
+	'Organization.sameAs preserves string value and deduplicates trailing-slash variants'
+);
 
 echo "PASS\n";

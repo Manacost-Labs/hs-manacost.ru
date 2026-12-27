@@ -118,4 +118,7 @@ $mismatch = HS_IndexPilot_Admin::cover_warnings( 101, 103 );
 check( 1 === count( $mismatch ) && str_contains( $mismatch[0], 'og:image' ), 'large og:image over narrow thumb warns only about mismatch' );
 $both = HS_IndexPilot_Admin::cover_warnings( 103, 101 );
 check( 2 === count( $both ) && str_contains( $both[0], '1176×597' ) && str_contains( $both[1], 'og:image' ), 'narrow og:image over large thumb warns on both width and mismatch' );
+check( 0 === HS_IndexPilot_Admin::resolve_cover_id( array( 'og_image_id' => '' ), 'og_image_id', 101 ), 'explicit empty og_image_id clears saved DB fallback' );
+check( 0 === HS_IndexPilot_Admin::resolve_cover_id( array( 'thumbnail_id' => '-1' ), 'thumbnail_id', 101 ), 'WP -1 thumbnail_id resolves to 0' );
+check( 101 === HS_IndexPilot_Admin::resolve_cover_id( array(), 'og_image_id', 101 ), 'omitted og_image_id falls back to saved DB value' );
 echo "PASS\n";

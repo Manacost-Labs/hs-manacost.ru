@@ -2413,7 +2413,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 653
+        "line": 665
       },
       {
         "name": "_indexpilot_game",
@@ -2469,14 +2469,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
-        "line": 179
+        "line": 191
       },
       {
         "name": "_indexpilot_og_image_id",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 752
+        "line": 834
       },
       {
         "name": "_indexpilot_promo_off",
@@ -2805,7 +2805,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
-        "line": 830
+        "line": 912
       },
       {
         "name": "_wp_attachment_image_alt",
@@ -10594,7 +10594,7 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-indexpilot-editorial/admin.php",
-        "line": 141
+        "line": 157
       },
       {
         "name": "edit_post",

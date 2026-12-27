@@ -514,11 +514,23 @@ final class HS_Manacost_SEO_Content {
 			$org['alternateName'] = self::BRAND_ALTERNATE_NAMES;
 			$changed              = true;
 		}
-		$same_as = isset( $org['sameAs'] ) && is_array( $org['sameAs'] )
-			? array_values( array_filter( array_map( 'strval', $org['sameAs'] ), static fn( string $u ): bool => '' !== $u ) )
+		$raw_same_as = $org['sameAs'] ?? array();
+		if ( is_string( $raw_same_as ) ) {
+			$raw_same_as = array( $raw_same_as );
+		}
+		$existing = is_array( $raw_same_as )
+			? array_values( array_filter( array_map( 'strval', $raw_same_as ), static fn( string $u ): bool => '' !== trim( $u ) ) )
 			: array();
-		$merged  = array_values( array_unique( array_merge( $same_as, self::BRAND_SAME_AS ) ) );
-		if ( $merged !== $same_as ) {
+		$seen     = array();
+		$merged   = array();
+		foreach ( array_merge( $existing, self::BRAND_SAME_AS ) as $profile_url ) {
+			$key = rtrim( strtolower( trim( $profile_url ) ), '/' );
+			if ( '' !== $key && ! isset( $seen[ $key ] ) ) {
+				$seen[ $key ] = true;
+				$merged[]     = trim( $profile_url );
+			}
+		}
+		if ( $merged !== $existing ) {
 			$org['sameAs'] = $merged;
 			$changed       = true;
 		}
@@ -659,7 +671,28 @@ final class HS_Manacost_SEO_Content {
 			(string) $post->post_type,
 			(string) $post->post_name
 		);
-		return '' !== $built ? $built : $excerpt;
+		return '' !== $built ? self::encode_rss_text( $built ) : $excerpt;
+	}
+
+	/**
+	 * Encodes plain text safely for RSS2 CDATA and non-CDATA RSS descriptions, preventing ]]> breakout and XML control chars.
+	 *
+	 * @param string $text Plain description text.
+	 * @return string
+	 */
+	public static function encode_rss_text( string $text ): string {
+		$clean = self::strip_xml_control_chars( $text );
+		return htmlspecialchars( $clean, ENT_XML1 | ENT_NOQUOTES, 'UTF-8' );
+	}
+
+	/**
+	 * Strips characters disallowed in XML 1.0 documents.
+	 *
+	 * @param string $text Raw string.
+	 * @return string
+	 */
+	private static function strip_xml_control_chars( string $text ): string {
+		return (string) preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/', '', $text );
 	}
 
 	/**
@@ -679,7 +712,7 @@ final class HS_Manacost_SEO_Content {
 		string $post_type = 'post',
 		string $slug = ''
 	): string {
-		$clean_meta = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $meta_description ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+		$clean_meta = self::clean_rss_plain_text( $meta_description );
 		if ( '' !== $clean_meta ) {
 			return $clean_meta;
 		}
@@ -688,28 +721,51 @@ final class HS_Manacost_SEO_Content {
 		if ( function_exists( 'strip_shortcodes' ) ) {
 			$public = strip_shortcodes( $public );
 		}
-		// Drop any unregistered shortcodes so raw tags never leak into RSS.
-		$public = (string) preg_replace( '/\[\/?[a-zA-Z][a-zA-Z0-9_\-]*(?:\s[^\]]*)?\]/', ' ', $public );
-		$plain  = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $public ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+		// Drop any unregistered shortcodes (including [tag=val]) so raw tags never leak into RSS.
+		$public = (string) preg_replace( '/\[\/?[a-zA-Z][a-zA-Z0-9_\-]*(?:[^\]]*)?\]/', ' ', $public );
+		$plain  = self::clean_rss_plain_text( $public );
 
 		if ( '' !== $plain ) {
-			$limit = 220;
-			$len   = function_exists( 'mb_strlen' ) ? mb_strlen( $plain, 'UTF-8' ) : strlen( $plain );
-			if ( $len <= $limit ) {
-				return $plain;
-			}
-			$slice   = function_exists( 'mb_substr' ) ? mb_substr( $plain, 0, $limit - 1, 'UTF-8' ) : substr( $plain, 0, $limit - 1 );
-			$cut     = preg_replace( '/\s+\S*$/u', '', $slice );
-			$base    = is_string( $cut ) && '' !== trim( $cut ) ? $cut : $slice;
-			$trimmed = preg_replace( '/[\s.,;:–—-]+$/u', '', $base );
-			return ( is_string( $trimmed ) && '' !== $trimmed ? $trimmed : $base ) . '…';
+			return self::clip_rss_text( $plain, 220 );
 		}
 
-		return self::build_fallback_description( $title, $post_type, $slug );
+		return self::clean_rss_plain_text( self::build_fallback_description( $title, $post_type, $slug ) );
+	}
+
+	/**
+	 * Normalizes HTML/entities/control characters into single-line plain text suitable for RSS.
+	 *
+	 * @param string $raw Raw HTML or text.
+	 * @return string
+	 */
+	private static function clean_rss_plain_text( string $raw ): string {
+		$decoded = html_entity_decode( wp_strip_all_tags( $raw ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$safe    = self::strip_xml_control_chars( $decoded );
+		return trim( (string) preg_replace( '/\s+/u', ' ', $safe ) );
+	}
+
+	/**
+	 * Clips plain RSS text on a word boundary to the requested character limit.
+	 *
+	 * @param string $plain Plain text.
+	 * @param int    $limit Max UTF-8 length.
+	 * @return string
+	 */
+	private static function clip_rss_text( string $plain, int $limit ): string {
+		$len = function_exists( 'mb_strlen' ) ? mb_strlen( $plain, 'UTF-8' ) : strlen( $plain );
+		if ( $len <= $limit ) {
+			return $plain;
+		}
+		$slice   = function_exists( 'mb_substr' ) ? mb_substr( $plain, 0, $limit - 1, 'UTF-8' ) : substr( $plain, 0, $limit - 1 );
+		$cut     = preg_replace( '/\s+\S*$/u', '', $slice );
+		$base    = is_string( $cut ) && '' !== trim( $cut ) ? $cut : $slice;
+		$trimmed = preg_replace( '/[\s.,;:–—-]+$/u', '', $base );
+		return ( is_string( $trimmed ) && '' !== $trimmed ? $trimmed : $base ) . '…';
 	}
 
 	/**
 	 * Strips VIP/paywall shortcode blocks before text extraction so locked content never leaks into RSS.
+	 * Handles nested same-tag/mixed lockers, [tag=val] syntax, and unclosed lockers (fail-closed).
 	 *
 	 * @param string $content Raw post_content.
 	 * @return string
@@ -718,22 +774,48 @@ final class HS_Manacost_SEO_Content {
 		if ( ! str_contains( $content, '[' ) ) {
 			return $content;
 		}
-		$tag_pattern = '(?:panelVIP|vip_locker|(?:[a-zA-Z0-9_-]*(?:lock|paywall|premium|restrict|members|boosty)[a-zA-Z0-9_-]*))';
-		// Remove paired locked shortcode blocks first, preserving tags containing "block" (matching IndexPilot Paywall::is_lock).
-		$stripped = (string) preg_replace_callback(
-			'/\[\s*(' . $tag_pattern . ')(?![a-zA-Z0-9_-])(?:\s[^\]]*)?\][\s\S]*?\[\/\s*\1\s*\]/i',
-			static fn( array $found ): string => str_contains( strtolower( (string) $found[1] ), 'block' ) ? (string) $found[0] : ' ',
-			$content
-		);
-		// If an unclosed locker tag remains, drop everything from it onward rather than risking a leak.
-		if ( preg_match_all( '/\[\s*(' . $tag_pattern . ')(?![a-zA-Z0-9_-])(?:\s[^\]]*)?\]/i', $stripped, $matches, PREG_OFFSET_CAPTURE ) > 0 ) {
-			foreach ( $matches[1] as $index => $tag_match ) {
-				if ( ! str_contains( strtolower( (string) $tag_match[0] ), 'block' ) ) {
-					return substr( $stripped, 0, (int) $matches[0][ $index ][1] );
+		$tag_pattern = '(?:panelVIP|vip_locker|private|onp-sl|(?:[a-zA-Z0-9_-]*(?:lock|paywall|premium|restrict|members|boosty)[a-zA-Z0-9_-]*))';
+		$regex       = '/\[\s*(\/?)\s*(' . $tag_pattern . ')(?![a-zA-Z0-9_-])([^\]]*)\]/i';
+		if ( preg_match_all( $regex, $content, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) <= 0 ) {
+			return $content;
+		}
+
+		$result = '';
+		$cursor = 0;
+		$stack  = array();
+
+		foreach ( $matches as $token ) {
+			$tag = strtolower( (string) $token[2][0] );
+			if ( str_contains( $tag, 'block' ) ) {
+				continue;
+			}
+			$pos      = (int) $token[0][1];
+			$len      = strlen( (string) $token[0][0] );
+			$is_close = '/' === (string) $token[1][0];
+			$is_self  = ! $is_close && str_ends_with( rtrim( (string) $token[3][0] ), '/' );
+
+			if ( empty( $stack ) ) {
+				$result .= substr( $content, $cursor, $pos - $cursor ) . ' ';
+			}
+			$cursor = $pos + $len;
+
+			if ( $is_self ) {
+				continue;
+			}
+			if ( ! $is_close ) {
+				$stack[] = $tag;
+			} elseif ( ! empty( $stack ) ) {
+				$top_index = array_search( $tag, array_reverse( $stack, true ), true );
+				if ( false !== $top_index ) {
+					$stack = array_slice( $stack, 0, (int) $top_index );
 				}
 			}
 		}
-		return $stripped;
+
+		if ( empty( $stack ) ) {
+			$result .= substr( $content, $cursor );
+		}
+		return $result;
 	}
 
 	/**
@@ -781,11 +863,11 @@ final class HS_Manacost_SEO_Content {
 	 * @return string
 	 */
 	public static function format_rss_media_tag( string $url, string $mime = '', int $width = 0, int $height = 0 ): string {
-		$clean = trim( explode( '#', $url, 2 )[0] );
-		if ( '' === $clean || 1 !== preg_match( '/^https?:\/\//i', $clean ) ) {
+		$clean = trim( self::strip_xml_control_chars( explode( '#', $url, 2 )[0] ) );
+		if ( '' === $clean || 1 !== preg_match( '/^https?:\/\/\S+$/i', $clean ) ) {
 			return '';
 		}
-		$esc_url = function_exists( 'esc_url' ) ? esc_url( $clean ) : htmlspecialchars( $clean, ENT_XML1 | ENT_QUOTES, 'UTF-8' );
+		$esc_url = function_exists( 'esc_url' ) ? esc_url( $clean, array( 'http', 'https' ) ) : htmlspecialchars( $clean, ENT_XML1 | ENT_QUOTES, 'UTF-8' );
 		if ( '' === $esc_url ) {
 			return '';
 		}

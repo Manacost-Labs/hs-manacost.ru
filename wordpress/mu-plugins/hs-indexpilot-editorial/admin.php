@@ -134,6 +134,22 @@ final class HS_IndexPilot_Admin {
 		return $warnings;
 	}
 
+	/**
+	 * Resolves a cover attachment ID from unsaved editor form input (treating explicit empty string as cleared) or saved DB fallback.
+	 *
+	 * @param array<string, mixed> $input Unsaved form inputs keyed by field name.
+	 * @param string               $key   Input field name.
+	 * @param int                  $saved Saved attachment ID fallback when the key is omitted.
+	 * @return int
+	 */
+	public static function resolve_cover_id( array $input, string $key, int $saved ): int {
+		if ( ! array_key_exists( $key, $input ) ) {
+			return max( 0, $saved );
+		}
+		$raw = is_scalar( $input[ $key ] ) ? trim( (string) $input[ $key ] ) : '';
+		return max( 0, (int) $raw );
+	}
+
 	/** Resolve only the unsaved taxonomy selection. No post body is needed. */
 	public static function brief(): void {
 		$id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
@@ -168,15 +184,24 @@ final class HS_IndexPilot_Admin {
 		if ( ! is_array( $cats ) || ! is_array( $tags ) ) {
 			wp_send_json_error( null, 503 );
 		}
-		$pending = array_udiff( $names, array_column( $tags, 'name' ), 'strcasecmp' );
-		$brief   = HS_IndexPilot_Topics::selection( $cats, $tags, $pending );
-		$terms   = array_merge( array_column( $cats, 'name' ), $names );
+		$pending     = array_udiff( $names, array_column( $tags, 'name' ), 'strcasecmp' );
+		$brief       = HS_IndexPilot_Topics::selection( $cats, $tags, $pending );
+		$terms       = array_merge( array_column( $cats, 'name' ), $names );
+		$saved_thumb = function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $id ) : 0;
+		$saved_og    = (int) get_post_meta( $id, '_indexpilot_og_image_id', true );
+		$posted      = array();
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via check_ajax_referer() above.
-		$thumb_raw = isset( $_POST['thumbnail_id'] ) ? sanitize_text_field( wp_unslash( $_POST['thumbnail_id'] ) ) : '';
+		if ( isset( $_POST['thumbnail_id'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via check_ajax_referer() above.
+			$posted['thumbnail_id'] = sanitize_text_field( wp_unslash( $_POST['thumbnail_id'] ) );
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via check_ajax_referer() above.
-		$og_raw = isset( $_POST['og_image_id'] ) ? sanitize_text_field( wp_unslash( $_POST['og_image_id'] ) ) : '';
-		$thumb  = '' !== $thumb_raw ? max( 0, (int) $thumb_raw ) : ( function_exists( 'get_post_thumbnail_id' ) ? (int) get_post_thumbnail_id( $id ) : 0 );
-		$og     = '' !== $og_raw ? max( 0, (int) $og_raw ) : (int) get_post_meta( $id, '_indexpilot_og_image_id', true );
+		if ( isset( $_POST['og_image_id'] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via check_ajax_referer() above.
+			$posted['og_image_id'] = sanitize_text_field( wp_unslash( $_POST['og_image_id'] ) );
+		}
+		$thumb = self::resolve_cover_id( $posted, 'thumbnail_id', $saved_thumb );
+		$og    = self::resolve_cover_id( $posted, 'og_image_id', $saved_og );
 		wp_send_json_success(
 			array(
 				'terms'          => $terms,
