@@ -382,7 +382,7 @@
       "checks": ["make code-quality", "python3 -m unittest tests.test_front_asset_hashes", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-soft-nav.php", "wordpress/mu-plugins/hs-soft-nav/**", "tests/test_soft_nav.py", "tests/fixtures/soft-nav.php", "tests/test_tool_ui.py", "tests/fixtures/tool-ui.php", "ops/build-tool-sprite.mjs", "config/tool-ui-design-contract.json", "docs/tool-ui-system.md"],
+      "patterns": ["wordpress/mu-plugins/hs-soft-nav.php", "wordpress/mu-plugins/hs-soft-nav/**", "tests/test_soft_nav.py", "tests/fixtures/soft-nav.php", "tests/test_tool_ui.py", "tests/fixtures/tool-ui.php", "ops/build-tool-sprite.mjs", "config/tool-ui-design-contract.json", "config/showcase-design-contract.json", "docs/tool-ui-system.md"],
       "owner": "public-tool-soft-navigation",
       "classified": true,
       "risk": "high",

@@ -50,6 +50,15 @@ final class HS_Leaderboards_Data {
 	}
 
 	/**
+	 * Without a region, player or place the reader compares all regions.
+	 *
+	 * @param array<string,mixed> $input Public URL parameters.
+	 */
+	public static function overview( array $input ): bool {
+		return ! array_intersect_key( $input, array_flip( array( 'region', 'season', 'page', 'rank', 'q', 'player' ) ) );
+	}
+
+	/**
 	 * Positive integer or zero for an absent selection.
 	 *
 	 * @param string $raw Query value.

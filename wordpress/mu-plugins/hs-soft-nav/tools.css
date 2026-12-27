@@ -809,3 +809,129 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 		text-underline-offset: 3px;
 	}
 }
+
+/* Catalogue toolbar and showcase parts: HS_Tool_Controls::bar(), crests(), section() and the art cover. */
+:root { --hs-line: #dbe5eb; --hs-muted: #526776; --hs-bad: #b3392f; --hs-cover: #072035; }
+html[data-hs-theme="dark"] { --hs-line: rgba(255, 255, 255, .14); --hs-muted: #a9bac7; --hs-bad: #ff9c91; }
+
+:is(#hs-bar, .hs-bar) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+	margin: 0 0 16px;
+}
+:is(#hs-bar, .hs-bar) form { display: contents; }
+:is(#hs-bar, .hs-bar) :is([data-hs-swap-nav] > strong, label > span) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+:is(#hs-bar, .hs-bar) :is(nav, label) { position: relative; min-width: 0; max-width: 100%; margin: 0; }
+:is(#hs-bar, .hs-bar) nav ul {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 2px;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 8px;
+	background: var(--hs-filter-panel);
+}
+:is(#hs-bar, .hs-bar) nav ul[data-hs-modes] { flex-wrap: nowrap; }
+:is(#hs-bar, .hs-bar) nav li { flex: none; margin: 0; }
+:is(#hs-bar, .hs-bar) nav li > a {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	box-sizing: border-box;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 13px;
+	border-radius: 7px;
+	background: none;
+	color: var(--hs-filter-text);
+	font: 700 15px/1.2 Roboto, Arial, sans-serif;
+	white-space: nowrap;
+	text-decoration: none;
+}
+:is(#hs-bar, .hs-bar) nav li > a:not([aria-current]):hover { background: var(--hs-filter-border); color: var(--hs-filter-text); }
+:is(#hs-bar, .hs-bar) nav li > a:focus-visible { outline-offset: -3px; }
+:is(#hs-bar, .hs-bar) nav li > a[aria-current] { background: var(--hs-filter-current); color: #fff; scroll-initial-target: nearest; }
+:is(#hs-bar, .hs-bar) nav .hs-swap-bar { border-radius: 7px; background: var(--hs-filter-border); }
+:is(#hs-bar, .hs-bar) nav[data-hs-swap-nav="class"] li > a:has(img) { padding: 0 7px; }
+:is(#hs-bar, .hs-bar) nav[data-hs-swap-nav="class"] li > a.is-empty:not([aria-current]) img { opacity: .4; filter: grayscale(1); }
+:is(#hs-bar, .hs-bar) nav img { display: block; width: 30px; height: 30px; border-radius: 50%; }
+:is(#hs-bar, .hs-bar) form :is(input:not([type="hidden"]), select, button) {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	height: 46px;
+	margin: 0;
+	padding: 0 12px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 8px;
+	background: var(--hs-field, #fff);
+	color: var(--hs-filter-text);
+	font: 400 16px/1.2 Roboto, Arial, sans-serif;
+}
+:is(#hs-bar, .hs-bar) form .hs-bar__send { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; clip-path: inset(50%); }
+html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #193444; }
+:is(#hs-bar, .hs-bar) select:has(option:checked:not(:first-child)) { border-color: var(--hs-filter-text); font-weight: 700; }
+:is(#hs-bar, .hs-bar) :is(input, select, form button):focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: 1px; }
+:is(#hs-bar, .hs-bar) label[hidden] { display: none; }
+:is(#hs-bar, .hs-bar) .hs-decks-view-switch { margin: 0 0 0 auto; }
+:is(#hs-bar, .hs-bar) label:has(input) { flex: 1 1 200px; max-width: 320px; }
+@media (max-width: 767px) {
+	:is(#hs-bar, .hs-bar) label:has(input) { flex-basis: 100%; max-width: none; }
+	:is(#hs-bar, .hs-bar) label:has(select) { flex: 1 1 130px; }
+	:is(#hs-bar, .hs-bar) .hs-decks-view-switch { display: flex; width: 100%; }
+}
+
+:is(#hs-sec, .hs-sec) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 2px 16px;
+	margin: 26px 0 14px;
+	padding: 0 0 9px;
+	background: linear-gradient(90deg, #e2ac40 0 56px, #0b3a52 56px) left bottom / 100% 3px no-repeat;
+}
+html[data-hs-theme="dark"] :is(#hs-sec, .hs-sec) { background-image: linear-gradient(90deg, #e2ac40 0 56px, rgba(255, 255, 255, .16) 56px); }
+:is(#hs-sec, .hs-sec) h2 { margin: 0; color: var(--hs-tool-text); font: 700 20px/1.25 Roboto, Arial, sans-serif; }
+:is(#hs-sec, .hs-sec) p { margin: 0; color: var(--hs-muted); font: 400 14px/1.3 Roboto, Arial, sans-serif; }
+
+/* Art fills a fixed box and stays navy when the picture does not arrive; the text lies on a dark fade. */
+:is(#hs-cover, .hs-cover) { position: relative; display: block; overflow: hidden; background: linear-gradient(#072035, #072035); color: #fff; }
+:is(#hs-cover, .hs-cover) > img { display: block; width: 100%; height: 100%; max-width: none; margin: 0; object-fit: cover; object-position: 50% 22%; }
+:is(#hs-cover, .hs-cover) > img.is-broken { visibility: hidden; }
+:is(#hs-cover, .hs-cover) > .hs-cover__text {
+	hyphens: auto;
+	position: absolute;
+	z-index: 1;
+	inset: auto 0 0;
+	padding: 46px 12px 11px;
+	background: linear-gradient(transparent, rgba(4, 20, 34, .92) 62%);
+	color: #fff;
+}
+:is(#hs-cover, .hs-cover) small { display: flex; align-items: center; gap: 6px; color: #d3dee6; font: 400 13px/1.3 Roboto, Arial, sans-serif; }
+:is(#hs-cover, .hs-cover) small img { flex: none; width: 22px; height: 22px; margin: 0; border-radius: 50%; }
+
+/* Short view of an embedded deck: the page draws the card, the feed adds the copy button. */
+.deck-card > .deck-brief { display: none; }
+.hs-view-brief .deck-card > :not(.deck-brief) { display: none !important; }
+:is(#hs-brief, .hs-view-brief) .deck-card { display: block; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; }
+:is(#hs-brief, .hs-view-brief) .deck-card > .deck-brief { display: block; }
+:is(#hs-brief, .hs-view-brief) .deck-brief .copy-code-btn { width: auto; min-height: 44px; margin: 0; padding: 0 14px; border: 0; background: var(--hs-filter-current); font: 700 14px/1.2 Roboto, Arial, sans-serif; }
+:is(#hs-brief, .hs-view-brief) .deck-brief .copy-code-btn:hover { background: var(--hs-filter-hover); }
+:is(#hs-brief, .hs-view-brief) .deck-brief .copy-code-btn.copy-success { background: #2f7653; }

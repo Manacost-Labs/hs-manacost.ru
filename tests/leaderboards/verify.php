@@ -6,7 +6,7 @@ function check($ok, $what) { if (!$ok) throw new RuntimeException($what); }
 function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][$callback[0]] = $priority; }
 function add_action(...$args) { add_filter(...$args); }
 function do_action(...$args) {}
-function apply_filters($key, $value) { return $value; }
+function apply_filters($key, $value) { return $GLOBALS['filtered'][$key] ?? $value; }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
 function esc_url($url) { return htmlspecialchars($url); }
 function esc_attr($value) { return htmlspecialchars($value); }
@@ -81,6 +81,22 @@ $final_view['snapshot']['captured_at'] = '2026-12-01T03:48:51+00:00';
 $final_html = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['season'=>'157']), $final_view);
 check(!str_contains($final_html, 'За сутки') && str_contains($final_html, 'Итоги 30.11.2026'), 'Finalized archive omits daily delta and uses as_of_day');
 
+// Daily movement exists only for a running season; three leaders and streamers stand out.
+$filtered['hs_leaderboards_faces'] = ['alpha'=>['best'=>1,'avatar'=>'https://cdn.example/alpha.png'],'steady'=>['best'=>1,'avatar'=>'https://cdn.example/steady.png'],'fresh'=>['best'=>9,'avatar'=>'https://cdn.example/fresh.png']];
+$face_html = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection([]), $zero_vs_na);
+check(str_contains($face_html, 'steady.png') && !str_contains($face_html, 'fresh.png'), 'A namesake who never stood this high gets no streamer picture');
+check(!str_contains(HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['mode'=>'arena']), $zero_vs_na), 'steady.png'), 'Streamer pictures belong to the ladder only');
+check(str_contains($face_html, 'lb-top lb-top--1'), 'Leaders are marked');
+unset($filtered);
+
+// The bare address shows every region; a region in the link always opens its table.
+$_SERVER['REQUEST_URI'] = '/leaderboards/';
+check(HS_Leaderboards_Board::url(HS_Leaderboards_Data::selection([])) === '/leaderboards/?region=EU', 'A selected region stays in the link');
+check(HS_Leaderboards_Board::season('standard', 158) === 'Декабрь 2026' && HS_Leaderboards_Board::season('wild', 147) === 'Январь 2026' && HS_Leaderboards_Board::season('arena', 9) === 'Сезон 9', 'Ladder seasons are months');
+$overview = HS_Leaderboards_Board::overview(HS_Leaderboards_Data::selection([]));
+check(str_contains($overview, '<h2>Европа</h2>') && str_contains($overview, 'Вся таблица: Европа') && str_contains($overview, 'Alpha'), 'Overview shows leaders with a way to the table');
+check(!str_contains($overview, '<h2>Азия</h2>'), 'A region without data is left out');
+
 foreach ([false, [], array_replace($view, ['rows'=>[]]), array_replace($view, ['total'=>3])] as $bad) {
     $responses['/v1/leaderboards'] = $bad;
     HS_Leaderboards_Sync::run();
@@ -149,10 +165,10 @@ $sorted_profile = HS_Leaderboards_Render::profile(
     HS_Leaderboards_Data::selection(['mode'=>'standard','region'=>'EU','q'=>'Alpha','player'=>'Alpha']),
     ['seasons'=>$multi_seasons]
 );
-$pos_std = strpos($sorted_profile, 'Стандарт · сезон 158');
-$pos_wild = strpos($sorted_profile, 'Вольный · сезон 157');
+$pos_std = strpos($sorted_profile, 'Стандарт · Декабрь 2026');
+$pos_wild = strpos($sorted_profile, 'Вольный · Ноябрь 2026');
 check($pos_std !== false && $pos_wild !== false && $pos_std < $pos_wild, 'Current mode sorted first in player profile');
-check(str_contains($sorted_profile, 'К результатам') && str_contains($sorted_profile, 'href="/leaderboards/?q=Alpha"'), 'Return link preserves active search');
+check(str_contains($sorted_profile, 'К результатам') && str_contains($sorted_profile, 'href="/leaderboards/?region=EU&amp;q=Alpha"'), 'Return link preserves active search');
 check(str_contains($sorted_profile, 'Другие сезоны (5)'), 'Overflow seasons grouped cleanly');
 check(substr_count($sorted_profile, 'К месту в таблице') === 1, 'Dead or non-latest season jump links omitted');
 

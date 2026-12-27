@@ -7,7 +7,7 @@
 		if (!('defaultPlaceholder' in input.dataset)) input.dataset.defaultPlaceholder = input.placeholder || '';
 		try {
 			const name = localStorage.getItem(key);
-			if (name && !input.value && !form.elements.rank.value) {
+			if (name && !input.value && !form.elements.rank?.value) {
 				input.placeholder = name;
 				input.dataset.remembered = name;
 			} else {
@@ -27,22 +27,6 @@
 				} catch { button.hidden = true; }
 			};
 		} catch { if (button) button.hidden = true; }
-	}
-	function buildUrl(form) {
-		const data = new FormData(form);
-		const params = new URLSearchParams();
-		const mode = String(data.get('mode') || '').trim();
-		const region = String(data.get('region') || '').trim();
-		const season = String(data.get('season') || '').trim();
-		const q = String(data.get('q') || '').trim();
-		const rank = q ? '' : String(data.get('rank') || '').trim();
-		if (mode && mode !== 'standard') params.set('mode', mode);
-		if (region && region !== 'EU') params.set('region', region);
-		if (season && season !== (form.dataset.latestSeason || '')) params.set('season', season);
-		if (q) params.set('q', q);
-		if (rank) params.set('rank', rank);
-		const query = params.toString();
-		return form.action + (query ? '?' + query : '');
 	}
 	async function loadPanel(form, panel) {
 		pending?.abort();
@@ -89,16 +73,7 @@
 				delete form.elements.q.dataset.remembered;
 				form.elements.q.placeholder = form.elements.q.dataset.defaultPlaceholder || '';
 			}
-			if (target.name === 'q') form.elements.rank.value = '';
-		});
-		form.addEventListener('submit', event => {
-			event.preventDefault();
-			const link = document.createElement('a');
-			link.href = buildUrl(form);
-			link.dataset.hsSoft = '';
-			form.append(link);
-			link.click();
-			link.remove();
+			if (target.name === 'q' && form.elements.rank) form.elements.rank.value = '';
 		});
 		const panel = root.querySelector('[data-ladder]');
 		if (!panel) {
@@ -108,7 +83,7 @@
 		loadPanel(form, panel);
 	}
 	function reveal(root) {
-		const target = root.querySelector('#hs-leaderboards section, #hs-leaderboards tr[aria-current]');
+		const target = root.querySelector('#hs-leaderboards .lb-profile, #hs-leaderboards li[aria-current]');
 		if (!target) return;
 		const rect = target.getBoundingClientRect();
 		if (rect.top < 0 || rect.bottom > window.innerHeight) {

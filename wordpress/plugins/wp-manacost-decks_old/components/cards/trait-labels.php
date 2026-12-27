@@ -197,7 +197,7 @@ trait HS_Decks_Card_Labels {
             . '</a>';
     }
 
-    private function render_copy_code_button($deck_code) {
+    private function render_copy_code_button($deck_code, $label = 'Скопировать код') {
         if (!is_string($deck_code) || trim($deck_code) === '') {
             return '';
         }
@@ -206,7 +206,7 @@ trait HS_Decks_Card_Labels {
             . '<svg class="copy-code-icon-copy" viewBox="0 0 24 24" width="18" height="18" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>'
             . '<svg class="copy-code-icon-done" viewBox="0 0 24 24" width="18" height="18" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>'
             . '</span>'
-            . '<span class="copy-code-label">Скопировать код</span>'
+            . '<span class="copy-code-label">' . esc_html($label) . '</span>'
             . '</button>';
     }
 

@@ -32,10 +32,15 @@ final class HS_Leaderboards_Page {
 	 */
 	public static array $view = array();
 
+	/**
+	 * Whether the leaders of all regions are shown side by side.
+	 *
+	 * @var bool
+	 */
+	public static bool $overview = false;
+
 	/** Hook registration. */
 	public static function register(): void {
-		add_filter( 'hs_player_tool_links', array( self::class, 'player_links' ), 10 );
-		add_action( 'hs_player_tools_changed', array( self::class, 'purge' ) );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -69,20 +74,7 @@ final class HS_Leaderboards_Page {
 		if ( self::disabled() ) {
 			wp_clear_scheduled_hook( HS_Leaderboards_Sync::HOOK );
 		}
-		do_action( 'hs_player_tools_changed' );
-	}
-
-	/**
-	 * Include the route only while visitors can use it.
-	 *
-	 * @param array<string,array{string,string}> $links Available player tools.
-	 * @return array<string,array{string,string}>
-	 */
-	public static function player_links( array $links ): array {
-		if ( ! self::disabled() ) {
-			$links['leaderboards'] = array( 'Таблица лидеров', self::PATH );
-		}
-		return $links;
+		self::purge();
 	}
 
 	/** Resolve the requested board without contacting a remote service. */
@@ -91,9 +83,11 @@ final class HS_Leaderboards_Page {
 			return;
 		}
 		self::redirect_to_path( self::PATH );
-		$args       = HS_Leaderboards_Data::selection( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only public filters.
-		self::$view = HS_Leaderboards_Data::local( $args );
-		self::$body = HS_Leaderboards_Render::page( $args, self::$view );
+		$input          = wp_unslash( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only public filters.
+		$args           = HS_Leaderboards_Data::selection( $input );
+		self::$overview = HS_Leaderboards_Data::overview( $input );
+		self::$view     = HS_Leaderboards_Data::local( $args );
+		self::$body     = HS_Leaderboards_Render::page( $args, self::$view );
 		status_header( 200 );
 	}
 

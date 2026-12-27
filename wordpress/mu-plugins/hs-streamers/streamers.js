@@ -153,6 +153,12 @@
 	function start() {
 		const root = document.getElementById('hs-streamers');
 		if (!root) return;
+		// The page may be cached for hours: count the days again (Moscow time, as on the server).
+		const day = ms => Math.floor((ms + 108e5) / 864e5);
+		for (const el of root.querySelectorAll('time[datetime]')) {
+			const days = day(Date.now()) - day(Date.parse(el.dateTime));
+			el.textContent = ['сегодня', 'вчера'][Math.max(0, days)] || (days < 31 ? days + ' дн. назад' : el.title);
+		}
 		clearTimeout(timer);
 		cleanup?.abort();
 		cleanup = new AbortController();

@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/../hs-soft-nav/controls.php';
+require_once __DIR__ . '/parts.php';
 
 /** Markup builder for the fun decks catalogue. */
 final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
@@ -67,57 +67,13 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 		$html  = self::masthead( $title, HS_Fun_Decks_Page::TRAIL, self::list_art( $mode ), '', $desc, array() );
 		$html .= '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">';
 		$html .= '<main id="hs-fun-decks" class="hs-fun-page">';
-		$html .= self::controls( $mode, $view['hero'], $view['sort'], $view['counts'] );
+		$html .= HS_Fun_Decks_Parts::controls( $mode, $view['hero'], $view['sort'], $view['counts'], array() !== $view['rows'] );
 		$html .= '<div class="screen-reader-text" role="status" aria-live="polite" data-hs-fun-live></div>';
 		$html .= self::builds( $mode, $view['hero'], $view['sort'], $view['rows'], $view['counts'], $view['alt_counts'], $view['total_all'] );
 		$html .= '<footer class="hs-fun-foot"><a href="/category/gajdy-hearthstone/fun-kolodi/">Статьи и обзоры фан-колод</a></footer>';
 		$html .= '</main></div></div></div></div>';
 
 		return class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::region( 'fun-decks', $html ) : $html;
-	}
-
-	/**
-	 * Filter controls: format, sort, and class strip with counts.
-	 *
-	 * @param string             $mode   Active format.
-	 * @param string             $hero   Active class key or ''.
-	 * @param string             $sort   Active sort key.
-	 * @param array<string, int> $counts Deck counts by class in the active format.
-	 */
-	private static function controls( string $mode, string $hero, string $sort, array $counts ): string {
-		$modes = array(
-			'standard' => HS_Fun_Decks_Page::url( 'standard', $hero, $sort ),
-			'wild'     => HS_Fun_Decks_Page::url( 'wild', $hero, $sort ),
-		);
-		$sorts = array();
-		foreach ( HS_Fun_Decks_Page::SORTS as $key => $label ) {
-			$sorts[ $key ] = array( $label, HS_Fun_Decks_Page::url( $mode, $hero, $key ) );
-		}
-		$items = '';
-		foreach ( array( '' => 'Все' ) + HS_Archetypes_Values::CLASSES as $key => $name ) {
-			$count   = (int) ( $counts[ $key ] ?? 0 );
-			$empty   = '' !== $key && 0 === $count;
-			$tooltip = $empty
-				? $name . ' — нет колод'
-				: $name . ' — ' . $count . ' ' . self::plural( $count, 'колода', 'колоды', 'колод' );
-			$attrs   = ' href="' . esc_url( HS_Fun_Decks_Page::url( $mode, $key, $sort ) ) . '"'
-				. ' aria-label="' . esc_attr( $name ) . '"'
-				. ' title="' . esc_attr( $tooltip ) . '"'
-				. ( $key === $hero ? ' aria-current="page"' : '' )
-				. ( $empty ? ' class="is-empty" data-empty="1"' : '' );
-			$inner   = '' === $key
-				? '<span>' . esc_html( $name ) . '</span>'
-				: self::crest( $key, 32 ) . '<span class="hs-fun-class-count" aria-hidden="true">' . $count . '</span>';
-			$items  .= '<li><a' . $attrs . '>' . $inner . '</a></li>';
-		}
-
-		return '<div class="hs-tools">'
-			. '<div class="hs-fun-controls-top">'
-			. HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( $modes, $mode ) )
-			. HS_Tool_Controls::filter( 'sort', 'Сортировка', $sorts, $sort )
-			. '</div>'
-			. HS_Tool_Controls::nav( 'class', 'Класс', $items )
-			. '</div>';
 	}
 
 	/**
@@ -143,46 +99,13 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			'hs_decks_embed',
 			'',
 			array(
-				'rows' => $prepared,
-				'wrap' => 'hs-fun-builds',
+				'rows'  => $prepared,
+				'wrap'  => 'hs-fun-builds',
+				'brief' => true,
 			)
 		);
 
-		$summary = self::summary_bar( $mode, $hero, $sort, count( $prepared ), '' !== $html );
-		if ( '' !== $html ) {
-			return $summary . $html;
-		}
-		return $summary . self::fallback_list( $prepared );
-	}
-
-	/**
-	 * Result count, reset link when filtered, and shared view switch.
-	 *
-	 * @param string $mode       Active format.
-	 * @param string $hero       Active class key or ''.
-	 * @param string $sort       Active sort key.
-	 * @param int    $count      Number of decks shown.
-	 * @param bool   $has_switch Whether to print the shared view switcher.
-	 */
-	private static function summary_bar( string $mode, string $hero, string $sort, int $count, bool $has_switch ): string {
-		$parts = array( $count . ' ' . self::plural( $count, 'колода', 'колоды', 'колод' ) );
-		if ( '' !== $hero && isset( HS_Archetypes_Values::CLASSES[ $hero ] ) ) {
-			$parts[] = HS_Archetypes_Values::CLASSES[ $hero ];
-		}
-		$filtered = 'standard' !== $mode || '' !== $hero || 'score' !== $sort;
-		$reset    = $filtered
-			? ' <a class="hs-fun-reset" data-hs-soft href="' . esc_url( HS_Fun_Decks_Page::PATH ) . '">Сбросить фильтры</a>'
-			: '';
-
-		$search = class_exists( 'HS_Card_Library_Render' )
-			? '<div class="hs-fun-search" hidden data-scope="' . esc_attr( $mode . '-' . $hero ) . '">'
-				. HS_Card_Library_Render::search_field( '', 'Колода или карта' )
-				. '<button type="button" aria-label="Очистить поиск" hidden>Очистить</button></div>'
-			: '';
-		return '<div class="hs-fun-bar">' . $search
-			. '<p class="hs-fun-summary"><span>' . esc_html( implode( ' · ', $parts ) ) . '</span><span role="status" hidden></span>' . $reset . '</p>'
-			. ( $has_switch ? hs_deck_view_switch( true ) : '' )
-			. '</div>';
+		return HS_Fun_Decks_Parts::summary( $hero, $sort, count( $prepared ) ) . ( '' !== $html ? $html : self::fallback_list( $prepared ) );
 	}
 
 	/**
@@ -237,16 +160,21 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 	private static function prepare_rows( array $rows, string $mode, string $selected ): array {
 		$resolved    = array();
 		$title_class = array();
+		$played      = array();
 		foreach ( $rows as $row ) {
+			$cards = self::main_cards( (string) $row['code'] );
+			foreach ( array_unique( array_column( $cards, 'id' ) ) as $id ) {
+				$played[ $id ] = ( $played[ $id ] ?? 0 ) + 1;
+			}
 			$raw                           = (string) ( $row['title'] ?? '' );
 			$hero                          = (string) ( $row['class'] ?? '' );
 			list( $name, $url )            = self::localize_title( $raw, $mode, $hero );
-			$resolved[]                    = array( $row, $name, $url, $hero );
+			$resolved[]                    = array( $row, $name, $url, $hero, $cards );
 			$title_class[ $name ][ $hero ] = true;
 		}
 
 		$out = array();
-		foreach ( $resolved as list( $row, $name, $url, $hero ) ) {
+		foreach ( $resolved as list( $row, $name, $url, $hero, $cards ) ) {
 			if ( '' !== $selected && $selected !== $hero ) {
 				continue;
 			}
@@ -257,7 +185,8 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			$display           = '' !== $streamer ? $name . ' · ' . $streamer : $name;
 			$row['title']      = $display;
 			$row['permalink']  = $url;
-			$row['cards_html'] = self::deck_cards_html( (string) $row['code'], $name );
+			$row['cards_html'] = self::deck_cards_html( (string) $row['code'], $cards, $name );
+			$row['brief_html'] = HS_Fun_Decks_Parts::card( $row, $cards, $played );
 			$out[]             = $row;
 		}
 		return $out;
@@ -317,20 +246,28 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Render main deck card tiles plus any sideboard cards (Zilliax modules, E.T.C. band, etc.).
+	 * Main deck cards in Russian, without the ones no dictionary knows.
 	 *
-	 * @param string $code  Deck code.
-	 * @param string $title Localized deck title.
+	 * @param string $code Deck code.
+	 * @return list<array<string, mixed>>
 	 */
-	private static function deck_cards_html( string $code, string $title ): string {
+	private static function main_cards( string $code ): array {
 		$deck = HS_Archetypes_Values::decode( $code );
 		if ( null === $deck ) {
-			return '';
+			return array();
 		}
 		$cards = class_exists( 'HS_Archetypes_Data' ) ? HS_Archetypes_Data::deck_cards( $deck ) : null;
-		if ( null === $cards ) {
-			$cards = self::resolve_partial_cards( $deck['cards'] );
-		}
+		return $cards ?? self::resolve_partial_cards( $deck['cards'] );
+	}
+
+	/**
+	 * Render main deck card tiles plus any sideboard cards (Zilliax modules, E.T.C. band, etc.).
+	 *
+	 * @param string                     $code  Deck code.
+	 * @param list<array<string, mixed>> $cards Main deck cards.
+	 * @param string                     $title Localized deck title.
+	 */
+	private static function deck_cards_html( string $code, array $cards, string $title ): string {
 		$html = hs_deck_tiles( $cards, $title );
 
 		$sideboards = self::resolve_sideboards( $code, $cards );

@@ -19,6 +19,8 @@ trait HS_Decks_Embeds {
      * 'standard' or 'wild').
      * $args['wrap']: extra classes of a feed container around the cards; it takes the feed's remembered view.
      * $args['view']: 'list' keeps the wrapped cards as rows whatever view the reader chose in the feed.
+     * $args['brief']: rows also carry brief_html, the caller's escaped short card; it is the first view of the
+     * container, with its own remembered choice, and gets the copy button (labelled brief_copy).
      * Feed scripts (paging, ads, view counts) leave the container alone.
      *
      * @param string $html Markup from an earlier filter.
@@ -48,38 +50,67 @@ trait HS_Decks_Embeds {
                 if (!is_array($row) || empty($row['code'])) {
                     continue;
                 }
-                $key = isset($row['class']) ? (string) $row['class'] : '';
-                $key = array('demonhunter' => 'dh', 'deathknight' => 'dk')[$key] ?? $key;
-                $winrate = isset($row['winrate']) && is_numeric($row['winrate']) ? (float) $row['winrate'] : null;
-                $games = isset($row['games']) ? absint($row['games']) : 0;
-                $out .= $this->render_row_deck_card($row, array(
-                    'post_id' => 0,
-                    'title' => isset($row['title']) ? (string) $row['title'] : '',
-                    'permalink' => isset($row['permalink']) ? (string) $row['permalink'] : '',
-                    'class_icon_url' => $this->get_filter_class_icon_url(array($key), array()),
-                    'class_name' => isset($row['class_name']) ? (string) $row['class_name'] : '',
-                    'dust' => 0,
-                    'deck_code' => (string) $row['code'],
-                    'has_stats' => $games > 0 || $winrate !== null,
-                    'games' => number_format($games, 0, ',', ' '),
-                    'winrate_label' => $winrate === null ? '—' : number_format($winrate, 1, ',', ''),
-                    'winrate_class' => $winrate === null ? '' : ($winrate >= 50 ? 'good' : ($winrate >= 40 ? 'medium' : 'low')),
-                    'streamer' => '',
-                    'added' => array('html' => '', 'text' => ''),
-                ));
+                $out .= $this->render_embed_row($row);
             }
         }
         if ($out !== '') {
             $this->enqueue_front_assets();
             if (isset($args['wrap'])) {
-                $rows_only = isset($args['view']) && $args['view'] === 'list';
-                $view_key = $args['wrap'] === 'hscl-decks' ? 'hscl-decks-view-v2' : 'hs-decks-view-v2';
-                $out = '<div class="hs-decks-container-server ' . ($rows_only ? 'hs-view-list ' : 'hs-view-deckview ') . esc_attr((string) $args['wrap']) . '" data-hs-decks-embed>'
-                    . ($rows_only ? '' : '<script>try{const v=localStorage.getItem(' . wp_json_encode($view_key) . '),box=document.currentScript.parentNode;if(v==="list"||v==="cards")box.classList.remove("hs-view-deckview");if(v==="list")box.classList.add("hs-view-list");}catch(e){}</script>')
-                    . '<div class="hs-decks-grid">' . $out . '</div></div>';
+                $out = $this->embed_container($out, $args);
             }
         }
         return $html . $out;
+    }
+
+    /**
+     * Prepare the feed fields of a deck that is not a post.
+     *
+     * @param array $row Embedded deck (see embed_markup).
+     * @return string
+     */
+    private function render_embed_row(array $row) {
+        $key = isset($row['class']) ? (string) $row['class'] : '';
+        $key = array('demonhunter' => 'dh', 'deathknight' => 'dk')[$key] ?? $key;
+        $winrate = isset($row['winrate']) && is_numeric($row['winrate']) ? (float) $row['winrate'] : null;
+        $games = isset($row['games']) ? absint($row['games']) : 0;
+        return $this->render_row_deck_card($row, array(
+            'post_id' => 0,
+            'title' => isset($row['title']) ? (string) $row['title'] : '',
+            'permalink' => isset($row['permalink']) ? (string) $row['permalink'] : '',
+            'class_icon_url' => $this->get_filter_class_icon_url(array($key), array()),
+            'class_name' => isset($row['class_name']) ? (string) $row['class_name'] : '',
+            'dust' => 0,
+            'deck_code' => (string) $row['code'],
+            'has_stats' => $games > 0 || $winrate !== null,
+            'games' => number_format($games, 0, ',', ' '),
+            'winrate_label' => $winrate === null ? '—' : number_format($winrate, 1, ',', ''),
+            'winrate_class' => $winrate === null ? '' : ($winrate >= 50 ? 'good' : ($winrate >= 40 ? 'medium' : 'low')),
+            'streamer' => '',
+            'added' => array('html' => '', 'text' => ''),
+        ));
+    }
+
+    /**
+     * Feed container that opens with the reader's remembered view before the first paint.
+     *
+     * @param string $cards Rendered cards.
+     * @param array  $args  What to render (see embed_markup).
+     * @return string
+     */
+    private function embed_container($cards, array $args) {
+        $open = static fn($view) => '<div class="hs-decks-container-server hs-view-' . $view . ' ' . esc_attr((string) $args['wrap']) . '" data-hs-decks-embed>';
+        $grid = '<div class="hs-decks-grid">' . $cards . '</div></div>';
+        if (isset($args['view']) && $args['view'] === 'list') {
+            return $open('list') . $grid;
+        }
+        $first = empty($args['brief']) ? 'deckview' : 'brief';
+        $key = $args['wrap'] === 'hscl-decks' ? 'hscl-decks-view-v2' : 'hs-decks-view-v2';
+        if ($first === 'brief') {
+            $key = 'hs-decks-brief-view';
+        }
+        return $open($first)
+            . '<script>try{const v=localStorage.getItem(' . wp_json_encode($key) . '),box=document.currentScript.parentNode;if(["list","cards","deckview"].includes(v)){box.classList.remove("hs-view-' . $first . '");if(v!=="cards")box.classList.add("hs-view-"+v);}}catch(e){}</script>'
+            . $grid;
     }
 
     /**
@@ -113,6 +144,10 @@ trait HS_Decks_Embeds {
                 . '<div class="deck-stat-item deck-stat-games"><span class="deck-stat-value">' . esc_html($list['games']) . '</span><span class="deck-stat-label">Игр</span></div>'
                 . '<div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-' . esc_attr($list['winrate_class']) . '">' . esc_html($list['winrate_label']) . '%</span><span class="deck-stat-label">Винрейт</span></div>'
                 . '</div></div>';
+        }
+        if (!empty($row['brief_html'])) {
+            $html .= '<div class="deck-brief">' . $row['brief_html']
+                . $this->render_copy_code_button($code, (string) ($row['brief_copy'] ?? 'Код колоды')) . '</div>';
         }
         $cards = $this->get_deck_list_cards($code, $row['list_cards'] ?? null);
         return $html . $this->render_deck_list_row($list, $cards) . '</div>';

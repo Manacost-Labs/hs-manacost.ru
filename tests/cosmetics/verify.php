@@ -136,10 +136,12 @@ function render_gallery($kind,$id='',$filters=[]) {
 $html=render_gallery('heroes');
 check(strpos($html,'Медив') < strpos($html,'Джайна') && str_contains($html,'/cosmetics/heroes/HERO_01a/'),'Newest first with details');
 check(!str_contains($html,'>Сбросить</a>'), 'Unfiltered list hides reset link');
-check(str_contains($html,'class="hsc-card"') && str_contains($html,'class="hsc-art"') && str_contains($html,'class="hsc-meta"'), 'Structured card slots for row alignment');
+check(str_contains($html,'class="hsc-skin hs-cover"') && str_contains($html,'/v1/512x/HERO_01a.webp 512w'), 'Skins are covers with the clean illustration');
+check(str_contains($html,'<h2>Январь 2026</h2>'), 'Skins are grouped by release month');
+check(str_contains($html,'aria-label="Класс"') && str_contains($html,'class=mage') && !str_contains($html,'name="class"'), 'Classes are crest links, not a list');
 check(str_contains($html,'loading="eager"') && str_contains($html,'data-no-lazy="1"'), 'First hero image loads eagerly without lazy conflict');
 check(str_contains($html,'onerror='), 'Images include broken-image fallback handler');
-check(str_contains($html,'Рыцарь смерти</span>'), 'Unknown rarity falls back to Russian class label');
+check(str_contains($html,'<span>Рыцарь смерти</span>'), 'Unknown rarity falls back to Russian class label');
 $html=render_gallery('heroes','',['q'=>'джай','category'=>'battle_pass','class'=>'mage']);
 check(str_contains($html,'Джайна') && !str_contains($html,'Медив'),'Search and grouped category');
 check(str_contains($html,'>Сбросить</a>'), 'Filtered list shows reset link');

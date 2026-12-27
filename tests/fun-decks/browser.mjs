@@ -43,7 +43,7 @@ try {
 
         // Newspaper's 21px left margin must never leak into tool filter items.
         const liMargin = await page.evaluate(() => {
-            const li = document.querySelector('#hs-fun-decks .hs-tools li');
+            const li = document.querySelector('#hs-fun-decks .hs-bar li');
             return li ? getComputedStyle(li).marginLeft : null;
         });
         assert.equal(liMargin, '0px', `Unexpected li marginLeft at ${width}px: ${liMargin}`);
@@ -51,8 +51,12 @@ try {
         // Mark the document so soft-nav swaps prove they did not reload the page.
         await page.evaluate(() => { window.__hsFunSoftNavAlive = true; });
 
+        // The short view opens first; the code button works there and in the full views.
+        const brief = main.locator('[data-hs-arch-view="brief"]');
+        if (width === 320) assert.equal(await brief.getAttribute('aria-pressed'), 'true');
+        else await brief.click();
         // Copy button has contextual Russian label, copies code, and announces via aria-live.
-        const firstCopy = main.getByRole('button', { name: /Скопировать код.*Милл Паладин/ }).first();
+        const firstCopy = main.getByRole('button', { name: /Скопировать код.*Милл Паладин/ }).filter({ visible: true }).first();
         await firstCopy.click();
         await page.waitForFunction(async () => await navigator.clipboard.readText() === 'AAECAQQBBgAA');
         await page.waitForFunction(() => {
@@ -69,6 +73,10 @@ try {
         await main.locator('[data-hs-arch-view="cards"]').click();
         await main.locator('[data-hs-decks-embed].hs-view-cards').waitFor();
 
+        await brief.click();
+        await main.locator('[data-hs-decks-embed].hs-view-brief').waitFor();
+        await main.locator('.deck-brief h3').getByText('Милл Паладин').waitFor();
+
         await list.click();
         await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
 
@@ -83,10 +91,12 @@ try {
         assert.equal(await shown.count(), 0);
         await main.getByText('Ничего не найдено', { exact: true }).waitFor();
         await fits();
-        await main.getByRole('button', { name: 'Очистить поиск' }).click();
+        await search.press('Escape');
         assert.equal(await shown.count(), 2);
         assert(await search.evaluate(node => document.activeElement === node));
         await search.fill('огненный шар');
+        await search.press('Enter');
+        assert.equal(new URL(page.url()).search, '', 'Enter in the search must not reload the page');
         assert.equal(await shown.count(), 1);
         assert.equal(await shown.locator('.deck-list-title').textContent(), 'Маг на силе героя');
         await main.locator('[data-hs-arch-view="cards"]').click();
@@ -96,7 +106,7 @@ try {
         await search.fill('маг');
 
         // Sort switches in-place via soft-nav without full page reload.
-        await main.getByRole('link', { name: 'По играм', exact: true }).click();
+        await main.getByRole('combobox', { name: 'Сортировка' }).selectOption('games');
         await page.waitForURL(link => link.searchParams.get('sort') === 'games');
         assert.equal(await main.locator('.deck-list-title').first().textContent(), 'Маг на силе героя');
         assert.equal(await page.evaluate(() => window.__hsFunSoftNavAlive), true, 'Expected soft-nav on sort');
@@ -150,7 +160,7 @@ try {
     });
     await page.goto(url);
     await main.locator('[data-hs-arch-view="cards"]').click();
-    await main.getByRole('link', { name: 'По играм', exact: true }).click();
+    await main.getByRole('combobox', { name: 'Сортировка' }).selectOption('games');
     await page.waitForURL(link => link.searchParams.get('sort') === 'games');
     assert.equal(await main.locator('[data-hs-arch-view][aria-pressed="true"]').getAttribute('data-hs-arch-view'), 'cards',
         'Changing sort should keep the selected view when storage is blocked');

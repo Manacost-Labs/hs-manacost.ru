@@ -26,7 +26,8 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Нужно | Берём | Живой образец |
 | --- | --- | --- |
 | Стандарт, Вольный, Поля сражений | [HS_Tool_Controls::modes](../wordpress/mu-plugins/hs-soft-nav/controls.php). Лента колод использует тот же спрайт и панель для нативных радиокнопок | `/meta/`, `/matchups/`, `/archetypes/`, `/library/` |
-| Переход между рейтингом и стримерами | `HS_Tool_Controls::players()` открывает другой раздел с его скриптами через полную загрузку (`data-hs-full-page`). При отключении любого из разделов переключатель скрывается. | /leaderboards/, /streamers/ |
+| Панель страницы-витрины: вкладки, поиск, списки, гербы в одну-две строки | [HS_Tool_Controls::bar()](../wordpress/mu-plugins/hs-soft-nav/controls.php): GET-форма `data-hs-soft` отправляется сама при смене списка и по Enter, адрес и история меняются без перезагрузки. Кнопка «Показать» видна только без JavaScript | `/cosmetics/`, `/leaderboards/`, `/streamers/`, `/fun-decks/` |
+| Класс гербами | `HS_Tool_Controls::crests()`: название в подсказке и для диктора, пустой класс бледнеет | `/cosmetics/`, `/fun-decks/` |
 | Ранг, период, порог, класс | `HS_Tool_Controls::filter()` и `HS_Tool_Controls::nav()`. Выбор остаётся в адресе. Для класса передайте готовую экранированную разметку герба | `/meta/` |
 | Смена выборки без перезагрузки | `HS_Soft_Nav::region()` вокруг изменяемой части и `HS_Soft_Nav::dependency()` у скрипта страницы, порядок в [soft-nav](runbooks/soft-nav.md) | `/arena/card-tier-list/` |
 | Цвета, отступы, фокус и движение | [tools.css](../wordpress/mu-plugins/hs-soft-nav/tools.css). Светлая и тёмная темы. Матчапы отмечают выбор сразу без дублирующей полосы | Все страницы выше |
@@ -39,6 +40,9 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Состав колоды | `hs_deck_tiles()` в [deck.php](../wordpress/mu-plugins/hs-card-tile/deck.php) | Сборки на странице архетипа |
 | Иллюстрации и подписи фильтров карт | [HS_Card_Renders::url()](../wordpress/mu-plugins/common-card-data/renders.php) читает локальные индексы библиотеки. [HS_Card_Image::attributes()](../wordpress/mu-plugins/common-card-data/image.php) задаёт переход на резервную картинку для библиотеки и партий ПС. [HS_Card_Taxonomy](../wordpress/mu-plugins/common-card-data/taxonomy.php) хранит названия классов и типов существ для фильтров | `/library/`, `/patches/37.2.2/` |
 | Список колод с выбором вида | Фильтр `hs_decks_embed` (`posts`, `rows`, `wrap`, `view`) и `hs_deck_view_switch( true )`. Лента сама рисует виды «Deckview», «Картинки» и «Список». Неполная колода сохраняет обложку | `/hearthstone-top-decks/`, `/archetypes/` |
+| Колода «Кратко» первым видом | `'brief' => true` в `hs_decks_embed`, `brief_html` у каждой строки и `hs_deck_view_switch( true, true )`. Содержимое рисует страница, кнопку кода добавляет лента. Выбор хранится отдельно от остальных лент | `/fun-decks/`, `/streamers/` |
+| Арт с подписью на тёмном затемнении | `HS_Tool_Controls::cover()`. Не пришла картинка — встаёт запасная, затем тёмно-синий фон | `/fun-decks/`, `/streamers/`, `/cosmetics/` |
+| Арт класса из обликов героев | Фильтр `hs_class_hero_art` (картинка, класс, ключ): для одного ключа арт всегда один | `/streamers/` |
 | Архетип в таблице | `HS_Archetypes_Render_Parts::thumb()` рисует арт с гербом, ссылку даёт `HS_Archetypes_Page::detail_path()` | `/meta/` |
 | Герб класса | `HS_Archetypes_Render_Parts::crest_url()`. В меню и таблицах с десятками гербов спрайт [class-crests.webp](../wordpress/mu-plugins/hs-manacost-nav-menu/class-crests.webp) с его таблицей позиций | `/meta/` |
 | Проценты, разница, тысячи, склонения | `pct()`, `signed()`, `number()`, `plural()` и цвет `tone()` в `HS_Archetypes_Render_Parts` | `/archetypes/` |
@@ -64,7 +68,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Кабинет, профиль, комментарии | [DESIGN.md](../DESIGN.md) и `.mc-reader-ui` | `/account/` |
 | Экран админки | [Шаблоны админки](admin-ui-pattern-library.md) | «Настройки → Сервисы сайта» |
 
-Линия секции (3px, первые 56px золотые, дальше синяя) и плоская кнопка в тексте статьи берутся из таблицы выше. Страница раздела вне статьи подключает те же классы вызовом `HS_Article_Cards_Render::component_assets()` вместо своей копии.
+Линия секции (3px, первые 56px золотые, дальше синяя) и плоская кнопка в тексте статьи берутся из таблицы выше. Страница инструмента берёт заголовок с короткой справкой справа из `HS_Tool_Controls::section()`, другая страница вне статьи подключает те же классы вызовом `HS_Article_Cards_Render::component_assets()` вместо своей копии.
 
 Для форматов ключами служат `standard`, `wild`, `bg`. При замене исходной графики выполните `node ops/build-tool-sprite.mjs` после установки зависимостей `services/reader`. Порядок входов и позиции в CSS должны совпасть. В форме ленты сохранены исходные значения `standart` и `volnyj`. Индекс кнопки в DOM не определяет её значок.
 

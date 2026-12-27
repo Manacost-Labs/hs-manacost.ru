@@ -17,26 +17,21 @@ try {
         await fit();
         const main = page.getByRole('main');
 
-        // Verify filter controls alignment, equal heights, no overlap, and uniform card baselines.
+        // Verify filter controls alignment, equal heights, no overlap, and covers filled with art.
         const geom = await page.evaluate(() => {
             const root = document.getElementById('hs-cosmetics');
             const navLi = root.querySelector('[data-hs-swap-nav="kind"] li');
             const search = root.querySelector('input[type="search"]');
             const selects = [...root.querySelectorAll('form select')];
-            const labels = [...root.querySelectorAll('form label > span')].map(el => el.getBoundingClientRect());
             const controls = [search, ...selects].map(el => el.getBoundingClientRect());
-            const submit = root.querySelector('form button[type="submit"]').getBoundingClientRect();
-            const cards = [...root.querySelectorAll('.hsc-grid .hsc-card')].map(card => ({
+            const cards = [...root.querySelectorAll('.hsc-skins .hsc-skin')].map(card => ({
                 card: card.getBoundingClientRect(),
-                art: card.querySelector('.hsc-art').getBoundingClientRect(),
-                title: card.querySelector('.hsc-title').getBoundingClientRect(),
-                meta: card.querySelector('.hsc-meta')?.getBoundingClientRect() || null,
+                art: card.querySelector('img').getBoundingClientRect(),
+                text: card.querySelector('.hs-cover__text').getBoundingClientRect(),
             }));
             return {
                 navMarginLeft: navLi ? parseFloat(getComputedStyle(navLi).marginLeft) : 0,
                 controls,
-                labels,
-                submit,
                 cards,
             };
         });
@@ -45,26 +40,24 @@ try {
             assert.ok(Math.abs(rect.height - geom.controls[0].height) <= 1, `Equal filter control heights at ${width}: ${rect.height} vs ${geom.controls[0].height}`);
             assert.ok(rect.height >= 43.5, `Minimum 44px touch target at ${width}: ${rect.height}`);
         }
-        assert.ok(Math.abs(geom.submit.height - geom.controls[0].height) <= 1, `Submit button matches input height at ${width}`);
         for (let i = 0; i < geom.controls.length - 1; i++) {
             const a = geom.controls[i];
             const b = geom.controls[i + 1];
             if (Math.abs(a.top - b.top) < 5) {
                 assert.ok(a.right <= b.left + 1, `Filter controls must not overlap at ${width}: ${a.right} > ${b.left}`);
-                assert.ok(Math.abs(geom.labels[i].top - geom.labels[i + 1].top) <= 1, `Row labels must align at ${width}: ${geom.labels[i].top} vs ${geom.labels[i + 1].top}`);
             }
         }
         if (geom.cards.length >= 2 && Math.abs(geom.cards[0].card.top - geom.cards[1].card.top) <= 1) {
-            assert.ok(Math.abs(geom.cards[0].art.bottom - geom.cards[1].art.bottom) <= 1, `Card art bottom alignment at ${width}`);
-            assert.ok(Math.abs(geom.cards[0].title.top - geom.cards[1].title.top) <= 1, `Card title top alignment at ${width}`);
-            if (geom.cards[0].meta && geom.cards[1].meta) {
-                assert.ok(Math.abs(geom.cards[0].meta.bottom - geom.cards[1].meta.bottom) <= 1, `Card metadata baseline alignment at ${width}`);
-            }
+            assert.ok(Math.abs(geom.cards[0].card.height - geom.cards[1].card.height) <= 1, `Equal cover height at ${width}`);
+        }
+        for (const { card, art, text } of geom.cards) {
+            assert.ok(art.width >= card.width - 1 && art.height >= card.height - 1, `The picture fills the cover at ${width}`);
+            assert.ok(text.top >= card.top && text.bottom <= card.bottom + 1, `The name stays on the cover at ${width}`);
         }
 
-        // Unfiltered page omits inert reset link; selecting a filter applies immediately and shows reset.
+        // Unfiltered page omits inert reset link; a class crest applies immediately and shows reset.
         assert.equal(await main.getByRole('link', { name: 'Сбросить' }).count(), 0);
-        await main.locator('select[name="class"]').selectOption('mage');
+        await main.getByRole('link', { name: 'Маг', exact: true }).click();
         await page.waitForURL(/\?class=mage/);
         await main.getByRole('link', { name: 'Сбросить' }).click();
         await page.waitForURL(/\/cosmetics\/$/);
@@ -76,10 +69,13 @@ try {
         assert.equal(await main.getByRole('link', { name: /Медив/ }).count(), 0);
         await main.getByRole('link', { name: /Джайна/ }).click();
         await main.getByRole('button', { name: 'Приветствие' }).waitFor();
-        await main.locator('img[alt="Джайна"]').click();
+        await main.getByRole('button', { name: 'Открыть изображение: Джайна' }).click();
         await page.locator('.hs-lightbox__close').waitFor();
         await page.keyboard.press('Escape');
+        await page.locator('.hs-lightbox__close').waitFor({ state: 'hidden' });
         await fit();
+        // From the top: a shorter collection would clamp the scroll right under the next click.
+        await page.evaluate(() => scrollTo(0, 0));
         await main.getByRole('link', { name: 'Монеты', exact: true }).click();
         await page.waitForURL(/\/cosmetics\/coins\//);
         await main.getByText('Карты, которые дают монетку').click();

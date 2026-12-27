@@ -51,7 +51,7 @@ function wp_date( $format, $timestamp = null ) { return gmdate( $format, null ==
 function wp_json_encode( $data, $flags = 0 ) { return json_encode( $data, $flags ); }
 function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename( dirname( $file ) ) . '/'; }
 function hs_deck_tiles( $cards, $name ) { return ''; }
-function hs_deck_view_switch( $flag = false ) { return ''; }
+function hs_deck_view_switch( $flag = false, $brief = false ) { return $brief ? '<nav>Кратко</nav>' : ''; }
 class HS_Soft_Nav {
 	public static function region( string $key, string $html ): string { return $html; }
 	public static function dependency(): array { return array(); }
@@ -205,7 +205,8 @@ $snow_html               = HS_Streamers_Render::page( $snow_view, array() );
 check( ! str_contains( $snow_html, 'В таблице по нику' ), 'Nickname guess still rendered' );
 check( ! str_contains( $snow_html, '>youtube.com<' ) && ! str_contains( $snow_html, '>t.me<' ), 'Raw domains rendered as social labels' );
 check( str_contains( $snow_html, '>YouTube<' ) && str_contains( $snow_html, '>Telegram<' ) && str_contains( $snow_html, '>Discord<' ) && str_contains( $snow_html, '>Boosty<' ), 'Human social link labels missing' );
-check( str_contains( $snow_html, 'id="hs-stream-charts"' ), 'Missing streamer charts section' );
+check( preg_match( '/<h1[^>]*>.*Snow Ice.*<\/h1>.*class="hs-stream-facts"/s', $snow_html ) === 1, 'Profile masthead lacks the name or its numbers' );
+check( str_contains( $snow_html, 'id="hs-stream-decks"' ), 'Missing deck section, the target of the directory links' );
 check( preg_match( '/data-chart="rank".*?<polyline[^>]+points="([^"]+)"/s', $snow_html, $rank_match ) === 1, 'Missing date-based rank SVG chart' );
 // Verify real calendar-date spacing: 3 points at -9d, -2d, 0d -> gap1=7d (77.78%), gap2=2d (22.22%), so middle x must be ~777.8, NOT 500!
 $rank_pts = preg_split( '/\s+/', trim( $rank_match[1] ) );
@@ -216,33 +217,35 @@ check( $mid_x > 700 && $mid_x < 850, 'Rank chart is not date-scaled (middle x=' 
 $first_y = (float) explode( ',', $rank_pts[0] )[1];
 $last_y  = (float) explode( ',', $rank_pts[2] )[1];
 check( $last_y < $first_y, 'Rank chart Y-axis not inverted (better rank must be higher)' );
-check( preg_match( '/data-chart="winrate".*?<polyline[^>]+points="([^"]+)"/s', $snow_html ) === 1, 'Missing date-based winrate SVG chart' );
 check( str_contains( $snow_html, 'data-chart="classes"' ), 'Missing class distribution chart' );
-check( str_contains( $snow_html, 'Топ-25 Легенды на ДК' ), 'VOD title missing' );
 check( ! str_contains( $snow_html, '<script>' ), 'XSS leaked into profile HTML' );
 
-// Five observations near one edge must not place overlapping date labels there.
-foreach ( array( array( 0, 1, 2, 3, 100 ), array( 0, 97, 98, 99, 100 ), array( 0, 1, 2, 50, 100 ) ) as $days ) {
-	$points = array();
-	foreach ( $days as $day ) {
-		$points[] = array( 'played' => 1704067200 + $day * DAY_IN_SECONDS, 'peak' => 4 + $day, 'wins' => 5, 'losses' => 4 ) + $snow_view['filtered'][0];
-	}
-	$chart = HS_Streamers_Charts::render( $points, array() );
-	preg_match_all( '/class="hs-stream-plot__x" style="left:([0-9.]+)%"/', $chart, $mid_labels );
-	check( $mid_labels[1] === ( in_array( 50, $days, true ) ? array( '50', '50' ) : array() ), 'Middle date labels must stay clear of both end dates' );
-	check( substr_count( $chart, 'hs-stream-plot__dot' ) === 10, 'Keep all rank and win-rate observations' );
+// The rank scale is logarithmic and every day keeps its own point with a date.
+$points = array();
+foreach ( array( 0, 1, 2, 50, 100 ) as $index => $day ) {
+	$points[] = array( 'played' => 1704067200 + $day * DAY_IN_SECONDS, 'peak' => array( 1000, 100, 100, 10, 100 )[ $index ], 'latest' => null, 'wins' => 5, 'losses' => 4 ) + $snow_view['filtered'][0];
 }
+$chart = HS_Streamers_Charts::render( $points, true );
+check( substr_count( $chart, '<i ' ) === 5 && str_contains( $chart, 'title="02.01 · #100"' ), 'Keep all rank observations with their dates' );
+check( str_contains( $chart, 'points="0,1000 10,500 20,500 500,0 1000,500"' ), 'Rank scale must be logarithmic' );
+check( str_contains( $chart, 'data-chart="classes"' ) && str_contains( $chart, '45 игр' ) && str_contains( $chart, '>56%<' ), 'Class results must sum games' );
+check( str_contains( HS_Streamers_Charts::render( $points, false ), 'data-chart="archetypes"' ), 'A selected class must list its archetypes' );
+check( '' === HS_Streamers_Charts::render( array(), true ), 'No decks, no side sections' );
 
-// Sparse profile: honest empty states for charts and extra socials, valid Twitch URL fallback, no fake polyline or 0% winrate.
+// Rows of the short view: result only from real games, recording as a link.
+$row = HS_Streamers_Parts::deck_row( array( 'vod' => 'https://www.twitch.tv/videos/1', 'vod_title' => 'Топ-25 Легенды на ДК' ) + $points[0], 'Blood DK', '' );
+check( str_contains( $row, '>Запись</a>' ) && str_contains( $row, 'Топ-25 Легенды на ДК' ), 'VOD link missing' );
+check( '' === HS_Streamers_Parts::result( array( 'wins' => 1, 'losses' => 0 ), HS_Streamers_Charts::MIN_GAMES ), 'A tiny sample must not show a win rate' );
+check( 'mage' === HS_Streamers_Parts::favourite( array( array( 'class' => 'druid' ), array( 'class' => 'mage' ), array( 'class' => 'mage' ) ) ), 'Favourite class is the most played one' );
+
+// Sparse profile: no empty sections, valid Twitch URL fallback, no fake polyline or 0% winrate.
 HS_Streamers_Page::$slug = 'sparse_player';
 $sparse_view             = HS_Streamers_Data::view( 'sparse_player', array() );
 HS_Streamers_Page::$view = $sparse_view;
 $sparse_html             = HS_Streamers_Render::page( $sparse_view, array() );
 check( str_contains( $sparse_html, 'https://www.twitch.tv/sparse_player' ), 'Broken Twitch URL for fallback login' );
-check( str_contains( $sparse_html, 'Другие соцсети в профиле канала не указаны' ), 'Missing honest empty state for socials' );
 check( ! str_contains( $sparse_html, '<polyline' ), 'Fake chart line rendered for sparse profile without data' );
-check( str_contains( $sparse_html, 'нет данных о рангах' ), 'Missing honest empty state for rank chart' );
-check( str_contains( $sparse_html, 'Нет данных о победах' ), 'Missing honest empty state for winrate chart' );
+check( ! str_contains( $sparse_html, 'data-chart="rank"' ), 'Rank section without ranks' );
 
 // Single-day ranked profile: honest 1-day summary, no fake 2-point polyline.
 HS_Streamers_Page::$slug = 'single_day_pro';
@@ -251,7 +254,7 @@ HS_Streamers_Page::$view = $one_view;
 $one_html                = HS_Streamers_Render::page( $one_view, array() );
 check( ! str_contains( $one_html, '<polyline' ), 'Fake chart line rendered for single-day profile' );
 check( str_contains( $one_html, '#15' ), 'Single-day confirmed rank missing' );
-check( str_contains( $one_html, '5–2' ), 'Single-day confirmed record missing' );
+check( str_contains( $one_html, '71%' ) || str_contains( $one_html, '71,4%' ), 'Single-day confirmed result missing' );
 
 // Partial history profile (like live /streamers/thijs/: 163 total decks, only 2 saved preview decks):
 // metrics must be clearly scoped to saved decks, never implying 163, with freshness & partial notice.
@@ -278,7 +281,7 @@ if ( is_array( $saved_bacon_history ) ) {
 	$options['hs_streamers_decks_pocketbacon_tv'] = $saved_bacon_history;
 }
 
-// Filtered profile sample: strictly scoped stats (no profile-wide best rank leak!), scoped week, reset link, honest empty state.
+// Filtered profile sample: strictly scoped stats (no profile-wide best rank leak!), reset link, honest empty state.
 HS_Streamers_Page::$slug = 'snow_ice';
 $mage_args               = array( 'format' => 'standard', 'class' => 'mage' );
 $mage_view               = HS_Streamers_Data::view( 'snow_ice', $mage_args );
@@ -287,7 +290,7 @@ $mage_html               = HS_Streamers_Render::page( $mage_view, $mage_args );
 check( ! empty( $mage_view['is_filtered'] ), 'Filtered profile must set is_filtered=true' );
 check( 1 === (int) ( $mage_view['filtered_summary']['stored'] ?? -1 ), 'Filtered summary count mismatch' );
 check( 120 === ( $mage_view['filtered_summary']['best'] ?? null ), 'Filtered summary leaked unfiltered best rank instead of #120' );
-check( 0 === (int) ( $mage_view['week']['decks'] ?? -1 ), 'Filtered 7-day summary leaked decks from other classes' );
+check( str_contains( $mage_html, 'data-chart="archetypes"' ), 'Class filter must show archetypes' );
 check( str_contains( $mage_html, 'hs-stream-sample' ), 'Filtered profile missing scoped sample summary' );
 check( str_contains( $mage_html, 'Сбросить' ), 'Filtered profile missing filter reset link' );
 $wild_args               = array( 'format' => 'wild' );
@@ -296,7 +299,7 @@ HS_Streamers_Page::$view = $wild_view;
 $wild_html               = HS_Streamers_Render::page( $wild_view, $wild_args );
 check( 0 === (int) ( $wild_view['filtered_summary']['stored'] ?? -1 ), 'Empty filtered summary should have 0 stored decks' );
 check( array_key_exists( 'best', $wild_view['filtered_summary'] ) && null === $wild_view['filtered_summary']['best'], 'Empty filtered summary leaked rank' );
-check( str_contains( $wild_html, 'В выбранной выборке нет колод' ), 'Empty filtered chart should explain filter has no decks' );
+check( str_contains( $wild_html, 'Ничего не найдено' ) && str_contains( $wild_html, 'Сбросить фильтры' ) && ! str_contains( $wild_html, 'data-chart' ), 'Empty selection needs only a way back' );
 
 // Directory discovery: normalized search (spaces/underscores, login), relevance ordering, full-directory JSON index, direct links.
 HS_Streamers_Page::$slug = '';
@@ -346,7 +349,6 @@ check( ! HS_Streamers_Data::view( '', array( 'live' => '1' ) )['rows'], 'Expired
 check( ! HS_Streamers_Data::view( 'snow_ice', array( 'format' => 'wild' ) )['rows'], 'Wrong format' );
 $profile = HS_Streamers_Data::view( 'snow_ice', array( 'class' => 'deathknight' ) );
 check( 9 === $profile['rows'][0]['wins'], 'Profile deck missing' );
-check( 15 === $profile['week']['wins'], 'Week summary mismatch' );
 check( $calls === Manacost_Koloda_API::$calls, 'Rendering made network requests' );
 
 // Real sync bugs: unsorted history decks sorted newest-first, bad directory row skipped, mixed-case slug accepted, missing history prioritized.
@@ -402,21 +404,19 @@ $options['hs_streamers_disabled'] = true;
 check( isset( route( '/streamers/' )['error'] ), 'Switch ignored' );
 HS_Streamers_Sync::run();
 check( $calls === Manacost_Koloda_API::$calls, 'Render or disabled cron made network requests' );
-require_once $mu . 'hs-leaderboards.php';
-check( '' === HS_Tool_Controls::players( 'leaderboards' ), 'Disabled profile link must disappear' );
 unset( $options['hs_streamers_disabled'] );
-$nav = HS_Tool_Controls::players( 'streamers' );
-check( str_contains( $nav, '/leaderboards/' ) && str_contains( $nav, '/streamers/' ), 'Both tools must be linked after enabling' );
-$options['hs_leaderboards_disabled'] = true;
-check( '' === HS_Tool_Controls::players( 'streamers' ), 'Disabled ranking link must disappear' );
+
+// The leaderboard shows the picture of a streamer next to the nickname; the switch purges own pages only.
+$options['hs_streamers_index']['players']['snow_ice']['avatar'] = 'https://static-cdn.jtvnw.net/snow.png';
+require_once $mu . 'hs-leaderboards.php';
+$faces = apply_filters( 'hs_leaderboards_faces', array() );
+check( 'https://static-cdn.jtvnw.net/snow.png' === ( $faces['snowice']['avatar'] ?? '' ) && 23 === ( $faces['snowice']['best'] ?? 0 ), 'Leaderboard faces need the picture and the best rank' );
 function rocket_clean_files( $urls ) { $GLOBALS['purged'] = array_merge( $GLOBALS['purged'] ?? array(), $urls ); }
-foreach ( array( HS_Streamers_Page::class, HS_Leaderboards_Page::class ) as $page ) {
-	$purged = array();
-	$page::switched();
-	foreach ( array( 'https://hs-manacost.ru', 'https://hs-manacost.com' ) as $host ) {
-		foreach ( array( '/leaderboards/', '/streamers/', '/streamers/snow_ice/' ) as $path ) {
-			check( in_array( $host . $path, $purged, true ), $page . ' left stale player navigation on ' . $host . $path );
-		}
+$purged = array();
+HS_Streamers_Page::switched();
+foreach ( array( 'https://hs-manacost.ru', 'https://hs-manacost.com' ) as $host ) {
+	foreach ( array( '/streamers/', '/streamers/snow_ice/' ) as $path ) {
+		check( in_array( $host . $path, $purged, true ), 'Switch left a stale page on ' . $host . $path );
 	}
 }
 echo "PASS\n";

@@ -62,8 +62,10 @@ abstract class HS_Archetypes_Render_Parts {
 	 * @param string                            $class_key Class key for the crest, or ''.
 	 * @param string                            $desc  Description.
 	 * @param string[]                          $facts Facts.
+	 * @param string                            $lead  Escaped picture before the title.
+	 * @param string                            $aside Escaped markup at the right edge.
 	 */
-	protected static function masthead( string $title, array $trail, array $art, string $class_key, string $desc, array $facts ): string {
+	protected static function masthead( string $title, array $trail, array $art, string $class_key, string $desc, array $facts, string $lead = '', string $aside = '' ): string {
 		$crumbs = array();
 		foreach ( $trail as $index => list( $name, $url ) ) {
 			$crumbs[] = array_key_last( $trail ) === $index
@@ -80,7 +82,7 @@ abstract class HS_Archetypes_Render_Parts {
 			$html     .= $signature ? '<picture id="hs-archetypes-art" class="hs-cat-head__art">' . $source . $img . '</picture>' : $img;
 		}
 		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
-			. '<div class="hs-cat-head__titlerow">' . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
+			. '<div class="hs-cat-head__titlerow">' . $lead . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
 			. '<h1 class="hs-cat-head__title">' . esc_html( $title ) . '</h1></div>'
 			. ( '' !== $desc ? '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p>' : '' );
 		if ( $facts ) {
@@ -90,7 +92,7 @@ abstract class HS_Archetypes_Render_Parts {
 			}
 			$html .= '</ul>';
 		}
-		return $html . '</div></div></section></div>';
+		return $html . '</div>' . $aside . '</div></section></div>';
 	}
 
 	/**

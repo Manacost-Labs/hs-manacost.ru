@@ -11,9 +11,12 @@ defined( 'ABSPATH' ) || exit;
  * Deckview is selected until each page restores its own saved choice.
  *
  * @param bool $embedded Let the host page handle the buttons instead of the feed.
+ * @param bool $brief    The page prints short cards and opens with them.
  */
-function hs_deck_view_switch( bool $embedded = false ): string {
+function hs_deck_view_switch( bool $embedded = false, bool $brief = false ): string {
+	$first = $brief ? 'brief' : 'deckview';
 	$views = array(
+		'brief'    => array( 'Кратко', '<path d="M2 2h12v5H2zM2 10h12M2 14h8"/>' ),
 		'deckview' => array( 'Deckview', '<path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3"/>' ),
 		'cards'    => array(
 			'Картинки',
@@ -22,12 +25,15 @@ function hs_deck_view_switch( bool $embedded = false ): string {
 		),
 		'list'     => array( 'Список', '<path d="M2 4h12M2 8h12M2 12h12"/>' ),
 	);
-	$html  = '<div class="' . ( $embedded ? 'hs-arch-view-toggle' : 'hs-view-toggle' ) . ' hs-decks-view-switch" role="group" aria-label="'
+	if ( ! $brief ) {
+		unset( $views['brief'] );
+	}
+	$html = '<div class="' . ( $embedded ? 'hs-arch-view-toggle' : 'hs-view-toggle' ) . ' hs-decks-view-switch" role="group" aria-label="'
 		. ( $embedded ? 'Вид колод' : 'Вид ленты' ) . '">';
 	foreach ( $views as $view => list( $label, $icon ) ) {
 		$html .= '<button type="button" class="hs-view-btn" data-view="' . esc_attr( $view ) . '"'
 			. ( $embedded ? ' data-hs-arch-view="' . esc_attr( $view ) . '"' : '' )
-			. ' aria-pressed="' . ( 'deckview' === $view ? 'true' : 'false' ) . '">'
+			. ' aria-pressed="' . ( $first === $view ? 'true' : 'false' ) . '">'
 			. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">'
 			. $icon . '</svg><span>' . esc_html( $label ) . '</span></button>';
 	}

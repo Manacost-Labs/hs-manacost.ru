@@ -463,56 +463,6 @@ final class HS_Streamers_Data {
 	}
 
 	/**
-	 * Group decks from the 7-day window ending at the snapshot timestamp.
-	 *
-	 * @param list<array<string,mixed>> $decks   Decks in reverse chronological order.
-	 * @param int                       $fetched Snapshot timestamp.
-	 * @return array<string,mixed>
-	 */
-	private static function week( array $decks, int $fetched ): array {
-		$anchor = $fetched > 0 ? $fetched : time();
-		$cutoff = $anchor - 7 * DAY_IN_SECONDS;
-		$week   = array(
-			'wins'       => 0,
-			'losses'     => 0,
-			'has_record' => false,
-			'decks'      => 0,
-			'from'       => $cutoff,
-			'to'         => $anchor,
-			'groups'     => array(),
-		);
-		foreach ( $decks as $deck ) {
-			if ( (int) $deck['played'] < $cutoff ) {
-				continue;
-			}
-			++$week['decks'];
-			$has_wl = null !== ( $deck['wins'] ?? null ) && null !== ( $deck['losses'] ?? null );
-			$wins   = $has_wl ? (int) $deck['wins'] : 0;
-			$losses = $has_wl ? (int) $deck['losses'] : 0;
-			if ( $has_wl ) {
-				$week['has_record'] = true;
-				$week['wins']      += $wins;
-				$week['losses']    += $losses;
-			}
-			$key                      = $deck['format'] . ':' . $deck['class'] . ':' . $deck['name'];
-			$week['groups'][ $key ] ??= array(
-				'deck'       => $deck,
-				'wins'       => 0,
-				'losses'     => 0,
-				'has_record' => false,
-				'count'      => 0,
-			);
-			++$week['groups'][ $key ]['count'];
-			if ( $has_wl ) {
-				$week['groups'][ $key ]['has_record'] = true;
-				$week['groups'][ $key ]['wins']      += $wins;
-				$week['groups'][ $key ]['losses']    += $losses;
-			}
-		}
-		return $week;
-	}
-
-	/**
 	 * Derive strictly scoped summary metrics from a concrete deck list without leaking external state.
 	 *
 	 * @param list<array<string,mixed>> $decks Target deck slice.
@@ -528,7 +478,6 @@ final class HS_Streamers_Data {
 			'latest_rank'       => null,
 			'first_played'      => 0,
 			'last_played'       => 0,
-			'vods'              => 0,
 			'formats'           => array(),
 		);
 		foreach ( $decks as $deck ) {
@@ -547,7 +496,6 @@ final class HS_Streamers_Data {
 			'latest_rank'       => $acc['latest_rank'],
 			'first_played'      => $acc['first_played'],
 			'last_played'       => $acc['last_played'],
-			'vods'              => $acc['vods'],
 			'formats'           => array_keys( $acc['formats'] ),
 		);
 	}
@@ -578,9 +526,6 @@ final class HS_Streamers_Data {
 			if ( null === $acc['latest_rank'] ) {
 				$acc['latest_rank'] = self::rank( $deck['latest'] ?? null ) ?? $rank;
 			}
-		}
-		if ( '' !== (string) ( $deck['vod'] ?? '' ) ) {
-			++$acc['vods'];
 		}
 		$acc['formats'][ (string) $deck['format'] ] = true;
 	}
@@ -876,11 +821,10 @@ final class HS_Streamers_Data {
 	 * @param array<string,mixed>               $history  Stored history option.
 	 * @param array<string,array<string,mixed>> $live     Live channels keyed by login.
 	 * @param array<string,string>              $args     Selection filters.
-	 * @param int                               $fetched  Directory snapshot timestamp.
 	 * @param bool                              $archived True when outside the 30-day directory.
 	 * @return array<string,mixed>
 	 */
-	private static function profile_view( array $profile, array $history, array $live, array $args, int $fetched, bool $archived ): array {
+	private static function profile_view( array $profile, array $history, array $live, array $args, bool $archived ): array {
 		$profile['live']  = $live[ self::player_login( $profile ) ] ?? null;
 		$history_decks    = is_array( $history['decks'] ?? null ) ? $history['decks'] : array();
 		$history_loaded   = array() !== $history_decks;
@@ -892,14 +836,13 @@ final class HS_Streamers_Data {
 		$is_filtered      = ! empty( $args['format'] ) || ! empty( $args['class'] );
 		$filtered         = self::matching( $decks, $args );
 		$filtered_summary = $is_filtered ? self::summary_for( $filtered ) : $summary;
-		$week             = self::week( $filtered, $fetched > 0 ? $fetched : $history_fetched );
 		return array(
 			'profile'          => $profile,
 			'archived'         => $archived,
 			'summary'          => $summary,
 			'filtered_summary' => $filtered_summary,
 			'is_filtered'      => $is_filtered,
-			'week'             => $week,
+			'favourites'       => $decks,
 			'filtered'         => $filtered,
 			'history_loaded'   => $history_loaded,
 			'history_fetched'  => $history_fetched,
@@ -930,7 +873,7 @@ final class HS_Streamers_Data {
 		$by_login        = self::logins_map( $players );
 		$directory_count = count( $players );
 		if ( $profile ) {
-			$state = self::profile_view( $profile, $history, $live, $args, $fetched, $archived );
+			$state = self::profile_view( $profile, $history, $live, $args, $archived );
 		} else {
 			$state = array(
 				'profile'          => array(),
@@ -938,7 +881,6 @@ final class HS_Streamers_Data {
 				'summary'          => array(),
 				'filtered_summary' => array(),
 				'is_filtered'      => false,
-				'week'             => array(),
 				'filtered'         => array(),
 				'history_loaded'   => false,
 				'history_fetched'  => 0,
@@ -949,7 +891,7 @@ final class HS_Streamers_Data {
 			);
 		}
 		$total         = count( $state['rows'] );
-		$size          = $profile ? 6 : 24;
+		$size          = $profile ? 12 : 24;
 		$page          = min( max( 1, (int) ( $args['pg'] ?? 1 ) ), max( 1, (int) ceil( $total / $size ) ) );
 		$state['rows'] = array_slice( $state['rows'], ( $page - 1 ) * $size, $size );
 		return $state + compact( 'directory_count', 'by_login', 'total', 'page', 'size', 'live', 'expires', 'fetched' );

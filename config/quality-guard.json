@@ -24,13 +24,22 @@
         "tokens": [
           "--hs-filter-current",
           "--hs-filter-panel",
-          "--hs-filter-accent"
+          "--hs-filter-accent",
+          "--hs-line",
+          "--hs-muted",
+          "--hs-cover"
         ],
         "states": [
           "link",
           "selected",
           "focus",
-          "loading"
+          "loading",
+          "bar",
+          "crests",
+          "section",
+          "cover",
+          "missing-art",
+          "dark"
         ],
         "keywords": [
           "режим",
@@ -43,7 +52,19 @@
           "ранг",
           "период",
           "мета",
-          "матчапы"
+          "матчапы",
+          "витрина",
+          "каталог",
+          "панель каталога",
+          "гербы классов",
+          "поиск в панели",
+          "арт с подписью",
+          "обложка",
+          "заголовок секции",
+          "косметика",
+          "стримеры",
+          "таблица лидеров",
+          "фан-колоды"
         ],
         "stories": [
           "tests/fixtures/tool-ui.php",
@@ -89,6 +110,7 @@
           "--hs-motion-control"
         ],
         "states": [
+          "brief",
           "deckview",
           "cards",
           "list",
@@ -105,7 +127,9 @@
           "лента",
           "библиотека",
           "колоды в статье",
-          "строка колоды"
+          "строка колоды",
+          "кратко",
+          "короткий вид"
         ],
         "stories": [
           "tests/fixtures/tool-ui.php",
