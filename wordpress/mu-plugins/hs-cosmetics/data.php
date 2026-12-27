@@ -52,12 +52,18 @@ final class HS_Cosmetics_Data {
 	);
 
 	/**
-	 * Keep plain scalar text only.
+	 * Keep plain scalar text only, turning HTML breaks into spaces.
 	 *
 	 * @param mixed $value Provider text.
 	 */
 	public static function text( $value ): string {
-		return is_scalar( $value ) ? trim( wp_strip_all_tags( (string) $value ) ) : '';
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		$broken = preg_replace( '#<br\s*/?>#i', ' ', (string) $value );
+		$plain  = wp_strip_all_tags( is_string( $broken ) ? $broken : (string) $value );
+		$clean  = preg_replace( '/[ \t\r\n]+/', ' ', $plain );
+		return trim( is_string( $clean ) ? $clean : $plain );
 	}
 
 	/**
@@ -103,10 +109,22 @@ final class HS_Cosmetics_Data {
 	 * @return array<string,mixed>
 	 */
 	public static function summary( string $kind, array $row ): array {
-		$id      = self::text( $row['card_id'] ?? '' );
-		$english = self::text( $row['name']['coin_en'] ?? $row['name']['en'] ?? $row['name']['card_en'] ?? '' );
-		$name    = self::text( $row['variant']['name'] ?? $row['name']['ru'] ?? '' );
-		$image   = self::media( $row['images']['static'] ?? $row['images']['card'] ?? $row['gallery'][0]['file_url'] ?? '' );
+		$id = self::text( $row['card_id'] ?? '' );
+		if ( 'pets' === $kind ) {
+			$variant = self::text( $row['variant']['name'] ?? '' );
+			$ru      = self::text( $row['variant']['name_ru'] ?? $row['name']['ru'] ?? '' );
+			if ( '' === $ru && 1 === preg_match( '/[А-Яа-яЁё]/u', $variant ) ) {
+				$name    = $variant;
+				$english = '';
+			} else {
+				$name    = $ru;
+				$english = $variant;
+			}
+		} else {
+			$english = self::text( $row['name']['coin_en'] ?? $row['name']['en'] ?? $row['name']['card_en'] ?? '' );
+			$name    = self::text( $row['name']['ru'] ?? '' );
+		}
+		$image = self::media( $row['images']['static'] ?? $row['images']['card'] ?? $row['gallery'][0]['file_url'] ?? '' );
 		if ( ! preg_match( '/^[A-Za-z0-9_-]{1,100}$/D', $id ) || ( '' === $name && '' === $english ) || ( 'pets' === $kind && empty( $row['pet']['id'] ) ) ) {
 			return array();
 		}
@@ -159,12 +177,24 @@ final class HS_Cosmetics_Data {
 			}
 		}
 		if ( is_string( $input['q'] ?? null ) ) {
-			$out['q'] = mb_substr( sanitize_text_field( $input['q'] ), 0, 60 );
+			$query = trim( mb_substr( sanitize_text_field( $input['q'] ), 0, 60 ) );
+			if ( '' !== $query ) {
+				$out['q'] = $query;
+			}
 		}
 		if ( is_numeric( $input['page'] ?? null ) && (int) $input['page'] > 1 ) {
 			$out['page'] = (string) min( 1000, (int) $input['page'] );
 		}
 		return $out;
+	}
+
+	/**
+	 * Normalize Cyrillic case and ё/е for predictable Russian search.
+	 *
+	 * @param string $text Input text.
+	 */
+	private static function fold( string $text ): string {
+		return str_replace( 'ё', 'е', mb_strtolower( $text ) );
 	}
 
 	/**
@@ -182,8 +212,12 @@ final class HS_Cosmetics_Data {
 		if ( isset( $args['category'] ) && ! in_array( $args['category'], $row['categories'], true ) ) {
 			return false;
 		}
+		$query = $args['q'] ?? '';
+		if ( '' === $query ) {
+			return true;
+		}
 		$haystack = implode( ' ', array( $row['name'], $row['en'], $row['id'], $row['family'] ) );
-		return false !== mb_stripos( $haystack, $args['q'] ?? '' );
+		return str_contains( self::fold( $haystack ), self::fold( $query ) );
 	}
 
 	/**
@@ -212,11 +246,13 @@ final class HS_Cosmetics_Data {
 		if ( 'heroes' !== $kind ) {
 			unset( $args['class'], $args['category'], $args['rarity'] );
 		}
-		$data  = self::snapshot( $kind );
-		$rows  = $data['items'] ?? array();
-		$names = 'heroes' === $kind ? (array) get_option( 'hs_cosmetics_names', array() ) : array();
+		$data           = self::snapshot( $kind );
+		$rows           = $data['items'] ?? array();
+		$names          = (array) get_option( 'hs_cosmetics_names', array() );
+		$localize_names = in_array( $kind, array( 'heroes', 'pets' ), true );
 		foreach ( $rows as $key => $row ) {
-			$rows[ $key ]['name'] = $row['name'] ? $row['name'] : ( empty( $names[ $key ] ) ? $row['en'] : $names[ $key ] );
+			$local                = $localize_names && isset( $names[ $key ] ) && is_string( $names[ $key ] ) ? $names[ $key ] : '';
+			$rows[ $key ]['name'] = '' !== $row['name'] ? $row['name'] : ( '' !== $local ? $local : $row['en'] );
 		}
 		$view = compact( 'kind', 'title', 'path', 'args', 'id' ) + array(
 			'fetched'   => $data['fetched'] ?? 0,
@@ -225,7 +261,7 @@ final class HS_Cosmetics_Data {
 			'status'    => 200,
 		);
 		if ( '' !== $id ) {
-			return self::detail( $view, $rows, $id );
+			return self::detail( $view, $rows, $id, $names );
 		}
 		$filtered      = array_filter( $rows, static fn( $row ) => self::matches( $row, $args ) );
 		$size          = 'heroes' === $kind ? 48 : 100;
@@ -242,9 +278,10 @@ final class HS_Cosmetics_Data {
 	 * @param array<string,mixed>    $view Base view.
 	 * @param array<array-key,mixed> $rows Listing.
 	 * @param string                 $id Provider identifier.
+	 * @param array<array-key,mixed> $names Localized card fields.
 	 * @return array<string,mixed>
 	 */
-	private static function detail( array $view, array $rows, string $id ): array {
+	private static function detail( array $view, array $rows, string $id, array $names ): array {
 		$view['path'] .= $id . '/';
 		if ( ! isset( $rows[ $id ] ) ) {
 			$view['status'] = $rows ? 404 : 503;
@@ -256,8 +293,12 @@ final class HS_Cosmetics_Data {
 			$view['status'] = 503;
 			return $view;
 		}
+		$detail = $chunk[ $id ];
+		if ( 'coins' === $view['kind'] && ! empty( $names[ 'flavor:' . $id ] ) && is_string( $names[ 'flavor:' . $id ] ) ) {
+			$detail['flavor'] = $names[ 'flavor:' . $id ];
+		}
 		$view['title']  = $item['name'];
-		$view['detail'] = $chunk[ $id ];
+		$view['detail'] = $detail;
 		$view['item']   = $item;
 		$view['items']  = array_filter( $rows, static fn( $other ) => $item['pet'] && $other['pet'] === $item['pet'] && $other['id'] !== $id );
 		return $view;

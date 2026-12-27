@@ -222,45 +222,91 @@ trait HS_Cosmetics_Sync {
 		return true;
 	}
 
-	/** Translate in small follow-up jobs instead of hundreds of requests per refresh. */
-	private static function queue_names(): void {
+	/**
+	 * Translate in small follow-up jobs instead of hundreds of requests per refresh.
+	 *
+	 * @param int $delay Seconds until the next translation batch.
+	 */
+	private static function queue_names( int $delay = 60 ): void {
 		if ( ! wp_next_scheduled( 'hs_cosmetics_translate' ) && ! self::disabled() ) {
-			wp_schedule_single_event( time() + 60, 'hs_cosmetics_translate' );
+			wp_schedule_single_event( time() + $delay, 'hs_cosmetics_translate' );
 		}
 	}
 
-	/** Only constructed cards carry localized names for most hero skins. */
+	/**
+	 * Collect untranslated hero names, pet names and coin flavor texts.
+	 *
+	 * @param array<array-key,mixed> $names Stored localization map.
+	 * @return list<array{kind:string,id:string,key:string,field:string}>
+	 */
+	private static function pending_translations( array $names ): array {
+		$tasks = array();
+		foreach ( array( 'heroes', 'pets' ) as $kind ) {
+			foreach ( HS_Cosmetics_Data::snapshot( $kind )['items'] ?? array() as $id => $row ) {
+				if ( is_string( $id ) && is_array( $row ) && empty( $row['name'] ) && ! array_key_exists( $id, $names ) ) {
+					$tasks[] = array(
+						'kind'  => $kind,
+						'id'    => $id,
+						'key'   => $id,
+						'field' => 'name',
+					);
+				}
+			}
+		}
+		foreach ( HS_Cosmetics_Data::snapshot( 'coins' )['items'] ?? array() as $id => $_row ) {
+			$key = 'flavor:' . $id;
+			if ( is_string( $id ) && ! array_key_exists( $key, $names ) ) {
+				$tasks[] = array(
+					'kind'  => 'coins',
+					'id'    => $id,
+					'key'   => $key,
+					'field' => 'flavor',
+				);
+			}
+		}
+		return $tasks;
+	}
+
+	/** Only constructed cards carry localized names for most hero skins, pets and coin flavor text. */
 	public static function translate(): void {
 		if ( self::disabled() ) {
 			return;
 		}
-		$names   = (array) get_option( 'hs_cosmetics_names', array() );
-		$rows    = HS_Cosmetics_Data::snapshot( 'heroes' )['items'] ?? array();
-		$pending = array_diff_key( array_filter( $rows, static fn( $row ) => ! $row['name'] ), $names );
-		$changed = array();
-		foreach ( array_slice( $pending, 0, 15, true ) as $id => $row ) {
-			$response = Manacost_Koloda_API::get( '/api/v1/constructed-cards/' . $id, array(), 300 );
+		$names       = (array) get_option( 'hs_cosmetics_names', array() );
+		$pending     = self::pending_translations( $names );
+		$changed     = array();
+		$updated     = false;
+		$interrupted = false;
+		$batch_size  = 25;
+		foreach ( array_slice( $pending, 0, $batch_size ) as $task ) {
+			$response = Manacost_Koloda_API::get( '/api/v1/constructed-cards/' . $task['id'], array(), 300 );
 			if ( is_wp_error( $response ) ) {
 				if ( 'koloda_http_404' !== $response->get_error_code() ) {
+					$interrupted = true;
 					break;
 				}
-				$names[ $id ] = '';
+				$names[ $task['key'] ] = '';
+				$updated               = true;
 				continue;
 			}
 			$card = $response['data']['data'] ?? array();
-			if ( ( $card['card_id'] ?? '' ) !== $id ) {
+			if ( ( $card['card_id'] ?? '' ) !== $task['id'] ) {
 				continue;
 			}
-			$names[ $id ] = HS_Cosmetics_Data::text( $card['name']['ru'] ?? '' );
-			if ( '' !== $names[ $id ] ) {
-				$changed[] = $id;
+			$value                 = HS_Cosmetics_Data::text( $card[ $task['field'] ]['ru'] ?? '' );
+			$names[ $task['key'] ] = $value;
+			$updated               = true;
+			if ( '' !== $value ) {
+				$changed[ $task['kind'] ][] = $task['id'];
 			}
 		}
-		if ( $pending && update_option( 'hs_cosmetics_names', $names, false ) ) {
-			self::purge( 'heroes', $changed );
-			if ( count( $pending ) > 15 ) {
-				self::queue_names();
+		if ( $updated && update_option( 'hs_cosmetics_names', $names, false ) ) {
+			foreach ( $changed as $kind => $ids ) {
+				self::purge( $kind, $ids );
 			}
+		}
+		if ( $interrupted || count( $pending ) > $batch_size ) {
+			self::queue_names( $interrupted ? 120 : 60 );
 		}
 	}
 }
