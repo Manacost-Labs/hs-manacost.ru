@@ -10,6 +10,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hs-streamers/data.php';
 require_once __DIR__ . '/hs-streamers/sync.php';
+require_once __DIR__ . '/hs-streamers/charts.php';
 require_once __DIR__ . '/hs-streamers/render.php';
 require_once __DIR__ . '/hs-streamers/page.php';
 require_once __DIR__ . '/hs-streamers/seo.php';
