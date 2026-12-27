@@ -227,8 +227,14 @@ final class HS_Archetypes_Labels {
 	public static function card_title( string $title, int $post_id ): string {
 		static $stale = null;
 		$stale      ??= array_fill_keys( array_column( self::NAMES, 1 ), true );
-		if ( ( ! isset( self::NAMES[ $title ] ) && ! isset( $stale[ $title ] ) ) || ! $post_id
-			|| 'hs_deck' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+		if ( ! $post_id || ( ! isset( self::NAMES[ $title ] ) && ! isset( $stale[ $title ] ) ) ) {
+			return $title;
+		}
+
+		// A feed card passes its translated copy through the_title. Only the
+		// stored title can be matched against the last automatic translation.
+		$post = get_post( $post_id );
+		if ( ! $post || 'hs_deck' !== $post->post_type || $title !== $post->post_title || 'publish' !== get_post_status( $post ) ) {
 			return $title;
 		}
 		if ( isset( self::NAMES[ $title ] ) ) {

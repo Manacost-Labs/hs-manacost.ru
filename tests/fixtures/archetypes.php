@@ -170,6 +170,9 @@ final class HS_Category_Archive {
 }
 function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
 function get_post_type($id) { return 328131 === $id ? 'hs_deck' : 'post'; }
+function get_post($id) {
+    return (object) ['post_type' => get_post_type($id), 'post_title' => $GLOBALS['raw_title'] ?? 'Cannon Warrior'];
+}
 function get_post_status($id) { return $GLOBALS['deck_status'] ?? 'publish'; }
 function is_admin() { return $GLOBALS['admin'] ?? false; }
 function wp_doing_cron() { return $GLOBALS['cron'] ?? false; }
@@ -210,13 +213,22 @@ foreach ([
     ['Archmage Paladin', 'Чистый Паладин', 'Паладин с Пленным верховным магом'],
     ['Pure Paladin', 'Чистый Паладин', 'Чистый Паладин'],
 ] as [$source, $stored, $expected]) {
+    $raw_title = $stored;
     $title_meta[328131] = ['_hs_english_title_source' => $source, '_hs_english_title_auto' => $stored];
     check($expected === apply_filters('the_title', $stored, 328131) && $expected === apply_filters('post_title', $stored, 328131, 'display'),
         'Translate a known stale automatic label only for its source');
     $title_meta[328131]['_hs_english_title_auto'] = 'Другой перевод';
     check($stored === apply_filters('the_title', $stored, 328131), 'Do not replace an editorial correction after automatic translation');
 }
-unset($title_meta);
+$raw_title = 'Herald Shaman';
+$title_meta[328131] = ['_hs_english_title_source' => 'STD Harold Shaman', '_hs_english_title_auto' => 'Шаман на возвещении'];
+$card_label = apply_filters('hs_decks_card_title', $raw_title, 328131);
+check($card_label === 'Шаман на возвещении'
+    && $card_label === apply_filters('the_title', $raw_title, 328131)
+    && $card_label === apply_filters('the_title', $card_label, 328131)
+    && $card_label === apply_filters('post_title', $card_label, 328131, 'display'),
+    'A translated card must not be translated again using obsolete automatic title metadata');
+unset($title_meta, $raw_title);
 $deck_status = 'draft';
 check('Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Leave drafts as written');
 unset($deck_status);
@@ -728,13 +740,14 @@ foreach ([
     ['Cannon Warrior', 'Cannon Воин', 'Воин с Главным канониром'],
     ['Archmage Paladin', 'Чистый Паладин', 'Паладин с Пленным верховным магом'],
 ] as [$source, $stored, $expected]) {
+    $raw_title = $stored;
     $title_meta[328131] = ['_hs_english_title_source' => $source, '_hs_english_title_auto' => $stored];
     check($stored === apply_filters('the_title', $stored, 328131)
         && $expected === apply_filters('hs_decks_card_title', $stored, 328131), 'CLI only translates a public card during cache warming');
     $title_meta[328131]['_hs_english_title_auto'] = 'Другой перевод';
     check($stored === apply_filters('hs_decks_card_title', $stored, 328131), 'CLI preserves an editorial change');
 }
-unset($title_meta);
+unset($title_meta, $raw_title);
 HS_Archetypes_Links::register();
 $transients = [];
 $beforeWarm = [$requests, $options];

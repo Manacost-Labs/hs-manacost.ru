@@ -267,6 +267,30 @@ try {
             'Display translation must never select the other Shaman guide'
         );
     }
+
+    // The title monitor preserves both old fields when an editor renames a translated deck.
+    update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META, 'STD Harold Shaman');
+    update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Шаман на возвещении');
+    HS_Archetypes_Links::save(array('formats' => array('wild' => array('items' => $wild))));
+    $warmed_card = $card_render->invoke($card_manager, $unassigned_id);
+    // WP-CLI bypasses the public title filter. Run its translation at the normal guest priority.
+    $guest_title = array(HS_Archetypes_Labels::class, 'card_title');
+    add_filter('the_title', $guest_title, 9, 2);
+    try {
+        $guest_card = $card_render->invoke($card_manager, $unassigned_id);
+        hs_integration_assert(
+            get_the_title($unassigned_id) === 'Шаман на возвещении'
+                && $guest_card === $warmed_card
+                && str_contains($guest_card, '>Шаман на возвещении</a>')
+                && str_contains($guest_card, 'data-title="шаман на возвещении"')
+                && str_contains($guest_card, 'data-search="шаман на возвещении ')
+                && str_contains($guest_card, '/archetypes/wild/herald-shaman/')
+                && get_post_field('post_title', $unassigned_id, 'raw') === 'Herald Shaman',
+            'Guest and warmed HTML must agree after a manual Shaman rename'
+        );
+    } finally {
+        remove_filter('the_title', $guest_title, 9);
+    }
 } finally {
     HS_Archetypes_Links::save(array());
     wp_delete_post($unassigned_id, true);

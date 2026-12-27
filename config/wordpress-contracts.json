@@ -1888,7 +1888,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 242
+        "line": 248
       },
       {
         "name": "_hs_english_title_auto",
@@ -1951,7 +1951,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 240
+        "line": 246
       },
       {
         "name": "_hs_english_title_source",
