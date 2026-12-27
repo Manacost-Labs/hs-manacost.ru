@@ -398,10 +398,10 @@ final class HS_Card_Library_Filters {
 			$list[]        = $card;
 		}
 		$sort = $selection['sort'];
-		// Average place and impact (the drop of the average place) are better when smaller.
+		// A smaller average place is better; impact is the places gained with the minion, so more is better.
 		$ascending = array(
 			'place'  => true,
-			'impact' => true,
+			'impact' => false,
 			'pop'    => false,
 			'pick'   => false,
 		);

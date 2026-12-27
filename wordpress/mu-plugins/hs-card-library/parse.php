@@ -16,6 +16,21 @@ final class HS_Card_Library_Parse {
 	/** Card art hosts used directly by the browser (never through the site's image proxy). */
 	private const IMAGE = '#^https://(?:api\.kolodahearthstone\.com/uploads/|art\.hearthstonejson\.com/v1/)[A-Za-z0-9_./%@-]+(?:\?v=[A-Za-z0-9%._-]{1,40})?$#D';
 
+	/** Codes the provider sends instead of a mechanic name: code => wording of the cards' own texts. */
+	private const MECHANIC_CODES = array(
+		'ADAPT'                   => 'Адаптация',
+		'BACON_ACTIVATE_TOOLTIP'  => 'Активация',
+		'BACON_BLOOD_GEM_TOOLTIP' => 'Кровавый самоцвет',
+		'BACON_MISSION'           => 'Цель',
+		'BACON_PASS_TOOLTIP'      => 'Передача',
+		'BACON_REFRESH_TOOLTIP'   => 'Обновление таверны',
+		'CHARGE'                  => 'Рывок',
+		'FRENZY'                  => 'Бешенство',
+		'IMMUNE'                  => 'Неуязвимость',
+		'KEYWORD_RESILIENT'       => 'Стойкость',
+		'OVERKILL'                => 'Сверхурон',
+		'SECRET'                  => 'Секрет',
+	);
 
 	/**
 	 * Address slug of a card: the English name in Latin letters, then its dbf id. It always ends
@@ -320,7 +335,21 @@ final class HS_Card_Library_Parse {
 				$terms[] = self::plain( $term['name_ru'] ?? null, 50 );
 			}
 		}
-		return self::plain( implode( ', ', array_unique( array_filter( $terms ) ) ), 250 );
+		return self::plain( self::mechanics( implode( ', ', array_filter( $terms ) ) ), 250 );
+	}
+
+	/**
+	 * Mechanic names for the player: a provider code gets its Russian name, an unknown code is left out.
+	 * Detail pages call this too, because snapshots keep the codes of earlier imports.
+	 *
+	 * @param string $terms Names and codes joined by commas.
+	 */
+	public static function mechanics( string $terms ): string {
+		$names = array();
+		foreach ( explode( ', ', $terms ) as $term ) {
+			$names[] = self::MECHANIC_CODES[ $term ] ?? ( 1 === preg_match( '/\p{Cyrillic}/u', $term ) ? $term : '' );
+		}
+		return implode( ', ', array_unique( array_filter( $names ) ) );
 	}
 
 	/**
