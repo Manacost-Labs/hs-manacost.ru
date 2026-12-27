@@ -2,33 +2,41 @@ import { expect, test } from '@playwright/test';
 
 const mu = 'wordpress/mu-plugins/';
 
-test('a long Cyrillic headline leaves the artwork visible in the small home grid', async ({ page }) => {
+test('home sections keep the theme decorations and article sidebars keep their own style', async ({ page }) => {
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-      .td-big-grid-flex-post { width: 25%; height: 160px; float: left; }
-      .td-module-meta-info { padding: 20px; }
-      .td-module-title { margin: 8px 0 0; font: 24px/28px sans-serif; }
-      .td-post-category { display: inline-block; font: 10px/18px sans-serif; }
+      .td-block-title > span { color: #234567; text-transform: uppercase; }
+      .td_block_separator span { border-bottom: 2px solid #123456; }
     </style>
-    <body class="home"><div class="tdc-content-wrap"><div class="vc_row tdc-element-style">
-      <div class="tdc-row-divider"></div>
-      <div class="td-big-grid-flex td_block_big_grid_flex_1"><div class="td_block_inner">
-      ${`<div class="td-big-grid-flex-post"><div class="td-module-container"><div class="td-module-meta-info">
-        <a class="td-post-category">Гайды по героям</a>
-        <div class="tdb-module-title-wrap"><h3 class="entry-title td-module-title">
-          <a>Тир-лист лучших и худших героев Полей сражений с Хронормалиями</a>
-        </h3></div>
-      </div></div></div>`.repeat(4)}
-      </div></div>
-    </div></div></body>`);
-  await page.addStyleTag({ path: mu + 'hs-page-feeds/home.css' });
-  for (const width of [767, 768, 820, 1024, 1100]) {
-    await page.setViewportSize({ width, height: 844 });
-    const coverage = await page.locator('.td-module-meta-info').first().evaluate(meta =>
-      meta.getBoundingClientRect().height / meta.closest('.td-big-grid-flex-post')!.getBoundingClientRect().height);
-    expect(coverage).toBeLessThan(0.8);
+    <body class="home"><div class="tdc-content-wrap">
+      ${['Потасовка недели', 'Новости', 'Колоды', 'Аналитика Hearthstone'].map((title, i) =>
+        `<div class="td_block_wrap td_block_template_${i === 3 ? 2 : 8}">
+          <h3 class="td-block-title"><span>${title}</span></h3>
+        </div><div class="td_block_separator"><span></span></div>`).join('')}
+    </div></body>`);
+  await page.addStyleTag({ path: mu + 'manacost-shared-theme-styles/critical-td-standard-pack-framework-front-style.css' });
+  const headings = page.locator('.td-block-title > span');
+  const appearance = () => headings.evaluateAll(nodes => nodes.map(node => {
+    const title = getComputedStyle(node.parentElement!);
+    const label = getComputedStyle(node);
+    const line = getComputedStyle(node, '::before');
+    const separator = node.closest('.td_block_wrap')!.nextElementSibling!.firstElementChild!;
+    return [title.backgroundImage, title.textAlign, label.textTransform, label.color, line.content,
+      line.backgroundImage, getComputedStyle(separator).borderBottomColor];
+  }));
+  const original = await appearance();
+  expect(await headings.first().evaluate(node => getComputedStyle(node, '::before').height)).toBe('4px');
+  await page.addStyleTag({ path: mu + 'manacost-smart-sidebar.css' });
+  await page.addStyleTag({ path: mu + 'manacost-color-scheme/dark.css' });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => document.documentElement.dataset.hsTheme = value, theme);
+    expect(await appearance()).toEqual(original);
   }
-  await expect(page.locator('.tdc-row-divider')).toBeHidden();
+  await page.evaluate(() => {
+    document.body.className = 'single-post';
+    document.querySelector('.tdc-content-wrap')!.className = 'td-main-sidebar';
+  });
+  await expect(page.locator('.td-block-title').first()).toHaveCSS('background-image', /linear-gradient/);
 });
 
 test('the current rubric is readable on entry and after rotation without moving the page', async ({ page }) => {
@@ -90,6 +98,7 @@ test('the partner masthead leaves room for both menu rows directly below the art
   await page.addStyleTag({ path: mu + 'hs-manacost-site-header/site-header.css' });
   for (const width of [768, 820, 1024, 1100, 1440]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
     const gap = await page.getByText('Меню').evaluate(menu => {
       const style = getComputedStyle(document.body);
       return menu.getBoundingClientRect().top - parseFloat(style.getPropertyValue('--mc-masthead-center'))
@@ -97,7 +106,19 @@ test('the partner masthead leaves room for both menu rows directly below the art
     });
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThanOrEqual(16);
+    await page.evaluate(() => document.body.classList.add('home'));
+    await expect(page.locator('.td-header-wrap')).toHaveCSS('min-height', '270px');
+    await page.evaluate(() => document.body.classList.remove('home'));
   }
+});
+
+test('the homepage keeps its original banner shadow without changing article placements', async ({ page }) => {
+  await page.setContent('<body class="home"><div class="site-partnership"><a class="site-partnership__item">Баннер</a></div>');
+  await page.addStyleTag({ path: mu + 'manacost-partner-placements/partner-placements.css' });
+  const banner = page.locator('.site-partnership__item');
+  await expect(banner).toHaveCSS('box-shadow', /0px 10px 28px/);
+  await page.evaluate(() => document.body.classList.remove('home'));
+  await expect(banner).toHaveCSS('box-shadow', /0px 2px 8px/);
 });
 
 test('day heading, category picker and view controls fit the narrow feed', async ({ page }) => {

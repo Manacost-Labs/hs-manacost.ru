@@ -1,18 +1,17 @@
-/* Newspaper uses the same block templates on the front page and in sidebars.
- * The class selector on the front page is a filter, not a section heading. */
-:is(.home .tdc-content-wrap, .td-main-sidebar) .td_block_wrap .td-block-title:not(:has(+ .td-subcat-filter)) {
+/* Keep the titles and decorations chosen in Composer on the front page. */
+:where(body):not(.home) .td-main-sidebar .td_block_wrap .td-block-title:not(:has(+ .td-subcat-filter)) {
 	display: block;
 	margin: 0 0 14px;
 	padding: 0 0 8px;
 	border: 0;
 	background: linear-gradient(90deg, #e2ac40 56px, var(--hs-dark-line-strong, #0b3a52) 56px) left bottom / 100% 3px no-repeat;
 	color: var(--hs-dark-ink, #13232d);
-	font: 700 var(--hs-block-heading-size, 20px)/1.3 Roboto, Arial, sans-serif;
+	font: 700 20px/1.3 Roboto, Arial, sans-serif;
 	text-align: start;
 }
 
 /* The block editor emits custom fonts and colours after the theme styles. */
-:is(.home .tdc-content-wrap, .td-main-sidebar) .td_block_wrap .td-block-title:not(:has(+ .td-subcat-filter)) > :is(span, a) {
+:where(body):not(.home) .td-main-sidebar .td_block_wrap .td-block-title:not(:has(+ .td-subcat-filter)) > :is(span, a) {
 	display: inline;
 	margin: 0;
 	padding: 0;
@@ -24,15 +23,14 @@
 	letter-spacing: normal !important;
 }
 
-:is(.home .tdc-content-wrap, .td-main-sidebar) .td_block_wrap .td-block-title::before,
-:is(.home .tdc-content-wrap, .td-main-sidebar) .td_block_wrap .td-block-title::after,
-:is(.home .tdc-content-wrap, .td-main-sidebar) .td_block_wrap .td-block-title > :is(span, a)::before,
-:is(.home .tdc-content-wrap, .td-main-sidebar) .td_block_wrap .td-block-title > :is(span, a)::after {
+:where(body):not(.home) .td-main-sidebar .td_block_wrap .td-block-title::before,
+:where(body):not(.home) .td-main-sidebar .td_block_wrap .td-block-title::after,
+:where(body):not(.home) .td-main-sidebar .td_block_wrap .td-block-title > :is(span, a)::before,
+:where(body):not(.home) .td-main-sidebar .td_block_wrap .td-block-title > :is(span, a)::after {
 	content: none;
 }
 
-.td-main-sidebar .manacost-boosty-promo,
-.home .tdc-content-wrap .manacost-boosty-promo {
+:where(body:not(.home)) .td-main-sidebar .manacost-boosty-promo {
 	box-shadow: none !important;
 }
 

@@ -79,6 +79,10 @@
 	transition: opacity 700ms ease-in-out;
 }
 
+body.home .site-partnership__item {
+	box-shadow: 0 10px 28px rgba(2, 8, 18, 0.28);
+}
+
 .site-partnership__item:first-child {
 	opacity: 1;
 	pointer-events: auto;

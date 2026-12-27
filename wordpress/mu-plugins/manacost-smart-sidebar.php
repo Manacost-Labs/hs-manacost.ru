@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Smart Sidebar
  * Description: Keeps Newspaper's public sidebar stable when scroll direction changes.
- * Version: 1.3.0
+ * Version: 1.3.1
  *
  * @package Manacost
  */
@@ -21,7 +21,7 @@ final class Manacost_Smart_Sidebar {
 			'manacost-smart-sidebar',
 			plugin_dir_url( __FILE__ ) . 'manacost-smart-sidebar.css',
 			array(),
-			'1.3.0'
+			'1.3.1'
 		);
 
 		wp_enqueue_script(
@@ -41,7 +41,7 @@ final class Manacost_Smart_Sidebar {
 	 * @return array<string, mixed>|false
 	 */
 	public static function widget_labels( $instance, WP_Widget $widget ) {
-		if ( ! is_array( $instance ) || is_admin() || 'Newspaper_new' !== get_template() ) {
+		if ( ! is_array( $instance ) || is_admin() || is_front_page() || 'Newspaper_new' !== get_template() ) {
 			return $instance;
 		}
 		if ( 'td_block_8_widget' === $widget->id_base && 'Последнии статьи' === ( $instance['custom_title'] ?? '' ) ) {
