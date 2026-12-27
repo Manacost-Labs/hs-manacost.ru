@@ -12,6 +12,24 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class SeoAuditFixesTests(unittest.TestCase):
+    def test_public_articles_survive_an_incomplete_archive_module_copy(self):
+        # During MU deployment the old loader can see the new media class
+        # before the new card helper or the updated root file has arrived.
+        source = REPO_ROOT / "wordpress/mu-plugins/hs-manacost-seo-audit"
+        with tempfile.TemporaryDirectory() as work:
+            for name in ("class-archive-media.php", "archive-files.php"):
+                pathlib.Path(work, name).write_bytes((source / name).read_bytes())
+            result = subprocess.run(
+                ["php", "-r", """
+                    define('ABSPATH', '/');
+                    require 'class-archive-media.php';
+                    echo HS_Manacost_Archive_Media::repair('<p>Текст статьи</p>', 20501);
+                """],
+                cwd=work, capture_output=True, text=True, timeout=10,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "<p>Текст статьи</p>")
+
     def test_archive_exceptions_only_use_restored_variants(self):
         manifest = REPO_ROOT / "tests/fixtures/restored-media.json"
         restored = {item["path"] for item in json.loads(manifest.read_text())}

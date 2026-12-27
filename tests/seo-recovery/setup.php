@@ -32,6 +32,14 @@ if (HS_Manacost_Archive_Media::repair($markup, 1449) !== $expected
     || HS_Manacost_Archive_Media::repair('<img src="' . $prefix . rawurlencode('Колода-мага.jpg') . '">', 1449) !== '<img src="' . $good . '">') {
     throw new RuntimeException('Unexpected archive media replacement.');
 }
+$up = '/wp-content/uploads/2016/04/UP-1';
+$button = '<a href="#top"><img class="alignright wp-image-32996" alt="Наверх" src="' . $up . '.png" srcset="' . $up . '.png 320w, ' . $up . '-198x66.png 198w, ' . $up . '-300x99.png 300w" width="100" height="33"></a>';
+$stable = '<a href="#top"><img class="alignright wp-image-32996" alt="Наверх" src="' . $up . '-198x66.png" srcset="' . $up . '-198x66.png 198w" width="100" height="33"></a>';
+$remote = str_replace($up, 'https://other.invalid' . $up, $button);
+$nav = HS_Manacost_Archive_Media::repair($button . $remote . $button, 98001);
+if ($stable . $remote . $stable !== $nav || $nav !== HS_Manacost_Archive_Media::repair($nav, 98001)) {
+    throw new RuntimeException('Each back-to-top link must keep its working 198px image without broken 300px and 320px candidates.');
+}
 // Missing 2015 card thumbnails must resolve only in the reviewed articles.
 foreach ([
     'Огненный-шар-227x300.png' => [11893, 14119, 16647, 18176, 19385, 61691],

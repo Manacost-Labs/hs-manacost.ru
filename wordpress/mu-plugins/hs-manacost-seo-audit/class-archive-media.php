@@ -178,8 +178,18 @@ final class HS_Manacost_Archive_Media {
 		if ( null === $files ) {
 			$files = require __DIR__ . '/archive-files.php';
 		}
-		$missing = ( $files[ $id ] ?? array() ) + ( HS_Manacost_Archive_Cards::MISSING[ $id ] ?? array() );
-		$links   = HS_Manacost_Archive_Cards::LINKS[ $id ] ?? array();
+		$missing = $files[ $id ] ?? array();
+		$links   = array();
+		// During deployment the previous root loader can still include this file.
+		if ( class_exists( HS_Manacost_Archive_Cards::class ) ) {
+			$missing += HS_Manacost_Archive_Cards::MISSING[ $id ] ?? array();
+			$links    = HS_Manacost_Archive_Cards::LINKS[ $id ] ?? array();
+		}
+		// Many guides reuse the same back-to-top button (attachment 32996).
+		if ( str_contains( $html, '/2016/04/UP-1' ) ) {
+			$missing['2016/04/UP-1.png']        = '2016/04/UP-1-198x66.png';
+			$missing['2016/04/UP-1-300x99.png'] = '2016/04/UP-1-198x66.png';
+		}
 		return $missing || $links ? self::repair_files( $html, $missing, $links ) : $html;
 	}
 
