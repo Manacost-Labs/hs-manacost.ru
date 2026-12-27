@@ -148,16 +148,65 @@ function streamers_response( string $path ): array {
 		'description'    => '',
 		'avatar_url'     => null,
 	);
+	$bacon_d1  = array(
+		'deck_id'        => 701,
+		'deck_code'      => $dk_code,
+		'player_class'   => 'DEATHKNIGHT',
+		'archetype'      => 'Blood DK',
+		'format'         => 'standard',
+		'wins'           => 12,
+		'losses'         => 5,
+		'peak_rank'      => 42,
+		'latest_rank'    => 50,
+		'last_played_at' => gmdate( 'c', $now - 26 * $day ),
+		'vod'            => null,
+	);
+	$bacon_d2  = array(
+		'deck_id'        => 702,
+		'deck_code'      => $mage_code,
+		'player_class'   => 'MAGE',
+		'archetype'      => 'Spell Mage',
+		'format'         => 'standard',
+		'wins'           => 7,
+		'losses'         => 4,
+		'peak_rank'      => 88,
+		'latest_rank'    => 95,
+		'last_played_at' => gmdate( 'c', $now - 28 * $day ),
+		'vod'            => null,
+	);
+	$bacon     = array(
+		'slug'           => 'pocketbacon_tv',
+		'login'          => 'pocketbacon_live',
+		'display_name'   => 'PocketBacon TV',
+		'language'       => null,
+		'followers'      => 1520,
+		'decks_total'    => 163,
+		'last_played_at' => gmdate( 'c', $now - 26 * $day ),
+		'window'         => array(
+			'decks'          => 2,
+			'best_rank'      => 18,
+			'last_played_at' => gmdate( 'c', $now - 26 * $day ),
+		),
+		'twitch_url'     => 'https://www.twitch.tv/pocketbacon_live',
+		'youtube_url'    => null,
+		'x_url'          => null,
+		'links'          => array(),
+		'recent_decks'   => array( $bacon_d1, $bacon_d2 ),
+		'description'    => '',
+		'avatar_url'     => null,
+	);
 	$streamer  = match ( $path ) {
 		'/v1/hsguru/streamers/sparse_player/decks' => $sparse,
 		'/v1/hsguru/streamers/single_day_pro/decks' => $one_day,
+		'/v1/hsguru/streamers/pocketbacon_tv/decks' => $bacon,
 		default => $snow,
 	};
 	$rows      = match ( $path ) {
-		'/v1/hsguru/streamers' => array( $snow, $sparse, $one_day ),
+		'/v1/hsguru/streamers' => array( $snow, $sparse, $one_day, $bacon ),
 		'/v1/hsguru/streamers/snow_ice/decks' => array( $deck_now, $deck_mid, $deck_old ),
 		'/v1/hsguru/streamers/sparse_player/decks' => array( $sparse_dk ),
 		'/v1/hsguru/streamers/single_day_pro/decks' => array( $one_deck ),
+		'/v1/hsguru/streamers/pocketbacon_tv/decks' => array( $bacon_d2, $bacon_d1 ),
 		'/v1/hsguru/streaming-now' => array(
 			array(
 				'login'        => 'snow_ice',

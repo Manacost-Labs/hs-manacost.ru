@@ -9,8 +9,10 @@ defined( 'ABSPATH' ) || exit;
 
 /** Cron refreshes the directory and live observation, then rotates over deck histories. */
 final class HS_Streamers_Sync {
-	public const HOOK  = 'hs_streamers_sync';
-	private const PATH = '/v1/hsguru/streamers';
+	public const HOOK            = 'hs_streamers_sync';
+	private const PATH           = '/v1/hsguru/streamers';
+	private const BATCH_SIZE     = 12;
+	private const DIR_MAX_OFFSET = 2000;
 
 	/** Register cron callbacks. */
 	public static function register(): void {
@@ -57,7 +59,7 @@ final class HS_Streamers_Sync {
 	}
 
 	/**
-	 * Publish only complete, consistent catalogue pages.
+	 * Publish only complete, consistent catalogue pages while skipping malformed individual rows.
 	 *
 	 * @param int $previous Last good timestamp.
 	 * @return array<mixed>
@@ -65,8 +67,9 @@ final class HS_Streamers_Sync {
 	private static function directory( int $previous ): array {
 		$players  = array();
 		$expected = null;
+		$seen     = 0;
 		$fetched  = time();
-		for ( $offset = 0; $offset < 1000; $offset += 100 ) {
+		for ( $offset = 0; $offset < self::DIR_MAX_OFFSET; $offset += 100 ) {
 			$data       = self::read(
 				self::PATH,
 				array(
@@ -84,14 +87,14 @@ final class HS_Streamers_Sync {
 				return array();
 			}
 			foreach ( $data['data'] as $row ) {
+				++$seen;
 				$player = is_array( $row ) ? HS_Streamers_Data::player( $row ) : array();
-				if ( ! $player ) {
-					return array();
+				if ( $player ) {
+					$players[ $player['slug'] ] = $player;
 				}
-				$players[ $player['slug'] ] = $player;
 			}
-			if ( count( $players ) === $expected ) {
-				return compact( 'players', 'fetched' );
+			if ( $seen >= min( $expected, self::DIR_MAX_OFFSET ) ) {
+				return $players ? compact( 'players', 'fetched' ) : array();
 			}
 		}
 		return array();
@@ -122,21 +125,27 @@ final class HS_Streamers_Sync {
 	}
 
 	/**
-	 * Keep one recent example and best rank per class and format without reading every history on the directory.
+	 * Keep the newest deck and best rank per class and format within the 30-day window.
 	 *
-	 * @param array<mixed> $decks Deck history.
-	 * @param int          $fetched Snapshot time.
-	 * @return array<mixed>
+	 * @param list<array<string,mixed>> $decks   Deck history sorted newest first.
+	 * @param int                       $fetched Snapshot time.
+	 * @return array<string,array<string,mixed>>
 	 */
 	private static function facets( array $decks, int $fetched ): array {
 		$groups = array();
+		$cutoff = $fetched - 30 * DAY_IN_SECONDS;
 		foreach ( $decks as $deck ) {
-			if ( $deck['played'] < $fetched - 30 * DAY_IN_SECONDS ) {
+			if ( $deck['played'] < $cutoff ) {
 				continue;
 			}
-			$key              = $deck['format'] . ':' . $deck['class'];
-			$groups[ $key ] ??= array_intersect_key( $deck, array_flip( array( 'format', 'class', 'name', 'peak', 'played' ) ) );
-			if ( $deck['peak'] && $deck['peak'] < ( $groups[ $key ]['peak'] ?? PHP_INT_MAX ) ) {
+			$key = $deck['format'] . ':' . $deck['class'];
+			if ( ! isset( $groups[ $key ] ) || $deck['played'] > (int) ( $groups[ $key ]['played'] ?? 0 ) ) {
+				$best           = $groups[ $key ]['peak'] ?? null;
+				$groups[ $key ] = array_intersect_key( $deck, array_flip( array( 'format', 'class', 'name', 'peak', 'played' ) ) );
+				if ( $best && ( ! $groups[ $key ]['peak'] || $best < $groups[ $key ]['peak'] ) ) {
+					$groups[ $key ]['peak'] = $best;
+				}
+			} elseif ( $deck['peak'] && $deck['peak'] < ( $groups[ $key ]['peak'] ?? PHP_INT_MAX ) ) {
 				$groups[ $key ]['peak'] = $deck['peak'];
 			}
 		}
@@ -144,22 +153,106 @@ final class HS_Streamers_Sync {
 	}
 
 	/**
+	 * Most recent played timestamp stored inside one streamer's facets.
+	 *
+	 * @param array<mixed> $entry Streamer facet map.
+	 */
+	private static function facet_latest( array $entry ): int {
+		$latest = 0;
+		foreach ( $entry as $row ) {
+			if ( is_array( $row ) ) {
+				$latest = max( $latest, (int) ( $row['played'] ?? 0 ) );
+			}
+		}
+		return $latest;
+	}
+
+	/**
+	 * Build prioritized history sync queue: missing histories, then stale ones, then stable sorted rotation.
+	 *
+	 * @param array<string,array<string,mixed>> $active_map    Active directory keyed by slug.
+	 * @param array<string,mixed>               $facets        Stored facets keyed by slug.
+	 * @param int                               $cursor        Round-robin cursor over sorted slugs.
+	 * @param int                               $index_fetched Directory snapshot timestamp.
+	 * @return list<array{slug:string,rotated:bool}>
+	 */
+	private static function select_batch( array $active_map, array $facets, int $cursor, int $index_fetched ): array {
+		$slugs = array_keys( $active_map );
+		sort( $slugs, SORT_STRING );
+		$count = count( $slugs );
+		if ( 0 === $count ) {
+			return array();
+		}
+		$missing = array();
+		$stale   = array();
+		$cutoff  = ( $index_fetched > 0 ? $index_fetched : time() ) - 30 * DAY_IN_SECONDS;
+		foreach ( $slugs as $slug ) {
+			if ( ! array_key_exists( $slug, $facets ) ) {
+				$missing[] = $slug;
+			} elseif ( is_array( $facets[ $slug ] ) ) {
+				$played = (int) ( $active_map[ $slug ]['last_played'] ?? 0 );
+				if ( $played >= $cutoff && $played > self::facet_latest( $facets[ $slug ] ) ) {
+					$stale[] = $slug;
+				}
+			}
+		}
+		$queue  = array();
+		$queued = 0;
+		$seen   = array();
+		foreach ( array( $missing, $stale ) as $bucket ) {
+			$len = count( $bucket );
+			if ( 0 === $len ) {
+				continue;
+			}
+			$start = $cursor % $len;
+			for ( $i = 0; $i < $len && $queued < self::BATCH_SIZE; ++$i ) {
+				$slug = $bucket[ ( $start + $i ) % $len ];
+				if ( ! isset( $seen[ $slug ] ) ) {
+					$seen[ $slug ] = true;
+					$queue[]       = array(
+						'slug'    => $slug,
+						'rotated' => false,
+					);
+					++$queued;
+				}
+			}
+		}
+		for ( $i = 0; $i < $count && $queued < self::BATCH_SIZE; ++$i ) {
+			$slug = $slugs[ ( $cursor + $i ) % $count ];
+			if ( ! isset( $seen[ $slug ] ) ) {
+				$seen[ $slug ] = true;
+				$queue[]       = array(
+					'slug'    => $slug,
+					'rotated' => true,
+				);
+				++$queued;
+			}
+		}
+		return $queue;
+	}
+
+	/**
 	 * Store the latest deck history separately from the directory.
 	 *
-	 * @param array<string,mixed> $player Channel.
-	 * @param array<mixed>        $facets Compact directory filters.
+	 * @param array<string,mixed> $player   Channel.
+	 * @param array<mixed>        $facets   Compact directory filters.
 	 * @param int                 $deadline Stop before another slow transport.
+	 * @return array{saved:bool,aborted:bool}
 	 */
-	private static function history( array $player, array &$facets, int $deadline ): bool {
-		$slug    = $player['slug'];
-		$key     = 'hs_streamers_decks_' . $slug;
-		$old     = get_option( $key, array() );
-		$decks   = array();
-		$total   = null;
-		$fetched = time();
+	private static function history( array $player, array &$facets, int $deadline ): array {
+		$slug     = $player['slug'];
+		$key      = 'hs_streamers_decks_' . $slug;
+		$old      = get_option( $key, array() );
+		$decks    = array();
+		$total    = null;
+		$complete = false;
+		$fetched  = time();
 		for ( $offset = 0; $offset <= 5000; $offset += 200 ) {
 			if ( time() >= $deadline ) {
-				return false;
+				return array(
+					'saved'   => false,
+					'aborted' => true,
+				);
 			}
 			$data    = self::read(
 				self::PATH . '/' . $slug . '/decks',
@@ -171,22 +264,69 @@ final class HS_Streamers_Sync {
 			$count   = HS_Archetypes_Data::count( $data['meta']['count'] ?? null );
 			$total ??= $count;
 			$fetched = min( $fetched, HS_Archetypes_Data::time( $data['meta']['fetched_at'] ?? null ) );
-			if ( ! $fetched || $fetched < ( $old['fetched'] ?? 0 ) || ! $count || $count !== $total || ( $data['streamer']['slug'] ?? '' ) !== $slug ) {
-				return false;
+			if ( ! $fetched || $fetched < ( $old['fetched'] ?? 0 ) || ! $count || $count !== $total || HS_Streamers_Data::login( $data['streamer']['slug'] ?? '' ) !== $slug ) {
+				return array(
+					'saved'   => false,
+					'aborted' => false,
+				);
 			}
 			if ( count( $data['data'] ) !== min( 200, $count - $offset ) ) {
-				return false;
+				return array(
+					'saved'   => false,
+					'aborted' => false,
+				);
 			}
 			$decks = array_merge( $decks, HS_Streamers_Data::decks( $data['data'] ) );
 			if ( $offset + 200 >= $total ) {
+				$complete = true;
 				break;
 			}
 		}
 		if ( ! $decks ) {
-			return false;
+			return array(
+				'saved'   => false,
+				'aborted' => false,
+			);
 		}
+		usort( $decks, static fn( array $a, array $b ): int => (int) $b['played'] <=> (int) $a['played'] );
 		$facets[ $slug ] = self::facets( $decks, $fetched );
-		return update_option( $key, compact( 'decks', 'fetched' ), false );
+		$profile         = array_diff_key( $player, array( 'decks' => true ) );
+		$saved           = update_option( $key, compact( 'decks', 'fetched', 'total', 'complete', 'profile' ), false );
+		return array(
+			'saved'   => $saved,
+			'aborted' => false,
+		);
+	}
+
+	/**
+	 * Refresh the prioritized batch of histories within the cron deadline.
+	 *
+	 * @param array<string,array<string,mixed>> $active_map    Active channels keyed by slug.
+	 * @param array<mixed>                      $facets        Mutable facets map.
+	 * @param int                               $cursor        Current rotation cursor.
+	 * @param int                               $index_fetched Directory snapshot timestamp.
+	 * @return array{updated:list<string>,advance:int}
+	 */
+	private static function sync_histories( array $active_map, array &$facets, int $cursor, int $index_fetched ): array {
+		$updated  = array();
+		$advance  = 0;
+		$deadline = time() + 15;
+		foreach ( self::select_batch( $active_map, $facets, $cursor, $index_fetched ) as $item ) {
+			if ( time() >= $deadline ) {
+				break;
+			}
+			$result = self::history( $active_map[ $item['slug'] ], $facets, $deadline );
+			if ( $result['aborted'] ) {
+				break;
+			}
+			if ( $result['saved'] ) {
+				$updated[] = $item['slug'];
+			}
+			if ( $item['rotated'] || ! $result['saved'] ) {
+				++$advance;
+			}
+		}
+		return compact( 'updated', 'advance' );
 	}
 
 	/** Refresh a bounded group; stop after a slow transport. */
@@ -201,28 +341,19 @@ final class HS_Streamers_Sync {
 			$changed       = $index && update_option( 'hs_streamers_index', $index, false );
 			$live          = self::broadcasts();
 			$active_map    = $index ? $index['players'] : ( $old['players'] ?? array() );
-			$players       = array_values( $active_map );
+			$index_fetched = (int) ( $index ? $index['fetched'] : ( $old['fetched'] ?? 0 ) );
 			$cursor        = (int) get_option( 'hs_streamers_cursor', 0 );
-			$updated       = array();
-			$deadline      = time() + 15;
 			$stored_facets = get_option( 'hs_streamers_facets', array() );
 			$facets        = is_array( $stored_facets ) ? array_intersect_key( $stored_facets, $active_map ) : array();
-			$batch         = min( 4, count( $players ) );
-			for ( $i = 0; $i < $batch; ++$i ) {
-				if ( time() >= $deadline ) {
-					break;
-				}
-				$player = $players[ $cursor % count( $players ) ];
-				if ( self::history( $player, $facets, $deadline ) ) {
-					$updated[] = $player['slug'];
-				}
-				++$cursor;
-			}
-			if ( $players ) {
+			$batch_result  = self::sync_histories( $active_map, $facets, $cursor, $index_fetched );
+			$updated       = $batch_result['updated'];
+			if ( $active_map ) {
 				if ( $facets !== $stored_facets ) {
 					update_option( 'hs_streamers_facets', $facets, false );
 				}
-				update_option( 'hs_streamers_cursor', $cursor % count( $players ), false );
+				if ( $batch_result['advance'] > 0 ) {
+					update_option( 'hs_streamers_cursor', ( $cursor + $batch_result['advance'] ) % count( $active_map ), false );
+				}
 			}
 			if ( $changed || $live || $updated ) {
 				HS_Streamers_Page::purge( $changed || $live ? array_unique( array_merge( array_keys( $old['players'] ?? array() ), array_keys( $active_map ) ) ) : $updated );

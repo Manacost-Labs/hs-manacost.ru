@@ -110,7 +110,7 @@ final class HS_Streamers_Page {
 	}
 
 	/**
-	 * Resolve only known channel slugs.
+	 * Resolve active directory channels, distinct Twitch logins and archived saved profiles.
 	 *
 	 * @param mixed $vars Parsed request.
 	 * @return mixed
@@ -123,10 +123,11 @@ final class HS_Streamers_Page {
 		if ( ! preg_match( '#^/streamers(?:/([a-z0-9_]{1,64}))?/?$#D', $path, $match ) || self::disabled() ) {
 			return array( 'error' => '404' );
 		}
-		if ( isset( $match[1] ) && ! isset( HS_Streamers_Data::index()['players'][ $match[1] ] ) ) {
-			return array( 'error' => '404' );
+		if ( isset( $match[1] ) ) {
+			$resolved = HS_Streamers_Data::resolve_slug( $match[1] );
+			return '' === $resolved ? array( 'error' => '404' ) : array( self::QUERY_VAR => $resolved );
 		}
-		return array( self::QUERY_VAR => $match[1] ?? '-' );
+		return array( self::QUERY_VAR => '-' );
 	}
 
 	/**
