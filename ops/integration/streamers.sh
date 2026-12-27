@@ -36,7 +36,7 @@ cli=("${compose[@]}" run --rm -T cli)
 port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
 url="http://127.0.0.1:$port/streamers/"
 audit=.agents/skills/hearthpulse-page-port/scripts/audit_port_page.py
-for path in '' 'snow_ice/'; do
+for path in '' 'snow_ice/' 'sparse_player/' 'single_day_pro/'; do
     curl -fsS "$url$path" > "$out/page.html"
     python3 "$audit" --file "$out/page.html" --host primary --expect-canonical "https://hs-manacost.ru/streamers/$path"
 done

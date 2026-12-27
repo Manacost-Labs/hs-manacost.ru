@@ -42,8 +42,8 @@ final class HS_Streamers_Seo {
 	/** Search description. */
 	public static function description(): string {
 		$name = HS_Streamers_Page::$view['profile']['name'] ?? '';
-		return $name ? 'Колоды ' . mb_substr( $name, 0, 24 ) . ' в Hearthstone. Посмотрите результаты игр, лучшие ранги в Легенде и записи трансляций. Скопируйте код сборки для игры.'
-			: 'Стримеры Hearthstone и их последние колоды. Найдите канал по нику, классу или формату, сравните ранги игроков и скопируйте код колоды.';
+		return $name ? 'Профиль и колоды ' . mb_substr( $name, 0, 24 ) . ' в Hearthstone. Графики рангов и винрейта, соцсети канала и записи трансляций. Скопируйте код сборки для игры.'
+			: 'Стримеры Hearthstone, их профили, графики и последние колоды. Найдите канал по нику, классу или формату и скопируйте код колоды.';
 	}
 
 	/**
@@ -122,11 +122,20 @@ final class HS_Streamers_Seo {
 				$node['url']   = self::canonical();
 				$node['name']  = self::title();
 				$node['@type'] = HS_Streamers_Page::$slug ? 'ProfilePage' : 'CollectionPage';
-				if ( HS_Streamers_Page::$slug ) {
-					$node['mainEntity'] = array(
+				if ( HS_Streamers_Page::$slug && ! empty( HS_Streamers_Page::$view['profile'] ) ) {
+					$profile = HS_Streamers_Page::$view['profile'];
+					$entity  = array(
 						'@type' => 'Person',
-						'name'  => HS_Streamers_Page::$view['profile']['name'],
+						'name'  => $profile['name'],
 					);
+					$same_as = array_values( HS_Streamers_Data::social_links( $profile ) );
+					if ( $same_as ) {
+						$entity['sameAs'] = $same_as;
+					}
+					if ( ! empty( $profile['avatar'] ) ) {
+						$entity['image'] = (string) $profile['avatar'];
+					}
+					$node['mainEntity'] = $entity;
 				}
 				$node['breadcrumb'] = array( '@id' => $id );
 				$graph->add( $node );
