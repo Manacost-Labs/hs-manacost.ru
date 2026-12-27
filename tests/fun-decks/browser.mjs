@@ -21,11 +21,18 @@ try {
         await fits();
         await main.getByRole('button', {name: /Скопировать код/}).first().click();
         await page.waitForFunction(async () => await navigator.clipboard.readText() === 'AAECAQQBBgAA');
+        const list = main.getByRole('button', { name: 'Список', exact: true });
+        await list.click();
+        assert.equal(await list.getAttribute('aria-pressed'), 'true');
+        await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
         await main.locator('[data-hs-mode="wild"]').tap();
         await main.getByText('Тест Wild', {exact:false}).first().waitFor();
         await fits();
         await main.getByRole('link', {name:'Маг',exact:true}).press('Enter');
         await page.waitForURL(link => link.searchParams.get('hero') === 'mage');
+        await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
+        await main.locator('[data-hs-arch-view="deckview"]').click();
+        await main.locator('[data-hs-decks-embed].hs-view-deckview').waitFor();
         await page.goBack();
         await page.waitForURL(link => !link.searchParams.has('hero'));
     }

@@ -92,6 +92,7 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 				HS_Card_Tile::enqueue();
 				wp_enqueue_style( 'hs-fun-decks', plugin_dir_url( __FILE__ ) . 'page.css', array(), '1.0.0' );
 				HS_Soft_Nav::enqueue_controls( 'hs-fun-decks' );
+				wp_enqueue_script( 'hs-embedded-deck-view', plugins_url( '../common-virtual-page/deck-view.js', __FILE__ ), array(), (string) filemtime( __DIR__ . '/../common-virtual-page/deck-view.js' ), true );
 			}
 		);
 		add_filter( 'hs_manacost_lightbox_should_enqueue', '__return_true' );

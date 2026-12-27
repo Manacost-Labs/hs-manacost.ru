@@ -45,7 +45,8 @@ done
 curl -fsS "${url}?class=mage" > "$out/filtered.html"
 python3 "$audit" --file "$out/filtered.html" --host primary --expect-noindex --expect-canonical https://hs-manacost.ru/cosmetics/
 [[ $(curl -sS -o /dev/null -w '%{http_code}' "${url}heroes/unknown/") == 404 ]]
-"${docker_command[@]}" run --rm --network host --ipc=host "$(integration_perf_cpus 2)" --tmpfs /tmp:rw,exec,nosuid,size=256m --memory=1g --pids-limit=256 \
+integration_browsers 2 1
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/cosmetics/browser.mjs
