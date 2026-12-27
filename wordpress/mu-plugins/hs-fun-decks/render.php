@@ -49,14 +49,20 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 	 * Compose masthead, controls, results toolbar, decks or empty state, and wrap for soft-nav.
 	 *
 	 * @param array<string,mixed> $view Prepared view state.
+	 * @phpstan-param array{
+	 *     mode: string, hero: string, sort: string,
+	 *     rows: list<array<string,mixed>>,
+	 *     counts: array<string,int>, alt_counts: array<string,int>,
+	 *     updated: int, total_all: int
+	 * } $view
 	 */
 	public static function page( array $view ): string {
 		$mode       = (string) $view['mode'];
 		$hero       = (string) $view['hero'];
 		$sort       = (string) $view['sort'];
-		$rows       = is_array( $view['rows'] ) ? $view['rows'] : array();
-		$counts     = is_array( $view['counts'] ) ? $view['counts'] : array();
-		$alt_counts = is_array( $view['alt_counts'] ) ? $view['alt_counts'] : array();
+		$rows       = $view['rows'];
+		$counts     = $view['counts'];
+		$alt_counts = $view['alt_counts'];
 		$updated    = (int) $view['updated'];
 		$total_all  = (int) $view['total_all'];
 
@@ -390,7 +396,7 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 				$known = array(
 					$site[0],
 					$site[1],
-					is_array( $known ) ? $known[2] : ( $site[2] ?? null ),
+					is_array( $known ) ? $known[2] : null,
 					is_array( $known ) && '' !== (string) $known[3] ? $known[3] : $site[3],
 				);
 			}
