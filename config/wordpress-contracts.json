@@ -5397,14 +5397,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 16
+        "line": 18
       },
       {
         "name": "hs_fun_decks_disabled",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
-        "line": 67
+        "line": 70
       },
       {
         "name": "hs_fun_decks_disabled",
@@ -5418,21 +5418,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 26
+        "line": 28
       },
       {
         "name": "hs_fun_decks_snapshot",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 37
+        "line": 43
       },
       {
         "name": "hs_fun_decks_snapshot",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 90
+        "line": 125
       },
       {
         "name": "hs_indexpilot_analytics_v1",
@@ -9458,7 +9458,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
-        "line": 51
+        "line": 55
       },
       {
         "name": "hs_jobs_hourly",
