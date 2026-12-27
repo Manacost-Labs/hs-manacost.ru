@@ -17,6 +17,7 @@ if [[ "${1:-}" != --reuse ]]; then
     "$ROOT_DIR/ops/integration/start.sh"
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
+integration_refresh_tool_modules "$site/wp-content/mu-plugins"
 out=.artifacts/matchups
 mkdir -p "$out" "$site/.integration"
 cp tests/matchups/setup.php "$site/.integration/matchups-setup.php"

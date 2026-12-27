@@ -118,6 +118,7 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
             "hs-manacost-s3-rest-restore.php": "make integration",
             "manacost-social-links.php": "make visual",
             "common-card-data/renders.php": "bash ops/integration/card-library.sh",
+            "common-card-data/image.php": "bash ops/integration/bg-games.sh",
             "common-virtual-page/query.php": "make visual",
             "common-static-assets/version.php": "make visual",
         }

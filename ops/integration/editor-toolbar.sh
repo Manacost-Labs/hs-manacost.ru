@@ -17,6 +17,7 @@ if [[ "${1:-}" != --reuse ]]; then
     "$ROOT_DIR/ops/integration/start.sh"
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
+integration_refresh_tool_modules "$site/wp-content/mu-plugins"
 mkdir -p .artifacts/editor-toolbar "$site/.integration"
 cp tests/editor-toolbar/setup.php "$site/.integration/editor-toolbar-setup.php"
 # Fresh copies of the plugins under test, also when reusing a stack.
