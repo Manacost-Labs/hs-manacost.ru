@@ -4,7 +4,7 @@
 	const key = 'hs-leaderboards-name';
 	function savedPlayer(form, button) {
 		const input = form.elements.q;
-		if (!input.dataset.defaultPlaceholder) input.dataset.defaultPlaceholder = input.placeholder || '';
+		if (!('defaultPlaceholder' in input.dataset)) input.dataset.defaultPlaceholder = input.placeholder || '';
 		try {
 			const name = localStorage.getItem(key);
 			if (name && !input.value && !form.elements.rank.value) {

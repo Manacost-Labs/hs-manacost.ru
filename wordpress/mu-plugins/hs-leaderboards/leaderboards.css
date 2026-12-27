@@ -24,7 +24,7 @@
 #hs-leaderboards .lb-strip > strong { margin-inline-end: 4px; }
 #hs-leaderboards form :is(input, select, button, a) { height: 44px; padding-block: 6px; }
 #hs-leaderboards label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; font-size: 12px; font-weight: 700; color: var(--hs-tool-text); }
-#hs-leaderboards :is(input, select, button, form a, nav:not([data-hs-swap-nav]) a, .lb-profile__actions a, .lb-profile__jump a, .lb-empty-links a) {
+#hs-leaderboards :where(input, select, button, form a, nav:not([data-hs-swap-nav]) a, .lb-profile__actions a, .lb-profile__jump a, .lb-empty-links a) {
 	box-sizing: border-box;
 	font: inherit;
 	min-height: 44px;
@@ -63,6 +63,7 @@
 	min-width: 0;
 	width: 7em;
 	font-size: 16px;
+	font-weight: 400;
 	border: 1px solid var(--hs-filter-border);
 	border-radius: var(--hs-tool-radius);
 	background: var(--hs-filter-panel);
