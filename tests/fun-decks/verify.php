@@ -482,6 +482,11 @@ verify( count( $captured_rows ) === 2, '2 Wild decks' );
 verify( $captured_rows[0]['title'] === 'Чудесный Чудастер — Рыцарь смерти', 'Whizbang DK disambiguated: ' . $captured_rows[0]['title'] );
 verify( $captured_rows[1]['title'] === 'Чудесный Чудастер — Маг', 'Whizbang Mage disambiguated: ' . $captured_rows[1]['title'] );
 
+$_SERVER['QUERY_STRING'] = 'format=wild&hero=mage';
+$_GET                    = array( 'format' => 'wild', 'hero' => 'mage' );
+HS_Fun_Decks_Page::prepare();
+verify( count( $captured_rows ) === 1 && $captured_rows[0]['title'] === 'Чудесный Чудастер — Маг', 'Filtering must preserve the class suffix' );
+
 // Empty class filter: actionable recovery links & no hs-soft-nav dependency on cold empty load.
 $GLOBALS['actions']['wp_enqueue_scripts'] = array();
 $GLOBALS['scripts']                       = array();

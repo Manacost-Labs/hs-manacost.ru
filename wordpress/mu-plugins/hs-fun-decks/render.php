@@ -138,7 +138,9 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			return self::empty_state( $mode, $hero, $sort, $counts, $alt_counts, $total_all );
 		}
 
-		$prepared = self::prepare_rows( $rows, $mode );
+		// Resolve duplicate names across the format before rendering the selected class.
+		$source   = '' === $hero ? $rows : HS_Fun_Decks_Data::rows( $mode, '', $sort );
+		$prepared = self::prepare_rows( $source, $mode, $hero );
 		$html     = (string) apply_filters(
 			'hs_decks_embed',
 			'',
@@ -224,11 +226,12 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 	/**
 	 * Localize titles, resolve archetype permalinks, disambiguate identical titles and render card/sideboard tiles.
 	 *
-	 * @param list<array<string,mixed>> $rows Selected builds.
+	 * @param list<array<string,mixed>> $rows Builds in the format.
 	 * @param string                    $mode Active format.
+	 * @param string                    $selected Optional class.
 	 * @return list<array<string,mixed>>
 	 */
-	private static function prepare_rows( array $rows, string $mode ): array {
+	private static function prepare_rows( array $rows, string $mode, string $selected ): array {
 		$resolved    = array();
 		$title_class = array();
 		foreach ( $rows as $row ) {
@@ -248,6 +251,9 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			$row  = $entry['row'];
 			$name = $entry['name'];
 			$hero = (string) ( $row['class'] ?? '' );
+			if ( '' !== $selected && $selected !== $hero ) {
+				continue;
+			}
 			if ( count( $title_class[ $name ] ?? array() ) > 1 && isset( HS_Archetypes_Values::CLASSES[ $hero ] ) ) {
 				$name .= ' — ' . HS_Archetypes_Values::CLASSES[ $hero ];
 			}
