@@ -6,6 +6,7 @@ define('ABSPATH', '/');
 define('MINUTE_IN_SECONDS', 60);
 define('HOUR_IN_SECONDS', 3600);
 define('DAY_IN_SECONDS', 86400);
+define('ARRAY_A', 'ARRAY_A');
 
 $options = [];
 $autoload = [];
@@ -21,6 +22,7 @@ class WP_Error {
     public function get_error_code() { return $this->code; }
 }
 class WP_Term {
+    public int $count = 1;
     public function __construct(public int $term_id = 0, public string $name = '', public string $slug = '') {}
 }
 class WP_Query {
@@ -131,7 +133,8 @@ function status_header($code) { $GLOBALS['status'] = $code; }
 function nocache_headers() { $GLOBALS['no_store'] = true; }
 function taxonomy_exists($taxonomy) { return $taxonomy === 'deck_archetype' && !empty($GLOBALS['sitemap_terms']); }
 function get_terms($args) { return $GLOBALS['sitemap_terms']; }
-function get_term_link($term, $tax) { return home_url('/deck-archetype/' . $term->slug . '/'); }
+function get_term($id, $tax) { return $GLOBALS['sitemap_terms'][$id] ?? null; }
+function get_term_link($term, $tax = '') { return home_url('/deck-archetype/' . $term->slug . '/'); }
 function wp_next_scheduled($hook) { return $GLOBALS['scheduled'][$hook] ?? false; }
 function wp_schedule_event($time, $recurrence, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['recurrence'] = $recurrence; return true; }
 function wp_schedule_single_event($time, $hook) { $GLOBALS['scheduled'][$hook] = $time; $GLOBALS['single'][] = $hook; return true; }

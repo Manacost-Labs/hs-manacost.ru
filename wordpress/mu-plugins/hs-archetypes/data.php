@@ -38,6 +38,13 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	private static $index = null;
 
 	/**
+	 * Display labels per format for this request.
+	 *
+	 * @var array<string, array<string, array<string, mixed>>>
+	 */
+	private static array $display = array();
+
+	/**
 	 * Request-level copies of the slices read, keyed by slice key.
 	 *
 	 * @var array<string, array<mixed>|null>
@@ -257,9 +264,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 
 	/** Forget request-level copies (tests and long CLI runs). */
 	public static function forget(): void {
-		self::$index  = null;
-		self::$slices = array();
-		self::$cards  = null;
+		self::$index   = null;
+		self::$display = array();
+		self::$slices  = array();
+		self::$cards   = null;
 	}
 
 	/**
@@ -269,8 +277,11 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function items( string $format ): array {
-		$items = self::index()['formats'][ $format ]['items'] ?? array();
-		return is_array( $items ) ? $items : array();
+		if ( ! isset( self::$display[ $format ] ) ) {
+			$items                    = self::index()['formats'][ $format ]['items'] ?? array();
+			self::$display[ $format ] = is_array( $items ) ? self::display_items( $items ) : array();
+		}
+		return self::$display[ $format ];
 	}
 
 	/**
@@ -281,6 +292,17 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function distinct_names( array $items ): array {
+		return class_exists( HS_Archetypes_Labels::class ) ? HS_Archetypes_Labels::catalogue( $items ) : $items;
+	}
+
+	/**
+	 * Public lists and guides get the new labels without writing them back
+	 * into the import, the term lookup or the archive redirect map.
+	 *
+	 * @param array<string, array<string, mixed>> $items Catalogue by slug.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function display_items( array $items ): array {
 		foreach ( self::label_keys() as $slug => $english ) {
 			if ( isset( $items[ $slug ]['name'] ) && 0 === strcasecmp( (string) ( $items[ $slug ]['en'] ?? '' ), $english ) ) {
 				$items[ $slug ]['name'] = self::display_name( $slug, $items[ $slug ]['name'] );

@@ -1888,7 +1888,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 224
+        "line": 242
       },
       {
         "name": "_hs_english_title_auto",
@@ -1951,7 +1951,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 222
+        "line": 240
       },
       {
         "name": "_hs_english_title_source",
@@ -3192,28 +3192,28 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 447
+        "line": 469
       },
       {
         "name": "@constant:self::CARDS_OPTION",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 460
+        "line": 482
       },
       {
         "name": "@constant:self::OPTION",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 61
+        "line": 68
       },
       {
         "name": "@constant:self::OPTION",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 126
+        "line": 133
       },
       {
         "name": "@constant:self::SCHEMA_OPTION",
@@ -3318,7 +3318,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 105
+        "line": 112
       },
       {
         "name": "@dynamic:$indexpilot_option",
@@ -3395,21 +3395,21 @@
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 148
+        "line": 155
       },
       {
         "name": "@dynamic:$name",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 252
+        "line": 259
       },
       {
         "name": "@dynamic:$name",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 255
+        "line": 262
       },
       {
         "name": "@dynamic:$name",
@@ -3689,7 +3689,7 @@
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 198
+        "line": 205
       },
       {
         "name": "@dynamic:62ad7c042ad8",
@@ -3724,14 +3724,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 324
+        "line": 346
       },
       {
         "name": "@dynamic:7c5e1fc64020",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 396
+        "line": 418
       },
       {
         "name": "@dynamic:90437f8c1ffa",
@@ -3759,14 +3759,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 415
+        "line": 437
       },
       {
         "name": "@dynamic:9c63594b6d14",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/data.php",
-        "line": 100
+        "line": 107
       },
       {
         "name": "@dynamic:a644384bc4f4",

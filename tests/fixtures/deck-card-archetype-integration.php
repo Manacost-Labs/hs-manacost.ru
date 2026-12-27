@@ -168,7 +168,7 @@ wp_set_object_terms($paladin_id, 'chistyj-paladin', 'deck_archetype');
 update_post_meta($paladin_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Чистый Паладин');
 $card_render = new ReflectionMethod($card_manager, 'render_deck_card');
 try {
-    $corrected = HS_Archetypes_Data::distinct_names($paladins);
+    $corrected = HS_Archetypes_Data::display_items($paladins);
     // Some historical terms carry just the old Russian key. Only Pure still matches that key.
     $russian_only = $corrected;
     unset($russian_only['archmage-paladin']['term']);

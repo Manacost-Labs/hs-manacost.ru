@@ -148,6 +148,24 @@ final class HS_Archetypes_Labels {
 		'STD Zoolock'                 => array( 'Зоолок из Стандарта', 'Зоолок' ),
 	);
 
+	/**
+	 * Only these five corrections were part of the stored catalogue before the
+	 * display dictionary. Other labels must not change taxonomy or redirect keys.
+	 *
+	 * @param array<string, array<string, mixed>> $items Original catalogue.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function catalogue( array $items ): array {
+		foreach ( array( 'Summoner Mage', 'Hybrid Warrior', "Void C'Thun DH", 'XL HL Thief Priest', 'XL HL Leoroxx Hunter' ) as $english ) {
+			$slug  = HS_Archetypes_Values::slug( $english );
+			$label = self::NAMES[ $english ];
+			if ( ( $items[ $slug ]['en'] ?? '' ) === $english && ( $items[ $slug ]['name'] ?? '' ) === ( $label[1] ?? $english ) ) {
+				$items[ $slug ]['name'] = $label[0];
+			}
+		}
+		return $items;
+	}
+
 	/** Register display filters without changing the saved dictionary, posts or taxonomy. */
 	public static function register(): void {
 		add_filter( 'hs_parses_graphs_archetype_labels', array( self::class, 'dictionary' ) );
