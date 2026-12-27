@@ -84,6 +84,9 @@ final class Manacost_Koloda_API {
         if ('/v1/hsguru/archetypes/analysis' === $path) {
             return 'wild' === $query['format'] ? new WP_Error('koloda_http_404') : (self::$files['analysis'] ??= json_decode((string) file_get_contents($dir . 'analysis.json'), true));
         }
+        if ('/v1/constructed/decks' === $path) {
+            return self::$files['examples'] ?? new WP_Error('koloda_http_404');
+        }
         if (str_starts_with($path, '/api/v1/constructed-cards/by-dbf/')) {
             $cards = self::$files['cards'] ??= json_decode((string) file_get_contents($dir . 'cards.json'), true);
             $card = $cards[substr($path, strlen('/api/v1/constructed-cards/by-dbf/'))] ?? null;
@@ -125,6 +128,7 @@ function wp_unslash($value) { return $value; }
 function sanitize_text_field($text) { return trim((string) preg_replace('/[\r\n\t ]+/', ' ', strip_tags((string) $text))); }
 function wp_make_link_relative($url) { return (string) preg_replace('#^https?://[^/]+#', '', (string) $url); }
 function status_header($code) { $GLOBALS['status'] = $code; }
+function nocache_headers() { $GLOBALS['no_store'] = true; }
 function taxonomy_exists($taxonomy) { return $taxonomy === 'deck_archetype' && !empty($GLOBALS['sitemap_terms']); }
 function get_terms($args) { return $GLOBALS['sitemap_terms']; }
 function get_term_link($term, $tax) { return home_url('/deck-archetype/' . $term->slug . '/'); }
@@ -177,6 +181,7 @@ HS_Archetypes_Page::register();
 
 function request(string $uri): array {
     global $wp_query;
+    $GLOBALS['no_store'] = false;
     $_SERVER['REQUEST_URI'] = $uri;
     $query = parse_url($uri, PHP_URL_QUERY);
     $_SERVER['QUERY_STRING'] = is_string($query) ? $query : '';
@@ -292,8 +297,8 @@ $quest = ['formats' => ['standard' => ['items' => ['quest-dk' => ['name' => 'К�
 check(HS_Archetypes_Assets::signatures($quest) === ['standard:quest-dk' => 'TLC_433'], 'The quest represents the deck even when another legendary appears more often');
 HS_Archetypes_Data::save_cards($original_cards);
 $art = $options[HS_Archetypes_Assets::ART_OPTION];
-// Standard from the mulligan statistics; Wild from the builds, as their cards get known.
-check(false === $autoload[HS_Archetypes_Assets::ART_OPTION] && 14 === count(array_filter(array_keys($art['sig']), static fn($key) => str_starts_with($key, 'standard:'))) && isset($art['sig']['wild:shadow-priest']) && !in_array('GAME_005', $art['sig'], true), 'Archetypes get a signature card');
+// Only C'Thun Druid has matching mulligan statistics. The rest depend on the card import.
+check(false === $autoload[HS_Archetypes_Assets::ART_OPTION] && isset($art['sig']['standard:c-thun-druid'], $art['sig']['wild:shadow-priest']) && !in_array('GAME_005', $art['sig'], true), 'Archetypes get a signature card');
 check(count($GLOBALS['downloads'] ?? []) >= 1 && count($GLOBALS['downloads']) <= 12 && [] === $art['files'] && count($art['miss']) === count($GLOBALS['downloads']), 'Art downloads are batched and a failed one is remembered');
 check(str_starts_with($GLOBALS['downloads'][0], 'https://art.hearthstonejson.com/v1/512x/') && str_ends_with($GLOBALS['downloads'][0], '.jpg'), 'Art comes from the 512px card art, not the image proxy');
 unset($scheduled[HS_Archetypes_Sync::MORE_HOOK]);
@@ -303,6 +308,8 @@ do {
     unset($scheduled[HS_Archetypes_Sync::MORE_HOOK]);
 } while (($more['backlog'] || $more['art_left']) && ++$runs < 6);
 check(!$more['backlog'] && count(HS_Archetypes_Data::cards()) > 400, 'Follow-up runs finish the card dictionary');
+$art = $options[HS_Archetypes_Assets::ART_OPTION];
+check(14 === count(array_filter(array_keys($art['sig']), static fn($key) => str_starts_with($key, 'standard:'))) && !in_array('GAME_005', $art['sig'], true), 'Every Standard deck has a portrait after the card dictionary is ready');
 // A previous importer retained just three builds. The provider may keep the same timestamp for days.
 $extra_key = HS_Archetypes_Data::extra_option('standard', 'c-thun-druid');
 $complete = $options[$extra_key];
@@ -432,7 +439,7 @@ check('301 /archetypes/' === redirect_of('/standard/archetypes/'), 'The old list
 check('301 /archetypes/wild/' === redirect_of('/standard/archetypes?format=wild'), 'The old Wild filter redirects');
 check('301 /archetypes/wild/' === redirect_of('/standard/archetypes/wild/'), 'The old Wild list redirects');
 check('301 /archetypes/?class=druid' === redirect_of('/standard/archetypes?format=standard&class=druid'), 'The old class filter is kept');
-check('301 /archetypes/wild/big-shaman/' === redirect_of('/standard/archetypes/wild/big-shaman/') && '301 /archetypes/c-thun-druid/' === redirect_of('/standard/archetypes/standard/c-thun-druid'), 'Old archetype addresses redirect');
+check('301 /archetypes/wild/' . $wild_slug . '/' === redirect_of('/standard/archetypes/wild/' . $wild_slug . '/') && '301 /archetypes/c-thun-druid/' === redirect_of('/standard/archetypes/standard/c-thun-druid'), 'Known old archetype addresses redirect');
 
 // The deck feed shares the patch ranking. A class winner can be outside the overall five.
 check(is_callable([HS_Archetypes_Data::class, 'leaders']), 'Deck feed ranking is available');
@@ -627,7 +634,10 @@ $mirror = false;
 request('/archetypes/c-thun-druid/');
 $graph = new class {
     public array $added = [];
-    public function nodes() { return [['@type' => 'WebPage', '@id' => 'https://hs-manacost.ru/#webpage', 'url' => 'https://hs-manacost.ru/']]; }
+    public function nodes() {
+        $url = apply_filters('indexpilot_own_url', home_url('/'), null);
+        return [['@type' => 'WebPage', '@id' => $url . '#webpage', 'url' => $url]];
+    }
     public function add($node) { $this->added[] = $node; }
 };
 HS_Archetypes_Seo::graph($graph);
@@ -635,6 +645,7 @@ $types = array_column($graph->added, '@type');
 check(in_array('BreadcrumbList', $types, true) && in_array('WebPage', $types, true), 'Schema has breadcrumbs and the page');
 $web = $graph->added[array_search('WebPage', $types, true)];
 check('https://hs-manacost.ru/archetypes/c-thun-druid/' === $web['url'] && 'Thing' === $web['about']['@type'], 'The page is about the archetype');
+check($web['@id'] === $web['url'] . '#webpage', 'Each archetype owns its graph node');
 check(!isset($web['about']['alternateName']), 'Schema has no name the page does not show');
 $list_graph = static function (string $uri): array {
     page($uri);
@@ -711,12 +722,20 @@ $by_term = $deck_page(['terms' => [5, 77]]);
 check(is_array($by_term) && 'https://hs-manacost.ru/archetypes/c-thun-druid/' === $by_term['url'] && 'Друид К\'Туна' === $by_term['name'] && str_contains($by_term['art'], '-128.webp'), 'A deck finds its archetype page and art by term');
 check('https://hs-manacost.ru/archetypes/c-thun-druid/' === ($deck_page(['names' => ['Неизвестно', "C'Thun Druid"], 'class' => 'druid'])['url'] ?? ''), 'A deck finds its archetype page by English name');
 check(null === $deck_page(['names' => ["C'Thun Druid"], 'class' => 'mage']), 'A name of another class does not match');
+check(null === $deck_page(['terms' => [77], 'class' => 'mage']), 'A stale term cannot link a mage to a druid guide');
 check(null === $deck_page(['names' => ["C'Thun Druid"], 'format' => 'wild']) && null === $deck_page(['names' => ['Нет такого']]), 'Without a page in the format there is no link');
 check(['url' => 'x'] === HS_Archetypes_Links::deck_page(['url' => 'x'], ['format' => 'standard']), 'An earlier answer is kept');
 check('/archetypes/c-thun-druid/' === HS_Archetypes_Links::archive_path(77, ''), 'Mapped archive redirects to the current detail page');
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php';
 $sitemap_terms = [(object)['term_id'=>77,'slug'=>'mapped','count'=>1], (object)['term_id'=>78,'slug'=>'legacy','count'=>1]];
 check([home_url('/deck-archetype/legacy/')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), 'Only unmapped archives in legacy sitemap');
+HS_Manacost_SEO_Sections_Sitemap::register();
+apply_filters('update_option_hs_decks_cache_version', 2);
+$hooks['hs_decks_archetype_primary_modes'][] = static fn($fallback, $ids) => in_array(78, $ids, true) ? [78 => 'volnyj'] : [];
+check([home_url('/deck-archetype/legacy/?hs_mode=volnyj')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(),
+    'The sitemap uses the public archive format and skips empty terms');
+unset($hooks['hs_decks_archetype_primary_modes']);
+apply_filters('update_option_hs_decks_cache_version', 3);
 $sitemap_terms = [];
 check('' === HS_Archetypes_Links::archive_path(78, ''), 'Unmapped archive remains available');
 check('' === HS_Archetypes_Links::archive_path(77, 'unknown'), 'Unknown mode stays on the archive');
@@ -814,5 +833,9 @@ if (!class_exists('HS_Card_Library_Snapshot')) {
 }
 $costs = HS_Archetypes_Names::refresh_costs([132663=>['BE_EVENT_106','Чародейская печать',4,'epic'], 2=>['OLD','B',7,''], 3=>['FREE','C',1,''], 4=>['KEEP','D',2,'']], [132663,2,3,4,5]);
 check([5,7,0,2] === array_column($costs, 2), 'Refresh nerfed cards, accept zero and preserve missing or mismatched cards');
+
+require __DIR__ . '/archetypes/availability.php';
+require __DIR__ . '/archetypes/import.php';
+require __DIR__ . '/archetypes/discovery.php';
 
 echo "PASS\n";

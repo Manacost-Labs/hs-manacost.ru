@@ -51,7 +51,9 @@ class DeckListViewCssTest(unittest.TestCase):
         for box in (face, art):
             for side in ("width", "height"):
                 self.assertNotIn("%", box[side], f"{side} must not depend on the inline parent")
-        self.assertEqual(face["--deck-list-size"], "40px")
+        portraits = declarations(self.decks[".deck-card .deck-list-cards"])
+        self.assertEqual(portraits["--deck-list-size"], "40px")
+        self.assertEqual(face["height"], "var(--deck-list-size)")
         sideboard = declarations(self.decks[".deck-card .deck-list-sideboard .deck-list-card-face"])
         self.assertEqual(sideboard["--deck-list-size"], "30px")
 

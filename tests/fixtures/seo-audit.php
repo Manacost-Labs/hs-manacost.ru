@@ -118,8 +118,8 @@ HS_Archetypes_Page::$off = true;
 check( '/hearthstone-top-decks/' === $S::legacy_redirect_target( '/archetypes/' ), 'disabled archetype section restores the redirect' );
 
 // 3. Class metadata.
-check( 'Топ колоды Мага — Hearthstone | Манакост' === $S::class_title( 'mag' ), 'mag SEO title' );
-check( str_contains( $S::class_description( 'mag' ), 'Лучшие колоды Мага в Hearthstone' ), 'mag SEO description' );
+check( 'Колоды Мага в Hearthstone — коды и винрейт | Манакост' === $S::class_title( 'mag' ), 'mag SEO title' );
+check( str_contains( $S::class_description( 'mag' ), 'Колоды Мага для Стандарта и Вольного' ), 'mag SEO description' );
 
 // 4. Short title enrichment (< 40 UTF-8 chars without Hearthstone/Манакост).
 check( 'Новая карта Жреца — Hearthstone | Манакост' === $S::enrich_short_title( 'Новая карта Жреца' ), 'short title gets suffix' );

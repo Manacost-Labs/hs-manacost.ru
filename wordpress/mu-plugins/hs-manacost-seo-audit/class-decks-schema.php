@@ -69,7 +69,10 @@ final class HS_Manacost_SEO_Decks_Schema {
 	 * @return string
 	 */
 	public static function filter_indexpilot_own_url( $own_url, $context = null ): string {
-		unset( $context );
+		if ( self::archetype( $context ) ) {
+			// The deck manager resolves the requested or default mode against this term's data.
+			return (string) apply_filters( 'indexpilot_canonical', $own_url, $context );
+		}
 		$feed_page = HS_Manacost_SEO_Decks_Routes::feed_page_state();
 		if ( null !== $feed_page && $feed_page['clean'] ) {
 			return $feed_page['canonical'];
@@ -90,8 +93,21 @@ final class HS_Manacost_SEO_Decks_Schema {
 	 * @return array<int, array{name: string, url: string}>
 	 */
 	public static function filter_indexpilot_breadcrumbs( $crumbs, $context = null ): array {
-		unset( $context );
 		$list = is_array( $crumbs ) ? $crumbs : array();
+		if ( self::archetype( $context ) ) {
+			$last = array_key_last( $list );
+			if ( count( $list ) > 1 && ! empty( $list[ $last ]['url'] ) ) {
+				$list[ $last ]['url'] = self::filter_indexpilot_own_url( $list[ $last ]['url'], $context );
+				if ( 2 === count( $list ) ) {
+					$catalog = array(
+						'name' => 'Топ колоды Hearthstone',
+						'url'  => home_url( '/hearthstone-top-decks/' ),
+					);
+					array_splice( $list, 1, 0, array( $catalog ) );
+				}
+			}
+			return $list;
+		}
 		$slug = HS_Manacost_SEO_Decks_Routes::current_class_slug();
 		if ( '' === $slug || ! isset( HS_Manacost_SEO_Decks_Routes::CLASSES[ $slug ] ) ) {
 			return $list;
@@ -118,6 +134,61 @@ final class HS_Manacost_SEO_Decks_Schema {
 	}
 
 	/**
+	 * Only the public term page has a mode-specific identity.
+	 *
+	 * @param mixed $context IndexPilot context.
+	 */
+	private static function archetype( $context ): bool {
+		return 'term' === ( $context->type ?? '' ) && 'deck_archetype' === ( $context->subtype ?? '' )
+			&& 1 === ( $context->page ?? 1 ) && is_tax( 'deck_archetype' )
+			&& get_queried_object_id() === ( $context->object_id ?? 0 );
+	}
+
+	/**
+	 * IndexPilot first adds the latest versions across the entire term. Use
+	 * just the public cards selected for this archive, preserving version policy.
+	 *
+	 * @param object $graph   IndexPilot schema graph.
+	 * @param int    $term_id Active archive.
+	 */
+	private static function archive_list( object $graph, int $term_id ): void {
+		if ( ! method_exists( $graph, 'first' ) || ! method_exists( $graph, 'add' ) || ! method_exists( $graph, 'node' ) ) {
+			return;
+		}
+		$page  = $graph->first( 'CollectionPage' );
+		$url   = (string) ( $page['url'] ?? '' );
+		$items = apply_filters( 'hs_decks_archetype_schema_items', null, $term_id );
+		if ( '' === $url || ! is_array( $items ) ) {
+			return;
+		}
+
+		$factory = array( 'IndexPilot\Plugin', 'instance' );
+		$game    = is_callable( $factory ) ? $factory()->game() : null;
+		$visible = array();
+		foreach ( $items as $item ) {
+			$id = (int) ( $item['id'] ?? 0 );
+			if ( null === $game || $game->current_version( $id ) === $id ) {
+				$visible[] = $item;
+			}
+		}
+
+		$list_id = $url . '#decks';
+		$add     = array( 'IndexPilot\Game\DeckSchema', 'add_deck_list' );
+		if ( $visible && is_callable( $add ) ) {
+			$add( $graph, $url, $visible );
+		} elseif ( null !== $graph->node( $list_id ) ) {
+			// add_deck_list() ignores an empty array, which would retain the mixed list.
+			$graph->add(
+				array(
+					'@id'           => $list_id,
+					'@type'         => 'ItemList',
+					'numberOfItems' => 0,
+				)
+			);
+		}
+	}
+
+	/**
 	 * Ensures WebPage.url and BreadcrumbList on /hearthstone-top-decks/{class}/ reflect the
 	 * class URL even on IndexPilot versions prior to the indexpilot_own_url/indexpilot_breadcrumbs filters.
 	 *
@@ -125,8 +196,12 @@ final class HS_Manacost_SEO_Decks_Schema {
 	 * @param mixed $context IndexPilot context object.
 	 */
 	public static function filter_class_schema_graph( $graph, $context = null ): void {
-		unset( $context );
 		if ( ! is_object( $graph ) || ! method_exists( $graph, 'first' ) || ! method_exists( $graph, 'add' ) ) {
+			return;
+		}
+
+		if ( self::archetype( $context ) ) {
+			self::archive_list( $graph, (int) $context->object_id );
 			return;
 		}
 

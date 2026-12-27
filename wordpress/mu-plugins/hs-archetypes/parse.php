@@ -26,7 +26,7 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 	 *
 	 * @param mixed  $payload Provider body.
 	 * @param string $format  Requested public format.
-	 * @return array{fetched: int, patch: string, total: int, items: array<string, array<string, mixed>>}|null
+	 * @return array{fetched: int, patch: string, total: int, items: array<string, array<string, mixed>>, rejected: array<string, array<string, true>>}|null
 	 */
 	public static function parse_catalog( $payload, string $format ): ?array {
 		if ( ! is_array( $payload ) || ! is_array( $payload['data'] ?? null ) || ! is_array( $payload['meta'] ?? null ) ) {
@@ -37,13 +37,16 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 		if ( 0 === $fetched || count( $payload['data'] ) > self::MAX_ITEMS ) {
 			return null;
 		}
-		$items = array();
+		$items    = array();
+		$rejected = array();
 		foreach ( $payload['data'] as $row ) {
-			$item = is_array( $row ) ? self::catalog_item( $row, $format ) : null;
+			$invalid = array();
+			$item    = is_array( $row ) ? self::catalog_item( $row, $format, $invalid ) : null;
 			if ( null !== $item && ! isset( $items[ $item['slug'] ] ) ) {
-				$source                 = self::text_at( $row, 'decks_period' );
-				$item['decks_period']   = '' !== $source ? $source : $period;
-				$items[ $item['slug'] ] = $item;
+				$source                    = self::text_at( $row, 'decks_period' );
+				$item['decks_period']      = '' !== $source ? $source : $period;
+				$items[ $item['slug'] ]    = $item;
+				$rejected[ $item['slug'] ] = $invalid;
 			}
 		}
 		if ( array() === $items && array() !== $payload['data'] ) {
@@ -52,10 +55,11 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 		}
 		$total = self::count( $payload['meta']['count'] ?? null );
 		return array(
-			'fetched' => $fetched,
-			'patch'   => self::balance_period( $period ),
-			'total'   => null === $total ? count( $payload['data'] ) : $total,
-			'items'   => $items,
+			'fetched'  => $fetched,
+			'patch'    => self::balance_period( $period ),
+			'total'    => null === $total ? count( $payload['data'] ) : $total,
+			'items'    => $items,
+			'rejected' => array_filter( $rejected ),
 		);
 	}
 
@@ -64,29 +68,22 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 	 *
 	 * @param array<string, mixed> $row    Provider row.
 	 * @param string               $format Requested public format.
+	 * @param array<string, true>  $invalid Codes rejected for this archetype on this import only.
 	 * @return array<string, mixed>|null
 	 */
-	private static function catalog_item( array $row, string $format ): ?array {
+	private static function catalog_item( array $row, string $format, array &$invalid ): ?array {
 		$name  = self::name_at( $row, 'archetype' );
 		$games = self::count_at( $row, 'games' );
 		if ( '' === $name || null === $games || ( $row['format'] ?? $format ) !== self::FORMATS[ $format ][0] ) {
 			return null;
 		}
-		$decks = array();
-		foreach ( array_slice( is_array( $row['decks'] ?? null ) ? $row['decks'] : array(), 0, self::DECKS ) as $deck ) {
-			$valid = self::deck( $deck );
-			if ( null !== $valid ) {
-				$decks[ $valid['code'] ] = $valid;
-			}
-		}
-		$decks = array_values( $decks );
-		usort( $decks, static fn( array $a, array $b ): int => $b['games'] <=> $a['games'] );
-		$first = is_array( $row['decks'][0] ?? null ) ? ( $row['decks'][0]['class'] ?? null ) : null;
+		$hero  = self::class_of( $name );
+		$decks = self::catalog_decks( $row, $name, $format, $hero, $invalid );
 		return array(
 			'slug'  => self::slug( $name ),
 			'en'    => $name,
 			'name'  => $name,
-			'class' => self::class_of( $name, $first ),
+			'class' => self::build_class( $hero, $decks ),
 			'games' => $games,
 			'wr'    => self::num_at( $row, 'winrate', 0, 100 ),
 			'pop'   => self::num_at( $row, 'popularity_pct', 0, 100 ),
@@ -96,6 +93,51 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 			'ndeck' => max( count( $decks ), (int) self::count_at( $row, 'deck_count' ) ),
 			'decks' => self::pick_decks( $decks ),
 		);
+	}
+
+	/**
+	 * For a neutral archetype such as Whizbang, only infer a hero if every build agrees.
+	 *
+	 * @param string       $hero Class derived from the English name, if unambiguous.
+	 * @param array<mixed> $decks Validated builds retained for this archetype.
+	 */
+	public static function build_class( string $hero, array $decks ): string {
+		if ( '' !== $hero ) {
+			return $hero;
+		}
+		$classes = array_column( $decks, 'class' );
+		return count( $decks ) === count( $classes ) && 1 === count( array_unique( $classes ) ) ? $classes[0] : '';
+	}
+
+	/**
+	 * Bind catalogue builds to the requested format and exact identity. A rejected first row
+	 * must not assign another class to the entire archetype.
+	 *
+	 * @param array<string, mixed> $row    Catalogue entry.
+	 * @param string               $name   English name.
+	 * @param string               $format Requested format.
+	 * @param string               $hero   Class from the name, if unambiguous.
+	 * @param array<string, true>  $invalid Rejected codes, excluding any accepted duplicate.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function catalog_decks( array $row, string $name, string $format, string $hero, array &$invalid ): array {
+		$decks = array();
+		foreach ( array_slice( is_array( $row['decks'] ?? null ) ? $row['decks'] : array(), 0, self::DECKS ) as $deck ) {
+			if ( ! is_array( $deck ) ) {
+				continue;
+			}
+			$matches = ( $deck['archetype'] ?? $name ) === $name && ( ! isset( $deck['format'] ) || strtolower( self::text_at( $deck, 'format' ) ) === $format );
+			$valid   = $matches ? self::deck( $deck, $format, $hero ) : null;
+			if ( null !== $valid ) {
+				$decks[ $valid['code'] ] = $valid;
+			} elseif ( is_string( $deck['deck_code'] ?? null ) && strlen( $deck['deck_code'] ) <= 400 ) {
+				$invalid[ trim( $deck['deck_code'] ) ] = true;
+			}
+		}
+		$invalid = array_diff_key( $invalid, $decks );
+		$decks   = array_values( $decks );
+		usort( $decks, static fn( array $a, array $b ): int => $b['games'] <=> $a['games'] );
+		return $decks;
 	}
 
 	/**
@@ -207,10 +249,83 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 	}
 
 	/**
+	 * Only absolute provider timestamps with an explicit UTC offset and valid calendar date.
+	 *
+	 * @param mixed $stamp Raw timestamp.
+	 */
+	private static function absolute_time( $stamp ): int {
+		if ( ! is_string( $stamp ) || strlen( $stamp ) > 32
+			|| ! preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-3]):[0-5]\d|[+-]14:00)$/D', $stamp ) ) {
+			return 0;
+		}
+		$format = str_contains( $stamp, '.' ) ? 'Y-m-d\TH:i:s.uP' : DATE_ATOM;
+		$date   = DateTimeImmutable::createFromFormat( $format, $stamp );
+		return $date && ! DateTimeImmutable::getLastErrors() ? $date->getTimestamp() : 0;
+	}
+
+	/**
+	 * Only exact, recent Standard builds from the general deck feed. A player's score is not
+	 * an archetype sample. Keep the date and code and do not infer a win rate from it.
+	 *
+	 * @param array<string, mixed> $row  Feed result.
+	 * @param array<string, mixed> $item Catalogue archetype.
+	 * @return array<string, mixed>|null
+	 */
+	public static function example( array $row, array $item ): ?array {
+		$added = self::absolute_time( $row['added_at'] ?? null );
+		$code  = self::text_at( $row, 'deck_code' );
+		if ( 'Standard' !== ( $row['format'] ?? '' ) || ( $row['archetype'] ?? '' ) !== $item['en']
+			|| self::normalize_class( $row['class'] ?? null ) !== $item['class']
+			|| $added > time() || $added < time() - self::EXAMPLE_TTL ) {
+			return null;
+		}
+		$deck = self::decode( $code );
+		if ( null === $deck || null === self::deck_class( $code, $item['class'], true ) ) {
+			return null;
+		}
+		return array(
+			'code'  => $code,
+			'cards' => $deck['cards'],
+			'added' => $added,
+			'games' => 0,
+			'wr'    => null,
+		);
+	}
+
+	/**
+	 * Limit clock skew both on import and when comparing a stored sample with a new one.
+	 *
+	 * @param mixed $time Unix timestamp.
+	 */
+	public static function valid_analysis_time( $time ): bool {
+		return is_int( $time ) && $time >= 1262304000 && $time <= time() + 5 * MINUTE_IN_SECONDS;
+	}
+
+	/**
+	 * Either part of the analysis may supply its date. Never use an invalid date as a watermark.
+	 *
+	 * @param array<string, mixed> $data Analysis data.
+	 */
+	private static function analysis_time( array $data ): int {
+		$latest = 0;
+		foreach ( array( 'updated_at', 'card_stats_updated_at' ) as $key ) {
+			if ( ! isset( $data[ $key ] ) || '' === $data[ $key ] ) {
+				continue;
+			}
+			$stamp = self::absolute_time( $data[ $key ] );
+			if ( ! self::valid_analysis_time( $stamp ) ) {
+				return 0;
+			}
+			$latest = max( $latest, $stamp );
+		}
+		return $latest;
+	}
+
+	/**
 	 * Validate the mulligan statistics and class matchups of an archetype.
 	 *
 	 * @param mixed $payload Provider body.
-	 * @return array{updated: int, rank: string, period: string, classes: list<array<string, mixed>>, cards: list<array<string, mixed>>}|null
+	 * @return array{archetype: string, format: string, updated: int, rank: string, period: string, classes: list<array<string, mixed>>, cards: list<array<string, mixed>>}|null
 	 */
 	public static function parse_analysis( $payload ): ?array {
 		$data = is_array( $payload ) ? ( $payload['data'] ?? null ) : null;
@@ -231,15 +346,18 @@ abstract class HS_Archetypes_Parse extends HS_Archetypes_Values {
 				$cards[ $card['dbf'] ] = $card;
 			}
 		}
-		if ( array() === $classes && array() === $cards ) {
+		$updated = self::analysis_time( $data );
+		if ( ! $updated || ( array() === $classes && array() === $cards ) ) {
 			return null;
 		}
 		return array(
-			'updated' => max( self::time_at( $data, 'updated_at' ), self::time_at( $data, 'card_stats_updated_at' ) ),
-			'rank'    => self::text_at( $data, 'rank' ),
-			'period'  => self::text_at( $data, 'period' ),
-			'classes' => array_values( $classes ),
-			'cards'   => array_values( $cards ),
+			'archetype' => self::name_at( $data, 'archetype' ),
+			'format'    => self::text_at( $data, 'format' ),
+			'updated'   => $updated,
+			'rank'      => self::text_at( $data, 'rank' ),
+			'period'    => self::text_at( $data, 'period' ),
+			'classes'   => array_values( $classes ),
+			'cards'     => array_values( $cards ),
 		);
 	}
 

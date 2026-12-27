@@ -172,6 +172,13 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__text p.hs-decks-head__d
 	color: #fff;
 }
 
+.hs-decks-top .hs-decks-head__stats a,
+html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__stats a {
+	color: #fff;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
 @media (max-width: 767px) {
 	.hs-decks-feed .td-main-content-wrap {
 		padding-top: 12px;
