@@ -53,26 +53,27 @@ final class HS_IndexPilot_Freshness_Scan {
 			}
 		}
 		foreach ( array( 'standard', 'wild' ) as $format ) {
-			$aliases = self::archetypes( $aliases, $archetypes, HS_Archetypes_Data::items( $format ) );
+			$aliases = self::archetypes( $aliases, $archetypes, $format );
 		}
 		return $aliases;
 	}
 
 	/**
-	 * Look up the localized and English names and URL slug.
+	 * Older articles may use the saved translation instead of today's public name.
 	 *
-	 * @param array<string,list<string>>        $aliases Labels and lookup terms.
-	 * @param string[]                          $archetypes Changed archetypes.
-	 * @param array<string,array<string,mixed>> $items Local index.
+	 * @param array<string,list<string>> $aliases Labels and lookup terms.
+	 * @param string[]                   $archetypes Changed archetypes.
+	 * @param string                     $format Game format.
 	 * @return array<string,list<string>>
 	 */
-	private static function archetypes( array $aliases, array $archetypes, array $items ): array {
+	private static function archetypes( array $aliases, array $archetypes, string $format ): array {
 		$lookup = array_flip( array_map( 'mb_strtolower', $archetypes ) );
-		foreach ( $items as $slug => $item ) {
+		$stored = HS_Archetypes_Data::index()['formats'][ $format ]['items'] ?? array();
+		foreach ( HS_Archetypes_Data::items( $format ) as $slug => $item ) {
 			$names = array( (string) $slug );
-			foreach ( array( 'name', 'en' ) as $field ) {
-				if ( ! empty( $item[ $field ] ) && is_string( $item[ $field ] ) ) {
-					$names[] = $item[ $field ];
+			foreach ( array( $item['name'] ?? '', $item['en'] ?? '', $stored[ $slug ]['name'] ?? '' ) as $name ) {
+				if ( is_string( $name ) && '' !== $name && ! in_array( $name, $names, true ) ) {
+					$names[] = $name;
 				}
 			}
 			foreach ( $names as $alias ) {

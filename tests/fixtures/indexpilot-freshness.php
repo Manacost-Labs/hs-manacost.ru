@@ -1,5 +1,6 @@
 <?php
 define('ABSPATH', __DIR__);
+define('DAY_IN_SECONDS', 86400);
 $root = dirname(__DIR__, 2) . '/wordpress/mu-plugins/';
 $options = [];
 $allowed = true;
@@ -21,7 +22,7 @@ function esc_url($s) { return htmlspecialchars($s); }
 function absint($value) { return abs((int)$value); }
 function wp_prime_option_caches($keys) {}
 function get_current_user_id() { return 12; }
-function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
+function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $GLOBALS['catalogue'][$key] ?? $default; }
 function update_option($key, $value, $autoload) {
     check($autoload === false, 'no autoload');
     if (get_option($key) === $value) return false;
@@ -52,12 +53,14 @@ $posts = [
     article(3, 'Ссылка', '<a href="/archetypes/wild/control-priest/">Гайд</a>'),
     article(4, 'Лишнее', 'BE_0360 матриархат'),
 ];
-class HS_Archetypes_Data {
-    static function cards() { return [101 => ['BE_036', 'МАТРИАРХ', 10, ''], 102 => ['BE_037', 'МАТРИАРХ', 10, '']]; }
-    static function items($format) {
-        return $format === 'wild' ? ['control-priest' => ['name'=>'Контроль Жрец','en'=>'Control Priest']] : [];
-    }
-}
+foreach (['values', 'parse', 'data'] as $file) require_once $root . "hs-archetypes/$file.php";
+$catalogue = [
+    HS_Archetypes_Data::CARDS_OPTION => [101 => ['BE_036', 'МАТРИАРХ', 10, ''], 102 => ['BE_037', 'МАТРИАРХ', 10, '']],
+    HS_Archetypes_Data::OPTION => ['formats' => [
+        'wild' => ['items' => ['control-priest' => ['name'=>'Контроль Жрец','en'=>'Control Priest']]],
+        'standard' => ['items' => ['cannon-warrior' => ['name'=>'Cannon Воин','en'=>'Cannon Warrior']]],
+    ]],
+];
 function page($data = [], $get = []) {
     $_POST = $data;
     $_GET = $get;
@@ -74,6 +77,14 @@ $scan = ['hs_fresh_action'=>'scan','hs_fresh_nonce'=>'good','patch'=>'37.0.2',
 $posts[] = article(6, 'Тест', 'BE_037');
 $matches = HS_IndexPilot_Freshness_Scan::run(['Матриарх'], []);
 check(isset($matches[1], $matches[6]), 'all localized card IDs');
+array_pop($posts);
+$posts[] = article(7, 'Архив', 'Cannon Воин');
+$posts[] = article(8, 'Новый гайд', 'Воин с Главным канониром');
+foreach (['cannon-warrior', 'Cannon Warrior', 'Cannon Воин', 'Воин с Главным канониром'] as $alias) {
+    $matched = HS_IndexPilot_Freshness_Scan::run([], [$alias]);
+    check(array_keys($matched) === [7, 8], 'Find both old and current names from ' . $alias);
+}
+array_pop($posts);
 array_pop($posts);
 $queries = 0;
 $allowed = false;

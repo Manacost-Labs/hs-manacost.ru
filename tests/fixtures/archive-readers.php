@@ -14,13 +14,14 @@ if ('old-pages' === $argv[1]) {
 		}
 		return $GLOBALS['redirect'];
 	};
-	$indexable = static function ($id) {
+	$indexable = static function ($id, $type = 'page') {
 		$rules = ['index','follow'];
-		$context = (object) ['object_id'=>$id,'type'=>'post','subtype'=>'page'];
+		$context = (object) ['object_id'=>$id,'type'=>'post','subtype'=>$type];
 		foreach ($GLOBALS['robot_filters'] as $callback) $rules = $callback($rules, $context);
 		return !in_array('noindex', $rules, true);
 	};
-	foreach ([5493=>['o-nas/kollektiv-sajta','jobs'],29854=>['reklama','reklama-na-sajte'],9956=>['dopolneniya-hearthstone','expansions']] as $id=>[$slug,$target]) {
+	foreach ([7091=>['spisok-vsex-kart','library/wild'],5493=>['o-nas/kollektiv-sajta','jobs'],29854=>['reklama','reklama-na-sajte'],9956=>['dopolneniya-hearthstone','expansions']] as $id=>[$slug,$target]) {
+		$type = $post->post_type = 7091 === $id ? 'post' : 'page';
 		$queried = $post->ID = $id;
 		$post->post_name = $slug;
 		$path = "/$slug/";
@@ -29,7 +30,13 @@ if ('old-pages' === $argv[1]) {
 			check([home_url("/$target/"),301] === $visit(rtrim($path,'/'),'HEAD'), 'HEAD without trailing slash');
 			check(null === $visit($path . 'other/') && null === $visit("/$target/"), 'No redirects on adjacent paths or loops');
 		}
-		check(!$indexable($id), 'Exclude redirected pages from the sitemap');
+		check(!$indexable($id, $type), 'Exclude only redirected URLs from the sitemap');
+		$post->post_type = 'page' === $type ? 'post' : 'page';
+		check(null === $visit($path) && $indexable($id, $type), 'Preserve an entry converted to another post type');
+		$post->post_type = $type;
+		$post->post_password = 'protected';
+		check(null === $visit($path) && $indexable($id, $type), 'Preserve a protected entry');
+		$post->post_password = '';
 		check(null === $visit($path,'POST') && null === $visit($path,'GET',['custom'=>1]), 'Preserve nonstandard requests');
 		foreach (['preview','feed','ajax','json'] as $guard) {
 			$GLOBALS[$guard] = true;
@@ -37,7 +44,7 @@ if ('old-pages' === $argv[1]) {
 			unset($GLOBALS[$guard]);
 		}
 		$post->post_name = 'new-location';
-		check(null === $visit($path) && $indexable($id), 'Do not claim a moved page');
+		check(null === $visit($path) && $indexable($id, $type), 'Do not claim a moved page');
 		$queried = $post->ID = 123;
 		check(null === $visit($path) && $indexable(123), 'Do not claim a reused slug');
 	}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Partner Placements
  * Description: Renders transparent first-party partner placements outside ad-network wrappers.
- * Version: 1.3.2
+ * Version: 1.3.3
  * Author: Manacost
  *
  * @package Manacost
@@ -114,7 +114,7 @@ final class Manacost_Partner_Placements {
 			'manacost-partner-placements',
 			plugin_dir_url( __FILE__ ) . 'manacost-partner-placements/partner-placements.css',
 			array(),
-			'1.3.2'
+			'1.3.3'
 		);
 		wp_enqueue_script(
 			'manacost-partner-placements',

@@ -150,6 +150,152 @@ if (!term_exists('chistyj-paladin', 'deck_archetype')) {
     wp_insert_term('Чистый Паладин', 'deck_archetype', array('slug' => 'chistyj-paladin'));
 }
 
+// Two provider identities shared a Russian term before the corrected catalogue arrived.
+// Exercise the real card and page lookup before installing the stub used by the other cases.
+if (!term_exists('paladin', 'deck_class')) {
+    wp_insert_term('Паладин', 'deck_class', array('slug' => 'paladin'));
+}
+$shared = get_term_by('slug', 'chistyj-paladin', 'deck_archetype');
+$paladins = array();
+foreach (array('archmage-paladin' => 'Archmage Paladin', 'pure-paladin' => 'Pure Paladin') as $slug => $source) {
+    $paladins[$slug] = array('en' => $source, 'class' => 'paladin', 'name' => 'Чистый Паладин', 'games' => 3000, 'term' => array('id' => $shared->term_id));
+}
+$paladin_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Чистый Паладин'), true);
+hs_integration_assert(!is_wp_error($paladin_id), 'Cannot create Paladin fixture');
+wp_set_object_terms($paladin_id, 'paladin', 'deck_class');
+wp_set_object_terms($paladin_id, 'standart', 'deck_mode');
+wp_set_object_terms($paladin_id, 'chistyj-paladin', 'deck_archetype');
+update_post_meta($paladin_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Чистый Паладин');
+$card_render = new ReflectionMethod($card_manager, 'render_deck_card');
+try {
+    $corrected = HS_Archetypes_Data::display_items($paladins);
+    // Some historical terms carry just the old Russian key. Only Pure still matches that key.
+    $russian_only = $corrected;
+    unset($russian_only['archmage-paladin']['term']);
+    foreach (array($corrected, $paladins, $russian_only) as $catalogue) {
+        HS_Archetypes_Links::save(array('formats' => array('standard' => array('items' => $catalogue))));
+        foreach ($paladins as $slug => $paladin) {
+            update_post_meta($paladin_id, Unified_HS_Archetype_Translations::SOURCE_META, $paladin['en']);
+            $rendered = $card_render->invoke($card_manager, $paladin_id);
+            $expected = $slug === 'archmage-paladin' ? 'Паладин с Пленным верховным магом' : 'Чистый Паладин';
+            hs_integration_assert(
+                str_contains($rendered, '/archetypes/' . $slug . '/"')
+                    && str_contains($rendered, 'deck-archetype-link-meta">' . $expected . '</span>'),
+                'Shared Paladin term must not change the destination for ' . $paladin['en']
+            );
+        }
+    }
+    update_post_meta($paladin_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Archmage Paladin');
+    update_post_meta($paladin_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Старый перевод');
+    hs_integration_assert(
+        str_contains($card_render->invoke($card_manager, $paladin_id), '/archetypes/pure-paladin/"'),
+        'The original title overrode a later editorial choice'
+    );
+
+    // The operator assigned a different archetype. The old source alone cannot supersede it.
+    wp_update_post(array('ID' => $paladin_id, 'post_title' => 'Контроль Паладин'));
+    wp_set_object_terms($paladin_id, 'Контроль Паладин', 'deck_archetype');
+    $assigned = get_the_terms($paladin_id, 'deck_archetype');
+    $corrected['control-paladin'] = array(
+        'name' => 'Контроль Паладин', 'en' => 'Control Paladin', 'class' => 'paladin',
+        'games' => 3000, 'term' => array('id' => reset($assigned)->term_id),
+    );
+    HS_Archetypes_Links::save(array('formats' => array('standard' => array('items' => $corrected))));
+    update_post_meta($paladin_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Pure Paladin');
+    delete_post_meta($paladin_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+    foreach (array('', 'Контроль Паладин') as $auto) {
+        if ($auto !== '') {
+            update_post_meta($paladin_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, $auto);
+        }
+        hs_integration_assert(
+            str_contains($card_render->invoke($card_manager, $paladin_id), '/archetypes/control-paladin/"'),
+            'Stale source must not override an assigned Control Paladin term'
+        );
+    }
+} finally {
+    HS_Archetypes_Links::save(array());
+    wp_delete_post($paladin_id, true);
+}
+
+// A just-imported deck may have only the provider title until the next sync.
+$unassigned_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Cannon Warrior'), true);
+hs_integration_assert(!is_wp_error($unassigned_id), 'Cannot create unassigned deck');
+try {
+    wp_set_object_terms($unassigned_id, 'voin', 'deck_class');
+    wp_set_object_terms($unassigned_id, 'standart', 'deck_mode');
+    wp_set_object_terms($unassigned_id, array(), 'deck_archetype');
+    delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
+    foreach (array('Cannon Воин', 'Воин с Главным канониром') as $indexed_name) {
+        $warrior = array('en' => 'Cannon Warrior', 'name' => $indexed_name, 'class' => 'warrior', 'games' => 3000);
+        $hybrid = array('en' => 'Hybrid Warrior', 'name' => 'Гибридный Воин', 'class' => 'warrior', 'games' => 3000);
+        $catalogue = array('cannon-warrior' => $warrior, 'hybrid-warrior' => $hybrid);
+        HS_Archetypes_Links::save(array('formats' => array('standard' => array('items' => $catalogue))));
+        $rendered = $card_render->invoke($card_manager, $unassigned_id);
+        hs_integration_assert(
+            str_contains($rendered, '/archetypes/cannon-warrior/"')
+                && str_contains($rendered, 'deck-archetype-link-meta">Воин с Главным канониром</span>'),
+            'Deck link lookup must support the raw name without source meta or a term for ' . $indexed_name
+        );
+        update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Hybrid Warrior');
+        update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Гибридный Воин');
+        hs_integration_assert(
+            str_contains($card_render->invoke($card_manager, $unassigned_id), '/archetypes/cannon-warrior/"'),
+            'Manual deck title must take priority over old source on ' . $indexed_name
+        );
+        delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
+        delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+    }
+
+    // The current public label of one deck can be a different deck's old dictionary key.
+    wp_update_post(array('ID' => $unassigned_id, 'post_title' => 'Herald Shaman'));
+    wp_set_object_terms($unassigned_id, 'shaman', 'deck_class');
+    wp_set_object_terms($unassigned_id, 'volnyj', 'deck_mode');
+    wp_set_object_terms($unassigned_id, array(), 'deck_archetype');
+    delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
+    delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+    $wild = array(
+        'herald-shaman' => array('en' => 'Herald Shaman', 'name' => 'Шаман на возвещение', 'class' => 'shaman', 'games' => 3000),
+        'std-harold-shaman' => array('en' => 'STD Harold Shaman', 'name' => 'Шаман на возвещении', 'class' => 'shaman', 'games' => 3000),
+    );
+    foreach (array($wild, array_reverse($wild, true), array_slice($wild, 1, null, true)) as $items) {
+        HS_Archetypes_Links::save(array('formats' => array('wild' => array('items' => $items))));
+        $html = $card_render->invoke($card_manager, $unassigned_id);
+        hs_integration_assert(
+            str_contains($html, '>Шаман на возвещении</a>')
+                && !str_contains($html, '/archetypes/wild/std-harold-shaman/')
+                && str_contains($html, '/archetypes/wild/herald-shaman/') === isset($items['herald-shaman']),
+            'Display translation must never select the other Shaman guide'
+        );
+    }
+
+    // The title monitor preserves both old fields when an editor renames a translated deck.
+    update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META, 'STD Harold Shaman');
+    update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Шаман на возвещении');
+    HS_Archetypes_Links::save(array('formats' => array('wild' => array('items' => $wild))));
+    $warmed_card = $card_render->invoke($card_manager, $unassigned_id);
+    // WP-CLI bypasses the public title filter. Run its translation at the normal guest priority.
+    $guest_title = array(HS_Archetypes_Labels::class, 'card_title');
+    add_filter('the_title', $guest_title, 9, 2);
+    try {
+        $guest_card = $card_render->invoke($card_manager, $unassigned_id);
+        hs_integration_assert(
+            get_the_title($unassigned_id) === 'Шаман на возвещении'
+                && $guest_card === $warmed_card
+                && str_contains($guest_card, '>Шаман на возвещении</a>')
+                && str_contains($guest_card, 'data-title="шаман на возвещении"')
+                && str_contains($guest_card, 'data-search="шаман на возвещении ')
+                && str_contains($guest_card, '/archetypes/wild/herald-shaman/')
+                && get_post_field('post_title', $unassigned_id, 'raw') === 'Herald Shaman',
+            'Guest and warmed HTML must agree after a manual Shaman rename'
+        );
+    } finally {
+        remove_filter('the_title', $guest_title, 9);
+    }
+} finally {
+    HS_Archetypes_Links::save(array());
+    wp_delete_post($unassigned_id, true);
+}
+
 $card_deck_ids = array();
 foreach (array(
     array('Чистый Паладин', 'standart', 'chistyj-paladin'),
@@ -183,7 +329,6 @@ add_filter('hs_decks_archetype_page', function ($page, $deck) use (&$card_page_l
     return $page;
 }, 10, 2);
 
-$card_render = new ReflectionMethod($card_manager, 'render_deck_card');
 $card_without_code = $card_manager->single_deck_shortcode(array('id' => $card_deck_ids[0]));
 hs_integration_assert(
     str_contains($card_without_code, 'Чистый Паладин') && !str_contains($card_without_code, 'copy-code-btn') && !str_contains($card_without_code, 'deck-code-input'),
@@ -319,6 +464,17 @@ hs_integration_assert(
     'related block must name the archetype and link to its local pages, never to HearthPulse'
 );
 hs_integration_assert(substr_count($card_page_html, 'class="hs-deck-related-item"') === 2, 'related block must list only visible decks of the same archetype and format');
+
+$related_label = static fn($name) => $name === 'Чистый Паладин' ? 'Паладин для проверки' : $name;
+add_filter('hs_decks_related_archetype_name', $related_label, 99);
+$related_html = $card_page_panel->invoke($card_manager, $card_deck_ids[0]);
+remove_filter('hs_decks_related_archetype_name', $related_label, 99);
+hs_integration_assert(
+    str_contains($related_html, '>Другие колоды архетипа «Паладин для проверки»</h2>')
+        && str_contains($related_html, '/deck-archetype/chistyj-paladin/?hs_mode=standart')
+        && get_the_terms($card_deck_ids[0], 'deck_archetype')[0]->name === 'Чистый Паладин',
+    'Changing a related heading must preserve the original term and query'
+);
 
 // The archetype term page links its statistics on the site, found by the same lookup; never HearthPulse.
 $_GET['hs_mode'] = 'standart';

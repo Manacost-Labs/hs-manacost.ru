@@ -774,6 +774,79 @@ update_post_meta($feed_deck_ids[5], '_deck_winrate', '58.3');
 $list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
 $feed_with_tiles = $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
 remove_filter('hs_deck_card_cost', $catalog_cost, 20);
+// Deckview uploaded an English parchment before WordPress translated the title.
+// Exercise the feed and non-feed paths without creating any attachment files.
+$preview_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Воин с пушками'), true);
+hs_integration_assert(!is_wp_error($preview_id), 'Preview fixture was not created');
+update_post_meta($preview_id, '_deck_code', $list_code);
+update_post_meta($preview_id, '_hide_from_feed', '0');
+$preview_path = 'deck-' . substr(hash('sha256', $list_code), 0, 12) . '.jpg';
+$preview_thumbnail = static fn($id, $post) => $post->ID === $preview_id ? PHP_INT_MAX : $id;
+$preview_image = static function ($image, $id) use (&$preview_path) {
+    return $id === PHP_INT_MAX ? array(home_url('/uploads/' . $preview_path), 600, 640, false) : $image;
+};
+$preview_html = static fn() => $feed_card->invoke($feed_manager, $preview_id, true, true, false, false, false, true);
+add_filter('post_thumbnail_id', $preview_thumbnail, 10, 2);
+add_filter('image_downsize', $preview_image, 10, 2);
+try {
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'An original Russian cover was replaced');
+    update_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Cannon Warrior');
+    $translated_preview = $preview_html();
+    hs_integration_assert(
+        str_contains($translated_preview, 'data-deckview-ru="1"') && str_contains($translated_preview, $preview_path),
+        'An imported preview must be eligible for a Russian render and retain its original fallback'
+    );
+    hs_integration_assert(!str_contains($feed_card->invoke($feed_manager, $preview_id), 'data-deckview-ru'), 'Non-feed cover was replaced');
+    update_post_meta($preview_id, '_hide_from_feed', '0');
+    wp_set_object_terms($preview_id, 'voin', 'deck_class');
+    wp_set_current_user(0);
+    try {
+        foreach (array(
+            array("Lo'Gosh Warrior", '', "Воин с Ло'гошем"),
+            array("К'Тун Охотник на демонов", "Void C'Thun DH", "Охотник на демонов Бездны с К'Туном"),
+            array('Cannon Warrior', '', 'Воин с Главным канониром'),
+        ) as [$stored_title, $source_title, $public_title]) {
+            wp_update_post(wp_slash(array('ID' => $preview_id, 'post_title' => $stored_title)));
+            if ($source_title !== '') {
+                update_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META, wp_slash($source_title));
+                update_post_meta($preview_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, wp_slash($stored_title));
+            } else {
+                delete_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META);
+                delete_post_meta($preview_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+            }
+            $feed_manager->bump_decks_cache_version();
+            hs_integration_assert($feed_manager->warm_public_feed('voin'), 'Cannot warm the translated feed');
+            $warm_key = null;
+            $warm = $feed_render->invokeArgs($feed_manager, array($feed_filters, $feed_per_page, array(), &$warm_key));
+            hs_integration_assert(
+                get_transient($warm_key) === $warm && str_contains($warm['html'], $preview_path)
+                    && str_contains($warm['html'], esc_html(wptexturize($public_title)))
+                    && str_contains($warm['html'], 'data-deckview-ru="1"')
+                    && get_the_title($preview_id) === wptexturize($stored_title)
+                    && get_post_field('post_title', $preview_id, 'raw') === $stored_title,
+                'CLI must warm the formatted Russian card and leave the import title unchanged for ' . $stored_title
+            );
+        }
+    } finally {
+        wp_set_current_user($feed_original_user);
+    }
+    update_post_meta($preview_id, '_hide_from_feed', '1');
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A hidden deck was sent for rendering');
+    update_post_meta($preview_id, '_hide_from_feed', '0');
+    $preview_path = 'deck-000000000000.jpg';
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A cover for a different code was replaced');
+    $preview_path = 'editor.jpg';
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'An editorial cover was replaced');
+    $preview_path = 'deck-' . substr(hash('sha256', $list_code), 0, 12) . '-2.jpg';
+    hs_integration_assert(str_contains($preview_html(), 'data-deckview-ru'), 'A WordPress filename suffix hid the imported image');
+    wp_update_post(array('ID' => $preview_id, 'post_password' => wp_generate_password()));
+    update_post_meta($preview_id, '_hide_from_feed', '0');
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A password-protected deck was sent for rendering');
+} finally {
+    remove_filter('image_downsize', $preview_image, 10);
+    remove_filter('post_thumbnail_id', $preview_thumbnail);
+    wp_delete_post($preview_id, true);
+}
 hs_integration_assert(
     str_contains($feed_with_tiles, 'data-winrate="58.3"')
         && str_contains($feed_with_tiles, 'Винрейт')
@@ -1046,6 +1119,34 @@ wp_delete_post($feed_page_id, true);
         } finally {
             remove_filter('hs_decks_feed_filter_scan_limit', $shortScan);
             remove_filter('hs_decks_disable_filtering', '__return_true');
+        }
+
+        // The visitor's second page must start exactly where the CLI first page ended.
+        // The public title hook runs before wptexturize outside CLI. Keep repeat filtering on.
+        $mixed = array_slice($ids, 0, 18);
+        wp_update_post(['ID' => $mixed[16], 'post_title' => 'Boundary 17']);
+        foreach ([0 => 'Cannon Warrior', 2 => 'Cannon Warrior', 4 => 'Cannon Воин'] as $pos => $name) {
+            wp_update_post(['ID' => $mixed[$pos], 'post_title' => $name]);
+            wp_set_object_terms($mixed[$pos], [], 'deck_archetype');
+        }
+        update_post_meta($mixed[4], Unified_HS_Archetype_Translations::SOURCE_META, 'Cannon Warrior');
+        update_post_meta($mixed[4], Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Cannon Воин');
+        $args = $build->invoke($manager, HS_Decks_Feed_Filters::read([], []), 16);
+        $args['post__in'] = $mixed;
+        $args['orderby'] = 'post__in';
+        $first = $page->invoke($manager, $args, 16);
+        $public_title = [HS_Archetypes_Labels::class, 'card_title'];
+        add_filter('the_title', $public_title, 9, 2);
+        try {
+            hs_integration_assert(get_the_title($mixed[0]) === get_the_title($mixed[4]), 'Expected matching public translations');
+            $args['paged'] = 2;
+            $next = $page->invoke($manager, $args, 16);
+            hs_integration_assert(
+                $first['total'] === 18 && $next['total'] === 18 && array_merge($first['post_ids'], $next['post_ids']) === $mixed,
+                'Public translation changed the filtered order across a cached first page and a live second page'
+            );
+        } finally {
+            remove_filter('the_title', $public_title, 9);
         }
     } finally {
         remove_action('pre_get_posts', $scope);

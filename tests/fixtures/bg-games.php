@@ -697,6 +697,9 @@ $with_empty_tribe = array_merge(
     [['id' => 'dddddddd-0000-4000-8000-000000000001', 'tribe' => 'DRAGON'] + $game, ['id' => 'dddddddd-0000-4000-8000-000000000002', 'tribe' => 'UNDEAD'] + $game]
 );
 $lead_html = HS_BG_Games_Meta::section($with_empty_tribe, ['kind' => 'feed', 'key' => '']);
+$aberrations = array_map(static fn($row) => ['tribe' => 'ABERRATION'] + $row, $murlocs);
+$aberration_feed = HS_BG_Games_Meta::section($aberrations, ['kind' => 'feed', 'key' => '']);
+check(str_contains($aberration_feed, 'сборки через Аберрации (100%)'), 'Use the accusative for aberrations in the composition summary');
 check(str_contains($lead_html, 'Мурлоков') && str_contains($lead_html, 'Пиратов') && (str_contains($lead_html, 'Драконов') || str_contains($lead_html, 'Нежить')), 'Empty-tribe bucket does not consume a top-3 slot in the lead');
 unset($options[HS_BG_Games_Sitemap::INDEXNOW_OPTION]);
 

@@ -326,8 +326,8 @@ trait HS_Decks_Archetypes {
     }
 
     /**
-     * Names to look an archetype up by: Russian term names and title first,
-     * then the English originals kept after translation (deck title and term keys).
+     * The assigned term and the saved title take precedence over a previous import.
+     * A translated display title may match an entirely different archetype.
      *
      * @param WP_Term[] $terms Archetype terms of the deck.
      * @return string[]
@@ -337,7 +337,7 @@ trait HS_Decks_Archetypes {
         foreach ($terms as $term) {
             $names[] = $term->name;
         }
-        $names[] = $title;
+        $names[] = $post_id ? (string) get_post_field('post_title', $post_id, 'raw') : $title;
         $english_title = (string) get_post_meta($post_id, '_hs_english_title_source', true);
         if ($english_title !== '') {
             $names[] = $english_title;

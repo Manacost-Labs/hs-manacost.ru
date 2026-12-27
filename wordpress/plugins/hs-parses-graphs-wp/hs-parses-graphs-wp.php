@@ -778,13 +778,13 @@ function hs_parses_graphs_build_archetype_etag( array $payload ) {
 }
 
 function hs_parses_graphs_archetype_rest_response( array $payload, $etag = '' ) {
-	$response = rest_ensure_response( $payload );
-	if ( $response instanceof WP_REST_Response ) {
-		$etag_header = '' !== (string) $etag ? (string) $etag : hs_parses_graphs_build_archetype_etag( $payload );
-		$response->header( 'Cache-Control', 'public, max-age=30, stale-while-revalidate=300' );
-		$response->header( 'ETag', $etag_header );
-	}
-
+	$items            = (array) ( $payload['items'] ?? array() );
+	$payload['items'] = apply_filters( 'hs_parses_graphs_archetype_labels', $items );
+	$payload['count'] = count( $payload['items'] );
+	$changed          = $payload['items'] !== $items;
+	$response         = new WP_REST_Response( $payload );
+	$response->header( 'Cache-Control', 'public, max-age=30, stale-while-revalidate=300' );
+	$response->header( 'ETag', $changed || '' === $etag ? hs_parses_graphs_build_archetype_etag( $payload ) : $etag );
 	return $response;
 }
 

@@ -21,6 +21,7 @@ require_once __DIR__ . '/hs-manacost-seo-audit/class-feed-sitemap.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-archives.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-article.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-attachments.php';
+require_once __DIR__ . '/hs-manacost-seo-audit/class-archive-cards.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-archive-media.php';
 require_once __DIR__ . '/hs-manacost-seo-audit/class-pagination.php';
 

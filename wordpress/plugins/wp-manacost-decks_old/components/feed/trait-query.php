@@ -382,7 +382,7 @@ trait HS_Decks_Feed_Query {
 
             $archetype_key = '';
             if ($filter_archetype_window) {
-                $archetype_key = $this->get_deck_primary_archetype_key($post_id);
+                $archetype_key = $this->get_deck_primary_archetype_key($post_id, $normalized_name);
                 if ($archetype_key !== '') {
                     $same_archetype_count = 0;
                     foreach ($recent_archetypes as $recent_archetype_key) {
@@ -435,10 +435,11 @@ trait HS_Decks_Feed_Query {
         return $normalized;
     }
 
-    private function get_deck_primary_archetype_key($post_id) {
+    /** Для отбора берём то же сохранённое имя, что и при проверке соседних повторов. */
+    private function get_deck_primary_archetype_key($post_id, $normalized_name) {
         $terms = get_the_terms($post_id, 'deck_archetype');
         if (empty($terms) || is_wp_error($terms)) {
-            return $this->normalize_deck_name(get_the_title($post_id));
+            return $normalized_name;
         }
 
         $keys = array();
@@ -450,7 +451,7 @@ trait HS_Decks_Feed_Query {
         }
 
         if (empty($keys)) {
-            return $this->normalize_deck_name(get_the_title($post_id));
+            return $normalized_name;
         }
 
         sort($keys, SORT_STRING);

@@ -1198,11 +1198,15 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 
 /* The partner menu is pinned to the bottom. Reserve the actual artwork down to
    the lower wing edge, then the two menu rows (96–101px) and 3–8px of air.
-   Keep the 270px desktop reservation when no wallpaper dimensions are supplied. */
+   Keep the original reservation on the front page and without wallpaper dimensions. */
 @media (min-width: 768px) {
+	body.hs-hdr2:where(.home) {
+		--hh-partner-height: 270px;
+	}
+
 	body.hs-hdr2 #td-outer-wrap:has(> .site-partnership) > .tdc-header-wrap > .td-header-wrap.td-header-style-1,
 	body.hs-hdr2:has(> .site-partnership) #td-outer-wrap > .td-header-wrap.td-header-style-1 {
-		min-height: calc(var(--mc-masthead-center, 102px) + var(--mc-wing-height, 128px) / 2 + 104px);
+		min-height: var(--hh-partner-height, calc(var(--mc-masthead-center, 102px) + var(--mc-wing-height, 128px) / 2 + 104px));
 	}
 }
 
