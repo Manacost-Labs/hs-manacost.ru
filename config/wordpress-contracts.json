@@ -1965,7 +1965,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/data/trait-archetypes.php",
-        "line": 341
+        "line": 342
       },
       {
         "name": "_hs_english_title_source",

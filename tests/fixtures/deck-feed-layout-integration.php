@@ -797,23 +797,36 @@ try {
         'An imported preview must be eligible for a Russian render and retain its original fallback'
     );
     hs_integration_assert(!str_contains($feed_card->invoke($feed_manager, $preview_id), 'data-deckview-ru'), 'Non-feed cover was replaced');
-    wp_update_post(array('ID' => $preview_id, 'post_title' => 'Cannon Warrior'));
     update_post_meta($preview_id, '_hide_from_feed', '0');
-    delete_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META);
     wp_set_object_terms($preview_id, 'voin', 'deck_class');
     wp_set_current_user(0);
     try {
-        $feed_manager->bump_decks_cache_version();
-        hs_integration_assert($feed_manager->warm_public_feed('voin'), 'Cannot warm the translated feed');
-        $warm_key = null;
-        $warm = $feed_render->invokeArgs($feed_manager, array($feed_filters, $feed_per_page, array(), &$warm_key));
-        hs_integration_assert(
-            get_transient($warm_key) === $warm && str_contains($warm['html'], $preview_path)
-                && str_contains($warm['html'], 'Воин с Главным канониром')
-                && str_contains($warm['html'], 'data-deckview-ru="1"')
-                && get_the_title($preview_id) === 'Cannon Warrior',
-            'CLI must cache the public Russian title and preview while imports keep the original'
-        );
+        foreach (array(
+            array("Lo'Gosh Warrior", '', "Воин с Ло'гошем"),
+            array("К'Тун Охотник на демонов", "Void C'Thun DH", "Охотник на демонов Бездны с К'Туном"),
+            array('Cannon Warrior', '', 'Воин с Главным канониром'),
+        ) as [$stored_title, $source_title, $public_title]) {
+            wp_update_post(wp_slash(array('ID' => $preview_id, 'post_title' => $stored_title)));
+            if ($source_title !== '') {
+                update_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META, wp_slash($source_title));
+                update_post_meta($preview_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, wp_slash($stored_title));
+            } else {
+                delete_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META);
+                delete_post_meta($preview_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+            }
+            $feed_manager->bump_decks_cache_version();
+            hs_integration_assert($feed_manager->warm_public_feed('voin'), 'Cannot warm the translated feed');
+            $warm_key = null;
+            $warm = $feed_render->invokeArgs($feed_manager, array($feed_filters, $feed_per_page, array(), &$warm_key));
+            hs_integration_assert(
+                get_transient($warm_key) === $warm && str_contains($warm['html'], $preview_path)
+                    && str_contains($warm['html'], esc_html(wptexturize($public_title)))
+                    && str_contains($warm['html'], 'data-deckview-ru="1"')
+                    && get_the_title($preview_id) === wptexturize($stored_title)
+                    && get_post_field('post_title', $preview_id, 'raw') === $stored_title,
+                'CLI must warm the formatted Russian card and leave the import title unchanged for ' . $stored_title
+            );
+        }
     } finally {
         wp_set_current_user($feed_original_user);
     }

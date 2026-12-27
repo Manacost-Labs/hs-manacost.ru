@@ -35,7 +35,7 @@ trait HS_Decks_Card {
         if (class_exists('Unified_HS_Auto_Tags')) {
             $custom_tags_array = Unified_HS_Auto_Tags::merge($custom_tags_array, Unified_HS_Auto_Tags::stored_tags($post_id));
         }
-        $title = apply_filters('hs_decks_card_title', get_the_title($post_id), $post_id);
+        $title = $this->deck_card_title($post_id);
         $dust_cost = get_post_meta($post_id, '_dust_cost', true);
         $likes = get_post_meta($post_id, '_deck_likes', true) ?: 0;
         $dislikes = get_post_meta($post_id, '_deck_dislikes', true) ?: 0;
@@ -345,6 +345,18 @@ trait HS_Decks_Card {
             'has_record' => $has_record,
             'has_stats' => $games > 0 || $winrate_meta !== '' || $has_record,
         );
+    }
+
+    /** Переводим до wptexturize, чтобы апостроф в Lo'Gosh не мешал поиску при прогреве WP-CLI. */
+    private function deck_card_title($post_id) {
+        $post = get_post($post_id);
+        if (!$post || $post->post_type !== 'hs_deck' || $post->post_status !== 'publish' || $post->post_password !== '') {
+            return get_the_title($post_id);
+        }
+
+        $card = clone $post;
+        $card->post_title = apply_filters('hs_decks_card_title', $post->post_title, $post_id);
+        return get_the_title($card);
     }
 
     private function format_winrate($value) {

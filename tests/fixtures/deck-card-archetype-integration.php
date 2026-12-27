@@ -196,6 +196,29 @@ try {
     wp_delete_post($paladin_id, true);
 }
 
+// A just-imported deck may have only the provider title until the next sync.
+$unassigned_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Cannon Warrior'), true);
+hs_integration_assert(!is_wp_error($unassigned_id), 'Cannot create unassigned deck');
+try {
+    wp_set_object_terms($unassigned_id, 'voin', 'deck_class');
+    wp_set_object_terms($unassigned_id, 'standart', 'deck_mode');
+    wp_set_object_terms($unassigned_id, array(), 'deck_archetype');
+    delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
+    foreach (array('Cannon Воин', 'Воин с Главным канониром') as $indexed_name) {
+        $warrior = array('en' => 'Cannon Warrior', 'name' => $indexed_name, 'class' => 'warrior', 'games' => 3000);
+        HS_Archetypes_Links::save(array('formats' => array('standard' => array('items' => array('cannon-warrior' => $warrior)))));
+        $rendered = $card_render->invoke($card_manager, $unassigned_id);
+        hs_integration_assert(
+            str_contains($rendered, '/archetypes/cannon-warrior/"')
+                && str_contains($rendered, 'deck-archetype-link-meta">Воин с Главным канониром</span>'),
+            'Deck link lookup must support the raw name without source meta or a term for ' . $indexed_name
+        );
+    }
+} finally {
+    HS_Archetypes_Links::save(array());
+    wp_delete_post($unassigned_id, true);
+}
+
 $card_deck_ids = array();
 foreach (array(
     array('Чистый Паладин', 'standart', 'chistyj-paladin'),
