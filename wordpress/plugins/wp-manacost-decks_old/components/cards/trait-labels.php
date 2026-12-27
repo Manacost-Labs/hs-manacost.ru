@@ -212,21 +212,23 @@ trait HS_Decks_Card_Labels {
 
     /**
      * Несколько архетипов могли получить один русский перевод и общий термин.
-     * Сверяем источник самой колоды до поиска по такому термину. Если редактор
-     * изменил название или назначил другой термин, сохраняем обычный порядок.
+     * Источник уточняет такой перевод, только когда сохранённое имя совпадает
+     * с автопереводом, а страница источника подтверждает текущую подпись.
      */
     private function original_archetype_page($post_id, $format, array $terms, $class_key) {
         $stored = (string) get_post_field('post_title', $post_id, 'raw');
-        if (count($terms) !== 1 || reset($terms)->name !== $stored) {
+        if ($stored === '' || ($terms && (count($terms) !== 1 || reset($terms)->name !== $stored))) {
             return null;
         }
 
         $source = (string) get_post_meta($post_id, '_hs_english_title_source', true);
         $auto = (string) get_post_meta($post_id, '_hs_english_title_auto', true);
-        if ($source === '' || ($auto !== '' && $auto !== $stored)) {
+        if ($source === '' || $auto !== $stored) {
             return null;
         }
-        return $this->get_site_archetype_page($format, array(), array($source), $class_key);
+
+        $page = $this->get_site_archetype_page($format, array(), array($source), $class_key);
+        return $page && $page['name'] === apply_filters('hs_decks_card_title', $stored, $post_id) ? $page : null;
     }
 
     /**

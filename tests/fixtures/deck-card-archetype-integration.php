@@ -191,6 +191,27 @@ try {
         str_contains($card_render->invoke($card_manager, $paladin_id), '/archetypes/pure-paladin/"'),
         'The original title overrode a later editorial choice'
     );
+
+    // The operator assigned a different archetype. The old source alone cannot supersede it.
+    wp_update_post(array('ID' => $paladin_id, 'post_title' => 'Контроль Паладин'));
+    wp_set_object_terms($paladin_id, 'Контроль Паладин', 'deck_archetype');
+    $assigned = get_the_terms($paladin_id, 'deck_archetype');
+    $corrected['control-paladin'] = array(
+        'name' => 'Контроль Паладин', 'en' => 'Control Paladin', 'class' => 'paladin',
+        'games' => 3000, 'term' => array('id' => reset($assigned)->term_id),
+    );
+    HS_Archetypes_Links::save(array('formats' => array('standard' => array('items' => $corrected))));
+    update_post_meta($paladin_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Pure Paladin');
+    delete_post_meta($paladin_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+    foreach (array('', 'Контроль Паладин') as $auto) {
+        if ($auto !== '') {
+            update_post_meta($paladin_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, $auto);
+        }
+        hs_integration_assert(
+            str_contains($card_render->invoke($card_manager, $paladin_id), '/archetypes/control-paladin/"'),
+            'Stale source must not override an assigned Control Paladin term'
+        );
+    }
 } finally {
     HS_Archetypes_Links::save(array());
     wp_delete_post($paladin_id, true);
@@ -206,13 +227,23 @@ try {
     delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
     foreach (array('Cannon Воин', 'Воин с Главным канониром') as $indexed_name) {
         $warrior = array('en' => 'Cannon Warrior', 'name' => $indexed_name, 'class' => 'warrior', 'games' => 3000);
-        HS_Archetypes_Links::save(array('formats' => array('standard' => array('items' => array('cannon-warrior' => $warrior)))));
+        $hybrid = array('en' => 'Hybrid Warrior', 'name' => 'Гибридный Воин', 'class' => 'warrior', 'games' => 3000);
+        $catalogue = array('cannon-warrior' => $warrior, 'hybrid-warrior' => $hybrid);
+        HS_Archetypes_Links::save(array('formats' => array('standard' => array('items' => $catalogue))));
         $rendered = $card_render->invoke($card_manager, $unassigned_id);
         hs_integration_assert(
             str_contains($rendered, '/archetypes/cannon-warrior/"')
                 && str_contains($rendered, 'deck-archetype-link-meta">Воин с Главным канониром</span>'),
             'Deck link lookup must support the raw name without source meta or a term for ' . $indexed_name
         );
+        update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Hybrid Warrior');
+        update_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Гибридный Воин');
+        hs_integration_assert(
+            str_contains($card_render->invoke($card_manager, $unassigned_id), '/archetypes/cannon-warrior/"'),
+            'Manual deck title must take priority over old source on ' . $indexed_name
+        );
+        delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
+        delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
     }
 } finally {
     HS_Archetypes_Links::save(array());

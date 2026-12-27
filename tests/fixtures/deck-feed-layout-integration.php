@@ -1120,6 +1120,34 @@ wp_delete_post($feed_page_id, true);
             remove_filter('hs_decks_feed_filter_scan_limit', $shortScan);
             remove_filter('hs_decks_disable_filtering', '__return_true');
         }
+
+        // The visitor's second page must start exactly where the CLI first page ended.
+        // The public title hook runs before wptexturize outside CLI. Keep repeat filtering on.
+        $mixed = array_slice($ids, 0, 18);
+        wp_update_post(['ID' => $mixed[16], 'post_title' => 'Boundary 17']);
+        foreach ([0 => 'Cannon Warrior', 2 => 'Cannon Warrior', 4 => 'Cannon Воин'] as $pos => $name) {
+            wp_update_post(['ID' => $mixed[$pos], 'post_title' => $name]);
+            wp_set_object_terms($mixed[$pos], [], 'deck_archetype');
+        }
+        update_post_meta($mixed[4], Unified_HS_Archetype_Translations::SOURCE_META, 'Cannon Warrior');
+        update_post_meta($mixed[4], Unified_HS_Archetype_Translations::AUTO_TITLE_META, 'Cannon Воин');
+        $args = $build->invoke($manager, HS_Decks_Feed_Filters::read([], []), 16);
+        $args['post__in'] = $mixed;
+        $args['orderby'] = 'post__in';
+        $first = $page->invoke($manager, $args, 16);
+        $public_title = [HS_Archetypes_Labels::class, 'card_title'];
+        add_filter('the_title', $public_title, 9, 2);
+        try {
+            hs_integration_assert(get_the_title($mixed[0]) === get_the_title($mixed[4]), 'Expected matching public translations');
+            $args['paged'] = 2;
+            $next = $page->invoke($manager, $args, 16);
+            hs_integration_assert(
+                $first['total'] === 18 && $next['total'] === 18 && array_merge($first['post_ids'], $next['post_ids']) === $mixed,
+                'Public translation changed the filtered order across a cached first page and a live second page'
+            );
+        } finally {
+            remove_filter('the_title', $public_title, 9);
+        }
     } finally {
         remove_action('pre_get_posts', $scope);
         remove_filter('pre_option_hs_decks_per_page', $limit);
