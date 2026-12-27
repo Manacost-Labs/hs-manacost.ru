@@ -1,12 +1,33 @@
 <?php
 /**
- * Adapter to the decks plugin: the site's Russian archetype names and its term key. The section itself only
- * applies the two filters, so it does not depend on the plugin and works, in English, without it.
+ * Adapter to the decks plugin for Russian archetype names, term keys and optional deck verification.
  *
  * @package HSManacost
  */
 
 defined( 'ABSPATH' ) || exit;
+
+add_filter(
+	'hs_archetypes_decode_deck',
+	/**
+	 * Use the optional plugin decoder. Keep null for an unavailable decoder and
+	 * return an empty array for an invalid code.
+	 *
+	 * @param array|null $fallback Prior result.
+	 * @param string     $code     Deck string.
+	 * @return array|null
+	 */
+	static function ( $fallback, string $code ) {
+		$decode = array( 'Unified_HS_Deckstring_Helper', 'decode' );
+		if ( ! is_callable( $decode ) ) {
+			return $fallback;
+		}
+		$deck = call_user_func( $decode, $code );
+		return is_array( $deck ) ? $deck : array();
+	},
+	10,
+	2
+);
 
 add_filter(
 	'hs_archetypes_russian_name',

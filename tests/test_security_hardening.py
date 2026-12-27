@@ -114,6 +114,24 @@ class SecurityHardeningTest(unittest.TestCase):
                         break
                     time.sleep(0.02)
                 for host in ("hs-manacost.ru", "hs-manacost.com"):
+                    for target, objects in (("/", "'none'"), ("/post/?q=1", "'none'"),
+                                            ("/wp-admin/edit.php", "'self'"), ("/wp-admin-other/", "'none'")):
+                        with self.subTest(host=host, page=target):
+                            headers = subprocess.check_output([
+                                "curl", "--noproxy", "*", "--unix-socket", str(sock), "--max-time", "2",
+                                "-sS", "-o", "/dev/null", "-D", "-", f"http://{host}{target}",
+                            ], text=True).splitlines()
+                            policies = [line.partition(":")[2].strip() for line in headers
+                                        if line.lower().startswith("content-security-policy:")]
+                            self.assertEqual(len(policies), 1)
+                            directives = {parts[0]: parts[1:] for raw in policies[0].split(";")
+                                          if (parts := raw.split())}
+                            self.assertEqual(directives, {
+                                "frame-ancestors": ["'self'", "https://views.manacost.app"],
+                                "base-uri": ["'self'"], "object-src": [objects],
+                            })
+                            self.assertIn("X-Content-Type-Options: nosniff", headers)
+                            self.assertIn("X-Frame-Options: SAMEORIGIN", headers)
                     for path, status in cases:
                         with self.subTest(host=host, path=path):
                             result = subprocess.check_output([

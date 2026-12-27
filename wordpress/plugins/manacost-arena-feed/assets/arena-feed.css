@@ -12,6 +12,7 @@
     --maf-field: #f6f8f9;
     --maf-soft: #e7eef1;
     --maf-star: #d4a63a;
+    --maf-star-empty: #c5d0d6;
     --maf-focus: rgba(11, 111, 135, 0.35);
     margin: 0 0 24px;
     max-width: 100%;
@@ -691,7 +692,7 @@
     border: 0;
     border-radius: 4px;
     background: transparent;
-    color: #c5d0d6;
+    color: var(--maf-star-empty);
     cursor: pointer;
     font-size: 19px;
     line-height: 1;
@@ -714,7 +715,7 @@
 }
 
 .maf-stars .maf-star:hover ~ .maf-star {
-    color: #c5d0d6;
+    color: var(--maf-star-empty);
 }
 
 .maf-card.is-rating .maf-star {

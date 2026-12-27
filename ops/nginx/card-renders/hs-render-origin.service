@@ -1,8 +1,8 @@
 [Unit]
-Description=Read-only card media origin
-Wants=hs-cards-renders-s3.service
-After=hs-cards-renders-s3.service
-# The mount may need several tries after a restart of the server. Never give up on it.
+Description=Reads card pictures from the storage
+Wants=hs-render-signer.socket network-online.target
+After=hs-render-signer.socket network-online.target
+# The network may need a while after a restart of the server. Never give up on it.
 StartLimitIntervalSec=0
 
 [Service]
@@ -11,7 +11,6 @@ User=www-data
 Group=www-data
 RuntimeDirectory=hs-render-origin
 RuntimeDirectoryMode=0750
-ExecStartPre=/usr/bin/mountpoint -q /srv/hs-cards/renders-s3
 ExecStartPre=/usr/sbin/nginx -t -e stderr -p /run/hs-render-origin/ -c /etc/hs-render-origin/nginx.conf
 ExecStart=/usr/sbin/nginx -e stderr -p /run/hs-render-origin/ -c /etc/hs-render-origin/nginx.conf -g "daemon off;"
 ExecReload=/usr/sbin/nginx -t -e stderr -p /run/hs-render-origin/ -c /etc/hs-render-origin/nginx.conf
@@ -27,8 +26,6 @@ PrivateDevices=yes
 PrivateTmp=yes
 CapabilityBoundingSet=
 RestrictAddressFamilies=AF_INET AF_UNIX
-IPAddressDeny=any
-IPAddressAllow=127.0.0.1/32
 
 [Install]
 WantedBy=multi-user.target

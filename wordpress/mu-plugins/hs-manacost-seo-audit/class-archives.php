@@ -20,7 +20,29 @@ final class HS_Manacost_SEO_Archives {
 	private const MARKER     = '<aside class="hs-season-note"';
 
 	/** Both desktop and mobile templates already supply the title for these articles. */
-	private const EXTRA_HEADINGS = array( 12336, 17659, 18174, 40964, 56337, 58918, 65916, 66046, 79576, 89595, 122537 );
+	private const EXTRA_HEADINGS = array(
+		12336,
+		17659,
+		18174,
+		40964,
+		56337,
+		57069,
+		58918,
+		65692,
+		65916,
+		66046,
+		66834,
+		79576,
+		89595,
+		122537,
+		309802,
+		311009,
+		315284,
+		316437,
+		316460,
+		319201,
+		320424,
+	);
 
 	/** Register only on the public HTML route. */
 	public static function register(): void {

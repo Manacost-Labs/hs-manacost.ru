@@ -601,6 +601,16 @@
       "checks": ["/opt/php84/sbin/php-fpm -t --fpm-config /opt/php84/etc/php-fpm.conf", "./ops/smoke-check.sh ci", "./ops/smoke-check.sh production"]
     },
     {
+      "patterns": ["ops/site-audit/**", "ops/backup/**", "config/site-host.json", "ops/systemd/hs-manacost-restore-drill.*", "ops/systemd/hs-manacost-s3-backup.*", "tests/test_site_audit.py", "tests/test_backup_verification.py"],
+      "owner": "origin-inventory-and-recovery",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["observability", "host-operations", "backup"],
+      "domains": ["isolated-ci", "origin", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-site-health", "agent-security-and-hardening", "wordpress-database-migrations", "wordpress-release-manager"],
+      "checks": ["make test", "make shell-check", "python3 -B -m unittest tests.test_site_audit tests.test_backup_verification tests.test_drive_media_archive"]
+    },
+    {
       "patterns": ["ops/monitoring/**", "tests/test_availability_monitoring.py"],
       "owner": "shared-origin-availability-monitoring",
       "classified": true,
@@ -839,6 +849,16 @@
       "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
       "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development"],
       "checks": ["make code-quality", "make contracts", "make integration", "make visual", "./ops/smoke-check.sh ci"]
+    },
+    {
+      "patterns": ["wordpress/mu-plugins/hs-lost-images.php", "wordpress/mu-plugins/hs-lost-images/**", "tests/test_lost_images.py", "tests/lost-images/**"],
+      "owner": "public-lost-images",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "responsive-ui", "media"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com", "origin", "ru-moscow", "ru-novosibirsk"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wordpress-media-integrity", "wp-plugin-development", "playwright"],
+      "checks": ["make code-quality", "make contracts", "node tests/lost-images/browser.mjs", "bash ops/integration/image-frame.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
       "patterns": ["wordpress/mu-plugins/hs-related-tag-tabs.php", "wordpress/mu-plugins/hs-related-tag-tabs/**", "tests/test_related_tag_tabs.py"],

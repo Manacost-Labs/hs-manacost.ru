@@ -211,7 +211,8 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 
 #hs-arena-card-tiers .hs-ctl-switch ul {
 	display: grid;
-	grid-template-columns: repeat(13, minmax(0, 1fr));
+	/* A long class name widens its own cell, so no word breaks in the middle. */
+	grid-template-columns: repeat(13, minmax(min-content, 1fr));
 	gap: 2px;
 	margin: 0 0 14px;
 	padding: 0;
@@ -273,7 +274,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 	display: block;
 	max-width: 100%;
 	line-height: 1.2;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 	text-align: center;
 }
 
@@ -788,6 +789,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 }
 
 #hs-arena-card-tiers .hs-ctl-best .hs-ctl-l {
+	flex: none;
 	width: 20px;
 	height: 20px;
 	font-size: 16px;
@@ -795,6 +797,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 }
 
 #hs-arena-card-tiers .hs-ctl-best b {
+	flex: none;
 	margin-left: auto;
 	color: var(--ctl-good);
 	font-weight: 700;
@@ -870,7 +873,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 
 @media (max-width: 1023px) {
 	#hs-arena-card-tiers .hs-ctl-switch ul {
-		grid-template-columns: repeat(7, minmax(0, 1fr));
+		grid-template-columns: repeat(7, minmax(min-content, 1fr));
 	}
 }
 

@@ -570,7 +570,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return '';
 		}
 
-		$base = 'Топ колоды ' . self::CLASSES[ $slug ][1] . ' — Hearthstone';
+		$base = 'Колоды ' . self::CLASSES[ $slug ][1] . ' в Hearthstone — коды и винрейт';
 		return ( $page >= 2 ? $base . ' (страница ' . $page . ')' : $base ) . ' | Манакост';
 	}
 
@@ -585,7 +585,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return '';
 		}
 
-		return 'Лучшие колоды ' . self::CLASSES[ $slug ][1] . ' в Hearthstone: актуальные сборки из легенды, турниров и от стримеров с кодами для копирования, винрейтом и стоимостью в пыли.';
+		return 'Колоды ' . self::CLASSES[ $slug ][1] . ' для Стандарта и Вольного формата Hearthstone. Выберите сборку по стилю игры и стоимости в пыли, посмотрите статистику и скопируйте код.';
 	}
 
 	/**
@@ -757,8 +757,14 @@ final class HS_Manacost_SEO_Decks_Routes {
 		HS_Manacost_SEO_Feed::render_heading( $info['genitive'] );
 		echo '<p class="hs-decks-class-shortcuts" style="margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:12px;">'
 			. '<a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Все классы</a>'
-			. '<a href="' . esc_url( home_url( '/category/gajdy-hearthstone/' . $info['guide_rubric'] . '/' ) ) . '">Гайды: ' . esc_html( $info['name'] ) . '</a>'
-			. '</p></header>';
+			. '<a href="' . esc_url( home_url( '/category/gajdy-hearthstone/' . $info['guide_rubric'] . '/' ) ) . '">Гайды: ' . esc_html( $info['name'] ) . '</a>';
+		HS_Manacost_SEO_Feed::meta_link( (string) ( $filters['mode'] ?? '' ) );
+		if ( 1 === ( $filters['page'] ?? 1 ) && ! empty( $filters['updated'] ) ) {
+			echo '<span class="hs-decks-context">';
+			HS_Manacost_SEO_Feed::latest( (int) $filters['updated'] );
+			echo '</span>';
+		}
+		echo '</p></header>';
 	}
 
 	/**
@@ -824,7 +830,15 @@ final class HS_Manacost_SEO_Decks_Routes {
 			$per_page = 16;
 		}
 
-		$cache_key = 'hs_decks_max_pages_v1_' . ( '' !== $class_slug ? $class_slug : 'all' ) . '_' . $per_page;
+		// Prefer the actual public feed. A plain post count cannot see game thresholds or duplicates.
+		$pages = apply_filters( 'hs_decks_public_feed_pages', null, $class_slug, $per_page );
+		if ( is_int( $pages ) && $pages > 0 ) {
+			return $pages;
+		}
+
+		// A password or visibility change can add or remove the last page before the TTL ends.
+		$version   = (int) get_option( 'hs_decks_cache_version', 1 );
+		$cache_key = sprintf( 'hs_decks_max_pages_v2_%s_%d_%d', '' !== $class_slug ? $class_slug : 'all', $per_page, $version );
 		if ( function_exists( 'get_transient' ) ) {
 			$cached = get_transient( $cache_key );
 			if ( is_int( $cached ) && $cached >= 1 ) {
@@ -835,6 +849,7 @@ final class HS_Manacost_SEO_Decks_Routes {
 		$args = array(
 			'post_type'      => 'hs_deck',
 			'post_status'    => 'publish',
+			'has_password'   => false,
 			'fields'         => 'ids',
 			'posts_per_page' => 1,
 			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- single-row count query matching public feed visibility, cached 2 minutes.

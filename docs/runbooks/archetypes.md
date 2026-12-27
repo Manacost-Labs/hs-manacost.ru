@@ -149,17 +149,48 @@ lookup (compared in a fixed order, so the API's row order alone is no change) an
 off or on fire `hs_archetypes_lookup_updated`, which makes the decks plugin rebuild its cached feed HTML.
 A deploy that changes the deck card markup bumps `FEED_MARKUP_VERSION`; purge the WP Rocket copy of the
 feed after the promote.
+The transient keys for rendered feeds, filter results, archive HTML and deck links include the site
+URL. Only anonymous requests read or populate shared feed HTML, including AJAX and archive wrappers.
+Embedded decks require public visibility or permission to edit that deck. A password unlocks only
+the single post. Check the same class on both hosts after warming either one. Internal deck links must stay on the
+requested host, and canonical URLs must use the primary domain.
 
 Lists with filters (rank, period, class, sort) are `noindex, follow` with the canonical on the plain list.
 An archetype page with fewer than 1000 games is `noindex, follow` and stays out of the sitemap.
+When an observed sample rises through that threshold, the saved `listed_at` records this transition.
+The first import does not assign a historical crossing date. Check the same data modification time in
+the XML and WebPage schema. The navigation, title and description use the sections actually rendered.
+
+## Deck feed pagination
+
+The public deck manager supplies the page count for clean class and catalogue routes through
+`hs_decks_public_feed_pages`. If a selection fits the configured scan limit (600 by default),
+the first page counts all visible results after filtering, including game and duplicate checks.
+Larger searches retain the bounded scan and normal SQL pagination. The route caches only the
+page count for anonymous visitors for two minutes, keyed by class, page size and deck cache
+version. Check that the last link on page one has visible cards and the next page returns 404.
 
 ## Archive redirects
 
-The canonical archetype page contains both statistics and decks. For a live mapping,
+For a live mapping with an indexable destination,
 `/deck-archetype/<term>/` redirects with HTTP 301 to the corresponding `/archetypes/`
 detail URL, preferring Standard unless the request selects Wild. Feeds, unsupported formats
-and unmapped terms keep their archive. The `builds` and `site_decks` parameter pages use
-`noindex, follow` and canonicalise to the clean detail URL.
+and terms with no eligible match keep their archive. When several archetypes in the selected
+format share a term, the archive stays available regardless of provider order. On upgrade the
+legacy lookup cannot redirect before the first sync rebuilds its eligible term list.
+
+The archive supplies its public modes to `/sitemap-deck-archetypes.xml` through
+`hs_decks_archetype_primary_modes`. The newest visible deck determines the default mode.
+The feed excludes passwords, hidden and archived decks, and recorded game counts below
+its threshold (10 by default). A zero count means statistics are unavailable.
+An empty mode stays accessible with `noindex`. Terms without a public mode are omitted
+from the sitemap, which is invalidated on a deck cache version change. IndexPilot's
+`#decks` list comes from the first eight cards in the visible feed via
+`hs_decks_archetype_schema_items`. Superseded versions are excluded. Check both
+`hs_mode=standart` and `hs_mode=volnyj` against the page, including empty selections.
+
+The `builds` and `site_decks` parameter pages use `noindex, follow` and canonicalise to the
+clean detail URL.
 
 Terms are matched by the `_hs_archetype_key` term meta, which equals the detector's normalised name.
 
@@ -171,12 +202,27 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    `hs_archetypes_sync_lock`. It calls `Manacost_Koloda_API::get()`:
    - `/v1/hsguru/archetypes?format=standard|wild&has_decks=1`: the catalogue with deck lists, paged
      100 at a time and at most 6 pages. Every page must carry the same `fetched_at`, or the import
-     keeps the stored data. Archetypes with fewer than 100 games are left out;
+     keeps the stored data. Archetypes with fewer than 100 games are left out. When the decks
+     plugin is active, each catalogue code must match the game format and the supplied class,
+     including when recovering a saved build. At equal provider time, the importer validates
+     unconfirmed builds from older snapshots before keeping them. A code rejected for that
+     archetype stays excluded from older windows and saved data for the rest of the pass.
+     The importer discards the rejection list after the pass. Class-neutral archetypes such as
+     Whizbang can contain validated builds for multiple heroes.
    - `/v1/hsguru/meta?format&rank&period`: all 24 rank × period slices;
    - `/v1/hsguru/archetypes/history?format&archetype` and, for Standard only,
      `/v1/hsguru/archetypes/analysis?format&archetype` (mulligan, card and class matchups; Wild
      answers 404). About 40 archetypes a run, never-imported first, then the most played; each is
-     refreshed after 20 hours;
+     refreshed after 20 hours. The importer records the exact archetype and format with each
+     analysis. It accepts dated samples with an explicit UTC offset, allowing up to five minutes
+     of clock skew. It compares valid sample dates only when both identities match. This allows a correctly
+     identified response to repair an older import that stored another archetype's statistics.
+   - `/v1/constructed/decks` for eligible Standard archetypes missing catalogue builds. The import
+     considers at most ten candidates by English name and checks the archetype, hero class, format,
+     date and decoded deck before displaying an example. The example expires after seven days and
+     carries its own date without any claim about games or winrate. Pages showing an example
+     send no-cache headers and bypass WP Rocket until the example expires or a catalogue build
+     replaces it. No provider lookup runs on page views;
    - `/api/v1/constructed-cards/by-dbf/<dbf>`: the Russian card name, cost and rarity for deck lists
      and the mulligan. 150 cards a run. A card the library does not know is retried after a day
      (transient `hs_archetypes_card_misses`). Before any request, cards that are missing or have only an

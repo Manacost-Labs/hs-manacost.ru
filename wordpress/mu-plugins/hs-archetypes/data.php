@@ -19,6 +19,15 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 
+	/** English identity, old dictionary label and its replacement. */
+	private const LABELS = array(
+		'summoner-mage'        => array( 'Summoner Mage', 'Манашторм Маг', 'Маг-призыватель' ),
+		'hybrid-warrior'       => array( 'Hybrid Warrior', 'Hybrid Warrior', 'Гибридный Воин' ),
+		'void-c-thun-dh'       => array( "Void C'Thun DH", "К'Тун Охотник на демонов", "Охотник на демонов Бездны с К'Туном" ),
+		'xl-hl-thief-priest'   => array( 'XL HL Thief Priest', 'Ренатал Хайландер Разбойник на воровстве', 'Ренатал Хайландер Жрец на воровстве' ),
+		'xl-hl-leoroxx-hunter' => array( 'XL HL Leoroxx Hunter', 'Ренатал Хайландер Охотник', 'Ренатал Хайландер Охотник с Леороксом' ),
+	);
+
 	/**
 	 * Request-level copy of the index.
 	 *
@@ -57,6 +66,12 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				'formats' => is_array( $stored['formats'] ?? null ) ? $stored['formats'] : array(),
 				'shown'   => is_array( $stored['shown'] ?? null ) ? $stored['shown'] : array(),
 			);
+			// Normalise once, including snapshots used to rebuild feed and card links after a deploy.
+			foreach ( self::$index['formats'] as $format => $meta ) {
+				if ( is_array( $meta['items'] ?? null ) ) {
+					self::$index['formats'][ $format ]['items'] = self::distinct_names( $meta['items'] );
+				}
+			}
 		}
 		return self::$index;
 	}
@@ -89,6 +104,15 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 		}
 		$state               = get_option( self::STATE_OPTION, array() );
 		$snapshot['details'] = is_array( $state['details'] ?? null ) ? $state['details'] : array();
+		// Earlier versions checked only analysis and history. Queue the new source once,
+		// without expiring the whole catalogue or retrying failed attempts on every cron.
+		if ( empty( $state['examples'] ) ) {
+			foreach ( $snapshot['formats']['standard']['items'] ?? array() as $slug => $item ) {
+				if ( empty( $item['decks'] ) && self::indexable( $item ) ) {
+					unset( $snapshot['details'][ 'standard:' . $slug ] );
+				}
+			}
+		}
 		return $snapshot;
 	}
 
@@ -98,7 +122,8 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @param array<string, mixed> $snapshot Data in the shape snapshot() returns.
 	 */
 	public static function save( array $snapshot ): void {
-		$before = self::index()['formats'];
+		// Compare with persisted labels, before index() applies any newly released corrections.
+		$before = get_option( self::OPTION, array() )['formats'] ?? array();
 		$index  = array(
 			'version' => 2,
 			'updated' => (int) ( $snapshot['updated'] ?? 0 ),
@@ -106,15 +131,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			'shown'   => array(),
 		);
 		foreach ( (array) ( $snapshot['formats'] ?? array() ) as $format => $meta ) {
-			$items = (array) ( $meta['items'] ?? array() );
-			foreach ( $items as $slug => $item ) {
-				self::put( self::extra_option( (string) $format, (string) $slug ), array_intersect_key( (array) $item, array_flip( self::HEAVY ) ) );
-				$items[ $slug ] = array_diff_key( (array) $item, array_flip( self::HEAVY ) );
-			}
-			foreach ( array_diff_key( (array) ( $before[ $format ]['items'] ?? array() ), $items ) as $slug => $gone ) {
-				delete_option( self::extra_option( (string) $format, (string) $slug ) );
-			}
-			$index['formats'][ $format ] = array( 'items' => $items ) + (array) $meta;
+			$index['formats'][ $format ] = self::save_format( (string) $format, $meta, $before[ $format ] ?? array() );
 		}
 		foreach ( self::slices() as $slice ) {
 			$name   = self::slice_option( $slice['format'], $slice['rank'], $slice['period'] );
@@ -131,9 +148,98 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 				delete_option( $name );
 			}
 		}
-		self::put( self::STATE_OPTION, array( 'details' => (array) ( $snapshot['details'] ?? array() ) ) );
+		self::put(
+			self::STATE_OPTION,
+			array(
+				'details'  => (array) ( $snapshot['details'] ?? array() ),
+				'examples' => true,
+			)
+		);
 		self::put( self::OPTION, $index );
 		self::forget();
+	}
+
+	/**
+	 * Split builds out of the list index and keep publication dates in that same small index.
+	 * A new provider timestamp alone does not change all guides. For pre-existing eligible
+	 * guides the first listing date is unknown, so only record observed transitions.
+	 *
+	 * @param string       $format Format key.
+	 * @param array<mixed> $meta   Incoming catalogue.
+	 * @param array<mixed> $before Previous compact index of this format.
+	 * @return array<mixed>
+	 */
+	private static function save_format( string $format, array $meta, array $before ): array {
+		$old     = $before['items'] ?? array();
+		$removed = array_diff_key( $old, $meta['items'] );
+		$patch   = ( $before['patch'] ?? '' ) !== ( $meta['patch'] ?? '' );
+		$changed = $patch || $removed;
+		$fetched = (int) ( $before['fetched'] ?? 0 );
+		$now     = time();
+		$heavy   = array_flip( self::HEAVY );
+		$dates   = array(
+			'modified'  => true,
+			'listed_at' => true,
+		);
+		foreach ( $meta['items'] as $slug => $item ) {
+			$prior               = $old[ $slug ] ?? array();
+			$extra               = self::put( self::extra_option( $format, (string) $slug ), array_intersect_key( $item, $heavy ) );
+			$current             = array_diff_key( $item, $heavy, $dates );
+			$updated             = $patch || $extra || array_diff_key( $prior, $dates ) !== $current;
+			$changed             = $changed || $updated;
+			$current['modified'] = $updated ? $now : max( $prior['modified'] ?? $fetched, $item['modified'] ?? 0 );
+			$listed              = self::listed_at( $current, $prior, $now );
+			if ( $listed > 0 ) {
+				$current['listed_at'] = $listed;
+			}
+			$meta['items'][ $slug ] = $current;
+		}
+		foreach ( array_keys( $removed ) as $slug ) {
+			delete_option( self::extra_option( $format, (string) $slug ) );
+		}
+		$meta['modified'] = $changed ? $now : max( $before['modified'] ?? $fetched, $meta['modified'] ?? 0 );
+		return $meta;
+	}
+
+	/**
+	 * Start of this continuous period of eligibility, zero if unknown or outside the sitemap.
+	 *
+	 * @param array<mixed> $item  Current item.
+	 * @param array<mixed> $prior Prior item if present.
+	 * @param int          $now   Publication timestamp.
+	 */
+	private static function listed_at( array $item, array $prior, int $now ): int {
+		if ( ! self::indexable( $item ) ) {
+			return 0;
+		}
+		return ! $prior || ! self::indexable( $prior ) ? $now : (int) ( $prior['listed_at'] ?? 0 );
+	}
+
+	/**
+	 * Matchup matrices and portraits are published separately, after the main snapshot.
+	 *
+	 * @param string[] $paths Pages whose content has changed.
+	 */
+	public static function mark_updated( array $paths ): void {
+		$index = self::index();
+		$now   = time();
+		foreach ( $paths as $path ) {
+			$route = HS_Archetypes_Page::route( $path );
+			if ( null === $route || ! isset( $index['formats'][ $route['format'] ] ) ) {
+				continue;
+			}
+			$format = $route['format'];
+			$slug   = $route['slug'];
+			if ( '' === $slug ) {
+				$index['formats'][ $format ]['modified'] = $now;
+			} elseif ( isset( $index['formats'][ $format ]['items'][ $slug ] ) ) {
+				$index['formats'][ $format ]['items'][ $slug ]['modified'] = $now;
+			}
+		}
+		if ( self::index() !== $index ) {
+			self::put( self::OPTION, $index );
+			self::forget();
+		}
 	}
 
 	/**
@@ -142,10 +248,11 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @param string $name  Option name.
 	 * @param mixed  $value Value.
 	 */
-	private static function put( string $name, $value ): void {
-		if ( get_option( $name ) !== $value ) {
-			update_option( $name, $value, false );
+	private static function put( string $name, $value ): bool {
+		if ( get_option( $name ) === $value ) {
+			return false;
 		}
+		return update_option( $name, $value, false );
 	}
 
 	/** Forget request-level copies (tests and long CLI runs). */
@@ -163,7 +270,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 */
 	public static function items( string $format ): array {
 		$items = self::index()['formats'][ $format ]['items'] ?? array();
-		return is_array( $items ) ? self::distinct_names( $items ) : array();
+		return is_array( $items ) ? $items : array();
 	}
 
 	/**
@@ -174,11 +281,24 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function distinct_names( array $items ): array {
-		if ( 'Summoner Mage' === ( $items['summoner-mage']['en'] ?? '' )
-			&& 'Манашторм Маг' === ( $items['summoner-mage']['name'] ?? '' ) ) {
-			$items['summoner-mage']['name'] = 'Маг-призыватель';
+		foreach ( self::LABELS as $slug => list( $english ) ) {
+			if ( isset( $items[ $slug ]['name'] ) && ( $items[ $slug ]['en'] ?? '' ) === $english ) {
+				$items[ $slug ]['name'] = self::display_name( $slug, $items[ $slug ]['name'] );
+			}
 		}
 		return $items;
+	}
+
+	/**
+	 * Also used by the compact feed lookup, which contains no English names. A newer
+	 * editorial translation always wins over a correction of a known dictionary entry.
+	 *
+	 * @param string $slug Archetype slug.
+	 * @param string $name Stored label.
+	 */
+	public static function display_name( string $slug, string $name ): string {
+		$fix = self::LABELS[ $slug ] ?? null;
+		return null !== $fix && $name === $fix[1] ? $fix[2] : $name;
 	}
 
 	/**
@@ -221,6 +341,18 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			'fetched' => (int) ( $meta['fetched'] ?? 0 ),
 			'patch'   => (string) ( $meta['patch'] ?? '' ),
 		);
+	}
+
+	/**
+	 * Last substantive update, falling back to the catalogue date for old snapshots.
+	 *
+	 * @param string $format Format key.
+	 * @param string $slug   Empty for the list.
+	 */
+	public static function modified( string $format, string $slug = '' ): int {
+		$meta = self::index()['formats'][ $format ] ?? array();
+		$page = '' === $slug ? $meta : ( $meta['items'][ $slug ] ?? array() );
+		return (int) ( $page['modified'] ?? $meta['fetched'] ?? 0 );
 	}
 
 	/**
@@ -273,11 +405,11 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
-	 * Stored detail of an archetype: history and analysis.
+	 * Stored detail of an archetype: history, analysis and a dated example outside the stats sample.
 	 *
 	 * @param string $format Public format value.
 	 * @param string $slug   Archetype slug.
-	 * @return array{fetched: int, history: list<mixed>, analysis: array<mixed>|null}
+	 * @return array{fetched: int, history: list<mixed>, analysis: array<mixed>|null, example: array<mixed>|null}
 	 */
 	public static function detail( string $format, string $slug ): array {
 		$stored = get_option( self::detail_option( $format, $slug ), array() );
@@ -286,7 +418,23 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 			'fetched'  => (int) ( $stored['fetched'] ?? 0 ),
 			'history'  => is_array( $stored['history'] ?? null ) ? array_values( $stored['history'] ) : array(),
 			'analysis' => is_array( $stored['analysis'] ?? null ) ? $stored['analysis'] : null,
+			'example'  => is_array( $stored['example'] ?? null ) ? $stored['example'] : null,
 		);
+	}
+
+	/**
+	 * Catalogue builds take precedence as soon as any appear, even before the next detail import.
+	 * The optional example stays out of the statistical catalogue and card library rankings.
+	 *
+	 * @param array<string, mixed> $item   Archetype including its deck list.
+	 * @param array<mixed>|null    $detail Additional data, if loaded.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function builds( array $item, ?array $detail ): array {
+		if ( ! $item['decks'] && ( $detail['example']['added'] ?? 0 ) >= time() - self::EXAMPLE_TTL && self::indexable( $item ) ) {
+			return array( $detail['example'] );
+		}
+		return $item['decks'];
 	}
 
 	/**
@@ -350,6 +498,30 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	}
 
 	/**
+	 * On the main archetypes table, the catalogue also covers the current patch and all ranks.
+	 * A partial slice must not remove links or reverse a threshold change. Filtered tables and
+	 * the meta page continue to use only the selected sample.
+	 *
+	 * @param string $format Public format value.
+	 * @param string $rank   Selected rank.
+	 * @param string $period Selected period.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function listing_rows( string $format, string $rank, string $period ): array {
+		$rows = self::rows( $format, $rank, $period );
+		if ( self::DEFAULT_RANK !== $rank || self::DEFAULT_PERIOD !== $period ) {
+			return $rows;
+		}
+		$by_slug = array_column( $rows, null, 'slug' );
+		foreach ( self::items( $format ) as $slug => $item ) {
+			if ( ! isset( $by_slug[ $slug ] ) || self::indexable( $item ) !== self::indexable( $by_slug[ $slug ] ) ) {
+				$by_slug[ $slug ] = $item;
+			}
+		}
+		return array_values( $by_slug );
+	}
+
+	/**
 	 * Sort list rows.
 	 *
 	 * @param list<array<string, mixed>> $rows Rows.
@@ -395,7 +567,7 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 		}
 		$rows = self::rows( $format, self::DEFAULT_RANK, self::DEFAULT_PERIOD );
 		foreach ( self::sort( $rows, 'winrate' ) as $row ) {
-			if ( null === $row['wr'] || ! self::indexable( $row ) ) {
+			if ( null === $row['wr'] || ! self::indexable( $row ) || ! self::indexable( self::items( $format )[ $row['slug'] ] ) ) {
 				continue;
 			}
 			$class = (string) $row['class'];

@@ -389,8 +389,11 @@ class PerformanceOptimizerTest(unittest.TestCase):
     def test_jquery_leaves_the_head_only_for_anonymous_public_pages(self) -> None:
         script = r'''
         define('ABSPATH', '/');
-        class Scripts { public $registered = ['jquery' => 1, 'jquery-core' => 1]; public $data = [];
+        class Scripts { public $registered = ['jquery' => 1, 'jquery-core' => 1, 'td-site-min' => 1, 'tdSmartSidebar' => 1, 'manacost-smart-sidebar' => 1]; public $data = [];
           function add_data($handle, $key, $value) { $this->data[$handle][$key] = $value; } }
+        function wp_script_add_data($handle, $key, $value) {
+            if (isset(wp_scripts()->registered[$handle])) wp_scripts()->add_data($handle, $key, $value);
+        }
         function add_action(...$args) {}
         function add_filter(...$args) {}
         function is_admin() { return false; }
@@ -423,7 +426,11 @@ class PerformanceOptimizerTest(unittest.TestCase):
         '''
         anonymous, logged_in, account = json.loads(subprocess.run(["php", "-r", script, str(OPTIMIZER)],
                                                                  text=True, capture_output=True, check=True).stdout)
-        self.assertEqual({"jquery": {"group": 1}, "jquery-core": {"group": 1}}, anonymous)
+        for handle in ("jquery", "jquery-core"):
+            self.assertEqual(1, anonymous[handle]["group"])
+        # A blocking controller also forces its native dependency to block in WordPress.
+        for handle in ("td-site-min", "tdSmartSidebar", "manacost-smart-sidebar"):
+            self.assertEqual("defer", anonymous.get(handle, {}).get("strategy"), handle)
         self.assertEqual([], logged_in)
         self.assertEqual([], account)
 

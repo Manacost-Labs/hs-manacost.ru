@@ -335,6 +335,10 @@ def evaluate_entry(
     text = raw_body.decode("utf-8", errors="replace")
 
     expect_status = spec.get("expect_status")
+    # A legacy term serves its own archive when no matching, indexable replacement exists.
+    replacement = spec.get("allow_redirect_path")
+    if replacement and first_status == 301:
+        expect_status = 301
     forbid_status = spec.get("forbid_status") or []
 
     if first_status in forbid_status:
@@ -345,16 +349,18 @@ def evaluate_entry(
     if spec.get("forbid_image_redirect") and first_loc and IMAGE_EXT_RE.search(first_loc):
         add("CRITICAL", "REDIRECT_TO_IMAGE", f"Redirects to raw image file {first_loc}")
 
-    max_hops = spec.get("expect_max_hops")
+    max_hops = 1 if replacement else spec.get("expect_max_hops")
     if max_hops is not None and hops > max_hops:
         add("CRITICAL", "REDIRECT_CHAIN", f"{hops} redirect hops (max {max_hops}): {fetched['chain']}")
 
-    expect_redir = spec.get("expect_redirect_path")
+    expect_redir = replacement if replacement and first_status == 301 else spec.get("expect_redirect_path")
     if expect_redir:
         expected_abs = urllib.parse.urljoin(primary_host, expect_redir)
         got_abs = urllib.parse.urljoin(req_url, first_loc) if first_loc else ""
         if normalize_url(got_abs) != normalize_url(expected_abs):
             add("CRITICAL", "REDIRECT_TARGET_MISMATCH", f"First Location={got_abs or 'NONE'}, expected {expected_abs}")
+        if replacement and (hops != 1 or normalize_url(final_url) != normalize_url(expected_abs)):
+            add("CRITICAL", "REDIRECT_CHAIN", f"Expected one hop to {expected_abs}, got {hops} to {final_url}")
         if final_status != 200:
             add("CRITICAL", "REDIRECT_FINAL_NOT_200", f"Final target {final_url} returned HTTP {final_status}")
 
@@ -408,6 +414,9 @@ def evaluate_entry(
             "findings": findings,
         }
 
+    mode_archive = spec.get("allow_hs_mode_canonical")
+    if mode_archive and fetched["content_type"].split(";", 1)[0].strip().lower() != "text/html":
+        add("CRITICAL", "ARCHIVE_NOT_HTML", f"Unexpected response type: {fetched['content_type']}")
     parsed = parse_html_seo(text)
     robots_combined = (parsed["meta_robots"] + ", " + x_robots).lower()
     is_noindex = "noindex" in robots_combined
@@ -440,12 +449,11 @@ def evaluate_entry(
         if not parsed["canonical"]:
             add("CRITICAL", "MISSING_CANONICAL", "Indexable page missing <link rel='canonical'>")
         elif normalize_url(parsed["canonical"]) != normalize_url(final_url):
-            allow_mode_canon = spec.get("allow_hs_mode_canonical") and (
-                normalize_url(parsed["canonical"].split("?", 1)[0]) == normalize_url(final_url)
-                and "hs_mode=" in parsed["canonical"]
+            allow_mode_canon = mode_archive and not hops and (
+                normalize_url(parsed["canonical"]) in {normalize_url(final_url) + "?hs_mode=" + mode for mode in ("standart", "volnyj")}
             )
             if not allow_mode_canon:
-                add("WARNING", "CANONICAL_DIFFERS_FROM_URL", f"canonical={parsed['canonical']} != url={final_url}")
+                add("CRITICAL" if mode_archive else "WARNING", "CANONICAL_DIFFERS_FROM_URL", f"canonical={parsed['canonical']} != url={final_url}")
         if not parsed["description"]:
             add("WARNING", "MISSING_DESCRIPTION", "Indexable page missing <meta name='description'>")
 
@@ -486,10 +494,17 @@ def evaluate_entry(
     if spec.get("expect_article_schema") and not parsed["article_types"]:
         add("WARNING", "MISSING_ARTICLE_SCHEMA", "Article page missing Article/NewsArticle JSON-LD")
 
-    if spec.get("expect_schema_self_url"):
-        norm_self = normalize_url(final_url)
-        if not any(normalize_url(u) == norm_self for u in parsed["webpage_urls"]):
+    if spec.get("expect_schema_self_url") or mode_archive:
+        norm_self = normalize_url(parsed["canonical"] if mode_archive else final_url)
+        pages = [normalize_url(u) for u in parsed["webpage_urls"]]
+        if norm_self not in pages or (mode_archive and any(u != norm_self for u in pages)):
             add("CRITICAL", "SCHEMA_WRONG_WEBPAGE_URL", f"WebPage.url={parsed['webpage_urls']} does not match {norm_self}")
+        if mode_archive:
+            if normalize_url(parsed["og_url"]) != norm_self:
+                add("CRITICAL", "OG_URL_MISMATCH", f"og:url={parsed['og_url']} does not match {norm_self}")
+            trails = parsed["breadcrumb_lists"]
+            if len(trails) != 1 or not trails[0] or normalize_url(trails[0][-1]) != norm_self:
+                add("CRITICAL", "BREADCRUMB_WRONG_URL", f"Final breadcrumb does not match {norm_self}")
 
     if spec.get("expect_no_self_loop_breadcrumb"):
         for bl in parsed["breadcrumb_lists"]:

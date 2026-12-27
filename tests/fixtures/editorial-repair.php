@@ -113,4 +113,30 @@ $filter = '';
 $next = 'Literal \\x and "quotes"';
 $write->invoke( null, 733, 'post_content', $body, $next );
 check_repair( $next === $body && 'Edited content' === end( $revisions ), 'Preserve exact bytes and prior revision' );
+
+$before = '[hs_card id="654"]Карта[/hs_card]' . "\r\n" . '<a href="hs-manacost.ru" target="_blank">hs-manacost.ru</a>';
+$after = str_replace( 'href="hs-manacost.ru"', 'href="https://hs-manacost.ru/"', $before );
+foreach ( array( 45888, 50198 ) as $id ) {
+	check_repair( $after === HS_Editorial_Repair::content( $id, $before ), 'Fix the relative homepage link only' );
+	check_repair( $after === HS_Editorial_Repair::content( $id, $after ), 'Do not change a corrected link' );
+}
+check_repair( $before === HS_Editorial_Repair::content( 45889, $before ), 'Unreviewed article keeps its links' );
+$old = '<a href="http://hs-manacost.ru/category/adventure/bolshoj-turnir/" target="_blank" rel="nofollow">Большой Турнир</a>';
+$new = HS_Editorial_Repair::content( 14315, $old );
+check_repair( str_contains( $new, 'href="https://hs-manacost.ru/tag/bolshoj-turnir/"' ) && str_ends_with( $new, '>Большой Турнир</a>' ), 'Tournament tag with original link text' );
+$guide = '<p>Рейтинг составлен с опорой на статистику HSReplay.</p>[su_note]Текст[/su_note]';
+$linked = HS_Editorial_Repair::content( 135059, $guide );
+check_repair( 1 === substr_count( $linked, 'href="https://hs-manacost.ru/battleground/heroes/"' ) && str_ends_with( $linked, '</p>[su_note]Текст[/su_note]' ) && $linked === HS_Editorial_Repair::content( 135059, $linked ), 'One link in existing guide paragraph' );
+$meta = array( 319755 => array( '10 лучших бюджетных колод Темной Империи' ) );
+$batch = 'batch=20261226';
+$audit = $argv[1] . '/audit.json';
+$dry = HS_Editorial_Repair::run( array( $batch ) );
+check_repair( array( '319755:_indexpilot_title' ) === $dry['fields'] && count( $dry['skipped'] ) === 14 && ! is_file( $audit ), 'Do not cross batches or overwrite drift' );
+refused( fn() => HS_Editorial_Repair::run( array( 'batch=other' ) ) );
+refused( fn() => HS_Editorial_Repair::run( array( $batch, $batch ) ) );
+HS_Editorial_Repair::run( array( $batch, 'mode=apply', "backup=$audit" ) );
+check_repair( str_contains( $meta[319755][0], 'до 5 000 пыли' ) && ! HS_Editorial_Repair::run( array( $batch ) )['count'], 'Budget title and idempotence' );
+refused( fn() => HS_Editorial_Repair::run( array( 'mode=rollback', "backup=$audit" ) ) );
+HS_Editorial_Repair::run( array( $batch, 'mode=rollback', "backup=$audit" ) );
+check_repair( '10 лучших бюджетных колод Темной Империи' === $meta[319755][0], 'Restore the reviewed value' );
 echo "PASS\n";

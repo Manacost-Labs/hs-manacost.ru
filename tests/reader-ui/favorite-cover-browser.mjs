@@ -37,10 +37,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/article-favorite.css><body style="margin:0">${cover}<div class="td-post-content">${favoriteShell}<p data-article-first>Текст статьи.</p></div><script defer src=/bootstrap.js></script><script defer src=/article-favorite.js></script>`);
   }
-  if (req.url === '/article-mobile/') {
-    // Newspaper template 3 cover as manacost-mobile-layout lays it out on phones (flex meta row).
+  const template = req.url.match(/^\/article-template-(3|11)\/$/)?.[1];
+  if (template) {
+    // Template 3 is the ordinary cover, which manacost-mobile-layout turns into a flex row on phones. Template 11 puts the title beside a video, in a 324px column on a desktop.
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/mobile-layout.css><link rel=stylesheet href=/article-favorite.css><body class="single-post" style="margin:0"><div class="td-post-template-3"><div>${mobileCover}</div></div><div class="td-post-content">${discussShell}<p>Текст статьи.</p></div><script defer src=/bootstrap.js></script><script defer src=/article-favorite.js></script>`);
+    return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/mobile-layout.css><link rel=stylesheet href=/article-favorite.css><style>@media (min-width:1019px){.td-post-template-11>div{width:372px}}</style><body class="single-post" style="margin:0"><div class="td-post-template-${template}"><div>${mobileCover}</div></div><div class="td-post-content">${discussShell}<p>Текст статьи.</p></div><script defer src=/bootstrap.js></script><script defer src=/article-favorite.js></script>`);
   }
   if (req.url === '/account/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end('<!doctype html><title>Вход</title>'); }
   if (req.url === '/reader-api/v1/bootstrap?postId=7') {
@@ -114,33 +115,42 @@ try {
     assert.ok(focus.active && focus.outline !== 'none', `keyboard focus stays visible on the cover: ${JSON.stringify(focus)}`);
   }
   signedIn = false; saved = false;
-  await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto(`${origin}/article-mobile/`, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.querySelector('[data-mc-article-favorite]')?.classList.contains('mc-article-favorite--meta'));
-  // Every phone width, so the label/icon switch never lets labels spill out of the row.
-  for (let width = 320; width <= 767; width += width < 500 ? 1 : 89) {
-    await page.setViewportSize({ width, height: 700 });
-    const row = await page.evaluate(() => {
-      const meta = document.querySelector('.td-post-title > .td-module-meta-info');
-      const items = ['.td-post-date', '.td-post-views', '[data-favorite-toggle]', '.mc-article-favorite__discuss'].map(selector => meta.querySelector(selector).getBoundingClientRect());
-      // Text lines are compared by their own line boxes, so a theme offset on the date shows up.
-      const lines = ['.td-post-date time', '.td-post-views span'].map(selector => { const range = document.createRange(); range.selectNodeContents(meta.querySelector(selector)); return range.getBoundingClientRect(); });
-      const centers = [...lines, ...items.slice(2)].map(box => box.top + box.height / 2);
-      const box = meta.getBoundingClientRect();
-      return { centerSpread: Math.max(...centers) - Math.min(...centers), textHeights: items.slice(0, 2).map(item => item.height),
-        rightOverflow: Math.max(...items.map(item => item.right)) - box.right, leftOrder: items.every((item, index) => index === 0 || item.left >= items[index - 1].right),
-        labels: [...meta.querySelectorAll('.mc-article-favorite__button > span')].map(label => label.getBoundingClientRect().width > 2), overflow: document.documentElement.scrollWidth - innerWidth };
-    });
-    assert.ok(row.centerSpread <= 1 && row.leftOrder, `date, views, save and discuss share one centred row at ${width}px: ${JSON.stringify(row)}`);
-    assert.ok(row.textHeights.every(height => height <= 18), `date and views never wrap at ${width}px: ${JSON.stringify(row)}`);
-    assert.ok(row.rightOverflow <= 0 && row.overflow === 0, `the actions stay inside the cover at ${width}px: ${JSON.stringify(row)}`);
-    if (width >= 430) assert.deepEqual(row.labels, [true, true], `labels stay visible when they fit at ${width}px`);
-    if (width % 40 === 0 || width === 767) {
-      assert.equal(await page.getByRole('button', { name: 'Сохранить', exact: true }).isVisible(), true, `save keeps its name at ${width}px`);
-      assert.equal(await page.getByRole('link', { name: 'Обсудить', exact: true }).isVisible(), true, `discuss keeps its name at ${width}px`);
+  const measureRow = () => page.evaluate(() => {
+    const meta = document.querySelector('.td-post-title > .td-module-meta-info');
+    const items = ['.td-post-date', '.td-post-views', '[data-favorite-toggle]', '.mc-article-favorite__discuss'].map(selector => meta.querySelector(selector).getBoundingClientRect());
+    // Text lines are compared by their own line boxes, so a theme offset on the date shows up.
+    const lines = ['.td-post-date time', '.td-post-views span'].map(selector => { const range = document.createRange(); range.selectNodeContents(meta.querySelector(selector)); return range.getBoundingClientRect(); });
+    const centers = [...lines, ...items.slice(2)].map(box => box.top + box.height / 2);
+    const box = meta.getBoundingClientRect();
+    return { centerSpread: Math.max(...centers) - Math.min(...centers), textHeights: items.slice(0, 2).map(item => item.height), gapBelowText: Math.min(...items.slice(2).map(item => item.top)) - Math.max(...lines.map(line => line.bottom)),
+      rightOverflow: Math.max(...items.map(item => item.right)) - box.right, leftOrder: items.every((item, index) => index === 0 || item.left >= items[index - 1].right),
+      labels: [...meta.querySelectorAll('.mc-article-favorite__button > span')].map(label => label.getBoundingClientRect().width > 2), overflow: document.documentElement.scrollWidth - innerWidth };
+  });
+  for (const template of [3, 11]) {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto(`${origin}/article-template-${template}/`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelector('[data-mc-article-favorite]')?.classList.contains('mc-article-favorite--meta'));
+    // Every phone width, so the label/icon switch never lets labels spill out of the row.
+    for (let width = 320; width <= 767; width += width < 500 ? 1 : 89) {
+      const where = `at ${width}px in template ${template}`;
+      await page.setViewportSize({ width, height: 700 });
+      const row = await measureRow();
+      assert.ok(row.centerSpread <= 1 && row.leftOrder, `date, views, save and discuss share one centred row ${where}: ${JSON.stringify(row)}`);
+      assert.ok(row.textHeights.every(height => height <= 18), `date and views never wrap ${where}: ${JSON.stringify(row)}`);
+      assert.ok(row.rightOverflow <= 0 && row.overflow === 0, `the actions stay inside the cover ${where}: ${JSON.stringify(row)}`);
+      if (width >= 430) assert.deepEqual(row.labels, [true, true], `labels stay visible when they fit ${where}`);
+      if (width % 40 === 0 || width === 767) {
+        assert.equal(await page.getByRole('button', { name: 'Сохранить', exact: true }).isVisible(), true, `save keeps its name ${where}`);
+        assert.equal(await page.getByRole('link', { name: 'Обсудить', exact: true }).isVisible(), true, `discuss keeps its name ${where}`);
+      }
     }
   }
-  console.log('Reader favorite cover regression: meta placement, one-row phone cover with discuss, guest login intent, one-shot auto-save and toggle: PASS');
+  // Beside a video the actions do not fit after the date: they take the next line instead of covering it.
+  await page.setViewportSize({ width: 1440, height: 700 });
+  const beside = await measureRow();
+  assert.ok(beside.gapBelowText >= 6 && beside.rightOverflow <= 0, `the actions stand clear of the date beside a video: ${JSON.stringify(beside)}`);
+  assert.deepEqual(beside.labels, [true, true], 'the own line has room for both labels');
+  console.log('Reader favorite cover regression: meta placement, one-row phone cover with discuss, video cover, guest login intent, one-shot auto-save and toggle: PASS');
 } finally {
   await browser?.close();
   server.close();

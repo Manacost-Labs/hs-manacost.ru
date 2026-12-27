@@ -7,7 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** Metadata only. The locker remains responsible for access and rendering. */
+/** Keep public headings and metadata consistent with the displayed content. */
 final class HS_Manacost_SEO_Article {
 
 	/** Run after IndexPilot's own paywall marker. */
@@ -56,8 +56,14 @@ final class HS_Manacost_SEO_Article {
 		}
 	}
 
-	/** Only buffer scheduled articles whose final edit preceded publication. */
+	/** Only buffer the two shortcode pages and articles last edited before publication. */
 	public static function prepare(): void {
+		if ( is_page( 'jobs' ) || is_page( 'feedback' ) ) {
+			if ( ! is_preview() && ! is_customize_preview() && ! is_feed() && ! wp_doing_ajax() && ! wp_is_json_request() ) {
+				ob_start( array( self::class, 'form_title' ) );
+			}
+			return;
+		}
 		$post = HS_Manacost_SEO_Archives::article();
 		if ( ! $post || $post->post_modified_gmt >= $post->post_date_gmt ) {
 			return;
@@ -67,6 +73,21 @@ final class HS_Manacost_SEO_Article {
 		if ( $published && $modified && $modified < $published ) {
 			ob_start( static fn( string $html ): string => self::repair_modified( $html, $modified->format( DATE_W3C ), $published->format( DATE_W3C ) ) );
 		}
+	}
+
+	/**
+	 * Drop the hidden Newspaper heading only when a form supplies the visible one.
+	 *
+	 * @param string $html Rendered document.
+	 */
+	public static function form_title( string $html ): string {
+		return preg_replace(
+			'~<div class="td-page-header">\s*<h1 class="entry-title td-page-title">\s*<span>[^<]+</span>\s*</h1>\s*</div>'
+			. '(?=\s*<div class="td-page-content tagdiv-type">\s*<div id="mc-(?:jobs|feedback)"[^>]*>(?:\s*<(?:div|header)\b[^>]*>){1,2}\s*<h1>[^<]+</h1>)~',
+			'',
+			$html,
+			1
+		) ?? $html;
 	}
 
 	/**

@@ -43,10 +43,10 @@ the sanitized attribution format at the same location level. The monitor reads
 that standard log as an additional input so its total and attributed counts
 remain comparable without copying analytics requests into the main access log.
 
-Return 0 means below the thresholds, not proof that the site works. Return 1
+Return 0 means below the thresholds. It can include a logged warning. Return 1
 means at least three 502/504 responses, more than 20 attributed non-WAF 5xx,
 more than two unattributed 5xx, more than 350 likely WAF 503 responses, any
-observed root/admin 403, or any matched upstream error. The 350 threshold is a
+observed root/admin 403, or any matched upstream error by default. The 350 threshold is a
 bounded security-surge guard above the measured seven-day five-minute maximum;
 ordinary WAF blocks do not page availability on-call. Without an attribution
 argument, the helper retains the legacy >20 total-5xx threshold for Koloda and
@@ -57,6 +57,27 @@ Unprefixed error-log lines after a record (PHP stack traces, `print_r()`
 dumps copied from FastCGI stderr) belong to that record; more than 200 of
 them, or a log that does not start with a record, is still `UNKNOWN`.
 Shell wrappers make either nonzero result fail the overall check.
+
+The HS wrapper explicitly passes `--warn-recovered`. Only with matching access
+and attributed 5xx totals, no home or media 5xx, no gateway errors and no
+admin 403 can up to two events combined in five minutes result in a `WARN`.
+
+- For each GET/HEAD 403 on the root, require at least four successful plain
+  GETs of the home page and one such success at or after the latest denial.
+  Requests with a query do not constitute evidence of recovery.
+- For each optional AVIF/WebP timeout, require an nginx connection, handshake
+  or header timeout on exactly the corresponding upstream sidecar and a 200
+  for the same unversioned upload path within eight seconds. Count a success
+  only once. Any 4xx or 5xx for the same unversioned GET in those eight
+  seconds rules out recovery. Correlation cannot identify an individual client.
+  Original, ambiguous or unmatched upstream errors still fail the check.
+
+Keep the raw event totals, `matched_variant_timeouts` and `upload_404` in the
+aggregate log. Investigate sustained warnings alongside regional probes.
+Removing the flag restores strict thresholds. The Koloda wrapper stays strict.
+Quick and full HS checks also report kernel I/O pressure from `/proc/pressure/io`.
+Warn if the full-stall 60-second average reaches 5% or the reading is missing.
+Check the competing disk workloads and free space before tuning PHP workers.
 
 `fpm_status.py` accepts only the fixed PHP-FPM status fields and persists a
 root-private aggregate state under `/run/lock/manacost-monitoring`. It returns
@@ -74,14 +95,26 @@ use `/var/www/php-fpm/6.sock`, the same status path and `pm.max_children=48`.
 These values are explicit monitor inputs, not auto-discovered limits. Any drift
 holds the release until the source defaults and tests are deliberately updated.
 
-Reads are bounded to a 4 MiB tail per regular log, plus only recent `.1`–`.7`
-plain/gzip rotations. Compressed input has a 4 MiB decompressed limit; exceeding
-it is UNKNOWN, not a full-file decompression. A timestamp before the requested
-window must be present at a clipped boundary. Worst case: 15 files per log,
-bounded individually, and an independent 20s process deadline.
-Current host error-log timezone is UTC. Rotated-file mtime must retain last-write
-time (current logrotate behavior); a different rotation scheme requires adapting
-the tests. No request records means no observed traffic, not proven health.
+The parser considers the active log and only those plain or gzip rotations
+(`.1`–`.7`) whose last write falls at or after the window start. This relies
+on logrotate preserving mtime and the origin logging errors in UTC.
+Plain files keep a 4 MiB tail. By default a gzip rotation that expands beyond
+4 MiB yields `UNKNOWN`. Koloda keeps this default.
+
+Only the HS wrapper passes `--gzip-tail`. During the first five minutes after
+rotation this lets the parser reach recent requests behind a large old prefix.
+It streams each eligible gzip through EOF to verify the CRC and retains only
+its final 4 MiB. All gzip inputs together share 32 MiB compressed and 256 MiB
+expanded per run, including old records in the main and Plausible access logs,
+error log and attribution log. One extra decoded byte detects overflow. The
+20s process deadline and alarm thresholds stay unchanged. `--warn-recovered`
+has no effect on these limits.
+
+For every clipped file the parser drops the first fragment and requires the
+first complete timestamp to precede the window. Insufficient coverage, a
+partial last row, corrupt gzip, a changed rotation, ambiguous copies or either
+budget overrun yield `UNKNOWN` without emitting records or partial counts.
+An empty sample means only that the parser observed no traffic.
 
 ## Alert triage
 
@@ -101,6 +134,27 @@ the tests. No request records means no observed traffic, not proven health.
 
 ## Verification and release
 
+### HS-only gzip activation
+
+After the checks and review in step 1 below, confirm that the HS cron entry
+sets `HEALTHCHECK_NGINX_HELPER` to `/usr/local/lib/hs-manacost/nginx_recent.py`.
+Back up this helper and `/usr/local/sbin/hs-manacost-healthcheck` with their
+ownership, modes and SHA-256 digests. Shadow-test the pair with a synthetic
+large rotation and compare only aggregates and exit codes.
+
+For an authorized host installation, replace the dedicated HS helper first,
+then its caller, each by atomic rename in its own directory. The old caller
+omits `--gzip-tail` and remains compatible. Verify both installed digests
+against `config/site-host.json`, quick and full checks, and the five scheduled
+samples after the next rotation. Leave cron, logrotate, nginx and the shared
+Koloda helper and wrapper unchanged.
+
+For an authorized rollback restore the saved caller first, then the saved
+helper. Verify both original digests and scheduled checks. The old pair can
+again report `compressed_rotation_exceeds_budget` after rotation.
+
+### Full installation for both sites
+
 1. Run `python3 -m unittest discover -s tests -p test_availability_monitoring.py -v`,
    `python3 -m unittest discover -s tests -p test_nginx_wordfence_attribution.py -v`,
    `make check`, staged security scan and independent HIGH-risk review.
@@ -109,11 +163,15 @@ the tests. No request records means no observed traffic, not proven health.
    the candidate helper. This writes no production configuration. Fixtures
    simulate inactive PHP, unreadable logs and corrupt rotations; never stop the
    shared production PHP service as a fault test.
-3. Back up the exact two sbin scripts, two cron files, libexec runner and the
+3. Back up the exact two sbin scripts, two cron files, libexec runner, dedicated
+   HS parser at `/usr/local/lib/hs-manacost/nginx_recent.py` and the
    existing `/usr/local/libexec/manacost-monitoring/nginx_recent.py`, retaining
    modes and ownership. Record whether `fpm_status.py` already exists, plus the
    candidate Git SHA and source/live SHA-256 per file.
-4. Install `nginx_recent.py`, `fpm_status.py` and the runner into
+4. Install the HS copy of `nginx_recent.py` at
+   `/usr/local/lib/hs-manacost/nginx_recent.py` before updating its caller.
+   The manual HS command uses the same path as the scheduled check.
+   Install `nginx_recent.py`, `fpm_status.py` and the runner into
    `/usr/local/libexec/manacost-monitoring`;
    scripts into `/usr/local/sbin/{hs-manacost-healthcheck,koloda-healthcheck.sh}`;
    tmpfiles definition into `/etc/tmpfiles.d/manacost-monitoring.conf`.
@@ -136,7 +194,7 @@ state directory; never stop or saturate a production pool as a fault test.
 
 Rollback: disable the two candidate cron entries first. Restore the exact
 recorded pre-state of `hs-manacost-healthcheck`, `koloda-healthcheck.sh`,
-`nginx_recent.py`, `run-healthcheck.sh`, `hs-manacost-healthcheck.cron` and
+both copies of `nginx_recent.py`, `run-healthcheck.sh`, `hs-manacost-healthcheck.cron` and
 `koloda-healthcheck.cron`; an originally absent target is moved into the release
 backup rather than left active. Then restore the named Nginx files in the order
 defined by the attribution runbook, run `nginx -t` and reload gracefully. This

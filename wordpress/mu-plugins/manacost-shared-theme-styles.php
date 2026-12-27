@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Manacost Shared Theme Styles
  * Description: Keeps shared Newspaper styles at one cacheable URL; optionally paints their critical rules without a render-blocking request.
- * Version: 1.2.0
+ * Version: 1.3.0
  *
  * @package Manacost
  */
@@ -140,7 +140,8 @@ final class Manacost_Shared_Theme_Styles {
 		}
 
 		return in_array( $uri, array( '/', '/hearthstone-top-decks/', '/battleground/games/' ), true )
-			|| ( preg_match( '#^/deck/[^/?]+/$#D', $uri ) && is_singular( 'hs_deck' ) && ! post_password_required() );
+			|| ( preg_match( '#^/deck/[^/?]+/$#D', $uri ) && is_singular( 'hs_deck' ) && ! post_password_required() )
+			|| ( preg_match( '#^/[^/?]+/$#D', $uri ) && is_singular( 'post' ) && ! is_embed() && ! post_password_required() );
 	}
 
 	/**

@@ -1,0 +1,14 @@
+[Unit]
+Description=Where hs-render-origin asks for signatures of card pictures
+
+[Socket]
+# Requests wait here while the service restarts.
+ListenStream=/run/hs-render-signer.sock
+SocketUser=www-data
+SocketGroup=www-data
+SocketMode=0600
+Backlog=1024
+TriggerLimitIntervalSec=0
+
+[Install]
+WantedBy=sockets.target

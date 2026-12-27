@@ -81,6 +81,7 @@ $hooks = [];
 HS_Meta_Seo::register($empty, false);
 check(isset($hooks['wp_robots'][1000][0]()['noindex']), 'empty list noindex');
 check($hooks['indexpilot_canonical'][20][0]() === 'https://hs-manacost.ru/meta/', 'standard canonical');
+check($hooks['indexpilot_own_url'][20][0]() === 'https://hs-manacost.ru/meta/', 'standard graph identity');
 $items = [];
 foreach ([['mage','Fire Mage','Огненный маг',55,3,200], ['druid','Ramp Druid','Рамп <Друид>',51,5,1200]] as [$class,$en,$name,$wr,$pop,$games]) {
     $slug = HS_Archetypes_Data::slug($en);
@@ -128,6 +129,7 @@ check(!isset($hooks['wp_robots']), 'populated clean list can be indexed');
 HS_Meta_Seo::register($view, true);
 check(isset($hooks['wp_robots'][1000][0]()['noindex']), 'filtered noindex');
 check($hooks['indexpilot_canonical'][20][0]() === 'https://hs-manacost.ru/meta/wild/', 'wild canonical');
+check($hooks['indexpilot_own_url'][20][0]() === 'https://hs-manacost.ru/meta/wild/', 'wild graph identity');
 $options[HS_Archetypes_Data::slice_option('wild', 'legend', 'patch')] = $slice;
 HS_Archetypes_Data::forget();
 $old = HS_Meta_Data::view('wild', HS_Meta_Data::selection(['rank' => 'legend']));
