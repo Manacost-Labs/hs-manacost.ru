@@ -911,6 +911,27 @@ html[data-hs-theme="dark"] :is(#hs-sec, .hs-sec) { background-image: linear-grad
 :is(#hs-sec, .hs-sec) h2 { margin: 0; color: var(--hs-tool-text); font: 700 20px/1.25 Roboto, Arial, sans-serif; }
 :is(#hs-sec, .hs-sec) p { margin: 0; color: var(--hs-muted); font: 400 14px/1.3 Roboto, Arial, sans-serif; }
 
+/* A portrait over the first letter of the name: the letter shows until the picture comes and when it does not. */
+.hs-avatar {
+	position: relative;
+	display: grid;
+	flex: none;
+	box-sizing: border-box;
+	place-items: center;
+	overflow: hidden;
+	margin: 0;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: linear-gradient(#0b3a52, #0b3a52);
+	color: #fff;
+	font: 700 24px/1 Roboto, Arial, sans-serif;
+	text-shadow: none;
+}
+.hs-avatar img { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; margin: 0; object-fit: cover; }
+/* Many logos are transparent: a loaded one covers the letter. */
+.hs-avatar img.is-loaded { background: linear-gradient(#0b3a52, #0b3a52); }
+.hs-avatar img.is-broken { visibility: hidden; }
+
 /* Art fills a fixed box and stays navy when the picture does not arrive; the text lies on a dark fade. */
 :is(#hs-cover, .hs-cover) { position: relative; display: block; overflow: hidden; background: linear-gradient(#072035, #072035); color: #fff; }
 :is(#hs-cover, .hs-cover) > img { display: block; width: 100%; height: 100%; max-width: none; margin: 0; object-fit: cover; object-position: 50% 22%; }

@@ -171,7 +171,7 @@ final class HS_Leaderboards_Board {
 		if ( ! is_array( $face ) || empty( $face['avatar'] ) || empty( $face['best'] ) || $face['best'] > $rank ) {
 			return '';
 		}
-		return '<img src="' . esc_url( $face['avatar'] ) . '" width="28" height="28" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">';
+		return HS_Card_Image::avatar( (string) $face['avatar'], $name, 28 );
 	}
 
 	/**
