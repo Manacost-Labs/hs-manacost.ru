@@ -12,6 +12,9 @@ require_once __DIR__ . '/sounds.php';
 
 /** Escape each provider field when composing the page. */
 final class HS_Cosmetics_Render {
+	private const MONTHS = array( 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь' );
+	private const RARE   = array( 'mythic', 'diamond', 'legendary' );
+
 	/**
 	 * Compose the masthead and soft navigation region.
 	 *
@@ -24,7 +27,9 @@ final class HS_Cosmetics_Render {
 		}
 		$head    = HS_Archetypes_Render_Parts::section_head( $view['title'], 'elise', HS_Cosmetics_Seo::trail( $view ), $view['fetched'] ? 'Данные на ' . wp_date( 'd.m.Y', $view['fetched'] ) : '' );
 		$current = isset( $view['detail'] ) ? 'true' : 'page';
-		$html    = HS_Tool_Controls::filter( 'kind', 'Коллекция', $links, $view['kind'], $current );
+		$kinds   = HS_Tool_Controls::filter( 'kind', 'Коллекция', $links, $view['kind'], $current );
+		$catalog = $view['fetched'] && 503 !== $view['status'] && ! isset( $view['detail'] );
+		$html    = HS_Tool_Controls::bar( $kinds, $view['path'], $catalog ? self::fields( $view ) : '', $catalog ? self::classes( $view ) : '' );
 		if ( ! $view['fetched'] || 503 === $view['status'] ) {
 			$html .= '<p class="hsc-status" role="status">Каталог временно недоступен. <a href="' . esc_url( $view['path'] ) . '">Попробовать снова</a></p>';
 		} elseif ( isset( $view['detail'] ) ) {
@@ -37,33 +42,42 @@ final class HS_Cosmetics_Render {
 	}
 
 	/**
-	 * Show search controls and matching items.
+	 * Show matching items, skins by the month they came out and pets by family.
 	 *
 	 * @param array<string,mixed> $view Filtered page.
 	 */
 	private static function catalog( array $view ): string {
-		$kind = $view['kind'];
-		$html = self::form( $view );
+		$kind  = $view['kind'];
+		$reset = array_diff_key( $view['args'], array( 'page' => true ) )
+			? ' <a data-hs-soft href="' . esc_url( $view['path'] ) . '">Сбросить</a>' : '';
 		if ( ! $view['items'] ) {
-			return $html . '<p class="hsc-status" role="status">Ничего не найдено. Измените запрос или сбросьте фильтры.</p>';
+			return '<p class="hsc-status" role="status">Ничего не найдено. Измените запрос или сбросьте фильтры.' . $reset . '</p>';
 		}
-		$html .= '<p class="hsc-status" role="status">Найдено: ' . (int) $view['total'] . '</p>';
-		$index = 0;
-		if ( 'pets' === $kind ) {
-			$families = array();
-			foreach ( $view['items'] as $row ) {
-				$families[ $row['pet'] ][] = $row;
+		$html   = $reset ? '<p class="hsc-status" role="status">Найдено: ' . (int) $view['total'] . $reset . '</p>' : '';
+		$index  = 0;
+		$groups = array();
+		foreach ( $view['items'] as $row ) {
+			$groups[ 'pets' === $kind ? $row['pet'] : ( 'heroes' === $kind ? substr( $row['date'], 0, 7 ) : '' ) ][] = $row;
+		}
+		foreach ( $groups as $key => $rows ) {
+			if ( 'pets' === $kind ) {
+				$html .= HS_Tool_Controls::section( $rows[0]['family'] );
+			} elseif ( 'heroes' === $kind ) {
+				$count = (int) ( $view['months'][ $key ] ?? count( $rows ) );
+				$html .= HS_Tool_Controls::section( self::month( (string) $key ), $count . ' ' . HS_Archetypes_Render_Parts::plural( $count, 'облик', 'облика', 'обликов' ) );
 			}
-			foreach ( $families as $family ) {
-				$html .= self::heading( $family[0]['family'] ) . self::grid( $kind, $family, $index );
-			}
-		} else {
-			$html .= self::grid( $kind, $view['items'], $index );
+			$html .= self::grid( $kind, $rows, $index );
 		}
-		if ( 'coins' === $kind ) {
-			$html .= self::relations( $view['relations'] );
-		}
-		return $html . self::pagination( $view );
+		return $html . ( 'coins' === $kind ? self::relations( $view['relations'] ) : '' ) . self::pagination( $view );
+	}
+
+	/**
+	 * Russian month title of a YYYY-MM key.
+	 *
+	 * @param string $key Release month.
+	 */
+	private static function month( string $key ): string {
+		return preg_match( '/^(\d{4})-(0[1-9]|1[0-2])$/D', $key, $match ) ? self::MONTHS[ (int) $match[2] - 1 ] . ' ' . $match[1] : 'Дата выхода неизвестна';
 	}
 
 	/**
@@ -110,15 +124,6 @@ final class HS_Cosmetics_Render {
 	}
 
 	/**
-	 * Use the shared section style.
-	 *
-	 * @param string $title Heading.
-	 */
-	private static function heading( string $title ): string {
-		return '<h2 class="hs-article-component hs-v-section">' . esc_html( $title ) . '</h2>';
-	}
-
-	/**
 	 * Link each item to its permanent URL.
 	 *
 	 * @param string                 $kind  Collection.
@@ -129,23 +134,47 @@ final class HS_Cosmetics_Render {
 		if ( 'pets' === $kind ) {
 			usort( $items, static fn( $a, $b ) => $a['level'] <=> $b['level'] );
 		}
-		$html = '<div class="hsc-grid">';
+		$html = '<div class="hsc-skins hsc-skins--' . esc_attr( $kind ) . '">';
 		foreach ( $items as $item ) {
-			$video = $item['animated'] ? ' data-hsc-video="' . esc_url( $item['animated'] ) . '"' : '';
-			$html .= '<a class="hsc-card" href="' . esc_url( '/cosmetics/' . $kind . '/' . $item['id'] . '/' ) . '"' . $video . '>'
-				. '<span class="hsc-art">' . self::picture( $item['image'], $item['name'], $index++ ) . '</span>'
-				. '<strong class="hsc-title">' . esc_html( $item['name'] ) . '</strong>';
-			$class = $item['class'];
-			if ( isset( HS_Card_Taxonomy::CLASSES[ $class ] ) ) {
-				$rarity    = HS_Cosmetics_Data::RARITIES[ $item['rarity'] ] ?? '';
-				$class_ru  = HS_Card_Taxonomy::CLASSES[ $class ][1];
-				$label     = '' !== $rarity ? $rarity : $class_ru;
-				$crest_alt = '' !== $rarity ? $class_ru : '';
-				$html     .= '<span class="hsc-meta"><img class="hsc-crest" src="' . esc_url( HS_Archetypes_Render_Parts::crest_url( $class ) ) . '" width="22" height="22" alt="' . esc_attr( $crest_alt ) . '" loading="lazy" decoding="async"><span>' . esc_html( $label ) . '</span></span>';
+			$video  = $item['animated'] ? ' data-hsc-video="' . esc_url( $item['animated'] ) . '"' : '';
+			$html  .= '<a class="hsc-skin hs-cover" href="' . esc_url( '/cosmetics/' . $kind . '/' . $item['id'] . '/' ) . '"' . $video . '>'
+				. self::art( $kind, $item, $index++ ) . '<span class="hs-cover__text"><strong>' . esc_html( $item['name'] ) . '</strong>';
+			$class  = HS_Card_Taxonomy::CLASSES[ $item['class'] ][1] ?? '';
+			$rarity = HS_Cosmetics_Data::RARITIES[ $item['rarity'] ] ?? '';
+			if ( '' !== $class ) {
+				$html .= '<small' . ( in_array( $item['rarity'], self::RARE, true ) ? ' class="is-rare"' : '' ) . '><img src="' . esc_url( HS_Archetypes_Render_Parts::crest_url( $item['class'] ) )
+					. '" width="22" height="22" alt="' . esc_attr( $rarity ? $class : '' ) . '" loading="lazy" decoding="async"><span>' . esc_html( $rarity ? $rarity : $class ) . '</span></small>';
 			}
-			$html .= '</a>';
+			$html .= '</span></a>';
 		}
 		return $html . '</div>';
+	}
+
+	/**
+	 * Clean illustration of a skin or a coin. Pets have none, so their framed picture is shown whole.
+	 *
+	 * @param string              $kind  Collection.
+	 * @param array<string,mixed> $item  Listing row.
+	 * @param int                 $index Loading order.
+	 */
+	private static function art( string $kind, array $item, int $index ): string {
+		if ( 'pets' === $kind ) {
+			return self::picture( $item['image'], $item['name'], $index );
+		}
+		$base = 'https://art.hearthstonejson.com/v1/';
+		$file = 'x/' . rawurlencode( $item['id'] ) . '.webp';
+		return '<img src="' . esc_url( $base . '256' . $file ) . '" srcset="' . esc_url( $base . '256' . $file ) . ' 256w, ' . esc_url( $base . '512' . $file ) . ' 512w"'
+			. ' sizes="(max-width: 767px) 58vw, 290px" width="512" height="512" alt="' . esc_attr( $item['name'] ) . '" decoding="async"'
+			. self::loading( $index ) . HS_Card_Image::attributes( $item['image'] ) . '>';
+	}
+
+	/**
+	 * The first row loads at once, the rest on scroll.
+	 *
+	 * @param int $index Loading order.
+	 */
+	private static function loading( int $index ): string {
+		return ( $index < 5 ? ' loading="eager" data-no-lazy="1"' : ' loading="lazy"' ) . ( 0 === $index ? ' fetchpriority="high"' : '' );
 	}
 
 	/**
@@ -159,9 +188,7 @@ final class HS_Cosmetics_Render {
 		if ( ! $url ) {
 			return '';
 		}
-		$loading  = $index < 4 ? ' loading="eager" data-no-lazy="1"' : ' loading="lazy"';
-		$priority = 0 === $index ? ' fetchpriority="high"' : '';
-		return '<img class="hsc-image" width="320" height="420" referrerpolicy="no-referrer" decoding="async" src="' . esc_url( $url ) . '" alt="' . esc_attr( $name ) . '"' . $loading . $priority . HS_Card_Image::attributes( '' ) . '>';
+		return '<img class="hsc-image" width="320" height="420" referrerpolicy="no-referrer" decoding="async" src="' . esc_url( $url ) . '" alt="' . esc_attr( $name ) . '"' . self::loading( $index ) . HS_Card_Image::attributes( '' ) . '>';
 	}
 
 	/**
@@ -172,17 +199,21 @@ final class HS_Cosmetics_Render {
 	private static function detail( array $view ): string {
 		$row    = $view['item'];
 		$record = $view['detail'];
-		$image  = self::picture( $row['image'], $row['name'], 0 );
-		$html   = '<div class="hsc-profile"><div class="hsc-profile__media">' . self::zoom( $row['image'], $image ) . '</div><dl>';
-		$html  .= self::facts( $row, $record );
-		$html  .= '</dl></div>';
-		if ( $row['animated'] ) {
-			$html .= self::heading( 'Анимация' ) . '<video controls muted loop playsinline preload="none" width="320" height="420" poster="' . esc_url( $row['image'] ) . '" src="' . esc_url( $row['animated'] ) . '"></video>';
+		$media  = '';
+		if ( 'pets' !== $view['kind'] ) {
+			$full  = 'https://art.hearthstonejson.com/v1/512x/' . rawurlencode( $row['id'] ) . '.webp';
+			$media = '<a class="hsc-zoom hsc-profile__art hs-cover" data-hs-lightbox href="' . esc_url( $full ) . '">' . self::art( $view['kind'], $row, 0 ) . '</a>';
 		}
-		$html .= self::gallery( $record );
+		if ( $row['animated'] ) {
+			$media .= '<video controls muted loop playsinline preload="none" width="320" height="420" aria-label="Анимация" poster="' . esc_url( $row['image'] ) . '" src="' . esc_url( $row['animated'] ) . '"></video>';
+		} else {
+			$media .= self::zoom( $row['image'], self::picture( $row['image'], $row['name'], $media ? 1 : 0 ) );
+		}
+		$html  = '<div class="hsc-profile hsc-profile--' . esc_attr( $view['kind'] ) . '">' . $media . '<dl>' . self::facts( $row, $record ) . '</dl></div>';
+		$html .= self::gallery( $record, $row['animated'] ? $row['image'] : '' );
 		if ( $view['items'] ) {
-			$index = 4;
-			$html .= self::heading( 'Другие расцветки' ) . self::grid( 'pets', $view['items'], $index );
+			$index = 5;
+			$html .= HS_Tool_Controls::section( 'Другие расцветки' ) . self::grid( 'pets', $view['items'], $index );
 		}
 		return $html . HS_Cosmetics_Sounds::render( (array) ( $record['sounds'] ?? array() ) ) . self::relations( $view['relations'] );
 	}
@@ -241,8 +272,9 @@ final class HS_Cosmetics_Render {
 	 * Deduplicate full art and extra images.
 	 *
 	 * @param array<string,mixed> $record Detail media.
+	 * @param string              $card   Still picture of an animated card.
 	 */
-	private static function gallery( array $record ): string {
+	private static function gallery( array $record, string $card ): string {
 		$images = array();
 		$seen   = array();
 		$add    = static function ( string $url, string $caption ) use ( &$images, &$seen ): void {
@@ -256,6 +288,7 @@ final class HS_Cosmetics_Render {
 			$seen[ $key ]   = true;
 			$images[ $url ] = $caption;
 		};
+		$add( $card, 'Карта' );
 		foreach ( array(
 			'full_art'              => 'Полная иллюстрация',
 			'crop'                  => 'Иллюстрация',
@@ -274,9 +307,9 @@ final class HS_Cosmetics_Render {
 		if ( ! $images ) {
 			return '';
 		}
-		$html = self::heading( 'Галерея' ) . '<div class="hsc-grid hscl-gallery">';
+		$html = HS_Tool_Controls::section( 'Галерея' ) . '<div class="hsc-grid hscl-gallery">';
 		foreach ( $images as $url => $caption ) {
-			$inner = '<span class="hsc-art">' . self::picture( $url, $caption, 4 ) . '</span><span class="hsc-caption">' . esc_html( $caption ) . '</span>';
+			$inner = '<span class="hsc-art">' . self::picture( $url, $caption, 5 ) . '</span><span class="hsc-caption">' . esc_html( $caption ) . '</span>';
 			$html .= self::zoom( $url, $inner );
 		}
 		return $html . '</div>';
@@ -304,7 +337,7 @@ final class HS_Cosmetics_Render {
 				}
 				$name  = HS_Cosmetics_Data::text( $card['name_ru'] ?? $card['name_en'] ?? $id );
 				$url   = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/' . $id . '.png';
-				$html .= '<a class="hsc-card hs-card-tooltip" data-image="' . esc_url( $url ) . '" data-hs-lightbox href="' . esc_url( $url ) . '"><span class="hsc-art">' . self::picture( $url, $name, 4 ) . '</span><strong class="hsc-title">' . esc_html( $name ) . '</strong></a>';
+				$html .= '<a class="hsc-card hs-card-tooltip" data-image="' . esc_url( $url ) . '" data-hs-lightbox href="' . esc_url( $url ) . '"><span class="hsc-art">' . self::picture( $url, $name, 5 ) . '</span><strong class="hsc-title">' . esc_html( $name ) . '</strong></a>';
 			}
 			$html .= '</div></details>';
 		}
@@ -312,32 +345,38 @@ final class HS_Cosmetics_Render {
 	}
 
 	/**
-	 * Search and collection-specific filters.
+	 * Search and collection-specific fields of the toolbar.
 	 *
 	 * @param array<string,mixed> $view Catalogue.
 	 */
-	private static function form( array $view ): string {
-		$args        = $view['args'];
-		$kind        = $view['kind'];
-		$has_filters = '' !== ( $args['q'] ?? '' ) || '' !== ( $args['class'] ?? '' ) || '' !== ( $args['rarity'] ?? '' ) || '' !== ( $args['category'] ?? '' );
-		$form_class  = 'heroes' === $kind ? 'hsc-filters hsc-filters--heroes' : 'hsc-filters';
-		$html        = '<form class="' . $form_class . '" method="get" action="' . esc_url( $view['path'] ) . '">' . HS_Card_Library_Render::search_field( $args['q'] ?? '', 'Название или ID' );
-		if ( 'heroes' === $kind ) {
-			$classes = array();
-			foreach ( HS_Card_Taxonomy::CLASSES as $slug => $class ) {
-				if ( 'neutral' !== $slug ) {
-					$classes[ $slug ] = $class[1];
-				}
+	private static function fields( array $view ): string {
+		$args = $view['args'];
+		$html = HS_Card_Library_Render::search_field( $args['q'] ?? '', 'heroes' === $view['kind'] ? 'Герой или облик' : 'Название' );
+		if ( 'heroes' === $view['kind'] ) {
+			$html .= HS_Card_Library_Render::select( 'rarity', 'Редкость', array( '' => 'Любая редкость' ) + HS_Cosmetics_Data::RARITIES, $args['rarity'] ?? '' )
+				. HS_Card_Library_Render::select( 'category', 'Получение', array( '' => 'Любой способ получить' ) + HS_Cosmetics_Data::CATEGORIES, $args['category'] ?? '' )
+				. HS_Card_Library_Render::hidden( array( 'class' => $args['class'] ?? '' ) );
+		}
+		return $html;
+	}
+
+	/**
+	 * Class crests of the hero catalogue.
+	 *
+	 * @param array<string,mixed> $view Catalogue.
+	 */
+	private static function classes( array $view ): string {
+		if ( 'heroes' !== $view['kind'] ) {
+			return '';
+		}
+		$args    = array_map( 'rawurlencode', array_diff_key( $view['args'], array_flip( array( 'page', 'class' ) ) ) );
+		$options = array( '' => array( 'Все', add_query_arg( $args, $view['path'] ), '' ) );
+		foreach ( HS_Card_Taxonomy::CLASSES as $slug => $class ) {
+			if ( 'neutral' !== $slug ) {
+				$options[ $slug ] = array( $class[1], add_query_arg( $args + array( 'class' => $slug ), $view['path'] ), HS_Archetypes_Render_Parts::crest_url( $slug ) );
 			}
-			$html .= HS_Card_Library_Render::select( 'class', 'Класс', array( '' => 'Все классы' ) + $classes, $args['class'] ?? '' );
-			$html .= HS_Card_Library_Render::select( 'rarity', 'Редкость', array( '' => 'Любая' ) + HS_Cosmetics_Data::RARITIES, $args['rarity'] ?? '' );
-			$html .= HS_Card_Library_Render::select( 'category', 'Получение', array( '' => 'Любой способ' ) + HS_Cosmetics_Data::CATEGORIES, $args['category'] ?? '' );
 		}
-		$html .= '<div class="hsc-actions"><button type="submit">Найти</button>';
-		if ( $has_filters ) {
-			$html .= '<a class="hsc-reset" data-hs-soft href="' . esc_url( $view['path'] ) . '">Сбросить</a>';
-		}
-		return $html . '</div></form>';
+		return HS_Tool_Controls::crests( $options, $view['args']['class'] ?? '' );
 	}
 
 	/**

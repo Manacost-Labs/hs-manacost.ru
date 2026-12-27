@@ -19,17 +19,19 @@ try {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(url);
         await fits();
-        await main.getByRole('link', { name: 'Snow Ice', exact: true }).first().tap();
+        await main.getByRole('link', { name: /^Snow Ice/ }).first().tap();
         await page.waitForURL(url + 'snow_ice/');
+        const brief = main.getByRole('button', { name: 'Кратко', exact: true });
+        if (width === 320) assert.equal(await brief.getAttribute('aria-pressed'), 'true', 'Short view opens first');
+        else await brief.click();
         await main.getByRole('link', { name: /Запись/ }).waitFor();
         await fits();
         assert.equal(await main.locator('[data-chart="rank"] svg polyline').count(), 1, 'Missing rank chart polyline');
-        assert.equal(await main.locator('[data-chart="winrate"] svg polyline').count(), 1, 'Missing winrate chart polyline');
-        assert.equal(await main.locator('[data-chart="classes"] .hs-stream-bar').count(), 2, 'Missing class bars');
+        assert.equal(await main.locator('[data-chart="classes"] li').count(), 2, 'Missing class results');
         await main.locator('.hs-stream-socials').getByRole('link', { name: 'YouTube', exact: true }).waitFor();
         await main.locator('.hs-stream-socials').getByRole('link', { name: 'Telegram', exact: true }).waitFor();
         if (width === 320) {
-            await main.getByRole('button', { name: /Скопировать код/ }).first().click();
+            await main.locator('.deck-brief').getByRole('button').first().click();
             await page.waitForFunction(async () => (await navigator.clipboard.readText()).startsWith('AAECAfHhBAqWggfDgweC'));
         }
         await main.getByRole('button', { name: 'Список', exact: true }).click();
@@ -41,7 +43,9 @@ try {
         assert.equal(new URL(page.url()).searchParams.get('format'), 'wild');
         assert.equal(await main.locator('[data-chart="rank"] svg polyline').count(), 0, 'Filtered empty chart must not render polyline');
         await page.goBack();
-        await main.getByRole('link', { name: /Запись/ }).waitFor();
+        await main.locator('[data-chart="rank"] svg polyline').waitFor();
+        // The chosen view stays.
+        await main.locator('[data-hs-arch-view="list"][aria-pressed="true"]').waitFor();
     }
     // Check dark theme and 200% zoom on mobile/desktop without horizontal overflow.
     await page.setViewportSize({ width: 390, height: 900 });
@@ -50,18 +54,18 @@ try {
     await fits();
     await page.setViewportSize({ width: 720, height: 900 });
     await page.goto(url + 'sparse_player/');
-    await main.getByText(/Другие соцсети в профиле канала не указаны/).waitFor();
+    await main.getByRole('heading', { name: 'Канал', exact: true }).waitFor();
     assert.equal(await main.locator('svg polyline').count(), 0, 'Sparse profile must not draw fake polyline');
     await fits();
     await page.goto(url + 'single_day_pro/');
-    await main.getByText(/Для графика динамики нужно минимум два дня/).waitFor();
+    await main.locator('.hs-stream-day').getByText('#15').waitFor();
     assert.equal(await main.locator('svg polyline').count(), 0, 'Single-day profile must not draw fake polyline');
     await fits();
     await page.goto(url + 'snow_ice/?format=wild');
-    await main.getByText(/В этой выборке нет сохранённых колод/).waitFor();
+    await main.getByText(/Ничего не найдено/).waitFor();
     await main.getByRole('link', { name: 'Стандарт', exact: true }).click();
-    await main.getByRole('button', { name: /Скопировать код/ }).first().waitFor();
-    await main.getByRole('link', { name: 'Сбросить фильтр', exact: true }).click();
+    await main.getByRole('button', { name: /Скопировать код|^Код$/ }).first().waitFor();
+    await main.getByRole('link', { name: 'Сбросить', exact: true }).click();
     await page.waitForURL(url + 'snow_ice/');
     await page.goto(url);
     await main.getByRole('searchbox').fill('pocketbacon tv');
@@ -69,7 +73,7 @@ try {
     await main.getByRole('searchbox').press('ArrowDown');
     await main.getByRole('searchbox').press('Enter');
     await page.waitForURL(url + 'pocketbacon_tv/');
-    await main.locator('.hs-stream-stats').getByText('2 из 163').waitFor();
+    await page.locator('.hs-stream-facts').getByText('2 из 163').waitFor();
     await fits();
     await page.goto(url);
     await main.getByRole('searchbox').fill('Missing');

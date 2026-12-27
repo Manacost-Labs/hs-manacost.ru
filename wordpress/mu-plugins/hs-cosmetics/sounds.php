@@ -96,7 +96,7 @@ final class HS_Cosmetics_Sounds {
 			$open  = 'Неиспользованные реплики' === $group ? '' : ' open';
 			$html .= '<details' . $open . '><summary>' . esc_html( $group ) . '</summary>' . implode( '', $lines ) . '</details>';
 		}
-		return $html ? '<h2 class="hs-article-component hs-v-section">Реплики героя</h2><p data-hsc-status role="status"></p>' . $html : '';
+		return $html ? HS_Tool_Controls::section( 'Реплики героя' ) . '<p data-hsc-status role="status"></p>' . $html : '';
 	}
 
 	/**

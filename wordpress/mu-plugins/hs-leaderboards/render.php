@@ -8,36 +8,11 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/../hs-archetypes/render-parts.php';
-require_once __DIR__ . '/../hs-soft-nav/controls.php';
+require_once __DIR__ . '/board.php';
 
-/** Board links preserve the selection in normal browser history. */
+/** One table with its pager, search results and the history of a player. */
 final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 	private const PROFILE_VISIBLE = 8;
-
-	/**
-	 * Build a compact shareable link.
-	 *
-	 * @param array<string,int|string> $args Selection.
-	 */
-	private static function url( array $args ): string {
-		if ( ! empty( $args['rank'] ) ) {
-			unset( $args['page'] );
-		}
-		$values = array_diff_assoc( $args, HS_Leaderboards_Data::selection( array() ) );
-		return HS_Leaderboards_Page::PATH . ( $values ? '?' . http_build_query( $values, '', '&', PHP_QUERY_RFC3986 ) : '' );
-	}
-
-	/**
-	 * Render an accessible link with soft navigation.
-	 *
-	 * @param array<string,int|string> $args  Selection.
-	 * @param string                   $text  Label.
-	 * @param string                   $attrs Optional pre-escaped attributes.
-	 */
-	private static function link( array $args, string $text, string $attrs = '' ): string {
-		$extra = '' !== $attrs ? ' ' . $attrs : '';
-		return '<a data-hs-soft' . $extra . ' href="' . esc_url( self::url( $args ) ) . '">' . esc_html( $text ) . '</a>';
-	}
 
 	/**
 	 * Compose the section in the shared theme.
@@ -46,16 +21,19 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed>      $view Cached first page.
 	 */
 	public static function page( array $args, array $view ): string {
-		$head    = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
-		$entry   = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
-		$seasons = $entry['seasons'] ?? array();
-		$html    = HS_Tool_Controls::players( 'leaderboards' ) . self::controls( $args, $seasons );
-		if ( ! $seasons ) {
+		$head     = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
+		$overview = HS_Leaderboards_Page::$overview;
+		$entry    = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
+		$seasons  = $entry['seasons'] ?? array();
+		$html     = HS_Leaderboards_Board::controls( $args, $seasons, $overview );
+		if ( $overview ) {
+			$html .= HS_Leaderboards_Board::overview( $args );
+		} elseif ( ! $seasons ) {
 			$html .= '<p role="status">Для этого режима и региона пока нет данных.</p>';
 		} elseif ( $args['season'] && ! in_array( $args['season'], $seasons, true ) ) {
-			$html .= '<p>Сезон пока недоступен. ' . self::link( array_intersect_key( $args, array_flip( array( 'mode', 'region' ) ) ), 'Последний сезон' ) . '</p>';
+			$html .= '<p>Сезон пока недоступен. ' . HS_Leaderboards_Board::link( array_intersect_key( $args, array_flip( array( 'mode', 'region' ) ) ), 'Последний сезон' ) . '</p>';
 		} elseif ( $view && '' === $args['player'] ) {
-			$html .= self::summary( $args, $entry ) . self::table( $args, $view );
+			$html .= self::table( $args, $view, self::summary( $args, $entry ) );
 		} else {
 			$endpoint = admin_url( 'admin-ajax.php', 'relative' ) . '?action=hs_leaderboards&' . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 );
 			$html    .= '<div data-ladder="' . esc_url( $endpoint ) . '"><p role="status"></p><div>'
@@ -67,52 +45,13 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Mode, region, season, nickname and rank controls.
-	 *
-	 * @param array<string,int|string> $args    Selection.
-	 * @param array<int,int>           $seasons Available seasons.
-	 */
-	private static function controls( array $args, array $seasons ): string {
-		$base = array(
-			'mode'   => $args['mode'],
-			'region' => $args['region'],
-		);
-		$keep = '' !== $args['q'] ? array( 'q' => $args['q'] ) : array();
-		$html = '<div class="lb-controls" data-hs-swap-scale>';
-		foreach ( array(
-			'mode'   => HS_Leaderboards_Data::MODES,
-			'region' => HS_Leaderboards_Data::REGIONS,
-		) as $key => $labels ) {
-			$options = array();
-			foreach ( $labels as $value => $label ) {
-				$options[ $value ] = array( $label, self::url( array( $key => $value ) + $base + $keep ) );
-			}
-			$html .= HS_Tool_Controls::filter( $key, 'mode' === $key ? 'Режим' : 'Регион', $options, (string) $args[ $key ] );
-		}
-		$html .= '</div>';
-		if ( ! $seasons ) {
-			return $html;
-		}
-		$latest = max( $seasons );
-		$active = $args['season'] ? $args['season'] : $latest;
-		$html  .= '<form method="get" action="/leaderboards/" data-latest-season="' . (int) $latest . '">'
-			. '<input type="hidden" name="mode" value="' . esc_attr( (string) $args['mode'] ) . '">'
-			. '<input type="hidden" name="region" value="' . esc_attr( (string) $args['region'] ) . '"><label>Сезон<select name="season">';
-		foreach ( $seasons as $id ) {
-			$html .= '<option value="' . (int) $id . '"' . selected( $active, $id, false ) . '>' . (int) $id . '</option>';
-		}
-		return $html . '</select></label><label>Ник игрока<input type="search" maxlength="32" name="q" placeholder="Поиск ника" value="' . esc_attr( (string) $args['q'] ) . '"></label>'
-			. '<label>Место<input type="number" min="1" max="50000" name="rank" placeholder="№" value="' . esc_attr( (string) ( $args['rank'] ? $args['rank'] : '' ) ) . '"></label>'
-			. '<button type="submit">Показать</button>' . self::link( $base, 'Сбросить' ) . '</form>';
-	}
-
-	/**
 	 * Display the selected board and its pager.
 	 *
 	 * @param array<string,int|string> $args Selection.
 	 * @param array<string,mixed>      $view Validated table.
+	 * @param string                   $tools Escaped links between the title and the rows.
 	 */
-	public static function table( array $args, array $view ): string {
+	public static function table( array $args, array $view, string $tools = '' ): string {
 		$total   = (int) $view['total'];
 		$pages   = min( 1000, (int) ceil( $total / HS_Leaderboards_Data::SIZE ) );
 		$missing = $args['rank'] && ! in_array( $args['rank'], array_column( $view['rows'], 'rank' ), true );
@@ -120,28 +59,9 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		if ( ! $view['rows'] ) {
 			return self::empty_state( $args, $total, $pages, $notice );
 		}
-		$rated      = ! empty( $view['board']['rated'] );
-		$final      = ! empty( $view['board']['final'] );
-		$has_days   = ! isset( $view['days'] ) || ! is_array( $view['days'] ) || count( $view['days'] ) >= 2;
-		$show_delta = ! $final;
-		$rating     = array(
-			'arena'            => 'Ср. побед',
-			'undergroundarena' => 'Очки',
-		);
-		$html       = '<div class="lb-table-wrap"><table><caption>' . esc_html( self::caption( $args, $view, $total, $final ) ) . '</caption>'
-			. '<thead><tr><th scope="col">Место</th><th scope="col">Игрок</th>'
-			. ( $rated ? '<th scope="col">' . esc_html( $rating[ $args['mode'] ] ?? 'Рейтинг' ) . '</th>' : '' )
-			. ( $show_delta ? '<th scope="col">За сутки</th>' : '' ) . '</tr></thead><tbody>';
-		foreach ( $view['rows'] as $row ) {
-			$rank   = (int) $row['rank'];
-			$active = $args['rank'] === $rank || $args['player'] === $row['name'];
-			$medal  = $rank >= 1 && $rank <= 3 ? ' class="lb-rank lb-rank--' . $rank . '"' : ' class="lb-rank"';
-			$html  .= '<tr' . ( $active ? ' aria-current="true"' : '' ) . '><td' . $medal . '>' . $rank . '</td><th scope="row">'
-				. self::link( array( 'player' => $row['name'] ) + $args, $row['name'] ) . '</th>'
-				. ( $rated ? '<td>' . esc_html( (string) ( $row['rating'] ?? '—' ) ) . '</td>' : '' )
-				. ( $show_delta ? self::delta_cell( $row, $has_days ) : '' ) . '</tr>';
-		}
-		return $notice . $html . '</tbody></table></div>' . self::pager( $args, $total );
+		$title = ( HS_Leaderboards_Data::REGIONS[ $args['region'] ] ?? '' ) . ' · ' . HS_Leaderboards_Board::season( (string) $args['mode'], (int) $view['board']['season_id'] );
+		return HS_Tool_Controls::section( $title, self::caption( $args, $view, $total, ! empty( $view['board']['final'] ) ) )
+			. $tools . $notice . HS_Leaderboards_Board::rows( $args, $view ) . self::pager( $args, $total );
 	}
 
 	/**
@@ -158,36 +78,24 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			: (string) $view['snapshot']['captured_at'];
 		$date     = gmdate( 'd.m.Y', (int) strtotime( $raw_date ) );
 		$info     = $is_final ? 'Итоги' : 'Данные на';
-		$count    = self::number( $total ) . ' ' . self::plural( $total, 'игрок', 'игрока', 'игроков' );
+		$count    = HS_Leaderboards_Board::players( $total );
 		$parts    = array( $info . ' ' . $date );
 		if ( '' !== $args['q'] ) {
 			$parts[] = 'по запросу «' . (string) $args['q'] . '»: ' . $count;
 		} else {
 			$parts[] = $count;
 		}
+		$rating = array(
+			'arena'            => 'средние победы',
+			'undergroundarena' => 'очки',
+		)[ $args['mode'] ] ?? '';
+		if ( '' !== $rating ) {
+			$parts[] = $rating;
+		}
 		if ( ! empty( $view['snapshot']['truncated'] ) ) {
 			$parts[] = 'показана часть таблицы';
 		}
 		return implode( ' · ', $parts );
-	}
-
-	/**
-	 * Distinguish unavailable previous-day data from genuine zero movement.
-	 *
-	 * @param array<string,mixed> $row      Leaderboard row.
-	 * @param bool                $has_days Whether a prior snapshot day exists.
-	 */
-	private static function delta_cell( array $row, bool $has_days ): string {
-		$delta = $has_days && isset( $row['previous_rank'] ) ? (int) $row['previous_rank'] - (int) $row['rank'] : null;
-		if ( null === $delta ) {
-			return '<td class="lb-delta lb-delta--na" title="Нет данных за прошлые сутки" aria-label="Нет данных за прошлые сутки">—</td>';
-		}
-		if ( 0 === $delta ) {
-			return '<td class="lb-delta lb-delta--same" title="Без изменений за сутки" aria-label="Без изменений за сутки">0</td>';
-		}
-		$class = $delta > 0 ? 'lb-delta--up' : 'lb-delta--down';
-		$text  = ( $delta > 0 ? '+' : '' ) . $delta;
-		return '<td class="lb-delta ' . $class . '">' . esc_html( $text ) . '</td>';
 	}
 
 	/**
@@ -202,20 +110,20 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		$clean = array_intersect_key( $args, array_flip( array( 'mode', 'region', 'season' ) ) );
 		if ( $notice ) {
 			if ( $total > 0 && $pages > 0 ) {
-				return $notice . '<p class="lb-empty-links">' . self::link( $clean, 'К первой странице' ) . ' '
-					. self::link( array( 'page' => $pages ) + $clean, 'К последней странице (' . $pages . ')' ) . '</p>';
+				return $notice . '<p class="lb-empty-links">' . HS_Leaderboards_Board::link( $clean, 'К первой странице' ) . ' '
+					. HS_Leaderboards_Board::link( array( 'page' => $pages ) + $clean, 'К последней странице (' . $pages . ')' ) . '</p>';
 			}
 			return $notice;
 		}
 		if ( $total > 0 && $pages > 0 && (int) $args['page'] > $pages ) {
 			$base = '' !== $args['q'] ? array( 'q' => $args['q'] ) + $clean : $clean;
 			return '<p role="status">Страница ' . (int) $args['page'] . ' вне диапазона (всего ' . $pages . ').</p>'
-				. '<p class="lb-empty-links">' . self::link( $base, 'К первой странице' ) . ' '
-				. self::link( array( 'page' => $pages ) + $base, 'К последней странице (' . $pages . ')' ) . '</p>';
+				. '<p class="lb-empty-links">' . HS_Leaderboards_Board::link( $base, 'К первой странице' ) . ' '
+				. HS_Leaderboards_Board::link( array( 'page' => $pages ) + $base, 'К последней странице (' . $pages . ')' ) . '</p>';
 		}
 		if ( '' !== $args['q'] ) {
 			return '<p role="status">По запросу «' . esc_html( (string) $args['q'] ) . '» в этом режиме и регионе игроков не найдено.</p>'
-				. '<p class="lb-empty-links">' . self::link( $clean, 'Показать всю таблицу' ) . '</p>';
+				. '<p class="lb-empty-links">' . HS_Leaderboards_Board::link( $clean, 'Показать всю таблицу' ) . '</p>';
 		}
 		return '<p role="status">Нет игроков для этой выборки.</p>';
 	}
@@ -235,17 +143,17 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		unset( $args['player'], $args['rank'] );
 		$parts = array();
 		if ( $page > 2 ) {
-			$parts[] = self::link( array( 'page' => 1 ) + $args, '1', 'aria-label="Первая страница"' );
+			$parts[] = HS_Leaderboards_Board::link( array( 'page' => 1 ) + $args, '1', 'aria-label="Первая страница"' );
 		}
 		if ( $page > 1 ) {
-			$parts[] = self::link( array( 'page' => $page - 1 ) + $args, 'Назад' );
+			$parts[] = HS_Leaderboards_Board::link( array( 'page' => $page - 1 ) + $args, 'Назад' );
 		}
 		$parts[] = '<span class="lb-pager__current" aria-current="page">' . $page . ' из ' . $pages . '</span>';
 		if ( $page < $pages ) {
-			$parts[] = self::link( array( 'page' => $page + 1 ) + $args, 'Далее' );
+			$parts[] = HS_Leaderboards_Board::link( array( 'page' => $page + 1 ) + $args, 'Далее' );
 		}
 		if ( $page < $pages - 1 ) {
-			$parts[] = self::link( array( 'page' => $pages ) + $args, (string) $pages, 'aria-label="Последняя страница"' );
+			$parts[] = HS_Leaderboards_Board::link( array( 'page' => $pages ) + $args, (string) $pages, 'aria-label="Последняя страница"' );
 		}
 		return '<nav class="lb-pager" aria-label="Страницы рейтинга">' . implode( ' ', $parts ) . '</nav>';
 	}
@@ -263,7 +171,7 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			if ( ! empty( $item['reached'] ) && in_array( $item['rank'] ?? null, array( 100, 1000, 5000 ), true ) ) {
 				$text    = 'Топ-' . $item['rank'] . ( is_numeric( $item['rating'] ?? null ) ? ' · ' . $item['rating'] : '' );
 				$current = $args['rank'] === $item['rank'] ? 'aria-current="true"' : '';
-				$links[] = self::link( array( 'rank' => $item['rank'] ) + $base, $text, $current );
+				$links[] = HS_Leaderboards_Board::link( array( 'rank' => $item['rank'] ) + $base, $text, $current );
 			}
 		}
 		return $links ? '<nav class="lb-strip" aria-label="Пороги рейтинга"><strong>Пороги</strong>' . implode( ' ', $links ) . '</nav>' : '';
@@ -298,7 +206,7 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 			}
 			$label   = $name . ' · ' . $region
 				. ( $active ? ' · ' . HS_Leaderboards_Data::MODES[ $active['mode'] ] . ' №' . $active['rank'] : '' );
-			$links[] = self::link( $target, $label );
+			$links[] = HS_Leaderboards_Board::link( $target, $label );
 		}
 		return $links ? '<nav class="lb-strip" aria-label="Игроки во всех регионах"><strong>Игроки во всех регионах</strong>' . implode( ' ', $links ) . '</nav>' : '';
 	}
@@ -344,7 +252,7 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 	 */
 	public static function profile( array $args, array $profile ): string {
 		$back_label = '' !== $args['q'] ? 'К результатам' : 'К таблице';
-		$close      = self::link( array( 'player' => '' ) + $args, $back_label, 'class="lb-profile__back"' );
+		$close      = HS_Leaderboards_Board::link( array( 'player' => '' ) + $args, $back_label, 'class="lb-profile__back"' );
 		$heading    = esc_html( (string) $args['player'] . ' · ' . (string) $args['region'] );
 		if ( empty( $profile['seasons'] ) || ! is_array( $profile['seasons'] ) ) {
 			return '<section class="lb-profile"><div class="lb-profile__head"><h2>' . $heading . '</h2><div class="lb-profile__actions">'
@@ -420,7 +328,7 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 		$mode  = (string) $item['mode'];
 		$sid   = (int) $item['season_id'];
 		$rank  = (int) $item['last_rank'];
-		$label = HS_Leaderboards_Data::MODES[ $mode ] . ' · сезон ' . $sid . ' · место ' . $rank;
+		$label = HS_Leaderboards_Data::MODES[ $mode ] . ' · ' . HS_Leaderboards_Board::season( $mode, $sid ) . ' · место ' . $rank;
 		$html  = '<details><summary>' . esc_html( $label ) . '</summary>';
 		$can   = $rank > 0 && $rank <= 50000
 			&& ( $item['in_latest_snapshot'] ?? true )
@@ -432,7 +340,7 @@ final class HS_Leaderboards_Render extends HS_Archetypes_Render_Parts {
 				'season' => $sid,
 				'rank'   => $rank,
 			);
-			$html .= '<p class="lb-profile__jump">' . self::link( $link, 'К месту в таблице' ) . '</p>';
+			$html .= '<p class="lb-profile__jump">' . HS_Leaderboards_Board::link( $link, 'К месту в таблице' ) . '</p>';
 		}
 		$meta = array();
 		if ( is_int( $item['best_rank'] ?? null ) && $item['best_rank'] > 0 ) {

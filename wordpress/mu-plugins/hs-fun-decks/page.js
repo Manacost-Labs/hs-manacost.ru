@@ -56,17 +56,17 @@
 	const normalize = value => value.toLowerCase().replace(/ё/g, 'е').trim().replace(/\s+/g, ' ');
 
 	function enableSearch(root) {
-		const panel = root.querySelector('.hs-fun-search');
+		const panel = root.querySelector('[data-hs-fun-search]');
 		if (!panel) {
 			query = '';
 			return;
 		}
-		if (scope !== panel.dataset.scope) query = '';
-		scope = panel.dataset.scope;
+		if (scope !== panel.dataset.hsFunSearch) query = '';
+		scope = panel.dataset.hsFunSearch;
 		const input = panel.querySelector('input');
-		const clear = panel.querySelector('button');
 		const summary = root.querySelector('.hs-fun-summary');
 		const status = summary.querySelector('[role="status"]');
+		const filtered = !summary.hidden;
 		const cards = Array.from(root.querySelectorAll('.deck-card, .hs-fun-fallback-card'));
 		if (!cards.length) return;
 		// Read names once, including cards in hidden views and sideboards. Never search buttons or stats.
@@ -82,23 +82,23 @@
 				card.hidden = !!term && !names[index].some(name => name.includes(term));
 				if (!card.hidden) count++;
 			});
-			clear.hidden = !query;
+			summary.hidden = !term && !filtered;
 			summary.firstElementChild.hidden = !!term;
 			status.hidden = !term;
 			status.textContent = !term ? '' : count ? 'Найдено: ' + count + ' из ' + cards.length : 'Ничего не найдено';
-		}
-		function reset() {
-			input.value = '';
-			filter();
-			input.focus();
 		}
 		panel.hidden = false;
 		input.value = query;
 		input.addEventListener('input', filter);
 		input.addEventListener('keydown', event => {
-			if (event.key === 'Escape' && !event.isComposing) reset();
+			if (event.isComposing) return;
+			// The decks are already filtered: Enter must not reload the page.
+			if (event.key === 'Enter') event.preventDefault();
+			if (event.key === 'Escape') {
+				input.value = '';
+				filter();
+			}
 		});
-		clear.addEventListener('click', reset);
 		filter();
 	}
 

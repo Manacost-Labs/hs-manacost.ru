@@ -17,19 +17,6 @@ final class HS_Tool_Controls {
 	);
 
 	/**
-	 * Switch between player tools with separate scripts and page lifecycles.
-	 *
-	 * @param string $active Current tool.
-	 */
-	public static function players( string $active ): string {
-		$links = apply_filters( 'hs_player_tool_links', array() );
-		if ( ! isset( $links['leaderboards'], $links['streamers'] ) ) {
-			return '';
-		}
-		return '<div data-hs-full-page>' . self::filter( 'players', 'Игроки', $links, $active ) . '</div>';
-	}
-
-	/**
 	 * Preserve the caller's order. An empty URL for the active mode marks plain text.
 	 *
 	 * @param array<string,string> $links  Mode key to URL.
@@ -96,5 +83,68 @@ final class HS_Tool_Controls {
 		$panel = 'format' === $key ? ' data-hs-modes' : '';
 		return '<nav data-hs-swap-nav="' . esc_attr( $key ) . '" aria-label="' . esc_attr( $label ) . '"><strong>'
 			. esc_html( $label ) . '</strong><ul' . $panel . '>' . $items . '</ul></nav>';
+	}
+
+	/**
+	 * Catalogue toolbar: tabs, a GET form that applies itself, and more links. Captions are for screen readers only.
+	 *
+	 * @param string $before Escaped navigation before the fields.
+	 * @param string $action Form address.
+	 * @param string $fields Escaped fields; '' leaves the form out.
+	 * @param string $after  Escaped navigation after the fields.
+	 */
+	public static function bar( string $before, string $action, string $fields, string $after = '' ): string {
+		$form = '' === $fields ? '' : '<form method="get" action="' . esc_url( $action ) . '" data-hs-soft>' . $fields
+			. '<noscript><button type="submit">Показать</button></noscript></form>';
+		return '<div class="hs-bar">' . $before . $form . $after . '</div>';
+	}
+
+	/**
+	 * Class filter drawn as crests; an option without a picture shows its name.
+	 *
+	 * @param array<array-key,array{0:string,1:string,2:string,3?:string,4?:bool}> $options Name, URL, crest URL, tooltip and «nothing here» by class key.
+	 * @param string                                                               $active  Selected class key.
+	 * @param string                                                               $current ARIA current value.
+	 */
+	public static function crests( array $options, string $active, string $current = 'true' ): string {
+		$items = '';
+		foreach ( $options as $key => $option ) {
+			list( $name, $url, $crest ) = $option;
+
+			$items .= '<li><a' . ( empty( $option[4] ) ? '' : ' class="is-empty"' ) . ' href="' . esc_url( $url ) . '"' . ( (string) $key === $active ? ' aria-current="' . esc_attr( $current ) . '"' : '' )
+				. ( '' === $crest ? '>' . esc_html( $name ) : ' aria-label="' . esc_attr( $name ) . '" title="' . esc_attr( $option[3] ?? $name ) . '">'
+				. '<img src="' . esc_url( $crest ) . '" width="30" height="30" alt="" decoding="async">' ) . '</a></li>';
+		}
+		return self::nav( 'class', 'Класс', $items );
+	}
+
+	/**
+	 * Art with its caption on a dark fade. A missing picture gives way to the fallback, then to plain navy.
+	 *
+	 * @param string $image    Picture URL.
+	 * @param string $text     Escaped caption.
+	 * @param string $href     Optional address of the whole cover.
+	 * @param string $fallback Local picture for a failed load.
+	 * @param bool   $eager    Above the fold.
+	 */
+	public static function cover( string $image, string $text, string $href = '', string $fallback = '', bool $eager = false ): string {
+		$tag  = '' === $href ? 'div' : 'a';
+		$next = '' === $fallback ? '' : "if(!this.dataset.next){this.dataset.next=1;this.src='" . esc_url( $fallback ) . "'}else ";
+		$img  = '' === $image ? '' : '<img src="' . esc_url( $image ) . '" width="512" height="512" alt="" decoding="async"' . ( $eager ? '' : ' loading="lazy"' )
+			. ' onerror="' . esc_attr( $next . "this.classList.add('is-broken')" ) . '">';
+		return '<' . $tag . ' class="hs-cover"' . ( '' === $href ? '' : ' href="' . esc_url( $href ) . '"' ) . '>' . $img
+			. '<div class="hs-cover__text">' . $text . '</div></' . $tag . '>';
+	}
+
+	/**
+	 * Section title over the site's gold and navy line, with an optional short fact at the right edge.
+	 *
+	 * @param string $title Plain title.
+	 * @param string $note  Plain text such as a count.
+	 * @param string $id    Optional heading id.
+	 */
+	public static function section( string $title, string $note = '', string $id = '' ): string {
+		return '<div class="hs-sec"><h2' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>' . esc_html( $title ) . '</h2>'
+			. ( '' !== $note ? '<p>' . esc_html( $note ) . '</p>' : '' ) . '</div>';
 	}
 }

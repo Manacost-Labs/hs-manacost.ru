@@ -27,6 +27,7 @@ final class HS_Cosmetics {
 	/** Register virtual pages and scheduled updates. */
 	public static function register(): void {
 		add_filter( 'request', array( self::class, 'request' ) );
+		add_filter( 'hs_class_hero_art', array( HS_Cosmetics_Data::class, 'class_art' ), 10, 3 );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
 		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 20, 2 );
@@ -101,7 +102,6 @@ final class HS_Cosmetics {
 	/** Styles and enhancement for this section only. */
 	public static function enqueue(): void {
 		HS_Category_Archive::enqueue_style();
-		HS_Article_Cards_Render::component_assets();
 		wp_enqueue_style( 'hs-cosmetics', plugin_dir_url( __FILE__ ) . 'cosmetics.css', array(), (string) filemtime( __DIR__ . '/cosmetics.css' ) );
 		do_action( 'hs_enqueue_tool_controls', 'hs-cosmetics' );
 		wp_enqueue_script(

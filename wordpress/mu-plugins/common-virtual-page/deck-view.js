@@ -1,8 +1,8 @@
 (() => {
 	'use strict';
 
-	const VIEW_KEY = 'hs-decks-view-v2';
-	const VIEWS = new Set(['deckview', 'cards', 'list']);
+	const VIEW_KEY = 'hs-decks-brief-view';
+	const VIEWS = new Set(['brief', 'deckview', 'cards', 'list']);
 
 	function savedView() {
 		try {
@@ -16,7 +16,7 @@
 		} catch {
 			/* Storage is optional. */
 		}
-		return 'deckview';
+		return 'brief';
 	}
 
 	function syncView(root) {
@@ -25,6 +25,7 @@
 			button.setAttribute('aria-pressed', String(button.dataset.hsArchView === mode));
 		});
 		root.querySelectorAll('[data-hs-decks-embed]').forEach(box => {
+			box.classList.toggle('hs-view-brief', mode === 'brief');
 			box.classList.toggle('hs-view-deckview', mode === 'deckview');
 			box.classList.toggle('hs-view-cards', mode === 'cards');
 			box.classList.toggle('hs-view-list', mode === 'list');

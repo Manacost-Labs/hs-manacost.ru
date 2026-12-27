@@ -245,6 +245,7 @@ class HS_Archetypes_Data extends HS_Archetypes_Values {
 
 require 'wordpress/mu-plugins/hs-archetypes/render-parts.php';
 require 'wordpress/mu-plugins/hs-card-tile/deck.php';
+require 'wordpress/mu-plugins/hs-card-library/render.php';
 require 'wordpress/mu-plugins/hs-fun-decks/data.php';
 require 'wordpress/mu-plugins/hs-fun-decks/render.php';
 require 'wordpress/mu-plugins/hs-fun-decks/page.php';
@@ -458,6 +459,11 @@ verify( str_contains( $body, 'data-hs-swap="fun-decks"' ), 'Wrapped in HS_Soft_N
 verify( ! empty( $GLOBALS['filters']['rocket_use_native_lazyload_images'] ), 'Native lazyload enabled for WP Rocket' );
 verify( str_contains( $body, 'title="Маг — 2 колоды"' ), 'Class link has Russian count title' );
 verify( str_contains( $body, 'title="Воин — нет колод"' ) && str_contains( $body, 'is-empty' ), 'Empty class marked' );
+verify( str_contains( $body, 'data-hs-fun-search="standard-"' ) && ! str_contains( $body, 'name="q"' ), 'Search waits for the script and never reaches the address' );
+verify( str_contains( $body, '<select name="sort"' ) && str_contains( $body, 'data-hs-arch-view="brief"' ), 'One toolbar holds the order and the short view' );
+verify( str_contains( $body, 'class="hs-fun-summary" hidden' ), 'Nothing to reset, no result line' );
+verify( str_contains( $captured_rows[0]['brief_html'], '55,2%' ) && str_contains( $captured_rows[0]['brief_html'], '80 игр' ) && str_contains( $captured_rows[0]['brief_html'], '/v1/512x/CARD_6.webp' ), 'Short card shows the art, win rate and games' );
+verify( ! str_contains( $captured_rows[2]['brief_html'], '%' ), 'Unknown win rate is not invented' );
 verify( str_contains( $body, 'data-hs-fun-live' ), 'Live region for copy feedback present' );
 verify( count( $captured_rows ) === 3, '3 rows passed to hs_decks_embed' );
 verify( $captured_rows[0]['title'] === 'Маг на силе героя', 'Catalogue Russian title used: ' . $captured_rows[0]['title'] );

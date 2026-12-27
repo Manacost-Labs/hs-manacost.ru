@@ -19,7 +19,7 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 	public const PATH      = '/fun-decks/';
 	public const QUERY_VAR = 'hs_fun_decks';
 	public const SORTS     = array(
-		'score'   => 'Необычные',
+		'score'   => 'Сначала необычные',
 		'games'   => 'По играм',
 		'winrate' => 'По винрейту',
 	);

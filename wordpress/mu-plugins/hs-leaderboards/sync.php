@@ -166,6 +166,7 @@ final class HS_Leaderboards_Sync {
 			}
 		}
 		$extra = '';
+		$tools = '';
 		if ( '' !== $args['player'] ) {
 			$profile = self::fetch(
 				'/player',
@@ -190,8 +191,8 @@ final class HS_Leaderboards_Sync {
 		} else {
 			$latest = (int) ( $entry['table']['board']['season_id'] ?? 0 );
 			$stats  = $season === $latest && ! empty( $entry['thresholds'] ) ? $entry : self::fetch( '/stats', $query );
-			$extra  = HS_Leaderboards_Render::summary( $args, $stats );
+			$tools  = HS_Leaderboards_Render::summary( $args, $stats );
 		}
-		return $extra . HS_Leaderboards_Render::table( $args, $table );
+		return $extra . HS_Leaderboards_Render::table( $args, $table, $tools );
 	}
 }

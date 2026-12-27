@@ -87,7 +87,7 @@
 			return null;
 		}
 		const part = link.closest('.hs-swap');
-		if (!part || link.closest('[data-hs-full-page]') || !(link.closest('[data-hs-swap-nav]') || link.hasAttribute('data-hs-soft'))) {
+		if (!part || !(link.closest('[data-hs-swap-nav]') || link.hasAttribute('data-hs-soft'))) {
 			return null;
 		}
 		const url = new URL(link.href, location.href);
@@ -687,7 +687,8 @@
 		// Read while layout is still clean (the frame just painted; only the detached new part was written since).
 		const leftAt = window.scrollY;
 		const address = part.url || url.pathname + url.search;
-		const focused = old.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+		const mark = (item) => item.getAttribute('href') || (item.matches('select') ? item.name : null);
+		const focused = old.contains(document.activeElement) ? mark(document.activeElement) : null;
 		const previous = shown;
 		// Opt in only at commit, after cancellation checks. An interrupted or batched swap still gets a fresh root.
 		try {
@@ -764,7 +765,7 @@
 				window.scrollTo(window.scrollX, options.scroll);
 			}
 			if (focused) {
-				const again = [...focusScope.querySelectorAll('a[href]')].find((link) => link.getAttribute('href') === focused);
+				const again = [...focusScope.querySelectorAll('a[href], select')].find((item) => mark(item) === focused);
 				again?.focus({ preventScroll: true });
 			}
 			lift(parts, fade);
@@ -938,6 +939,20 @@
 	document.addEventListener('pointerover', (event) => warm(event, event.pointerType === 'mouse' ? 80 : 0), { passive: true });
 	document.addEventListener('pointerout', () => window.clearTimeout(rest), { passive: true });
 	document.addEventListener('focusin', (event) => warm(event, 0));
+
+	// A GET form with data-hs-soft leads where a link with its filled fields would.
+	document.addEventListener('change', ({ target: field }) => field.matches('form[data-hs-soft] select') && field.form.requestSubmit());
+	document.addEventListener('submit', (event) => {
+		const form = event.target;
+		if (event.defaultPrevented || !form.matches('.hs-swap form[data-hs-soft]')) return;
+		event.preventDefault();
+		const link = Object.assign(document.createElement('a'), { href: form.getAttribute('action') });
+		link.search = new URLSearchParams([...new FormData(form)].filter(([, value]) => value.trim()));
+		link.dataset.hsSoft = '';
+		form.append(link);
+		link.click();
+		link.remove();
+	});
 
 	// Only entries of this script (the first one and those it added) swap; a hash-only entry is the page's own.
 	window.addEventListener('popstate', (event) => {

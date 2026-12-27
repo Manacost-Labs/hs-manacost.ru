@@ -22,6 +22,16 @@ check( str_contains( $arch, '<span data-hs-mode="standard" aria-current="page">'
 $rank = HS_Tool_Controls::filter( 'rank', 'Ранг <tier>', array( 'legend' => array( 'Легенда <1>', '/m/' ), 1 => array( 'Топ', '/m/r/' ) ), '1', 'true' );
 check( str_contains( $rank, 'data-hs-swap-nav="rank"' ) && str_contains( $rank, 'aria-label="Ранг &lt;tier&gt;"' ), 'Swap and accessible name' );
 check( str_contains( $rank, 'Легенда &lt;1&gt;' ) && str_contains( $rank, 'aria-current="true">Топ</a>' ), 'Numeric choices and text' );
+$crests = HS_Tool_Controls::crests( array( '' => array( 'Все', '/a/', '' ), 'mage' => array( 'Маг <1>', '/a/?class=mage&q=x', '/mage.webp' ), 'druid' => array( 'Друид', '/a/?class=druid', '/druid.webp', 'Друид — нет колод', true ) ), 'mage' );
+check( str_contains( $crests, '>Все</a>' ) && str_contains( $crests, 'aria-current="true" aria-label="Маг &lt;1&gt;"' ) && str_contains( $crests, '?class=mage&amp;q=x' ), 'Crest links keep a name and the selection' );
+check( str_contains( $crests, 'class="is-empty"' ) && str_contains( $crests, 'title="Друид — нет колод"' ), 'A class without results is marked' );
+$bar = HS_Tool_Controls::bar( $rank, '/a/', '<input name="q">', $crests );
+check( str_contains( $bar, 'method="get" action="/a/" data-hs-soft' ) && str_contains( $bar, '<noscript><button type="submit">' ), 'Fields work with and without the script' );
+check( ! str_contains( HS_Tool_Controls::bar( $rank, '', '' ), '<form' ), 'No form without fields' );
+$cover = HS_Tool_Controls::cover( '/art.webp', '<strong>Имя</strong>', '/x/', '/spare.webp' );
+check( str_contains( $cover, '<a class="hs-cover" href="/x/">' ) && str_contains( $cover, 'loading="lazy"' ) && str_contains( $cover, '/spare.webp' ) && str_contains( $cover, 'is-broken' ), 'Cover link with a spare picture' );
+check( ! str_contains( HS_Tool_Controls::cover( '', 'Имя' ), '<img' ), 'No picture, plain navy' );
+check( str_contains( HS_Tool_Controls::section( 'Декабрь <2026>', '9 обликов' ), '<h2>Декабрь &lt;2026&gt;</h2><p>9 обликов</p>' ), 'Section title with its fact' );
 if ( '--catalog' === ( $argv[1] ?? '' ) ) {
 	// No public route. Render the real controls and tile with local assets only.
 	$mu    = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/';
@@ -65,6 +75,13 @@ header button { font: inherit; background: var(--hs-filter-panel); color: var(--
 ?>
 <h2>Вид колод</h2>
 <?php echo hs_deck_view_switch(); ?>
+<h2>Панель витрины</h2>
+<?php
+	$crest = static fn( string $key ): string => 'data:image/webp;base64,' . base64_encode( file_get_contents( $mu . 'hs-manacost-category-archive/crests/' . $key . '.webp' ) );
+	echo HS_Tool_Controls::bar( HS_Tool_Controls::filter( 'kind', 'Раздел', array( 'a' => array( 'Облики', '/a/' ), 'b' => array( 'Монеты', '/b/' ) ), 'a' ), '/a/', '<label><span>Поиск</span><input type="search" name="q" placeholder="Герой"></label><label><span>Редкость</span><select name="r"><option value="">Любая редкость</option><option value="1">Легендарная</option></select></label>', str_replace( array( 'src="/mage"', 'src="/druid"' ), array( 'src="' . $crest( 'mage' ) . '"', 'src="' . $crest( 'druid' ) . '"' ), HS_Tool_Controls::crests( array( '' => array( 'Все', '/a/', '' ), 'mage' => array( 'Маг', '/m/', '/mage' ), 'druid' => array( 'Друид', '/d/', '/druid', 'Друид — нет колод', true ) ), '' ) ) );
+	echo HS_Tool_Controls::section( 'Декабрь 2026', '9 обликов' );
+	echo '<div style="height:180px;max-width:240px;display:grid">' . HS_Tool_Controls::cover( '', '<strong>Арт не пришёл</strong><small>Маг</small>' ) . '</div>';
+?>
 <h2>Плитки без иллюстрации</h2>
 <ul class="hs-alg-tiles">
 <?php

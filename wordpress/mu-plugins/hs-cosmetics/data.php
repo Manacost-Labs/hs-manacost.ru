@@ -238,6 +238,27 @@ final class HS_Cosmetics_Data {
 	}
 
 	/**
+	 * Art of one bright skin of the class, the same for the same seed.
+	 *
+	 * @param string $image Picture from an earlier filter.
+	 * @param string $hero  Class key.
+	 * @param string $seed  Any stable text, for example a channel name.
+	 */
+	public static function class_art( string $image, string $hero, string $seed ): string {
+		static $ids = null;
+		if ( null === $ids ) {
+			$ids = array();
+			foreach ( self::snapshot( 'heroes' )['items'] ?? array() as $row ) {
+				if ( in_array( $row['rarity'], array( 'mythic', 'full', 'legendary', 'diamond' ), true ) ) {
+					$ids[ $row['class'] ][] = (string) $row['id'];
+				}
+			}
+		}
+		$pool = $ids[ $hero ] ?? array();
+		return $pool ? 'https://art.hearthstonejson.com/v1/512x/' . rawurlencode( $pool[ crc32( $seed ) % count( $pool ) ] ) . '.webp' : $image;
+	}
+
+	/**
 	 * Resolve an offline catalogue or detail page.
 	 *
 	 * @param string               $kind Collection.
@@ -269,12 +290,14 @@ final class HS_Cosmetics_Data {
 		if ( '' !== $id ) {
 			return self::detail( $view, $rows, $id, $names );
 		}
-		$filtered      = array_filter( $rows, static fn( $row ) => self::matches( $row, $args ) );
-		$size          = 'heroes' === $kind ? 48 : 100;
-		$view['total'] = count( $filtered );
-		$view['pages'] = max( 1, (int) ceil( count( $filtered ) / $size ) );
-		$view['page']  = min( $view['pages'], max( 1, (int) ( $args['page'] ?? 1 ) ) );
-		$view['items'] = array_slice( $filtered, ( $view['page'] - 1 ) * $size, $size, true );
+		$filtered = array_filter( $rows, static fn( $row ) => self::matches( $row, $args ) );
+		$size     = 'heroes' === $kind ? 50 : 100;
+		// A month can continue on the next page, so its heading counts the whole selection.
+		$view['months'] = array_count_values( array_map( static fn( $row ) => substr( $row['date'], 0, 7 ), $filtered ) );
+		$view['total']  = count( $filtered );
+		$view['pages']  = max( 1, (int) ceil( count( $filtered ) / $size ) );
+		$view['page']   = min( $view['pages'], max( 1, (int) ( $args['page'] ?? 1 ) ) );
+		$view['items']  = array_slice( $filtered, ( $view['page'] - 1 ) * $size, $size, true );
 		return $view;
 	}
 

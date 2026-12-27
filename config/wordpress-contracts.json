@@ -999,7 +999,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 171
+        "line": 196
       },
       {
         "name": "_deck_code",
@@ -1797,14 +1797,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 131
+        "line": 156
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 168
+        "line": 193
       },
       {
         "name": "_hs_deck_archived",
@@ -3843,7 +3843,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 297
+        "line": 320
       },
       {
         "name": "@dynamic:ce04b2438eb0",
@@ -5033,7 +5033,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/page.php",
-        "line": 44
+        "line": 45
       },
       {
         "name": "hs_cosmetics_disabled",
@@ -5047,7 +5047,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 257
+        "line": 278
       },
       {
         "name": "hs_cosmetics_names",
@@ -5593,7 +5593,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/page.php",
-        "line": 64
+        "line": 69
       },
       {
         "name": "hs_leaderboards_disabled",
@@ -5607,7 +5607,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/data.php",
-        "line": 80
+        "line": 89
       },
       {
         "name": "hs_link_only_ids",
@@ -5880,14 +5880,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/page.php",
-        "line": 54
+        "line": 53
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 734
+        "line": 679
       },
       {
         "name": "hs_streamers_facets",
@@ -5922,7 +5922,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 924
+        "line": 867
       },
       {
         "name": "hs_streamers_live",
@@ -10825,14 +10825,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 131
+        "line": 156
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 168
+        "line": 193
       },
       {
         "name": "edit_post",
