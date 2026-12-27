@@ -1,7 +1,9 @@
 <?php
 /** Exercise tagDiv filter behaviour without a WordPress database. */
 define( 'ABSPATH', __DIR__ );
-function add_action() {}
+function add_action( $hook, $callback ) { $GLOBALS['actions'][ $hook ][] = $callback; }
+function plugin_dir_url( $file ) { return '/wp-content/mu-plugins/'; }
+function wp_enqueue_style( $name, $url ) { $GLOBALS['styles'][] = $url; }
 function add_filter( $hook, $callback, $priority = 10 ) { $GLOBALS['filters'][ $hook ][ $priority ][] = $callback; }
 function get_category( $id ) { return (object) array( 'slug' => 2006 === $id ? 'vip' : 'novosti' ); }
 function is_admin() { return false; }
@@ -20,6 +22,9 @@ class WP_Post {
 }
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-page-feeds.php';
 if ( is_front_page() ) {
+	foreach ( $GLOBALS['actions']['wp_enqueue_scripts'] ?? array() as $enqueue ) {
+		$enqueue();
+	}
 	$tag = 'td_flex_block_1';
 	add_shortcode( $tag, array( 'td_global_blocks', 'proxy_function' ) );
 	ob_start();
@@ -69,7 +74,7 @@ if ( is_front_page() ) {
 	$remember( range( 29, 33 ) );
 	$guides = $callback( $classes, null, $tag );
 	$remember( range( 34, 38 ) );
-	echo json_encode( array( $bg, $guides, $callback( $attrs + array( 'post_ids' => '1,2' ), null, $tag ), $grids ) );
+	echo json_encode( array( $bg, $guides, $callback( $attrs + array( 'post_ids' => '1,2' ), null, $tag ), $grids, $GLOBALS['styles'] ?? array() ) );
 	exit;
 }
 HS_Page_Feeds::start();
