@@ -9,6 +9,8 @@ add_filter('pre_http_request', static function ($pre, $args, $url) {
     $data = $responses[$path] ?? [];
     if ($path === '/v1/leaderboards' && ($query['season'] ?? '') === '157') {
         $data['board']['season_id'] = 157;
+        $data['board']['final'] = true;
+        $data['snapshot']['as_of_day'] = '2026-11-30';
         $data['rows'][0]['name'] = 'EarlyBird';
     }
     return ['headers'=>['content-type'=>'application/json'], 'body'=>wp_json_encode(['data'=>$data]),

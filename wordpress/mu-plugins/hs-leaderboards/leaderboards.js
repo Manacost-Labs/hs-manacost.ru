@@ -19,36 +19,24 @@
 			};
 		} catch { if (button) button.hidden = true; }
 	}
-	async function attach(root) {
+	function buildUrl(form) {
+		const data = new FormData(form);
+		const params = new URLSearchParams();
+		const mode = String(data.get('mode') || '').trim();
+		const region = String(data.get('region') || '').trim();
+		const season = String(data.get('season') || '').trim();
+		const q = String(data.get('q') || '').trim();
+		const rank = q ? '' : String(data.get('rank') || '').trim();
+		if (mode && mode !== 'standard') params.set('mode', mode);
+		if (region && region !== 'EU') params.set('region', region);
+		if (season && season !== (form.dataset.latestSeason || '')) params.set('season', season);
+		if (q) params.set('q', q);
+		if (rank) params.set('rank', rank);
+		const query = params.toString();
+		return form.action + (query ? '?' + query : '');
+	}
+	async function loadPanel(form, panel) {
 		pending?.abort();
-		const form = root.querySelector('#hs-leaderboards form');
-		if (!form) return;
-		savedPlayer(form);
-		form.elements.q.addEventListener('focus', event => {
-			if (!event.target.value && event.target.placeholder) {
-				event.target.value = event.target.placeholder;
-				event.target.select();
-			}
-		});
-		form.addEventListener('input', ({target}) => {
-			if (target.name === 'rank') form.elements.q.value = '';
-			if (target.name === 'q' || target.name === 'rank') form.elements.q.placeholder = '';
-			if (target.name === 'q') form.elements.rank.value = '';
-		});
-		form.addEventListener('submit', event => {
-			event.preventDefault();
-			const link = document.createElement('a');
-			link.href = form.action + '?' + new URLSearchParams(new FormData(form));
-			link.dataset.hsSoft = '';
-			form.append(link);
-			link.click();
-			link.remove();
-		});
-		const panel = root.querySelector('[data-ladder]');
-		if (!panel) {
-			reveal(root);
-			return;
-		}
 		pending = new AbortController();
 		const status = panel.firstElementChild;
 		status.textContent = 'Загружаем данные…';
@@ -68,12 +56,52 @@
 			const retry = document.createElement('a');
 			retry.href = location.href;
 			retry.textContent = 'Повторить';
+			retry.addEventListener('click', event => {
+				event.preventDefault();
+				loadPanel(form, panel);
+			});
 			status.append(retry);
 		}
 	}
+	function attach(root) {
+		pending?.abort();
+		const form = root.querySelector('#hs-leaderboards form');
+		if (!form) return;
+		savedPlayer(form);
+		form.elements.q.addEventListener('focus', event => {
+			if (!event.target.value && event.target.placeholder) {
+				event.target.value = event.target.placeholder;
+				event.target.select();
+			}
+		});
+		form.addEventListener('input', ({target}) => {
+			if (target.name === 'rank') form.elements.q.value = '';
+			if (target.name === 'q' || target.name === 'rank') form.elements.q.placeholder = '';
+			if (target.name === 'q') form.elements.rank.value = '';
+		});
+		form.addEventListener('submit', event => {
+			event.preventDefault();
+			const link = document.createElement('a');
+			link.href = buildUrl(form);
+			link.dataset.hsSoft = '';
+			form.append(link);
+			link.click();
+			link.remove();
+		});
+		const panel = root.querySelector('[data-ladder]');
+		if (!panel) {
+			reveal(root);
+			return;
+		}
+		loadPanel(form, panel);
+	}
 	function reveal(root) {
 		const target = root.querySelector('#hs-leaderboards section, #hs-leaderboards tr[aria-current]');
-		if (target) target.scrollIntoView({ block: 'center' });
+		if (!target) return;
+		const rect = target.getBoundingClientRect();
+		if (rect.top < 0 || rect.bottom > window.innerHeight) {
+			target.scrollIntoView({ block: 'nearest' });
+		}
 	}
 	attach(document);
 	document.addEventListener('hs:swap', event => {
