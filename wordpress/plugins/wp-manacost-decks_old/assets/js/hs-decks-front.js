@@ -260,6 +260,7 @@ jQuery(document).ready(function($) {
         }
 
         portraitObserver.unobserve(img);
+        img.style.removeProperty('content-visibility');
         if (!url || img.naturalWidth) return;
 
         // Several decks can share a portrait. Count each in-flight URL once.
@@ -329,6 +330,8 @@ jQuery(document).ready(function($) {
 
         img.removeAttribute('srcset');
         if (portraitObserver && img.matches('.deck-list-card-art img')) {
+            // Keep the frame measurable without painting the browser's broken-image icon.
+            img.style.contentVisibility = 'hidden';
             portraitObserver.observe(img);
             return;
         }

@@ -64,7 +64,7 @@ for (const view of ['list', 'cards']) {
   });
 }
 
-const cardArt = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>' };
+const cardArt = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20" fill="#163ecc"/></svg>' };
 const face = (id: number) => `<a class="deck-list-card-face" href="#card-${id}">
   <span class="deck-list-card-art" data-cost="3">
     <img alt="Карта ${id}" src="https://art.invalid/${id}" data-fallback="https://proxy.invalid/${id}" width="40" height="40">
@@ -94,6 +94,10 @@ test('portraits that failed before the feed script ran still get a retry', async
   await expect.poll(() => decoded(0)).toBe(true);
   await expect(page.getByRole('link', { name: 'Карта 0' })).toBeVisible();
   expect(await decoded(1)).toBe(true);
+  const portraits = page.locator('.deck-list-card-art');
+  const recovered = await portraits.nth(0).screenshot();
+  const direct = await portraits.nth(1).screenshot();
+  expect(recovered.equals(direct), 'A recovered picture should look like a direct hit').toBe(true);
   const missing = page.locator('.deck-list-card-art').nth(2);
   await expect(missing.locator('img')).toBeHidden();
   await expect.poll(() => missing.evaluate(el => getComputedStyle(el, '::after').content)).toContain('3');
@@ -109,6 +113,7 @@ function holdResponses() {
 
 test('a failed art host cannot send the whole list to PHP at once', async ({ page }) => {
   const { hold, release } = holdResponses();
+  const first = holdResponses();
   const count = 40;
   await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
     <div class="deck-card"><div id="visible" style="display:grid;grid-template-columns:repeat(6,40px)"></div>
@@ -122,10 +127,11 @@ test('a failed art host cannot send the whole list to PHP at once', async ({ pag
   await page.route('https://art.invalid/**', route => route.abort());
   await page.route('https://proxy.invalid/**', async route => {
     // Failed retries also have to free a slot for later pictures.
-    const fail = requests.length < 16;
+    const slot = requests.length;
+    const fail = slot < 16;
     requests.push(new URL(route.request().url()).pathname);
     peak = Math.max(peak, ++current);
-    await hold;
+    await (slot === 0 ? first.hold : hold);
     current--;
     return route.fulfill(fail ? { status: 503 } : cardArt);
   });
@@ -138,17 +144,31 @@ test('a failed art host cannot send the whole list to PHP at once', async ({ pag
     // Let visibility callbacks finish before releasing the first responses.
     await page.evaluate(() => new Promise<void>(resolve =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    await expect(page.locator('#visible img[src^="https://proxy.invalid/"]')).toHaveCount(16);
-    // Hide the list in the same event that frees the first slot, before the next frame.
+    const requested = page.locator('#visible img[src^="https://proxy.invalid/"]');
+    await expect(requested).toHaveCount(16);
+    const queued = page.locator('#visible .deck-list-card-art:has(img[data-fallback])').first();
+    // A queued portrait must keep its name and show only the empty frame, without a broken-image icon.
+    await expect(queued.locator('..')).toHaveAccessibleName(/^Карта \d+$/);
+    const frame = await queued.screenshot();
+    const empty = await queued.screenshot({ style: '#visible img {visibility:hidden!important}' });
+    expect(frame.equals(empty), 'The browser must not draw a broken portrait').toBe(true);
+
+    first.release();
+    // One finished request should let through exactly one more.
+    await expect(requested).toHaveCount(17);
+    await expect(page.locator('#visible .is-broken img')).toHaveCount(1);
+    await expect.poll(() => requests.length).toBe(17);
+    // Hide the list in an error handler before the next visibility update.
     await page.locator('#visible').evaluate(el =>
       el.addEventListener('error', () => { el.style.display = 'none'; }, { capture: true, once: true }));
   } finally {
+    first.release();
     release();
   }
   await expect(page.locator('#visible .is-broken img')).toHaveCount(16);
   await expect(page.locator('#visible')).toBeHidden();
-  await expect(page.locator('#visible img[src^="https://proxy.invalid/"]')).toHaveCount(16);
-  expect(requests).toHaveLength(16);
+  await expect(page.locator('#visible img[src^="https://proxy.invalid/"]')).toHaveCount(17);
+  expect(requests).toHaveLength(17);
   await page.locator('#visible').evaluate(el => { el.style.display = 'grid'; });
   await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
     images.filter(img => img.naturalWidth).length)).toBe(count - 16);
