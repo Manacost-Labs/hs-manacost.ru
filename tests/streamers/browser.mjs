@@ -56,6 +56,11 @@ try {
     await page.goto(url + 'sparse_player/');
     await main.getByRole('heading', { name: 'Канал', exact: true }).waitFor();
     assert.equal(await main.locator('svg polyline').count(), 0, 'Sparse profile must not draw fake polyline');
+    // Foreign hosts are blocked here, as Twitch may be for a reader: the letter stays, not a broken picture.
+    const avatar = page.locator('.hs-cat-head .hs-avatar');
+    await avatar.locator('img.is-broken').waitFor({ state: 'hidden' });
+    assert.equal(await avatar.locator('img').evaluate(img => getComputedStyle(img).visibility), 'hidden');
+    assert.equal((await avatar.textContent()).trim(), 'S');
     await fits();
     await page.goto(url + 'single_day_pro/');
     await main.locator('.hs-stream-day').getByText('#15').waitFor();

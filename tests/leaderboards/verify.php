@@ -85,6 +85,7 @@ check(!str_contains($final_html, 'За сутки') && str_contains($final_html,
 $filtered['hs_leaderboards_faces'] = ['alpha'=>['best'=>1,'avatar'=>'https://cdn.example/alpha.png'],'steady'=>['best'=>1,'avatar'=>'https://cdn.example/steady.png'],'fresh'=>['best'=>9,'avatar'=>'https://cdn.example/fresh.png']];
 $face_html = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection([]), $zero_vs_na);
 check(str_contains($face_html, 'steady.png') && !str_contains($face_html, 'fresh.png'), 'A namesake who never stood this high gets no streamer picture');
+check(1 === preg_match('~<span class="hs-avatar"[^>]*>S<img [^>]*steady\.png"[^>]*is-broken[^>]*></span>~', $face_html), 'A picture that does not load leaves the first letter of the name');
 check(!str_contains(HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['mode'=>'arena']), $zero_vs_na), 'steady.png'), 'Streamer pictures belong to the ladder only');
 check(str_contains($face_html, 'lb-top lb-top--1'), 'Leaders are marked');
 unset($filtered);
