@@ -11,7 +11,7 @@ require_once __DIR__ . '/../common-virtual-page/head.php';
 
 /** Only the unfiltered primary page with a snapshot belongs in search. */
 final class HS_Leaderboards_Seo {
-	use HS_Virtual_Page_Head;
+	use HS_Virtual_Head_Buffer;
 
 	public const TITLE        = 'Таблицы лидеров Hearthstone';
 	public const TRAIL        = array( array( 'Главная', '/' ), array( 'Таблицы лидеров', '/leaderboards/' ) );

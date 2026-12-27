@@ -10,7 +10,7 @@ require_once __DIR__ . '/../common-virtual-page/head.php';
 
 /** Install head filters only after a successful route match. */
 final class HS_Streamers_Seo {
-	use HS_Virtual_Page_Head;
+	use HS_Virtual_Head_Buffer;
 
 	private const HOST = 'https://hs-manacost.ru';
 	private const MAP  = '/sitemap-streamers.xml';
