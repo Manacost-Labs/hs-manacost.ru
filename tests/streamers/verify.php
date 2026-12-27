@@ -187,6 +187,18 @@ check( str_contains( $snow_html, 'data-chart="classes"' ), 'Missing class distri
 check( str_contains( $snow_html, 'Топ-25 Легенды на ДК' ), 'VOD title missing' );
 check( ! str_contains( $snow_html, '<script>' ), 'XSS leaked into profile HTML' );
 
+// Five observations near one edge must not place overlapping date labels there.
+foreach ( array( array( 0, 1, 2, 3, 100 ), array( 0, 97, 98, 99, 100 ), array( 0, 1, 2, 50, 100 ) ) as $days ) {
+	$points = array();
+	foreach ( $days as $day ) {
+		$points[] = array( 'played' => 1704067200 + $day * DAY_IN_SECONDS, 'peak' => 4 + $day, 'wins' => 5, 'losses' => 4 ) + $snow_view['filtered'][0];
+	}
+	$chart = HS_Streamers_Charts::render( $points, array() );
+	preg_match_all( '/class="hs-stream-plot__x" style="left:([0-9.]+)%"/', $chart, $mid_labels );
+	check( $mid_labels[1] === ( in_array( 50, $days, true ) ? array( '50', '50' ) : array() ), 'Middle date labels must stay clear of both end dates' );
+	check( substr_count( $chart, 'hs-stream-plot__dot' ) === 10, 'Keep all rank and win-rate observations' );
+}
+
 // Sparse profile: honest empty states for charts and extra socials, valid Twitch URL fallback, no fake polyline or 0% winrate.
 HS_Streamers_Page::$slug = 'sparse_player';
 $sparse_view             = HS_Streamers_Data::view( 'sparse_player', array() );

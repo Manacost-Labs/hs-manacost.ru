@@ -330,19 +330,25 @@ final class HS_Streamers_Charts {
 	 * @return array<int,string>
 	 */
 	private static function day_ticks( array $days ): array {
-		$count = count( $days );
-		if ( $count <= 4 ) {
-			return array(
-				0          => $days[0],
-				$count - 1 => $days[ $count - 1 ],
-			);
+		$last  = count( $days ) - 1;
+		$ticks = array( 0 => $days[0] );
+		// Calendar gaps can place the median observation right beside an endpoint.
+		$distance = 15.0;
+		$middle   = null;
+		if ( $last >= 4 ) {
+			for ( $i = 1; $i < $last; ++$i ) {
+				$gap = abs( self::day_share( $days, $i ) - 50.0 );
+				if ( $gap <= $distance ) {
+					$middle   = $i;
+					$distance = $gap;
+				}
+			}
 		}
-		$mid = (int) round( ( $count - 1 ) / 2 );
-		return array(
-			0          => $days[0],
-			$mid       => $days[ $mid ],
-			$count - 1 => $days[ $count - 1 ],
-		);
+		if ( null !== $middle ) {
+			$ticks[ $middle ] = $days[ $middle ];
+		}
+		$ticks[ $last ] = $days[ $last ];
+		return $ticks;
 	}
 
 	/**
