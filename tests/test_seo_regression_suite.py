@@ -2,6 +2,7 @@ import importlib.util
 import json
 import pathlib
 import unittest
+from unittest.mock import patch
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -93,6 +94,39 @@ class SeoRegressionSuiteTests(unittest.TestCase):
         self.assertIn("OG_DESCRIPTION_MISMATCH", codes)
         self.assertIn("SCHEMA_WRONG_WEBPAGE_URL", codes)
         self.assertIn("SELF_LOOP_BREADCRUMB", codes)
+
+    def test_expansions_hub_requires_one_permanent_redirect_to_an_indexable_page(self):
+        mod = _load_module()
+        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        spec = next(row for row in manifest["urls"] if row["id"] == "hub-expansions")
+        host = manifest["primary_host"]
+        source = spec.get("host", host) + spec["path"]
+        self.assertEqual(source, "https://hs-manacost.ru/dopolneniya-hearthstone/")
+
+        def critical_codes(*responses):
+            with patch.object(mod, "fetch_once", side_effect=responses):
+                fetched = mod.fetch_with_redirects(source)
+            result = mod.evaluate_entry(spec, fetched, host)
+            return {f["code"] for f in result["findings"] if f["severity"] == "CRITICAL"}
+
+        location = {"location": ["/expansions/"]}
+        redirect = (301, location, b"")
+        canonical = b'<link rel="canonical" href="https://hs-manacost.ru/expansions/">'
+        heading = b"<h1>Hearthstone expansions</h1>"
+        body = b'<title>Expansions</title><meta name="description" content="All expansions">'
+        body += canonical + heading + b"x" * 2500
+        page = (200, {"content-type": ["text/html"]}, body)
+
+        self.assertEqual(critical_codes(redirect, page), set())
+        self.assertIn("STATUS_MISMATCH", critical_codes(page))
+        self.assertIn("STATUS_MISMATCH", critical_codes((302, location, b""), page))
+        other = (301, {"location": ["/other/"]}, b"")
+        self.assertIn("REDIRECT_TARGET_MISMATCH", critical_codes(other, page))
+        self.assertIn("REDIRECT_CHAIN", critical_codes(other, redirect, page))
+        self.assertIn("REDIRECT_FINAL_NOT_200", critical_codes(redirect, (404, {}, b"")))
+        self.assertIn("UNEXPECTED_NOINDEX", critical_codes(redirect, (200, {"x-robots-tag": ["noindex"]}, body)))
+        self.assertIn("MISSING_CANONICAL", critical_codes(redirect, (200, {}, body.replace(canonical, b""))))
+        self.assertIn("MISSING_H1", critical_codes(redirect, (200, {}, body.replace(heading, b""))))
 
     def test_term_archive_or_one_indexable_redirect_to_its_own_archetype(self):
         mod = _load_module()

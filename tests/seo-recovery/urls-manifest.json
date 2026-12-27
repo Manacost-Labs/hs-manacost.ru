@@ -51,7 +51,7 @@
     {"id": "hub-bg-games", "group": "editorial_hubs", "path": "/battleground/games/", "expect_status": 200, "expect_indexable": true, "expect_h1_min": 1},
     {"id": "hub-arena-class-tiers", "group": "editorial_hubs", "path": "/arena/class-tier-list/", "expect_status": 200, "expect_indexable": true, "expect_h1_min": 1},
     {"id": "hub-arena-card-tiers", "group": "editorial_hubs", "path": "/arena/card-tier-list/", "expect_status": 200, "expect_indexable": true, "expect_h1_min": 1},
-    {"id": "hub-expansions", "group": "editorial_hubs", "path": "/dopolneniya-hearthstone/", "expect_status": 200, "expect_indexable": true, "expect_h1_min": 1},
+    {"id": "hub-expansions", "group": "editorial_hubs", "path": "/dopolneniya-hearthstone/", "expect_status": 301, "expect_redirect_path": "/expansions/", "expect_max_hops": 1, "expect_indexable": true, "expect_h1_min": 1},
     {"id": "hub-feedback", "group": "editorial_hubs", "path": "/feedback/", "expect_status": 200, "expect_indexable": true, "expect_og_description": true},
     {"id": "hub-jobs", "group": "editorial_hubs", "path": "/jobs/", "expect_status": 200, "expect_indexable": true, "expect_og_description": true},
 
