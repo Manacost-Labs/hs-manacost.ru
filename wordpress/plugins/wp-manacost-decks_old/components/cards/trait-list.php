@@ -92,7 +92,7 @@ trait HS_Decks_Card_List {
     /**
      * Строка колоды для вида «Список»: класс, название, пыль, винрейт, игры,
      * стример, время добавления, кнопка копирования, портреты карт с подсказкой и кривая маны.
-     * В виде «Картинки» строка скрыта CSS, её портреты не загружаются.
+     * В видах «Картинки» и «Плитки» строка скрыта CSS, её портреты не загружаются.
      */
     private function render_deck_list_row(array $deck, array $list) {
         $title_html = $deck['permalink'] !== ''
@@ -124,7 +124,7 @@ trait HS_Decks_Card_List {
                 . $this->render_streamer_name($deck['post_id'], $deck['streamer']) . '</dd></div>';
         }
         if (!empty($deck['added']['html'])) {
-            $html .= '<div class="deck-list-stat deck-list-stat--date"><dt>Добавлена</dt><dd>' . $deck['added']['html'] . '</dd></div>';
+            $html .= '<div class="deck-list-stat deck-list-stat--date"><dt>' . esc_html($deck['added']['label']) . '</dt><dd>' . $deck['added']['html'] . '</dd></div>';
         }
         $html .= '</dl>';
         $html .= $deck['deck_code'] !== '' ? $this->render_copy_code_button($deck['deck_code']) : '';

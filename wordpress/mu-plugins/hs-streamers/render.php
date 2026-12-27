@@ -388,24 +388,18 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		$cards  = $data ? HS_Archetypes_Data::deck_cards( $data ) : array();
 		$has_wl = is_int( $deck['wins'] ?? null ) && is_int( $deck['losses'] ?? null );
 		$games  = $has_wl ? $deck['wins'] + $deck['losses'] : 0;
-		$title  = $name . ' · ' . wp_date( 'd.m.Y', $deck['played'] );
-		$title .= ! empty( $deck['peak'] ) ? ' · #' . (int) $deck['peak'] : '';
-		if ( ! empty( $deck['latest'] ) && $deck['latest'] !== $deck['peak'] ) {
-			$title .= ' · Последний #' . (int) $deck['latest'];
-		}
-		$link = $item && ! HS_Archetypes_Page::disabled() ? HS_Archetypes_Page::detail_url( $format, $slug ) : '';
+		$link   = $item && ! HS_Archetypes_Page::disabled() ? HS_Archetypes_Page::detail_url( $format, $slug ) : '';
 		return array(
-			'title'      => $title,
-			'code'       => $deck['code'],
-			'class'      => $hero,
-			'class_name' => HS_Archetypes_Data::CLASSES[ $hero ],
-			'games'      => $games,
-			'winrate'    => $games > 0 ? 100 * (int) $deck['wins'] / $games : null,
-			'mode'       => $format,
-			'permalink'  => $link,
-			'cards_html' => hs_deck_tiles( (array) $cards, $name ),
-			'brief_html' => HS_Streamers_Parts::deck_row( $deck, $name, $link ),
-			'brief_copy' => 'Код',
+			'title'       => $name,
+			'code'        => $deck['code'],
+			'class'       => $hero,
+			'class_name'  => HS_Archetypes_Data::CLASSES[ $hero ],
+			'games'       => $games,
+			'winrate'     => $games > 0 ? 100 * (int) $deck['wins'] / $games : null,
+			'mode'        => $format,
+			'permalink'   => $link,
+			'cards_html'  => hs_deck_tiles( (array) $cards, $name ),
+			'played_html' => HS_Streamers_Parts::played( $deck ),
 		);
 	}
 
@@ -425,13 +419,12 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 			'hs_decks_embed',
 			'',
 			array(
-				'rows'  => $rows,
-				'wrap'  => 'hs-stream-feed',
-				'brief' => true,
+				'rows' => $rows,
+				'wrap' => 'hs-stream-feed',
 			)
 		);
 		return HS_Tool_Controls::section( 'Колоды со стримов', self::number( $total ) . ' ' . self::plural( $total, 'колода', 'колоды', 'колод' ) )
-			. ( '' !== $html ? hs_deck_view_switch( true, true ) . $html : $fallback );
+			. ( '' !== $html ? hs_deck_view_switch() . $html : $fallback );
 	}
 
 	/**

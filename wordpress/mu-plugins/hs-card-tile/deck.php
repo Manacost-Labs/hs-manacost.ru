@@ -8,32 +8,18 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Deckview is selected until each page restores its own saved choice.
- *
- * @param bool $embedded Let the host page handle the buttons instead of the feed.
- * @param bool $brief    The page prints short cards and opens with them.
+ * The same three views on every page with decks. Pictures come first until the reader chooses another one;
+ * hs-decks-front.js handles the buttons and remembers one choice for the whole site.
  */
-function hs_deck_view_switch( bool $embedded = false, bool $brief = false ): string {
-	$first = $brief ? 'brief' : 'deckview';
+function hs_deck_view_switch(): string {
 	$views = array(
-		'brief'    => array( 'Кратко', '<path d="M2 2h12v5H2zM2 10h12M2 14h8"/>' ),
-		'deckview' => array( 'Deckview', '<path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3"/>' ),
-		'cards'    => array(
-			'Картинки',
-			'<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/>'
-			. '<rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>',
-		),
-		'list'     => array( 'Список', '<path d="M2 4h12M2 8h12M2 12h12"/>' ),
+		'deckview' => array( 'Картинки', '<path d="M2 2h12v12H2zM2 11l4-4 3 3 2-2 3 3"/>' ),
+		'cards'    => array( 'Плитки', '<path d="M2 2h12v3H2zM2 6.5h12v3H2zM2 11h12v3H2z"/>' ),
+		'list'     => array( 'Список', '<path d="M2 4h.01M5 4h9M2 8h.01M5 8h9M2 12h.01M5 12h9"/>' ),
 	);
-	if ( ! $brief ) {
-		unset( $views['brief'] );
-	}
-	$html = '<div class="' . ( $embedded ? 'hs-arch-view-toggle' : 'hs-view-toggle' ) . ' hs-decks-view-switch" role="group" aria-label="'
-		. ( $embedded ? 'Вид колод' : 'Вид ленты' ) . '">';
+	$html  = '<div class="hs-view-toggle hs-decks-view-switch" role="group" aria-label="Вид колод">';
 	foreach ( $views as $view => list( $label, $icon ) ) {
-		$html .= '<button type="button" class="hs-view-btn" data-view="' . esc_attr( $view ) . '"'
-			. ( $embedded ? ' data-hs-arch-view="' . esc_attr( $view ) . '"' : '' )
-			. ' aria-pressed="' . ( $first === $view ? 'true' : 'false' ) . '">'
+		$html .= '<button type="button" class="hs-view-btn" data-view="' . esc_attr( $view ) . '" aria-pressed="' . ( 'deckview' === $view ? 'true' : 'false' ) . '">'
 			. '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">'
 			. $icon . '</svg><span>' . esc_html( $label ) . '</span></button>';
 	}

@@ -4,11 +4,23 @@ jQuery(document).ready(function($) {
     // Карточки, встроенные в чужие страницы (архетипы): без пагинации, рекламы и счётчика просмотров ленты.
     const embedSelector = '[data-hs-decks-embed]';
     const deckviewOrigin = 'https://api.decks.hs-manacost.ru';
-    // Start the first deck immediately, then load visible decks. Keep the existing content on any failure.
+    // One choice of the view for the whole site; an inline script applies it before the first paint.
+    const viewKey = 'hs-decks-view-v3';
+    const views = ['deckview', 'cards', 'list'];
+    const viewBoxes = '.hs-decks-container-server:not(.hs-deck-group-list)';
+    let view = 'deckview';
+    try {
+        const saved = localStorage.getItem(viewKey);
+        if (views.includes(saved)) view = saved;
+    } catch { /* Without storage the choice lasts until the next load. */ }
+
+    // Pictures load a screen ahead of the reader. When another view is open they are made ready
+    // too, once the page has loaded, so that the switch shows them at once.
     const pending = new Map();
     const waiting = [];
     let running = 0;
     let resumeAt = 0;
+    let ahead = false;
     const visible = new Set();
     const observer = window.IntersectionObserver && new IntersectionObserver(entries => {
         for (const { target, isIntersecting } of entries) {
@@ -17,21 +29,40 @@ jQuery(document).ready(function($) {
             if (isIntersecting && !waiting.includes(target)) waiting.push(target);
         }
         drain();
-    });
+    }, { rootMargin: '900px 0px' });
+
+    function needsPicture(card) {
+        return card.isConnected && card.closest(ahead ? '.hs-view-deckview, ' + viewBoxes : '.hs-view-deckview');
+    }
+
+    // The deck list takes the place of a picture that will not come.
+    function dropPlace(card) {
+        card.querySelector(':scope > .hs-deckview.is-waiting')?.remove();
+    }
 
     function drain() {
-        while (running < 2 && waiting.length) {
+        while (running < 4 && waiting.length) {
             const card = waiting.shift();
             if (!visible.has(card)) continue;
             visible.delete(card);
             observer?.unobserve(card);
-            if (!card.isConnected || !card.closest('.hs-view-deckview') || Date.now() < resumeAt) continue;
+            if (!needsPicture(card) || card.dataset.deckviewBusy) continue;
+            const saved = card.querySelector('.deck-feed-preview img:not([data-deckview-ru])');
+            if (saved) {
+                // A hidden lazy image would start only after the switch.
+                saved.loading = 'eager';
+                continue;
+            }
             const code = card.querySelector('.copy-code-btn[data-code]')?.dataset.code.trim() || card.querySelector('.deck-code-input')?.value.trim();
-            if (!code || !/^AA[A-Za-z0-9+/=]{8,2046}$/.test(code) || card.dataset.deckviewBusy) continue;
+            if (!code || !/^AA[A-Za-z0-9+/=]{8,2046}$/.test(code) || Date.now() < resumeAt) {
+                dropPlace(card);
+                continue;
+            }
             card.dataset.deckviewBusy = '1';
             running++;
             showDeck(card, code).catch(() => {
                 pending.delete(code);
+                dropPlace(card);
             }).finally(() => {
                 delete card.dataset.deckviewBusy;
                 running--;
@@ -42,7 +73,7 @@ jQuery(document).ready(function($) {
 
     async function requestDeck(code) {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 15000);
+        const timer = setTimeout(() => controller.abort(), 8000);
         try {
             // Deckview defaults to Russian. Keep its existing cache key and the localized title in WordPress.
             const response = await fetch(deckviewOrigin + '/render?deck_code=' + encodeURIComponent(code) + '&image_style=parchment', {
@@ -91,7 +122,7 @@ jQuery(document).ready(function($) {
             pending.set(code, requestDeck(code));
         }
         const { full, preview } = await pending.get(code);
-        if (!card.isConnected || !card.closest('.hs-view-deckview')) return;
+        if (!needsPicture(card)) return;
         const image = new Image();
         image.alt = 'Состав колоды ' + (card.querySelector('.deck-title')?.textContent.trim() || '');
         image.referrerPolicy = 'no-referrer';
@@ -102,12 +133,17 @@ jQuery(document).ready(function($) {
             if (preview === full) throw error;
             await loadPicture(image, full);
         }
-        if (!card.isConnected || !card.closest('.hs-view-deckview')) return;
-        const link = document.createElement('a');
+        if (!needsPicture(card)) return;
+        const place = card.querySelector(':scope > .hs-deckview');
+        const link = place || document.createElement('a');
         link.className = 'hs-deckview';
         link.href = full;
         link.dataset.hsLightbox = '';
         link.append(image);
+        if (place) {
+            place.style.aspectRatio = image.naturalWidth + ' / ' + image.naturalHeight;
+            return;
+        }
         const anchor = card.querySelector(':scope > .deck-image') || card.querySelector(':scope > .deck-header');
         if (anchor?.classList.contains('deck-feed-preview')) {
             // Reuse the frame so a shorter, title-free image won't move the copy button.
@@ -126,13 +162,18 @@ jQuery(document).ready(function($) {
     }
 
     function watchDecks(scope) {
-        const cards = scope.querySelectorAll('.hs-view-deckview .deck-card:not(.hs-decks-ad-card)');
-        cards.forEach((card, index) => {
-            if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview')) return;
+        const cards = scope.querySelectorAll('.hs-view-deckview .deck-card' + (ahead ? ', ' + viewBoxes + ' .deck-card' : ''));
+        // Start the first deck at once, the others when the reader comes near.
+        const first = [...cards].find(card => !card.matches(feedAdSelector));
+        cards.forEach(card => {
+            if (card.matches(feedAdSelector) || card.dataset.deckviewBusy || card.querySelector('.hs-deckview:not(.is-waiting)')) return;
             const saved = card.querySelector('.deck-feed-preview');
-            if (saved && !saved.querySelector('[data-deckview-ru]')) return;
-            if (saved || index) {
-                observer?.observe(card);
+            const open = card.closest('.hs-view-deckview');
+            // The browser loads the saved pictures of the open view by itself.
+            if (open && saved && !saved.querySelector('[data-deckview-ru]')) return;
+            if (card !== first || saved || !open) {
+                if (observer) observer.observe(card);
+                else dropPlace(card);
                 return;
             }
             visible.add(card);
@@ -141,13 +182,37 @@ jQuery(document).ready(function($) {
         drain();
     }
 
-    function preferredView() {
-        try {
-            const saved = localStorage.getItem('hs-decks-feed-view-v2');
-            if (saved === 'cards' || saved === 'list') return saved;
-        } catch { /* Storage is optional. */ }
-        return 'deckview';
+    function prepareDecks() {
+        if (ahead) return;
+        ahead = true;
+        watchDecks(document);
     }
+
+    function applyView() {
+        document.querySelectorAll(viewBoxes).forEach(box => {
+            if (box.classList.contains('hs-view-' + view)) return;
+            box.dispatchEvent(new CustomEvent('hs:view', { bubbles: true, detail: view }));
+            views.forEach(name => box.classList.toggle('hs-view-' + name, name === view));
+        });
+        document.querySelectorAll('.hs-view-btn[data-view]').forEach(button => {
+            button.setAttribute('aria-pressed', String(button.dataset.view === view));
+        });
+        watchDecks(document);
+    }
+
+    document.addEventListener('click', event => {
+        const button = event.target.closest?.('.hs-view-btn[data-view]');
+        if (!button || !views.includes(button.dataset.view)) return;
+        view = button.dataset.view;
+        applyView();
+        try { localStorage.setItem(viewKey, view); } catch { /* Optional. */ }
+    });
+    // Pages that change in place bring a new switch and new decks.
+    ['hs:swap', 'hscl:navigated'].forEach(type => document.addEventListener(type, applyView));
+    // The pointer reaches the switch before the click does.
+    ['pointerover', 'focusin'].forEach(type => document.addEventListener(type, event => {
+        if (event.target.closest?.('.hs-view-btn')) prepareDecks();
+    }, { passive: true }));
 
     // Article shortcodes have no feed controls. The picture uploaded with the deck is the editor's choice
     // and stays; Deckview only fills in for a deck without one, whatever view the reader picked in the feed.
@@ -155,7 +220,12 @@ jQuery(document).ready(function($) {
         if (!card.querySelector(':scope > .deck-image img')) card.parentElement.classList.add('hs-view-deckview');
     });
     document.addEventListener('hs:deckview', event => watchDecks(event.target));
-    watchDecks(document);
+    applyView();
+    if (!navigator.connection?.saveData) {
+        const prepare = () => (window.requestIdleCallback || setTimeout)(prepareDecks);
+        if (document.readyState === 'complete') prepare();
+        else window.addEventListener('load', prepare, { once: true });
+    }
 
     let modal = $();
     let modalImg = $();
@@ -1310,32 +1380,6 @@ jQuery(document).ready(function($) {
             appliedFilterKey = '';
             applyServerFilters(pageFromUrl, false, false);
         });
-
-        // Вид ленты: Deckview по умолчанию, «Картинки» или «Список». Выбор хранится в
-        // localStorage; inline-скрипт в начале ленты применяет его до отрисовки.
-        function setFeedView(view, persist) {
-            const list = view === 'list';
-            $('.hs-decks-container-server').not(embedSelector).toggleClass('hs-view-list', list)
-                .toggleClass('hs-view-cards', view === 'cards')
-                .toggleClass('hs-view-deckview', view === 'deckview');
-            if (view === 'deckview') watchDecks(document);
-            // Switches of other sections (archetype pages) keep their own state.
-            $('.hs-view-btn').not('[data-hs-arch-view]').each(function() {
-                $(this).attr('aria-pressed', String($(this).data('view')) === view ? 'true' : 'false');
-            });
-            if (persist) {
-                try {
-                    window.localStorage.setItem('hs-decks-feed-view-v2', view);
-                } catch (error) {
-                    // Без хранилища выбор действует до перезагрузки.
-                }
-            }
-        }
-
-        $(document).on('click', '.hs-view-btn:not([data-hs-arch-view])', function() {
-            setFeedView(String($(this).data('view')), true);
-        });
-        setFeedView(preferredView(), false);
 
         updateServerTagFields();
         setupAdImpressions();

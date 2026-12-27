@@ -102,11 +102,11 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 - winrate by rank and period;
 - the masthead shows the archetype's signature card art (below);
 - up to 40 validated, distinct builds by games played, six per page, in the deck
-  feed's two views (filter `hs_decks_embed` of the decks plugin, `rows` + `wrap`). «Картинки» is the
-  feed card: name, class and format, the card list as card tiles in place of the deck image, the code
+  feed's three views (filter `hs_decks_embed` of the decks plugin, `rows` + `wrap`). «Картинки», the
+  first one, is the deck rendered by Deckview. «Плитки» is the feed card: name, class and format, the card list as card tiles in place of the deck image, the code
   field with «Скопировать код», games and winrate. «Список» is the feed row: class crest, card
-  portraits, mana curve, games, winrate, copy button. The switch is the feed's («Картинки»/«Список»),
-  shared by every deck block of the page and remembered with the feed (`localStorage['hs-decks-view']`,
+  portraits, mana curve, games, winrate, copy button. The switch is the feed's («Картинки»/«Плитки»/«Список»),
+  one choice for every deck list of the site (`localStorage['hs-decks-view-v3']`,
   applied by an inline script before paint). The code field also serves visitors without the script.
   Builds are named «Самая популярная сборка», then by the two cards they have and the most popular build
   lacks («С картой …»). Without the decks plugin each build shows its name, a code field and the tiles;
