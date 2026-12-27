@@ -187,28 +187,18 @@ trait HS_Decks_Feed_Query {
             $args['meta_query'][] = array('key' => self::FEED_SORT_WINRATE_META, 'value' => $filters['winrate_min'], 'compare' => '>=', 'type' => 'DECIMAL(5,1)');
         }
 
-        switch ($filters['sort']) {
-            case 'dust':
-                $args['meta_key'] = '_dust_cost';
-                $args['orderby'] = 'meta_value_num';
-                $args['order'] = 'ASC';
-                break;
-            case 'winrate':
-            case 'games':
-                // Много равных значений (нули, одинаковое число игр): без вторичного
-                // порядка страницы «Показать ещё» повторяли бы и теряли колоды.
-                $args['meta_key'] = $filters['sort'] === 'winrate' ? self::FEED_SORT_WINRATE_META : self::FEED_SORT_GAMES_META;
-                $args['orderby'] = array('meta_value_num' => 'DESC', 'date' => 'DESC', 'ID' => 'DESC');
-                break;
-            case 'copies':
-                $args['meta_key'] = '_deck_copies';
-                $args['orderby'] = 'meta_value_num';
-                $args['order'] = 'DESC';
-                break;
-            default:
-                $args['orderby'] = 'date';
-                $args['order'] = 'DESC';
-                break;
+        // Равные значения и даты должны сохранять один порядок при разных LIMIT.
+        $sort_keys = array(
+            'dust' => '_dust_cost',
+            'copies' => '_deck_copies',
+            'winrate' => self::FEED_SORT_WINRATE_META,
+            'games' => self::FEED_SORT_GAMES_META,
+        );
+        $args['orderby'] = array('date' => 'DESC', 'ID' => 'DESC');
+        $sort = $filters['sort'];
+        if (isset($sort_keys[$sort])) {
+            $args['meta_key'] = $sort_keys[$sort];
+            $args['orderby'] = array('meta_value_num' => $sort === 'dust' ? 'ASC' : 'DESC') + $args['orderby'];
         }
 
         return $args;
@@ -291,17 +281,22 @@ trait HS_Decks_Feed_Query {
         $total_items = $exhaustive ? count($filtered_ids) : (int) $scan_query->found_posts;
 
         $page_ids = array_slice($filtered_ids, $offset, $per_page);
-        if (!$page_ids && $total_items > 0 && !$exhaustive) {
+        $page_end = min($total_items, $offset + $per_page);
+        if (!$exhaustive && $offset < $page_end && (!$page_ids || $page_end > $candidate_limit)) {
+            // A page can straddle the scan limit. Fetch only its unscanned tail,
+            // leaving both the filtered prefix and the next SQL page in place.
+            if ($offset < $candidate_limit && $page_end > $candidate_limit) {
+                $query_args['offset'] = $candidate_limit;
+                $query_args['posts_per_page'] = $page_end - $candidate_limit;
+            }
+            $query_args['no_found_rows'] = true;
             $query = new WP_Query($query_args);
             if (!self::mode_query_succeeded()) {
                 return $unavailable;
             }
-            $page_ids = self::visible_feed_ids($query);
-            $total_items = (int) $query->found_posts;
-            $pages = max(1, (int) $query->max_num_pages);
-        } else {
-            $pages = max(1, (int) ceil($total_items / $per_page));
+            $page_ids = array_merge($page_ids, self::visible_feed_ids($query));
         }
+        $pages = max(1, (int) ceil($total_items / $per_page));
 
         return array('post_ids' => $page_ids, 'total' => $total_items, 'pages' => $pages);
     }

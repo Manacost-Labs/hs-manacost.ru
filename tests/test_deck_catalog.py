@@ -210,11 +210,14 @@ class WP_Query {
             [$ids, $this->found_posts] = $stored;
         } else {
             ++$wpdb->queries;
-            $failed = $test === 'scan-' . $wpdb->queries || ($test === 'fallback' && $wpdb->queries === 2);
+            $failed = $test === 'scan-' . $wpdb->queries
+                || (in_array($test, ['fallback', 'boundary-601-38-error'], true) && $wpdb->queries === 2);
             $wpdb->last_error = $failed ? 'interrupted' : '';
-            $this->found_posts = $failed ? 0 : ($deep ? 1000 : 64);
-            $first = 1 + ($args['paged'] - 1) * $args['posts_per_page'];
-            $ids = $failed ? [] : range($first, min($this->found_posts, $first + $args['posts_per_page'] - 1));
+            $total = str_starts_with($test, 'boundary-') ? (int) explode('-', $test)[1] : ($deep ? 1000 : 64);
+            $this->found_posts = $failed ? 0 : $total;
+            $this->max_num_pages = (int) ceil($this->found_posts / $args['posts_per_page']);
+            $first = 1 + ($args['offset'] ?? ($args['paged'] - 1) * $args['posts_per_page']);
+            $ids = $first > $this->found_posts ? [] : range($first, min($this->found_posts, $first + $args['posts_per_page'] - 1));
             // WordPress stores even the empty result of a failed SELECT in post-queries.
             if ($cache) set_transient($key, [$ids, $this->found_posts], 0);
         }
@@ -229,8 +232,18 @@ class WP_Query {
 }
 $reader = new class {
     use HS_Decks_Feed_Query, HS_Decks_Deck_Mode;
-    private function filter_decks($ids) { return array_diff($ids, [2]); }
+    private function filter_decks($ids) {
+        $test = $GLOBALS['argv'][2];
+        if (str_starts_with($test, 'boundary-') && !str_ends_with($test, '-skip')) return $ids;
+        return array_diff($ids, [2]);
+    }
     public function load($test) {
+        if (str_starts_with($test, 'boundary-')) {
+            $number = (int) explode('-', $test)[2];
+            $page = $this->get_filtered_feed_page_data(['posts_per_page' => 16, 'paged' => $number], 16);
+            self::cache_mode_result('page', $page, 600);
+            return get_transient('page');
+        }
         if (str_starts_with($test, 'search-')) {
             $ids = $this->get_search_post_ids('mage');
         } else {
@@ -275,6 +288,23 @@ class DeckCatalogTest(unittest.TestCase):
                 self.assertIs(cached, False)
                 self.assertNotIn(1, ids)
                 self.assertEqual(self.request(directory, 'ready', FEED), [[1, 3], [1, 3]])
+
+    def test_page_across_scan_limit_keeps_the_tail_without_repeating_filtered_rows(self):
+        for total in (599, 600, 601, 608, 609, 620):
+            for skip in ('', '-skip'):
+                with self.subTest(total=total, skip=skip), tempfile.TemporaryDirectory() as directory:
+                    pages = [self.request(directory, f'boundary-{total}-{number}{skip}', FEED)
+                             for number in (37, 38, 39)]
+                    ids = [row for page in pages for row in page['post_ids']]
+                    self.assertEqual(ids, list(range(578 if skip else 577, total + 1)))
+                    for page in pages:
+                        self.assertLessEqual(len(page['post_ids']), 16)
+
+    def test_missing_tail_must_not_stick_in_the_feed_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIs(self.request(directory, 'boundary-601-38-error', FEED), False)
+            page = self.request(directory, 'boundary-601-38', FEED)
+            self.assertEqual(page, {'post_ids': list(range(593, 602)), 'pages': 38, 'total': 601})
 
     def test_partial_search_and_pagination_results_do_not_enter_the_feed_cache(self):
         for stage in ('search-1', 'search-2', 'scan-1', 'scan-2', 'fallback'):

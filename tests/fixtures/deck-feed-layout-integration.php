@@ -980,6 +980,17 @@ wp_delete_post($feed_page_id, true);
         hs_integration_assert(count($cards) === $perPage && $reads === get_num_queries(),
             'an unsplit feed must not require separate post or taxonomy queries per card');
 
+        // Deck 17 is outside the first scan, but belongs to the same page as decks 11–16.
+        $shortScan = static fn() => 16;
+        add_filter('hs_decks_feed_filter_scan_limit', $shortScan);
+        $perPage = 10;
+        try {
+            $verify('one deck past the scan boundary', 17);
+        } finally {
+            $perPage = 16;
+            remove_filter('hs_decks_feed_filter_scan_limit', $shortScan);
+        }
+
         remove_filter('hs_decks_disable_filtering', '__return_true');
         update_post_meta($ids[16], '_deck_games', 1);
         $verify('one game', 16);
@@ -999,6 +1010,35 @@ wp_delete_post($feed_page_id, true);
         $perPage = 2;
         $verify('beyond the first scan', 62);
         hs_integration_assert(!$failures, 'canonical or pagination disagrees with visible decks on ' . implode(', ', $failures));
+
+        // Equal sort keys must not let two LIMIT windows repeat or omit a deck.
+        remove_action('pre_get_posts', $scope);
+        $ties = array_slice($ids, 0, 17);
+        $when = gmdate('Y-m-d H:i:s', time() - HOUR_IN_SECONDS);
+        foreach ($ties as $id) {
+            wp_update_post(['ID' => $id, 'post_date' => $when, 'post_date_gmt' => $when]);
+            update_post_meta($id, '_dust_cost', 400);
+            update_post_meta($id, '_deck_copies', 3);
+        }
+        add_filter('hs_decks_feed_filter_scan_limit', $shortScan);
+        add_filter('hs_decks_disable_filtering', '__return_true');
+        try {
+            foreach (['date', 'dust', 'copies'] as $sort) {
+                $shown = [];
+                foreach ([1, 2] as $number) {
+                    $filters = HS_Decks_Feed_Filters::read([], []);
+                    $filters['sort'] = $sort;
+                    $filters['page'] = $number;
+                    $args = $build->invoke($manager, $filters, 10);
+                    $args['post__in'] = $ties;
+                    $shown = array_merge($shown, $page->invoke($manager, $args, 10)['post_ids']);
+                }
+                hs_integration_assert($shown === array_reverse($ties), "unstable deck order across pages for $sort");
+            }
+        } finally {
+            remove_filter('hs_decks_feed_filter_scan_limit', $shortScan);
+            remove_filter('hs_decks_disable_filtering', '__return_true');
+        }
     } finally {
         remove_action('pre_get_posts', $scope);
         remove_filter('pre_option_hs_decks_per_page', $limit);
