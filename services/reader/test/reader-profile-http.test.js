@@ -159,3 +159,20 @@ test('a hero portrait is picked with JSON on the avatar endpoint under version a
   const avatar = await f.call(profile.avatarUrl, { headers: a.headers });
   assert.equal(avatar.status, 200); assert.equal(avatar.headers.get('content-type'), 'image/webp');
 });
+
+test('card downloads follow the verified profile number, independent of display name', async t => {
+  const f = fixture(t);
+  for (const number of [1, 2, 184, 185]) {
+    const subject = 'reader-' + number;
+    f.profiles.getOrCreate(subject, 'Читатель');
+    f.store.db.prepare('UPDATE reader_profiles SET public_number = ? WHERE subject = ?').run(number, subject);
+    const user = await f.reader(subject);
+    for (const endpoint of ['me', 'bootstrap']) {
+      const response = await f.call('/reader-api/v1/' + endpoint, { headers: user.headers });
+      assert.match(response.headers.get('cache-control'), /private, no-store/);
+      const body = await response.json();
+      assert.equal(body.profile.number, number);
+      assert.equal(body.canDownloadCards === true, number === 1 || number === 184);
+    }
+  }
+});

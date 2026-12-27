@@ -67,7 +67,9 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       profile: profiles?.getOrCreate(verified.session.userId, verified.profile.displayName) };
   }
   const account = (id, { profile, displayName }) => ({ user: { displayName: profile?.displayName ?? displayName },
-    csrfToken: csrf(id), profileUrl: identity.profileUrl ?? null, ...(profile ? { profile } : {}) });
+    csrfToken: csrf(id), profileUrl: identity.profileUrl ?? null, ...(profile ? { profile } : {}),
+    // Private /me and /bootstrap only. Never include a reader permission in public profiles.
+    ...([1, 184].includes(profile?.number) ? { canDownloadCards: true } : {}) });
   async function bootstrap(url, id, signal) {
     if ([...url.searchParams.keys()].some(key => key !== 'postId') || url.searchParams.getAll('postId').length > 1) return json(400, { error: 'invalid_request' });
     const postId = url.searchParams.get('postId');

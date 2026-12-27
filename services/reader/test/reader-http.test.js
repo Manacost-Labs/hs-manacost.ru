@@ -301,7 +301,7 @@ test('a stored profile answers /me and /bootstrap after token verification witho
       assert.equal(response.status, 200);
       assert.match(response.headers.get('cache-control'), /private, no-store/);
       const body = await response.json();
-      assert.deepEqual(Object.keys(body).sort(), ['csrfToken', 'profile', 'profileUrl', 'user']);
+      assert.deepEqual(Object.keys(body).sort(), ['canDownloadCards', 'csrfToken', 'profile', 'profileUrl', 'user']);
       assert.deepEqual(body.user, { displayName: 'Локальное имя' });
       assert.deepEqual(body.profile, stored);
       assert.equal(body.profileUrl, null);

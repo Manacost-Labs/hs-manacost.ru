@@ -226,7 +226,7 @@ final class HS_Card_Library_Render_List {
 			}
 			// The whole card leads to the card page; the lightbox lives on the card page itself.
 			$pair  = HS_Card_Library_Art::card( $card );
-			$html .= '<li class="hscl-card" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__art">'
+			$html .= '<li class="hscl-card" data-download-id="' . esc_attr( (string) $card['id'] ) . '" data-rarity="' . esc_attr( $card['rarity'] ?? '' ) . '" data-type="' . esc_attr( $card['type'] ?? '' ) . '"><a class="hscl-card__link" href="' . esc_url( $url ) . '"><span class="hscl-card__art">'
 				. HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 256, 388, $index < HS_Card_Library_Render::EAGER, '', $pair, false )
 				. '</span><span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</a></li>';
