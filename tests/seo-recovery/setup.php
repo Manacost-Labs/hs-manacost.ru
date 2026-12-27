@@ -83,6 +83,87 @@ foreach ([
         }
     }
 }
+// These thumbnails in the C'Thun guide are missing. Their own original PNGs still load.
+foreach ([
+    ['https://hs-manacost.ru/wp-content/uploads/2016/03/', 'огненная-секира', '198x300', '277x420', 307],
+    ['https://hs-manacost.com/wp-content/uploads/2016/02/', 'мастер-брони', '198x300', '277x420', 307],
+    ['/wp-content/uploads/2016/04/', 'cthun-ru-ru', '198x281', '212x300', 220],
+] as [$base, $name, $first, $second, $width]) {
+    $full = $base . $name . '.png';
+    $thumb = $base . rawurlencode("$name-$first.png");
+    $other = $base . "$name-$second.png";
+    $set = "$thumb 198w, $other " . (int) $second . "w, $full {$width}w";
+    $html = '<a href="' . $full . '"><img src="' . $thumb . '" srcset="' . $set . '" alt="Карта"></a>';
+    $fixed = '<a href="' . $full . '"><img src="' . $full . '" srcset="' . $full . ' ' . $width . 'w" alt="Карта"></a>';
+    $lazy = '<img src="blur.gif" data-lazy-src="' . $other . '" data-lazy-srcset="' . $set . '">';
+    $foreign = '<img src="https://example.org' . parse_url($thumb, PHP_URL_PATH) . '">';
+    if (HS_Manacost_Archive_Media::repair($html, 34363) !== $fixed
+        || HS_Manacost_Archive_Media::repair($fixed, 34363) !== $fixed
+        || HS_Manacost_Archive_Media::repair($lazy, 34363) !== '<img src="blur.gif" data-lazy-src="' . $full . '" data-lazy-srcset="' . $full . ' ' . $width . 'w">'
+        || HS_Manacost_Archive_Media::repair($html, 39357) !== $html
+        || HS_Manacost_Archive_Media::repair($foreign, 34363) !== $foreign) {
+        throw new RuntimeException("Guide must use the original card image for $name only in article 34363.");
+    }
+}
+// Exact pairs on the defunct proxy. The links and images must agree on the attachment.
+$proxy = 'http://nbzs23lbnzqwg33toqxhe5i.cmle.ru/wp-content/uploads/';
+$uploads = '/wp-content/uploads/';
+foreach ([
+    [20501, 1116, '2015/02/Доктор-Бум.png', '', ''],
+    [20501, 243, '2015/02/Ноздорму.png', '198x300', ''],
+    [20501, 317, '2015/02/Хранитель-истории-Чо.png', '198x300', 'EX1_100'],
+    [20501, 337, '2015/02/EX1_557.png', '198x300', 'EX1_557'],
+    [20501, 14312, '2015/08/fine.png', '', ''],
+    [21867, 14312, '2015/08/fine.png', '', ''],
+    [21867, 10615, '2015/05/Paladinicon.png', '', ''],
+    [21867, 10611, '2015/05/hunter_4.png', '', ''],
+    [22287, 10615, '2015/05/Paladinicon.png', '', ''],
+    [22287, 10611, '2015/05/hunter_4.png', '', ''],
+] as [$post, $attachment, $file, $size, $card]) {
+    $src = $size ? str_replace('.png', "-$size.png", $file) : $file;
+    $url = $proxy . dirname($file) . '/' . rawurlencode(basename($file));
+    $image = '<img class="alignleft wp-image-' . $attachment . '" alt="Пример" src="' . $proxy . $src . '">';
+    $pair = '<a href="' . $url . '">' . $image . '</a>';
+    $expectedImage = $card ? HS_Card_Renders::url($card, 512) : $uploads . $src;
+    $expectedLink = $card ? HS_Card_Renders::url($card, 0) : ($attachment === 243 ? null : $uploads . $file);
+    $fixed = HS_Manacost_Archive_Media::repair($pair, $post);
+    $tags = new WP_HTML_Tag_Processor($fixed);
+    if (!$tags->next_tag('A') || $tags->get_attribute('href') !== $expectedLink
+        || !$tags->next_tag('IMG') || !$expectedImage || $tags->get_attribute('src') !== $expectedImage
+        || $tags->get_attribute('alt') !== 'Пример' || ($card && !str_contains((string) $tags->get_attribute('title'), 'библиотеки'))
+        || HS_Manacost_Archive_Media::repair($fixed, $post) !== $fixed
+        || HS_Manacost_Archive_Media::repair($pair, 39357) !== $pair) {
+        throw new RuntimeException("Unexpected legacy image or link for $attachment on article $post.");
+    }
+    foreach ([str_replace('wp-image-', 'wp-image-9', $pair), str_replace('.cmle.ru/', '.cmle.ru.invalid/', $pair),
+              str_replace($proxy . $src, $proxy . $src . '?v=2', $pair)] as $unrelated) {
+        if (HS_Manacost_Archive_Media::repair($unrelated, $post) !== $unrelated) {
+            throw new RuntimeException("Do not guess a proxy match for $attachment.");
+        }
+    }
+}
+$nat = $proxy . '2015/02/EX1_557';
+$local = 'https://hs-manacost.ru/wp-content/uploads/2015/02/EX1_557';
+$pair = '<a href="' . $nat . '.png"><img class="wp-image-337" src="placeholder.gif" data-lazy-src="' . $nat . '-198x300.png"'
+    . ' data-lazy-srcset="' . $local . '-198x300.png 198w, ' . $local . '-236x357.png 236w, ' . $local . '.png 307w" data-lazy-sizes="100vw"></a>';
+$tags = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($pair, 20501));
+$wrongCard = str_replace('wp-image-337', 'wp-image-317', $pair);
+if (!$tags->next_tag('IMG') || $tags->get_attribute('src') !== 'placeholder.gif'
+    || $tags->get_attribute('data-lazy-src') !== HS_Card_Renders::url('EX1_557', 512)
+    || $tags->get_attribute('data-lazy-srcset') !== null || $tags->get_attribute('data-lazy-sizes') !== null
+    || HS_Manacost_Archive_Media::repair($wrongCard, 20501) !== $wrongCard) {
+    throw new RuntimeException('Do not let lazy loading select a missing Nat Pagle PNG.');
+}
+$icon = '2015/05/hunter_4';
+$local = $uploads . $icon;
+$pair = '<a href="' . $proxy . $icon . '.png"><img class="wp-image-10611" src="' . $proxy . $icon . '.png"'
+    . ' srcset="' . $local . '.png 256w, ' . $local . '-198x198.png 198w, ' . $local . '-210x210.png 210w"></a>';
+$tags = new WP_HTML_Tag_Processor(HS_Manacost_Archive_Media::repair($pair . $pair, 21867));
+foreach ([1, 2] as $position) {
+    if (!$tags->next_tag('IMG') || $tags->get_attribute('srcset') !== $local . '.png 256w') {
+        throw new RuntimeException("Keep the full icon at occurrence $position.");
+    }
+}
 $id = wp_insert_post(['import_id' => 1449, 'post_status' => 'publish', 'post_type' => 'post',
     'post_title' => 'Тест изображения', 'post_content' => $markup], true);
 if ($id !== 1449 || HS_Manacost_Archive_Media::content($markup) !== $markup) {

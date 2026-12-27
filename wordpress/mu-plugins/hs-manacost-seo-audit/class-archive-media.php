@@ -178,19 +178,33 @@ final class HS_Manacost_Archive_Media {
 		if ( null === $files ) {
 			$files = require __DIR__ . '/archive-files.php';
 		}
-		if ( ! isset( $files[ $id ] ) ) {
-			return $html;
-		}
+		$missing = ( $files[ $id ] ?? array() ) + ( HS_Manacost_Archive_Cards::MISSING[ $id ] ?? array() );
+		$links   = HS_Manacost_Archive_Cards::LINKS[ $id ] ?? array();
+		return $missing || $links ? self::repair_files( $html, $missing, $links ) : $html;
+	}
 
-		$missing = $files[ $id ];
-		$tags    = new WP_HTML_Tag_Processor( $html );
+	/**
+	 * Process both lists in a single pass so responsive and lazy images agree.
+	 *
+	 * @param string                     $html    Filtered post content.
+	 * @param array<string,string|false> $missing Paths relative to uploads.
+	 * @param array<string,int>          $links   Linked proxy images and their attachment IDs.
+	 */
+	private static function repair_files( string $html, array $missing, array $links ): string {
+		$tags   = new WP_HTML_Tag_Processor( $html );
+		$linked = array();
 		while ( $tags->next_tag() ) {
 			$tag = $tags->get_tag();
 			if ( 'IMG' === $tag ) {
-				self::filter_sizes( $tags, $missing, '' );
-				self::filter_sizes( $tags, $missing, 'data-lazy-' );
+				$sizes = $missing + $linked;
+				self::filter_sizes( $tags, $sizes, '' );
+				self::filter_sizes( $tags, $sizes, 'data-lazy-' );
+				$linked     = array();
 				$attributes = array( 'src', 'data-lazy-src', 'data-src' );
 			} elseif ( 'A' === $tag ) {
+				if ( $links ) {
+					$linked = HS_Manacost_Archive_Cards::repair_link( $tags, $links );
+				}
 				$attributes = array( 'href' );
 			} else {
 				continue;
