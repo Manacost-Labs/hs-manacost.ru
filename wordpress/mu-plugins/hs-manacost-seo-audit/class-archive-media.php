@@ -63,7 +63,8 @@ final class HS_Manacost_Archive_Media {
 			$full   = $shared ? $card['img'] : HS_Card_Library_Art::full( $card );
 			$art    = $shared ? array( $full, '' ) : HS_Card_Library_Art::card( $card );
 			$image  = HS_Card_Library_Render::image( $card['img'], $card['name'], 256, 388, false, '', $art );
-			$html  .= '<a href="' . esc_url( $full ) . '" data-hs-lightbox>' . $image . '</a>';
+			$html  .= '<a href="' . esc_url( $full ) . '" data-hs-lightbox>' . $image
+				. '<span aria-hidden="true">' . esc_html( $card['name'] ) . '</span></a>';
 		}
 		return $html . '</div>';
 	}
@@ -80,9 +81,13 @@ final class HS_Manacost_Archive_Media {
 		.hs-kara-class{text-align:center;overflow-wrap:anywhere}
 		@container (min-width:560px){.hs-kara-index>a{grid-column:span 2}}
 		.hs-kara{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-block:12px}
-		.hs-kara>a{flex:0 0 calc((100% - 16px)/3);min-width:0;max-width:256px}
+		.hs-kara>a{position:relative;flex:0 0 calc((100% - 16px)/3);min-width:0;max-width:256px}
 		.hs-kara>a:focus-visible{outline:3px solid currentColor;outline-offset:2px}
 		.hs-kara>a>img{display:block;width:100%;height:auto;aspect-ratio:256/388;object-fit:contain;margin:0}
+		/* Keep the card ratio when both sources fail and WordPress reserves 1500px for sizes="auto". */
+		.hs-kara>a>img.is-broken{contain-intrinsic-size:none;opacity:0}
+		.hs-kara>a>span{display:none}
+		.hs-kara>a>img.is-broken~span{display:grid;place-items:center;position:absolute;inset:0;padding:8px;color:#213854;background:#f4ead8;border-radius:8px;font:600 16px/1.35 Roboto,sans-serif;text-align:center;overflow-wrap:anywhere;pointer-events:none}
 		@media(max-width:600px){.hs-kara>a{flex-basis:calc((100% - 8px)/2)}}
 		</style>
 		<?php

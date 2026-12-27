@@ -74,6 +74,35 @@ test('Classic gallery captions wrap within their own column', async ({ page }) =
   }
 });
 
+test('A missing Karazhan card takes the same space as its neighbours', async ({ page }) => {
+  // WordPress reserves this intrinsic size for lazy images with sizes="auto".
+  await page.addStyleTag({ content: 'img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}' });
+  const source = readFileSync('wordpress/mu-plugins/hs-manacost-seo-audit/class-archive-media.php', 'utf8');
+  const content = source.match(/<style>([\s\S]*?)<\/style>/)?.[1];
+  if (content) await page.addStyleTag({ content });
+  const attrs = 'loading="lazy" sizes="auto, 44vw" width="256" height="388"';
+  const art = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="256" height="388"/%3E';
+  await page.locator('article').evaluate((el, html) => { el.innerHTML = html; },
+    `<div class="hscl-gallery hs-kara">
+      <a href="#one"><img ${attrs} src='${art}' alt="Первая карта"><span aria-hidden="true">Первая карта</span></a>
+      <a href="#two"><img ${attrs} class="is-broken" src="data:image/png,invalid" alt="Портал: Луносвет">
+        <noscript><img src='${art}' alt="Портал: Луносвет"></noscript><span aria-hidden="true">Портал: Луносвет</span></a>
+    </div>`);
+  const missing = page.getByRole('img', { name: 'Портал: Луносвет' });
+  await missing.scrollIntoViewIfNeeded();
+  await expect.poll(() => missing.evaluate((img: HTMLImageElement) => img.complete && !img.naturalWidth)).toBe(true);
+  await page.getByAltText('Первая карта').evaluate((img: HTMLImageElement) => img.decode());
+  await expect(page.getByText('Первая карта')).toBeHidden({ timeout: 500 });
+  await expect(page.getByText('Портал: Луносвет')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Портал: Луносвет' })).toHaveAttribute('href', '#two');
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    const [normal, failed] = await page.locator('.hs-kara img').evaluateAll(items => items.map(i => i.clientHeight));
+    expect(normal).toBeGreaterThan(100);
+    expect(Math.abs(failed - normal), String(width)).toBeLessThanOrEqual(1);
+  }
+});
+
 test('Rated galleries keep room for the voting controls when captions are present', async ({ page }) => {
   await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-api-gallery/ratings.css' });
   const tile = `<figure class="gallery-item"><div class="gallery-icon">${image}</div>
