@@ -174,8 +174,13 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			? ' <a class="hs-fun-reset" data-hs-soft href="' . esc_url( HS_Fun_Decks_Page::PATH ) . '">Сбросить фильтры</a>'
 			: '';
 
-		return '<div class="hs-fun-bar">'
-			. '<p class="hs-fun-summary"><span>' . esc_html( implode( ' · ', $parts ) ) . '</span>' . $reset . '</p>'
+		$search = class_exists( 'HS_Card_Library_Render' )
+			? '<div class="hs-fun-search" hidden data-scope="' . esc_attr( $mode . '-' . $hero ) . '">'
+				. HS_Card_Library_Render::search_field( '', 'Колода или карта' )
+				. '<button type="button" aria-label="Очистить поиск" hidden>Очистить</button></div>'
+			: '';
+		return '<div class="hs-fun-bar">' . $search
+			. '<p class="hs-fun-summary"><span>' . esc_html( implode( ' · ', $parts ) ) . '</span><span role="status" hidden></span>' . $reset . '</p>'
 			. ( $has_switch ? hs_deck_view_switch( true ) : '' )
 			. '</div>';
 	}

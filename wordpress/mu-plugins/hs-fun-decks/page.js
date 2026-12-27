@@ -1,36 +1,6 @@
 (() => {
 	'use strict';
 
-	const VIEW_KEY = 'hs-decks-view-v2';
-	const VIEWS = new Set(['deckview', 'cards', 'list']);
-
-	function savedView() {
-		try {
-			const value = localStorage.getItem(VIEW_KEY);
-			if (value && VIEWS.has(value)) {
-				return value;
-			}
-			if (value) {
-				localStorage.removeItem(VIEW_KEY);
-			}
-		} catch {
-			/* Storage is optional. */
-		}
-		return 'deckview';
-	}
-
-	function syncView(root, selected) {
-		const mode = VIEWS.has(selected) ? selected : 'deckview';
-		root.querySelectorAll('[data-hs-arch-view]').forEach(button => {
-			button.setAttribute('aria-pressed', String(button.dataset.hsArchView === mode));
-		});
-		root.querySelectorAll('[data-hs-decks-embed]').forEach(box => {
-			box.classList.toggle('hs-view-deckview', mode === 'deckview');
-			box.classList.toggle('hs-view-cards', mode === 'cards');
-			box.classList.toggle('hs-view-list', mode === 'list');
-		});
-	}
-
 	function deckTitleOf(button) {
 		const card = button.closest('.deck-card, .hs-fun-fallback-card');
 		const heading = card?.querySelector('.deck-title, .deck-list-title, h3');
@@ -81,23 +51,65 @@
 		return ok ? Promise.resolve() : Promise.reject(new Error('copy failed'));
 	}
 
+	let scope;
+	let query = '';
+	const normalize = value => value.toLowerCase().replace(/ё/g, 'е').trim().replace(/\s+/g, ' ');
+
+	function enableSearch(root) {
+		const panel = root.querySelector('.hs-fun-search');
+		if (!panel) {
+			query = '';
+			return;
+		}
+		if (scope !== panel.dataset.scope) query = '';
+		scope = panel.dataset.scope;
+		const input = panel.querySelector('input');
+		const clear = panel.querySelector('button');
+		const summary = root.querySelector('.hs-fun-summary');
+		const status = summary.querySelector('[role="status"]');
+		const cards = Array.from(root.querySelectorAll('.deck-card, .hs-fun-fallback-card'));
+		if (!cards.length) return;
+		// Read names once, including cards in hidden views and sideboards. Never search buttons or stats.
+		const names = cards.map(card => [
+			normalize(deckTitleOf(card)),
+			...Array.from(card.querySelectorAll('.hs-alg-tile__name'), name => normalize(name.textContent)),
+		]);
+		function filter() {
+			query = input.value;
+			const term = normalize(query);
+			let count = 0;
+			cards.forEach((card, index) => {
+				card.hidden = !!term && !names[index].some(name => name.includes(term));
+				if (!card.hidden) count++;
+			});
+			clear.hidden = !query;
+			summary.firstElementChild.hidden = !!term;
+			status.hidden = !term;
+			status.textContent = !term ? '' : count ? 'Найдено: ' + count + ' из ' + cards.length : 'Ничего не найдено';
+		}
+		function reset() {
+			input.value = '';
+			filter();
+			input.focus();
+		}
+		panel.hidden = false;
+		input.value = query;
+		input.addEventListener('input', filter);
+		input.addEventListener('keydown', event => {
+			if (event.key === 'Escape' && !event.isComposing) reset();
+		});
+		clear.addEventListener('click', reset);
+		filter();
+	}
+
 	function boot() {
 		const root = document.getElementById('hs-fun-decks');
 		if (!root) return;
-		syncView(root, savedView());
 		labelCopyButtons(root);
+		enableSearch(root);
 	}
 
 	document.addEventListener('click', event => {
-		const viewBtn = event.target.closest('#hs-fun-decks [data-hs-arch-view]');
-		if (viewBtn) {
-			const root = viewBtn.closest('#hs-fun-decks');
-			if (root) {
-				syncView(root, viewBtn.dataset.hsArchView || 'deckview');
-			}
-			return;
-		}
-
 		const fallbackBtn = event.target.closest('#hs-fun-decks .hs-fun-fallback-copy');
 		if (fallbackBtn) {
 			const root = fallbackBtn.closest('#hs-fun-decks');

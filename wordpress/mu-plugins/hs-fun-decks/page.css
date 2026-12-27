@@ -24,6 +24,7 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 }
 
 /* Neutralize Newspaper's global ul/li indentation (margin-left: 21px, line-height: 24px). */
+#hs-fun-decks .hs-fun-search label span,
 #hs-fun-decks .screen-reader-text {
 	position: absolute;
 	width: 1px;
@@ -329,4 +330,59 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 		padding-inline: 8px;
 		font-size: 13px;
 	}
+}
+
+#hs-fun-decks .hs-fun-search:not([hidden]) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 0 1 338px;
+	min-width: 0;
+}
+
+#hs-fun-decks .hs-fun-search label {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+}
+
+#hs-fun-decks .hs-fun-search input[type="search"] {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	height: 44px;
+	padding: 0 10px;
+	margin: 0;
+	font: inherit;
+	font-size: 16px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 5px;
+	background: var(--fun-surface);
+	color: inherit;
+}
+
+#hs-fun-decks .hs-fun-search button {
+	background: transparent;
+	color: var(--fun-link);
+	min-height: 44px;
+	padding: 0 4px;
+	border: 0;
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+/* Keep the input width stable as the clear action appears. */
+#hs-fun-decks .hs-fun-search button[hidden] {
+	display: block !important;
+	visibility: hidden;
+}
+
+#hs-fun-decks .hs-fun-search :focus-visible {
+	outline: 3px solid var(--hs-filter-focus);
+	outline-offset: 2px;
+}
+
+#hs-fun-decks .deck-card[hidden],
+#hs-fun-decks .hs-fun-fallback-card[hidden] {
+	display: none !important;
 }

@@ -72,11 +72,39 @@ try {
         await list.click();
         await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
 
+        const search = main.getByRole('searchbox', { name: 'Поиск' });
+        const fieldWidth = (await search.boundingBox()).width;
+        await search.fill('  мИЛЛ   палА  ');
+        assert.equal((await search.boundingBox()).width, fieldWidth);
+        const shown = main.locator('.deck-card:visible');
+        assert.equal(await shown.count(), 1);
+        assert.equal(await shown.locator('.deck-list-title').textContent(), 'Милл Паладин');
+        await search.fill('несуществующая карта');
+        assert.equal(await shown.count(), 0);
+        await main.getByText('Ничего не найдено', { exact: true }).waitFor();
+        await fits();
+        await main.getByRole('button', { name: 'Очистить поиск' }).click();
+        assert.equal(await shown.count(), 2);
+        assert(await search.evaluate(node => document.activeElement === node));
+        await search.fill('огненный шар');
+        assert.equal(await shown.count(), 1);
+        assert.equal(await shown.locator('.deck-list-title').textContent(), 'Маг на силе героя');
+        await main.locator('[data-hs-arch-view="cards"]').click();
+        assert.equal(await shown.count(), 1);
+        await shown.getByText('Огненный шар', { exact: true }).first().waitFor();
+        await list.click();
+        await search.fill('маг');
+
         // Sort switches in-place via soft-nav without full page reload.
         await main.getByRole('link', { name: 'По играм', exact: true }).click();
         await page.waitForURL(link => link.searchParams.get('sort') === 'games');
         assert.equal(await main.locator('.deck-list-title').first().textContent(), 'Маг на силе героя');
         assert.equal(await page.evaluate(() => window.__hsFunSoftNavAlive), true, 'Expected soft-nav on sort');
+
+        assert.equal(await search.inputValue(), 'маг');
+        assert.equal(await shown.count(), 1);
+        await search.press('Escape');
+        assert.equal(await shown.count(), 2);
 
         // Format switch to Wild shows disambiguated Russian Whizbang titles and preserves list view.
         await main.locator('[data-hs-mode="wild"]').tap();
@@ -114,6 +142,19 @@ try {
         await fits();
     }
 
+    // A denied storage write must not undo the current choice on an in-place filter change.
+    await page.addInitScript(() => {
+        Object.defineProperty(window, 'localStorage', {
+            get() { throw new DOMException('Storage blocked', 'SecurityError'); },
+        });
+    });
+    await page.goto(url);
+    await main.locator('[data-hs-arch-view="cards"]').click();
+    await main.getByRole('link', { name: 'По играм', exact: true }).click();
+    await page.waitForURL(link => link.searchParams.get('sort') === 'games');
+    assert.equal(await main.locator('[data-hs-arch-view][aria-pressed="true"]').getAttribute('data-hs-arch-view'), 'cards',
+        'Changing sort should keep the selected view when storage is blocked');
+    await main.locator('[data-hs-decks-embed].hs-view-cards').waitFor();
     assert.deepEqual(errors, []);
 } finally {
     await browser.close();
