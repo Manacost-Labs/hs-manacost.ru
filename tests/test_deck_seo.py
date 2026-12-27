@@ -22,7 +22,7 @@ class DeckSeoTest(unittest.TestCase):
                 self.run_scenario(scenario)
 
     def test_archive_formats_and_mirror(self):
-        for mode in ("standart", "volnyj", "empty"):
+        for mode in ("standart", "volnyj", "empty", "namesake"):
             for host in ("hs-manacost.ru", "hs-manacost.com"):
                 with self.subTest(mode=mode, host=host):
                     self.run_scenario(mode, host)

@@ -36,6 +36,7 @@ require_once __DIR__ . '/../components/data/trait-feed-index.php';
 require_once __DIR__ . '/../components/data/trait-deck-mode.php';
 require_once __DIR__ . '/../components/data/trait-archetypes.php';
 require_once __DIR__ . '/../components/feed/class-filters.php';
+require_once __DIR__ . '/../components/feed/class-hs-decks-archive-terms.php';
 require_once __DIR__ . '/../components/feed/trait-form.php';
 require_once __DIR__ . '/../components/feed/trait-query.php';
 require_once __DIR__ . '/../components/feed/trait-pagination.php';
@@ -111,7 +112,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-27.deck-winrate-labels';
+    const FEED_MARKUP_VERSION = '2026-12-27.archetype-builds';
 
     public function __construct() {
         $this->register_data_hooks();
@@ -135,6 +136,7 @@ class HS_Decks_Manager {
         add_filter('hs_decks_public_feed_pages', function ($pages, $slug, $per_page) {
             return $this->public_feed_pages($slug, $per_page);
         }, 10, 3);
+        HS_Decks_Archive_Terms::init();
         // The sitemap and IndexPilot consume the same public selection as the archive.
         add_filter('hs_decks_archetype_primary_modes', function ($unused, $term_ids) {
             return wp_list_pluck($this->primary_archetype_modes($term_ids), 'slug');
@@ -488,7 +490,7 @@ class HS_Decks_Manager {
             }
         }
 
-        $page_data = $this->get_filtered_feed_page_data($query_args, $per_page);
+        $page_data = $this->get_filtered_feed_page_data($query_args, $per_page, $filters['archetype'] !== '');
         $deck_ids = $page_data['post_ids'];
         $total_items = $page_data['total'];
         $total_pages = $page_data['pages'];
@@ -509,7 +511,7 @@ class HS_Decks_Manager {
             echo '<p class="no-decks">Колоды не найдены</p>';
         }
         $result = array(
-            'updated' => $deck_ids && $filters['sort'] === 'date' ? (int) get_post_time('U', true, reset($deck_ids)) : 0,
+            'updated' => $deck_ids && $filters['sort'] === 'date' ? (int) get_post_time('U', true, $page_data['first'] ?? $deck_ids[0]) : 0,
             'html' => ob_get_clean(),
             'pagination' => $this->render_decks_feed_pagination($filters['page'], $total_pages, $total_items, $per_page, $filters, $shortcode_atts),
             'total' => $total_items,
@@ -525,6 +527,12 @@ class HS_Decks_Manager {
     }
 
     private function normalize_deck_feed_filters_for_cache(array $filters) {
+        // A public read and a native WordPress request can resolve the same
+        // historic slug to different terms, even without an explicit mode.
+        if ($filters['archetype'] !== '') {
+            $term = get_term_by('slug', $filters['archetype'], 'deck_archetype');
+            $filters['archive_id'] = (int) ($term->term_id ?? 0);
+        }
         sort($filters['tags']);
         sort($filters['tag_ids']);
         ksort($filters);

@@ -1234,6 +1234,11 @@ jQuery(document).ready(function($) {
         });
 
         $(document).on('click', '.hs-feed-pagination-server .hs-page-btn', function(event) {
+            // Only the archive template owns the document. An article can embed
+            // the same grid with its own page size and needs its AJAX request.
+            if (this.closest('.hs-archetype-template .hs-archetype-page')) {
+                return;
+            }
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (typeof event.button === 'number' && event.button !== 0)) {
                 return;
             }

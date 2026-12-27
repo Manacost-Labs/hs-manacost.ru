@@ -118,11 +118,32 @@ class AdSlotsTest(unittest.TestCase):
         self.assertIn("HS_Ad_Slots_Model::live( $creative['slot'] )['id']", click)
 
     def test_integrations_keep_existing_behaviour_without_a_creative(self):
-        manager = (DECKS / "hs-deck-manager/hs-decks-manager.php").read_text(encoding="utf-8")
-        render = manager.split("private function render_feed_ad_card($slot) {", 1)[1].split("private function ", 1)[0]
-        self.assertIn("apply_filters('hs_decks_feed_ad_card_html', '', absint($slot))", render)
-        self.assertNotIn("boosty-feed-banner", render)
-        self.assertEqual(manager.count('wp_json_encode($this->with_feed_ad_salt(array('), 2)
+        # Exercise the real manager. The integration suite also rotates the
+        # creative in already cached server, AJAX and archive responses.
+        result = subprocess.run(["php", "-r", """
+            define('ABSPATH', '/');
+            function absint($n) { return abs((int) $n); }
+            function apply_filters($hook, $value, $slot = null) {
+                if (!$GLOBALS['creative']) return $value;
+                return match ($hook) {
+                    'hs_decks_feed_ad_card_html' => 'Card ' . $slot,
+                    'hs_decks_feed_ad_cache_salt' => $GLOBALS['creative'],
+                    default => $value,
+                };
+            }
+            require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php';
+            $manager = (new ReflectionClass(HS_Decks_Manager::class))->newInstanceWithoutConstructor();
+            $render = new ReflectionMethod($manager, 'render_feed_ad_card');
+            $cache = new ReflectionMethod($manager, 'with_feed_ad_salt');
+            $parts = ['query' => 'original'];
+            foreach (['', 'first', 'second', ''] as $creative) {
+                $key = $cache->invoke($manager, $parts);
+                if (($key['query'] ?? '') !== 'original' || (!$creative && $key !== $parts)) exit(2);
+                echo $render->invoke($manager, -2), '/', $key['ad'] ?? '', PHP_EOL;
+            }
+        """], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ['/', 'Card 2/first', 'Card 2/second', '/'])
         front = (DECKS / "assets/js/hs-decks-front.js").read_text(encoding="utf-8")
         self.assertIn("$(feedAdSelector).not('.hs-ad-deck-card')", front)
         partners = (ROOT / "wordpress/mu-plugins/manacost-partner-placements.php").read_text(encoding="utf-8")

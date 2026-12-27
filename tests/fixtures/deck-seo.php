@@ -126,7 +126,6 @@ if (str_starts_with($scenario, 'sitemap-')) {
     define('ARRAY_A', 'ARRAY_A');
     require $root . '/wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php';
     $snapshots = [];
-    function get_terms($args) { return [new WP_Term(7, 'mag', 'Маг')]; }
     function set_transient($key, $value, $ttl) { $GLOBALS['snapshots'][$key] = $value; }
     $wpdb = new class extends wpdb {
         public $posts = 'posts', $term_relationships = 'tr', $term_taxonomy = 'tt', $postmeta = 'pm';
@@ -147,6 +146,17 @@ if (str_starts_with($scenario, 'sitemap-')) {
     }
     return;
 }
+
+function get_terms($args) {
+    if (str_starts_with($GLOBALS['scenario'], 'sitemap-')) return [new WP_Term(7, 'mag', 'Маг')];
+    check($args['taxonomy'] === 'deck_archetype' && $args['fields'] === 'slugs', 'Only compare archive URLs');
+    return $GLOBALS['scenario'] === 'namesake' ? ['mag', 'mag-2'] : ['mag'];
+}
+function get_post_time($format, $gmt, $id) {
+    check($id === 42 && $format === 'U' && $gmt, 'The newest visible build supplies the date');
+    return gmmktime(12, 0, 0, 11, 10, 2025);
+}
+function wp_date($format, $stamp) { return gmdate($format, $stamp); }
 
 // A later editor filter at the same priority must survive template_redirect.
 if ($scenario === 'editor') {
@@ -172,7 +182,7 @@ if (in_array($scenario, ['without-decks', 'article'], true)) {
 $mode = $scenario === 'volnyj' ? 'volnyj' : 'standart';
 $_GET['hs_mode'] = $mode;
 $_SERVER['REQUEST_URI'] = '/deck-archetype/mag/?hs_mode=' . $mode;
-$term = new WP_Term(7, 'mag', 'Маг', $manual);
+$term = $scenario === 'namesake' ? new WP_Term(7, 'mag', 'Маг', '', 19) : new WP_Term(7, 'mag', 'Маг', $manual);
 add_filter('hs_decks_disable_filtering', static fn() => true);
 $archive = new IndexPilot\Resolver\Context('term', 7, 'deck_archetype');
 do_action('template_redirect');
@@ -190,12 +200,23 @@ if ($scenario === 'empty') {
 check(array_column($items, 'id') === [42, 43] && $items[0]['name'] === 'Mage 42'
     && $items[0]['url'] === get_permalink(42), 'Schema must match the first archive page');
 check(str_contains($title, $mode === 'volnyj' ? 'Вольный' : 'Стандарт'), 'Missing deck format');
-check(str_contains($title, '(Mage)') && !str_contains($title, 'jtu') && !str_contains($title, 'STD'), 'Only the public English alias belongs in the title');
-check(mb_strlen($description) <= 160 && str_ends_with($description, '…') && str_starts_with($manual, mb_substr($description, 0, -1) . ' '), 'Archive description must end at a word boundary');
+if ($scenario === 'namesake') {
+    check(str_contains($title, '2 колоды на 10.11.2025'), 'The name alone cannot identify two archives');
+    check(str_contains($description, '2 колоды') && str_contains($description, '10.11.2025'), 'Describe the public format, not the term count');
+} else {
+    check(str_contains($title, '(Mage)') && !str_contains($title, 'jtu') && !str_contains($title, 'STD'), 'Only the public English alias belongs in the title');
+    check(mb_strlen($description) <= 160 && str_ends_with($description, '…') && str_starts_with($manual, mb_substr($description, 0, -1) . ' '), 'Archive description must end at a word boundary');
+}
 check($meta->title === $title . ($scenario === 'editor' ? ' | Гайд' : ''), 'Duplicate title override');
 check($meta->description === ($scenario === 'editor' ? 'Гайд. ' : '') . $description, 'Duplicate description override');
 check($meta->og_title === $meta->title && $meta->og_description === $meta->description, 'Archive social metadata mismatch');
 check(apply_filters('aioseo_facebook_tags', [])['og:description'] === $description, 'Missing AIOSEO social description');
 check($meta->canonical === $canonical && apply_filters('aioseo_canonical_url', '') === $canonical, 'Canonical must keep the format on .ru');
-$expected = $_SERVER['HTTP_HOST'] === 'hs-manacost.com' ? 'noindex' : 'index';
-check($meta->robots === [$expected, 'follow'], 'Incorrect robots on ' . $_SERVER['HTTP_HOST']);
+$expected = ['index', 'follow'];
+if ($_SERVER['HTTP_HOST'] === 'hs-manacost.com') {
+    $expected = ['noindex', 'follow'];
+} elseif ($scenario === 'namesake') {
+    // The full term is above the thin archive threshold, even with just two decks in this format.
+    $expected = ['index', 'max-image-preview:large', 'max-snippet:-1', 'max-video-preview:-1', 'follow'];
+}
+check($meta->robots === $expected, 'Incorrect robots on ' . $_SERVER['HTTP_HOST']);

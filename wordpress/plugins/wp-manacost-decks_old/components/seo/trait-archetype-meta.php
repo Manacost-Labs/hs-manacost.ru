@@ -5,6 +5,8 @@
 
 defined('ABSPATH') || exit;
 
+require_once __DIR__ . '/class-unified-hs-archetype-meta.php';
+
 trait HS_Decks_Archetype_SEO_Meta {
     private function register_seo_hooks() {
         add_filter('wp_robots', array($this, 'filter_wp_robots'), 999);
@@ -50,67 +52,24 @@ trait HS_Decks_Archetype_SEO_Meta {
         $url = $this->get_archetype_mode_url($url, $mode_slug);
 
         $aliases = $this->get_archetype_english_aliases($term);
-        $primary_en = !empty($aliases) ? $aliases[0] : '';
         $class_data = $this->get_archetype_primary_class_data($term_id);
         $class_name = !empty($class_data['name']) ? (string) $class_data['name'] : '';
         $mode_name = !empty($mode_data['name']) ? (string) $mode_data['name'] : '';
         $preview_cards = $this->get_archetype_preview_cards($term_id, 5, $mode_slug);
-        $card_names = array();
-        foreach ($preview_cards as $card) {
-            if (!empty($card['name'])) {
-                $card_names[] = (string) $card['name'];
-            }
+        $names = array_filter(array_column($preview_cards, 'name'));
+        $card_names = array_slice(array_unique(array_map('strval', $names)), 0, 5);
+        $selection = array('total' => absint($term->count), 'latest' => 0);
+        $deck_items = $this->get_archetype_seo_deck_items($filters, $selection);
+        $count_text = self::format_deck_count($selection['total']);
+        $page = $deck_items ? $filters['page'] : 1;
+        if ($page > 1) {
+            $url = add_query_arg('hs_page', $page, $url);
         }
-        $card_names = array_slice(array_values(array_unique($card_names)), 0, 5);
-        $deck_items = $this->get_archetype_seo_deck_items($filters);
-        $deck_count = $deck_items ? absint($term->count) : 0;
-        if ($deck_items && $mode_slug !== '') {
-            foreach ($this->get_archetype_index_mode_entries(array($term)) as $entry) {
-                if (!empty($entry['mode_slug']) && sanitize_title($entry['mode_slug']) === $mode_slug) {
-                    $deck_count = absint($entry['deck_count']);
-                    break;
-                }
-            }
-        }
-        $count_text = $deck_count > 0 ? number_format_i18n($deck_count) . ' колод' : 'актуальные колоды';
         $display_en = $this->pick_display_english_alias($aliases, (string) $term->name);
-        $alias_title = $display_en !== '' ? ' (' . $display_en . ')' : '';
-        $mode_title = $mode_name !== '' ? ' — ' . $mode_name : '';
-        $title_candidates = array(
-            sprintf('%s%s%s: топ колоды Hearthstone | Манакост', $term->name, $mode_title, $alias_title),
-            sprintf('%s%s: топ колоды Hearthstone | Манакост', $term->name, $mode_title),
-            sprintf('%s: колоды Hearthstone | Манакост', $term->name),
-        );
-        $title = '';
-        foreach ($title_candidates as $candidate_title) {
-            $candidate_len = function_exists('mb_strlen') ? mb_strlen($candidate_title, 'UTF-8') : strlen($candidate_title);
-            if ($candidate_len <= 70) {
-                $title = $candidate_title;
-                break;
-            }
-        }
-        if ($title === '') {
-            $title = $this->trim_seo_text(end($title_candidates), 70);
-        }
-
-        $description_parts = array();
-        if (!$deck_items) {
-            $description_parts[] = sprintf('%s%s. В этой подборке пока нет доступных колод.', $term->name, $mode_title);
-        } elseif (!empty($term->description)) {
-            $description_parts[] = wp_strip_all_tags($term->description);
-        } else {
-            $description_parts[] = sprintf(
-                '%s — %s Hearthstone%s%s с кодами, винрейтом и актуальными сборками.',
-                $term->name,
-                $count_text,
-                $class_name !== '' ? ' для класса ' . $class_name : '',
-                $mode_name !== '' ? ' в режиме ' . $mode_name : ''
-            );
-        }
-        if (!empty($card_names)) {
-            $description_parts[] = 'Ключевые карты: ' . implode(', ', array_slice($card_names, 0, 3)) . '.';
-        }
-        $description = $this->trim_seo_text(implode(' ', $description_parts), 160);
+        $latest = $selection['latest'] ? wp_date('d.m.Y', $selection['latest']) : '';
+        $meta = new Unified_HS_Archetype_Meta($term, $mode_name, $page, $count_text, (string) $latest);
+        $title = $this->trim_seo_text($meta->title($display_en), 70);
+        $description = $this->trim_seo_text($meta->description((bool) $deck_items, $class_name, $card_names), 160);
 
         $keywords = array_merge(
             array(
@@ -132,7 +91,25 @@ trait HS_Decks_Archetype_SEO_Meta {
         );
         $keywords = $this->normalize_archetype_aliases($keywords);
 
-        $image = $this->get_archetype_seo_image($term_id, $preview_cards);
+        $data = array(
+            'title' => $title,
+            'description' => $description,
+            'keywords' => implode(', ', array_slice($keywords, 0, 24)),
+            'url' => $url,
+            'image' => $this->get_archetype_seo_image($term_id, $preview_cards),
+            'aliases' => $aliases,
+            'mode' => $mode_data,
+        );
+        $data['schema'] = $this->archetype_seo_schema($term, $data, $deck_items);
+        $runtime[$runtime_key] = $data;
+
+        return $data;
+    }
+
+    private function archetype_seo_schema($term, array $data, array $deck_items) {
+        $url = $data['url'];
+        $mode_name = (string) ($data['mode']['name'] ?? '');
+        $name = (string) $term->name . ($mode_name !== '' ? ' — ' . $mode_name : '');
 
         $list_items = array();
         foreach ($deck_items as $index => $item) {
@@ -156,9 +133,9 @@ trait HS_Decks_Archetype_SEO_Meta {
                 '@type' => 'CollectionPage',
                 '@id' => $url . '#webpage',
                 'url' => $url,
-                'name' => $title,
-                'alternateName' => array_values(array_filter(array_merge(array((string) $term->name), $aliases))),
-                'description' => $description,
+                'name' => $data['title'],
+                'alternateName' => array_values(array_filter(array_merge(array((string) $term->name), $data['aliases']))),
+                'description' => $data['description'],
                 'inLanguage' => 'ru-RU',
                 'isPartOf' => array('@id' => home_url('/#website')),
                 'about' => array(
@@ -166,7 +143,7 @@ trait HS_Decks_Archetype_SEO_Meta {
                     'name' => 'Hearthstone',
                     'genre' => 'Digital collectible card game',
                 ),
-                'keywords' => implode(', ', array_slice($keywords, 0, 24)),
+                'keywords' => $data['keywords'],
             ),
             array(
                 '@type' => 'BreadcrumbList',
@@ -187,7 +164,7 @@ trait HS_Decks_Archetype_SEO_Meta {
                     array(
                         '@type' => 'ListItem',
                         'position' => 3,
-                        'name' => $mode_name !== '' ? (string) $term->name . ' — ' . $mode_name : (string) $term->name,
+                        'name' => $name,
                         'item' => $url,
                     ),
                 ),
@@ -197,34 +174,23 @@ trait HS_Decks_Archetype_SEO_Meta {
             $graph[] = array(
                 '@type' => 'ItemList',
                 '@id' => $url . '#deck-list',
-                'name' => sprintf('Колоды архетипа %s%s', $term->name, $mode_name !== '' ? ' — ' . $mode_name : ''),
+                'name' => 'Колоды архетипа ' . $name,
                 'numberOfItems' => count($list_items),
                 'itemListElement' => $list_items,
             );
         }
-        if ($image !== '') {
-            $graph[1]['image'] = $image;
+        if ($data['image'] !== '') {
+            $graph[1]['image'] = $data['image'];
             $graph[1]['primaryImageOfPage'] = array(
                 '@type' => 'ImageObject',
-                'url' => $image,
+                'url' => $data['image'],
             );
         }
 
-        $runtime[$runtime_key] = array(
-            'title' => $title,
-            'description' => $description,
-            'keywords' => implode(', ', array_slice($keywords, 0, 24)),
-            'url' => $url,
-            'image' => $image,
-            'aliases' => $aliases,
-            'mode' => $mode_data,
-            'schema' => array(
-                '@context' => 'https://schema.org',
-                '@graph' => $graph,
-            ),
+        return array(
+            '@context' => 'https://schema.org',
+            '@graph' => $graph,
         );
-
-        return $runtime[$runtime_key];
     }
 
     public function filter_document_title_parts($parts) {

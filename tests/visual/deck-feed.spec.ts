@@ -1,5 +1,99 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test('archetype pagination follows the archive link and updates embedded grids in place', async ({ page, hasTouch }) => {
+  const archive = '/deck-archetype/fixture/?hs_mode=volnyj';
+  const feed = '/hearthstone-top-decks/';
+  const article = '/sample-article/';
+  const requests: string[] = [];
+  await page.route('**/fixture-deck-filter/', async route => {
+    requests.push(route.request().postData() || '');
+    await route.fulfill({ json: { success: true, data: { html: 'Сборки второй страницы', pagination: '', total: 17 } } });
+  });
+  for (const path of [feed, archive, article]) {
+    const next = path === feed ? feed + '?hs_page=2' : archive + '&hs_page=2';
+    const perPage = path === article ? '1' : '16';
+    const start = requests.length;
+    await page.route(url => url.pathname === path.split('?')[0], async route => {
+      const current = new URL(route.request().url());
+      const grid = `<section class="${path === feed ? 'hs-decks-container-server' : 'hs-archetype-page'}">
+            <div id="decks-grid" data-server-feed="1" data-per-page="${perPage}"
+              ${path === feed ? '' : 'data-mode="volnyj" data-archetype="fixture"'}>Первая страница</div>
+            <div id="hs-load-more"><nav class="hs-feed-pagination-server">
+              <a class="hs-page-btn" data-page="2" href="${next}">Далее</a>
+            </nav></div>
+          </section>`;
+      const head = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">';
+      const body = current.searchParams.has('hs_page')
+        ? '<title>Вторая страница архива</title>Сборки второй страницы'
+        : path === archive ? `<main class="hs-archetype-template">${grid}</main>` : grid;
+      await route.fulfill({ contentType: 'text/html; charset=utf-8', body: head + body });
+    });
+    await page.goto(path);
+    await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+    await page.addScriptTag({ content: 'window.hsDecks = { ajaxurl: "/fixture-deck-filter/" };' });
+    await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
+    await page.evaluate(() => new Promise<void>(resolve => {
+      const { jQuery } = window as Window & { jQuery: (ready: () => void) => void };
+      jQuery(() => resolve());
+    }));
+
+    const link = page.getByRole('link', { name: 'Далее' });
+    if (hasTouch) await link.tap();
+    else await link.press('Enter');
+    await expect(page.getByText('Сборки второй страницы')).toBeVisible();
+    if (path === archive) {
+      await expect(page).toHaveTitle('Вторая страница архива');
+      await expect(page).toHaveURL(next);
+      expect(requests).toHaveLength(start);
+    } else {
+      expect(new URL(page.url()).pathname).toBe(path);
+      await expect(page.locator('#decks-grid')).toHaveText('Сборки второй страницы');
+      expect(requests).toHaveLength(start + 1);
+      const params = new URLSearchParams(requests[start]);
+      expect(params.get('hs_page')).toBe('2');
+      expect(params.get('per_page')).toBe(perPage);
+      if (path === article) {
+        expect(params.get('hs_archetype')).toBe('fixture');
+        expect(params.get('hs_mode')).toBe('volnyj');
+      }
+    }
+  }
+});
+
+test('archetype pagination keeps all seven pages and both arrows within a narrow article', async ({ page, hasTouch }) => {
+  const links = Array.from({ length: 7 }, (_, index) => {
+    const n = index + 1;
+    return n === 4 ? '<span class="hs-page-btn active" aria-current="page">4</span>'
+      : `<a class="hs-page-btn" href="#page-${n}">${n}</a>`;
+  }).join('');
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    <article style="padding:0 12px"><section class="hs-archetype-page"><div class="hs-decks-container-server">
+      <div class="hs-load-more-container"><nav class="hs-feed-pagination hs-feed-pagination-server">
+        <a class="hs-page-btn hs-page-step" href="#page-3" aria-label="Previous">‹</a>
+        <span class="hs-page-numbers">${links}</span>
+        <a class="hs-page-btn hs-page-step" href="#page-5" aria-label="Next">›</a>
+      </nav></div>
+    </div></section></article>`);
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  for (const width of [768, 390, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    const outside = await page.locator('nav').evaluate(nav => {
+      const area = nav.parentElement!.getBoundingClientRect();
+      return [...nav.querySelectorAll('a, [aria-current]')].filter(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.left < area.left - 1 || rect.right > area.right + 1 || rect.width < 24 || rect.height < 24;
+      }).map(button => button.textContent);
+    });
+    expect(outside, `Clipped controls at ${width}px`).toEqual([]);
+  }
+  for (const [name, hash] of [['Previous', '#page-3'], ['Next', '#page-5']]) {
+    const arrow = page.getByRole('link', { name });
+    if (hasTouch) await arrow.tap();
+    else await arrow.press('Enter');
+    await expect.poll(() => new URL(page.url()).hash).toBe(hash);
+  }
+});
+
 const rows = 15;
 const portrait = '<li class="deck-list-card"><a class="deck-list-card-face hs-card-tooltip" href="#card">Карта</a></li>';
 const tile = '<li class="hs-card-tooltip"><a class="hs-alg-tile" href="#card">Карта</a></li>';

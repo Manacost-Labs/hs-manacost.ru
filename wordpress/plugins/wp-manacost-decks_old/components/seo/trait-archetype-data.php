@@ -149,15 +149,17 @@ trait HS_Decks_Archetype_SEO_Data {
         return '';
     }
 
-    private function get_archetype_seo_deck_items(array $filters) {
+    /** Share one query across robots, metadata and the list in the schema graph. */
+    private function get_archetype_seo_deck_items(array $filters, &$selection = null) {
         static $runtime = array();
         $per_page = $this->archetype_per_page();
-        $key = self::get_decks_cache_version() . ':' . $per_page . ':' . md5(home_url() . wp_json_encode($filters));
+        $key = self::get_decks_cache_version() . ':' . $per_page . ':' . md5(home_url() . wp_json_encode($this->normalize_deck_feed_filters_for_cache($filters)));
         if (isset($runtime[$key])) {
-            return $runtime[$key];
+            $selection = $runtime[$key];
+            return $selection['items'];
         }
         $args = $this->build_deck_feed_query_args($filters, $per_page);
-        $page = $this->get_filtered_feed_page_data($args, $per_page);
+        $page = $this->get_filtered_feed_page_data($args, $per_page, true);
         $ids = array_slice($page['post_ids'], 0, 8);
         $items = array();
         foreach ($ids as $post_id) {
@@ -174,7 +176,8 @@ trait HS_Decks_Archetype_SEO_Data {
             );
         }
 
-        $runtime[$key] = $items;
+        $latest = $items && $filters['sort'] === 'date' ? (int) get_post_time('U', true, $page['first'] ?? $ids[0]) : 0;
+        $selection = $runtime[$key] = array('items' => $items, 'total' => $page['total'], 'latest' => $latest);
         return $items;
     }
 
