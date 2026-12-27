@@ -62,6 +62,7 @@
 	max-width: 100%;
 	min-width: 0;
 	width: 7em;
+	font-size: 16px;
 	border: 1px solid var(--hs-filter-border);
 	border-radius: var(--hs-tool-radius);
 	background: var(--hs-filter-panel);
@@ -93,7 +94,7 @@
 #hs-leaderboards tbody tr:first-child { border-top: 0; }
 #hs-leaderboards tbody tr:hover:not([aria-current]) { background: var(--hs-filter-panel); }
 #hs-leaderboards .lb-rank { font-weight: 700; color: var(--hs-tool-text); }
-#hs-leaderboards .lb-rank--1 { color: #b57b00; }
+#hs-leaderboards .lb-rank--1 { color: #946200; }
 #hs-leaderboards .lb-rank--2 { color: #5b6b78; }
 #hs-leaderboards .lb-rank--3 { color: #9c5624; }
 html[data-hs-theme="dark"] #hs-leaderboards .lb-rank--1 { color: #ffcb60; }

@@ -117,10 +117,10 @@ html[data-hs-theme="dark"] #hs-cosmetics select option {
 	line-height: 1.2;
 	cursor: pointer;
 }
-#hs-cosmetics button:hover {
+#hs-cosmetics button:not([aria-pressed="true"]):hover {
 	background: var(--hs-filter-hover);
 }
-#hs-cosmetics [aria-pressed="true"] {
+#hs-cosmetics button[aria-pressed="true"] {
 	background: linear-gradient(#e2ac40, #e2ac40);
 	color: #072035;
 }

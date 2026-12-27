@@ -3,9 +3,17 @@
 	let pending;
 	const key = 'hs-leaderboards-name';
 	function savedPlayer(form, button) {
+		const input = form.elements.q;
+		if (!input.dataset.defaultPlaceholder) input.dataset.defaultPlaceholder = input.placeholder || '';
 		try {
 			const name = localStorage.getItem(key);
-			if (name && !form.elements.q.value && !form.elements.rank.value) form.elements.q.placeholder = name;
+			if (name && !input.value && !form.elements.rank.value) {
+				input.placeholder = name;
+				input.dataset.remembered = name;
+			} else {
+				delete input.dataset.remembered;
+				input.placeholder = input.dataset.defaultPlaceholder;
+			}
 			if (!button) return;
 			const player = button.dataset.remember;
 			button.textContent = name === player ? 'Забыть ник' : 'Запомнить ник';
@@ -13,7 +21,8 @@
 				try {
 					if (name === player) localStorage.removeItem(key);
 					else localStorage.setItem(key, player);
-					form.elements.q.placeholder = '';
+					delete input.dataset.remembered;
+					input.placeholder = input.dataset.defaultPlaceholder;
 					savedPlayer(form, button);
 				} catch { button.hidden = true; }
 			};
@@ -69,14 +78,17 @@
 		if (!form) return;
 		savedPlayer(form);
 		form.elements.q.addEventListener('focus', event => {
-			if (!event.target.value && event.target.placeholder) {
-				event.target.value = event.target.placeholder;
+			if (!event.target.value && event.target.dataset.remembered) {
+				event.target.value = event.target.dataset.remembered;
 				event.target.select();
 			}
 		});
 		form.addEventListener('input', ({target}) => {
 			if (target.name === 'rank') form.elements.q.value = '';
-			if (target.name === 'q' || target.name === 'rank') form.elements.q.placeholder = '';
+			if (target.name === 'q' || target.name === 'rank') {
+				delete form.elements.q.dataset.remembered;
+				form.elements.q.placeholder = form.elements.q.dataset.defaultPlaceholder || '';
+			}
 			if (target.name === 'q') form.elements.rank.value = '';
 		});
 		form.addEventListener('submit', event => {

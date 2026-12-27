@@ -11,6 +11,9 @@ try {
     await page.goto(base + '/leaderboards/');
     const main = page.locator('#hs-leaderboards');
     await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();
+    const initialSearch = main.getByRole('searchbox');
+    await initialSearch.focus();
+    assert.equal(await initialSearch.inputValue(), '', 'Default placeholder must not auto-fill search input on focus');
     const players = main.getByRole('navigation', {name:'Игроки', exact:true});
     const streamers = players.getByRole('link', {name:'Стримеры'});
     assert.equal(await streamers.getAttribute('href'), '/streamers/');

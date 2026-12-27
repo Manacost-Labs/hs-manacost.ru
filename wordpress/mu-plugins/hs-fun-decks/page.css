@@ -181,12 +181,13 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 	box-shadow: none;
 }
 
-#hs-fun-decks .hs-fun-builds .deck-card .copy-code-btn {
+#hs-fun-decks .hs-fun-builds .deck-card .deck-code-field {
 	margin-top: auto;
+	padding-top: 8px;
 }
 
 @media (min-width: 860px) {
-	#hs-fun-decks .hs-fun-builds:not(.hs-view-cards):not(.hs-view-list) .hs-decks-grid {
+	#hs-fun-decks .hs-fun-builds.hs-view-deckview .hs-decks-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }

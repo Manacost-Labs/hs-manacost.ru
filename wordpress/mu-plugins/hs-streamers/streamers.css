@@ -64,7 +64,7 @@ html[data-hs-theme="dark"] #hs-streamers {
 	padding-block: 10px;
 }
 
-#hs-streamers :is(a, button, summary):focus-visible {
+#hs-streamers :is(a, button, summary, input):focus-visible {
 	outline: 3px solid var(--hs-filter-focus, #17708d);
 	outline-offset: 2px;
 }
@@ -212,7 +212,7 @@ html[data-hs-theme="dark"] #hs-streamers {
 	background: var(--st-surface);
 	color: inherit;
 	font: inherit;
-	font-size: 15px;
+	font-size: 16px;
 }
 
 #hs-streamers .hs-stream-controls button {
@@ -744,8 +744,9 @@ html[data-hs-theme="dark"] #hs-streamers {
 	box-shadow: none;
 }
 
-#hs-streamers .hs-stream-decks .deck-card .copy-code-btn {
+#hs-streamers .hs-stream-decks .deck-card .deck-code-field {
 	margin-top: auto;
+	padding-top: 8px;
 }
 
 #hs-streamers .hs-stream-decks .hs-view-deckview .hs-alg-tiles {
@@ -754,7 +755,7 @@ html[data-hs-theme="dark"] #hs-streamers {
 }
 
 @media (min-width: 860px) {
-	#hs-streamers .hs-stream-decks .hs-stream-builds:not(.hs-view-cards):not(.hs-view-list) .hs-decks-grid {
+	#hs-streamers .hs-stream-decks .hs-stream-feed.hs-view-deckview .hs-decks-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
