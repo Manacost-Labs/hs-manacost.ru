@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/../common-virtual-page/route.php';
 require_once __DIR__ . '/../common-virtual-page/list-seo.php';
-require_once __DIR__ . '/../hs-soft-nav/controls.php';
+require_once __DIR__ . '/render.php';
 
 /** Main query, import and filters for the public catalogue. */
 final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
@@ -18,16 +18,20 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 
 	public const PATH      = '/fun-decks/';
 	public const QUERY_VAR = 'hs_fun_decks';
-	private const SORTS    = array(
+	public const SORTS     = array(
 		'score'   => 'Необычные',
 		'games'   => 'По играм',
 		'winrate' => 'По винрейту',
 	);
-	private const TRAIL    = array(
+	public const TRAIL     = array(
 		array( 'Главная', '/' ),
 		array( 'Колоды', '/hearthstone-top-decks/' ),
 		array( 'Фан-колоды', self::PATH ),
 	);
+
+	private const STYLE_PATH  = '/wp-content/mu-plugins/hs-fun-decks/page.css';
+	private const SCRIPT_PATH = '/wp-content/mu-plugins/hs-fun-decks/page.js';
+
 	/**
 	 * Escaped page content.
 	 *
@@ -53,18 +57,48 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 			}
 		);
 		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $prefix ) {
-			add_action(
-				$prefix . 'hs_fun_decks_disabled',
-				static function (): void {
-					HS_Archetypes_Page::purge( array( self::PATH ) );
-				}
-			);
+			add_action( $prefix . 'hs_fun_decks_disabled', array( self::class, 'switched' ) );
 		}
+		add_filter( 'rocket_rucss_external_exclusions', array( self::class, 'exclude_style' ) );
+		add_filter( 'perfmatters_rucss_excluded_stylesheets', array( self::class, 'exclude_style' ) );
+		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 	}
 
 	/** Operational switch. */
 	public static function disabled(): bool {
 		return (bool) get_option( 'hs_fun_decks_disabled' );
+	}
+
+	/** Stop scheduled refreshes when disabled and clear the cached route. */
+	public static function switched(): void {
+		if ( self::disabled() ) {
+			wp_clear_scheduled_hook( 'hs_fun_decks_sync' );
+		}
+		HS_Archetypes_Page::purge( array( self::PATH ) );
+	}
+
+	/**
+	 * Build a clean local URL omitting default parameter values.
+	 *
+	 * @param string $mode Format.
+	 * @param string $hero Normalized class key or ''.
+	 * @param string $sort Sort key.
+	 */
+	public static function url( string $mode, string $hero, string $sort ): string {
+		$args = array_diff_assoc(
+			array(
+				'format' => $mode,
+				'hero'   => $hero,
+				'sort'   => $sort,
+			),
+			array(
+				'format' => 'standard',
+				'hero'   => '',
+				'sort'   => 'score',
+			)
+		);
+		return $args ? add_query_arg( $args, self::PATH ) : self::PATH;
 	}
 
 	/**
@@ -83,27 +117,63 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 			return;
 		}
 		self::redirect_to_path( self::PATH );
-		$mode = 'wild' === self::choice( 'format' ) ? 'wild' : 'standard';
-		$hero = HS_Archetypes_Values::normalize_class( self::choice( 'hero' ) );
-		$sort = self::choice( 'sort' );
-		$sort = isset( self::SORTS[ $sort ] ) ? $sort : 'score';
-		$rows = HS_Fun_Decks_Data::rows( $mode, $hero, $sort );
-		self::metadata( $mode, ! $rows || ! empty( $_SERVER['QUERY_STRING'] ) );
+		$mode       = 'wild' === self::choice( 'format' ) ? 'wild' : 'standard';
+		$other_mode = 'wild' === $mode ? 'standard' : 'wild';
+		$hero       = HS_Archetypes_Values::normalize_class( self::choice( 'hero' ) );
+		$sort       = self::choice( 'sort' );
+		$sort       = isset( self::SORTS[ $sort ] ) ? $sort : 'score';
+		$rows       = HS_Fun_Decks_Data::rows( $mode, $hero, $sort );
+		$has_rows   = array() !== $rows;
+		$counts     = HS_Fun_Decks_Data::class_counts( $mode );
+		$alt_counts = HS_Fun_Decks_Data::class_counts( $other_mode );
+
+		self::metadata( $mode, ! $has_rows || ! empty( $_SERVER['QUERY_STRING'] ) );
 		add_action(
 			'wp_enqueue_scripts',
-			static function (): void {
+			static function () use ( $has_rows ): void {
 				HS_Category_Archive::enqueue_style();
 				HS_Card_Tile::enqueue();
-				wp_enqueue_style( 'hs-fun-decks', plugin_dir_url( __FILE__ ) . 'page.css', array(), '1.0.0' );
+				$css_ver = is_file( __DIR__ . '/page.css' ) ? (string) filemtime( __DIR__ . '/page.css' ) : '2';
+				wp_enqueue_style( 'hs-fun-decks', plugin_dir_url( __FILE__ ) . 'page.css', array(), $css_ver );
 				HS_Soft_Nav::enqueue_controls( 'hs-fun-decks' );
-				wp_enqueue_script( 'hs-embedded-deck-view', plugins_url( '../common-virtual-page/deck-view.js', __FILE__ ), array(), (string) filemtime( __DIR__ . '/../common-virtual-page/deck-view.js' ), true );
+				$view_js = __DIR__ . '/../common-virtual-page/deck-view.js';
+				wp_enqueue_script(
+					'hs-embedded-deck-view',
+					plugins_url( '../common-virtual-page/deck-view.js', __FILE__ ),
+					array(),
+					is_file( $view_js ) ? (string) filemtime( $view_js ) : '1',
+					true
+				);
+				// A direct visit to an empty filter has no deck feed assets; keep normal links so they load on exit.
+				$deps   = $has_rows && class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::dependency() : array();
+				$js_ver = is_file( __DIR__ . '/page.js' ) ? (string) filemtime( __DIR__ . '/page.js' ) : '1';
+				wp_enqueue_script(
+					'hs-fun-decks',
+					plugin_dir_url( __FILE__ ) . 'page.js',
+					$deps,
+					$js_ver,
+					array(
+						'in_footer' => true,
+						'strategy'  => 'defer',
+					)
+				);
 			}
 		);
 		add_filter( 'hs_manacost_lightbox_should_enqueue', '__return_true' );
-		self::$content = self::masthead( 'Фан-колоды Hearthstone', self::TRAIL, self::list_art( $mode ), '', 'Необычные сборки вне меты', array() )
-			. '<div class="td-main-content-wrap td-container-wrap"><main class="td-container" id="hs-fun-decks">'
-			. self::controls( $mode, $hero, $sort ) . self::builds( $rows )
-			. '<p><a href="/category/gajdy-hearthstone/fun-kolodi/">Статьи о фан-колодах</a></p></main></div>';
+		add_filter( 'rocket_use_native_lazyload_images', '__return_true' );
+
+		self::$content = HS_Fun_Decks_Render::page(
+			array(
+				'mode'       => $mode,
+				'hero'       => $hero,
+				'sort'       => $sort,
+				'rows'       => $rows,
+				'counts'     => $counts,
+				'alt_counts' => $alt_counts,
+				'updated'    => HS_Fun_Decks_Data::updated_at(),
+				'total_all'  => HS_Fun_Decks_Data::total_count(),
+			)
+		);
 		status_header( 200 );
 	}
 
@@ -113,83 +183,35 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Build links preserving the other selections.
+	 * Keep page styles intact across filter states under RUCSS.
 	 *
-	 * @param string $mode Format.
-	 * @param string $hero Class filter.
-	 * @param string $sort Ranking metric.
+	 * @param mixed $rules Optimizer rules.
+	 * @return mixed
 	 */
-	private static function controls( string $mode, string $hero, string $sort ): string {
-		$params = array(
-			'format' => $mode,
-			'hero'   => $hero,
-			'sort'   => $sort,
-		);
-		$url    = static fn( string $key, string $value ): string => add_query_arg(
-			array_diff_assoc(
-				array( $key => $value ) + $params,
-				array(
-					'format' => 'standard',
-					'hero'   => '',
-					'sort'   => 'score',
-				)
-			),
-			self::PATH
-		);
-		$modes  = array(
-			'standard' => $url( 'format', 'standard' ),
-			'wild'     => $url( 'format', 'wild' ),
-		);
-		$items  = '';
-		foreach ( array( '' => 'Все' ) + HS_Archetypes_Values::CLASSES as $key => $name ) {
-			$items .= '<li><a href="' . esc_url( $url( 'hero', $key ) ) . '" aria-label="' . esc_attr( $name ) . '"'
-				. ( $key === $hero ? ' aria-current="page"' : '' ) . '>' . ( $key ? self::crest( $key, 32 ) : esc_html( $name ) ) . '</a></li>';
+	public static function exclude_style( $rules ) {
+		if ( is_array( $rules ) ) {
+			$rules[] = self::STYLE_PATH;
 		}
-		$links = array();
-		foreach ( self::SORTS as $key => $name ) {
-			$links[ $key ] = array( $name, $url( 'sort', $key ) );
-		}
-		return '<div class="hs-tools">' . HS_Tool_Controls::nav( 'format', 'Формат', HS_Tool_Controls::modes( $modes, $mode ) )
-			. HS_Tool_Controls::filter( 'sort', 'Сортировка', $links, $sort ) . HS_Tool_Controls::nav( 'class', 'Класс', $items ) . '</div>';
+		return $rules;
 	}
 
 	/**
-	 * Render copyable deck codes even when the local dictionary lacks a card.
+	 * Keep view sync and copy accessibility immediate on first tap.
 	 *
-	 * @param list<array<string,mixed>> $rows Selected builds.
+	 * @param mixed $rules Optimizer rules.
+	 * @return mixed
 	 */
-	private static function builds( array $rows ): string {
-		if ( ! $rows ) {
-			return '<p role="status">Для этой выборки пока нет колод.</p>';
+	public static function exclude_script( $rules ) {
+		if ( is_array( $rules ) ) {
+			$rules[] = self::SCRIPT_PATH;
 		}
-		foreach ( $rows as $i => $row ) {
-			$deck                     = HS_Archetypes_Values::decode( $row['code'] );
-			$cards                    = $deck ? HS_Archetypes_Data::deck_cards( $deck ) : null;
-			$rows[ $i ]['cards_html'] = hs_deck_tiles( (array) $cards, $row['title'] );
-			$rows[ $i ]['title']     .= $row['streamer'] ? ' · ' . $row['streamer'] : '';
-		}
-		$html = apply_filters(
-			'hs_decks_embed',
-			'',
-			array(
-				'rows' => $rows,
-				'wrap' => 'hs-fun-builds',
-			)
-		);
-		if ( $html ) {
-			return hs_deck_view_switch( true ) . $html;
-		}
-		$html = '';
-		foreach ( $rows as $row ) {
-			$html .= '<p>' . esc_html( $row['title'] ) . ' <code>' . esc_html( $row['code'] ) . '</code></p>';
-		}
-		return $html;
+		return $rules;
 	}
 
 	/**
 	 * Keep query variants out of search and preserve the mirror policy.
 	 *
-	 * @param string $mode Format.
+	 * @param string $mode     Format.
 	 * @param bool   $filtered Filtered or empty view.
 	 */
 	private static function metadata( string $mode, bool $filtered ): void {
