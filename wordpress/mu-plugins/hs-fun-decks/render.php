@@ -57,27 +57,19 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 	 * } $view
 	 */
 	public static function page( array $view ): string {
-		$mode       = (string) $view['mode'];
-		$hero       = (string) $view['hero'];
-		$sort       = (string) $view['sort'];
-		$rows       = $view['rows'];
-		$counts     = $view['counts'];
-		$alt_counts = $view['alt_counts'];
-		$updated    = (int) $view['updated'];
-		$total_all  = (int) $view['total_all'];
-
+		$mode  = $view['mode'];
 		$title = 'wild' === $mode ? 'Фан-колоды Вольного формата' : 'Фан-колоды Hearthstone';
 		$desc  = 'Необычные сборки вне меты';
-		if ( $updated > 0 ) {
-			$desc .= ' · Обновлено ' . wp_date( 'd.m.Y, H:i', $updated );
+		if ( $view['updated'] > 0 ) {
+			$desc .= ' · Обновлено ' . wp_date( 'd.m.Y, H:i', $view['updated'] );
 		}
 
 		$html  = self::masthead( $title, HS_Fun_Decks_Page::TRAIL, self::list_art( $mode ), '', $desc, array() );
 		$html .= '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">';
 		$html .= '<main id="hs-fun-decks" class="hs-fun-page">';
-		$html .= self::controls( $mode, $hero, $sort, $counts );
+		$html .= self::controls( $mode, $view['hero'], $view['sort'], $view['counts'] );
 		$html .= '<div class="screen-reader-text" role="status" aria-live="polite" data-hs-fun-live></div>';
-		$html .= self::builds( $mode, $hero, $sort, $rows, $counts, $alt_counts, $total_all );
+		$html .= self::builds( $mode, $view['hero'], $view['sort'], $view['rows'], $view['counts'], $view['alt_counts'], $view['total_all'] );
 		$html .= '<footer class="hs-fun-foot"><a href="/category/gajdy-hearthstone/fun-kolodi/">Статьи и обзоры фан-колод</a></footer>';
 		$html .= '</main></div></div></div></div>';
 
@@ -244,19 +236,12 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			$raw                           = (string) ( $row['title'] ?? '' );
 			$hero                          = (string) ( $row['class'] ?? '' );
 			list( $name, $url )            = self::localize_title( $raw, $mode, $hero );
-			$resolved[]                    = array(
-				'row'  => $row,
-				'name' => $name,
-				'url'  => $url,
-			);
+			$resolved[]                    = array( $row, $name, $url, $hero );
 			$title_class[ $name ][ $hero ] = true;
 		}
 
 		$out = array();
-		foreach ( $resolved as $entry ) {
-			$row  = $entry['row'];
-			$name = $entry['name'];
-			$hero = (string) ( $row['class'] ?? '' );
+		foreach ( $resolved as list( $row, $name, $url, $hero ) ) {
 			if ( '' !== $selected && $selected !== $hero ) {
 				continue;
 			}
@@ -266,7 +251,7 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			$streamer          = (string) ( $row['streamer'] ?? '' );
 			$display           = '' !== $streamer ? $name . ' · ' . $streamer : $name;
 			$row['title']      = $display;
-			$row['permalink']  = $entry['url'];
+			$row['permalink']  = $url;
 			$row['cards_html'] = self::deck_cards_html( (string) $row['code'], $name );
 			$out[]             = $row;
 		}
