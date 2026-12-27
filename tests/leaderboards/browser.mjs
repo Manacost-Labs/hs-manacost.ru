@@ -11,6 +11,9 @@ try {
     await page.goto(base + '/leaderboards/');
     const main = page.locator('#hs-leaderboards');
     await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();
+    const initialSearch = main.getByRole('searchbox');
+    await initialSearch.focus();
+    assert.equal(await initialSearch.inputValue(), '', 'Default placeholder must not auto-fill search input on focus');
     const players = main.getByRole('navigation', {name:'Игроки', exact:true});
     const streamers = players.getByRole('link', {name:'Стримеры'});
     assert.equal(await streamers.getAttribute('href'), '/streamers/');
@@ -33,9 +36,13 @@ try {
     await nick.focus();
     assert.equal(await nick.inputValue(), '', 'Cleared nickname should not reappear on focus');
     await main.getByRole('button', {name:'Забыть ник'}).click();
+    await main.getByRole('link', {name:'К таблице', exact:true}).click();
+    await page.waitForURL(url => !url.searchParams.has('player'));
     await main.getByRole('combobox', {name:'Сезон'}).selectOption('157');
     await main.getByRole('button', {name:'Показать'}).click();
     await main.getByRole('link', {name:'EarlyBird'}).waitFor();
+    assert.equal(new URL(page.url()).search, '?season=157', 'Form submit omits empty and default params');
+    assert.equal(await main.locator('th:has-text("За сутки")').count(), 0, 'Finalized archive omits daily change column');
     await main.getByRole('link', {name:'Азия', exact:true}).click();
     await main.getByText('Для этого режима и региона пока нет данных.').waitFor();
     await page.waitForURL(url => url.searchParams.get('region') === 'AP');

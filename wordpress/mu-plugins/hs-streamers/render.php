@@ -19,19 +19,26 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	public static function page( array $view, array $args ): string {
 		$profile = $view['profile'];
 		$title   = $profile['name'] ?? 'Стримеры Hearthstone';
-		$desc    = $profile ? 'Профиль стримера: графики, соцсети и колоды со стримов' : 'Эфиры, профили и колоды стримеров за 30 дней';
-		$desc   .= $view['fetched'] ? ' · Данные на ' . wp_date( 'd.m.Y, H:i', $view['fetched'] ) : '';
+		$desc    = self::masthead_desc( $view );
 		$head    = self::section_head( $title, 'brann', HS_Streamers_Seo::trail(), $desc );
 		if ( $profile ) {
-			$html = self::profile( $view )
+			$summary = is_array( $view['summary'] ?? null ) ? $view['summary'] : array();
+			$context = array(
+				'stored' => (int) ( $summary['stored'] ?? 0 ),
+				'total'  => (int) ( $profile['total'] ?? 0 ),
+			);
+			$html    = self::profile( $view )
 				. self::controls( $args, true )
-				. HS_Streamers_Charts::render( $view['filtered'] ?? array(), $args )
+				. self::sample_summary( $view, $args )
+				. HS_Streamers_Charts::render( $view['filtered'] ?? array(), $args, $context )
 				. self::week( $view['week'] );
 		} else {
-			$html = self::broadcasts( $view ) . self::controls( $args, false );
+			$html = self::broadcasts( $view )
+				. self::controls( $args, false, $view )
+				. self::directory_status( $view, $args );
 		}
 		if ( ! $view['rows'] ) {
-			$html .= '<p class="hs-stream-empty" role="status">' . ( $view['fetched'] ? 'Ничего не найдено. Измените фильтры.' : 'Данные временно недоступны.' ) . '</p>';
+			$html .= self::empty_state( $view, $args );
 		} elseif ( $profile ) {
 			$html .= self::feed( $view['rows'], (int) $view['total'] );
 		} else {
@@ -42,10 +49,94 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 			$html .= '</div>';
 		}
 		$html .= self::pager( $view, $args );
+		if ( ! $profile ) {
+			$html .= self::directory_index_script( $view );
+		}
 		$html  = HS_Tool_Controls::players( 'streamers' ) . $html;
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main class="hs-tools" id="hs-streamers" data-expires="' . (int) $view['expires'] . '">' . $html . '</main></div></div></div></div>';
+			. '<main class="hs-tools" id="hs-streamers" data-expires="' . (int) $view['expires'] . '" data-base="' . esc_url( home_url( HS_Streamers_Page::BASE ) ) . '">' . $html . '</main></div></div></div></div>';
 		return HS_Soft_Nav::region( 'streamers', $head . $frame );
+	}
+
+	/**
+	 * Build one concise masthead subtitle reflecting actual data scope and freshness.
+	 *
+	 * @param array<string,mixed> $view Snapshot projection.
+	 */
+	private static function masthead_desc( array $view ): string {
+		if ( ! empty( $view['profile'] ) ) {
+			$desc  = 'Профиль стримера: графики, соцсети и колоды со стримов';
+			$stamp = ! empty( $view['history_fetched'] ) ? (int) $view['history_fetched'] : (int) ( $view['fetched'] ?? 0 );
+			if ( $stamp > 0 ) {
+				$label = ! empty( $view['history_fetched'] ) ? 'История на ' : 'Каталог на ';
+				$desc .= ' · ' . $label . wp_date( 'd.m.Y, H:i', $stamp );
+			}
+			return $desc;
+		}
+		$desc  = 'Эфиры, профили и колоды стримеров за 30 дней';
+		$count = (int) ( $view['directory_count'] ?? 0 );
+		if ( $count > 0 ) {
+			$desc .= ' · ' . self::number( $count ) . ' ' . self::plural( $count, 'стример', 'стримера', 'стримеров' );
+		}
+		if ( ! empty( $view['fetched'] ) ) {
+			$desc .= ' · Данные на ' . wp_date( 'd.m.Y, H:i', (int) $view['fetched'] );
+		}
+		return $desc;
+	}
+
+	/**
+	 * Render an honest empty state with a direct reset link when filters or search hide results.
+	 *
+	 * @param array<string,mixed>  $view Snapshot projection.
+	 * @param array<string,string> $args Active filters.
+	 */
+	private static function empty_state( array $view, array $args ): string {
+		if ( empty( $view['fetched'] ) && empty( $view['history_fetched'] ) ) {
+			return '<p class="hs-stream-empty" role="status">Данные временно недоступны.</p>';
+		}
+		$has_filter = array() !== array_diff_key( $args, array( 'pg' => true ) );
+		$reset      = $has_filter
+			? ' <a class="hs-stream-reset" href="' . esc_url( HS_Streamers_Page::url( array() ) ) . '" data-hs-soft>Сбросить фильтры</a>'
+			: '';
+		return '<p class="hs-stream-empty" role="status">Ничего не найдено. Измените фильтры.' . $reset . '</p>';
+	}
+
+	/**
+	 * Embed compact full-directory JSON for instant local search without extra network requests.
+	 *
+	 * @param array<string,mixed> $view Directory view.
+	 */
+	private static function directory_index_script( array $view ): string {
+		$items = is_array( $view['directory_index'] ?? null ) ? $view['directory_index'] : array();
+		if ( array() === $items ) {
+			return '';
+		}
+		$json = wp_json_encode(
+			$items,
+			JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+		);
+		return is_string( $json ) ? '<script type="application/json" id="hs-streamers-dir-index">' . $json . '</script>' : '';
+	}
+
+	/**
+	 * Summarize active directory search/filter results count above the grid.
+	 *
+	 * @param array<string,mixed>  $view Directory view.
+	 * @param array<string,string> $args Active filters.
+	 */
+	private static function directory_status( array $view, array $args ): string {
+		$active = array_diff_key( $args, array( 'pg' => true ) );
+		if ( array() === $active || empty( $view['rows'] ) ) {
+			return '';
+		}
+		$found = (int) $view['total'];
+		$all   = (int) ( $view['directory_count'] ?? $found );
+		$text  = 'Найдено ' . self::number( $found ) . ' из ' . self::number( $all ) . ' ' . self::plural( $all, 'стримера', 'стримеров', 'стримеров' );
+		if ( ! empty( $args['q'] ) ) {
+			$text .= ' по запросу «' . $args['q'] . '»';
+		}
+		return '<p class="hs-stream-dir-status" role="status">' . esc_html( $text )
+			. ' · <a class="hs-stream-reset" href="' . esc_url( HS_Streamers_Page::url( array() ) ) . '" data-hs-soft>Сбросить</a></p>';
 	}
 
 	/**
@@ -55,7 +146,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	 */
 	private static function broadcasts( array $view ): string {
 		if ( ! $view['live'] ) {
-			return '<p class="hs-stream-live-note">' . ( $view['expires'] <= time() ? 'Сведения об эфирах временно недоступны.' : 'Сейчас нет трансляций.' ) . '</p>';
+			return '';
 		}
 		$by_login = is_array( $view['by_login'] ?? null ) ? $view['by_login'] : array();
 		$html     = '<details class="hs-stream-live-box" data-stream-live><summary>Сейчас в эфире · ' . count( $view['live'] ) . '</summary><div class="hs-stream-live-grid">';
@@ -91,20 +182,15 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	/**
 	 * Retain compatible filters when switching selections.
 	 *
-	 * @param array<string,string> $args Selection.
+	 * @param array<string,string> $args   Selection.
 	 * @param bool                 $detail Profile page.
+	 * @param array<string,mixed>  $view   Optional view context.
 	 */
-	private static function controls( array $args, bool $detail ): string {
+	private static function controls( array $args, bool $detail, array $view = array() ): string {
 		unset( $args['pg'] );
 		$html = '<div class="hs-stream-controls">';
 		if ( ! $detail ) {
-			$html .= '<form role="search" method="get" action="' . esc_url( home_url( HS_Streamers_Page::BASE ) ) . '"><label>Ник <input type="search" maxlength="64" name="q" value="' . esc_attr( $args['q'] ?? '' ) . '"></label>';
-			foreach ( $args as $key => $value ) {
-				if ( 'q' !== $key ) {
-					$html .= '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '">';
-				}
-			}
-			$html .= '<button class="td-btn td-btn-md" type="submit">Найти</button></form>';
+			$html .= self::search_form( $args, (int) ( $view['directory_count'] ?? 0 ) );
 			$html .= self::choices(
 				$args,
 				'sort',
@@ -150,6 +236,37 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
+	 * Render prominent directory name search with progressive-enhancement instant suggestions container.
+	 *
+	 * @param array<string,string> $args            Active filters.
+	 * @param int                  $directory_count Total streamers in local index.
+	 */
+	private static function search_form( array $args, int $directory_count ): string {
+		$hint  = $directory_count > 0
+			? 'Поиск среди ' . self::number( $directory_count ) . ' стримеров'
+			: 'Ник или канал Twitch';
+		$html  = '<form class="hs-stream-search" role="search" method="get" action="' . esc_url( home_url( HS_Streamers_Page::BASE ) ) . '">';
+		$html .= '<div class="hs-stream-search__row"><label for="hs-stream-q">Поиск стримера</label>'
+			. '<input id="hs-stream-q" type="search" maxlength="64" autocomplete="off" spellcheck="false" name="q"'
+			. ' placeholder="' . esc_attr( $hint ) . '" value="' . esc_attr( $args['q'] ?? '' ) . '"'
+			. ' aria-controls="hs-stream-search-hits" aria-expanded="false">';
+		foreach ( $args as $key => $value ) {
+			if ( 'q' !== $key ) {
+				$html .= '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '">';
+			}
+		}
+		$html .= '<button class="td-btn td-btn-md" type="submit">Найти</button>';
+		if ( ! empty( $args['q'] ) ) {
+			$clear_url = HS_Streamers_Page::url( array_diff_key( $args, array( 'q' => true ) ) );
+			$html     .= '<a class="hs-stream-reset" href="' . esc_url( $clear_url ) . '" data-hs-soft>Очистить</a>';
+		}
+		$html .= '</div><div class="hs-stream-search__panel" id="hs-stream-search-hits" hidden>'
+			. '<p class="hs-stream-search__status" role="status" aria-live="polite"></p>'
+			. '<ul class="hs-stream-search__list" role="listbox" aria-label="Стримеры по запросу"></ul></div></form>';
+		return $html;
+	}
+
+	/**
 	 * Build the linked options for a single filter.
 	 *
 	 * @param array<string,string>    $args Selection.
@@ -189,44 +306,197 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 			$html .= '<p class="hs-stream-profile__bio">' . esc_html( (string) $player['description'] ) . '</p>';
 		}
 		$html .= self::profile_stats( $player, $summary );
-		if ( empty( $view['history_loaded'] ) && (int) ( $summary['stored'] ?? 0 ) < (int) $player['total'] ) {
-			$html .= '<p class="hs-stream-profile__sync-note">Показаны последние ' . (int) ( $summary['stored'] ?? 0 ) . ' из ' . (int) $player['total'] . ' колод — полная история обновляется в фоне.</p>';
-		}
+		$html .= self::freshness_note( $view, $player, $summary );
 		$html .= '</div></div>';
 		$html .= self::socials_nav( $socials );
 		return $html . '</section>';
 	}
 
 	/**
-	 * Render confirmed profile metrics list.
+	 * Render strictly scoped profile metrics list.
 	 *
 	 * @param array<string,mixed> $player  Channel data.
-	 * @param array<string,mixed> $summary Deck summary.
+	 * @param array<string,mixed> $summary Saved-decks summary.
 	 */
 	private static function profile_stats( array $player, array $summary ): string {
-		$items = array(
-			array( 'Колод', self::number( (int) $player['total'] ) ),
+		$stored = (int) ( $summary['stored'] ?? 0 );
+		$total  = max( $stored, (int) ( $player['total'] ?? 0 ) );
+		$items  = array(
+			$stored < $total
+				? array( 'Сохранено колод', self::number( $stored ) . ' из ' . self::number( $total ) )
+				: array( 'Колод', self::number( $stored ) ),
 		);
 		if ( null !== ( $player['followers'] ?? null ) ) {
 			$items[] = array( 'Подписчиков', self::number( (int) $player['followers'] ) );
 		}
-		if ( ! empty( $summary['best'] ) ) {
-			$items[] = array( 'Лучший ранг', 'Легенда #' . (int) $summary['best'] );
+		$items[] = self::rank_stat_item( $summary, $player );
+		$items[] = self::winrate_stat_item( $summary );
+		$played  = (int) ( $summary['last_played'] ?? ( $player['last_played'] ?? 0 ) );
+		if ( $played > 0 ) {
+			$items[] = array( 'Последняя игра', (string) wp_date( 'd.m.Y', $played ) );
 		}
-		if ( ! empty( $summary['games'] ) && null !== ( $summary['winrate'] ?? null ) ) {
-			$items[] = array(
-				'Винрейт',
-				self::pct( (float) $summary['winrate'] ) . ' (' . self::number( (int) $summary['games'] ) . ' ' . self::plural( (int) $summary['games'], 'игра', 'игры', 'игр' ) . ')',
-			);
+		return self::stats_dl( $items );
+	}
+
+	/**
+	 * Format confirmed Legend rank metric with explicit scope when 30-day window rank differs.
+	 *
+	 * @param array<string,mixed> $summary Saved-decks summary.
+	 * @param array<string,mixed> $player  Optional channel record for 30-day window rank.
+	 * @return array{0:string,1:string}
+	 */
+	private static function rank_stat_item( array $summary, array $player = array() ): array {
+		$deck_best   = is_int( $summary['best'] ?? null ) ? $summary['best'] : null;
+		$window_best = is_int( $player['best'] ?? null ) ? $player['best'] : null;
+		if ( null !== $deck_best ) {
+			$val = 'Легенда #' . $deck_best;
+			if ( null !== $window_best && $window_best < $deck_best ) {
+				$val .= ' (30 дн.: #' . $window_best . ')';
+			}
+			return array( 'Лучший ранг', $val );
 		}
-		if ( ! empty( $summary['last_played'] ) ) {
-			$items[] = array( 'Последняя игра', (string) wp_date( 'd.m.Y', (int) $summary['last_played'] ) );
+		if ( null !== $window_best ) {
+			return array( 'Лучший ранг (30 дн.)', 'Легенда #' . $window_best );
 		}
-		$html = '<dl class="hs-stream-stats">';
+		return array( 'Лучший ранг', 'Нет данных' );
+	}
+
+	/**
+	 * Format confirmed winrate metric with exact games and record-coverage count.
+	 *
+	 * @param array<string,mixed> $summary Deck slice summary.
+	 * @return array{0:string,1:string}
+	 */
+	private static function winrate_stat_item( array $summary ): array {
+		$games = (int) ( $summary['games'] ?? 0 );
+		if ( $games < 1 || null === ( $summary['winrate'] ?? null ) ) {
+			return array( 'Винрейт', 'Нет данных' );
+		}
+		$value    = self::pct( (float) $summary['winrate'] ) . ' (' . self::number( $games ) . ' ' . self::plural( $games, 'игра', 'игры', 'игр' ) . ')';
+		$recorded = (int) ( $summary['decks_with_record'] ?? 0 );
+		$stored   = (int) ( $summary['stored'] ?? 0 );
+		if ( $recorded > 0 && $recorded < $stored ) {
+			$value .= ' · ' . $recorded . ' из ' . $stored . ' кол.';
+		}
+		return array( 'Винрейт', $value );
+	}
+
+	/**
+	 * Render a horizontal definition list of metrics.
+	 *
+	 * @param list<array{0:string,1:string}> $items   Label/value pairs.
+	 * @param string                         $classes Extra CSS classes.
+	 */
+	private static function stats_dl( array $items, string $classes = '' ): string {
+		$html = '<dl class="hs-stream-stats' . ( '' !== $classes ? ' ' . esc_attr( $classes ) : '' ) . '">';
 		foreach ( $items as list( $label, $value ) ) {
 			$html .= '<div><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $value ) . '</dd></div>';
 		}
 		return $html . '</dl>';
+	}
+
+	/**
+	 * Format a date range from first_played..last_played timestamps.
+	 *
+	 * @param array<string,mixed> $summary Deck summary.
+	 */
+	private static function period_text( array $summary ): string {
+		$first = (int) ( $summary['first_played'] ?? 0 );
+		$last  = (int) ( $summary['last_played'] ?? 0 );
+		if ( $first <= 0 || $last <= 0 ) {
+			return '';
+		}
+		$from = (string) wp_date( 'd.m.Y', $first );
+		$to   = (string) wp_date( 'd.m.Y', $last );
+		return $from === $to ? $to : $from . '–' . $to;
+	}
+
+	/**
+	 * Explain exact sample coverage and snapshot freshness without hiding partial or stale history.
+	 *
+	 * @param array<string,mixed> $view    Profile view.
+	 * @param array<string,mixed> $player  Channel data.
+	 * @param array<string,mixed> $summary Saved-decks summary.
+	 */
+	private static function freshness_note( array $view, array $player, array $summary ): string {
+		$stored = (int) ( $summary['stored'] ?? 0 );
+		$total  = max( $stored, (int) ( $player['total'] ?? 0 ) );
+		$period = self::period_text( $summary );
+		$h_time = ! empty( $view['history_fetched'] ) ? (string) wp_date( 'd.m.Y, H:i', (int) $view['history_fetched'] ) : '';
+		$text   = self::freshness_message( $view, $stored, $total, $period, $h_time );
+		return '' !== $text ? '<p class="hs-stream-profile__sync-note">' . esc_html( $text ) . '</p>' : '';
+	}
+
+	/**
+	 * Select the plain-text freshness description matching the current history state.
+	 *
+	 * @param array<string,mixed> $view   Profile view.
+	 * @param int                 $stored Saved deck count.
+	 * @param int                 $total  Total decks reported by provider.
+	 * @param string              $period Human date range or empty.
+	 * @param string              $h_time Formatted history sync timestamp or empty.
+	 */
+	private static function freshness_message( array $view, int $stored, int $total, string $period, string $h_time ): string {
+		$span = '' !== $period ? ' (' . $period . ')' : '';
+		if ( ! empty( $view['archived'] ) ) {
+			return 'Стример не играл за последние 30 дней — показана сохранённая история (' . self::number( $stored ) . ' кол.'
+				. ( '' !== $period ? ', ' . $period : '' ) . ')' . ( '' !== $h_time ? '. Обновлена ' . $h_time : '' ) . '.';
+		}
+		if ( empty( $view['history_loaded'] ) && $stored < $total ) {
+			return 'Показаны последние ' . self::number( $stored ) . ' из ' . self::number( $total ) . ' колод из каталога'
+				. $span . ' — полная история обновляется в фоне. Метрики и графики рассчитаны только по этим ' . self::number( $stored ) . ' колодам.';
+		}
+		if ( ! empty( $view['history_stale'] ) ) {
+			$count_text = self::number( $stored ) . ( $stored < $total ? ' из ' . self::number( $total ) : '' );
+			return 'История колод' . ( '' !== $h_time ? ' от ' . $h_time : '' ) . ' (' . $count_text . ' кол.'
+				. ( '' !== $period ? ', ' . $period : '' ) . ') — свежее обновление в очереди. Метрики рассчитаны по сохранённым колодам.';
+		}
+		$parts = array_filter(
+			array(
+				'' !== $h_time ? 'История колод обновлена ' . $h_time : '',
+				$stored < $total ? 'сохранено ' . self::number( $stored ) . ' из ' . self::number( $total ) . ' (часть без кода или дубли)' : '',
+				'' !== $period ? 'период ' . $period : '',
+			)
+		);
+		return $parts ? implode( ' · ', $parts ) . '.' : '';
+	}
+
+	/**
+	 * Render strictly scoped summary strip for an active profile format/class filter.
+	 *
+	 * @param array<string,mixed>  $view Profile view.
+	 * @param array<string,string> $args Active filters.
+	 */
+	private static function sample_summary( array $view, array $args ): string {
+		if ( empty( $view['is_filtered'] ) ) {
+			return '';
+		}
+		$parts = array();
+		if ( ! empty( $args['format'] ) && isset( HS_Streamers_Data::FORMATS[ $args['format'] ] ) ) {
+			$parts[] = HS_Streamers_Data::FORMATS[ $args['format'] ];
+		}
+		if ( ! empty( $args['class'] ) && isset( HS_Archetypes_Data::CLASSES[ $args['class'] ] ) ) {
+			$parts[] = HS_Archetypes_Data::CLASSES[ $args['class'] ];
+		}
+		$fs    = is_array( $view['filtered_summary'] ?? null ) ? $view['filtered_summary'] : array();
+		$all   = (int) ( $view['summary']['stored'] ?? 0 );
+		$count = (int) ( $fs['stored'] ?? 0 );
+		$reset = '<a class="hs-stream-reset" href="' . esc_url( HS_Streamers_Page::url( array() ) ) . '" data-hs-soft>Сбросить фильтр</a>';
+		$html  = '<section class="hs-stream-sample" aria-label="Статистика выборки"><div class="hs-stream-sample__head">'
+			. '<strong>Выборка: ' . esc_html( implode( ' · ', $parts ) ) . '</strong>' . $reset . '</div>';
+		if ( 0 === $count ) {
+			return $html . '<p class="hs-stream-sample__empty">В этой выборке нет сохранённых колод (всего сохранено: ' . esc_html( self::number( $all ) ) . ').</p></section>';
+		}
+		$items = array(
+			array( 'Колод в выборке', self::number( $count ) . ' из ' . self::number( $all ) ),
+			self::rank_stat_item( $fs ),
+			self::winrate_stat_item( $fs ),
+		);
+		$span  = self::period_text( $fs );
+		if ( '' !== $span ) {
+			$items[] = array( 'Период', $span );
+		}
+		return $html . self::stats_dl( $items, 'hs-stream-stats--compact' ) . '</section>';
 	}
 
 	/**
@@ -284,7 +554,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 					),
 					$url
 				) . '#hs-stream-decks'
-			) . '">' . esc_html( self::label( $deck ) ) . '</a><small>' . esc_html( (string) wp_date( 'd.m', $deck['played'] ) ) . '</small></div>';
+			) . '">' . esc_html( self::label( $deck ) ) . '</a><small>' . esc_html( (string) wp_date( 'd.m.Y', $deck['played'] ) ) . '</small></div>';
 		}
 		return $html . '</article>';
 	}
@@ -328,7 +598,9 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 		$record = ! empty( $week['has_record'] )
 			? ' · ' . (int) $week['wins'] . '–' . (int) $week['losses']
 			: '';
-		$html   = '<details class="hs-stream-week"><summary>Колоды за 7 дней' . esc_html( $range ) . ' · ' . (int) $week['decks'] . esc_html( $record ) . '</summary><ul>';
+		$decks  = (int) $week['decks'];
+		$count  = $decks . ' ' . self::plural( $decks, 'колода', 'колоды', 'колод' );
+		$html   = '<details class="hs-stream-week"><summary>Колоды за 7 дней' . esc_html( $range ) . ' · ' . esc_html( $count . $record ) . '</summary><ul>';
 		foreach ( $week['groups'] as $group ) {
 			$wl    = ! empty( $group['has_record'] ) ? ' · ' . (int) $group['wins'] . '–' . (int) $group['losses'] : '';
 			$html .= '<li>' . esc_html( self::label( $group['deck'] ) . ' · ' . HS_Streamers_Data::FORMATS[ $group['deck']['format'] ] . ' × ' . $group['count'] . $wl ) . '</li>';

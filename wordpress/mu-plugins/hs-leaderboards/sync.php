@@ -176,16 +176,21 @@ final class HS_Leaderboards_Sync {
 			);
 			$extra   = HS_Leaderboards_Render::profile( $args, $profile );
 		} elseif ( '' !== $args['q'] ) {
-			$hits  = self::fetch(
-				'/players',
-				array(
-					'q'     => rawurlencode( (string) $args['q'] ),
-					'limit' => 8,
-				)
-			);
-			$extra = HS_Leaderboards_Render::hits( $args, $hits );
+			// The upstream /players search requires at least two characters and returns 422 for single-character queries.
+			if ( mb_strlen( (string) $args['q'] ) >= 2 ) {
+				$hits  = self::fetch(
+					'/players',
+					array(
+						'q'     => rawurlencode( (string) $args['q'] ),
+						'limit' => 8,
+					)
+				);
+				$extra = HS_Leaderboards_Render::hits( $args, $hits );
+			}
 		} else {
-			$extra = HS_Leaderboards_Render::summary( $args, self::fetch( '/stats', $query ) );
+			$latest = (int) ( $entry['table']['board']['season_id'] ?? 0 );
+			$stats  = $season === $latest && ! empty( $entry['thresholds'] ) ? $entry : self::fetch( '/stats', $query );
+			$extra  = HS_Leaderboards_Render::summary( $args, $stats );
 		}
 		return $extra . HS_Leaderboards_Render::table( $args, $table );
 	}

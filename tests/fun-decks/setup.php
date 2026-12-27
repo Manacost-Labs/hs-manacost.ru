@@ -9,6 +9,12 @@ if ( is_wp_error( $activation ) ) {
 	throw new RuntimeException( $activation->get_error_message() );
 }
 // The isolated WordPress has no dependency on the current provider catalogue.
+HS_Archetypes_Data::save_cards(
+	array(
+		6 => array( 'TEST_006', 'Защитница', 1, 'COMMON' ),
+		7 => array( 'TEST_007', 'Огненный шар', 4, 'COMMON' ),
+	) + HS_Archetypes_Data::cards()
+);
 $rows = array(
 	array(
 		'title'     => 'Mill Paladin',

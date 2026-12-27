@@ -1,25 +1,50 @@
 (() => {
 	'use strict';
-	function view(root, selected) {
+
+	const VIEW_KEY = 'hs-decks-view-v2';
+	const VIEWS = new Set(['deckview', 'cards', 'list']);
+
+	function savedView() {
+		try {
+			const value = localStorage.getItem(VIEW_KEY);
+			if (value && VIEWS.has(value)) {
+				return value;
+			}
+			if (value) {
+				localStorage.removeItem(VIEW_KEY);
+			}
+		} catch {
+			/* Storage is optional. */
+		}
+		return 'deckview';
+	}
+
+	function syncView(root) {
+		const mode = selected;
 		root.querySelectorAll('[data-hs-arch-view]').forEach(button => {
-			button.setAttribute('aria-pressed', String(button.dataset.hsArchView === selected));
+			button.setAttribute('aria-pressed', String(button.dataset.hsArchView === mode));
 		});
 		root.querySelectorAll('[data-hs-decks-embed]').forEach(box => {
-			box.classList.toggle('hs-view-list', selected === 'list');
-			box.classList.toggle('hs-view-deckview', selected === 'deckview');
-			if (selected === 'deckview') box.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
+			box.classList.toggle('hs-view-deckview', mode === 'deckview');
+			box.classList.toggle('hs-view-cards', mode === 'cards');
+			box.classList.toggle('hs-view-list', mode === 'list');
+			if (mode === 'deckview') box.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
 		});
 	}
+
+	// Keep the choice across in-place navigation even when storage is denied or full.
+	let selected = savedView();
 	function start() {
 		const root = document.querySelector('#hs-streamers, #hs-fun-decks');
-		if (!root) return;
-		try { view(root, localStorage.getItem('hs-decks-view-v2') || 'deckview'); } catch { /* Optional. */ }
+		if (root) syncView(root);
 	}
+
 	document.addEventListener('click', event => {
 		const button = event.target.closest(':is(#hs-streamers, #hs-fun-decks) [data-hs-arch-view]');
-		if (!button) return;
-		view(button.closest('#hs-streamers, #hs-fun-decks'), button.dataset.hsArchView);
-		try { localStorage.setItem('hs-decks-view-v2', button.dataset.hsArchView); } catch { /* Optional. */ }
+		if (!button || !VIEWS.has(button.dataset.hsArchView)) return;
+		selected = button.dataset.hsArchView;
+		syncView(button.closest('#hs-streamers, #hs-fun-decks'));
+		try { localStorage.setItem(VIEW_KEY, selected); } catch { /* Optional. */ }
 	});
 	document.addEventListener('hs:swap', start);
 	start();

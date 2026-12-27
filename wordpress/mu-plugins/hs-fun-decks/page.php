@@ -204,6 +204,7 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 	public static function exclude_script( $rules ) {
 		if ( is_array( $rules ) ) {
 			$rules[] = self::SCRIPT_PATH;
+			$rules[] = '/common-virtual-page/deck-view.js';
 		}
 		return $rules;
 	}

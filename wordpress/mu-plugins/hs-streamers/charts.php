@@ -13,11 +13,12 @@ final class HS_Streamers_Charts {
 	/**
 	 * Render the streamer charts section for the active deck slice.
 	 *
-	 * @param list<array<string,mixed>> $decks Filtered streamer decks.
-	 * @param array<string,string>      $args  Active profile filters.
+	 * @param list<array<string,mixed>> $decks   Filtered streamer decks.
+	 * @param array<string,string>      $args    Active profile filters.
+	 * @param array<string,mixed>       $context Optional sample context (stored, total).
 	 */
-	public static function render( array $decks, array $args ): string {
-		$scope = self::scope_label( $args );
+	public static function render( array $decks, array $args, array $context = array() ): string {
+		$scope = self::scope_label( $decks, $args, $context );
 		$cards = self::rank_chart( $decks )
 			. self::winrate_chart( $decks )
 			. self::breakdown_chart( $decks, $args['class'] ?? '' );
@@ -28,11 +29,13 @@ final class HS_Streamers_Charts {
 	}
 
 	/**
-	 * Describe which decks the charts currently reflect.
+	 * Describe which decks and date window the charts currently reflect.
 	 *
-	 * @param array<string,string> $args Active filters.
+	 * @param list<array<string,mixed>> $decks   Active deck slice.
+	 * @param array<string,string>      $args    Active filters.
+	 * @param array<string,mixed>       $context Optional sample context.
 	 */
-	private static function scope_label( array $args ): string {
+	private static function scope_label( array $decks, array $args, array $context ): string {
 		$parts = array();
 		if ( ! empty( $args['format'] ) && isset( HS_Streamers_Data::FORMATS[ $args['format'] ] ) ) {
 			$parts[] = HS_Streamers_Data::FORMATS[ $args['format'] ];
@@ -40,7 +43,45 @@ final class HS_Streamers_Charts {
 		if ( ! empty( $args['class'] ) && isset( HS_Archetypes_Data::CLASSES[ $args['class'] ] ) ) {
 			$parts[] = HS_Archetypes_Data::CLASSES[ $args['class'] ];
 		}
-		return $parts ? 'По выборке: ' . implode( ' · ', $parts ) : 'По всем сохранённым колодам стримера';
+		$span  = self::date_span( $decks );
+		$count = count( $decks );
+		if ( $parts ) {
+			$text = 'По выборке: ' . implode( ' · ', $parts ) . ' · ' . HS_Archetypes_Render_Parts::number( $count ) . ' ' . HS_Archetypes_Render_Parts::plural( $count, 'колода', 'колоды', 'колод' );
+			return '' !== $span ? $text . ' · ' . $span : $text;
+		}
+		$stored = (int) ( $context['stored'] ?? $count );
+		$total  = (int) ( $context['total'] ?? 0 );
+		if ( $total > 0 && $stored < $total ) {
+			$text = 'По ' . HS_Archetypes_Render_Parts::number( $stored ) . ' из ' . HS_Archetypes_Render_Parts::number( $total ) . ' сохранённых колод';
+		} elseif ( $stored > 0 ) {
+			$text = 'По ' . HS_Archetypes_Render_Parts::number( $stored ) . ' ' . HS_Archetypes_Render_Parts::plural( $stored, 'сохранённой колоде', 'сохранённым колодам', 'сохранённым колодам' );
+		} else {
+			$text = 'По всем сохранённым колодам стримера';
+		}
+		return '' !== $span ? $text . ' · ' . $span : $text;
+	}
+
+	/**
+	 * Human date range for the rendered deck slice.
+	 *
+	 * @param list<array<string,mixed>> $decks Target decks.
+	 */
+	private static function date_span( array $decks ): string {
+		$first = 0;
+		$last  = 0;
+		foreach ( $decks as $deck ) {
+			$played = (int) ( $deck['played'] ?? 0 );
+			if ( $played > 0 ) {
+				$first = 0 === $first ? $played : min( $first, $played );
+				$last  = max( $last, $played );
+			}
+		}
+		if ( 0 === $first ) {
+			return '';
+		}
+		$from = gmdate( 'd.m.Y', $first );
+		$to   = gmdate( 'd.m.Y', $last );
+		return $from === $to ? $to : $from . '–' . $to;
 	}
 
 	/**
@@ -64,6 +105,9 @@ final class HS_Streamers_Charts {
 		}
 		ksort( $by_day );
 		$title = 'Ранг в Легенде по датам';
+		if ( ! $decks ) {
+			return self::empty_card( 'rank', $title, 'В выбранной выборке нет колод.' );
+		}
 		if ( ! $by_day ) {
 			return self::empty_card( 'rank', $title, 'В сохранённых колодах нет данных о рангах в Легенде.' );
 		}
@@ -126,6 +170,9 @@ final class HS_Streamers_Charts {
 		}
 		ksort( $by_day );
 		$title = 'Винрейт по датам';
+		if ( ! $decks ) {
+			return self::empty_card( 'winrate', $title, 'В выбранной выборке нет колод.' );
+		}
 		if ( ! $by_day ) {
 			return self::empty_card( 'winrate', $title, 'Нет данных о победах и поражениях в этой выборке.' );
 		}
@@ -281,15 +328,36 @@ final class HS_Streamers_Charts {
 		string $y_ticks,
 		array $days
 	): string {
-		$coords = implode(
+		$coords  = implode(
 			' ',
 			array_map(
 				static fn( array $pt ): string => self::coord( $pt[0] * 10 ) . ',' . self::coord( $pt[1] * 10 ),
 				$points
 			)
 		);
-		$dots   = '';
-		foreach ( $points as $pt ) {
+		$first_x = self::coord( $points[0][0] * 10 );
+		$last_x  = self::coord( $points[ count( $points ) - 1 ][0] * 10 );
+		$area    = $first_x . ',1000 ' . $coords . ' ' . $last_x . ',1000';
+		$dots    = '';
+		$total   = count( $points );
+		$keep    = array();
+		if ( $total > 28 ) {
+			$min_i = 0;
+			$max_i = 0;
+			foreach ( $points as $i => $pt ) {
+				if ( $pt[1] < $points[ $min_i ][1] ) {
+					$min_i = $i;
+				}
+				if ( $pt[1] > $points[ $max_i ][1] ) {
+					$max_i = $i;
+				}
+			}
+			$keep = array_fill_keys( array( 0, $min_i, $max_i, $total - 1 ), true );
+		}
+		foreach ( $points as $i => $pt ) {
+			if ( $keep && ! isset( $keep[ $i ] ) ) {
+				continue;
+			}
 			$dots .= '<i class="hs-stream-plot__dot" style="left:' . self::coord( $pt[0] ) . '%;top:' . self::coord( $pt[1] ) . '%"></i>';
 		}
 		$x_ticks = '';
@@ -304,7 +372,9 @@ final class HS_Streamers_Charts {
 			. '<p>' . esc_html( $meta ) . '</p></figcaption>'
 			. '<div class="hs-stream-plot">'
 			. '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" role="img" aria-label="' . esc_attr( $summary ) . '">'
-			. $grid . '<polyline class="hs-stream-plot__line hs-stream-plot__line--' . esc_attr( $kind ) . '" points="' . esc_attr( $coords ) . '" fill="none" vector-effect="non-scaling-stroke"/>'
+			. $grid
+			. '<polygon class="hs-stream-plot__area hs-stream-plot__area--' . esc_attr( $kind ) . '" points="' . esc_attr( $area ) . '"/>'
+			. '<polyline class="hs-stream-plot__line hs-stream-plot__line--' . esc_attr( $kind ) . '" points="' . esc_attr( $coords ) . '" fill="none" vector-effect="non-scaling-stroke"/>'
 			. '</svg>' . $dots . $y_ticks . $x_ticks . '</div></figure>';
 	}
 

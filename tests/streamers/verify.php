@@ -48,6 +48,7 @@ function add_query_arg( $args, $url ) {
 	return '' === $query ? $url : $url . ( str_contains( $url, '?' ) ? '&' : '?' ) . $query;
 }
 function wp_date( $format, $timestamp = null ) { return gmdate( $format, null === $timestamp ? time() : (int) $timestamp ); }
+function wp_json_encode( $data, $flags = 0 ) { return json_encode( $data, $flags ); }
 function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename( dirname( $file ) ) . '/'; }
 function hs_deck_tiles( $cards, $name ) { return ''; }
 function hs_deck_view_switch( $flag = false ) { return ''; }
@@ -86,6 +87,28 @@ class Manacost_Koloda_API {
 			case 'dir_error':
 				if ( '/v1/hsguru/streamers' === $path ) {
 					return new WP_Error();
+				}
+				break;
+			case 'bad_row':
+				if ( '/v1/hsguru/streamers' === $path ) {
+					$data['data'][]        = array(
+						'slug'         => 'broken_channel',
+						'display_name' => 'Broken',
+						'recent_decks' => array(),
+					);
+					$data['meta']['count'] = count( $data['data'] );
+				}
+				break;
+			case 'mixed_case':
+				if ( '/v1/hsguru/streamers/snow_ice/decks' === $path ) {
+					$data['streamer']['slug'] = 'Snow_Ice';
+				}
+				break;
+			case 'slow_paged':
+				if ( '/v1/hsguru/streamers/pocketbacon_tv/decks' === $path ) {
+					$data['meta']['count'] = 400;
+					$data['data']          = array_fill( 0, 200, $data['data'][0] );
+					usleep( 1100000 );
 				}
 				break;
 		}
@@ -230,6 +253,78 @@ check( ! str_contains( $one_html, '<polyline' ), 'Fake chart line rendered for s
 check( str_contains( $one_html, '#15' ), 'Single-day confirmed rank missing' );
 check( str_contains( $one_html, '5–2' ), 'Single-day confirmed record missing' );
 
+// Partial history profile (like live /streamers/thijs/: 163 total decks, only 2 saved preview decks):
+// metrics must be clearly scoped to saved decks, never implying 163, with freshness & partial notice.
+$saved_bacon_history = $options['hs_streamers_decks_pocketbacon_tv'] ?? null;
+unset( $options['hs_streamers_decks_pocketbacon_tv'] );
+HS_Streamers_Page::$slug = 'pocketbacon_tv';
+$partial_view            = HS_Streamers_Data::view( 'pocketbacon_tv', array() );
+HS_Streamers_Page::$view = $partial_view;
+$partial_html            = HS_Streamers_Render::page( $partial_view, array() );
+check( ! $partial_view['history_loaded'], 'Partial profile should report history_loaded=false' );
+check( 2 === (int) ( $partial_view['summary']['stored'] ?? 0 ), 'Partial profile stored deck count mismatch' );
+check( str_contains( $partial_html, '2 из 163' ), 'Partial profile must clearly scope saved vs total decks (2 из 163)' );
+check( str_contains( $partial_html, 'только по этим 2' ) || str_contains( $partial_html, 'по 2 из 163' ), 'Partial profile must clarify metrics cover only saved decks' );
+// Stale loaded history: history loaded earlier than newer directory activity must report history freshness & lag.
+if ( is_array( $saved_bacon_history ) ) {
+	$options['hs_streamers_decks_pocketbacon_tv']                = $saved_bacon_history;
+	$options['hs_streamers_decks_pocketbacon_tv']['fetched']     = time() - 3 * DAY_IN_SECONDS;
+	$options['hs_streamers_decks_pocketbacon_tv']['complete']    = false;
+	$stale_view                                                  = HS_Streamers_Data::view( 'pocketbacon_tv', array() );
+	HS_Streamers_Page::$view                                     = $stale_view;
+	$stale_html                                                  = HS_Streamers_Render::page( $stale_view, array() );
+	check( ! empty( $stale_view['history_stale'] ), 'Stale/incomplete loaded history must be flagged' );
+	check( str_contains( $stale_html, 'История' ), 'Loaded history must show freshness details' );
+	$options['hs_streamers_decks_pocketbacon_tv'] = $saved_bacon_history;
+}
+
+// Filtered profile sample: strictly scoped stats (no profile-wide best rank leak!), scoped week, reset link, honest empty state.
+HS_Streamers_Page::$slug = 'snow_ice';
+$mage_args               = array( 'format' => 'standard', 'class' => 'mage' );
+$mage_view               = HS_Streamers_Data::view( 'snow_ice', $mage_args );
+HS_Streamers_Page::$view = $mage_view;
+$mage_html               = HS_Streamers_Render::page( $mage_view, $mage_args );
+check( ! empty( $mage_view['is_filtered'] ), 'Filtered profile must set is_filtered=true' );
+check( 1 === (int) ( $mage_view['filtered_summary']['stored'] ?? -1 ), 'Filtered summary count mismatch' );
+check( 120 === ( $mage_view['filtered_summary']['best'] ?? null ), 'Filtered summary leaked unfiltered best rank instead of #120' );
+check( 0 === (int) ( $mage_view['week']['decks'] ?? -1 ), 'Filtered 7-day summary leaked decks from other classes' );
+check( str_contains( $mage_html, 'hs-stream-sample' ), 'Filtered profile missing scoped sample summary' );
+check( str_contains( $mage_html, 'Сбросить' ), 'Filtered profile missing filter reset link' );
+$wild_args               = array( 'format' => 'wild' );
+$wild_view               = HS_Streamers_Data::view( 'snow_ice', $wild_args );
+HS_Streamers_Page::$view = $wild_view;
+$wild_html               = HS_Streamers_Render::page( $wild_view, $wild_args );
+check( 0 === (int) ( $wild_view['filtered_summary']['stored'] ?? -1 ), 'Empty filtered summary should have 0 stored decks' );
+check( array_key_exists( 'best', $wild_view['filtered_summary'] ) && null === $wild_view['filtered_summary']['best'], 'Empty filtered summary leaked rank' );
+check( str_contains( $wild_html, 'В выбранной выборке нет колод' ), 'Empty filtered chart should explain filter has no decks' );
+
+// Directory discovery: normalized search (spaces/underscores, login), relevance ordering, full-directory JSON index, direct links.
+HS_Streamers_Page::$slug = '';
+$search_space            = HS_Streamers_Data::view( '', array( 'q' => 'pocketbacon tv' ) );
+check( 1 === count( $search_space['rows'] ) && 'pocketbacon_tv' === $search_space['rows'][0]['slug'], 'Space-separated search failed to find underscore slug' );
+$search_compact          = HS_Streamers_Data::view( '', array( 'q' => 'pocketbacontv' ) );
+check( 1 === count( $search_compact['rows'] ) && 'pocketbacon_tv' === $search_compact['rows'][0]['slug'], 'Compact search failed to find underscore slug' );
+$search_login            = HS_Streamers_Data::view( '', array( 'q' => 'pocketbacon_live' ) );
+check( 1 === count( $search_login['rows'] ) && 'pocketbacon_tv' === $search_login['rows'][0]['slug'], 'Search failed to match distinct Twitch login' );
+$dir_full_view           = HS_Streamers_Data::view( '', array() );
+HS_Streamers_Page::$view = $dir_full_view;
+$dir_full_html           = HS_Streamers_Render::page( $dir_full_view, array() );
+check( str_contains( $dir_full_html, 'id="hs-streamers-dir-index"' ), 'Directory missing embedded local search index' );
+check( str_contains( $dir_full_html, '"pocketbacon_tv"' ), 'Directory local search index missing channel' );
+
+// Stable direct links: distinct login resolves to canonical slug; archived profile with saved history stays 200 after leaving 30d index.
+check( 'pocketbacon_tv' === ( route( '/streamers/pocketbacon_live/' )['hs_streamers'] ?? '' ), 'Direct link by distinct Twitch login failed to resolve' );
+$saved_index = $options['hs_streamers_index'];
+unset( $options['hs_streamers_index']['players']['pocketbacon_tv'] );
+check( 'pocketbacon_tv' === ( route( '/streamers/pocketbacon_tv/' )['hs_streamers'] ?? '' ), 'Archived streamer with saved history returned 404 instead of stable direct link' );
+$archived_view           = HS_Streamers_Data::view( 'pocketbacon_tv', array() );
+HS_Streamers_Page::$slug = 'pocketbacon_tv';
+HS_Streamers_Page::$view = $archived_view;
+$archived_html           = HS_Streamers_Render::page( $archived_view, array() );
+check( ! empty( $archived_view['archived'] ) && 2 === (int) $archived_view['total'], 'Archived profile failed to render saved decks' );
+check( str_contains( $archived_html, '30 дней' ), 'Archived profile missing 30-day inactivity notice' );
+$options['hs_streamers_index'] = $saved_index;
+
 // Schema.org ProfilePage mainEntity includes sameAs with vetted links.
 HS_Streamers_Page::$slug = 'snow_ice';
 HS_Streamers_Page::$view = $snow_view;
@@ -253,6 +348,51 @@ $profile = HS_Streamers_Data::view( 'snow_ice', array( 'class' => 'deathknight' 
 check( 9 === $profile['rows'][0]['wins'], 'Profile deck missing' );
 check( 15 === $profile['week']['wins'], 'Week summary mismatch' );
 check( $calls === Manacost_Koloda_API::$calls, 'Rendering made network requests' );
+
+// Real sync bugs: unsorted history decks sorted newest-first, bad directory row skipped, mixed-case slug accepted, missing history prioritized.
+check( ( $options['hs_streamers_decks_pocketbacon_tv']['decks'][0]['played'] ?? 0 ) >= ( $options['hs_streamers_decks_pocketbacon_tv']['decks'][1]['played'] ?? 0 ), 'Unsorted /decks response not sorted newest-first' );
+Manacost_Koloda_API::$mode                = 'bad_row';
+$options['hs_streamers_index']['fetched'] = 1;
+HS_Streamers_Sync::run();
+check( ( $options['hs_streamers_index']['fetched'] ?? 0 ) > 1 && isset( $options['hs_streamers_index']['players']['snow_ice'] ), 'One invalid streamer row froze entire directory refresh' );
+Manacost_Koloda_API::$mode = 'mixed_case';
+unset( $options['hs_streamers_decks_snow_ice'], $options['hs_streamers_facets']['snow_ice'] );
+HS_Streamers_Sync::run();
+check( isset( $options['hs_streamers_decks_snow_ice']['decks'] ), 'Mixed-case streamer.slug rejected valid history sync' );
+$saved_opts = $options;
+$big_map    = array();
+$big_facets = array();
+for ( $idx = 1; $idx <= 20; ++$idx ) {
+	$key                = sprintf( 'chan_%02d', $idx );
+	$big_map[ $key ]    = array( 'slug' => $key, 'login' => $key, 'name' => 'Chan ' . $idx ) + $options['hs_streamers_index']['players']['snow_ice'];
+	$big_facets[ $key ] = array( 'standard:deathknight' => array( 'format' => 'standard', 'class' => 'deathknight', 'name' => 'Blood DK', 'peak' => 23, 'played' => time() ) );
+}
+$big_map['pocketbacon_tv']      = $options['hs_streamers_index']['players']['pocketbacon_tv'];
+$options['hs_streamers_index']  = array( 'players' => $big_map, 'fetched' => time() + 60 );
+$options['hs_streamers_facets'] = $big_facets;
+$options['hs_streamers_cursor'] = 0;
+unset( $options['hs_streamers_decks_pocketbacon_tv'] );
+Manacost_Koloda_API::$mode      = 'dir_error';
+HS_Streamers_Sync::run();
+check( isset( $options['hs_streamers_decks_pocketbacon_tv']['decks'] ), 'Missing history at end of directory was not prioritized ahead of synced channels' );
+$options                   = $saved_opts;
+Manacost_Koloda_API::$mode = '';
+
+// Aborted first queued streamer must still advance rotation cursor so subsequent channels are not starved.
+$slow_map = array(
+	'pocketbacon_tv' => $options['hs_streamers_index']['players']['pocketbacon_tv'],
+	'snow_ice'       => $options['hs_streamers_index']['players']['snow_ice'],
+);
+$slow_facets = array();
+$sync_method = new ReflectionMethod( HS_Streamers_Sync::class, 'sync_histories' );
+$batch_method = new ReflectionMethod( HS_Streamers_Sync::class, 'select_batch' );
+Manacost_Koloda_API::$mode = 'slow_paged';
+$slow_res = $sync_method->invokeArgs( null, array( $slow_map, &$slow_facets, 0, time(), 1 ) );
+Manacost_Koloda_API::$mode = '';
+check( 1 === (int) ( $slow_res['advance'] ?? 0 ) && empty( $slow_res['updated'] ), 'Aborted first streamer did not advance history cursor' );
+$next_queue = $batch_method->invoke( null, $slow_map, $slow_facets, 1, time() );
+check( 'snow_ice' === ( $next_queue[0]['slug'] ?? '' ), 'Advanced cursor did not rotate past aborted streamer' );
+
 Manacost_Koloda_API::$mode = 'paged';
 HS_Streamers_Sync::run();
 check( 1 === HS_Streamers_Data::view( 'snow_ice', array( 'format' => 'wild' ) )['total'], 'Missing deck beyond first 200' );

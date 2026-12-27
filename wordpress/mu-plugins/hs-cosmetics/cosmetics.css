@@ -1,5 +1,5 @@
 #hs-cosmetics {
-	margin-block: 20px 48px;
+	margin-block: 14px 40px;
 	color: var(--hs-tool-text);
 	overflow-wrap: anywhere;
 }
@@ -32,22 +32,22 @@
 	display: flex;
 	align-items: end;
 	flex-wrap: wrap;
-	gap: 12px;
-	margin-block: 20px 14px;
+	gap: 10px;
+	margin-block: 12px 10px;
 }
 #hs-cosmetics .hsc-filters--heroes {
 	display: grid;
-	grid-template-columns: minmax(190px, 1.4fr) repeat(3, minmax(140px, 1fr)) auto;
+	grid-template-columns: minmax(190px, 1.5fr) repeat(3, minmax(130px, 1fr)) auto;
 	align-items: end;
-	gap: 12px;
+	gap: 10px;
 }
 #hs-cosmetics .hsc-filters label {
 	display: flex;
 	flex-direction: column;
-	gap: 5px;
+	gap: 4px;
 	min-width: 0;
 	margin: 0;
-	flex: 1 1 240px;
+	flex: 1 1 220px;
 }
 #hs-cosmetics .hsc-filters:not(.hsc-filters--heroes) label {
 	max-width: 420px;
@@ -55,10 +55,11 @@
 #hs-cosmetics .hsc-filters label > span {
 	display: block;
 	margin: 0;
-	font-size: 13px;
-	line-height: 1.3;
+	font-size: 12px;
+	line-height: 1.2;
 	font-weight: 700;
 	color: var(--hs-tool-text);
+	opacity: .78;
 }
 #hs-cosmetics .hsc-filters :is(select, input) {
 	display: block;
@@ -116,7 +117,10 @@ html[data-hs-theme="dark"] #hs-cosmetics select option {
 	line-height: 1.2;
 	cursor: pointer;
 }
-#hs-cosmetics :is(button[type="submit"], [aria-pressed="true"]) {
+#hs-cosmetics button:not([aria-pressed="true"]):hover {
+	background: var(--hs-filter-hover);
+}
+#hs-cosmetics button[aria-pressed="true"] {
 	background: linear-gradient(#e2ac40, #e2ac40);
 	color: #072035;
 }
@@ -134,10 +138,10 @@ html[data-hs-theme="dark"] #hs-cosmetics select option {
 }
 #hs-cosmetics .hsc-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr));
-	gap: 20px 14px;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 162px), 1fr));
+	gap: 14px 12px;
 	align-items: stretch;
-	margin-block: 16px 32px;
+	margin-block: 10px 28px;
 }
 #hs-cosmetics .hsc-card,
 #hs-cosmetics .hscl-gallery > .hsc-zoom {
@@ -145,9 +149,17 @@ html[data-hs-theme="dark"] #hs-cosmetics select option {
 	grid-template-rows: auto 1fr auto;
 	gap: 6px;
 	min-width: 0;
+	padding: 8px 8px 10px;
+	border: 1px solid transparent;
+	border-radius: var(--hs-tool-radius, 6px);
 	text-align: center;
 	color: inherit;
 	text-decoration: none;
+	transition: background-color var(--hs-motion-control, 145ms) var(--hs-motion-ease, ease), border-color var(--hs-motion-control, 145ms) var(--hs-motion-ease, ease);
+}
+#hs-cosmetics .hsc-card:hover {
+	background: var(--hs-tool-tint);
+	border-color: var(--hs-filter-border);
 }
 #hs-cosmetics .hscl-gallery > .hsc-zoom {
 	grid-template-rows: auto 1fr;
@@ -269,12 +281,24 @@ html[data-hs-theme="dark"] #hs-cosmetics select option {
 	}
 	#hs-cosmetics .hsc-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	#hs-cosmetics .hsc-filters--heroes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	#hs-cosmetics .hsc-filters--heroes label:first-child {
+		grid-column: 1 / -1;
+	}
+	#hs-cosmetics .hsc-filters--heroes .hsc-actions {
+		grid-column: auto;
+		align-self: end;
+	}
+	#hs-cosmetics .hsc-filters--heroes .hsc-actions button {
+		flex: 1 1 auto;
 	}
 }
 @media (max-width: 560px) {
-	#hs-cosmetics .hsc-filters--heroes {
-		grid-template-columns: minmax(0, 1fr);
-	}
 	#hs-cosmetics dl {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 2px;

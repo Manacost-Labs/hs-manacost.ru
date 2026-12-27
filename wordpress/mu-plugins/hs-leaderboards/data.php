@@ -34,8 +34,8 @@ final class HS_Leaderboards_Data {
 	 */
 	public static function selection( array $input ): array {
 		$input  = array_filter( $input, 'is_string' );
-		$mode   = $input['mode'] ?? '';
-		$region = $input['region'] ?? '';
+		$mode   = strtolower( trim( $input['mode'] ?? '' ) );
+		$region = strtoupper( trim( $input['region'] ?? '' ) );
 		$q      = self::name( $input['q'] ?? '', 32 );
 		$rank   = '' === $q ? self::number( $input['rank'] ?? '', 50000 ) : 0;
 		return array(
@@ -56,6 +56,7 @@ final class HS_Leaderboards_Data {
 	 * @param int    $max Upper bound.
 	 */
 	private static function number( string $raw, int $max ): int {
+		$raw = trim( $raw );
 		return ctype_digit( $raw ) && (int) $raw <= $max ? (int) $raw : 0;
 	}
 
@@ -92,6 +93,18 @@ final class HS_Leaderboards_Data {
 			return array();
 		}
 		return is_array( $board ) ? $board : array();
+	}
+
+	/**
+	 * Check whether a board/season exists in the published snapshot catalog.
+	 *
+	 * @param string $mode   Mode slug.
+	 * @param string $region Region code.
+	 * @param int    $season Season ID.
+	 */
+	public static function has_season( string $mode, string $region, int $season ): bool {
+		$seasons = self::snapshot()[ $mode ][ $region ]['seasons'] ?? array();
+		return is_array( $seasons ) && in_array( $season, $seasons, true );
 	}
 
 	/**
