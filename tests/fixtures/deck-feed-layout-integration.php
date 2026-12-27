@@ -774,6 +774,53 @@ update_post_meta($feed_deck_ids[5], '_deck_winrate', '58.3');
 $list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
 $feed_with_tiles = $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
 remove_filter('hs_deck_card_cost', $catalog_cost, 20);
+// Deckview uploaded an English parchment before WordPress translated the title.
+// Exercise the feed and non-feed paths without creating any attachment files.
+$preview_id = wp_insert_post(array('post_type' => 'hs_deck', 'post_status' => 'publish', 'post_title' => 'Воин с пушками'), true);
+hs_integration_assert(!is_wp_error($preview_id), 'Preview fixture was not created');
+update_post_meta($preview_id, '_deck_code', $list_code);
+update_post_meta($preview_id, '_hide_from_feed', '0');
+$preview_path = 'deck-' . substr(hash('sha256', $list_code), 0, 12) . '.jpg';
+$preview_thumbnail = static fn($id, $post) => $post->ID === $preview_id ? PHP_INT_MAX : $id;
+$preview_image = static function ($image, $id) use (&$preview_path) {
+    return $id === PHP_INT_MAX ? array(home_url('/uploads/' . $preview_path), 600, 640, false) : $image;
+};
+$preview_title = static fn($title, $id) => $id === $preview_id ? 'Воин с пушками' : $title;
+$preview_html = static fn() => $feed_card->invoke($feed_manager, $preview_id, true, true, false, false, false, true);
+add_filter('post_thumbnail_id', $preview_thumbnail, 10, 2);
+add_filter('image_downsize', $preview_image, 10, 2);
+try {
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'An original Russian cover was replaced');
+    update_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META, 'Cannon Warrior');
+    $translated_preview = $preview_html();
+    hs_integration_assert(
+        str_contains($translated_preview, 'data-deckview-ru="1"') && str_contains($translated_preview, $preview_path),
+        'An imported preview must be eligible for a Russian render and retain its original fallback'
+    );
+    hs_integration_assert(!str_contains($feed_card->invoke($feed_manager, $preview_id), 'data-deckview-ru'), 'Non-feed cover was replaced');
+    wp_update_post(array('ID' => $preview_id, 'post_title' => 'Cannon Warrior'));
+    update_post_meta($preview_id, '_hide_from_feed', '0');
+    delete_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META);
+    add_filter('the_title', $preview_title, 99, 2);
+    hs_integration_assert(str_contains($preview_html(), 'data-deckview-ru'), 'A display-only title translation was ignored');
+    update_post_meta($preview_id, '_hide_from_feed', '1');
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A hidden deck was sent for rendering');
+    update_post_meta($preview_id, '_hide_from_feed', '0');
+    $preview_path = 'deck-000000000000.jpg';
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A cover for a different code was replaced');
+    $preview_path = 'editor.jpg';
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'An editorial cover was replaced');
+    $preview_path = 'deck-' . substr(hash('sha256', $list_code), 0, 12) . '-2.jpg';
+    hs_integration_assert(str_contains($preview_html(), 'data-deckview-ru'), 'A WordPress filename suffix hid the imported image');
+    wp_update_post(array('ID' => $preview_id, 'post_password' => wp_generate_password()));
+    update_post_meta($preview_id, '_hide_from_feed', '0');
+    hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A password-protected deck was sent for rendering');
+} finally {
+    remove_filter('the_title', $preview_title, 99);
+    remove_filter('image_downsize', $preview_image, 10);
+    remove_filter('post_thumbnail_id', $preview_thumbnail);
+    wp_delete_post($preview_id, true);
+}
 hs_integration_assert(
     str_contains($feed_with_tiles, 'data-winrate="58.3"')
         && str_contains($feed_with_tiles, 'Винрейт')
