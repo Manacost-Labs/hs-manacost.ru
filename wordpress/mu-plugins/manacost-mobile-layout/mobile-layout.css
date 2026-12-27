@@ -22,8 +22,8 @@ div.hs-table-scroll > table {
 	overflow: visible;
 }
 
-/* The code of a deck under its picture is one long word. */
-.td-post-content .wp-caption-text {
+/* The code of a deck under its picture is one long word. The tiles of a gallery are narrow: ordinary words would break. */
+.td-post-content .wp-caption-text:not(.gallery-caption) {
 	overflow-wrap: break-word;
 }
 

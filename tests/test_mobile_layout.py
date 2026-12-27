@@ -122,11 +122,19 @@ class MobileLayoutTest(unittest.TestCase):
             with self.subTest(own_line=own_line):
                 self.assertIn(f'<div class="hs-table-scroll">{own_line}', self.run_plugin(content=f"{own_line}</table>")["content"])
 
+    def test_the_code_of_a_deck_wraps_and_the_words_of_a_gallery_do_not_break(self) -> None:
+        # A tile of a gallery is about 90 px wide on a phone: «Подозрительный» would lose its last letters to the next line.
+        css = STYLESHEET.read_text(encoding="utf-8")
+        self.assertRegex(css, r"(?m)^\.td-post-content \.wp-caption-text:not\(\.gallery-caption\) \{\n\toverflow-wrap: break-word;\n\}")
+
     def test_composer_rows_inside_an_article_stay_in_its_column(self) -> None:
         # The theme makes every row as wide as the page: in 200 old articles the text ran under the sidebar.
         css = STYLESHEET.read_text(encoding="utf-8")
         wide = css[css.index("@media (min-width: 768px) {"):]
-        self.assertRegex(wide[:wide.index("\n}\n")], r"\.td-post-content \.tdc-row \{\n\t\tinline-size: auto;\n\t\}")
+        wide = wide[:wide.index("\n}\n")]
+        self.assertRegex(wide, r"\.td-post-content \.tdc-row \{\n\t\tinline-size: auto;\n\t\}")
+        # Beside an empty third the text takes its place, beside a filled one it does not.
+        self.assertRegex(wide, r"\.td-post-content \.td-pb-span8:has\(\+ \.td-pb-span4 > \.wpb_wrapper:empty\) \{\n\t\tinline-size: 100%;\n\t\}")
 
     def test_prints_critical_mobile_overrides_after_theme_styles(self) -> None:
         result = self.run_plugin()
