@@ -1,7 +1,6 @@
 (() => {
   'use strict';
-  // Site-wide sign-in indicator on the «Кабинет» menu entry. Guests never call
-  // the Reader API: only a browser that saw a session sets this non-secret hint.
+  // Guests skip /me. The hint alone never grants access.
   const hint = 'mc_reader_signed_in';
   const setHint = on => {
     document.cookie = `${hint}=${on ? '1; Max-Age=2592000' : '; Max-Age=0'}; Path=/; SameSite=Lax; Secure`;
@@ -10,6 +9,10 @@
   const hinted = document.cookie.split('; ').includes(`${hint}=1`);
 
   const decorate = data => {
+    if (data?.canDownloadCards === true && document.getElementById('hs-card-library')) {
+      window.hsCardDownloads = true;
+      document.dispatchEvent(new Event('hscl:downloads'));
+    }
     const name = typeof data?.user?.displayName === 'string' ? data.user.displayName.trim().slice(0, 40) : '';
     if (!name) return;
     for (const link of document.querySelectorAll('a[data-mc-reader-entry]')) {
@@ -27,7 +30,6 @@
   };
 
   const run = () => {
-    // Cabinet/article pages reuse the shared bootstrap; elsewhere only hinted browsers ask /me.
     const shared = typeof window.hsManacostReaderBootstrap === 'function';
     if (!shared && !hinted) return;
     const probe = shared
@@ -43,7 +45,10 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run, { once: true });
   else run();
 
-  // Heading to the cabinet starts its HearthPulse check early; the service shares it.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && document.getElementById('hs-card-library')) run();
+  });
+
   let warmed = 0;
   const warm = ({ target }) => {
     const link = target instanceof Element && target.closest('a[href]');

@@ -2,6 +2,7 @@
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import './downloads.mjs';
 import { stubArt } from './support.mjs';
 
 const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];

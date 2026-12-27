@@ -397,7 +397,7 @@ final class HS_Card_Library_Render_BG {
 			}
 			$image = HS_Card_Library_Render::image( (string) $card['img'], (string) $card['name'], 192, 291, $offset + $index < self::EAGER, '', self::sources( $card ), 0 === $offset + $index );
 			$link  = '<a class="hscl-card__link" href="' . esc_url( home_url( HS_Card_Library_Page::bg_card_path( $card ) ) ) . '"' . $panel . '>';
-			$html .= '<li class="hscl-card">' . $link . $image
+			$html .= '<li class="hscl-card" data-download-id="' . esc_attr( (string) $card['id'] ) . '">' . $link . $image
 				. '<span class="hscl-card__name">' . esc_html( $card['name'] ) . '</span>'
 				. ( '' === $meta ? '' : '<span class="hscl-card__stats">' . $meta . '</span>' ) . '</a></li>';
 		}

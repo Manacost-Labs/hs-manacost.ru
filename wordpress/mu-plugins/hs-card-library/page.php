@@ -514,9 +514,7 @@ final class HS_Card_Library_Page {
 			$deps[] = HS_Card_Tile::HANDLE;
 		}
 		wp_enqueue_style( 'hs-card-library', plugin_dir_url( __FILE__ ) . 'library.css', $deps, self::version( 'library.css' ) );
-		if ( in_array( self::$route['view'] ?? '', array( 'card', 'bgcard' ), true ) ) {
-			wp_enqueue_script( 'hs-card-versions', plugin_dir_url( __FILE__ ) . 'versions.js', array(), self::version( 'versions.js' ), true );
-		}
+		wp_enqueue_script( 'hs-card-versions', plugin_dir_url( __FILE__ ) . 'versions.js', array(), self::version( 'versions.js' ), array( 'strategy' => 'defer' ) );
 		$scripts = class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::dependency() : array();
 		// The article plugin normally loads only for singular posts.
 		if ( defined( 'HS_SMART_TOOLTIP_FRONTEND_SCRIPT' ) && defined( 'HS_SMART_TOOLTIP_VERSION' ) ) {
