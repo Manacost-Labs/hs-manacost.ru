@@ -188,19 +188,23 @@ trait HS_Decks_Feed_Query {
         }
 
         // Равные значения и даты должны сохранять один порядок при разных LIMIT.
-        $sort_keys = array(
-            'dust' => '_dust_cost',
-            'copies' => '_deck_copies',
-            'winrate' => self::FEED_SORT_WINRATE_META,
-            'games' => self::FEED_SORT_GAMES_META,
-        );
         $args['orderby'] = array('date' => 'DESC', 'ID' => 'DESC');
-        $sort = $filters['sort'];
-        if (isset($sort_keys[$sort])) {
-            $args['meta_key'] = $sort_keys[$sort];
-            $args['orderby'] = array('meta_value_num' => $sort === 'dust' ? 'ASC' : 'DESC') + $args['orderby'];
+        switch ($filters['sort']) {
+            case 'dust':
+                $args['meta_key'] = '_dust_cost';
+                break;
+            case 'copies':
+                $args['meta_key'] = '_deck_copies';
+                break;
+            case 'winrate':
+            case 'games':
+                $args['meta_key'] = $filters['sort'] === 'winrate' ? self::FEED_SORT_WINRATE_META : self::FEED_SORT_GAMES_META;
+                break;
+            default:
+                return $args;
         }
 
+        $args['orderby'] = array('meta_value_num' => $filters['sort'] === 'dust' ? 'ASC' : 'DESC') + $args['orderby'];
         return $args;
     }
 
