@@ -271,18 +271,26 @@ class VsRadarPagesTest(unittest.TestCase):
         function add_action($name, $cb) { $GLOBALS['hooks'][$name][] = $cb; }
         function add_filter($name, $cb) { $GLOBALS['hooks'][$name][] = $cb; }
         function add_shortcode($name, $cb) { $GLOBALS['shortcodes'][$name] = is_callable($cb); }
+        function wp_register_style($name, $url) { $GLOBALS['assets'][$name] = $url; }
+        function wp_register_script($name, $url) { $GLOBALS['assets'][$name] = $url; }
         require 'hs-parses-graphs-wp.php';
         foreach ($hooks['init'] as $callback) $callback();
-        echo json_encode([$shortcodes, isset($hooks['template_include'])]);
+        foreach ($hooks['wp_enqueue_scripts'] ?? [] as $callback) $callback();
+        echo json_encode([$shortcodes, isset($hooks['template_include']), $assets ?? []]);
         """
         for extra in (None, "radar-page.php", "radar-frontend.php"):
             with self.subTest(extra=extra), tempfile.TemporaryDirectory() as temp:
                 shutil.copyfile(self.PLUGIN / "hs-parses-graphs-wp.php", Path(temp) / "hs-parses-graphs-wp.php")
+                shutil.copytree(self.PLUGIN / "assets", Path(temp) / "assets")
                 if extra:
                     shutil.copyfile(self.PLUGIN / extra, Path(temp) / extra)
                 result = subprocess.run([PHP_BINARY, "-r", boot], cwd=temp, capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(json.loads(result.stdout), [{"hs_vs_radar_chart": True, "hs_vs_radar_index": True}, False])
+                self.assertEqual(json.loads(result.stdout), [
+                    {"hs_vs_radar_chart": True, "hs_vs_radar_index": True}, False,
+                    {"hs-parses-graphs-style": "/plugins/assets/css/graphs.css",
+                     "hs-parses-vs-radar": "/plugins/assets/js/vs-radar.js"},
+                ])
 
     def test_plugin_is_shipped_and_registered(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")

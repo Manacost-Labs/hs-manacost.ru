@@ -111,7 +111,7 @@ if ('old-pages' === $argv[1]) {
 		$html = (string) $gallery($ids);
 		foreach ($cards as $card) {
 			check(str_contains($html, 'alt="Карта &lt;' . $card . '&gt;"'), "Missing $class card $card");
-			check(str_contains($html, '>Карта &lt;' . $card . '&gt;</span>'), "No readable name for unavailable $card");
+			check(str_contains($html, '<span>Карта &lt;' . $card . '&gt;</span>'), "No readable name for unavailable $card");
 			$path = in_array($card, ['KAR_095','KAR_702'], true) ? "/$card.png" : "/$card/normal.webp";
 			check(preg_match('~href="https://[^"]+' . preg_quote($path,'~') . '~', $html), "Open the constructed version of $card");
 		}

@@ -19,6 +19,15 @@ define( 'HS_PARSES_GRAPHS_VERSION', '1.4.1' );
 define( 'HS_PARSES_GRAPHS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HS_PARSES_GRAPHS_URL', plugin_dir_url( __FILE__ ) );
 
+add_action( 'wp_enqueue_scripts', 'hs_parses_graphs_register_assets' );
+/** Shortcodes need the chart even while the new page template is being installed. */
+function hs_parses_graphs_register_assets() {
+	$css = 'assets/css/graphs.css';
+	$js  = 'assets/js/vs-radar.js';
+	wp_register_style( 'hs-parses-graphs-style', HS_PARSES_GRAPHS_URL . $css, array(), (string) filemtime( HS_PARSES_GRAPHS_DIR . $css ) );
+	wp_register_script( 'hs-parses-vs-radar', HS_PARSES_GRAPHS_URL . $js, array(), (string) filemtime( HS_PARSES_GRAPHS_DIR . $js ), true );
+}
+
 // An in-place update may reach this file first. Leave the theme in charge until both files arrive.
 if ( is_file( __DIR__ . '/radar-frontend.php' ) && is_file( __DIR__ . '/radar-page.php' ) ) {
 	require_once __DIR__ . '/radar-frontend.php';

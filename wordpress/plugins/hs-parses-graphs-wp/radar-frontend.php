@@ -1,34 +1,11 @@
 <?php
 /**
- * Radar page selection and frontend assets for pages and embedded shortcodes.
+ * Radar page selection and styles for the shared section header.
  *
  * @package HSParsesGraphsWP
  */
 
 defined( 'ABSPATH' ) || exit;
-
-/**
- * Register assets without loading them on unrelated pages.
- * They will be enqueued dynamically in shortcode callbacks.
- */
-add_action( 'wp_enqueue_scripts', 'hs_parses_graphs_register_assets' );
-function hs_parses_graphs_register_assets() {
-	$url = plugin_dir_url( __FILE__ ) . 'assets/';
-	wp_register_style(
-		'hs-parses-graphs-style',
-		$url . 'css/graphs.css',
-		array(),
-		(string) filemtime( __DIR__ . '/assets/css/graphs.css' )
-	);
-
-	wp_register_script(
-		'hs-parses-vs-radar',
-		$url . 'js/vs-radar.js',
-		array(),
-		(string) filemtime( __DIR__ . '/assets/js/vs-radar.js' ),
-		true
-	);
-}
 
 /**
  * Give only the published radar directory and its class pages the site masthead.
