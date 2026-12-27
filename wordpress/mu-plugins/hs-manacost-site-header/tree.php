@@ -139,10 +139,24 @@ return array(
 							'url'   => '/category/top-decks-article/',
 							'icon'  => 'grid',
 						),
+						...( get_option( 'hs_fun_decks_disabled' ) ? array() : array(
+							array(
+								'label' => 'Фан-колоды',
+								'url'   => '/fun-decks/',
+								'icon'  => 'dice',
+							),
+						) ),
+						...( get_option( 'hs_streamers_disabled' ) ? array() : array(
+							array(
+								'label' => 'Стримеры',
+								'url'   => '/streamers/',
+								'icon'  => 'video',
+							),
+						) ),
 						array(
-							'label' => 'Фан-колоды',
+							'label' => 'Статьи о фан-колодах',
 							'url'   => '/category/gajdy-hearthstone/fun-kolodi/',
-							'icon'  => 'dice',
+							'icon'  => 'pen',
 						),
 						...(
 							class_exists( 'HS_Card_Library_Page' ) && HS_Card_Library_Page::disabled()
@@ -166,6 +180,20 @@ return array(
 							'url'   => '/category/meta-game/',
 							'icon'  => 'report',
 						),
+						...( get_option( 'hs_leaderboards_disabled' ) ? array() : array(
+							array(
+								'label' => 'Таблицы лидеров',
+								'url'   => '/leaderboards/',
+								'icon'  => 'medal',
+							),
+						) ),
+						...( get_option( 'hs_cosmetics_disabled' ) ? array() : array(
+							array(
+								'label' => 'Косметика',
+								'url'   => '/cosmetics/',
+								'icon'  => 'star',
+							),
+						) ),
 						array(
 							'label' => 'VS Радар',
 							'url'   => '/vs-radar/',

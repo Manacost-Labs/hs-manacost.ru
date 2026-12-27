@@ -227,6 +227,12 @@ class WordPressChangeImpactSkillTests(unittest.TestCase):
         for rule in named:
             self.assertIn("agent-security-and-hardening", rule["skills"][:2], rule["owner"])
 
+    def test_public_catalogues_have_integration_owners(self) -> None:
+        for name in ("fun-decks", "cosmetics", "leaderboards", "streamers"):
+            report = json.loads(analyze(f"wordpress/mu-plugins/hs-{name}.php").stdout)
+            self.assertFalse(report["manual_review_required"], name)
+            self.assertIn(f"bash ops/integration/{name}.sh", report["checks"])
+
     def test_dashboard_deck_widget_has_explicit_admin_owner(self) -> None:
         result = analyze("wordpress/mu-plugins/hs-dashboard-latest-decks.php")
         self.assertEqual(0, result.returncode, result.stderr)

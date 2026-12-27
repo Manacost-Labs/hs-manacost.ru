@@ -218,6 +218,10 @@ integration:
 	@bash ops/integration/bg-games.sh
 	@bash ops/integration/bg-video.sh
 	@bash ops/integration/bg-timewarp.sh
+	@bash ops/integration/fun-decks.sh
+	@bash ops/integration/streamers.sh
+	@bash ops/integration/cosmetics.sh
+	@bash ops/integration/leaderboards.sh
 	@bash ops/integration/assemble.sh
 	@bash ops/integration/bg-heroes.sh
 	@bash ops/integration/card-library.sh

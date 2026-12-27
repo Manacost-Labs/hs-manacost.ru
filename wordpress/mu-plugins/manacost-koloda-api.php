@@ -175,6 +175,9 @@ final class Manacost_Koloda_API {
 			'#^/api/v1/(?:' . $library . ')(?:/(?:by-dbf/)?[A-Za-z0-9_-]+(?:/wiki)?)?$#D',
 			'#^/api/v1/(?:meta|libraries/(?:anomaly|quest|darkmoon_prize|reward|trinket))$#D',
 			'#^/v1/(?:constructed/(?:decks|archetypes|deck-radar|hsguru-deck)|(?:bg|battlegrounds)/(?:heroes|minions)|battlegrounds/minions/stats|battlegrounds/timewarped(?:/slices)?|battlegrounds/heroes/stats(?:/slices)?|arena/classes|hsguru/(?:meta|archetypes(?:/(?:history|analysis))?))$#D',
+			'#^/datasets/hsguru_fun_decks$#D',
+			'#^/v1/leaderboards(?:/(?:seasons|stats|player|players))?$#D',
+			'#^/v1/hsguru/(?:streaming-now|streamers(?:/[a-z0-9_]{1,64}/decks)?)$#D',
 			'#^/v1/hsreplay/assemble(?:/cards)?$#D',
 			'#^/v1/battlegrounds/matches(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$#D',
 			'#^/v1/battlegrounds/firestone/(?:compositions|composition-strategies)$#D',
@@ -203,6 +206,12 @@ final class Manacost_Koloda_API {
 	 * @return bool
 	 */
 	private static function valid_query( array $query, string $path = '' ): bool {
+		if ( '/datasets/hsguru_fun_decks' === $path || '/v1/leaderboards/seasons' === $path ) {
+			return array() === $query;
+		}
+		if ( str_starts_with( $path, '/v1/leaderboards' ) || str_starts_with( $path, '/v1/hsguru/stream' ) ) {
+			return self::catalogue_query( $path, $query );
+		}
 		if ( str_starts_with( $path, '/datasets/hsguru_matchups_' ) ) {
 			return array() === $query;
 		}
@@ -229,6 +238,61 @@ final class Manacost_Koloda_API {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Bound public ladder and broadcaster queries separately from card searches.
+	 *
+	 * @param string              $path  Allowlisted endpoint.
+	 * @param array<string,mixed> $query Public filters, search text already URL encoded.
+	 */
+	private static function catalogue_query( string $path, array $query ): bool {
+		$keys = match ( $path ) {
+			'/v1/leaderboards'       => 'mode region season limit offset q',
+			'/v1/leaderboards/stats' => 'mode region season',
+			'/v1/leaderboards/player' => 'region name',
+			'/v1/leaderboards/players' => 'region q limit',
+			'/v1/hsguru/streamers' => 'days limit offset decks sort',
+			'/v1/hsguru/streaming-now' => 'limit',
+			default => 'limit offset',
+		};
+		if ( array_diff( array_keys( $query ), explode( ' ', $keys ) ) ) {
+			return false;
+		}
+		foreach ( $query as $key => $value ) {
+			if ( ! is_int( $value ) && ! is_string( $value ) ) {
+				return false;
+			}
+			$valid = match ( $key ) {
+				'region' => in_array( $value, array( 'EU', 'US', 'AP' ), true ),
+				'mode' => in_array( $value, array( 'standard', 'wild', 'battlegrounds', 'battlegroundsduo', 'arena', 'undergroundarena', 'twist' ), true ),
+				'sort' => in_array( $value, array( 'active', 'rank' ), true ),
+				'name', 'q' => strlen( (string) $value ) <= 300 && preg_match( '/^(?:[a-zA-Z0-9_.~-]|%[0-9a-fA-F]{2})+$/D', (string) $value ),
+				default => self::catalogue_number( $key, (string) $value ),
+			};
+			if ( ! $valid ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Check the upper bound for each numeric catalogue filter.
+	 *
+	 * @param string $key Parameter name.
+	 * @param string $value Numeric string.
+	 */
+	private static function catalogue_number( string $key, string $value ): bool {
+		$max = array(
+			'limit'  => 200,
+			'offset' => 100000,
+			'days'   => 90,
+			'decks'  => 100,
+			'season' => 10000,
+		);
+		return isset( $max[ $key ] ) && ctype_digit( $value ) && strlen( $value ) <= 6
+			&& (int) $value >= ( 'offset' === $key ? 0 : 1 ) && (int) $value <= $max[ $key ];
 	}
 
 	/**

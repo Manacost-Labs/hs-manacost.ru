@@ -1,0 +1,53 @@
+#hs-leaderboards {
+	color: var(--hs-tool-text);
+	font: 16px/1.5 Roboto, sans-serif;
+	margin-block: 20px 36px;
+	overflow-wrap: anywhere;
+}
+#hs-leaderboards .lb-controls { display: grid; gap: 8px; }
+#hs-leaderboards :is(ul, li) { margin: 0; padding: 0; }
+#hs-leaderboards :is(form, nav:not([data-hs-swap-nav])) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 12px;
+	margin-block: 16px;
+}
+#hs-leaderboards label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+#hs-leaderboards :is(input, select, button, form a, nav:not([data-hs-swap-nav]) a) {
+	box-sizing: border-box;
+	font: inherit;
+	min-height: 44px;
+	padding: 10px 12px;
+}
+#hs-leaderboards :is(input, select) { max-width: 100%; min-width: 0; width: 7em; }
+#hs-leaderboards input[type=search] { width: 14em; }
+#hs-leaderboards button {
+	background: var(--hs-filter-current);
+	color: white;
+	border: 0;
+	border-radius: var(--hs-tool-radius);
+	cursor: pointer;
+}
+#hs-leaderboards :focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: 2px; }
+#hs-leaderboards :is(button, summary, th a):hover { text-decoration: underline; }
+#hs-leaderboards table { width: 100%; font: inherit; font-variant-numeric: tabular-nums; }
+#hs-leaderboards caption { text-align: left; padding-block: 8px; }
+#hs-leaderboards :is(td, th) { padding: 10px; text-align: right; border: 0; }
+#hs-leaderboards :is(th, td):nth-child(2) { text-align: left; width: 50%; }
+#hs-leaderboards tbody tr:nth-child(even) { background: var(--hs-tool-tint); }
+#hs-leaderboards :is(thead, tbody tr[aria-current]) { background: var(--hs-tool-panel); color: #fff; }
+#hs-leaderboards :is(thead, tbody tr[aria-current]) :is(th, td, a) { color: inherit; }
+#hs-leaderboards section { max-height: 52vh; overflow: auto; }
+#hs-leaderboards summary { cursor: pointer; padding-block: 10px; }
+#hs-leaderboards details ul { list-style: none; columns: 12em; }
+#hs-leaderboards p:empty { display: none; }
+@media (max-width: 600px) {
+	#hs-leaderboards :is(td, th) { padding: 10px 4px; font-size: 14px; }
+	#hs-leaderboards :is(th, td):nth-child(2) { width: 36%; }
+	#hs-leaderboards label { flex: 1 1 6em; }
+	#hs-leaderboards label:has(input[type=search]) { flex-basis: 10em; }
+	#hs-leaderboards :is(label input, label select) { width: 100%; }
+}
+
+#hs-leaderboards details svg { display: block; max-width: 100%; }

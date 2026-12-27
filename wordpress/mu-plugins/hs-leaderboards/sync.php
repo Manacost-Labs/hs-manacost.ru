@@ -1,0 +1,192 @@
+<?php
+/**
+ * Daily ladder snapshots, checked hourly. Only interactive queries use Ajax.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** All network access is confined to the scheduled import and the read-only Ajax callback. */
+final class HS_Leaderboards_Sync {
+	public const HOOK  = 'hs_leaderboards_sync';
+	private const API  = '/v1/leaderboards';
+	private const LOCK = 'hs_leaderboards_busy';
+
+	/** Register both guest and authenticated readers. */
+	public static function register(): void {
+		add_action( 'init', array( self::class, 'schedule' ) );
+		add_action( self::HOOK, array( self::class, 'run' ) );
+		add_action( 'wp_ajax_hs_leaderboards', array( self::class, 'read' ) );
+		add_action( 'wp_ajax_nopriv_hs_leaderboards', array( self::class, 'read' ) );
+	}
+
+	/** Schedule the first import without delaying the reader. */
+	public static function schedule(): void {
+		if ( ! wp_next_scheduled( self::HOOK ) && ! HS_Leaderboards_Page::disabled() ) {
+			wp_schedule_event( time() + MINUTE_IN_SECONDS, 'hourly', self::HOOK );
+		}
+	}
+
+	/**
+	 * Shared client owns negative cache, timeouts and provider backoff.
+	 *
+	 * @param string                   $suffix Resource.
+	 * @param array<string,int|string> $query Allowlisted parameters.
+	 * @return array<mixed>
+	 */
+	private static function fetch( string $suffix, array $query = array() ): array {
+		$result = Manacost_Koloda_API::get( self::API . $suffix, $query, 300 );
+		if ( is_wp_error( $result ) || ! empty( $result['stale'] ) ) {
+			return array();
+		}
+		$data = $result['data']['data'] ?? null;
+		return is_array( $data ) ? $data : array();
+	}
+
+	/** Refresh independent entries without discarding healthy regions on partial failure. */
+	public static function run(): void {
+		if ( HS_Leaderboards_Page::disabled() || get_transient( self::LOCK ) || ! class_exists( 'Manacost_Koloda_API' ) ) {
+			return;
+		}
+		set_transient( self::LOCK, 1, 5 * MINUTE_IN_SECONDS );
+		try {
+			$before   = HS_Leaderboards_Data::snapshot();
+			$snapshot = $before;
+			$modes    = self::fetch( '/seasons' )['modes'] ?? null;
+			foreach ( is_array( $modes ) ? array_slice( $modes, 0, count( HS_Leaderboards_Data::MODES ) ) : array() as $item ) {
+				$mode = $item['mode'] ?? null;
+				if ( is_string( $mode ) && isset( HS_Leaderboards_Data::MODES[ $mode ] ) ) {
+					$updated = self::refresh( $mode, $item, $before[ $mode ] ?? array() );
+					if ( $updated ) {
+						$snapshot[ $mode ] = $updated;
+					}
+				}
+			}
+			if ( $snapshot !== $before && update_option( HS_Leaderboards_Data::OPTION, $snapshot, false ) ) {
+				HS_Leaderboards_Page::purge();
+			}
+			do_action(
+				'hs_leaderboards_sync_result',
+				array(
+					'changed' => $snapshot !== $before,
+					'modes'   => count( $snapshot ),
+				)
+			);
+		} finally {
+			delete_transient( self::LOCK );
+		}
+	}
+
+	/**
+	 * Keep the newest complete snapshot for each region.
+	 *
+	 * @param string              $mode Mode.
+	 * @param array<string,mixed> $item Season catalog entry.
+	 * @param array<string,mixed> $saved Previous region snapshots.
+	 * @return array<string,mixed>
+	 */
+	private static function refresh( string $mode, array $item, array $saved ): array {
+		foreach ( array_keys( HS_Leaderboards_Data::REGIONS ) as $region ) {
+			$list    = $item['regions'][ $region ]['seasons'] ?? null;
+			$seasons = array();
+			foreach ( is_array( $list ) ? $list : array() as $season ) {
+				$id = $season['season_id'] ?? null;
+				if ( is_int( $id ) && $id > 0 && $id <= 10000 && ! empty( $season['has_data'] ) ) {
+					$seasons[] = $id;
+				}
+			}
+			if ( ! $seasons ) {
+				continue;
+			}
+			$season   = max( $seasons );
+			$query    = compact( 'mode', 'region', 'season' ) + array(
+				'limit'  => HS_Leaderboards_Data::SIZE,
+				'offset' => 0,
+			);
+			$table    = self::fetch( '', $query );
+			$previous = $saved[ $region ]['table']['snapshot']['captured_at'] ?? '1970-01-01';
+			if ( ! empty( $table['rows'] ) && HS_Leaderboards_Data::valid( $table, $query ) && strtotime( $table['snapshot']['captured_at'] ) >= strtotime( $previous ) ) {
+				$stats            = self::fetch( '/stats', compact( 'mode', 'region', 'season' ) );
+				$thresholds       = is_array( $stats['thresholds'] ?? null ) ? array_slice( $stats['thresholds'], 0, 3 ) : array();
+				$saved[ $region ] = compact( 'seasons', 'table', 'thresholds' );
+			}
+		}
+		return $saved;
+	}
+
+	/** Public read with no account, stored user state or privileged operations. */
+	public static function read(): void {
+		if ( HS_Leaderboards_Page::disabled() || 'GET' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) || ! class_exists( 'Manacost_Koloda_API' ) ) {
+			wp_send_json_error( null, 404 );
+		}
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key   = 'hs_lb_' . wp_hash( $ip . '|' . intdiv( time(), 60 ) );
+		$count = (int) get_transient( $key );
+		if ( $count >= 60 ) {
+			wp_send_json_error( null, 429 );
+		}
+		set_transient( $key, $count + 1, MINUTE_IN_SECONDS );
+		$args = HS_Leaderboards_Data::selection( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only filters.
+		$html = self::details( $args );
+		if ( '' === $html ) {
+			wp_send_json_error( null, 503 );
+		}
+		wp_send_json_success( $html );
+	}
+
+	/**
+	 * Only published board/season combinations may be requested.
+	 *
+	 * @param array<string,int|string> $args Selection.
+	 */
+	public static function details( array $args ): string {
+		$entry  = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
+		$season = $args['season'] ? $args['season'] : ( $entry['table']['board']['season_id'] ?? 0 );
+		if ( ! in_array( $season, $entry['seasons'] ?? array(), true ) ) {
+			return '';
+		}
+		$query = array(
+			'mode'   => $args['mode'],
+			'region' => $args['region'],
+			'season' => $season,
+		);
+		$table = HS_Leaderboards_Data::local( $args );
+		if ( ! $table ) {
+			$request = $query + array(
+				'limit'  => HS_Leaderboards_Data::SIZE,
+				'offset' => ( (int) $args['page'] - 1 ) * HS_Leaderboards_Data::SIZE,
+			);
+			if ( '' !== $args['q'] ) {
+				$request['q'] = rawurlencode( (string) $args['q'] );
+			}
+			$table = self::fetch( '', $request );
+			if ( ! HS_Leaderboards_Data::valid( $table, $request ) ) {
+				return '';
+			}
+		}
+		$extra = '';
+		if ( '' !== $args['player'] ) {
+			$profile = self::fetch(
+				'/player',
+				array(
+					'region' => $args['region'],
+					'name'   => rawurlencode( (string) $args['player'] ),
+				)
+			);
+			$extra   = HS_Leaderboards_Render::profile( $args, $profile );
+		} elseif ( '' !== $args['q'] ) {
+			$hits  = self::fetch(
+				'/players',
+				array(
+					'q'     => rawurlencode( (string) $args['q'] ),
+					'limit' => 8,
+				)
+			);
+			$extra = HS_Leaderboards_Render::hits( $args, $hits );
+		} else {
+			$extra = HS_Leaderboards_Render::summary( $args, self::fetch( '/stats', $query ) );
+		}
+		return $extra . HS_Leaderboards_Render::table( $args, $table );
+	}
+}

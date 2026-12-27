@@ -212,6 +212,46 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_site_feed", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-fun-decks.php", "wordpress/mu-plugins/hs-fun-decks/**", "tests/test_fun_decks.py", "config/integrations/fun-decks.json", "tests/fun-decks/**", "ops/integration/fun-decks.sh", "docs/runbooks/fun-decks.md"],
+      "owner": "public-fun-decks",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "playwright", "wordpress-plugin-dev"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_fun_decks tests.test_koloda_api -v", "bash ops/integration/fun-decks.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
+      "patterns": ["wordpress/mu-plugins/hs-cosmetics.php", "wordpress/mu-plugins/hs-cosmetics/**", "tests/test_cosmetics.py", "config/integrations/cosmetics.json", "tests/cosmetics/**", "ops/integration/cosmetics.sh", "docs/runbooks/cosmetics.md"],
+      "owner": "public-cosmetics",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "playwright", "wordpress-plugin-dev"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_cosmetics tests.test_koloda_api -v", "bash ops/integration/cosmetics.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
+      "patterns": ["wordpress/mu-plugins/hs-leaderboards.php", "wordpress/mu-plugins/hs-leaderboards/**", "tests/test_leaderboards.py", "config/integrations/leaderboards.json", "tests/leaderboards/**", "ops/integration/leaderboards.sh", "docs/runbooks/leaderboards.md"],
+      "owner": "public-leaderboards",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "playwright", "wordpress-plugin-dev"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_leaderboards tests.test_koloda_api -v", "bash ops/integration/leaderboards.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
+      "patterns": ["wordpress/mu-plugins/hs-streamers.php", "wordpress/mu-plugins/hs-streamers/**", "tests/test_streamers.py", "config/integrations/streamers.json", "tests/streamers/**", "ops/integration/streamers.sh", "docs/runbooks/streamers.md"],
+      "owner": "public-streamers",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "newspaper", "seo", "cache", "external-api", "responsive-ui", "accessibility"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-site-ui", "newspaper-tagdiv", "wp-plugin-development", "wordpress-seo-editorial", "wordpress-external-integrations", "wordpress-runtime-stack", "playwright", "wordpress-plugin-dev"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_streamers tests.test_koloda_api -v", "bash ops/integration/streamers.sh", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-assemble.php", "wordpress/mu-plugins/hs-assemble/**", "tests/test_assemble.py", "config/integrations/assemble.json", "tests/assemble/**", "ops/integration/assemble.sh", "docs/runbooks/assemble.md"],
       "owner": "public-assemble",
       "classified": true,

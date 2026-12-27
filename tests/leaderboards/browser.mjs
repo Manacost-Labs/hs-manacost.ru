@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+
+const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];
+const base = 'http://127.0.0.1:' + port;
+const browser = await launchFixtureBrowser();
+try {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    await page.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    await page.goto(base + '/leaderboards/');
+    const main = page.locator('#hs-leaderboards');
+    await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();
+    for (const width of [320,390,767,768,1018,1019,1024,1140,1141,1440]) {
+        await page.setViewportSize({width,height:900});
+        assert(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Overflow at ' + width);
+    }
+    await main.getByRole('link', {name:'Alpha', exact:true}).press('Enter');
+    await main.getByRole('heading', {name:'Alpha · EU'}).waitFor();
+    await main.getByText('Стандарт · сезон 158 · место 1').click();
+    await main.getByText('2026-12-27 · №1').waitFor();
+    await main.getByRole('img', {name:'Динамика места'}).waitFor();
+    await main.getByRole('button', {name:'Запомнить ник'}).click();
+    await main.getByRole('button', {name:'Забыть ник'}).click();
+    await main.getByRole('combobox', {name:'Сезон'}).selectOption('157');
+    await main.getByRole('button', {name:'Показать'}).click();
+    await main.getByRole('link', {name:'EarlyBird'}).waitFor();
+    await main.getByRole('link', {name:'Азия', exact:true}).click();
+    await main.getByText('Для этого режима и региона пока нет данных.').waitFor();
+    await page.waitForURL(url => url.searchParams.get('region') === 'AP');
+    await page.goBack();
+    await main.getByRole('link', {name:'EarlyBird'}).waitFor();
+} finally {
+    await browser.close();
+}

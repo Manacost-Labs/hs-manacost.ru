@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class KolodaApiTest(unittest.TestCase):
     def test_client_behaviour(self):
         for scenario in (
-            "success", "empty", "warm", "query_order", "query_isolation",
+            "catalogues", "success", "empty", "warm", "query_order", "query_isolation",
             "disabled", "invalid_path", "invalid_query", "pagination",
             "timeout", "dns", "tls", "unauthorized", "forbidden", "not_found",
             "redirect", "rate_limit", "retry_date", "server_error", "malformed",

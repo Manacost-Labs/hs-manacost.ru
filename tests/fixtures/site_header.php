@@ -91,6 +91,9 @@ $hrefs = array();
 foreach ( $xp->query( '//a[@href]' ) as $a ) {
 	$hrefs[ (string) wp_parse_url( $a->getAttribute( 'href' ), PHP_URL_PATH ) ] = true;
 }
+foreach ( array( '/fun-decks/', '/cosmetics/', '/leaderboards/', '/streamers/' ) as $path ) {
+	check( isset( $hrefs[ $path ] ), 'Catalogue accessible from menu: ' . $path );
+}
 $missing = array_values( array_filter( $old, static fn( $path ) => ! isset( $hrefs[ $path ] ) ) );
 check( ! $missing, 'Old menu addresses missing: ' . implode( ' ', $missing ) );
 check( 42 === count( $old ), 'The list is the 44 addresses minus the duplicate «Колоды для Арены» and «Реклама»' );
