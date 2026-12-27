@@ -287,6 +287,10 @@ $body_rule = '<style>/* custom css */ body {background-color:#010101;background-
 $wallpaper_css = hs_manacost_partner_wallpaper_css('<html><head>' . $body_rule . '</head><body></body></html>');
 hs_integration_assert(str_contains($wallpaper_css, '--mc-full-art:url("' . $wallpaper . '")'), 'wallpaper lost the configured media URL');
 hs_integration_assert(str_contains($wallpaper_css, 'neverest_manacost_wallpaper_2400x1500-768x480.png.webp?rev=4'), 'compact wallpaper lost the preview URL or revision');
+// The admin promises 720px side fields to uploaded artwork; the Neverest crop would cut another advertiser's poster.
+hs_integration_assert(str_contains($wallpaper_css, '--mc-left-art'), 'the built-in poster lost its scene');
+$uploaded_css = hs_manacost_partner_wallpaper_style($wallpaper, $wallpaper);
+hs_integration_assert(str_contains($uploaded_css, ' 168 720 0 fill') && !str_contains($uploaded_css, '--mc-left-art'), 'uploaded artwork lost its 720px side fields');
 hs_integration_assert(hs_manacost_partner_wallpaper_css('<head>' . $wallpaper_css . $body_rule . '</head>') === '', 'duplicate wallpaper style');
 $wallpaper_decoys = '<!-- <div id="td-outer-wrap"> --><script>const wrapper = \'<div id="td-outer-wrap">\';</script>';
 $wallpaper_page = '<html><head>' . $body_rule . '</head><body>' . $wallpaper_decoys . '<div class="td-theme-wrap" id="td-outer-wrap"><main>News</main></div></body></html>';
