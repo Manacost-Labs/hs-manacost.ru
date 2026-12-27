@@ -326,8 +326,8 @@ trait HS_Decks_Archetypes {
     }
 
     /**
-     * The current term and title take precedence over a previous import.
-     * An older index may only recognize the unformatted title.
+     * The assigned term and the saved title take precedence over a previous import.
+     * A translated display title may match an entirely different archetype.
      *
      * @param WP_Term[] $terms Archetype terms of the deck.
      * @return string[]
@@ -337,10 +337,7 @@ trait HS_Decks_Archetypes {
         foreach ($terms as $term) {
             $names[] = $term->name;
         }
-        $names[] = $title;
-        if ($post_id) {
-            $names[] = (string) get_post_field('post_title', $post_id, 'raw');
-        }
+        $names[] = $post_id ? (string) get_post_field('post_title', $post_id, 'raw') : $title;
         $english_title = (string) get_post_meta($post_id, '_hs_english_title_source', true);
         if ($english_title !== '') {
             $names[] = $english_title;

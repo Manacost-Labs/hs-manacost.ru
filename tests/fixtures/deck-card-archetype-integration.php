@@ -245,6 +245,28 @@ try {
         delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
         delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
     }
+
+    // The current public label of one deck can be a different deck's old dictionary key.
+    wp_update_post(array('ID' => $unassigned_id, 'post_title' => 'Herald Shaman'));
+    wp_set_object_terms($unassigned_id, 'shaman', 'deck_class');
+    wp_set_object_terms($unassigned_id, 'volnyj', 'deck_mode');
+    wp_set_object_terms($unassigned_id, array(), 'deck_archetype');
+    delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::SOURCE_META);
+    delete_post_meta($unassigned_id, Unified_HS_Archetype_Translations::AUTO_TITLE_META);
+    $wild = array(
+        'herald-shaman' => array('en' => 'Herald Shaman', 'name' => 'Шаман на возвещение', 'class' => 'shaman', 'games' => 3000),
+        'std-harold-shaman' => array('en' => 'STD Harold Shaman', 'name' => 'Шаман на возвещении', 'class' => 'shaman', 'games' => 3000),
+    );
+    foreach (array($wild, array_reverse($wild, true), array_slice($wild, 1, null, true)) as $items) {
+        HS_Archetypes_Links::save(array('formats' => array('wild' => array('items' => $items))));
+        $html = $card_render->invoke($card_manager, $unassigned_id);
+        hs_integration_assert(
+            str_contains($html, '>Шаман на возвещении</a>')
+                && !str_contains($html, '/archetypes/wild/std-harold-shaman/')
+                && str_contains($html, '/archetypes/wild/herald-shaman/') === isset($items['herald-shaman']),
+            'Display translation must never select the other Shaman guide'
+        );
+    }
 } finally {
     HS_Archetypes_Links::save(array());
     wp_delete_post($unassigned_id, true);
