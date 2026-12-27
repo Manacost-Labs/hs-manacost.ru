@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-card-data/image.php';
+
 /** Render links before the page-specific navigation controllers take over. */
 final class HS_Tool_Controls {
 
@@ -95,7 +97,8 @@ final class HS_Tool_Controls {
 	 */
 	public static function bar( string $before, string $action, string $fields, string $after = '' ): string {
 		$form = '' === $fields ? '' : '<form method="get" action="' . esc_url( $action ) . '" data-hs-soft>' . $fields
-			. '<noscript><button type="submit">Показать</button></noscript></form>';
+			// Enter in a form with several fields needs a submit button; it is not painted while lists submit themselves.
+			. '<button class="hs-bar__send" type="submit" tabindex="-1">Показать</button><noscript><button type="submit">Показать</button></noscript></form>';
 		return '<div class="hs-bar">' . $before . $form . $after . '</div>';
 	}
 
@@ -129,9 +132,8 @@ final class HS_Tool_Controls {
 	 */
 	public static function cover( string $image, string $text, string $href = '', string $fallback = '', bool $eager = false ): string {
 		$tag  = '' === $href ? 'div' : 'a';
-		$next = '' === $fallback ? '' : "if(!this.dataset.next){this.dataset.next=1;this.src='" . esc_url( $fallback ) . "'}else ";
 		$img  = '' === $image ? '' : '<img src="' . esc_url( $image ) . '" width="512" height="512" alt="" decoding="async"' . ( $eager ? '' : ' loading="lazy"' )
-			. ' onerror="' . esc_attr( $next . "this.classList.add('is-broken')" ) . '">';
+			. HS_Card_Image::attributes( $fallback ) . '>';
 		return '<' . $tag . ' class="hs-cover"' . ( '' === $href ? '' : ' href="' . esc_url( $href ) . '"' ) . '>' . $img
 			. '<div class="hs-cover__text">' . $text . '</div></' . $tag . '>';
 	}

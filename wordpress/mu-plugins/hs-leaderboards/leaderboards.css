@@ -40,7 +40,7 @@
 #hs-leaderboards .lb-list a:hover { text-decoration: underline; }
 #hs-leaderboards .lb-list a:focus-visible { outline-offset: -3px; }
 #hs-leaderboards .lb-rating { flex: none; font-weight: 700; }
-#hs-leaderboards .lb-delta { flex: none; min-width: 38px; font-size: 13px; text-align: right; }
+#hs-leaderboards .lb-delta { position: relative; flex: none; min-width: 38px; font-size: 13px; text-align: right; }
 #hs-leaderboards .lb-delta--up { color: var(--hs-tool-good); }
 #hs-leaderboards .lb-delta--down { color: var(--hs-bad); }
 #hs-leaderboards .lb-list .lb-top { min-height: 52px; font-size: 18px; }

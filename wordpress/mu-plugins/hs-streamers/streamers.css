@@ -90,6 +90,7 @@ html[data-hs-theme="dark"] [data-hs-swap="streamers"] .td-main-content-wrap { ba
 #hs-streamers .hs-stream-card strong { color: #ffcb60; font: 700 22px/1.1 Roboto, Arial, sans-serif; text-align: right; white-space: nowrap; }
 #hs-streamers .hs-stream-card strong small { justify-content: flex-end; }
 #hs-streamers .hs-stream-card ul { padding: 2px 14px 6px; }
+#hs-streamers [hidden] { display: none !important; }
 #hs-streamers .hs-stream-card li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 #hs-streamers .hs-stream-card li + li { border-top: 1px solid var(--hs-line); }
 #hs-streamers .hs-stream-card li > a { flex: 1; overflow: hidden; min-width: 0; padding-block: 11px; color: inherit; text-overflow: ellipsis; white-space: nowrap; }

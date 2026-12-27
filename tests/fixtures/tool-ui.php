@@ -26,7 +26,7 @@ $crests = HS_Tool_Controls::crests( array( '' => array( 'Все', '/a/', '' ), '
 check( str_contains( $crests, '>Все</a>' ) && str_contains( $crests, 'aria-current="true" aria-label="Маг &lt;1&gt;"' ) && str_contains( $crests, '?class=mage&amp;q=x' ), 'Crest links keep a name and the selection' );
 check( str_contains( $crests, 'class="is-empty"' ) && str_contains( $crests, 'title="Друид — нет колод"' ), 'A class without results is marked' );
 $bar = HS_Tool_Controls::bar( $rank, '/a/', '<input name="q">', $crests );
-check( str_contains( $bar, 'method="get" action="/a/" data-hs-soft' ) && str_contains( $bar, '<noscript><button type="submit">' ), 'Fields work with and without the script' );
+check( str_contains( $bar, 'method="get" action="/a/" data-hs-soft' ) && str_contains( $bar, '<noscript><button type="submit">' ) && str_contains( $bar, 'class="hs-bar__send" type="submit"' ), 'Fields work with and without the script' );
 check( ! str_contains( HS_Tool_Controls::bar( $rank, '', '' ), '<form' ), 'No form without fields' );
 $cover = HS_Tool_Controls::cover( '/art.webp', '<strong>Имя</strong>', '/x/', '/spare.webp' );
 check( str_contains( $cover, '<a class="hs-cover" href="/x/">' ) && str_contains( $cover, 'loading="lazy"' ) && str_contains( $cover, '/spare.webp' ) && str_contains( $cover, 'is-broken' ), 'Cover link with a spare picture' );

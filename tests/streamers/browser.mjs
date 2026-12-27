@@ -80,6 +80,17 @@ try {
     await main.getByText(/не найден в каталоге/).waitFor();
     await main.getByRole('searchbox').press('Enter');
     await main.getByText(/Ничего не найдено/).waitFor();
+    // A cached page hides a finished broadcast everywhere, and counts the days again.
+    await page.route(url, async route => {
+        const response = await route.fetch();
+        const html = (await response.text()).replace(/data-expires="\d+"/, 'data-expires="1"').replace(/<time datetime="[^"]+" title="[^"]+">[^<]+/g, `<time datetime="${new Date(Date.now() - 864e5).toISOString()}" title="x">сегодня`);
+        await route.fulfill({ response, body: html });
+    });
+    await page.goto(url);
+    await main.locator('.hs-stream-card').first().waitFor();
+    assert(await main.locator('[data-stream-live]').count() > 1, 'The fixture needs a broadcast');
+    assert.equal(await main.locator('[data-stream-live]:visible').count(), 0, 'Finished broadcast still shown');
+    assert.equal(await main.locator('time').first().textContent(), 'вчера');
     assert.deepEqual(errors, []);
 } finally {
     await browser.close();

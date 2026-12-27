@@ -17,7 +17,7 @@ try {
     await main.getByRole('heading', {name:'Европа', exact:true}).waitFor();
     for (const width of [320,390,767,768,1018,1019,1024,1140,1141,1440]) {
         await page.setViewportSize({width,height:900});
-        const heights = await main.locator('form :is(input:not([type=hidden]),select,button)').evaluateAll(elements => elements.map(el => el.offsetHeight));
+        const heights = await main.locator('form :is(input:not([type=hidden]),select)').evaluateAll(elements => elements.map(el => el.offsetHeight));
         assert(Math.max(...heights) - Math.min(...heights) <= 1 && Math.min(...heights) >= 44, 'Uneven field heights ' + heights);
         assert(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Overflow at ' + width);
     }
@@ -50,6 +50,18 @@ try {
     await main.getByRole('searchbox').fill('Alpha');
     await main.getByRole('searchbox').press('Enter');
     await page.waitForURL(url => url.searchParams.get('q') === 'Alpha' && url.searchParams.has('region'));
+    // Opened directly, a table has two text fields: Enter must work in both.
+    for (const [field, value, param] of [['searchbox', 'Alpha', 'q'], ['spinbutton', '2', 'rank']]) {
+        await page.goto(base + '/leaderboards/?region=EU');
+        await main.getByRole(field).fill(value);
+        await main.getByRole(field).press('Enter');
+        await page.waitForURL(url => url.searchParams.get(param) === value);
+    }
+    // Long regional boards must not scroll the page down on load; a player profile still comes into view.
+    await page.setViewportSize({width:1440,height:300});
+    await page.goto(base + '/leaderboards/');
+    await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();
+    assert.equal(await page.evaluate(() => new Promise(done => setTimeout(() => done(scrollY), 200))), 0, 'The overview opens at the top');
 } finally {
     await browser.close();
 }

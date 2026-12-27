@@ -884,6 +884,7 @@ html[data-hs-theme="dark"] { --hs-line: rgba(255, 255, 255, .14); --hs-muted: #a
 	color: var(--hs-filter-text);
 	font: 400 16px/1.2 Roboto, Arial, sans-serif;
 }
+:is(#hs-bar, .hs-bar) form .hs-bar__send { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; clip-path: inset(50%); }
 html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #193444; }
 :is(#hs-bar, .hs-bar) select:has(option:checked:not(:first-child)) { border-color: var(--hs-filter-text); font-weight: 700; }
 :is(#hs-bar, .hs-bar) :is(input, select, form button):focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: 1px; }
@@ -891,9 +892,7 @@ html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #193444; }
 :is(#hs-bar, .hs-bar) .hs-decks-view-switch { margin: 0 0 0 auto; }
 :is(#hs-bar, .hs-bar) label:has(input) { flex: 1 1 200px; max-width: 320px; }
 @media (max-width: 767px) {
-	:is(#hs-bar, .hs-bar) label[hidden] { display: none; }
-:is(#hs-bar, .hs-bar) .hs-decks-view-switch { margin: 0 0 0 auto; }
-:is(#hs-bar, .hs-bar) label:has(input) { flex-basis: 100%; max-width: none; }
+	:is(#hs-bar, .hs-bar) label:has(input) { flex-basis: 100%; max-width: none; }
 	:is(#hs-bar, .hs-bar) label:has(select) { flex: 1 1 130px; }
 	:is(#hs-bar, .hs-bar) .hs-decks-view-switch { display: flex; width: 100%; }
 }

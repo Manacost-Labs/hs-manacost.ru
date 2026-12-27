@@ -216,6 +216,6 @@ final class HS_Leaderboards_Board {
 			$title = null === $delta ? 'Нет данных за прошлые сутки' : 'Без изменений за сутки';
 			return '<span class="lb-delta lb-delta--' . ( null === $delta ? 'na' : 'same' ) . '" title="' . $title . '"></span>';
 		}
-		return '<span class="lb-delta lb-delta--' . ( $delta > 0 ? 'up' : 'down' ) . '" title="За сутки">' . ( $delta > 0 ? '+' : '−' ) . abs( $delta ) . '</span>';
+		return '<span class="lb-delta lb-delta--' . ( $delta > 0 ? 'up' : 'down' ) . '" title="За сутки">' . ( $delta > 0 ? '+' : '−' ) . abs( $delta ) . '<span class="screen-reader-text"> за сутки</span></span>';
 	}
 }

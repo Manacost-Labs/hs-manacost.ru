@@ -83,7 +83,7 @@
 		loadPanel(form, panel);
 	}
 	function reveal(root) {
-		const target = root.querySelector('#hs-leaderboards section, #hs-leaderboards li[aria-current]');
+		const target = root.querySelector('#hs-leaderboards .lb-profile, #hs-leaderboards li[aria-current]');
 		if (!target) return;
 		const rect = target.getBoundingClientRect();
 		if (rect.top < 0 || rect.bottom > window.innerHeight) {
