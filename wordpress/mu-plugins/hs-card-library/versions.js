@@ -73,9 +73,9 @@
 						panel.addEventListener('toggle', () => {
 							if (!panel.matches(':popover-open')) pending = null;
 						});
-						const load = () => pending ||= original(url).catch(() => { pending = null; });
+						const load = () => pending ||= downloadPng(url).catch(() => { pending = null; });
 						button.addEventListener('pointerenter', load);
-						button.onclick = () => save(panel, status, load, id + '-' + kind + '.webp');
+						button.onclick = () => save(panel, status, load, id + '-' + kind + '.png');
 						panel.append(button);
 					}
 					status.textContent = panel.querySelector('button') ? '' : 'Нет доступных версий';
@@ -96,12 +96,23 @@
 		});
 	}
 
-	async function original(url) {
+	async function downloadPng(url) {
 		const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(15000) });
 		if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/webp') throw new Error();
 		const blob = await response.blob();
 		if (!blob.size || blob.size > 16000000) throw new Error();
-		return blob;
+		const image = await createImageBitmap(blob);
+		try {
+			const canvas = document.createElement('canvas');
+			canvas.width = image.width;
+			canvas.height = image.height;
+			canvas.getContext('2d').drawImage(image, 0, 0);
+			return new Promise((resolve, reject) => {
+				canvas.toBlob(png => png ? resolve(png) : reject(new Error()), 'image/png');
+			});
+		} finally {
+			image.close();
+		}
 	}
 
 	async function save(panel, status, load, filename) {
