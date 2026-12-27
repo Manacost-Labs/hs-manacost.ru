@@ -983,12 +983,14 @@ html[data-hs-theme="dark"] .hs-vs-index .hs-vs-index-open:hover {
 
   .hs-vs-index .hs-vs-index-stats {
     justify-self: stretch;
+    flex-wrap: wrap;
   }
 
-  .hs-vs-index-stats > div {
-    flex: 1 1 0;
+  .hs-vs-index .hs-vs-index-stats > div {
+    flex: 1 0 auto;
     min-width: 0;
     padding: 8px 6px;
+    border-left: 0;
   }
 
   .hs-vs-index .hs-vs-index-stats dd {
