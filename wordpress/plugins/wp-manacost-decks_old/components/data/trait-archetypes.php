@@ -25,6 +25,7 @@ trait HS_Decks_Archetypes {
             "SELECT
                 tt_arch.term_id AS term_id,
                 p.ID AS post_id,
+                p.post_name AS post_name,
                 p.post_date AS latest_date,
                 code.meta_value AS deck_code
              FROM {$wpdb->posts} p
@@ -193,13 +194,14 @@ trait HS_Decks_Archetypes {
         return $entries;
     }
 
-    private function get_archetype_deck_ids_for_decoded_mode($archetype, $mode_slug) {
+    /** Feed inputs are slugs with an optional mode. The ID lookup used by other sections requires a mode. */
+    private function get_archetype_deck_ids_for_decoded_mode($archetype, $mode_slug, bool $from_feed = false) {
         $mode_slug = sanitize_title((string) $mode_slug);
-        if ($mode_slug === '') {
+        if ($mode_slug === '' && !$from_feed) {
             return array();
         }
 
-        if (is_numeric($archetype)) {
+        if (!$from_feed && is_numeric($archetype)) {
             $term = get_term(absint($archetype), 'deck_archetype');
         } else {
             $term = get_term_by('slug', sanitize_title((string) $archetype), 'deck_archetype');
@@ -209,26 +211,35 @@ trait HS_Decks_Archetypes {
         }
 
         $term_id = absint($term->term_id);
-        $cache_key = 'hs_arch_decoded_mode_ids_v4_' . $term_id . '_' . md5($mode_slug . '|' . $this->feed_game_threshold()) . '_v' . self::get_decks_cache_version();
+        $cache_key = 'hs_arch_decoded_mode_ids_v5_' . $term_id . '_' . md5($mode_slug . '|' . $this->feed_game_threshold()) . '_v' . self::get_decks_cache_version();
         $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return array_values(array_filter(array_map('absint', $cached)));
         }
 
         $rows = $this->public_archetype_rows(array($term_id));
-        $ids = array();
-        foreach ((array) $rows as $row) {
-            $post_id = isset($row['post_id']) ? absint($row['post_id']) : 0;
-            if (!$post_id) {
+        // Older imports can share a permalink. Choose its newest public build
+        // before WP_Query paginates, including pages beyond the feed scan limit.
+        $ids = $seen = array();
+        foreach ($rows as $row) {
+            $post_id = absint($row['post_id']);
+            $slug = (string) ($row['post_name'] ?? '');
+            if (!$post_id || isset($seen[$slug])) {
                 continue;
             }
-            $mode = $this->get_deck_code_mode_data(isset($row['deck_code']) ? (string) $row['deck_code'] : '', $post_id);
-            if (!empty($mode['slug']) && sanitize_title($mode['slug']) === $mode_slug) {
-                $ids[] = $post_id;
+            if ($mode_slug !== '') {
+                $mode = $this->get_deck_code_mode_data((string) ($row['deck_code'] ?? ''), $post_id);
+                if (sanitize_title($mode['slug'] ?? '') !== $mode_slug) {
+                    continue;
+                }
             }
+            if ($slug !== '') {
+                $seen[$slug] = true;
+            }
+            $ids[$post_id] = $post_id;
         }
 
-        $ids = array_values(array_unique(array_filter(array_map('absint', $ids))));
+        $ids = array_values($ids);
         self::cache_mode_result($cache_key, $ids, 12 * HOUR_IN_SECONDS);
         return $ids;
     }

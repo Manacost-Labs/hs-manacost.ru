@@ -151,13 +151,17 @@ trait HS_Decks_Deck_Page {
     }
 
     private function get_related_deck_ids($post_id, array $source) {
+        $filters = HS_Decks_Feed_Filters::read(array(), $source['filters']);
         $cache_key = 'hs_deck_related_' . absint($post_id) . '_v' . self::get_decks_cache_version();
+        if (!empty($filters['archetype'])) {
+            // During a file-by-file release the previous manager can still normalize without a term ID.
+            $cache_key .= '_a' . ($this->normalize_deck_feed_filters_for_cache($filters)['archive_id'] ?? 'legacy');
+        }
         $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return array_values(array_filter(array_map('absint', $cached)));
         }
 
-        $filters = HS_Decks_Feed_Filters::read(array(), $source['filters']);
         $args = $this->build_deck_feed_query_args($filters, self::RELATED_DECKS_LIMIT);
         // WP_Query игнорирует post__not_in при заданном post__in (архетип + режим), поэтому исключаем так.
         if (!empty($args['post__in'])) {

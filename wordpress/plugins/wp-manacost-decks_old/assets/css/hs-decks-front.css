@@ -1577,11 +1577,15 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
 }
 .hs-decks-container-server .hs-feed-pagination-server {
     flex-wrap: nowrap;
+    max-width: 100%;
     gap: 8px;
 }
 .hs-decks-container-server .hs-page-numbers {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-width: 0;
     gap: 4px;
 }
 .hs-decks-container-server .hs-feed-pagination-server .hs-page-btn {

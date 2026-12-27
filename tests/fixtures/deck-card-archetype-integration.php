@@ -8,6 +8,77 @@ require_once WP_PLUGIN_DIR . '/wp-manacost-decks_old/unified-hs-plugins.php';
 Unified_HS_Deck_Activity_Log::install();
 Unified_HS_Ad_Tracker::install();
 
+function hs_integration_deck_ajax_html(HS_Decks_Manager $manager, array $fields): string
+{
+    $post = $_POST;
+    $request = $_REQUEST;
+    $_POST = $_REQUEST = array('nonce' => wp_create_nonce('hs_decks_nonce')) + $fields;
+    $stop = static fn() => static function () { throw new RuntimeException('fixture-ajax-complete'); };
+    add_filter('wp_doing_ajax', '__return_true');
+    add_filter('wp_die_ajax_handler', $stop, PHP_INT_MAX);
+    ob_start();
+    try {
+        $manager->handle_filter_decks_ajax();
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'fixture-ajax-complete') {
+            throw $error;
+        }
+    } finally {
+        $response = json_decode(ob_get_clean(), true);
+        remove_filter('wp_die_ajax_handler', $stop, PHP_INT_MAX);
+        remove_filter('wp_doing_ajax', '__return_true');
+        $_POST = $post;
+        $_REQUEST = $request;
+    }
+    hs_integration_assert(!empty($response['success']), 'Missing AJAX feed result');
+    return $response['data']['html'];
+}
+
+function hs_integration_ad_rotation($manager, $slug, $builds, $limited, &$failures) {
+    // Warm all three guest caches. Replacing the creative and removing it
+    // must take effect even if none of the deck records changes.
+    $_GET = array('hs_archetype' => $slug, 'hs_mode' => 'volnyj');
+    foreach (array('first', 'second', '') as $creative) {
+        $ad = $creative !== '' ? '<i data-test-ad="' . $creative . '"></i>' : '';
+        $salt = static fn() => $creative;
+        $banner = static fn() => $ad;
+        add_filter('hs_decks_feed_ad_cache_salt', $salt, 99);
+        add_filter('hs_decks_feed_ad_card_html', $banner, 99);
+        try {
+            $pages = array(
+                'feed' => do_shortcode('[hs_decks deck="10"]'),
+                'archive' => $manager->archetype_shortcode(array('slug' => $slug, 'per_page' => 11)),
+                'ajax' => hs_integration_deck_ajax_html($manager, $_GET + array('per_page' => 12)),
+            );
+            foreach ($pages as $view => $markup) {
+                if ($limited($markup) !== $builds || substr_count($markup, 'data-test-ad=') !== (int) ($ad !== '')
+                    || ($ad !== '' && !str_contains($markup, $ad))) {
+                    $failures[] = "stale creative in $view with '$creative'";
+                }
+            }
+        } finally {
+            remove_filter('hs_decks_feed_ad_cache_salt', $salt, 99);
+            remove_filter('hs_decks_feed_ad_card_html', $banner, 99);
+        }
+    }
+}
+
+/** Warm the related lists on two deck pages in opposite orders for one shared archive slug. */
+function hs_integration_related_deck_cache(HS_Decks_Manager $manager, array $fixtures, array &$failures): void
+{
+    $related = new ReflectionMethod($manager, 'render_related_decks');
+    $link = 'href="' . esc_url(get_permalink($fixtures['few-games'])) . '"';
+    foreach (array('wild' => array('POST', 'GET'), 'hidden' => array('GET', 'POST')) as $label => $methods) {
+        foreach ($methods as $method) {
+            $_SERVER['REQUEST_METHOD'] = $method;
+            $html = $related->invoke($manager, $fixtures[$label]);
+            if ($method === 'GET' ? !str_contains($html, $link) : $html !== '') {
+                $failures[] = "related decks cached the wrong term for $label in $method";
+            }
+        }
+    }
+}
+
 $card_manager = new HS_Decks_Manager();
 if (!post_type_exists('hs_deck')) {
     $card_manager->register_post_type();
@@ -320,36 +391,12 @@ hs_integration_assert(
     update_post_meta($wrapper, '_use_feed_shortcode', '1');
     $filters = HS_Decks_Feed_Filters::read(array(), array());
     $render = new ReflectionMethod($manager, 'render_decks_feed');
-    $ajax = static function () use ($manager) {
-        $post = $_POST;
-        $request = $_REQUEST;
-        $_POST = $_REQUEST = array('nonce' => wp_create_nonce('hs_decks_nonce'), 'per_page' => 33);
-        $stop = static fn() => static function () { throw new RuntimeException('fixture-ajax-complete'); };
-        add_filter('wp_doing_ajax', '__return_true');
-        add_filter('wp_die_ajax_handler', $stop, PHP_INT_MAX);
-        ob_start();
-        try {
-            $manager->handle_filter_decks_ajax();
-        } catch (RuntimeException $error) {
-            if ($error->getMessage() !== 'fixture-ajax-complete') {
-                throw $error;
-            }
-        } finally {
-            $response = json_decode(ob_get_clean(), true);
-            remove_filter('wp_die_ajax_handler', $stop, PHP_INT_MAX);
-            remove_filter('wp_doing_ajax', '__return_true');
-            $_POST = $post;
-            $_REQUEST = $request;
-        }
-        hs_integration_assert(!empty($response['success']), 'Missing AJAX feed result');
-        return $response['data']['html'];
-    };
-    $views = static function () use ($manager, $render, $filters, $ajax) {
+    $views = static function () use ($manager, $render, $filters) {
         return array(
             'server' => $render->invoke($manager, $filters, 31)['html'],
             'random' => do_shortcode('[hs_decks random_row="2" class="visibility-sample"]'),
             'archive' => $manager->archetype_shortcode(array('slug' => 'chistyj-paladin', 'per_page' => 34)),
-            'ajax' => $ajax(),
+            'ajax' => hs_integration_deck_ajax_html($manager, array('per_page' => 33)),
         );
     };
     $leaks = array();
@@ -442,189 +489,7 @@ hs_integration_assert(
     hs_integration_assert(!$leaks, 'Published decks only for guests, editable decks for editors: ' . implode(', ', $leaks));
 })($list_code, $card_manager);
 
-// IndexPilot removes the deck plugin's competing head callback. Exercise that
-// hook and the real list builder together, using only this fixture's callbacks.
-(static function ($manager) {
-    $load = static function ($class) {
-        $file = __DIR__ . '/indexpilot-src/' . str_replace('\\', '/', substr($class, strlen('IndexPilot\\'))) . '.php';
-        if (str_starts_with($class, 'IndexPilot\\') && is_readable($file)) {
-            require_once $file;
-        }
-    };
-    spl_autoload_register($load);
-    $prior = $GLOBALS['wp_query'];
-    $main = $GLOBALS['wp_the_query'];
-    $get = $_GET;
-    $head = $GLOBALS['wp_filter']['wp_head'];
-    $GLOBALS['wp_filter']['wp_head'] = new WP_Hook();
-    // Keep IndexPilot's actual game module, including current-version selection,
-    // without booting its unrelated admin, cron, network and database setup hooks.
-    $singleton = new ReflectionProperty(IndexPilot\Plugin::class, 'instance');
-    $original = $singleton->getValue();
-    $plugin = new IndexPilot\Plugin();
-    $singleton->setValue(null, $plugin);
-    $module = $plugin->game();
-    add_action('indexpilot_schema_graph', array($module, 'schema'), 10, 2);
-    $prior_versions = get_option('indexpilot_deck_versions', null);
-    $fixtures = array();
-    $failures = array();
-    $slug = 'public-format-fixture';
-    try {
-        $inserted = wp_insert_term('Пример режима', 'deck_archetype', array('slug' => $slug));
-        $term = get_term($inserted['term_id'], 'deck_archetype');
-        foreach (array(
-            'previous' => 'standart', 'wild' => 'volnyj', 'standard' => 'standart',
-            'few-games' => 'tavern', 'archived' => 'volnyj', 'hidden' => 'volnyj', 'password' => 'volnyj',
-        ) as $label => $mode) {
-            $id = wp_insert_post(array(
-                'post_type' => 'hs_deck', 'post_status' => 'publish',
-                'post_title' => 'Режим ' . $label,
-                'post_date' => '2025-12-01 10:0' . count($fixtures) . ':00',
-                'post_password' => 'password' === $label ? wp_generate_password(12) : '',
-            ));
-            $fixtures[$label] = $id;
-            wp_set_object_terms($id, array((int) $term->term_id), 'deck_archetype');
-            wp_set_object_terms($id, $mode, 'deck_mode');
-            update_post_meta($id, '_hide_from_feed', 'hidden' === $label ? '1' : '0');
-        }
-        update_post_meta($fixtures['archived'], '_hs_deck_archived', '1');
-        update_post_meta($fixtures['few-games'], '_deck_games', '8');
-        update_post_meta($fixtures['standard'], '_deck_games', '10');
-        update_option('indexpilot_deck_versions', array('map' => array($fixtures['previous'] => $fixtures['standard'])));
-        $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = new WP_Query(array('deck_archetype' => $slug, 'post_type' => 'hs_deck'));
-        hs_integration_assert(is_tax('deck_archetype') && class_exists('IndexPilot\Plugin'), 'Missing term or IndexPilot fixture');
-        $base = get_term_link($term);
-        $context = new IndexPilot\Resolver\Context('term', (int) $term->term_id, 'deck_archetype');
-        $crumbs = array(array('name' => 'Главная', 'url' => home_url('/')), array('name' => $term->name, 'url' => $base));
-        // Exercise the three public-host filters only in this CLI call. The disposable
-        // site's settings, HTTP responses and indexing policy stay unchanged.
-        $robots = static function (bool $visible) use ($manager, $context, &$failures) {
-            $public = static fn() => '1';
-            add_filter('pre_option_blog_public', $public, PHP_INT_MAX);
-            try {
-                $ip = $manager->filter_indexpilot_robots(array('index', 'nofollow'), $context);
-                $wp = $manager->filter_wp_robots(array('index' => true, 'nofollow' => true));
-                $aio = $manager->filter_aioseo_robots_meta(array('index' => 'index', 'nofollow' => 'nofollow'));
-                $want = $visible ? 'index' : 'noindex';
-                if (!in_array($want, $ip, true) || !in_array('nofollow', $ip, true) || empty($wp[$want])
-                    || empty($wp['nofollow']) || empty($aio[$want]) || empty($aio['nofollow'])) {
-                    $failures[] = 'unexpected robots for ' . ($_GET['hs_mode'] ?? 'default') . ' ' . json_encode(array($ip, $wp, $aio));
-                }
-            } finally {
-                remove_filter('pre_option_blog_public', $public, PHP_INT_MAX);
-            }
-        };
-        $_GET = array();
-        $default = apply_filters('indexpilot_canonical', $base, $context);
-        // The same shortcode supplies the archive title and a subordinate heading in articles.
-        $archive = $GLOBALS['wp_query'];
-        $visitor = get_current_user_id();
-        wp_set_current_user(0);
-        try {
-            foreach (array(2 => array('h1', 'h2'), 3 => array('h2', 'h1')) as $size => $headings) {
-                foreach ($headings as $heading) {
-                    $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = 'h1' === $heading ? $archive : new WP_Query();
-                    $html = do_shortcode('[hs_deck_archetype slug="' . $slug . '" per_page="' . $size . '"]');
-                    if (!str_contains($html, "<$heading>$term->name</$heading>")) {
-                        $failures[] = "incorrect $heading after warming " . $headings[0] . ' as a guest';
-                    }
-                }
-            }
-        } finally {
-            $GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] = $archive;
-            wp_set_current_user($visitor);
-        }
-        $sitemap = static function () use ($base) {
-            return array_values(array_filter(HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), static fn($u) => str_starts_with($u, $base)));
-        };
-        $standard = add_query_arg('hs_mode', 'standart', $base);
-        $wild = add_query_arg('hs_mode', 'volnyj', $base);
-        if ($default !== $standard || $sitemap() !== array($standard)) {
-            $failures[] = 'initial sitemap does not use public mode ' . json_encode($sitemap());
-        }
-        add_action('wp_head', array($manager, 'render_archetype_seo_meta'), 2);
-        (new IndexPilot\Compat\ForeignHead())->register();
-        ob_start();
-        do_action('wp_head');
-        $extra = trim(ob_get_clean());
-        hs_integration_assert($extra === '', 'The deck manager must leave this head to IndexPilot');
-        foreach (array('standart' => 'standard', 'volnyj' => 'wild', 'tavern' => '') as $mode => $label) {
-            $_GET = array('hs_mode' => $mode);
-            $url = apply_filters('indexpilot_canonical', $base, $context);
-            $graph = (new IndexPilot\Schema\GraphBuilder())->build(array(
-                'site' => array('url' => home_url('/')),
-                'page' => array('type' => 'CollectionPage', 'url' => apply_filters('indexpilot_own_url', $base, $context)),
-                'breadcrumbs' => apply_filters('indexpilot_breadcrumbs', $crumbs, $context),
-            ));
-            do_action('indexpilot_schema_graph', $graph, $context);
-            $types = array_count_values(array_column($graph->nodes(), '@type'));
-            $trail = $graph->first('BreadcrumbList')['itemListElement'];
-            hs_integration_assert(($types['BreadcrumbList'] ?? 0) === 1 && ($types['CollectionPage'] ?? 0) === 1
-                && count($trail) === 3 && $trail[2]['item'] === $url && $url === add_query_arg('hs_mode', $mode, $base)
-                && !$graph->dangling(), 'One mode-specific page and trail ' . json_encode($types));
-            $list = $graph->node($url . '#decks');
-            $items = $list['itemListElement'] ?? array();
-            $expected = $label ? array(get_permalink($fixtures[$label])) : array();
-            if (array_column($items, 'url') !== $expected || ($list['numberOfItems'] ?? 0) !== count($expected)
-                || ($label && (1 !== ($types['ItemList'] ?? 0) || $graph->first('CollectionPage')['mainEntity']['@id'] !== $url . '#decks'))) {
-                $failures[] = 'public ' . $mode . ' ItemList ' . json_encode(array_column($items, 'url'));
-            }
-            $robots('' !== $label);
-            $feed = $manager->archetype_shortcode(array('slug' => $slug));
-            foreach (array('standard', 'wild', 'few-games', 'archived', 'hidden', 'password') as $key) {
-                if (str_contains($feed, 'data-deck-id="' . $fixtures[$key] . '"') !== ($key === $label)) {
-                    $failures[] = 'visible ' . $mode . ' ' . $key;
-                }
-            }
-        }
-        // A warmed XML list must also stop advertising a newly hidden last deck.
-        wp_update_post(array('ID' => $fixtures['standard'], 'post_password' => wp_generate_password(12)));
-        update_post_meta($fixtures['previous'], '_hs_deck_archived', '1');
-        if ($sitemap() !== array($wild)) {
-            $failures[] = 'the remaining wild deck must own the archive';
-        }
-        update_post_meta($fixtures['wild'], '_hide_from_feed', '1');
-        $_GET = array();
-        $robots(false);
-        if ($sitemap()) {
-            $failures[] = 'an archive without public decks cannot be listed';
-        }
-        update_post_meta($fixtures['few-games'], '_deck_games', '10');
-        if ($sitemap() !== array(add_query_arg('hs_mode', 'tavern', $base))) {
-            $failures[] = 'a deck at the game threshold must restore the archive';
-        }
-        update_post_meta($fixtures['few-games'], '_deck_games', '9');
-        if ($sitemap()) {
-            $failures[] = 'falling below the game threshold must unlist the archive';
-        }
-        update_post_meta($fixtures['few-games'], '_deck_games', '0');
-        if ($sitemap() !== array(add_query_arg('hs_mode', 'tavern', $base))) {
-            $failures[] = 'decks without statistics must remain eligible';
-        }
-        wp_set_object_terms($fixtures['few-games'], 'volnyj', 'deck_mode');
-        if ($sitemap() !== array($wild) || apply_filters('indexpilot_canonical', $base, $context) !== $wild) {
-            $failures[] = 'changing the only public mode must refresh the archive and sitemap together';
-        }
-    } finally {
-        remove_action('indexpilot_schema_graph', array($module, 'schema'), 10);
-        $singleton->setValue(null, $original);
-        if ($prior_versions === null) {
-            delete_option('indexpilot_deck_versions');
-        } else {
-            update_option('indexpilot_deck_versions', $prior_versions);
-        }
-        foreach ($fixtures as $id) {
-            wp_delete_post($id, true);
-        }
-        wp_delete_term($term->term_id, 'deck_archetype');
-        $GLOBALS['wp_filter']['wp_head'] = $head;
-        $GLOBALS['wp_query'] = $prior;
-        $GLOBALS['wp_the_query'] = $main;
-        $_GET = $get;
-        spl_autoload_unregister($load);
-    }
-    hs_integration_assert(!$failures, implode(' | ', $failures));
-})($card_manager);
+require __DIR__ . '/deck-archive.php';
 
 // Use the feed fixture's known cards and sideboards in a long article. Leave
 // 500 kB for the theme and surrounding copy within a 1.8 MB HTML budget.

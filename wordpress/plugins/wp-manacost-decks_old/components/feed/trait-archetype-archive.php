@@ -186,7 +186,9 @@ trait HS_Decks_Archetype_Archive {
             <div class="hs-decks-grid" id="decks-grid" data-server-feed="1" data-per-page="<?php echo esc_attr($per_page); ?>" data-archetype="<?php echo esc_attr($term->slug); ?>" data-mode="<?php echo esc_attr($filters['mode']); ?>">
                 <?php echo $feed['html']; ?>
             </div>
-            <div class="hs-load-more-container" id="hs-load-more"><?php echo $feed['pagination']; ?></div>
+            <div class="hs-decks-container-server">
+                <div class="hs-load-more-container" id="hs-load-more"><?php echo $feed['pagination']; ?></div>
+            </div>
         </section>
         <?php
         $html = ob_get_clean();

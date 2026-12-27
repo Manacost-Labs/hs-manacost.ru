@@ -118,8 +118,9 @@ trait HS_Decks_Feed_Query {
         }
 
         $skip_mode_tax_query = false;
-        if (!empty($filters['archetype']) && !empty($filters['mode'])) {
-            $decoded_mode_ids = $this->get_archetype_deck_ids_for_decoded_mode($filters['archetype'], $filters['mode']);
+        if ($filters['archetype'] !== '') {
+            // The archive index already applies the game threshold and keeps just one row per URL.
+            $decoded_mode_ids = $this->get_archetype_deck_ids_for_decoded_mode($filters['archetype'], $filters['mode'], true);
             $args['post__in'] = isset($args['post__in'])
                 ? array_values(array_intersect(array_map('absint', $args['post__in']), $decoded_mode_ids))
                 : $decoded_mode_ids;
@@ -247,7 +248,7 @@ trait HS_Decks_Feed_Query {
         return self::mode_query_succeeded() ? $visible : array();
     }
 
-    private function get_filtered_feed_page_data(array $query_args, $per_page) {
+    private function get_filtered_feed_page_data(array $query_args, $per_page, bool $one_archetype = false) {
         $current_page = isset($query_args['paged']) ? max(1, absint($query_args['paged'])) : 1;
         $per_page = max(1, absint($per_page));
         $scan_limit = (int) apply_filters('hs_decks_feed_filter_scan_limit', 600, $query_args, $per_page, $current_page);
@@ -283,7 +284,9 @@ trait HS_Decks_Feed_Query {
         if ((int) $scan_query->found_posts < count((array) $scan_query->posts)) {
             self::$mode_query_failed = true;
         }
-        $filtered_ids = $this->filter_decks(self::visible_feed_ids($scan_query));
+        // Diversity rules belong to a mixed feed. On a single archetype the titles can all be identical.
+        $visible_ids = self::visible_feed_ids($scan_query);
+        $filtered_ids = $one_archetype ? $visible_ids : $this->filter_decks($visible_ids);
 
         $offset = ($current_page - 1) * $per_page;
         $exhaustive = (int) $scan_query->found_posts <= $candidate_limit;
@@ -307,7 +310,11 @@ trait HS_Decks_Feed_Query {
         }
         $pages = max(1, (int) ceil($total_items / $per_page));
 
-        return array('post_ids' => $page_ids, 'total' => $total_items, 'pages' => $pages);
+        $result = array('post_ids' => $page_ids, 'total' => $total_items, 'pages' => $pages);
+        if ($one_archetype) {
+            $result['first'] = $filtered_ids[0] ?? $page_ids[0] ?? 0;
+        }
+        return $result;
     }
 
     /**

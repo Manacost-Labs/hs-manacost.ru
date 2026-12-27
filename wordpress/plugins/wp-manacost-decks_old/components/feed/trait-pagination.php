@@ -35,22 +35,20 @@ trait HS_Decks_Pagination {
             'search' => 'hs_search',
             'period' => 'hs_period',
             'mode' => 'hs_mode',
-            'archetype' => 'hs_archetype',
             'streamer' => 'hs_streamer',
             'source' => 'hs_source',
             'dust_max' => 'hs_dust_max',
             'games_min' => 'hs_games_min',
             'winrate_min' => 'hs_winrate_min',
         );
+        // The archive path already identifies the archetype, the class path identifies the class.
+        $copy_keys += $is_arch_base ? array('class' => 'hs_class') : array('archetype' => 'hs_archetype');
         foreach ($copy_keys as $filter_key => $param_name) {
-            if ($is_arch_base && $filter_key === 'archetype') {
-                continue;
-            }
             if (!isset($filters[$filter_key])) {
                 continue;
             }
             $val = $filters[$filter_key];
-            if (is_numeric($val)) {
+            if (is_int($val) || is_float($val)) {
                 if ((float) $val > 0) {
                     $query[$param_name] = (string) $val;
                 }
@@ -79,6 +77,17 @@ trait HS_Decks_Pagination {
         $total_pages = max(1, absint($total_pages));
         $total_items = max(0, absint($total_items));
         $per_page = max(1, absint($per_page));
+
+        // A saved archive link can point beyond the last page after the selection shrinks.
+        if (!empty($shortcode_atts['_pagination_base']) && $total_items > 0 && $current_page > $total_pages) {
+            return sprintf(
+                '<nav class="hs-feed-pagination hs-feed-pagination-server" aria-label="Страницы ленты колод">'
+                . '<a class="hs-page-btn" data-page="%s" href="%s">Перейти на страницу %s</a></nav>',
+                esc_attr((string) $total_pages),
+                esc_url($this->build_feed_page_href($total_pages, $filters, $shortcode_atts)),
+                esc_html(number_format_i18n($total_pages))
+            );
+        }
 
         if ($total_items <= $per_page) {
             return '<div class="hs-load-more-info">' . esc_html('Показано: ' . self::format_deck_count($total_items)) . '</div>';
