@@ -68,6 +68,9 @@ final class HS_Leaderboards_Page {
 			wp_clear_scheduled_hook( HS_Leaderboards_Sync::HOOK );
 		}
 		self::purge();
+		if ( class_exists( 'HS_Streamers_Page' ) ) {
+			HS_Streamers_Page::purge_all();
+		}
 	}
 
 	/** Resolve the requested board without contacting a remote service. */

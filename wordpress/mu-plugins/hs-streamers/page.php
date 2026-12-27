@@ -57,6 +57,14 @@ final class HS_Streamers_Page {
 		if ( self::disabled() ) {
 			wp_clear_scheduled_hook( HS_Streamers_Sync::HOOK );
 		}
+		self::purge_all();
+		if ( class_exists( 'HS_Leaderboards_Page' ) ) {
+			HS_Leaderboards_Page::purge();
+		}
+	}
+
+	/** Both the directory and individual profiles include the player navigation. */
+	public static function purge_all(): void {
 		self::purge( array_keys( HS_Streamers_Data::index()['players'] ?? array() ) );
 	}
 

@@ -239,4 +239,15 @@ $options['hs_streamers_disabled'] = true;
 check( isset( route( '/streamers/' )['error'] ), 'Switch ignored' );
 HS_Streamers_Sync::run();
 check( $calls === Manacost_Koloda_API::$calls, 'Render or disabled cron made network requests' );
+require_once $mu . 'hs-leaderboards/page.php';
+function rocket_clean_files( $urls ) { $GLOBALS['purged'] = array_merge( $GLOBALS['purged'] ?? array(), $urls ); }
+foreach ( array( HS_Streamers_Page::class, HS_Leaderboards_Page::class ) as $page ) {
+	$purged = array();
+	$page::switched();
+	foreach ( array( 'https://hs-manacost.ru', 'https://hs-manacost.com' ) as $host ) {
+		foreach ( array( '/leaderboards/', '/streamers/', '/streamers/snow_ice/' ) as $path ) {
+			check( in_array( $host . $path, $purged, true ), $page . ' left stale player navigation on ' . $host . $path );
+		}
+	}
+}
 echo "PASS\n";
