@@ -211,6 +211,53 @@ test('without IntersectionObserver the same queue and clipping limits apply', as
   await checkPortraitQueue(page);
 });
 
+test('a stale intersection cannot start a retry after hiding or scrolling the row', async ({ page }) => {
+  const retries: string[] = [];
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.route('https://proxy.invalid/**', route => {
+    retries.push(new URL(route.request().url()).pathname);
+    return route.fulfill(cardArt);
+  });
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="deck-card">
+      <div id="view">${face(0)}</div>
+      <div id="scroll" style="display:grid;grid-template-columns:40px 160px;width:80px;overflow:auto">
+        ${face(1)}<span>Дальше</span>
+      </div>
+    </div>`);
+  // Change the layout between the browser's real measurement and its delivery.
+  await page.evaluate(() => {
+    const view = document.getElementById('view')!;
+    const scroll = document.getElementById('scroll')!;
+    let changed = false;
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(notify: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        super((entries, observer) => {
+          if (!changed && entries.some(e => e.intersectionRatio > 0 && view.contains(e.target))) {
+            changed = true;
+            view.hidden = true;
+            scroll.scrollLeft = scroll.scrollWidth;
+          }
+          notify(entries, observer);
+        }, options);
+      }
+    };
+  });
+  await loadDecks(page);
+  await expect(page.locator('#view')).toBeHidden();
+  await expect(page.locator('#scroll img')).not.toBeInViewport();
+  await page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.locator('img[src^="https://proxy.invalid/"]')).toHaveCount(0);
+  expect(retries).toEqual([]);
+  await page.locator('#view').evaluate(el => { el.hidden = false; });
+  await expect.poll(() => retries.slice()).toEqual(['/0']);
+  await page.locator('#scroll').evaluate(el => { el.scrollLeft = 0; });
+  await expect.poll(() => retries.slice()).toEqual(['/0', '/1']);
+  await expect.poll(() => page.locator('img').evaluateAll((images: HTMLImageElement[]) =>
+    images.filter(img => img.naturalWidth === 40).length)).toBe(2);
+});
+
 test('without IntersectionObserver early errors wait for the list and its visible rows', async ({ page }) => {
   const hits: string[] = [];
   await page.route('https://art.invalid/**', route => route.abort());

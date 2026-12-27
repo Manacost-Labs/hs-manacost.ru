@@ -247,13 +247,14 @@ jQuery(document).ready(function($) {
     const minVisible = 0.001;
     const portraitObserver = typeof window.IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
         for (const { target: img, intersectionRatio } of entries) {
-            waitingPortraits.delete(img);
-            if (intersectionRatio >= minVisible && img.isConnected) retryPortrait(img);
+            if (intersectionRatio >= minVisible && img.isConnected && img.dataset.fallback) queuePortrait(img);
+            else waitingPortraits.delete(img);
         }
+        if (!waitingPortraits.size) stopWatchingRows();
     }, { threshold: minVisible }) : null;
 
-    // The artwork extends beyond the frame. Check the frame against the viewport
-    // and each clipped ancestor in browsers without IntersectionObserver.
+    // The list can close or scroll between measurement and delivery of an
+    // intersection. Check the current frame, since the art extends past it.
     function portraitVisible(img) {
         const frame = img.parentElement;
         // Refresh styles before checking visibility. A staged row can retain its
@@ -288,7 +289,14 @@ jQuery(document).ready(function($) {
     }
 
     let portraitFrame;
-    const portraitChanges = !portraitObserver && new MutationObserver(schedulePortraits);
+    const portraitChanges = new MutationObserver(schedulePortraits);
+    function stopWatchingRows() {
+        portraitChanges.disconnect();
+        window.removeEventListener('scroll', schedulePortraits, true);
+        window.removeEventListener('contentvisibilityautostatechange', schedulePortraits, true);
+        window.removeEventListener('resize', schedulePortraits);
+    }
+
     function schedulePortraits() {
         if (portraitFrame || !waitingPortraits.size || activePortraits.size >= portraitLimit) return;
         portraitFrame = requestAnimationFrame(() => {
@@ -305,17 +313,11 @@ jQuery(document).ready(function($) {
             }
             // Finish reading layout before changing any image attributes.
             visible.forEach(retryPortrait);
-            if (!waitingPortraits.size) {
-                portraitChanges.disconnect();
-                window.removeEventListener('scroll', schedulePortraits, true);
-                window.removeEventListener('contentvisibilityautostatechange', schedulePortraits, true);
-                window.removeEventListener('resize', schedulePortraits);
-            }
+            if (!waitingPortraits.size) stopWatchingRows();
         });
     }
 
-    function watchPortrait(img) {
-        if (portraitObserver) return portraitObserver.observe(img);
+    function queuePortrait(img) {
         if (!waitingPortraits.size) {
             window.addEventListener('scroll', schedulePortraits, true);
             window.addEventListener('contentvisibilityautostatechange', schedulePortraits, true);
@@ -332,11 +334,6 @@ jQuery(document).ready(function($) {
     function retryPortrait(img) {
         const url = img.dataset.fallback;
         const starting = !activePortraits.has(url);
-        if (starting && activePortraits.size >= portraitLimit) {
-            waitingPortraits.add(img);
-            return;
-        }
-
         waitingPortraits.delete(img);
         portraitObserver?.unobserve(img);
         img.style.removeProperty('content-visibility');
@@ -349,13 +346,7 @@ jQuery(document).ready(function($) {
                 img.removeEventListener('load', finish);
                 img.removeEventListener('error', finish);
                 activePortraits.delete(url);
-                // Recheck visibility after a view change or a horizontal scroll.
-                if (!portraitObserver) return schedulePortraits();
-                for (const next of waitingPortraits) {
-                    portraitObserver.unobserve(next);
-                    if (next.isConnected) portraitObserver.observe(next);
-                }
-                waitingPortraits.clear();
+                schedulePortraits();
             };
             img.addEventListener('load', finish);
             img.addEventListener('error', finish);
@@ -412,7 +403,8 @@ jQuery(document).ready(function($) {
         if (img.matches('.deck-list-card-art img')) {
             // Keep the frame measurable without painting the browser's broken-image icon.
             img.style.contentVisibility = 'hidden';
-            watchPortrait(img);
+            if (portraitObserver) portraitObserver.observe(img);
+            else queuePortrait(img);
             return;
         }
         img.removeAttribute('data-fallback');
