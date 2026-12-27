@@ -2485,7 +2485,8 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 @supports (grid-template-rows: subgrid) {
     @media (min-width: 540px) {
         .hs-decks-container-server:is(.hs-view-deckview, .hs-view-cards) > .hs-decks-grid[data-server-feed] {
-            row-gap: 0;
+            /* Keep the gap unless the child margins below also apply. */
+            & { row-gap: 0; }
             & > .deck-card {
                 grid-row: span 5;
                 margin-bottom: 16px;
@@ -2513,8 +2514,12 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     }
     :is(.hs-view-deckview, .hs-view-cards) > .hs-decks-grid[data-server-feed]:has(> .deck-card:nth-child(3n+4):last-child) {
         grid-template-columns: repeat(6, minmax(0, 1fr));
-        & > .deck-card { grid-column: span var(--feed-span, 2); }
-        & > .deck-card:nth-last-child(-n+4) { grid-column: span 3; }
+    }
+    :is(.hs-view-deckview, .hs-view-cards) > .hs-decks-grid[data-server-feed]:has(> .deck-card:nth-child(3n+4):last-child) > .deck-card {
+        grid-column: span var(--feed-span, 2);
+    }
+    :is(.hs-view-deckview, .hs-view-cards) > .hs-decks-grid[data-server-feed]:has(> .deck-card:nth-child(3n+4):last-child) > .deck-card:nth-last-child(-n+4) {
+        grid-column: span 3;
     }
 }
 

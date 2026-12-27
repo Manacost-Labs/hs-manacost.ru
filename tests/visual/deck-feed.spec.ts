@@ -366,6 +366,38 @@ for (const view of ['deckview', 'cards']) {
     const [a, b, ad, c, d] = await tops();
     expect([a, b, c]).toEqual([ad, ad, d]);
     expect(c).toBeGreaterThan(ad);
+
+    // Engines that understand :has() can still ignore the nested part of a style rule.
+    // Reproduce that parser result without changing which media queries match.
+    await page.evaluate(() => {
+      function dropNesting(rules: CSSRuleList) {
+        for (const rule of Array.from(rules)) {
+          if (rule instanceof CSSStyleRule) {
+            while (rule.cssRules?.length) rule.deleteRule(0);
+          } else if (rule instanceof CSSSupportsRule || rule instanceof CSSMediaRule) {
+            dropNesting(rule.cssRules);
+          }
+        }
+      }
+      for (const sheet of Array.from(document.styleSheets)) dropNesting(sheet.cssRules);
+    });
+    for (const size of [16, 4]) {
+      const layout = await grid.evaluate((el, html) => {
+        el.innerHTML = html;
+        const rows = new Map<number, number>();
+        let bottom = 0;
+        let gap = Infinity;
+        for (const card of el.children) {
+          const box = card.getBoundingClientRect();
+          if (rows.size && !rows.has(box.top)) gap = Math.min(gap, box.top - bottom);
+          rows.set(box.top, (rows.get(box.top) || 0) + 1);
+          bottom = Math.max(bottom, box.bottom);
+        }
+        return { rowSizes: [...rows.values()], gap };
+      }, cards.slice(0, size).join(''));
+      expect.soft(layout.rowSizes).toEqual(size === 16 ? [3, 3, 3, 3, 2, 2] : [2, 2]);
+      expect.soft(layout.gap).toBeGreaterThan(0);
+    }
   });
 }
 
