@@ -44,6 +44,7 @@ jQuery(document).ready(function($) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 15000);
         try {
+            // Deckview defaults to Russian. Keep its existing cache key and the localized title in WordPress.
             const response = await fetch(deckviewOrigin + '/render?deck_code=' + encodeURIComponent(code) + '&image_style=parchment', {
                 credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: controller.signal
             });
@@ -56,7 +57,10 @@ jQuery(document).ready(function($) {
                 return url.origin === deckviewOrigin && url.pathname.startsWith('/static/generated/') ? url.href : '';
             };
             const full = imageUrl(data.image_path) || imageUrl(data.image_url);
-            if (!data.success || !full || (data.image_style && data.image_style !== 'parchment')) throw new Error('Missing deck image');
+            if (!data.success || !full || (data.image_style && data.image_style !== 'parchment')
+                || (data.lang && data.lang !== 'ru') || (data.deck_code && data.deck_code !== code)) {
+                throw new Error('Missing deck image');
+            }
             return { full, preview: imageUrl(data.preview_image_path) || imageUrl(data.preview_image_url) || full };
         } finally {
             clearTimeout(timer);
@@ -105,15 +109,29 @@ jQuery(document).ready(function($) {
         link.dataset.hsLightbox = '';
         link.append(image);
         const anchor = card.querySelector(':scope > .deck-image') || card.querySelector(':scope > .deck-header');
-        if (anchor) anchor.after(link);
+        if (anchor?.classList.contains('deck-feed-preview')) {
+            // Reuse the frame so a shorter, title-free image won't move the copy button.
+            const original = anchor.querySelector('img');
+            const width = original?.naturalWidth || original?.width;
+            const height = original?.naturalHeight || original?.height;
+            if (width && height) image.style.aspectRatio = width + ' / ' + height;
+            link.classList.add('deck-image-link');
+            link.dataset.caption = image.alt;
+            link.referrerPolicy = 'no-referrer';
+            const focused = anchor.contains(document.activeElement);
+            anchor.replaceChildren(link);
+            if (focused) link.focus({ preventScroll: true });
+        } else if (anchor) anchor.after(link);
         else card.prepend(link);
     }
 
     function watchDecks(scope) {
         const cards = scope.querySelectorAll('.hs-view-deckview .deck-card:not(.hs-decks-ad-card)');
         cards.forEach((card, index) => {
-            if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview, .deck-feed-preview')) return;
-            if (index) {
+            if (card.dataset.deckviewBusy || card.querySelector('.hs-deckview')) return;
+            const saved = card.querySelector('.deck-feed-preview');
+            if (saved && !saved.querySelector('[data-deckview-ru]')) return;
+            if (saved || index) {
                 observer?.observe(card);
                 return;
             }
