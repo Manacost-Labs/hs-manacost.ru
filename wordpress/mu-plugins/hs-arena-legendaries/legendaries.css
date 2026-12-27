@@ -467,7 +467,7 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	margin: 0;
 	padding: 10px;
 	/* Measured group heights per layout, so groups never rendered yet hold almost their real place. */
-	contain-intrinsic-size: auto 420px;
+	contain-intrinsic-size: auto 350px;
 }
 
 /* Below the first two rows, a group off screen is neither styled nor laid out until the reader
@@ -499,10 +499,10 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	isolation: isolate;
 	display: grid;
 	flex: 1 1 auto;
-	grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
-	align-items: start;
-	gap: 14px;
-	padding: 16px;
+	grid-template-columns: minmax(0, min(40%, 156px)) minmax(0, 1fr);
+	align-items: center;
+	gap: 12px;
+	padding: 12px;
 	overflow: hidden;
 }
 
@@ -520,6 +520,10 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 	transition: opacity .4s ease, transform .6s var(--alg-ease);
 }
 
+#hs-arena-legendaries .hs-alg-group__art.is-card-art {
+	object-position: center 22%;
+}
+
 #hs-arena-legendaries .hs-alg-group__card {
 	display: block;
 	border-radius: 6px;
@@ -529,7 +533,6 @@ html[data-hs-theme="dark"] #hs-arena-legendaries {
 #hs-arena-legendaries .hs-alg-group__card img {
 	display: block;
 	width: 100%;
-	max-width: 196px;
 	height: auto;
 	margin: 0 auto;
 	/* Card renders are 256×388: the box keeps that shape whatever arrives, so nothing moves. */

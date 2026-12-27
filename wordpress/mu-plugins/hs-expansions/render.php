@@ -127,9 +127,8 @@ final class HS_Expansions_Render {
 	}
 
 	/**
-	 * Card of the mini-set or class sets under an expansion: the announcement art, the set's own
-	 * logo (its ribbon names the kind, so the image's text alternative is the kind), the name and the
-	 * release day. A link to the extra set's own site tag when it has posts.
+	 * Mini-set ribbons name the kind. Class sets only have English ribbons, so show the Russian
+	 * expansion logo and the kind as text over the original announcement art.
 	 *
 	 * @param array<string, mixed> $set   Expansion with its extra set.
 	 * @param string               $link  Address of the extra set's site tag, or ''.
@@ -138,12 +137,17 @@ final class HS_Expansions_Render {
 	private static function extra( array $set, string $link, bool $eager ): string {
 		$extra   = $set['extra'];
 		$slug    = (string) $set['slug'];
+		$kind    = HS_Expansions_Data::EXTRA_KINDS[ $extra['kind'] ] ?? '';
+		$class   = 'class' === $extra['kind'] && is_array( $set['logo'] );
+		$folder  = $class ? 'logos/' : 'mini-logos/';
+		$size    = $class ? $set['logo'] : $extra['logo'];
+		$label   = $class ? '<span class="hs-exp-mini__kind">' . esc_html( $kind ) . '</span> ' : '';
 		$loading = $eager ? self::NOW : self::LATER;
 		$base    = plugin_dir_url( __FILE__ );
 		$inner   = '<img class="hs-exp-mini__art" src="' . esc_url( $base . 'mini/' . $slug . '.webp' ) . '" alt="" width="' . HS_Expansions_Data::MINI_ART[0] . '" height="' . HS_Expansions_Data::MINI_ART[1] . '" decoding="async"' . $loading . '>'
 			. '<span class="hs-exp-mini__shade" aria-hidden="true"></span>'
-			. '<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="' . esc_url( $base . 'mini-logos/' . $slug . '.webp' ) . '" alt="' . esc_attr( HS_Expansions_Data::EXTRA_KINDS[ $extra['kind'] ] ?? '' ) . '" width="' . (int) $extra['logo'][0] . '" height="' . (int) $extra['logo'][1] . '" decoding="async"' . $loading . '></span>'
-			. ' <span class="hs-exp-mini__text"><span class="hs-exp-mini__name">' . esc_html( '«' . self::JOIN . $extra['name'] . self::JOIN . '»' ) . '</span> '
+			. '<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="' . esc_url( $base . $folder . $slug . '.webp' ) . '" alt="' . esc_attr( $class ? '' : $kind ) . '" width="' . (int) $size[0] . '" height="' . (int) $size[1] . '" decoding="async"' . $loading . '></span>'
+			. ' <span class="hs-exp-mini__text">' . $label . '<span class="hs-exp-mini__name">' . esc_html( '«' . self::JOIN . $extra['name'] . self::JOIN . '»' ) . '</span> '
 			. '<time class="hs-exp-mini__date" datetime="' . esc_attr( $extra['date'] ) . '">' . esc_html( HS_Expansions_Data::day( $extra['date'] ) ) . '</time></span>';
 		if ( '' === $link ) {
 			return '<div class="hs-exp-mini">' . $inner . '</div>';

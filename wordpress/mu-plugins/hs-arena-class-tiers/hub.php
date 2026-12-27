@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/hub-content.php';
 
 /** Render the leader on the server and keep alternate selections inert until needed. */
-final class HS_Arena_Hub {
+final class HS_Arena_Hub extends HS_Archetypes_Render_Parts {
 	private const ADVICE = array(
 		'deathknight' => 'Проверяйте руны перед выбором карты. Для способностей, которые расходуют трупы, пригодятся дешёвые существа.',
 		'demonhunter' => 'Планируйте порядок карт в руке. Оставляйте дешёвые карты по краям, чтобы вовремя активировать «Изгой».',
@@ -42,7 +42,7 @@ final class HS_Arena_Hub {
 		$leader  = array_key_first( $classes );
 		$groups  = class_exists( HS_Arena_Legendaries_Page::class ) && ! HS_Arena_Legendaries_Page::disabled()
 			? HS_Arena_Legendaries_Sync::stored()['groups'] : null;
-		$body    = '<h1>Арена Hearthstone</h1><p>Статистика классов пока недоступна.</p><a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">Колоды на 12 побед</a>';
+		$body    = '<p>Статистика классов пока недоступна.</p><a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">Колоды на 12 побед</a>';
 		if ( null !== $leader ) {
 			$panels = '';
 			$decks  = HS_Arena_Hub_Content::decks();
@@ -52,23 +52,31 @@ final class HS_Arena_Hub {
 				$panel   = self::panel( $key, $classes[ $key ] ?? null, $groups ) . self::runs( $key, $decks[ $key ] ?? array() );
 				$panels .= $leader === $key ? '<div data-current>' . $panel . '</div>' : '<template data-panel="' . esc_attr( $key ) . '">' . $panel . '</template>';
 			}
-			$body = '<div class="ah-title"><h1>Арена Hearthstone</h1>' . self::picker( $classes ) . '</div>'
+			$body = '<div class="ah-title">' . self::picker( $classes ) . '</div>'
 				. '<div class="ah-layout">' . self::ranking( $classes ) . $panels . '</div>'
 				. '<div class="ah-lower">' . HS_Arena_Hub_Content::guides() . self::statistics( $classes, $stored['history'] ) . '</div>'
 				. self::draft( $groups ?? array() )
 				. ( $library ? '<template data-library>' . esc_html( (string) wp_json_encode( $library, JSON_UNESCAPED_UNICODE ) ) . '</template>' : '' );
 		}
-		return '<div class="td-main-content-wrap td-main-page-wrap td-container-wrap"><main class="td-container" id="mc-arena">'
-			. self::heading( $stored ) . $body
+		$banner = self::masthead(
+			'Арена Hearthstone',
+			array( array( 'Главная', home_url( '/' ) ), array( 'Арена', '' ) ),
+			class_exists( 'HS_Category_Archive' ) ? HS_Category_Archive::art( 'gurubashi', self::category_base() ) : self::no_art(),
+			'',
+			'Рейтинг классов, легендарные группы и колоды на 12 побед.',
+			array()
+		);
+		return $banner . '<div class="td-main-content-wrap td-main-page-wrap td-container-wrap"><main class="td-container" id="mc-arena">'
+			. self::metadata( $stored ) . $body
 			. '</main></div>';
 	}
 
 	/**
-	 * Breadcrumbs, patch and date of collection.
+	 * Patch link, number of runs and date of collection.
 	 *
 	 * @param array{history: array<string, array<string, list<float>>>, classes: array<string, list<float>>, fetched_at: int, patches: list<array{version: string, at: int, url: string}>} $stored Snapshot.
 	 */
-	private static function heading( array $stored ): string {
+	private static function metadata( array $stored ): string {
 		$patch = $stored['patches'][0] ?? null;
 		$meta  = '';
 		if ( null !== $patch ) {
@@ -82,8 +90,7 @@ final class HS_Arena_Hub {
 			$meta .= '<span>' . esc_html( $count ) . ' за сутки · <time datetime="' . esc_attr( gmdate( 'c', $time ) ) . '">'
 				. esc_html( HS_Arena_Class_Tiers_Format::moment( $time ) ) . ( '+03:00' === wp_date( 'P', $time ) ? ' МСК' : '' ) . '</time></span>';
 		}
-		return '<div class="ah-meta"><nav aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a> › <span aria-current="page">Арена</span></nav>'
-			. $meta . '</div>';
+		return '' === $meta ? '' : '<div class="ah-meta">' . $meta . '</div>';
 	}
 
 	/**

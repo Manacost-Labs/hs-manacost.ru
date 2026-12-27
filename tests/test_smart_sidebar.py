@@ -11,6 +11,57 @@ PLUGIN = ROOT / 'wordpress/mu-plugins/manacost-smart-sidebar.php'
 
 
 class SmartSidebarTest(unittest.TestCase):
+    def test_sidebar_uses_the_public_rubric_name_without_renaming_stored_terms(self):
+        script = f'''
+        define('ABSPATH', '/');
+        define('HOUR_IN_SECONDS', 3600);
+        define('MINUTE_IN_SECONDS', 60);
+        define('DAY_IN_SECONDS', 86400);
+        function add_action($hook, $callback) {{ $GLOBALS['actions'][$hook] = $callback; }}
+        function add_filter($hook, $callback) {{ $GLOBALS['filters'][$hook] = $callback; }}
+        function remove_filter($hook) {{ unset($GLOBALS['filters'][$hook]); }}
+        function is_admin() {{ return false; }}
+        function get_template() {{ return 'Newspaper_new'; }}
+        class WP_Term {{
+            public $taxonomy = 'category';
+            public $slug = 'vip';
+            public $name = 'Vip Раздел';
+        }}
+        require {json.dumps(str(PLUGIN.parent / 'hs-manacost-category-archive/data.php'))};
+        require {json.dumps(str(PLUGIN))};
+        $term = new WP_Term();
+        class WP_Widget {{ public $id_base = 'td_block_popular_categories_widget'; }}
+        $widget = new WP_Widget();
+        $render = $GLOBALS['filters']['widget_display_callback'] ?? static fn($value) => $value;
+        $render([], $widget);
+        $terms = $GLOBALS['filters']['get_terms'] ?? static fn($value) => $value;
+        $listed = $terms([$term], ['category'], ['show_count' => true, 'orderby' => 'count']);
+        echo json_encode([$listed[0]->name, $term->name, isset($GLOBALS['filters']['get_terms'])]);
+        '''
+        self.assertEqual(json.loads(subprocess.check_output(['php', '-r', script])),
+                         ['VIP-раздел', 'Vip Раздел', False])
+
+    def test_public_newspaper_heading_preserves_editor_changes_and_disabled_widgets(self):
+        script = f'''
+        define('ABSPATH', '/');
+        function add_action() {{}}
+        function add_filter($hook, $callback) {{ $GLOBALS['filters'][$hook] = $callback; }}
+        function is_admin() {{ return false; }}
+        function get_template() {{ return 'Newspaper_new'; }}
+        require {json.dumps(str(PLUGIN))};
+        $filter = $GLOBALS['filters']['widget_display_callback'] ?? static fn($value) => $value;
+        class WP_Widget {{ public function __construct(public $id_base) {{}} }}
+        $widget = new WP_Widget('td_block_8_widget');
+        $original = ['custom_title' => 'Последнии статьи', 'category_id' => 26];
+        echo json_encode([$filter($original, $widget), $filter(['custom_title' => 'Обзоры'], $widget),
+                          $filter(false, $widget), $filter($original, new WP_Widget('text'))]);
+        '''
+        title, other, disabled, unrelated = json.loads(subprocess.check_output(['php', '-r', script]))
+        self.assertEqual(title, {'custom_title': 'Последние статьи', 'category_id': 26})
+        self.assertEqual(other, {'custom_title': 'Обзоры'})
+        self.assertFalse(disabled)
+        self.assertEqual(unrelated['custom_title'], 'Последнии статьи')
+
     def settings(self, value, *, admin=False, theme='Newspaper_new'):
         script = f'''
         define('ABSPATH', '/');

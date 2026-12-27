@@ -23,6 +23,7 @@
     '.wp-block-gallery',
     '.hscl-gallery',
     '.gallery',
+    '.su-carousel',
     '.tiled-gallery',
     '.td-lightbox-enabled',
     '.mc-comments__item',
@@ -37,6 +38,7 @@
   const excludedSelector = [
     '[data-no-lightbox]',
     '.no-lightbox',
+    '.hs-lost',
     '.custom-logo-link',
     '.td-main-logo',
     '.td-header-logo',
@@ -148,7 +150,8 @@
     );
     if (!source) return null;
 
-    const figureCaption = image.closest('figure')?.querySelector('figcaption');
+    const figureCaption = image.closest('.gallery-item, .su-carousel-slide, figure')
+      ?.querySelector('figcaption, .gallery-caption, .su-carousel-slide-title');
     const caption = (
       trigger.dataset.caption ||
       image.dataset.caption ||
@@ -331,6 +334,7 @@
       const mode = corsModeOf(item?.image);
       const key = `${mode}|${item?.source}`;
       if (item?.trigger?.dataset.zoomMedium || !item?.source || preloadedSources.has(key)) return;
+      if (item.trigger.closest('.su-carousel, .gallery') && !item.source.startsWith(location.origin + '/')) return;
       preloadedSources.add(key);
       const preload = new Image();
       setCorsMode(preload, mode);

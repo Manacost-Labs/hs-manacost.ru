@@ -143,12 +143,12 @@ final class HS_Arena_Class_Tiers_Charts {
 				. self::crest( $key, 28 ) . '<span class="hs-act-dot__name" aria-hidden="true">' . esc_html( HS_Arena_Class_Tiers_Data::name( $key ) ) . '</span>'
 				. '<span class="hs-act-dot__tip" aria-hidden="true">' . esc_html( $label ) . '</span></span>';
 		}
-		$corners = '<span class="hs-act-corner hs-act-corner--tl">Сильные, но редкие</span><span class="hs-act-corner hs-act-corner--tr">Сильные и популярные</span>'
-			. '<span class="hs-act-corner hs-act-corner--bl">Слабые и редкие</span><span class="hs-act-corner hs-act-corner--br">Популярные, но слабые</span>';
 		return '<figure class="hs-act-card hs-act-scatter" aria-labelledby="hs-act-scatter-title">'
 			. '<figcaption><h3 id="hs-act-scatter-title">Сила и популярность</h3><p>Выше — больше побед, правее — чаще берут. Горизонталь — 50% побед, вертикаль — средняя частота выбора (' . esc_html( HS_Arena_Class_Tiers_Format::percent( $mean, 0 ) ) . ').</p></figcaption>'
+			. '<div class="hs-act-corners"><span class="hs-act-corner">Сильные, но редкие</span><span class="hs-act-corner">Сильные и популярные</span></div>'
 			. '<div class="hs-act-plot hs-act-plot--scatter"><svg class="hs-act-plot__grid" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">' . $grid . '</svg>'
-			. $corners . $ticks . $dots . '</div>'
+			. $ticks . $dots . '</div>'
+			. '<div class="hs-act-corners"><span class="hs-act-corner">Слабые и редкие</span><span class="hs-act-corner">Популярные, но слабые</span></div>'
 			. '<p class="hs-act-axis-note"><span>Частота выбора →</span><span>↑ Процент побед</span></p></figure>';
 	}
 
@@ -161,9 +161,10 @@ final class HS_Arena_Class_Tiers_Charts {
 	 */
 	public static function trend( array $history, array $patches, string $active ): string {
 		$days   = array_keys( $history );
-		$panels = '';
+		$marks  = self::patch_marks( $days, $patches );
+		$panels = $marks[1];
 		foreach ( self::METRICS as $metric => $info ) {
-			$panels .= self::trend_panel( $history, $patches, $metric, $active, 'winrate' !== $metric );
+			$panels .= self::trend_panel( $history, $marks[0], $metric, $active, 'winrate' !== $metric );
 		}
 		$labels = '';
 		foreach ( self::day_ticks( $days ) as $index => $day ) {
@@ -233,13 +234,13 @@ final class HS_Arena_Class_Tiers_Charts {
 	/**
 	 * Lines of one metric.
 	 *
-	 * @param array<string, array<string, list<float>>>          $history Days.
-	 * @param list<array{version: string, at: int, url: string}> $patches Patches.
-	 * @param string                                             $metric  Metric key.
-	 * @param string                                             $active  Class drawn in colour.
-	 * @param bool                                               $hidden  Shown only after a switch.
+	 * @param array<string, array<string, list<float>>> $history Days.
+	 * @param string                                    $markers SVG lines shared by all metrics.
+	 * @param string                                    $metric  Metric key.
+	 * @param string                                    $active  Class drawn in colour.
+	 * @param bool                                      $hidden  Shown only after a switch.
 	 */
-	private static function trend_panel( array $history, array $patches, string $metric, string $active, bool $hidden ): string {
+	private static function trend_panel( array $history, string $markers, string $metric, string $active, bool $hidden ): string {
 		$index  = self::METRICS[ $metric ][0];
 		$days   = array_keys( $history );
 		$domain = self::trend_domain( $history, $index, 'winrate' === $metric );
@@ -250,7 +251,6 @@ final class HS_Arena_Class_Tiers_Charts {
 			$grid  .= '<line x1="0" x2="1000" y1="' . self::coord( $top * 10 ) . '" y2="' . self::coord( $top * 10 ) . '"' . ( 'winrate' === $metric && 50.0 === $tick ? ' class="is-mid"' : '' ) . '/>';
 			$ticks .= '<span class="hs-act-plot__y" style="top:' . self::coord( $top ) . '%">' . esc_html( HS_Arena_Class_Tiers_Format::percent( $tick, 0 ) ) . '</span>';
 		}
-		$marks = self::patch_marks( $days, $patches );
 		$lines = '';
 		$ends  = '';
 		foreach ( array_keys( HS_Arena_Class_Tiers_Data::CLASSES ) as $key ) {
@@ -271,8 +271,8 @@ final class HS_Arena_Class_Tiers_Charts {
 			$ends .= '<span class="hs-act-end' . $state . '" data-class="' . esc_attr( $key ) . '" style="left:' . self::coord( $last[0] ) . '%;top:' . self::coord( $last[1] ) . '%"><i></i>' . self::crest( $key, 20 ) . '</span>';
 		}
 		return '<div class="hs-act-plot hs-act-plot--trend" data-metric="' . esc_attr( $metric ) . '" data-min="' . esc_attr( (string) $domain[0] ) . '" data-max="' . esc_attr( (string) $domain[1] ) . '"' . ( $hidden ? ' hidden' : '' ) . '>'
-			. '<svg class="hs-act-plot__grid" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">' . $grid . $marks[0] . $lines . '</svg>'
-			. $ticks . $marks[1] . $ends . '</div>';
+			. '<svg class="hs-act-plot__grid" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false">' . $grid . $markers . $lines . '</svg>'
+			. $ticks . $ends . '</div>';
 	}
 
 	/**

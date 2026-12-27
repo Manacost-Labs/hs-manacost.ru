@@ -13,6 +13,31 @@
 ( function () {
 	'use strict';
 
+	// Reveal the selected rubric horizontally, without jumping down past the masthead.
+	var currentTab = document.querySelector( '.hs-cat-tab[aria-current="page"]' );
+	if ( currentTab && currentTab.parentElement ) {
+		var strip = currentTab.parentElement;
+		var edges = function () {
+			strip.classList.toggle( 'has-before', strip.scrollLeft > 1 );
+			strip.classList.toggle( 'has-after', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1 );
+		};
+		var revealTab = function () {
+			var target = strip.contains( document.activeElement ) ? document.activeElement : currentTab;
+			var tab = target.getBoundingClientRect();
+			var row = strip.getBoundingClientRect();
+			if ( tab.left < row.left + 16 || tab.right > row.right - 16 ) {
+				strip.scrollLeft += tab.left - row.left + ( tab.width - row.width ) / 2;
+			}
+			edges();
+		};
+		strip.addEventListener( 'scroll', edges, { passive: true } );
+		strip.addEventListener( 'focusin', revealTab );
+		if ( window.ResizeObserver ) {
+			new window.ResizeObserver( revealTab ).observe( strip );
+		}
+		revealTab();
+	}
+
 	var list = document.querySelector( '[data-hs-cat-list]' );
 	if ( ! list || ! window.fetch || ! window.DOMParser || ! window.Promise || ! window.history.pushState ) {
 		return;

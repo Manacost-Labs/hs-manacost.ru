@@ -380,7 +380,7 @@ final class HS_Category_Archive_Hubs {
 	 * @return array{url: string, label: string, note: string}
 	 */
 	private static function cta(): array {
-		$price = class_exists( 'HS_Site_Feed_Render' ) ? (int) HS_Site_Feed_Render::VIP_PRICE_FROM : 0;
+		$price = (int) apply_filters( 'hs_vip_price_from', 0 );
 		return array(
 			'url'   => self::BOOSTY_URL,
 			'label' => $price > 0 ? 'Подписаться — от ' . $price . ' ₽ в месяц' : 'Подписаться на Boosty',

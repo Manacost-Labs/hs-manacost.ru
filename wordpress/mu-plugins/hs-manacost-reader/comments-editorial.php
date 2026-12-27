@@ -20,17 +20,16 @@ function hs_reader_comments_enabled(): bool {
 }
 
 /**
- * Keep favorite eligibility conservative without limiting the separate discussion shell.
- *
- * Only reviewed presentation shortcodes pass; membership/VIP gates, raw HTML and
- * any unknown bracket text keep the article out of favorites.
+ * Block VIP markup and check every bracket pair, including inside embeds.
  *
  * @param string $content Stored article content.
  */
 function hs_reader_comment_content_is_safe( string $content ): bool {
-	if ( ! str_contains( $content, '[' ) ) {
-		return true;
+	$locked = 0 !== preg_match( '~wp:svl/|svl-locker~i', $content );
+	if ( $locked || ! str_contains( $content, '[' ) ) {
+		return ! $locked;
 	}
+
 	$presentation = array_flip(
 		array(
 			'su_note',
@@ -71,17 +70,18 @@ function hs_reader_comment_content_is_safe( string $content ): bool {
 			'vc_column_text',
 			'vc_empty_space',
 			'hs_bg',
+			'hs_bg_game',
+			'hs_bg_strategy',
 			'hs_card',
 			'hs_deck',
 			'hs_deck_group',
+			'hs_deck_link',
 			'spoiler',
 		)
 	);
 	$remaining    = preg_replace_callback(
-		'/\[(\/)?([A-Za-z][A-Za-z0-9_-]*)(?:\s+[^\[\]]*)?\]/',
-		static function ( array $shortcode ) use ( $presentation ): string {
-			return isset( $presentation[ $shortcode[2] ] ) ? '' : $shortcode[0];
-		},
+		'/\[([^\[\]]*)\]/',
+		static fn( array $pair ): string => hs_reader_is_public_bracket( $pair[1], $presentation ) ? '' : $pair[0],
 		$content
 	);
 	return is_string( $remaining ) && ! str_contains( $remaining, '[' );
@@ -310,4 +310,23 @@ function hs_reader_public_article_path_is_valid( string $path ): bool {
 	return 0 === preg_match( '/[\\\\\s?#%\p{Cc}\x{feff}]/u', $decoded )
 		&& ! preg_match( '/\/\.{1,2}(?:\/|$)/', $decoded )
 		&& ! preg_match( '/^\/(?:wp-|reader-|account(?:\/|$))/i', $decoded );
+}
+
+/**
+ * Allow only reviewed tags or literal Russian notes, references and card stats.
+ * WordPress also accepts numeric and Cyrillic tag names, so check the registry
+ * without invoking any handler. Unknown Latin shortcode names stay blocked.
+ *
+ * @param string             $text Text between one pair of brackets.
+ * @param array<string, int> $presentation Reviewed presentation tags.
+ */
+function hs_reader_is_public_bracket( string $text, array $presentation ): bool {
+	if ( preg_match( '~\A/?([a-z][a-z0-9_-]*)(?:\s.*)?/?\z~s', $text, $tag ) ) {
+		return isset( $presentation[ $tag[1] ] );
+	}
+	if ( ! preg_match( '~\A(?!/)[\p{Cyrillic}0-9 +.,:;!?…%()/«»–—-]*\z~u', $text ) ) {
+		return false;
+	}
+	$name = substr( $text, 0, strcspn( $text, ' /' ) );
+	return ! shortcode_exists( $name );
 }

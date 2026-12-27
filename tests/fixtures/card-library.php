@@ -716,6 +716,9 @@ foreach ($pages as $path => $title) {
 }
 $html = (string) request('/library/');
 check(str_contains($html, 'aria-current="page">Стандарт<'), 'Standard mode is current');
+foreach (['/library/', '/library/?q=dragon&view=table', '/library/battlegrounds/minions/'] as $plain) {
+    check(str_contains((string) request($plain), '>Фильтры</button>'), 'No count for an empty filter panel on ' . $plain);
+}
 check(48 === substr_count($html, 'class="hscl-card"'), 'One page holds 48 cards');
 preg_match_all('/<span class="hscl-card__art"><img [^>]+>/', $html, $grid_images);
 check(4 === substr_count(implode('', $grid_images[0]), 'loading="eager"'), 'First grid row stays eager');

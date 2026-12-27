@@ -3,7 +3,7 @@ body:has(#mc-feedback) .td-page-header{display:none}
 /* The form is short: keep only the first two sidebar widgets (latest articles, Boosty) so the column ends beside it. */
 body:has(#mc-feedback) .td-main-sidebar .td-ss-main-sidebar > :nth-child(n+3 of .widget, .td_block_widget){display:none}
 #mc-feedback{
-  --navy:#0d3c5b;--navy-2:#082a41;--blue:#2a77bf;--gold:#dd8500;--gold-2:#b75500;--amber:#ffcd3f;--red:#ea1717;--green:#1f9d55;
+  --navy:#0d3c5b;--navy-2:#082a41;--blue:#2a77bf;--gold:#dd8500;--amber:#ffcd3f;--red:#ea1717;--green:#1f9d55;
   --ink:#141414;--text:#3a3a3a;--muted:#6f6f6f;--line:#e7e9ec;--soft:#f5f6f8;--card:#fff;--edge:#d5d9de;
   --c:var(--red);
   font:15px/1.55 Roboto,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--text);margin:0 0 40px;
@@ -96,8 +96,8 @@ body:has(#mc-feedback) .td-main-sidebar .td-ss-main-sidebar > :nth-child(n+3 of 
 #mc-feedback .mcf-note{margin:16px 22px 0;padding:10px 12px;border-radius:6px;background:#fff8ec;border-left:4px solid var(--gold);font-size:13px;line-height:1.45;color:#5a3a00}
 #mc-feedback .mcf-progress{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
 #mc-feedback .mcf-progress span{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
-#mc-feedback .mcf-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:6px;padding:13px 20px;font:600 15px/1.2 Rubik,sans-serif;cursor:pointer;background:var(--gold);color:#fff;transition:background .15s,transform .15s}
-#mc-feedback .mcf-btn:hover{background:var(--gold-2);color:#fff}
+#mc-feedback .mcf-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:4px;padding:13px 20px;font:700 15px/1.2 Roboto,Arial,sans-serif;cursor:pointer;background:#e2ac40;color:#1b1406;transition:background .15s,transform .15s}
+#mc-feedback .mcf-btn:hover{background:#ecbb55}
 #mc-feedback .mcf-btn:active{transform:translateY(1px)}
 #mc-feedback .mcf-btn svg{width:17px;height:17px}
 #mc-feedback .mcf-btn.is-soft{background:var(--soft);color:var(--navy)}

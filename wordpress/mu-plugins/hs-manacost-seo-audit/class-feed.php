@@ -36,7 +36,7 @@ final class HS_Manacost_SEO_Feed {
 	 */
 	private static bool $theme_title = false;
 
-	/** Only the tagDiv header, never the full response or shortcode HTML. */
+	/** Register the masthead on a deck route before Newspaper loads page assets. */
 	public static function header(): void {
 		// AJAX puts search text in the URL. Keep it out of same-origin request headers too.
 		if ( is_page( 'hearthstone-top-decks' ) && ! is_preview() ) {
@@ -49,13 +49,12 @@ final class HS_Manacost_SEO_Feed {
 			);
 		}
 		if ( ! self::enabled() ) {
+			self::deck_section();
 			return;
 		}
 		add_action( 'wp_head', array( self::class, 'style' ) );
-		if ( '' === HS_Manacost_SEO_Decks_Routes::current_class_slug() ) {
-			ob_start( array( self::class, 'lift' ) );
-			add_filter( 'body_class', array( self::class, 'body_class' ) );
-		}
+		ob_start( array( self::class, 'lift' ) );
+		add_filter( 'body_class', array( self::class, 'body_class' ) );
 		add_filter( 'the_title', array( self::class, 'page_title' ), 20, 2 );
 		if ( ! has_action( 'tdc_header' ) ) {
 			return;
@@ -74,6 +73,57 @@ final class HS_Manacost_SEO_Feed {
 			},
 			11
 		);
+	}
+
+	/** Retain the single-deck sidebar, metadata and Arena shortcode on the regular theme template. */
+	private static function deck_section(): void {
+		$arena = is_page( 'arena-decks' );
+		if ( ! $arena && ! is_singular( 'hs_deck' ) ) {
+			return;
+		}
+		$post = HS_Manacost_SEO_Archives::article( $arena ? 'page' : 'hs_deck' );
+		if ( ! $post || ! defined( HS_Archetypes_Render_Parts::class . '::SECTION_HEAD_HOOK' ) || ! class_exists( HS_Category_Archive::class )
+			|| ( $arena && ! has_shortcode( $post->post_content, 'manacost_arena_decks' ) && ! has_shortcode( $post->post_content, 'hs_arena_decks' ) ) ) {
+			return;
+		}
+		$title = wp_strip_all_tags( get_the_title( $post ) );
+		if ( '' === $title ) {
+			return;
+		}
+		add_action( 'wp_enqueue_scripts', array( HS_Category_Archive::class, 'enqueue_style' ) );
+		add_action( 'wp_head', array( self::class, 'style' ) );
+		$trail = array( array( 'Главная', home_url( '/' ) ) );
+		if ( $arena ) {
+			$trail[] = array( 'Арена', home_url( '/arena/' ) );
+			$trail[] = array( 'Колоды на 12 побед', '' );
+		} else {
+			$trail[] = array( 'Колоды', home_url( '/hearthstone-top-decks/' ) );
+			$terms   = get_the_terms( $post, 'deck_class' );
+			$class   = is_array( $terms ) ? HS_Manacost_SEO_Decks_Routes::class_info( $terms[0]->slug ?? '' ) : null;
+			$trail[] = array( $class['name'] ?? $title, '' );
+		}
+		$head = HS_Archetypes_Render_Parts::section_head( $title, $arena ? 'gurubashi' : 'ragnaros', $trail );
+		ob_start( static fn( string $html ): string => self::move_heading( $html, $head, $arena ) );
+	}
+
+	/**
+	 * Move only the known Newspaper title. Keep unknown layouts as received.
+	 *
+	 * @param string $html Theme response.
+	 * @param string $head Escaped section heading.
+	 * @param bool   $arena Whether the page is the Arena list.
+	 */
+	private static function move_heading( string $html, string $head, bool $arena ): string {
+		$pattern = $arena
+			? '~<div class="td-page-header">\s*<h1 class="entry-title td-page-title">\s*<span>[^<]+</span>\s*</h1>\s*</div>~'
+			: '~<header class="td-post-title">\s*\K<h1 class="entry-title">[^<]+</h1>~';
+		if ( ! preg_match( $pattern, $html, $title, PREG_OFFSET_CAPTURE ) ||
+			! preg_match( '~<aside\b[^>]*\bclass="[^"]*\bsite-partnership\b|<div\b[^>]*\bclass="[^"]*\btd-main-content-wrap\b~', $html, $anchor, PREG_OFFSET_CAPTURE )
+			|| $anchor[0][1] > $title[0][1] ) {
+			return $html;
+		}
+		$html = substr_replace( $html, '', $title[0][1], strlen( $title[0][0] ) );
+		return substr_replace( $html, $head, $anchor[0][1], 0 );
 	}
 
 	/** Compact copy and keyboard focus for both theme palettes. */
@@ -165,17 +215,18 @@ final class HS_Manacost_SEO_Feed {
 	 * as the hook for the deck feed script.
 	 *
 	 * @param array<string, mixed> $filters Normalized feed filters.
+	 * @param string               $genitive Class name, when the class header supplies the AJAX hook.
 	 */
-	public static function intro( array $filters ): void {
-		self::$banner = true;
+	public static function intro( array $filters, string $genitive = '' ): void {
+		self::$banner = '' === $genitive;
 		$first        = '' === self::$shown && 1 === ( $filters['page'] ?? 1 );
 		echo '<section class="hs-decks-top td-container-wrap"><div class="hs-decks-head__banner">';
 		self::art();
 		echo '<div class="td-container hs-decks-head__in"><div class="hs-decks-head__text"><nav class="hs-decks-head__crumbs" aria-label="Вы здесь"><a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>'
 			. '<span class="hs-decks-head__sep" aria-hidden="true">›</span><span aria-current="page">Колоды</span></nav>';
-		self::render_heading();
+		self::render_heading( $genitive );
 		echo '<p class="hs-decks-head__desc">Колоды игроков и стримеров, в том числе из турниров. Новые списки идут первыми, фильтры по режиму, классу, стилю и пыли.</p>';
-		if ( $first ) {
+		if ( $first && '' === $genitive ) {
 			self::context( $filters );
 		}
 		echo '</div></div></div></section>';
@@ -260,7 +311,7 @@ final class HS_Manacost_SEO_Feed {
 	 * @param int $updated Publication timestamp of the first visible deck.
 	 */
 	public static function latest( int $updated ): void {
-		echo 'Последняя колода <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( (string) wp_date( 'd.m.Y H:i T', $updated ) ) . '</time></b>';
+		echo 'Последняя колода <b><time data-feed-updated="' . (int) $updated . '" datetime="' . esc_attr( gmdate( 'c', $updated ) ) . '">' . esc_html( str_replace( 'MSK', 'МСК', (string) wp_date( 'd.m.Y H:i T', $updated ) ) ) . '</time></b>';
 	}
 
 	/**

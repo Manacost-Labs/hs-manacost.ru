@@ -94,6 +94,8 @@ function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-class-tiers/';
+require_once $base . '../hs-archetypes/render-parts.php';
+require_once $base . '../hs-manacost-category-archive/archive.php';
 foreach (['data', 'format', 'sync', 'charts', 'sections', 'render', 'page', 'seo'] as $part) {
     require $base . $part . '.php';
 }
@@ -485,6 +487,7 @@ check($wp_query->vars === ['hs_arena_class_tiers' => 2], 'Hub replaces the guess
 check(HS_Arena_Class_Tiers_Seo::robots(['index' => true]) === ['noindex' => true, 'follow' => true], 'Empty hub is not indexed');
 HS_Arena_Class_Tiers_Page::prepare();
 check(str_contains(HS_Arena_Class_Tiers_Page::body(), '/arena-decks/'), 'Decks remain accessible without stats');
+check(str_contains(HS_Arena_Class_Tiers_Page::body(), 'aria-current="page">Арена</span>') && str_contains(HS_Arena_Class_Tiers_Page::body(), '/art/gurubashi-'), 'Arena masthead with breadcrumbs and local art even before stats arrive');
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $kept;
 HS_Arena_Class_Tiers_Page::prepare();
 $hub = HS_Arena_Class_Tiers_Page::body();
@@ -501,7 +504,9 @@ check(HS_Arena_Class_Tiers_Page::url() === home_url('/arena/class-tier-list/'), 
 HS_Arena_Class_Tiers_Page::purge();
 check(in_array(home_url('/arena/'), $GLOBALS['purged'][0], true) && in_array('https://hs-manacost.com/arena/', $GLOBALS['purged'][0], true), 'Tier refresh purges both hub hosts');
 HS_Arena_Class_Tiers_Page::enqueue();
-check(array_keys($styles) === ['hs-arena-hub'] && HS_Arena_Class_Tiers_Page::lightbox(false), 'The hub does not require the groups module');
+check(array_keys($styles) === ['hs-category-archive', 'hs-arena-hub']
+    && str_ends_with($styles['hs-category-archive'][0], '/hs-manacost-category-archive/category-archive.css')
+    && HS_Arena_Class_Tiers_Page::lightbox(false), 'The hub has its masthead and lightbox without the groups module');
 require $base . '../hs-card-tile/tile.php';
 require $base . '../hs-arena-legendaries/page.php';
 $styles = ['hs-arena-hub' => ['hub.css', []]];
@@ -510,7 +515,7 @@ check(array_keys($styles) === ['hs-arena-hub', 'hs-card-tile', 'hs-arena-tiles']
 $styles = [];
 HS_Arena_Class_Tiers_Page::enqueue();
 HS_Arena_Legendaries_Page::enqueue();
-check(array_keys($styles) === ['hs-arena-hub', 'hs-card-tile', 'hs-arena-tiles']
+check(array_keys($styles) === ['hs-category-archive', 'hs-arena-hub', 'hs-card-tile', 'hs-arena-tiles']
     && str_ends_with($styles['hs-arena-tiles'][0], '/hs-arena-legendaries/tiles.css')
     && $styles['hs-arena-tiles'][1] === ['hs-card-tile'], 'The hub loads the shared tiles in order');
 check(!in_array('hs-arena-legendaries', $scripts, true), 'The hub does not load the standalone groups controls');
@@ -518,7 +523,7 @@ $styles = [];
 $options[HS_Arena_Legendaries_Page::DISABLE_OPTION] = 1;
 HS_Arena_Class_Tiers_Page::enqueue();
 HS_Arena_Legendaries_Page::enqueue();
-check(array_keys($styles) === ['hs-arena-hub'] && HS_Arena_Class_Tiers_Page::lightbox(false), 'Disabled groups leave the deck lightbox working');
+check(array_keys($styles) === ['hs-category-archive', 'hs-arena-hub'] && HS_Arena_Class_Tiers_Page::lightbox(false), 'Disabled groups leave the deck lightbox working');
 unset($options[HS_Arena_Legendaries_Page::DISABLE_OPTION]);
 $styles = [];
 HS_Arena_Legendaries_Page::enqueue();

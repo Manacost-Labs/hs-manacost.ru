@@ -938,7 +938,7 @@ jQuery(document).ready(function($) {
                 chips.push(activeChip('games', 'Игр от ' + games));
             }
             if (winrate > 0) {
-                chips.push(activeChip('winrate', 'Винрейт от ' + winrate + '%'));
+                chips.push(activeChip('winrate', 'Винрейт от ' + winrate.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + '%'));
             }
             if (dust > budgetLimit()) {
                 chips.push(activeChip('dust', 'Пыль до ' + dust.toLocaleString('ru-RU')));

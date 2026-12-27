@@ -2,14 +2,14 @@
 /* Vacancies pages (hs-manacost-jobs). Scoped to #mc-jobs; the first rule hides the theme page title above our banner. */
 body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs{
-  --navy:#0d3c5b;--navy-2:#082a41;--blue:#2a77bf;--gold:#dd8500;--gold-2:#b75500;--amber:#ffcd3f;--red:#ea1717;--frame:#2b1740;
+  --navy:#0d3c5b;--navy-2:#082a41;--blue:#2a77bf;--gold:#dd8500;--amber:#ffcd3f;--red:#ea1717;--frame:#2b1740;
   --ink:#141414;--text:#3a3a3a;--muted:#6f6f6f;--line:#e7e9ec;--soft:#f5f6f8;--card:#fff;--edge:#dcdfe4;
   --mcj-banner:none;
   --c-edit:#dd8500;--c-video:#e0262b;--c-design:#8e44ad;--c-dev:#2a77bf;--c-comm:#1f9d55;
   font:15px/1.55 Roboto,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--text);margin:0 0 40px;
 }
 #mc-jobs *,#mc-jobs *::before,#mc-jobs *::after{box-sizing:border-box}
-#mc-jobs h1,#mc-jobs h2,#mc-jobs h3,#mc-jobs h4,#mc-jobs p,#mc-jobs ul,#mc-jobs li{margin:0;padding:0;text-transform:none;letter-spacing:normal}
+#mc-jobs h1,#mc-jobs h2:not(.hs-v-section),#mc-jobs h3,#mc-jobs h4,#mc-jobs p,#mc-jobs ul,#mc-jobs li{margin:0;padding:0;text-transform:none;letter-spacing:normal}
 #mc-jobs li{list-style:none}
 #mc-jobs li::before{display:none}
 #mc-jobs a{color:inherit;text-decoration:none;box-shadow:none}
@@ -22,8 +22,8 @@ body:has(#mc-jobs) .td-page-header{display:none}
 /* shared */
 #mc-jobs .mcj-badge{display:inline-flex;align-items:center;gap:6px;background:#000;color:#fff;font:500 11px/1 Roboto,sans-serif;text-transform:uppercase;padding:6px 8px;letter-spacing:.03em}
 #mc-jobs .mcj-badge svg{width:13px;height:13px}
-#mc-jobs .mcj-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:6px;padding:12px 20px;font:600 15px/1.2 Rubik,sans-serif;cursor:pointer;background:var(--gold);color:#fff;transition:background .15s,transform .15s;text-decoration:none}
-#mc-jobs .mcj-btn:hover{background:var(--gold-2);color:#fff}
+#mc-jobs .mcj-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:4px;min-height:44px;padding:12px 20px;font:700 15px/1.2 Roboto,Arial,sans-serif;cursor:pointer;background:#e2ac40;color:#1b1406;transition:background .15s,transform .15s;text-decoration:none}
+#mc-jobs .mcj-btn:hover{background:#ecbb55}
 #mc-jobs .mcj-btn:active{transform:translateY(1px)}
 #mc-jobs .mcj-btn svg{width:17px;height:17px}
 #mc-jobs .mcj-btn.is-line{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
@@ -31,9 +31,6 @@ body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs .mcj-btn.is-light{background:#fff;color:var(--navy)}
 #mc-jobs .mcj-btn.is-light:hover{background:#eef3f8}
 #mc-jobs .mcj-btn.is-soft{background:var(--soft);color:var(--navy)}
-#mc-jobs .mcj-stitle{display:flex;align-items:center;gap:22px;margin:42px 0 20px}
-#mc-jobs .mcj-stitle::before,#mc-jobs .mcj-stitle::after{content:"";flex:1;height:3px;background:var(--c,var(--gold))}
-#mc-jobs .mcj-stitle h2{font:600 32px/1.1 Rubik,sans-serif;color:var(--c,var(--gold));text-align:center}
 #mc-jobs .mcj-ico{flex:none;width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card))}
 #mc-jobs .mcj-ico svg{width:22px;height:22px}
 #mc-jobs .mcj-tags{display:flex;flex-wrap:wrap;gap:6px}
@@ -73,14 +70,16 @@ body:has(#mc-jobs) .td-page-header{display:none}
 #mc-jobs .mcj-chip .mcj-dot svg{width:14px;height:14px}
 #mc-jobs .mcj-chip i{font-style:normal;font-size:12px;color:var(--muted)}
 #mc-jobs .mcj-chip:hover{border-color:var(--c)}
-#mc-jobs .mcj-chip[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff}
+#mc-jobs .mcj-chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
 #mc-jobs .mcj-chip[aria-pressed="true"] .mcj-dot{background:rgba(255,255,255,.2);color:#fff}
 #mc-jobs .mcj-chip[aria-pressed="true"] i{color:rgba(255,255,255,.8)}
 
 /* rows */
 #mc-jobs .mcj-group{margin-top:28px}
-#mc-jobs .mcj-group-h{display:flex;align-items:center;gap:10px;padding-bottom:9px;border-bottom:3px double var(--c);margin-bottom:12px}
-#mc-jobs .mcj-group-h h3{font:600 20px/1.2 Rubik,sans-serif;color:var(--c)}
+#mc-jobs .mcj-priority{margin-top:14px;color:var(--ink);font-weight:700}
+#mc-jobs .mcj-priority:not(:has(~ [data-group]:not([hidden]))){display:none}
+#mc-jobs .mcj-group-h{display:flex;align-items:center;gap:10px;padding-bottom:9px;border-bottom:1px solid var(--line);margin-bottom:12px}
+#mc-jobs .mcj-group-h h3{font:700 18px/1.3 Roboto,Arial,sans-serif;color:var(--ink)}
 #mc-jobs .mcj-group-h .mcj-ico{width:32px;height:32px;border-radius:8px}
 #mc-jobs .mcj-group-h .mcj-ico svg{width:17px;height:17px}
 #mc-jobs .mcj-group-h .mcj-n{margin-left:auto;font-size:13px;color:var(--muted)}
@@ -209,8 +208,6 @@ body:has(#mc-jobs) .td-page-header{display:none}
   #mc-jobs .mcj-ban h1{font-size:26px}
   #mc-jobs .mcj-ban-btns{flex-direction:column}
   #mc-jobs .mcj-ban-btns .mcj-btn{width:100%}
-  #mc-jobs .mcj-stitle{gap:12px}
-  #mc-jobs .mcj-stitle h2{font-size:24px}
   #mc-jobs .mcj-steps,#mc-jobs .mcj-terms{grid-template-columns:1fr}
   #mc-jobs .mcj-perks{gap:8px}
   #mc-jobs .mcj-perk{flex-direction:column;align-items:flex-start;gap:8px;padding:12px}
@@ -257,8 +254,7 @@ html[data-hs-theme="dark"] #mc-jobs{
   --soft:var(--hs-dark-surface-3);--card:var(--hs-dark-surface-2);--edge:var(--hs-dark-line-strong);
 }
 /* An accent chosen for white paper (navy, purple) is mixed with white where it draws letters, icons and lines. */
-html[data-hs-theme="dark"] #mc-jobs :is(.mcj-stitle h2,.mcj-group-h h3,.mcj-ico,.mcj-chip[aria-pressed="false"] .mcj-dot,.mcj-checks li i){color:color-mix(in srgb,var(--c,var(--gold)) 60%,#fff)}
-html[data-hs-theme="dark"] #mc-jobs .mcj-stitle::before,html[data-hs-theme="dark"] #mc-jobs .mcj-stitle::after{background:color-mix(in srgb,var(--c,var(--gold)) 60%,#fff)}
+html[data-hs-theme="dark"] #mc-jobs :is(.mcj-ico,.mcj-chip[aria-pressed="false"] .mcj-dot,.mcj-checks li i){color:color-mix(in srgb,var(--c,var(--gold)) 60%,#fff)}
 html[data-hs-theme="dark"] #mc-jobs :is(.mcj-chip[aria-pressed="false"],.mcj-f,.mcj-btn.is-soft,.mcj-btn.is-light,.mcj-tags span,.mcj-facts span,.mcj-private,.mcj-row:not(:hover) .mcj-go){color:var(--ink)}
 html[data-hs-theme="dark"] #mc-jobs :is(.mcj-btn.is-light,.mcj-private,.mcj-ring,.mcj-drop:hover,.mcj-drop:focus-within){background:var(--soft)}
 html[data-hs-theme="dark"] #mc-jobs .mcj-btn.is-light:hover{background:var(--card)}

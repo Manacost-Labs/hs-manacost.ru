@@ -12,6 +12,9 @@ defined( 'ABSPATH' ) || exit;
  */
 abstract class HS_Archetypes_Render_Parts {
 
+	/** Hook available to other renderers once this version is loaded by PHP. */
+	public const SECTION_HEAD_HOOK = 'hs_render_section_head';
+
 	/** Banner art of the lists in the category masthead set. */
 	protected const LIST_ART = array(
 		'standard' => 'brann',
@@ -25,6 +28,30 @@ abstract class HS_Archetypes_Render_Parts {
 	protected const KEEP_CARDS = 6;
 
 	// --- Shared pieces ----------------------------------------------------------------
+
+	/**
+	 * Shared section heading for pages outside the archetype renderer hierarchy.
+	 *
+	 * @param string                            $title Page title.
+	 * @param string                            $key   Category artwork key.
+	 * @param list<array{0: string, 1: string}> $trail Breadcrumbs.
+	 * @param string                            $desc  Optional summary.
+	 */
+	public static function section_head( string $title, string $key, array $trail, string $desc = '' ): string {
+		$art = class_exists( 'HS_Category_Archive' ) ? HS_Category_Archive::art( $key, self::category_base() ) : self::no_art();
+		return self::masthead( $title, $trail, $art, '', $desc, array() );
+	}
+
+	/**
+	 * Render an already routed tool page's masthead.
+	 *
+	 * @param string                            $title Page title.
+	 * @param string                            $art   Category art key.
+	 * @param list<array{0: string, 1: string}> $trail Breadcrumbs.
+	 */
+	public static function print_section_head( string $title, string $art, array $trail ): void {
+		echo self::section_head( $title, $art, $trail ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
+	}
 
 	/**
 	 * Category masthead: art, breadcrumbs, title with an optional class crest, description and facts.
@@ -55,7 +82,7 @@ abstract class HS_Archetypes_Render_Parts {
 		$html .= '<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text"><nav class="hs-cat-head__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-cat-head__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>'
 			. '<div class="hs-cat-head__titlerow">' . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
 			. '<h1 class="hs-cat-head__title">' . esc_html( $title ) . '</h1></div>'
-			. '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p>';
+			. ( '' !== $desc ? '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p>' : '' );
 		if ( $facts ) {
 			$html .= '<ul class="hs-cat-head__stats">';
 			foreach ( $facts as $fact ) {

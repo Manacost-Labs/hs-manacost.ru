@@ -365,7 +365,7 @@ body.hs-modal-open { overflow: hidden; }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-meta-secondary {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 6px 12px;
     margin: 9px 0 0;
     padding-top: 8px;
@@ -433,7 +433,7 @@ body.hs-modal-open { overflow: hidden; }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-image {
     margin: 12px calc(var(--mc-card-pad) * -1) 0;
     overflow: hidden;
-    background: #202426;
+    background: var(--mc-card-wash);
     border: 0;
     border-top: 1px solid var(--mc-card-line);
     border-bottom: 1px solid var(--mc-card-line);
@@ -861,7 +861,7 @@ body.single-hs_deck .td-post-featured-image + .hs-deck-page-panel .deck-card.dec
     overflow: hidden;
     border: 2px solid #e2ac40;
     border-radius: 50%;
-    background: #202426;
+    background: var(--mc-card-wash);
 }
 .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) .deck-archetype-link-frame .deck-archetype-link-art {
     display: block;
@@ -1716,6 +1716,8 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
     max-width: 729px;
     height: auto;
     margin: 0;
+    /* The partner link already frames the creative. */
+    box-shadow: none;
     border-radius: 6px;
 }
 .tdc-content-wrap:has(> .hs-decks-container-server) > a:has(> img)::after {
@@ -2477,6 +2479,45 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     /* At extreme text zoom, keep every action reachable even if the labels alone exceed the screen. */
     overflow: auto;
 }
+
+/* Each feed row shares header, preview, actions, stats and archetype tracks.
+   Keep linked card lists at their natural height, even with enlarged text. */
+@supports (grid-template-rows: subgrid) {
+    @media (min-width: 540px) {
+        .hs-decks-container-server:is(.hs-view-deckview, .hs-view-cards) > .hs-decks-grid[data-server-feed] {
+            row-gap: 0;
+            & > .deck-card {
+                grid-row: span 5;
+                margin-bottom: 16px;
+            }
+            & > .deck-card:not(.deck-shortcode):not(.hs-decks-ad-card) {
+                align-self: stretch;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: subgrid;
+                max-height: none;
+            }
+            & > .deck-card > :is(.deck-image, .hs-deckview) { grid-row: 2; }
+            & > .deck-card > :is(.deck-feed-preview, .hs-deckview) { max-height: max(240px, 100svh - 380px); }
+            & > .deck-card > .deck-actions { grid-row: 3; }
+            & > .deck-card > .deck-stats { grid-row: 4; }
+            & > .deck-card > .deck-archetype-link { grid-row: 5; }
+        }
+    }
+}
+
+/* If three columns leave one deck on its own, end with two pairs. */
+@media (min-width: 1020px) {
+    @media (max-width: 1080px) {
+        .hs-view-cards { --feed-span: 3; }
+    }
+    :is(.hs-view-deckview, .hs-view-cards) > .hs-decks-grid[data-server-feed]:has(> .deck-card:nth-child(3n+4):last-child) {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        & > .deck-card { grid-column: span var(--feed-span, 2); }
+        & > .deck-card:nth-last-child(-n+4) { grid-column: span 3; }
+    }
+}
+
 /* Standalone article decks have no feed view switch. Share these rules across all shortcodes. */
 .hs-single-deck-container:not(.hs-deck-page-panel) { max-width: 600px; margin: 20px auto; }
 .hs-single-deck-container > .deck-card.deck-single { display: block; margin: 0; }

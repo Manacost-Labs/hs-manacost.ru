@@ -24,8 +24,19 @@ final class Manacost_Social_Links {
 	 */
 	public static function boot(): void {
 		add_filter( 'option_' . self::THEME_OPTIONS_OPTION, array( __CLASS__, 'filter_theme_options' ) );
+		add_filter( 'hs_author_social_networks', array( __CLASS__, 'author_networks' ) );
 		add_action( 'after_setup_theme', array( __CLASS__, 'register_boosty_icon' ), 100 );
 		add_action( 'wp_head', array( __CLASS__, 'render_boosty_style' ), 99 );
+	}
+
+	/**
+	 * Public profile fields supported by the installed Newspaper adapter.
+	 *
+	 * @param array<string,string> $networks Networks already registered.
+	 * @return array<string,string>
+	 */
+	public static function author_networks( array $networks ): array {
+		return class_exists( 'td_social_icons' ) ? $networks + td_social_icons::$td_social_icons_array : $networks;
 	}
 
 	/**

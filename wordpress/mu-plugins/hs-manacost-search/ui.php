@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Assets only; the markup is the theme's own search form plus a results panel built by the script.
+ * Live search assets and the public result lists.
  */
 final class HS_Search_Ui {
 
@@ -18,10 +18,39 @@ final class HS_Search_Ui {
 
 	/** Hook registration. */
 	public static function register(): void {
+		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ), 100 );
 		add_filter( 'style_loader_tag', array( self::class, 'skip_minify' ), 10, 2 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( self::class, 'perfmatters_exclusions' ) );
 		add_filter( 'hs_manacost_newspaper_trim_script_ids', array( self::class, 'retire_theme_search' ) );
+	}
+
+	/**
+	 * Replace only the stock lists after Newspaper has chosen its templates at priority 99.
+	 *
+	 * @param string $template Theme template path.
+	 */
+	public static function template( string $template ): string {
+		$file = basename( $template );
+		$list = ( 'search.php' === $file && is_search() )
+			|| ( '404.php' === $file && is_404() )
+			|| ( 'author.php' === $file && is_author() && get_queried_object() instanceof WP_User );
+		if ( ! $list || is_feed() || ! defined( HS_Category_Archive_Data::class . '::PUBLIC_INTRO' ) ) {
+			return $template;
+		}
+		add_action( 'wp_enqueue_scripts', array( self::class, 'page_assets' ) );
+		return __DIR__ . '/template.php';
+	}
+
+	/** Share section artwork, article rows and the site's primary action. */
+	public static function page_assets(): void {
+		HS_Category_Archive::enqueue_style();
+		$deps = array( 'hs-category-archive' );
+		if ( is_search() || is_404() ) {
+			HS_Article_Cards_Render::component_assets();
+			$deps[] = 'hs-article-components';
+		}
+		wp_enqueue_style( 'hs-search-pages', plugin_dir_url( __FILE__ ) . 'pages.css', $deps, self::version( 'pages.css' ) );
 	}
 
 	/**

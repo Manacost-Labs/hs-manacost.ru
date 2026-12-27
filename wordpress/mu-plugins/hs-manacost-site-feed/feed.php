@@ -26,6 +26,7 @@ final class HS_Site_Feed {
 	/** Hook registration. */
 	public static function register(): void {
 		HS_Site_Feed_Query::register();
+		add_filter( 'hs_vip_price_from', static fn(): int => HS_Site_Feed_Render::VIP_PRICE_FROM );
 		add_action( 'template_redirect', array( self::class, 'metadata' ), 11 );
 		add_action( 'template_redirect', array( self::class, 'redirect_paged' ) );
 		add_filter( 'template_include', array( self::class, 'template' ), 20 );
@@ -96,7 +97,9 @@ final class HS_Site_Feed {
 			return;
 		}
 		$base = plugin_dir_url( __FILE__ );
+		HS_Category_Archive::enqueue_style();
 		wp_enqueue_style( 'hs-site-feed', $base . 'feed.css', array(), self::asset_version( 'feed.css' ) );
+		do_action( 'hs_enqueue_tool_controls', 'hs-site-feed' );
 		wp_enqueue_script(
 			'hs-site-feed',
 			$base . 'feed.js',

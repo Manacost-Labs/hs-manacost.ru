@@ -3,7 +3,7 @@
  * /arena/card-tier-list/ — Arena card tier list. Every rule is scoped to #hs-arena-card-tiers.
  * A dense sortable table: tier letter, the card as a deck-list tile, then the figures. Colour
  * carries meaning only in the tiers, the rarity gems and good/weak win rates. Filters are
- * underlined segments and plain selects, as on the site's other tool pages.
+ * segments and plain selects, as on the site's other tool pages.
  */
 
 #hs-arena-card-tiers {
@@ -451,14 +451,15 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-select select option {
 	cursor: pointer;
 }
 
-#hs-arena-card-tiers .hs-ctl-seg span {
-	display: inline-flex;
-	align-items: baseline;
+#hs-arena-card-tiers .hs-ctl-seg label input + span {
+	display: flex;
+	align-items: center;
 	gap: 3px;
 	min-width: 32px;
-	min-height: 34px;
-	padding: 7px 8px 5px;
-	border-bottom: 3px solid transparent;
+	min-height: 36px;
+	padding: 6px 8px;
+	border: 1px solid var(--ctl-line);
+	border-radius: 4px;
 	color: var(--ctl-ink);
 	font: 500 14px/19px Roboto, Arial, sans-serif;
 	justify-content: center;
@@ -469,12 +470,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-select select option {
 	font-size: 11px;
 }
 
-#hs-arena-card-tiers .hs-ctl-seg label:hover span {
-	border-bottom-color: var(--ctl-line);
-}
-
 #hs-arena-card-tiers .hs-ctl-seg input:checked + span {
-	border-bottom-color: var(--ctl-gold);
 	font-weight: 700;
 }
 
@@ -967,7 +963,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 		align-items: center;
 	}
 
-	#hs-arena-card-tiers .hs-ctl-seg span {
+	#hs-arena-card-tiers .hs-ctl-seg label input + span {
 		min-width: 30px;
 		padding-inline: 6px;
 	}
@@ -1084,18 +1080,13 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	outline-offset: 2px;
 }
 
-#hs-arena-card-tiers .hs-ctl-seg input:checked + span {
-	background: var(--ctl-line);
-	border-radius: 4px 4px 0 0;
-}
 #hs-arena-card-tiers .hs-ctl-switch__name { text-wrap: balance; }
 #hs-arena-card-tiers .hs-ctl-table tbody { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 767px) {
-	#hs-arena-card-tiers .hs-ctl-seg--tier span {
+	#hs-arena-card-tiers .hs-ctl-seg--tier label input + span {
 		min-width: 44px;
 		min-height: 44px;
-		padding-top: 11px;
 	}
 }
 
@@ -1131,11 +1122,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 #hs-arena-card-tiers .hs-ctl-switch ul .hs-swap-bar { border: 0; background: #ffca5f; }
 #hs-arena-card-tiers .hs-ctl-switch a[aria-current] .hs-ctl-switch__all,
 #hs-arena-card-tiers .hs-ctl-seg label input:checked + span small { color: var(--f-sel-sub); }
-#hs-arena-card-tiers .hs-ctl-seg span {
-	border: 1px solid var(--ctl-line);
-	border-radius: 4px;
-	min-height: 36px;
-}
 #hs-arena-card-tiers .hs-ctl-seg label input:checked + span { border-color: transparent; }
 #hs-arena-card-tiers .hs-ctl-seg label:hover input:not(:checked) + span { border-color: var(--ctl-muted); }
 #hs-arena-card-tiers .hs-ctl-seg input:focus-visible + span { outline-offset: 2px; }
@@ -1143,7 +1129,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 #hs-arena-card-tiers .hs-ctl-search input,
 #hs-arena-card-tiers .hs-ctl-select select { border-radius: 4px; min-height: 40px; }
 @media (max-width: 767px), (pointer: coarse) {
-	#hs-arena-card-tiers .hs-ctl-seg span,
+	#hs-arena-card-tiers .hs-ctl-seg label input + span,
 	#hs-arena-card-tiers .hs-ctl-search input,
 	#hs-arena-card-tiers .hs-ctl-select select { min-height: 44px; }
 }

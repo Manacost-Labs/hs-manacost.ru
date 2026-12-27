@@ -192,11 +192,7 @@ final class HS_Site_Feed_Model {
 	 * @param int $views Total views.
 	 */
 	public static function views_label( int $views ): string {
-		if ( $views < 1000 ) {
-			return (string) $views;
-		}
-		$thousands = $views >= 10000 ? (string) round( $views / 1000 ) : str_replace( '.', ',', (string) round( $views / 1000, 1 ) );
-		return preg_replace( '/,0$/', '', $thousands ) . ' тыс.';
+		return HS_Category_Archive_View::views( $views );
 	}
 
 	/**

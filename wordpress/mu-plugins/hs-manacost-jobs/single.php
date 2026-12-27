@@ -153,6 +153,6 @@ final class HS_Jobs_Single {
 		foreach ( $similar as $vacancy ) {
 			$rows .= HS_Jobs_List::row( $vacancy );
 		}
-		return '<div class="mcj-stitle" style="--c:var(--navy)"><h2>Похожие вакансии</h2></div><div class="mcj-rows">' . $rows . '</div>';
+		return '<h2 class="hs-article-component hs-v-section">Похожие вакансии</h2><div class="mcj-rows">' . $rows . '</div>';
 	}
 }

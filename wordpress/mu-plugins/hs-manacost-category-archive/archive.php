@@ -17,7 +17,7 @@ require_once __DIR__ . '/../common-virtual-page/masthead.php';
  */
 final class HS_Category_Archive {
 
-	public const VERSION = '1.2.5';
+	public const VERSION = '1.2.6';
 	public const POPULAR = 'popular';
 
 	/** Bundled card art: width and height of the large file, horizontal focus on phones (%). */
@@ -268,7 +268,7 @@ final class HS_Category_Archive {
 	 */
 	public static function heading( WP_Term $term, int $total, string $crest_base ): array {
 		$tag         = HS_Category_Archive_Data::is_tag( $term );
-		$name        = html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' );
+		$name        = HS_Category_Archive_Data::heading_name( $term );
 		$description = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( term_description( $term->term_id ) ) ) );
 		$class       = HS_Category_Archive_Data::class_key( $term );
 		$heading     = array(
@@ -281,7 +281,6 @@ final class HS_Category_Archive {
 		);
 		if ( $tag ) {
 			// Tags are often lower case («интервью») and have no description in WordPress.
-			$heading['title']       = HS_Category_Archive_Data::heading_name( $term );
 			$heading['description'] = '' !== $description ? $description : HS_Category_Archive_Seo::intro( $term );
 			$heading['empty']       = 'С этим тегом пока нет материалов.';
 		} else {

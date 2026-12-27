@@ -56,6 +56,23 @@ final class HS_Manacost_SEO_Article {
 		}
 	}
 
+	/**
+	 * The theme calls get_the_time with the site's legacy English date format.
+	 * Keep machine-readable dates, timestamps and other items unchanged.
+	 *
+	 * @param int|string $value  Original output.
+	 * @param string     $format Requested format.
+	 * @param WP_Post    $post   Post being displayed.
+	 * @return int|string
+	 */
+	public static function display_date( $value, string $format, WP_Post $post ) {
+		if ( 'M j, Y' === $format && get_queried_object_id() === $post->ID ) {
+			$date = get_the_date( 'j F Y', $post );
+			return false === $date ? $value : $date;
+		}
+		return $value;
+	}
+
 	/** Only buffer the two shortcode pages and articles last edited before publication. */
 	public static function prepare(): void {
 		if ( is_page( 'jobs' ) || is_page( 'feedback' ) ) {
@@ -65,6 +82,24 @@ final class HS_Manacost_SEO_Article {
 			return;
 		}
 		$post = HS_Manacost_SEO_Archives::article();
+		if ( $post || HS_Manacost_SEO_Archives::article( 'hs_deck' ) ) {
+			add_filter( 'get_the_time', array( self::class, 'display_date' ), 10, 3 );
+			add_action(
+				'wp_enqueue_scripts',
+				static function (): void {
+					wp_enqueue_script(
+						'hs-article-count-label',
+						plugin_dir_url( __FILE__ ) . 'count-label.js',
+						array(),
+						'1.0.0',
+						array(
+							'strategy'  => 'defer',
+							'in_footer' => true,
+						)
+					);
+				}
+			);
+		}
 		if ( ! $post || $post->post_modified_gmt >= $post->post_date_gmt ) {
 			return;
 		}

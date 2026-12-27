@@ -36,8 +36,7 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 #mc-arena a { color: var(--link); font-weight: 600; }
 #mc-arena a:hover { text-decoration: underline; }
 #mc-arena :focus-visible { outline: 3px solid #e98300; outline-offset: 2px; position: relative; z-index: 2; }
-#mc-arena :is(h1,h2,h3,ol,li,dl,dd) { font: inherit; margin: 0; padding: 0; color: inherit; }
-#mc-arena h1 { font-size: 28px; letter-spacing: -.03em; font-weight: 700; }
+#mc-arena :is(h2,h3,ol,li,dl,dd) { font: inherit; margin: 0; padding: 0; color: inherit; }
 #mc-arena h2, #mc-arena h3 { font-weight: 700; font-size: 16px; }
 #mc-arena .ah-title, #mc-arena .ah-meta, #mc-arena .ah-controls, #mc-arena .ah-bar {
 	display: flex;
@@ -47,9 +46,8 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 }
 #mc-arena .ah-meta { font-size: 13px; }
 #mc-arena .ah-meta > span { margin-left: auto; }
-/* Title row: class switcher and comparison, as in the owner's prototype. */
+/* Class switcher and comparison. */
 #mc-arena .ah-title { gap: 8px 18px; margin-block: 12px 18px; }
-#mc-arena .ah-title h1 { margin: 0; }
 #mc-arena .ah-controls:not([hidden]) { display: contents; }
 #mc-arena .ah-classes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-right: auto; }
 #mc-arena .ah-classes a {
@@ -216,10 +214,7 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 }
 @media (max-width: 767px) {
 	#mc-arena { width: 100%; padding-inline: 12px; }
-	#mc-arena h1 { font-size: 22px; }
 	#mc-arena .ah-title { margin-block: 10px 12px; column-gap: 8px; }
-	#mc-arena .ah-title h1 { font-size: 20px; letter-spacing: -.02em; }
-	#mc-arena .ah-title h1 { flex: 1; }
 	#mc-arena [data-compare] { min-height: 36px; padding: 0 10px; font-size: 13px; }
 	#mc-arena .ah-classes { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0; max-width: 336px; }
 	#mc-arena .ah-classes a { width: 44px; height: 44px; justify-self: center; }

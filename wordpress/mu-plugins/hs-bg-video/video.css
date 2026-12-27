@@ -76,41 +76,12 @@ html[data-hs-theme="dark"] #hs-bg-video {
 
 /* ---------- Heading ---------- */
 
-#hs-bg-video .hs-bgv-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 18px 40px;
-	margin: 0 0 30px;
-}
-
-#hs-bg-video .hs-bgv-head__text {
-	max-width: 620px;
-}
-
-#hs-bg-video .hs-bgv__title {
-	margin: 0 0 8px;
-	color: var(--bgv-ink);
-	font-size: 34px;
-	line-height: 1.15;
-	font-weight: 800;
-	letter-spacing: -.01em;
-}
-
-#hs-bg-video .hs-bgv__lead {
-	margin: 0;
-	color: var(--bgv-muted);
-	font-size: 16px;
-	line-height: 1.55;
-}
-
 #hs-bg-video .hs-bgv-head__actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px 22px;
-	margin: 0;
+	margin: 0 0 20px;
 }
 
 #hs-bg-video .hs-bgv-button {
@@ -543,17 +514,6 @@ html[data-hs-theme="dark"] #hs-bg-video {
 		padding-top: 18px;
 	}
 
-	#hs-bg-video .hs-bgv-head {
-		margin-bottom: 22px;
-	}
-
-	#hs-bg-video .hs-bgv__title {
-		font-size: 27px;
-	}
-
-	#hs-bg-video .hs-bgv__lead {
-		font-size: 15px;
-	}
 
 	#hs-bg-video .hs-bgv-player {
 		border-radius: 10px;

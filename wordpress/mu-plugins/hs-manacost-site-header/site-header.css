@@ -1196,12 +1196,13 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 
 }
 
-/* manacost-partner-placements fixes the header's height (218px tablets, 222px desktop) and pins the 48px bar to its
-   bottom. The new header is about 48px taller (bar and second row on desktop, bar and quick links on tablets). */
+/* The partner menu is pinned to the bottom. Reserve the actual artwork down to
+   the lower wing edge, then the two menu rows (96–101px) and 3–8px of air.
+   Keep the 270px desktop reservation when no wallpaper dimensions are supplied. */
 @media (min-width: 768px) {
 	body.hs-hdr2 #td-outer-wrap:has(> .site-partnership) > .tdc-header-wrap > .td-header-wrap.td-header-style-1,
 	body.hs-hdr2:has(> .site-partnership) #td-outer-wrap > .td-header-wrap.td-header-style-1 {
-		min-height: 270px;
+		min-height: calc(var(--mc-masthead-center, 102px) + var(--mc-wing-height, 128px) / 2 + 104px);
 	}
 }
 

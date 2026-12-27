@@ -188,14 +188,9 @@
 
 .hs-cat .hs-cat-tabs__scroll {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: stretch;
 	gap: 4px 22px;
-	overflow-x: auto;
-	scrollbar-width: none;
-}
-
-.hs-cat .hs-cat-tabs__scroll::-webkit-scrollbar {
-	display: none;
 }
 
 .hs-cat .hs-cat-tab {
@@ -227,7 +222,7 @@
 
 .hs-cat .hs-cat-tab__n {
 	font: 400 11px/14px "Open Sans", Arial, sans-serif;
-	color: #a2a2a2;
+	color: var(--hs-cat-meta);
 }
 
 .hs-cat .hs-cat-tab--crest {
@@ -950,9 +945,35 @@
 		margin-top: 10px;
 	}
 
+	.hs-cat .hs-cat-tabs__scroll {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scroll-padding-inline: 16px;
+		scrollbar-width: thin;
+		mask-image: linear-gradient(to right, transparent, #000 var(--hs-tabs-start, 0), #000 calc(100% - var(--hs-tabs-end, 0px)), transparent);
+	}
+
+	.hs-cat .hs-cat-tabs__scroll.has-before {
+		--hs-tabs-start: 16px;
+	}
+
+	.hs-cat .hs-cat-tabs__scroll.has-after {
+		--hs-tabs-end: 16px;
+	}
+
 	.hs-cat .hs-cat-tab {
-		padding: 11px 0 10px;
+		max-width: 100%;
+		white-space: normal;
+		padding: 12px 0;
 		font-size: 13px;
+	}
+
+	.hs-cat .hs-cat-tab:focus-visible {
+		outline-offset: -2px;
+	}
+
+	.hs-cat-body .td-main-sidebar:has(> div > :not(script):not(style):not(link):not([hidden])) {
+		margin-top: 32px;
 	}
 
 	.hs-cat-body.td-main-content-wrap {

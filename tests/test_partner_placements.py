@@ -221,7 +221,7 @@ class PartnerPlacementsTest(unittest.TestCase):
                 self.assertNotIn("banner-rotator", markup)
                 self.assertIn("manacost-partner-placements", result["styles"])
                 self.assertEqual(
-                    "1.3.1",
+                    "1.3.2",
                     result["styles"]["manacost-partner-placements"][2],
                 )
 
@@ -461,7 +461,8 @@ class PartnerPlacementsTest(unittest.TestCase):
         self.assertNotIn(".site-partnership__label", css)
         self.assertNotIn(".site-opening-note__label", css)
         self.assertGreaterEqual(css.count("border-radius: 10px"), 2)
-        self.assertIn("box-shadow: 0 10px 28px rgba(2, 8, 18, 0.28)", css)
+        self.assertNotIn("box-shadow: 0 10px 28px", css)
+        self.assertIn("box-shadow: 0 2px 8px rgba(2, 8, 18, 0.12)", css)
 
 
 if __name__ == "__main__":

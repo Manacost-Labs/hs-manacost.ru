@@ -7,6 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 ADAPTER = ROOT / 'wordpress/mu-plugins/hs-manacost-reader/comments-editorial.php'
 CONTROL = ROOT / 'wordpress/mu-plugins/hs-manacost-reader/comments-editorial-control.php'
+FAVORITE = ADAPTER.with_name('article-favorite.php')
 
 
 class ReaderCommentsEditorialTests(unittest.TestCase):
@@ -42,6 +43,7 @@ function get_post_meta($post_id, $key, $single = true) { global $comment_meta; r
 $permalink = ORIGIN . '/test-article/';
 function get_permalink($post) { global $permalink; return $permalink; }
 function wp_strip_all_tags($text) { return strip_tags($text); }
+function shortcode_exists($tag) { return in_array($tag, ['закрыто', '42', 'vip_locker', 'hs_bg_game'], true); }
 function __($text, $domain = '') { return $text; }
 require ADAPTER;
 '''.replace('ENABLED);', ('true' if enabled else 'false') + ');').replace('PRODUCTION_GATE);', ('true' if production_gate else 'false') + ');').replace('ENVIRONMENT;', json.dumps(environment) + ';').replace('ORIGIN', json.dumps(origin)).replace('require ADAPTER;', 'require ' + json.dumps(str(ADAPTER)) + '; require ' + json.dumps(str(CONTROL)) + ';')
@@ -75,6 +77,53 @@ require ADAPTER;
                         '[panelvip]Скрыто[/panelvip]', '[vc_raw_html]PHNjcmlwdD4=[/vc_raw_html]',
                         '[SU_NOTE]Регистр не совпадает[/SU_NOTE]', 'Текст [Hearthstone] в скобках', '[su_note]Незакрытая [скобка[/su_note]'):
             self.assertEqual(self.evaluate(favorite.format(repr(content))), {'postId': 17, 'allowed': False}, content)
+
+    def article_actions(self, content, setup=''):
+        # The asset loader asks for the discussion first. Even with that cached,
+        # the cover and favorites response must agree on which posts are public.
+        return self.evaluate('require ' + json.dumps(str(FAVORITE)) + ';' + '''
+function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
+function do_shortcode($content) { throw new Exception('Reader must never render the article'); }
+''' + '$post->post_content=' + repr(content) + ';' + setup + '''
+hs_reader_comment_article(17);
+$shell = hs_reader_article_favorite_shell(17);
+$response = hs_reader_editorial_favorites(new WP_REST_Request());
+echo json_encode([$shell, $response->data['threads'][0]]);
+''')
+
+    def test_open_article_actions_allow_editorial_notes_and_public_embeds(self):
+        for content in ('Источник [1], характеристики [3/4], бонус [+2/+2].',
+                        'Цена [до обновления] и [Прим. ред.] […]',
+                        '[hs_bg_game id="ba83a873"]', '[hs_bg_strategy id="murloc-hand" source="hs" /]',
+                        '[su_note][hs_deck_link image_id="31"]Маг [2][/hs_deck_link][/su_note]'):
+            with self.subTest(content=content):
+                shell, favorite = self.article_actions(content)
+                self.assertIn('Сохранить статью', shell)
+                self.assertIn('href="#reader-comments"', shell)
+                self.assertEqual(favorite, {'postId': 17, 'allowed': True, 'title': 'Тестовая статья', 'path': '/test-article/'})
+
+    def test_article_actions_reject_unreviewed_or_nested_gates_without_leaking_metadata(self):
+        for content in ('[1][vip_locker]Закрыто[/vip_locker]', '[hs_bg_game id="ba83a873"][panelVIP]Закрыто[/panelVIP]',
+                        '<!-- wp:svl/locker {"content":"Закрыто"} /-->', '[hs_bg_game id="ba83a873"]<!-- wp:svl/locker /-->',
+                        '[1]<div class="svl-locker">Закрыто</div>',
+                        '[hs_deck_link image_id="31"][private]Закрыто[/private][/hs_deck_link]',
+                        '[su_note][hs_bg_strategy id="a"][members_access role="vip"]Текст[/members_access][/su_note]',
+                        '[su_note title="[vip_locker]"]Скрыто[/su_note]', '[1 [unknown]]', '[закрыто для гостей]',
+                        '[42]', '[unknown attr="value"]', '[hs_bg_game_private]', '[hs_deck_link]Текст[/unknown]',
+                        'Открытый текст [не закрыто', '[1] [vip_locker', '[[private]]'):
+            with self.subTest(content=content):
+                self.assertEqual(self.article_actions(content), ['', {'postId': 17, 'allowed': False}])
+
+    def test_public_embed_does_not_override_post_visibility_or_disabled_discussion(self):
+        content = '[hs_bg_game id="ba83a873"]'
+        for setup in ("$post->post_status='private';", "$post->post_status='draft';",
+                      "$post->post_password='protected';", "$post->post_type='attachment';"):
+            with self.subTest(setup=setup):
+                self.assertEqual(self.article_actions(content, setup), ['', {'postId': 17, 'allowed': False}])
+        shell, favorite = self.article_actions(content, "$comment_meta[17]['_hs_reader_comments_disabled']='1';")
+        self.assertTrue(favorite['allowed'])
+        self.assertIn('Сохранить статью', shell)
+        self.assertNotIn('href="#reader-comments"', shell)
 
     def test_editorial_disable_flag_overrides_the_default_for_one_article(self):
         result = self.evaluate("$comment_meta[17]['_hs_reader_comments_disabled']='1'; echo json_encode(array(hs_reader_comment_article(17), hs_reader_comment_article(18))); ")

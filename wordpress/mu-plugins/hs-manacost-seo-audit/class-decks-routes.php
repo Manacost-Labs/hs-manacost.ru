@@ -752,9 +752,9 @@ final class HS_Manacost_SEO_Decks_Routes {
 			return;
 		}
 
+		HS_Manacost_SEO_Feed::intro( $filters, $info['genitive'] );
 		$headings_json = (string) wp_json_encode( self::class_headings(), JSON_UNESCAPED_UNICODE );
 		echo '<header class="hs-decks-class-header" data-class-headings="' . esc_attr( $headings_json ) . '" style="margin:0 0 18px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;">';
-		HS_Manacost_SEO_Feed::render_heading( $info['genitive'] );
 		echo '<p class="hs-decks-class-shortcuts" style="margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:12px;">'
 			. '<a href="' . esc_url( home_url( '/hearthstone-top-decks/' ) ) . '">Все классы</a>'
 			. '<a href="' . esc_url( home_url( '/category/gajdy-hearthstone/' . $info['guide_rubric'] . '/' ) ) . '">Гайды: ' . esc_html( $info['name'] ) . '</a>';

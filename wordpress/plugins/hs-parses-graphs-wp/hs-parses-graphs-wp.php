@@ -19,26 +19,9 @@ define( 'HS_PARSES_GRAPHS_VERSION', '1.4.1' );
 define( 'HS_PARSES_GRAPHS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HS_PARSES_GRAPHS_URL', plugin_dir_url( __FILE__ ) );
 
-/**
- * Register styles and scripts on init but do not enqueue globally.
- * They will be enqueued dynamically in shortcode callbacks.
- */
-add_action( 'wp_enqueue_scripts', 'hs_parses_graphs_register_assets' );
-function hs_parses_graphs_register_assets() {
-	wp_register_style(
-		'hs-parses-graphs-style',
-		HS_PARSES_GRAPHS_URL . 'assets/css/graphs.css',
-		array(),
-		HS_PARSES_GRAPHS_VERSION
-	);
-
-	wp_register_script(
-		'hs-parses-vs-radar',
-		HS_PARSES_GRAPHS_URL . 'assets/js/vs-radar.js',
-		array(),
-		HS_PARSES_GRAPHS_VERSION,
-		true
-	);
+// An in-place update may reach this file first. Leave the theme in charge until both files arrive.
+if ( is_file( __DIR__ . '/radar-frontend.php' ) && is_file( __DIR__ . '/radar-page.php' ) ) {
+	require_once __DIR__ . '/radar-frontend.php';
 }
 
 /**
@@ -200,12 +183,13 @@ function hs_parses_graphs_class_nav( $current ) {
 	if ( ! get_page_by_path( 'vs-radar', OBJECT, 'page' ) ) {
 		return '';
 	}
-	$items = '';
-	$index = 0;
+	$shared = has_filter( 'hs_tool_class_list' );
+	$items  = '';
+	$index  = 0;
 	foreach ( hs_parses_graphs_radar_classes() as $class => $info ) {
 		list( $slug, $name ) = $info;
 		$is_current = strtolower( $class ) === $current;
-		$items     .= sprintf(
+		$link       = sprintf(
 			'<a class="hs-vs-class-chip%1$s" href="%2$s"%3$s><span class="hs-vs-crest" style="--hs-crest:%4$d" aria-hidden="true"></span><span class="hs-vs-class-chip-name">%5$s</span></a>',
 			$is_current ? ' is-current' : '',
 			esc_url( home_url( '/vs-radar/' . $slug . '/' ) ),
@@ -213,7 +197,14 @@ function hs_parses_graphs_class_nav( $current ) {
 			$index,
 			esc_html( $name )
 		);
+		$items     .= $shared ? '<li>' . $link . '</li>' : $link;
 		++$index;
+	}
+	if ( $shared ) {
+		if ( ! has_action( 'wp_enqueue_scripts', 'hs_parses_radar_page_assets' ) ) {
+			do_action( 'hs_enqueue_tool_controls', 'hs-parses-graphs-style' );
+		}
+		return '<div class="hs-tools hs-vs-class-nav">' . apply_filters( 'hs_tool_class_list', $items, __( 'Класс', 'hs-parses-graphs-wp' ) ) . '</div>';
 	}
 	return '<nav class="hs-vs-class-nav" aria-label="' . esc_attr__( 'Класс', 'hs-parses-graphs-wp' ) . '">' . $items . '</nav>';
 }
@@ -536,7 +527,7 @@ function hs_parses_render_vs_radar( $atts ) {
 			<div class="hs-vs-side-panel">
 				<!-- Search -->
 				<div>
-					<input type="text" class="hs-vs-radar-search" placeholder="<?php echo esc_attr__( 'Поиск карты...', 'hs-parses-graphs-wp' ); ?>" />
+					<input type="text" class="hs-vs-radar-search" aria-label="<?php echo esc_attr__( 'Поиск карты', 'hs-parses-graphs-wp' ); ?>" placeholder="<?php echo esc_attr__( 'Поиск карты...', 'hs-parses-graphs-wp' ); ?>" />
 				</div>
 
 				<!-- Selected Card Details -->
@@ -563,7 +554,7 @@ function hs_parses_render_vs_radar( $atts ) {
 					</table>
 				</div>
 
-				<button class="hs-vs-radar-reset-btn">
+				<button type="button" class="hs-vs-radar-reset-btn">
 					<?php echo esc_html__( 'Сбросить фильтры', 'hs-parses-graphs-wp' ); ?>
 				</button>
 			</div>

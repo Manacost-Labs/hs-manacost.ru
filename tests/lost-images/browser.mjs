@@ -57,6 +57,9 @@ ${told('sentence', 'Рада, что эту колоду ослабили!')}${t
 <p data-case="busy">${lost('busy')}</p>
 <p data-case="dropped">${lost('dropped')}</p>
 <p data-case="foreign"><img src="${foreign}/wp-content/uploads/lost-foreign.jpg" width="300" height="200" alt=""></p>
+${['404', '410', '403', '503', 'live', 'drop'].map(id => `<p data-case="remote-${id}"><img crossorigin="anonymous" src="${foreign}/remote-${id}-300x200.jpg" width="300" height="200" alt="Архив"></p>`).join('')}
+<div class="su-carousel" data-case="mixed">${lost('lost-local')}<img src="${plate}" data-lazy-src="${foreign}/remote-lazy.jpg" width="300" height="200" alt="Позже"></div>
+<picture data-case="mixed-picture"><source srcset="/wp-content/uploads/lost-primary.jpg"><img src="${foreign}/remote-other.jpg" width="300" height="200" alt="Другая версия"></picture>
 <div class="code-block" data-case="ad"><a href="/ad-go/banner/">${lost('lost-banner')}</a></div>
 <p data-case="lazy">${lazy('lost-lazy')}</p>
 <div class="su-note" data-case="slider-note"><div class="su-note-inner">${slider('slider', 'lost-slide-1', 'lost-slide-2')}</div></div>
@@ -70,11 +73,21 @@ ${grid('grid', 'lost-tile-1', 'lost-tile-2')}${grid('grid-kept', 'lost-tile-3', 
 <div class="td-module-thumb" data-case="thumb"><a href="#card">${lost('lost-thumb-356x220', 'class="entry-thumb" width="356" height="220"')}</a></div>
 </body></html>`;
 
-let asked = [], loads = {}, online = false;
+let asked = [], loads = {}, online = false, remote = [];
 const server = createServer((request, response) => {
   const name = request.url.replace('/wp-content/uploads/', '');
   // One request per connection: WebKit repeats a broken one on another open connection and would lose the requests there.
   const send = (status, type, body) => { response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', connection: 'close' }); response.end(body); };
+  if (request.headers.host.startsWith('localhost:')) {
+    remote.push(`${request.method} ${request.url}`);
+    if (name.startsWith('/remote-')) {
+      response.setHeader('Access-Control-Allow-Origin', '*');
+      response.setHeader('Timing-Allow-Origin', '*');
+      if (name.startsWith('/remote-live-')) return send(200, 'image/svg+xml', picture(300, 200));
+      if (name.startsWith('/remote-drop-')) return request.socket.destroy();
+      return send(Number(name.split('-')[1]) || 404, 'text/plain', 'no picture');
+    }
+  }
   if (request.url === '/article/') return send(200, 'text/html; charset=utf-8', article(`http://localhost:${server.address().port}`));
   if (request.url === '/mobile-layout.css') return send(200, 'text/css', readFileSync(`${plugins}manacost-mobile-layout/mobile-layout.css`));
   if (request.url === '/art/online') online = true;
@@ -94,6 +107,7 @@ try {
     for (const width of [1440, 768, 390]) {
       const where = `${engine} ${width}px`;
       asked = [];
+      remote = [];
       loads = {};
       online = false;
       const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -151,6 +165,24 @@ try {
       assert.ok(images.copy.loaded && images.copy.src === '/wp-content/uploads/kept.jpg', `a lost small copy gives way to the original, ${say(images.copy)}`);
       assert.ok(images.sizes.loaded && images.sizes.src === '/wp-content/uploads/good.jpg', `a lost srcset size gives way to src, ${say(images.sizes)}`);
       for (const id of ['busy', 'dropped', 'foreign', 'ad']) assert.ok(!images[id].look && images[id].display !== 'none' && boxes[id].height > 0, `${id} is not a lost picture of ours, ${say([images[id], boxes[id]])}`);
+      for (const code of [404, 410]) {
+        const status = await page.locator(`[data-case=remote-${code}] img`).evaluate(img => performance.getEntriesByName(img.src, 'resource').at(-1)?.responseStatus);
+        if (engine === 'chromium') assert.equal(status, code, 'the fixture exposes a definite status to Chromium');
+        assert.equal(boxes[`remote-${code}`].height === 0, status === code, `only a visible HTTP ${code} confirms a lost external file, ${where}`);
+      }
+      for (const id of ['remote-403', 'remote-503', 'remote-live', 'remote-drop', 'mixed']) assert.ok(boxes[id].height > 0, `${id} stays, ${where}`);
+      assert.ok(images['remote-live'].loaded, where);
+      const restored = await page.locator('[data-case=remote-404] img').evaluate(async img => {
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = '/wp-content/uploads/good.jpg';
+        });
+        return img.getBoundingClientRect().height > 0;
+      });
+      assert.ok(restored, `a later replacement for a remote file is visible, ${where}`);
+      assert.deepEqual(remote.filter(call => !/^GET \/(remote-(404|410|403|503|live|drop)-300x200|wp-content\/uploads\/lost-foreign)\.jpg$/.test(call)), [],
+        `no probing, original-size retry or forced lazy loads against other hosts, ${where}`);
       assert.ok(images.good.loaded && !images.good.look, say(images.good));
       assert.ok(images.own.loaded && images.own.look === 'own' && images.own.height > 0, `a component with its own substitute shows it, ${say(images.own)}`);
 

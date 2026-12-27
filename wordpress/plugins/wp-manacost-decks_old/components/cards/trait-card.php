@@ -235,13 +235,13 @@ trait HS_Decks_Card {
                 <div class="deck-stats-row">
                     <div class="deck-stat-item deck-stat-games">
                         <span class="deck-stat-value"><?php echo esc_html($total_games); ?></span>
-                        <span class="deck-stat-label">ИГР</span>
+                        <span class="deck-stat-label">Игр</span>
                     </div>
                     <div class="deck-stat-item deck-stat-winrate-main">
                         <span class="deck-stat-value deck-stat-winrate-value winrate-<?php echo esc_attr($winrate_class); ?>">
                             <?php echo esc_html($winrate_label); ?>%
                         </span>
-                        <span class="deck-stat-label">WINRATE</span>
+                        <span class="deck-stat-label">Винрейт</span>
                     </div>
                 </div>
             </div>
@@ -348,9 +348,7 @@ trait HS_Decks_Card {
     }
 
     private function format_winrate($value) {
-        $formatted = number_format((float) $value, 1, '.', '');
-        $formatted = rtrim(rtrim($formatted, '0'), '.');
-        return $formatted === '' ? '0' : $formatted;
+        return rtrim(rtrim(number_format((float) $value, 1, ',', ''), '0'), ',');
     }
 
     private static function format_game_count($count) {

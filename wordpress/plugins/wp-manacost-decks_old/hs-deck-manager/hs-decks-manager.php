@@ -111,7 +111,7 @@ class HS_Decks_Manager {
     // Колоды без статистики остаются в ленте.
     const FEED_MIN_GAMES = 10;
     /** Смена версии однократно обновляет кэш HTML при изменении разметки или отбора колод. */
-    const FEED_MARKUP_VERSION = '2026-12-26.deck-links-by-host';
+    const FEED_MARKUP_VERSION = '2026-12-27.deck-winrate-labels';
 
     public function __construct() {
         $this->register_data_hooks();
@@ -684,7 +684,7 @@ class HS_Decks_Manager {
                         <select id="filter-sort" name="hs_sort">
                             <option value="date"<?php selected($filters['sort'], 'date'); ?>>Сначала новые</option>
                             <option value="games"<?php selected($filters['sort'], 'games'); ?>>Больше игр</option>
-                            <option value="winrate"<?php selected($filters['sort'], 'winrate'); ?>>Выше winrate</option>
+                            <option value="winrate"<?php selected($filters['sort'], 'winrate'); ?>>Выше винрейт</option>
                             <option value="copies"<?php selected($filters['sort'], 'copies'); ?>>Больше копий</option>
                             <option value="dust"<?php selected($filters['sort'], 'dust'); ?>>Дешевле</option>
                         </select>

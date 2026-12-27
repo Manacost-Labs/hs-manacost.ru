@@ -57,6 +57,9 @@ final class HS_Category_Archive_Data {
 		'naemniki'               => 'alexstrasza',
 	);
 
+	/** Shared listing filter. Older workers without it must omit unfiltered excerpts. */
+	public const PUBLIC_INTRO = array( self::class, 'public_intro' );
+
 	public const VIP_SLUG      = 'vip';
 	public const VIEWS_META    = 'post_views_count';
 	public const NEW_SECONDS   = 3 * DAY_IN_SECONDS;
@@ -88,13 +91,13 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
-	 * Name of a tag as a heading: tags are often lower case («интервью»).
+	 * Use the public category name. Title-case the first letter only for tags.
 	 *
 	 * @param WP_Term $term Category or tag.
 	 */
 	public static function heading_name( WP_Term $term ): string {
-		$name = html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' );
-		return mb_strtoupper( mb_substr( $name, 0, 1 ) ) . mb_substr( $name, 1 );
+		$name = html_entity_decode( self::display_name( $term ), ENT_QUOTES, 'UTF-8' );
+		return self::is_tag( $term ) ? mb_strtoupper( mb_substr( $name, 0, 1 ) ) . mb_substr( $name, 1 ) : $name;
 	}
 
 	/**
@@ -175,12 +178,12 @@ final class HS_Category_Archive_Data {
 		);
 		foreach ( array_reverse( self::ancestors( $term ) ) as $node ) {
 			$out[] = array(
-				'label' => $node->name,
+				'label' => self::display_name( $node ),
 				'url'   => self::link( $node ),
 			);
 		}
 		$out[] = array(
-			'label' => self::is_tag( $term ) ? 'Тег «' . $term->name . '»' : $term->name,
+			'label' => self::is_tag( $term ) ? 'Тег «' . $term->name . '»' : self::display_name( $term ),
 			'url'   => '',
 		);
 		return $out;
@@ -215,7 +218,7 @@ final class HS_Category_Archive_Data {
 		$first = array(
 			'label'   => 'Все',
 			'url'     => self::link( $root ),
-			'count'   => $root->term_id === $term->term_id ? $total : (int) $root->count,
+			'count'   => $tag ? $total : null,
 			'current' => $root->term_id === $term->term_id,
 			'crest'   => '',
 		);
@@ -233,10 +236,10 @@ final class HS_Category_Archive_Data {
 		foreach ( $members as $node ) {
 			$class = self::class_key( $node );
 			$tab   = array(
-				'label'   => $node->name,
+				'label'   => self::display_name( $node ),
 				'url'     => self::link( $node ),
-				// On a tag page a rubric total would read as the number of the tag's posts in it.
-				'count'   => '' === $class && ! $tag ? (int) $node->count : null,
+				// A link opens another archive, whose total is unrelated to the current listing.
+				'count'   => null,
 				'current' => $node->term_id === $term->term_id && $node->taxonomy === $term->taxonomy,
 				'crest'   => $class,
 			);
@@ -407,28 +410,35 @@ final class HS_Category_Archive_Data {
 	}
 
 	/**
+	 * Public text ends at the first access gate, even for nested or unfinished blocks.
+	 * Match restricted Shortcodes Ultimate names with any site prefix. Listing pages can
+	 * render without that regular plugin, including during an upgrade.
+	 *
+	 * @param string $text Raw content, excerpt or SEO description.
+	 */
+	public static function public_intro( string $text ): string {
+		$gate = '~wp:svl/locker|\[(?:vip_locker|panelVIP|access|is_user_logged_in|members_access|members_logged_in|[^\s\[\]/]*?(?:private|members|guests|conditional))(?![\w-])~i';
+		if ( 0 === preg_match( $gate, $text, $match, PREG_OFFSET_CAPTURE ) ) {
+			return $text;
+		}
+		return substr( $text, 0, (int) ( $match[0][1] ?? 0 ) );
+	}
+
+	/**
 	 * Short description: the SEO description written by the editor, else the excerpt or the text start.
 	 *
 	 * @param WP_Post $post Post.
 	 */
 	public static function excerpt( WP_Post $post ): string {
+		if ( '' !== $post->post_password ) {
+			return '';
+		}
 		$text = (string) get_post_meta( $post->ID, '_indexpilot_description', true );
 		if ( '' === trim( $text ) ) {
 			// Intros are often wrapped in [su_note]; drop the shortcode tags but keep the text inside.
 			$text = '' !== trim( $post->post_excerpt ) ? $post->post_excerpt : mb_substr( $post->post_content, 0, 3000 );
 		}
-		// The paid part of a [vip_locker] or legacy [panelVIP] must never reach a listing, even when the
-		// 3000-character cut ends inside it.
-		$text = (string) preg_replace(
-			array(
-				'/\[vip_locker\b.*?\[\/vip_locker\]/isu',
-				'/\[vip_locker\b.*$/isu',
-				'/\[panelVIP\b.*?\[\/panelVIP\]/isu',
-				'/\[panelVIP\b.*$/isu',
-			),
-			' ',
-			$text
-		);
+		$text = self::public_intro( $text );
 		$text = (string) preg_replace( '/\[\/?[a-z][^\]]*\]/iu', ' ', $text );
 		$text = wp_strip_all_tags( $text );
 		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
@@ -702,6 +712,15 @@ final class HS_Category_Archive_Data {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Use the same public name as the VIP hub without changing the saved term.
+	 *
+	 * @param WP_Term $term Category or tag.
+	 */
+	private static function display_name( WP_Term $term ): string {
+		return 'category' === $term->taxonomy && self::VIP_SLUG === $term->slug ? 'VIP-раздел' : $term->name;
 	}
 
 	/**

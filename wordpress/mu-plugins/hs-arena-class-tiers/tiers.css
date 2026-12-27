@@ -746,6 +746,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 
 #hs-arena-class-tiers .hs-act-plot--scatter {
 	height: 380px;
+	margin-block: 20px 34px;
 }
 
 #hs-arena-class-tiers .hs-act-plot__y,
@@ -768,34 +769,19 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	transform: translateX(-50%);
 }
 
-#hs-arena-class-tiers .hs-act-corner {
-	position: absolute;
+#hs-arena-class-tiers .hs-act-corners {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0 8px 8px 40px;
 	color: var(--act-muted);
 	font: 600 11px/14px "Open Sans", Arial, sans-serif;
 	letter-spacing: .2px;
 	text-transform: uppercase;
-	opacity: .75;
-	pointer-events: none;
 }
 
-#hs-arena-class-tiers .hs-act-corner--tl {
-	top: 6px;
-	left: 8px;
-}
-
-#hs-arena-class-tiers .hs-act-corner--tr {
-	top: 6px;
-	right: 8px;
-}
-
-#hs-arena-class-tiers .hs-act-corner--bl {
-	bottom: 6px;
-	left: 8px;
-}
-
-#hs-arena-class-tiers .hs-act-corner--br {
-	right: 8px;
-	bottom: 6px;
+#hs-arena-class-tiers .hs-act-corner:last-child {
+	text-align: right;
 }
 
 #hs-arena-class-tiers .hs-act-dot {
@@ -995,7 +981,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 
 #hs-arena-class-tiers .hs-act-plot--trend {
 	height: 300px;
-	margin: 18px 0 0;
+	margin: 8px 0 0;
 }
 
 #hs-arena-class-tiers .hs-act-plot--trend polyline {
@@ -1035,9 +1021,11 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	box-shadow: 0 0 0 2px var(--act-surface);
 }
 
+/* Shared date axis. Let close updates occupy separate lines above the plot. */
 #hs-arena-class-tiers .hs-act-patch {
-	position: absolute;
-	top: -17px;
+	position: relative;
+	display: block;
+	width: max-content;
 	color: var(--act-muted);
 	font: 600 11px/14px "Open Sans", Arial, sans-serif;
 	white-space: nowrap;

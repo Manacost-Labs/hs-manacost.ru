@@ -228,6 +228,12 @@ const calm = await browser.newContext({ viewport: { width: 1440, height: 1000 },
 await stubArt(calm);
 const calmPage = await calm.newPage();
 await calmPage.goto(`${base}${path}`);
+await calmPage.locator('.hs-alg-group__art').first().evaluate(img => { img.src = 'data:image/webp,invalid'; });
+await calmPage.waitForFunction(() => {
+	const art = document.querySelector('.hs-alg-group__art');
+	return art.naturalWidth && art.src === document.querySelector('.hs-alg-group__card img').src;
+});
+check(true, 'Missing background reuses the visible card even with reduced motion');
 await calmPage.locator('.hs-alg-class[data-class="paladin"]').click();
 check(await calmPage.evaluate(() => document.getElementById('hs-arena-legendaries').getAnimations({ subtree: true }).length === 0 && document.querySelectorAll('.hs-alg-grid img.is-loading').length === 0), 'Reduced motion: no animation, no fading');
 await calm.close();
@@ -244,6 +250,10 @@ await plain.close();
 for (const width of [320, 390, 768, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
+	check(await groups.first().locator('.hs-alg-group__panel').evaluate(panel => {
+		const gap = panel.getBoundingClientRect().bottom - panel.lastElementChild.getBoundingClientRect().bottom;
+		return gap >= 0 && gap <= 14;
+	}), `Panel ends just below the cards at ${width}px`);
 	if (width <= 390) {
 		const tops = await page.locator('.hs-alg-group').evaluateAll(items => items.slice(0, 2).map(item => item.getBoundingClientRect().top));
 		check(tops[1] > tops[0], `One group per row at ${width}px`);

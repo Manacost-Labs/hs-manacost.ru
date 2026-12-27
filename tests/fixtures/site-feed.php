@@ -28,8 +28,14 @@ function is_user_logged_in() { return false; }
 function get_transient( $key ) { return $GLOBALS['transients'][ $key ] ?? false; }
 function set_transient( $key, $value, $ttl ) { $GLOBALS['transients'][ $key ] = $value; }
 function wp_unslash( $value ) { return $value; }
+function plugin_dir_url( $file ) { return '/mu-plugins/' . basename( dirname( $file ) ) . '/'; }
 function home_url( $path = '' ) { return ( $GLOBALS['home'] ?? 'https://example.test' ) . $path; }
-function apply_filters( $hook, $value, ...$args ) { return $GLOBALS['slot_html'][ $args[0] ?? '' ] ?? $value; }
+function apply_filters( $hook, $value, ...$args ) {
+	if ( 'hs_ad_slot_html' === $hook && 'lenta_tile' === $args[0] ) {
+		$GLOBALS['tile_calls'] = ( $GLOBALS['tile_calls'] ?? 0 ) + 1;
+	}
+	return $GLOBALS['slot_html'][ $args[0] ?? '' ] ?? $value;
+}
 function wp_cache_get() { return false; }
 function wp_cache_set() { return true; }
 function wp_date( $format, $ts ) { return ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( new DateTimeZone( 'Europe/Moscow' ) )->format( $format ); }
@@ -42,13 +48,25 @@ function get_post_meta( $id, $key, $single ) { return $GLOBALS['meta'][ $id ][ $
 function get_post_thumbnail_id( $post ) { return $post->ID; }
 function wp_get_attachment_image( $id, $size, $icon, $attr ) { return '<img src="/i/' . (int) $id . '.jpg" loading="' . $attr['loading'] . '" alt="">'; }
 function wp_get_attachment_image_url( $id, $size ) { return '/i/vip.jpg'; }
-function get_terms( $args ) { if ( ! isset( $args['slug'] ) ) { return []; } $map = array( 'pot' => 5, 'meta-game' => 6, 'top-decks-article' => 7, 'novosti' => 8, 'bluepost' => 9, 'new-dopolnenie' => 10 ); return array_values( array_intersect_key( $map, array_flip( $args['slug'] ) ) ); }
+function get_terms( $args ) { if ( ! isset( $args['slug'] ) ) { return []; } $map = array( 'pot' => 5, 'meta-game' => 6, 'top-decks-article' => 7, 'novosti' => 8, 'bluepost' => 9, 'new-dopolnenie' => 10, 'vip' => 11 ); return array_values( array_intersect_key( $map, array_flip( $args['slug'] ) ) ); }
 class WP_Term { public $slug; public $count = 1; public function __construct( $slug ) { $this->slug = $slug; } }
 class WP_Post {
 	public $post_password = ''; public $ID; public $post_title; public $post_content = ''; public $post_excerpt = ''; public $post_modified_gmt = '2026-11-30 10:00:00'; public $slugs; public $ts;
 	public function __construct( $id, $title, $slugs, $ts, $content = '' ) { $this->ID = $id; $this->post_title = $title; $this->slugs = $slugs; $this->ts = $ts; $this->post_content = $content; }
 }
-class WP_Query { private $vars; public function __construct( $vars = array() ) { $this->vars = $vars; } public function get( $key ) { return $this->vars[ $key ] ?? ''; } }
+function update_post_thumbnail_cache( $query ) {}
+class WP_Query {
+	private $vars;
+	public $posts = array();
+	public function __construct( $vars = array() ) {
+		$this->vars = $vars;
+		if ( isset( $vars['tax_query'] ) ) {
+			$pool = array_filter( $GLOBALS['vip_pool'], static fn( $p ) => ! in_array( $p->ID, $vars['post__not_in'] ?? array(), true ) );
+			$this->posts = array_slice( $pool, 0, $vars['posts_per_page'] );
+		}
+	}
+	public function get( $key ) { return $this->vars[ $key ] ?? ''; }
+}
 class FakeDb {
 	public $posts = 'wp_posts'; public $term_relationships = 'wp_tr';
 	public function esc_like( $v ) { return addcslashes( $v, '_%\\' ); }
@@ -57,6 +75,10 @@ class FakeDb {
 $GLOBALS['wpdb'] = new FakeDb();
 
 $root = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-site-feed';
+require dirname( $root ) . '/hs-archetypes/render-parts.php';
+require dirname( $root ) . '/hs-manacost-category-archive/archive.php';
+require dirname( $root ) . '/hs-manacost-category-archive/data.php';
+require dirname( $root ) . '/hs-manacost-category-archive/view.php';
 require $root . '/model.php';
 require $root . '/query.php';
 require $root . '/render.php';
@@ -96,7 +118,8 @@ check( '' === HS_Site_Feed_Model::class_key( array( 'novosti' ) ), 'no class' );
 check( '950' === HS_Site_Feed_Model::views_label( 950 ), 'views < 1000' );
 check( '1,5 тыс.' === HS_Site_Feed_Model::views_label( 1500 ), 'views 1,5' );
 check( '3 тыс.' === HS_Site_Feed_Model::views_label( 2953 ), 'views 3' );
-check( '11 тыс.' === HS_Site_Feed_Model::views_label( 10874 ), 'views 11' );
+check( '10,9 тыс.' === HS_Site_Feed_Model::views_label( 10874 ), 'same rounding as a category' );
+check( '1 млн' === HS_Site_Feed_Model::views_label( 1008000 ), 'views in millions' );
 check( 1 === HS_Site_Feed_Model::read_minutes( 40 ) && 8 === HS_Site_Feed_Model::read_minutes( 1563 ), 'minutes' );
 check( 0 === HS_Site_Feed_Model::offset( 1 ) && 15 === HS_Site_Feed_Model::offset( 2 ), 'offsets (pinned posts are excluded, not skipped)' );
 check( 1 === HS_Site_Feed_Model::page_count( 0 ) && 2 === HS_Site_Feed_Model::page_count( 30 ) && 3 === HS_Site_Feed_Model::page_count( 31 ), 'page count' );
@@ -145,7 +168,7 @@ check( str_contains( $html, '29 ноября</b> <span>воскресенье</s
 check( ! str_contains( $html, '<script>' ) && str_contains( $html, '&lt;script&gt;' ), 'title escaped' );
 check( str_contains( $html, '8 мин' ) && str_contains( $html, '3 тыс.' ), 'minutes and views' );
 check( str_contains( $html, 'Разработчики рассказывают' ), 'SEO description without tags' );
-check( str_contains( $html, 'Для подписчиков VIP' ) && str_contains( $html, 'hs-sf-crest--shaman' ), 'vip row and crest' );
+check( str_contains( strip_tags( $html ), 'Для подписчиков VIP' ) && str_contains( $html, 'hs-sf-crest--shaman' ), 'vip row and crest' );
 check( ! str_contains( $html, '#post_excerpt' ) && ! str_contains( $html, 'Тизер' ), 'smart-tag description skipped, gated VIP text never used' );
 check( str_contains( $html, 'data-id="11"' ), 'rows carry ids for de-duplication' );
 check( 3 === substr_count( $html, 'tabindex="-1" aria-hidden="true"' ), 'duplicate image links hidden from tab order' );
@@ -170,9 +193,32 @@ $tiled = HS_Site_Feed_Render::latest( $posts );
 check( $GLOBALS['observed'] === array_slice( $posts, 0, -1 ), 'displaced card must not advance sitemap dates' );
 check( get_transient( 'hs_seo_news_lastmod' ) === $day1, 'The sitemap uses the latest visible date after the partner tile displaced a card' );
 check( substr_count( $tiled, '<article class="hs-sf-card' ) === substr_count( $latest, '<article class="hs-sf-card' ) - 1 && str_contains( $tiled, '<i data-slot="tile"></i></div></section>' ), 'partner tile takes the last card place' );
+$restricted = new WP_Post( 17, 'Заметка', array(), $day0, 'Открытый текст [su_members]Закрытый фрагмент[/su_members]' );
+$public_row = HS_Site_Feed_Render::rows( array( $restricted ) );
+check( str_contains( $public_row, 'Открытый текст' ) && ! str_contains( $public_row, 'Закрытый фрагмент' ), 'Feed excludes closed content' );
+$restricted->post_password = 'protected';
+$meta[17]['_indexpilot_description'] = 'Частный анонс';
+check( ! str_contains( HS_Site_Feed_Render::rows( array( $restricted ) ), 'Частный анонс' ), 'No password-protected excerpt from SEO fields' );
+// The fifth article is VIP. An active partner tile displaces it from the lead grid only.
+$leaders = array_merge( array_slice( $posts, 0, 2 ), array(
+	new WP_Post( 14, 'Маг', array(), $day0 ),
+	new WP_Post( 15, 'Охотник', array(), $day0 ),
+	$posts[2],
+) );
+$vip_pool = array( $posts[2] );
+$tile_calls = 0;
+$pinned = array_map( static fn( $p ) => $p->ID, $leaders );
+$grid = HS_Site_Feed_Render::latest( $leaders, $pinned );
+check( 1 === $tile_calls && 1 === substr_count( $grid, 'data-slot="tile"' ), 'Resolve and render the partner tile once' );
+check( ! str_contains( $grid, 'data-id="13"' ) && array(11, 12, 14, 15) === $pinned && HS_Site_Feed_Query::vip( 3, $pinned ) === $vip_pool, 'The fifth VIP article displaced by the ad remains available in the feed and sidebar' );
+unset( $GLOBALS['slot_html']['lenta_tile'] );
+$grid = HS_Site_Feed_Render::latest( $leaders, $pinned );
+check( str_contains( $grid, 'data-id="13"' ) && count( $pinned ) === 5 && ! HS_Site_Feed_Query::vip( 3, $pinned ), 'No duplicate of the visible fifth VIP article when the ad is absent' );
 $rowed = HS_Site_Feed_Render::rows( $posts );
 check( 1 === substr_count( $rowed, 'data-slot="row"' ), 'one partner row in the feed' );
 $GLOBALS['slot_html'] = array();
+$vip_pool = $posts;
+check( HS_Site_Feed_Query::vip( 2, array( $posts[0]->ID ) ) === array_slice( $posts, 1, 2 ), 'backfill VIP from outside the lead grid' );
 $vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
 check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
 
@@ -219,6 +265,8 @@ HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'rubrika' => '', '
 check( ! isset( $GLOBALS['observed'] ), 'Filter and pagination variants do not publish their rows' );
 
 require $root . '/feed.php';
+HS_Site_Feed::register();
+check( isset( $GLOBALS['filters']['hs_vip_price_from'] ) && HS_Site_Feed_Render::VIP_PRICE_FROM === $GLOBALS['filters']['hs_vip_price_from']( 0 ), 'The VIP hub inherits the price on the feed' );
 HS_Site_Feed::metadata();
 check( empty( $GLOBALS['filters']['indexpilot_title'] ), 'other pages unchanged' );
 $GLOBALS['feed_page'] = true;
@@ -228,7 +276,10 @@ check( empty( $GLOBALS['filters']['indexpilot_title'] ), 'pagination unchanged' 
 $_GET = array();
 HS_Site_Feed::metadata();
 check( str_contains( $GLOBALS['filters']['indexpilot_title'](), 'обновления Hearthstone' ), 'feed title' );
-check( str_contains( $plain, '<h1><span>Лента сайта</span></h1>' ) && ! str_contains( $plain, 'hs-sf-patches' ), 'feed owns the single H1 without SEO patch block' );
+check( ! str_contains( $plain, '<h1' ) && str_contains( $plain, '<h2' ) && ! str_contains( $plain, 'hs-sf-patches' ), 'Filtering keeps the list heading below the page title' );
+$header = HS_Site_Feed_Render::heading();
+check( substr_count( $header, '<h1' ) === 1 && str_contains( $header, 'Лента сайта</h1>' ) && str_contains( $header, 'hs-cat-head__art' ), 'Feed has a single section heading' );
+check( str_contains( $header, 'href="https://example.test/"' ) && str_contains( $header, 'aria-current="page"' ), 'Breadcrumbs link home' );
 check( ! method_exists( HS_Site_Feed_Render::class, 'updates' ) && ! method_exists( HS_Site_Feed_Query::class, 'updates' ), 'SEO patch summary block removed' );
 
 echo "PASS\n";
