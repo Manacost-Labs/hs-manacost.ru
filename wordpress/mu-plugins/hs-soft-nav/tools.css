@@ -2,6 +2,7 @@
 :root {
 	--hs-tool-panel: #082a42;
 	--hs-tool-current: #ffca5f;
+	--hs-tool-action: #e2ac40;
 	--hs-tool-heading: #12384e;
 	--hs-tool-text: #152f41;
 	--hs-tool-tint: #eff4f7;
@@ -10,6 +11,7 @@
 }
 
 html[data-hs-theme="dark"] {
+	--hs-tool-action: #d6a03a;
 	--hs-tool-text: #e7eef4;
 	--hs-tool-tint: #273844;
 	--hs-tool-good: #69d7a4;
@@ -99,6 +101,10 @@ html[data-hs-theme="dark"] {
 #hs-card-library .hscl-modes:not([data-hs-modes]),
 #hs-assemble .hsa-tabs:not([data-hs-modes]),
 #hs-archetypes .hs-arch-tools:not([data-hs-modes]),
+#hs-arena-class-tiers .hs-act-switch,
+#hs-arena-legendaries .hs-alg-order,
+#hs-patches .hp-versions,
+#hs-bg-catalog .switch,
 :is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] {
 	display: flex;
 	align-items: center;
@@ -116,6 +122,10 @@ html[data-hs-theme="dark"] {
 #hs-card-library .hscl-modes li > a:not([data-hs-mode]),
 #hs-assemble .hsa-tabs > a:not([data-hs-mode]),
 #hs-archetypes .hs-arch-formats li > :is(a, span),
+#hs-arena-class-tiers .hs-act-switch button,
+#hs-arena-legendaries .hs-alg-order button,
+#hs-patches .hp-versions button,
+#hs-bg-catalog .switch button,
 :is(#hs-archetypes, #hs-card-library, #hs-meta, #hs-matchups, #hs-assemble, .hs-tools) [data-hs-modes] [data-hs-mode] {
 	display: inline-flex;
 	position: relative;
@@ -474,32 +484,16 @@ html[data-hs-theme="dark"] {
 }
 
 #hs-arena-card-tiers .hs-ctl-switch .hs-swap-bar,
-#hs-arena-card-tiers .hs-ctl-switch ul:not(.has-swap-bar) a[aria-current],
-#hs-arena-card-tiers .hs-ctl-seg input:checked + span,
-#hs-arena-class-tiers .hs-act-switch button[aria-pressed="true"],
-#hs-arena-legendaries .hs-alg-classes button[aria-pressed="true"],
 #mc-arena .ah-classes a[aria-current],
 #hs-bg-heroes .hs-bgh-seg button[type="button"][aria-pressed="true"],
 #hs-bg-timewarp .hs-bgt-seg button[type="button"][aria-pressed="true"],
 #hs-bg-heroes .hs-bgh-switch .hs-swap-bar,
 #hs-bg-timewarp .hs-bgt-switch .hs-swap-bar,
-#hs-bg-catalog .topline .switch button[aria-pressed="true"],
-#hs-bg-catalog #view .sections a.current,
-#hs-bg-games .hs-bgg-filters .hs-bgg-opt.is-current,
 #hs-bg-video .hs-bgv-item[aria-current="true"] .hs-bgv-item__now {
 	background: var(--hs-tool-current);
 	color: var(--hs-tool-panel);
 	border-radius: var(--hs-tool-radius);
 	box-shadow: none;
-}
-
-#hs-arena-card-tiers .hs-ctl-switch ul.has-swap-bar a[aria-current="page"] {
-	color: var(--hs-tool-panel);
-	text-decoration: none;
-}
-
-#hs-arena-card-tiers .hs-ctl-switch .hs-swap-bar {
-	border: 0;
 }
 
 #hs-arena-card-tiers .hs-ctl-switch a[aria-current] .hs-ctl-switch__all,
@@ -508,19 +502,106 @@ html[data-hs-theme="dark"] {
 	border-color: currentColor;
 }
 
-#hs-arena-card-tiers .hs-ctl-switch li a,
-#hs-arena-card-tiers .hs-ctl-seg label span,
-#hs-bg-catalog #view .sections a {
-	border-bottom: 0;
-}
-
+#hs-arena-card-tiers .hs-ctl-switch a,
+#hs-arena-card-tiers .hs-ctl-seg label input + span,
+#hs-arena-card-tiers .hs-ctl-search input,
+#hs-arena-card-tiers .hs-ctl-select select,
+#hs-arena-legendaries .hs-alg-classes button,
+#hs-arena-legendaries .hs-alg-sort select,
+#hs-arena-legendaries .hs-alg-search input,
+#hs-bg-catalog .controls > button,
+#hs-bg-catalog .find,
+#hs-bg-catalog :is(#types, #options, #tiers) button,
+#hs-bg-catalog #view .boardChoices button,
+#hs-patches .hp-controls :is(button, select),
+#hs-patches .hp-icons button,
+#hs-bg-games .hs-bgg-badge--link > a,
 #hs-bg-catalog #view .sections a {
 	min-height: 44px;
-	padding: 4px 8px;
 	border-radius: var(--hs-tool-radius);
 }
 
-#hs-matchups .mu-pages [aria-current],
+#hs-bg-games .hs-bgg-badges ul {
+	align-items: center;
+}
+
+#hs-bg-games .hs-bgg-badges .hs-bgg-badge--link {
+	height: auto;
+	border-radius: var(--hs-tool-radius);
+}
+
+#hs-arena-legendaries .hs-alg-order button,
+#hs-bg-catalog #browse #stars {
+	min-width: 44px;
+}
+
+#hs-arena-class-tiers .hs-act-switch,
+#hs-arena-legendaries .hs-alg-order {
+	overflow: visible;
+}
+
+#hs-arena-legendaries .hs-alg-order button + button {
+	border-left: 0;
+}
+
+#hs-bg-catalog #view .sections a {
+	padding: 4px 8px;
+	border-bottom: 0;
+}
+
+/* Numeric and range pagination use the same targets. Keep gaps and disabled text plain. */
+#hs-bg-games .hs-bgg-pager :is(a, span),
+#hs-matchups .mu-pages a,
+#hs-card-library .hscl-pages :is(a, span),
+#hs-bg-catalog #view .pager button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 4px 10px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: var(--hs-tool-radius);
+	color: var(--hs-filter-text);
+	font-weight: 700;
+	text-decoration: none;
+}
+
+#hs-bg-games .hs-bgg-pager a:hover,
+#hs-matchups .mu-pages a:hover,
+#hs-card-library .hscl-pages a:hover,
+#hs-bg-catalog #view .pager button:enabled:hover,
+#hs-arena-class-tiers .hs-act-switch button:hover,
+#hs-arena-legendaries .hs-alg-order button:hover,
+#hs-patches .hp-versions button:hover,
+#hs-bg-catalog .switch button:enabled:hover {
+	background: var(--hs-filter-hover);
+	color: #fff;
+}
+
+#hs-bg-games .hs-bgg-button,
+#hs-arena-card-tiers .hs-ctl-apply,
+#hs-bg-catalog :is(#types, #options) .foot [data-done] {
+	min-height: 44px;
+	border-radius: 4px;
+	font-weight: 700;
+}
+
+#hs-bg-games .hs-bgg-card__foot .hs-bgg-button:not(.hs-bgg-button--quiet),
+#hs-arena-card-tiers .hs-ctl-apply,
+#hs-bg-catalog :is(#types, #options) .foot [data-done] {
+	background: var(--hs-tool-action);
+	color: var(--hs-tool-panel);
+	border-color: transparent;
+}
+
+#hs-bg-games .hs-bgg-card__foot .hs-bgg-button:not(.hs-bgg-button--quiet):hover,
+#hs-arena-card-tiers .hs-ctl-apply:hover,
+#hs-bg-catalog :is(#types, #options) .foot [data-done]:hover {
+	background: var(--hs-filter-accent);
+}
+
 #hs-expansions .hs-exp-years li a,
 #hs-bg-video .hs-bgv-playlist a[aria-current] {
 	background: var(--hs-tool-tint);
@@ -536,6 +617,10 @@ html[data-hs-theme="dark"] {
 }
 
 #hs-expansions .hs-exp-years li a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	box-sizing: border-box;
 	padding: 10px 12px;
 }
 
@@ -638,6 +723,22 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 #hs-archetypes .hs-arch-switch li > [aria-current],
 #hs-archetypes .hs-arch-classes a[aria-current],
 #hs-card-library .hscl-kinds li > a[aria-current],
+#hs-arena-class-tiers .hs-act-switch button[aria-pressed="true"],
+#hs-arena-legendaries :is(.hs-alg-classes, .hs-alg-order) button[aria-pressed="true"],
+#hs-arena-card-tiers .hs-ctl-switch li a[aria-current],
+#hs-arena-card-tiers .hs-ctl-seg label input:checked + span,
+#hs-bg-games .hs-bgg-filters .hs-bgg-opt[aria-current],
+#hs-bg-games .hs-bgg-pager span[aria-current],
+#hs-card-library .hscl-pages span[aria-current],
+#hs-matchups .mu-pages a[aria-current],
+#hs-expansions .hs-exp-years li a[aria-current],
+#hs-patches.hs-tools .hp-versions button[aria-pressed="true"],
+#hs-patches .hp-icons button[aria-pressed="true"],
+#hs-bg-catalog :is(#browse, #view) .switch button[aria-pressed="true"]:enabled,
+#hs-bg-catalog #view .sections a.current,
+#hs-bg-catalog #view :is(.boardChoices, .pager) button[aria-pressed="true"]:enabled,
+#hs-bg-catalog :is(#types, #options, #tiers) button[aria-pressed="true"]:enabled,
+#hs-bg-catalog .controls > button[aria-pressed="true"],
 :is(#hs-meta, #hs-matchups, .hs-tools) [data-hs-swap-nav] li > a[aria-current] {
 	background: var(--hs-filter-current);
 	color: #fff;
@@ -672,6 +773,17 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 
 /* Windows high contrast suppresses backgrounds and inset shadows. Keep focus independent of selection. */
 @media (forced-colors: active) {
+	#hs-arena-card-tiers .hs-ctl-seg label input:checked + span,
+	#hs-arena-card-tiers .hs-ctl-switch a[aria-current],
+	#hs-arena-class-tiers .hs-act-switch button[aria-pressed="true"],
+	#hs-arena-legendaries :is(.hs-alg-classes, .hs-alg-order) button[aria-pressed="true"],
+	#hs-bg-games :is(.hs-bgg-filters, .hs-bgg-pager) [aria-current],
+	#hs-card-library .hscl-pages span[aria-current],
+	#hs-matchups .mu-pages a[aria-current],
+	#hs-expansions .hs-exp-years li a[aria-current],
+	#hs-patches :is(.hp-versions, .hp-icons) button[aria-pressed="true"],
+	#hs-bg-catalog :is(#browse, #view) button[aria-pressed="true"],
+	#hs-bg-catalog #view .sections a.current,
 	#hs-archetypes .hs-arch-classes a[aria-current],
 	#hs-meta .hm-controls [data-hs-swap-nav="class"] li a[aria-current] {
 		border-bottom: 3px solid Highlight;
