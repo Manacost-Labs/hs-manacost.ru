@@ -86,12 +86,19 @@ request() {
   # reload closes open connections, and a request already on its way ends with curl 16. HTTP/2 lets
   # a client repeat it on a new connection (RFC 9113, section 8.7).
   if (( (batch_exit == 28 || batch_exit == 16) && next_request + 1 >= ${#statuses[@]} )); then
+    local interrupted_status="${statuses[next_request]:-000}"
+    if [[ "$interrupted_status" != 000 && "$interrupted_status" != "$expected_status" ]]; then
+      echo "FAIL: $domain via $ip$path returned $interrupted_status, expected $expected_status" >&2
+      return 1
+    fi
     local reason='timed out'
     if (( batch_exit == 16 )); then reason='lost its connection'; fi
     echo "RETRY: $domain via $ip$path $reason (curl $batch_exit), retrying once in 2 s" >&2
     sleep 2
     : > "$temporary_directory/headers"
     : > "$temporary_directory/body"
+    # mapfile -O keeps existing entries when the retry produces no status line.
+    unset 'statuses[next_request]'
     fetch_batch "$domain" "$ip" "$insecure" true
   fi
   if (( batch_exit != 0 && next_request + 1 >= ${#statuses[@]} )); then
