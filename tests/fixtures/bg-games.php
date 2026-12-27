@@ -308,6 +308,18 @@ check(str_contains($empty, 'Партии загружаются') && str_contain
 $paged = HS_BG_Games_Render::page([$game], 2, 3, 1796480000, [$game], ['hero' => '', 'type' => '', 'rating' => 0], 1);
 check(str_contains($paged, '<span aria-current="page">2</span>') && str_contains($paged, 'href="https://hs-manacost.ru/battleground/games/"') && str_contains($paged, 'href="https://hs-manacost.ru/battleground/games/page/3/"'), 'Pager links');
 
+$pager_filter = ['hero' => '', 'type' => 'MURLOC', 'rating' => 8000];
+foreach ([1, 2, 12, 23, 24] as $current) {
+    $long_feed = HS_BG_Games_Render::page([$game], $current, 24, 1796480000, [$game], $pager_filter, 236);
+    preg_match('~<nav class="hs-bgg-pager".*?</nav>~s', $long_feed, $pager);
+    check(isset($pager[0]) && substr_count($pager[0], '<a ') <= 4 && str_contains($pager[0], '<span aria-current="page">' . $current . '</span>'), 'Long feed keeps a compact current page ' . $current);
+    foreach ([1, $current - 1, $current + 1, 24] as $target) {
+        if ($target !== $current && $target >= 1 && $target <= 24) {
+            check(str_contains($pager[0], 'href="' . esc_url(HS_BG_Games_Filters::url($pager_filter, $target)) . '">' . $target . '</a>'), 'Reach page ' . $target . ' from ' . $current . ' with both filters');
+        }
+    }
+}
+
 // ---------- Series and charts ----------
 check($game['series']['stats'] === [4, 4, 8, 12, 69, 125, 205, 182, 1577, 2457, 6195, 7370, 13124, 22209], 'Board strength per turn');
 check($game['series']['mmr'] === [4587, 4887] && $game['series']['streak'] === 5 && count($game['series']['rivals']) === 7 && count($game['series']['hp']) === 14, 'Rating, streak and health of all eight heroes');

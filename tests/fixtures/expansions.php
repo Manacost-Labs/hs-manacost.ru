@@ -238,9 +238,16 @@ check(!str_contains($html, 'tron-prilivov'), 'A mini-set tag without posts is no
 check(str_contains($html, '<img class="hs-exp-mini__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-expansions/mini/across-the-timeways.webp" alt="" width="800" height="308" decoding="async" loading="lazy">'), 'Mini-set art from the plugin folder, decorative');
 check(1 === preg_match('#<span class="hs-exp-mini__badge"><img class="hs-exp-mini__logo" src="https://fixture\.invalid/wp-content/mu-plugins/hs-expansions/mini-logos/across-the-timeways\.webp" alt="Мини-набор" width="414" height="301" decoding="async" loading="lazy"></span> #u', $html), "The mini-set's own logo; its ribbon names the kind, so the kind is its text alternative");
 check(str_contains($html, " <span class=\"hs-exp-mini__text\"><span class=\"hs-exp-mini__name\">«\u{2060}Эхо Бесконечности\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-01-13">13 января 2026</time></span>'), 'Mini-set name and day as text');
-check(str_contains($html, 'alt="Классовые наборы" width="480" height="345"') && str_contains($html, "<span class=\"hs-exp-mini__name\">«\u{2060}В розыске\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class sets logo, name and day');
+$setsBySlug = array_column($sets, null, 'slug');
+foreach (['escape-from-violet-hold' => 'В розыске', 'cataclysm' => 'Исцеление Азерота'] as $slug => $name) {
+    $item = HS_Expansions_Render::card($setsBySlug[$slug], '', true);
+    [, $mini] = explode('<div class="hs-exp-mini">', $item, 2);
+    [$width, $height] = $setsBySlug[$slug]['logo'];
+    check(str_contains($mini, "/logos/$slug.webp\" alt=\"\" width=\"$width\" height=\"$height\""), 'Use the Russian expansion logo and its size for ' . $name);
+    check(str_contains(strip_tags($mini), 'Классовые наборы') && str_contains($mini, $name), 'Class set kind and name are visible in Russian: ' . $name);
+}
+check(str_contains($html, "<span class=\"hs-exp-mini__name\">«\u{2060}В розыске\u{2060}»</span>" . ' <time class="hs-exp-mini__date" datetime="2026-08-25">25 августа 2026</time>'), 'Class set name and day');
 check(substr_count($html, '</span> <time class="hs-exp-card__date"') === 40 && substr_count($html, '</span> <time class="hs-exp-mini__date"') === 18, 'A space keeps the kind or name apart from the day in every link name');
-check(!str_contains($html, 'hs-exp-mini__kind'), 'No text label on the mini-card');
 check(substr_count($html, '></span> <span class="hs-exp-mini__text">') === 18, 'A space keeps the logo alt apart from the name in every mini-card link name');
 check(1 === preg_match('#<li class="hs-exp-card has-extra"><a class="hs-exp-card__in" href="https://hs-manacost.ru/tag/kataklizm/">(?:(?!</li>).)*?</a><div class="hs-exp-mini">(?:(?!</li>).)*?Исцеление Азерота(?:(?!</li>).)*?</div></li>#u', $html), 'The mini-card follows its card inside the same item');
 $eagerMini = preg_match_all('#<img class="hs-exp-mini__(?:art|logo)"[^>]*loading="eager"#', $html);

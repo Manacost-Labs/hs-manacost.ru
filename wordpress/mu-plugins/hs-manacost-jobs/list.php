@@ -22,12 +22,13 @@ final class HS_Jobs_List {
 	 * @param int                        $views_id  Published list page whose views are counted, or 0.
 	 */
 	public static function html( array $vacancies, int $views_id = 0 ): string {
-		$groups = HS_Jobs_Model::group( $vacancies );
+		$groups  = HS_Jobs_Model::group( $vacancies );
+		$all_hot = count( $vacancies ) > 1 && ! in_array( false, array_column( $vacancies, 'hot' ), true );
 		return '<div id="mc-jobs" class="mcj-list" data-view="list"' . ( $views_id > 0 ? ' data-views="' . $views_id . '"' : '' ) . '>'
 			. self::banner( count( $vacancies ), count( $groups ) )
 			. self::perks()
-			. '<div class="mcj-stitle" id="mcj-list"><h2>Вакансии</h2></div>'
-			. ( $vacancies ? self::toolbar( $groups, count( $vacancies ) ) . self::groups( $groups ) : self::none() )
+			. '<h2 class="hs-article-component hs-v-section" id="mcj-list">Вакансии</h2>'
+			. ( $vacancies ? self::toolbar( $groups, count( $vacancies ) ) . self::groups( $groups, $all_hot ) : self::none() )
 			. self::steps()
 			. self::faq()
 			. self::cta()
@@ -94,13 +95,16 @@ final class HS_Jobs_List {
 	 * @param int                                                                            $total  Number of vacancies.
 	 */
 	private static function toolbar( array $groups, int $total ): string {
+		$search = '<label class="mcj-search">' . HS_Jobs_Render::icon( 'search' ) . '<input type="search" data-input="q" placeholder="Поиск: гайды, монтаж, WordPress…" autocomplete="off" aria-label="Поиск по вакансиям"></label>';
+		if ( count( $groups ) < 2 ) {
+			return '<div class="mcj-toolbar">' . $search . '</div>';
+		}
 		$chips = self::chip( 'all', 'Все', 'var(--navy)', 'all', $total, true );
 		foreach ( $groups as $group ) {
 			$cat    = $group['category'];
 			$chips .= self::chip( (string) $cat['slug'], (string) $cat['name'], (string) $cat['color'], (string) $cat['icon'], count( $group['items'] ), false );
 		}
-		return '<div class="mcj-toolbar">'
-			. '<label class="mcj-search">' . HS_Jobs_Render::icon( 'search' ) . '<input type="search" data-input="q" placeholder="Поиск: гайды, монтаж, WordPress…" autocomplete="off" aria-label="Поиск по вакансиям"></label>'
+		return '<div class="mcj-toolbar">' . $search
 			. '<div class="mcj-cats" role="group" aria-label="Категории">' . $chips . '</div></div>';
 	}
 
@@ -122,16 +126,17 @@ final class HS_Jobs_List {
 	/**
 	 * Category groups with vacancy rows.
 	 *
-	 * @param list<array{category: array<string, mixed>, items: list<array<string, mixed>>}> $groups Groups.
+	 * @param list<array{category: array<string, mixed>, items: list<array<string, mixed>>}> $groups  Groups.
+	 * @param bool                                                                           $all_hot Announce urgency once for the whole list.
 	 */
-	private static function groups( array $groups ): string {
-		$html = '';
+	private static function groups( array $groups, bool $all_hot ): string {
+		$html = $all_hot ? '<p class="mcj-priority">Все вакансии срочные</p>' : '';
 		foreach ( $groups as $group ) {
 			$cat   = $group['category'];
 			$count = count( $group['items'] );
 			$rows  = '';
 			foreach ( $group['items'] as $vacancy ) {
-				$rows .= self::row( $vacancy );
+				$rows .= self::row( $vacancy, ! $all_hot );
 			}
 			$html .= '<section class="mcj-group" style="--c:' . esc_attr( (string) $cat['color'] ) . '" data-group="' . esc_attr( (string) $cat['slug'] ) . '">'
 				. '<div class="mcj-group-h"><span class="mcj-ico">' . HS_Jobs_Render::icon( (string) $cat['icon'] ) . '</span><h3>' . esc_html( (string) $cat['name'] ) . '</h3>'
@@ -146,13 +151,14 @@ final class HS_Jobs_List {
 	/**
 	 * One vacancy row; also used for «Похожие вакансии».
 	 *
-	 * @param array<string, mixed> $vacancy Vacancy.
+	 * @param array<string, mixed> $vacancy  Vacancy.
+	 * @param bool                 $show_hot Include the per-vacancy urgency label.
 	 */
-	public static function row( array $vacancy ): string {
+	public static function row( array $vacancy, bool $show_hot = true ): string {
 		$cat    = $vacancy['category'];
 		$search = mb_strtolower( $vacancy['title'] . ' ' . $vacancy['summary'] . ' ' . implode( ' ', $vacancy['tags'] ) . ' ' . $cat['name'] );
 		$pay    = HS_Jobs_Render::pay( $vacancy );
-		$hot    = $vacancy['hot'] ? '<span class="mcj-hot">Срочно</span>' : '';
+		$hot    = $show_hot && $vacancy['hot'] ? '<span class="mcj-hot">Срочно</span>' : '';
 		$draft  = 'private' === $vacancy['status'] ? '<span class="mcj-private">Скрыта</span>' : '';
 		return '<a class="mcj-row" style="--c:' . esc_attr( (string) $cat['color'] ) . '" href="' . esc_url( (string) $vacancy['url'] ) . '" data-cat="' . esc_attr( (string) $cat['slug'] ) . '" data-search="' . esc_attr( $search ) . '">'
 			. '<span class="mcj-ico">' . HS_Jobs_Render::icon( (string) $cat['icon'] ) . '</span>'
@@ -181,7 +187,7 @@ final class HS_Jobs_List {
 		foreach ( $steps as $step ) {
 			$html .= '<div class="mcj-step"><b>' . esc_html( $step[0] ) . '</b><small>' . esc_html( $step[1] ) . '</small></div>';
 		}
-		return '<div class="mcj-stitle" style="--c:var(--red)"><h2>Как проходит отбор</h2></div><div class="mcj-steps">' . $html . '</div>';
+		return '<h2 class="hs-article-component hs-v-section">Как проходит отбор</h2><div class="mcj-steps">' . $html . '</div>';
 	}
 
 	/** Frequently asked questions. */
@@ -196,7 +202,7 @@ final class HS_Jobs_List {
 		foreach ( $items as $index => $item ) {
 			$html .= '<details' . ( 0 === $index ? ' open' : '' ) . '><summary>' . esc_html( $item[0] ) . '</summary><p>' . esc_html( $item[1] ) . '</p></details>';
 		}
-		return '<div class="mcj-stitle" style="--c:var(--navy)"><h2>Вопросы</h2></div><div class="mcj-faq">' . $html . '</div>';
+		return '<h2 class="hs-article-component hs-v-section">Вопросы</h2><div class="mcj-faq">' . $html . '</div>';
 	}
 
 	/** Free application call to action with its form. */

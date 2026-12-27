@@ -199,7 +199,8 @@ function card_library_sample( string $path, array $query ) {
 					$cards[ $key ]['wiki']['generated_card_ids'] = array( 'EX1_001' );
 					$cards[ $key ]['wiki']['related_card_ids']   = array( 'EX1_116t', 'JAIL_EVENT_100t', 'EX1_116t', '../../invalid' );
 					$cards[ $key ]['images']['art']              = 'https://api.kolodahearthstone.com/uploads/art/test.jpg';
-					$cards[ $key ]['images']['golden']           = 'https://invalid.example/malicious.png';
+					$cards[ $key ]['images']['golden']           = 'https://api.kolodahearthstone.com/uploads/golden/test.png';
+					$cards[ $key ]['images']['diamond']          = 'https://invalid.example/malicious.png';
 				}
 			}
 		}

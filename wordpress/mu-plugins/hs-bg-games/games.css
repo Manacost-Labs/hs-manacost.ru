@@ -684,7 +684,7 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-opt.is-curre
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__body {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 236px;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
 	margin-top: 12px;
 	align-items: center;
@@ -798,10 +798,15 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button {
 	color: #1b1f22;
 }
 
+@container bgg-card (min-width: 761px) {
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__chrono .hs-bgg-tiles {
+		grid-template-columns: repeat(auto-fit, minmax(236px, 1fr));
+	}
+}
+
 /* A narrow card (an article column, a tablet): picks in one compact row, both buttons on one line. */
 @container bgg-card (max-width: 760px) {
 	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-card__body {
-		grid-template-columns: minmax(0, 1fr);
 		gap: 8px;
 		margin-top: 8px;
 	}
@@ -1856,8 +1861,9 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-button {
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-pager ul {
 	display: flex;
+	align-items: center;
 	flex-wrap: wrap;
-	gap: 6px;
+	gap: 4px;
 	margin: 24px 0 0;
 	padding: 0;
 	list-style: none;
@@ -1997,12 +2003,13 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	display: flex;
+	flex-wrap: wrap;
 	gap: 14px;
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__block {
+	flex: 1 1 260px;
 	min-width: 0;
 	padding: 14px 16px;
 	border: 1px solid var(--bgg-line);
@@ -2011,7 +2018,7 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__block--wide {
-	grid-column: 1 / -1;
+	flex-basis: 100%;
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__scroll {
@@ -2055,6 +2062,40 @@ html[data-hs-theme="dark"] :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-offer__mark 
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__table a:hover {
 	text-decoration: underline;
+}
+
+/* Keep the figures in columns, with the longer minion names directly below each build. */
+@media (max-width: 767px) {
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__block--wide {
+		padding-inline: 8px;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__table,
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__table :is(thead, tbody) {
+		display: block;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__table tr {
+		display: grid;
+		grid-template-columns: 1.5fr .8fr 1.25fr 1.15fr;
+		align-items: center;
+		border-bottom: 1px solid var(--bgg-line);
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__table tr > :is(th, td) {
+		padding: 6px 3px;
+		border: 0;
+		font-size: 13px;
+		line-height: 1.35;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	:is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__table tr > :last-child {
+		grid-column: 1 / -1;
+		padding-top: 0;
+		color: var(--bgg-muted);
+	}
 }
 
 :is(#hs-bg-games, .hs-bgg-embed) .hs-bgg-builds__list {

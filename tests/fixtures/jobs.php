@@ -138,6 +138,11 @@ check( 1 === substr_count( $page, 'id="mc-jobs"' ), 'One root element' );
 check( str_contains( $page, '<b>2</b> вакансии' ) && str_contains( $page, '<b>2</b> направления' ), 'Facts count vacancies and categories' );
 check( str_contains( $page, 'Срочно' ) && str_contains( $page, 'Скрыта' ), 'Urgent and hidden labels' );
 check( 3 === substr_count( $page, 'class="mcj-chip"' ), 'One chip per category plus «Все»' );
+$urgent = HS_Jobs_List::html( array( vacancy( 1, 'edit', 1, array( 'hot' => true ) ), vacancy( 2, 'edit', 1, array( 'hot' => true ) ) ) );
+check( str_contains( $urgent, 'Все вакансии срочные' ) && ! str_contains( $urgent, '>Срочно<' ), 'One notice covers a list of exclusively urgent jobs' );
+check( ! str_contains( $urgent, 'aria-label="Категории"' ) && str_contains( $urgent, 'type="search"' ), 'One category needs search only' );
+check( str_contains( $urgent, 'id="mcj-list"' ) && str_contains( $urgent, 'href="#mcj-list"' ), 'Banner still links to the list' );
+check( str_contains( HS_Jobs_List::html( array( vacancy( 1, 'edit', 1, array( 'hot' => true ) ) ) ), '>Срочно<' ), 'A single urgent job keeps its label' );
 check( str_contains( $page, 'id="mcj-open" hidden' ), 'Free application form starts collapsed' );
 check( str_contains( HS_Jobs_List::html( array() ), 'Сейчас открытых вакансий нет' ), 'Empty list state' );
 

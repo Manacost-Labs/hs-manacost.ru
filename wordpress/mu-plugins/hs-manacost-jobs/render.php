@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class HS_Jobs_Render {
 
 	public const SHORTCODE = 'hs_jobs';
-	public const VERSION   = '1.2.1';
+	public const VERSION   = '1.2.2';
 
 	/** SVG path data for the safelisted icons. */
 	private const ICON_PATHS = array(
@@ -79,6 +79,9 @@ final class HS_Jobs_Render {
 	public static function enqueue(): void {
 		if ( ! self::is_jobs_request() ) {
 			return;
+		}
+		if ( class_exists( 'HS_Article_Cards_Render' ) ) {
+			HS_Article_Cards_Render::component_assets();
 		}
 		$base = plugin_dir_url( __FILE__ );
 		wp_enqueue_style( 'hs-manacost-jobs', $base . 'jobs.css', array(), self::VERSION );

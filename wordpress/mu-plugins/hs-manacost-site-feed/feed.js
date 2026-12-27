@@ -252,11 +252,8 @@
 				const head = heading();
 				const target = links.find( ( link ) => link.getAttribute( 'href' ) === options.focus.href )
 					|| ( options.focus.label && links.find( ( link ) => link.getAttribute( 'aria-label' ) === options.focus.label ) )
-					|| ( head ? head.querySelector( 'h1' ) : null );
+					|| ( head ? head.querySelector( 'h2' ) : null );
 				if ( target ) {
-					if ( 'H1' === target.tagName ) {
-						target.setAttribute( 'tabindex', '-1' );
-					}
 					target.focus( { preventScroll: true } );
 				}
 			}

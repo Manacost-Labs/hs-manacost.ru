@@ -12,6 +12,21 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Site_Feed_Render {
 
+	/** Public title of the feed above the day list. */
+	public const PAGE_TITLE = 'Лента сайта';
+
+	/** One page heading above both chronological lists. */
+	public static function heading(): string {
+		if ( ! defined( HS_Archetypes_Render_Parts::class . '::SECTION_HEAD_HOOK' ) ) {
+			return '<h1>' . esc_html( self::PAGE_TITLE ) . '</h1>';
+		}
+		return HS_Archetypes_Render_Parts::section_head(
+			self::PAGE_TITLE,
+			'novice-engineer',
+			array( array( 'Главная', home_url( '/' ) ), array( self::PAGE_TITLE, '' ) )
+		);
+	}
+
 	/** Boosty page where VIP is sold. */
 	public const BOOSTY_URL = 'https://boosty.to/kolodahearthstone';
 
@@ -52,9 +67,11 @@ final class HS_Site_Feed_Render {
 	/**
 	 * «Последние статьи»: two large and three medium cards.
 	 *
-	 * @param WP_Post[] $posts Newest posts.
+	 * @param WP_Post[] $posts  Newest posts.
+	 * @param int[]     $pinned Output IDs actually displayed, excluded from subsequent queries.
 	 */
-	public static function latest( array $posts ): string {
+	public static function latest( array $posts, array &$pinned = array() ): string {
+		$pinned = array();
 		if ( ! $posts ) {
 			return '';
 		}
@@ -64,9 +81,10 @@ final class HS_Site_Feed_Render {
 		self::visible_posts( $posts );
 		$cards = '';
 		foreach ( array_values( $posts ) as $index => $post ) {
-			$item   = self::item( $post );
-			$big    = $index < 2;
-			$cards .= '<article class="hs-sf-card' . ( $big ? ' hs-sf-card--big' : '' ) . '" data-id="' . esc_attr( (string) $item['id'] ) . '" data-ts="' . esc_attr( (string) $item['ts'] ) . '">'
+			$pinned[] = $post->ID;
+			$item     = self::item( $post );
+			$big      = $index < 2;
+			$cards   .= '<article class="hs-sf-card' . ( $big ? ' hs-sf-card--big' : '' ) . '" data-id="' . esc_attr( (string) $item['id'] ) . '" data-ts="' . esc_attr( (string) $item['ts'] ) . '">'
 				. self::thumb( $item, $big ? '(max-width: 640px) 100vw, 522px' : '(max-width: 640px) 50vw, 340px', 0 === $index )
 				. '<div class="hs-sf-meta"><span class="hs-sf-when" data-day="' . esc_attr( $item['day'] ) . '">' . esc_html( $item['date'] ) . '</span>, ' . esc_html( $item['time'] ) . '</div>'
 				. '<h3 class="hs-sf-card__title"><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['title'] ) . '</a></h3></article>';
@@ -86,7 +104,7 @@ final class HS_Site_Feed_Render {
 	 * @param array<string, array{name: string, parent: string, count: int}> $rubrics Categories for the «Все рубрики» list.
 	 */
 	public static function feed( array $request, array $feed, array $classes, string $base, array $rubrics = array() ): string {
-		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h1><span>Лента сайта</span></h1>'
+		$html  = '<div class="hs-sf-bt hs-sf-bt--feed"><h2 tabindex="-1"><span>По дням</span></h2>'
 			. '<div class="hs-sf-bt__tools">' . self::rubrics( $request, $rubrics, $base )
 			. '<div class="hs-sf-views" data-feed-views hidden>'
 			. '<button type="button" data-view="full" aria-pressed="true" title="С описанием" aria-label="С описанием">' . self::ICONS['full'] . '</button>'
@@ -316,7 +334,7 @@ final class HS_Site_Feed_Render {
 	private static function row( array $item ): string {
 		$meta = '<span class="hs-sf-time">' . esc_html( $item['time'] ) . '</span>';
 		if ( $item['vip'] ) {
-			$meta .= '<span class="hs-sf-lock">Для подписчиков VIP</span>';
+			$meta .= '<span class="hs-sf-lock"><span>Для подписчиков </span>VIP</span>';
 		} elseif ( 'Подборка колод' !== $item['label'] ) {
 			$meta .= '<span class="hs-sf-ic">' . self::ICONS['clock'] . esc_html( $item['minutes'] . ' мин' ) . '</span>';
 		}
@@ -423,30 +441,23 @@ final class HS_Site_Feed_Render {
 	 * @param WP_Post $post Post.
 	 */
 	private static function excerpt( WP_Post $post ): string {
+		// During a rolling update omit the excerpt until the shared access filter is available.
+		if ( '' !== $post->post_password || ! defined( HS_Category_Archive_Data::class . '::PUBLIC_INTRO' ) ) {
+			return '';
+		}
+		$public_intro = HS_Category_Archive_Data::PUBLIC_INTRO;
 		foreach ( array( '_indexpilot_description', '_aioseo_description' ) as $key ) {
 			$value = trim( (string) get_post_meta( $post->ID, $key, true ) );
 			if ( '' !== $value && ! str_contains( $value, '#' ) ) {
-				return html_entity_decode( wp_strip_all_tags( $value ), ENT_QUOTES, 'UTF-8' );
+				return html_entity_decode( wp_strip_all_tags( $public_intro( $value ) ), ENT_QUOTES, 'UTF-8' );
 			}
 		}
 		if ( '' !== trim( $post->post_excerpt ) ) {
-			$text = $post->post_excerpt;
+			$text = self::plain( $public_intro( $post->post_excerpt ) );
 		} elseif ( self::is_vip( $post ) ) {
 			return '';
 		} else {
-			// Locked text stays out of the feed even outside the VIP category.
-			$text = self::plain(
-				(string) preg_replace(
-					array(
-						'/\[vip_locker\b.*?\[\/vip_locker\]/isu',
-						'/\[vip_locker\b.*$/isu',
-						'/\[panelVIP\b.*?\[\/panelVIP\]/isu',
-						'/\[panelVIP\b.*$/isu',
-					),
-					' ',
-					$post->post_content
-				)
-			);
+			$text = self::plain( $public_intro( $post->post_content ) );
 		}
 		return html_entity_decode( wp_trim_words( $text, 28, '…' ), ENT_QUOTES, 'UTF-8' );
 	}

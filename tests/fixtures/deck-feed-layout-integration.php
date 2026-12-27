@@ -770,9 +770,17 @@ hs_integration_assert(
 update_post_meta($feed_deck_ids[5], '_deck_code', $list_code);
 update_post_meta($feed_deck_ids[5], '_dust_cost', 9600);
 update_post_meta($feed_deck_ids[5], '_deck_streamer', 'PizzaHS');
+update_post_meta($feed_deck_ids[5], '_deck_winrate', '58.3');
 $list_card = $feed_card->invoke($feed_manager, $feed_deck_ids[5]);
 $feed_with_tiles = $feed_card->invoke($feed_manager, $feed_deck_ids[5], true, true, false, false, false, true);
 remove_filter('hs_deck_card_cost', $catalog_cost, 20);
+hs_integration_assert(
+    str_contains($feed_with_tiles, 'data-winrate="58.3"')
+        && str_contains($feed_with_tiles, 'Винрейт')
+        && str_contains($feed_with_tiles, '58,3%')
+        && !str_contains($feed_with_tiles, 'WINRATE'),
+    'Display Russian win rates without changing the numeric filter value'
+);
 $feed_tiles = new ReflectionMethod($feed_manager, 'render_feed_tiles');
 hs_integration_assert(
     $feed_tiles->invoke($feed_manager, array(), 'Empty') === ''

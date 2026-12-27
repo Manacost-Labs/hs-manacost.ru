@@ -32,3 +32,9 @@ require_once __DIR__ . '/hs-archetypes/decks-adapter.php';
 HS_Archetypes_Page::register();
 HS_Archetypes_Sync::register();
 HS_Archetypes_Links::register();
+
+// Regular plugins can opt into the shared section header once its renderer is available.
+if ( defined( HS_Archetypes_Render_Parts::class . '::SECTION_HEAD_HOOK' ) ) {
+	add_action( 'hs_enqueue_section_style', array( HS_Category_Archive::class, 'enqueue_style' ) );
+	add_action( HS_Archetypes_Render_Parts::SECTION_HEAD_HOOK, array( HS_Archetypes_Render_Parts::class, 'print_section_head' ), 10, 3 );
+}

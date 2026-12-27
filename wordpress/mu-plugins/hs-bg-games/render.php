@@ -476,7 +476,7 @@ final class HS_BG_Games_Render {
 	}
 
 	/**
-	 * Previous/next links and page numbers.
+	 * Keep both ends of the archive and the pages next to the current one.
 	 *
 	 * @param int                  $page   Current page.
 	 * @param int                  $pages  Page count.
@@ -486,9 +486,16 @@ final class HS_BG_Games_Render {
 		if ( $pages < 2 ) {
 			return '';
 		}
-		$html = '<nav class="hs-bgg-pager" aria-label="Страницы ленты"><ul>';
-		for ( $number = 1; $number <= $pages; $number++ ) {
-			$html .= $number === $page
+		$start    = max( 2, min( $page - 1, $pages - 3 ) );
+		$numbers  = $pages <= 5 ? range( 1, $pages ) : array_merge( array( 1 ), range( $start, $start + 2 ), array( $pages ) );
+		$previous = 0;
+		$html     = '<nav class="hs-bgg-pager" aria-label="Страницы ленты"><ul>';
+		foreach ( $numbers as $number ) {
+			if ( $number > $previous + 1 ) {
+				$html .= '<li aria-hidden="true">…</li>';
+			}
+			$previous = $number;
+			$html    .= $number === $page
 				? '<li><span aria-current="page">' . $number . '</span></li>'
 				: '<li><a href="' . esc_url( HS_BG_Games_Filters::url( $filter, $number ) ) . '">' . $number . '</a></li>';
 		}

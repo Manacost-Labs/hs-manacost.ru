@@ -10,12 +10,12 @@ class WP_Post {
 }
 $post = new WP_Post();
 function get_queried_object() { return $GLOBALS['post']; }
-function get_queried_object_id() { return 123; }
-function get_the_ID() { return $GLOBALS['other'] ?? 123; }
+function get_queried_object_id() { return $GLOBALS['queried'] ?? 123; }
+function get_the_ID() { return $GLOBALS['other'] ?? get_queried_object_id(); }
 function is_main_query() { return true; }
 function in_the_loop() { return true; }
 function is_page($slug) { return get_queried_object()->post_name === $slug; }
-function is_singular($type = '') { return 'post' === $type; }
+function is_singular($type = '') { return $type === get_queried_object()->post_type; }
 function doing_filter($filter) { return false; }
 function is_admin() { return false; }
 function is_preview() { return !empty($GLOBALS['preview']); }
@@ -29,7 +29,7 @@ function add_filter(...$args) {
 	if ('indexpilot_robots' === $args[0]) $GLOBALS['robot_filters'][] = $args[1];
 	$GLOBALS['registered'][$args[0]] = $args[1];
 }
-function add_action(...$args) {}
+function add_action(...$args) { $GLOBALS['actions'][$args[0]][] = $args[1]; }
 function has_filter($tag) { return !empty($GLOBALS['values'][$tag]); }
 function has_action($tag) { return false; }
 function nocache_headers() { $GLOBALS['no_cache'] = true; }
@@ -55,7 +55,9 @@ function get_permalink($p) { return home_url($p->post_name ? '/' . $p->post_name
 function get_post_meta($id, $key) { return $GLOBALS['metadata'][$key] ?? ''; }
 function get_the_terms($p, $tax) { return [(object) ['slug' => 'deck_mode' === $tax ? 'standart' : 'tempo-' . $p->ID]]; }
 
-if ('modes' === $argv[1]) {
+if (in_array($argv[1], ['old-pages','adventures','karazhan'], true)) {
+	require __DIR__ . '/archive-readers.php';
+} elseif ('modes' === $argv[1]) {
 	function is_tax($type) { return 'deck_archetype' === $type; }
 	foreach (['Graph', 'VideoData', 'IdFactory', 'GraphBuilder'] as $file) {
 		require __DIR__ . '/../../wordpress/plugins/indexpilot/src/Schema/' . $file . '.php';
@@ -365,6 +367,7 @@ if ('modes' === $argv[1]) {
 	foreach (HS_Manacost_SEO_Audit::CLASSES as $slug => $info) {
 		$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/' . $slug . '/';
 		$html = $render(['class' => $slug, 'page' => 1, 'updated' => 1796480000]);
+		check(str_contains($html, 'hs-decks-top') && str_contains($html, 'hs-decks-head__art') && strpos($html, '<h1') < strpos($html, '</section>'), 'Shared banner for ' . $slug);
 		check(str_contains($html, 'href="' . home_url('/meta/') . '"') && str_contains($html, 'Последняя колода') && str_contains($html, gmdate('c', 1796480000)), 'Class date and meta link ' . $slug);
 		check(substr_count($html, '<h1') === 1 && str_contains($html, $info[1]) && str_contains($html, 'Все классы'), $slug);
 	}
@@ -405,6 +408,56 @@ if ('modes' === $argv[1]) {
 	HS_Manacost_SEO_Decks_Routes::render_class_header(['class' => $slug], []);
 	$html = ob_get_clean();
 	check(substr_count($html, '<h1') === 1 && str_contains($html, $heading . '</h1>'), 'one Composer H1 for ' . $_SERVER['REQUEST_URI']);
+} elseif ('deck-sections' === $argv[1]) {
+	require __DIR__ . '/../../wordpress/mu-plugins/hs-archetypes/render-parts.php';
+	require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/archive.php';
+	function has_shortcode($text, $tag) { return str_contains($text, '[' . $tag); }
+	function wp_enqueue_style($handle) { $GLOBALS['styles'][] = $handle; }
+	$render = static function ($html) {
+		ob_start();
+		$level = ob_get_level();
+		HS_Manacost_SEO_Feed::header();
+		echo $html;
+		if (ob_get_level() > $level) ob_end_flush();
+		return ob_get_clean();
+	};
+	$post->post_title = 'Контроль & Маг';
+	$ad = '<aside class="site-partnership">Ad</aside>';
+	$lead = '<div class="td-main-content-wrap">';
+	foreach (['page','hs_deck'] as $type) {
+		$post->post_type = $type;
+		$post->post_content = 'page' === $type ? '[hs_arena_decks]' : 'Deck';
+		$post->post_name = 'page' === $type ? 'arena-decks' : 'mage-deck';
+		$meta = '<div class="td-module-meta-info">Keep metadata</div>';
+		$heading = 'page' === $type ? '<div class="td-page-header"><h1 class="entry-title td-page-title"><span>Контроль &amp; Маг</span></h1></div>'
+			: '<header class="td-post-title"><h1 class="entry-title">Контроль &amp; Маг</h1>' . $meta . '</header>';
+		$body = $ad . $lead . $heading . 'Content</div>';
+		$ready = $render($body);
+		check(substr_count($ready, '<h1') === 1 && str_contains($ready, 'hs-cat-head__art') && str_contains($ready, 'Контроль &amp; Маг</h1>'), 'A single illustrated section heading for ' . $type);
+		check(substr_count($ready, $ad) === 1 && str_contains($ready, 'Content</div>') && ('page' === $type || str_contains($ready, $meta)), 'Preserve ad, body and deck metadata');
+		check($render($ready) === $ready && $render($heading) === $heading, 'Never duplicate or discard a title when markup changes');
+		$preview = true;
+		check($render($body) === $body, 'Leave previews intact');
+		unset($preview);
+		$post->post_password = 'protected';
+		check($render($body) === $body, 'Leave protected pages intact');
+		$post->post_password = '';
+	}
+} elseif ('article-meta' === $argv[1]) {
+	function get_the_date($format, $post) { return 'j F Y' === $format && $post->ID === 123 ? '23 декабря 2026' : 'Дек 23, 2026'; }
+	$post->post_modified_gmt = $post->post_date_gmt = '2026-12-23 09:33:00';
+	$preview = true;
+	HS_Manacost_SEO_Article::prepare();
+	check(!isset($registered['get_the_time']), 'Leave previews unchanged');
+	unset($preview);
+	HS_Manacost_SEO_Article::prepare();
+	check(isset($registered['get_the_time']), 'Date filter on a published post');
+	$date = $registered['get_the_time'];
+	check('23 декабря 2026' === $date('Дек 23, 2026', 'M j, Y', $post), 'Russian article date');
+	check(123456 === $date(123456, 'U', $post), 'Never reformat timestamps');
+	$another = clone $post;
+	$another->ID = 456;
+	check('Дек 22, 2026' === $date('Дек 22, 2026', 'M j, Y', $another), 'Leave sidebar dates alone');
 } elseif ('newspaper' === $argv[1]) {
 	$post->post_name = 'hearthstone-top-decks';
 	$_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';

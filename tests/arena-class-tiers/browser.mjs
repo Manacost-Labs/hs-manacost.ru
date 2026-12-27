@@ -172,6 +172,23 @@ await page.reload();
 for (const width of [320, 390, 768, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `No horizontal scroll at ${width}px`);
+	check(await page.locator('.hs-act-scatter').evaluate(figure => {
+		const plot = figure.querySelector('.hs-act-plot--scatter').getBoundingClientRect();
+		return [...figure.querySelectorAll('.hs-act-corner')].every(label => {
+			const box = label.getBoundingClientRect();
+			return box.width && (box.bottom <= plot.top - 14 || box.top >= plot.bottom + 14);
+		});
+	}), `Quadrant labels clear of points at the plot edges at ${width}px`);
+	check(await page.locator('.hs-act-patch:visible').first().evaluate(mark => {
+		const next = mark.cloneNode(true);
+		next.style.left = '53%';
+		next.textContent = 'Патч 37.2.1';
+		mark.after(next);
+		const a = mark.getBoundingClientRect();
+		const b = next.getBoundingClientRect();
+		next.remove();
+		return a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
+	}), `Neighboring patch dates stay readable at ${width}px`);
 	await page.screenshot({ path: `${shots}/page-${width}.png`, fullPage: false });
 }
 
@@ -185,7 +202,11 @@ check(await page.locator('#hs-arena-class-tiers').count() === 0, 'Deeper paths a
 
 const hub = page.locator('#mc-arena');
 const hubResponse = await page.goto(`${base}/arena/`);
-check(hubResponse.status() === 200 && await hub.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).count() === 1, 'Arena hub');
+const hubHead = page.locator('.hs-cat-head');
+check(hubResponse.status() === 200 && await page.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).count() === 1, 'Arena hub');
+check(await hubHead.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).isVisible()
+	&& await hubHead.locator('nav [aria-current="page"]').innerText() === 'Арена'
+	&& await hubHead.locator('img').evaluate(img => img.naturalWidth > 0), 'Arena heading, breadcrumbs and loaded artwork');
 check(await hub.locator('[data-rank]').count() === 11 && await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Top class and its legendary group');
 const decks = hub.locator('[data-deck]');
 check(await decks.count() === 3 && (await decks.first().innerText()).includes('Игрок 1 <проба>'), 'Three newest decks for the selected class with escaped names');
@@ -283,6 +304,11 @@ check(await hub.locator('article').count() === 4, 'Four groups across all classe
 for (const width of [320, 390, 600, 768, 960, 1024, 1440]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `Hub fits ${width}px`);
+	check(await hubHead.evaluate(el => {
+		const head = el.getBoundingClientRect();
+		const title = el.querySelector('h1').getBoundingClientRect();
+		return title.top >= head.top && title.bottom <= head.bottom && head.bottom <= document.querySelector('#mc-arena').getBoundingClientRect().top;
+	}), `Hub heading stays inside the banner and above the controls at ${width}px`);
 	await hub.screenshot({ path: `${shots}/hub-${width}.png` });
 }
 

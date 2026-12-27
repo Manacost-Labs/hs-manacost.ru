@@ -545,6 +545,16 @@ for (const [route, name] of [[path, 'overview'], [`${path}mage/`, 'mage']]) {
 	for (const width of [320, 390, 768, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		check(await overflow(page) <= 0, `No horizontal page scroll on ${name} at ${width}px`);
+		check(await page.locator('.hs-ctl-seg label input:not(:checked) + span').evaluateAll(labels =>
+			labels.length > 0 && labels.every(label => {
+				const range = document.createRange();
+				range.selectNodeContents(label.firstChild);
+				const text = range.getBoundingClientRect();
+				const box = label.getBoundingClientRect();
+				return parseFloat(getComputedStyle(label).borderBottomWidth) > 0 &&
+					Math.abs(box.top + box.bottom - text.top - text.bottom) <= 4;
+			})
+		), `Filter labels are centered inside a complete border on ${name} at ${width}px`);
 		if (width >= 768) {
 			check(await page.locator('.hs-ctl-switch__name').evaluateAll(wholeWords), `Whole class names in the switcher on ${name} at ${width}px`);
 		}

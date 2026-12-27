@@ -30,7 +30,7 @@ final class HS_BG_Video_Render {
 	 * @param list<array<string, mixed>> $videos Stored videos, newest first.
 	 */
 	public static function page( array $videos ): string {
-		$html = self::head();
+		$html = self::actions();
 		if ( array() === $videos ) {
 			$html .= '<p class="hs-bgv-empty">Первые ролики появятся здесь в течение получаса. Пока их можно посмотреть <a href="' . esc_url( HS_BG_Video_Feed::CHANNEL . '/videos' ) . '" target="_blank" rel="noopener">на YouTube-канале' . self::NEW_TAB . '</a>.</p>';
 			return self::frame( $html );
@@ -49,18 +49,14 @@ final class HS_BG_Video_Render {
 		return self::frame( $html );
 	}
 
-	/** Page heading with the subscribe button and the way to the games feed. */
-	private static function head(): string {
+	/** Keep both actions next to the player. */
+	private static function actions(): string {
 		$games = '';
 		if ( class_exists( 'HS_BG_Games_Page' ) && ! HS_BG_Games_Page::disabled() ) {
 			$games = '<a class="hs-bgv-head__link" href="' . esc_url( HS_BG_Games_Page::url() ) . '">Игры на Полях сражений</a>';
 		}
-		return '<header class="hs-bgv-head">'
-			. '<div class="hs-bgv-head__text"><h1 class="hs-bgv__title">Видео по Полям сражений</h1>'
-			. '<p class="hs-bgv__lead">Партии сильных игроков с русским дубляжом и переведёнными картами. Новые ролики с нашего YouTube-канала появляются здесь сами.</p></div>'
-			. '<p class="hs-bgv-head__actions"><a class="hs-bgv-button" href="' . esc_url( HS_BG_Video_Feed::CHANNEL . '?sub_confirmation=1' ) . '" target="_blank" rel="noopener">'
-			. self::YOUTUBE . 'Подписаться на канал' . self::NEW_TAB . '</a>' . $games . '</p>'
-			. '</header>';
+		return '<p class="hs-bgv-head__actions"><a class="hs-bgv-button" href="' . esc_url( HS_BG_Video_Feed::CHANNEL . '?sub_confirmation=1' ) . '" target="_blank" rel="noopener">'
+			. self::YOUTUBE . 'Подписаться на канал' . self::NEW_TAB . '</a>' . $games . '</p>';
 	}
 
 	/**
@@ -210,7 +206,16 @@ final class HS_BG_Video_Render {
 	 * @param string $body Page markup.
 	 */
 	private static function frame( string $body ): string {
-		return '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
+		$title = 'Видео по Полям сражений';
+		$head  = defined( HS_Archetypes_Render_Parts::class . '::SECTION_HEAD_HOOK' )
+			? HS_Archetypes_Render_Parts::section_head(
+				$title,
+				'battlegrounds',
+				array( array( 'Главная', home_url( '/' ) ), array( $title, '' ) ),
+				'Партии сильных игроков с русским дубляжом и переведёнными картами.'
+			)
+			: '<h1>' . esc_html( $title ) . '</h1>';
+		return $head . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<main id="hs-bg-video" class="hs-bgv">' . $body . '</main></div></div></div></div>';
 	}
 }

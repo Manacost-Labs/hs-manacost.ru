@@ -132,15 +132,11 @@ final class HS_Category_Archive_View {
 		} elseif ( $row['new'] ) {
 			$labels .= '<span class="hs-cat-lb hs-cat-lb--new">Новое</span>';
 		}
-		$thumb_labels = $labels;
-		if ( isset( $row['rubrics'][0] ) ) {
-			$thumb_labels .= '<span class="hs-cat-lb">' . esc_html( $row['rubrics'][0]['label'] ) . '</span>';
-		}
 
 		$image = '' !== $row['image'] ? $row['image'] : '<span class="hs-cat-row__noimg"></span>';
 		$html  = '<article class="hs-cat-row' . ( $lead ? ' hs-cat-lead' : '' ) . '">';
 		$html .= '<a class="hs-cat-row__thumb" href="' . esc_url( $row['url'] ) . '" tabindex="-1" aria-hidden="true">' . $image
-			. ( '' !== $thumb_labels ? '<span class="hs-cat-row__labels">' . $thumb_labels . '</span>' : '' ) . '</a>';
+			. ( '' !== $labels ? '<span class="hs-cat-row__labels">' . $labels . '</span>' : '' ) . '</a>';
 		$html .= '<div class="hs-cat-row__body">';
 		if ( '' !== $labels ) {
 			$html .= '<div class="hs-cat-row__mlabels">' . $labels . '</div>';

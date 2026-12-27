@@ -479,6 +479,7 @@ try {
         stagePadding: getComputedStyle(dialog.querySelector('.hs-lightbox__stage')).paddingLeft,
         controls: controls.map(rect => ({ width: rect.width, height: rect.height })),
         backdropFilter: getComputedStyle(dialog, '::backdrop').backdropFilter,
+        captionBackground: getComputedStyle(caption).backgroundColor,
         counter: (() => {
           const counter = dialog.querySelector('.hs-lightbox__counter');
           const style = getComputedStyle(counter);
@@ -488,6 +489,7 @@ try {
     });
     const phoneLayout = viewport.width <= 600 || (viewport.width <= 950 && viewport.height <= 520);
     if (phoneLayout) {
+      assert.match(geometry.captionBackground, /^rgb\(/, `unblurred article text cannot show through the caption at ${viewport.width}px`);
       assert.equal(geometry.backdropFilter, 'none', `phones keep the dimming without the blur at ${viewport.width}x${viewport.height}`);
       assert.deepEqual(geometry.counter, { background: 'rgba(20, 38, 48, 0.82)', border: '1px', height: 44 }, `over unblurred page text the counter matches the 44px buttons at ${viewport.width}x${viewport.height}`);
     } else {
@@ -834,7 +836,7 @@ try {
     assert.equal(await page.locator('html').getAttribute('data-hs-lightbox-open'), null, `${how}: the page scrolls again`);
   }
 
-  // Reduced transparency: the same dimming without the blur.
+  // With no blur a light article behind the viewer needs stronger dimming.
   const devtools = await page.context().newCDPSession(page);
   await devtools.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
   await first.click();
@@ -842,7 +844,7 @@ try {
   assert.deepEqual(await dialog.evaluate(element => {
     const backdrop = getComputedStyle(element, '::backdrop');
     return [backdrop.backgroundColor, backdrop.backdropFilter];
-  }), ['rgba(10, 18, 24, 0.48)', 'none'], 'reduced transparency keeps the dimming and drops the blur');
+  }), ['rgba(10, 18, 24, 0.88)', 'none'], 'reduced transparency dims the page without blur');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   await devtools.send('Emulation.setEmulatedMedia', { features: [] });
@@ -992,7 +994,7 @@ try {
   assert.deepEqual(await phoneDialog.evaluate(element => {
     const backdrop = getComputedStyle(element, '::backdrop');
     return [backdrop.backgroundColor, backdrop.backdropFilter];
-  }), ['rgba(10, 18, 24, 0.48)', 'none'], 'phones keep the dimming without a full-screen blur');
+  }), ['rgba(10, 18, 24, 0.88)', 'none'], 'phones dim the page without a full-screen blur');
   assert.equal(await phoneDialog.locator('.hs-lightbox__counter').evaluate(element => getComputedStyle(element).backgroundColor), 'rgba(20, 38, 48, 0.82)', 'over unblurred page text the counter sits on the buttons\' navy');
   await phoneDialog.getByRole('button', { name: 'Следующее изображение' }).tap();
   await phoneDialog.getByText('2 из 2').waitFor();
@@ -1006,7 +1008,7 @@ try {
   assert.deepEqual(await phonePairDialog.evaluate(element => {
     const backdrop = getComputedStyle(element, '::backdrop');
     return [backdrop.backgroundColor, backdrop.backdropFilter];
-  }), ['rgba(8, 14, 18, 0.55)', 'none'], 'a pair on a phone keeps its darker dimming without the blur');
+  }), ['rgba(8, 14, 18, 0.92)', 'none'], 'a pair on a phone keeps its darker dimming without the blur');
   const [phoneTop, phoneBottom] = await phonePairDialog.locator('.hs-lightbox__pair-image').evaluateAll(list => list.map(image => image.getBoundingClientRect().toJSON()));
   const phoneArrow = await phonePairDialog.locator('.hs-lightbox__pair-arrow svg').evaluate(element => element.getBoundingClientRect().toJSON());
   assert.ok(phoneBottom.y >= phoneTop.y + phoneTop.height - 1, 'pair stacks on phones');
@@ -1022,6 +1024,36 @@ try {
   assert.equal(await phoneDialog.getByRole('img', { name: 'Смертокрыл Разрушитель миров · Сигнатурная' }).getAttribute('src'), `${origin}/images/portrait.jpg`, 'tapping a signature card video on mobile opens the viewer');
   await phoneDialog.getByRole('button', { name: 'Закрыть' }).tap();
   await phoneDialog.waitFor({ state: 'hidden' });
+  // Galleries predating HTML5 use dl/dd. A missing slide must not become a stop in the viewer.
+  await phone.locator('.td-post-content').evaluate(root => {
+    root.insertAdjacentHTML('beforeend', `<div class="gallery">
+      <dl class="gallery-item"><dt class="gallery-icon"><a href="/images/one.jpg"><img src="/images/one.jpg"></a></dt>
+        <dd class="gallery-caption">Подпись первой карты</dd></dl>
+      <dl class="gallery-item hs-lost" hidden><dt class="gallery-icon"><a href="/images/bare.png"><img src="/images/bare.png"></a></dt></dl>
+      <dl class="gallery-item"><dt class="gallery-icon"><a href="/images/two.webp"><img src="/images/two.webp"></a></dt></dl>
+    </div>`);
+  });
+  await phone.locator('.gallery-icon a').first().tap();
+  await phoneDialog.waitFor();
+  assert.equal(await phoneDialog.locator('.hs-lightbox__caption').textContent(), 'Подпись первой карты');
+  assert.equal(await phoneDialog.locator('.hs-lightbox__counter').textContent(), '1 из 2');
+  await phoneDialog.getByRole('button', { name: 'Следующее изображение' }).tap();
+  assert.equal(await phoneDialog.locator('.hs-lightbox__image').getAttribute('src'), `${origin}/images/two.webp`);
+  await phoneDialog.getByRole('button', { name: 'Закрыть' }).tap();
+  await phoneDialog.waitFor({ state: 'hidden' });
+  await phone.locator('.td-post-content').evaluate((root, cdn) => {
+    root.insertAdjacentHTML('beforeend', `<div class="su-carousel"><div class="su-carousel-slides">
+      <div class="su-carousel-slide"><a href="/images/one.jpg"><img src="/images/one.jpg"><span class="su-carousel-slide-title">Воин</span></a></div>
+      <div class="su-carousel-slide"><a href="${cdn}/external-original.png"><img src="/images/two.webp"></a></div>
+    </div></div>`);
+  }, cdnOrigin);
+  await phone.locator('.su-carousel-slide img').first().tap();
+  await phoneDialog.locator('.hs-lightbox__image.is-ready').waitFor();
+  assert.equal(await phoneDialog.locator('.hs-lightbox__caption').textContent(), 'Воин');
+  assert.equal(await phoneDialog.locator('.hs-lightbox__counter').textContent(), '1 из 2');
+  await phoneDialog.getByRole('button', { name: 'Закрыть' }).tap();
+  await phoneDialog.waitFor({ state: 'hidden' });
+  assert.equal(cdnCount('/external-original.png'), 0, 'opening a slide never preloads a remote original');
   await phone.close();
   console.log('content-lightbox-browser: pass');
 } finally {

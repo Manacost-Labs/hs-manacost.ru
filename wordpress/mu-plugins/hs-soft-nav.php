@@ -26,9 +26,21 @@ final class HS_Soft_Nav {
 		add_action( 'wp_enqueue_scripts', array( self::class, 'register_script' ), 1 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'tool_styles' ), 100 );
 		add_action( 'hs_enqueue_tool_controls', array( self::class, 'enqueue_controls' ) );
+		add_filter( 'hs_tool_class_list', array( self::class, 'class_list' ), 10, 2 );
 		// A switch must answer the first tap, not wait for optimizer-delayed scripts.
 		add_filter( 'rocket_delay_js_exclusions', array( self::class, 'exclude_script' ) );
 		add_filter( 'perfmatters_delay_js_exclusions', array( self::class, 'exclude_script' ) );
+	}
+
+	/**
+	 * Wrap a regular plugin's escaped class links in the standard navigation.
+	 *
+	 * @param string $items Escaped list items.
+	 * @param string $label Navigation label.
+	 */
+	public static function class_list( string $items, string $label ): string {
+		require_once __DIR__ . '/hs-soft-nav/controls.php';
+		return HS_Tool_Controls::nav( 'class', $label, $items );
 	}
 
 	/** Load the common controls only alongside a tool that owns the page. */

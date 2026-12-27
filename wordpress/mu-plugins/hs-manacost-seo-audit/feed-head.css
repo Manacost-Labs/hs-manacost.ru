@@ -235,3 +235,12 @@ html[data-hs-theme="dark"] .hs-decks-top .hs-decks-head__stats a {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* The single deck keeps Newspaper's columns and the original metadata row. */
+body.single-hs_deck:has(.hs-arch-head) .td-main-content-wrap,
+body.arena-decks:has(.hs-arch-head) .td-main-content-wrap {
+	padding-top: 20px;
+}
+html[data-hs-theme="dark"] body.single-hs_deck:has(.hs-arch-head) .td-main-content article.type-hs_deck {
+	background: transparent;
+}

@@ -415,7 +415,7 @@ final class HS_Card_Library_Render {
 		'/battleground/strategies/'  => 'hs-manacost-nav-menu/tiles/seasons.webp',
 		'/battleground/timewarp/'    => 'hs-manacost-nav-menu/tiles/timewarp.webp',
 		'/battleground/games/'       => 'hs-manacost-nav-menu/tiles/games.webp',
-		'/category/polya-srazhenij/' => 'hs-manacost-category-archive/art/battlegrounds-820.webp',
+		'/category/polya-srazhenij/' => 'hs-expansions/art/season-7.webp',
 	);
 
 	/** Picture of a section without its own. */

@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -234,9 +235,19 @@ class LockerServerUnlockTest(unittest.TestCase):
         self.assertNotIn("admin-ajax.php", rendered["script"])
 
     def test_listings_never_show_locked_text(self) -> None:
-        for rel in ("wordpress/mu-plugins/hs-manacost-category-archive/data.php", "wordpress/mu-plugins/hs-manacost-site-feed/render.php"):
-            src = (ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("\\[vip_locker\\b.*?\\[\\/vip_locker\\]", src, rel)
+        script = """
+        require 'tests/fixtures/site-feed.php';
+        $post = new WP_Post( 23, 'Заметка', [], $day0 );
+        foreach ( ['[vip_locker]Секрет[/vip_locker]', '[vip_locker id="2"]Секрет', '[panelVIP]Секрет[/panelVIP]'] as $locked ) {
+            $post->post_content = 'Открытый текст ' . $locked;
+            foreach ( [HS_Category_Archive_Data::excerpt( $post ), HS_Site_Feed_Render::rows( [$post] )] as $listing ) {
+                check( str_contains( $listing, 'Открытый текст' ), 'Keep the introduction' );
+                check( ! str_contains( $listing, 'Секрет' ), 'Protect paid text in both listings' );
+            }
+        }
+        """
+        run = subprocess.run([PHP_BINARY, "-r", script], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_bot_and_magic_links_issue_signed_grants(self) -> None:
         for name in ("svl-bot.php", "svl-magic.php"):
@@ -251,6 +262,36 @@ class VsRadarPagesTest(unittest.TestCase):
     SCRIPT = ROOT / "ops/koloda-migration/vs-radar-pages.php"
     PLUGIN = ROOT / "wordpress/plugins/hs-parses-graphs-wp"
 
+    def test_partial_plugin_copy_keeps_the_theme_and_shortcodes(self) -> None:
+        # A request can see the new active plugin before rsync has installed both new files.
+        boot = """
+        define('ABSPATH', '/');
+        function plugin_dir_url($file) { return '/plugins/'; }
+        function plugin_dir_path($file) { return dirname($file) . '/'; }
+        function add_action($name, $cb) { $GLOBALS['hooks'][$name][] = $cb; }
+        function add_filter($name, $cb) { $GLOBALS['hooks'][$name][] = $cb; }
+        function add_shortcode($name, $cb) { $GLOBALS['shortcodes'][$name] = is_callable($cb); }
+        function wp_register_style($name, $url) { $GLOBALS['assets'][$name] = $url; }
+        function wp_register_script($name, $url) { $GLOBALS['assets'][$name] = $url; }
+        require 'hs-parses-graphs-wp.php';
+        foreach ($hooks['init'] as $callback) $callback();
+        foreach ($hooks['wp_enqueue_scripts'] ?? [] as $callback) $callback();
+        echo json_encode([$shortcodes, isset($hooks['template_include']), $assets ?? []]);
+        """
+        for extra in (None, "radar-page.php", "radar-frontend.php"):
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as temp:
+                shutil.copyfile(self.PLUGIN / "hs-parses-graphs-wp.php", Path(temp) / "hs-parses-graphs-wp.php")
+                shutil.copytree(self.PLUGIN / "assets", Path(temp) / "assets")
+                if extra:
+                    shutil.copyfile(self.PLUGIN / extra, Path(temp) / extra)
+                result = subprocess.run([PHP_BINARY, "-r", boot], cwd=temp, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), [
+                    {"hs_vs_radar_chart": True, "hs_vs_radar_index": True}, False,
+                    {"hs-parses-graphs-style": "/plugins/assets/css/graphs.css",
+                     "hs-parses-vs-radar": "/plugins/assets/js/vs-radar.js"},
+                ])
+
     def test_plugin_is_shipped_and_registered(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")
         self.assertIn("add_shortcode( 'hs_vs_radar_chart', 'hs_parses_render_vs_radar' );", main)
@@ -262,6 +303,13 @@ class VsRadarPagesTest(unittest.TestCase):
             text = json.dumps(entries)
             self.assertIn('"hs-parses-graphs-wp"', text, cfg)
             self.assertIn('"1.4.1"', text, cfg)
+
+    def test_section_and_class_page_navigation(self) -> None:
+        result = subprocess.run(
+            ["php", "tests/fixtures/radar-page.php"], cwd=ROOT, timeout=15, text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "PASS")
 
     def test_radar_ux_class_nav_legend_and_phone_layout(self) -> None:
         main = (self.PLUGIN / "hs-parses-graphs-wp.php").read_text(encoding="utf-8")

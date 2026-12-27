@@ -69,6 +69,9 @@ function esc_url($url) { return preg_match('#^(https://|/)#', (string) $url) ? h
 function wp_date($format, $timestamp) { return gmdate($format, $timestamp); }
 function home_url($path = '') { return 'https://' . ($GLOBALS['home_host'] ?? 'hs-manacost.ru') . $path; }
 function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/' . basename(dirname($file)) . '/'; }
+function wp_enqueue_style($handle, $src) { $GLOBALS['styles'][$handle] = $src; }
+function get_header() { $GLOBALS['header_styles'] = $GLOBALS['styles'] ?? []; }
+function get_footer() {}
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
@@ -97,6 +100,8 @@ function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-bg-video/';
+require $base . '../hs-archetypes/render-parts.php';
+require $base . '../hs-manacost-category-archive/archive.php';
 foreach (['feed', 'thumbs', 'sync', 'render', 'page', 'seo'] as $part) {
     require $base . $part . '.php';
 }
@@ -405,6 +410,7 @@ $GLOBALS['options'][HS_BG_Video_Sync::OPTION] = $saved_feed;
 $videos = HS_BG_Video_Sync::feed()['videos'];
 $videos[1]['title'] = 'Партия <script>alert(1)</script> & "кавычки"';
 $html = HS_BG_Video_Render::page($videos);
+check(str_contains($html, 'hs-cat-head__art') && str_contains($html, '/art/battlegrounds-') && str_contains($html, 'aria-current="page"'), 'Videos have the Battlegrounds banner and breadcrumb');
 check(substr_count($html, '<h1') === 1 && str_contains($html, 'Видео по Полям сражений</h1>'), 'One page heading');
 check(substr_count($html, '<article class="hs-bgv-video"') === 2 && substr_count($html, ' hidden>') === 1, 'Two videos, the second waits hidden');
 check(str_contains($html, 'id="video-YnfRZP5tvXY"') && str_contains($html, 'fetchpriority="high"'), 'Newest video first with a priority cover');
@@ -447,6 +453,10 @@ $_SERVER['QUERY_STRING'] = '';
 HS_BG_Video_Page::prepare();
 check($GLOBALS['status'] === 200 && str_contains(HS_BG_Video_Page::body(), 'hs-bgv-theater'), 'Page built');
 check(HS_BG_Video_Page::template('/theme/index.php') === $base . 'template.php', 'Own template');
+ob_start();
+require HS_BG_Video_Page::template('/theme/index.php');
+$page = ob_get_clean();
+check(str_contains($page, 'hs-cat-head__title') && str_ends_with($GLOBALS['header_styles']['hs-category-archive'] ?? '', '/category-archive.css'), 'Load the video masthead stylesheet before the theme renders its header');
 check(HS_BG_Video_Page::body_class(['home', 'blog']) === ['hs-bg-video-page'], 'Body class');
 check(in_array('/wp-content/mu-plugins/hs-bg-video/video.js', HS_BG_Video_Page::exclude_script([]), true), 'Player script not delayed');
 

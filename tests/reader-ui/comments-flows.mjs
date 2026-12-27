@@ -41,6 +41,8 @@ const assets = new Map([
   ['/ui.css', ['text/css', readFileSync(sharedUi)]],
   ['/theme.css', ['text/css', readFileSync(`${root}/wordpress/themes/Newspaper_new/style.css`)]],
   ['/theme-boxed.css', ['text/css', readFileSync(`${root}/wordpress/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css`)]],
+  ['/dark.css', ['text/css', readFileSync(`${root}/wordpress/mu-plugins/manacost-color-scheme/dark.css`)]],
+  ...['priest', 'mage'].map(name => [`/wp-content/mu-plugins/hs-manacost-reader/class-icons/${name}.png`, ['image/png', readFileSync(`${plugin}/class-icons/${name}.png`)]]),
   [defaultAvatarPath, ['image/webp', readFileSync(`${plugin}/default-avatar.webp`)]],
 ]);
 
@@ -83,16 +85,18 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><body>${commentShell}<script src=/bootstrap.js></script><script src=/community-ui.js></script><script src=/comments.js></script>`); return;
   }
-  if (request.url === '/user/12/') {
+  if (request.url === '/user/12/' || request.url === '/profile') {
+    const profile = request.url === '/profile' ? profileShell : numberedShell;
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html><meta charset=utf-8><title>Профиль читателя</title><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/public-profile.css><body>${numberedShell}<script src=/public-profile.js></script>`); return;
+    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Профиль читателя</title>
+      <link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css>
+      <link rel=stylesheet href=/ui.css><link rel=stylesheet href=/public-profile.css><link rel=stylesheet href=/dark.css>
+      <body class="td-boxed-layout"><main class="td-main-content-wrap td-container-wrap mc-reader-page">
+      <div class=td-container><div class=td-page-content>${profile}</div></div></main>
+      <footer>Манакост</footer><script src=/public-profile.js></script>`); return;
   }
   if (request.url === '/reader-api/v1/readers/12') { json(response, numberedProfile ? 200 : 404, numberedProfile ? { profile: numberedProfile, ...(numberedRecent ? { recent: numberedRecent } : {}) } : { error: 'not_found' }); return; }
   if (request.url.startsWith('/reader-api/v1/readers/12/avatar')) { response.writeHead(200, { 'content-type': 'image/svg+xml' }); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>'); return; }
-  if (request.url === '/profile') {
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/public-profile.css><body class="td-boxed-layout"><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class=td-container><div class=td-page-content>${profileShell}</div></div></main><script src=/public-profile.js></script>`); return;
-  }
   if (request.url === '/reader-api/v1/community/me') { json(response, 200, { canModerateComments: false, commentingBlocked: false }); return; }
   if (request.url.startsWith('/reader-api/v1/community/reactions?')) {
     const ids = new URL(request.url, 'http://fixture').searchParams.getAll('comment');
@@ -410,7 +414,7 @@ try {
     borderRadius: getComputedStyle(element).borderRadius,
     borderLeftWidth: getComputedStyle(element).borderLeftWidth,
   }));
-  assert.deepEqual(publicVisual, { background: 'rgb(250, 248, 243)', borderRadius: '8px', borderLeftWidth: '1px' });
+  assert.deepEqual(publicVisual, { background: 'rgb(255, 255, 255)', borderRadius: '4px', borderLeftWidth: '1px' });
   publicProfile = author({ twitchUrl: 'https://evil.test/channel', youtubeUrl: 'https://youtube.com/watch?v=not-a-channel' });
   await page.reload(); await page.locator('[data-public-profile-content]').waitFor();
   assert.equal(await page.locator('[data-public-profile-socials]').isHidden(), true, 'unrecognised public URLs must never become outbound links');
@@ -425,6 +429,8 @@ try {
   publicStatus = 200; publicProfile = author({ name: 'Старый ответ' }); hold.profile = true;
   await page.goto(`${origin}/profile`, { waitUntil: 'domcontentloaded' });
   await expect.poll(() => held.profile.length).toBe(1);
+  assert.ok(await page.locator('footer').evaluate(element => element.getBoundingClientRect().top >= innerHeight),
+    'the footer must stay below the viewport while profile data is pending');
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
   release('profile', 200, { profile: publicProfile });
   await page.waitForFunction(() => document.querySelector('[data-public-profile-content]').hidden === true);
@@ -619,6 +625,22 @@ try {
   assert.match(await posts.nth(0).innerText(), /^Ответ в статье Гайд по магу · 15 июня/);
   assert.equal(await posts.nth(0).locator('b').count(), 0, 'comment bodies render as text');
   assert.equal(await posts.nth(1).locator('.mc-public-profile__post-facts').textContent(), '3 реакции · 1 ответ');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const families = await page.locator('[data-mc-public-profile] :is(h1, h2, p, a, dt, dd, small)').evaluateAll(elements =>
+      [...new Set(elements.map(element => getComputedStyle(element).fontFamily.split(',')[0]))]);
+    assert.deepEqual(families, ['Roboto'], `profile headings, captions and text at ${width}px`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `profile overflow at ${width}px`);
+    if (process.env.READER_UI_SCREENSHOTS && [390, 1440].includes(width)) {
+      await page.screenshot({ path: `${process.env.READER_UI_SCREENSHOTS}/numbered-profile-${width}.png`, fullPage: true });
+    }
+  }
+  for (const [theme, surface, link] of [['light', 'rgb(255, 255, 255)', 'rgb(6, 59, 81)'], ['dark', 'rgb(35, 40, 44)', 'rgb(121, 184, 236)']]) {
+    await page.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
+    await expect(page.locator('[data-mc-public-profile]')).toHaveCSS('background-color', surface);
+    await expect(page.getByRole('link', { name: 'К материалам' })).toHaveCSS('color', link);
+    await expect(posts.first().locator('a')).toHaveCSS('color', link);
+  }
   for (let offset = 0; offset < paths.denied.length; offset += 15) {
     numberedRecent = [...paths.allowed, ...paths.denied.slice(offset, offset + 15)].map(path => feedRow({ path }));
     await page.reload(); await page.getByRole('heading', { name: 'Последние комментарии' }).waitFor();

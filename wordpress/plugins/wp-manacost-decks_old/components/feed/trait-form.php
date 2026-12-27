@@ -57,7 +57,7 @@ trait HS_Decks_Feed_Form {
                         <input type="number" id="filter-games" name="hs_games_min" value="<?php echo esc_attr($filters['games_min'] ?: ''); ?>" placeholder="20" min="0" step="1" inputmode="numeric">
                     </label>
                     <label class="hs-filter-field">
-                        <span>Winrate от, %</span>
+                        <span>Винрейт от, %</span>
                         <input type="number" id="filter-winrate" name="hs_winrate_min" value="<?php echo esc_attr($filters['winrate_min'] ?: ''); ?>" placeholder="55" min="0" max="100" step="0.1" inputmode="decimal">
                     </label>
                     <label class="hs-filter-field">

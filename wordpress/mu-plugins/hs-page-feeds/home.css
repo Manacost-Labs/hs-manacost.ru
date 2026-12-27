@@ -1,0 +1,97 @@
+/* Remove the stepped decoration behind the wide lead grid. */
+.home .tdc-content-wrap .vc_row:has(.td-big-grid-flex) > :is(.tdc-row-divider, .td-element-style),
+.home .tdc-content-wrap .td_block_title + .td_block_separator {
+	display: none;
+}
+
+/* Composer stores independent colours, negative margins and font choices for
+ * each row. Leave the space below a heading to the shared Newspaper title. */
+.home .tdc-content-wrap .td_block_wrap.td_block_title {
+	clear: both;
+	margin: 0 !important;
+	padding: 0 !important;
+}
+
+.home .tdc-content-wrap :is(.vc_row_inner, .td_flex_block_1, .td-big-grid-flex) + .td_block_title {
+	padding-top: 32px !important;
+}
+
+.home .tdc-content-wrap .vc_row:has(> .td-pb-span9) {
+	margin-block: 0 !important;
+}
+
+.home .tdc-content-wrap .td_block_title + .td-big-grid-flex,
+.home .tdc-content-wrap .td_flex_block_1.td_block_template_1:not(.td_with_ajax_pagination) {
+	padding-bottom: 0 !important;
+	margin-bottom: 0 !important;
+}
+
+.home .tdc-content-wrap .vc_row_inner .td_flex_block_1 {
+	padding-top: 0 !important;
+}
+
+.home .tdc-content-wrap .td_block_wrap.td_flex_block_1 .td-module-title,
+.home .tdc-content-wrap .td_block_wrap.td_flex_block_1 .td-module-title a {
+	font-family: Roboto, Arial, sans-serif !important;
+}
+
+.home .tdc-content-wrap .td-pb-span12 .td-big-grid-flex:last-child {
+	margin-bottom: 32px !important;
+}
+
+.home .tdc-content-wrap .td-pb-span3 .td_flex_block_1 {
+	padding-top: 12px !important;
+}
+
+.home .tdc-content-wrap .td-pb-span9 > .wpb_wrapper > .td_flex_block_1:last-child,
+.home .tdc-content-wrap .td-pb-span3 .td_flex_block_1,
+.home .tdc-content-wrap .td-pb-span4 .td_flex_block_1,
+.home .tdc-content-wrap .td_flex_block_1.td_with_ajax_pagination {
+	margin-block: 0 32px !important;
+}
+
+.home .tdc-content-wrap .vc_row:has(> .td-pb-span4 .td_block_template_16) {
+	padding-top: 0 !important;
+}
+
+.home .tdc-content-wrap :is(.td-pb-span3, .td-pb-span4) .td-block-title {
+	--hs-block-heading-size: 17px;
+}
+
+/* Keep the final cards and the Battlegrounds paging controls level regardless
+ * of the headline lengths, including after a next/previous navigation. */
+@media (min-width: 768px) {
+	.home .tdc-content-wrap .vc_row:has(> .td-pb-span4 .td_flex_block_1),
+	.home .tdc-content-wrap .td-pb-span4:has(> .wpb_wrapper > .td_flex_block_1) {
+		display: flex;
+	}
+
+	.home .tdc-content-wrap .td-pb-span4 > .wpb_wrapper:has(> .td_flex_block_1),
+	.home .tdc-content-wrap .td-pb-span4 > .wpb_wrapper > .td_flex_block_1 {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.home .tdc-content-wrap .td-pb-span4 .td_block_inner {
+		flex-grow: 1;
+	}
+}
+
+/* The three- and four-column tiles keep their full headline and category.
+ * The first two lead stories retain the larger type. */
+@media (min-width: 767px) and (max-width: 1140px) {
+	.home .tdc-content-wrap .td-big-grid-flex .td_block_inner:has(> .td-big-grid-flex-post:nth-child(3)) .td-module-meta-info {
+		padding: 8px 10px 12px;
+	}
+
+	.home .tdc-content-wrap .td-big-grid-flex .td_block_inner:has(> .td-big-grid-flex-post:nth-child(3)) .td-module-title {
+		font-size: 16px !important;
+		line-height: 1.2 !important;
+	}
+
+	.home .tdc-content-wrap .td-big-grid-flex .td_block_inner:has(> .td-big-grid-flex-post:nth-child(4)) .td-module-title {
+		font-size: 14px !important;
+	}
+}

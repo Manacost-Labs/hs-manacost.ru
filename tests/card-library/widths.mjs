@@ -83,6 +83,16 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 			), 'Class and mana touch targets at ' + width);
 		}
 		if (path === fixture.card.path) {
+			if (width >= 1024) {
+				check(await viewport.locator('.hscl-media .hscl-gallery').evaluate(gallery => {
+					const items = [...gallery.children].filter(item => item.offsetWidth);
+					if (!items.some(item => item.matches('.hscl-token'))) return false;
+					const area = gallery.getBoundingClientRect();
+					const first = items[0].getBoundingClientRect();
+					const last = items.at(-1).getBoundingClientRect();
+					return Math.abs(first.top - last.top) < 1 && last.right - first.left > area.width * .85;
+				}), 'Illustrations and related cards fill the row at ' + width);
+			}
 			check(await viewport.locator('.hscl-detail').evaluate(el => {
 				const card = el.querySelector('figure').getBoundingClientRect();
 				const img = el.querySelector('figure img');
@@ -110,6 +120,12 @@ for (const path of ['/library/', fixture.card.path, '/library/battlegrounds/', '
 			);
 		}
 		if (path === fixture.minion.path) {
+			check(await viewport.locator('.hscl-related a').evaluateAll(tiles => {
+				const archive = tiles.find(tile => tile.pathname === '/category/polya-srazhenij/');
+				if (!archive?.querySelector('img')?.src.endsWith('/hs-expansions/art/season-7.webp')) return false;
+				const widths = tiles.map(tile => tile.getBoundingClientRect().width);
+				return Math.max(...widths) - Math.min(...widths) < 1;
+			}), 'The Battlegrounds archive has its own illustration and the same width as its neighbours at ' + width);
 			const cols = await viewport.locator('.hscl-detail__info .hscl-facts').evaluate(facts => getComputedStyle(facts).gridTemplateColumns.trim().split(/\s+/).length);
 			check(cols === (width >= 1200 ? 3 : 2), 'Minion facts use ' + cols + ' columns at ' + width);
 		}

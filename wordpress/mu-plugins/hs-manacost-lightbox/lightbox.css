@@ -12,6 +12,22 @@ img[data-hs-lightbox-trigger="true"]:focus-visible {
   outline-offset: 4px;
 }
 
+/* Whitespace between inline-block tiles must not push the last column to a new row. */
+:is(.td-post-content, .td-page-content) .gallery:not(.hs-gallery-rated, .gallery-columns-1):has(> .gallery-item .gallery-caption) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:is(.td-post-content, .td-page-content) .gallery-item .gallery-caption {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  :is(.td-post-content, .td-page-content) .gallery[class*="gallery-columns-"]:not(.hs-gallery-rated, .gallery-columns-1, .gallery-columns-2, .gallery-columns-3):has(.gallery-caption) > .gallery-item {
+    max-width: 50%;
+  }
+}
+
 /* The page copy of the image on screen keeps its place but is not painted twice. */
 :is(img, video)[data-hs-lightbox-shown="true"] {
   visibility: hidden;
@@ -566,15 +582,25 @@ img[data-hs-lightbox-trigger="true"]:focus-visible {
 }
 
 /*
- * Phones (portrait and landscape, as in the phone layout above) and reduced transparency: the same
- * dimming without the blur. A full-screen blur over an animated GIF repaints on every GIF frame,
- * which phones pay for in battery and jank.
+ * With no blur, dim the page more and keep article text out of the caption.
+ * Blurring an animated GIF would cause a full-screen repaint on every frame.
  */
 @media (max-width: 600px), (max-width: 950px) and (max-height: 520px), (prefers-reduced-transparency: reduce) {
   .hs-lightbox::backdrop,
   .hs-lightbox.is-pair::backdrop {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    background: rgba(10, 18, 24, 0.88);
+  }
+
+  .hs-lightbox.is-pair::backdrop {
+    background: rgba(8, 14, 18, 0.92);
+  }
+
+  .hs-lightbox__caption {
+    padding-block: 4px;
+    border-radius: var(--hs-lightbox-radius);
+    background: var(--hs-lightbox-panel);
   }
 
   /* Over unblurred page text the counter is a box like the 44px buttons beside it. */

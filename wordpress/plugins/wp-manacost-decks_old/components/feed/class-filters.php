@@ -191,7 +191,7 @@ final class HS_Decks_Feed_Filters {
             $chips[] = array('games', '', 'Игр от ' . $filters['games_min']);
         }
         if ($filters['winrate_min'] > 0) {
-            $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, '.', ''), '0'), '.') . '%');
+            $chips[] = array('winrate', '', 'Винрейт от ' . rtrim(rtrim(number_format((float) $filters['winrate_min'], 1, ',', ''), '0'), ',') . '%');
         }
         return $chips;
     }

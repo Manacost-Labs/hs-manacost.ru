@@ -302,3 +302,115 @@ test('one popular card does not occupy all retry slots', async ({ page }) => {
   await expect.poll(() => page.locator('.deck-list-card-art img').evaluateAll((images: HTMLImageElement[]) =>
     images.every(img => img.naturalWidth === 40))).toBe(true);
 });
+
+for (const view of ['deckview', 'cards']) {
+  test(`feed keeps every deck and aligns the copy buttons in ${view}`, async ({ page }) => {
+    const cards = Array.from({ length: 16 }, (_, index) => {
+      const height = index % 2 ? 740 : 480;
+      const image = `<div class="deck-image deck-feed-preview"><img alt="Колода" width="460" height="${height}"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='${height}'/%3E"></div>`;
+      return `<div class="deck-card">
+        <div class="deck-header"><h3 class="deck-title">${index % 2 ? 'Рыцарь смерти с предсмертными хрипами' : 'Маг'}</h3>
+          <div class="deck-meta-secondary"><span class="deck-date"><time>Вчера</time></span>
+            <span class="deck-streamer"><a class="deck-streamer-twitch" href="#streamer"><svg width="20" height="20"></svg>Стример</a></span></div>
+        </div>
+        ${image}${index % 3 ? pictures(12 + index % 4) : ''}
+        <div class="deck-actions"><button class="copy-code-btn">Копировать код</button></div>
+        ${index % 2 ? '<div class="deck-stats deck-stats-modern">Винрейт 58,3%</div>' : ''}
+        ${index % 3 ? '<a href="#archetype" class="deck-archetype-link">Об архетипе</a>' : ''}
+      </div>`;
+    });
+    await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+      <body class="hs-decks-feed"><div class="hs-decks-container hs-decks-container-server hs-view-${view}">
+        <div class="hs-decks-grid" data-server-feed="1">${cards.join('')}</div>
+      </div></body>`);
+    await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+    await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-card-tile/tile.css' });
+    const grid = page.locator('.hs-decks-grid');
+    for (const width of [1440, 1081, 1024, 768, 540, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      const layout = await grid.evaluate(el => {
+        const rows = new Map<number, number[][]>();
+        for (const card of el.children) {
+          const box = card.getBoundingClientRect();
+          const button = card.querySelector('button')!.getBoundingClientRect();
+          const date = card.querySelector('.deck-date')!.getBoundingClientRect();
+          const name = card.querySelector('.deck-streamer')!.getBoundingClientRect();
+          if (Math.abs(date.top + date.bottom - name.top - name.bottom) > 2) throw new Error('Date misaligned');
+          const row = rows.get(box.top) || [];
+          row.push([Math.round(box.bottom), Math.round(button.top)]);
+          rows.set(box.top, row);
+          if (!button.width || button.bottom > box.bottom || button.left < box.left || button.right > box.right) {
+            throw new Error('Copy button outside the deck');
+          }
+        }
+        return { rows: [...rows.values()], overflow: el.scrollWidth - el.clientWidth };
+      });
+      expect(layout.overflow, String(width)).toBeLessThanOrEqual(1);
+      expect(layout.rows.flat()).toHaveLength(16);
+      if (width >= 1024) expect(layout.rows.every(row => row.length >= 2), String(width)).toBe(true);
+      for (const row of layout.rows) {
+        for (const item of row) expect(item, String(width)).toEqual(row[0]);
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await grid.evaluate(el => {
+      while (el.children.length > 4) el.lastElementChild!.remove();
+    });
+    const tops = () => grid.locator(':scope > .deck-card').evaluateAll(items => items.map(el => el.getBoundingClientRect().top));
+    const [first, second, third, fourth] = await tops();
+    expect([first, third]).toEqual([second, fourth]);
+    expect(third).toBeGreaterThan(first);
+    await grid.evaluate(el => el.children[1].insertAdjacentHTML('afterend',
+      '<article class="deck-card hs-decks-ad-card">Реклама</article>'));
+    const [a, b, ad, c, d] = await tops();
+    expect([a, b, c]).toEqual([ad, ad, d]);
+    expect(c).toBeGreaterThan(ad);
+
+    // Engines that understand :has() can still ignore the nested part of a style rule.
+    // Reproduce that parser result without changing which media queries match.
+    await page.evaluate(() => {
+      function dropNesting(rules: CSSRuleList) {
+        for (const rule of Array.from(rules)) {
+          if (rule instanceof CSSStyleRule) {
+            while (rule.cssRules?.length) rule.deleteRule(0);
+          } else if (rule instanceof CSSSupportsRule || rule instanceof CSSMediaRule) {
+            dropNesting(rule.cssRules);
+          }
+        }
+      }
+      for (const sheet of Array.from(document.styleSheets)) dropNesting(sheet.cssRules);
+    });
+    for (const size of [16, 4]) {
+      const layout = await grid.evaluate((el, html) => {
+        el.innerHTML = html;
+        const rows = new Map<number, number>();
+        let bottom = 0;
+        let gap = Infinity;
+        for (const card of el.children) {
+          const box = card.getBoundingClientRect();
+          if (rows.size && !rows.has(box.top)) gap = Math.min(gap, box.top - bottom);
+          rows.set(box.top, (rows.get(box.top) || 0) + 1);
+          bottom = Math.max(bottom, box.bottom);
+        }
+        return { rowSizes: [...rows.values()], gap };
+      }, cards.slice(0, size).join(''));
+      expect.soft(layout.rowSizes).toEqual(size === 16 ? [3, 3, 3, 3, 2, 2] : [2, 2]);
+      expect.soft(layout.gap).toBeGreaterThan(0);
+    }
+  });
+}
+
+test('a deck feed partner tile frames its banner only once', async ({ page }) => {
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="tdc-content-wrap">
+      <a href="#partner"><img class="hs-img-full" alt="Партнёр" width="729" height="90"></a>
+      <div class="hs-decks-container-server"></div>
+    </div>
+    <article><img class="hs-img-full" alt="В статье"></article>`);
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-article-image-frame/frame.css' });
+  await expect(page.getByRole('link')).toHaveCSS('box-shadow', /rgba/);
+  await expect(page.getByAltText('Партнёр')).toHaveCSS('box-shadow', 'none');
+  await expect(page.getByAltText('В статье')).not.toHaveCSS('box-shadow', 'none');
+});

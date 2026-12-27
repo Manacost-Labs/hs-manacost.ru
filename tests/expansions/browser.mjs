@@ -87,8 +87,14 @@ const gallery = aside(async () => {
 	// Mini-sets and class sets: a smaller card under their expansion.
 	const minis = page.locator('.hs-exp-mini');
 	check(await minis.count() === 18 && await page.locator('.hs-exp-card.has-extra').count() === 18, '18 mini-cards, each under its expansion');
-	check(await page.locator('.hs-exp-year').first().locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.map(img => img.alt).join('|')) === 'Классовые наборы|Классовые наборы', 'Class sets in 2026');
-	check(await page.locator('.hs-exp-mini__logo').count() === 18 && await page.locator('.hs-exp-mini__logo').evaluateAll(imgs => imgs.every(img => new URL(img.currentSrc || img.src).pathname.includes('/hs-expansions/mini-logos/'))), "Every one of the 18 mini-cards shows the set's own logo");
+	for (const name of ['В розыске', 'Исцеление Азерота']) {
+		const group = minis.filter({ hasText: name });
+		check(await group.getByText('Классовые наборы', { exact: true }).isVisible(), 'Russian class set label for ' + name);
+		check(await group.evaluate(card => card.querySelector('.hs-exp-mini__logo').src ===
+			card.closest('li').querySelector('.hs-exp-card__logo').src), 'Russian wordmark of the matching expansion for ' + name);
+	}
+	check(await minis.evaluateAll(items => items.every(card => card.innerText.includes('Классовые наборы') ||
+		new URL(card.querySelector('.hs-exp-mini__logo').src).pathname.includes('/hs-expansions/mini-logos/'))), 'Other mini-sets keep their own logos');
 	const echo = page.locator('a.hs-exp-mini');
 	check(await echo.count() === 1 && (await echo.getAttribute('href')).endsWith('/tag/exo-beskonechnosti/'), 'A mini-card links to its own tag when the tag has posts');
 	check((await echo.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ').includes('«Эхо Бесконечности» 13 января 2026') && (await echo.locator('.hs-exp-mini__logo').getAttribute('alt')) === 'Мини-набор', 'Mini-set logo, name and day');
@@ -206,7 +212,7 @@ const gallery = aside(async () => {
 		// Every mini-card keeps its kind, name and day inside its box, and no word sticks out sideways.
 		const spill = await page.locator('.hs-exp-mini').evaluateAll(minis => minis.filter(mini => {
 			const box = mini.getBoundingClientRect();
-			return [...mini.querySelectorAll('.hs-exp-mini__logo, .hs-exp-mini__name, .hs-exp-mini__date')].some(part => {
+			return [...mini.querySelectorAll('.hs-exp-mini__logo, .hs-exp-mini__kind, .hs-exp-mini__name, .hs-exp-mini__date')].some(part => {
 				const r = part.getBoundingClientRect();
 				return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5 || r.right > box.right + 0.5 || part.scrollWidth > part.clientWidth + 1;
 			});

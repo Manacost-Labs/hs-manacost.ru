@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Manacost Article Cover Loading
- * Description: Prioritizes the Newspaper article cover while keeping deferred content images out of its network priority.
- * Version: 1.4.1
+ * Description: Prioritizes the Newspaper article cover and keeps its title and article text legible.
+ * Version: 1.5.0
  *
  * @package Manacost
  */
@@ -17,10 +17,45 @@ final class Manacost_Article_Cover {
 
 	/** Registers a non-Rocket fallback and a final, cacheable Rocket pass. */
 	public static function boot(): void {
+		add_action( 'wp_head', array( __CLASS__, 'article_styles' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'start' ), -201 );
 		add_filter( 'rocket_buffer', array( __CLASS__, 'filter_html' ), PHP_INT_MAX );
 		add_filter( 'perfmatters_output_buffer', array( __CLASS__, 'align_prepared_cover_at_delivery' ), PHP_INT_MAX );
 		add_filter( 'wp_lazy_loading_enabled', array( __CLASS__, 'preview_image_loading' ), PHP_INT_MAX, 3 );
+	}
+
+	/** Keep the shade attached to the full headline, including when it wraps above the theme's gradient. */
+	public static function article_styles(): void {
+		if ( ! is_singular( 'post' ) ) {
+			return;
+		}
+		?>
+		<style id="manacost-article-reading">
+			@media (min-width: 768px) {
+				.single-post .td-post-template-3 .td-image-gradient > .td-post-title::before {
+					content: "";
+					position: absolute;
+					inset: -72px -25% 0 0;
+					z-index: -1;
+					background: linear-gradient(transparent, rgba(3, 10, 16, .64) 72px, rgba(3, 10, 16, .4));
+					pointer-events: none;
+				}
+				.single-post .td-post-template-3 .td-image-gradient .entry-title {
+					font-weight: 700;
+					text-shadow: 0 2px 6px rgba(0, 0, 0, .7);
+				}
+			}
+			@media (max-width: 767px) {
+				.single-post .td-post-content :is(p, li):is([align="justify" i], [style*="text-align: justify" i], [style*="text-align:justify" i]) {
+					text-align: start !important;
+				}
+			}
+			/* Legacy editor highlights on light paper. Leave custom backgrounds and the dark theme alone. */
+			html:not([data-hs-theme="dark"]) .single-post .td-post-content :is(span, a)[style="color: #00ccff;" i] { color: #00617a !important; }
+			html:not([data-hs-theme="dark"]) .single-post .td-post-content :is(span, a)[style="color: #ffcc00;" i] { color: #805100 !important; }
+			html:not([data-hs-theme="dark"]) .single-post .td-post-content :is(span, a)[style="color: #999999;" i] { color: #585858 !important; }
+		</style>
+		<?php
 	}
 
 	/**

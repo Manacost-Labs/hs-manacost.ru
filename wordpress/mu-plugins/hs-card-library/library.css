@@ -1371,7 +1371,7 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-table--cards td.hscl-down { co
 /* Neighbouring sections: the section's art with its name under it, in one row on a wide screen. */
 #hs-card-library .hscl-related ul {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 	gap: 16px 14px;
 	margin: 14px 0 0;
 	padding: 0;
@@ -1781,19 +1781,20 @@ html[data-hscl-busy="page"] #hs-card-library::after {
 }
 
 #hs-card-library .hscl-gallery {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 	gap: 14px;
 }
 
 #hs-card-library .hscl-gallery > * {
-	flex: 0 1 156px;
 	min-width: 0;
 }
 
-@media (max-width: 700px) {
-	#hs-card-library .hscl-gallery { gap: 10px; }
-	#hs-card-library .hscl-gallery > * { flex-basis: calc((100% - 20px) / 3); }
+@media (max-width: 1018px) {
+	#hs-card-library .hscl-gallery {
+		grid-template-columns: repeat(auto-fit, minmax(calc((100% - 20px) / 3), 1fr));
+		gap: 10px;
+	}
 }
 
 #hs-card-library .hscl-gallery figure,
@@ -1816,14 +1817,15 @@ html[data-hscl-busy="page"] #hs-card-library::after {
 
 #hs-card-library .hscl-gallery img {
 	width: 100%;
-	max-width: 156px;
+	max-width: 256px;
 	aspect-ratio: 1 / 1.4;
 	height: auto;
-	object-fit: cover;
+	object-fit: contain;
 }
 
 #hs-card-library .hscl-gallery .hscl-illustration img {
 	border-radius: 4px;
+	object-fit: cover;
 }
 
 #hs-card-library .hscl-gallery figure:has(img.is-broken),
@@ -2002,13 +2004,13 @@ html[data-hscl-busy="page"] #hs-card-library::after {
 
 /* On details the art spans the whole link. Keep labels readable on every illustration. */
 #hs-card-library.hscl--detail .hscl-related ul {
-	display: flex;
-	flex-wrap: wrap;
 	gap: 10px;
 }
 
-#hs-card-library.hscl--detail .hscl-related li {
-	flex: 1 1 194px;
+@media (min-width: 601px) and (max-width: 1018px) {
+	#hs-card-library.hscl--detail .hscl-related ul:has(> :nth-child(6):last-child) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
 }
 
 #hs-card-library.hscl--detail .hscl-related a {
@@ -2247,13 +2249,6 @@ html[data-hscl-busy="page"] #hs-card-library::after {
 	font-size: 13px;
 	white-space: nowrap;
 }
-#hs-card-library .hscl-gallery:has(.hscl-illustration):has(.hscl-token ~ .hscl-token ~ .hscl-token)::after {
-	content: "";
-	flex-basis: 100%;
-	order: 1;
-}
-#hs-card-library .hscl-gallery .hscl-token { order: 2; }
-#hs-card-library .hscl-gallery .hscl-token img { object-fit: contain; }
 
 /* Two short Battlegrounds choices share a line. */
 @media (min-width: 1020px) {

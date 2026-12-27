@@ -53,10 +53,11 @@ final class HS_Site_Feed_Query {
 	/**
 	 * Newest VIP posts for the sidebar box.
 	 *
-	 * @param int $count Posts to return.
+	 * @param int   $count  Posts to return.
+	 * @param int[] $pinned Posts already shown in the top block.
 	 * @return WP_Post[]
 	 */
-	public static function vip( int $count ): array {
+	public static function vip( int $count, array $pinned = array() ): array {
 		$ids = self::ids( HS_Site_Feed_Model::GROUPS['vip'] );
 		if ( ! $ids ) {
 			return array();
@@ -65,6 +66,7 @@ final class HS_Site_Feed_Query {
 			self::posts(
 				array(
 					'posts_per_page' => $count,
+					'post__not_in'   => $pinned,
 					'no_found_rows'  => true,
 					'tax_query'      => array( self::tax( $ids ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- three indexed rows for the sidebar.
 				)

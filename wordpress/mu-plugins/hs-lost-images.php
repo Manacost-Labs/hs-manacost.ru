@@ -6,12 +6,13 @@
  * Author: Manacost
  *
  * The server cannot tell which files are gone: after the upload to S3 a local copy is deleted on purpose, and no table
- * remembers what was lost before that. So the browser decides, and only by a 404 of our own /wp-content/uploads/. A
- * picture that failed for another reason stays as it is. The article text in the database is never changed, and an
+ * remembers what was lost before that. The browser checks our uploads for a 404. For an external picture in the
+ * text only a 404 or 410 disclosed by the original image request counts. No probes or retries go to another host.
+ * A picture that failed for another reason stays as it is. The article text in the database is never changed, and an
  * editor still sees every lost picture in the editor and in the preview.
  *
  * What lost-images.js does with a picture that is gone:
- * - first tries another file of the same picture: `src` instead of a lost `srcset` size, the original instead of a
+ * - for uploads first tries another file of the same picture: `src` instead of a lost `srcset` size, the original instead of a
  *   lost «-300x200» copy;
  * - the cover of an article becomes the art that rubrics without their own picture have, under the same shade for the
  *   white title and in the same box, so nothing moves; a thumbnail in a list becomes the navy plate of articles without

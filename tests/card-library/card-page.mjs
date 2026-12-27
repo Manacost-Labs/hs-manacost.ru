@@ -27,8 +27,11 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 	const details = delayed.locator('.hscl-detail__info');
 	const top = await details.evaluate(el => el.getBoundingClientRect().top + scrollY);
 	check(!await delayed.locator('.hscl-versions').count(), 'Metadata is still pending');
+	const galleryGold = delayed.locator('.hscl-media').getByAltText('Золотая карта');
+	await expect(galleryGold).toHaveAttribute('src', /\/uploads\/golden\/test\.png$/);
 	release();
 	await delayed.locator('.hscl-versions [role="status"]').waitFor({ state: 'visible' });
+	await expect(galleryGold).toHaveAttribute('src', variant('golden')[512].url);
 	const pressed = await delayed.locator('.hscl-versions [data-kind]').evaluateAll(nodes =>
 		nodes.map(node => node.getAttribute('aria-pressed')));
 	assert.deepEqual(pressed, kinds.map(kind => String(kind === 'normal')));
@@ -80,6 +83,7 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 	await cold.evaluate(() => window.rejectGold(new Error('decode failed')));
 	await figure.locator('[role="status"]').waitFor({ state: 'visible' });
 	assert.deepEqual(await displayed(), original);
+	await expect(cold.locator('.hscl-media').getByAltText('Золотая карта')).toHaveAttribute('src', /\/uploads\/golden\/test\.png$/);
 	await gold.click();
 	await cold.waitForSelector('[data-kind="golden"][aria-pressed="true"]');
 	assert.deepEqual(await displayed(), [golden, true, variant('golden').full.url, 'golden']);

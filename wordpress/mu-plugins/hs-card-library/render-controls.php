@@ -49,7 +49,8 @@ final class HS_Card_Library_Controls {
 	public static function filter_toggle( array $selection ): string {
 		$active = HS_Card_Library_Filters::active( $selection );
 		unset( $active['page'], $active['view'], $active['q'] );
-		return '<button type="button" class="hscl-filter-toggle" aria-expanded="false">Фильтры (' . count( $active ) . ')</button>';
+		$count = $active ? ' (' . count( $active ) . ')' : '';
+		return '<button type="button" class="hscl-filter-toggle" aria-expanded="false">Фильтры' . $count . '</button>';
 	}
 
 	/**

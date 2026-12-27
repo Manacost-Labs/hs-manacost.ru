@@ -56,8 +56,9 @@ function hs_manacost_lightbox_is_live_editor(): bool {
  */
 function hs_manacost_lightbox_asset_version( string $asset ): string {
 	$versions = array(
-		'lightbox.css' => '1eaf38c60be4',
-		'lightbox.js'  => 'e0412581b029',
+		'carousel.css' => 'f17ee116c70a',
+		'lightbox.css' => '2250ce8c7e7f',
+		'lightbox.js'  => 'be5c0e80e915',
 	);
 
 	return $versions[ $asset ] ?? 'missing';
@@ -81,6 +82,18 @@ function hs_manacost_lightbox_enqueue_assets(): void {
 		array(),
 		hs_manacost_lightbox_asset_version( 'lightbox.css' )
 	);
+	// A selector on the Swiper track's inline style also invalidates large tables during unrelated style writes.
+	$post = is_singular() ? get_queried_object() : null;
+	if ( $post instanceof WP_Post
+		&& ( str_contains( $post->post_content, '[su_carousel' ) || str_contains( $post->post_content, 'su-carousel-slides' ) )
+	) {
+		wp_enqueue_style(
+			'hs-manacost-legacy-carousel',
+			$asset_url . 'carousel.css',
+			array( 'hs-manacost-lightbox' ),
+			hs_manacost_lightbox_asset_version( 'carousel.css' )
+		);
+	}
 	wp_enqueue_script(
 		'hs-manacost-lightbox',
 		$asset_url . 'lightbox.js',
@@ -145,7 +158,8 @@ function hs_manacost_lightbox_js_exclusion( $exclusions ) {
  * @return mixed
  */
 function hs_manacost_lightbox_css_exclusion( $exclusions ) {
-	return hs_manacost_lightbox_optimizer_exclusion( $exclusions, 'lightbox.css' );
+	$exclusions = hs_manacost_lightbox_optimizer_exclusion( $exclusions, 'lightbox.css' );
+	return hs_manacost_lightbox_optimizer_exclusion( $exclusions, 'carousel.css' );
 }
 
 add_filter( 'rocket_delay_js_exclusions', 'hs_manacost_lightbox_js_exclusion' );

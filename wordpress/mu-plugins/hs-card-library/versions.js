@@ -89,6 +89,17 @@
 						return;
 					}
 					item.ready = true;
+					// Prefer the same decoded Russian finish in the gallery. Keep the provider image on failure.
+					const preview = figure.closest('#hs-card-library')?.querySelector('[data-hscl-variant="' + item.kind + '"] img');
+					if (preview && figure.isConnected && preview.src !== item.src) {
+						const original = preview.src;
+						preview.addEventListener('error', () => {
+							preview.classList.remove('is-broken');
+							preview.src = original;
+						}, { once: true });
+						preview.classList.remove('is-broken');
+						preview.src = item.src;
+					}
 					if (item.kind === 'golden' && item.button.isConnected) {
 						retireGoldFallback();
 					}

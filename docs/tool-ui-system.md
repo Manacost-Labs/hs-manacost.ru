@@ -68,6 +68,8 @@ context-economy --project . design-context --config config/quality-guard.json '�
 
 ## Подключение управления
 
+Обычный плагин может подключать общие компоненты через хуки WordPress. [Радар VS](../wordpress/plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php) вызывает `hs_enqueue_section_style` до вывода страницы и `hs_render_section_head` с заголовком, ключом арта и хлебными крошками. Фильтр `hs_tool_class_list` принимает уже экранированные пункты списка и подпись навигации. Без общих компонентов сохраняются исходный шаблон и обычные ссылки.
+
 В модуле используйте `require_once __DIR__ . '/../hs-soft-nav/controls.php';`. Существующие инструменты автоматически подключают стили. Новому инструменту с зарегистрированным собственным стилем доступен `do_action( 'hs_enqueue_tool_controls', $handle )` после постановки своего стиля в очередь. Корень новой группы получает класс `hs-tools`. Пример для панели с переходом по ссылкам
 
 ```php

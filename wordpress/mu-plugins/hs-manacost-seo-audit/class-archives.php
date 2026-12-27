@@ -19,6 +19,13 @@ final class HS_Manacost_SEO_Archives {
 	);
 	private const MARKER     = '<aside class="hs-season-note"';
 
+	/** Only reviewed pages with a direct successor. Require both the ID and the original permalink. */
+	private const REPLACEMENTS = array(
+		5493  => array( '/o-nas/kollektiv-sajta/', '/jobs/' ),
+		29854 => array( '/reklama/', '/reklama-na-sajte/' ),
+		9956  => array( '/dopolneniya-hearthstone/', '/expansions/' ),
+	);
+
 	/** Both desktop and mobile templates already supply the title for these articles. */
 	private const EXTRA_HEADINGS = array(
 		12336,
@@ -47,12 +54,69 @@ final class HS_Manacost_SEO_Archives {
 	/** Register only on the public HTML route. */
 	public static function register(): void {
 		add_filter( 'the_content', array( self::class, 'content' ), 35 );
+		add_filter( 'indexpilot_robots', array( self::class, 'page_robots' ), 32, 2 );
+		add_action( 'template_redirect', array( self::class, 'redirect_page' ), 1 );
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 99 );
 	}
 
-	/** Current public article, excluding previews and secondary representations. */
-	public static function article(): ?WP_Post {
-		if ( ! is_singular( 'post' ) || is_admin() || is_feed() || is_preview() || wp_doing_ajax()
+	/**
+	 * Shared decision for the request and IndexPilot's page sitemap.
+	 *
+	 * @param int $id Page ID.
+	 */
+	private static function replacement( int $id ): string {
+		if ( ! isset( self::REPLACEMENTS[ $id ] ) ) {
+			return '';
+		}
+		$page                  = get_post( $id );
+		list( $path, $target ) = self::REPLACEMENTS[ $id ];
+		return $page instanceof WP_Post && 'page' === $page->post_type && 'publish' === $page->post_status
+			&& '' === $page->post_password && wp_parse_url( get_permalink( $page ), PHP_URL_PATH ) === $path ? $target : '';
+	}
+
+	/** Leave previews, forms and requests with custom parameters alone. */
+	public static function redirect_page(): void {
+		$id = get_queried_object_id();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Never redirect a form or a filtered view.
+		if ( ! isset( self::REPLACEMENTS[ $id ] ) || null === self::article( 'page' ) || ! empty( $_GET ) ) {
+			return;
+		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare against the exact allowlisted path only.
+		$path = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) : '';
+		if ( ! in_array( $method, array( 'get', 'head' ), true ) || ! is_string( $path )
+			|| ! in_array( self::REPLACEMENTS[ $id ][0], array( $path, $path . '/' ), true ) ) {
+			return;
+		}
+		$target = self::replacement( $id );
+		if ( '' !== $target && wp_safe_redirect( home_url( $target ), 301, 'HS Manacost SEO' ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Omit retired URLs from the page sitemap without changing other directives.
+	 *
+	 * @param mixed $robots  IndexPilot directives.
+	 * @param mixed $context IndexPilot resolver context.
+	 * @return mixed
+	 */
+	public static function page_robots( $robots, $context ) {
+		if ( 'post' !== ( $context->type ?? '' ) || 'page' !== ( $context->subtype ?? '' ) || ! is_array( $robots )
+			|| in_array( 'noindex', $robots, true ) || '' === self::replacement( (int) ( $context->object_id ?? 0 ) ) ) {
+			return $robots;
+		}
+		$robots[] = 'noindex';
+		return array_values( array_diff( $robots, array( 'index' ) ) );
+	}
+
+	/**
+	 * Current public article, excluding previews and secondary representations.
+	 *
+	 * @param string $type Expected post type, including pages and decks.
+	 */
+	public static function article( string $type = 'post' ): ?WP_Post {
+		if ( ! is_singular( $type ) || is_admin() || is_feed() || is_preview() || wp_doing_ajax()
 			|| is_customize_preview() || wp_is_json_request() || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
 			|| defined( 'MANACOST_GUIDE_PDF_RENDERING' ) ) {
 			return null;
@@ -78,6 +142,12 @@ final class HS_Manacost_SEO_Archives {
 	/** Newspaper templates vary by device and may use an H3 for the article title. */
 	public static function prepare(): void {
 		$post = self::article();
+		if ( defined( HS_Manacost_Archive_Media::class . '::KARAZHAN_POST_ID' ) && HS_Manacost_Archive_Media::KARAZHAN_POST_ID === ( $post->ID ?? 0 ) ) {
+			add_filter( 'pre_do_shortcode_tag', array( HS_Manacost_Archive_Media::class, 'karazhan_gallery' ), 20, 3 );
+			add_action( 'wp_head', array( HS_Manacost_Archive_Media::class, 'karazhan_style' ) );
+			ob_start( static fn( string $html ): string => self::ensure_title( $html, '<div class="td-post-content' ) );
+			return;
+		}
 		if ( null === $post || ! self::has_notice( $post ) ) {
 			return;
 		}
@@ -96,7 +166,17 @@ final class HS_Manacost_SEO_Archives {
 	 * @param string $html Rendered article page.
 	 */
 	public static function title( string $html ): string {
-		$before = strpos( $html, self::MARKER );
+		return self::ensure_title( $html, self::MARKER );
+	}
+
+	/**
+	 * Reuse the fallback template's linked title before considering an insertion.
+	 *
+	 * @param string $html   Rendered article page.
+	 * @param string $marker Start of the relevant content.
+	 */
+	private static function ensure_title( string $html, string $marker ): string {
+		$before = strpos( $html, $marker );
 		if ( false === $before || preg_match( '/<h1\b/i', $html ) ) {
 			return $html;
 		}
@@ -127,9 +207,15 @@ final class HS_Manacost_SEO_Archives {
 			|| get_the_ID() !== get_queried_object_id() || doing_filter( 'get_the_excerpt' ) || str_contains( $content, 'hs-season-note' ) ) {
 			return $content;
 		}
+		if ( in_array( get_queried_object_id(), array( 9536, 9868 ), true ) && null !== self::article( 'page' ) ) {
+			return self::walkthroughs( $content, get_queried_object_id() );
+		}
 		$post = self::article();
 		if ( null === $post ) {
 			return $content;
+		}
+		if ( defined( HS_Manacost_Archive_Media::class . '::KARAZHAN_POST_ID' ) && HS_Manacost_Archive_Media::KARAZHAN_POST_ID === $post->ID ) {
+			return HS_Manacost_Archive_Media::karazhan_links( self::legacy_headings( $content ) );
 		}
 		if ( in_array( $post->ID, self::EXTRA_HEADINGS, true ) ) {
 			return self::legacy_headings( $content );
@@ -143,6 +229,34 @@ final class HS_Manacost_SEO_Archives {
 		$notice = self::MARKER . ' aria-label="Актуальные данные" data-post-id="' . (int) $post->ID . '">'
 			. self::message( $post->post_name ) . '</aside>';
 		return substr_replace( $content, $notice, self::position( $content ), 0 );
+	}
+
+	/**
+	 * Retain the two adventure pages. Replace only the obsolete category notices.
+	 *
+	 * @param string $content Page body.
+	 * @param int    $id      Page ID.
+	 */
+	private static function walkthroughs( string $content, int $id ): string {
+		$category = 9536 === $id ? 'chernay-gora' : 'naxx';
+		$pattern  = '~<h2\b[^>]*>\s*(?:<span\b[^>]*>)?\s*<a\b[^>]*href="https?://hs-manacost\.(?:ru|com)/category/adventure/'
+			. $category . '/"[^>]*>(?:<span\b[^>]*>)?Прохождение[^<]*(?:</span>)?</a>\s*(?:</span>)?\s*</h2>~u';
+		if ( ! preg_match( $pattern, $content, $notice ) ) {
+			return $content;
+		}
+		$guides = 9536 === $id ? array(
+			'gruve-vse-o-pervom-kvartale-chernoj-gory' => 'Глубины Черной горы',
+			'rabuin-geroik-2'                          => 'Огненные Недра',
+			'rabuin-proxozhdenie'                      => 'Пик Черной горы',
+			'rabuin-proxozhdenie-4'                    => 'Логово Крыла Тьмы',
+			'rabuin-5'                                 => 'Тайная лаборатория',
+		) : array( 'polnyj-gajd-po-hearthstone-glava-9-chast-1-naksramas' => 'Прохождение всех пяти кварталов Наксрамаса' );
+		$links  = '';
+		foreach ( $guides as $slug => $title ) {
+			$links .= '<li><a href="' . esc_url( home_url( '/' . $slug . '/' ) ) . '">' . esc_html( $title ) . '</a></li>';
+		}
+		$list = 9536 === $id ? '<h2>Прохождение Черной горы по кварталам</h2><ol>' . $links . '</ol>' : '<ul>' . $links . '</ul>';
+		return str_replace( $notice[0], $list, $content );
 	}
 
 	/**

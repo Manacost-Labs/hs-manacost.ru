@@ -262,9 +262,9 @@ check( array( 'Главная', 'Гайды и статьи по Hearthstone', '
 // Tabs: sub-rubrics with «Прочие» last; a child rubric shows its family; classes are crests in game order.
 $tabs = HS_Category_Archive_Data::tabs( $T[2238], 600 );
 check( array( 'Все', 'Гайды по стратегиям', 'Гайды по героям', 'Прочие статьи и гайды' ) === array_column( $tabs, 'label' ), 'BG tabs: ' . implode( ',', array_column( $tabs, 'label' ) ) );
-check( $tabs[0]['current'] && 600 === $tabs[0]['count'], 'current rubric is «Все»' );
+check( $tabs[0]['current'] && null === $tabs[0]['count'], 'current rubric is «Все», total only in the masthead' );
 $tabs = HS_Category_Archive_Data::tabs( $T[2267], 74 );
-check( ! $tabs[0]['current'] && 600 === $tabs[0]['count'] && 'https://example.test/category/polya-srazhenij/' === $tabs[0]['url'], 'child rubric links back to the parent' );
+check( ! $tabs[0]['current'] && null === $tabs[0]['count'] && 'https://example.test/category/polya-srazhenij/' === $tabs[0]['url'], 'child rubric links back to the parent without an unrelated count' );
 check( 1 === count( array_filter( $tabs, fn( $t ) => $t['current'] ) ) && 'Гайды по героям' === array_values( array_filter( $tabs, fn( $t ) => $t['current'] ) )[0]['label'], 'child rubric is current' );
 $tabs = HS_Category_Archive_Data::tabs( $T[13], 198 );
 check( 'Все классы' === $tabs[0]['label'] && array( 'deathknight', 'mage', 'warrior' ) === array_values( array_filter( array_column( $tabs, 'crest' ) ) ), 'class crests in game order' );
@@ -314,6 +314,16 @@ check( $rows[1]['vip'] && ! $rows[1]['new'] && array( 'Блюпост' ) === arr
 check( 'Граб Шаман ставит на стол существо за 8 маны. Дальше.' === $rows[1]['excerpt'], 'excerpt: ' . $rows[1]['excerpt'] );
 check( 'Знакомьтесь с изменениями всех карт.' === $rows[0]['excerpt'], 'SEO description first' );
 
+$limited = clone $p2;
+foreach ( array( '[su_members]', '[test.private]', '[su_private]', '[su_conditional role="editor"]', '[members_access]', '[access]', '[is_user_logged_in]', '[panelVIP]', '[vip_locker]', '<!-- wp:svl/locker -->' ) as $gate ) {
+	$limited->post_content = '[su_note]Публично[/su_note] ' . $gate . 'Служебное';
+	check( 'Публично' === HS_Category_Archive_Data::excerpt( $limited ), 'Stop before ' . $gate );
+}
+$limited->post_excerpt = 'Вступление [su_private]Скрыто[/su_private]';
+check( 'Вступление' === HS_Category_Archive_Data::excerpt( $limited ), 'Restrict manual excerpts too' );
+$limited->post_password = 'protected';
+check( '' === HS_Category_Archive_Data::excerpt( $limited ), 'No description for password-protected posts' );
+
 // Markup: escaping, month groups, labels, «Показать ещё» and page numbers.
 $page = array(
 	'now' => $now, 'title' => 'Новости <b>', 'description' => 'Лента', 'crumbs' => HS_Category_Archive_Data::crumbs( $T[26] ),
@@ -328,6 +338,9 @@ $head = HS_Category_Archive_View::head( $page );
 check( 1 === substr_count( $head, '<h1' ) && str_contains( $head, 'Новости &lt;b&gt;' ), 'one escaped H1' );
 check( str_contains( $head, "1\u{a0}514</b> материалов" ) && str_contains( $head, '<b>5</b> за 30 дней' ) && str_contains( $head, 'обновлено <b>29 ноября</b>' ), 'stats' );
 check( str_contains( $head, 'fetchpriority="high"' ) && str_contains( $head, 'aria-current="page">Все' ), 'art is high priority, current tab marked' );
+check( str_contains( $head, 'aria-current="page">Все</a>' ) && str_contains( $head, '>Поля сражений</a>' ), 'navigation never compares the listing total with entire related rubrics' );
+$vip_heading = HS_Category_Archive::heading( $T[2006], 751, '' );
+check( 'VIP-раздел' === $vip_heading['title'] && 'VIP-раздел' === $vip_heading['crumbs'][1]['label'], 'VIP heading and breadcrumb agree' );
 check( ! str_contains( $head, 'object-position' ), 'hero line-up keeps its CSS position' );
 $class_page = array_merge( $page, array( 'art' => HS_Category_Archive::art( 'class-mage', 'https://example.test/p/' ), 'crest' => 'https://example.test/p/crests/mage.webp', 'title' => 'Маг' ) );
 check( (bool) preg_match( '#<div class="hs-cat-head__titlerow"><img class="hs-cat-head__crest"[^>]*><h1 class="hs-cat-head__title">Маг</h1></div>#', HS_Category_Archive_View::head( $class_page ) ), 'class crest sits in the title line' );
@@ -337,6 +350,7 @@ $list = HS_Category_Archive_View::listing( $page );
 check( ! str_contains( $list, '<script>' ) && str_contains( $list, '&lt;script&gt;' ), 'titles are escaped' );
 check( str_contains( $list, 'data-month="2026-11"' ) && str_contains( $list, 'data-month="2026-10"' ) && str_contains( $list, '>Ноябрь 2026</div>' ), 'month groups' );
 check( str_contains( $list, 'hs-cat-lb--new">Новое' ) && str_contains( $list, 'hs-cat-lb--vip' ) && str_contains( $list, 'hs-cat-row__noimg' ), 'labels and missing image' );
+check( 1 === substr_count( $list, 'Поля сражений' ) && str_contains( $list, '>Поля сражений</a>' ), 'only the linked rubric remains beside the date' );
 check( str_contains( $list, 'data-next="https://example.test/category/novosti/page/2/" hidden' ) && str_contains( $list, 'Страница 1 из 101' ), 'more button and pages' );
 check( str_contains( $list, 'rel="nofollow" >' ) === false && str_contains( $list, '?sort=popular" rel="nofollow">Популярные' ), 'popular link is nofollow' );
 // Partner places from «Рекламные места»: nothing without a creative, one row in third place on page 1.
@@ -486,7 +500,7 @@ $lonely->taxonomy = 'post_tag';
 check( 'heroes' === HS_Category_Archive_Data::art_key( $lonely ) && array() === HS_Category_Archive_Data::tabs( $lonely, 0 ), 'tag without rubrics: hero line-up, no tabs' );
 $queries = $GLOBALS['wpdb']->tag_queries;
 $tabs    = HS_Category_Archive_Data::tabs( $tag, 3 );
-check( array( 'Все', 'Гайды и статьи по Hearthstone', 'Vip Раздел', 'Интересные и Фан-колоды', 'Рыцарь смерти', 'Маг', 'Воин' ) === array_column( $tabs, 'label' ), 'tag tabs: ' . implode( ',', array_column( $tabs, 'label' ) ) );
+check( array( 'Все', 'Гайды и статьи по Hearthstone', 'VIP-раздел', 'Интересные и Фан-колоды', 'Рыцарь смерти', 'Маг', 'Воин' ) === array_column( $tabs, 'label' ), 'tag tabs: ' . implode( ',', array_column( $tabs, 'label' ) ) );
 check( $tabs[0]['current'] && 3 === $tabs[0]['count'] && 'https://example.test/tag/truebench/' === $tabs[0]['url'], 'tag is «Все»' );
 check( 1 === count( array_filter( $tabs, fn( $t ) => $t['current'] ) ) && array( 'deathknight', 'mage', 'warrior' ) === array_values( array_filter( array_column( $tabs, 'crest' ) ) ), 'class rubrics as crests, nothing else current' );
 check( 'https://example.test/category/gajdy-hearthstone/' === $tabs[1]['url'] && null === $tabs[1]['count'] && 3 === $tabs[0]['count'], 'rubric tabs link to the rubric without its total, which would read as a count of the tag' );
@@ -725,7 +739,12 @@ $private_site = true;
 $run_vip( 2 );
 check( ! isset( $meta_filters['indexpilot_robots'] ), 'respect site-wide noindex even on the production hostname' );
 $private_site = false;
-$run_vip( 1 );
+$offer = $run_vip( 1 );
+check( 'Подписаться на Boosty' === $offer['cta']['label'], 'Without the feed there is no quoted price' );
+$GLOBALS['filters']['hs_vip_price_from'] = static fn() => 123;
+$offer = $run_vip( 1 );
+check( 'Подписаться — от 123 ₽ в месяц' === $offer['cta']['label'], 'The hub uses the price provided by the feed' );
+unset( $GLOBALS['filters']['hs_vip_price_from'] );
 check( ! $meta_filters && ! HS_Category_Archive_Hubs::is_variant(), 'VIP landing keeps editorial metadata' );
 $hub->post_name = 'volnyj';
 $hub_number = 2;

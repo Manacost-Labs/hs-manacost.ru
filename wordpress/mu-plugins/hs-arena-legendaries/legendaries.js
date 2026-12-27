@@ -332,23 +332,31 @@
 
 	/* ---------- Images fade in as they arrive ---------- */
 
-	// Only images still on their way: those already painted stay as they are. A failed image is shown
-	// too (its place keeps the card shape), so nothing stays invisible.
-	const arrived = (event) => {
-		const image = event.target;
-		if (image instanceof HTMLImageElement && image.classList.contains('is-loading')) {
-			image.classList.remove('is-loading');
+	// A missing decorative crop can reuse the same card's render, already requested for the group.
+	const showImage = (image) => {
+		image.classList.remove('is-loading');
+		if (!image.naturalWidth && image.classList.contains('hs-alg-group__art')) {
+			const card = image.parentElement.querySelector('.hs-alg-group__card img');
+			if (card && image.src !== card.src) {
+				image.classList.add('is-card-art');
+				image.src = card.src;
+			}
 		}
 	};
-	root.addEventListener('load', arrived, true);
-	root.addEventListener('error', arrived, true);
-	if (!motion.matches) {
-		grid.querySelectorAll('img').forEach((image) => {
-			if (!image.complete) {
-				image.classList.add('is-loading');
-			}
-		});
-	}
+	const arrived = (event) => {
+		if (event.target instanceof HTMLImageElement) {
+			showImage(event.target);
+		}
+	};
+	grid.addEventListener('load', arrived, true);
+	grid.addEventListener('error', arrived, true);
+	grid.querySelectorAll('img').forEach((image) => {
+		if (image.complete) {
+			showImage(image);
+		} else if (!motion.matches) {
+			image.classList.add('is-loading');
+		}
+	});
 	root.classList.add('is-enhanced');
 
 	/* ---------- Card preview ---------- */

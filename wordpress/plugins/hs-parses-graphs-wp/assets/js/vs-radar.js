@@ -42,6 +42,12 @@
       hoverInfo.textContent = 'Загрузка радаров Vicious Syndicate...';
     }
 
+    var nav = wrapper.querySelector('.hs-vs-class-nav');
+    var chip = nav && nav.querySelector('.hs-vs-class-chip.is-current');
+    if (chip && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2);
+    }
+
     Promise.all([
       loadRadarData(radarsUrl),
       loadRemoteMap(archetypesUrl, 'hs_parses_archetypes_v3_', 60 * 1000, normalizeTranslationPayload).catch(function() { return {}; })
@@ -75,7 +81,7 @@
       })
       .catch(function(err) {
         if (hoverInfo) {
-          hoverInfo.innerHTML = '<span style="color: #ff3b30;">Ошибка загрузки радаров: ' + escapeHtml(err.message) + '</span>';
+          hoverInfo.innerHTML = '<span role="alert">Ошибка загрузки радаров: ' + escapeHtml(err.message) + '</span>';
         }
       });
   }
@@ -213,7 +219,6 @@
 
     renderMeta();
     if (hoverInfo) hoverInfo.textContent = idleHint;
-    centerCurrentClassChip();
     resizeCanvas(false);
     setupFullscreen(wrapper, function() {
       resizeCanvas(true);
@@ -528,7 +533,7 @@
         var tr = document.createElement('tr');
         tr.style.cursor = 'pointer';
         tr.innerHTML =
-          '<td><strong>' + renderCardTooltipHtml(n, n.displayName) + '</strong></td>' +
+          '<td><button type="button" class="hs-vs-node">' + renderCardTooltipHtml(n, n.displayName) + '</button></td>' +
           '<td>' + n.radius.toFixed(1) + '</td>' +
           '<td>' + n.linksCount + '</td>';
 
@@ -551,7 +556,7 @@
 
       if (!selectedNode) {
         cardTitle.textContent = 'Выберите карту на графе';
-        cardDetails.innerHTML = '<p class="muted" style="color: #888;">Нажмите на узел, чтобы увидеть сильные связи.</p>';
+        cardDetails.innerHTML = '<p class="muted">Нажмите на узел, чтобы увидеть сильные связи.</p>';
         return;
       }
 
@@ -576,9 +581,9 @@
         .slice(0, 10);
 
       var html = '<p style="margin: 4px 0;"><strong>Популярность:</strong> ' + selectedNode.radius.toFixed(1) + '</p>';
-      html += '<h5 style="margin: 12px 0 6px; border-bottom: 1px solid #333; padding-bottom: 4px; font-size: 0.85rem; color: #ff9f1c;">Сильнейшие связи</h5>';
+      html += '<h5 style="margin: 12px 0 6px; border-bottom: 1px solid var(--hs-graph-border); padding-bottom: 4px; font-size: 0.85rem; color: var(--hs-graph-accent);">Сильнейшие связи</h5>';
       if (conn.length === 0) {
-        html += '<p class="muted" style="color: #777;">Связи не найдены.</p>';
+        html += '<p class="muted">Связи не найдены.</p>';
       } else {
         html += '<ul>';
         conn.forEach(function(c) {
@@ -666,13 +671,6 @@
     function describeNode(node) {
       if (!hoverInfo || !node) return;
       hoverInfo.innerHTML = '<strong class="hs-vs-hover-name">' + escapeHtml(node.displayName) + '</strong> · популярность ' + node.radius.toFixed(1) + ' · связей ' + node.linksCount;
-    }
-
-    function centerCurrentClassChip() {
-      var nav = wrapper.querySelector('.hs-vs-class-nav');
-      var chip = nav && nav.querySelector('.hs-vs-class-chip.is-current');
-      if (!chip || nav.scrollWidth <= nav.clientWidth) return;
-      nav.scrollLeft = Math.max(0, chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2);
     }
 
     function renderMeta() {
@@ -840,7 +838,7 @@
 
     function drawFrame() {
       ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-      ctx.fillStyle = '#17171d';
+      ctx.fillStyle = '#082a42';
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
       for (var eIndex = 0; eIndex < edges.length; eIndex++) {

@@ -1,0 +1,29 @@
+/* Deprecated [su_carousel] can render without Swiper. As soon as Swiper sizes the
+ * track it owns the layout and navigation again. Keep the original links and images. */
+.td-post-content .su-carousel:has(> .su-carousel-slides:not([style])) {
+  max-width: 100%;
+  height: auto !important;
+}
+
+.td-post-content .su-carousel > .su-carousel-slides:not([style]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 12px;
+}
+
+.td-post-content .su-carousel-slides:not([style]) > .su-carousel-slide :is(a, img) {
+  height: auto;
+}
+
+.td-post-content .su-carousel-slides:not([style]) .su-carousel-slide-title {
+  position: static;
+  color: inherit;
+  background: none;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.td-post-content .su-carousel-slides:not([style]) + .su-carousel-nav {
+  display: none;
+}

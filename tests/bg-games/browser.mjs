@@ -91,6 +91,14 @@ const cards = page.locator('.hs-bgg-card');
 check(await cards.count() === 10, 'Ten games on the first page');
 const card = cards.first();
 check(await card.locator('.hs-bgg-board .hs-bgg-m').count() === 7, 'Final board has seven minions');
+check(await card.evaluate(node => {
+	const board = node.querySelector('.hs-bgg-card__board').getBoundingClientRect();
+	const picks = [...node.querySelectorAll('.hs-bgg-card__chrono .hs-bgg-tile')].map(tile => tile.getBoundingClientRect());
+	return picks.every(pick => pick.top >= board.bottom && pick.top === picks[0].top);
+}), 'Chronomal picks share a row below the board');
+check(await page.locator('#meta .hs-bgg-builds__grid').evaluate(grid =>
+	Math.abs(grid.getBoundingClientRect().right - grid.lastElementChild.getBoundingClientRect().right) <= 1
+), 'Build lists use the entire row below the table');
 check((await card.locator('.hs-bgg-card__name').textContent()).startsWith('Грибомант Флургл'), 'Hero name from the catalog');
 check((await card.locator('.hs-bgg-tile__name').allTextContents()).join('|') === 'Хрономальный грибовед|Хрономальный склад доспехов|Хрономальный звездожабр', 'Chronomal cards are named');
 check(await card.locator('.hs-bgg-tile .hs-bgg-tier-icon').count() === 0 && !(await card.locator('.hs-bgg-tiles').textContent()).includes('таверна'), 'Feed tiles show no tavern tier');
@@ -133,6 +141,9 @@ await page.mouse.move(5, 5);
 for (const width of [320, 390, 768, 1024]) {
 	await page.setViewportSize({ width, height: 900 });
 	check(await overflow(page) <= 0, `Feed has no horizontal scroll at ${width}px`);
+	check(await page.locator('#meta .hs-bgg-builds__scroll').evaluate(box =>
+		box.scrollWidth <= box.clientWidth + 1 && box.querySelector('tbody td:last-child').getBoundingClientRect().width > 0
+	), `Key minions visible without scrolling sideways at ${width}px`);
 	check(await perRow(card.locator('.hs-bgg-board')) === (width <= 600 ? 4 : 7), `Feed board columns at ${width}px`);
 	const foot = await card.locator('.hs-bgg-card__foot .hs-bgg-button').evaluateAll(links => links.map(link => Math.round(link.getBoundingClientRect().top)));
 	check(foot.length === 2 && foot[0] === foot[1], `Both card buttons share one line at ${width}px`);

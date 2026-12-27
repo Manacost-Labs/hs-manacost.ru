@@ -1,0 +1,54 @@
+/* Keep the query and its action usable side by side at phone widths. */
+.hs-cat-body .hs-search-query,
+.hs-cat-body .hs-search-home {
+	margin: 0 0 8px;
+}
+
+.hs-search-query {
+	display: flex;
+	gap: 8px;
+}
+
+.hs-search-query input[type="search"] {
+	box-sizing: border-box;
+	flex: 1;
+	min-width: 0;
+	min-height: 44px;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1px solid var(--hs-cat-meta);
+	border-radius: 4px;
+	color: var(--hs-cat-ink);
+	font: 400 16px/1.5 "Open Sans", Arial, sans-serif;
+}
+
+.hs-search-query input[type="search"]:focus-visible {
+	outline: 2px solid var(--hs-cat-accent);
+}
+
+.hs-search-query button[type="submit"] {
+	min-height: 44px;
+	padding: 10px 18px;
+	border: 0;
+	border-radius: 4px;
+	background: var(--hs-v-fill) linear-gradient(var(--hs-v-fill), var(--hs-v-fill));
+	color: var(--hs-v-fill-ink);
+	font: 700 15px/1.2 Roboto, Arial, sans-serif;
+	cursor: pointer;
+}
+
+.hs-search-query button:hover {
+	--hs-v-fill: var(--hs-v-fill-hover);
+}
+
+.hs-search-bio,
+.hs-search-contact {
+	overflow-wrap: anywhere;
+	font: 400 15px/1.5 "Open Sans", Arial, sans-serif;
+}
+
+.hs-search-contact {
+	display: inline-block;
+	max-width: 100%;
+	padding: 10px 12px 10px 0;
+}

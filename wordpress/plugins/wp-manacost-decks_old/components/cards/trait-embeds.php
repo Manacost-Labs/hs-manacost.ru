@@ -110,8 +110,8 @@ trait HS_Decks_Embeds {
             . '</div>';
         if ($list['has_stats']) {
             $html .= '<div class="deck-stats deck-stats-modern"><div class="deck-stats-row">'
-                . '<div class="deck-stat-item deck-stat-games"><span class="deck-stat-value">' . esc_html($list['games']) . '</span><span class="deck-stat-label">ИГР</span></div>'
-                . '<div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-' . esc_attr($list['winrate_class']) . '">' . esc_html($list['winrate_label']) . '%</span><span class="deck-stat-label">WINRATE</span></div>'
+                . '<div class="deck-stat-item deck-stat-games"><span class="deck-stat-value">' . esc_html($list['games']) . '</span><span class="deck-stat-label">Игр</span></div>'
+                . '<div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-' . esc_attr($list['winrate_class']) . '">' . esc_html($list['winrate_label']) . '%</span><span class="deck-stat-label">Винрейт</span></div>'
                 . '</div></div>';
         }
         $cards = $this->get_deck_list_cards($code, $row['list_cards'] ?? null);
