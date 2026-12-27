@@ -35,7 +35,7 @@ trait HS_Decks_Card {
         if (class_exists('Unified_HS_Auto_Tags')) {
             $custom_tags_array = Unified_HS_Auto_Tags::merge($custom_tags_array, Unified_HS_Auto_Tags::stored_tags($post_id));
         }
-        $title = get_the_title($post_id);
+        $title = apply_filters('hs_decks_card_title', get_the_title($post_id), $post_id);
         $dust_cost = get_post_meta($post_id, '_dust_cost', true);
         $likes = get_post_meta($post_id, '_deck_likes', true) ?: 0;
         $dislikes = get_post_meta($post_id, '_deck_dislikes', true) ?: 0;

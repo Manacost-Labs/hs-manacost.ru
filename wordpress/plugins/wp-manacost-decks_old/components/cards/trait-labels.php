@@ -211,6 +211,25 @@ trait HS_Decks_Card_Labels {
     }
 
     /**
+     * Несколько архетипов могли получить один русский перевод и общий термин.
+     * Сверяем источник самой колоды до поиска по такому термину. Если редактор
+     * изменил название или назначил другой термин, сохраняем обычный порядок.
+     */
+    private function original_archetype_page($post_id, $format, array $terms, $class_key) {
+        $stored = (string) get_post_field('post_title', $post_id, 'raw');
+        if (count($terms) !== 1 || reset($terms)->name !== $stored) {
+            return null;
+        }
+
+        $source = (string) get_post_meta($post_id, '_hs_english_title_source', true);
+        $auto = (string) get_post_meta($post_id, '_hs_english_title_auto', true);
+        if ($source === '' || ($auto !== '' && $auto !== $stored)) {
+            return null;
+        }
+        return $this->get_site_archetype_page($format, array(), array($source), $class_key);
+    }
+
+    /**
      * Блок «Об архетипе»: страница архетипа на этом сайте (/archetypes/…), найденная модулем статистики
      * через фильтр hs_decks_archetype_page по формату, термину, названиям и классу колоды. Нет страницы —
      * нет блока; на внешние сайты он не ведёт.
@@ -226,7 +245,8 @@ trait HS_Decks_Card_Labels {
 
         $terms = get_the_terms($post_id, 'deck_archetype');
         $terms = $terms && !is_wp_error($terms) ? $terms : array();
-        $page = $this->get_site_archetype_page($format, $terms, $this->get_archetype_lookup_names($post_id, $title, $terms), $class_key);
+        $page = $this->original_archetype_page($post_id, $format, $terms, $class_key)
+            ?? $this->get_site_archetype_page($format, $terms, $this->get_archetype_lookup_names($post_id, $title, $terms), $class_key);
         if ($page === null) {
             return '';
         }

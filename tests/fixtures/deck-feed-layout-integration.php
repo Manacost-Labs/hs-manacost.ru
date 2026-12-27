@@ -785,7 +785,6 @@ $preview_thumbnail = static fn($id, $post) => $post->ID === $preview_id ? PHP_IN
 $preview_image = static function ($image, $id) use (&$preview_path) {
     return $id === PHP_INT_MAX ? array(home_url('/uploads/' . $preview_path), 600, 640, false) : $image;
 };
-$preview_title = static fn($title, $id) => $id === $preview_id ? 'Воин с пушками' : $title;
 $preview_html = static fn() => $feed_card->invoke($feed_manager, $preview_id, true, true, false, false, false, true);
 add_filter('post_thumbnail_id', $preview_thumbnail, 10, 2);
 add_filter('image_downsize', $preview_image, 10, 2);
@@ -801,8 +800,23 @@ try {
     wp_update_post(array('ID' => $preview_id, 'post_title' => 'Cannon Warrior'));
     update_post_meta($preview_id, '_hide_from_feed', '0');
     delete_post_meta($preview_id, Unified_HS_Archetype_Translations::SOURCE_META);
-    add_filter('the_title', $preview_title, 99, 2);
-    hs_integration_assert(str_contains($preview_html(), 'data-deckview-ru'), 'A display-only title translation was ignored');
+    wp_set_object_terms($preview_id, 'voin', 'deck_class');
+    wp_set_current_user(0);
+    try {
+        $feed_manager->bump_decks_cache_version();
+        hs_integration_assert($feed_manager->warm_public_feed('voin'), 'Cannot warm the translated feed');
+        $warm_key = null;
+        $warm = $feed_render->invokeArgs($feed_manager, array($feed_filters, $feed_per_page, array(), &$warm_key));
+        hs_integration_assert(
+            get_transient($warm_key) === $warm && str_contains($warm['html'], $preview_path)
+                && str_contains($warm['html'], 'Воин с Главным канониром')
+                && str_contains($warm['html'], 'data-deckview-ru="1"')
+                && get_the_title($preview_id) === 'Cannon Warrior',
+            'CLI must cache the public Russian title and preview while imports keep the original'
+        );
+    } finally {
+        wp_set_current_user($feed_original_user);
+    }
     update_post_meta($preview_id, '_hide_from_feed', '1');
     hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A hidden deck was sent for rendering');
     update_post_meta($preview_id, '_hide_from_feed', '0');
@@ -816,7 +830,6 @@ try {
     update_post_meta($preview_id, '_hide_from_feed', '0');
     hs_integration_assert(!str_contains($preview_html(), 'data-deckview-ru'), 'A password-protected deck was sent for rendering');
 } finally {
-    remove_filter('the_title', $preview_title, 99);
     remove_filter('image_downsize', $preview_image, 10);
     remove_filter('post_thumbnail_id', $preview_thumbnail);
     wp_delete_post($preview_id, true);

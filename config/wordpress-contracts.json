@@ -1888,7 +1888,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 210
+        "line": 224
+      },
+      {
+        "name": "_hs_english_title_auto",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-labels.php",
+        "line": 225
       },
       {
         "name": "_hs_english_title_auto",
@@ -1944,7 +1951,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-archetypes/labels.php",
-        "line": 208
+        "line": 222
+      },
+      {
+        "name": "_hs_english_title_source",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-labels.php",
+        "line": 224
       },
       {
         "name": "_hs_english_title_source",

@@ -721,6 +721,17 @@ check(empty($hooks['redis_object_cache_flush']), 'Frontend requests never warm t
 define('WP_CLI', true);
 check('Cannon Warrior' === apply_filters('post_title', 'Cannon Warrior', 328131, 'display')
     && 'Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Command-line imports retain the English source');
+foreach ([
+    ['Cannon Warrior', 'Cannon Воин', 'Воин с Главным канониром'],
+    ['Archmage Paladin', 'Чистый Паладин', 'Паладин с Пленным верховным магом'],
+] as [$source, $stored, $expected]) {
+    $title_meta[328131] = ['_hs_english_title_source' => $source, '_hs_english_title_auto' => $stored];
+    check($stored === apply_filters('the_title', $stored, 328131)
+        && $expected === apply_filters('hs_decks_card_title', $stored, 328131), 'CLI only translates a public card during cache warming');
+    $title_meta[328131]['_hs_english_title_auto'] = 'Другой перевод';
+    check($stored === apply_filters('hs_decks_card_title', $stored, 328131), 'CLI preserves an editorial change');
+}
+unset($title_meta);
 HS_Archetypes_Links::register();
 $transients = [];
 $beforeWarm = [$requests, $options];

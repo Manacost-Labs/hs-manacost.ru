@@ -153,6 +153,7 @@ final class HS_Archetypes_Labels {
 		add_filter( 'hs_parses_graphs_archetype_labels', array( self::class, 'dictionary' ) );
 		add_filter( 'the_title', array( self::class, 'deck_title' ), 9, 2 );
 		add_filter( 'post_title', array( self::class, 'deck_title' ), 9, 3 );
+		add_filter( 'hs_decks_card_title', array( self::class, 'card_title' ), 10, 2 );
 		add_filter( 'hs_decks_related_archetype_name', array( self::class, 'heading' ) );
 	}
 
@@ -192,11 +193,24 @@ final class HS_Archetypes_Labels {
 	 * @param string $context Post field context.
 	 */
 	public static function deck_title( string $title, int $post_id = 0, string $context = 'display' ): string {
+		if ( 'display' !== $context || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+			|| ( is_admin() && ! wp_doing_ajax() ) ) {
+			return $title;
+		}
+		return self::card_title( $title, $post_id );
+	}
+
+	/**
+	 * The CLI warmer renders visitor HTML, but imports must still read the stored title.
+	 *
+	 * @param string $title   Current title.
+	 * @param int    $post_id WordPress ID.
+	 */
+	public static function card_title( string $title, int $post_id ): string {
 		static $stale = null;
 		$stale      ??= array_fill_keys( array_column( self::NAMES, 1 ), true );
-		if ( ( ! isset( self::NAMES[ $title ] ) && ! isset( $stale[ $title ] ) ) || 'display' !== $context || ! $post_id
-			|| wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
-			|| ( is_admin() && ! wp_doing_ajax() ) || 'hs_deck' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
+		if ( ( ! isset( self::NAMES[ $title ] ) && ! isset( $stale[ $title ] ) ) || ! $post_id
+			|| 'hs_deck' !== get_post_type( $post_id ) || 'publish' !== get_post_status( $post_id ) ) {
 			return $title;
 		}
 		if ( isset( self::NAMES[ $title ] ) ) {
