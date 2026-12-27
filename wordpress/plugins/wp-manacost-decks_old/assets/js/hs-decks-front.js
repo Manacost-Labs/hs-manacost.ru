@@ -240,6 +240,123 @@ jQuery(document).ready(function($) {
 
     ensureImageModal();
 
+    // A blocked art host can fail a whole feed together. Retry only visible portraits.
+    const waitingPortraits = new Set();
+    const activePortraits = new Set();
+    const portraitLimit = 16;
+    const minVisible = 0.001;
+    const portraitObserver = typeof window.IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+        for (const { target: img, intersectionRatio } of entries) {
+            if (intersectionRatio >= minVisible && img.isConnected && img.dataset.fallback) queuePortrait(img);
+            else waitingPortraits.delete(img);
+        }
+        if (!waitingPortraits.size) stopWatchingRows();
+    }, { threshold: minVisible }) : null;
+
+    // The list can close or scroll between measurement and delivery of an
+    // intersection. Check the current frame, since the art extends past it.
+    function portraitVisible(img) {
+        const frame = img.parentElement;
+        // Refresh styles before checking visibility. A staged row can retain its
+        // old geometry and a newly revealed one can still look hidden.
+        if (getComputedStyle(frame).visibility !== 'visible') return false;
+        if (frame.checkVisibility?.({ contentVisibilityAuto: true }) === false) return false;
+        const rect = frame.getBoundingClientRect();
+        let left = Math.max(0, rect.left), right = Math.min(innerWidth, rect.right);
+        let top = Math.max(0, rect.top), bottom = Math.min(innerHeight, rect.bottom);
+        if (right <= left || bottom <= top) return false;
+        for (let box = frame.parentElement; box && box !== document.documentElement; box = box.parentElement) {
+            const style = getComputedStyle(box);
+            if (style.contentVisibility === 'hidden') return false;
+            if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+            const bounds = box.getBoundingClientRect();
+            // Rectangles include CSS zoom. The client and offset sizes do not.
+            if (style.overflowX !== 'visible') {
+                const scale = bounds.width / (box.offsetWidth || 1);
+                const start = bounds.left + box.clientLeft * scale;
+                left = Math.max(left, start);
+                right = Math.min(right, start + box.clientWidth * scale);
+            }
+            if (style.overflowY !== 'visible') {
+                const scale = bounds.height / (box.offsetHeight || 1);
+                const start = bounds.top + box.clientTop * scale;
+                top = Math.max(top, start);
+                bottom = Math.min(bottom, start + box.clientHeight * scale);
+            }
+            if (right <= left || bottom <= top) return false;
+        }
+        return true;
+    }
+
+    let portraitFrame;
+    const portraitChanges = new MutationObserver(schedulePortraits);
+    function stopWatchingRows() {
+        portraitChanges.disconnect();
+        window.removeEventListener('scroll', schedulePortraits, true);
+        window.removeEventListener('contentvisibilityautostatechange', schedulePortraits, true);
+        window.removeEventListener('resize', schedulePortraits);
+    }
+
+    function schedulePortraits() {
+        if (portraitFrame || !waitingPortraits.size || activePortraits.size >= portraitLimit) return;
+        portraitFrame = requestAnimationFrame(() => {
+            portraitFrame = 0;
+            const visible = [];
+            const batch = new Set(activePortraits);
+            for (const img of waitingPortraits) {
+                if (!img.isConnected) waitingPortraits.delete(img);
+                else if (portraitVisible(img)) {
+                    visible.push(img);
+                    batch.add(img.dataset.fallback);
+                    if (batch.size === portraitLimit) break;
+                }
+            }
+            // Finish reading layout before changing any image attributes.
+            visible.forEach(retryPortrait);
+            if (!waitingPortraits.size) stopWatchingRows();
+        });
+    }
+
+    function queuePortrait(img) {
+        if (!waitingPortraits.size) {
+            window.addEventListener('scroll', schedulePortraits, true);
+            window.addEventListener('contentvisibilityautostatechange', schedulePortraits, true);
+            window.addEventListener('resize', schedulePortraits);
+        }
+        waitingPortraits.add(img);
+        // Feed, embed and article view switches can all reveal an existing list.
+        for (let box = img.parentElement; box; box = box.parentElement) {
+            portraitChanges.observe(box, { childList: true, attributeFilter: ['hidden', 'class', 'style'] });
+        }
+        schedulePortraits();
+    }
+
+    function retryPortrait(img) {
+        const url = img.dataset.fallback;
+        const starting = !activePortraits.has(url);
+        waitingPortraits.delete(img);
+        portraitObserver?.unobserve(img);
+        img.style.removeProperty('content-visibility');
+        if (!url || img.naturalWidth) return;
+
+        // Several decks can share a portrait. Count each in-flight URL once.
+        if (starting) {
+            activePortraits.add(url);
+            const finish = () => {
+                img.removeEventListener('load', finish);
+                img.removeEventListener('error', finish);
+                activePortraits.delete(url);
+                schedulePortraits();
+            };
+            img.addEventListener('load', finish);
+            img.addEventListener('error', finish);
+        }
+        img.src = url;
+        img.removeAttribute('data-fallback');
+        // A view change must not leave a lazy request holding a slot indefinitely.
+        img.loading = 'eager';
+    }
+
     function handleImageError(img) {
         if (!img || !img.matches) {
             return;
@@ -263,6 +380,12 @@ jQuery(document).ready(function($) {
             const face = img.closest('.deck-list-card-face');
             if (face) {
                 face.classList.add('is-broken');
+                // The hidden image no longer gives the link its accessible name.
+                const art = img.closest('.deck-list-card-art');
+                if (img.alt) {
+                    art.setAttribute('role', 'img');
+                    art.setAttribute('aria-label', img.alt);
+                }
             }
             return;
         }
@@ -276,14 +399,21 @@ jQuery(document).ready(function($) {
             return;
         }
 
-        img.removeAttribute('data-fallback');
         img.removeAttribute('srcset');
+        if (img.matches('.deck-list-card-art img')) {
+            // Keep the frame measurable without painting the browser's broken-image icon.
+            img.style.contentVisibility = 'hidden';
+            if (portraitObserver) portraitObserver.observe(img);
+            else queuePortrait(img);
+            return;
+        }
+        img.removeAttribute('data-fallback');
         img.src = fallback;
     }
 
     document.addEventListener('error', event => handleImageError(event.target), true);
-    // The eagerly loaded first preview can fail before jQuery's ready callback.
-    document.querySelectorAll('.deck-feed-preview img').forEach(img => {
+    // Cached errors and a blocked art host can beat jQuery's ready callback.
+    document.querySelectorAll('.deck-feed-preview img, .deck-list-card-art img').forEach(img => {
         if (img.complete && img.naturalWidth === 0 && img.currentSrc) handleImageError(img);
     });
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const rows = 15;
 const portrait = '<li class="deck-list-card"><a class="deck-list-card-face hs-card-tooltip" href="#card">Карта</a></li>';
@@ -63,3 +63,242 @@ for (const view of ['list', 'cards']) {
     }
   });
 }
+
+const cardArt = { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20" fill="#163ecc"/></svg>' };
+const face = (id: number) => `<a class="deck-list-card-face" href="#card-${id}">
+  <span class="deck-list-card-art" data-cost="3">
+    <img alt="Карта ${id}" src="https://art.invalid/${id}" data-fallback="https://proxy.invalid/${id}" width="40" height="40">
+  </span></a>`;
+
+async function loadDecks(page: Page) {
+  await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
+  await page.addScriptTag({ path: '.artifacts/integration/site/wp-includes/js/jquery/jquery.js' });
+  await page.addScriptTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js' });
+  await expect(page.locator('#image-modal')).toBeAttached();
+}
+
+test('portraits that failed before the feed script ran still get a retry', async ({ page }) => {
+  const retries: string[] = [];
+  await page.route('https://art.invalid/**', route =>
+    route.request().url().endsWith('/1') ? route.fulfill(cardArt) : route.abort());
+  await page.route('https://proxy.invalid/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    retries.push(path);
+    return path === '/2' ? route.fulfill({ status: 404 }) : route.fulfill(cardArt);
+  });
+  await page.setContent(`<div class="deck-card">${face(0)}${face(1)}${face(2)}</div>`);
+  const decoded = (index: number) => page.locator('.deck-list-card-art img').nth(index)
+    .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+  expect(await decoded(0)).toBe(false);
+  await loadDecks(page);
+  await expect.poll(() => decoded(0)).toBe(true);
+  await expect(page.getByRole('link', { name: 'Карта 0' })).toBeVisible();
+  expect(await decoded(1)).toBe(true);
+  const portraits = page.locator('.deck-list-card-art');
+  const recovered = await portraits.nth(0).screenshot();
+  // Compare the same pixels on devices that round fractional positions differently.
+  await portraits.nth(0).locator('..').evaluate(el => { el.style.display = 'none'; });
+  const direct = await portraits.nth(1).screenshot();
+  expect(recovered.equals(direct), 'A recovered picture should look like a direct hit').toBe(true);
+  const missing = page.locator('.deck-list-card-art').nth(2);
+  await expect(missing.locator('img')).toBeHidden();
+  await expect.poll(() => missing.evaluate(el => getComputedStyle(el, '::after').content)).toContain('3');
+  await expect(page.getByRole('link', { name: 'Карта 2' })).toBeVisible();
+  expect(retries.sort()).toEqual(['/0', '/2']);
+});
+
+function holdResponses() {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  return { hold, release };
+}
+
+async function checkPortraitQueue(page: Page) {
+  const first = holdResponses();
+  const failures = holdResponses();
+  const successes = holdResponses();
+  const count = 40;
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="deck-card"><div id="visible" style="display:grid;grid-template-columns:repeat(6,40px)"></div>
+    <div id="row" style="display:grid;grid-template-columns:160px 40px;overflow:auto;width:160px">
+      <span>Ещё</span><div id="more"></div>
+    </div></div>`);
+  await loadDecks(page);
+  const requests: string[] = [];
+  let current = 0;
+  let peak = 0;
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.route('https://proxy.invalid/**', async route => {
+    // Failed retries also have to free a slot for later pictures.
+    const slot = requests.length;
+    const fail = slot < 16;
+    requests.push(new URL(route.request().url()).pathname);
+    peak = Math.max(peak, ++current);
+    const gate = slot === 0 ? first : fail ? failures : successes;
+    await gate.hold;
+    current--;
+    return route.fulfill(fail ? { status: 503 } : cardArt);
+  });
+  await page.locator('#visible').evaluate((el, html) => { el.innerHTML = html; },
+    Array.from({ length: count }, (_, n) => face(n)).join(''));
+  await page.locator('#more').evaluate((el, html) => { el.innerHTML = html; }, face(count));
+  try {
+    await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
+      images.every(img => img.complete || img.src.startsWith('https://proxy.invalid/')))).toBe(true);
+    // Let visibility callbacks finish before releasing the first responses.
+    await page.evaluate(() => new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const requested = page.locator('#visible img[src^="https://proxy.invalid/"]');
+    await expect(requested).toHaveCount(16);
+    const queued = page.locator('#visible .deck-list-card-art:has(img[data-fallback])').first();
+    // A queued portrait must keep its name and show only the empty frame, without a broken-image icon.
+    await expect(queued.locator('..')).toHaveAccessibleName(/^Карта \d+$/);
+    const frame = await queued.screenshot();
+    const empty = await queued.screenshot({ style: '#visible img {visibility:hidden!important}' });
+    expect(frame.equals(empty), 'The browser must not draw a broken portrait').toBe(true);
+
+    // Archetypes can reserve a row's space without revealing its contents.
+    const row = page.locator('#visible');
+    await row.evaluate(el => {
+      el.style.containIntrinsicSize = 'none 320px';
+      el.style.contentVisibility = 'hidden';
+    });
+    first.release();
+    await expect(page.locator('#visible .is-broken img')).toHaveCount(1);
+    await page.evaluate(() => new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(requested).toHaveCount(16);
+    await row.evaluate(el => { el.style.removeProperty('content-visibility'); });
+    // One finished request should let through exactly one more.
+    await expect(requested).toHaveCount(17);
+    await expect.poll(() => requests.length).toBe(17);
+    // Hide the list in an error handler before the next visibility update.
+    await page.locator('#visible').evaluate(el =>
+      el.addEventListener('error', () => { el.style.display = 'none'; }, { capture: true, once: true }));
+    // Keep the 17th response pending until an error has actually hidden the row.
+    failures.release();
+    await expect(page.locator('#visible .is-broken img')).toHaveCount(16);
+    await expect(page.locator('#visible')).toBeHidden();
+  } finally {
+    first.release();
+    failures.release();
+    successes.release();
+  }
+  await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
+    images.filter(img => img.naturalWidth).length)).toBe(1);
+  await expect(page.locator('#visible img[src^="https://proxy.invalid/"]')).toHaveCount(17);
+  expect(requests).toHaveLength(17);
+  await page.locator('#visible').evaluate(el => { el.style.display = 'grid'; });
+  await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
+    images.filter(img => img.naturalWidth).length)).toBe(count - 16);
+  expect(peak).toBeLessThanOrEqual(16);
+  expect(requests).toHaveLength(count);
+  // Merely touching the clip edge is not enough. Scrolling must work at 200% zoom.
+  await page.locator('#row').evaluate(el => {
+    el.style.zoom = '2';
+    el.scrollLeft = 20;
+  });
+  await expect.poll(() => page.locator('#more img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
+  expect(requests).toHaveLength(count + 1);
+}
+
+test('a failed art host cannot send the whole list to PHP at once', async ({ page }) => {
+  await checkPortraitQueue(page);
+});
+
+test('without IntersectionObserver the same queue and clipping limits apply', async ({ page }) => {
+  await page.evaluate(() => Reflect.deleteProperty(window, 'IntersectionObserver'));
+  await checkPortraitQueue(page);
+});
+
+test('a stale intersection cannot start a retry after hiding or scrolling the row', async ({ page }) => {
+  const retries: string[] = [];
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.route('https://proxy.invalid/**', route => {
+    retries.push(new URL(route.request().url()).pathname);
+    return route.fulfill(cardArt);
+  });
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="deck-card">
+      <div id="view">${face(0)}</div>
+      <div id="scroll" style="display:grid;grid-template-columns:40px 160px;width:80px;overflow:auto">
+        ${face(1)}<span>Дальше</span>
+      </div>
+    </div>`);
+  // Change the layout between the browser's real measurement and its delivery.
+  await page.evaluate(() => {
+    const view = document.getElementById('view')!;
+    const scroll = document.getElementById('scroll')!;
+    let changed = false;
+    window.IntersectionObserver = class extends IntersectionObserver {
+      constructor(notify: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        super((entries, observer) => {
+          if (!changed && entries.some(e => e.intersectionRatio > 0 && view.contains(e.target))) {
+            changed = true;
+            view.hidden = true;
+            scroll.scrollLeft = scroll.scrollWidth;
+          }
+          notify(entries, observer);
+        }, options);
+      }
+    };
+  });
+  await loadDecks(page);
+  await expect(page.locator('#view')).toBeHidden();
+  await expect(page.locator('#scroll img')).not.toBeInViewport();
+  await page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.locator('img[src^="https://proxy.invalid/"]')).toHaveCount(0);
+  expect(retries).toEqual([]);
+  await page.locator('#view').evaluate(el => { el.hidden = false; });
+  await expect.poll(() => retries.slice()).toEqual(['/0']);
+  await page.locator('#scroll').evaluate(el => { el.scrollLeft = 0; });
+  await expect.poll(() => retries.slice()).toEqual(['/0', '/1']);
+  await expect.poll(() => page.locator('img').evaluateAll((images: HTMLImageElement[]) =>
+    images.filter(img => img.naturalWidth === 40).length)).toBe(2);
+});
+
+test('without IntersectionObserver early errors wait for the list and its visible rows', async ({ page }) => {
+  const hits: string[] = [];
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.route('https://proxy.invalid/**', route => {
+    hits.push(new URL(route.request().url()).pathname);
+    return route.fulfill(cardArt);
+  });
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="deck-card" hidden>
+      <div id="top">${face(0)}</div><div style="height:200vh"></div>
+      <div id="bottom">${face(1)}</div>
+    </div>`);
+  await page.evaluate(() => Reflect.deleteProperty(window, 'IntersectionObserver'));
+  await loadDecks(page);
+  await page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.locator('img[src^="https://proxy.invalid/"]')).toHaveCount(0);
+  await page.locator('.deck-card').evaluate(el => { el.hidden = false; });
+  const width = (row: string) => page.locator(row + ' img').evaluate((img: HTMLImageElement) => img.naturalWidth);
+  await expect.poll(() => width('#top')).toBe(40);
+  expect(hits).toEqual(['/0']);
+  await page.locator('#bottom a').focus();
+  await expect.poll(() => width('#bottom')).toBe(40);
+  expect(hits).toEqual(['/0', '/1']);
+});
+
+test('one popular card does not occupy all retry slots', async ({ page }) => {
+  const rows = face(0).repeat(16) + face(1);
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.setContent(`<div class="deck-card" style="display:grid;grid-template-columns:repeat(4,40px)">${rows}</div>`);
+  const { hold, release } = holdResponses();
+  await page.route('https://proxy.invalid/**', async route => {
+    if (route.request().url().endsWith('/0')) await hold;
+    return route.fulfill(cardArt);
+  });
+  try {
+    await loadDecks(page);
+    await expect.poll(() => page.locator('img[alt="Карта 1"]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
+  } finally {
+    release();
+  }
+  await expect.poll(() => page.locator('.deck-list-card-art img').evaluateAll((images: HTMLImageElement[]) =>
+    images.every(img => img.naturalWidth === 40))).toBe(true);
+});
