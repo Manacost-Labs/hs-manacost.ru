@@ -90,12 +90,33 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
     pendingRemoval.status = 503;
     await Promise.all([page.waitForRequest('**/reader-api/v1/favorites/21'),
       page.getByRole('button', { name: 'Убрать «Закладка 21» из избранного' }).click()]);
-    await more.click();
-    await last.waitFor({ timeout: 3000 });
-    pendingRemoval.resolve();
-    await status.filter({ hasText: 'Не удалось убрать статью' }).waitFor();
-    assert.equal(await links.count(), 20, 'a failed removal restores its own row without losing a later page');
-    assert.equal(await last.isVisible(), true);
+    // Let the last page arrive first, the DELETE fail second, and its decorative cover arrive last.
+    const cover = Promise.withResolvers();
+    const artwork = '/wp-content/mu-plugins/hs-manacost-reader/art/hp-flame-72.webp';
+    const cardURL = url => url.pathname === '/wp-json/manacost-reader/v1/cards' && url.searchParams.get('ids') === '1';
+    const delayedCard = async route => {
+      await cover.promise;
+      const image = new URL(artwork, route.request().url()).href;
+      await route.fulfill({ json: { items: [{ postId: 1, image, section: 'Новости' }] } });
+    };
+    await page.route(cardURL, delayedCard);
+    try {
+      await more.click();
+      await last.waitFor({ timeout: 3000 });
+      pendingRemoval.resolve();
+      await status.filter({ hasText: 'Не удалось убрать статью' }).waitFor({ timeout: 3000 });
+      assert.equal(await links.count(), 20, 'a failed removal restores its own row without losing a later page');
+      assert.equal(await last.isVisible(), true);
+      await last.focus();
+      cover.resolve();
+      await last.getByText('Новости').waitFor({ state: 'attached', timeout: 3000 });
+      assert.equal(new URL(await last.locator('img').getAttribute('src')).pathname, artwork);
+      assert.match(await status.textContent(), /Не удалось убрать статью/, 'cover metadata must not clear a removal error');
+      assert.ok(await last.evaluate(link => document.activeElement === link), 'the focused bookmark survives a late cover');
+    } finally {
+      cover.resolve();
+      await page.unroute(cardURL, delayedCard);
+    }
 
     await page.setViewportSize({ width: 320, height: 900 });
     empty = true;

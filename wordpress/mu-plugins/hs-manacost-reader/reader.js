@@ -228,15 +228,21 @@
 			for ( const id of missing ) cards.set( id, null );
 			try {
 				const response = await fetch( `/wp-json/manacost-reader/v1/cards?ids=${ missing.join( ',' ) }`, { credentials: 'omit', headers: { Accept: 'application/json' } } );
-				const data = response.ok ? await response.json() : null;
-				for ( const item of Array.isArray( data?.items ) ? data.items : [] ) {
+				if ( ! response.ok ) return;
+				const data = await response.json();
+				if ( ! Array.isArray( data?.items ) ) return;
+				for ( const item of data.items ) {
 					if ( ! missing.includes( item?.postId ) ) continue;
 					const local = value => typeof value === 'string' && value.startsWith( window.location.origin + '/' );
 					const image = local( item.image ) ? item.image : '';
 					const srcset = image && typeof item.srcset === 'string' && item.srcset.split( ',' ).every( part => local( part.trim().split( ' ' )[ 0 ] ) ) ? item.srcset : '';
 					cards.set( item.postId, { image, srcset, section: typeof item.section === 'string' ? item.section.slice( 0, 60 ) : '' } );
 				}
-				renderFavorites();
+				// Covers can arrive after a removal or a search. Keep the current links, focus and status.
+				for ( const link of favoritesList.querySelectorAll( '[data-reader-card]' ) ) {
+					const id = Number( link.dataset.readerCard );
+					if ( missing.includes( id ) ) decorateFavorite( link, cards.get( id ) );
+				}
 			} catch ( error ) { /* Covers are decoration. */ }
 		}
 
@@ -247,23 +253,30 @@
 			return date.toLocaleDateString( 'ru-RU', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' } ).replace( /\s*г\.$/, '' );
 		}
 
-		function favoriteRow( item ) {
-			const row = document.createElement( 'li' );
-			row.className = 'mc-reader__favorite';
-			row.dataset.favoriteId = item.id;
-			const card = cards.get( item.postId );
-			const article = document.createElement( 'a' );
-			article.className = 'mc-reader__favorite-link';
-			article.href = item.path;
-			const cover = element( 'span', 'mc-reader__favorite-cover' );
+		function decorateFavorite( article, card ) {
 			if ( card?.image ) {
 				const image = element( 'img' );
 				image.src = card.image; image.alt = ''; image.loading = 'lazy'; image.decoding = 'async';
 				if ( card.srcset ) { image.srcset = card.srcset; image.sizes = '(max-width: 560px) 120px, 300px'; }
-				cover.append( image );
+				article.querySelector( '.mc-reader__favorite-cover' ).append( image );
 			}
-			if ( card?.section ) { const section = element( 'span', 'mc-reader__favorite-section', card.section ); section.setAttribute( 'aria-hidden', 'true' ); article.append( section ); }
-			article.append( element( 'span', 'mc-reader__favorite-title', item.title ), cover );
+			if ( card?.section ) {
+				const section = element( 'span', 'mc-reader__favorite-section', card.section );
+				section.setAttribute( 'aria-hidden', 'true' );
+				article.insertBefore( section, article.firstChild );
+			}
+		}
+
+		function favoriteRow( item ) {
+			const row = document.createElement( 'li' );
+			row.className = 'mc-reader__favorite';
+			row.dataset.favoriteId = item.id;
+			const article = document.createElement( 'a' );
+			article.className = 'mc-reader__favorite-link';
+			article.dataset.readerCard = String( item.postId );
+			article.href = item.path;
+			article.append( element( 'span', 'mc-reader__favorite-title', item.title ), element( 'span', 'mc-reader__favorite-cover' ) );
+			decorateFavorite( article, cards.get( item.postId ) );
 			const controls = document.createElement( 'div' );
 			controls.className = 'mc-reader__favorite-actions';
 			const saved = document.createElement( 'span' );
