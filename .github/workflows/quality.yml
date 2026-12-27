@@ -714,6 +714,18 @@ jobs:
       - name: Check the editor toolbar and timewarp card tools
         if: matrix.suite == 'editor-toolbar'
         run: bash ops/integration/editor-toolbar.sh
+      - name: Check the fun decks catalogue
+        if: matrix.suite == 'fun-decks'
+        run: bash ops/integration/fun-decks.sh
+      - name: Check the streamer decks catalogue
+        if: matrix.suite == 'streamers'
+        run: bash ops/integration/streamers.sh
+      - name: Check the cosmetics catalogue
+        if: matrix.suite == 'cosmetics'
+        run: bash ops/integration/cosmetics.sh
+      - name: Check the leaderboards catalogue
+        if: matrix.suite == 'leaderboards'
+        run: bash ops/integration/leaderboards.sh
       - name: Check Assemble and its expansion banner
         if: matrix.suite == 'assemble' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'assemble')
         run: ops/ci/lanes.sh run bash ops/integration/assemble.sh

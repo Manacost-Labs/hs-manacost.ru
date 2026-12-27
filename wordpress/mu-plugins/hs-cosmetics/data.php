@@ -1,0 +1,265 @@
+<?php
+/**
+ * Cosmetics projection and catalogue filters.
+ *
+ * @package HSManacost
+ */
+
+defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/../common-card-data/taxonomy.php';
+
+/** Read compact listings independently of media chunks. */
+final class HS_Cosmetics_Data {
+	public const KINDS      = array(
+		'heroes' => 'Облики героев',
+		'coins'  => 'Монеты',
+		'pets'   => 'Питомцы',
+	);
+	public const RARITIES   = array(
+		'basic'     => 'Базовый',
+		'lite'      => 'Обычный',
+		'full'      => 'Полный',
+		'diamond'   => 'Алмазный',
+		'legendary' => 'Легендарный',
+		'mythic'    => 'Мифический',
+	);
+	public const CATEGORIES = array(
+		'battle_pass'               => 'Боевой пропуск',
+		'events_promos'             => 'События и акции',
+		'money'                     => 'Покупка в наборе',
+		'expansion_preorder_heroes' => 'Предзаказ',
+		'tavern_regular_portraits'  => 'Завсегдатай таверны',
+		'2500_runestone_skins'      => '2500 рунических камней',
+		'1800_gold_skins'           => '1800 золота',
+		'1200_gold_skins'           => '1200 золота',
+		'unavailable'               => 'Недоступны',
+	);
+	private const GROUPS    = array(
+		'battle_pass'   => array( 'paid_track_skins', 'free_track_skins', 'rewards_track_portraits' ),
+		'events_promos' => array( 'event_track_skins', 'promotional_special_events_heroes' ),
+		'money'         => array( 'bundle_skins' ),
+	);
+	private const TAGS      = array(
+		'2500 runestone skins'                  => '2500_runestone_skins',
+		'rewards track portraits'               => 'rewards_track_portraits',
+		'promotional and special events heroes' => 'promotional_special_events_heroes',
+		'expansion pre-order heroes'            => 'expansion_preorder_heroes',
+		'bundle purchasable heroes'             => 'bundle_skins',
+		'unavailable skins'                     => 'unavailable',
+		'tavern regular portraits'              => 'tavern_regular_portraits',
+		'1800 gold skins'                       => '1800_gold_skins',
+		'1200 gold skins'                       => '1200_gold_skins',
+	);
+
+	/**
+	 * Keep plain scalar text only.
+	 *
+	 * @param mixed $value Provider text.
+	 */
+	public static function text( $value ): string {
+		return is_scalar( $value ) ? trim( wp_strip_all_tags( (string) $value ) ) : '';
+	}
+
+	/**
+	 * Allow HTTPS media from known art providers.
+	 *
+	 * @param mixed $url Provider asset.
+	 */
+	public static function media( $url ): string {
+		if ( ! is_string( $url ) ) {
+			return '';
+		}
+		if ( str_starts_with( $url, '/uploads/' ) ) {
+			return 'https://api.kolodahearthstone.com' . $url;
+		}
+		return preg_match( '#^https://(?:api\.kolodahearthstone\.com|art\.hearthstonejson\.com|hearthstone\.wiki\.gg)/#D', $url ) ? $url : '';
+	}
+
+	/**
+	 * Merge acquisition tags with provider categories.
+	 *
+	 * @param array<string,mixed> $row Provider record.
+	 * @return list<string>
+	 */
+	private static function categories( array $row ): array {
+		$slugs = array_column( (array) ( $row['categories'] ?? array() ), 'slug' );
+		foreach ( (array) ( $row['tags'] ?? array() ) as $tag ) {
+			$slugs[] = self::TAGS[ strtolower( self::text( $tag ) ) ] ?? '';
+		}
+		$slugs = array_filter( $slugs, 'is_string' );
+		foreach ( self::GROUPS as $group => $members ) {
+			if ( array_intersect( $members, $slugs ) ) {
+				$slugs[] = $group;
+			}
+		}
+		return array_values( array_filter( array_unique( $slugs ) ) );
+	}
+
+	/**
+	 * Keep detailed media out of the listing.
+	 *
+	 * @param string              $kind Collection.
+	 * @param array<string,mixed> $row Full record.
+	 * @return array<string,mixed>
+	 */
+	public static function summary( string $kind, array $row ): array {
+		$id      = self::text( $row['card_id'] ?? '' );
+		$english = self::text( $row['name']['coin_en'] ?? $row['name']['en'] ?? $row['name']['card_en'] ?? '' );
+		$name    = self::text( $row['variant']['name'] ?? $row['name']['ru'] ?? '' );
+		$image   = self::media( $row['images']['static'] ?? $row['images']['card'] ?? $row['gallery'][0]['file_url'] ?? '' );
+		if ( ! preg_match( '/^[A-Za-z0-9_-]{1,100}$/D', $id ) || ( '' === $name && '' === $english ) || ( 'pets' === $kind && empty( $row['pet']['id'] ) ) ) {
+			return array();
+		}
+		return array(
+			'id'         => $id,
+			'name'       => $name,
+			'en'         => $english,
+			'image'      => $image,
+			'animated'   => self::media( $row['images']['animated'] ?? '' ),
+			'class'      => self::text( $row['class']['slug'] ?? '' ),
+			'rarity'     => self::text( $row['rarity']['slug'] ?? '' ),
+			'categories' => self::categories( $row ),
+		) + self::chronology( $row );
+	}
+
+	/**
+	 * Stable sorting and pet family keys.
+	 *
+	 * @param array<string,mixed> $row Provider record.
+	 * @return array<string,mixed>
+	 */
+	private static function chronology( array $row ): array {
+		return array(
+			'family'  => self::text( $row['pet']['name'] ?? '' ),
+			'pet'     => (int) ( $row['pet']['id'] ?? 0 ),
+			'level'   => (int) ( $row['variant']['level'] ?? 0 ),
+			'date'    => self::text( $row['release_date'] ?? '' ),
+			'created' => self::text( $row['created_at'] ?? '' ),
+			'dbf'     => (int) ( $row['dbf'] ?? 0 ),
+			'updated' => self::text( $row['updated_at'] ?? '' ),
+		);
+	}
+
+	/**
+	 * Validate public search and pagination parameters.
+	 *
+	 * @param array<string,mixed> $input Query.
+	 * @return array<string,string>
+	 */
+	public static function filters( array $input ): array {
+		$out = array();
+		foreach ( array(
+			'class'    => HS_Card_Taxonomy::CLASSES,
+			'rarity'   => self::RARITIES,
+			'category' => self::CATEGORIES,
+		) as $key => $values ) {
+			$value = $input[ $key ] ?? '';
+			if ( is_string( $value ) && isset( $values[ $value ] ) ) {
+				$out[ $key ] = $value;
+			}
+		}
+		if ( is_string( $input['q'] ?? null ) ) {
+			$out['q'] = mb_substr( sanitize_text_field( $input['q'] ), 0, 60 );
+		}
+		if ( is_numeric( $input['page'] ?? null ) && (int) $input['page'] > 1 ) {
+			$out['page'] = (string) min( 1000, (int) $input['page'] );
+		}
+		return $out;
+	}
+
+	/**
+	 * Apply all selected filters together.
+	 *
+	 * @param array<string,mixed>  $row Summary.
+	 * @param array<string,string> $args Filters.
+	 */
+	private static function matches( array $row, array $args ): bool {
+		foreach ( array( 'class', 'rarity' ) as $key ) {
+			if ( isset( $args[ $key ] ) && $args[ $key ] !== $row[ $key ] ) {
+				return false;
+			}
+		}
+		if ( isset( $args['category'] ) && ! in_array( $args['category'], $row['categories'], true ) ) {
+			return false;
+		}
+		$haystack = implode( ' ', array( $row['name'], $row['en'], $row['id'], $row['family'] ) );
+		return false !== mb_stripos( $haystack, $args['q'] ?? '' );
+	}
+
+	/**
+	 * Read the last complete collection.
+	 *
+	 * @param string $kind Collection.
+	 * @return array<string,mixed>
+	 */
+	public static function snapshot( string $kind ): array {
+		$data = get_option( 'hs_cosmetics_' . $kind, array() );
+		return is_array( $data ) ? $data : array();
+	}
+
+	/**
+	 * Resolve an offline catalogue or detail page.
+	 *
+	 * @param string               $kind Collection.
+	 * @param string               $id Detail key.
+	 * @param array<string,string> $args Filters.
+	 * @return array<string,mixed>
+	 */
+	public static function view( string $kind, string $id, array $args ): array {
+		$path  = '/cosmetics/' . ( $kind ? $kind . '/' : '' );
+		$title = self::KINDS[ $kind ] ?? 'Косметика Hearthstone';
+		$kind  = $kind ? $kind : 'heroes';
+		if ( 'heroes' !== $kind ) {
+			unset( $args['class'], $args['category'], $args['rarity'] );
+		}
+		$data  = self::snapshot( $kind );
+		$rows  = $data['items'] ?? array();
+		$names = 'heroes' === $kind ? (array) get_option( 'hs_cosmetics_names', array() ) : array();
+		foreach ( $rows as $key => $row ) {
+			$rows[ $key ]['name'] = $row['name'] ? $row['name'] : ( empty( $names[ $key ] ) ? $row['en'] : $names[ $key ] );
+		}
+		$view = compact( 'kind', 'title', 'path', 'args', 'id' ) + array(
+			'fetched'   => $data['fetched'] ?? 0,
+			'relations' => $data['relations'] ?? array(),
+			'items'     => array(),
+			'status'    => 200,
+		);
+		if ( '' !== $id ) {
+			return self::detail( $view, $rows, $id );
+		}
+		$filtered      = array_filter( $rows, static fn( $row ) => self::matches( $row, $args ) );
+		$size          = 'heroes' === $kind ? 48 : 100;
+		$view['total'] = count( $filtered );
+		$view['pages'] = max( 1, (int) ceil( count( $filtered ) / $size ) );
+		$view['page']  = min( $view['pages'], max( 1, (int) ( $args['page'] ?? 1 ) ) );
+		$view['items'] = array_slice( $filtered, ( $view['page'] - 1 ) * $size, $size, true );
+		return $view;
+	}
+
+	/**
+	 * Resolve a detail from its batch only.
+	 *
+	 * @param array<string,mixed>    $view Base view.
+	 * @param array<array-key,mixed> $rows Listing.
+	 * @param string                 $id Provider identifier.
+	 * @return array<string,mixed>
+	 */
+	private static function detail( array $view, array $rows, string $id ): array {
+		$view['path'] .= $id . '/';
+		if ( ! isset( $rows[ $id ] ) ) {
+			$view['status'] = $rows ? 404 : 503;
+			return $view;
+		}
+		$item  = $rows[ $id ];
+		$chunk = get_option( $item['chunk'], array() );
+		if ( empty( $chunk[ $id ] ) ) {
+			$view['status'] = 503;
+			return $view;
+		}
+		$view['title']  = $item['name'];
+		$view['detail'] = $chunk[ $id ];
+		$view['item']   = $item;
+		$view['items']  = array_filter( $rows, static fn( $other ) => $item['pet'] && $other['pet'] === $item['pet'] && $other['id'] !== $id );
+		return $view;
+	}
+}

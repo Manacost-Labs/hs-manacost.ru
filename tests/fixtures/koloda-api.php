@@ -39,6 +39,34 @@ function do_action($hook, ...$args) { $GLOBALS['events'][] = [$hook, $args]; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 require dirname(__DIR__, 2) . '/wordpress/mu-plugins/manacost-koloda-api.php';
 check(count($calls) === 0, 'Loading must not fetch data');
+if ($scenario === 'catalogues') {
+    foreach ([
+        ['/datasets/hsguru_fun_decks', []],
+        ['/v1/leaderboards/seasons', []],
+        ['/v1/leaderboards', ['region'=>'EU','mode'=>'standard','season'=>100,'offset'=>0,'limit'=>50]],
+        ['/v1/leaderboards/players', ['q'=>'Test','limit'=>8]],
+        ['/v1/hsguru/streamers', ['days'=>30,'decks'=>8,'sort'=>'active','limit'=>100]],
+        ['/v1/hsguru/streaming-now', ['limit'=>60]],
+        ['/v1/hsguru/streamers/example/decks', ['limit'=>200,'offset'=>0]],
+    ] as [$route, $params]) {
+        check(!is_wp_error(Manacost_Koloda_API::get($route, $params)), $route);
+    }
+    $count = count($calls);
+    foreach ([
+        ['/datasets/hsguru_fun_decks', ['page'=>1]],
+        ['/v1/leaderboards/seasons', ['q'=>'foo']],
+        ['/v1/leaderboards/players', ['q'=>'a&limit=1']],
+        ['/v1/leaderboards', ['region'=>'x']],
+        ['/v1/hsguru/streamers/../decks', []],
+        ['/v1/hsguru/streamers', ['limit'=>101]],
+        ['/v1/hsguru/streamers/example/decks', ['limit'=>201]],
+        ['/v1/hsguru/streaming-now', ['decks'=>1]],
+    ] as [$route, $params]) {
+        check(is_wp_error(Manacost_Koloda_API::get($route, $params)), $route);
+    }
+    check(count($calls) === $count, 'Invalid catalogue requests stay local');
+    echo "PASS\n"; exit;
+}
 if (str_starts_with($scenario, 'download')) {
     $replay = '/v1/battlegrounds/matches/ba83a873-08af-4f1a-adba-b77182c76f73/replay';
     $zip = "PK\x03\x04" . str_repeat('z', 60);

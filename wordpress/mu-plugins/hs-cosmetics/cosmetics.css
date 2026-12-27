@@ -1,0 +1,81 @@
+#hs-cosmetics {
+	margin-block: 20px 48px;
+	color: var(--hs-tool-text);
+	overflow-wrap: anywhere;
+}
+#hs-cosmetics form {
+	display: flex;
+	align-items: end;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-block: 20px;
+}
+#hs-cosmetics label { flex: 1 1 155px; min-width: 0; }
+#hs-cosmetics label:first-child { flex-basis: 210px; }
+#hs-cosmetics label span { display: block; font-weight: bold; margin-bottom: 4px; }
+#hs-cosmetics :is(select, input) {
+	width: 100%;
+	min-height: 44px;
+	padding: 8px;
+	font-size: 16px;
+	border: 1px solid var(--hs-filter-border);
+	color: var(--hs-tool-text);
+	background: var(--hs-tool-tint);
+}
+#hs-cosmetics form a, #hs-cosmetics summary {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	cursor: pointer;
+}
+#hs-cosmetics summary { display: list-item; padding-block: 12px; font-weight: bold; }
+#hs-cosmetics button {
+	min-height: 44px;
+	padding: 8px 16px;
+	border: 0;
+	border-radius: 4px;
+	background: var(--hs-filter-current);
+	color: white;
+	font-weight: bold;
+	cursor: pointer;
+}
+#hs-cosmetics :is(button[type="submit"], [aria-pressed="true"]) {
+	background: linear-gradient(#e2ac40, #e2ac40);
+	color: #072035;
+}
+#hs-cosmetics [data-hs-lightbox] img { cursor: zoom-in; }
+#hs-cosmetics :focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: 3px; }
+#hs-cosmetics .hsc-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 154px), 1fr));
+	gap: 20px 12px;
+	margin-block: 16px 32px;
+}
+#hs-cosmetics .hsc-grid > a {
+	display: grid;
+	align-content: start;
+	position: relative;
+	text-align: center;
+	color: inherit;
+	gap: 6px;
+}
+#hs-cosmetics .hsc-grid span img { vertical-align: middle; }
+#hs-cosmetics .hsc-grid a:hover strong { text-decoration: underline; }
+#hs-cosmetics :is(.hsc-image, video) { display: block; width: 100%; height: auto; aspect-ratio: 16 / 21; object-fit: contain; }
+#hs-cosmetics video { max-width: 360px; }
+#hs-cosmetics .hsc-grid video { position: absolute; inset: 0; pointer-events: none; }
+#hs-cosmetics .hsc-profile {
+	display: grid;
+	grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+	align-items: center;
+	gap: 24px;
+	margin: 24px 0;
+}
+#hs-cosmetics dl { display: grid; grid-template-columns: 35% 1fr; gap: 12px; }
+#hs-cosmetics dd { margin: 0; }
+#hs-cosmetics dt { font-weight: bold; }
+#hs-cosmetics details > div:not(.hsc-grid) { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+@media (max-width: 650px) {
+	#hs-cosmetics .hsc-profile { grid-template-columns: 1fr; }
+	#hs-cosmetics .hsc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

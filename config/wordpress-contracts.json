@@ -3027,6 +3027,13 @@
         "line": 300
       },
       {
+        "name": "@constant:HS_Leaderboards_Data::OPTION",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-leaderboards/sync.php",
+        "line": 66
+      },
+      {
         "name": "@constant:HS_TOOLTIP_BGS_SETTINGS_KEY",
         "resolved": false,
         "api": "get_option",
@@ -3354,6 +3361,41 @@
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-seo.php",
         "line": 1135
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 198
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 198
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "delete_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 207
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 185
+      },
+      {
+        "name": "@dynamic:$key",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 219
       },
       {
         "name": "@dynamic:$key",
@@ -3776,6 +3818,13 @@
         "line": 108
       },
       {
+        "name": "@dynamic:c31fd18deb31",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
+        "line": 254
+      },
+      {
         "name": "@dynamic:ce04b2438eb0",
         "resolved": false,
         "api": "get_option",
@@ -3891,6 +3940,13 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/common-virtual-page/list-seo.php",
+        "line": 42
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/seo-sitemap.php",
         "line": 91
       },
@@ -3975,6 +4031,27 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/seo.php",
+        "line": 30
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/seo.php",
+        "line": 140
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-leaderboards/seo.php",
+        "line": 40
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-seo-audit/class-content-seo.php",
         "line": 343
       },
@@ -4024,8 +4101,15 @@
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
-        "file": "wordpress/mu-plugins/hs-meta/seo.php",
-        "line": 69
+        "file": "wordpress/mu-plugins/hs-streamers/seo.php",
+        "line": 62
+      },
+      {
+        "name": "blog_public",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/seo.php",
+        "line": 143
       },
       {
         "name": "blog_public",
@@ -4903,6 +4987,62 @@
         "line": 86
       },
       {
+        "name": "hs_cosmetics_@dynamic:$kind",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
+        "line": 196
+      },
+      {
+        "name": "hs_cosmetics_@dynamic:$kind",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 202
+      },
+      {
+        "name": "hs_cosmetics_@dynamic:$kind",
+        "resolved": false,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 202
+      },
+      {
+        "name": "hs_cosmetics_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/page.php",
+        "line": 44
+      },
+      {
+        "name": "hs_cosmetics_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
+        "line": 190
+      },
+      {
+        "name": "hs_cosmetics_names",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
+        "line": 217
+      },
+      {
+        "name": "hs_cosmetics_names",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 237
+      },
+      {
+        "name": "hs_cosmetics_names",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 259
+      },
+      {
         "name": "hs_decks_announcement_button_text",
         "resolved": true,
         "api": "get_option",
@@ -5232,6 +5372,48 @@
         "line": 151
       },
       {
+        "name": "hs_fun_decks_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
+        "line": 16
+      },
+      {
+        "name": "hs_fun_decks_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
+        "line": 67
+      },
+      {
+        "name": "hs_fun_decks_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
+        "line": 142
+      },
+      {
+        "name": "hs_fun_decks_snapshot",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
+        "line": 26
+      },
+      {
+        "name": "hs_fun_decks_snapshot",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
+        "line": 37
+      },
+      {
+        "name": "hs_fun_decks_snapshot",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
+        "line": 90
+      },
+      {
         "name": "hs_indexpilot_analytics_v1",
         "resolved": true,
         "api": "get_option",
@@ -5384,6 +5566,27 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
         "line": 474
+      },
+      {
+        "name": "hs_leaderboards_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-leaderboards/page.php",
+        "line": 62
+      },
+      {
+        "name": "hs_leaderboards_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
+        "line": 183
+      },
+      {
+        "name": "hs_leaderboards_snapshot",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-leaderboards/data.php",
+        "line": 79
       },
       {
         "name": "hs_link_only_ids",
@@ -5622,6 +5825,97 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/feed.php",
         "line": 47
+      },
+      {
+        "name": "hs_streamers_cursor",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 234
+      },
+      {
+        "name": "hs_streamers_cursor",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 251
+      },
+      {
+        "name": "hs_streamers_decks_@dynamic:$slug",
+        "resolved": false,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/data.php",
+        "line": 250
+      },
+      {
+        "name": "hs_streamers_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
+        "line": 149
+      },
+      {
+        "name": "hs_streamers_disabled",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/page.php",
+        "line": 52
+      },
+      {
+        "name": "hs_streamers_facets",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/data.php",
+        "line": 204
+      },
+      {
+        "name": "hs_streamers_facets",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 237
+      },
+      {
+        "name": "hs_streamers_facets",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 250
+      },
+      {
+        "name": "hs_streamers_index",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/data.php",
+        "line": 137
+      },
+      {
+        "name": "hs_streamers_index",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 231
+      },
+      {
+        "name": "hs_streamers_live",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/data.php",
+        "line": 243
+      },
+      {
+        "name": "hs_streamers_live",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 104
+      },
+      {
+        "name": "hs_streamers_live",
+        "resolved": true,
+        "api": "update_option",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 120
       },
       {
         "name": "hs_tooltip_logs",
@@ -8288,6 +8582,13 @@
         "line": 23
       },
       {
+        "name": "wp_ajax_hs_leaderboards",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-leaderboards/sync.php",
+        "line": 20
+      },
+      {
         "name": "wp_ajax_hs_manacost_inline_deck_finish",
         "resolved": true,
         "api": "add_action",
@@ -8405,6 +8706,13 @@
         "api": "add_action",
         "file": "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php",
         "line": 159
+      },
+      {
+        "name": "wp_ajax_nopriv_hs_leaderboards",
+        "resolved": true,
+        "api": "add_action",
+        "file": "wordpress/mu-plugins/hs-leaderboards/sync.php",
+        "line": 21
       },
       {
         "name": "wp_ajax_nopriv_khs_poll_cancel_vote",
@@ -9076,6 +9384,20 @@
         "line": 309
       },
       {
+        "name": "hs_cosmetics_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 15
+      },
+      {
+        "name": "hs_cosmetics_translate",
+        "resolved": true,
+        "api": "wp_schedule_single_event",
+        "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
+        "line": 228
+      },
+      {
         "name": "hs_editor_ai_expire",
         "resolved": true,
         "api": "wp_schedule_single_event",
@@ -9111,11 +9433,25 @@
         "line": 107
       },
       {
+        "name": "hs_fun_decks_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
+        "line": 51
+      },
+      {
         "name": "hs_jobs_hourly",
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-manacost-jobs/applications.php",
         "line": 85
+      },
+      {
+        "name": "hs_leaderboards_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-leaderboards/sync.php",
+        "line": 27
       },
       {
         "name": "hs_local_image_optimizer_process_attachment",
@@ -9172,6 +9508,13 @@
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-manacost-search/sync.php",
         "line": 73
+      },
+      {
+        "name": "hs_streamers_sync",
+        "resolved": true,
+        "api": "wp_schedule_event",
+        "file": "wordpress/mu-plugins/hs-streamers/sync.php",
+        "line": 39
       },
       {
         "name": "indexpilot_bridge_batch",

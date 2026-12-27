@@ -1,0 +1,39 @@
+@charset "UTF-8";
+#hs-streamers {
+	color: var(--hs-tool-text);
+	font: 16px/1.5 Roboto, sans-serif;
+	overflow-wrap: anywhere;
+	padding-block: 16px 40px;
+}
+#hs-streamers :is(h2, summary) {
+	color: inherit;
+	font: 700 20px/1.3 Roboto, sans-serif;
+	margin: 0;
+}
+#hs-streamers summary { cursor: pointer; padding-block: 12px; }
+#hs-streamers :is(article, section, details, .hs-stream-controls) { margin-bottom: 20px; }
+#hs-streamers .hs-stream-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+	gap: 16px 24px;
+}
+#hs-streamers .hs-stream-controls { display: flex; gap: 8px 20px; flex-wrap: wrap; }
+#hs-streamers .hs-stream-controls nav { min-width: 0; }
+#hs-streamers .hs-stream-controls li { margin: 0; padding: 0; }
+#hs-streamers .hs-stream-controls form,
+#hs-streamers .hs-stream-user,
+#hs-streamers .hs-stream-recent {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+#hs-streamers .hs-stream-controls form { flex-wrap: wrap; }
+#hs-streamers .hs-stream-controls input { width: min(52vw, 240px); min-height: 44px; }
+#hs-streamers .hs-stream-controls button { min-height: 44px; padding-inline: 16px; }
+#hs-streamers .hs-stream-user { margin-bottom: 8px; }
+#hs-streamers .hs-stream-user img { border-radius: 50%; }
+#hs-streamers .hs-stream-recent { min-height: 44px; }
+#hs-streamers .hs-stream-recent small { margin-left: auto; }
+#hs-streamers [aria-label="Страницы"] a { display: inline-block; padding: 12px; }
+#hs-streamers .hs-decks-view-switch { margin-block: 12px; }
+#hs-streamers [hidden] { display: none; }
