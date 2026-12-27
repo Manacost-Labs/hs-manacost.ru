@@ -42,6 +42,7 @@ final class HS_Streamers_Render extends HS_Archetypes_Render_Parts {
 			$html .= '</div>';
 		}
 		$html .= self::pager( $view, $args );
+		$html  = HS_Tool_Controls::players( 'streamers' ) . $html;
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
 			. '<main class="hs-tools" id="hs-streamers" data-expires="' . (int) $view['expires'] . '">' . $html . '</main></div></div></div></div>';
 		return HS_Soft_Nav::region( 'streamers', $head . $frame );
