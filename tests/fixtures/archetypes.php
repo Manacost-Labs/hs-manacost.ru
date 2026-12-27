@@ -166,6 +166,10 @@ final class HS_Category_Archive {
     }
 }
 function wp_safe_redirect($location, $status = 302) { throw new Redirected($status . ' ' . $location); }
+function get_post_type($id) { return 328131 === $id ? 'hs_deck' : 'post'; }
+function get_post_status($id) { return $GLOBALS['deck_status'] ?? 'publish'; }
+function is_admin() { return $GLOBALS['admin'] ?? false; }
+function wp_doing_ajax() { return $GLOBALS['ajax'] ?? false; }
 
 function check(bool $condition, string $message): void {
     if (!$condition) {
@@ -178,6 +182,26 @@ foreach (['values', 'parse', 'data', 'names', 'matchups', 'assets', 'sync', 'ren
     require __DIR__ . '/../../wordpress/mu-plugins/hs-archetypes/' . $file . '.php';
 }
 HS_Archetypes_Page::register();
+HS_Archetypes_Labels::register();
+
+// The same source title feeds the single deck H1, the public card, and image alt text.
+check('Воин с Главным канониром' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Published deck gets a complete Russian title');
+check('Воин с Главным канониром' === apply_filters('post_title', 'Cannon Warrior', 328131, 'display'), 'The display field matches the deck heading');
+check('Cannon Warrior' === apply_filters('post_title', 'Cannon Warrior', 328131, 'edit'), 'Only the public display field is translated');
+check('Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 5), 'Do not rename an article');
+check('Cannon Warrior от MildreldHS' === apply_filters('the_title', 'Cannon Warrior от MildreldHS', 328131), 'Keep editorial wording');
+$term = new WP_Term(13, 'Cannon Warrior', 'cannon-warrior');
+$shown = apply_filters('get_the_terms', [$term], 328131, 'deck_archetype')[0];
+check('Воин с Главным канониром' === $shown->name && $shown->slug === $term->slug && $shown->term_id === $term->term_id
+    && $term->name === 'Cannon Warrior', 'Related deck heading keeps the term identity and leaves the cached object intact');
+$deck_status = 'draft';
+check('Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Leave drafts as written');
+unset($deck_status);
+$admin = true;
+check('Cannon Warrior' === apply_filters('the_title', 'Cannon Warrior', 328131), 'Keep the editing title unchanged');
+$ajax = true;
+check('Воин с Главным канониром' === apply_filters('the_title', 'Cannon Warrior', 328131), 'The AJAX feed uses the same label');
+unset($admin, $ajax);
 
 function request(string $uri): array {
     global $wp_query;
@@ -683,18 +707,23 @@ check([$requests, $options] === $beforeWarm, 'CLI cache warm uses local data wit
 $containing = HS_Archetypes_Links::for_card($first_build['cards'][0][0]);
 check(in_array($first_build['code'], array_column($containing, 'code'), true), 'Card lookup returns a real deck containing this DBF');
 check(isset($containing[0]['class']) && !isset($containing[0]['path']), 'Card lookup keeps class and no local deck permalink');
+$dbf = $first_build['cards'][0][0];
+$shard = 'hs_arch_card_builds_' . ($dbf % 32);
+$transients[$shard][$dbf][0] = ['name' => 'Агро Разбойник', 'slug' => 'garona-rogue', 'format' => 'standard', 'class' => 'rogue'] + $containing[0];
 $feed = static function ($html, $args) {
     check(!isset($args['posts']) && !empty($args['rows'][0]['cards_html']) && str_contains($args['rows'][0]['cards_html'], 'hs-alg-tile'), 'Library uses decoded API decks with card tiles');
     $tiles = $args['rows'][0]['cards_html'];
     check(str_contains($tiles, 'class="hs-card-tooltip" data-image="') && str_contains($tiles, 'data-image-raw="')
         && str_contains($tiles, 'href="/library/known/"') && !str_contains($tiles, 'data-hs-lightbox') && str_contains($tiles, 'loading="lazy"'),
         'Each imported build uses linked lazy tiles with preview fallbacks');
-    check(str_contains($args['rows'][0]['permalink'], '/archetypes/'), 'No links to local deck posts');
+    check(str_contains($args['rows'][0]['permalink'], '/archetypes/garona-rogue/#hs-arch-decks')
+        && $args['rows'][0]['title'] === 'Разбойник с Гароной', 'Cached library decks keep their original URL and use the correct name');
     return '<div data-hs-decks-embed></div>';
 };
 add_filter('hs_deck_card_path', static fn($path, $dbf) => $dbf > 0 ? '/library/known/' : $path, 10, 2);
 add_filter('hs_decks_embed', $feed);
 $embed = HS_Archetypes_Render::card_builds($first_build['cards'][0][0]);
+$transients[$shard][$dbf] = $containing;
 check(str_contains($embed, 'data-hs-decks-embed'), 'Library uses the shared feed');
 preg_match_all('/data-view="([^"]+)" data-hs-arch-view="\1" aria-pressed="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/s', $embed, $buttons);
 check(['deckview', 'cards', 'list'] === $buttons[1] && ['true', 'false', 'false'] === $buttons[2]
