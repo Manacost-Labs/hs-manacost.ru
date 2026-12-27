@@ -218,6 +218,8 @@ class WP_Query {
             $this->max_num_pages = (int) ceil($this->found_posts / $args['posts_per_page']);
             $first = 1 + ($args['offset'] ?? ($args['paged'] - 1) * $args['posts_per_page']);
             $ids = $first > $this->found_posts ? [] : range($first, min($this->found_posts, $first + $args['posts_per_page'] - 1));
+            // In a split query, a successful load of the posts clears the SQL error from FOUND_ROWS().
+            if ($test === 'count-' . $wpdb->queries || !empty($args['no_found_rows'])) $this->found_posts = 0;
             // WordPress stores even the empty result of a failed SELECT in post-queries.
             if ($cache) set_transient($key, [$ids, $this->found_posts], 0);
         }
@@ -305,6 +307,14 @@ class DeckCatalogTest(unittest.TestCase):
             self.assertIs(self.request(directory, 'boundary-601-38-error', FEED), False)
             page = self.request(directory, 'boundary-601-38', FEED)
             self.assertEqual(page, {'post_ids': list(range(593, 602)), 'pages': 38, 'total': 601})
+
+    def test_a_failed_count_followed_by_successful_post_reads_cannot_hide_the_last_page(self):
+        for stage in ('count-1', 'count-2'):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as directory:
+                ids, cached = self.request(directory, stage, FEED)
+                self.assertEqual(ids, [1, 3])
+                self.assertIs(cached, False)
+                self.assertEqual(self.request(directory, 'ready', FEED), [[1, 3], [1, 3]])
 
     def test_partial_search_and_pagination_results_do_not_enter_the_feed_cache(self):
         for stage in ('search-1', 'search-2', 'scan-1', 'scan-2', 'fallback'):

@@ -274,6 +274,11 @@ trait HS_Decks_Feed_Query {
                 return $unavailable;
             }
         }
+        // A split WP_Query can clear a failed FOUND_ROWS() error when fetching
+        // the posts. Keep the available rows, but never cache a truncated count.
+        if ((int) $scan_query->found_posts < count((array) $scan_query->posts)) {
+            self::$mode_query_failed = true;
+        }
         $filtered_ids = $this->filter_decks(self::visible_feed_ids($scan_query));
 
         $offset = ($current_page - 1) * $per_page;
