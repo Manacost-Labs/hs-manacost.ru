@@ -96,6 +96,8 @@ test('portraits that failed before the feed script ran still get a retry', async
   expect(await decoded(1)).toBe(true);
   const portraits = page.locator('.deck-list-card-art');
   const recovered = await portraits.nth(0).screenshot();
+  // Compare the same pixels on devices that round fractional positions differently.
+  await portraits.nth(0).locator('..').evaluate(el => { el.style.display = 'none'; });
   const direct = await portraits.nth(1).screenshot();
   expect(recovered.equals(direct), 'A recovered picture should look like a direct hit').toBe(true);
   const missing = page.locator('.deck-list-card-art').nth(2);
@@ -111,7 +113,7 @@ function holdResponses() {
   return { hold, release };
 }
 
-test('a failed art host cannot send the whole list to PHP at once', async ({ page }) => {
+async function checkPortraitQueue(page: Page) {
   const { hold, release } = holdResponses();
   const first = holdResponses();
   const count = 40;
@@ -174,10 +176,48 @@ test('a failed art host cannot send the whole list to PHP at once', async ({ pag
     images.filter(img => img.naturalWidth).length)).toBe(count - 16);
   expect(peak).toBeLessThanOrEqual(16);
   expect(requests).toHaveLength(count);
-  // Merely touching the clip edge is not enough. Scrolling must wake the observer.
-  await page.locator('#row').evaluate(el => { el.scrollLeft = 20; });
+  // Merely touching the clip edge is not enough. Scrolling must work at 200% zoom.
+  await page.locator('#row').evaluate(el => {
+    el.style.zoom = '2';
+    el.scrollLeft = 20;
+  });
   await expect.poll(() => page.locator('#more img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
   expect(requests).toHaveLength(count + 1);
+}
+
+test('a failed art host cannot send the whole list to PHP at once', async ({ page }) => {
+  await checkPortraitQueue(page);
+});
+
+test('without IntersectionObserver the same queue and clipping limits apply', async ({ page }) => {
+  await page.evaluate(() => Reflect.deleteProperty(window, 'IntersectionObserver'));
+  await checkPortraitQueue(page);
+});
+
+test('without IntersectionObserver early errors wait for the list and its visible rows', async ({ page }) => {
+  const hits: string[] = [];
+  await page.route('https://art.invalid/**', route => route.abort());
+  await page.route('https://proxy.invalid/**', route => {
+    hits.push(new URL(route.request().url()).pathname);
+    return route.fulfill(cardArt);
+  });
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+    <div class="deck-card" hidden>
+      <div id="top">${face(0)}</div><div style="height:200vh"></div>
+      <div id="bottom">${face(1)}</div>
+    </div>`);
+  await page.evaluate(() => Reflect.deleteProperty(window, 'IntersectionObserver'));
+  await loadDecks(page);
+  await page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.locator('img[src^="https://proxy.invalid/"]')).toHaveCount(0);
+  await page.locator('.deck-card').evaluate(el => { el.hidden = false; });
+  const width = (row: string) => page.locator(row + ' img').evaluate((img: HTMLImageElement) => img.naturalWidth);
+  await expect.poll(() => width('#top')).toBe(40);
+  expect(hits).toEqual(['/0']);
+  await page.locator('#bottom a').focus();
+  await expect.poll(() => width('#bottom')).toBe(40);
+  expect(hits).toEqual(['/0', '/1']);
 });
 
 test('one popular card does not occupy all retry slots', async ({ page }) => {
