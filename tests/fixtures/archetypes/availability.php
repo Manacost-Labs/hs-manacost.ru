@@ -73,6 +73,10 @@
     global $options, $graph;
     $initial = $options;
     $pairs = [
+        ['standard', 'Archmage Paladin', 'Pure Paladin', 'Чистый Паладин', 'Пленным верховным магом', 'Чистый'],
+        ['standard', 'Void Soul DH', 'Void DH', 'Охотник на демонов Бездны', 'Душой Бездны', 'демонов Бездны'],
+        ['wild', 'STD Pirate Warrior', 'Pirate Warrior', 'Пират Воин', 'Стандарта', 'Пират'],
+        ['wild', 'XL Highlander Warlock', 'Highlander Warlock', 'Хайландер Чернокнижник', 'Ренатал', 'Хайландер'],
         ['standard', "Void C'Thun DH", "C'Thun DH", "К'Тун Охотник на демонов", 'Бездны', 'демонов'],
         ['wild', 'XL HL Thief Priest', 'XL HL Thief Rogue', 'Ренатал Хайландер Разбойник на воровстве', 'Жрец', 'Разбойник'],
         ['wild', 'XL HL Leoroxx Hunter', 'XL Highlander Hunter', 'Ренатал Хайландер Охотник', 'Леорокс', 'Охотник'],
@@ -109,6 +113,19 @@
         }
     }
     HS_Archetypes_Data::forget();
+    require_once dirname(__DIR__, 3) . '/wordpress/mu-plugins/hs-meta/data.php';
+    require_once dirname(__DIR__, 3) . '/wordpress/mu-plugins/hs-matchups/data.php';
+    $duel = ['archmage-paladin' => ['pure-paladin' => 51.3], 'pure-paladin' => ['archmage-paladin' => 48.7]];
+    $options['hs_matchups_standard_legend'] = [
+        'rows' => $duel, 'pop' => ['pure-paladin' => 7, 'archmage-paladin' => 3], 'fetched' => $prior, 'totals' => [],
+    ];
+    $matrix = HS_Matchups_Data::view('standard', ['rank' => 'legend', 'deck' => 'archmage-paladin']);
+    $meta = HS_Meta_Data::view('standard', HS_Meta_Data::selection(['rank' => 'all', 'period' => 'patch']));
+    $rows = array_column($meta['rows'], null, 'slug');
+    foreach (['pure-paladin' => 'Чистый Паладин', 'archmage-paladin' => 'Паладин с Пленным верховным магом'] as $slug => $label) {
+        check($matrix['items'][$slug]['name'] === $label && $matrix['rows'][$slug] === $duel[$slug], 'Distinct names on the original matchup axes for ' . $slug);
+        check(($rows[$slug]['name'] ?? '') === $label && $rows[$slug]['games'] === 12345, 'Meta keeps each population under its own name for ' . $slug);
+    }
     $card = HS_Archetypes_Links::deck_page(null, ['format' => 'wild', 'names' => ['XL HL Thief Priest'], 'class' => 'priest']);
     check(str_contains($card['name'], 'Жрец'), 'An existing feed lookup must not describe a priest as a rogue before the first sync');
     $corrected = HS_Archetypes_Data::snapshot();
@@ -149,7 +166,34 @@
     $options = $initial;
     HS_Archetypes_Data::forget();
 })($snapshot);
-check(HS_Archetypes_Links::translate(['hybrid-warrior' => ['en' => 'Hybrid Warrior', 'name' => 'Hybrid Warrior']])['hybrid-warrior']['name'] === 'Гибридный Воин',
-    'The only untranslated guide gets a Russian name when the dictionary is missing it');
-check(HS_Archetypes_Data::distinct_names(['hybrid-warrior' => ['en' => 'Hybrid Warrior', 'name' => 'Смешанный Воин']])['hybrid-warrior']['name'] === 'Смешанный Воин',
-    'Keep later editorial corrections to the local dictionary');
+(static function (): void {
+    $items = $expected = [];
+    foreach ([
+        ['Hybrid Warrior', 'Hybrid Warrior', 'Гибридный Воин'],
+        ['Magmaw Hunter', 'Magmaw Hunter', 'Охотник с Магмарем'],
+        ['Beast DH', 'Beast DH', 'Охотник на демонов со зверями'],
+        ['Burn Rogue', 'Агро Разбойник', 'Берн Разбойник'],
+        ['Garona Rogue', 'Агро Разбойник', 'Разбойник с Гароной'],
+        ['Mug Shaman', 'Граб Шаман', "Шаман с Граб'Зи на заклинаниях"],
+        ['Zee Shaman', 'Зи Шаман', "Шаман с Граб'Зи на существах"],
+        ['XL HL LC Quest Death Knight', 'Ренатал Рено Квест Рыцарь смерти с Затерянного города', 'Ренатал Рено ДК с «Возрождением кошмара»'],
+        ['STD Quest Priest', 'STD Quest Priest', 'Квест Жрец из Стандарта'],
+        ['XL Paladin', 'XL Paladin', 'Ренатал Паладин'],
+        ['Big LC Quest Priest', 'Биг Квест Жрец', 'Биг Квест Жрец из Затерянного города'],
+        ['Big SoU Quest Priest', 'Биг Квест Жрец', 'Биг Квест Жрец из Ульдума'],
+        ['Barnes Druid', 'ОТК Друид', 'ОТК Друид с Барнсом'],
+        ['Champions Druid', 'ОТК Друид', 'Друид с Защитниками Азерота'],
+        ['XL Champions Druid', 'ОТК Друид', 'Ренатал Друид с Защитниками Азерота'],
+        ['Archmage Paladin', 'Паладин мага из башни', 'Паладин мага из башни'],
+        ['Highlander Shaman', 'Рено Шаман', 'Рено Шаман'],
+        ['Unknown Mage', 'Новое название', 'Новое название'],
+    ] as $i => [$en, $name, $label]) {
+        $slug = HS_Archetypes_Data::slug($en);
+        $items[$slug] = compact('en', 'name', 'slug') + ['wr' => 51.2, 'games' => 1000 + $i];
+        $expected[$slug] = array_replace($items[$slug], ['name' => $label]);
+    }
+    check(HS_Archetypes_Links::translate($items) === $expected, 'Import keeps English identities, measurements and newer translations');
+    check(HS_Archetypes_Data::distinct_names($expected) === $expected, 'Reading a corrected snapshot twice keeps each label stable');
+    $different = ['beast-dh' => ['en' => 'Another DH', 'name' => 'Beast DH']];
+    check(HS_Archetypes_Data::distinct_names($different) === $different, 'A slug alone cannot override a conflicting provider identity');
+})();
