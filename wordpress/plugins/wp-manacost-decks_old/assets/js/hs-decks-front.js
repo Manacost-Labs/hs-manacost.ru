@@ -256,12 +256,17 @@ jQuery(document).ready(function($) {
     // and each clipped ancestor in browsers without IntersectionObserver.
     function portraitVisible(img) {
         const frame = img.parentElement;
+        // Refresh styles before checking visibility. A staged row can retain its
+        // old geometry and a newly revealed one can still look hidden.
+        if (getComputedStyle(frame).visibility !== 'visible') return false;
+        if (frame.checkVisibility?.({ contentVisibilityAuto: true }) === false) return false;
         const rect = frame.getBoundingClientRect();
         let left = Math.max(0, rect.left), right = Math.min(innerWidth, rect.right);
         let top = Math.max(0, rect.top), bottom = Math.min(innerHeight, rect.bottom);
-        if (right <= left || bottom <= top || getComputedStyle(frame).visibility !== 'visible') return false;
+        if (right <= left || bottom <= top) return false;
         for (let box = frame.parentElement; box && box !== document.documentElement; box = box.parentElement) {
             const style = getComputedStyle(box);
+            if (style.contentVisibility === 'hidden') return false;
             if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
             const bounds = box.getBoundingClientRect();
             // Rectangles include CSS zoom. The client and offset sizes do not.
@@ -303,6 +308,7 @@ jQuery(document).ready(function($) {
             if (!waitingPortraits.size) {
                 portraitChanges.disconnect();
                 window.removeEventListener('scroll', schedulePortraits, true);
+                window.removeEventListener('contentvisibilityautostatechange', schedulePortraits, true);
                 window.removeEventListener('resize', schedulePortraits);
             }
         });
@@ -312,6 +318,7 @@ jQuery(document).ready(function($) {
         if (portraitObserver) return portraitObserver.observe(img);
         if (!waitingPortraits.size) {
             window.addEventListener('scroll', schedulePortraits, true);
+            window.addEventListener('contentvisibilityautostatechange', schedulePortraits, true);
             window.addEventListener('resize', schedulePortraits);
         }
         waitingPortraits.add(img);

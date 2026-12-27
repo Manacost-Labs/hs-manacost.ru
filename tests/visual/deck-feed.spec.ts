@@ -114,8 +114,9 @@ function holdResponses() {
 }
 
 async function checkPortraitQueue(page: Page) {
-  const { hold, release } = holdResponses();
   const first = holdResponses();
+  const failures = holdResponses();
+  const successes = holdResponses();
   const count = 40;
   await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
     <div class="deck-card"><div id="visible" style="display:grid;grid-template-columns:repeat(6,40px)"></div>
@@ -133,7 +134,8 @@ async function checkPortraitQueue(page: Page) {
     const fail = slot < 16;
     requests.push(new URL(route.request().url()).pathname);
     peak = Math.max(peak, ++current);
-    await (slot === 0 ? first.hold : hold);
+    const gate = slot === 0 ? first : fail ? failures : successes;
+    await gate.hold;
     current--;
     return route.fulfill(fail ? { status: 503 } : cardArt);
   });
@@ -155,20 +157,35 @@ async function checkPortraitQueue(page: Page) {
     const empty = await queued.screenshot({ style: '#visible img {visibility:hidden!important}' });
     expect(frame.equals(empty), 'The browser must not draw a broken portrait').toBe(true);
 
+    // Archetypes can reserve a row's space without revealing its contents.
+    const row = page.locator('#visible');
+    await row.evaluate(el => {
+      el.style.containIntrinsicSize = 'none 320px';
+      el.style.contentVisibility = 'hidden';
+    });
     first.release();
+    await expect(page.locator('#visible .is-broken img')).toHaveCount(1);
+    await page.evaluate(() => new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(requested).toHaveCount(16);
+    await row.evaluate(el => { el.style.removeProperty('content-visibility'); });
     // One finished request should let through exactly one more.
     await expect(requested).toHaveCount(17);
-    await expect(page.locator('#visible .is-broken img')).toHaveCount(1);
     await expect.poll(() => requests.length).toBe(17);
     // Hide the list in an error handler before the next visibility update.
     await page.locator('#visible').evaluate(el =>
       el.addEventListener('error', () => { el.style.display = 'none'; }, { capture: true, once: true }));
+    // Keep the 17th response pending until an error has actually hidden the row.
+    failures.release();
+    await expect(page.locator('#visible .is-broken img')).toHaveCount(16);
+    await expect(page.locator('#visible')).toBeHidden();
   } finally {
     first.release();
-    release();
+    failures.release();
+    successes.release();
   }
-  await expect(page.locator('#visible .is-broken img')).toHaveCount(16);
-  await expect(page.locator('#visible')).toBeHidden();
+  await expect.poll(() => page.locator('#visible img').evaluateAll((images: HTMLImageElement[]) =>
+    images.filter(img => img.naturalWidth).length)).toBe(1);
   await expect(page.locator('#visible img[src^="https://proxy.invalid/"]')).toHaveCount(17);
   expect(requests).toHaveLength(17);
   await page.locator('#visible').evaluate(el => { el.style.display = 'grid'; });
