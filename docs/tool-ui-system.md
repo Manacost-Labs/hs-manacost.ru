@@ -26,6 +26,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Нужно | Берём | Живой образец |
 | --- | --- | --- |
 | Стандарт, Вольный, Поля сражений | [HS_Tool_Controls::modes](../wordpress/mu-plugins/hs-soft-nav/controls.php). Лента колод использует тот же спрайт и панель для нативных радиокнопок | `/meta/`, `/matchups/`, `/archetypes/`, `/library/` |
+| Переход между рейтингом и стримерами | `HS_Tool_Controls::players()` открывает другой раздел с его скриптами через полную загрузку (`data-hs-full-page`). При отключении любого из разделов переключатель скрывается. | /leaderboards/, /streamers/ |
 | Ранг, период, порог, класс | `HS_Tool_Controls::filter()` и `HS_Tool_Controls::nav()`. Выбор остаётся в адресе. Для класса передайте готовую экранированную разметку герба | `/meta/` |
 | Смена выборки без перезагрузки | `HS_Soft_Nav::region()` вокруг изменяемой части и `HS_Soft_Nav::dependency()` у скрипта страницы, порядок в [soft-nav](runbooks/soft-nav.md) | `/arena/card-tier-list/` |
 | Цвета, отступы, фокус и движение | [tools.css](../wordpress/mu-plugins/hs-soft-nav/tools.css). Светлая и тёмная темы. Матчапы отмечают выбор сразу без дублирующей полосы | Все страницы выше |

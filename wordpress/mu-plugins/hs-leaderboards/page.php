@@ -34,6 +34,8 @@ final class HS_Leaderboards_Page {
 
 	/** Hook registration. */
 	public static function register(): void {
+		add_filter( 'hs_player_tool_links', array( self::class, 'player_links' ), 10 );
+		add_action( 'hs_player_tools_changed', array( self::class, 'purge' ) );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -67,7 +69,20 @@ final class HS_Leaderboards_Page {
 		if ( self::disabled() ) {
 			wp_clear_scheduled_hook( HS_Leaderboards_Sync::HOOK );
 		}
-		self::purge();
+		do_action( 'hs_player_tools_changed' );
+	}
+
+	/**
+	 * Include the route only while visitors can use it.
+	 *
+	 * @param array<string,array{string,string}> $links Available player tools.
+	 * @return array<string,array{string,string}>
+	 */
+	public static function player_links( array $links ): array {
+		if ( ! self::disabled() ) {
+			$links['leaderboards'] = array( 'Таблица лидеров', self::PATH );
+		}
+		return $links;
 	}
 
 	/** Resolve the requested board without contacting a remote service. */

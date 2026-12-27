@@ -36,6 +36,8 @@ final class HS_Streamers_Page {
 
 	/** Register routing before the theme runs. */
 	public static function register(): void {
+		add_filter( 'hs_player_tool_links', array( self::class, 'player_links' ), 20 );
+		add_action( 'hs_player_tools_changed', array( self::class, 'purge_all' ) );
 		add_filter( 'request', array( self::class, 'request' ) );
 		add_action( 'parse_query', array( self::class, 'parse_query' ) );
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
@@ -57,6 +59,24 @@ final class HS_Streamers_Page {
 		if ( self::disabled() ) {
 			wp_clear_scheduled_hook( HS_Streamers_Sync::HOOK );
 		}
+		do_action( 'hs_player_tools_changed' );
+	}
+
+	/**
+	 * Include the route only while visitors can use it.
+	 *
+	 * @param array<string,array{string,string}> $links Available player tools.
+	 * @return array<string,array{string,string}>
+	 */
+	public static function player_links( array $links ): array {
+		if ( ! self::disabled() ) {
+			$links['streamers'] = array( 'Стримеры', self::BASE );
+		}
+		return $links;
+	}
+
+	/** Both the directory and individual profiles include the player navigation. */
+	public static function purge_all(): void {
 		self::purge( array_keys( HS_Streamers_Data::index()['players'] ?? array() ) );
 	}
 

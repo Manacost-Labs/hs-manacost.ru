@@ -17,6 +17,19 @@ final class HS_Tool_Controls {
 	);
 
 	/**
+	 * Switch between player tools with separate scripts and page lifecycles.
+	 *
+	 * @param string $active Current tool.
+	 */
+	public static function players( string $active ): string {
+		$links = apply_filters( 'hs_player_tool_links', array() );
+		if ( ! isset( $links['leaderboards'], $links['streamers'] ) ) {
+			return '';
+		}
+		return '<div data-hs-full-page>' . self::filter( 'players', 'Игроки', $links, $active ) . '</div>';
+	}
+
+	/**
 	 * Preserve the caller's order. An empty URL for the active mode marks plain text.
 	 *
 	 * @param array<string,string> $links  Mode key to URL.

@@ -19,12 +19,17 @@ try {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(url);
         await fits();
-        await main.getByRole('link', { name: 'Snow Ice', exact: true }).tap();
+        await main.getByRole('link', { name: 'Snow Ice', exact: true }).first().tap();
         await page.waitForURL(url + 'snow_ice/');
         await main.getByRole('link', { name: /Запись/ }).waitFor();
         await fits();
+        assert.equal(await main.locator('[data-chart="rank"] svg polyline').count(), 1, 'Missing rank chart polyline');
+        assert.equal(await main.locator('[data-chart="winrate"] svg polyline').count(), 1, 'Missing winrate chart polyline');
+        assert.equal(await main.locator('[data-chart="classes"] .hs-stream-bar').count(), 2, 'Missing class bars');
+        await main.locator('.hs-stream-socials').getByRole('link', { name: 'YouTube', exact: true }).waitFor();
+        await main.locator('.hs-stream-socials').getByRole('link', { name: 'Telegram', exact: true }).waitFor();
         if (width === 320) {
-            await main.getByRole('button', { name: /Скопировать код/ }).click();
+            await main.getByRole('button', { name: /Скопировать код/ }).first().click();
             await page.waitForFunction(async () => (await navigator.clipboard.readText()).startsWith('AAECAfHhBAqWggfDgweC'));
         }
         await main.getByRole('button', { name: 'Список', exact: true }).click();
@@ -34,12 +39,27 @@ try {
         await main.getByText(/Ничего не найдено/).waitFor();
         await page.waitForURL(url + 'snow_ice/?format=wild');
         assert.equal(new URL(page.url()).searchParams.get('format'), 'wild');
+        assert.equal(await main.locator('[data-chart="rank"] svg polyline').count(), 0, 'Filtered empty chart must not render polyline');
         await page.goBack();
         await main.getByRole('link', { name: /Запись/ }).waitFor();
     }
+    // Check dark theme and 200% zoom on mobile/desktop without horizontal overflow.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.addInitScript(() => { localStorage.setItem('hs-color-scheme', 'dark'); });
+    await page.goto(url + 'snow_ice/');
+    await fits();
+    await page.setViewportSize({ width: 720, height: 900 });
+    await page.goto(url + 'sparse_player/');
+    await main.getByText(/Другие соцсети в профиле канала не указаны/).waitFor();
+    assert.equal(await main.locator('svg polyline').count(), 0, 'Sparse profile must not draw fake polyline');
+    await fits();
+    await page.goto(url + 'single_day_pro/');
+    await main.getByText(/Для графика динамики нужно минимум два дня/).waitFor();
+    assert.equal(await main.locator('svg polyline').count(), 0, 'Single-day profile must not draw fake polyline');
+    await fits();
     await page.goto(url + 'snow_ice/?format=wild');
     await main.getByRole('link', { name: 'Стандарт', exact: true }).click();
-    await main.getByRole('button', { name: /Скопировать код/ }).waitFor();
+    await main.getByRole('button', { name: /Скопировать код/ }).first().waitFor();
     await page.goto(url);
     await main.getByRole('searchbox').fill('Missing');
     await main.getByRole('searchbox').press('Enter');

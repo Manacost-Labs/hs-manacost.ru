@@ -3409,14 +3409,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 185
+        "line": 156
       },
       {
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 219
+        "line": 189
       },
       {
         "name": "@dynamic:$key",
@@ -3843,7 +3843,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 254
+        "line": 297
       },
       {
         "name": "@dynamic:ce04b2438eb0",
@@ -4130,7 +4130,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/seo.php",
-        "line": 143
+        "line": 152
       },
       {
         "name": "blog_public",
@@ -5012,7 +5012,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 196
+        "line": 236
       },
       {
         "name": "hs_cosmetics_@dynamic:$kind",
@@ -5047,21 +5047,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 217
+        "line": 257
       },
       {
         "name": "hs_cosmetics_names",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
-        "line": 237
+        "line": 275
       },
       {
         "name": "hs_cosmetics_names",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
-        "line": 259
+        "line": 303
       },
       {
         "name": "hs_decks_announcement_button_text",
@@ -5397,14 +5397,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 16
+        "line": 18
       },
       {
         "name": "hs_fun_decks_disabled",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
-        "line": 67
+        "line": 70
       },
       {
         "name": "hs_fun_decks_disabled",
@@ -5418,21 +5418,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 26
+        "line": 28
       },
       {
         "name": "hs_fun_decks_snapshot",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 37
+        "line": 43
       },
       {
         "name": "hs_fun_decks_snapshot",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 90
+        "line": 125
       },
       {
         "name": "hs_indexpilot_analytics_v1",
@@ -5593,7 +5593,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/page.php",
-        "line": 62
+        "line": 64
       },
       {
         "name": "hs_leaderboards_disabled",
@@ -5852,21 +5852,21 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 234
+        "line": 205
       },
       {
         "name": "hs_streamers_cursor",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 251
+        "line": 225
       },
       {
         "name": "hs_streamers_decks_@dynamic:$slug",
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 250
+        "line": 602
       },
       {
         "name": "hs_streamers_disabled",
@@ -5880,49 +5880,49 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/page.php",
-        "line": 52
+        "line": 54
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 204
+        "line": 527
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 237
+        "line": 208
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 250
+        "line": 223
       },
       {
         "name": "hs_streamers_index",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 137
+        "line": 335
       },
       {
         "name": "hs_streamers_index",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 231
+        "line": 201
       },
       {
         "name": "hs_streamers_live",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/data.php",
-        "line": 243
+        "line": 591
       },
       {
         "name": "hs_streamers_live",
@@ -5936,7 +5936,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 120
+        "line": 121
       },
       {
         "name": "hs_tooltip_logs",
@@ -9416,7 +9416,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-cosmetics/sync.php",
-        "line": 228
+        "line": 232
       },
       {
         "name": "hs_editor_ai_expire",
@@ -9458,7 +9458,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
-        "line": 51
+        "line": 55
       },
       {
         "name": "hs_jobs_hourly",

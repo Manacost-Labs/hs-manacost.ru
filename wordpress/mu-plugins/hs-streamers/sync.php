@@ -108,46 +108,17 @@ final class HS_Streamers_Sync {
 		$channels = array();
 		foreach ( $data['data'] as $row ) {
 			$login = HS_Streamers_Data::login( $row['login'] ?? '' );
-			if ( $login ) {
+			if ( '' !== $login ) {
 				$channels[ $login ] = array(
-					'title'   => HS_Streamers_Data::text( $row['title'] ?? '', 140 ),
-					'name'    => HS_Streamers_Data::text( $row['display_name'] ?? $login ),
-					'viewers' => HS_Archetypes_Data::count( $row['viewers'] ?? null ),
-					'mode'    => HS_Streamers_Data::text( $row['mode'] ?? '' ),
+					'title'      => HS_Streamers_Data::text( $row['title'] ?? '', 140 ),
+					'name'       => HS_Streamers_Data::text( $row['display_name'] ?? $login ),
+					'viewers'    => HS_Archetypes_Data::count( $row['viewers'] ?? null ),
+					'mode'       => HS_Streamers_Data::text( $row['mode'] ?? '' ),
+					'started_at' => HS_Archetypes_Data::time( $row['started_at'] ?? null ),
 				);
 			}
 		}
 		return update_option( 'hs_streamers_live', compact( 'channels', 'observed' ), false );
-	}
-
-	/**
-	 * Select the best current rank for an exact name match.
-	 *
-	 * @param string $name Exact nickname only.
-	 */
-	private static function ladder( string $name ): string {
-		$result = self::read(
-			'/v1/leaderboards/players',
-			array(
-				'q'     => rawurlencode( $name ),
-				'limit' => 10,
-			)
-		);
-		$places = array();
-		foreach ( $result['data'] ?? array() as $row ) {
-			if ( 0 !== strcasecmp( HS_Streamers_Data::text( $row['name'] ?? '' ), $name ) || ! is_array( $row['current'] ?? null ) ) {
-				continue;
-			}
-			foreach ( $row['current'] as $place ) {
-				$rank = HS_Archetypes_Data::count( $place['rank'] ?? null );
-				$mode = HS_Streamers_Data::text( $place['mode'] ?? '' );
-				if ( $rank && isset( HS_Streamers_Data::FORMATS[ $mode ] ) ) {
-					$places[ $rank ] = '#' . $rank . ' ' . HS_Streamers_Data::FORMATS[ $mode ] . ' ' . HS_Streamers_Data::text( $row['region'] ?? '' );
-				}
-			}
-		}
-		ksort( $places );
-		return (string) reset( $places );
 	}
 
 	/**
@@ -215,8 +186,7 @@ final class HS_Streamers_Sync {
 			return false;
 		}
 		$facets[ $slug ] = self::facets( $decks, $fetched );
-		$ladder          = self::ladder( $player['name'] );
-		return update_option( $key, compact( 'decks', 'fetched', 'ladder' ), false );
+		return update_option( $key, compact( 'decks', 'fetched' ), false );
 	}
 
 	/** Refresh a bounded group; stop after a slow transport. */
@@ -226,16 +196,18 @@ final class HS_Streamers_Sync {
 		}
 		set_transient( 'hs_streamers_lock', 1, 300 );
 		try {
-			$old      = HS_Streamers_Data::index();
-			$index    = self::directory( $old['fetched'] ?? 0 );
-			$changed  = $index && update_option( 'hs_streamers_index', $index, false );
-			$live     = self::broadcasts();
-			$players  = array_values( $index['players'] ?? array() );
-			$cursor   = (int) get_option( 'hs_streamers_cursor', 0 );
-			$updated  = array();
-			$deadline = time() + 15;
-			$facets   = array_intersect_key( (array) get_option( 'hs_streamers_facets', array() ), $index['players'] ?? array() );
-			$batch    = min( 4, count( $players ) );
+			$old           = HS_Streamers_Data::index();
+			$index         = self::directory( (int) ( $old['fetched'] ?? 0 ) );
+			$changed       = $index && update_option( 'hs_streamers_index', $index, false );
+			$live          = self::broadcasts();
+			$active_map    = $index ? $index['players'] : ( $old['players'] ?? array() );
+			$players       = array_values( $active_map );
+			$cursor        = (int) get_option( 'hs_streamers_cursor', 0 );
+			$updated       = array();
+			$deadline      = time() + 15;
+			$stored_facets = get_option( 'hs_streamers_facets', array() );
+			$facets        = is_array( $stored_facets ) ? array_intersect_key( $stored_facets, $active_map ) : array();
+			$batch         = min( 4, count( $players ) );
 			for ( $i = 0; $i < $batch; ++$i ) {
 				if ( time() >= $deadline ) {
 					break;
@@ -247,11 +219,13 @@ final class HS_Streamers_Sync {
 				++$cursor;
 			}
 			if ( $players ) {
-				update_option( 'hs_streamers_facets', $facets, false );
+				if ( $facets !== $stored_facets ) {
+					update_option( 'hs_streamers_facets', $facets, false );
+				}
 				update_option( 'hs_streamers_cursor', $cursor % count( $players ), false );
 			}
 			if ( $changed || $live || $updated ) {
-				HS_Streamers_Page::purge( $changed || $live ? array_unique( array_merge( array_keys( $old['players'] ?? array() ), array_keys( $index['players'] ?? array() ) ) ) : $updated );
+				HS_Streamers_Page::purge( $changed || $live ? array_unique( array_merge( array_keys( $old['players'] ?? array() ), array_keys( $active_map ) ) ) : $updated );
 			}
 			do_action(
 				'hs_streamers_sync_result',

@@ -32,6 +32,7 @@
 		});
 		form.addEventListener('input', ({target}) => {
 			if (target.name === 'rank') form.elements.q.value = '';
+			if (target.name === 'q' || target.name === 'rank') form.elements.q.placeholder = '';
 			if (target.name === 'q') form.elements.rank.value = '';
 		});
 		form.addEventListener('submit', event => {

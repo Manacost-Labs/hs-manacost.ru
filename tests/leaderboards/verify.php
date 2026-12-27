@@ -6,6 +6,7 @@ function check($ok, $what) { if (!$ok) throw new RuntimeException($what); }
 function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][$callback[0]] = $priority; }
 function add_action(...$args) { add_filter(...$args); }
 function do_action(...$args) {}
+function apply_filters($key, $value) { return $value; }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
 function esc_url($url) { return htmlspecialchars($url); }
 function esc_attr($value) { return htmlspecialchars($value); }
@@ -63,6 +64,14 @@ check(str_contains($search, 'Alpha · EU') && end($calls)[1]['q'] === '%D0%AE%D1
 $profile = HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['player'=>'Alpha']));
 check(str_contains($profile,'aria-label="Динамика места"'), 'Player rank chart');
 check(str_contains($profile,'2026-12-27 · №1') && str_contains($profile,'К месту в таблице'), 'Player details');
+$season = $responses['/v1/leaderboards/player']['seasons'][0];
+unset($season['best_rank']);
+$season['last_rank'] = 55000;
+$detail = HS_Leaderboards_Render::profile(HS_Leaderboards_Data::selection(['player'=>'Alpha']), ['seasons'=>[$season]]);
+check(!str_contains($detail, 'лучшее место 0') && !str_contains($detail, 'К месту в таблице'), 'No invented rank or inaccessible rank link');
+check(str_contains($detail, '№5 → №1'), 'Chart identifies starting and ending position');
+$jump = HS_Leaderboards_Render::table(HS_Leaderboards_Data::selection(['rank'=>'49']), $view);
+check(str_contains($jump, 'Место 49 отсутствует'), 'Out-of-range jump is announced');
 $count = count($calls);
 check(HS_Leaderboards_Sync::details(HS_Leaderboards_Data::selection(['season'=>'789'])) === '' && count($calls) === $count, 'Unknown season blocked');
 $responses['/v1/leaderboards']['snapshot']['captured_at'] = '2026-11-15T00:00:00Z';

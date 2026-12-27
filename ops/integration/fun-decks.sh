@@ -31,10 +31,15 @@ port=$(sed -n 's/^WP_TEST_PORT=//p' .artifacts/integration/runtime.env)
 url="http://127.0.0.1:$port/fun-decks/"
 curl -fsS "$url" > "$out/default.html"
 curl -fsS "${url}?format=wild&hero=mage" > "$out/wild.html"
-grep -q 'Тест Standard' "$out/default.html"
-grep -q 'Тест Wild' "$out/wild.html"
+curl -fsS "${url}?hero=warrior" > "$out/empty-warrior.html"
+grep -q 'Милл Паладин' "$out/default.html"
+grep -q 'data-hs-swap="fun-decks"' "$out/default.html"
+grep -q 'Чудесный Чудастер — Маг' "$out/wild.html"
+grep -q 'hs-fun-empty' "$out/empty-warrior.html"
+grep -q 'Показать все классы' "$out/empty-warrior.html"
 python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file "$out/default.html" --expect-canonical https://hs-manacost.ru/fun-decks/ --host primary
 python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file "$out/wild.html" --expect-canonical https://hs-manacost.ru/fun-decks/ --host primary --expect-noindex
+python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file "$out/empty-warrior.html" --expect-canonical https://hs-manacost.ru/fun-decks/ --host primary --expect-noindex
 curl -fsS -H "Host: hs-manacost.com:$port" "$url" > "$out/mirror.html"
 python3 .agents/skills/hearthpulse-page-port/scripts/audit_port_page.py --file "$out/mirror.html" --expect-canonical https://hs-manacost.ru/fun-decks/ --host mirror
 integration_browsers 2 1
