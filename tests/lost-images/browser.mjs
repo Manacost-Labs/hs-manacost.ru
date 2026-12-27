@@ -20,12 +20,15 @@ const lost = (name, size = 'width="300" height="200"') => `<img ${size} src="/wp
 const plate = 'data:image/svg+xml,%3Csvg%20xmlns=\'http://www.w3.org/2000/svg\'%20viewBox=\'0%200%20300%20200\'%3E%3C/svg%3E';
 
 const lazy = name => `<img src="${plate}" data-lazy-src="/wp-content/uploads/${name}.jpg" width="300" height="200" alt="">`;
-const slider = (id, first, second) => `<div class="td-gallery" id="tdi_${id}" data-case="${id}"><div class="td-gallery-slide-top">1 из 2</div>${[lost(first), lazy(second)].map(slide => `<div class="td-slide-item"><figure class="td-slide-galery-figure"><a>${slide}</a></figure></div>`).join('')}</div>`;
+const slider = (id, first, second) => `<div class="td-gallery" id="tdi_${id}" data-case="${id}"><div class="td-gallery-slide-top">1 из 2</div><div class="td-doubleSlider-1">${[lost(first), lazy(second)].map(slide => `<div class="td-slide-item"><figure class="td-slide-galery-figure"><a>${slide}</a></figure></div>`).join('')}</div><div class="td-doubleSlider-2"></div></div>`;
+const carousel = (id, ...names) => `<div class="su-carousel" id="su_${id}" data-case="${id}">${names.map(name => `<div class="su-carousel-slide"><a>${lost(name)}<span class="su-carousel-slide-title">Агро Шаман</span></a></div>`).join('')}<div class="su-carousel-nav">Дальше</div></div>`;
 const told = (id, text) => `<figure data-case="${id}" class="wp-caption">${lost(`lost-${id}`)}<figcaption class="wp-caption-text">${text}</figcaption></figure>`;
 const grid = (id, ...names) => `<div class="su-custom-gallery" data-case="${id}">${names.map(name => `<div class="su-custom-gallery-slide" style="width:90px;height:60px"><a>${lost(name)}<span class="su-custom-gallery-title">Название файла</span></a></div>`).join('')}<div class="su-clear"></div></div>`;
 
-const head = `<style>${css}</style><script>${readFileSync(`${plugins}hs-lost-images/lost-images.js`, 'utf8')}</script>
-<link rel="stylesheet" href="/mobile-layout.css"><style>body{margin:0}img{max-width:100%;height:auto}td{border:1px solid}.td-post-featured-image img{display:block;width:100%}.td-module-thumb{width:356px}</style>`;
+// The theme moves its gallery with a jQuery plugin: this one only remembers which parts were told to stop.
+const theme = `<script>window.stopped = []; window.jQuery = box => ({ find: parts => ({ iosSlider: order => box.querySelectorAll(parts).forEach(part => stopped.push([order, box.dataset.case, part.className])) }) });</script>`;
+const head = `<style>${css}</style><script>${readFileSync(`${plugins}hs-lost-images/lost-images.js`, 'utf8')}</script>${theme}
+<link rel="stylesheet" href="/mobile-layout.css"><style>body{margin:0}img{max-width:100%;height:auto}td{border:1px solid}.td-post-featured-image img{display:block;width:100%}.td-module-thumb{width:356px}.gallery-item{position:relative}.gallery-caption{position:absolute;bottom:0}</style>`;
 const cover = (id, name, width, height) => `<div class="td-post-template-3"><div class="td-post-featured-image" data-case="${id}"><img class="entry-thumb" src="/wp-content/uploads/${name}.jpg" width="${width}" height="${height}" alt=""></div></div>`;
 const article = foreign => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Старая статья</title>${head}</head><body class="single-post">
 ${cover('cover', 'lost-cover', 1200, 600)}${cover('tall', 'lost-tall', 878, 1171)}${cover('stranger', 'stranger', 1200, 600)}
@@ -33,10 +36,11 @@ ${cover('cover', 'lost-cover', 1200, 600)}${cover('tall', 'lost-tall', 878, 1171
 <p data-case="alone">${lost('lost-alone')}</p>
 <p data-case="linked"><strong><a href="/wp-content/uploads/lost-linked.jpg">${lost('lost-linked')}</a></strong><br>&nbsp;</p>
 <p data-case="beside">Текст рядом ${lost('lost-beside')} остаётся.</p>
-<figure data-case="figure" class="wp-caption">${lost('lost-figure')}<figcaption>Подпись к пропавшей картинке</figcaption></figure>
+<figure data-case="figure" class="wp-caption">${lost('lost-figure')}<figcaption>Важные карты, которых лишился Чернокнижник весной 2018 года</figcaption></figure>
 <div data-case="caption" class="wp-caption" id="attachment_77">${lost('lost-caption')}<p class="wp-caption-text">Подпись редактора</p></div>
 <div class="su-spoiler"><div class="su-spoiler-content"><figure data-case="code" class="wp-caption hs-caption-over" id="attachment_78"><a>${lost('lost-code', 'class="hs-img-full" width="300" height="200"')}</a><figcaption class="wp-caption-text">AAECAZ8FApG8ArnBAg7TvALbA+PLAtOqArPBArEIncICpwWnCNmuAqgF+NICAA==</figcaption></figure></div></div>
-${told('sentence', 'Рада, что эту колоду ослабили!')}${told('address', 'https://example.org/status/1071')}${told('story', 'Пример расстановки провокаций вокруг существ, которые бьют сразу по всему столу')}
+${told('sentence', 'Рада, что эту колоду ослабили!')}${told('quote', '«Рада, что эту колоду ослабили!»')}${told('address', 'https://example.org/status/1071')}${told('story', 'Пример расстановки провокаций вокруг существ, которые бьют сразу по всему столу')}
+<div class="gallery"><figure class="gallery-item" data-case="column"><div class="gallery-icon"><a>${lost('lost-column')}</a></div><figcaption class="wp-caption-text gallery-caption">Колода была сильна, пока её не ослабили.</figcaption></figure></div>
 <figure data-case="figure-text">${lost('lost-figure-text')}<div>Состав колоды</div><figcaption>Колода недели</figcaption></figure>
 <figure data-case="figure-pair">${lost('lost-pair')}${lost('good', 'class="pair" width="60" height="40"')}<figcaption>Две картинки</figcaption></figure>
 <p data-case="picture"><picture><source srcset="/wp-content/uploads/lost-wide.jpg" media="(min-width: 1px)">${lost('lost-narrow-300x200')}</picture></p>
@@ -57,7 +61,7 @@ ${told('sentence', 'Рада, что эту колоду ослабили!')}${t
 <p data-case="lazy">${lazy('lost-lazy')}</p>
 <div class="su-note" data-case="slider-note"><div class="su-note-inner">${slider('slider', 'lost-slide-1', 'lost-slide-2')}</div></div>
 ${slider('slider-kept', 'lost-slide-3', 'good')}
-<div class="su-carousel" id="su_carousel_1" data-case="carousel">${[lost('lost-slide-4'), lost('good')].map(slide => `<div class="su-carousel-slide"><a>${slide}<span class="su-carousel-slide-title">Агро Шаман</span></a></div>`).join('')}<div class="su-carousel-nav">Дальше</div></div>
+${carousel('carousel', 'lost-slide-4', 'good')}${carousel('carousel-lost', 'lost-slide-5', 'lost-slide-6')}
 ${grid('grid', 'lost-tile-1', 'lost-tile-2')}${grid('grid-kept', 'lost-tile-3', 'good')}
 <p data-case="late"><img width="300" height="200" alt=""></p>
 <p data-case="own">${lost('lost-own', 'class="own" width="300" height="200"')}</p><script>document.querySelector('.own').addEventListener('error', event => { event.target.src = '/wp-content/uploads/good.jpg'; }, { once: true });</script>
@@ -124,21 +128,22 @@ try {
           left: ['hero', 'below'].map(id => find(id).getBoundingClientRect().x), pair: document.querySelector('.pair').getBoundingClientRect().height,
           slides: [...find('slider-kept').querySelectorAll('img')].map(img => [img.naturalWidth, img.getBoundingClientRect().height > 0]),
           carousel: [...find('carousel').querySelectorAll('.su-carousel-slide span')].map(title => title.getBoundingClientRect().height > 0),
-          told: ['sentence', 'address', 'story', 'code'].map(id => find(id, ' figcaption').getBoundingClientRect().height > 0), over: find('code').matches('.hs-caption-over'),
+          stopped, told: ['sentence', 'quote', 'address', 'story', 'code'].map(id => find(id, ' figcaption').getBoundingClientRect().height > 0), over: find('code').matches('.hs-caption-over'),
           tiles: [...find('grid-kept').querySelectorAll('.su-custom-gallery-slide')].map(tile => tile.getBoundingClientRect().height),
           targets: ['[name="deck"]', '#cards'].every(target => !document.querySelector(target).closest('.hs-lost')), overflow: document.documentElement.scrollWidth - innerWidth };
       });
       const { boxes, images } = seen;
       const say = value => `${where}: ${JSON.stringify(value)}`;
 
-      for (const id of ['alone', 'linked', 'figure', 'caption', 'picture', 'picture-same', 'note', 'row-empty', 'lazy', 'slider-note', 'grid', 'late']) assert.equal(boxes[id].height, 0, `${id} leaves with its picture, ${say(boxes[id])}`);
+      for (const id of ['alone', 'linked', 'figure', 'caption', 'picture', 'picture-same', 'note', 'row-empty', 'lazy', 'slider-note', 'carousel-lost', 'grid', 'late']) assert.equal(boxes[id].height, 0, `${id} leaves with its picture, ${say(boxes[id])}`);
       for (const id of ['beside', 'anchor-box', 'target', 'figure-text', 'figure-pair', 'row-tall', 'cell', 'tab']) assert.equal(images[id].height, 0, `the picture in ${id} is hidden, ${say(images[id])}`);
-      for (const id of ['beside', 'figure-text', 'row-kept', 'cell', 'tab']) assert.ok(boxes[id].height > 0 && boxes[id].width > 0, `${id} stays: it holds text or keeps the table straight, ${say(boxes[id])}`);
+      for (const id of ['beside', 'column', 'figure-text', 'row-kept', 'cell', 'tab']) assert.ok(boxes[id].height > 0 && boxes[id].width > 0, `${id} stays: it holds text or keeps the table straight, ${say(boxes[id])}`);
       assert.ok(seen.pair > 30, `the second picture of a figure stays, ${say(seen.pair)}`);
       assert.equal(seen.left[0], seen.left[1], `the row below a tall cell keeps its columns, ${say(seen.left)}`);
       assert.deepEqual([seen.slides[1], boxes['slider-kept'].height > 0], [[600, true], true], `a slider shows the pictures it still has, ${say(seen.slides)}`);
+      assert.deepEqual(seen.stopped, [['destroy', 'slider', 'td-doubleSlider-1'], ['destroy', 'slider', 'td-doubleSlider-2']], `a hidden gallery stops waiting for the arrow keys, one with a picture does not, ${say(seen.stopped)}`);
       assert.deepEqual(seen.carousel, [false, true], `a lost slide leaves with its title, ${say(seen.carousel)}`);
-      assert.deepEqual([seen.told, seen.over], [[true, true, true, true], false], `a sentence, an address, a long text and the code of a deck stay readable without the picture, ${say([seen.told, seen.over])}`);
+      assert.deepEqual([seen.told, seen.over], [[true, true, true, true, true], false], `a sentence, an address, a long text and the code of a deck stay readable without the picture, ${say([seen.told, seen.over])}`);
       assert.deepEqual(seen.tiles, [0, 60], `a gallery closes up around a lost picture, ${say(seen.tiles)}`);
       assert.ok(seen.targets, `${where}: a link from the contents still has its target`);
       assert.deepEqual(seen.notes, [['spoiler', 'Картинка не сохранилась', true]], `only an emptied spoiler explains itself, ${say(seen.notes)}`);

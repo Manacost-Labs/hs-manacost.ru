@@ -63,14 +63,16 @@ final class HS_Lost_Images {
 			return;
 		}
 		$art = wp_make_link_relative( plugin_dir_url( __FILE__ ) ) . 'hs-manacost-category-archive/art/heroes-';
+		// A gallery of one column has its captions over the pictures: without a picture the caption gets a place of its own.
+		// Another file may have taken the name of a lost cover: the header keeps the size the cover was registered with.
 		?>
 		<style id="hs-lost-images-css">
 			.hs-lost { display: none !important; }
 			.hs-lost-note { margin: 0; font-size: 14px; opacity: .75; }
+			.gallery-item:has(.hs-lost) > .gallery-caption { position: static; }
 			img.hs-lost-thumb { background: linear-gradient(135deg, #0d3c5b, #072035); }
 			img.hs-lost-cover { background: linear-gradient(0deg, rgba(0, 20, 36, .85), rgba(0, 20, 36, .35) 50%, rgba(0, 20, 36, 0)), #072035 url("<?php echo esc_url( $art . '1676.webp' ); ?>") center / cover; }
 			@media (max-width: 767px) { img.hs-lost-cover { background: #072035 url("<?php echo esc_url( $art . '838.webp' ); ?>") center / cover; } }
-			/* Another file may have taken the name of a lost cover: the header keeps the size the cover was registered with. */
 			@media (min-width: 768px) { .td-post-featured-image .entry-thumb { aspect-ratio: attr(width type(<number>)) / attr(height type(<number>)); object-fit: cover; } }
 		</style>
 		<?php

@@ -83,6 +83,10 @@
 				other.src = other.dataset.lazySrc;
 			} );
 			climb( slider );
+			if ( slider.matches( '.hs-lost' ) ) {
+				// The theme's gallery still answers to ← and →, and without a width it never stops counting.
+				window.jQuery?.( slider ).find( '.td-doubleSlider-1, .td-doubleSlider-2' ).iosSlider?.( 'destroy' );
+			}
 		}
 		const panel = top.parentElement;
 		if ( panel.matches( panels ) && [ ...panel.childNodes ].every( isBlank ) ) {
