@@ -19,11 +19,12 @@ final class HS_Manacost_SEO_Archives {
 	);
 	private const MARKER     = '<aside class="hs-season-note"';
 
-	/** Only reviewed pages with a direct successor. Require both the ID and the original permalink. */
+	/** Only reviewed entries with a direct successor. Match ID, permalink and post type. */
 	private const REPLACEMENTS = array(
-		5493  => array( '/o-nas/kollektiv-sajta/', '/jobs/' ),
-		29854 => array( '/reklama/', '/reklama-na-sajte/' ),
-		9956  => array( '/dopolneniya-hearthstone/', '/expansions/' ),
+		5493  => array( '/o-nas/kollektiv-sajta/', '/jobs/', 'page' ),
+		29854 => array( '/reklama/', '/reklama-na-sajte/', 'page' ),
+		9956  => array( '/dopolneniya-hearthstone/', '/expansions/', 'page' ),
+		7091  => array( '/spisok-vsex-kart/', '/library/wild/', 'post' ),
 	);
 
 	/** Both desktop and mobile templates already supply the title for these articles. */
@@ -60,17 +61,17 @@ final class HS_Manacost_SEO_Archives {
 	}
 
 	/**
-	 * Shared decision for the request and IndexPilot's page sitemap.
+	 * Shared decision for the request and IndexPilot's post and page sitemaps.
 	 *
-	 * @param int $id Page ID.
+	 * @param int $id Post or page ID.
 	 */
 	private static function replacement( int $id ): string {
 		if ( ! isset( self::REPLACEMENTS[ $id ] ) ) {
 			return '';
 		}
-		$page                  = get_post( $id );
-		list( $path, $target ) = self::REPLACEMENTS[ $id ];
-		return $page instanceof WP_Post && 'page' === $page->post_type && 'publish' === $page->post_status
+		$page                         = get_post( $id );
+		list( $path, $target, $type ) = self::REPLACEMENTS[ $id ];
+		return $page instanceof WP_Post && $type === $page->post_type && 'publish' === $page->post_status
 			&& '' === $page->post_password && wp_parse_url( get_permalink( $page ), PHP_URL_PATH ) === $path ? $target : '';
 	}
 
@@ -78,7 +79,7 @@ final class HS_Manacost_SEO_Archives {
 	public static function redirect_page(): void {
 		$id = get_queried_object_id();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Never redirect a form or a filtered view.
-		if ( ! isset( self::REPLACEMENTS[ $id ] ) || null === self::article( 'page' ) || ! empty( $_GET ) ) {
+		if ( ! isset( self::REPLACEMENTS[ $id ] ) || null === self::article( self::REPLACEMENTS[ $id ][2] ) || ! empty( $_GET ) ) {
 			return;
 		}
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
@@ -95,15 +96,18 @@ final class HS_Manacost_SEO_Archives {
 	}
 
 	/**
-	 * Omit retired URLs from the page sitemap without changing other directives.
+	 * Omit retired URLs from the sitemap without changing other directives.
 	 *
 	 * @param mixed $robots  IndexPilot directives.
 	 * @param mixed $context IndexPilot resolver context.
 	 * @return mixed
 	 */
 	public static function page_robots( $robots, $context ) {
-		if ( 'post' !== ( $context->type ?? '' ) || 'page' !== ( $context->subtype ?? '' ) || ! is_array( $robots )
-			|| in_array( 'noindex', $robots, true ) || '' === self::replacement( (int) ( $context->object_id ?? 0 ) ) ) {
+		$id      = (int) ( $context->object_id ?? 0 );
+		$subtype = $context->subtype ?? '';
+		if ( ! isset( self::REPLACEMENTS[ $id ] ) || 'post' !== ( $context->type ?? '' )
+			|| self::REPLACEMENTS[ $id ][2] !== $subtype || ! is_array( $robots )
+			|| in_array( 'noindex', $robots, true ) || '' === self::replacement( $id ) ) {
 			return $robots;
 		}
 		$robots[] = 'noindex';
@@ -213,6 +217,22 @@ final class HS_Manacost_SEO_Archives {
 		$post = self::article();
 		if ( null === $post ) {
 			return $content;
+		}
+		if ( 319755 === $post->ID ) {
+			return strtr(
+				$content,
+				array(
+					'Жлезенорожденную с передовой' => 'Железнорожденную с передовой',
+					'Квест Жрец держится полагается на двух существ' => 'Квест Жрец полагается на двух существ',
+				)
+			);
+		}
+		if ( 317560 === $post->ID ) {
+			return str_replace(
+				'Выход дополнения состоится <span style="text-decoration: underline;"><strong>20 октября</strong>',
+				'Дата выхода дополнения — <span style="text-decoration: underline;"><strong>20 октября 2026 года</strong>',
+				$content
+			);
 		}
 		if ( defined( HS_Manacost_Archive_Media::class . '::KARAZHAN_POST_ID' ) && HS_Manacost_Archive_Media::KARAZHAN_POST_ID === $post->ID ) {
 			return HS_Manacost_Archive_Media::karazhan_links( self::legacy_headings( $content ) );

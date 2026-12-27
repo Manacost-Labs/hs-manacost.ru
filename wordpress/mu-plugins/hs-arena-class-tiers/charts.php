@@ -288,7 +288,7 @@ final class HS_Arena_Class_Tiers_Charts {
 		$first  = strtotime( $days[0] . ' 00:00:00 UTC' );
 		$last   = strtotime( (string) end( $days ) . ' 00:00:00 UTC' );
 		foreach ( $patches as $patch ) {
-			$day = strtotime( wp_date( 'Y-m-d', $patch['at'] ) . ' 00:00:00 UTC' );
+			$day = strtotime( HS_Arena_Class_Tiers_Format::patch_day( $patch ) . ' 00:00:00 UTC' );
 			if ( false === $day || false === $first || false === $last || $day <= $first || $day > $last ) {
 				continue;
 			}

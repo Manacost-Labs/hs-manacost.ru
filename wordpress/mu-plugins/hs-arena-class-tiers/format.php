@@ -61,6 +61,20 @@ final class HS_Arena_Class_Tiers_Format {
 	}
 
 	/**
+	 * The archive records the release day. The linked report can arrive after midnight.
+	 *
+	 * @param array{version: string, at: int, url: string} $patch Stored article.
+	 */
+	public static function patch_day( array $patch ): string {
+		$day = class_exists( 'HS_Patch_Archive' ) ? HS_Patch_Archive::catalog()[ $patch['version'] ]['date'] ?? '' : '';
+		if ( '' !== $day ) {
+			return $day;
+		}
+		$published = wp_date( 'Y-m-d', $patch['at'] );
+		return false === $published ? gmdate( 'Y-m-d', $patch['at'] ) : $published;
+	}
+
+	/**
 	 * Day, month and time: 5 декабря, 20:00.
 	 *
 	 * @param int $timestamp Unix time.

@@ -114,7 +114,8 @@ final class HS_Arena_Class_Tiers_Render {
 			$stats .= '<li>' . self::ICON_RUNS . '<b>' . esc_html( HS_Arena_Class_Tiers_Format::number( $runs ) ) . '</b> ' . esc_html( HS_Arena_Class_Tiers_Format::plural( $runs, 'забег', 'забега', 'забегов' ) ) . ' за сутки</li>';
 		}
 		if ( null !== $patch ) {
-			$version = 'патч <b>' . esc_html( $patch['version'] ) . '</b> от ' . esc_html( HS_Arena_Class_Tiers_Format::day( $patch['at'] ) );
+			$day     = HS_Arena_Class_Tiers_Format::patch_day( $patch );
+			$version = 'патч <b>' . esc_html( $patch['version'] ) . '</b> от ' . esc_html( HS_Arena_Class_Tiers_Format::long_day( $day ) );
 			$stats  .= '<li>' . self::ICON_PATCH . ( '' !== $patch['url'] ? '<a href="' . esc_url( $patch['url'] ) . '">' . $version . '</a>' : $version ) . '</li>';
 		}
 		return '<header class="hs-act-band">' . self::band_art()

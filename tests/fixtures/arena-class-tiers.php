@@ -82,7 +82,7 @@ function get_category_by_slug($slug) { return $GLOBALS['categories'][$slug] ?? f
 function get_category_link($term) { return 'https://hs-manacost.ru/category/gajdy-hearthstone/' . $term->slug . '/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
 function wp_unslash($value) { return $value; }
-function wp_json_file_decode($path) { return json_decode(file_get_contents($path)); }
+function wp_json_file_decode($path, $args = []) { return json_decode(file_get_contents($path), $args['associative'] ?? false); }
 function wp_json_encode($data, $flags = 0) { return json_encode($data, $flags); }
 function rocket_clean_files($urls) { $GLOBALS['purged'][] = $urls; }
 /** Link-only posts double: ids in $GLOBALS['link_only'] are hidden from listings. */
@@ -429,6 +429,17 @@ $empty = HS_Arena_Class_Tiers_Render::page(['classes' => [], 'fetched_at' => 0, 
 check(str_contains($empty, 'Статистика классов загружается') && !str_contains($empty, 'hs-act-band__stats') && !str_contains($empty, 'hs-act-tiers'), 'Empty state: band without counters, a way to the Arena decks');
 $GLOBALS['categories'] = [];
 check(str_contains(HS_Arena_Class_Tiers_Render::page($kept), '<a href="https://hs-manacost.ru/">Главная</a><span class="hs-act-band__sep" aria-hidden="true">›</span><span aria-current="page">Тир-лист классов</span>'), 'Crumbs without a missing rubric');
+
+// A late article keeps its link. Both dates on the page come from the patch archive.
+require_once $base . '../hs-expansions/patches.php';
+$late = $kept;
+$late['history'] = array_combine(['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'], array_values($kept['history']));
+$late['patches'] = [['version' => '37.2.2', 'at' => strtotime('2026-12-10T22:03:35Z'), 'url' => 'https://hs-manacost.ru/report/']];
+$report = HS_Arena_Class_Tiers_Render::page($late);
+check(str_contains($report, '<a href="https://hs-manacost.ru/report/">патч <b>37.2.2</b> от 10 декабря</a>'), 'Use the release date even when the report came out after midnight');
+check(str_contains($report, 'style="left:33.33%">Патч 37.2.2</span>'), 'Chart and heading use the same release day');
+$late['patches'][0]['version'] = '99.9.9';
+check(str_contains(HS_Arena_Class_Tiers_Render::page($late), 'патч <b>99.9.9</b> от 11 декабря'), 'A new patch without a catalog entry uses the local article date');
 
 // ---------- Formatting ----------
 check(HS_Arena_Class_Tiers_Format::percent(52.349) === '52,3%' && HS_Arena_Class_Tiers_Format::percent(52.35, 2) === '52,35%', 'Percent with a decimal comma');
