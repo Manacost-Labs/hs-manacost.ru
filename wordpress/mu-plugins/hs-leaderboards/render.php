@@ -41,7 +41,7 @@ final class HS_Leaderboards_Render {
 		$head    = HS_Archetypes_Render::section_head( HS_Leaderboards_Seo::TITLE, 'brawl', HS_Leaderboards_Seo::TRAIL, 'Места игроков по сезонам и регионам' );
 		$entry   = HS_Leaderboards_Data::snapshot()[ $args['mode'] ][ $args['region'] ] ?? array();
 		$seasons = $entry['seasons'] ?? array();
-		$html    = self::controls( $args, $seasons );
+		$html    = HS_Tool_Controls::players( 'leaderboards' ) . self::controls( $args, $seasons );
 		if ( ! $seasons ) {
 			$html .= '<p role="status">Для этого режима и региона пока нет данных.</p>';
 		} elseif ( $args['season'] && ! in_array( $args['season'], $seasons, true ) ) {
@@ -102,8 +102,10 @@ final class HS_Leaderboards_Render {
 	 * @param array<string,mixed>      $view Validated table.
 	 */
 	public static function table( array $args, array $view ): string {
+		$missing = $args['rank'] && ! in_array( $args['rank'], array_column( $view['rows'], 'rank' ), true );
+		$notice  = $missing ? '<p role="status">Место ' . (int) $args['rank'] . ' отсутствует в этой выборке.</p>' : '';
 		if ( ! $view['rows'] ) {
-			return '<p role="status">Нет игроков для этой выборки.</p>';
+			return $notice ? $notice : '<p role="status">Нет игроков для этой выборки.</p>';
 		}
 		$rated  = ! empty( $view['board']['rated'] );
 		$rating = array(
@@ -125,7 +127,7 @@ final class HS_Leaderboards_Render {
 				. self::link( array( 'player' => $row['name'] ) + $args, $row['name'] ) . '</th>'
 				. ( $rated ? '<td>' . esc_html( (string) ( $row['rating'] ?? '—' ) ) . '</td>' : '' ) . '<td>' . esc_html( $change ) . '</td></tr>';
 		}
-		return $html . '</tbody></table>' . self::pager( $args, (int) $view['total'] );
+		return $notice . $html . '</tbody></table>' . self::pager( $args, (int) $view['total'] );
 	}
 
 	/**
@@ -217,8 +219,14 @@ final class HS_Leaderboards_Render {
 				'rank'   => $item['last_rank'],
 			);
 			$label = HS_Leaderboards_Data::MODES[ $mode ] . ' · сезон ' . $item['season_id'] . ' · место ' . $item['last_rank'];
-			$html .= '<details><summary>' . esc_html( $label ) . '</summary>' . self::link( $link, 'К месту в таблице' )
-				. ' · лучшее место ' . (int) ( $item['best_rank'] ?? 0 ) . self::history( $item ) . '</details>';
+			$html .= '<details><summary>' . esc_html( $label ) . '</summary>';
+			if ( $item['last_rank'] > 0 && $item['last_rank'] <= 50000 ) {
+				$html .= self::link( $link, 'К месту в таблице' );
+			}
+			if ( is_int( $item['best_rank'] ?? null ) && $item['best_rank'] > 0 ) {
+				$html .= '<p>Лучшее место за сезон — №' . (int) $item['best_rank'] . '</p>';
+			}
+			$html .= self::history( $item ) . '</details>';
 		}
 		return $html . '</section>';
 	}
@@ -258,7 +266,8 @@ final class HS_Leaderboards_Render {
 		foreach ( $ranks as $index => $rank ) {
 			$points[] = round( 300 * $index / $last ) . ',' . ( 4 + round( 72 * ( $rank - $best ) / $range ) );
 		}
-		return '<svg role="img" aria-label="Динамика места" viewBox="0 0 300 80" width="300" height="80">'
+		return '<p>За показанный период · №' . (int) $ranks[0] . ' → №' . (int) $ranks[ $last ] . '</p>'
+			. '<svg role="img" aria-label="Динамика места" viewBox="0 0 300 80" width="300" height="80">'
 			. '<polyline fill="none" stroke="currentColor" stroke-width="2" points="' . esc_attr( implode( ' ', $points ) ) . '"/></svg>';
 	}
 }

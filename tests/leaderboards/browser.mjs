@@ -11,8 +11,13 @@ try {
     await page.goto(base + '/leaderboards/');
     const main = page.locator('#hs-leaderboards');
     await main.getByRole('link', {name:'Alpha', exact:true}).waitFor();
+    const players = main.getByRole('navigation', {name:'Игроки', exact:true});
+    const streamers = players.getByRole('link', {name:'Стримеры'});
+    assert.equal(await streamers.getAttribute('href'), '/streamers/');
     for (const width of [320,390,767,768,1018,1019,1024,1140,1141,1440]) {
         await page.setViewportSize({width,height:900});
+        const heights = await main.locator('form :is(input:not([type=hidden]),select,button)').evaluateAll(elements => elements.map(el => el.offsetHeight));
+        assert(Math.max(...heights) - Math.min(...heights) <= 1, 'Uneven field heights ' + heights);
         assert(await main.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Overflow at ' + width);
     }
     await main.getByRole('link', {name:'Alpha', exact:true}).press('Enter');
@@ -21,6 +26,12 @@ try {
     await main.getByText('2026-12-27 · №1').waitFor();
     await main.getByRole('img', {name:'Динамика места'}).waitFor();
     await main.getByRole('button', {name:'Запомнить ник'}).click();
+    const nick = main.getByRole('searchbox');
+    await nick.focus();
+    await nick.fill('');
+    await main.getByRole('combobox').focus();
+    await nick.focus();
+    assert.equal(await nick.inputValue(), '', 'Cleared nickname should not reappear on focus');
     await main.getByRole('button', {name:'Забыть ник'}).click();
     await main.getByRole('combobox', {name:'Сезон'}).selectOption('157');
     await main.getByRole('button', {name:'Показать'}).click();
@@ -30,6 +41,12 @@ try {
     await page.waitForURL(url => url.searchParams.get('region') === 'AP');
     await page.goBack();
     await main.getByRole('link', {name:'EarlyBird'}).waitFor();
+    await streamers.click();
+    const directory = page.locator('#hs-streamers');
+    await directory.waitFor({ timeout: 5000 });
+    const back = directory.getByRole('navigation', { name:'Игроки', exact:true }).getByRole('link', { name:'Таблица лидеров' });
+    await back.press('Enter', { timeout: 5000 });
+    await main.getByRole('link', { name:'Alpha', exact:true }).waitFor();
 } finally {
     await browser.close();
 }

@@ -87,7 +87,7 @@
 			return null;
 		}
 		const part = link.closest('.hs-swap');
-		if (!part || !(link.closest('[data-hs-swap-nav]') || link.hasAttribute('data-hs-soft'))) {
+		if (!part || link.closest('[data-hs-full-page]') || !(link.closest('[data-hs-swap-nav]') || link.hasAttribute('data-hs-soft'))) {
 			return null;
 		}
 		const url = new URL(link.href, location.href);

@@ -17,6 +17,23 @@ final class HS_Tool_Controls {
 	);
 
 	/**
+	 * Switch between player tools with separate scripts and page lifecycles.
+	 *
+	 * @param string $active Current tool.
+	 */
+	public static function players( string $active ): string {
+		if ( ! class_exists( 'HS_Leaderboards_Page' ) || ! class_exists( 'HS_Streamers_Page' )
+			|| HS_Leaderboards_Page::disabled() || HS_Streamers_Page::disabled() ) {
+			return '';
+		}
+		$links = array(
+			'leaderboards' => array( 'Таблица лидеров', HS_Leaderboards_Page::PATH ),
+			'streamers'    => array( 'Стримеры', HS_Streamers_Page::BASE ),
+		);
+		return '<div data-hs-full-page>' . self::filter( 'players', 'Игроки', $links, $active ) . '</div>';
+	}
+
+	/**
 	 * Preserve the caller's order. An empty URL for the active mode marks plain text.
 	 *
 	 * @param array<string,string> $links  Mode key to URL.
