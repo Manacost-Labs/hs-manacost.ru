@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
 import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient } from '../community-clients.js';
+import paths from './article-paths.json' with { type: 'json' };
 
 const editorial = { key: 'x'.repeat(43), username: 'synthetic-editorial', password: 'y'.repeat(43),
   origin: 'https://test.hs-manacost.ru' };
@@ -36,21 +37,17 @@ test('editorial request is signed, fixed-destination and rejects mismatched meta
   await assert.rejects(client.get([17, 17]));
 });
 
-test('editorial metadata accepts a canonical percent-encoded WordPress path', async () => {
-  const path = '/novoe-dopolnenie-hearthstone-%c2%abvlast-temnoj-imperii%c2%bb/';
-  const client = createEditorialClient(editorial, async () => Response.json({
-    site: 'test.hs-manacost.ru', threads: [{ postId: 17, allowed: true, title: 'Статья', path }],
-  }));
-
-  assert.equal((await client.get([17])).get(17).path, path);
-});
-
-test('editorial metadata still rejects malformed and encoded route delimiters', async () => {
-  for (const path of ['/article/%zz/', '/article/%2fprivate/', '/article/%3fquery/']) {
-    const client = createEditorialClient(editorial, async () => Response.json({
+test('both signed editorial clients preserve canonical article paths and reject unsafe ones', async () => {
+  for (const create of [createEditorialClient, createFavoriteEditorialClient]) {
+    const fetchArticle = path => create(editorial, async () => Response.json({
       site: 'test.hs-manacost.ru', threads: [{ postId: 17, allowed: true, title: 'Статья', path }],
-    }));
-    await assert.rejects(client.get([17]));
+    })).get([17]);
+    for (const path of [...paths.allowed, '/' + 'a'.repeat(1999)]) {
+      assert.equal((await fetchArticle(path)).get(17).path, path);
+    }
+    for (const path of [...paths.denied, '/' + 'a'.repeat(2000), null, 17]) {
+      await assert.rejects(fetchArticle(path), /Invalid article location/, String(path));
+    }
   }
 });
 

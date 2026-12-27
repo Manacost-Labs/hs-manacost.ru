@@ -1,5 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { validPublicArticlePath } from './community-clients.js';
 import { fail, isUUID, transaction } from './community-errors.js';
+import { decrypt, encrypt } from './core.js';
 
 function validSubject(subject) {
   return typeof subject === 'string' && subject.length > 0 && subject.length <= 512;
@@ -9,8 +11,7 @@ function article(input) {
   if (!input || Object.getPrototypeOf(input) !== Object.prototype
     || !Number.isSafeInteger(input.postId) || input.postId < 1
     || typeof input.title !== 'string' || !input.title.trim() || input.title.length > 1000
-    || typeof input.path !== 'string' || input.path.length > 2000
-    || !/^\/(?!\/)/.test(input.path) || /[\\\s?#%\u0000-\u001f\u007f]/.test(input.path)) fail(400, 'invalid_input');
+    || !validPublicArticlePath(input.path)) fail(400, 'invalid_input');
   return { postId: input.postId, title: input.title.trim(), path: input.path };
 }
 
@@ -18,10 +19,32 @@ function dto(row) {
   return { id: row.id, postId: row.post_id, title: row.title, path: row.path, createdAt: row.created_at };
 }
 
+// Never expose a withdrawn bookmark's UUID or timestamp in the continuation URL.
+function encodeCursor(row, key, owner) {
+  const { iv, tag, ciphertext } = encrypt(JSON.stringify([row.created_at, row.id]), key, owner);
+  return 'v1.' + Buffer.concat([iv, tag, ciphertext]).toString('base64url');
+}
+
+function decodeCursor(cursor, key, owner) {
+  if (typeof cursor !== 'string' || !/^v1\.[A-Za-z0-9_-]{1,128}$/.test(cursor)) fail(400, 'invalid_cursor');
+  const bytes = Buffer.from(cursor.slice(3), 'base64url');
+  if (bytes.length <= 28 || bytes.toString('base64url') !== cursor.slice(3)) fail(400, 'invalid_cursor');
+  try {
+    const position = decrypt({ iv: bytes.subarray(0, 12), tag: bytes.subarray(12, 28), ciphertext: bytes.subarray(28) }, key, owner);
+    const [createdAt, id] = JSON.parse(position);
+    if (Number.isSafeInteger(createdAt) && createdAt >= 0 && isUUID(id)) return [createdAt, id];
+  } catch { /* Invalid tokens and another reader's tokens have the same response. */ }
+  fail(400, 'invalid_cursor');
+}
+
 /** Private article shortcuts backed by the independent Reader profile, not WP users. */
 export class ReaderArticleFavorites {
-  constructor({ db, issuer, now = Date.now } = {}) {
-    if (!db?.exec || !db?.prepare || typeof issuer !== 'string' || !issuer || typeof now !== 'function') fail(500, 'configuration_error');
+  #cursorKey;
+
+  constructor({ db, issuer, now = Date.now, cursorKey = randomBytes(32) } = {}) {
+    if (!db?.exec || !db?.prepare || typeof issuer !== 'string' || !issuer || typeof now !== 'function'
+      || !Buffer.isBuffer(cursorKey) || cursorKey.length !== 32) fail(500, 'configuration_error');
+    this.#cursorKey = createHmac('sha256', cursorKey).update('reader-article-favorites:v1').digest();
     this.db = db;
     this.issuer = issuer;
     this.now = now;
@@ -90,27 +113,36 @@ export class ReaderArticleFavorites {
       WHERE issuer=? AND subject=? AND profile_id=? AND post_id=?`).get(this.issuer, subject, profileId, postId));
   }
 
-  remove(subject, profileId, postId) {
+  remove(subject, profileId, postId, expectedId = null) {
     this.assertReader(subject, profileId);
-    if (!Number.isSafeInteger(postId) || postId < 1) fail(400, 'invalid_input');
+    if (!Number.isSafeInteger(postId) || postId < 1 || (expectedId !== null && !isUUID(expectedId))) fail(400, 'invalid_input');
     this.db.prepare(`DELETE FROM reader_article_favorites
-      WHERE issuer=? AND subject=? AND profile_id=? AND post_id=?`).run(this.issuer, subject, profileId, postId);
+      WHERE issuer=? AND subject=? AND profile_id=? AND post_id=? AND (? IS NULL OR id=?)`).run(
+      this.issuer, subject, profileId, postId, expectedId, expectedId,
+    );
     return { postId, saved: false };
   }
 
   list(subject, profileId, { cursor = null, limit = 20 } = {}) {
     this.assertReader(subject, profileId);
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50 || (cursor !== null && !isUUID(cursor))) fail(400, 'invalid_input');
-    const cursorRow = cursor && this.db.prepare(`SELECT created_at FROM reader_article_favorites
-      WHERE id=? AND issuer=? AND subject=? AND profile_id=?`).get(cursor, this.issuer, subject, profileId);
-    if (cursor && !cursorRow) fail(400, 'invalid_cursor');
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) fail(400, 'invalid_input');
+    const scope = [this.issuer, subject, profileId];
+    const owner = JSON.stringify(scope);
+    let position = [];
+    if (isUUID(cursor)) {
+      // Old clients send a bookmark ID. It is meaningful only in this reader's list.
+      const row = this.db.prepare(`SELECT created_at FROM reader_article_favorites
+        WHERE id=? AND issuer=? AND subject=? AND profile_id=?`).get(cursor, ...scope);
+      if (!row) fail(400, 'invalid_cursor');
+      position = [row.created_at, cursor];
+    } else if (cursor !== null) {
+      position = decodeCursor(cursor, this.#cursorKey, owner);
+    }
     const rows = this.db.prepare(`SELECT * FROM reader_article_favorites
       WHERE issuer=? AND subject=? AND profile_id=?
-      AND (? IS NULL OR created_at < ? OR (created_at=? AND id<?))
-      ORDER BY created_at DESC,id DESC LIMIT ?`).all(
-      this.issuer, subject, profileId, cursorRow?.created_at ?? null, cursorRow?.created_at ?? null,
-      cursorRow?.created_at ?? null, cursor ?? '', limit,
-    );
-    return { items: rows.map(dto), nextCursor: rows.length === limit ? rows.at(-1).id : null };
+      ${position.length ? 'AND (created_at,id) < (?,?)' : ''}
+      ORDER BY created_at DESC,id DESC LIMIT ?`).all(...scope, ...position, limit + 1);
+    const nextCursor = rows.length > limit ? encodeCursor(rows[limit - 1], this.#cursorKey, owner) : null;
+    return { items: rows.slice(0, limit).map(dto), nextCursor };
   }
 }

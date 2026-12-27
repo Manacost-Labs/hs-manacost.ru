@@ -76,6 +76,16 @@ class QualityPlanTests(unittest.TestCase):
         for owner, suites in plan.OWNERS.items():
             self.assertFalse(set(suites) - set(plan.SUITES), owner)
 
+    def test_shared_card_helpers_cover_each_consumer(self):
+        for helper, consumers in (
+            ('image', {'bg-games', 'card-library'}),
+            ('renders', {'bg-heroes', 'bg-timewarp', 'bg-strategies', 'bg-games', 'arena-card-tiers', 'card-library'}),
+            ('taxonomy', {'expansions', 'card-library'}),
+        ):
+            with self.subTest(helper=helper):
+                selected = plan.select([f'wordpress/mu-plugins/common-card-data/{helper}.php'])
+                self.assertFalse(consumers - set(selected))
+
     def test_files_outside_the_wordpress_fixture_run_only_the_core_suite(self):
         for paths in (["ops/nginx/mirror.conf", "tests/test_nginx_generated_assets.py"], ["ops/monitoring/check.py"],
                       ["tests/test_card_library.py"], ["config/wordpress-contracts.json"],

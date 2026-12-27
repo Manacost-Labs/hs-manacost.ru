@@ -17,6 +17,7 @@ if [[ "${1:-}" != --reuse ]]; then
     "$ROOT_DIR/ops/integration/start.sh"
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
+integration_refresh_tool_modules "$site/wp-content/mu-plugins"
 mkdir -p .artifacts/assemble "$site/.integration"
 mu="$site/wp-content/mu-plugins"
 cp -r wordpress/mu-plugins/hs-assemble{,.php} wordpress/mu-plugins/manacost-koloda-api.php "$mu/"

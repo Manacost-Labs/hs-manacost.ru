@@ -114,9 +114,6 @@
 		const editorStatus = root.querySelector( '[data-reader-editor-status]' );
 		const nameCount = root.querySelector( '[data-reader-name-count]' );
 		const bioCount = root.querySelector( '[data-reader-bio-count]' );
-		const publication = root.querySelector( '.mc-reader__publication' );
-		const publishProfile = root.querySelector( '[data-reader-publish-profile]' );
-		const publicationHelp = root.querySelector( '[data-reader-publication-help]' );
 		let serverProfile = null;
 		let csrfToken = '';
 		let knownVersion = 0;
@@ -164,20 +161,12 @@
 
 		function setBusy( busy, label = '' ) {
 			save.disabled = busy;
-			syncPublication();
 			avatarInput.disabled = busy;
 			removeAvatar.disabled = busy;
 			for ( const button of presetButtons ) button.disabled = busy;
 			syncSocialFields();
 			form.setAttribute( 'aria-busy', String( busy ) );
 			if ( busy && label ) showEditorStatus( label );
-		}
-
-		function syncPublication() {
-			// A cached pre-publication shell can briefly receive the newer script.
-			if ( ! publication || ! publishProfile || ! publicationHelp ) return;
-			publishProfile.disabled = publication.hidden || Boolean( mutationController ) || ! serverProfile || dirty;
-			publicationHelp.textContent = dirty ? 'Сначала сохраните изменения профиля.' : 'Будет опубликована сохранённая версия профиля. Это действие не создаёт комментарий.';
 		}
 
 		function updateCounters() {
@@ -240,7 +229,6 @@
 
 		function updateDirtyState() {
 			dirty = Boolean( serverProfile ) && ! sameDraft( draft(), serverProfile );
-			syncPublication();
 			renderPreview();
 			if ( dirty ) {
 				showEditorStatus( 'Есть несохранённые изменения.' );
@@ -261,7 +249,6 @@
 			const profile = validProfile( rawProfile, options.avatarEndpoint );
 			if ( typeof nextCsrfToken !== 'string' || ! nextCsrfToken ) throw new Error( 'invalid_profile' );
 			csrfToken = nextCsrfToken;
-			syncPublication();
 			if ( ! serverProfile ) form.hidden = true;
 			overview.hidden = ! form.hidden;
 			if ( serverProfile?.id === profile.id && profile.version < knownVersion ) {
@@ -347,10 +334,6 @@
 				reloadVersion.hidden = false;
 				return;
 			}
-			if ( operation === 'publication' && response.status === 404 ) {
-				showEditorStatus( 'Публичный профиль появится после первого комментария в доступной статье. Пока ничего не опубликовано.', 'error' );
-				return;
-			}
 			if ( response.status === 413 ) showEditorStatus( 'Файл больше 4 МБ. Выберите изображение меньшего размера.', 'error' );
 			else if ( response.status === 400 ) showEditorStatus( operation === 'profile' ? 'Проверьте имя, описание, выбранный класс и ссылки.' : 'Не удалось обработать изображение. Выберите другой файл.', 'error' );
 			else if ( response.status === 429 || response.status === 503 ) showEditorStatus( 'Сервис занят. Повторите попытку чуть позже.', 'error' );
@@ -370,7 +353,7 @@
 			mutationController = requestController;
 			setRetry( null );
 			reloadVersion.hidden = true;
-			setBusy( true, operation === 'publication' ? 'Обновляем профиль в комментариях…' : operation === 'profile' ? 'Сохраняем профиль…' : 'Сохраняем фотографию…' );
+			setBusy( true, operation === 'profile' ? 'Сохраняем профиль…' : 'Сохраняем фотографию…' );
 			const deadline = window.setTimeout( () => requestController.abort(), 7000 );
 			try {
 				const response = await fetch( endpoint, { method, credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers, body } );
@@ -395,10 +378,10 @@
 				revokeLocalAvatar();
 				setRetry( null );
 				reloadVersion.hidden = true;
-				showEditorStatus( operation === 'publication' ? 'Профиль в комментариях обновлён: фото и ссылки теперь видны другим читателям.' : operation === 'profile' ? ( dirty ? 'Сохранено. Новые правки остались в форме.' : 'Изменения сохранены.' ) : 'Фотография профиля обновлена.', 'success' );
+				showEditorStatus( operation === 'profile' ? ( dirty ? 'Сохранено. Новые правки остались в форме.' : 'Изменения сохранены.' ) : 'Фотография профиля обновлена.', 'success' );
 				for ( const button of presetButtons ) delete button.dataset.pending;
 				renderPreview();
-				if ( operation !== 'publication' ) void syncComments( profile.version, requestGeneration );
+				void syncComments( profile.version );
 			} catch ( error ) {
 				if ( mutationGeneration === requestGeneration && error.name !== 'AbortError' ) {
 					showEditorStatus( 'Ответ сервиса неизвестен. Сначала обновите версию профиля, затем при необходимости сохраните снова.', 'error' );
@@ -463,7 +446,6 @@
 		}
 
 		function uploadAvatar( file ) {
-			syncPublication();
 			if ( ! file || ! avatarTypes.has( file.type ) || file.size < 1 || file.size > maxAvatarBytes ) {
 				showEditorStatus( file?.size > maxAvatarBytes ? 'Файл больше 4 МБ. Выберите изображение меньшего размера.' : 'Выберите JPEG, PNG или WebP.', 'error' );
 				avatarInput.value = '';
@@ -484,7 +466,7 @@
 		 * The profile is public: carry a saved change into earlier comments too.
 		 * Readers without comments get 404, which needs no message.
 		 */
-		async function syncComments( version, ticket ) {
+		async function syncComments( version ) {
 			try {
 				await fetch( '/reader-api/v1/community/profile', {
 					method: 'PUT', credentials: 'same-origin', cache: 'no-store',
@@ -492,13 +474,11 @@
 					body: JSON.stringify( { profileVersion: version } ),
 				} );
 			} catch ( error ) { /* Comments keep the previous snapshot until the next save. */ }
-			if ( ticket === mutationGeneration ) syncPublication();
 		}
 
 		function choosePreset( button ) {
 			const preset = button.dataset.readerAvatarPreset;
 			if ( mutationController || ! serverProfile || serverProfile.avatarPreset === preset ) return;
-			syncPublication();
 			revokeLocalAvatar();
 			for ( const other of presetButtons ) delete other.dataset.pending;
 			button.dataset.pending = 'true';
@@ -512,21 +492,10 @@
 		}
 
 		function deleteAvatar() {
-			syncPublication();
 			request( {
 				method: 'DELETE', endpoint: options.avatarEndpoint, body: undefined, operation: 'avatar',
 				headers: { Accept: 'application/json', 'X-Reader-CSRF': csrfToken, 'X-Reader-Profile-Version': String( knownVersion ) },
 				repeat: deleteAvatar,
-			} );
-		}
-
-		function publishSavedProfile() {
-			if ( ! publication || publication.hidden || dirty || mutationController ) return;
-			request( {
-				method: 'PUT', endpoint: '/reader-api/v1/community/profile', operation: 'publication',
-				body: JSON.stringify( { profileVersion: knownVersion } ),
-				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Reader-CSRF': csrfToken },
-				repeat: publishSavedProfile,
 			} );
 		}
 
@@ -556,7 +525,6 @@
 		avatarInput.addEventListener( 'change', () => uploadAvatar( avatarInput.files?.[ 0 ] ) );
 		removeAvatar.addEventListener( 'click', deleteAvatar );
 		for ( const button of presetButtons ) button.addEventListener( 'click', () => choosePreset( button ) );
-		publishProfile?.addEventListener( 'click', publishSavedProfile );
 		retry.addEventListener( 'click', () => retryAction?.() );
 		reloadVersion.addEventListener( 'click', () => options.onRefresh( { preserveDraft: true, acceptVersion: true } ) );
 		for ( const view of avatarViews ) {

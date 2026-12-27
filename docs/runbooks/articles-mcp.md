@@ -34,7 +34,11 @@ source policy and separate index; this implementation does not combine sites.
 The worker first enumerates metadata in pages of 100, then fetches changed bodies
 in batches of 25. Pauses are at least 200 ms; each HTTP call has an 8-second timeout,
 8 MB response cap and no redirect following. Duplicate IDs, changed total counts,
-malformed responses or an incomplete traversal abort reconciliation. Work is
+malformed responses or an incomplete traversal abort reconciliation. Each batch
+must contain exactly the requested IDs and a matching numeric X-WP-Total. A
+missing body or a changed revision aborts the scan. Explicitly protected posts
+are removed. Live visibility checks still hide withdrawn content
+until the next complete catalog confirms the removal. Work is
 staged in a temporary SQLite table, then committed atomically. Failure preserves
 the previous committed index. Initial indexing and full rebuilds should be run
 off peak. Run only one sync worker (use `flock` as below).

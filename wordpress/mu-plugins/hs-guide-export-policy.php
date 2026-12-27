@@ -13,19 +13,8 @@ final class HS_Guide_Export_Policy {
 	private const PDF_QUERY_VAR = 'manacost_guide_pdf';
 	private const TXT_QUERY_VAR = 'manacost_guide_txt';
 
-	/** Registers the policy after every MU-plugin has registered its hooks. */
+	/** Intercept historical links before WordPress handles canonical redirects. */
 	public static function boot(): void {
-		add_action( 'muplugins_loaded', array( __CLASS__, 'disable_legacy_exports' ) );
-	}
-
-	/**
-	 * Removes export controls and intercepts old export URLs before their legacy handler.
-	 *
-	 * @return void
-	 */
-	public static function disable_legacy_exports(): void {
-		remove_filter( 'the_content', array( 'Manacost_Guide_PDF', 'add_download_button' ), 12 );
-		remove_action( 'template_redirect', array( 'Manacost_Guide_PDF', 'maybe_render_export' ), 0 );
 		add_action( 'template_redirect', array( __CLASS__, 'block_legacy_requests' ), -1 );
 	}
 

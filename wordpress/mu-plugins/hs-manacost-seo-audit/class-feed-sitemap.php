@@ -68,9 +68,14 @@ final class HS_Manacost_SEO_Feed_Sitemap {
 		self::remember( 'hs_seo_news_lastmod', $latest );
 	}
 
-	/** IndexPilot emits cached XML at parse_request priority 1 without an entry filter. */
+	/** Observe visible rows on the feed, or capture IndexPilot XML before parse_request priority 1. */
 	public static function start(): void {
-		$path = explode( '?', self::request(), 2 )[0];
+		$request = self::request();
+		if ( self::NEWS === $request ) {
+			add_action( 'hs_site_feed_visible_posts', array( self::class, 'news' ) );
+			return;
+		}
+		$path = explode( '?', $request, 2 )[0];
 		if ( ! in_array( $path, array( '/sitemap.xml', self::MAP ), true ) || ! self::available() ) {
 			return;
 		}

@@ -31,6 +31,7 @@ final class HS_Meta_Page {
 		add_filter( 'posts_pre_query', array( self::class, 'posts_pre_query' ), 10, 2 );
 		add_filter( 'pre_handle_404', array( self::class, 'pre_handle_404' ), 20, 2 );
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
+		add_filter( 'hs_meta_table_paths', static fn(): array => self::disabled() ? array() : self::PATHS, 10, 0 );
 		add_action( 'hs_archetypes_sync_result', array( self::class, 'synced' ) );
 		add_action( 'edited_deck_archetype', array( self::class, 'purge' ) );
 		add_action( 'hs_archetypes_lookup_updated', array( self::class, 'purge' ) );

@@ -1025,17 +1025,6 @@ class Unified_HS_Admin_Dashboard {
         return $default;
     }
 
-    private function stats_period_url($from_offset) {
-        $to = current_time('Y-m-d');
-        $from = wp_date('Y-m-d', strtotime($from_offset, current_time('timestamp')));
-
-        return add_query_arg(array(
-            'page' => 'unified-hs-stats',
-            'period_from' => $from,
-            'period_to' => $to,
-        ), admin_url('admin.php'));
-    }
-
     private function get_stats_page_data($from, $to, $allow_card_totals_fallback = true, array $filters = array()) {
         $limit = max(50, min(2000, (int) apply_filters('unified_hs_stats_page_deck_limit', 500)));
         $rows = $this->query_period_stats_rows($from, $to, $limit);
@@ -1859,68 +1848,6 @@ class Unified_HS_Admin_Dashboard {
             'currentTotal' => $this->current_archetype_copy_total($term_id),
             'days' => $days,
         );
-    }
-
-    private function render_archetype_trend($term_id, array $period) {
-        $term_id = absint($term_id);
-        if (!$term_id || !taxonomy_exists('deck_archetype')) {
-            return;
-        }
-
-        $term = get_term($term_id, 'deck_archetype');
-        if (!$term || is_wp_error($term)) {
-            return;
-        }
-
-        $rows = class_exists('Unified_HS_Deck_Events')
-            ? Unified_HS_Deck_Events::daily_counts_for_archetype($term_id, $period['from'], $period['to'], Unified_HS_Deck_Events::EVENT_DECK_COPY)
-            : (class_exists('Unified_HS_Deck_Copy_Events')
-            ? Unified_HS_Deck_Copy_Events::daily_counts_for_archetype($term_id, $period['from'], $period['to'])
-            : array());
-        $indexed = array();
-        foreach ($rows as $row) {
-            $indexed[$row['event_day']] = isset($row['events']) ? absint($row['events']) : absint($row['copies']);
-        }
-
-        $days = $this->date_counts_for_period($period['from'], $period['to'], $indexed);
-        $max = 0;
-        $total = 0;
-        foreach ($days as $day) {
-            $max = max($max, $day['copies']);
-            $total += $day['copies'];
-        }
-        $current_total = $this->current_archetype_copy_total($term_id);
-        ?>
-        <section class="unified-hs-trend-panel">
-            <div class="unified-hs-trend-header">
-                <div>
-                    <h2>Тренд архетипа: <?php echo esc_html($term->name); ?></h2>
-                    <p class="unified-hs-muted">Копирования кода по дням за выбранный период.</p>
-                </div>
-                <div class="unified-hs-trend-summary">
-                    <span><?php echo esc_html(number_format_i18n($total)); ?> за период</span>
-                    <span><?php echo esc_html(number_format_i18n($current_total)); ?> всего в карточках</span>
-                </div>
-            </div>
-
-            <?php if ($total <= 0): ?>
-                <p class="unified-hs-muted">По этому архетипу пока нет дневных событий копирования. Новые копирования начнут попадать в тренд автоматически.</p>
-            <?php endif; ?>
-
-            <div class="unified-hs-trend-chart" aria-label="Тренд копирований">
-                <?php foreach ($days as $day): ?>
-                    <?php
-                    $height = $max > 0 ? max(6, min(100, round(($day['copies'] / $max) * 100))) : 6;
-                    $label = $day['day'] . ': ' . number_format_i18n($day['copies']);
-                    ?>
-                    <div class="unified-hs-trend-day" title="<?php echo esc_attr($label); ?>">
-                        <span style="height: <?php echo esc_attr($height); ?>%;"></span>
-                        <em><?php echo esc_html($day['copies']); ?></em>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        </section>
-        <?php
     }
 
     private function date_counts_for_period($from, $to, array $counts) {

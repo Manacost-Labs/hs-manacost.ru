@@ -12,19 +12,27 @@ function ttl(value, maximum) {
   if (!Number.isSafeInteger(value) || value <= 0 || value > maximum) throw new ReaderValidationError('invalid TTL');
   return value;
 }
-function seal(value, key, aad) {
+export function encrypt(value, key, aad) {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
   cipher.setAAD(Buffer.from(aad));
   const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
-  return JSON.stringify({ iv: b64(iv), tag: b64(cipher.getAuthTag()), ciphertext: b64(ciphertext) });
+  return { iv, tag: cipher.getAuthTag(), ciphertext };
+}
+export function decrypt({ iv, tag, ciphertext }, key, aad) {
+  const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+  decipher.setAAD(Buffer.from(aad));
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+}
+function seal(value, key, aad) {
+  const { iv, tag, ciphertext } = encrypt(value, key, aad);
+  return JSON.stringify({ iv: b64(iv), tag: b64(tag), ciphertext: b64(ciphertext) });
 }
 function open(serialized, key, aad) {
   const item = JSON.parse(serialized);
-  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(item.iv, 'base64url'), { authTagLength: 16 });
-  decipher.setAAD(Buffer.from(aad));
-  decipher.setAuthTag(Buffer.from(item.tag, 'base64url'));
-  return Buffer.concat([decipher.update(Buffer.from(item.ciphertext, 'base64url')), decipher.final()]).toString('utf8');
+  return decrypt({ iv: Buffer.from(item.iv, 'base64url'), tag: Buffer.from(item.tag, 'base64url'),
+    ciphertext: Buffer.from(item.ciphertext, 'base64url') }, key, aad);
 }
 
 export class ReaderStore {
@@ -149,7 +157,6 @@ export class ReaderStore {
     this.db.prepare('DELETE FROM reader_sessions WHERE revoked_at IS NOT NULL').run();
     this.tokens.cleanup();
   }
-  cookieDescriptor() { return { name: '__Host-manacost_reader', secure: true, httpOnly: true, sameSite: 'Lax', path: '/', domain: undefined }; }
   serializeCookie(value, maxAge = MAX_SESSION_TTL) {
     if (maxAge !== 0) ttl(maxAge, MAX_SESSION_TTL);
     return `__Host-manacost_reader=${encodeURIComponent(value)}; Max-Age=${Math.floor(maxAge / 1000)}; Path=/; HttpOnly; Secure; SameSite=Lax`;

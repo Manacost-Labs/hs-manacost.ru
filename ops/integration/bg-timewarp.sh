@@ -17,6 +17,7 @@ if [[ "${1:-}" != --reuse ]]; then
     "$ROOT_DIR/ops/integration/start.sh"
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
+integration_refresh_tool_modules "$site/wp-content/mu-plugins"
 mkdir -p .artifacts/bg-timewarp/screenshots "$site/.integration/bg-timewarp"
 cp tests/fixtures/bg-timewarp/timewarped.json "$site/.integration/bg-timewarp/"
 cp tests/bg-timewarp/setup.php "$site/.integration/bg-timewarp-setup.php"

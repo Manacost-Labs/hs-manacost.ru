@@ -51,6 +51,7 @@ const button = {
 };
 global.document = {
     readyState: 'complete',
+    documentElement: {classList: {remove() {}}},
     querySelector: selector => selector === '[data-hs-cat-list]' ? {} : button,
     addEventListener: (type, handler) => events[type] = handler,
 };

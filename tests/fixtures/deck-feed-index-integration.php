@@ -88,17 +88,39 @@ hs_integration_assert(
 
 // Sorting by winrate or games returns every deck, highest first, ties newest first.
 $index_query_args = new ReflectionMethod($index_manager, 'build_deck_feed_query_args');
-$index_feed_ids = static function (array $filters) use ($index_manager, $index_query_args, &$index_ids) {
+$index_feed_ids = static function (array $filters, array $atts = array()) use ($index_manager, $index_query_args, &$index_ids) {
     $args = $index_query_args->invoke($index_manager, array_merge(array(
         'search' => '', 'class' => '', 'mode' => '', 'period' => 0, 'archetype' => '', 'streamer' => '',
         'source' => '', 'tags' => array(), 'tags_mode' => 'any', 'dust_max' => 0, 'games_min' => 0,
         'winrate_min' => 0, 'sort' => 'date', 'page' => 1,
-    ), $filters), 50, array());
+    ), $filters), 50, $atts);
     $args['post__in'] = $index_ids;
     $args['fields'] = 'ids';
     $args['posts_per_page'] = 50;
     return array_map('intval', (new WP_Query($args))->posts);
 };
+// A selected period takes precedence over a shortcode window. Invalid dates leave the filter alone.
+$index_initial_ids = $index_feed_ids(array());
+$index_old_window = array('time' => '01.01.2015,31.12.2015');
+hs_integration_assert($index_feed_ids(array(), $index_old_window) === array(), 'shortcode window ignored by the normal feed');
+hs_integration_assert(
+    $index_feed_ids(array('period' => 3), $index_old_window) === $index_initial_ids,
+    'an explicit period must override the default shortcode dates'
+);
+hs_integration_assert(
+    $index_feed_ids(array(), array('time' => '01.01.2038,invalid')) === $index_initial_ids,
+    'a broken upper bound must not activate a partial range'
+);
+// Old links and cached filters must keep decks without any historical votes in the result.
+foreach (array('likes', 'dislikes') as $index_vote) {
+    $index_key = '_deck_' . $index_vote;
+    update_post_meta($index_tie_deck, $index_key, 42);
+    hs_integration_assert(
+        $index_feed_ids(array('sort' => $index_vote)) === array($index_record_deck, $index_editor_deck, $index_empty_deck, $index_tie_deck),
+        'legacy ' . $index_vote . ' sort must return every deck newest first'
+    );
+    hs_integration_assert(get_post_meta($index_tie_deck, $index_key, true) === '42', 'historical votes must stay in post meta');
+}
 hs_integration_assert(
     $index_feed_ids(array('sort' => 'winrate')) === array($index_record_deck, $index_tie_deck, $index_editor_deck, $index_empty_deck),
     'winrate sort does not return every deck by winrate, ties newest first'
