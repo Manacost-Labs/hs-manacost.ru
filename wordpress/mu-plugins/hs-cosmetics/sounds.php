@@ -54,6 +54,13 @@ final class HS_Cosmetics_Sounds {
 		'Winter Veil'                   => 'Зимний Покров',
 		'Hallow\'s End'                 => 'Тыквовин',
 		'Fire Festival'                 => 'Огненный фестиваль',
+		'Attack underlay'               => 'Атака (подложка)',
+		'Death underlay'                => 'Гибель (подложка)',
+		'Generic'                       => 'Общая реплика',
+		'Selection'                     => 'Выбор героя',
+		'Mulligan'                      => 'Выбор карт',
+		'Start of Game'                 => 'Начало матча',
+		'Time'                          => 'Время заканчивается',
 	);
 
 	/**
@@ -77,11 +84,12 @@ final class HS_Cosmetics_Sounds {
 			}
 			$type               = HS_Cosmetics_Data::text( $sound['type'] ?? 'Реплика' );
 			$group              = self::group( $type );
-			$label              = (string) preg_replace( '/^(Emote|Trigger|Error|Unused):\s*/', '', $type );
+			$label              = (string) preg_replace( '/^(Emote|Trigger|Error|Unused|Special|Event):\s*/i', '', $type );
 			$label              = self::label( $label );
 			$raw                = $sound['transcript'] ?? '';
 			$line               = HS_Cosmetics_Data::text( is_string( $raw ) ? str_replace( array( '<_', '_>' ), '', $raw ) : '' );
-			$groups[ $group ][] = '<div><button type="button" data-hsc-sound="' . esc_url( $url ) . '" aria-pressed="false">' . esc_html( $label ) . '</button> <i lang="en">' . esc_html( $line ) . '</i></div>';
+			$transcript         = '' !== $line ? ' <i lang="en">' . esc_html( $line ) . '</i>' : '';
+			$groups[ $group ][] = '<div><button type="button" data-hsc-sound="' . esc_url( $url ) . '" aria-pressed="false">' . esc_html( $label ) . '</button>' . $transcript . '</div>';
 		}
 		$html = '';
 		foreach ( array_filter( $groups ) as $group => $lines ) {
