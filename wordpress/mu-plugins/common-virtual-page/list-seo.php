@@ -68,7 +68,7 @@ trait HS_Virtual_List_Seo {
 			'og:image:secure_url' => $image,
 			'og:image:width'      => '1200',
 			'og:image:height'     => '400',
-			'og:image:alt'        => 'Мета Hearthstone',
+			'og:image:alt'        => $title,
 			'twitter:title'       => $title,
 			'twitter:description' => $description,
 			'twitter:image'       => $image,

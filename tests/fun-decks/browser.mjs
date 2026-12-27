@@ -26,7 +26,7 @@ try {
         assert.equal(await list.getAttribute('aria-pressed'), 'true');
         await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
         await main.locator('[data-hs-mode="wild"]').tap();
-        await main.getByText('Тест Wild', {exact:false}).first().waitFor();
+        await main.locator('.deck-list-title').filter({ hasText: /^Тест Wild$/ }).first().waitFor();
         await fits();
         await main.getByRole('link', {name:'Маг',exact:true}).press('Enter');
         await page.waitForURL(link => link.searchParams.get('hero') === 'mage');
