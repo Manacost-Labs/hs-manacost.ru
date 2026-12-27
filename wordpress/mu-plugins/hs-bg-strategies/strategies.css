@@ -108,7 +108,6 @@
 }
 #hs-bg-catalog .controls>button:hover,
 #hs-bg-catalog .controls>button[aria-expanded=true],
-#hs-bg-catalog .controls>button[aria-pressed=true],
 #hs-bg-catalog .find:focus-within {
 	border-color: var(--accent);
 	color: var(--accent);
@@ -155,8 +154,7 @@
 	border-radius: 5px;
 	font-weight: 500;
 }
-#hs-bg-catalog #types button:hover,
-#hs-bg-catalog #types button[aria-pressed=true] {
+#hs-bg-catalog #types button:hover {
 	background: var(--pale);
 	color: var(--accent);
 }
@@ -993,24 +991,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 #hs-bg-catalog .topline {
 	gap: 15px;
 }
-#hs-bg-catalog #view .pager button {
-	height: 38px;
-	min-width: 38px;
-	font-weight: 600;
-	border: 1px solid #d5dfe6;
-	border-radius: 6px;
-	color: var(--secondary);
-	padding: 0 10px;
-	font-size: 14px;
-}
-#hs-bg-catalog #view .pager button[aria-pressed=true] {
-	background: #063452;
-	border-color: #063452;
-	color: white;
-}
-#hs-bg-catalog #view .pager button:hover {
-	border-color: var(--accent);
-}
 #hs-bg-catalog .gradeBar {
 	align-items: center;
 	display: grid;
@@ -1141,11 +1121,8 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 	gap: 10px;
 }
 #hs-bg-catalog #view .pager button {
-	height: 34px;
-	min-width: 34px;
 	gap: 6px;
-	font-weight: 500;
-	padding: 0 7px;
+	font-size: 14px;
 }
 #hs-bg-strategies #view #pos {
 	font-size: 14px;
@@ -1162,7 +1139,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 #hs-bg-catalog #view .boardChoices button {
 	flex: none;
 	padding: 6px 12px 6px 7px;
-	border-radius: 24px;
 	border: 1px solid var(--line);
 	white-space: nowrap;
 	gap: 7px;
@@ -1170,7 +1146,7 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 	font-weight: 500;
 	color: var(--secondary);
 }
-#hs-bg-catalog #view .boardChoices button:is([aria-pressed=true],:hover) {
+#hs-bg-catalog #view .boardChoices button:hover {
 	background: var(--pale);
 	color: var(--accent);
 	border-color: var(--accent);
@@ -1387,7 +1363,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 	#hs-bg-catalog #view .boardChoices button {
 		justify-content: flex-start;
 		min-height: 44px;
-		border-radius: 10px;
 		white-space: normal;
 		overflow-wrap: anywhere;
 		padding: 5px 6px;
@@ -1495,48 +1470,20 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 	margin-bottom: 20px;
 }
 #hs-bg-catalog .switch {
-	display: flex;
-	align-items: center;
-	padding: 3px;
-	border-radius: 9px;
-	background: var(--pale);
-	border: 1px solid var(--line);
 	flex-shrink: 0;
-	gap: 3px;
 }
 #hs-bg-catalog .switch button {
 	flex: 1;
-	gap: 8px;
-	font-size: 15px;
-	font-weight: 600;
-	line-height: 1;
-	color: var(--secondary);
-	border-radius: 6px;
-	min-height: 34px;
-	padding: 0 15px;
 }
 #hs-bg-catalog .switch button img {
 	width: 20px;
 	height: 20px;
 	object-fit: contain;
 }
-#hs-bg-catalog .switch button[aria-pressed=true] {
-	color: var(--ink);
-	background: var(--paper);
-	box-shadow: 0 1px 5px #002b4e24,0 0 0 1px #00294d0a;
-}
-/* The chosen source was dark on dark: the same gold as in the list of strategies. */
-html[data-hs-theme="dark"] #hs-bg-catalog #view .switch button[aria-pressed=true]:not(:disabled) {
-	background: var(--hs-tool-current);
-	color: var(--hs-tool-panel);
-}
 #hs-bg-catalog .switch button:disabled {
 	box-shadow: none;
 	background: transparent;
 	cursor: default;
-}
-#hs-bg-catalog .switch button:hover {
-	color: var(--accent);
 }
 #hs-bg-catalog .find {
 	width: clamp(195px,20vw,275px);
@@ -1601,7 +1548,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog #view .switch button[aria-pressed=true
 #hs-bg-catalog fieldset:last-of-type button {
 	font-size: 13px;
 }
-#hs-bg-catalog fieldset button[aria-pressed=true],
 #hs-bg-catalog fieldset button:hover {
 	border-color: var(--accent);
 	color: var(--accent);
@@ -1628,9 +1574,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog #view .switch button[aria-pressed=true
 #hs-bg-catalog .foot [data-done],
 #hs-bg-catalog #types .foot [data-done] {
 	min-width: 100px;
-	border-radius: 6px;
-	background: #156faa;
-	color: white;
 }
 #hs-bg-catalog #chips {
 	display: flex;
@@ -1908,14 +1851,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog #view .switch button[aria-pressed=true
 #hs-bg-catalog .gradeBar h2 {
 	white-space: nowrap;
 }
-#hs-bg-catalog #options button[aria-pressed=true] {
-	background: #e8f4ff;
-	color: #095e9d;
-}
-html[data-hs-theme="dark"] #hs-bg-catalog #options button[aria-pressed=true] {
-	background: var(--hs-dark-navy);
-	color: var(--hs-dark-on-accent);
-}
 #hs-bg-catalog .metrics strong {
 	color: var(--ink);
 }
@@ -1968,8 +1903,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog #options button[aria-pressed=true] {
 	flex-shrink: 0;
 }
 #hs-bg-catalog #tiers button {
-	--tfg: var(--ink);
-	--tbg: #073653;
 	position: relative;
 	display: inline-flex;
 	align-items: center;
@@ -1980,25 +1913,13 @@ html[data-hs-theme="dark"] #hs-bg-catalog #options button[aria-pressed=true] {
 	padding: 0 6px;
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	color: var(--tfg);
+	color: var(--ink);
 	font-weight: 600;
-	transition: background .12s,border-color .12s;
+	transition: background var(--hs-motion-control), border-color var(--hs-motion-control);
 }
 #hs-bg-catalog #tiers button:first-child {
 	min-width: 70px;
 	font-size: 14px;
-}
-#hs-bg-catalog #tiers [data-option=tier-S] {
-	--tbg: #815404;
-}
-#hs-bg-catalog #tiers [data-option=tier-A] {
-	--tbg: #a63d12;
-}
-#hs-bg-catalog #tiers [data-option=tier-B] {
-	--tbg: #6337a9;
-}
-#hs-bg-catalog #tiers [data-option=tier-C] {
-	--tbg: #17653f;
 }
 #hs-bg-catalog #tiers button small {
 	color: var(--muted);
@@ -2011,14 +1932,9 @@ html[data-hs-theme="dark"] #hs-bg-catalog #options button[aria-pressed=true] {
 #hs-bg-catalog #tiers button:first-child b {
 	font-size: 14px;
 }
-#hs-bg-catalog #tiers button:hover:not(:disabled) {
+#hs-bg-catalog #tiers button:hover:not(:disabled, [aria-pressed=true]) {
 	background: var(--pale);
-	border-color: var(--tfg);
-}
-#hs-bg-catalog #tiers button[aria-pressed=true]:not(:disabled) {
-	color: white;
-	border-color: var(--tbg);
-	background: var(--tbg);
+	border-color: var(--ink);
 }
 #hs-bg-catalog #tiers button[aria-pressed=true] small {
 	color: #fff;
@@ -2071,7 +1987,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog #options button[aria-pressed=true] {
 	border-bottom: 1px solid var(--line);
 }
 #hs-bg-catalog #view .switch button {
-	min-height: 36px;
 	padding-inline: 12px;
 	font-size: 14px;
 }
@@ -2347,15 +2262,8 @@ html[data-hs-theme="dark"] #hs-bg-catalog #tiers button:hover {
 	aspect-ratio: 256 / 388;
 	object-fit: contain;
 }
-#hs-bg-catalog .controls > button,
-#hs-bg-catalog .find,
-#hs-bg-catalog #tiers button,
-#hs-bg-catalog .actions .save,
-#hs-bg-catalog #view .pager button {
+#hs-bg-catalog .actions .save {
 	min-height: 44px;
-}
-#hs-bg-catalog #view .pager button {
-	min-width: 44px;
 }
 
 /* Keep the copy target independent of the stretched link and the card previews. */

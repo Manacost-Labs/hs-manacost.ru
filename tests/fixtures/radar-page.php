@@ -16,7 +16,7 @@ function plugin_dir_path( $file ) { return dirname( $file ) . '/'; }
 function add_action( $hook, $callback ) { $GLOBALS['hooks'][ $hook ][] = $callback; }
 function has_action( $hook, $callback = null ) { return $callback ? in_array( $callback, $GLOBALS['hooks'][ $hook ] ?? array(), true ) : ! empty( $GLOBALS['hooks'][ $hook ] ); }
 function has_filter( $hook ) { return isset( $GLOBALS['filters'][ $hook ] ); }
-function apply_filters( $hook, ...$args ) { return $GLOBALS['filters'][ $hook ]( ...$args ); }
+function apply_filters( $hook, ...$args ) { return isset( $GLOBALS['filters'][ $hook ] ) ? $GLOBALS['filters'][ $hook ]( ...$args ) : $args[0]; }
 function add_filter( $hook, $callback ) { $GLOBALS['filters'][ $hook ] = $callback; }
 function wp_enqueue_style( $name ) { $GLOBALS['styles'][] = $name; }
 function wp_register_style( $name, $url, $deps, $version ) { $GLOBALS['assets'][ $name ] = array( $url, $version ); }
@@ -46,12 +46,50 @@ class td_util {
 }
 function comments_template() { echo 'COMMENTS'; }
 function check( $condition, $why ) { if ( ! $condition ) throw new RuntimeException( $why ); }
+class WP_REST_Response {
+	public $headers = array();
+	public function __construct( private array $data ) {}
+	public function get_data() { return $this->data; }
+	public function header( $name, $value ) { $this->headers[ $name ] = $value; }
+}
+class WP_REST_Request {
+	public function get_param( $name ) { return null; }
+}
+function is_wp_error( $value ) { return false; }
+function esc_url_raw( $value ) { return $value; }
+function untrailingslashit( $url ) { return rtrim( $url, '/' ); }
+function wp_parse_url( $url, $component ) { return parse_url( $url, $component ); }
+function get_transient( $key ) { return $GLOBALS['cache'][ $key ] ?? false; }
+function absint( $value ) { return abs( (int) $value ); }
+function wp_json_encode( $value ) { return json_encode( $value ); }
+function wp_strip_all_tags( $value ) { return strip_tags( $value ); }
 $wp = dirname( __DIR__, 2 ) . '/wordpress/';
 require $wp . 'mu-plugins/hs-archetypes.php';
 require $wp . 'mu-plugins/hs-manacost-category-archive/archive.php';
 require $wp . 'mu-plugins/hs-soft-nav.php';
 require $wp . 'plugins/hs-parses-graphs-wp/hs-parses-graphs-wp.php';
+$identity = apply_filters( 'hs_parses_graphs_archetype_labels', array( 'Beast Demon Hunter' => 'Beast Demon Hunter' ) );
+check( 'Охотник на демонов со зверями' === $identity['Beast Demon Hunter'], 'Replace an untranslated full class name as well as the DH abbreviation' );
 $page = new WP_Post();
+$old_names = array(
+	'Pure Paladin' => 'Чистый Паладин', 'Archmage Paladin' => 'Чистый Паладин',
+	'garona rogue' => 'Агро Разбойник', 'Herald Shaman' => 'Шаман на возвещение',
+	'Burn Rogue' => 'Разбойник на прямом уроне', 'Beast Demon Hunter' => 'Звери Иллидана',
+);
+$cached = array( 'items' => $old_names, 'count' => count( $old_names ), 'revision' => 22 );
+$cache_key = hs_parses_graphs_archetype_cache_key( hs_parses_graphs_get_default_archetypes_api_url() );
+$cache[ $cache_key ] = array( 'payload' => $cached, 'response_etag' => hs_parses_graphs_build_archetype_etag( $cached ), 'checked_at' => time() );
+$response = hs_parses_graphs_rest_archetype_translations( new WP_REST_Request() );
+$data = $response->get_data();
+$names = hs_parses_graphs_archetype_names();
+check( $cached === $cache[ $cache_key ]['payload'], 'A warm response leaves the original dictionary intact' );
+check( 'Паладин с Пленным верховным магом' === $data['items']['Archmage Paladin'] && 'Чистый Паладин' === $data['items']['Pure Paladin'], 'Existing radar keys stay distinct' );
+check( 'Шаман на возвещении' === hs_parses_graphs_translate_archetype( 'Herald Shaman', $names )
+	&& 'Разбойник с Гароной' === hs_parses_graphs_translate_archetype( 'Garona Rogue', $names )
+	&& 'Охотник с Магмарем' === hs_parses_graphs_translate_archetype( 'Magmaw Hunter', $names ), 'Radar shares the catalogue translations' );
+check( 'Разбойник на прямом уроне' === hs_parses_graphs_translate_archetype( 'Burn Rogue', $names )
+	&& 'Звери Иллидана' === hs_parses_graphs_translate_archetype( 'Beast DH', $names ), 'New editorial names win, including full class names' );
+check( 22 === $data['revision'] && count( $data['items'] ) === $data['count'] && $response->headers['ETag'] === hs_parses_graphs_build_archetype_etag( $data ), 'ETag and count describe the displayed dictionary' );
 check( has_action( 'wp_enqueue_scripts', 'hs_parses_graphs_register_assets' ), 'Register radar assets on the frontend' );
 hs_parses_graphs_register_assets();
 foreach ( array( 'hs-parses-graphs-style' => 'assets/css/graphs.css', 'hs-parses-vs-radar' => 'assets/js/vs-radar.js' ) as $handle => $asset ) {

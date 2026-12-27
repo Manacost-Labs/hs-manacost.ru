@@ -35,7 +35,7 @@ final class HS_BG_Games_Meta {
 		'PIRATE'     => 'Пиратов',
 		'QUILBOAR'   => 'Свинобразов',
 		'UNDEAD'     => 'Нежить',
-		'ABERRATION' => 'Аберраций',
+		'ABERRATION' => 'Аберрации',
 	);
 
 	/** Editorial hero guide paths mapped by base hero card id. */

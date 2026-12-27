@@ -46,9 +46,12 @@ foreach ( array( 'publish', 'draft' ) as $state ) {
 	}
 }
 
+// Keep the three daily readings around the 10 December release and its next-day news report.
 $dir      = '/var/www/html/.integration/arena-class-tiers/';
+$reading  = json_decode( file_get_contents( $dir . 'classes.json' ), true, 512, JSON_THROW_ON_ERROR );
+$reading['meta']['fetched_at'] = '2026-12-11T17:00:05+00:00';
 $answers  = array(
-	'https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena' => (string) file_get_contents( $dir . 'classes.json' ),
+	'https://api.kolodahearthstone.com/v1/arena/classes?limit=20&source_id=hsreplay_arena' => wp_json_encode( $reading ),
 );
 $requests = array();
 add_filter(
@@ -83,7 +86,7 @@ foreach ( array( 'BE_004' => 50.56, 'WW_417' => null, 'BE_287' => 40.0 ) as $id 
 update_option( HS_Arena_Legendaries_Sync::OPTION, $groups, false );
 delete_option( HS_Arena_Class_Tiers_Page::DISABLE_OPTION );
 // Patches come from the site's «Обновление …» articles: one before the stored days, one inside them.
-foreach ( array( 'Обновление 37.0.2: баланс Арены' => '2026-11-03 18:30:00', 'Обновление 37.2 уже в игре: новые карты' => '2026-12-04 12:00:00' ) as $title => $date ) {
+foreach ( array( 'Обновление 37.0.2: баланс Арены' => '2026-11-03 18:30:00', 'Обновление 37.2.2: изменения баланса' => '2026-12-11 01:03:35' ) as $title => $date ) {
 	if ( ! get_page_by_path( sanitize_title( $title ), OBJECT, 'post' ) ) {
 		wp_insert_post(
 			array(
@@ -101,7 +104,7 @@ $history = array();
 foreach ( (array) json_decode( (string) file_get_contents( $dir . 'earlier.json' ), true ) as $body ) {
 	$day = HS_Arena_Class_Tiers_Data::normalize( $body );
 	if ( null !== $day ) {
-		$history = HS_Arena_Class_Tiers_Sync::record( $history, $day['classes'], $day['fetched_at'] );
+		$history = HS_Arena_Class_Tiers_Sync::record( $history, $day['classes'], $day['fetched_at'] + 6 * DAY_IN_SECONDS );
 	}
 }
 // The last earlier reading is the day of the current one: drop it, so the run adds the day itself.

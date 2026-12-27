@@ -20,10 +20,11 @@ class RestoredMediaTest(unittest.TestCase):
             assert.equal(decodeURI(mediaUrl(path)), prefix + path);
             assert.match(sha256, /^[0-9a-f]{64}$/);
             assert.ok(width > 0 && height > 0);
-            assert.match(mime, /^image\/(?:jpeg|png)$/);
+            assert.match(mime, /^image\/(?:jpeg|png|gif)$/);
         }
         assert.equal(mediaUrl('2017/03/Карта-2.jpg'), prefix + '2017/03/' + encodeURIComponent('Карта-2.jpg'));
-        for (const bad of ['../test.jpg', '%2f.jpg', 'x.jpg?y', 'x.jpg#z', 'x.php', 'x.jpg\n', '..', 'a\\b.jpg']) {
+        assert.equal(mediaUrl('2016/07/6-600x360.gif'), prefix + '2016/07/6-600x360.gif');
+        for (const bad of ['x.gif.php', 'x.gif?', '../test.jpg', '%2f.jpg', 'x.jpg?y', 'x.jpg#z', 'x.php', 'x.jpg\n', '..', 'a\\b.jpg']) {
             assert.throws(() => mediaUrl('2017/03/' + bad), bad);
         }
         assert.throws(() => mediaUrl('//invalid.example/1.png'));

@@ -211,8 +211,9 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				continue;
 			}
 			// Old shards can contain a local post path. Only link by an explicit archetype slug.
+			$title                       = HS_Archetypes_Data::display_name( (string) ( $deck['slug'] ?? '' ), $deck['name'] );
 			$url                         = empty( $deck['slug'] ) ? '' : HS_Archetypes_Page::detail_url( $deck['format'], $deck['slug'] ) . '#hs-arch-decks';
-			$rows[ $code ]               = self::feed_row( $deck, HS_Archetypes_Data::deck_cards( $data, array(), true ), $deck['name'], $deck['class'] ?? '', $deck['format'], $url );
+			$rows[ $code ]               = self::feed_row( $deck, HS_Archetypes_Data::deck_cards( $data, array(), true ), $title, $deck['class'] ?? '', $deck['format'], $url );
 			$rows[ $code ]['list_cards'] = self::portraits( $data, $code );
 		}
 		if ( ! $rows ) {

@@ -10,6 +10,12 @@ defined( 'ABSPATH' ) || exit;
 /** Keep public headings and metadata consistent with the displayed content. */
 final class HS_Manacost_SEO_Article {
 
+	/** Exact public copy shared by Newspaper and, for the season guide, IndexPilot. */
+	private const SUBTITLES = array(
+		327522 => array( '<p class="td-post-sub-title">одами этот контроль переживал' => '<p class="td-post-sub-title">Годами этот контроль переживал' ),
+		322301 => array( 'в новом 15-м сезоне Полей сражений «Искаженная таверна»' => 'в новом 15-м сезоне Полей сражений «Искаженная Империя»' ),
+	);
+
 	/** Run after IndexPilot's own paywall marker. */
 	public static function register(): void {
 		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 30, 2 );
@@ -73,7 +79,7 @@ final class HS_Manacost_SEO_Article {
 		return $value;
 	}
 
-	/** Only buffer the two shortcode pages and articles last edited before publication. */
+	/** Only buffer the two forms and articles with a reviewed correction. */
 	public static function prepare(): void {
 		if ( is_page( 'jobs' ) || is_page( 'feedback' ) ) {
 			if ( ! is_preview() && ! is_customize_preview() && ! is_feed() && ! wp_doing_ajax() && ! wp_is_json_request() ) {
@@ -99,6 +105,10 @@ final class HS_Manacost_SEO_Article {
 					);
 				}
 			);
+		}
+		if ( $post && isset( self::SUBTITLES[ $post->ID ] ) ) {
+			$copy = self::SUBTITLES[ $post->ID ];
+			ob_start( static fn( string $html ): string => strtr( $html, $copy ) );
 		}
 		if ( ! $post || $post->post_modified_gmt >= $post->post_date_gmt ) {
 			return;

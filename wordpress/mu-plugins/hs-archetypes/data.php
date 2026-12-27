@@ -6,27 +6,29 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+if ( is_readable( __DIR__ . '/labels.php' ) ) {
+	require_once __DIR__ . '/labels.php';
+}
 
 /**
  * The hourly import writes small non-autoloaded options, so a page reads only what it shows:
  * - the index: format metadata and the list fields of every archetype (routing, 404s, lists, SEO, sitemap);
  * - one option per rank and period slice with that slice's numbers;
- * - one option per archetype with its decks and site term, and one with its history and analysis,
- *   both read by that archetype's page only;
+ * - per archetype, decks and site term in one option and history and analysis in another, only for its page;
  * - the import state (detail timestamps), read by the import only;
  * - a card dictionary with the Russian names and mana costs of the cards of the shown decks.
  * No function here makes a network request.
  */
 final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 
-	/** English identity, old dictionary label and its replacement. */
-	private const LABELS = array(
-		'summoner-mage'        => array( 'Summoner Mage', 'Манашторм Маг', 'Маг-призыватель' ),
-		'hybrid-warrior'       => array( 'Hybrid Warrior', 'Hybrid Warrior', 'Гибридный Воин' ),
-		'void-c-thun-dh'       => array( "Void C'Thun DH", "К'Тун Охотник на демонов", "Охотник на демонов Бездны с К'Туном" ),
-		'xl-hl-thief-priest'   => array( 'XL HL Thief Priest', 'Ренатал Хайландер Разбойник на воровстве', 'Ренатал Хайландер Жрец на воровстве' ),
-		'xl-hl-leoroxx-hunter' => array( 'XL HL Leoroxx Hunter', 'Ренатал Хайландер Охотник', 'Ренатал Хайландер Охотник с Леороксом' ),
-	);
+	/**
+	 * Use the stored labels while the deploy is still copying the new dictionary.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function label_keys(): array {
+		return class_exists( HS_Archetypes_Labels::class ) ? HS_Archetypes_Labels::by_slug() : array();
+	}
 
 	/**
 	 * Request-level copy of the index.
@@ -34,6 +36,13 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @var array{version: int, updated: int, formats: array<mixed>, shown: array<string, int>}|null
 	 */
 	private static $index = null;
+
+	/**
+	 * Display labels per format for this request.
+	 *
+	 * @var array<string, array<string, array<string, mixed>>>
+	 */
+	private static array $display = array();
 
 	/**
 	 * Request-level copies of the slices read, keyed by slice key.
@@ -48,8 +57,6 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @var array<int, array<int, mixed>>|null
 	 */
 	private static $cards = null;
-
-	// --- Storage ----------------------------------------------------------------
 
 	/**
 	 * Stored index with every key present.
@@ -257,9 +264,10 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 
 	/** Forget request-level copies (tests and long CLI runs). */
 	public static function forget(): void {
-		self::$index  = null;
-		self::$slices = array();
-		self::$cards  = null;
+		self::$index   = null;
+		self::$display = array();
+		self::$slices  = array();
+		self::$cards   = null;
 	}
 
 	/**
@@ -269,8 +277,11 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function items( string $format ): array {
-		$items = self::index()['formats'][ $format ]['items'] ?? array();
-		return is_array( $items ) ? $items : array();
+		if ( ! isset( self::$display[ $format ] ) ) {
+			$items                    = self::index()['formats'][ $format ]['items'] ?? array();
+			self::$display[ $format ] = is_array( $items ) ? self::display_items( $items ) : array();
+		}
+		return self::$display[ $format ];
 	}
 
 	/**
@@ -281,8 +292,19 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @return array<string, array<string, mixed>>
 	 */
 	public static function distinct_names( array $items ): array {
-		foreach ( self::LABELS as $slug => list( $english ) ) {
-			if ( isset( $items[ $slug ]['name'] ) && ( $items[ $slug ]['en'] ?? '' ) === $english ) {
+		return class_exists( HS_Archetypes_Labels::class ) ? HS_Archetypes_Labels::catalogue( $items ) : $items;
+	}
+
+	/**
+	 * Public lists and guides get the new labels without writing them back
+	 * into the import, the term lookup or the archive redirect map.
+	 *
+	 * @param array<string, array<string, mixed>> $items Catalogue by slug.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function display_items( array $items ): array {
+		foreach ( self::label_keys() as $slug => $english ) {
+			if ( isset( $items[ $slug ]['name'] ) && 0 === strcasecmp( (string) ( $items[ $slug ]['en'] ?? '' ), $english ) ) {
 				$items[ $slug ]['name'] = self::display_name( $slug, $items[ $slug ]['name'] );
 			}
 		}
@@ -297,8 +319,8 @@ final class HS_Archetypes_Data extends HS_Archetypes_Parse {
 	 * @param string $name Stored label.
 	 */
 	public static function display_name( string $slug, string $name ): string {
-		$fix = self::LABELS[ $slug ] ?? null;
-		return null !== $fix && $name === $fix[1] ? $fix[2] : $name;
+		$english = self::label_keys()[ $slug ] ?? null;
+		return null === $english ? $name : HS_Archetypes_Labels::resolve( $english, $name );
 	}
 
 	/**

@@ -19,6 +19,7 @@
     {"id": "class-warlock", "group": "deck_classes", "path": "/hearthstone-top-decks/chernoknizhnik/", "expect_status": 200, "expect_indexable": true, "expect_h1_exact": 1, "expect_og_match_title": true, "expect_schema_self_url": true},
     {"id": "class-warrior", "group": "deck_classes", "path": "/hearthstone-top-decks/voin/", "expect_status": 200, "expect_indexable": true, "expect_h1_exact": 1, "expect_og_match_title": true, "expect_schema_self_url": true},
 
+    {"id": "redir-old-card-list", "group": "legacy_redirects", "path": "/spisok-vsex-kart/", "expect_status": 301, "expect_redirect_path": "/library/wild/", "expect_max_hops": 1, "expect_indexable": true, "expect_h1_exact": 1},
     {"id": "redir-top-kolody", "group": "legacy_redirects", "path": "/top-kolody/", "expect_status": 301, "expect_redirect_path": "/hearthstone-top-decks/", "expect_max_hops": 1},
     {"id": "redir-top-kolody-mag", "group": "legacy_redirects", "path": "/top-kolody/top-kolody-maga/", "expect_status": 301, "expect_redirect_path": "/hearthstone-top-decks/mag/", "expect_max_hops": 1},
     {"id": "redir-top-kolody-dk-nested", "group": "legacy_redirects", "path": "/top-kolody/top-kolody-rycarya-smerti/", "expect_status": 301, "expect_redirect_path": "/hearthstone-top-decks/death-knight/", "expect_max_hops": 1},

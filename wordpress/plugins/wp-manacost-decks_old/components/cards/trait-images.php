@@ -121,7 +121,32 @@ trait HS_Decks_Card_Images {
         return implode(', ', $bounded_candidates);
     }
 
-    private function render_deck_image_markup($thumbnail_id, $title, $priority_image = false, $wide_image = false) {
+    /** Deckview names the upload after the code, before WordPress translates the heading. */
+    private function needs_russian_preview($post_id, $title, $code, $url) {
+        if (!$post_id || $code === '' || !class_exists('Unified_HS_Archetype_Translations')
+            || !Unified_HS_Archetype_Translations::has_cyrillic($title)) {
+            return false;
+        }
+        $file = wp_basename((string) wp_parse_url($url, PHP_URL_PATH));
+        $hash = substr(hash('sha256', $code), 0, 12);
+        if (!preg_match('/^deck-' . $hash . '(?:-[0-9]+)?\.(?:jpg|png)(?:\.webp)?$/D', $file)) {
+            return false;
+        }
+        $deck = get_post($post_id);
+        if (!$deck || $deck->post_type !== 'hs_deck' || $deck->post_status !== 'publish' || $deck->post_password !== '') {
+            return false;
+        }
+
+        // The title can be translated on display or on insert. In the latter case the source is kept separately.
+        foreach ($this->get_archetype_lookup_names($post_id, $deck->post_title, array()) as $original) {
+            if (Unified_HS_Archetype_Translations::looks_english($original)) {
+                return (bool) Unified_HS_Deck_Visibility::feed_ids(array($post_id));
+            }
+        }
+        return false;
+    }
+
+    private function render_deck_image_markup($thumbnail_id, $title, $priority_image = false, $wide_image = false, $post_id = 0, $deck_code = '', $feed_card = false) {
         $image = $this->get_attachment_image_render_data($thumbnail_id);
         if (empty($image['src'])) {
             return '';
@@ -150,6 +175,9 @@ trait HS_Decks_Card_Images {
             'sizes' => $responsive_sizes,
         );
 
+        if ($feed_card && $this->needs_russian_preview($post_id, $title, $deck_code, $image['fallback_src'])) {
+            $attributes['data-deckview-ru'] = '1';
+        }
         if ($image['fallback_src'] !== '' && $image['fallback_src'] !== $image['src']) {
             $attributes['data-fallback'] = $image['fallback_src'];
         }
