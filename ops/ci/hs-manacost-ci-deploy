@@ -241,27 +241,41 @@ PYTHON
 sync_owned_tree() {
   local source="$1"
   local destination="$2"
-  local mode=go-w
+  local mode=go-w changes
   local -a production_flags=()
   shift 2
   if [[ "$code_owner" == root ]]; then
     # Replace managed bytes even if an old destination matches size and mtime.
     mode=go-w,ug-s
     production_flags=(--ignore-times --no-links --no-devices --no-specials)
-    # Runtime exclusions (hs-tooltip) always use the full, protected sync.
-    # A partial list from a failed comparison must never reach rsync.
-    local changes
-    if (( $# == 0 )) && [[ -d "$destination" ]] && changes=$(changed_files "$source" "$destination"); then
-      if [[ -n "$changes" ]]; then
-        rsync -a --files-from=- --no-implied-dirs --omit-dir-times --safe-links \
-          --chown="$code_owner:koloda" --chmod="$mode" "${production_flags[@]}" "$source/" "$destination/" <<< "$changes" || return $?
-        printf 'Delta: %d changed file(s) in %s\n' "$(wc -l <<< "$changes")" "${destination##*/}" >&2
-      fi
-      return 0
-    fi
   fi
+  local -a args=(-a --safe-links --chown="$code_owner:koloda" --chmod="$mode" "${production_flags[@]}" "$@")
+  # Runtime exclusions (hs-tooltip) always use the full, protected sync.
+  # A partial list from a failed comparison must never reach rsync.
+  if [[ "$code_owner" == root && $# == 0 && -d "$destination" ]] && changes=$(changed_files "$source" "$destination"); then
+    [[ -n "$changes" ]] || return 0
+    args+=(--files-from=- --no-implied-dirs --omit-dir-times)
+    # WordPress loads root PHP files immediately. rsync sorts them before
+    # their dependencies even with --files-from, so finish the latter first.
+    if [[ "$destination" == */wp-content/mu-plugins ]]; then
+      rsync "${args[@]}" --include='/*/' --exclude='/*.php' "$source/" "$destination/" <<< "$changes" || return $?
+      args+=(--include='/*.php' --exclude='*')
+    fi
+    rsync "${args[@]}" "$source/" "$destination/" <<< "$changes" || return $?
+    printf 'Delta: %d changed file(s) in %s\n' "$(wc -l <<< "$changes")" "${destination##*/}" >&2
+    return 0
+  fi
+
   mkdir -p "$destination"
-  rsync -a --delete-delay --safe-links --chown="$code_owner:koloda" --chmod="$mode" "${production_flags[@]}" "$@" "$source/" "$destination/"
+  if [[ "$destination" == */wp-content/mu-plugins ]]; then
+    # Keep obsolete dependencies until their loaders are replaced or removed.
+    # --force still allows a file to replace an obsolete directory on this pass.
+    rsync "${args[@]}" --force --include='/*/' --exclude='/*.php' "$source/" "$destination/" || return $?
+    rsync "${args[@]}" --delete-delay --exclude='/*/' --include='/*.php' --exclude='/*' "$source/" "$destination/" || return $?
+    # Prune only, without transferring the tree a second time.
+    args+=(--existing --ignore-existing)
+  fi
+  rsync "${args[@]}" --delete-delay "$source/" "$destination/"
 }
 
 sync_owned_tree "$workspace_real/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins"

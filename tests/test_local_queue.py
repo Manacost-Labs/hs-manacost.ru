@@ -3,6 +3,7 @@ import fcntl
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,12 +50,12 @@ class LocalQueueTests(unittest.TestCase):
             gib = 1024 ** 3
             (scope / 'memory.high').write_text('max')
             (group / 'memory.high').write_text(str(16 * gib))
-            (group / 'memory.current').write_text(str(8 * gib))
-            self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
-            self.assertFalse(queue.short_on_memory(scope, root, 'check'))
-            (group / 'memory.current').write_text(str(14 * gib))
-            self.assertTrue(queue.short_on_memory(scope, root, 'check'))
-            self.assertTrue(queue.short_on_memory(scope, root, 'code-quality'))
+            (group / 'memory.current').write_text(str(11 * gib))
+            for goal in ('quality-phpstan', 'code-quality', 'quality-changed', 'check'):
+                self.assertFalse(queue.short_on_memory(scope, root, goal))
+            (group / 'memory.current').write_text(str(12 * gib))
+            for goal in ('quality-phpstan', 'code-quality', 'quality-changed', 'check'):
+                self.assertTrue(queue.short_on_memory(scope, root, goal))
             self.assertFalse(queue.short_on_memory(scope, root, 'focused'))
             (group / 'memory.current').write_text(str(6 * gib))
             self.assertFalse(queue.short_on_memory(scope, root, 'code-quality'))
@@ -105,13 +106,14 @@ sys.exit(17)
                                                    cwd=linked, env=env, text=True).strip())
             locks = [common / "hs-local-suites.lock", common / "hs-local-preflight.lock",
                      private / "hs-worktree.lock", common / "hs-local-checks.lock"]
-            for goal in ("check", "code-quality", "visual", "ops/integration/run.sh"):
+            preflight = ("check", "code-quality", "quality-phpstan", "quality-changed")
+            for goal in (*preflight, "visual", "ops/integration/run.sh"):
                 with self.subTest(goal=goal):
                     result = subprocess.run([sys.executable, "-c", runner, SCRIPT, sys.executable,
                                              "-c", probe, *locks, goal], cwd=linked, env=env, timeout=5,
                                             text=True, capture_output=True)
                     self.assertEqual(result.returncode, 17, result.stderr)
-                    lanes = ["free", "busy"] if goal in ("check", "code-quality") else ["busy", "free"]
+                    lanes = ["free", "busy"] if goal in preflight else ["busy", "free"]
                     self.assertEqual(result.stdout.splitlines(), lanes + ["busy", "busy"])
                     for lock in locks:
                         with lock.open() as handle:
@@ -219,6 +221,41 @@ print(sys.argv[-1])
             quick.symlink_to(root / "gate.py")
             self.assertEqual(run(0, "check"), full)
 
+    def test_installed_analyzers_run_only_in_the_memory_checked_queue(self):
+        # Exercise discovery with a fake Composer installation in an isolated checkout.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {"PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run(["git", "init", "-q"], cwd=root, env=env, check=True)
+            for name in ("Makefile", "ops/ci/run-tests.py", "tests/test_project_architecture.py", "phpcs-strict.xml.dist"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(ROOT / name, root / name)
+            for name in ("ops/code-quality", "ops/contracts"):
+                shutil.copytree(ROOT / name, root / name)
+            (root / "ops/code-quality/local-queue.py").write_text(f"""
+import runpy, sys
+main = runpy.run_path({str(SCRIPT)!r})['main']
+main.__globals__.update(SERVER=main.__globals__['Path']('no-host-services'))
+main(sys.argv[1:])
+""")
+            (root / "ops/code-quality/run.sh").write_text("#!/bin/sh\nexit 0\n")
+            probe = root / "vendor/bin/phpstan"
+            probe.parent.mkdir(parents=True)
+            probe.write_text('#!/bin/sh\necho "$HS_LOCAL_GOAL" >> "$HOME/calls"\nexit 2\n')
+            probe.chmod(0o700)
+
+            def run(target):
+                return subprocess.run(["make", "-s", target], cwd=root, env=env, timeout=90,
+                                      capture_output=True, text=True)
+
+            ordinary = run("test")
+            calls = root / "calls"
+            self.assertFalse(calls.exists(), "make test started Composer's PHPStan without a memory reservation")
+            self.assertEqual(0, ordinary.returncode, ordinary.stdout + ordinary.stderr)
+            checked = run("quality-changed")
+            self.assertNotEqual(0, checked.returncode, "an analyzer failure must stop the quality gate")
+            self.assertEqual(["quality-changed"], calls.read_text().splitlines())
+
     def test_queue_is_local_and_leaves_the_test_recipes_intact(self):
         for ci in ("", "true"):
             run = subprocess.run(["make", "-n", "visual"], cwd=ROOT, check=True,
@@ -256,7 +293,9 @@ print(sys.argv[-1])
 
     def test_memory_admission_separates_short_checks_serial_phpstan_and_other_jobs(self):
         for goal, available, blocked in (("focused", 11, False), ("check", 11, True),
-                                         ("check", 13, False), ("code-quality", 13, False),
+                                         ("check", 13, False), ("code-quality", 12, False),
+                                         ("quality-changed", 11, True), ("quality-phpstan", 12, False),
+                                         ("quality-phpstan", 11, True), ("quality-changed", 12, False),
                                          ("code-quality", 11, True), ("visual", 13, True),
                                          ("focused", 7, True)):
             with self.subTest(goal=goal, available=available):
@@ -333,8 +372,12 @@ print(sys.argv[-1])
             self.assertEqual(1, line.count("local-queue.py"))
             self.assertIn("make --jobs=3 --output-sync=target", line)
             self.assertTrue(line.strip().endswith('"$HS_LOCAL_GOAL"'))
-        for target in ("test", "reader-test", "code-quality", "quality-phpstan"):
+        for target in ("test", "reader-test", "articles-mcp-test", "code-quality", "quality-phpstan"):
             self.assertIn("local-queue.py", dry(target))
             self.assertNotIn("--jobs=3", dry(target))
+        for environment in ({"GITHUB_ACTIONS": "true"}, {"HS_LOCAL_SLOT": "1"}):
+            article_tests = dry("articles-mcp-test", **environment)
+            self.assertNotIn("local-queue.py", article_tests)
+            self.assertIn("npm test --prefix services/articles-mcp", article_tests)
         self.assertIn("php-lint.py --jobs 4", dry("php-lint", HS_LOCAL_SLOT="1", HS_LOCAL_GOAL="check"))
         self.assertIn("getconf", dry("php-lint", GITHUB_ACTIONS="true"))

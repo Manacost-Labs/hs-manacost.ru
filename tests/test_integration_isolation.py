@@ -12,6 +12,39 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class IntegrationIsolationTests(unittest.TestCase):
+    def test_reused_stacks_load_each_refreshed_page_without_a_previous_shared_install(self):
+        for suite in ('assemble', 'bg-heroes', 'bg-timewarp', 'editor-toolbar', 'matchups'):
+            with self.subTest(suite=suite), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                scripts = root / 'ops/integration'
+                scripts.mkdir(parents=True)
+                for script in ('scope.sh', suite + '.sh'):
+                    shutil.copyfile(ROOT / 'ops/integration' / script, scripts / script)
+                (root / 'tests').symlink_to(ROOT / 'tests')
+                (root / 'wordpress/plugins').mkdir(parents=True)
+                (root / 'wordpress/mu-plugins').symlink_to(ROOT / 'wordpress/mu-plugins')
+                # The toolbar also copies the regular plugins, irrelevant to PHP loading here.
+                for plugin in (ROOT / 'wordpress/plugins').iterdir():
+                    if plugin.is_dir():
+                        (root / 'wordpress/plugins' / plugin.name).mkdir()
+                fixture = root / '.artifacts/integration'
+                mu = fixture / 'site/wp-content/mu-plugins'
+                for name in ('hs-soft-nav', 'hs-manacost-site-header', 'manacost-color-scheme'):
+                    (mu / name).mkdir(parents=True)
+                (mu.parent / 'plugins').mkdir()
+                (fixture / 'runtime.env').touch()
+                # Stop at the first container command after the real copy steps.
+                docker = root / 'docker'
+                docker.write_text('#!/bin/sh\n[ "$1" = info ] || exit 77\n')
+                docker.chmod(0o700)
+                result = subprocess.run(['bash', scripts / (suite + '.sh'), '--reuse'],
+                                        env={'PATH': f'{root}:/usr/bin:/bin'}, capture_output=True, text=True, timeout=15)
+                self.assertEqual(77, result.returncode, result.stderr)
+                page = 'bg-timewarp' if suite == 'editor-toolbar' else suite
+                load = subprocess.run(['php', '-r', 'define("ABSPATH", __DIR__); require "page.php"; require "seo.php";'],
+                                      cwd=mu / ('hs-' + page), capture_output=True, text=True, timeout=5)
+                self.assertEqual(0, load.returncode, load.stderr)
+
     def test_two_worktrees_have_separate_cleanup_targets(self):
         names = []
         with tempfile.TemporaryDirectory() as temporary:

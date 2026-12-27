@@ -91,7 +91,6 @@ class KHSH_Polls {
             return;
         }
         
-        // Проверяем, голосовал ли уже пользователь (по IP и cookie)
         $user_voted = $this->check_user_voted($poll_id);
         if ($user_voted) {
             wp_send_json_error(['message' => 'Вы уже голосовали в этом опросе']);
@@ -129,14 +128,7 @@ class KHSH_Polls {
     }
 
     public function check_user_voted($poll_id) {
-        // Проверяем только cookie - это основной механизм для отслеживания на уровне устройства/браузера
-        // IP не используется для блокировки, так как разные устройства могут иметь один внешний IP
-        $cookie_name = 'khs_poll_voted_' . $poll_id;
-        if (isset($_COOKIE[$cookie_name]) && !empty($_COOKIE[$cookie_name])) {
-            return true;
-        }
-        
-        return false;
+        return khs_poll_check_user_voted($poll_id);
     }
 
     private function mark_user_voted($poll_id, $option = null) {
@@ -145,9 +137,6 @@ class KHSH_Polls {
         $cookie_name = 'khs_poll_voted_' . $poll_id;
         $cookie_value = $option ? $option : '1';
         setcookie($cookie_name, $cookie_value, time() + YEAR_IN_SECONDS, '/');
-        
-        // IP больше не сохраняем - используем только cookie для проверки голосования
-        // Это позволяет пользователям голосовать с разных устройств независимо
     }
     
     private function unmark_user_voted($poll_id) {
@@ -211,45 +200,11 @@ class KHSH_Polls {
             'message' => 'Ваш голос отменен'
         ]);
     }
-
-    private function get_user_ip() {
-        $ip = '0.0.0.0';
-        
-        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            $ip = $_SERVER['HTTP_CLIENT_IP'];
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            // HTTP_X_FORWARDED_FOR может содержать несколько IP через запятую
-            // Берем первый IP (настоящий IP клиента)
-            $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-            $ip = trim($ips[0]);
-        } elseif (!empty($_SERVER['HTTP_X_REAL_IP'])) {
-            $ip = $_SERVER['HTTP_X_REAL_IP'];
-        } elseif (!empty($_SERVER['REMOTE_ADDR'])) {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        }
-        
-        // Очищаем IP от пробелов и проверяем валидность
-        $ip = trim($ip);
-        
-        // Базовая валидация IPv4 и IPv6
-        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
-            $ip = '0.0.0.0';
-        }
-        
-        return $ip;
-    }
 }
 
 // Вспомогательная функция для проверки голосования
 function khs_poll_check_user_voted($poll_id) {
-    // Проверяем только cookie - это основной механизм для отслеживания на уровне устройства/браузера
-    // IP не используется для блокировки, так как разные устройства могут иметь один внешний IP
-    $cookie_name = 'khs_poll_voted_' . $poll_id;
-    if (isset($_COOKIE[$cookie_name]) && !empty($_COOKIE[$cookie_name])) {
-        return true;
-    }
-    
-    return false;
+    return !empty($_COOKIE['khs_poll_voted_' . $poll_id]);
 }
 
 // Функция-рендер шорткода

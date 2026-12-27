@@ -54,6 +54,13 @@ require $plugins . 'hs-manacost-seo-audit/class-sections-sitemap.php';
 $renameHooks = ['edited_deck_archetype', 'hs_archetypes_lookup_updated'];
 $registered = $hooks;
 check(in_array(['HS_Meta_Page', 'pre_handle_404'], $hooks['pre_handle_404'][20], true), 'after Newspaper');
+$tables = $hooks['hs_meta_table_paths'][10][0] ?? null;
+check(is_callable($tables) && ['standard' => '/meta/', 'wild' => '/meta/wild/'] === $tables([]), 'Expose both public tables to report archives');
+foreach (['hs_meta_disabled', 'hs_archetypes_disabled'] as $option) {
+    $options[$option] = true;
+    check([] === $tables([]), "Hide table links when $option is enabled");
+    unset($options[$option]);
+}
 foreach (['/meta/' => 'standard', '/meta/wild/' => 'wild', '/standard/meta/' => 'standard',
           '/standard/meta/wild' => 'wild', '/META' => 'standard'] as $path => $format) {
     $_SERVER['REQUEST_URI'] = $path;

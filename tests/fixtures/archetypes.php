@@ -731,9 +731,13 @@ $sitemap_terms = [(object)['term_id'=>77,'slug'=>'mapped','count'=>1], (object)[
 check([home_url('/deck-archetype/legacy/')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), 'Only unmapped archives in legacy sitemap');
 HS_Manacost_SEO_Sections_Sitemap::register();
 apply_filters('update_option_hs_decks_cache_version', 2);
+$hooks['hs_decks_archetype_sitemap_cacheable'][] = static fn() => false;
+$hooks['hs_decks_archetype_primary_modes'][] = static fn() => [];
+check([] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(), 'No fabricated formats during a failed lookup');
+unset($hooks['hs_decks_archetype_sitemap_cacheable'], $hooks['hs_decks_archetype_primary_modes']);
 $hooks['hs_decks_archetype_primary_modes'][] = static fn($fallback, $ids) => in_array(78, $ids, true) ? [78 => 'volnyj'] : [];
 check([home_url('/deck-archetype/legacy/?hs_mode=volnyj')] === HS_Manacost_SEO_Sections_Sitemap::archetype_urls(),
-    'The sitemap uses the public archive format and skips empty terms');
+    'After recovery the sitemap uses the public archive format and skips empty terms');
 unset($hooks['hs_decks_archetype_primary_modes']);
 apply_filters('update_option_hs_decks_cache_version', 3);
 $sitemap_terms = [];
@@ -824,14 +828,14 @@ Manacost_Koloda_API::$files['catalog-standard']['data'][0]['decks'] = $catalog['
 check('updated' === $reload() && 'arcane_seal_nerf' === $row['decks_period'], 'Prefer current builds as soon as available');
 HS_Archetypes_Data::save($snapshot);
 
-if (!class_exists('HS_Card_Library_Snapshot')) {
-    final class HS_Card_Library_Snapshot {
-        public static function cards(): array {
-            return [132663 => ['id'=>'BE_EVENT_106','cost'=>5], 2 => ['id'=>'OTHER','cost'=>1], 3 => ['id'=>'FREE','cost'=>0]];
-        }
-    }
-}
+$known = [2 => ['OLD', 'B', 7, '']];
+check($known === HS_Archetypes_Names::refresh_costs($known, [2]), 'No provider leaves the known cost intact');
+add_filter('hs_deck_card_costs', static function ($costs, $ids) {
+    $GLOBALS['bulk'][] = $ids;
+    return [132663 => 5, 3 => 0] + $costs;
+});
 $costs = HS_Archetypes_Names::refresh_costs([132663=>['BE_EVENT_106','Чародейская печать',4,'epic'], 2=>['OLD','B',7,''], 3=>['FREE','C',1,''], 4=>['KEEP','D',2,'']], [132663,2,3,4,5]);
+check(($bulk ?? []) === [[132663=>'BE_EVENT_106',2=>'OLD',3=>'FREE',4=>'KEEP']], 'Request current costs once, only for known printings in use');
 check([5,7,0,2] === array_column($costs, 2), 'Refresh nerfed cards, accept zero and preserve missing or mismatched cards');
 
 require __DIR__ . '/archetypes/availability.php';

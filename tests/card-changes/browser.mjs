@@ -115,6 +115,8 @@ try {
     // The block editor occasionally fails to bootstrap on a loaded runner (also seen in the article-cards suite): one reload.
     const editorReady = () => blockPage.waitForFunction(() => window.wp?.data?.select('core/editor')?.getCurrentPostId(), null, { timeout: 45000 });
     await editorReady().catch(async () => { await blockPage.reload(); await editorReady(); });
+    assert.equal(await blockPage.locator('#hs-api-gallery-dialog, #hs-api-gallery-editor-js, #hs-api-gallery-editor-css').count(), 0,
+      'Gutenberg must not load a Classic Editor picker without its media button');
     // A fresh site shows the welcome guide a moment after the editor is ready.
     await blockPage.getByRole('button', { name: 'Close', exact: true }).click({ timeout: 8000 }).catch(() => {});
     await blockPage.locator('.hs-card-changes-open').first().click();
@@ -355,9 +357,9 @@ try {
 
   await gutenberg();
   await permissions();
-  // Errors raised by other first-party editors (e.g. hs-api-gallery in Gutenberg) predate this feature and are reported, not hidden.
-  report.preexisting = report.errors.filter(error => !/hs-card-changes/.test(error.stack || ''));
-  assert.deepEqual(report.errors.filter(error => /hs-card-changes/.test(error.stack || '')), [], 'No page errors from the card changes plugin');
+  const editorError = error => /hs-card-changes|hs-api-gallery/.test(error.stack || '');
+  report.preexisting = report.errors.filter(error => !editorError(error));
+  assert.deepEqual(report.errors.filter(editorError), [], 'No card changes or gallery errors in either editor');
 } catch (error) {
   await page.screenshot({ path: `${shots}/failure.png`, fullPage: true }).catch(() => {});
   report.failure = String(error.stack || error);

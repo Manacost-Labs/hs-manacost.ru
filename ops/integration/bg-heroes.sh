@@ -17,6 +17,7 @@ if [[ "${1:-}" != --reuse ]]; then
     "$ROOT_DIR/ops/integration/start.sh"
 fi
 site="$ROOT_DIR/.artifacts/integration/site"
+integration_refresh_tool_modules "$site/wp-content/mu-plugins"
 mkdir -p .artifacts/bg-heroes/screenshots "$site/.integration/bg-heroes"
 cp tests/fixtures/bg-heroes/hero-stats.json "$site/.integration/bg-heroes/"
 cp tests/bg-heroes/setup.php "$site/.integration/bg-heroes-setup.php"

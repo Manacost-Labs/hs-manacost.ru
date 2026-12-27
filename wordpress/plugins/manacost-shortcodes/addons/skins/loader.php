@@ -6,7 +6,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MCS_SKINS_VERSION', '1.6.1' );
+define( 'MCS_SKINS_VERSION', '1.6.1.1' );
 
 add_action(
 	'init',

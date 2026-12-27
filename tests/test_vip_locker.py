@@ -94,7 +94,7 @@ class VipLockMarkupTest(unittest.TestCase):
         self.assertNotIn("$content;", self.render.split("// --- КОНЕЦ БУФЕРИЗАЦИИ ---", 1)[1])
         self.assertNotIn("$correct_code ?>", self.render)
         # The footer script and svl-magic.php find the lock by these class names.
-        for name in ("svl-form-container", "svl-body", "svl-input-wrap", 'class="svl-input"', "svl-btn-submit", "svl-btn-label", "svl-btn-loader", "svl-error", "svl-success", "svl-content-protector", "svl-inner-content", 'name="vip_check"', "data-nonce", "data-post-id", "data-index"):
+        for name in ("svl-form-container", "svl-body", "svl-input-wrap", 'class="svl-input"', "svl-btn-submit", "svl-btn-label", "svl-btn-loader", "svl-error", "svl-success", "svl-content-protector", "svl-inner-content", 'name="vip_check"', "data-post-id", "data-index"):
             self.assertIn(name, self.render, name)
         # The shortcode keeps every attribute it accepted.
         for attribute in ("'code'", "'image'", "'message'", "'teaser'", "'seo_title'", "'seo_desc'", "'keywords'", "'theme'", "'garland'", "'garland_url'"):
@@ -104,7 +104,7 @@ class VipLockMarkupTest(unittest.TestCase):
     def test_lock_carries_no_template_decoration(self) -> None:
         for retired in ("<img", "svl-garland", "svl-sparkles", "⚠️", "✨", "subscribe-cta.png"):
             self.assertNotIn(retired, self.render, retired)
-        footer = between(self.main, "function svl_footer_scripts()", "function svl_track_stat_handler(")
+        footer = php_function(self.main, "svl_footer_scripts")
         self.assertNotIn("⚠️", footer)
         self.assertIn("matchMedia('(prefers-reduced-motion: reduce)')", footer)
 

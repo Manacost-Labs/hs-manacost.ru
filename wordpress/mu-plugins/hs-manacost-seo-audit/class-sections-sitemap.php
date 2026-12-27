@@ -170,7 +170,8 @@ final class HS_Manacost_SEO_Sections_Sitemap {
 			$urls[] = $link;
 		}
 		$urls = array_values( array_unique( $urls ) );
-		if ( function_exists( 'set_transient' ) ) {
+		// The deck manager can serve fallback modes while its catalogue is unavailable.
+		if ( function_exists( 'set_transient' ) && apply_filters( 'hs_decks_archetype_sitemap_cacheable', true ) ) {
 			set_transient( $cache_key, $urls, 15 * MINUTE_IN_SECONDS );
 		}
 		return $urls;

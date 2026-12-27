@@ -5,6 +5,10 @@ and public WordPress hooks. No Newspaper/tagDiv vendor code is changed.
 
 ## Editor workflow
 
+The picker uses the Classic Editor media toolbar. Gutenberg has no matching
+button, so it skips the picker dialog, its editor assets and its inline settings.
+Existing galleries still render through the WordPress gallery shortcode.
+
 In Classic Editor click **Создать галерею из API**, select a library/format,
 search by name or ID, and choose static image variants (up to 40). Optionally
 enable reader ratings, then click **Настроить галерею**. After importing each

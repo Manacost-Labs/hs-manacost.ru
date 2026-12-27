@@ -166,7 +166,10 @@ the XML and WebPage schema. The navigation, title and description use the sectio
 The public deck manager supplies the page count for clean class and catalogue routes through
 `hs_decks_public_feed_pages`. If a selection fits the configured scan limit (600 by default),
 the first page counts all visible results after filtering, including game and duplicate checks.
-Larger searches retain the bounded scan and normal SQL pagination. The route caches only the
+Larger searches retain the bounded scan and normal SQL pagination. When a page crosses the
+scan limit, its filtered entries are followed by the remaining rows of that SQL page. For
+16 cards per page, page 38 must include deck 601 and page 39 starts at 609 in an unfiltered feed.
+The route caches only the
 page count for anonymous visitors for two minutes, keyed by class, page size and deck cache
 version. Check that the last link on page one has visible cards and the next page returns 404.
 

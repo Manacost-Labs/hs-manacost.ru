@@ -184,7 +184,6 @@ function check(bool $condition, string $message): void {
     }
 }
 
-require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-category-archive/view.php';
 require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/data.php';
 require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/card.php';
 require WPMU_PLUGIN_DIR . '/hs-bg-timewarp/render.php';
@@ -210,6 +209,12 @@ require __DIR__ . '/../../wordpress/mu-plugins/hs-card-library/sitemap.php';
 
 HS_Card_Library_Page::register();
 HS_Card_Library_Sync::register();
+check(!str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare'), 'data-fallback='), 'The tile works without an art provider');
+HS_Card_Library_Art::register();
+check(str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare'), 'data-fallback="https://art.hearthstonejson.com/v1/256x/TILE_TEST.jpg"'), 'The library provides a fallback for the default strip');
+check(str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare', 1, ['fallback'=>'https://example.test/a']), 'data-fallback="https://example.test/a"'), 'Explicit fallback wins over the crop');
+check(!str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare', 1, ['fallback'=>'']), 'data-fallback='), 'Empty fallback disables the crop');
+check(!str_contains(HS_Card_Tile::html('TILE_TEST', 'A', 1, 'rare', 1, ['art'=>'https://example.test/b']), 'data-fallback='), 'Explicit art bypasses the provider');
 
 /**
  * Route a request like WordPress would and build the page.
@@ -336,6 +341,8 @@ check(0 === apply_filters('hs_deck_card_cost', null, 900011, 'SAMPLE_11'), 'A ze
 check(1 === apply_filters('hs_deck_card_cost', null, 900001, 'SAMPLE_1'), 'A missing deck cost comes from the matching catalog card');
 check(null === apply_filters('hs_deck_card_cost', null, 900011, 'OTHER'), 'Never borrow a mana cost from another printing');
 check(null === apply_filters('hs_deck_card_cost', null, 0, 'UNKNOWN'), 'Unknown mana stays unknown');
+$costs = apply_filters('hs_deck_card_costs', [], [900001=>'SAMPLE_1', 900011=>'SAMPLE_11', 900002=>'OTHER', 0=>'UNKNOWN']);
+check([900001=>1, 900011=>0] === $costs, 'Batch refresh accepts a free card, ignores a different printing and omits missing cards');
 check(count($cards) === count(card_library_constructed()), 'Every constructed card is stored: ' . count($cards));
 $manifest = HS_Card_Library_Snapshot::manifest(HS_Card_Library_Snapshot::CARDS_OPTION);
 check(count($manifest['chunks']) >= 6 && $manifest['count'] === count($cards) && $manifest['std'] > 0, 'Cards are stored in chunks: ' . count($manifest['chunks']));
@@ -855,6 +862,16 @@ check(str_contains($archive, 'aria-current="true">Архив<') && !HS_Card_Libr
 $impact = (string) request('/library/battlegrounds/minions/?sort=impact');
 check(!str_contains($impact, 'class="hscl-tier"'), 'Impact sort keeps a global ranking');
 check(str_contains($impact, 'data-minion=') && !str_contains($impact, 'hscl-card__stats'), 'Impact ranking has comparisons instead of captions');
+$listed = static function (string $html): array {
+    preg_match_all('~<a class="hscl-card__link"[^>]*href="[^"]*-(\d+)/"~', $html, $links);
+    $rows = HS_Card_Library_Snapshot::bg_stats('minion')['rows'];
+    return array_values(array_filter(array_map(static fn($dbf) => $rows[(int) $dbf] ?? null, $links[1])));
+};
+$ranking = $listed($impact);
+check(count($ranking) > 5 && $ranking[0]['place'] < $ranking[0]['without'], 'Impact order starts with a minion that improves the average place');
+check(end($ranking)['place'] > end($ranking)['without'], 'Minions that worsen the place close the impact order');
+$promoted = $listed(explode('id="best-timewarped"', explode('id="best-minions"', $bg)[1] ?? '')[0]);
+check($promoted && !array_filter($promoted, static fn($row) => $row['place'] > $row['without']), 'The overview promotes only minions that improve the place');
 $trinkets = (string) request('/library/battlegrounds/trinkets/');
 check(!str_contains(HS_Card_Library_Meta::current()['description'], 'частота выбора'), 'Trinket listing description reflects the available filters');
 check(!str_contains($trinkets, 'Выбирают <b>') && str_contains($trinkets, 'name="group"'), 'Trinkets omit pick rate but keep the group filter');
@@ -891,6 +908,16 @@ check('' === $finish->invoke(null, 'Золотая', '', '', []), 'Do not invent
 $oneFinish = $finish->invoke(null, 'Золотая', '0/1', '<effect>', ['impact'=>0.0, 'combat'=>null, 'pop'=>12.3]);
 check(str_contains($oneFinish, '0/1') && str_contains($oneFinish, '&lt;effect&gt;') && str_contains($oneFinish, '12,3%') && str_contains($oneFinish, 'Влияние на место 0') && !str_contains($oneFinish, 'Винрейт'), 'Keep zeroes, escape the effect and omit missing metrics');
 check(1 === preg_match('~<figure class="hscl-detail__card"[^>]*><a [^>]+512x/[^>]+data-hs-lightbox[^>]*><img [^>]*srcset=~', $bgcard), 'Regular BG detail links to the larger picture');
+// Snapshots keep provider codes until the next import, so both detail pages name them for the player.
+$codes = json_encode(['terms' => 'Боевой клич, KEYWORD_RESILIENT, BACON_MISSION, ADJACENT_BUFF, UNKNOWN_CODE_9, Боевой клич'], JSON_UNESCAPED_UNICODE);
+$bgFacts = (new ReflectionMethod(HS_Card_Library_Render_BG::class, 'facts'))->invoke(null, $minion, json_decode($codes, true));
+check(str_contains($bgFacts, '<dt>Механики</dt><dd>Боевой клич, Стойкость, Цель</dd>'), 'Battlegrounds mechanics are named in Russian: ' . $bgFacts);
+$cardFacts = (new ReflectionMethod(HS_Card_Library_Render_Card::class, 'facts_rows'))->invoke(null, $parsed_all[0]['card'], ['media' => $codes, 'artist' => ''], ['Набор', '']);
+check('Боевой клич, Стойкость, Цель' === ($cardFacts['Механики'] ?? ''), 'Constructed mechanics are named in Russian');
+$cardFacts = (new ReflectionMethod(HS_Card_Library_Render_Card::class, 'facts_rows'))->invoke(null, $parsed_all[0]['card'], ['media' => '{"terms":"UNKNOWN_CODE_9"}', 'artist' => ''], ['Набор', '']);
+check(!isset($cardFacts['Механики']), 'Without a readable mechanic the row is left out');
+$imported = json_decode(HS_Card_Library_Parse::media(['mechanics' => [['name_ru' => 'IMMUNE'], ['name_ru' => 'Рывок'], ['name_ru' => 'CHARGE']]], 'TEST_1'), true);
+check('Неуязвимость, Рывок' === $imported['terms'], 'The import stores readable mechanics once');
 $clip = new ReflectionMethod(HS_Card_Library_Meta::class, 'clip');
 foreach (['повтор', 'аксессуар', 'маг'] as $word) {
     $prefix = str_repeat('а', 153) . ' ' . $word;

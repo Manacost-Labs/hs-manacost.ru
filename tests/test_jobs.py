@@ -29,7 +29,7 @@ class JobsTest(unittest.TestCase):
             rule = line.strip()
             if not rule or rule.startswith(("/*", "@", "}", "--")) or ":" in rule.split("{")[0] and "{" not in rule:
                 continue
-            if "{" in rule and not rule.startswith(("#mc-jobs", "body:has(#mc-jobs)", "from", "to")):
+            if "{" in rule and not rule.startswith(("#mc-jobs", "body:has(#mc-jobs)", 'html[data-hs-theme="dark"] #mc-jobs', "from", "to")):
                 self.fail(f"Unscoped frontend rule: {rule[:80]}")
         render = (PLUGIN / "render.php").read_text(encoding="utf-8")
         self.assertIn("if ( ! self::is_jobs_request() )", render)

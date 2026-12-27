@@ -52,6 +52,12 @@ class NginxRecentTests(unittest.TestCase):
     def collect(self, **kwargs):
         return self.monitor.collect(self.access, self.error, now=NOW, **kwargs)
 
+    def rotate_gzip(self, path, text, index=1, modified=NOW):
+        rotated = Path(f"{path}.{index}.gz")
+        rotated.write_bytes(gzip.compress(text.encode(), compresslevel=1))
+        os.utime(rotated, (modified, modified))
+        return rotated
+
     def test_counts_recent_errors_and_excludes_stale_and_future(self):
         self.access.write_text(access() + access("10/Sep/2026:11:54:59 +0000")
                                + access("10/Sep/2026:12:10:00 +0000"))
@@ -101,9 +107,7 @@ class NginxRecentTests(unittest.TestCase):
         self.assertEqual(self.collect()["fivexx"], 1)
 
     def test_gzip_rotation_is_included(self):
-        rotated = Path(str(self.access) + ".1.gz")
-        rotated.write_bytes(gzip.compress(access().encode()))
-        os.utime(rotated, (NOW, NOW))
+        self.rotate_gzip(self.access, access())
         self.assertEqual(self.collect()["fivexx"], 1)
 
     def test_corrupt_gzip_is_unknown(self):
@@ -114,11 +118,150 @@ class NginxRecentTests(unittest.TestCase):
             self.collect()
 
     def test_large_compressed_rotation_does_not_expand_without_limit(self):
-        rotated = Path(str(self.access) + ".1.gz")
-        rotated.write_bytes(gzip.compress(access().encode() * 100))
-        os.utime(rotated, (NOW, NOW))
-        with self.assertRaises(self.monitor.Unknown):
+        self.rotate_gzip(self.access, access() * 100)
+        with self.assertRaisesRegex(self.monitor.Unknown, "compressed_rotation_exceeds_budget"):
             self.collect(byte_limit=512)
+
+    def rotate_large_access(self, status, count=1):
+        then = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=60)
+        stamp = then.strftime("%d/%b/%Y:%H:%M:%S %z")
+        old = (then - dt.timedelta(minutes=10)).strftime("%d/%b/%Y:%H:%M:%S %z")
+        prefix = access(old, 200, "/" + "x" * 1024) * 4096
+        self.rotate_gzip(self.access, prefix + access(stamp, status, "/private") * count, modified=then.timestamp())
+        return then
+
+    def test_only_hs_reads_recent_records_after_a_large_gzip_prefix(self):
+        then = self.rotate_large_access(200)
+        self.access.write_text(access(then.strftime("%d/%b/%Y:%H:%M:%S %z"), 200))
+        log = self.access.parent / "monitor.log"
+        for wrapper, domain, code, message in (
+                ("hs-manacost-healthcheck.sh", "hs-manacost.ru", 0, "OK nginx_recent window_sec=300 requests=2 "),
+                ("koloda-healthcheck.sh", "kolodahearthstone.com", 1,
+                 "UNKNOWN nginx_recent reason=compressed_rotation_exceeds_budget")):
+            with self.subTest(wrapper=wrapper):
+                # Relocate the wrappers' fixed paths, keeping their actual argument lists and helper.
+                source = (HELPER.parent / wrapper).read_text().replace(
+                    f"/var/www/httpd-logs/{domain}.", str(self.access.parent) + "/")
+                self.assertNotIn("/var/www/httpd-logs/", source)
+                log.write_text("")
+                result = subprocess.run(
+                    ["bash", "-c", 'source /dev/stdin; check_recent_nginx_incidents; exit "$STATUS"'],
+                    input=source, capture_output=True, text=True, timeout=5,
+                    env={"PATH": os.environ["PATH"], "HEALTHCHECK_LOG": str(log),
+                         "HEALTHCHECK_NGINX_HELPER": str(HELPER), "HEALTHCHECK_ATTRIBUTION_LOG": str(self.attribution),
+                         "HEALTHCHECK_PLAUSIBLE_ACCESS_LOG": str(self.plausible_access)})
+                self.assertEqual(result.returncode, code, log.read_text() or result.stderr)
+                self.assertIn(message, log.read_text())
+                self.assertNotIn("private", log.read_text())
+        strict = self.run_window("", policy=True)
+        self.assertEqual(strict.returncode, 2, strict.stdout)
+        self.assertIn("compressed_rotation_exceeds_budget", strict.stdout)
+
+    def test_gzip_budgets_are_shared_across_rotations_and_logs_per_collect(self):
+        sources = (
+            (self.access, 1, access(status=503)),
+            (self.access, 2, access(status=200)),
+            (self.plausible_access, 1, access(status=200, uri="/mca/event")),
+            (self.error, 1, "2026/09/10 11:59:00 [error] upstream timed out\n"),
+            (self.attribution, 1, attribution()),
+        )
+        compressed = sum(self.rotate_gzip(path, text, index).stat().st_size for path, index, text in sources)
+        expanded = sum(len(text.encode()) for _, _, text in sources)
+        self.rotate_gzip(self.error, "stale\n", index=2, modified=NOW - 301)
+        options = dict(gzip_tail=True, additional_access_logs=[self.plausible_access], attribution_log=self.attribution)
+        for limit, total in (("GZIP_COMPRESSED_LIMIT", compressed), ("GZIP_EXPANDED_LIMIT", expanded)):
+            with self.subTest(limit=limit), patch.object(self.monitor, limit, total):
+                result = self.collect(**options)
+                self.assertEqual((result["requests"], result["upstream_errors"], result["waf_503_candidate"]), (3, 1, 1))
+            with self.subTest(limit=limit), patch.object(self.monitor, limit, total - 1):
+                with self.assertRaisesRegex(self.monitor.Unknown, "compressed_rotation_exceeds_budget"):
+                    self.collect(**options)
+
+    def test_each_clipped_gzip_needs_a_full_record_before_the_window(self):
+        for path, old, current, key in (
+                (self.access, access("10/Sep/2026:11:54:59 +0000"), access("10/Sep/2026:11:55:00 +0000"), "fivexx"),
+                (self.error, "2026/09/10 11:50:00 [notice] old\n",
+                 "2026/09/10 11:59:00 [error] upstream timed out\n", "upstream_errors"),
+                (self.attribution, attribution(timestamp="2026-09-10T11:50:00+00:00"), attribution(), "waf_503_candidate")):
+            with self.subTest(log=path.name):
+                self.rotate_gzip(path, old * 50 + current)
+                options = dict(gzip_tail=True, byte_limit=512, attribution_log=self.attribution)
+                self.assertEqual(self.collect(**options)[key], 1)
+                rotated = self.rotate_gzip(path, current * 50)
+                with self.assertRaisesRegex(self.monitor.Unknown, "window_exceeds_read_budget"):
+                    self.collect(**options)
+                rotated.unlink()
+
+    def test_invalid_gzip_evidence_is_unknown_without_exposing_rows(self):
+        row = access(uri="/private")
+        damaged = bytearray(gzip.compress(row.encode()))
+        damaged[-8] ^= 1  # CRC, with the payload and length intact.
+        for payload in (damaged, gzip.compress(row.encode())[:-1], b"", gzip.compress(row.rstrip().encode())):
+            with self.subTest(length=len(payload)):
+                Path(f"{self.access}.1.gz").write_bytes(payload)
+                result = self.run_window("", gzip_tail=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertRegex(result.stdout, r"^UNKNOWN nginx_recent reason=\w+\n$")
+                self.assertNotIn("private", result.stdout)
+                self.assertEqual(result.stderr, "")
+
+    def test_ambiguous_rotations_cannot_double_count_requests(self):
+        plain = Path(f"{self.access}.1")
+        self.access.write_text(access())
+        os.link(self.access, plain)
+        os.utime(plain, (NOW, NOW))
+        with self.assertRaises(self.monitor.Unknown):
+            self.collect(gzip_tail=True)
+        plain.unlink()
+        rotated = self.rotate_gzip(self.access, access())
+        plain.write_text(access())
+        os.utime(plain, (NOW, NOW))
+        with self.assertRaises(self.monitor.Unknown):
+            self.collect(gzip_tail=True)
+        plain.unlink()
+        os.link(rotated, f"{self.access}.2.gz")
+        with self.assertRaises(self.monitor.Unknown):
+            self.collect(gzip_tail=True)
+
+    def test_malformed_or_ambiguous_gzip_attribution_is_unknown(self):
+        for label, row in (
+                ("owner", attribution(owner=["private"])),
+                ("endpoint", attribution(endpoint=["private"])),
+                ("retry", attribution(retry_after_present=1.0)),
+                ("duplicate", '{"status":502,' + attribution()[1:]),
+                ("depth", "[" * 1100 + "]" * 1100 + "\n")):
+            with self.subTest(field=label):
+                self.rotate_gzip(self.attribution, row)
+                with self.assertRaises(self.monitor.Unknown):
+                    self.collect(gzip_tail=True, attribution_log=self.attribution)
+
+    def test_gzip_growth_during_read_is_unknown_even_for_valid_padding(self):
+        rotated = self.rotate_gzip(self.access, access())
+        inode = rotated.stat().st_ino
+        fstat = os.fstat
+
+        def append_after_open(fd):
+            info = fstat(fd)
+            if info.st_ino == inode:
+                with rotated.open("ab") as stream:
+                    stream.write(b"\0")
+            return info
+
+        with patch("os.fstat", side_effect=append_after_open), self.assertRaises(self.monitor.Unknown):
+            self.collect(gzip_tail=True)
+
+    def test_rotation_published_while_reading_active_log_is_unknown(self):
+        inode = self.access.stat().st_ino
+        fstat = os.fstat
+
+        def publish_after_open(fd):
+            info = fstat(fd)
+            if info.st_ino == inode:
+                self.rotate_gzip(self.access, access())
+            return info
+
+        with patch("os.fstat", side_effect=publish_after_open), self.assertRaises(self.monitor.Unknown):
+            self.collect(gzip_tail=True)
 
     def test_tail_cutting_into_window_is_unknown(self):
         self.access.write_text(access() * 100)
@@ -281,7 +424,7 @@ class NginxRecentTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("waf_503_candidate=25", result.stdout)
 
-    def run_window(self, accesses, errors="", *, attributed=True, policy=True):
+    def run_window(self, accesses, errors="", *, attributed=True, policy=True, gzip_tail=False):
         then = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=35)
         before = then - dt.timedelta(seconds=60)
         self.access.write_text(accesses.replace("10/Sep/2026:11:59:00 +0000", then.strftime("%d/%b/%Y:%H:%M:%S %z"))
@@ -292,7 +435,20 @@ class NginxRecentTests(unittest.TestCase):
             args.extend(["--attribution-log", str(self.attribution)])
         if policy:
             args.append("--warn-recovered")
+        if gzip_tail:
+            args.append("--gzip-tail")
         return subprocess.run(args, capture_output=True, text=True, timeout=5)
+
+    def test_gzip_tail_preserves_gateway_alarm_without_warning_policy(self):
+        then = self.rotate_large_access(502, 3)
+        gateway = attribution(status=502, endpoint="page", upstream_status="502",
+                              retry_after_present=0, timestamp=then.isoformat())
+        self.rotate_gzip(self.attribution, gateway * 3, modified=then.timestamp())
+        result = self.run_window("", policy=False, gzip_tail=True)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertTrue(result.stdout.startswith("FAIL nginx_recent "), result.stdout)
+        self.assertIn("gateway_5xx=3", result.stdout)
+        self.assertNotIn("private", result.stdout)
 
     def test_occasional_root_denial_keeps_warning_only_with_healthy_home_sample(self):
         good = access(status=200, uri="/")

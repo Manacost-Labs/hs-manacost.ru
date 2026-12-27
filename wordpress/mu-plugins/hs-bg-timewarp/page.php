@@ -7,11 +7,16 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+require_once __DIR__ . '/../common-virtual-page/route.php';
+
 /**
  * Virtual page without a WordPress post, routed like /battleground/games/: the request is mapped to a
  * private query var before the main query, so no 404, guessed redirect or queried object leaks in.
  */
 final class HS_BG_Timewarp_Page {
+
+	use HS_Virtual_Page_Route;
 
 	public const VERSION        = '1.0.0';
 	public const PATH           = '/battleground/timewarp/';
@@ -72,15 +77,6 @@ final class HS_BG_Timewarp_Page {
 	}
 
 	/**
-	 * Whether a request path is the page.
-	 *
-	 * @param string $path Request path without the query string.
-	 */
-	public static function matches( string $path ): bool {
-		return 1 === preg_match( '#^/battleground/timewarp/?$#D', $path );
-	}
-
-	/**
 	 * Public URL of the page for a slice; the default slice has no query string.
 	 *
 	 * @param string $mmr    Public MMR value.
@@ -128,77 +124,12 @@ final class HS_BG_Timewarp_Page {
 		return HS_BG_Timewarp_Data::DEFAULT_MMR === $selection['mmr'] && HS_BG_Timewarp_Data::DEFAULT_PERIOD === $selection['period'];
 	}
 
-	/**
-	 * Replace whatever the rewrite rules matched for the page path.
-	 *
-	 * @param mixed $query_vars Parsed request.
-	 * @return mixed
-	 */
-	public static function request( $query_vars ) {
-		if ( self::disabled() || ! self::matches( self::request_path() ) ) {
-			if ( is_array( $query_vars ) ) {
-				unset( $query_vars[ self::QUERY_VAR ] );
-			}
-			return $query_vars;
-		}
-		return array( self::QUERY_VAR => 1 );
-	}
-
-	/** Whether the main query is the page. */
-	public static function current(): bool {
-		global $wp_query;
-		return $wp_query instanceof WP_Query && $wp_query->is_main_query() && ! $wp_query->is_404() && ! self::disabled() && (bool) $wp_query->get( self::QUERY_VAR );
-	}
-
-	/**
-	 * The page is neither home, archive nor 404.
-	 *
-	 * @param WP_Query $query Query being parsed.
-	 */
-	public static function parse_query( WP_Query $query ): void {
-		if ( ! $query->is_main_query() || ! $query->get( self::QUERY_VAR ) ) {
-			return;
-		}
-		$query->is_home     = false;
-		$query->is_archive  = false;
-		$query->is_404      = false;
-		$query->is_singular = false;
-		$query->is_page     = false;
-	}
-
-	/**
-	 * No database query for the page.
-	 *
-	 * @param mixed    $posts Short-circuit value.
-	 * @param WP_Query $query Query.
-	 * @return mixed
-	 */
-	public static function posts_pre_query( $posts, WP_Query $query ) {
-		return $query->is_main_query() && $query->get( self::QUERY_VAR ) ? array() : $posts;
-	}
-
-	/**
-	 * The empty main query of the page is not a 404.
-	 *
-	 * @param mixed    $handled Short-circuit value.
-	 * @param WP_Query $query   Main query.
-	 * @return mixed
-	 */
-	public static function pre_handle_404( $handled, WP_Query $query ) {
-		return $query->get( self::QUERY_VAR ) ? true : $handled;
-	}
-
 	/** Build the page; the path without the trailing slash redirects to the canonical one. */
 	public static function prepare(): void {
 		if ( ! self::current() ) {
 			return;
 		}
-		if ( self::request_path() !== self::PATH ) {
-			// Slice and campaign arguments survive the redirect.
-			$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through unchanged to a same-site relative redirect.
-			wp_safe_redirect( self::PATH . ( '' === $query ? '' : '?' . $query ), 301 );
-			exit;
-		}
+		self::redirect_to_path( self::PATH );
 		$selection  = self::current_selection();
 		$snapshot   = HS_BG_Timewarp_Data::snapshot();
 		$slice      = HS_BG_Timewarp_Data::slice( $selection['mmr'], $selection['period'] );
@@ -259,7 +190,7 @@ final class HS_BG_Timewarp_Page {
 		if ( ! self::current() ) {
 			return;
 		}
-		HS_Category_Archive::enqueue_style();
+		HS_Section_Masthead::enqueue_style();
 		wp_enqueue_style( 'hs-bg-timewarp', plugin_dir_url( __FILE__ ) . 'timewarp.css', array(), self::version( 'timewarp.css' ) );
 		wp_enqueue_script(
 			'hs-bg-timewarp',
@@ -348,12 +279,5 @@ final class HS_BG_Timewarp_Page {
 			$urls[] = 'https://' . $mirror . self::PATH;
 		}
 		rocket_clean_files( array_values( array_unique( $urls ) ) );
-	}
-
-	/** Normalized request path without the query string. */
-	private static function request_path(): string {
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared only against the strict route pattern and the canonical path.
-		$path = wp_parse_url( $uri, PHP_URL_PATH );
-		return is_string( $path ) && '' !== $path ? $path : '/';
 	}
 }

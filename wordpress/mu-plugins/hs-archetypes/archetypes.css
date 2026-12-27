@@ -748,7 +748,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 /* Heat grid: the colour grows with the distance from 50 %; the games count stays quiet. */
 #hs-archetypes .hs-arch-heat {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
 	gap: 6px;
 }
 
@@ -784,9 +784,8 @@ html[data-hs-theme="dark"] #hs-archetypes {
 
 #hs-archetypes .hs-arch-heat__name {
 	grid-area: name;
-	font-size: 13.5px;
-	font-weight: 700;
-	overflow-wrap: anywhere;
+	font: 700 13px/1.25 Roboto, Arial, sans-serif;
+	overflow-wrap: break-word;
 	white-space: normal;
 }
 

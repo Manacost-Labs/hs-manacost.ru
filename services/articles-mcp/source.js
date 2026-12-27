@@ -18,7 +18,8 @@ export class WordPressSource {
     let size = 0; const chunks = [];
     for await (const chunk of response.body) { size += chunk.length; if (size > 8_000_000) throw new Error('source_response_too_large'); chunks.push(chunk); }
     const data = z.array(schema).max(100).parse(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-    return { data, total: response.headers.has('x-wp-total') ? Number(response.headers.get('x-wp-total')) : NaN };
+    const total = response.headers.get('x-wp-total');
+    return { data, total: /^\d+$/.test(total) ? Number(total) : NaN };
   }
   async catalog() {
     const rows = []; let total;
@@ -46,7 +47,8 @@ export class WordPressSource {
     return { results: data, next_page: Number.isFinite(total) && page * 50 < total ? page + 1 : null };
   }
   async documents(ids) {
-    const { data } = await this.request({ include: ids.join(','), per_page: 25, _fields: 'id,link,modified_gmt,title.rendered,content.rendered,content.protected,categories' });
-    return data.filter(row => ids.includes(row.id));
+    const { data, total } = await this.request({ include: ids.join(','), per_page: 25, _fields: 'id,link,modified_gmt,title.rendered,content.rendered,content.protected,categories' });
+    if (total !== ids.length || data.length !== total) throw new Error('source_incomplete_documents');
+    return data;
   }
 }

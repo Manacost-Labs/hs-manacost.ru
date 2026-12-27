@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import sharp from 'sharp';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,6 +7,7 @@ import { ReaderCommentAttachments } from '../comment-attachments.js';
 import { ReaderComments, ReaderCommentError } from '../comments-store.js';
 import { ReaderArticleFavorites } from '../article-favorites.js';
 import { ReaderProfiles } from '../profiles.js';
+import paths from './article-paths.json' with { type: 'json' };
 
 function setup() {
   const db = new DatabaseSync(':memory:');
@@ -64,6 +65,24 @@ test('an attachment is private until the owner publishes it with one comment', a
   }
 });
 
+test('favorite writes and fresh editorial updates accept the same canonical paths as comments', t => {
+  const { db, favorites, profile } = setup();
+  t.after(() => db.close());
+  const article = path => ({ postId: 17, title: 'Статья', path });
+  const save = path => favorites.save('reader-one', profile.id, article(path));
+  const first = save('/old/');
+  const update = path => favorites.reconcile('reader-one', profile.id, first.id, article(path));
+  for (const path of paths.allowed) {
+    assert.equal(update(path).path, path);
+    assert.equal(save(path).path, path);
+  }
+  for (const path of [...paths.denied, '/' + 'a'.repeat(2000), null]) {
+    failure(() => update(path), 400, 'invalid_input');
+    failure(() => save(path), 400, 'invalid_input');
+  }
+  assert.equal(favorites.list('reader-one', profile.id).items[0].path, paths.allowed.at(-1));
+});
+
 test('favorites are private, idempotent, cursor-paginated reader data', () => {
   const fixture = setup();
   try {
@@ -79,12 +98,42 @@ test('favorites are private, idempotent, cursor-paginated reader data', () => {
     }).id, first.id);
     const page = fixture.favorites.list('reader-one', fixture.profile.id, { limit: 1 });
     assert.deepEqual(page.items.map(item => item.id), [second.id]);
-    assert.equal(page.nextCursor, second.id);
-    assert.deepEqual(fixture.favorites.list('reader-one', fixture.profile.id, { cursor: page.nextCursor, limit: 1 }).items.map(item => item.id), [first.id]);
+    for (const cursor of [second.id, page.nextCursor]) {
+      const last = fixture.favorites.list('reader-one', fixture.profile.id, { cursor, limit: 1 });
+      assert.deepEqual(last.items.map(item => item.id), [first.id]);
+      assert.equal(last.nextCursor, null, 'an exactly full final page has no continuation');
+    }
     assert.equal(fixture.favorites.status('reader-one', fixture.profile.id, 17), true);
     assert.equal(fixture.favorites.remove('reader-one', fixture.profile.id, 17).saved, false);
     assert.equal(fixture.favorites.status('reader-one', fixture.profile.id, 17), false);
   } finally {
     fixture.db.close();
+  }
+});
+
+test('favorites resume after deleted rows with tied timestamps and survive service restart', t => {
+  const { db, profile } = setup();
+  t.after(() => db.close());
+  const options = { db, issuer: 'https://identity.example', cursorKey: randomBytes(32), now: () => 123456789 };
+  const favorites = new ReaderArticleFavorites(options);
+  const saved = [1, 2, 3, 4].map(postId => favorites.save('reader-one', profile.id, {
+    postId, title: 'Гайд', path: '/guide/',
+  })).sort((a, b) => a.id < b.id ? 1 : -1);
+  const { items, nextCursor } = favorites.list('reader-one', profile.id, { limit: 2 });
+  assert.deepEqual(items, saved.slice(0, 2));
+  favorites.remove('reader-one', profile.id, items[1].postId);
+  const restarted = new ReaderArticleFavorites(options);
+  assert.deepEqual(restarted.list('reader-one', profile.id, { cursor: nextCursor }),
+    { items: saved.slice(2), nextCursor: null });
+  const list = (cursor, reader = 'reader-one', profileId = profile.id, source = restarted) =>
+    source.list(reader, profileId, { cursor });
+  for (const cursor of [nextCursor, items[0].id]) {
+    failure(() => list(cursor, 'reader-two'), 400, 'invalid_cursor');
+    failure(() => list(cursor, 'reader-one', randomUUID()), 400, 'invalid_cursor');
+    failure(() => list(cursor, 'reader-one', profile.id, new ReaderArticleFavorites({ ...options, issuer: 'other' })), 400, 'invalid_cursor');
+  }
+  const tampered = nextCursor.slice(0, 10) + (nextCursor[10] === 'x' ? 'y' : 'x') + nextCursor.slice(11);
+  for (const cursor of [items[1].id, tampered, nextCursor + '!', 'x'.repeat(2048), '', 1]) {
+    failure(() => list(cursor), 400, 'invalid_cursor');
   }
 });

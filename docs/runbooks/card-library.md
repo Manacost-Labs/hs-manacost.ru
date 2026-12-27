@@ -60,8 +60,8 @@ handler, which would force a 404 on an attachment hit. The integration setup rec
 - Card pages show no database numbers, statuses or list controls: a fact stays only when a player can use it.
   A generic picture label («Связанная карта») is hidden until the card's own name is known.
 - Battlegrounds: kind tabs, tier-grouped grids («Таверна N»), local tribe icons and tier medals, a trinket-group select
-  and pool/archive links. Minions show average place and impact (place with minus place without,
-  negative is better), trinkets show pick rate. A sort is offered only when its statistic has values.
+  and pool/archive links. Minions show average place and impact (place without minus place with,
+  positive is better), trinkets show pick rate. A sort is offered only when its statistic has values.
 - Empty states: before the first import a short «обновляется» line and no filters or grid; a filter
   that finds nothing shows «Таких карт нет» with a reset link. The «Найдено N» line appears only on a
   filtered list (the header already counts the whole list).
