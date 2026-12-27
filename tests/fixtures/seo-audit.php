@@ -163,6 +163,7 @@ $graph->add(
 		'@type'         => 'Organization',
 		'url'           => 'https://hs-manacost.ru/',
 		'name'          => 'Манакост',
+		'sameAs'        => array( 'https://t.me/manacost_ru' ),
 	)
 );
 $graph->add(
@@ -177,6 +178,8 @@ check( 'Article' === $graph->nodes['https://hs-manacost.ru/old-news/#article']['
 check( in_array( 'Манакост', $graph->nodes['https://hs-manacost.ru/#website']['alternateName'] ?? array(), true ), 'WebSite enriched with brand alternateName' );
 check( 'SearchAction' === ( $graph->nodes['https://hs-manacost.ru/#website']['potentialAction']['@type'] ?? '' ), 'WebSite enriched with SearchAction' );
 check( in_array( 'Manacost', $graph->nodes['https://hs-manacost.ru/#organization']['alternateName'] ?? array(), true ), 'Organization enriched with brand alternateName' );
+$org_same_as = $graph->nodes['https://hs-manacost.ru/#organization']['sameAs'] ?? array();
+check( array( 'https://t.me/manacost_ru', 'https://vk.com/manacost' ) === $org_same_as, 'Organization sameAs merges VK without duplicating Telegram' );
 
 // 5b. Virtual class route own URL, breadcrumbs and schema graph alignment.
 $_SERVER['REQUEST_URI'] = '/hearthstone-top-decks/mag/';
@@ -210,5 +213,68 @@ $cards = array(
 check( 'Вестник рока' === $S::resolve_card_alt_from_src( 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/NEW1_021.png', $cards ), 'card alt from hearthstonejson' );
 check( 'Рагнарос Повелитель Огня' === $S::resolve_card_alt_from_src( 'https://hs-manacost.ru/?hs_tooltip_img=https%3A%2F%2Fart.hearthstonejson.com%2Fv1%2Frender%2Flatest%2FruRU%2F256x%2FEX1_298.png', $cards ), 'card alt from tooltip proxy url' );
 check( '' === $S::resolve_card_alt_from_src( 'https://hs-manacost.ru/wp-content/uploads/2026/12/banner.png', $cards ), 'non-card image returns empty' );
+
+// 7. RSS Discover enrichment: description fallback without VIP leak + Media RSS tag.
+check(
+	'Готовое SEO-описание статьи.' === HS_Manacost_SEO_Content::build_rss_description( '  <b>Готовое</b> SEO-описание статьи.  ', '<p>Текст</p>', 'Заголовок' ),
+	'RSS prefers explicit IndexPilot description'
+);
+$vip_rss = HS_Manacost_SEO_Content::build_rss_description(
+	'',
+	'<p>Публичный лид.</p>[panelVIP]Секрет 1[/panelVIP][vip_locker]Секрет 2[/vip_locker][paywall]Секрет 3',
+	'VIP-гайд'
+);
+check( 'Публичный лид.' === $vip_rss && ! str_contains( $vip_rss, 'Секрет' ), 'RSS strips paired and unclosed VIP blocks' );
+$nested_vip = HS_Manacost_SEO_Content::build_rss_description(
+	'',
+	'Начало [vip_locker]Внутри 1 [vip_locker]Внутри 2[/vip_locker] УТЕЧКА[/vip_locker] Финал',
+	'Вложенный VIP'
+);
+check( 'Начало Финал' === $nested_vip && ! str_contains( $nested_vip, 'УТЕЧКА' ), 'RSS strips nested same-tag VIP lockers without leaking outer content' );
+$attr_vip = HS_Manacost_SEO_Content::build_rss_description(
+	'',
+	'Лид [vip_locker=123]Секрет A[/vip_locker] [panelVIP=1]Секрет B[/panelVIP] [private]Секрет C[/private] [onp-sl]Секрет D[/onp-sl] [vip_locker /] Хвост [unreg=5]',
+	'Атрибутный VIP'
+);
+check( 'Лид Хвост' === $attr_vip && ! str_contains( $attr_vip, 'Секрет' ) && ! str_contains( $attr_vip, 'unreg' ), 'RSS strips [tag=val], private, onp-sl, self-closing lockers and unregistered [tag=val]' );
+$xml_unsafe = HS_Manacost_SEO_Content::build_rss_description( "Тест ]]&gt; <tag> & \x1F конец", '', 'Заголовок' );
+check( ! str_contains( $xml_unsafe, "\x1F" ), 'RSS strips illegal XML 1.0 control characters' );
+$xml_encoded = HS_Manacost_SEO_Content::encode_rss_text( $xml_unsafe );
+check( ! str_contains( $xml_encoded, ']]>' ) && str_contains( $xml_encoded, ']]&gt;' ) && str_contains( $xml_encoded, '&amp;' ), 'RSS XML encoding prevents CDATA breakout and escapes XML entities' );
+$block_rss = HS_Manacost_SEO_Content::build_rss_description(
+	'',
+	'[quote_block]Важная цитата.[/quote_block] [hs_deck id=1]',
+	'Гайд'
+);
+check( 'Важная цитата.' === $block_rss, 'RSS keeps non-paywall *block* shortcodes text and strips unknown shortcodes' );
+$long_lead = str_repeat( 'Слово ', 60 );
+$clipped   = HS_Manacost_SEO_Content::build_rss_description( '', '<p>' . $long_lead . '</p>', 'Длинная статья' );
+check( mb_strlen( $clipped, 'UTF-8' ) <= 220 && str_ends_with( $clipped, '…' ), 'RSS clips long body lead cleanly' );
+$fallback_rss = HS_Manacost_SEO_Content::build_rss_description( '', '[vip_locker]Только VIP[/vip_locker]', 'Зи Шаман' );
+check( str_contains( $fallback_rss, 'Зи Шаман' ) && ! str_contains( $fallback_rss, 'Только VIP' ), 'RSS falls back to title when body is fully locked' );
+$media_tag = HS_Manacost_SEO_Content::format_rss_media_tag( 'https://hs-manacost.ru/wp-content/uploads/2026/12/cover.jpg#frag', 'image/jpeg', 1200, 630 );
+check(
+	"\t\t<media:content url=\"https://hs-manacost.ru/wp-content/uploads/2026/12/cover.jpg\" medium=\"image\" type=\"image/jpeg\" width=\"1200\" height=\"630\" />" === $media_tag,
+	'RSS media:content strips fragment and includes dimensions/mime'
+);
+check( '' === HS_Manacost_SEO_Content::format_rss_media_tag( 'javascript:alert(1)', 'image/jpeg', 1200, 630 ), 'RSS media:content rejects non-HTTP URLs' );
+check( '' === HS_Manacost_SEO_Content::format_rss_media_tag( "https://hs-manacost.ru/a b.jpg", 'image/jpeg', 1200, 630 ), 'RSS media:content rejects URLs with whitespace' );
+
+// 8. Organization.sameAs string coercion & trailing-slash deduplication.
+$org_str_graph        = clone $graph;
+$org_str_graph->nodes = array(
+	'https://hs-manacost.ru/#organization' => array(
+		'@id'    => 'https://hs-manacost.ru/#organization',
+		'@type'  => 'Organization',
+		'name'   => 'Manacost',
+		'sameAs' => 'https://t.me/manacost_ru/',
+	),
+);
+HS_Manacost_SEO_Content::filter_schema_graph( $org_str_graph, null );
+$str_same_as = $org_str_graph->nodes['https://hs-manacost.ru/#organization']['sameAs'] ?? array();
+check(
+	2 === count( $str_same_as ) && in_array( 'https://t.me/manacost_ru/', $str_same_as, true ) && in_array( 'https://vk.com/manacost', $str_same_as, true ),
+	'Organization.sameAs preserves string value and deduplicates trailing-slash variants'
+);
 
 echo "PASS\n";

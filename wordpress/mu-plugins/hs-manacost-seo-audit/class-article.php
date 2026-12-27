@@ -19,7 +19,28 @@ final class HS_Manacost_SEO_Article {
 	/** Run after IndexPilot's own paywall marker. */
 	public static function register(): void {
 		add_action( 'indexpilot_schema_graph', array( self::class, 'graph' ), 30, 2 );
+		add_filter( 'indexpilot_news_sitemap_include_post', array( self::class, 'include_in_news_sitemap' ), 10, 2 );
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 99 );
+	}
+
+	/**
+	 * Keep paywalled VIP posts out of /sitemap-news.xml while retaining them in post sitemaps.
+	 *
+	 * @param bool  $allowed Current decision.
+	 * @param mixed $post    Candidate post.
+	 */
+	public static function include_in_news_sitemap( bool $allowed, $post ): bool {
+		if ( ! $allowed || ! $post instanceof WP_Post ) {
+			return $allowed;
+		}
+		$content = (string) $post->post_content;
+		if ( has_shortcode( $content, 'panelVIP' ) || has_shortcode( $content, 'vip_locker' ) ) {
+			return false;
+		}
+		if ( function_exists( 'has_category' ) && has_category( 'vip', $post ) ) {
+			return false;
+		}
+		return true;
 	}
 
 	/**

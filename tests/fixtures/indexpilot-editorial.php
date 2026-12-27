@@ -101,4 +101,24 @@ check( $selected === HS_IndexPilot_Topics::selection( $with_class, array(), arra
 $dictionary['current']['json'] = json_encode( array( $generic, $exact + $generic ) );
 $selected = HS_IndexPilot_Topics::selection( $cats, array( (object) array( 'slug' => 'special', 'term_id' => 42, 'name' => 'Тест' ) ), array( 'Прист' ) );
 check( 'Сборка' === $selected['topic'], 'updated dictionary and explicit tag win' );
+
+// Discover cover width and og:image mismatch checks in HS_IndexPilot_Admin.
+require __DIR__ . '/../../wordpress/mu-plugins/hs-indexpilot-editorial/admin.php';
+$GLOBALS['attach_meta'] = array(
+	101 => array( 'width' => 1176, 'height' => 597 ),
+	102 => array( 'width' => 1200, 'height' => 630 ),
+	103 => array( 'width' => 1280, 'height' => 720 ),
+);
+function wp_get_attachment_metadata( $id ) { return $GLOBALS['attach_meta'][ $id ] ?? false; }
+$narrow = HS_IndexPilot_Admin::cover_warnings( 101, 0 );
+check( 1 === count( $narrow ) && str_contains( $narrow[0], '1176×597' ) && str_contains( $narrow[0], '1200 px' ), 'warns on 1176x597 cover' );
+check( array() === HS_IndexPilot_Admin::cover_warnings( 102, 0 ), '1200x630 passes Discover width check' );
+check( array() === HS_IndexPilot_Admin::cover_warnings( 102, 102 ), 'matching og:image and thumbnail passes' );
+$mismatch = HS_IndexPilot_Admin::cover_warnings( 101, 103 );
+check( 1 === count( $mismatch ) && str_contains( $mismatch[0], 'og:image' ), 'large og:image over narrow thumb warns only about mismatch' );
+$both = HS_IndexPilot_Admin::cover_warnings( 103, 101 );
+check( 2 === count( $both ) && str_contains( $both[0], '1176×597' ) && str_contains( $both[1], 'og:image' ), 'narrow og:image over large thumb warns on both width and mismatch' );
+check( 0 === HS_IndexPilot_Admin::resolve_cover_id( array( 'og_image_id' => '' ), 'og_image_id', 101 ), 'explicit empty og_image_id clears saved DB fallback' );
+check( 0 === HS_IndexPilot_Admin::resolve_cover_id( array( 'thumbnail_id' => '-1' ), 'thumbnail_id', 101 ), 'WP -1 thumbnail_id resolves to 0' );
+check( 101 === HS_IndexPilot_Admin::resolve_cover_id( array(), 'og_image_id', 101 ), 'omitted og_image_id falls back to saved DB value' );
 echo "PASS\n";

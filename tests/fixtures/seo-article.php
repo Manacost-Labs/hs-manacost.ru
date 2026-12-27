@@ -52,4 +52,27 @@ $post->post_password='protected';
 check(!isset(render_graph()[0]['hasPart']),'Password protected post');
 $post->post_password='';
 check(!isset(render_graph('term')[0]['hasPart']),'Archive with same numeric ID');
+
+// News sitemap exclusion for paywalled / VIP posts.
+$GLOBALS['categories'] = [];
+function has_category($cat, $post = null) { return in_array($cat, $GLOBALS['categories'], true); }
+$open = new WP_Post();
+$open->post_content = 'Open guide text';
+check(HS_Manacost_SEO_Article::include_in_news_sitemap(true, $open) === true, 'Open post allowed in news sitemap');
+$panel = new WP_Post();
+$panel->post_content = 'Teaser [panelVIP]Private[/panelVIP]';
+check(HS_Manacost_SEO_Article::include_in_news_sitemap(true, $panel) === false, 'panelVIP excluded from news sitemap');
+$locker = new WP_Post();
+$locker->post_content = 'Teaser [vip_locker]Private[/vip_locker]';
+check(HS_Manacost_SEO_Article::include_in_news_sitemap(true, $locker) === false, 'vip_locker excluded from news sitemap');
+$GLOBALS['categories'] = ['vip'];
+check(HS_Manacost_SEO_Article::include_in_news_sitemap(true, $open) === false, 'vip category excluded from news sitemap');
+$GLOBALS['categories'] = [];
+check(HS_Manacost_SEO_Article::include_in_news_sitemap(false, $open) === false, 'Existing exclusion preserved');
+check(isset($GLOBALS['hooks']['feed_links_show_comments_feed']), 'Comments feed link filter registered');
+
+// IndexPilot Paywall::has_locked check used directly by NewsProvider.
+require dirname(__DIR__,2).'/wordpress/plugins/indexpilot/src/Schema/Paywall.php';
+check(IndexPilot\Schema\Paywall::has_locked('Teaser [vip_locker]Private[/vip_locker]') === true, 'Paywall detects vip_locker');
+check(IndexPilot\Schema\Paywall::has_locked('Open [quote_block]Quote[/quote_block]') === false, 'Paywall allows quote_block');
 echo "PASS\n";

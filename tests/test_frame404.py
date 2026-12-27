@@ -111,7 +111,7 @@ echo json_encode([
                 self.assertEqual(tip, small)
                 self.assertEqual(full, sizes['full']['url'])
                 self.assertNotIn('#', bg + old)
-                self.assertEqual(meta[:3], [big, 512, 776])
+                self.assertEqual(meta[:3], [big.split('#', 1)[0], 512, 776])
                 for html, a, b in [(grid, '256w', '512w'), (detail, '1x', '2x')]:
                     self.assertIn(f'src="{small}"', html)
                     self.assertIn(f'srcset="{small} {a}, {big} {b}"', html)
