@@ -5355,7 +5355,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
-        "line": 63
+        "line": 67
       },
       {
         "name": "hs_fun_decks_disabled",
@@ -9409,7 +9409,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-fun-decks/page.php",
-        "line": 47
+        "line": 51
       },
       {
         "name": "hs_jobs_hourly",

@@ -16,19 +16,23 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 	use HS_Virtual_Page_Route;
 	use HS_Virtual_List_Seo;
 
-	public const PATH       = '/fun-decks/';
-	private const QUERY_VAR = 'hs_fun_decks';
-	private const SORTS     = array(
+	public const PATH      = '/fun-decks/';
+	public const QUERY_VAR = 'hs_fun_decks';
+	private const SORTS    = array(
 		'score'   => 'Необычные',
 		'games'   => 'По играм',
 		'winrate' => 'По винрейту',
 	);
-	private const TRAIL     = array(
+	private const TRAIL    = array(
 		array( 'Главная', '/' ),
 		array( 'Колоды', '/hearthstone-top-decks/' ),
 		array( 'Фан-колоды', self::PATH ),
 	);
-	/** Escaped page content. */
+	/**
+	 * Escaped page content.
+	 *
+	 * @var string
+	 */
 	private static string $content = '';
 
 	/** Register virtual page and hourly refresh. */

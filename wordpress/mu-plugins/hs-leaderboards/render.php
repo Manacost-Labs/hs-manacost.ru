@@ -245,11 +245,11 @@ final class HS_Leaderboards_Render {
 	/**
 	 * Better positions are higher. The ordered values remain available below.
 	 *
-	 * @param list<int> $ranks Published ranks in timeline order.
+	 * @param int[] $ranks Published ranks in timeline order.
 	 */
 	private static function chart( array $ranks ): string {
 		$last = count( $ranks ) - 1;
-		if ( $last < 1 ) {
+		if ( empty( $ranks ) || $last < 1 ) {
 			return '';
 		}
 		$best   = min( $ranks );

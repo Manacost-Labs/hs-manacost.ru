@@ -206,7 +206,7 @@ final class Manacost_Koloda_API {
 	 * @return bool
 	 */
 	private static function valid_query( array $query, string $path = '' ): bool {
-		if ( '/datasets/hsguru_fun_decks' === $path || '/v1/leaderboards/seasons' === $path ) {
+		if ( in_array( $path, array( '/datasets/hsguru_fun_decks', '/v1/leaderboards/seasons' ), true ) ) {
 			return array() === $query;
 		}
 		if ( str_starts_with( $path, '/v1/leaderboards' ) || str_starts_with( $path, '/v1/hsguru/stream' ) ) {
@@ -221,6 +221,15 @@ final class Manacost_Koloda_API {
 		if ( '/v1/battlegrounds/minions/stats' === $path ) {
 			return 3 === count( $query ) && '500' === ( $query['limit'] ?? null ) && 'TOP_50_PERCENT' === ( $query['mmr'] ?? null ) && 'LAST_7_DAYS' === ( $query['period'] ?? null );
 		}
+		return self::library_query( $query );
+	}
+
+	/**
+	 * Validate shared pagination, card filters and public game parameters.
+	 *
+	 * @param array<string,mixed> $query Public filters.
+	 */
+	private static function library_query( array $query ): bool {
 		$allowed = explode( ' ', 'page per_page limit offset q search format format_name rank rank_range period coin min_games has_decks sort order class class_name source_id min_win_rate game_type mode mmr timeRange time_range tavern_tier card_type include card_set rarity creature_type minion_type spell_school mana_cost collectible in_pool duos_only variant active_only trinket_tier archetype card_name status region display_only include_cards hl match_state include_content complete' );
 		if ( count( $query ) > 20 ) {
 			return false;
@@ -247,15 +256,18 @@ final class Manacost_Koloda_API {
 	 * @param array<string,mixed> $query Public filters, search text already URL encoded.
 	 */
 	private static function catalogue_query( string $path, array $query ): bool {
-		$keys = match ( $path ) {
-			'/v1/leaderboards'       => 'mode region season limit offset q',
-			'/v1/leaderboards/stats' => 'mode region season',
-			'/v1/leaderboards/player' => 'region name',
+		$rules = array(
+			'/v1/leaderboards'         => 'mode region season limit offset q',
+			'/v1/leaderboards/stats'   => 'mode region season',
+			'/v1/leaderboards/player'  => 'region name',
 			'/v1/leaderboards/players' => 'region q limit',
-			'/v1/hsguru/streamers' => 'days limit offset decks sort',
+			'/v1/hsguru/streamers'     => 'days limit offset decks sort',
 			'/v1/hsguru/streaming-now' => 'limit',
-			default => 'limit offset',
-		};
+		);
+		$keys  = $rules[ $path ] ?? 'limit offset';
+		if ( isset( $rules[ $path ], $query['limit'] ) && is_scalar( $query['limit'] ) && (int) $query['limit'] > 100 ) {
+			return false;
+		}
 		if ( array_diff( array_keys( $query ), explode( ' ', $keys ) ) ) {
 			return false;
 		}

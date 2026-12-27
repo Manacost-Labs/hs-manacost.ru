@@ -58,7 +58,8 @@ if ($scenario === 'catalogues') {
         ['/v1/leaderboards/players', ['q'=>'a&limit=1']],
         ['/v1/leaderboards', ['region'=>'x']],
         ['/v1/hsguru/streamers/../decks', []],
-        ['/v1/hsguru/streamers', ['limit'=>201]],
+        ['/v1/hsguru/streamers', ['limit'=>101]],
+        ['/v1/hsguru/streamers/example/decks', ['limit'=>201]],
         ['/v1/hsguru/streaming-now', ['decks'=>1]],
     ] as [$route, $params]) {
         check(is_wp_error(Manacost_Koloda_API::get($route, $params)), $route);
