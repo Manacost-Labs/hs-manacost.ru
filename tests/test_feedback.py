@@ -30,7 +30,7 @@ class FeedbackTest(unittest.TestCase):
             rule = line.strip()
             if "{" not in rule or rule.startswith(("/*", "@", "}", "--", "from", "to")):
                 continue
-            self.assertTrue(rule.startswith(("#mc-feedback", "body:has(#mc-feedback)")), f"Unscoped frontend rule: {rule[:80]}")
+            self.assertTrue(rule.startswith(("#mc-feedback", "body:has(#mc-feedback)", 'html[data-hs-theme="dark"] #mc-feedback')), f"Unscoped frontend rule: {rule[:80]}")
         render = (PLUGIN / "render.php").read_text(encoding="utf-8")
         self.assertIn("if ( ! self::is_feedback_request() )", render)
 

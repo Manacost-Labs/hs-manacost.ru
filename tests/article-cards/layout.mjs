@@ -48,6 +48,20 @@ try {
   // Newspaper/Classic editor have no constrained layout or global width token.
   await page.setContent(`<style>${css}</style><div style="width:300px">${components}</div>`);
   for (const block of await page.locator('.hs-article-component').all()) assert.ok((await block.boundingBox()).width<=300,'Classic container preserved');
+  // A table wider than the phone scrolls inside its frame up to the last column, and no column gets narrower than its longest word.
+  await page.setViewportSize({ width:320, height:800 });
+  const row = cells => `<tr>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`;
+  const table = `<table>${row(['Компонент', 'Лучше всего подходит', 'Предупреждение', 'Оформление'])}</table>`;
+  await page.setContent(`<style>${css}${readFileSync('wordpress/mu-plugins/manacost-mobile-layout/mobile-layout.css', 'utf8')} table{width:100%;border-collapse:collapse}</style>
+    <div class="td-theme-wrap" style="overflow:hidden"><div class="td-post-content" style="padding:0 20px"><div class="hs-table-scroll">${table}</div>
+    <div class="hs-article-component hs-v-table"><div class="hs-table-scroll">${table}</div></div><div class="hs-table-scroll"><table>${row(['Да', 'Нет'])}</table></div></div></div>`);
+  const frames = await page.evaluate(() => [...document.querySelectorAll('.td-post-content > *')].map(frame => {
+    frame.scrollLeft = 1e4;
+    const cells = [...frame.querySelectorAll('td')], word = document.createRange();
+    word.selectNodeContents(cells.at(-2));
+    return { scrolls:frame.scrollLeft > 0, inside:frame.getBoundingClientRect().right <= innerWidth, last:cells.at(-1).getBoundingClientRect().right <= innerWidth, lines:word.getClientRects().length };
+  }));
+  assert.deepEqual(frames, [true, true, false].map(scrolls => ({ scrolls, inside:true, last:true, lines:1 })), 'Wide tables scroll to the last column with whole words, a table that fits does not');
   // The section title and the button keep their colours under the theme's heavier article rules and the dark colour pass.
   const scheme = name => readFileSync(`wordpress/mu-plugins/manacost-color-scheme/${name}`, 'utf8');
   const article = `<div class="td-theme-wrap"><div class="td-main-content-wrap"><div class="td-post-content tagdiv-type">
@@ -78,5 +92,24 @@ try {
   assert.equal(seen.bold, 'rgb(27, 20, 6)', 'Bold text on the button stays dark');
   await page.locator('.hs-v-button a').first().hover();
   assert.deepEqual((await paint()).gold, ['rgb(236, 187, 85)', true, 'rgb(27, 20, 6)', 'none'], 'Dark hover keeps dark text on gold');
+  // The dark pass repaints light boxes. A gold button or a chosen item with readable text is not a box: it lost its fill and
+  // looked switched off (archetypes «Далее», the current page of a list). An unreadable pair is still repaired.
+  await page.setContent(`<style>${scheme('dark.css')} .gold{background:#e2ac40;color:#12384e}
+    #own{background:#fff;transition:background 9s}html[data-hs-theme="dark"] #own{background:#0f3b50;color:#fff}</style><div class="td-theme-wrap"><div class="td-main-content-wrap">
+    <a class="gold" id="next">Далее</a><button class="gold" id="find">Найти</button><span class="gold" id="page" aria-current="page">1</span>
+    <a class="gold" id="faded" style="color:#fff">Белое на золоте</a><div class="gold" id="box">Плашка</div><button id="plain" style="background:#fff;color:#111">Обычная</button>
+    <button id="slow" style="background:#fff;color:#0d3c5b;transition:background .15s">Отклик</button><div id="mixed" style="background:color-mix(in srgb,#dd8500 12%,#fff);color:#5a3a00">Смесь</div><div id="own">Свои тёмные цвета</div></div></div>`);
+  await page.evaluate(() => document.documentElement.setAttribute('data-hs-theme', 'dark'));
+  await page.addScriptTag({ content: scheme('toggle.js') });
+  await page.waitForTimeout(300);
+  const fills = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.td-main-content-wrap > *')].map(node => [node.id, [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]])));
+  for (const id of ['next', 'find', 'page']) assert.deepEqual(fills[id], ['rgb(226, 172, 64)', 'rgb(18, 56, 78)'], `The dark pass leaves the control alone: ${id}`);
+  for (const id of ['faded', 'box', 'plain', 'slow', 'mixed']) assert.equal(fills[id][0], 'rgb(35, 40, 44)', `The dark pass still repaints: ${id}`);
+  assert.equal(fills.own[0], 'rgb(15, 59, 80)', 'A box that is still fading into its own dark colour keeps it');
+  // A box with a slow background still answered "white" while its text was being checked, so the text stayed dark on dark.
+  for (const id of ['plain', 'slow', 'mixed']) {
+    const [r, g, b] = fills[id][1].match(/[\d.]+/g).map(Number);
+    assert.ok(Math.min(r, g, b) > 90, `The dark pass lifts the text of a repainted box: ${id} ${fills[id][1]}`);
+  }
   console.log('Constrained layout: 12 components, single/group cards, narrow/nested, both stylesheet orders, 8 widths and 200% zoom PASS');
 } finally { await browser.close(); }

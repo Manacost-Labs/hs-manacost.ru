@@ -1054,3 +1054,40 @@ foreach ($feed_deck_ids as $feed_deck_id) {
 }
 delete_option(Unified_HS_Twitch_Directory::OPTION);
 Unified_HS_Twitch_Directory::flush_runtime_cache();
+
+// Class feeds bypass page caching. Check the actual tags WordPress prints after
+// resolving the sidebar controller's dependencies, before any Rocket rewriting.
+(static function () {
+    $scripts = wp_scripts();
+    $styles = wp_styles();
+    try {
+        $GLOBALS['wp_scripts'] = new WP_Scripts();
+        $GLOBALS['wp_styles'] = new WP_Styles();
+        // Newspaper registers these independently. tdSmartSidebar reads tdUtil at startup.
+        wp_enqueue_script('td-site-min', '/tagdiv_theme.min.js', ['jquery'], false, true);
+        wp_enqueue_script('tdSmartSidebar', '/tdSmartSidebar.js', ['jquery'], false, true);
+        Manacost_Smart_Sidebar::enqueue_styles();
+        // The isolated site disables the guest optimizer globally. Apply just its script policy.
+        (new ReflectionMethod(Manacost_Performance_Optimizer::class, 'configure_guest_scripts'))->invoke(null);
+        ob_start();
+        try {
+            wp_scripts()->do_footer_items();
+        } finally {
+            $tags = new WP_HTML_Tag_Processor(ob_get_clean());
+        }
+        $expected = ['td-site-min-js', 'tdSmartSidebar-js', 'manacost-smart-sidebar-js'];
+        $found = [];
+        while ($tags->next_tag('SCRIPT')) {
+            $id = $tags->get_attribute('id');
+            if (in_array($id, $expected, true)) {
+                hs_integration_assert(null !== $tags->get_attribute('defer') && null === $tags->get_attribute('async'), "$id can execute out of order on the guest class feed");
+                $found[] = $id;
+            }
+        }
+        hs_integration_assert($found === $expected, 'the class feed must load the theme, native sidebar and controller in order');
+    } finally {
+        remove_action('init', [$GLOBALS['wp_scripts'], 'init'], 0);
+        $GLOBALS['wp_scripts'] = $scripts;
+        $GLOBALS['wp_styles'] = $styles;
+    }
+})();

@@ -314,7 +314,7 @@ check_recent_nginx_incidents() {
     output="$(timeout --kill-after=2s 20s python3 "$NGINX_HELPER" \
         --access-log "/var/www/httpd-logs/hs-manacost.ru.access.log" \
         --error-log "/var/www/httpd-logs/hs-manacost.ru.error.log" \
-        --attribution-log "$ATTRIBUTION_LOG" --warn-recovered \
+        --attribution-log "$ATTRIBUTION_LOG" --warn-recovered --gzip-tail \
         --additional-access-log "$PLAUSIBLE_ACCESS_LOG" 2>/dev/null)"
     rc=$?
     if [[ ! "$rc $output" =~ ^(0\ (OK|WARN)|1\ FAIL|2\ UNKNOWN)\ nginx_recent\  || "$output" == *$'\n'* ]]; then

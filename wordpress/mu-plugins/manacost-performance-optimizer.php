@@ -111,10 +111,15 @@ final class Manacost_Performance_Optimizer {
 			return;
 		}
 
+		self::configure_guest_scripts();
+	}
+
+	/** Applies the public loading strategy to the registered script dependency graph. */
+	private static function configure_guest_scripts(): void {
 		// Newspaper's sidebar reads tdUtil immediately but declares only jQuery as a dependency.
-		// Defer it alongside the theme so it cannot run first on pages bypassing WP Rocket.
+		// A blocking controller would make WordPress remove defer from tdSmartSidebar alone.
 		if ( function_exists( 'wp_script_add_data' ) && self::feature_enabled( 'MANACOST_FAST_VIEW_ENABLED', true ) ) {
-			foreach ( array( 'td-site-min', 'tdSmartSidebar', 'tdMenu' ) as $handle ) {
+			foreach ( array( 'td-site-min', 'tdSmartSidebar', 'manacost-smart-sidebar', 'tdMenu' ) as $handle ) {
 				wp_script_add_data( $handle, 'strategy', 'defer' );
 			}
 		}

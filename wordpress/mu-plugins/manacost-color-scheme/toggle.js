@@ -63,11 +63,17 @@
 	}
 
 	function parseColor(value) {
+		var scale = 1;
 		var match = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(value || '');
+		if (!match) {
+			// A colour made by color-mix() is reported as "color(srgb 0.98 0.94 0.88 / 0.5)".
+			scale = 255;
+			match = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)/.exec(value || '');
+		}
 		if (!match) {
 			return null;
 		}
-		return { r: +match[1], g: +match[2], b: +match[3], a: match[4] === undefined ? 1 : +match[4] };
+		return { r: match[1] * scale, g: match[2] * scale, b: match[3] * scale, a: match[4] === undefined ? 1 : +match[4] };
 	}
 
 	function luminance(color) {
@@ -145,10 +151,27 @@
 		});
 	}
 
+	function isVivid(color) {
+		return Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b) > 60;
+	}
+
 	/** An empty element in a vivid colour is a mark (the fill of a rate bar, a legend dot), not a light surface. */
 	function isMark(node, color) {
-		return !node.firstElementChild && !node.textContent.trim() &&
-			Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b) > 60;
+		return isVivid(color) && !node.firstElementChild && !node.textContent.trim();
+	}
+
+	/** A vivid button or current item with readable text (the site's gold) owns both colours: repainted, it looks switched off. */
+	function isAccent(node, color, background) {
+		return isVivid(background) && node.matches('a, button, input, [aria-current]') && !!color && contrast(color, background) >= 4.5;
+	}
+
+	/** Colours change at once: a box that fades into its new fill still answers with the old light one, and its text stayed dark. */
+	function settle() {
+		(document.getAnimations ? document.getAnimations() : []).forEach(function (move) {
+			if (/color$/.test(move.transitionProperty || '')) {
+				move.finish();
+			}
+		});
 	}
 
 	/** Dark surface for unknown light boxes, then lifts every unreadable text colour. */
@@ -156,16 +179,19 @@
 		if (!isDark()) {
 			return;
 		}
+		settle();
 		var elements = collect(roots);
 		elements.forEach(function (node) {
 			var style = getComputedStyle(node);
 			var background = parseColor(style.backgroundColor);
-			if (background && background.a > 0.5 && luminance(background) > 0.45 && style.backgroundImage === 'none' && !isMark(node, background)) {
+			if (background && background.a > 0.5 && luminance(background) > 0.45 && style.backgroundImage === 'none' &&
+				!isMark(node, background) && !isAccent(node, parseColor(style.color), background)) {
 				remember(node);
 				node.style.setProperty('background-color', 'var(--hs-dark-surface-2)', 'important');
 				node.style.setProperty('border-color', 'var(--hs-dark-line)', 'important');
 			}
 		});
+		settle();
 		elements.forEach(function (node) {
 			if (!hasOwnText(node)) {
 				return;

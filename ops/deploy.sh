@@ -140,7 +140,9 @@ sync_tree() {
   sudo rsync "${rsync_args[@]}" "$@" "$source/" "$destination/"
 }
 
-sync_tree "$repo_root/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins"
+# WordPress loads root PHP files as soon as they appear. Install their dependencies first.
+sync_tree "$repo_root/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins" --include='/*/' --exclude='/*.php'
+sync_tree "$repo_root/wordpress/mu-plugins" "$target_root/wp-content/mu-plugins" --exclude='/*/' --include='/*.php' --exclude='*'
 
 for plugin_dir in "$repo_root"/wordpress/plugins/*; do
   [[ -d "$plugin_dir" ]] || continue

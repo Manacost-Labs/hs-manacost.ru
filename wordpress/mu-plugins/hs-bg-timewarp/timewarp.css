@@ -654,17 +654,17 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	box-shadow: 0 8px 16px rgb(16 35 44 / 18%);
 }
 
+/* Roboto and the full tile width: the longest names («Призывательница») fit without a break. */
 #hs-bg-timewarp .hs-bgt-card__name {
 	display: -webkit-box;
 	align-self: stretch;
 	min-width: 0;
 	min-height: 2.5em;
+	margin-inline: -2px;
 	overflow: hidden;
-	font-size: 12.5px;
-	font-weight: 600;
-	line-height: 1.25;
+	font: 600 12.5px/1.25 Roboto, Arial, sans-serif;
 	letter-spacing: -0.01em;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 	-webkit-hyphens: auto;
 	hyphens: auto;
 	-webkit-box-orient: vertical;

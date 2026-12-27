@@ -192,7 +192,8 @@ try {
 	assert.equal(await touch.locator('.hs-cat-head__stats').count(), 0);
 	assert.equal(await touch.title(), await page.title());
 	await touch.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; });
-	assert.notEqual(await touch.locator('#hs-assemble').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+	// Light text on the dark page itself: a surface of its own stood out as a second dark rectangle.
+	assert.deepEqual(await touch.locator('#hs-assemble').evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]), ['rgba(0, 0, 0, 0)', 'rgb(231, 234, 236)']);
 	await touch.locator('[data-card="BE_044"]:visible').tap();
 	await touch.locator('#hsa-bases button').first().tap();
 	await touch.locator('#hsa-results').waitFor();

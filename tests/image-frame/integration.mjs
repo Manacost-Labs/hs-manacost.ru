@@ -82,6 +82,9 @@ try {
       return image && !image.classList.contains('hs-img-probe') && linked && !linked.classList.contains('hs-img-probe') && cdn && !cdn.classList.contains('hs-img-probe');
     }, ids.plain, { timeout: 30000 });
 
+    await page.waitForFunction(() => document.querySelector('[data-hs-fixture="lost"]').closest('.hs-lost'), null, { timeout: 30000 })
+      .catch(() => failures.push(`${width}px: a picture without a file stays on the page`));
+
     const state = await page.evaluate(ids => {
       const box = element => {
         const rect = element.getBoundingClientRect();
@@ -113,6 +116,7 @@ try {
       result.components = ['card', 'inline'].map(name => frame(document.querySelector(`[data-hs-fixture="${name}"]`)));
       const cdn = document.querySelector('[data-hs-fixture="cdn-gif"]');
       result.cdn = { classes: [...cdn.classList], crossorigin: cdn.getAttribute('crossorigin'), retried: cdn.hasAttribute('data-hs-frame-retried') };
+      result.lost = document.querySelector('[data-hs-fixture="lost"]').closest('p').getBoundingClientRect().height;
       result.videoFrame = frame(document.querySelector('.td-post-content .wp-video'));
       result.youtubeFrame = frame(document.querySelector('[data-hs-fixture="youtube"]'));
       return result;
@@ -142,6 +146,8 @@ try {
     check(state.components.every(box => box && box.shadow === 'none'), at(`article card and inline picture keep their own look (${JSON.stringify(state.components)})`));
     check(/<img[^>]*data-hs-fixture="cdn-gif"[^>]*crossorigin="anonymous"|<img[^>]*crossorigin="anonymous"[^>]*data-hs-fixture="cdn-gif"/.test(served), at('the article page asks Blizzard\'s CDN in CORS mode'));
     check(state.cdn.classes.includes('hs-img-full') && state.cdn.crossorigin === 'anonymous' && !state.cdn.retried, at(`the CDN GIF is read and framed (${JSON.stringify(state.cdn)})`));
+    check(state.lost === 0, at(`a lost picture leaves no hole in the text (${state.lost}px)`));
+    check(served.includes('id="hs-lost-images-js"') && served.indexOf('id="hs-lost-images-js"') < served.search(/<img\b/), at('the script for lost pictures stands before the first picture'));
     for (const [name, box] of [['video', state.videoFrame], ['youtube', state.youtubeFrame]]) {
       check(box && box.radius === '6px' && box.shadow === 'rgba(0, 0, 0, 0.9) 5px 5px 18px 0px', at(`${name} player framed (${JSON.stringify(box)})`));
     }

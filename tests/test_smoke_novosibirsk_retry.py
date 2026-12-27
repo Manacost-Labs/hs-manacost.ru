@@ -13,7 +13,7 @@ SMOKE_SH = ROOT / "ops/smoke-check.sh"
 
 
 class SmokeNovosibirskRetryTest(unittest.TestCase):
-    def production(self, failure="", maintenance="false"):
+    def production(self, failure="", maintenance="false", code=28, interrupted_status="200"):
         # Replace curl at the process boundary. Require both domains on each
         # route to start before either can finish its first request.
         fixture = r"""
@@ -59,14 +59,25 @@ transfer() {
   done
   (( i < 100 )) || return 9
   if [[ "$ip" == 186.246.28.244 && "$url" == https://hs-manacost.ru/pwa-icons/icon-512.png ]]; then
-    if [[ "$failure" == timeout || ( "$failure" == recover && ! -e "$log.failed" ) ]]; then
+    if [[ "$failure" == stuck || ( "$failure" == recover && ! -e "$log.failed" ) ]]; then
       touch "$log.failed"
-      printf '200\n'
-      return 28
+      printf '%s\n' "$interrupted_status"
+      return "$code"
     fi
   fi
   : > "$headers"
   : > "$body"
+  if [[ "$failure" == missing_status && "$ip" == 186.246.28.244 && "$url" == https://hs-manacost.ru/wp-content ]]; then
+    if [[ ! -e "$log.first" ]]; then
+      touch "$log.first"
+    elif [[ ! -e "$log.failed" ]]; then
+      touch "$log.failed"
+      printf '301\n'
+      return "$code"
+    else
+      return 0
+    fi
+  fi
   if [[ "$url" == https://hs-manacost.com/* && "$failure" != mirror ]]; then
     printf 'X-Manacost-Mirror: active\nX-Robots-Tag: noindex\n' >> "$headers"
   fi
@@ -96,6 +107,7 @@ source ops/smoke-check.sh production
             result = subprocess.run(
                 ["bash", "-c", fixture], cwd=ROOT, timeout=15, text=True, capture_output=True,
                 env={"PATH": os.defpath, "log": str(log), "TMPDIR": str(work), "failure": failure,
+                     "code": str(code), "interrupted_status": interrupted_status,
                      "MANACOST_SKIP_NOVOSIBIRSK": maintenance},
             )
             self.assertEqual(list(work.iterdir()), [])
@@ -126,18 +138,53 @@ source ops/smoke-check.sh production
                 for column in (2, 3):
                     self.assertEqual(len({call[column] for call in calls}), total)
 
-    def test_mid_batch_timeout_retries_only_the_failed_request(self):
-        for failure, expected in (("recover", 0), ("timeout", 28)):
-            with self.subTest(failure=failure):
-                result, calls = self.production(failure)
+    def test_mid_batch_failure_retries_only_the_failed_request(self):
+        # 28 is a timeout. 16 is a connection closed by a node that reloads nginx after a cache purge.
+        for failure, code, expected in (("recover", 28, 0), ("stuck", 28, 28), ("recover", 16, 0), ("stuck", 16, 16)):
+            with self.subTest(failure=failure, code=code):
+                result, calls = self.production(failure, code=code)
                 self.assertEqual(result.returncode, expected, result.stderr)
                 self.assertEqual(result.stderr.count("RETRY:"), 1)
+                reason = {16: "lost its connection", 28: "timed out"}[code]
+                self.assertIn(f"{reason} (curl {code})", result.stderr)
                 paths = [url.removeprefix("https://hs-manacost.ru") for ip, url, *_ in calls
                          if ip == "186.246.28.244" and url.startswith("https://hs-manacost.ru/")]
                 self.assertEqual(paths[4:6], ["/pwa-icons/icon-512.png"] * 2)
                 self.assertEqual(paths[6:], [] if expected else
                                  ["/", "/__manacost_header_check_missing__/", "/wp-content"] * 2)
                 self.assertEqual(result.stdout.count("OK: "), 57 if expected else 64)
+
+    def test_retry_cannot_erase_an_unexpected_http_status(self):
+        for code in (16, 28):
+            with self.subTest(code=code):
+                result, calls = self.production("recover", code=code, interrupted_status="503")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("returned 503, expected 200", result.stderr)
+                self.assertNotIn("RETRY:", result.stderr)
+                self.assertEqual(len([url for ip, url, *_ in calls if ip == "186.246.28.244"
+                                      and url == "https://hs-manacost.ru/pwa-icons/icon-512.png"]), 1)
+
+    def test_connection_lost_before_headers_can_recover(self):
+        result, _ = self.production("recover", code=16, interrupted_status="000")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr.count("RETRY:"), 1)
+        self.assertEqual(result.stdout.count("OK: "), 64)
+
+    def test_retry_must_report_its_own_final_status(self):
+        result, _ = self.production("missing_status", code=16)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stderr.count("RETRY:"), 1)
+        self.assertIn("incomplete curl status report", result.stderr)
+
+    def test_other_transport_errors_stop_the_series_at_once(self):
+        for code in (18, 56, 92):
+            with self.subTest(code=code):
+                result, calls = self.production("stuck", code=code)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertNotIn("RETRY:", result.stderr)
+                self.assertEqual(result.stdout.count("OK: "), 57)
+                self.assertEqual(len([url for ip, url, *_ in calls if ip == "186.246.28.244"
+                                      and url == "https://hs-manacost.ru/pwa-icons/icon-512.png"]), 1)
 
     def test_worker_failure_blocks_success_and_other_workers_finish(self):
         for failure, expected in (("transport", 60), ("region", 1), ("mirror", 1)):
@@ -146,6 +193,7 @@ source ops/smoke-check.sh production
                 self.assertEqual(result.returncode, expected, result.stderr)
                 self.assertNotIn("Smoke checks passed", result.stdout)
                 self.assertIn("FAIL:", result.stderr)
+                self.assertNotIn("RETRY:", result.stderr)
                 self.assertTrue(any(ip == "186.246.28.244" and url.endswith("/wp-content")
                                     for ip, url, *_ in calls))
 
