@@ -3843,7 +3843,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 291
+        "line": 297
       },
       {
         "name": "@dynamic:ce04b2438eb0",
@@ -5012,7 +5012,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 230
+        "line": 236
       },
       {
         "name": "hs_cosmetics_@dynamic:$kind",
@@ -5047,7 +5047,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-cosmetics/data.php",
-        "line": 251
+        "line": 257
       },
       {
         "name": "hs_cosmetics_names",

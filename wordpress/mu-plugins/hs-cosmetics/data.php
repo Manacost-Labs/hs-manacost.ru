@@ -109,22 +109,9 @@ final class HS_Cosmetics_Data {
 	 * @return array<string,mixed>
 	 */
 	public static function summary( string $kind, array $row ): array {
-		$id = self::text( $row['card_id'] ?? '' );
-		if ( 'pets' === $kind ) {
-			$variant = self::text( $row['variant']['name'] ?? '' );
-			$ru      = self::text( $row['variant']['name_ru'] ?? $row['name']['ru'] ?? '' );
-			if ( '' === $ru && 1 === preg_match( '/[А-Яа-яЁё]/u', $variant ) ) {
-				$name    = $variant;
-				$english = '';
-			} else {
-				$name    = $ru;
-				$english = $variant;
-			}
-		} else {
-			$english = self::text( $row['name']['coin_en'] ?? $row['name']['en'] ?? $row['name']['card_en'] ?? '' );
-			$name    = self::text( $row['name']['ru'] ?? '' );
-		}
-		$image = self::media( $row['images']['static'] ?? $row['images']['card'] ?? $row['gallery'][0]['file_url'] ?? '' );
+		$id                     = self::text( $row['card_id'] ?? '' );
+		list( $name, $english ) = self::names( $kind, $row );
+		$image                  = self::media( $row['images']['static'] ?? $row['images']['card'] ?? $row['gallery'][0]['file_url'] ?? '' );
 		if ( ! preg_match( '/^[A-Za-z0-9_-]{1,100}$/D', $id ) || ( '' === $name && '' === $english ) || ( 'pets' === $kind && empty( $row['pet']['id'] ) ) ) {
 			return array();
 		}
@@ -138,6 +125,25 @@ final class HS_Cosmetics_Data {
 			'rarity'     => self::text( $row['rarity']['slug'] ?? '' ),
 			'categories' => self::categories( $row ),
 		) + self::chronology( $row );
+	}
+
+	/**
+	 * Pets may supply their translated name directly in the variant field.
+	 *
+	 * @param string              $kind Collection.
+	 * @param array<string,mixed> $row  Provider record.
+	 * @return array{string,string}
+	 */
+	private static function names( string $kind, array $row ): array {
+		if ( 'pets' !== $kind ) {
+			return array(
+				self::text( $row['name']['ru'] ?? '' ),
+				self::text( $row['name']['coin_en'] ?? $row['name']['en'] ?? $row['name']['card_en'] ?? '' ),
+			);
+		}
+		$variant = self::text( $row['variant']['name'] ?? '' );
+		$ru      = self::text( $row['variant']['name_ru'] ?? $row['name']['ru'] ?? '' );
+		return '' === $ru && preg_match( '/[А-Яа-яЁё]/u', $variant ) ? array( $variant, '' ) : array( $ru, $variant );
 	}
 
 	/**
