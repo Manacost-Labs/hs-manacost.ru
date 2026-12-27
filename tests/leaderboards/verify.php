@@ -6,6 +6,7 @@ function check($ok, $what) { if (!$ok) throw new RuntimeException($what); }
 function add_filter($hook, $callback, $priority = 10, ...$args) { $GLOBALS['hooks'][$hook][$callback[0]] = $priority; }
 function add_action(...$args) { add_filter(...$args); }
 function do_action(...$args) {}
+function apply_filters($key, $value) { return $value; }
 function home_url($path = '') { return 'https://hs-manacost.ru' . $path; }
 function esc_url($url) { return htmlspecialchars($url); }
 function esc_attr($value) { return htmlspecialchars($value); }

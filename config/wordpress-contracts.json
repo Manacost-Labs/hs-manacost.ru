@@ -5593,7 +5593,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-leaderboards/page.php",
-        "line": 62
+        "line": 64
       },
       {
         "name": "hs_leaderboards_disabled",
@@ -5880,7 +5880,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/page.php",
-        "line": 52
+        "line": 54
       },
       {
         "name": "hs_streamers_facets",

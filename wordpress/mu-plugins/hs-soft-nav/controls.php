@@ -22,14 +22,10 @@ final class HS_Tool_Controls {
 	 * @param string $active Current tool.
 	 */
 	public static function players( string $active ): string {
-		if ( ! class_exists( 'HS_Leaderboards_Page' ) || ! class_exists( 'HS_Streamers_Page' )
-			|| HS_Leaderboards_Page::disabled() || HS_Streamers_Page::disabled() ) {
+		$links = apply_filters( 'hs_player_tool_links', array() );
+		if ( ! isset( $links['leaderboards'], $links['streamers'] ) ) {
 			return '';
 		}
-		$links = array(
-			'leaderboards' => array( 'Таблица лидеров', HS_Leaderboards_Page::PATH ),
-			'streamers'    => array( 'Стримеры', HS_Streamers_Page::BASE ),
-		);
 		return '<div data-hs-full-page>' . self::filter( 'players', 'Игроки', $links, $active ) . '</div>';
 	}
 

@@ -4,7 +4,7 @@ define( 'DAY_IN_SECONDS', 86400 );
 define( 'MINUTE_IN_SECONDS', 60 );
 require __DIR__ . '/provider.php';
 function check( $ok, $message ) { if ( ! $ok ) { fwrite( STDERR, $message . PHP_EOL ); exit( 1 ); } }
-function add_filter( $hook, $fn, $priority = 10 ) { $GLOBALS['hooks'][ $hook ][ $priority ] = $fn; }
+function add_filter( $hook, $fn, $priority = 10 ) { $GLOBALS['hooks'][ $hook ][ $priority ][] = $fn; }
 function add_action( ...$args ) { add_filter( ...$args ); }
 function get_option( $key, $default = false ) { return $GLOBALS['options'][ $key ] ?? $default; }
 function update_option( $key, $value, $autoload = null ) {
@@ -17,11 +17,22 @@ function wp_unslash( $s ) { return $s; }
 function get_transient( $key ) { return false; }
 function set_transient( ...$args ) {}
 function delete_transient( ...$args ) {}
-function do_action( ...$args ) {}
+function do_action( $key, ...$args ) {
+	foreach ( $GLOBALS['hooks'][ $key ] ?? array() as $callbacks ) {
+		foreach ( $callbacks as $callback ) { $callback( ...$args ); }
+	}
+}
 function wp_clear_scheduled_hook( $hook ) {}
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function sanitize_text_field( $value ) { return trim( preg_replace( '/\s+/u', ' ', strip_tags( (string) $value ) ) ); }
-function apply_filters( $key, $value ) { return $value; }
+function apply_filters( $key, $value ) {
+	$groups = $GLOBALS['hooks'][ $key ] ?? array();
+	ksort( $groups );
+	foreach ( $groups as $callbacks ) {
+		foreach ( $callbacks as $callback ) { $value = $callback( $value ); }
+	}
+	return $value;
+}
 function esc_html( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
 function esc_attr( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
 function esc_url( $value ) {
@@ -251,7 +262,13 @@ $options['hs_streamers_disabled'] = true;
 check( isset( route( '/streamers/' )['error'] ), 'Switch ignored' );
 HS_Streamers_Sync::run();
 check( $calls === Manacost_Koloda_API::$calls, 'Render or disabled cron made network requests' );
-require_once $mu . 'hs-leaderboards/page.php';
+require_once $mu . 'hs-leaderboards.php';
+check( '' === HS_Tool_Controls::players( 'leaderboards' ), 'Disabled profile link must disappear' );
+unset( $options['hs_streamers_disabled'] );
+$nav = HS_Tool_Controls::players( 'streamers' );
+check( str_contains( $nav, '/leaderboards/' ) && str_contains( $nav, '/streamers/' ), 'Both tools must be linked after enabling' );
+$options['hs_leaderboards_disabled'] = true;
+check( '' === HS_Tool_Controls::players( 'streamers' ), 'Disabled ranking link must disappear' );
 function rocket_clean_files( $urls ) { $GLOBALS['purged'] = array_merge( $GLOBALS['purged'] ?? array(), $urls ); }
 foreach ( array( HS_Streamers_Page::class, HS_Leaderboards_Page::class ) as $page ) {
 	$purged = array();
