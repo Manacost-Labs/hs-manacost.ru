@@ -237,7 +237,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 	gap: 4px;
 	min-height: 64px;
 	padding: 6px 2px 7px;
-	border-bottom: 3px solid transparent;
 	margin-bottom: -1px;
 	color: var(--ctl-muted);
 	font: 500 11px/13px Roboto, Arial, sans-serif;
@@ -247,22 +246,10 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers {
 
 #hs-arena-card-tiers .hs-ctl-switch a:hover {
 	color: var(--ctl-ink);
-	border-bottom-color: var(--ctl-line);
 }
 
 #hs-arena-card-tiers .hs-ctl-switch a[aria-current="page"] {
-	color: var(--ctl-ink);
 	font-weight: 700;
-	border-bottom-color: var(--ctl-gold);
-}
-
-/* With the switch script (hs-soft-nav) the gold line is one bar that slides to the chosen class. */
-#hs-arena-card-tiers .hs-ctl-switch ul.has-swap-bar a[aria-current="page"] {
-	border-bottom-color: transparent;
-}
-
-#hs-arena-card-tiers .hs-ctl-switch .hs-swap-bar {
-	border-bottom: 3px solid var(--ctl-gold);
 }
 
 #hs-arena-card-tiers .hs-ctl-switch .hs-ctl-crest {
@@ -419,7 +406,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-select select option {
 	color: #e7eaec;
 }
 
-/* Segments: underlined choices, the chosen one in gold, as on the site's tool pages. */
+/* Native radio controls share the selected state with links in hs-soft-nav. */
 #hs-arena-card-tiers .hs-ctl-seg {
 	min-width: 0;
 	margin: 0;
@@ -455,8 +442,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-select select option {
 	display: flex;
 	align-items: center;
 	gap: 3px;
-	min-width: 32px;
-	min-height: 36px;
+	min-width: 44px;
 	padding: 6px 8px;
 	border: 1px solid var(--ctl-line);
 	border-radius: 4px;
@@ -476,7 +462,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-select select option {
 
 #hs-arena-card-tiers .hs-ctl-seg input:focus-visible + span {
 	outline: 2px solid var(--ctl-focus);
-	outline-offset: -2px;
+	outline-offset: 2px;
 }
 
 #hs-arena-card-tiers .hs-ctl-count {
@@ -947,24 +933,23 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 		flex-basis: 100%;
 	}
 
-	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"] {
+	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"],
+	#hs-arena-card-tiers .hs-ctl-seg--tier:has(label:nth-of-type(7)) {
 		display: grid;
-		grid-template-columns: repeat(5, 1fr);
+		grid-template-columns: repeat(4, 1fr);
+		gap: 2px;
 		width: min(100%, 260px);
 	}
 
-	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"] legend {
+	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"] {
+		grid-template-columns: repeat(5, 1fr);
+	}
+
+	#hs-arena-card-tiers .hs-ctl-seg legend {
 		grid-column: 1 / -1;
 	}
 
-	#hs-arena-card-tiers .hs-ctl-seg[data-field="cost"] span {
-		width: 100%;
-		min-height: 44px;
-		align-items: center;
-	}
-
 	#hs-arena-card-tiers .hs-ctl-seg label input + span {
-		min-width: 30px;
 		padding-inline: 6px;
 	}
 
@@ -1083,13 +1068,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 #hs-arena-card-tiers .hs-ctl-switch__name { text-wrap: balance; }
 #hs-arena-card-tiers .hs-ctl-table tbody { font-variant-numeric: tabular-nums; }
 
-@media (max-width: 767px) {
-	#hs-arena-card-tiers .hs-ctl-seg--tier label input + span {
-		min-width: 44px;
-		min-height: 44px;
-	}
-}
-
 #hs-arena-card-tiers .hs-ctl-section { overflow-wrap: anywhere; }
 
 #hs-arena-card-tiers .hs-ctl-class__name,
@@ -1098,38 +1076,6 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 	line-height: 1.25;
 }
 
-/* Keep the moving class underline and native radio controls. */
-#hs-arena-card-tiers {
-	--f-sel-bg: #0b3a52;
-	--f-sel-fg: #fff;
-	--f-sel-sub: #ffd57a;
-	--f-shadow: 0 1px 2px rgb(11 58 82 / 20%), 0 3px 8px rgb(11 58 82 / 14%);
-}
-html[data-hs-theme="dark"] #hs-arena-card-tiers {
-	--f-sel-bg: #8fb6cc;
-	--f-sel-fg: #0c1a22;
-	--f-sel-sub: #3d2a00;
-}
-#hs-arena-card-tiers .hs-ctl-switch a { border-radius: 4px; min-height: 44px; }
-#hs-arena-card-tiers .hs-ctl-switch[data-hs-swap-nav] ul li a[aria-current="page"],
-#hs-arena-card-tiers .hs-ctl-seg label input:checked + span {
-	background: var(--f-sel-bg);
-	color: var(--f-sel-fg);
-	box-shadow: var(--f-shadow);
-	border-radius: 4px;
-}
-#hs-arena-card-tiers .hs-ctl-switch[data-hs-swap-nav] ul li a[aria-current="page"] { box-shadow: inset 0 -3px #ffca5f, var(--f-shadow); }
-#hs-arena-card-tiers .hs-ctl-switch ul .hs-swap-bar { border: 0; background: #ffca5f; }
-#hs-arena-card-tiers .hs-ctl-switch a[aria-current] .hs-ctl-switch__all,
-#hs-arena-card-tiers .hs-ctl-seg label input:checked + span small { color: var(--f-sel-sub); }
 #hs-arena-card-tiers .hs-ctl-seg label input:checked + span { border-color: transparent; }
 #hs-arena-card-tiers .hs-ctl-seg label:hover input:not(:checked) + span { border-color: var(--ctl-muted); }
-#hs-arena-card-tiers .hs-ctl-seg input:focus-visible + span { outline-offset: 2px; }
 #hs-arena-card-tiers .hs-ctl-filters__foot { border-top: 1px solid var(--ctl-line); padding-top: 8px; }
-#hs-arena-card-tiers .hs-ctl-search input,
-#hs-arena-card-tiers .hs-ctl-select select { border-radius: 4px; min-height: 40px; }
-@media (max-width: 767px), (pointer: coarse) {
-	#hs-arena-card-tiers .hs-ctl-seg label input + span,
-	#hs-arena-card-tiers .hs-ctl-search input,
-	#hs-arena-card-tiers .hs-ctl-select select { min-height: 44px; }
-}
