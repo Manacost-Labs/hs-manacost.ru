@@ -31,7 +31,7 @@
       || /%2f/i.test(value)) return null;
     try {
       const decoded = decodeURIComponent(value);
-      if (/[\\\s?#%\u0000-\u001f\u007f-\u009f]/.test(decoded) || /\/\.{1,2}(?:\/|$)/.test(decoded)
+      if (/[\\\s?#%\u0000-\u001f\u007f-\u009f\u180e]/.test(decoded) || /\/\.{1,2}(?:\/|$)/.test(decoded)
         || /^\/(?:wp-|reader-|account(?:\/|$))/i.test(decoded)) return null;
       const url = new URL(value, location.origin);
       return url.origin === location.origin && url.pathname === value ? value : null;

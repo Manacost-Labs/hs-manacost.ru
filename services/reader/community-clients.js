@@ -44,7 +44,7 @@ export function validPublicArticlePath(path) {
     || /%2f/i.test(path)) return false;
   try {
     const decoded = decodeURIComponent(path);
-    return !/[\\\s?#%\u0000-\u001f\u007f-\u009f]/.test(decoded) && !/\/\.{1,2}(?:\/|$)/.test(decoded)
+    return !/[\\\s?#%\u0000-\u001f\u007f-\u009f\u180e]/.test(decoded) && !/\/\.{1,2}(?:\/|$)/.test(decoded)
       && !/^\/(?:wp-|reader-|account(?:\/|$))/i.test(decoded);
   } catch { return false; }
 }

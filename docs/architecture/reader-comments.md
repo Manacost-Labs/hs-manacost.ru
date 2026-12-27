@@ -77,6 +77,9 @@ percent escapes such as `%c2%ab`. The maximum is 2000 ASCII characters. Each
 validator inspects the decoded path once and rejects malformed encodings,
 encoded separators, double escaping, dot segments, whitespace, controls,
 queries, fragments and reserved WordPress, Reader and account routes.
+All layers reject U+180E and U+FEFF explicitly or through their whitespace
+rules. The common examples cover both because PHP and JavaScript classify
+these characters differently.
 
 ## Bookmark pagination
 

@@ -533,7 +533,8 @@ try {
   const activity = [...paths.allowed, ...paths.denied].map((path, index) => ({
     ...savedArticle(path, index), body: 'Комментарий', reactions: 0, replies: 0,
   }));
-  await page.route('**/reader-api/v1/community/activity', route => route.fulfill({ headers: { 'X-Reader-Profile': profileId }, json: {
+  const activityURL = '**/reader-api/v1/community/activity';
+  await page.route(activityURL, route => route.fulfill({ headers: { 'X-Reader-Profile': profileId }, json: {
     totals: { comments: activity.length, reactions: 0 }, replies: [], comments: activity,
   } }));
   await ready();
@@ -544,7 +545,21 @@ try {
   assert.deepEqual(await hrefs(bookmarks), paths.allowed);
   await page.getByRole('tab', { name: /Комментарии/ }).click();
   assert.deepEqual(await hrefs(page.locator('[data-reader-mine] a')), paths.allowed.map(path => path + '#reader-comments'));
-  await page.unroute('**/reader-api/v1/community/activity');
+  // An unfinished activity read must not hide comments after a successful session refresh.
+  const delayedActivity = Promise.withResolvers();
+  await page.route(activityURL, async route => {
+    await delayedActivity.promise;
+    await route.abort();
+  }, { times: 1 });
+  try {
+    await Promise.all([page.waitForRequest(activityURL), ready()]);
+    await refocus();
+    await page.getByRole('tab', { name: /Комментарии/ }).click({ timeout: 5000 });
+    assert.deepEqual(await hrefs(page.locator('[data-reader-mine] a')), paths.allowed.map(path => path + '#reader-comments'));
+  } finally {
+    delayedActivity.resolve();
+  }
+  await page.unroute(activityURL);
   favorites = [];
   await testFavoritePages({ page, ready, profileId, assertFits, partialResponse });
   await page.locator('[data-reader-profile-overview]').waitFor({ state: 'visible' });

@@ -11,6 +11,7 @@
     "/%77p-admin/", "/%72eader-api/", "/%61ccount/", "/a/../account/", "/./article/", "/%2E%2e/wp-admin/",
     "/article/?query", "/article/#fragment", "/a b/", "/a\u0000b/", "/a\u007fb/",
     "/a%/", "/a%2/", "/a%zz/", "/a%c2/", "/a%c0%af/", "/a%2Fb/", "/a%5cb/", "/a%3Fb/", "/a%23b/",
-    "/a%252fb/", "/a%00b/", "/a%0Ab/", "/a%7fb/", "/a%20b/", "/a%c2%a0b/"
+    "/a%252fb/", "/a%00b/", "/a%0Ab/", "/a%7fb/", "/a%20b/", "/a%c2%a0b/",
+    "/a%E1%A0%8Eb/", "/a%ef%bb%bfb/"
   ]
 }

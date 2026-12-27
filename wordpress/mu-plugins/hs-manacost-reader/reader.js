@@ -25,7 +25,7 @@
 			|| /%2f/i.test( value ) ) return null;
 		try {
 			const decoded = decodeURIComponent( value );
-			if ( /[\\\s?#%\u0000-\u001f\u007f-\u009f]/.test( decoded ) || /\/\.{1,2}(?:\/|$)/.test( decoded )
+			if ( /[\\\s?#%\u0000-\u001f\u007f-\u009f\u180e]/.test( decoded ) || /\/\.{1,2}(?:\/|$)/.test( decoded )
 				|| /^\/(?:wp-|reader-|account(?:\/|$))/i.test( decoded ) ) return null;
 			const url = new URL( value, window.location.origin );
 			return url.origin === window.location.origin && url.pathname === value ? value : null;
@@ -162,6 +162,11 @@
 			pendingFavoritesLoad = false;
 		}
 
+		function cancelActivityLoad() {
+			activityController?.abort();
+			activityController = null;
+		}
+
 		function clearAccountLists() {
 			resetFavoritesPagination();
 			favoritesRows = [];
@@ -176,8 +181,7 @@
 				favoritesMore.textContent = 'Показать ещё';
 			}
 			if ( favoritesPanel ) favoritesPanel.hidden = true;
-			activityController?.abort();
-			activityController = null;
+			cancelActivityLoad();
 			activityLoaded = false;
 			for ( const name of [ 'replies', 'mine' ] ) { $( `[data-reader-${ name }]` )?.replaceChildren(); if ( $( `[data-reader-${ name }-block]` ) ) $( `[data-reader-${ name }-block]` ).hidden = true; }
 			if ( activityStatus ) activityStatus.textContent = '';
@@ -678,6 +682,8 @@
 			if ( logoutInFlight ) return;
 			recoveringProfile = Boolean( refreshOptions.recoverProfile );
 			favoritesConfirmed = false;
+			// A pending read belongs to the old generation. Keep completed activity for the same owner.
+			cancelActivityLoad();
 			clearAdministrator();
 			if ( controller ) controller.abort();
 			const requestController = new AbortController();
@@ -720,6 +726,7 @@
 			onRefresh: ( options ) => refresh( { ...options, silent: true } ),
 			onMutationStart: () => {
 				window.hsManacostReaderBootstrap?.invalidate?.( 'profile_mutation' );
+				cancelActivityLoad();
 				permissionsController?.abort();
 				generation += 1;
 				if ( controller ) controller.abort();
