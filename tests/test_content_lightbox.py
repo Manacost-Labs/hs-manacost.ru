@@ -27,6 +27,7 @@ class ContentLightboxContractTest(unittest.TestCase):
         live_editor_iframe: bool = False,
         live_editor_ajax: bool = False,
         force_enqueue: bool = False,
+        content: str = "",
     ) -> dict[str, object]:
         script = f"""
         define('ABSPATH', '/fixture/');
@@ -45,6 +46,11 @@ class ContentLightboxContractTest(unittest.TestCase):
         $GLOBALS['live_editor_iframe'] = {json.dumps(live_editor_iframe)};
         $GLOBALS['live_editor_ajax'] = {json.dumps(live_editor_ajax)};
         $GLOBALS['force_enqueue'] = {json.dumps(force_enqueue)};
+
+        class WP_Post {{
+            public $post_content = {json.dumps(content)};
+        }}
+        function get_queried_object() {{ return new WP_Post(); }}
 
         class tdc_state {{
             public static function is_live_editor_iframe() {{ return $GLOBALS['live_editor_iframe']; }}
@@ -150,6 +156,21 @@ class ContentLightboxContractTest(unittest.TestCase):
         self.assertEqual(["tdModalPostImages"], result["dequeued"])
         self.assertIn("lightbox.js", result["scripts"]["hs-manacost-lightbox"]["src"])
         self.assertIn("lightbox.css", result["styles"]["hs-manacost-lightbox"]["src"])
+
+    def test_only_legacy_carousels_need_the_slider_layout(self) -> None:
+        def sheets(**kwargs):
+            return {Path(asset["src"]).name: asset["version"] for asset in self.run_plugin(**kwargs)["styles"].values()}
+
+        shortcode = '[su_note][su_carousel source="media: 7,9"][/su_note]'
+        self.assertNotIn("carousel.css", sheets(singular=False, force_enqueue=True, content=shortcode))
+        self.assertNotIn("carousel.css", sheets(content="[su_image_carousel] [gallery]"))
+        for content in (shortcode, '<div class="su-carousel-slides"></div>'):
+            with self.subTest(content=content):
+                styles = sheets(content=content)
+                self.assertIn("lightbox.css", styles)
+                self.assertIn("carousel.css", styles)
+                asset = PLUGIN.parent / "hs-manacost-lightbox/carousel.css"
+                self.assertEqual(hashlib.sha256(asset.read_bytes()).hexdigest()[:12], styles["carousel.css"])
 
     def test_non_content_requests_do_not_load_or_modify_frontend_assets(self) -> None:
         for kwargs in (

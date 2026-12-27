@@ -135,6 +135,9 @@ test('An old carousel exposes all its links while Swiper is absent and yields to
       <div class="su-carousel-slides">${slide.repeat(6)}</div>
       <div class="su-carousel-nav"><div class="su-carousel-direction"><span class="su-carousel-prev"></span></div></div></div>`);
   const slider = page.locator('.su-carousel');
+  // The shared viewer also runs on the Arena table. Only carousel pages opt into sizing its track.
+  expect(await slider.evaluate(box => box.getBoundingClientRect().height)).toBe(100);
+  await page.addStyleTag({ path: 'wordpress/mu-plugins/hs-manacost-lightbox/carousel.css' });
   const fits = await slider.evaluate(box => {
     const frame = box.getBoundingClientRect();
     return frame.right <= innerWidth && [...box.querySelectorAll('a, img, span.su-carousel-slide-title')].every(item => {
