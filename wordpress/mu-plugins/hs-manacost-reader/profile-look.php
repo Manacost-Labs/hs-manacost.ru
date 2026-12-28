@@ -7,13 +7,17 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** Digest of the frames/ drawings. Browsers and edges keep a drawing for a long time, so its address changes with it. */
-const HS_READER_FRAMES_VERSION = '9e7dc830';
+/**
+ * Digests of the frames/ and banners/ pictures, a part of every file name there.
+ * Edges keep a picture for a year and ignore its query, so changed pictures need new names.
+ */
+const HS_READER_FRAMES_VERSION  = 'e795b047';
+const HS_READER_BANNERS_VERSION = 'c6e00852';
 
 /**
  * Hearthstone hero skins a reader can put on the profile cover.
  *
- * Keys equal the covers/ file names and the Reader service list (services/reader/profile-look.js).
+ * Keys equal the banners/ file names and the Reader service list (services/reader/profile-look.js).
  *
  * @return array<string, string> Cover key => skin name.
  */
@@ -47,7 +51,7 @@ function hs_reader_profile_covers(): array {
 }
 
 /**
- * Avatar frames drawn for the site; keys equal the frames/ file names and the service list.
+ * Avatar frames modelled for the site; keys equal the frames/ file names and the service list.
  *
  * @return array<string, string> Frame key => frame name.
  */
@@ -186,12 +190,13 @@ function hs_reader_profile_effects(): array {
 }
 
 /**
- * Address of a frame drawing.
+ * Address of a small picture for the pickers.
  *
- * @param string $key Frame key.
+ * @param string $folder Either frames or banners.
+ * @param string $key    Frame or cover key.
  */
-function hs_reader_profile_frame_url( string $key ): string {
-	return '/wp-content/mu-plugins/hs-manacost-reader/frames/' . $key . '.svg?v=' . HS_READER_FRAMES_VERSION;
+function hs_reader_profile_picture( string $folder, string $key ): string {
+	return '/wp-content/mu-plugins/hs-manacost-reader/' . $folder . '/' . $key . '-small-' . ( 'frames' === $folder ? HS_READER_FRAMES_VERSION : HS_READER_BANNERS_VERSION ) . '.webp';
 }
 
 /**
@@ -230,7 +235,7 @@ function hs_reader_profile_cover_picker(): string {
 		'По любимому классу',
 		hs_reader_profile_covers(),
 		static fn( string $key ): string => '' === $key ? '<img data-reader-default-cover alt="" loading="lazy" decoding="async" hidden>'
-			: '<img src="' . esc_attr( '/wp-content/mu-plugins/hs-manacost-reader/covers/' . $key . '-thumb.webp' ) . '" width="224" height="134" alt="" loading="lazy" decoding="async">'
+			: '<img src="' . esc_attr( hs_reader_profile_picture( 'banners', $key ) ) . '" width="420" height="252" alt="" loading="lazy" decoding="async">'
 	);
 }
 
@@ -241,7 +246,7 @@ function hs_reader_profile_frame_picker(): string {
 		'Золотой ободок',
 		hs_reader_profile_frames(),
 		static fn( string $key ): string => '<img class="mc-reader__choice-face" data-reader-frame-face alt="" hidden>'
-			. ( '' === $key ? '' : '<img class="mc-profile__frame" src="' . esc_attr( hs_reader_profile_frame_url( $key ) ) . '" width="220" height="220" alt="" loading="lazy" decoding="async">' )
+			. ( '' === $key ? '' : '<img class="mc-profile__frame" src="' . esc_attr( hs_reader_profile_picture( 'frames', $key ) ) . '" width="220" height="220" alt="" loading="lazy" decoding="async">' )
 	);
 }
 
@@ -296,9 +301,11 @@ function hs_reader_profile_look_pickers(): string {
 		$tabs .= '<button type="button" class="mc-reader__look-tab" role="tab" id="mc-reader-look-tab-' . esc_attr( $name ) . '" aria-controls="mc-reader-look-' . esc_attr( $name ) . '" aria-selected="' . ( $on ? 'true' : 'false' ) . '" data-reader-look-tab="' . esc_attr( $name ) . '"' . ( $on ? '' : ' tabindex="-1"' ) . $later . '>' . esc_html( $label ) . '</button>';
 		$html .= '<div class="mc-reader__look-panel" role="tabpanel" id="mc-reader-look-' . esc_attr( $name ) . '" aria-labelledby="mc-reader-look-tab-' . esc_attr( $name ) . '" data-reader-look-panel="' . esc_attr( $name ) . '"' . ( $on ? '' : ' hidden' ) . '>' . $panel . '</div>';
 	}
-	return '<section class="mc-reader__setting" data-reader-look aria-labelledby="mc-reader-look-title" hidden><h2 class="mc-profile__heading" id="mc-reader-look-title">Оформление</h2>'
-		. '<div class="mc-reader__look-bar"><div class="mc-reader__look-tabs" role="tablist" aria-label="Оформление профиля">' . $tabs . '</div>'
-		. '<button type="button" class="mc-ui-button mc-ui-button--secondary mc-reader__random" data-reader-random data-reader-look-later>Случайный образ</button></div>' . $html . '</section>';
+	return '<section class="mc-reader__setting" data-reader-look aria-labelledby="mc-reader-look-heading" hidden>'
+		. '<div class="mc-reader__look-head"><h2 class="mc-profile__heading" id="mc-reader-look-heading">Оформление</h2>'
+		. '<button type="button" class="mc-ui-button mc-ui-button--text mc-reader__random" data-reader-random data-reader-look-later>' . ( function_exists( 'hs_manacost_reader_account_icon' ) ? hs_manacost_reader_account_icon( 'dice' ) : '' ) . '<span>Случайный образ</span></button></div>'
+		. '<div data-reader-look-top></div><div class="mc-reader__look-bar" data-reader-look-bar><div class="mc-reader__live" data-reader-live aria-hidden="true" hidden></div>'
+		. '<div class="mc-reader__look-tabs" role="tablist" aria-label="Оформление профиля">' . $tabs . '</div></div>' . $html . '</section>';
 }
 
 /** Favourite cards under the header; profile-look.js fills the list. */

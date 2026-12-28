@@ -55,8 +55,8 @@ for (const name of ['golos-latin.woff2', 'golos-cyrillic.woff2', 'mail_outline.s
 for (const name of readdirSync(plugin + 'avatars').filter(name => name.endsWith('.webp'))) {
   assets.set('/wp-content/mu-plugins/hs-manacost-reader/avatars/' + name, ['image/webp', readFileSync(plugin + 'avatars/' + name)]);
 }
-for (const [folder, type] of [['covers', 'image/webp'], ['frames', 'image/svg+xml']]) {
-  for (const name of readdirSync(plugin + folder)) assets.set(`/wp-content/mu-plugins/hs-manacost-reader/${folder}/${name}`, [type, readFileSync(`${plugin}${folder}/${name}`)]);
+for (const folder of ['banners', 'frames']) {
+  for (const name of readdirSync(plugin + folder)) assets.set(`/wp-content/mu-plugins/hs-manacost-reader/${folder}/${name}`, ['image/webp', readFileSync(`${plugin}${folder}/${name}`)]);
 }
 const heldRequests = [];
 const heldResponses = new Set();
@@ -100,7 +100,7 @@ const server = createServer((request, response) => {
     response.end(JSON.stringify(communityIdentity));
     return;
   }
-  const asset = assets.get(request.url.replace(/(\/frames\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/, '$1'));
+  const asset = assets.get(request.url);
   if (asset) {
     const send = () => { response.writeHead(200, { 'Content-Type': asset[0] }); response.end(asset[1]); };
     if (request.url === '/profile-editor.js' && profileEditorDelay) setTimeout(send, profileEditorDelay);

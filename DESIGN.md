@@ -370,7 +370,15 @@ favorite cards.
 - Five name styles belong to subscribers; the service checks the right on every
   read. Without it the stored key stays and the name is plain.
 - Comments show the name style, frame and title, always still.
-- Motion exists only in the profile header (cover effect, the arcane frame and
+- The cover art fills the whole header. The header colour lies over it as a veil
+  under the text: from the left, on a phone from below. The pictures in
+  `banners/` are 1720 × 560, the hero stands at 73% of the width, and their text
+  side is held dark, so every text keeps 4.5:1 on every art and colour.
+- Frames are 3D models lit from above: matte metal, stone, wood. The picture is
+  220 units wide around a 140-unit avatar.
+- In the settings the choice tabs stay pinned, with a strip of the current look
+  above them, so a choice is seen without scrolling back to the header.
+- Motion exists only in the profile header (cover effect and
   moving name styles) and stops under `prefers-reduced-motion: reduce`.
 - A name style keeps 4.5:1 on both themes; a test computes it.
 
