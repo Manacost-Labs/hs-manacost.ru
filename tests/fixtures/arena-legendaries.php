@@ -198,7 +198,7 @@ $band = HS_Section_Masthead::arena_art();
 check(str_contains($html, 'class="hs-cat-head__art" src="' . $band[700] . '" srcset="' . $band[700] . ' 700w, ' . $band[1319] . ' 1319w"'), 'The Arena art of the category pages');
 check(!str_contains($html, 'каждый час'), 'No promise of hourly updates: the Data API refreshes the dataset twice a day');
 check(str_contains($html, '<li>7 групп</li>') && str_contains($html, 'обновлено <time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time>'), 'Group count and collection time in the band');
-check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="screen-reader-text"') === 7, 'Seven groups, each with a heading');
+check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="hs-alg-group__name"') === 7, 'Seven groups, each with its name as a visible heading');
 check(strpos($html, 'id="hs-alg-BE_287"') < strpos($html, 'id="hs-alg-' . $groups[1]['id'] . '"'), 'Most picked first in the markup');
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/BE_287.png" alt="Г&#039;уун, Рыцарь смерти"'), 'Russian card render with its name and class');
 check(str_contains($html, 'href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_287.png" data-hs-lightbox'), 'The card opens full size in the lightbox');
@@ -217,8 +217,8 @@ check(str_contains($html, '<dt>Побед</dt><dd data-metric="winrate" class="i
 check(!str_contains($html, 'data-metric="offer"') && !str_contains($html, 'data-metric="score"') && !str_contains($html, 'Оценка') && !str_contains($html, 'Частота предложения'), 'No offer rate or score on the page');
 check(str_contains($html, '<dd data-metric="winrate" class="is-weak">0,0%</dd>'), 'Weak win rate marked');
 $items = array_slice(explode('<li class="hs-alg-group"', $html), 1);
-check(count($items) === 7 && implode('', array_map(static fn(string $item): string => str_contains($item, 'loading="lazy"') ? 'L' : 'E', $items)) === 'EELLLLL', 'The first row (two groups) loads its images right away, the rest lazily');
-check(substr_count($items[0], 'loading="eager" data-no-lazy="1"') === 5 && !str_contains($items[0], 'loading="lazy"') && substr_count($items[2], 'loading="lazy"') === 5 && !str_contains($items[2], 'data-no-lazy'), 'Immediate images are marked for WP Rocket, lazy ones never carry data-no-lazy');
+check(count($items) === 7 && implode('', array_map(static fn(string $item): string => str_contains($item, 'loading="lazy"') ? 'L' : 'E', $items)) === 'EEELLLL', 'The first row (three groups) loads its images right away, the rest lazily');
+check(substr_count($items[0], 'loading="eager" data-no-lazy="1"') === 5 && !str_contains($items[0], 'loading="lazy"') && substr_count($items[5], 'loading="lazy"') === 5 && !str_contains($items[5], 'data-no-lazy'), 'Immediate images are marked for WP Rocket, lazy ones never carry data-no-lazy');
 check(str_contains($html, 'class="hs-alg-group__art" src="https://art.hearthstonejson.com/v1/256x/BE_287.webp" alt="" width="256" height="256" decoding="async" fetchpriority="low"'), 'The faded backdrop is a light WebP that never competes with the main images');
 check(str_contains($html, 'loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">') && substr_count($html, 'fetchpriority="high"') === 1, 'Only the heading art has high priority');
 preg_match_all('/<img [^>]*>/', $html, $images);
@@ -255,6 +255,46 @@ check(HS_Arena_Legendaries_Render::figure(52.049) === '52,0%' && HS_Arena_Legend
 foreach ([[1, 'группа'], [3, 'группы'], [7, 'групп'], [11, 'групп'], [21, 'группа'], [133, 'группы']] as [$number, $word]) {
     check(HS_Arena_Legendaries_Render::plural($number, 'группа', 'группы', 'групп') === $word, 'Plural for ' . $number);
 }
+
+// ---------- Portions ----------
+check(!str_contains($html, 'hs-alg-more') && !str_contains($html, '<template'), 'A list of one portion has neither «Показать ещё» nor page numbers');
+$many = [];
+for ($number = 1; $number <= 53; $number++) {
+    $many[] = ['id' => 'MANY_' . $number, 'name' => 'Группа ' . $number] + $groups[$number % 7];
+}
+/** Numbers of the groups in a piece of markup. */
+$numbers = static function (string $markup): array {
+    preg_match_all('/<h2 class="hs-alg-group__name" id="hs-alg-MANY_(\d+)"/', $markup, $found);
+    return array_map('intval', $found[1]);
+};
+/** Splits a page into the printed groups and the ones waiting in the templates. */
+$split = static function (string $page) use ($numbers): array {
+    $waiting = ['before' => [], 'after' => []];
+    $shown = preg_replace_callback('~<template data-groups="(before|after)">(.*?)</template>~s', static function (array $found) use (&$waiting, $numbers): string {
+        $waiting[$found[1]] = $numbers($found[2]);
+        return '';
+    }, $page);
+    return ['shown' => $numbers((string) $shown), 'markup' => (string) $shown] + $waiting;
+};
+$link = 'https://hs-manacost.ru/arena/legendary-groups/';
+$seen = [];
+foreach ([1 => [1, 24], 2 => [25, 48], 3 => [49, 53]] as $page => [$from, $to]) {
+    $parts = $split(HS_Arena_Legendaries_Render::page($many, 0, $page));
+    check($parts['shown'] === range($from, $to), 'Portion ' . $page . ' prints its own groups');
+    check(array_merge($parts['before'], $parts['shown'], $parts['after']) === range(1, 53), 'Portion ' . $page . ' keeps every other group for the filters, in order');
+    check(str_contains($parts['markup'], $page > 1 ? '<ol class="hs-alg-grid" data-grid start="' . $from . '">' : '<ol class="hs-alg-grid" data-grid>'), 'Portion ' . $page . ' continues the numbering of the list');
+    check(str_contains($parts['markup'], '<span aria-current="page">' . $page . '</span>') && substr_count($parts['markup'], ' rel="prev"') === ($page > 1 ? 1 : 0), 'Portion ' . $page . ' is the current number');
+    foreach ([1 => $link, 2 => $link . '?page=2', 3 => $link . '?page=3'] as $number => $address) {
+        check($number === $page || preg_match('~<a href="' . preg_quote($address, '~') . '"[^>]*>' . $number . '</a>~', $parts['markup']) === 1, 'Portion ' . $page . ' links to portion ' . $number);
+    }
+    check(str_contains($parts['markup'], '<a class="hs-alg-more__btn" href="' . $link . '?page=' . ($page + 1) . '" rel="next" data-next>Показать ещё</a>') === ($page < 3) && ($page < 3 || !str_contains($parts['markup'], 'data-next')), 'Portion ' . $page . ': «Показать ещё» is a link to the next portion, absent on the last');
+    check(str_contains($parts['markup'], '>' . [1 => 'Показано 24 из 53', 2 => 'Показаны 25–48 из 53', 3 => 'Показаны 49–53 из 53'][$page] . '</p>'), 'Portion ' . $page . ' says what is on the page');
+    $rows = array_slice(explode('<li class="hs-alg-group"', $parts['markup']), 1);
+    check(str_contains($rows[0], 'loading="eager"') && str_contains($rows[2], 'loading="eager"') && !str_contains($rows[3], 'loading="eager"'), 'The first row of portion ' . $page . ' loads at once');
+    $seen = array_merge($seen, $parts['shown']);
+}
+check($seen === range(1, 53), 'Following the links shows every group exactly once');
+check(HS_Arena_Legendaries_Seo::item_list('#x', $many, 2)['itemListElement'][0] === ['@type' => 'ListItem', 'position' => 25, 'name' => 'Группа 25'] && count(HS_Arena_Legendaries_Seo::item_list('#x', $many, 3)['itemListElement']) === 5, 'The schema lists the groups of its own portion with their places');
 
 // ---------- Routing ----------
 check(HS_Arena_Legendaries_Page::matches('/arena/legendary-groups/') && HS_Arena_Legendaries_Page::matches('/arena/legendary-groups'), 'Page path');
@@ -306,7 +346,7 @@ $rocket = (new WP_Rocket\Dependencies\RocketLazyload\Image())->lazyloadImages($h
 preg_match_all('/<img [^>]*>/', $rocket, $optimized);
 $lazy = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="lazy"'));
 $eager = array_filter($optimized[0], static fn(string $image): bool => str_contains($image, 'loading="eager"'));
-check(count($optimized[0]) === 45 && count($lazy) === 23 && count($eager) === 22, 'After WP Rocket: the heading art, class icons and the first row load at once, the rest lazily: ' . count($eager) . '/' . count($lazy) . '/' . count($optimized[0]));
+check(count($optimized[0]) === 45 && count($lazy) === 18 && count($eager) === 27, 'After WP Rocket: the heading art, class icons and the first row load at once, the rest lazily: ' . count($eager) . '/' . count($lazy) . '/' . count($optimized[0]));
 check(!str_contains($rocket, 'data-lazy-src') && !str_contains($rocket, '<noscript>'), 'No image waits for the lazy-load script or carries a noscript copy');
 ob_start();
 HS_Arena_Legendaries_Page::head();
@@ -360,6 +400,27 @@ $references = [];
 array_walk_recursive($graph->nodes, static function ($value, $key) use (&$references) { if ($key === '@id') { $references[] = $value; } });
 check([] === array_diff($references, array_keys($graph->nodes)), 'Every schema reference resolves, so IndexPilot prints the graph');
 $GLOBALS['categories'] = [];
+
+// A further portion has its own address, title and description; anything else is the first one.
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'] = $many;
+foreach (['2' => 2, '3' => 3, '4' => 1, '1' => 1, '0' => 1, '-2' => 1, '2abc' => 1, '1.5' => 1, '' => 1] as $asked => $number) {
+    $_GET['page'] = (string) $asked;
+    HS_Arena_Legendaries_Page::forget();
+    check(HS_Arena_Legendaries_Page::number() === $number, 'Portion of «' . $asked . '»');
+    check(HS_Arena_Legendaries_Seo::canonical('x') === $link . ($number > 1 ? '?page=' . $number : ''), 'Canonical of «' . $asked . '»');
+}
+$_GET['page'] = ['2'];
+check(HS_Arena_Legendaries_Page::number() === 1, 'A list in the address is the first portion');
+$_GET['page'] = '2';
+check(HS_Arena_Legendaries_Seo::title('x') === 'Легендарные группы на Арене Hearthstone — страница 2 | Манакост', 'Own title of a further portion');
+$description = (string) HS_Arena_Legendaries_Seo::description('x');
+check(str_starts_with($description, 'Страница 2 из 3. ') && mb_strlen($description) <= 150, 'Own description of a further portion, short enough');
+check(HS_Arena_Legendaries_Seo::robots(['index' => true]) === ['index' => true], 'A further portion is indexable');
+HS_Arena_Legendaries_Page::prepare();
+check($split(HS_Arena_Legendaries_Page::body())['shown'] === range(25, 48), 'The page prints the portion of the address');
+unset($_GET['page']);
+HS_Arena_Legendaries_Page::forget();
+$GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'] = $groups;
 
 // IndexNow: the page is offered when its statistics change, at most once a day, only from the public primary host.
 final class Fixture_IndexNow_Queue { public array $urls = []; public function add(string $url): void { $this->urls[] = $url; } }

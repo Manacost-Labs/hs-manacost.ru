@@ -41,7 +41,7 @@ await stubArt(context, 600);
 await context.addInitScript(recordShifts, '#hs-arena-legendaries');
 const page = await context.newPage();
 page.on('pageerror', e => report.errors.push(e.message));
-const groups = page.locator('.hs-alg-group:not([hidden])');
+const groups = page.locator('.hs-alg-group');
 const names = () => groups.locator('h2').allTextContents();
 const count = () => page.locator('[data-count]').textContent();
 
@@ -94,7 +94,7 @@ report.notes.push(`Layout shift in the page block while loading: ${shifts.text}`
 // does a card box that takes the 1×1 stub's shape (0.0045); a web font swap in the heading may
 // still move a line by a pixel or two.
 check(shifts.sum < 0.002, `No layout shift in the page block while it loads: ${shifts.text}`);
-check(await page.locator('.hs-alg-group').nth(4).evaluate(item => getComputedStyle(item).contentVisibility) === 'auto' && await page.locator('.hs-alg-group').nth(3).evaluate(item => getComputedStyle(item).contentVisibility) === 'visible', 'The first two rows render with the page, groups further down only when needed');
+check(await page.locator('.hs-alg-group').nth(6).evaluate(item => getComputedStyle(item).contentVisibility) === 'auto' && await page.locator('.hs-alg-group').nth(5).evaluate(item => getComputedStyle(item).contentVisibility) === 'visible', 'The first two rows render with the page, groups further down only when needed');
 await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => !image.complete || !image.classList.contains('is-loading')));
 check(await page.locator('.hs-alg-group').first().locator('img.is-loading').count() === 0, 'Arrived images are shown');
 check(await page.locator('.hs-links a[href$="/arena-decks/"]').count() === 1, 'A way on to the Arena decks after the list');
@@ -111,8 +111,9 @@ check(JSON.stringify(await guun.locator('dd').allTextContents()) === JSON.string
 check(await page.locator('[data-metric="offer"], [data-metric="score"]').count() === 0 && !(await page.locator('#hs-arena-legendaries').textContent()).includes('Оценка'), 'No offer rate or score on the page');
 const serverFigures = await page.locator('.hs-alg-group dd').allTextContents();
 check(await guun.locator('dd[data-metric="winrate"]').getAttribute('class') === 'is-good', 'Good win rate marked');
-const columns = await page.locator('.hs-alg-group').evaluateAll(items => new Set(items.slice(0, 4).map(item => Math.round(item.getBoundingClientRect().top))).size);
-check(columns === 2, 'Two groups per row on desktop');
+const columns = await page.locator('.hs-alg-group').evaluateAll(items => new Set(items.slice(0, 6).map(item => Math.round(item.getBoundingClientRect().top))).size);
+check(columns === 2, 'Three groups per row on desktop');
+check(await page.locator('.hs-alg-more, template[data-groups]').count() === 0, 'A list of one portion has nothing more to show');
 await page.locator('#hs-arena-legendaries').screenshot({ path: `${shots}/page-1440.png` });
 
 // Class filter: the class's own groups and neutral ones, with the class's figures.
@@ -136,25 +137,25 @@ check(JSON.stringify(await page.locator('.hs-alg-group dd').allTextContents()) =
 
 // Search by any card of a group.
 await page.locator('input[data-query]').fill('КОБОЛЬД');
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 2);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 2);
 check(JSON.stringify(await names()) === JSON.stringify(['Малыш Бурилли', 'Сэр Финли Бесстрашный']), 'Search finds included cards, ignoring case');
 await page.locator('input[data-query]').fill('ёжик без карты');
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 0);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 0);
 check(await page.locator('[data-empty]').isVisible(), 'Nothing found message');
 await page.locator('[data-reset]').click();
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 7);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 7);
 check(await page.locator('input[data-query]').inputValue() === '' && await page.evaluate(() => document.activeElement && document.activeElement.matches('input[data-query]')), 'Reset clears the search and returns to it');
 await page.locator('input[data-query]').fill('финли');
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 1);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 1);
 const clearButton = page.locator('[data-clear]');
 check(await clearButton.isVisible(), 'Clear button appears with a query');
 await clearButton.click();
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 7);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 7);
 check(!(await clearButton.isVisible()) && await page.locator('input[data-query]').inputValue() === '', 'Clear button empties the search');
 await page.locator('input[data-query]').fill('финли');
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 1);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 1);
 await page.keyboard.press('Escape');
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 7);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 7);
 check(await page.locator('input[data-query]').inputValue() === '', 'Escape empties the search');
 await page.locator('h1').click();
 await page.keyboard.press('/');
@@ -176,7 +177,7 @@ check(await page.evaluate(() => location.hash) === '#sort=winrate&order=asc', 'S
 // A shared link restores the choice.
 await page.goto('about:blank');
 await page.goto(`${base}${path}#class=shaman&sort=winrate&q=${encodeURIComponent('финли')}`);
-await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group:not([hidden])').length === 1);
+await page.waitForFunction(() => document.querySelectorAll('.hs-alg-group').length === 1);
 check((await names())[0] === 'Сэр Финли Бесстрашный' && await page.locator('select[data-sort]').inputValue() === 'winrate' && await page.locator('input[data-query]').inputValue() === 'финли', 'Shared link opens the same view');
 check(await page.locator('.hs-alg-class[data-class="shaman"]').getAttribute('aria-pressed') === 'true', 'Shared class pressed');
 
@@ -214,7 +215,7 @@ await page.keyboard.press('Enter');
 await page.evaluate(() => { try { localStorage.setItem('hs-color-scheme', 'dark'); } catch { /* private mode */ } });
 await page.reload();
 const dark = await page.evaluate(() => {
-	const panel = getComputedStyle(document.querySelector('.hs-alg-group__panel')).backgroundColor;
+	const panel = getComputedStyle(document.querySelector('.hs-alg-group__in')).backgroundColor;
 	return { theme: document.documentElement.dataset.hsTheme || '', panel };
 });
 check(dark.theme === 'dark', 'Dark theme applied from the saved choice');

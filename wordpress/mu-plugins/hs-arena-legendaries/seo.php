@@ -23,7 +23,10 @@ final class HS_Arena_Legendaries_Seo {
 	private const TITLE = 'Легендарные группы на Арене Hearthstone — процент побед и частота выбора | Манакост';
 	/** Within IndexPilot's 156 characters, so search results show it whole. */
 	private const DESCRIPTION = 'Легендарные группы Арены Hearthstone: процент побед и частота выбора каждой легендарки, карты в группе, фильтр по классу. Обновляется ежедневно.';
-	private const IMAGE_ALT   = 'Легендарные группы на Арене Hearthstone';
+	/** The same for a further portion of the list: page number and number of pages. */
+	private const TITLE_PAGE       = 'Легендарные группы на Арене Hearthstone — страница %d | Манакост';
+	private const DESCRIPTION_PAGE = 'Страница %1$d из %2$d. Легендарные группы Арены Hearthstone: процент побед, частота выбора и карты каждой группы, фильтр по классу.';
+	private const IMAGE_ALT        = 'Легендарные группы на Арене Hearthstone';
 	/** Social tags whose content is replaced in the head of the page (IndexPilot resolves it as the home page). */
 	private const SOCIAL        = '/(<meta\s+(?:property|name)="(og:title|og:description|og:image|og:image:secure_url|og:image:width|og:image:height|og:image:alt|twitter:title|twitter:description|twitter:image|twitter:card)"\s+content=")[^"]*(")/i';
 	private const INDEXNOW_HOOK = 'indexpilot_indexnow_send';
@@ -110,10 +113,10 @@ final class HS_Arena_Legendaries_Seo {
 			return;
 		}
 		$home   = home_url( '/' );
-		$url    = HS_Arena_Legendaries_Page::url();
+		$url    = self::own_url();
 		$stored = HS_Arena_Legendaries_Sync::stored();
 		$crumbs = self::breadcrumbs( $url . '#breadcrumb' );
-		$list   = self::item_list( $url . '#groups', $stored['groups'] );
+		$list   = self::item_list( $url . '#groups', $stored['groups'], HS_Arena_Legendaries_Page::number() );
 		$image  = explode( '?', HS_Section_Masthead::arena_art()[1319] ?? '' )[0];
 		$graph->add( $crumbs );
 		if ( null !== $list ) {
@@ -176,20 +179,22 @@ final class HS_Arena_Legendaries_Seo {
 	}
 
 	/**
-	 * The groups as the page lists them by default (most picked first): position and legendary name.
+	 * The groups of one portion as the page prints them (most picked first): place in the whole list and legendary name.
 	 *
 	 * @param string                     $id     Node id.
 	 * @param list<array<string, mixed>> $groups Stored groups.
+	 * @param int                        $page   Portion on the page, from 1.
 	 * @return array<string, mixed>|null
 	 */
-	public static function item_list( string $id, array $groups ): ?array {
+	public static function item_list( string $id, array $groups, int $page = 1 ): ?array {
 		$items = array();
-		foreach ( $groups as $group ) {
+		$from  = ( $page - 1 ) * HS_Arena_Legendaries_Render::PORTION;
+		foreach ( array_slice( $groups, $from, HS_Arena_Legendaries_Render::PORTION ) as $index => $group ) {
 			$name = (string) $group['name'];
 			if ( '' !== $name ) {
 				$items[] = array(
 					'@type'    => 'ListItem',
-					'position' => count( $items ) + 1,
+					'position' => $from + $index + 1,
 					'name'     => $name,
 				);
 			}
@@ -269,7 +274,7 @@ final class HS_Arena_Legendaries_Seo {
 	 * @return mixed
 	 */
 	public static function title( $title ) {
-		return HS_Arena_Legendaries_Page::current() ? self::TITLE : $title;
+		return HS_Arena_Legendaries_Page::current() ? self::own_title() : $title;
 	}
 
 	/**
@@ -279,7 +284,7 @@ final class HS_Arena_Legendaries_Seo {
 	 * @return mixed
 	 */
 	public static function document_title( $title ) {
-		return HS_Arena_Legendaries_Page::current() ? esc_html( self::TITLE ) : $title;
+		return HS_Arena_Legendaries_Page::current() ? esc_html( self::own_title() ) : $title;
 	}
 
 	/**
@@ -325,17 +330,34 @@ final class HS_Arena_Legendaries_Seo {
 	 * @return mixed
 	 */
 	public static function description( $description ) {
-		return HS_Arena_Legendaries_Page::current() ? self::DESCRIPTION : $description;
+		return HS_Arena_Legendaries_Page::current() ? self::own_description() : $description;
 	}
 
 	/**
-	 * Self-referencing canonical.
+	 * Self-referencing canonical, of a further portion too.
 	 *
 	 * @param mixed $url AIOSEO canonical.
 	 * @return mixed
 	 */
 	public static function canonical( $url ) {
-		return HS_Arena_Legendaries_Page::current() ? HS_Arena_Legendaries_Page::url() : $url;
+		return HS_Arena_Legendaries_Page::current() ? self::own_url() : $url;
+	}
+
+	/** Address of the portion on the page. */
+	private static function own_url(): string {
+		return HS_Arena_Legendaries_Page::url( HS_Arena_Legendaries_Page::number() );
+	}
+
+	/** Title of the portion on the page. */
+	private static function own_title(): string {
+		$page = HS_Arena_Legendaries_Page::number();
+		return $page > 1 ? sprintf( self::TITLE_PAGE, $page ) : self::TITLE;
+	}
+
+	/** Description of the portion on the page. */
+	private static function own_description(): string {
+		$page = HS_Arena_Legendaries_Page::number();
+		return $page > 1 ? sprintf( self::DESCRIPTION_PAGE, $page, HS_Arena_Legendaries_Page::pages() ) : self::DESCRIPTION;
 	}
 
 	/**
@@ -349,12 +371,12 @@ final class HS_Arena_Legendaries_Seo {
 			return $tags;
 		}
 		foreach ( array( 'og:title', 'twitter:title' ) as $key ) {
-			$tags[ $key ] = self::TITLE;
+			$tags[ $key ] = self::own_title();
 		}
 		foreach ( array( 'og:description', 'twitter:description' ) as $key ) {
-			$tags[ $key ] = self::DESCRIPTION;
+			$tags[ $key ] = self::own_description();
 		}
-		$tags['og:url']  = HS_Arena_Legendaries_Page::url();
+		$tags['og:url']  = self::own_url();
 		$tags['og:type'] = 'website';
 		$image           = self::share_image();
 		if ( null !== $image ) {

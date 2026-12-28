@@ -1,6 +1,7 @@
 /*
  * /arena/legendary-groups/: class filter, card search and sorting over the server-rendered list,
- * plus the rendered card next to an included card on mouse hover or keyboard focus (a click or tap
+ * shown in portions: the page prints one, the groups of the others wait in its templates, and
+ * «Показать ещё» (a link to the next portion without the script) adds them in place. Plus the rendered card next to an included card on mouse hover or keyboard focus (a click or tap
  * opens it in the site lightbox). The choice is kept in the address hash, so a link shares it.
  * Groups on screen glide to their new places and newcomers fade in; images fade in as they arrive.
  * With reduced motion asked for, everything changes at once.
@@ -35,7 +36,10 @@
 	const classes = new Set(classButtons.map((button) => button.dataset.class).filter(Boolean));
 
 	const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
-	const groups = [...grid.children].map((element, index) => {
+	const portion = Number(root.dataset.portion) || 24;
+	const waiting = (name) => [...(root.querySelector(`template[data-groups="${name}"]`)?.content.children ?? [])];
+	const earlier = waiting('before');
+	const groups = [...earlier, ...grid.children, ...waiting('after')].map((element, index) => {
 		let stats = {};
 		try {
 			stats = JSON.parse(element.dataset.stats || '{}');
@@ -51,6 +55,21 @@
 	const total = groups.length;
 
 	const state = { cls: '', query: '', sort: 'pick', order: 'desc' };
+	// Part of the chosen list on the page. A page address starts further down; a filter starts from the top.
+	const view = { from: earlier.length, size: portion };
+	let chosen = groups;
+	const more = root.querySelector('[data-more]');
+	const shownText = root.querySelector('[data-shown]');
+	const pages = root.querySelector('[data-pages]');
+	let next = root.querySelector('[data-next]');
+	if (more && !next) {
+		// The last portion has no link of its own, but a filter chosen there may need one.
+		next = document.createElement('a');
+		next.className = 'hs-alg-more__btn';
+		next.textContent = 'Показать ещё';
+		next.hidden = true;
+		more.prepend(next);
+	}
 
 	const normalize = (text) => text.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 
@@ -110,7 +129,13 @@
 			params.set('q', state.query.trim());
 		}
 		const hash = params.toString();
-		const url = `${location.pathname}${location.search}${hash ? `#${hash}` : ''}`;
+		// A filter starts from the top of the list, so the number of a portion leaves the address.
+		const query = new URLSearchParams(location.search);
+		if (!view.from) {
+			query.delete('page');
+		}
+		const part = query.toString();
+		const url = `${location.pathname}${part ? `?${part}` : ''}${hash ? `#${hash}` : ''}`;
 		if (url !== `${location.pathname}${location.search}${location.hash}`) {
 			history.replaceState(history.state, '', url);
 		}
@@ -126,7 +151,7 @@
 		const boxes = new Map();
 		const bottom = window.innerHeight;
 		for (const group of groups) {
-			if (group.element.hidden) {
+			if (!group.element.isConnected) {
 				continue;
 			}
 			const box = group.element.getBoundingClientRect();
@@ -165,8 +190,35 @@
 		});
 	}
 
+	// Puts the chosen part of the list on the page. Groups already in place are not touched.
+	function draw() {
+		const elements = chosen.slice(view.from, view.from + view.size).map((group) => group.element);
+		const printed = [...grid.children];
+		const added = elements.filter((element) => !element.isConnected);
+		if (printed.length <= elements.length && printed.every((element, position) => element === elements[position])) {
+			grid.append(...elements.slice(printed.length));
+		} else {
+			grid.replaceChildren(...elements);
+		}
+		added.forEach(fadeImages);
+		grid.start = view.from + 1;
+		if (!more) {
+			return;
+		}
+		const end = Math.min(chosen.length, view.from + view.size);
+		const plain = chosen.length === total && state.sort === 'pick' && state.order === 'desc';
+		next.hidden = end >= chosen.length;
+		// Where the link leads in a new tab: the next portion, or this very choice.
+		next.href = plain && end % portion === 0 ? `${location.pathname}?page=${end / portion + 1}` : location.href;
+		shownText.textContent = view.from ? `Показаны ${view.from + 1}–${end} из ${chosen.length}` : `Показано ${end} из ${chosen.length}`;
+		shownText.hidden = !view.from && end >= chosen.length;
+		pages.hidden = !plain || view.from !== earlier.length || view.size !== portion;
+	}
+
 	function apply(animated = false) {
 		const before = animated && !motion.matches ? onScreen() : null;
+		view.from = 0;
+		view.size = portion;
 		const query = normalize(state.query);
 		const index = METRICS[state.sort];
 		const direction = state.order === 'asc' ? 1 : -1;
@@ -174,9 +226,6 @@
 		groups.forEach((group) => {
 			const bucket = group.stats[state.cls || 'all'];
 			const visible = Array.isArray(bucket) && (!query || group.text.includes(query));
-			if (group.element.hidden === visible) {
-				group.element.hidden = !visible;
-			}
 			if (!visible) {
 				return;
 			}
@@ -205,13 +254,7 @@
 			}
 			return (a.value - b.value) * direction;
 		});
-		// Hidden groups go last; the list is moved only when its order really changed.
-		const order = shown.concat(groups.filter((group) => group.element.hidden));
-		if (order.some((group, position) => grid.children[position] !== group.element)) {
-			const fragment = document.createDocumentFragment();
-			order.forEach((group) => fragment.append(group.element));
-			grid.append(fragment);
-		}
+		chosen = shown;
 
 		classButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.class === state.cls)));
 		orderButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.order === state.order)));
@@ -236,7 +279,24 @@
 			empty.hidden = shown.length > 0;
 		}
 		writeHash();
+		draw();
 		animate(before);
+	}
+
+	if (more) {
+		next.addEventListener('click', (event) => {
+			if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+				return;
+			}
+			event.preventDefault();
+			const before = motion.matches ? null : onScreen();
+			const first = chosen[view.from + view.size];
+			view.size += portion;
+			draw();
+			animate(before);
+			// The keyboard and the screen reader go on from the first new group.
+			first?.element.querySelector('.hs-alg-group__card')?.focus({ preventScroll: true });
+		});
 	}
 
 	classButtons.forEach((button) => {
@@ -325,11 +385,6 @@
 		apply();
 	});
 
-	readHash();
-	if (state.cls || state.query || state.sort !== 'pick' || state.order !== 'desc') {
-		apply();
-	}
-
 	/* ---------- Images fade in as they arrive ---------- */
 
 	// A missing decorative crop can reuse the same card's render, already requested for the group.
@@ -350,13 +405,21 @@
 	};
 	grid.addEventListener('load', arrived, true);
 	grid.addEventListener('error', arrived, true);
-	grid.querySelectorAll('img').forEach((image) => {
-		if (image.complete) {
-			showImage(image);
-		} else if (!motion.matches) {
-			image.classList.add('is-loading');
-		}
-	});
+	function fadeImages(element) {
+		element.querySelectorAll('img').forEach((image) => {
+			if (image.complete) {
+				showImage(image);
+			} else if (!motion.matches) {
+				image.classList.add('is-loading');
+			}
+		});
+	}
+	[...grid.children].forEach(fadeImages);
+
+	readHash();
+	if (state.cls || state.query || state.sort !== 'pick' || state.order !== 'desc') {
+		apply();
+	}
 	root.classList.add('is-enhanced');
 
 	/* ---------- Card preview ---------- */

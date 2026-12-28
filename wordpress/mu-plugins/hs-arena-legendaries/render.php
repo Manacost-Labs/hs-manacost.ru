@@ -11,9 +11,10 @@ require_once __DIR__ . '/../common-virtual-page/links.php';
 require_once __DIR__ . '/../common-virtual-page/masthead.php';
 
 /**
- * Pure HTML builders; every value is escaped where it is printed. Without JavaScript the page is
- * the full list, most picked first, and every card opens full size as a plain link.
- * legendaries.js adds the class filter, search and sorting on top of the same markup.
+ * Pure HTML builders; every value is escaped where it is printed. The list, most picked first, is
+ * printed in portions with a page address each (?page=2), so without JavaScript every group is one
+ * link away and every card opens full size as a plain link. The groups of the other portions wait in
+ * inert templates: legendaries.js filters, searches and sorts all of them without a request.
  */
 final class HS_Arena_Legendaries_Render {
 
@@ -22,11 +23,14 @@ final class HS_Arena_Legendaries_Render {
 	private const RENDER = self::ART_HOST . '/v1/render/latest/ruRU/';
 	private const ART    = self::ART_HOST . '/v1/256x/';
 
+	/** Groups of one portion: whole rows of three and of two. */
+	public const PORTION = 24;
+
 	/**
 	 * Groups printed with immediate images: the first row on a wide screen. The others keep the
 	 * browser's lazy loading, which already starts a screen or two ahead of the reader.
 	 */
-	private const EAGER = 2;
+	private const EAGER = 3;
 
 	/** Immediate image: WP Rocket leaves it alone (loading="eager" and data-no-lazy exclude it). */
 	private const NOW = ' loading="eager" data-no-lazy="1"';
@@ -63,23 +67,68 @@ final class HS_Arena_Legendaries_Render {
 	 *
 	 * @param list<array<string, mixed>> $groups  Stored groups, most picked first.
 	 * @param int                        $fetched When the statistics were collected.
+	 * @param int                        $page    Portion on the page, from 1.
 	 */
-	public static function page( array $groups, int $fetched ): string {
+	public static function page( array $groups, int $fetched, int $page = 1 ): string {
 		$head = self::masthead( count( $groups ), $fetched );
 		if ( array() === $groups ) {
 			return self::frame( '<p class="hs-alg-empty">Статистика загружается и появится здесь в течение часа. Пока можно посмотреть <a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">колоды для Арены на 12 побед</a>.</p>', $head );
 		}
-		$items = '';
+		$from  = ( $page - 1 ) * self::PORTION;
+		$parts = array(
+			'before' => '',
+			'items'  => '',
+			'after'  => '',
+		);
 		foreach ( $groups as $index => $group ) {
-			$items .= self::group( $group, $index < self::EAGER );
+			$at            = $index < $from ? 'before' : ( $index < $from + self::PORTION ? 'items' : 'after' );
+			$parts[ $at ] .= self::group( $group, 'items' === $at && $index - $from < self::EAGER );
 		}
 		return self::frame(
 			self::controls( $groups )
-			. '<ol class="hs-alg-grid" data-grid>' . $items . '</ol>'
+			. '<ol class="hs-alg-grid" data-grid' . ( $from > 0 ? ' start="' . ( $from + 1 ) . '"' : '' ) . '>' . $parts['items'] . '</ol>'
+			. self::waiting( 'before', $parts['before'] ) . self::waiting( 'after', $parts['after'] )
+			. self::portions( count( $groups ), $page )
 			. '<p class="hs-alg-empty" data-empty hidden>Ничего не нашлось. Проверьте название карты или выберите другой класс. <button type="button" class="hs-alg-reset" data-reset>Сбросить фильтры</button></p>'
 			. self::more(),
 			$head
 		);
+	}
+
+	/**
+	 * Groups of the other portions: parsed by the browser, but neither shown nor loaded.
+	 *
+	 * @param string $name  Side of the printed portion.
+	 * @param string $items Escaped markup of the groups.
+	 */
+	private static function waiting( string $name, string $items ): string {
+		return '' === $items ? '' : '<template data-groups="' . esc_attr( $name ) . '">' . $items . '</template>';
+	}
+
+	/**
+	 * «Показать ещё» as a link to the next portion, what is on the page, and the numbers of all portions.
+	 *
+	 * @param int $count Groups in the list.
+	 * @param int $page  Portion on the page, from 1.
+	 */
+	private static function portions( int $count, int $page ): string {
+		$pages = (int) ceil( $count / self::PORTION );
+		if ( $pages < 2 ) {
+			return '';
+		}
+		$numbers = '';
+		for ( $number = 1; $number <= $pages; $number++ ) {
+			$numbers .= '<li>' . ( $number === $page
+				? '<span aria-current="page">' . $number . '</span>'
+				: '<a href="' . esc_url( HS_Arena_Legendaries_Page::url( $number ) ) . '"' . ( $number === $page - 1 ? ' rel="prev"' : '' ) . '>' . $number . '</a>' ) . '</li>';
+		}
+		$from = ( $page - 1 ) * self::PORTION;
+		$to   = min( $count, $from + self::PORTION );
+		// no-prerender: legendaries.js shows the next portion in place, a prerender would load it twice.
+		return '<nav class="hs-alg-more no-prerender" aria-label="Страницы списка" data-more>'
+			. ( $page < $pages ? '<a class="hs-alg-more__btn" href="' . esc_url( HS_Arena_Legendaries_Page::url( $page + 1 ) ) . '" rel="next" data-next>Показать ещё</a>' : '' )
+			. '<p class="hs-alg-more__shown" data-shown>' . esc_html( $from > 0 ? 'Показаны ' . ( $from + 1 ) . '–' . $to . ' из ' . $count : 'Показано ' . $to . ' из ' . $count ) . '</p>'
+			. '<ul class="hs-alg-more__pages" data-pages>' . $numbers . '</ul></nav>';
 	}
 
 	/**
@@ -188,12 +237,12 @@ final class HS_Arena_Legendaries_Render {
 			. '<div class="hs-alg-group__body">'
 			// Decorative backdrop: never ahead of the band art or the cards.
 			. '<img class="hs-alg-group__art" src="' . esc_url( self::ART . rawurlencode( $id ) . '.webp' ) . '" alt="" width="256" height="256" decoding="async" fetchpriority="low"' . $loading . '>'
-			. '<h2 class="screen-reader-text" id="hs-alg-' . esc_attr( $id ) . '">' . esc_html( $label ) . '</h2>'
+			. '<h2 class="hs-alg-group__name" id="hs-alg-' . esc_attr( $id ) . '">' . esc_html( $label ) . '</h2>'
 			. '<a class="hs-alg-group__card" href="' . esc_url( self::render( $id, 512 ) ) . '" data-hs-lightbox data-caption="' . esc_attr( $label ) . '">'
 			. '<img src="' . esc_url( self::render( $id, 256 ) ) . '" alt="' . esc_attr( $label . ( 'neutral' === $class ? '' : ', ' . HS_Arena_Legendaries_Data::CLASSES[ $class ] ) ) . '" width="256" height="388" decoding="async"' . $loading . '></a>'
-			. self::panel( $group['cards'], $eager ) . '</div>'
+			. self::panel( $group['cards'], $eager )
 			. self::stats( $group['stats']['all'] )
-			. '</article></li>';
+			. '</div></article></li>';
 	}
 
 	/** Where to go next on the Arena: the decks and the guides of the rubric. */
@@ -332,7 +381,7 @@ final class HS_Arena_Legendaries_Render {
 	private static function frame( string $body, string $head ): string {
 		$marks = array( 'winrate' => array( self::WINRATE_GOOD, self::WINRATE_WEAK ) );
 		return $head . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-arena-legendaries" class="hs-alg" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '" data-marks="' . esc_attr( (string) wp_json_encode( $marks ) ) . '">'
+			. '<main id="hs-arena-legendaries" class="hs-alg" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '" data-marks="' . esc_attr( (string) wp_json_encode( $marks ) ) . '" data-portion="' . self::PORTION . '">'
 			. $body . '</main></div></div></div></div>';
 	}
 }
