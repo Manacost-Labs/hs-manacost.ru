@@ -48,7 +48,8 @@ final class HS_New_Home_Switch {
 	 * Without storage nothing changes: both pages stay reachable by their links.
 	 */
 	public static function script(): void {
-		if ( HS_New_Home_Page::disabled() || is_preview() || is_customize_preview() ) {
+		// tagDiv Composer edits the present home page in a frame at its own address.
+		if ( HS_New_Home_Page::disabled() || is_preview() || is_customize_preview() || isset( $_GET['td_action'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- presence only.
 			return;
 		}
 		$here = 'other';

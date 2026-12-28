@@ -146,6 +146,33 @@ try {
 		await page.reload();
 		assert.equal(new URL(page.url()).pathname, '/');
 		assert.equal(await page.evaluate(() => document.documentElement.style.visibility), '');
+		// The middle button keeps the choice too, though this page stays open.
+		await page.evaluate(() => {
+			document.addEventListener('auxclick', event => event.preventDefault());
+			document.querySelector('.hs-hdr__row2 [data-hs-home="new"]').dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+		});
+		assert.equal(await stored(page, 'hs-home-choice'), 'new', 'The middle button stores the choice');
+		// Chrome prerenders «Старая главная» while the pointer is over it: the choice made by the click must win.
+		for (const [chosen, expected] of [['old', '/'], ['new', '/glavnaya/']]) {
+			const early = await page.context().newPage();
+			await early.addInitScript(() => {
+				let prerendering = location.pathname === '/';
+				Object.defineProperty(document, 'prerendering', { get: () => prerendering });
+				window.fixtureActivate = () => {
+					prerendering = false;
+					document.dispatchEvent(new Event('prerenderingchange'));
+				};
+			});
+			await page.evaluate(() => localStorage.setItem('hs-home-choice', 'new'));
+			await early.goto(base + '/');
+			assert.equal(new URL(early.url()).pathname, '/', 'A prerendered page does not move by itself');
+			await page.evaluate(value => localStorage.setItem('hs-home-choice', value), chosen);
+			await early.evaluate(() => window.fixtureActivate());
+			await early.waitForURL(base + expected);
+			assert.equal(await early.locator(`.hs-hdr__row2 [data-hs-home="${chosen === 'old' ? 'new' : 'old'}"]`).evaluate(node => getComputedStyle(node).display !== 'none'), true);
+			await early.close();
+		}
+		await page.evaluate(() => localStorage.setItem('hs-home-choice', 'old'));
 		for (const width of [1019, 1199]) {
 			await page.setViewportSize({ width, height: 900 });
 			await fits(page, `header with the switch at ${width}`);

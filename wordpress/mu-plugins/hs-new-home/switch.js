@@ -11,14 +11,17 @@
 	function mark() {
 		root.classList.toggle('hs-home-new', 'new' === (choice = 'other' === here ? read() : here));
 	}
-	if ('old' === here && 'new' === read()) {
-		root.style.visibility = 'hidden';
-		w.location.replace(path + w.location.search + w.location.hash);
-		return;
+	function start() {
+		if ('old' === here && 'new' === read()) {
+			root.style.visibility = 'hidden';
+			w.location.replace(path + w.location.search + w.location.hash);
+			return;
+		}
+		mark();
 	}
-	mark();
-	d.addEventListener('click', function (e) {
-		var a = e.target.closest && e.target.closest('a[href]'), next;
+	// Runs for the middle button as well, before the browser follows the link.
+	function follow(e) {
+		var a = e.button < 2 && e.target.closest && e.target.closest('a[href]'), next;
 		if (!a) {
 			return;
 		}
@@ -31,7 +34,15 @@
 		} else if ('new' === choice && a.origin === w.location.origin && '/' === a.pathname && !a.search && !a.hash) {
 			a.pathname = path;
 		}
-	}, true);
+	}
+	if (d.prerendering) {
+		// Chrome loads a page while its link is only hovered; the choice counts when the reader really comes.
+		d.addEventListener('prerenderingchange', start, { once: true });
+	} else {
+		start();
+	}
+	d.addEventListener('click', follow, true);
+	d.addEventListener('auxclick', follow, true);
 	// A page kept in the back-forward cache may be older than the choice.
 	w.addEventListener('pageshow', function (e) {
 		if (e.persisted) {

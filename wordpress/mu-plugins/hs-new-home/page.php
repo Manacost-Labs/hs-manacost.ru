@@ -74,6 +74,10 @@ final class HS_New_Home_Page {
 		if ( function_exists( 'rocket_clean_domain' ) ) {
 			rocket_clean_domain();
 		}
+		// The regional edges drop pages only in a full purge; this one is deferred, never lost, when another just ran.
+		if ( class_exists( 'Manacost_Cache_Purge' ) ) {
+			Manacost_Cache_Purge::purge_after_ad_slots_change();
+		}
 	}
 
 	/** Drop cached copies of the page on both hosts. */

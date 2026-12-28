@@ -66,6 +66,7 @@ final class WP_Query {
 		$this->posts = array_slice( array_values( $found ), 0, $args['posts_per_page'] );
 	}
 }
+final class Manacost_Cache_Purge { public static function purge_after_ad_slots_change() { $GLOBALS['edges'] = ( $GLOBALS['edges'] ?? 0 ) + 1; } }
 // The neighbours whose numbers the page shows.
 final class HS_Archetypes_Page {
 	public static function disabled() { return false; }
@@ -182,10 +183,13 @@ $script = static function (): string { ob_start(); HS_New_Home_Switch::script();
 check( str_contains( $script(), "here = 'other'" ) && ! str_contains( $script(), '__' ), 'The script is complete on an inner page' );
 $GLOBALS['front'] = true;
 check( str_contains( $script(), "here = 'old'" ), 'The present home page' );
+$_GET['td_action'] = 'tdc_edit';
+check( '' === $script(), 'tagDiv Composer opens the present home page itself' );
+unset( $_GET['td_action'] );
 $GLOBALS['options'][ HS_New_Home_Page::DISABLE_OPTION ] = '1';
 check( '' === $script() && '' === HS_New_Home_Switch::links( $icon ), 'Switched off: no links and no script' );
 HS_New_Home_Page::switched();
-check( array( HS_New_Home_Page::CRON ) === $GLOBALS['cleared'] && 1 === $GLOBALS['cleaned'], 'Switching off stops the refresh and drops cached pages' );
+check( array( HS_New_Home_Page::CRON ) === $GLOBALS['cleared'] && 1 === $GLOBALS['cleaned'] && 1 === $GLOBALS['edges'], 'Switching off stops the refresh and drops cached pages here and on the edges' );
 HS_New_Home_Page::purge();
 check( array( '/glavnaya/' ) === $GLOBALS['purged'], 'The refresh drops only this page' );
 check( array( 'x', 'hs-home-choice' ) === HS_New_Home_Switch::keep( array( 'x' ) ) && array( 'x', '/hs-new-home/' ) === HS_New_Home_Page::exclude( array( 'x' ) ), 'The optimizers leave the scripts alone' );
