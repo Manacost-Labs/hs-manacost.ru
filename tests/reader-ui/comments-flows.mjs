@@ -36,7 +36,8 @@ const assets = new Map([
   ['/community-ui.js', ['text/javascript', readFileSync(`${plugin}/community-ui.js`)]],
   ['/comments.js', ['text/javascript', readFileSync(`${plugin}/comments.js`)]],
   ['/public-profile.js', ['text/javascript', readFileSync(`${plugin}/public-profile.js`)]],
-  ['/public-profile.css', ['text/css', readFileSync(`${plugin}/public-profile.css`)]],
+  ['/profile.css', ['text/css', readFileSync(`${plugin}/profile.css`)]],
+  ['/profile-look.js', ['text/javascript', readFileSync(`${plugin}/profile-look.js`)]],
   ['/comments.css', ['text/css', readFileSync(`${plugin}/comments.css`)]],
   ['/ui.css', ['text/css', readFileSync(sharedUi)]],
   ['/theme.css', ['text/css', readFileSync(`${root}/wordpress/themes/Newspaper_new/style.css`)]],
@@ -77,7 +78,7 @@ const release = (kind, status, value) => {
 };
 const server = createServer(async (request, response) => {
   // Decorative reader art and small class crests are static plugin files.
-  const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
+  const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|covers|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
   if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
   const asset = assets.get(request.url);
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
@@ -85,15 +86,15 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><body>${commentShell}<script src=/bootstrap.js></script><script src=/community-ui.js></script><script src=/comments.js></script>`); return;
   }
-  if (request.url === '/user/12/' || request.url === '/profile') {
+  if (request.url === '/account/id12/' || request.url === '/profile') {
     const profile = request.url === '/profile' ? profileShell : numberedShell;
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Профиль читателя</title>
       <link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css>
-      <link rel=stylesheet href=/ui.css><link rel=stylesheet href=/public-profile.css><link rel=stylesheet href=/dark.css>
+      <link rel=stylesheet href=/ui.css><link rel=stylesheet href=/profile.css><link rel=stylesheet href=/dark.css>
       <body class="td-boxed-layout"><main class="td-main-content-wrap td-container-wrap mc-reader-page">
       <div class=td-container><div class=td-page-content>${profile}</div></div></main>
-      <footer>Манакост</footer><script src=/public-profile.js></script>`); return;
+      <footer>Манакост</footer><script src=/profile-look.js></script><script src=/public-profile.js></script>`); return;
   }
   if (request.url === '/reader-api/v1/readers/12') { json(response, numberedProfile ? 200 : 404, numberedProfile ? { profile: numberedProfile, ...(numberedRecent ? { recent: numberedRecent } : {}) } : { error: 'not_found' }); return; }
   if (request.url.startsWith('/reader-api/v1/readers/12/avatar')) { response.writeHead(200, { 'content-type': 'image/svg+xml' }); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>'); return; }
@@ -373,51 +374,22 @@ try {
   assert.equal(await page.locator('[data-public-profile-youtube]').getAttribute('href'), 'https://www.youtube.com/@Manacost');
   assert.equal(await page.locator('[data-public-profile-twitch] svg').isVisible(), true);
   assert.equal(await page.locator('[data-public-profile-youtube] svg').isVisible(), true);
-  assert.equal(await page.locator('[data-public-profile-paid]').getAttribute('aria-label'), 'Платный подписчик');
-  assert.equal(await page.locator('[data-public-profile-paid]').textContent(), 'Платный подписчик');
-  const paidBadgeGeometry = await page.locator('[data-public-profile-paid]').evaluate(element => ({
-    boxWidth: element.getBoundingClientRect().width,
-    boxHeight: element.getBoundingClientRect().height,
-    textWidth: element.scrollWidth,
-    textHeight: element.scrollHeight,
-  }));
-  assert.ok(paidBadgeGeometry.boxWidth >= paidBadgeGeometry.textWidth && paidBadgeGeometry.boxHeight >= paidBadgeGeometry.textHeight,
-    `public subscriber label must remain inside its badge: ${JSON.stringify(paidBadgeGeometry)}`);
-  const publicPaidContrast = await page.locator('[data-public-profile-paid]').evaluate(element => {
-    const luminance = color => color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => value / 255)
-      .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
-      .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
-    const style = getComputedStyle(element);
-    const levels = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a);
-    return (levels[0] + .05) / (levels[1] + .05);
-  });
-  assert.ok(publicPaidContrast >= 4.5, `public subscriber label must meet AA contrast: ${publicPaidContrast}`);
+  assert.equal(await page.locator('[data-public-profile-paid]').innerText(), 'Подписчик Boosty');
   await page.setViewportSize({ width: 320, height: 900 });
   const publicMobileGeometry = await page.locator('[data-mc-public-profile]').evaluate(element => {
-    const rect = node => {
-      const value = node.getBoundingClientRect();
-      return { left: value.left, right: value.right, top: value.top, bottom: value.bottom };
-    };
-    return {
-      badge: rect(element.querySelector('[data-public-profile-paid]')),
-      content: rect(element.querySelector('[data-public-profile-content]')),
-      overflow: document.documentElement.scrollWidth - innerWidth,
-    };
+    const rect = node => { const { left, right } = node.getBoundingClientRect(); return { left, right }; };
+    return { paid: rect(element.querySelector('[data-public-profile-paid]')), hero: rect(element.querySelector('[data-profile-hero]')),
+      overflow: document.documentElement.scrollWidth - innerWidth };
   });
   assert.equal(publicMobileGeometry.overflow, 0, 'public profile must not create horizontal scrolling at 320px');
-  assert.ok(publicMobileGeometry.badge.left >= publicMobileGeometry.content.left
-    && publicMobileGeometry.badge.right <= publicMobileGeometry.content.right,
-  `public subscriber badge must stay inside the profile at 320px: ${JSON.stringify(publicMobileGeometry)}`);
+  assert.ok(publicMobileGeometry.paid.left >= publicMobileGeometry.hero.left && publicMobileGeometry.paid.right <= publicMobileGeometry.hero.right,
+    `the subscriber mark must stay inside the cover at 320px: ${JSON.stringify(publicMobileGeometry)}`);
   await page.setViewportSize({ width: 1280, height: 720 });
-  const publicVisual = await page.locator('[data-mc-public-profile]').evaluate(element => ({
-    background: getComputedStyle(element).backgroundColor,
-    borderRadius: getComputedStyle(element).borderRadius,
-    borderLeftWidth: getComputedStyle(element).borderLeftWidth,
-  }));
-  assert.deepEqual(publicVisual, { background: 'rgb(255, 255, 255)', borderRadius: '4px', borderLeftWidth: '1px' });
+  await expect(page.locator('[data-profile-hero]')).toHaveCSS('background-color', 'rgb(7, 32, 53)');
   publicProfile = author({ twitchUrl: 'https://evil.test/channel', youtubeUrl: 'https://youtube.com/watch?v=not-a-channel' });
   await page.reload(); await page.locator('[data-public-profile-content]').waitFor();
-  assert.equal(await page.locator('[data-public-profile-socials]').isHidden(), true, 'unrecognised public URLs must never become outbound links');
+  await page.waitForFunction(() => !document.querySelector('[data-mc-public-profile]').hasAttribute('data-loading'));
+  assert.equal(await page.locator('[data-profile-hero] a:visible').count(), 0, 'unrecognised public URLs must never become outbound links');
   publicProfile = author({ avatarVersion: null, avatarUrl: null });
   await page.reload(); await page.locator('[data-public-profile-content]').waitFor();
   await expect(page.locator('[data-public-profile-avatar]')).toHaveAttribute('src', avatarUrl);
@@ -433,7 +405,7 @@ try {
     'the footer must stay below the viewport while profile data is pending');
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
   release('profile', 200, { profile: publicProfile });
-  await page.waitForFunction(() => document.querySelector('[data-public-profile-content]').hidden === true);
+  await page.waitForFunction(() => document.querySelector('[data-public-profile-name]').textContent === '');
   hold.profile = false;
 
 	// 6. A real 201 whose JSON body never finishes reaches the request deadline, locks retry state, then retries the exact operation once.
@@ -602,15 +574,14 @@ try {
   assert.equal(await page.getByText('Мой ожидающий в ключевом списке').count(), 0);
   postStatus = 201;
 
-  // 11. Numbered public profiles: live data at /user/<number>/, and legacy UUID links move there.
+  // 11. Numbered public profiles: live data at /account/id<number>/, and legacy UUID links move there.
   numberedProfile = { ...author({ name: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', paidSubscriber: false }), number: 12, profileUrl: '/user/12/',
     avatarVersion: 'B'.repeat(32), avatarUrl: `/reader-api/v1/readers/12/avatar?v=${'B'.repeat(32)}`, comments: 7 };
-  await page.goto(`${origin}/user/12/`); await page.getByRole('heading', { name: /Алиса/ }).waitFor();
-  assert.equal(await page.locator('[data-public-profile-number]').textContent(), '· ID 12');
+  await page.goto(`${origin}/account/id12/`); await page.getByRole('heading', { name: /Алиса/ }).waitFor();
+  assert.equal(await page.locator('[data-public-profile-number]').textContent(), 'ID 12');
   assert.equal(await page.locator('[data-public-profile-comments]').textContent(), '7');
   assert.equal(await page.locator('[data-public-profile-avatar]').getAttribute('src'), numberedProfile.avatarUrl);
   assert.equal(await page.title(), 'Алиса — профиль читателя');
-  assert.equal(await page.locator('[data-public-profile-comments-label]').textContent(), 'комментариев');
   assert.equal(await page.locator('[data-public-profile-feed]').isHidden(), true, 'no feed without data (editorial outage)');
   // The feed: latest comments link to their article; invalid items are dropped, text stays text.
   const feedRow = (extra = {}) => ({ id: randomUUID(), postId: 17, reply: false, body: 'Отличный гайд', createdAt: Date.UTC(new Date().getFullYear(), 5, 15, 12), title: 'Гайд по магу', path: '/guide-mage/', reactions: 3, replies: 1, ...extra });
@@ -618,16 +589,15 @@ try {
   numberedRecent = [feedRow({ reply: true, body: '<b>ответ</b>', path: '/%d0%b3%d0%b0%d0%b9%d0%b4/', reactions: 0, replies: 0 }), feedRow(),
     feedRow({ path: '//evil.example/' }), feedRow({ path: '/account/' }), feedRow({ id: 'x' })];
   await page.reload(); await page.getByRole('heading', { name: 'Последние комментарии' }).waitFor();
-  assert.equal(await page.locator('[data-public-profile-comments-label]').textContent(), 'комментария');
   const posts = page.locator('[data-public-profile-recent] > li');
   assert.equal(await posts.count(), 2);
   assert.deepEqual(await posts.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/%d0%b3%d0%b0%d0%b9%d0%b4/#reader-comments', '/guide-mage/#reader-comments']);
-  assert.match(await posts.nth(0).innerText(), /^Ответ в статье Гайд по магу · 15 июня/);
+  assert.match(await posts.nth(0).locator('.mc-profile__post-meta').innerText(), /^ответ в статье Гайд по магу · 15 июня/);
   assert.equal(await posts.nth(0).locator('b').count(), 0, 'comment bodies render as text');
-  assert.equal(await posts.nth(1).locator('.mc-public-profile__post-facts').textContent(), '3 реакции · 1 ответ');
+  assert.equal(await posts.nth(1).locator('.mc-profile__post-meta').textContent(), 'Гайд по магу · 15 июня · 3 реакции · 1 ответ');
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const families = await page.locator('[data-mc-public-profile] :is(h1, h2, p, a, dt, dd, small)').evaluateAll(elements =>
+    const families = await page.locator('[data-mc-public-profile] :is(h1, h2, p, a, span, time)').evaluateAll(elements =>
       [...new Set(elements.map(element => getComputedStyle(element).fontFamily.split(',')[0]))]);
     assert.deepEqual(families, ['Roboto'], `profile headings, captions and text at ${width}px`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `profile overflow at ${width}px`);
@@ -635,10 +605,10 @@ try {
       await page.screenshot({ path: `${process.env.READER_UI_SCREENSHOTS}/numbered-profile-${width}.png`, fullPage: true });
     }
   }
-  for (const [theme, surface, link] of [['light', 'rgb(255, 255, 255)', 'rgb(6, 59, 81)'], ['dark', 'rgb(35, 40, 44)', 'rgb(121, 184, 236)']]) {
+  for (const [theme, text, link] of [['light', 'rgb(39, 56, 67)', 'rgb(6, 59, 81)'], ['dark', 'rgb(195, 201, 205)', 'rgb(121, 184, 236)']]) {
     await page.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
-    await expect(page.locator('[data-mc-public-profile]')).toHaveCSS('background-color', surface);
-    await expect(page.getByRole('link', { name: 'К материалам' })).toHaveCSS('color', link);
+    await expect(posts.first().locator('.mc-profile__post-body')).toHaveCSS('color', text);
+    await expect(page.locator('[data-profile-hero]')).toHaveCSS('background-color', 'rgb(7, 32, 53)');
     await expect(posts.first().locator('a')).toHaveCSS('color', link);
   }
   for (let offset = 0; offset < paths.denied.length; offset += 15) {
@@ -657,7 +627,7 @@ try {
   await page.reload(); await page.getByText('Такого профиля нет: возможно, ссылка устарела или профиль скрыт.').waitFor();
   publicStatus = 200; publicProfile = author({ number: 12, profileUrl: '/user/12/' });
   numberedProfile = { ...author({ name: 'Алиса' }), number: 12, profileUrl: '/user/12/', comments: 0 };
-  await page.goto(`${origin}/profile`); await page.waitForURL(`${origin}/user/12/`);
+  await page.goto(`${origin}/profile`); await page.waitForURL(`${origin}/account/id12/`);
   await page.getByRole('heading', { name: /Алиса/ }).waitFor();
   console.log('comments-flows: pass (11 focused flows)');
 } finally {

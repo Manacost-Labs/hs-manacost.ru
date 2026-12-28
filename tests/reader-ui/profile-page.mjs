@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { expect } from '@playwright/test';
+import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
+
+// One address, two views: /account/id<number>/ is the whole account for its owner and a public profile for others.
+// Synthetic service on loopback only; never use a live site.
+const root = new URL('../../', import.meta.url).pathname;
+const base = '/wp-content/mu-plugins/hs-manacost-reader/', plugin = `${root}wordpress/mu-plugins/hs-manacost-reader/`;
+const render = call => execFileSync('php', ['-r', String.raw`define('ABSPATH','/fixture/');
+function hs_reader_comments_enabled(){return true;} function hs_manacost_reader_is_account_request(){return true;}
+function hs_manacost_reader_default_avatar_url(){return '${base}default-avatar.webp?ver=a1b2c3d4e5f6';}
+function esc_attr($s){return htmlspecialchars($s,ENT_QUOTES,'UTF-8');} function esc_html($s){return esc_attr($s);} function esc_html__($s,$d=''){return esc_attr($s);}
+require $argv[1].'public-profile.php'; require $argv[1].'account.php'; echo ${call};`, plugin], { encoding: 'utf8' });
+const shells = new Map([['/account/', render('hs_manacost_reader_account_shell()')]]);
+for (const number of [12, 7, 404]) shells.set(`/account/id${number}/`, render(`hs_reader_profile_page(${number})`));
+const styles = ['ui.css', 'profile.css', 'reader.css', 'reader-email.css'];
+const scripts = ['bootstrap.js', 'profile-look.js', 'reader-email.js', 'public-profile.js', 'profile-editor.js', 'reader.js'];
+const types = { css: 'text/css', js: 'text/javascript', webp: 'image/webp', svg: 'image/svg+xml', png: 'image/png' };
+
+const uuid = '123e4567-e89b-42d3-a456-426614174000', csrf = 'synthetic-only';
+let signedIn, own, hold, writes, meRequests, publicReads;
+const reset = (changes = {}) => {
+  signedIn = true; hold = null; writes = []; meRequests = 0; publicReads = 0;
+  own = { id: uuid, number: 12, displayName: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', twitchUrl: null, youtubeUrl: null,
+    avatarUrl: null, cover: null, frame: null, version: 1, ...changes };
+};
+const others = {
+  12: () => ({ name: own.displayName, bio: own.bio, favoriteClass: own.favoriteClass, cover: own.cover, frame: own.frame }),
+  7: () => ({ name: 'Борис', bio: '', favoriteClass: null, cover: 'ragnaros', frame: 'fire' }),
+};
+const server = createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, 'http://fixture');
+  const json = (status, value) => {
+    response.writeHead(status, { 'content-type': 'application/json', ...(request.headers['x-reader-profile'] ? { 'X-Reader-Profile': request.headers['x-reader-profile'] } : {}) });
+    response.end(value === undefined ? undefined : JSON.stringify(value));
+  };
+  let text = ''; for await (const chunk of request) text += chunk;
+  if (shells.has(pathname)) {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Профиль</title>
+      ${styles.map(name => `<link rel="stylesheet" href="${base}${name}">`).join('')}<link rel="stylesheet" href="/dark.css">
+      <body style="margin:0"><main class="td-main-content-wrap mc-reader-page"><div class="td-page-content" style="max-width:1068px;margin:auto;padding:0 20px">${shells.get(pathname)}</div></main>
+      ${scripts.map(name => `<script src="${base}${name}"></script>`).join('')}`);
+    return;
+  }
+  if (pathname === '/dark.css') { response.writeHead(200, { 'content-type': 'text/css' }); response.end(readFileSync(`${root}wordpress/mu-plugins/manacost-color-scheme/dark.css`)); return; }
+  if (pathname.startsWith('/wp-content/mu-plugins/') && !pathname.includes('..')) {
+    const file = root + pathname.replace('/wp-content/', 'wordpress/');
+    if (existsSync(file)) { response.writeHead(200, { 'content-type': types[pathname.split('.').at(-1)] || 'application/octet-stream' }); response.end(readFileSync(file)); return; }
+  }
+  const reader = /^\/reader-api\/v1\/readers\/(\d+)$/.exec(pathname)?.[1];
+  if (reader) {
+    publicReads++;
+    const profile = others[reader]?.();
+    return json(profile ? 200 : 404, profile ? { profile: { id: uuid, number: Number(reader), profileUrl: `/user/${reader}/`, avatarVersion: null, avatarUrl: null,
+      paidSubscriber: false, administrator: false, twitchUrl: null, youtubeUrl: null, comments: 0, ...profile }, recent: [] } : { error: 'not_found' });
+  }
+  if (pathname === '/reader-auth/logout') { signedIn = false; return json(204); }
+  if (pathname === '/reader-api/v1/profile' && request.method === 'PATCH') {
+    const body = JSON.parse(text); writes.push(body);
+    if (hold) await hold.promise;
+    if (body.version !== own.version) return json(409, { error: 'version_conflict' });
+    own = { ...own, ...body, version: own.version + 1 };
+    return json(200, { profile: own });
+  }
+  if (pathname === '/reader-api/v1/bootstrap' || pathname === '/reader-api/v1/me') {
+    meRequests++;
+    return signedIn ? json(200, { user: { displayName: own.displayName }, profile: own, csrfToken: csrf }) : json(401, { error: 'not_authenticated' });
+  }
+  if (pathname === '/reader-api/v1/favorites') return json(200, { items: [], nextCursor: null });
+  if (pathname === '/reader-api/v1/community/activity') return json(200, { totals: { comments: 0, reactions: 0 }, comments: [], replies: [] });
+  if (pathname === '/reader-api/v1/community/me') return json(200, { canModerateComments: false, paidSubscriber: false, commentingBlocked: false });
+  return json(404, { error: 'not_found' });
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+let browser;
+try {
+  browser = await launchFixtureBrowser({ headless: true, ...(process.env.READER_TEST_CHROMIUM ? { executablePath: process.env.READER_TEST_CHROMIUM } : {}) });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  const remember = () => context.addCookies([{ name: 'mc_reader_signed_in', value: '1', url: origin }]);
+  const path = value => expect.poll(() => new URL(page.url()).pathname).toBe(value);
+  const account = page.locator('[data-mc-reader-root]'), publicView = page.locator('[data-mc-public-profile]');
+  const ownHeading = account.getByRole('heading', { level: 1 }), visitorHeading = publicView.getByRole('heading', { level: 1 });
+
+  // The owner: /account/ opens at the numbered address and keeps working there.
+  reset(); await remember();
+  await page.goto(`${origin}/account/?from=header`); await path('/account/id12/');
+  await expect(ownHeading).toHaveText('Алиса');
+  await expect(account).toContainText('ID 12');
+  assert.equal(await page.getByText('Публичный профиль').count(), 0);
+  await page.reload(); await expect(ownHeading).toHaveText('Алиса');
+  await expect(publicView).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.dataset.readerTab)), ['favorites', 'comments', 'settings']);
+
+  // Covers and frames show at once, save alone and never lose a click made during another save.
+  await page.getByRole('tab', { name: 'Настройки' }).click();
+  const art = account.locator('[data-profile-art]'), frame = account.locator('[data-profile-frame]');
+  await expect(art).toHaveAttribute('src', /class-mage\.webp$/); await expect(frame).toBeHidden();
+  await page.locator('[data-reader-display-name]').fill('Черновик имени');
+  hold = Promise.withResolvers();
+  await page.getByRole('button', { name: 'Рагнарос', exact: true }).click();
+  await expect(art).toHaveAttribute('src', /covers\/ragnaros\.webp$/);
+  await expect.poll(() => writes.length).toBe(1);
+  await page.getByRole('button', { name: 'Пламя', exact: true }).click();
+  await expect(frame).toHaveAttribute('src', /frames\/fire\.svg$/);
+  hold.resolve(); hold = null;
+  await expect.poll(() => writes.length).toBe(2);
+  assert.deepEqual(writes, [{ version: 1, cover: 'ragnaros', frame: null }, { version: 2, cover: 'ragnaros', frame: 'fire' }]);
+  await expect(page.locator('[data-reader-editor-status]')).toHaveText('Оформление сохранено.');
+  await expect(page.getByRole('button', { name: 'Рагнарос', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-reader-display-name]')).toHaveValue('Черновик имени');
+  await page.getByRole('button', { name: 'По любимому классу', exact: true }).click();
+  await expect.poll(() => own.cover).toBe(null);
+  await expect(art).toHaveAttribute('src', /class-mage\.webp$/);
+
+  // Leaving the account shows the login form at /account/ without a reload.
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click();
+  await path('/account/'); await expect(page.locator('[data-reader-guest]')).toBeVisible();
+  await expect(publicView).toHaveCount(1); await expect(publicView).toBeHidden();
+  await expect(account.locator('[data-reader-identity]')).toHaveText('');
+
+  // A service without the look fields hides the pickers instead of offering a choice it cannot save.
+  reset(); own = Object.fromEntries(Object.entries(own).filter(([key]) => !['cover', 'frame'].includes(key))); await remember();
+  await page.goto(`${origin}/account/`); await path('/account/id12/');
+  await page.getByRole('tab', { name: 'Настройки' }).click();
+  await expect(page.locator('[data-reader-save-profile]')).toBeVisible(); await expect(page.locator('[data-reader-look]')).toBeHidden();
+
+  // An older service without numbers keeps the account at /account/.
+  reset({ number: undefined }); await remember();
+  await page.goto(`${origin}/account/`); await expect(ownHeading).toHaveText('Алиса'); await path('/account/');
+
+  // Another reader's address: public view for a signed-in visitor, and nothing private is in it.
+  reset(); await remember();
+  await page.goto(`${origin}/account/id7/`); await expect(visitorHeading).toHaveText('Борис');
+  await expect(account).toBeHidden(); await path('/account/id7/');
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Изменить профиль|Выйти/ })).toHaveCount(0);
+  await expect(publicView.locator('[data-profile-art]')).toHaveAttribute('src', /covers\/ragnaros\.webp$/);
+  await expect(publicView.locator('[data-profile-frame]')).toHaveAttribute('src', /frames\/fire\.svg$/);
+  assert.equal(await page.title(), 'Борис — профиль читателя');
+  const reads = meRequests;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(visitorHeading).toHaveText('Борис');
+  assert.equal(meRequests, reads, 'somebody else\'s profile does not ask for the account again');
+
+  // A visitor who is not signed in sees the same address as a public profile, never the login form.
+  reset(); signedIn = false; await context.clearCookies();
+  await page.goto(`${origin}/account/id12/`); await expect(visitorHeading).toHaveText('Алиса');
+  await expect(page.locator('[data-reader-guest]')).toBeHidden(); await path('/account/id12/');
+  await page.goto(`${origin}/account/id404/`); await expect(publicView).toContainText('Такого профиля нет');
+  assert.ok(publicReads >= 2);
+
+  // The header keeps its navy cover and readable text in both themes, without a sideways scroll.
+  for (const [theme, where] of [['light', '/account/id12/'], ['dark', '/account/id12/'], ['dark', '/account/id7/']]) {
+    reset({ displayName: 'Очень длинное имя читателя без сокращений', cover: 'illidan', frame: 'legend' }); await remember();
+    await page.goto(origin + where);
+    await page.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
+    const heading = page.getByRole('heading', { level: 1 }); await expect(heading).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(page.locator('[data-profile-hero]:visible')).toHaveCSS('background-color', 'rgb(7, 32, 53)');
+    for (const width of [320, 375, 390, 430, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${where} ${theme} fits ${width}px`);
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log('Reader profile page: owner, visitor, guest, logout, look saves and older service: PASS');
+} finally {
+  await browser?.close();
+  server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
+}

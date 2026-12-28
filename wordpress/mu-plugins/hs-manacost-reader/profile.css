@@ -69,8 +69,8 @@
   .mc-profile .has-frame.mc-profile__hero :is(.mc-profile__bio,.mc-profile__actions,.mc-reader__draft-note){margin-left:-12px;}
   .mc-profile .has-frame.mc-profile__hero .mc-profile__bio{margin-top:26px;}
   .mc-profile .mc-profile__button{flex:1;}
-  .mc-profile .mc-profile__tablist{gap:22px;}
-  .mc-profile .mc-profile__tab{font-size:16px;}
+  .mc-profile .mc-profile__tablist{flex-wrap:wrap;gap:0 clamp(12px,4vw,22px);}
+  .mc-profile .mc-profile__tab{font-size:clamp(14px,4vw,16px);}
 }
 @media (max-width:374px){
   .mc-profile .has-frame.mc-profile__hero{grid-template-columns:72px minmax(0,1fr);gap:0 24px;padding-left:24px;}
@@ -79,6 +79,6 @@
   .mc-profile .mc-profile__button{padding:0 10px;}
   .mc-profile .mc-profile__button svg{display:none;}
   .mc-profile .mc-profile__plain{padding:0 8px;}
-  .mc-profile .mc-profile__tablist{flex-wrap:wrap;gap:0 10px;}
+  .mc-profile .mc-profile__tablist{gap:0 10px;}
   .mc-profile .mc-profile__tab{gap:4px;font-size:14px;}
 }

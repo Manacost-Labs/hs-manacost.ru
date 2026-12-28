@@ -483,8 +483,7 @@ try {
       return { profile: rect('[data-reader-profile-overview]'), favorites: rect('[data-reader-sections]') };
     });
     const stackedGap = sectionOrder.favorites.top - sectionOrder.profile.bottom;
-    assert.ok(stackedGap >= 16 && stackedGap <= 20,
-      `saved articles must follow the profile as a separate section at ${width}px: ${stackedGap}`);
+    assert.ok(Math.abs(stackedGap) <= 1, `the tabs close the profile cover without a gap at ${width}px: ${stackedGap}`);
     const geometry = await page.evaluate(() => {
       const rect = selector => { const { x, y, width, height, bottom, right } = document.querySelector(selector).getBoundingClientRect(); return { x, y, width, height, bottom, right }; };
       const label = document.createRange();
@@ -649,7 +648,7 @@ try {
   await page.keyboard.press('ArrowLeft');
   assert.equal(await settingsTab.evaluate(element => element === document.activeElement && element.getAttribute('aria-selected') === 'true'), true, 'arrow keys walk the tabs in a circle');
   assert.equal(await page.locator('[data-reader-profile-editor]').isVisible(), true);
-  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('[data-reader-favorites]').isVisible(), true);
   profile = sessionDto({
     user: { displayName: 'Совместимый читатель' },

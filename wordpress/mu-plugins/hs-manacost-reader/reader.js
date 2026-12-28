@@ -113,7 +113,7 @@
 		function leaveProfilePage() {
 			viewedNumber = 0;
 			showView( 'account' );
-			if ( root.hasAttribute( 'data-profile-pages' ) ) setAddress( '/account/' );
+			if ( window.location.pathname.startsWith( '/account/id' ) ) setAddress( '/account/' );
 		}
 
 		function clearAdministrator() {
