@@ -755,6 +755,9 @@ html[data-hs-theme="dark"] { --hs-line: rgba(255, 255, 255, .14); --hs-muted: #a
 :is(#hs-bar, .hs-bar) nav li > a:focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: -3px; }
 :is(#hs-bar, .hs-bar) nav li > a[aria-current]:focus-visible { outline-color: #ffce68; }
 :is(#hs-bar, .hs-bar) nav .hs-swap-bar { border-radius: var(--hs-tool-radius); background: var(--hs-filter-border); }
+/* The matrix repaints 200 cells: its choice shows at once, without the sliding bar. */
+#hs-matchups .hs-bar nav .hs-swap-bar { display: none; }
+#hs-matchups .hs-bar nav li > a { transition: none; }
 :is(#hs-bar, .hs-bar) nav[data-hs-swap-nav="class"] li > a:has(img) { padding: 0 7px; }
 :is(#hs-bar, .hs-bar) nav[data-hs-swap-nav="class"] li > a.is-empty:not([aria-current]) img { opacity: .4; filter: grayscale(1); }
 :is(#hs-bar, .hs-bar) nav img { display: block; width: 30px; height: 30px; border-radius: 50%; }

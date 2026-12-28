@@ -30,10 +30,6 @@ html[data-hs-theme="dark"] #hs-matchups {
 #hs-matchups .mu-empty { padding: 38px 0; text-align: center; }
 #hs-matchups .mu-empty a { text-decoration: underline; }
 
-/* The matrix is patched in one frame: the chosen link is filled at once, no bar slides under it. */
-#hs-matchups .hs-bar nav .hs-swap-bar { display: none; }
-#hs-matchups .hs-bar nav li > a { transition: none; }
-
 /* The whole window is on the page: its header follows the page scroll. */
 #hs-matchups table {
 	width: 100%;
