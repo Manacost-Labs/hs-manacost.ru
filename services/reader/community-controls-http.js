@@ -9,7 +9,7 @@ const removeRoute = new RegExp(`^/reader-api/v1/moderation/comments/(${UUID})$`,
 const banRoute = new RegExp(`^/reader-api/v1/moderation/readers/(${UUID})/ban$`, 'i');
 const unbanRoute = new RegExp(`^/reader-api/v1/moderation/bans/(${UUID})$`, 'i');
 
-async function input(request, key) {
+export async function readControlInput(request, key) {
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') ?? '')) fail(400, 'invalid_input');
   if (Number(request.headers.get('content-length') ?? 0) > 512) fail(413, 'request_too_large');
   const stream = request.body?.getReader();
@@ -53,7 +53,7 @@ export function createCommunityControlRoutes({ community, store, identity, valid
       } else if (list
         ? [...url.searchParams.keys()].some(key => key !== 'cursor') || url.searchParams.getAll('cursor').length > 1
         : url.search) fail(400, 'invalid_input');
-      const body = method === 'GET' ? null : await input(request, reaction ? 'reaction' : 'version');
+      const body = method === 'GET' ? null : await readControlInput(request, reaction ? 'reaction' : 'version');
       // These routes never render a profile. A token introspection is both the
       // narrower authorization check and cheaper than a HearthPulse userinfo
       // round trip. Start the independent editorial read at the same time;

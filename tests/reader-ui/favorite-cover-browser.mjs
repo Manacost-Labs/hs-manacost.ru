@@ -118,6 +118,39 @@ try {
     const focus = await toggle.evaluate(element => ({ active: document.activeElement === element, activeTag: document.activeElement?.outerHTML.slice(0, 80), outline: getComputedStyle(element).outlineStyle, width: getComputedStyle(element).outlineWidth }));
     assert.ok(focus.active && focus.outline !== 'none', `keyboard focus stays visible on the cover: ${JSON.stringify(focus)}`);
   }
+  // Opening a page briefly is not reading it. A long article also needs real progress.
+  const reading = await browser.newPage();
+  const records = [];
+  await reading.clock.install();
+  await reading.route('**/reader-api/v1/reading-history', route => {
+    const req = route.request();
+    records.push([req.method(), req.headers()['x-reader-csrf'], req.postDataJSON()]);
+    return route.fulfill({ json: {} });
+  });
+  const visit = async () => {
+    await reading.goto(origin + '/article/', { waitUntil: 'networkidle' });
+    await reading.evaluate(() => { document.querySelector('.td-post-content').style.height = '4000px'; });
+  };
+  await visit();
+  await reading.clock.fastForward(11000);
+  assert.deepEqual(records, [], 'Staying at the top does not count');
+  // Restoring an unfinished article from the back/forward cache starts a fresh visible interval.
+  await reading.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const synced = reading.waitForResponse('**/reader-api/v1/reading-history', { timeout: 5000 });
+  await reading.evaluate(() => window.scrollTo(0, 1900));
+  await reading.clock.runFor(11000);
+  await synced;
+  assert.deepEqual(records, [['PUT', csrf, { postId: 7 }]], 'Sync one read to the signed account');
+  await reading.evaluate(() => { document.cookie = 'hs_reading_paused=1; Path=/; Secure'; });
+  await visit();
+  await reading.evaluate(() => window.scrollTo(0, 2200));
+  await reading.clock.runFor(12000);
+  assert.equal(records.length, 1, 'Paused history stays private');
+  await reading.close();
   signedIn = false; saved = false;
   const measureRow = () => page.evaluate(() => {
     const meta = document.querySelector('.td-post-title > .td-module-meta-info');

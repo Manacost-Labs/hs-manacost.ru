@@ -9,7 +9,7 @@ import { ReaderSessionEnded, SESSION_TTL } from './session-tokens.js';
 import { ReaderMetrics } from './metrics.js';
 
 const SESSION_COOKIE = '__Host-manacost_reader';
-const accountReads = new Set(['/reader-api/v1/favorites', '/reader-api/v1/community/activity', '/reader-api/v1/community/me']);
+const accountReads = new Set(['/reader-api/v1/reading-history', '/reader-api/v1/favorites', '/reader-api/v1/community/activity', '/reader-api/v1/community/me']);
 const ATTEMPT_COOKIE = '__Host-manacost_reader_login';
 const TTL = 300_000;
 const securityHeaders = { 'Cache-Control': 'private, no-store', Pragma: 'no-cache',
