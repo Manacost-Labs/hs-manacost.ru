@@ -741,15 +741,12 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	background: #0b3a52;
 }
 
-.hs-home .hsh-stat__img img {
+.hs-home :is(.hsh-stat__img, .hsh-build__img) img {
 	display: block;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-}
-
-/* Card and hero art may carry white side margins: the circle crops past them. Class crests fill theirs. */
-.hs-home .hsh-stat__img img:not([src*="/crests/"]) {
+	/* Card and hero art may carry white side margins: the circle crops past them. */
 	transform: scale(1.5);
 	transform-origin: 50% 30%;
 }
@@ -1136,10 +1133,13 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	gap: 12px;
 }
 
-.hs-home .hsh-build img {
+.hs-home .hsh-build__img {
 	flex: none;
 	width: 43px;
 	height: 43px;
+	overflow: hidden;
+	border-radius: 50%;
+	background: #0b3a52;
 }
 
 .hs-home .hsh-build__text {
@@ -1576,7 +1576,7 @@ html:has(.hsh-dialog[open]) {
 		gap: 8px;
 	}
 
-	.hs-home .hsh-build img {
+	.hs-home .hsh-build__img {
 		width: 34px;
 		height: 34px;
 	}
@@ -2126,7 +2126,7 @@ html:has(.hsh-dialog[open]) {
 		gap: 10px;
 	}
 
-	.hs-home .hsh-build img {
+	.hs-home .hsh-build__img {
 		width: 36px;
 		height: 36px;
 	}

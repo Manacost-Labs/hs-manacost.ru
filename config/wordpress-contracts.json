@@ -978,7 +978,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-new-home/today.php",
-        "line": 154
+        "line": 211
       },
       {
         "name": "_deck_code",
@@ -1049,13 +1049,6 @@
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/includes/class-rest-controller.php",
         "line": 352
-      },
-      {
-        "name": "_deck_copies",
-        "resolved": true,
-        "api": "get_post_meta",
-        "file": "wordpress/mu-plugins/hs-new-home/today.php",
-        "line": 167
       },
       {
         "name": "_deck_copies",
@@ -1517,7 +1510,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-new-home/today.php",
-        "line": 166
+        "line": 223
       },
       {
         "name": "_dust_cost",
@@ -1874,14 +1867,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-new-home/today.php",
-        "line": 168
+        "line": 224
       },
       {
         "name": "_hs_deck_sort_winrate",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-new-home/today.php",
-        "line": 169
+        "line": 225
       },
       {
         "name": "_hs_draft_preview",
@@ -4480,7 +4473,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
-        "line": 417
+        "line": 457
       },
       {
         "name": "hs_archetypes_disabled",

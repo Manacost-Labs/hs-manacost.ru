@@ -239,8 +239,9 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    **Signature art** (`HS_Archetypes_Assets`): one shared assignment for Standard and Wild. Prefer defining cards
    from the actual builds, recurring cards and cards uncommon in other archetypes. Opening-hand
    statistics supplement incomplete dictionaries. Core and Vanilla reprints share an art key.
-   A constrained archetype can move another to a free alternative. Without any distinct option,
-   the class crest remains. The masthead clips padded edges inside the shared category fade.
+   A constrained archetype can move another to a free alternative. An archetype left without
+   a card, usually for lack of builds and statistics, repeats the art of its other format, or of the legendary card its name carries
+   («И'Шарадж Охотник»). Without any of these the class crest remains. The masthead clips padded edges inside the shared category fade.
    Each card's 512 px art is downloaded once from `art.hearthstonejson.com/v1/512x/<id>.jpg`
    (12 a run; the attempt is recorded before the download, a failure is retried after a day; JPEG only,
    64–1024 px a side), cropped square and stored in
