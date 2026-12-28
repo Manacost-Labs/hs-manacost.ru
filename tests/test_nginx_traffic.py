@@ -132,7 +132,7 @@ http {{
         self.assertEqual(set(ask("198.51.100.33")), {200})
         # Neither the name nor the address is enough alone: anybody can write the name, and one published block is as big as 65,000 addresses of a cloud.
         self.assertIn(429, ask("198.51.100.48"))
-        self.assertIn(429, ask("198.51.100.34", MAC))
+        self.assertIn(429, ask("198.51.100.34", "Browser"))
         self.assertEqual(set(ask("198.51.100.35", "GPTBot/1.3")), {403})
         # The mirror is closed to search, so nobody is sent there from an answer.
         self.assertIn(429, ask("198.51.100.33", host="hs-manacost.com"))
