@@ -63,6 +63,16 @@ for (const mode of ['slow', 'reset', 'offline']) {
 	await phone.close();
 }
 
+// One dark grey ground at every width, over the navy that the theme's own option prints on production.
+for (const [width, surfaces] of [[1440, '.hs-hdr__dd'], [900, '.hs-hdr__bar, .hs-hdr__quick, .hs-hdr__panel'], [390, '.hs-hdr__bar, .hs-hdr__quick, .hs-hdr__panel']]) {
+	const { context: groundContext, page: ground } = await open(`${base}/`, width, 900);
+	await ground.addStyleTag({ content: '.td-header-wrap .td-header-menu-wrap-full,.td-header-menu-wrap.td-affix{background-color:#002844}' });
+	await ground.evaluate(() => document.querySelector('.td-header-menu-wrap').classList.add('td-affix'));
+	const painted = await ground.locator(`.td-header-menu-wrap-full, .td-header-menu-wrap.td-affix, ${surfaces}`).evaluateAll(items => items.map(item => getComputedStyle(item).backgroundColor));
+	check(painted.length > 2 && painted.every(color => color === 'rgb(34, 34, 34)'), `The bar, its pinned copy and the menus are dark grey at ${width}`);
+	await groundContext.close();
+}
+
 // Desktop.
 let { context, page } = await open(`${base}/`, 1440, 900);
 check(await page.locator('body.hs-hdr2').count() === 1, 'Body carries hs-hdr2');
