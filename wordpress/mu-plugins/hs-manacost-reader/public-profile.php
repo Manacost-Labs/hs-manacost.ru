@@ -19,6 +19,9 @@ if ( is_readable( __DIR__ . '/profile-look.php' ) ) {
  * @param string $id Public profile number, or a legacy opaque UUID.
  */
 function hs_reader_public_profile_shell( string $id ): string {
+	if ( ! function_exists( 'hs_reader_profile_hero' ) ) {
+		return '';
+	}
 	$numbered = 1 === preg_match( '/\A[1-9][0-9]{0,9}\z/', $id );
 	if ( ! $numbered && ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $id ) ) {
 		return '';
@@ -39,6 +42,9 @@ function hs_reader_public_profile_shell( string $id ): string {
  * @param int $number Public profile number.
  */
 function hs_reader_profile_page( int $number ): string {
+	if ( ! function_exists( 'hs_manacost_reader_account_workspace' ) || ! function_exists( 'hs_reader_profile_hero' ) ) {
+		return '';
+	}
 	return '<div data-profile-page="' . esc_attr( (string) $number ) . '" data-profile-view="pending">'
 		. hs_reader_public_profile_shell( (string) $number ) . hs_manacost_reader_account_workspace() . '</div>';
 }

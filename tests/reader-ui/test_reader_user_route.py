@@ -1,6 +1,7 @@
 import hashlib
 import json
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -102,6 +103,27 @@ class ReaderUserRouteTests(unittest.TestCase):
             self.assertEqual(fixture['urls'][path], '/account/id12/')
         for path in paths[5:]:
             self.assertEqual(result[path], {'pagename': 'x'}, path)
+
+    def test_former_addresses_answer_one_short_lived_301(self):
+        code = r"""define('ABSPATH','/'); class WP_Query{function is_main_query(){return true;} function get($n){return 12;}} $wp_query=new WP_Query(); function wp_unslash($v){return $v;} function sanitize_url($v){return $v;} function esc_url_raw($v){return $v;}
+            function wp_parse_url($u,$c=-1){return parse_url($u,$c);} function add_filter(...$a){} function status_header($c){echo $c;}
+            function wp_safe_redirect($u,$c){echo $c.' '.$u;} $_SERVER['REQUEST_URI']=$argv[2]; require $argv[1]; hs_reader_user_route_prepare();"""
+        for path, answer in (('/user/12/', '301 /account/id12/'), ('/account/id12', '301 /account/id12/'), ('/account/id12/?from=x', '200')):
+            result = subprocess.run(['php', '-r', code, str(ROUTE), path], check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout, answer, path)
+        self.assertIn("header( 'Cache-Control: max-age=3600' );", ROUTE.read_text(encoding='utf-8'))
+
+    def test_a_half_copied_release_prints_an_empty_page_not_an_error(self):
+        code = r"""define('ABSPATH','/'); function esc_attr($v){return $v;} function get_header(){} function get_footer(){} function hs_reader_user_route_number(){return 12;}
+            foreach (array_slice($argv, 1) as $file) { require $file; } echo 'done';"""
+        page = ROUTE.with_name('reader-user-page.php')
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ('public-profile.php', 'platform-icons.php'):
+                shutil.copy(ROUTE.with_name(name), folder)
+            for files in ([page], [pathlib.Path(folder) / 'public-profile.php', page], [ROUTE.with_name('public-profile.php'), page]):
+                result = subprocess.run(['php', '-r', code, *map(str, files)], check=True, capture_output=True, text=True)
+                self.assertTrue(result.stdout.endswith('done'))
+                self.assertNotIn('data-profile-page', result.stdout)
 
     def test_profile_pages_beat_the_theme_404_and_stay_out_of_search(self):
         result = self.run_fixture([])

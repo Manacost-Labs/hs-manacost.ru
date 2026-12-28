@@ -384,7 +384,8 @@
 				showEditorStatus( operation === 'profile' && dirty ? 'Сохранено. Новые правки остались в форме.' : successes[ operation ], 'success' );
 				for ( const button of presetButtons ) delete button.dataset.pending;
 				renderPreview();
-				if ( operation !== 'look' ) void syncComments( profile.version );
+				// A look saved right after the text raises the version and voids that sync, so every save repeats it.
+				void syncComments( profile.version );
 			} catch ( error ) {
 				if ( mutationGeneration === requestGeneration && error.name !== 'AbortError' ) {
 					showEditorStatus( 'Ответ сервиса неизвестен. Сначала обновите версию профиля, затем при необходимости сохраните снова.', 'error' );

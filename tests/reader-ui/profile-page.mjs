@@ -21,9 +21,9 @@ const scripts = ['bootstrap.js', 'profile-look.js', 'reader-email.js', 'public-p
 const types = { css: 'text/css', js: 'text/javascript', webp: 'image/webp', svg: 'image/svg+xml', png: 'image/png' };
 
 const uuid = '123e4567-e89b-42d3-a456-426614174000', csrf = 'synthetic-only';
-let signedIn, own, hold, writes, meRequests, publicReads;
+let signedIn, own, hold, writes, synced, meStatus, meRequests, publicReads;
 const reset = (changes = {}) => {
-  signedIn = true; hold = null; writes = []; meRequests = 0; publicReads = 0;
+  signedIn = true; hold = null; writes = []; synced = 0; meStatus = 0; meRequests = 0; publicReads = 0;
   own = { id: uuid, number: 12, displayName: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', twitchUrl: null, youtubeUrl: null,
     avatarUrl: null, cover: null, frame: null, version: 1, ...changes };
 };
@@ -66,8 +66,16 @@ const server = createServer(async (request, response) => {
     own = { ...own, ...body, version: own.version + 1 };
     return json(200, { profile: own });
   }
+  if (pathname === '/reader-api/v1/community/profile' && request.method === 'PUT') {
+    const { profileVersion } = JSON.parse(text);
+    await new Promise(resolve => setTimeout(resolve, 100)); // The session check behind this write is slower than the look save.
+    if (profileVersion !== own.version) return json(409, { error: 'profile_version_conflict' });
+    synced = profileVersion;
+    return json(200, {});
+  }
   if (pathname === '/reader-api/v1/bootstrap' || pathname === '/reader-api/v1/me') {
     meRequests++;
+    if (meStatus) return json(meStatus, { error: 'identity_unavailable' });
     return signedIn ? json(200, { user: { displayName: own.displayName }, profile: own, csrfToken: csrf }) : json(401, { error: 'not_authenticated' });
   }
   if (pathname === '/reader-api/v1/favorites') return json(200, { items: [], nextCursor: null });
@@ -120,11 +128,42 @@ try {
   await expect.poll(() => own.cover).toBe(null);
   await expect(art).toHaveAttribute('src', /class-mage\.webp$/);
 
+  // A look chosen while the name is being saved must not leave the former name under the comments.
+  hold = Promise.withResolvers();
+  await page.locator('[data-reader-display-name]').fill('Алиса Новая');
+  await page.locator('[data-reader-save-profile]').click();
+  await expect.poll(() => writes.at(-1).displayName).toBe('Алиса Новая');
+  await page.getByRole('button', { name: 'Диабло, Владыка Ужаса', exact: true }).click();
+  hold.resolve(); hold = null;
+  await expect.poll(() => own.cover).toBe('diablo');
+  await expect.poll(() => synced).toBe(own.version);
+
   // Leaving the account shows the login form at /account/ without a reload.
   await page.getByRole('button', { name: 'Выйти', exact: true }).click();
   await path('/account/'); await expect(page.locator('[data-reader-guest]')).toBeVisible();
   await expect(publicView).toHaveCount(1); await expect(publicView).toBeHidden();
   await expect(account.locator('[data-reader-identity]')).toHaveText('');
+
+  assert.equal(await page.title(), 'Личный кабинет', 'the login form is not titled with the former name');
+
+  // An expired session clears the account; another account in the same tab sees this address as a visitor.
+  reset(); await remember();
+  await page.goto(`${origin}/account/id12/`); await expect(ownHeading).toHaveText('Алиса');
+  own = { ...own, id: '223e4567-e89b-42d3-a456-426614174000', number: 9, displayName: 'Вера' };
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(visitorHeading).toBeVisible(); await expect(account).toBeHidden();
+  await expect(account.locator('[data-reader-identity]')).toHaveText('');
+  await path('/account/id12/');
+  reset(); await page.goto(`${origin}/account/id12/`); await expect(ownHeading).toHaveText('Алиса');
+  signedIn = false; await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await path('/account/'); await expect(page.locator('[data-reader-guest]')).toBeVisible();
+  await expect(account.locator('[data-reader-identity]')).toHaveText('');
+
+  // When the identity service is down the owner sees the public view, and the account opens on the next focus.
+  reset(); meStatus = 503; await remember();
+  await page.goto(`${origin}/account/id12/`); await expect(visitorHeading).toHaveText('Алиса');
+  meStatus = 0; await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(ownHeading).toHaveText('Алиса'); await expect(publicView).toBeHidden();
 
   // A service without the look fields hides the pickers instead of offering a choice it cannot save.
   reset(); own = Object.fromEntries(Object.entries(own).filter(([key]) => !['cover', 'frame'].includes(key))); await remember();

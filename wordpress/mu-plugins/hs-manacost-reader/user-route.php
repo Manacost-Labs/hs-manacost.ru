@@ -4,7 +4,8 @@
  *
  * A virtual page: no WordPress post backs it and no reader data is read here.
  * Its former address /user/<number>/ is redirected.
- * The anonymous shell is cacheable; the profile arrives from the Reader API.
+ * The shell is the same for everybody and names nobody; the profile arrives from the Reader API.
+ * WP Rocket skips every /account address, so PHP prints it on each request.
  *
  * @package Manacost
  */
@@ -141,6 +142,8 @@ function hs_reader_user_route_prepare(): void {
 	}
 	$canonical = hs_reader_user_route_url( $number );
 	if ( hs_reader_user_route_path() !== $canonical ) {
+		// Browsers keep a bare 301 for good; an hour leaves room for a rollback.
+		header( 'Cache-Control: max-age=3600' );
 		wp_safe_redirect( $canonical, 301 );
 		exit;
 	}

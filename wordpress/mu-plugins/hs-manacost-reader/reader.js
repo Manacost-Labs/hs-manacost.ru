@@ -68,7 +68,7 @@
 		// On /account/id<number>/ the same HTML also carries the public view; this script opens the owner's one.
 		const page = root.closest( '[data-profile-page]' );
 		const inAccount = () => ! page || page.dataset.profileView === 'account';
-		let viewedNumber = Number( page?.dataset.profilePage ) || 0;
+		let viewedNumber = Number( page?.dataset.profilePage ) || 0, visitorUnknown = false;
 		const email = window.hsManacostReaderEmail.create( guestPanel, actions );
 		const logoutEndpoint = endpoint( root, 'logoutEndpoint', '/reader-auth/logout' );
 		const meEndpoint = endpoint( root, 'meEndpoint', '/reader-api/v1/bootstrap' );
@@ -113,7 +113,9 @@
 		function leaveProfilePage() {
 			viewedNumber = 0;
 			showView( 'account' );
-			if ( window.location.pathname.startsWith( '/account/id' ) ) setAddress( '/account/' );
+			if ( ! window.location.pathname.startsWith( '/account/id' ) ) return;
+			setAddress( '/account/' );
+			document.title = 'Личный кабинет';
 		}
 
 		function clearAdministrator() {
@@ -594,6 +596,7 @@
 		function showRetry( message, retryAction = refresh, label = 'Повторить' ) {
 			clearPrivate();
 			if ( ! inAccount() ) {
+				visitorUnknown = true;
 				showView( 'public' );
 				return;
 			}
@@ -698,6 +701,7 @@
 
 		async function refresh( refreshOptions = {} ) {
 			if ( logoutInFlight ) return;
+			visitorUnknown = false;
 			recoveringProfile = Boolean( refreshOptions.recoverProfile );
 			favoritesConfirmed = false;
 			// A pending read belongs to the old generation. Keep completed activity for the same owner.
@@ -773,8 +777,8 @@
 		const refreshIfActive = () => { if ( ! logoutInFlight && ! profileEditor.isBusy() && ! email.active() ) refresh( { preserveDraft: true, silent: true } ); };
 		// BFCache-only pageshow.
 		window.addEventListener( 'pageshow', event => { if ( event.persisted ) refreshIfActive(); } );
-		// Somebody else's profile has nothing to refresh when the window gets focus.
-		window.addEventListener( 'focus', () => { if ( inAccount() ) refreshIfActive(); } );
+		// Somebody else's profile has nothing to refresh on focus, unless the first check failed and this may be the owner.
+		window.addEventListener( 'focus', () => { if ( inAccount() || visitorUnknown ) refreshIfActive(); } );
 		window.addEventListener( 'pagehide', () => {
 			generation += 1;
 			if ( controller ) controller.abort();
