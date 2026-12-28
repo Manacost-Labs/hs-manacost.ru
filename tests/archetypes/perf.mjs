@@ -29,7 +29,7 @@ const browser = await launchFixtureBrowser({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 await context.addInitScript(() => {
 	try {
-		localStorage.setItem('hs-decks-view-v2', 'cards');
+		localStorage.setItem('hs-decks-view-v3', 'cards');
 	} catch (error) {
 		// Without storage the page starts in Deckview.
 	}
@@ -65,7 +65,7 @@ const framesSince = since => page.evaluate(since => {
 	return { marks: marks.length, ours: frames.filter(frame => frame.ours), others: frames.filter(frame => !frame.ours).map(frame => frame.blocking) };
 }, since);
 const settled = () => page.waitForFunction(() => !document.querySelector('#hs-archetypes .deck-card.is-staged'));
-const switchTo = view => page.locator(`#hs-arch-decks [data-hs-arch-view="${view}"]`).evaluate(button => {
+const switchTo = view => page.locator(`#hs-arch-decks [data-view="${view}"]`).evaluate(button => {
 	const now = performance.now();
 	button.click();
 	return now;

@@ -41,20 +41,14 @@ final class HS_Streamers_Parts extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Row of the «Кратко» view: class, deck, date, place, result. The feed adds the copy button.
+	 * When the deck was played, its place in the ladder and the recording.
 	 *
 	 * @param array<string,mixed> $deck Deck record.
-	 * @param string              $name Russian name.
-	 * @param string              $url  Archetype page or ''.
 	 */
-	public static function deck_row( array $deck, string $name, string $url ): string {
-		$games = (int) $deck['wins'] + (int) $deck['losses'];
+	public static function played( array $deck ): string {
 		$place = (int) ( $deck['latest'] ?? $deck['peak'] ?? 0 );
 		$vod   = '' === (string) ( $deck['vod'] ?? '' ) ? '' : ' · <a rel="nofollow noopener noreferrer" href="' . esc_url( (string) $deck['vod'] ) . '" title="' . esc_attr( (string) ( $deck['vod_title'] ?? '' ) ) . '">Запись</a>';
-		return self::crest( $deck['class'], 36 ) . '<div class="hs-stream-deck"><h3>' . ( '' !== $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $name ) . '</a>' : esc_html( $name ) ) . '</h3>'
-			. '<small>' . self::ago( (int) $deck['played'] ) . ' · ' . esc_html( HS_Streamers_Data::FORMATS[ $deck['format'] ] ) . $vod . '</small></div>'
-			. '<span class="hs-stream-place">' . ( $place > 0 ? '<b>#' . esc_html( self::number( $place ) ) . '</b><small>место</small>' : '' ) . '</span>'
-			. '<span class="hs-stream-games">' . ( $games > 0 ? self::result( $deck, 1 ) . '<small>' . esc_html( self::number( $games ) . ' ' . self::plural( $games, 'игра', 'игры', 'игр' ) ) . '</small>' : '' ) . '</span>';
+		return self::ago( (int) $deck['played'] ) . ( $place > 0 ? ' · #' . esc_html( self::number( $place ) ) : '' ) . $vod;
 	}
 
 	/**

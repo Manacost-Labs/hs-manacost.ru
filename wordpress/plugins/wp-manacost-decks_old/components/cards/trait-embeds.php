@@ -6,6 +6,8 @@
 defined('ABSPATH') || exit;
 
 trait HS_Decks_Embeds {
+    /** The reader's view is applied before the first paint; hs-decks-front.js keeps the same key. */
+    const VIEW_SCRIPT = '<script>try{const v=localStorage.getItem("hs-decks-view-v3");if(v==="list"||v==="cards")document.currentScript.parentNode.classList.replace("hs-view-deckview","hs-view-"+v);}catch(e){}</script>';
     /** True while embed_markup renders feed cards for another page. */
     private $embedding = false;
 
@@ -14,13 +16,12 @@ trait HS_Decks_Embeds {
      *
      * $args['posts']: published hs_deck IDs, shown as feed cards in the list view.
      * $args['rows']: decks that are not posts, each {title, code, class, class_name, games, winrate, permalink,
-     * mode, optional list_cards keyed by DBF to skip dictionary loading, cards_html}, shown as feed cards: the card view has cards_html (the caller's escaped card list)
-     * in place of the deck image, the list view the feed row (class is a class key such as 'druid', mode
-     * 'standard' or 'wild').
-     * $args['wrap']: extra classes of a feed container around the cards; it takes the feed's remembered view.
-     * $args['view']: 'list' keeps the wrapped cards as rows whatever view the reader chose in the feed.
-     * $args['brief']: rows also carry brief_html, the caller's escaped short card; it is the first view of the
-     * container, with its own remembered choice, and gets the copy button (labelled brief_copy).
+     * mode, optional list_cards keyed by DBF to skip dictionary loading, cards_html, optional played_html},
+     * shown as feed cards: the picture view waits for the rendered deck, the tile view has cards_html (the
+     * caller's escaped card list), the list view the feed row (class is a class key such as 'druid', mode
+     * 'standard' or 'wild'). played_html is the caller's escaped note about the game: when, place, recording.
+     * $args['wrap']: extra classes of a feed container around the cards; it takes the reader's remembered view.
+     * $args['view']: 'list' keeps the wrapped cards as rows whatever view the reader chose.
      * Feed scripts (paging, ads, view counts) leave the container alone.
      *
      * @param string $html Markup from an earlier filter.
@@ -86,7 +87,7 @@ trait HS_Decks_Embeds {
             'winrate_label' => $winrate === null ? '—' : number_format($winrate, 1, ',', ''),
             'winrate_class' => $winrate === null ? '' : ($winrate >= 50 ? 'good' : ($winrate >= 40 ? 'medium' : 'low')),
             'streamer' => '',
-            'added' => array('html' => '', 'text' => ''),
+            'added' => array('html' => (string) ($row['played_html'] ?? ''), 'text' => '', 'label' => 'Сыграна'),
         ));
     }
 
@@ -103,14 +104,29 @@ trait HS_Decks_Embeds {
         if (isset($args['view']) && $args['view'] === 'list') {
             return $open('list') . $grid;
         }
-        $first = empty($args['brief']) ? 'deckview' : 'brief';
-        $key = $args['wrap'] === 'hscl-decks' ? 'hscl-decks-view-v2' : 'hs-decks-view-v2';
-        if ($first === 'brief') {
-            $key = 'hs-decks-brief-view';
-        }
-        return $open($first)
-            . '<script>try{const v=localStorage.getItem(' . wp_json_encode($key) . '),box=document.currentScript.parentNode;if(["list","cards","deckview"].includes(v)){box.classList.remove("hs-view-' . $first . '");if(v!=="cards")box.classList.add("hs-view-"+v);}}catch(e){}</script>'
+        // Opened early, the connections do not delay the first picture: one for the address, one for the image.
+        return $open('deckview') . self::VIEW_SCRIPT
+            . '<link rel="preconnect" href="https://api.decks.hs-manacost.ru" crossorigin><link rel="preconnect" href="https://api.decks.hs-manacost.ru">'
             . $grid;
+    }
+
+    /**
+     * Place for the rendered deck, so that it does not move the page when it arrives. Deckview draws one of a
+     * few canvases by the number of different cards, sideboards included.
+     *
+     * @param array $list Card list of the deck.
+     * @return string
+     */
+    private function render_picture_place(array $list) {
+        $count = count($list['cards'] ?? array()) + array_sum(array_map('count', $list['sideboards'] ?? array()));
+        $height = 718;
+        foreach (array(12 => 524, 18 => 693, 24 => 569, 30 => 697, 36 => 611) as $limit => $value) {
+            if ($count <= $limit) {
+                $height = $value;
+                break;
+            }
+        }
+        return '<a class="hs-deckview is-waiting" style="aspect-ratio:720/' . $height . '"></a>';
     }
 
     /**
@@ -126,16 +142,18 @@ trait HS_Decks_Embeds {
         $title = $list['title'] !== '' ? $list['title'] : 'Колода';
         $code = (string) $list['deck_code'];
         $copy_button = $this->render_copy_code_button($code);
-        $cards = isset($row['cards_html']) ? (string) $row['cards_html'] : '';
+        $tiles = isset($row['cards_html']) ? (string) $row['cards_html'] : '';
+        $cards = $this->get_deck_list_cards($code, $row['list_cards'] ?? null);
         $html = '<div class="deck-card deck-card--embed">'
             . '<div class="deck-header"><h3 class="deck-title">'
             . ($list['permalink'] !== '' ? '<a href="' . esc_url($list['permalink']) . '">' . esc_html($title) . '</a>' : '<span>' . esc_html($title) . '</span>')
             . '</h3><div class="deck-meta">'
             . $this->render_deck_chip('deck-class', (string) $list['class_icon_url'], (string) $list['class_name'])
             . $this->render_deck_chip('deck-mode', $this->get_deck_mode_icon_url(array($mode[0])), $mode[1])
-            . '</div></div>'
+            . '</div>' . ($list['added']['html'] !== '' ? '<div class="deck-meta-secondary"><span class="deck-date"><span>' . $list['added']['html'] . '</span></span></div>' : '') . '</div>'
+            . $this->render_picture_place($cards)
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the caller's escaped card list.
-            . $this->render_tile_image($cards)
+            . $this->render_tile_image($tiles)
             . '<div class="deck-code-field">'
             . $copy_button . '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($code) . '"></noscript>'
             . '</div>';
@@ -145,11 +163,6 @@ trait HS_Decks_Embeds {
                 . '<div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-' . esc_attr($list['winrate_class']) . '">' . esc_html($list['winrate_label']) . '%</span><span class="deck-stat-label">Винрейт</span></div>'
                 . '</div></div>';
         }
-        if (!empty($row['brief_html'])) {
-            $html .= '<div class="deck-brief">' . $row['brief_html']
-                . $this->render_copy_code_button($code, (string) ($row['brief_copy'] ?? 'Код колоды')) . '</div>';
-        }
-        $cards = $this->get_deck_list_cards($code, $row['list_cards'] ?? null);
         return $html . $this->render_deck_list_row($list, $cards) . '</div>';
     }
 

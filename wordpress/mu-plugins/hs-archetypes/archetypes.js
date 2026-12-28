@@ -831,9 +831,6 @@
 		button.textContent = open ? 'Свернуть' : button.getAttribute('data-hs-arch-label');
 	}
 
-	// Keep the archetype preference separate from the feed and card library.
-	var VIEW_KEY = 'hs-decks-view-v2';
-
 	// One class per deck block and no reads; no fade of the whole block, which would make the browser repaint
 	// it as one layer. The cards switch one per frame from the next one: until its turn a card is
 	// is-staged (content-visibility: hidden), so the browser neither styles nor lays it out, and no frame of
@@ -853,50 +850,24 @@
 		}
 	}
 
-	function deckView(button) {
-		var view = button.getAttribute('data-hs-arch-view');
-		var list = view === 'list';
+	// The deck script changes the view of a block (hs-decks-front.js) and announces it here first.
+	root.addEventListener('hs:view', function (event) {
+		var box = event.target;
 		mark();
-		if (staging) {
-			window.cancelAnimationFrame(staging);
-			staging = 0;
+		if (box.classList.contains('hs-view-list') === (event.detail === 'list')) {
+			return;
 		}
-		staged.forEach(function (card) {
-			card.classList.remove('is-staged');
+		window.cancelAnimationFrame(staging);
+		toArray(box.querySelectorAll('.hs-decks-grid > .deck-card:not(.is-staged)')).forEach(function (card) {
+			card.classList.add('is-staged');
+			staged.push(card);
 		});
-		staged = [];
-		toArray(root.querySelectorAll('.hs-decks-container-server[data-hs-decks-embed]')).forEach(function (box) {
-			box.classList.toggle('hs-view-deckview', view === 'deckview');
-			if (view === 'deckview') box.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
-			if (box.classList.contains('hs-view-list') === list) {
-				return;
-			}
-			toArray(box.querySelectorAll('.hs-decks-grid > .deck-card')).forEach(function (card) {
-				card.classList.add('is-staged');
-				staged.push(card);
-			});
-			box.classList.toggle('hs-view-list', list);
+		// A frame callback asked for now runs before this frame's layout: ask again from there, so the
+		// first card waits for the next frame and the click's frame lays out only the class change.
+		staging = window.requestAnimationFrame(function () {
+			staging = window.requestAnimationFrame(revealNext);
 		});
-		if (staged.length) {
-			// A frame callback asked for now runs before this frame's layout: ask again from there, so the
-			// first card waits for the next frame and the click's frame lays out only the class change.
-			staging = window.requestAnimationFrame(function () {
-				staging = window.requestAnimationFrame(revealNext);
-			});
-		}
-		markViews(view);
-		try {
-			window.localStorage.setItem(VIEW_KEY, view);
-		} catch (error) {
-			// Without storage the choice lasts until the next load.
-		}
-	}
-
-	function markViews(view) {
-		toArray(root.querySelectorAll('[data-hs-arch-view]')).forEach(function (other) {
-			other.setAttribute('aria-pressed', other.getAttribute('data-hs-arch-view') === view ? 'true' : 'false');
-		});
-	}
+	});
 
 	// Card tile art comes from the card CDN: where it does not load the tile keeps its colour, never a broken
 	// image. The image stays in the link: the site lightbox opens links by their image.
@@ -957,21 +928,6 @@
 	document.addEventListener('keydown', function (event) {
 		if (event.key === 'Escape') dismissTile();
 	});
-
-	var firstBox = root.querySelector('.hs-decks-container-server[data-hs-decks-embed]');
-	if (firstBox) {
-		var initial = 'deckview';
-		try {
-			var saved = localStorage.getItem(VIEW_KEY);
-			if (saved === 'cards' || saved === 'list') initial = saved;
-		} catch { /* Session only. */ }
-		root.querySelectorAll('[data-hs-decks-embed]').forEach(function (box) {
-			box.classList.toggle('hs-view-list', initial === 'list');
-			box.classList.toggle('hs-view-deckview', initial === 'deckview');
-			if (initial === 'deckview') box.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
-		});
-		markViews(initial);
-	}
 
 	root.addEventListener('input', function (event) {
 		if (event.target.hasAttribute && event.target.hasAttribute('data-hs-arch-search')) {
@@ -1086,13 +1042,9 @@
 	// --- Events ----------------------------------------------------------------------------------------------
 
 	root.addEventListener('click', function (event) {
-		var tool = event.target.closest('[data-hs-arch-unfold], [data-hs-arch-view]');
+		var tool = event.target.closest('[data-hs-arch-unfold]');
 		if (tool && root.contains(tool)) {
-			if (tool.hasAttribute('data-hs-arch-unfold')) {
-				unfold(tool);
-			} else {
-				deckView(tool);
-			}
+			unfold(tool);
 			return;
 		}
 		var metrics = event.target.closest('.hs-arch-metrics');

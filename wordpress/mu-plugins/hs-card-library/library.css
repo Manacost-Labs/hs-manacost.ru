@@ -1974,7 +1974,7 @@ html[data-hscl-busy="page"] #hs-card-library::after {
 	margin: 0;
 }
 
-#hs-card-library:not(:where(.hscl-decks-ready *)) .hs-arch-view-toggle {
+#hs-card-library:not(:where(.hscl-decks-ready *)) .hs-decks-view-switch {
 	display: none;
 }
 

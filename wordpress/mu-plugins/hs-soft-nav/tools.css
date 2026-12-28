@@ -947,12 +947,3 @@ html[data-hs-theme="dark"] :is(#hs-sec, .hs-sec) { background-image: linear-grad
 }
 :is(#hs-cover, .hs-cover) small { display: flex; align-items: center; gap: 6px; color: #d3dee6; font: 400 13px/1.3 Roboto, Arial, sans-serif; }
 :is(#hs-cover, .hs-cover) small img { flex: none; width: 22px; height: 22px; margin: 0; border-radius: 50%; }
-
-/* Short view of an embedded deck: the page draws the card, the feed adds the copy button. */
-.deck-card > .deck-brief { display: none; }
-.hs-view-brief .deck-card > :not(.deck-brief) { display: none !important; }
-:is(#hs-brief, .hs-view-brief) .deck-card { display: block; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; }
-:is(#hs-brief, .hs-view-brief) .deck-card > .deck-brief { display: block; }
-:is(#hs-brief, .hs-view-brief) .deck-brief .copy-code-btn { width: auto; min-height: 44px; margin: 0; padding: 0 14px; border: 0; background: var(--hs-filter-current); font: 700 14px/1.2 Roboto, Arial, sans-serif; }
-:is(#hs-brief, .hs-view-brief) .deck-brief .copy-code-btn:hover { background: var(--hs-filter-hover); }
-:is(#hs-brief, .hs-view-brief) .deck-brief .copy-code-btn.copy-success { background: #2f7653; }

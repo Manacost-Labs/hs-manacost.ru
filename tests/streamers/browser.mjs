@@ -21,17 +21,17 @@ try {
         await fits();
         await main.getByRole('link', { name: /^Snow Ice/ }).first().tap();
         await page.waitForURL(url + 'snow_ice/');
-        const brief = main.getByRole('button', { name: 'Кратко', exact: true });
-        if (width === 320) assert.equal(await brief.getAttribute('aria-pressed'), 'true', 'Short view opens first');
-        else await brief.click();
-        await main.getByRole('link', { name: /Запись/ }).waitFor();
+        const pictures = main.getByRole('button', { name: 'Картинки', exact: true });
+        if (width === 320) assert.equal(await pictures.getAttribute('aria-pressed'), 'true', 'Pictures open first');
+        else await pictures.click();
+        await main.getByRole('link', { name: 'Запись', exact: true }).filter({ visible: true }).waitFor();
         await fits();
         assert.equal(await main.locator('[data-chart="rank"] svg polyline').count(), 1, 'Missing rank chart polyline');
         assert.equal(await main.locator('[data-chart="classes"] li').count(), 2, 'Missing class results');
         await main.locator('.hs-stream-socials').getByRole('link', { name: 'YouTube', exact: true }).waitFor();
         await main.locator('.hs-stream-socials').getByRole('link', { name: 'Telegram', exact: true }).waitFor();
         if (width === 320) {
-            await main.locator('.deck-brief').getByRole('button').first().click();
+            await main.locator('.deck-card').getByRole('button', { name: /код/i }).filter({ visible: true }).first().click();
             await page.waitForFunction(async () => (await navigator.clipboard.readText()).startsWith('AAECAfHhBAqWggfDgweC'));
         }
         await main.getByRole('button', { name: 'Список', exact: true }).click();
@@ -45,7 +45,7 @@ try {
         await page.goBack();
         await main.locator('[data-chart="rank"] svg polyline').waitFor();
         // The chosen view stays.
-        await main.locator('[data-hs-arch-view="list"][aria-pressed="true"]').waitFor();
+        await main.locator('[data-view="list"][aria-pressed="true"]').waitFor();
     }
     // Check dark theme and 200% zoom on mobile/desktop without horizontal overflow.
     await page.setViewportSize({ width: 390, height: 900 });

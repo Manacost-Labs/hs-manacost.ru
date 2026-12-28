@@ -51,10 +51,11 @@ try {
         // Mark the document so soft-nav swaps prove they did not reload the page.
         await page.evaluate(() => { window.__hsFunSoftNavAlive = true; });
 
-        // The short view opens first; the code button works there and in the full views.
-        const brief = main.locator('[data-hs-arch-view="brief"]');
-        if (width === 320) assert.equal(await brief.getAttribute('aria-pressed'), 'true');
-        else await brief.click();
+        // Pictures open first; the code button works in every view.
+        const pictures = main.getByRole('button', { name: 'Картинки', exact: true });
+        const tiles = main.getByRole('button', { name: 'Плитки', exact: true });
+        if (width === 320) assert.equal(await pictures.getAttribute('aria-pressed'), 'true');
+        else await pictures.click();
         // Copy button has contextual Russian label, copies code, and announces via aria-live.
         const firstCopy = main.getByRole('button', { name: /Скопировать код.*Милл Паладин/ }).filter({ visible: true }).first();
         await firstCopy.click();
@@ -64,18 +65,20 @@ try {
             return live && live.textContent.includes('Милл Паладин');
         });
 
-        // View switcher toggles list, cards (with hs-view-cards class), and deckview cleanly.
+        // The switch opens the list, the tiles and the pictures.
         const list = main.getByRole('button', { name: 'Список', exact: true });
         await list.click();
         assert.equal(await list.getAttribute('aria-pressed'), 'true');
         await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
 
-        await main.locator('[data-hs-arch-view="cards"]').click();
+        await tiles.click();
         await main.locator('[data-hs-decks-embed].hs-view-cards').waitFor();
 
-        await brief.click();
-        await main.locator('[data-hs-decks-embed].hs-view-brief').waitFor();
-        await main.locator('.deck-brief h3').getByText('Милл Паладин').waitFor();
+        // Pictures cannot arrive here: the card list must stay in their place.
+        await pictures.click();
+        await main.locator('[data-hs-decks-embed].hs-view-deckview').waitFor();
+        await main.locator('.deck-title').getByText('Милл Паладин').waitFor();
+        await main.locator('.deck-image--cards').first().waitFor();
 
         await list.click();
         await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
@@ -99,7 +102,7 @@ try {
         assert.equal(new URL(page.url()).search, '', 'Enter in the search must not reload the page');
         assert.equal(await shown.count(), 1);
         assert.equal(await shown.locator('.deck-list-title').textContent(), 'Маг на силе героя');
-        await main.locator('[data-hs-arch-view="cards"]').click();
+        await tiles.click();
         assert.equal(await shown.count(), 1);
         await shown.getByText('Огненный шар', { exact: true }).first().waitFor();
         await list.click();
@@ -126,7 +129,7 @@ try {
         await main.getByRole('link', { name: 'Маг', exact: true }).press('Enter');
         await page.waitForURL(link => link.searchParams.get('hero') === 'mage');
         await main.locator('[data-hs-decks-embed].hs-view-list').waitFor();
-        await main.locator('[data-hs-arch-view="deckview"]').click();
+        await pictures.click();
         await main.locator('[data-hs-decks-embed].hs-view-deckview').waitFor();
         await page.goBack();
         await page.waitForURL(link => !link.searchParams.has('hero'));
@@ -159,10 +162,10 @@ try {
         });
     });
     await page.goto(url);
-    await main.locator('[data-hs-arch-view="cards"]').click();
+    await main.getByRole('button', { name: 'Плитки', exact: true }).click();
     await main.getByRole('combobox', { name: 'Сортировка' }).selectOption('games');
     await page.waitForURL(link => link.searchParams.get('sort') === 'games');
-    assert.equal(await main.locator('[data-hs-arch-view][aria-pressed="true"]').getAttribute('data-hs-arch-view'), 'cards',
+    assert.equal(await main.locator('[data-view][aria-pressed="true"]').getAttribute('data-view'), 'cards',
         'Changing sort should keep the selected view when storage is blocked');
     await main.locator('[data-hs-decks-embed].hs-view-cards').waitFor();
     assert.deepEqual(errors, []);

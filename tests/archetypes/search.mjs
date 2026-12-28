@@ -6,7 +6,7 @@ const detail = `/archetypes/${fixture.top.slug}/`;
 for (const [path, decks] of [['/archetypes/', ''], [detail, 'deckview'], [detail, 'cards']]) {
 	await page.goto(base + path);
 	if (decks) {
-		await page.locator(`#hs-arch-decks [data-hs-arch-view="${decks}"]`).click();
+		await page.locator(`#hs-arch-decks [data-view="${decks}"]`).click();
 		await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .deck-card.is-staged'));
 	}
 	for (const width of [320, 390, 768, 1024, 1440]) {

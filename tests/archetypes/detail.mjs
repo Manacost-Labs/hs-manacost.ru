@@ -39,8 +39,8 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 await page.route(/art\.hearthstonejson\.com\/v1\/tiles\//, route => route.fulfill({
 	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="59"><rect width="256" height="59" fill="#758"/></svg>',
 }));
-// A stale Pictures choice must not override the new default.
-await page.evaluate(() => localStorage.setItem('hs-decks-view', 'cards'));
+// A choice of the old switch must not override the new default.
+await page.evaluate(() => localStorage.setItem('hs-decks-view-v2', 'cards'));
 await page.goto(`${base}/archetypes/`);
 await rows(page).first().locator('a.hs-arch-name').click();
 await page.waitForURL(`${base}/archetypes/${fixture.top.slug}/`);
@@ -75,7 +75,7 @@ check(await builds.first().locator('.deck-image--cards .hs-alg-tile').first().ev
 check((await builds.first().locator('.deck-title').textContent()).includes('Самая популярная сборка') && /С картой «|Сборка \d/.test(await builds.nth(1).locator('.deck-title').textContent()), 'Builds are named');
 check(await builds.first().locator('.deck-meta .deck-mode').textContent() === 'Стандарт' && /%/.test(await builds.first().locator('.deck-stat-winrate-value').textContent()), 'Build cards show the format and winrate');
 const viewSwitch = page.getByRole('group', { name: 'Вид колод', exact: true });
-check((await viewSwitch.getByRole('button').allTextContents()).join('|') === 'Deckview|Картинки|Список', 'The view switch has the feed order and labels');
+check((await viewSwitch.getByRole('button').allTextContents()).join('|') === 'Картинки|Плитки|Список', 'The view switch has the feed order and labels');
 // The full feed can temporarily load without the common palette during deployment.
 check(await viewSwitch.evaluate(group => {
 	return [group.className, 'hs-view-toggle'].every(classes => {
@@ -102,13 +102,13 @@ check(await listButton.evaluate(button => button === document.activeElement && b
 // The cards switch one per frame from the next frame on (archetypes.js); wait for the first one.
 await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .hs-arch-builds .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').first().isVisible() && await page.locator('#hs-arch-decks .deck-list-row .deck-list-curve').count() >= 2 && !(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible()), 'The list view shows feed rows with a mana curve');
-check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view-v2')) === 'list', 'One switch sets every archetype deck block and remembers the choice');
+check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view-v3')) === 'list', 'One switch sets every archetype deck block and remembers the choice');
 await page.waitForFunction(() => !document.querySelector('#hs-archetypes .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-list-row').evaluateAll(list => list.every(row => row.getBoundingClientRect().height > 0)), 'Every row is shown once the switch has gone through the cards');
 await page.reload();
 await page.waitForTimeout(500);
-check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').getAttribute('aria-pressed') === 'true', 'The remembered view is applied on load');
-await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
+check(await page.locator('#hs-arch-decks .hs-arch-builds.hs-view-list').count() === 1 && await page.locator('#hs-arch-decks [data-view="list"]').getAttribute('aria-pressed') === 'true', 'The remembered view is applied on load');
+await page.locator('#hs-arch-decks [data-view="cards"]').click();
 await page.waitForFunction(() => !document.querySelector('#hs-arch-decks .deck-card.is-staged'));
 check(await page.locator('#hs-arch-decks .deck-image--cards').first().isVisible(), 'The switch returns to cards');
 
@@ -116,7 +116,7 @@ check(await builds.first().evaluate(card => getComputedStyle(card, '::before').c
 	getComputedStyle(document.querySelector('.hs-arch-summary'), '::before').content === 'none' &&
 	getComputedStyle(document.querySelector('#hs-arch-decks .hs-arch-section__head')).backgroundImage === 'none'), 'No stripes on the summary, heading or deck');
 const pager = page.locator('#hs-arch-decks .hs-arch-all');
-await page.locator('#hs-arch-decks [data-hs-arch-view="list"]').click();
+await page.locator('#hs-arch-decks [data-view="list"]').click();
 await pager.evaluate(nav => {
 	window.pagerDocument = true;
 	const next = nav.querySelector('[data-step="1"]');
@@ -138,7 +138,7 @@ const restoredBuilds = await pager.evaluate(nav => new Promise(resolve => {
 	history.back();
 }));
 check(restoredBuilds, 'Next immediately after Back keeps the visible builds and URL in sync');
-await page.locator('#hs-arch-decks [data-hs-arch-view="cards"]').click();
+await page.locator('#hs-arch-decks [data-view="cards"]').click();
 
 // Mulligan: card tiles with Russian names and the change beside them; a tile opens the site lightbox.
 const cardNames = await page.locator('#hs-arch-mulligan .hs-alg-tile__name').allTextContents();

@@ -283,7 +283,7 @@ trait HS_Decks_Card {
     private function get_deck_added_time($post_id, $short = false) {
         $timestamp = (int) get_post_time('U', true, $post_id);
         if ($timestamp <= 0) {
-            return array('html' => '', 'text' => '');
+            return array('html' => '', 'text' => '', 'label' => 'Добавлена');
         }
 
         $months = array('января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря');
@@ -299,7 +299,7 @@ trait HS_Decks_Card {
         $html = '<time datetime="' . esc_attr(wp_date('c', $timestamp)) . '" title="' . esc_attr($label) . '">'
             . esc_html($text) . '</time>';
 
-        return array('html' => $html, 'text' => $text);
+        return array('html' => $html, 'text' => $text, 'label' => 'Добавлена');
     }
 
     public static function get_deck_stats($post_id) {

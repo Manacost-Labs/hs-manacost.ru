@@ -2104,11 +2104,10 @@ html[data-hs-theme="dark"] .hs-decks-filters-server .hs-style-chip[aria-pressed=
         min-height: 44px;
     }
 }
-@media (max-width: 480px) {
-    :is(.hs-decks-view-switch, .hs-view-toggle) .hs-view-btn {
-        flex-direction: column;
-        gap: 2px;
-        padding-inline: 4px;
+@media (max-width: 767px) {
+    :is(.hs-decks-view-switch, .hs-view-toggle) {
+        display: flex;
+        width: 100%;
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2611,7 +2610,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     }
 }
 
-/* Keep the ordinary picture available until Deckview has decoded. */
+/* A picture replaces the ordinary content, also while its place waits for it. */
 .deck-card > .hs-deckview,
 .hs-view-deckview .deck-card:has(> .hs-deckview) > .deck-image {
     display: none;
@@ -2630,6 +2629,49 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
     height: 100%;
     object-fit: contain;
 }
+/* Also when the reader opens the view: display starts the animation again. */
+:is(.hs-deckview, .hs-view-deckview .deck-feed-preview) img { animation: hs-deck-picture 0.18s ease-out; }
+@keyframes hs-deck-picture {
+    from { opacity: 0.2; }
+}
+/* The empty parchment has three rows of cards, as the picture that is coming. */
+:is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview.is-waiting {
+    box-sizing: border-box;
+    padding: 5% 4% 14%;
+    background: #b79a70;
+    cursor: progress;
+}
+.hs-deckview.is-waiting::before {
+    content: "";
+    display: block;
+    height: 100%;
+    background: linear-gradient(rgba(62, 38, 16, 0.34) 0 0) 0 0 / 11.5% 28% space;
+    animation: hs-deck-waiting 0.8s ease-in-out infinite alternate;
+}
+@keyframes hs-deck-waiting {
+    from { opacity: 0.35; }
+}
+/* Without scripts no picture will come: show the whole card list instead. */
+@media (scripting: none) {
+    .hs-decks-container-server.hs-view-deckview .deck-card > .hs-deckview.is-waiting { display: none; }
+    .hs-decks-container-server.hs-view-deckview .deck-card:has(> .hs-deckview.is-waiting) {
+        display: block;
+        max-height: none;
+        > .deck-image { display: block; }
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(.hs-deckview, .hs-view-deckview .deck-feed-preview) img,
+    .hs-deckview.is-waiting::before { animation: none; }
+}
+
+/* Embedded decks of one row end together: the copy buttons and results line up under tiles of any length. */
+[data-hs-decks-embed]:not(.hs-view-list) > .hs-decks-grid { align-items: stretch; }
+[data-hs-decks-embed].hs-view-cards .deck-card--embed {
+    display: flex;
+    flex-direction: column;
+}
+[data-hs-decks-embed].hs-view-cards .deck-card--embed .deck-code-field { margin-top: auto; padding-top: 8px; }
 .deck-image--cards .hs-arch-tiles > li.hs-card-tooltip {
     display: block !important;
     min-width: 0;
