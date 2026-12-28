@@ -26,9 +26,9 @@ const library = ['Рагнарос', 'Изера', 'Рено Джексон', '�
   const picture = width => `https://api.hs-manacost.ru/v1/renders/CARD_${index}/normal_${width}.webp?v=0123456789ab`;
   return { id: `CARD_${index}`, name, image: picture(256), full: picture(512) };
 });
-let signedIn, own, hold, writes, synced, meStatus, meRequests, publicReads, subscriber, cardsDown, cardReads;
+let signedIn, own, hold, writes, synced, meStatus, meRequests, publicReads, subscriber, cardsDown, cardReads, readerHold;
 const reset = (changes = {}) => {
-  signedIn = true; hold = null; writes = []; synced = 0; meStatus = 0; meRequests = 0; publicReads = 0; subscriber = false; cardsDown = false; cardReads = 0;
+  signedIn = true; hold = null; writes = []; synced = 0; meStatus = 0; meRequests = 0; publicReads = 0; subscriber = false; cardsDown = false; cardReads = 0; readerHold = null;
   own = { id: uuid, number: 12, displayName: 'Алиса', bio: 'Играю арену', favoriteClass: 'mage', twitchUrl: null, youtubeUrl: null,
     avatarUrl: null, ...plain, version: 1, ...changes };
 };
@@ -67,7 +67,7 @@ const server = createServer(async (request, response) => {
   }
   const reader = /^\/reader-api\/v1\/readers\/(\d+)$/.exec(pathname)?.[1];
   if (reader) {
-    publicReads++;
+    publicReads++; if (readerHold) await readerHold.promise;
     const profile = others[reader]?.();
     return json(profile ? 200 : 404, profile ? { profile: { id: uuid, number: Number(reader), profileUrl: `/user/${reader}/`, avatarVersion: null, avatarUrl: null,
       paidSubscriber: false, administrator: false, twitchUrl: null, youtubeUrl: null, comments: 0, ...profile }, recent: [] } : { error: 'not_found' });
@@ -209,6 +209,11 @@ try {
   await expect(account.locator('[data-reader-identity]')).toHaveText('');
 
   assert.equal(await page.title(), 'Личный кабинет', 'the login form is not titled with the former name');
+  reset(); readerHold = Promise.withResolvers(); await remember(); await page.goto(`${origin}/account/id12/`);
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click(); await path('/account/');
+  const late = page.waitForResponse(/readers\/12$/); readerHold.resolve(); await (await late).finished();
+  await expect(publicView.locator('[data-public-profile-name]')).toHaveText('Алиса');
+  assert.equal(await page.title(), 'Личный кабинет', 'nor by an answer that came after the logout');
 
   // An expired session clears the account; another account in the same tab sees this address as a visitor.
   reset(); await remember();
