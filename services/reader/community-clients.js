@@ -158,29 +158,33 @@ export function createReaderPermissionsClient({ clientId, clientSecret }, transp
 export function createPaidTitleClient({ clientId, clientSecret }, transport = fetch) {
   if (!['manacost-reader-staging', 'manacost-reader-production'].includes(clientId)
     || typeof clientSecret !== 'string' || clientSecret.length < 43) throw new Error('Paid title configuration invalid');
+  async function read(subjects, parent = AbortSignal.timeout(2000)) {
+    batch(subjects, subject => typeof subject === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(subject));
+    const signal = AbortSignal.any([parent, AbortSignal.timeout(2000)]);
+    const response = await transport(ENTITLEMENTS_URL, { method: 'POST', redirect: 'error', signal,
+      headers: { authorization: basic(clientId, clientSecret), 'content-type': 'application/json' }, body: JSON.stringify({ subjects }) });
+    const data = await boundedJSON(response, signal); const now = Date.now();
+    if (!exactKeys(data, ['entitlements']) || !Array.isArray(data.entitlements) || data.entitlements.length !== subjects.length) throw new Error('Invalid entitlements response');
+    return data.entitlements.map((item, index) => {
+      if (!exactKeys(item, ['subject', 'paid', 'checkedAt', 'validUntil']) || item.subject !== subjects[index]
+        || typeof item.paid !== 'boolean') throw new Error('Invalid entitlements record');
+      const fresh = Number.isSafeInteger(item.checkedAt) && Number.isSafeInteger(item.validUntil)
+        && item.checkedAt <= now && item.checkedAt > now - 1800000 && item.validUntil > now
+        && item.validUntil <= item.checkedAt + 1800000;
+      return { subject: item.subject, paid: item.paid, fresh };
+    });
+  }
   return {
-    async get(subjects, parent = AbortSignal.timeout(2000)) {
+    async get(subjects, parent) {
       try {
-        batch(subjects, subject => typeof subject === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(subject));
-        const signal = AbortSignal.any([parent, AbortSignal.timeout(2000)]);
-        const response = await transport(ENTITLEMENTS_URL, { method: 'POST', redirect: 'error', signal,
-          headers: { authorization: basic(clientId, clientSecret), 'content-type': 'application/json' }, body: JSON.stringify({ subjects }) });
-        const data = await boundedJSON(response, signal); const now = Date.now();
-        if (!exactKeys(data, ['entitlements']) || !Array.isArray(data.entitlements) || data.entitlements.length !== subjects.length) return new Map();
-        const result = new Map();
-        for (let index = 0; index < subjects.length; index++) {
-          const item = data.entitlements[index];
-          if (!exactKeys(item, ['subject', 'paid', 'checkedAt', 'validUntil']) || item.subject !== subjects[index]
-            || typeof item.paid !== 'boolean') return new Map();
-          const fresh = Number.isSafeInteger(item.checkedAt) && Number.isSafeInteger(item.validUntil)
-            && item.checkedAt <= now && item.checkedAt > now - 1800000 && item.validUntil > now
-            && item.validUntil <= item.checkedAt + 1800000;
-          // Unknown subscription evidence must not enable ads for a paid reader.
-          if (!fresh) return new Map();
-          result.set(item.subject, item.paid);
-        }
-        return result;
+        const records = await read(subjects, parent);
+        // Unknown subscription evidence must not enable ads for a paid reader.
+        return new Map(records.every(item => item.fresh) ? records.map(item => [item.subject, item.paid]) : []);
       } catch { return new Map(); }
+    },
+    /** For the crown: a reader without a confirmed subscription has none, and does not hide the crowns of others. */
+    async shown(subjects, parent) {
+      return new Map((await read(subjects, parent)).map(item => [item.subject, item.fresh && item.paid]));
     },
   };
 }
@@ -191,16 +195,23 @@ export function createPaidTitleClient({ clientId, clientSecret }, transport = fe
  * The identity service is on another host and may answer slower than comments can wait. An answer is kept, and one
  * older than five minutes is shown once more while a new one is read. Rights never use it: moderation, profile saves
  * and advertising ask the client itself every time.
+ *
+ * @param ask Reads the roles of up to 20 readers; it throws when the answer is not known.
  */
-export function createRoleMarks(client, now = Date.now) {
+export function createRoleMarks(ask, now = Date.now) {
   const known = new Map(), reading = new Map();
   const age = subject => known.has(subject) ? now() - known.get(subject).at : Infinity;
   async function read(subjects) {
+    await null; // The caller notes this read before it can end.
     try {
-      for (const [subject, value] of await client.get(subjects, AbortSignal.timeout(2000))) {
+      for (const [subject, value] of await ask(subjects, AbortSignal.timeout(2000))) {
         known.delete(subject); known.set(subject, { value, at: now() });
       }
-      while (known.size > 5000) known.delete(known.keys().next().value);
+      // The oldest answers come first.
+      for (const subject of known.keys()) {
+        if (known.size <= 5000 && age(subject) <= 21600000) break;
+        known.delete(subject);
+      }
     } catch { /* The next view asks again. */ } finally { for (const subject of subjects) reading.delete(subject); }
   }
   return {

@@ -27,5 +27,5 @@ export function createCommunity({ options, db, cursorKey, env = process.env, tra
   const history = new ReaderReadingHistory({ db });
   const boundary = Object.freeze({ origin: options.origin, deployment: options.deployment });
   return { comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, siteAuthors,
-    paidMarks: createRoleMarks(entitlements), administratorMarks: createRoleMarks(permissions), boundary };
+    paidMarks: createRoleMarks(entitlements.shown), administratorMarks: createRoleMarks(permissions.get), boundary };
 }

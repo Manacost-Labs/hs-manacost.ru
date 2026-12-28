@@ -172,7 +172,7 @@ test('the first read of site authors never holds comments longer than the caller
 
 test('a slow identity service shows roles from the next view on, and a changed role within five minutes', async () => {
   let time = 0, role = true; const asked = [], waiting = [];
-  const marks = createRoleMarks({ get: subjects => { asked.push(subjects); return new Promise((resolve, reject) => waiting.push({ subjects, resolve, reject })); } }, () => time);
+  const marks = createRoleMarks(subjects => { asked.push(subjects); return new Promise((resolve, reject) => waiting.push({ subjects, resolve, reject })); }, () => time);
   const answer = async () => { const { subjects, resolve } = waiting.shift(); resolve(new Map(subjects.map(subject => [subject, role]))); await new Promise(setImmediate); };
   const view = subjects => { const limit = new AbortController(); const result = marks.get(subjects, limit.signal); limit.abort(); return result; };
   assert.deepEqual([...await view(['admin'])], [], 'comments do not wait past their limit');
@@ -190,6 +190,18 @@ test('a slow identity service shows roles from the next view on, and a changed r
 });
 
 test('a fast identity service shows roles at once', async () => {
-  const marks = createRoleMarks({ get: async subjects => new Map(subjects.map(subject => [subject, true])) });
+  const marks = createRoleMarks(async subjects => new Map(subjects.map(subject => [subject, true])));
   assert.equal((await marks.get(['admin'], AbortSignal.timeout(350))).get('admin'), true);
+});
+
+test('a reader without a subscription does not hide the crowns of the others', async () => {
+  const now = Date.now(), identity = { clientId: 'manacost-reader-staging', clientSecret: 'z'.repeat(43) };
+  // The real answer of HearthPulse for a reader without a confirmed subscription has no dates.
+  let records = [{ subject: 'paid', paid: true, checkedAt: now - 1000, validUntil: now + 60000 }, { subject: 'free', paid: false, checkedAt: null, validUntil: null }];
+  const client = createPaidTitleClient(identity, async () => records ? Response.json({ entitlements: records }) : new Response('{}', { status: 503 }));
+  assert.deepEqual([...await client.shown(['paid', 'free'])], [['paid', true], ['free', false]]);
+  assert.equal((await client.get(['paid', 'free'])).size, 0, 'advertising still sees an unknown subscription');
+  records[0].validUntil = now - 1;
+  assert.equal((await client.shown(['paid', 'free'])).get('paid'), false, 'an ended subscription takes the crown away');
+  records = null; await assert.rejects(client.shown(['paid', 'free']), 'an outage is not an answer');
 });

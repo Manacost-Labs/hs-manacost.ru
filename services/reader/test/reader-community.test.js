@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { ReaderStore } from '../core.js';
 import { ReaderProfiles } from '../profiles.js';
@@ -51,13 +51,52 @@ test('production community requires the exact production bridge and a separate e
 test('production community reads the site authors from WordPress', async t => {
   const store = new ReaderStore({ encryptionKey: randomBytes(32) }); t.after(() => store.close());
   new ReaderProfiles({ db: store.db, issuer: options.issuer });
-  const { siteAuthors, paidMarks, administratorMarks } = createCommunity({ options: productionOptions, db: store.db, env: { ...config, READER_ALLOW_PRODUCTION_COMMUNITY: '1' },
+  const { siteAuthors } = createCommunity({ options: productionOptions, db: store.db, env: { ...config, READER_ALLOW_PRODUCTION_COMMUNITY: '1' },
     transport: async (url, { body }) => {
       assert.deepEqual([url, body], ['http://127.0.0.1:18184/wp-json/manacost-reader/v1/threads', '{"authors":true}']);
       return Response.json({ site: 'hs-manacost.ru', authors: [12] });
     } });
   assert.deepEqual([...await siteAuthors.get()], [12]);
-  assert.equal(typeof paidMarks.get, 'function'); assert.equal(typeof administratorMarks.get, 'function');
+});
+
+test('slow roles reach the next view of a thread, while rights are asked for each time', async t => {
+  const store = new ReaderStore({ encryptionKey: randomBytes(32) }); t.after(() => store.close());
+  const profiles = new ReaderProfiles({ db: store.db, issuer: options.issuer });
+  let administrator = 'admin'; const asked = { permissions: 0, entitlements: 0 };
+  const slow = async value => { await new Promise(resolve => setTimeout(resolve, 500)); return Response.json(value); };
+  const community = createCommunity({ options, db: store.db, env: config, transport: async (url, { body }) => {
+    const { ids, subjects } = JSON.parse(body), now = Date.now();
+    if (url.endsWith('/reader-permissions')) { asked.permissions++;
+      return slow({ permissions: subjects.map(subject => ({ subject, canModerateComments: subject === administrator })) }); }
+    if (url.endsWith('/reader-entitlements')) { asked.entitlements++;
+      return slow({ entitlements: subjects.map(subject => subject === 'payer' ? { subject, paid: true, checkedAt: now - 1000, validUntil: now + 60000 } : { subject, paid: false, checkedAt: null, validUntil: null }) }); }
+    return Response.json({ site: 'test.hs-manacost.ru', ...(ids ? { threads: ids.map(postId => ({ postId, allowed: true, title: 'Пилот', path: '/pilot/' })) } : { authors: [] }) });
+  } });
+  const handle = createReaderHandler({ origin: options.origin, store, profiles, community, csrfKey: randomBytes(32),
+    identity: { verify: async () => true, profile: async () => ({ displayName: 'Читатель' }) } });
+  const call = (path, init) => handle(new Request(options.origin + path, init));
+  const people = {};
+  for (const subject of ['admin', 'payer', 'free']) {
+    const { id } = store.createSession({ userId: subject, upstreamToken: 'synthetic-token', ttlMs: 300000 }), cookie = `__Host-manacost_reader=${id}`;
+    const { csrfToken, profile } = await (await call('/reader-api/v1/me', { headers: { cookie } })).json();
+    const comment = community.comments.submit(subject, { postId: 17, body: 'Полезная статья', parentId: null, operationId: randomUUID(), profileVersion: profile.version, attachmentId: null });
+    people[subject] = { comment, number: profile.number, headers: { cookie, origin: options.origin, 'x-reader-csrf': csrfToken, 'content-type': 'application/json' } };
+  }
+  const view = async () => { const started = performance.now(), { items } = await (await call('/reader-api/v1/threads/17/comments')).json();
+    const roles = Object.fromEntries(Object.entries(people).map(([subject, { number }]) => { const { author } = items.find(item => item.author.number === number); return [subject, [author.administrator, author.paidSubscriber]]; }));
+    return { roles, time: performance.now() - started }; };
+  assert.deepEqual((await view()).roles, { admin: [false, false], payer: [false, false], free: [false, false] });
+  await new Promise(resolve => setTimeout(resolve, 400));
+  const known = { admin: [true, false], payer: [false, true], free: [false, false] };
+  const second = await view(); assert.deepEqual(second.roles, known);
+  assert.ok(second.time < 250, `a known role costs no wait: ${second.time}`);
+  assert.deepEqual(asked, { permissions: 1, entitlements: 1 });
+  assert.equal((await (await call('/reader-api/v1/community/me', { headers: people.payer.headers })).json()).paidSubscriber, true, 'the own page waits for a slow answer');
+  administrator = null;
+  const { comment } = people.free;
+  const denied = await call(`/reader-api/v1/moderation/comments/${comment.id}`, { method: 'DELETE', headers: people.admin.headers, body: JSON.stringify({ version: comment.version }) });
+  assert.equal(denied.status, 403, 'a revoked right ends at once');
+  assert.deepEqual((await view()).roles, known, 'only the picture stays for a while');
 });
 
 test('community passes only the configured matching loopback editorial endpoint', t => {

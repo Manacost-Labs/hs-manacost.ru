@@ -27,7 +27,8 @@ before enabling a persistent Reader cookie.
    then fetches current permission before any admin operation. Provider failure
    denies moderation without breaking public reading. Public administrator
    badges use the same batch check for already-public authors, kept in memory for
-   display only (`createRoleMarks`), and never expose upstream subjects. Current-session UI permissions are not authority.
+   display only (`createRoleMarks`), and never expose upstream subjects.
+   Current-session UI permissions are not authority.
    Capture session ID, subject and upstream-token tuple; re-read and match the
    exact tuple after every awaited permission/editorial check immediately before
    the synchronous mutation transaction. Logout, rotation/replacement or expiry
