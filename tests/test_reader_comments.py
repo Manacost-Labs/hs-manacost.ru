@@ -387,9 +387,9 @@ echo json_encode(array($pilot, $pilot_assets, $second, $second_assets, $public_a
 '''
         pilot, assets, second, second_assets, public_assets, requested, invalid_id = self.evaluate(code)
         self.assertTrue(pilot.endswith('/reader-comments-page.php'))
-        self.assertEqual(assets, ['hs-manacost-reader-ui', 'hs-manacost-reader-comments', 'hs-manacost-reader-favorite', 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-favorite', 'hs-manacost-reader-community-ui', 'hs-manacost-reader-comments'])
+        self.assertEqual(assets, ['hs-manacost-reader-ui', 'hs-manacost-reader-comments', 'hs-manacost-reader-reactions', 'hs-manacost-reader-favorite', 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-favorite', 'hs-manacost-reader-reactions', 'hs-manacost-reader-community-ui', 'hs-manacost-reader-comments'])
         self.assertTrue(second.endswith('/reader-comments-page.php'))
-        self.assertEqual(second_assets, ['hs-manacost-reader-ui', 'hs-manacost-reader-comments', 'hs-manacost-reader-favorite', 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-favorite', 'hs-manacost-reader-community-ui', 'hs-manacost-reader-comments'])
+        self.assertEqual(second_assets, ['hs-manacost-reader-ui', 'hs-manacost-reader-comments', 'hs-manacost-reader-reactions', 'hs-manacost-reader-favorite', 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-favorite', 'hs-manacost-reader-reactions', 'hs-manacost-reader-community-ui', 'hs-manacost-reader-comments'])
         self.assertEqual(public_assets, ['hs-manacost-reader-ui', 'hs-manacost-reader-profile', 'hs-manacost-reader-profile-look', 'hs-manacost-reader-public-profile'])
         self.assertTrue(requested)
         self.assertEqual(invalid_id, '')

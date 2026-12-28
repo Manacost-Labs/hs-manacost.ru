@@ -192,7 +192,7 @@ class ReaderUserRouteTests(unittest.TestCase):
 
     def test_role_marks_ship_as_files_and_change_their_address_with_the_drawing(self):
         files = sorted((PLUGIN / 'roles').iterdir())
-        self.assertEqual([path.name for path in files], ['administrator.svg', 'author.svg'])
+        self.assertEqual([path.name for path in files], ['administrator.svg', 'author.svg', 'vip.svg'])
         version = hashlib.sha256(b''.join(path.read_bytes() for path in files)).hexdigest()[:8]
         for name in ('comments.css', 'profile.css'):
             styles = (PLUGIN / name).read_text()

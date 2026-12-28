@@ -62,7 +62,8 @@ A changed file in `roles/` needs the same in `comments.css` and `profile.css`.
 ## Administrator and site author
 
 A mug stands beside an administrator, an inkwell beside a site author, both with
-the word. An administrator who also writes gets only the mug. The administrator
+the word. An administrator who also writes gets only the mug. A subscriber has a
+crown with the word «VIP» next to either of them. The administrator
 comes from HearthPulse. The site author comes from WordPress: whoever manages
 users opens Users, the author's card, and enters «ID профиля», the number from
 the author's cabinet (`ID 12`, `12` and the profile address all work). An empty

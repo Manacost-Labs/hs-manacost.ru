@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ReaderCommentError } from './community-errors.js';
 import { migrateCommunityControls } from './community-schema.js';
 import { ReaderReactions } from './comment-reactions.js';
+import { ReaderArticleReactions } from './article-reactions.js';
 import { ReaderCommentBans } from './comment-bans.js';
 export { ReaderCommentError } from './community-errors.js';
 
@@ -64,6 +65,7 @@ export class ReaderComments {
       migrateCommunityControls(db);
       db.exec('COMMIT'); } catch (error) { try { db.exec('ROLLBACK'); } catch {} throw error; }
     this.reactions = new ReaderReactions({ db, issuer, now, profile: subject => this.profile(subject) });
+    this.articleReactions = new ReaderArticleReactions({ db, issuer, now });
     this.bans = new ReaderCommentBans({ db, issuer, origin, now });
   }
 
@@ -187,7 +189,7 @@ export class ReaderComments {
   publicRecent(profileId, { limit = 10 } = {}) {
     if (typeof profileId !== 'string' || !UUID.test(profileId) || !Number.isSafeInteger(limit) || limit < 1 || limit > 20) fail(400, 'invalid_input');
     return this.db.prepare(`SELECT c.id,c.post_id,c.parent_id,c.body,c.created_at,
-      (SELECT count(*) FROM reader_comment_reactions r WHERE r.issuer=c.issuer AND r.comment_id=c.id) reactions,
+      (SELECT count(*) FROM reader_comment_reactions_all r WHERE r.issuer=c.issuer AND r.comment_id=c.id) reactions,
       (SELECT count(*) FROM reader_comments k WHERE k.issuer=c.issuer AND k.parent_id=c.id AND k.status='published') replies
       FROM reader_comments c WHERE c.issuer=? AND c.author_profile_id=? AND c.status='published' AND c.body IS NOT NULL
       ORDER BY c.created_at DESC, c.id DESC LIMIT ?`).all(this.issuer, profileId, limit)
@@ -229,10 +231,10 @@ export class ReaderComments {
     const profile = this.profile(subject);
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) fail(400, 'invalid_input');
     const totals = this.db.prepare(`SELECT (SELECT count(*) FROM reader_comments WHERE issuer=? AND author_profile_id=? AND status='published') comments,
-      (SELECT count(*) FROM reader_comment_reactions r JOIN reader_comments c ON c.id=r.comment_id AND c.issuer=r.issuer
+      (SELECT count(*) FROM reader_comment_reactions_all r JOIN reader_comments c ON c.id=r.comment_id AND c.issuer=r.issuer
         WHERE r.issuer=? AND c.author_profile_id=? AND c.status='published') reactions`).get(this.issuer, profile.id, this.issuer, profile.id);
     const own = this.db.prepare(`SELECT c.id,c.post_id,c.parent_id,c.body,c.status,c.created_at,
-      (SELECT count(*) FROM reader_comment_reactions r WHERE r.issuer=c.issuer AND r.comment_id=c.id AND c.status='published') reactions,
+      (SELECT count(*) FROM reader_comment_reactions_all r WHERE r.issuer=c.issuer AND r.comment_id=c.id AND c.status='published') reactions,
       (SELECT count(*) FROM reader_comments k WHERE k.issuer=c.issuer AND k.parent_id=c.id AND k.status='published' AND k.author_profile_id<>c.author_profile_id) replies
       FROM reader_comments c WHERE c.issuer=? AND c.author_profile_id=? AND c.status IN ('published','pending') AND c.body IS NOT NULL
       ORDER BY c.created_at DESC, c.id DESC LIMIT ?`).all(this.issuer, profile.id, limit);
@@ -312,6 +314,7 @@ export class ReaderComments {
       const count = this.db.prepare('SELECT count(*) count FROM reader_comments WHERE issuer=? AND author_profile_id=?').get(this.issuer, profile.id).count;
       if (count > 5000) fail(409, 'erasure_needs_operator');
       this.reactions.erase(profile.id);
+      this.articleReactions.erase(profile.id);
       this.attachments?.erase(subject, profile.id);
       const operations = this.db.prepare('SELECT operation_id,request_digest FROM reader_comments WHERE issuer=? AND author_profile_id=? AND operation_id IS NOT NULL').all(this.issuer, profile.id);
       for (const item of operations) this.db.prepare('INSERT OR REPLACE INTO reader_comment_erased_operations VALUES (?, ?, ?)').run(operationKey(this.issuer, profile.id, item.operation_id), item.request_digest, now + 86_400_000);

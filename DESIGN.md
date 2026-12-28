@@ -412,8 +412,8 @@ popover that visually leaves the document plane.
 
 Do not stack nested shadows or use a glow to imitate premium status (a name style is the reader's own choice). Subscriber
 and administrator roles are communicated by a compact badge, readable label,
-and server truth—not elevation. The administrator has a mug and a site author an
-inkwell (`roles/`), each a drawn object beside its word, without a plate. Name,
+and server truth—not elevation. The administrator has a mug, a site author an
+inkwell and a subscriber a crown (`roles/`), each a drawn object beside its word, without a plate. Name,
 role and date share one text baseline; the drawing never makes the row higher.
 
 Interaction transitions last 120–160ms and affect only color, opacity, and at
@@ -449,9 +449,9 @@ Marks after the name follow these rules:
 
 - Twitch and YouTube are links only when their server-normalized profile URL is
   present. On the profile they carry the platform icon and its name.
-- A paid Boosty or Patreon entitlement displays a small gold crown plus the
-  visible label “Подписчик Boosty” on the profile. In a compact name line the
-  crown may stand alone visually, but screen-reader text and tooltip remain.
+- A paid Boosty or Patreon entitlement displays the crown with a blue crystal and
+  the word “VIP”, in comments and on the profile alike. The tooltip says
+  “Подписчик Boosty”.
 - Administrator displays the word “Администратор”. Never infer
   this role from WordPress login, CSS class, or browser data.
 - Multiple marks stay on the same wrap context as the name and preserve 8px

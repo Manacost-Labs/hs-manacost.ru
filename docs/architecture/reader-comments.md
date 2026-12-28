@@ -48,6 +48,8 @@ ten-minute public cache policy.
 | Method and path | Contract |
 | --- | --- |
 | GET `/threads/{postId}/comments` | Oldest first, 20 per page, public reaction counts |
+| GET `/threads/{postId}/reactions` | Reactions to the article: six `{kind,count,selected}`. No session is needed; a session that cannot be verified hides only the own choice. |
+| PUT `/threads/{postId}/reactions` | Exact `{reaction}`, a kind or null. Readers send CSRF as usual. Guests need the same origin and `X-Reader-Reaction: 1`. |
 | POST `/threads/{postId}/comments` | Exact `{body,parentId,operationId,profileVersion,attachmentId}`. Use null for absent parent and attachment. The server publishes immediately. |
 | DELETE `/comments/{UUID}` | Owner only, exact `{version}` |
 | GET `/readers/{number}` or `/readers/{UUID}` | Live numbered profile or legacy snapshot. The matching `/avatar?v={version}` endpoint checks the current version. |
@@ -61,8 +63,27 @@ ten-minute public cache policy.
 
 Export and erasure remain available through authenticated APIs. The account
 does not initiate either operation. Community erasure removes discussion data,
-including the snapshot, attachments and reactions. The account, numbered
+including the snapshot, attachments and reactions to comments and articles. The account, numbered
 profile, bookmarks and login session are separate.
+
+## Reactions to an article
+
+The row of six buttons follows the article text (`article-reactions.php`, `reactions.js`)
+wherever comments are allowed. One visitor has one reaction per article and may
+change it or take it back. The kinds are those of the comments.
+
+- A guest gets the cookie `__Host-manacost_visitor` with the first reaction, not
+  before: 32 random bytes, one year, `HttpOnly`, `Secure`, `SameSite=Lax`. The
+  database keeps only its SHA-256. After sign-in the choice of the browser becomes
+  the reader's own at the next change and is counted once.
+- `reader_article_reactions` holds article, mark of the visitor, kind and time. The
+  address is used in memory only, hashed with a salt that dies with the process:
+  60 new guest votes per article and address a day, 600 writes per address an hour,
+  120 per session. The limits are wide because a mobile network or an edge node is
+  one address for many readers. An article keeps at most 50,000 votes.
+- Export lists the reader's own votes in `articleReactions`; community erasure
+  removes them. A guest takes a vote back with the same button. Without the cookie, at
+  the latest after a year, a guest vote is only a number: nothing leads to a person.
 
 ## Editorial boundary and article links
 

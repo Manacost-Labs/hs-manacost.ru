@@ -13,7 +13,7 @@ const shell = execFileSync('php', ['-r', php, `${plugin}comments.php`], { encodi
 const favoritePhp = "define('ABSPATH','/'); function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES,'UTF-8');} function esc_html__($v){return $v;} function hs_reader_favorite_article($id){return ['allowed'=>true,'path'=>'/article/'];} require $argv[1]; echo hs_reader_article_favorite_shell(7);";
 const favoriteShell = execFileSync('php', ['-r', favoritePhp, `${plugin}article-favorite.php`], { encoding: 'utf8' });
 const sharedUi = `${plugin}ui.css`;
-const assets = new Map([['/bootstrap.js', readFileSync(`${plugin}bootstrap.js`)], ['/community-ui.js', readFileSync(`${plugin}community-ui.js`)],['/comments.js', readFileSync(`${plugin}comments.js`)], ['/comments.css', readFileSync(`${plugin}comments.css`)], ['/tailwind.css', readFileSync(`${plugin}tailwind.css`)], ['/article-favorite.js', readFileSync(`${plugin}article-favorite.js`)], ['/article-favorite.css', readFileSync(`${plugin}article-favorite.css`)], ['/ui.css', readFileSync(sharedUi)], ['/theme.css', readFileSync(`${root}wordpress/themes/Newspaper_new/style.css`)], ['/theme-boxed.css', readFileSync(`${root}wordpress/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css`)]]);
+const assets = new Map([['/bootstrap.js', readFileSync(`${plugin}bootstrap.js`)], ['/reactions.js', readFileSync(`${plugin}reactions.js`)], ['/reactions.css', readFileSync(`${plugin}reactions.css`)], ['/community-ui.js', readFileSync(`${plugin}community-ui.js`)],['/comments.js', readFileSync(`${plugin}comments.js`)], ['/comments.css', readFileSync(`${plugin}comments.css`)], ['/tailwind.css', readFileSync(`${plugin}tailwind.css`)], ['/article-favorite.js', readFileSync(`${plugin}article-favorite.js`)], ['/article-favorite.css', readFileSync(`${plugin}article-favorite.css`)], ['/ui.css', readFileSync(sharedUi)], ['/theme.css', readFileSync(`${root}wordpress/themes/Newspaper_new/style.css`)], ['/theme-boxed.css', readFileSync(`${root}wordpress/plugins/td-composer/legacy/Newspaper/assets/css/td_legacy_main.css`)]]);
 const id = '123e4567-e89b-42d3-a456-426614174000';
 const reactions = [{ kind: 'like', count: 7, selected: false }, { kind: 'thanks', count: 3, selected: false }, { kind: 'fire', count: 5, selected: false }];
 const selectedReactions = reactions.map(reaction => ({ ...reaction, selected: reaction.kind === 'like' }));
@@ -39,8 +39,10 @@ const server = createServer(async (req, res) => {
   // Decorative reader art and small class crests are static plugin files.
   const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(req.url || '');
   if (readerArt) { res.writeHead(200, { 'Content-Type': 'image/webp' }); res.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
+  const drawing = /^\/(emoji\.webp|roles\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/.exec(req.url || '');
+  if (drawing) { res.writeHead(200, { 'Content-Type': drawing[1].endsWith('svg') ? 'image/svg+xml' : 'image/webp' }); return res.end(readFileSync(`${plugin}${drawing[1]}`)); }
   if (assets.has(req.url)) { res.writeHead(200, {'content-type': req.url.endsWith('css') ? 'text/css' : 'text/javascript'}); return res.end(assets.get(req.url)); }
-  if (req.url === '/' || req.url === '/deferred') { const spacer = req.url === '/deferred' ? '<div style="height:2400px"></div>' : ''; res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/article-favorite.css><link rel=stylesheet href=/tailwind.css><body class="td-boxed-layout"><header class="td-container-wrap"></header><main class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-page-content">${spacer}<div class="td-post-content tagdiv-type">${favoriteShell}<p data-article-first>Отдельная тестовая статья для проверки обсуждения.</p><p>Здесь можно проверить отправку комментария и вложения.</p></div>${shell}</div></div></main><footer class="td-container-wrap"></footer><script src=/bootstrap.js></script><script src=/community-ui.js></script><script src=/comments.js></script><script src=/article-favorite.js></script>`); }
+  if (req.url === '/' || req.url === '/deferred') { const spacer = req.url === '/deferred' ? '<div style="height:2400px"></div>' : ''; res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); return res.end(`<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width"><link rel=stylesheet href=/theme.css><link rel=stylesheet href=/theme-boxed.css><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><link rel=stylesheet href=/article-favorite.css><link rel=stylesheet href=/tailwind.css><body class="td-boxed-layout"><header class="td-container-wrap"></header><main class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-page-content">${spacer}<div class="td-post-content tagdiv-type">${favoriteShell}<p data-article-first>Отдельная тестовая статья для проверки обсуждения.</p><p>Здесь можно проверить отправку комментария и вложения.</p></div>${shell}</div></div></main><footer class="td-container-wrap"></footer><script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/comments.js></script><script src=/article-favorite.js></script>`); }
 	if (req.url.startsWith('/reader-api/v1/readers/')) { res.writeHead(200, {'content-type':'image/svg+xml'}); return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#19313e"/><text x="20" y="27" text-anchor="middle" font-size="20" fill="#eef3f5">М</text></svg>'); }
   if (req.url === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (req.url === '/reader-api/v1/community/me') return res.end(JSON.stringify({ canModerateComments: false, commentingBlocked: false }));
@@ -81,14 +83,10 @@ try {
     assert.equal(await page.locator('.mc-comments__author-badge--youtube').isVisible(), true, 'a YouTube author receives the YouTube mark');
     assert.equal(await page.getByRole('group', { name: 'Реакции на комментарий' }).isVisible(), true, 'reactions remain visible in the discussion layout');
     await page.waitForFunction(() => document.querySelector('[data-reaction="like"]')?.getAttribute('aria-pressed') === 'true');
-    assert.equal(await page.locator('.mc-comments__author-badge--paid').getAttribute('aria-label'), 'Платный подписчик');
-    const crown = await page.locator('.mc-comments__author-badge--paid').evaluate(node => ({
-      width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height,
-      background: getComputedStyle(node).backgroundColor, fill: getComputedStyle(node.querySelector('svg')).fill,
-    }));
-    assert.equal(crown.width, crown.height, 'crown backing must be geometrically square');
-    assert.notEqual(crown.background, 'rgba(0, 0, 0, 0)');
-    assert.notEqual(crown.fill, 'none', 'small crown remains legible as a filled mark');
+    const vip = page.locator('.mc-comments__role--vip');
+    assert.equal(await vip.innerText(), 'VIP');
+    assert.equal(await vip.getAttribute('title'), 'Подписчик Boosty');
+    assert.match(await vip.evaluate(node => getComputedStyle(node, '::before').backgroundImage), /roles\/vip\.svg\?v=[0-9a-f]{8}"\)$/);
     const contrast = await page.locator('textarea').evaluate(node => {
       const light = color => color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => value / 255)
         .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
@@ -114,7 +112,7 @@ try {
       return {
         avatar: rect('.mc-comments__avatar'), name: rect('.mc-comments__name'),
         header: rect('.mc-comments__identity'), body: rect('.mc-comments__body'),
-        time: rect('.mc-comments__meta'), paid: rect('.mc-comments__author-badge--paid'),
+        time: rect('.mc-comments__meta'), paid: rect('.mc-comments__role--vip'),
         actions: rect('.mc-comments__actions'), reactions: rect('.mc-comments__reactions'),
         targets: [...node.querySelectorAll('[data-comment-action]')].map(button => button.getBoundingClientRect().height),
         paddingTop: parseFloat(getComputedStyle(node).paddingTop),
@@ -127,9 +125,15 @@ try {
     const textLeft = width <= 560 ? layout.avatar.left : layout.name.left;
     assert.ok(Math.abs(layout.body.left - textLeft) < 1, 'body follows the responsive identity alignment');
     assert.ok(Math.abs(layout.reactions.left - textLeft) < 1, 'comment reactions lead the footer at the text alignment');
-    assert.ok(layout.actions.left >= layout.reactions.right, 'comment actions follow the reactions');
-    assert.ok(Math.abs((layout.actions.top + layout.actions.height / 2) - (layout.reactions.top + layout.reactions.height / 2)) <= 1,
-      `reactions and actions share one footer row at ${width}px`);
+    if (width > 560) {
+      assert.ok(layout.actions.left >= layout.reactions.right, 'comment actions follow the reactions');
+      assert.ok(Math.abs((layout.actions.top + layout.actions.height / 2) - (layout.reactions.top + layout.reactions.height / 2)) <= 1,
+        `reactions and actions share one footer row at ${width}px`);
+    } else {
+      // Three kinds with counts leave no room for the actions, so those take the next line under the same edge.
+      assert.ok(layout.actions.top >= layout.reactions.bottom - 10 && Math.abs(layout.actions.left - layout.reactions.left) < 1,
+        `actions stand right under the reactions at ${width}px: ${JSON.stringify(layout)}`);
+    }
     assert.ok(layout.paddingTop <= 20, `comment top padding stays compact at ${width}px: ${layout.paddingTop}`);
     for (const key of ['name', 'time', 'paid']) {
       assert.ok(layout[key].left >= layout.header.left && layout[key].right <= layout.header.right,

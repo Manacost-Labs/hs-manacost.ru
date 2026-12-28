@@ -1,0 +1,40 @@
+/* Apple drawings from the npm package emoji-datasource-apple 16.0.0, six in a row; the owner asked for them. */
+.mc-emoji{--n:0;display:block;flex:none;width:24px;height:24px;background:url(emoji.webp?v=5b37766c) calc(var(--n)*20%) 0/600% 100% no-repeat;}
+.mc-emoji--thanks{--n:1;}
+.mc-emoji--fire{--n:2;}
+.mc-emoji--laugh{--n:3;}
+.mc-emoji--wow{--n:4;}
+.mc-emoji--sad{--n:5;}
+.mc-comments .mc-comments__reactions{display:flex;flex-wrap:wrap;gap:0 4px;margin:4px 0 0 52px;}
+.mc-comments .mc-comments__reaction{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;margin:0;padding:0 9px;border:0;background:transparent;color:var(--mc-comments-action);font:600 14px/1 var(--mc-ui-body);cursor:pointer;}
+.mc-comments .mc-comments__reaction::before{content:"";position:absolute;inset:5px 0;z-index:-1;border:1px solid transparent;border-radius:4px;background:var(--mc-b-chip);transition:background-color 160ms,border-color 160ms;}
+.mc-comments .mc-comments__reaction:hover:not(:disabled)::before{border-color:var(--mc-comments-thread);}
+.mc-comments .mc-comments__reaction:disabled{cursor:wait;}
+.mc-comments .mc-comments__reaction[aria-pressed="true"]{color:var(--mc-comments-chosen);}
+.mc-comments .mc-comments__reaction[aria-pressed="true"]::before{border-color:var(--mc-comments-chosen-line);background:var(--mc-comments-tint);}
+.mc-comments .mc-comments__reaction svg{width:21px;height:21px;fill:currentColor;}
+.mc-comments .mc-comments__reaction[data-reaction="more"]:not(:hover,[aria-expanded="true"])::before{background:transparent;}
+.mc-comments .mc-comments__reaction:focus-visible{outline:0;}
+.mc-comments .mc-comments__reaction:focus-visible::before{outline:2px solid var(--mc-ui-focus);outline-offset:2px;}
+.mc-comments__reaction-count,.mc-article-reactions__count{font-variant-numeric:tabular-nums;}
+:is(.mc-comments__reaction-count,.mc-article-reactions__count):empty{display:none;}
+/* The end of an article: six equal buttons, as on manacost.net. */
+.mc-reader-ui.mc-article-reactions{--mc-a-chip:var(--mc-b-chip);--mc-a-ink:var(--mc-b-navy);--mc-a-on:#fff;clear:both;margin:28px 0;}
+html[data-hs-theme="dark"] .mc-reader-ui.mc-article-reactions{--mc-a-chip:var(--hs-dark-surface-3);--mc-a-ink:var(--hs-dark-gold);--mc-a-on:#1d1606;color:var(--hs-dark-ink);}
+.mc-article-reactions__row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;}
+.mc-article-reactions button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:52px;margin:0;padding:3px;border:0;border-radius:4px;background:var(--mc-a-chip);color:inherit;font:700 15px/1.1 var(--mc-ui-body);cursor:pointer;transition:background-color 160ms,color 160ms;}
+.mc-article-reactions button[aria-pressed="true"]{background:var(--mc-a-ink);color:var(--mc-a-on);}
+.mc-article-reactions button:focus-visible{outline:2px solid var(--mc-ui-focus);outline-offset:2px;}
+.mc-article-reactions .mc-emoji{width:32px;height:32px;}
+.mc-article-reactions__problem{margin:8px 0 0;color:var(--mc-ui-danger);font-size:14px;}
+@media (hover:hover){:is(.mc-article-reactions,.mc-comments__reactions) button:hover:not(:disabled) .mc-emoji{translate:0 -2px;}}
+:is(.mc-article-reactions,.mc-comments__reactions) button:active .mc-emoji{scale:.9;}
+@media (prefers-reduced-motion:no-preference){:is(.mc-article-reactions,.mc-comments__reactions) .mc-emoji{transition:translate 180ms ease-out,scale 180ms ease-out;}}
+@media (min-width:561px){.mc-comments .mc-comments__reply>.mc-comments__reactions{margin-inline-start:44px;}}
+@media (max-width:560px){.mc-comments .mc-comments__reactions{margin-inline-start:0;}
+.mc-comments .mc-comments__comment>.mc-comments__reactions--wide{grid-column:1/-1;}
+.mc-comments .mc-comments__reactions--wide+.mc-comments__actions{grid-column:1/-1;margin:-6px 0 0;}
+.mc-comments .mc-comments__reactions--wide+.mc-comments__actions .mc-ui-button:first-child{padding-inline-start:0;}
+.mc-article-reactions button{flex-direction:column;gap:2px;min-height:60px;font-size:13px;}}
+@media (max-width:360px){.mc-article-reactions__row{gap:2px;}}
+@media print{.mc-article-reactions{display:none;}}

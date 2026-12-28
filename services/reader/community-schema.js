@@ -5,6 +5,23 @@ export function migrateCommunityControls(db) {
     kind TEXT NOT NULL CHECK(kind IN ('like','thanks','fire')), updated_at INTEGER NOT NULL,
     PRIMARY KEY(issuer,comment_id,profile_id)
   ); CREATE INDEX IF NOT EXISTS reader_reactions_owner ON reader_comment_reactions(issuer,profile_id,comment_id);
+  -- The kinds of 2026-12-28 stand beside the first three: the table above and its CHECK stay as they are,
+  -- so an earlier release keeps working on the same file. One reaction per reader holds for both together.
+  CREATE TABLE IF NOT EXISTS reader_comment_reactions_more (
+    issuer TEXT NOT NULL, comment_id TEXT NOT NULL, profile_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('laugh','wow','sad')), updated_at INTEGER NOT NULL,
+    PRIMARY KEY(issuer,comment_id,profile_id)
+  ); CREATE INDEX IF NOT EXISTS reader_reactions_more_owner ON reader_comment_reactions_more(issuer,profile_id,comment_id);
+  CREATE VIEW IF NOT EXISTS reader_comment_reactions_all AS
+    SELECT issuer,comment_id,profile_id,kind,updated_at FROM reader_comment_reactions
+    UNION ALL SELECT m.issuer,m.comment_id,m.profile_id,m.kind,m.updated_at FROM reader_comment_reactions_more m
+      WHERE NOT EXISTS (SELECT 1 FROM reader_comment_reactions r
+        WHERE r.issuer=m.issuer AND r.comment_id=m.comment_id AND r.profile_id=m.profile_id);
+  CREATE TABLE IF NOT EXISTS reader_article_reactions (
+    issuer TEXT NOT NULL, post_id INTEGER NOT NULL, who TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('like','thanks','fire','laugh','wow','sad')), updated_at INTEGER NOT NULL,
+    PRIMARY KEY(issuer,post_id,who)
+  ); CREATE INDEX IF NOT EXISTS reader_article_reactions_owner ON reader_article_reactions(issuer,who);
   CREATE TABLE IF NOT EXISTS reader_reaction_events (
     issuer TEXT NOT NULL, rate_key TEXT NOT NULL, created_at INTEGER NOT NULL
   ); CREATE INDEX IF NOT EXISTS reader_reaction_events_owner ON reader_reaction_events(issuer,rate_key,created_at);

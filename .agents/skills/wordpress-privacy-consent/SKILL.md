@@ -16,6 +16,7 @@ description: "Личные данные на hs-manacost.ru: формы, отк�
 | Кабинет, профиль, комментарии, избранное | `services/reader`, `wordpress/mu-plugins/hs-manacost-reader/` | отдельная база сервиса, [reader-profile.md](../../../docs/reader-profile.md) |
 | Аккаунты HearthPulse в админке: почта, подписки, выдача доступа | `wordpress/mu-plugins/hs-hearthpulse-users/`, [hearthpulse-users.md](../../../docs/runbooks/hearthpulse-users.md) | своя база HearthPulse |
 | Посещаемость | `plausible-analytics.php`, `umami-views.php` | без согласия, без личных полей |
+| Реакции гостей на статью | `services/reader/article-reactions-http.js`, [reader-comments.md](../../../docs/architecture/reader-comments.md) | cookie на год появляется с первой реакцией, в базе только её хеш, адрес не хранится |
 | PostHog | `manacost-posthog.php` | только после «Разрешить», ключ `hs_analytics_consent` |
 | Реклама Яндекса | `manacost-rsya-inline.php`, [rsya-verification.md](../../../docs/rsya-verification.md) | условия показа в коде |
 

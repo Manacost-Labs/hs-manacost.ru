@@ -92,6 +92,7 @@ test('slow roles reach the next view of a thread, while rights are asked for eac
   assert.ok(second.time < 250, `a known role costs no wait: ${second.time}`);
   assert.deepEqual(asked, { permissions: 1, entitlements: 1 });
   assert.equal((await (await call('/reader-api/v1/community/me', { headers: people.payer.headers })).json()).paidSubscriber, true, 'the own page waits for a slow answer');
+  assert.equal((await (await call('/reader-api/v1/community/me', { headers: people.admin.headers })).json()).canModerateComments, true);
   administrator = null;
   const { comment } = people.free;
   const denied = await call(`/reader-api/v1/moderation/comments/${comment.id}`, { method: 'DELETE', headers: people.admin.headers, body: JSON.stringify({ version: comment.version }) });

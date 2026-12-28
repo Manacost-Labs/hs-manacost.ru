@@ -33,7 +33,7 @@ before enabling a persistent Reader cookie.
    exact tuple after every awaited permission/editorial check immediately before
    the synchronous mutation transaction. Logout, rotation/replacement or expiry
    denies the in-flight mutation. Refresh and verification precede capture.
-3. Reactions are `like`, `thanks`, `fire`, one per Reader/comment; explicit PUT
+3. Reactions are `like`, `thanks`, `fire`, `laugh`, `wow`, `sad`, one per Reader/comment; explicit PUT
    of a reaction or null is idempotent. Public counts and the signed-in reader's
    selection are returned without exposing voter identities. Only published,
    editorially eligible comments accept reactions. Authentication, CSRF, bounded
@@ -45,6 +45,12 @@ before enabling a persistent Reader cookie.
    include issuer; deployment is isolated by the staging-only community guard.
    Bound combined erasure work to 5,000 reaction rows, otherwise return the
    existing `erasure_needs_operator` path before making any changes.
+   Keys are never renamed: `thanks` is the heart. The last three kinds live in
+   `reader_comment_reactions_more`, because the CHECK of the first table admits three
+   and an earlier release must keep working on the same file. Read both through the
+   view `reader_comment_reactions_all`; it keeps one vote per Reader even after a
+   rollback has written to the first table. The page accepts an answer with three
+   kinds as well as with six.
 4. Admin deletion preserves the existing tombstone/version and audit contract.
    A Reader-local commenting ban prevents new comments/replies, not reading or
    private-profile editing. Ban/unban uses version checks and server-derived
