@@ -144,7 +144,12 @@ check(await page.locator('.hs-bgt-about').count() === 0 && !(await page.locator(
 
 // Enhanced tools: minor timewarps first, tiers from S to F, every card revealed.
 check(await page.locator('[data-hs-bgt-tools]').isVisible(), 'Filters appear with the script');
-check(await page.locator('.hs-bgt-tools').evaluate(bar => getComputedStyle(bar).backgroundColor === 'rgba(0, 0, 0, 0)'), 'Filters sit on the page background');
+check(await page.locator('.hs-bgt-tools').evaluate(bar => {
+	const links = document.querySelector('.hs-bgt-switch');
+	const [above, below] = [links, bar].map(part => part.getBoundingClientRect());
+	const paint = part => getComputedStyle(part).backgroundColor;
+	return paint(bar) === paint(links) && paint(bar) !== 'rgba(0, 0, 0, 0)' && Math.abs(above.bottom - below.top) < 1 && above.width === below.width;
+}), 'The sample links and the filters are one panel');
 check(await page.locator('[data-hs-bgt-group="minor"]').isVisible() && await page.locator('[data-hs-bgt-group="major"]').isHidden(), 'Minor timewarps are shown first');
 check(await visibleCards(page).count() === fixture.minor && (await page.locator('[data-hs-bgt-found]').textContent()).includes(String(fixture.minor)), 'Every minor card is shown and counted');
 const tiers = await page.locator('[data-hs-bgt-group="minor"] [data-hs-bgt-tier]').evaluateAll(items => items.map(item => item.getAttribute('data-hs-bgt-tier')).join(''));

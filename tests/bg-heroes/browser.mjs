@@ -244,7 +244,12 @@ await page.evaluate(() => document.fonts.ready);
 
 // Enhanced tools: every hero shown, tiers from S down.
 check(await page.locator('[data-hs-bgh-tools]').isVisible(), 'Filters appear with the script');
-check(await page.locator('.hs-bgh-tools').evaluate(bar => getComputedStyle(bar).backgroundColor === 'rgba(0, 0, 0, 0)'), 'Filters sit on the page background');
+check(await page.locator('.hs-bgh-tools').evaluate(bar => {
+	const links = document.querySelector('.hs-bgh-switch');
+	const [above, below] = [links, bar].map(part => part.getBoundingClientRect());
+	const paint = part => getComputedStyle(part).backgroundColor;
+	return paint(bar) === paint(links) && paint(bar) !== 'rgba(0, 0, 0, 0)' && Math.abs(above.bottom - below.top) < 1 && above.width === below.width;
+}), 'The sample links and the filters are one panel');
 check(await visibleCards(page).count() === fixture.heroes && (await page.locator('[data-hs-bgh-found]').textContent()).includes(String(fixture.heroes)), 'Every hero is shown and counted');
 const tiers = await page.locator('[data-hs-bgh-tier]').evaluateAll(items => items.map(item => item.getAttribute('data-hs-bgh-tier')).join(''));
 check(tiers === 'SABCDF'.split('').filter(tier => tiers.includes(tier)).join('') && tiers.startsWith('S'), 'Tiers run from S down: ' + tiers);
