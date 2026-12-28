@@ -297,9 +297,17 @@ $morph_answer($morph_code(18), 'Blood Warrior');
 delete_option(HS_Morph_Backfill::STATE);
 HS_Morph_Backfill::step(100);
 hs_integration_assert($morph_terms($morph_repaired) === array($morph_blood), 'a second pass did not repair a mistake of the first one');
-update_post_meta($morph_repaired, '_deck_code', $morph_b);
+$morph_recode = $morph_answer($morph_code(20), 'Chef Warrior', 'Совсем Новый Воин');
+update_post_meta($morph_repaired, '_deck_code', $morph_recode);
 wp_update_post(array('ID' => $morph_repaired, 'post_title' => 'Ошибка Morph 2'));
 hs_integration_assert($morph_terms($morph_repaired) === $morph_created[0], 'an archetype given by the pass outlived its code');
+// The correction of the pass is history now: the same archetype picked by an editor is the editor's.
+hs_integration_assert(!metadata_exists('post', $morph_repaired, HS_Morph_Backfill::ASSIGNED) && !metadata_exists('post', $morph_repaired, HS_Morph_Backfill::PREVIOUS), 'a new automatic archetype left the old correction behind');
+wp_set_object_terms($morph_repaired, array($morph_blood), 'deck_archetype');
+$morph_answer($morph_recode, 'Blood Warrior');
+delete_option(HS_Morph_Backfill::STATE);
+HS_Morph_Backfill::step(100);
+hs_integration_assert($morph_auto($morph_repaired) === $morph_created[0] && HS_Morph_Terms::chosen($morph_repaired), 'the pass took the choice of an editor for its own');
 wp_delete_post($morph_repaired, true);
 
 // Another process changes the site while the service is answering: an editor picks an archetype, a term appears.
@@ -320,6 +328,23 @@ clean_object_term_cache($morph_raced, 'hs_deck');
 hs_integration_assert($morph_terms($morph_raced) === array($morph_hand), 'the pass overwrote a choice made during the request');
 hs_integration_assert($morph_terms($morph_late_term) === array($morph_quick) && count(array_keys($morph_names(), 'Быстрый Воин', true)) === 1, 'the pass did not see a term of another process');
 wp_delete_post($morph_raced, true);
+// The code itself changes meanwhile: the answer for the old one is not stored, neither by the pass nor on saving.
+foreach (array('pass', 'save') as $morph_way) {
+    $morph_recoded = $morph_new('Новый код', $morph_a, array($morph_draft));
+    get_post_meta($morph_recoded, '_deck_code', true);
+    $morph_meanwhile = static function () use ($morph_recoded, $morph_b) {
+        $GLOBALS['wpdb']->update($GLOBALS['wpdb']->postmeta, array('meta_value' => $morph_b), array('post_id' => $morph_recoded, 'meta_key' => '_deck_code'));
+    };
+    if ($morph_way === 'pass') {
+        delete_option(HS_Morph_Backfill::STATE);
+        HS_Morph_Backfill::step(100);
+    } else {
+        HS_Morph_Decks::by_code(array(), $morph_recoded, true);
+    }
+    wp_cache_delete($morph_recoded, 'post_meta');
+    hs_integration_assert($morph_meta($morph_recoded)[0] === '' && $morph_terms($morph_recoded) === array($morph_draft), 'an answer for the old code was stored: ' . $morph_way);
+    wp_delete_post($morph_recoded, true);
+}
 wp_delete_post($morph_late_term, true);
 
 // Cards of public feed decks for an archetype without builds, under any spelling.
@@ -375,6 +400,7 @@ hs_integration_assert($morph_auto($morph_decks['none']) === array() && $morph_au
 hs_integration_assert(HS_Morph_Backfill::undo() === array('restored' => 0, 'changed_since' => 0, 'previous_gone' => 0), 'the undo is not finished');
 // No pass goes on after the undo, neither by cron nor one still open in a console, until it is started again.
 hs_integration_assert(!wp_next_scheduled(HS_Morph_Backfill::HOOK) && HS_Morph_Backfill::step(100) === 'stopped', 'the pass goes on after the undo');
+hs_integration_assert(HS_Morph_Backfill::state()['cursor'] === 0 && HS_Morph_Backfill::state()['done'] === 0, 'a pass after the undo would skip decks');
 do_action(HS_Morph_Backfill::HOOK);
 hs_integration_assert(!wp_next_scheduled(HS_Morph_Backfill::HOOK), 'a late cron event started the pass again');
 $morph_expect(array('none' => 0, 'draft' => $morph_draft));

@@ -44,6 +44,17 @@ final class HS_Morph_Store {
 	}
 
 	/**
+	 * Code of a deck past every cache: an editor can have changed it while the service was answering.
+	 *
+	 * @param int $id Deck.
+	 */
+	public static function code( int $id ): string {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the object cache is what must be avoided.
+		return HS_Morph_Client::code( $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_deck_code' ORDER BY meta_id LIMIT 1", $id ) ) );
+	}
+
+	/**
 	 * Count again the decks of archetypes whose number is wrong. WordPress counts them at the end of a batch, and
 	 * a killed batch never gets there.
 	 */

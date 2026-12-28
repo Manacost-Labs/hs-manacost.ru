@@ -32,6 +32,32 @@ final class HS_Morph_Backfill {
 	/** Hook registration. */
 	public static function register(): void {
 		add_action( self::HOOK, array( self::class, 'tick' ) );
+		add_action( 'unified_hs_archetype_assigned', array( self::class, 'reassigned' ), 10, 2 );
+	}
+
+	/**
+	 * A saved deck got another automatic archetype: the correction of the pass is history. Kept, it would take
+	 * the same archetype picked later by an editor for its own.
+	 *
+	 * @param mixed $post_id Deck.
+	 * @param mixed $term_id Its new term.
+	 */
+	public static function reassigned( $post_id, $term_id = 0 ): void {
+		$post_id = (int) $post_id;
+		if ( metadata_exists( 'post', $post_id, self::ASSIGNED ) && (int) get_post_meta( $post_id, self::ASSIGNED, true ) !== (int) $term_id ) {
+			self::forget( $post_id );
+		}
+	}
+
+	/**
+	 * Drop what is kept for the undo of one deck.
+	 *
+	 * @param int $id Deck.
+	 */
+	private static function forget( int $id ): void {
+		foreach ( array( self::PREVIOUS, self::PREVIOUS_AUTO, self::ASSIGNED ) as $key ) {
+			delete_post_meta( $id, $key );
+		}
 	}
 
 	/**
@@ -177,6 +203,8 @@ final class HS_Morph_Backfill {
 		}
 		try {
 			$counts = self::restore_all( false );
+			// The next pass has every deck before it again.
+			delete_option( self::STATE );
 			HS_Morph_Store::recount();
 			return $counts;
 		} finally {
@@ -247,9 +275,7 @@ final class HS_Morph_Backfill {
 				update_post_meta( $id, HS_Morph_Terms::AUTO, $mark );
 			}
 		}
-		foreach ( array( self::PREVIOUS, self::PREVIOUS_AUTO, self::ASSIGNED ) as $key ) {
-			delete_post_meta( $id, $key );
-		}
+		self::forget( $id );
 		return $outcome;
 	}
 
@@ -283,6 +309,12 @@ final class HS_Morph_Backfill {
 			$changed = false;
 			foreach ( $ids as $id ) {
 				$answer = $result['answers'][ $codes[ $id ] ] ?? null;
+				if ( ! $dry_run && HS_Morph_Store::code( $id ) !== $codes[ $id ] ) {
+					// Saving the new code asks about it; the answer for the old one is of no use.
+					wp_cache_delete( $id, 'post_meta' );
+					$out['counts'] = self::add( $out['counts'], array( 'skipped' => 1 ) );
+					continue;
+				}
 				if ( null === $answer || ! HS_Morph_Client::usable( $answer ) ) {
 					$reason        = null === $answer ? 'no_code' : ( in_array( $answer['source'], array( 'rule', 'similar' ), true ) ? 'low' : $answer['source'] );
 					$out['counts'] = self::add( $out['counts'], array( $reason => 1 ) );

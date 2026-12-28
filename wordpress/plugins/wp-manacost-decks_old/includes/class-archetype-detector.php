@@ -83,6 +83,7 @@ class Unified_HS_Archetype_Detector {
         update_post_meta($post_id, self::META_KEY, $key);
         update_post_meta($post_id, self::META_SCORE, round((float) $match['score'], 3));
         update_post_meta($post_id, self::META_AUTO, absint($match['term_id']));
+        do_action('unified_hs_archetype_assigned', $post_id, absint($match['term_id']));
 
         return $match;
     }

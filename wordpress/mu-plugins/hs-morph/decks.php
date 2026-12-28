@@ -64,7 +64,8 @@ final class HS_Morph_Decks {
 		}
 		$result = HS_Morph_Client::detect( array( $code ) );
 		$answer = $result['answers'][ $code ] ?? null;
-		if ( null === $answer ) {
+		// An answer for a code the deck no longer has says nothing about the deck.
+		if ( null === $answer || HS_Morph_Store::code( $post_id ) !== $code ) {
 			self::postpone( $post_id );
 			return $archetype_match;
 		}
@@ -220,6 +221,9 @@ final class HS_Morph_Decks {
 			return $identity;
 		}
 		$stored = (string) get_post_meta( $post_id, self::ARCHETYPE, true );
+		if ( self::hash( HS_Morph_Client::code( get_post_meta( $post_id, '_deck_code', true ) ) ) !== get_post_meta( $post_id, self::CODE, true ) ) {
+			return $identity;
+		}
 		return '' !== $stored ? $stored : $identity;
 	}
 
