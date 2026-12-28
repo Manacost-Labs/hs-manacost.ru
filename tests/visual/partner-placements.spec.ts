@@ -50,8 +50,8 @@ test('Neverest artwork and its registration link fit the masthead of narrow wind
   await expect(link).toBeHidden();
 });
 
-// The poster in flat colours: the campaign block, the dragon with its logo and the mountains at the bottom.
-const poster = '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500"><rect width="2400" height="1500" fill="#000"/>'
+// The poster in flat colours: a grey sky, the campaign block, the dragon with its logo and the mountains at the bottom.
+const poster = '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500"><rect width="2400" height="1500" fill="#5a5a5a"/>'
   + '<rect y="1000" width="2400" height="300" fill="#0f0"/><rect x="205" y="330" width="375" height="585" fill="#f00"/>'
   + '<rect x="1745" y="205" width="560" height="765" fill="#00f"/></svg>';
 
@@ -59,7 +59,7 @@ test('Neverest scene keeps both subjects whole beside the column and fills the w
   test.skip(test.info().project.name !== 'desktop-1440', 'This case resizes the same desktop window.');
   await isolate(context);
   await page.route('**/neverest_manacost_wallpaper_*', route => route.fulfill({ contentType: 'image/svg+xml', body: poster }));
-  for (const [width, height] of [[1320, 800], [1366, 650], [1440, 900], [1536, 730], [1600, 900], [1680, 1050], [1920, 950], [1920, 480], [2560, 1300], [3440, 1300]]) {
+  for (const [width, height] of [[1320, 800], [1366, 650], [1440, 900], [1536, 730], [1600, 900], [1680, 1050], [1920, 950], [1920, 480], [2560, 1300], [3440, 1300], [5120, 1400]]) {
     await page.setViewportSize({ width, height });
     // Wide windows use another file. Load the page at this size, so that its background is ready.
     await page.goto('/?integration-neverest=1', { waitUntil: 'load' });
@@ -82,9 +82,20 @@ test('Neverest scene keeps both subjects whole beside the column and fills the w
         }
         return box;
       };
+      const left = find(0, 0, from as number);
+      const right = find(2, to as number, image.width);
       let ground = 0;
-      for (let y = Math.floor(image.height / 2); y < image.height; y++) if (pixels[(y * image.width + 4) * 4 + 1] > 40) ground = y;
-      return { left: find(0, 0, from as number), right: find(2, to as number, image.width), ground };
+      for (let y = Math.floor(image.height / 2); y < image.height; y++) {
+        const at = (y * image.width + 4) * 4;
+        if (pixels[at + 1] > 40 && pixels[at] < 25) ground = y;
+      }
+      // The largest jump between neighbouring rows of the sky above each subject. A straight poster edge is a jump.
+      const step = Math.max(...([[left, 3], [right, image.width - 4]] as const).map(([box, x]) => {
+        let jump = 0;
+        for (let y = 1; y < box.top - 1; y++) jump = Math.max(jump, Math.abs(pixels[(y * image.width + x) * 4] - pixels[((y - 1) * image.width + x) * 4]));
+        return jump;
+      }));
+      return { left, right, ground, step };
     }, [shot, column.x, column.x + column.width]);
     const size = `${width}x${height}`;
     for (const [side, ratio] of [['left', 375 / 585], ['right', 560 / 765]] as const) {
@@ -92,10 +103,13 @@ test('Neverest scene keeps both subjects whole beside the column and fills the w
       expect(box.right, `${side} subject is missing at ${size}`).toBeGreaterThan(0);
       // Anything cropped by the column, the window or a fade changes the proportions of the flat rectangle.
       expect(Math.abs((box.right - box.left) / (box.bottom - box.top) / ratio - 1), `${side} subject is cropped at ${size}`).toBeLessThan(0.05);
-      const target = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.mc-wallpaper-link')?.getAttribute('href'),
-        [(box.left + box.right) / 2, (box.top + box.bottom) / 2]);
-      expect(target, `${side} subject is not clickable at ${size}`).toBe('/ad-go/1000000004/');
+      for (const x of [box.left + 2, (box.left + box.right) / 2, box.right - 3]) {
+        const target = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('.mc-wallpaper-link')?.getAttribute('href'),
+          [x, (box.top + box.bottom) / 2]);
+        expect(target, `${side} subject is not clickable at ${size}`).toBe('/ad-go/1000000004/');
+      }
     }
+    expect(seen.step, `a straight edge of the poster shows in the sky at ${size}`).toBeLessThan(12);
     expect(seen.ground, `the scenery ends above an empty field at ${size}`).toBeGreaterThan(height * 0.85);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
