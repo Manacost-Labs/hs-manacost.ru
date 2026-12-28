@@ -64,17 +64,17 @@
 .mc-reader .mc-reader__look-bar{--mc-strip:104px;position:sticky;top:var(--mc-strip);z-index:3;margin-inline:-4px;padding-inline:4px;background:var(--hs-dark-surface,#fff);}
 /* The site's menu is pinned over the page; on a phone it hides while the page goes down. */
 body:has(.td-header-menu-wrap.td-affix:not(.hs-hdr-away)) .mc-reader .mc-reader__look-bar{top:calc(var(--mc-strip) + 100px);}
-.mc-reader .mc-reader__live{position:absolute;inset:auto 0 100%;height:var(--mc-strip);padding-inline:4px;background:var(--hs-dark-surface,#fff);}
+.mc-reader .mc-reader__live{position:absolute;inset:auto 0 100%;height:var(--mc-strip);padding-inline:4px;background:var(--hs-dark-surface,#fff);box-shadow:0 -8px 0 var(--hs-dark-surface,#fff);}
 .mc-reader .mc-reader__live[hidden]{display:none;}
-.mc-reader .mc-reader__live>.mc-profile__hero{display:flex;gap:16px;min-height:0;height:100%;padding:0 16px;}
+.mc-reader .mc-reader__live>.mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/76%),rgb(0 0 0/70%) 45%,rgb(0 0 0/56%) 66%,transparent 92%);display:flex;gap:16px;align-items:center;min-height:0;height:100%;margin:0;padding:0 16px;border-radius:4px;}
+.mc-reader .mc-reader__live .mc-profile__art{height:100%;object-position:74% 36%;}
 .mc-reader .mc-reader__live>.has-frame.mc-profile__hero{gap:28px;padding-left:26px;}
-.mc-reader .mc-reader__live .mc-profile__face{flex:none;align-self:center;width:58px;height:58px;}
+.mc-reader .mc-reader__live .mc-profile__face{width:58px;height:58px;margin:0;}
 .mc-reader .mc-reader__live .mc-profile__avatar{font-size:20px;}
 .mc-reader .mc-reader__live .mc-profile__copy{display:grid;grid-template-columns:minmax(0,auto) auto;gap:0 20px;align-items:center;justify-content:start;max-width:none;}
-.mc-reader .mc-reader__live .mc-profile__name{grid-column:1;overflow:hidden;font-size:22px;line-height:28px;text-overflow:ellipsis;white-space:nowrap;}
-.mc-reader .mc-reader__live .mc-profile__title{grid-column:1;margin:0;overflow:hidden;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap;}
-.mc-reader .mc-reader__live .mc-profile__copy>.mc-profile__say{position:relative;inset:auto;grid-area:1/2/3/3;max-width:none;margin:0;padding:3px 12px;font-size:14px;white-space:nowrap;}
-.mc-reader .mc-reader__live .mc-profile__copy>.mc-profile__say::after{bottom:7px;left:-9px;border-width:0 0 3px 3px;}
+.mc-reader .mc-reader__live .mc-profile__name{grid-area:auto/1;overflow:hidden;font-size:22px;line-height:28px;text-overflow:ellipsis;white-space:nowrap;}
+.mc-reader .mc-reader__live .mc-profile__title{grid-area:auto/1;margin:0;overflow:hidden;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap;}
+.mc-reader .mc-reader__live .mc-profile__copy>.mc-profile__say{grid-area:1/2/3/3;align-self:center;max-width:none;margin:0;padding:3px 12px;font-size:14px;white-space:nowrap;}
 .mc-reader .mc-reader__look-tab{flex:none;min-width:44px;min-height:44px;margin:0;padding:0;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mc-reader-muted);font:600 15px/20px var(--mc-ui-body);cursor:pointer;}
 .mc-reader .mc-reader__look-tab:is(:hover,[aria-selected="true"]){color:var(--mc-reader-ink);}
 .mc-reader .mc-reader__look-tab[aria-selected="true"]{border-bottom-color:#e2ac40;}
@@ -192,7 +192,8 @@ body:has(.td-header-menu-wrap.td-affix:not(.hs-hdr-away)) .mc-reader .mc-reader_
   .mc-reader .mc-reader__look-tabs{margin-right:-16px;padding-right:16px;}
   .mc-reader .mc-reader__look-bar{--mc-strip:88px;}
   /* A long name and a phrase do not fit side by side. */
-  .mc-reader .mc-reader__look-bar[data-tab="phrase"] .mc-profile__title,.mc-reader .mc-reader__look-bar:not([data-tab="phrase"]) .mc-profile__say{display:none;}
+  .mc-reader .mc-reader__look-bar[data-tab="phrase"] :is(.mc-profile__name,.mc-profile__title),.mc-reader .mc-reader__look-bar:not([data-tab="phrase"]) .mc-profile__say{display:none;}
+  .mc-reader .mc-reader__live>.mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/84%),rgb(0 0 0/80%) 72%,rgb(0 0 0/24%));}
   .mc-reader .mc-reader__live .mc-profile__face{width:50px;height:50px;}
   .mc-reader .mc-reader__live .mc-profile__copy{gap:0 16px;}
   .mc-reader .mc-reader__live .mc-profile__name{font-size:18px;line-height:24px;}

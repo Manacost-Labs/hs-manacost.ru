@@ -6,7 +6,9 @@
 [data-profile-view="pending"] .mc-profile__face,[data-profile-view="pending"] .mc-profile__copy,[data-profile-view="pending"] .mc-profile__art,[data-profile-view="pending"] [data-public-profile-feed],
 .mc-public-profile[data-loading] :is(.mc-profile__face,.mc-profile__copy,.mc-profile__art){visibility:hidden;}
 .mc-profile .mc-profile__sr,.mc-public-profile[data-loading]>[data-public-profile-status]{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
-.mc-profile .mc-profile__hero{position:relative;isolation:isolate;display:flex;align-items:center;gap:32px;min-height:300px;padding:32px 40px;--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/76%),rgb(0 0 0/70%) 45%,rgb(0 0 0/56%) 66%,transparent 86%);overflow:hidden;border-radius:4px;background:var(--mc-p-tone,#072035);color:#fff;}
+/* The header covers the white field of the page from edge to edge and starts right under the site menu.
+   --mc-p-side is what the field has on each side of the text column. */
+.mc-profile .mc-profile__hero{--mc-p-side:calc((min(100vw,1164px) - 100%)/2);position:relative;isolation:isolate;display:flex;align-items:center;gap:32px;min-height:348px;margin:-32px calc(-1*var(--mc-p-side)) 0;padding:32px var(--mc-p-side);--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/76%),rgb(0 0 0/72%) 45%,rgb(0 0 0/62%) 68%,transparent 88%);overflow:hidden;background:var(--mc-p-tone,#072035);color:#fff;}
 /* The art fills the header; the header colour lies over it where the text stands.
    The pictures are calm there too, so every text keeps 4.5:1 on every art and colour. */
 .mc-profile .mc-profile__art{position:absolute;bottom:0;left:0;z-index:-1;width:100%;max-width:none;height:100%;margin:0;object-fit:cover;object-position:74% 36%;}
@@ -16,7 +18,7 @@
 .mc-profile .has-frame .mc-profile__avatar{border:0;}
 .mc-profile .mc-profile__avatar img{display:block;width:100%;height:100%;margin:0;object-fit:cover;}
 /* The frame picture is 220 units wide around a 140-unit avatar. */
-.mc-profile .has-frame.mc-profile__hero{gap:52px;padding-left:64px;}
+.mc-profile .has-frame.mc-profile__hero{gap:52px;padding-left:calc(var(--mc-p-side) + 42px);}
 .mc-profile .has-frame .mc-profile__face{width:148px;height:148px;}
 .mc-profile .mc-profile__frame{position:absolute;inset:-28.57%;display:block;width:157.14%;max-width:none;height:157.14%;margin:0;pointer-events:none;}
 .mc-profile .mc-profile__copy{display:grid;gap:8px;min-width:0;max-width:420px;text-shadow:0 1px 3px rgb(0 0 0/60%);}
@@ -107,41 +109,40 @@
   .mc-profile .mc-profile__effect i{top:var(--y);bottom:auto;opacity:.7;}
 }
 @media (max-width:1018px){
-  /* The theme keeps the page 740px wide up to here; the text column ends at 624px. */
-  .mc-profile .mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/86%),rgb(0 0 0/84%) 624px,transparent 820px);}
+  /* The theme keeps the page 740px wide up to here; the text column ends 232px right of its middle. */
+  .mc-profile .mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/82%),rgb(0 0 0/78%) max(624px,50vw + 240px),transparent max(820px,50vw + 440px));}
   .mc-profile .mc-profile__copy{max-width:360px;}
 }
 @media (max-width:700px){
   .mc-reader-ui.mc-profile{padding:16px 0 32px;}
-  .mc-profile .mc-profile__hero{display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 16px;align-items:center;min-height:0;padding:196px 16px 16px;--mc-p-veil:linear-gradient(180deg,transparent 22%,rgb(0 0 0/84%) 46%,rgb(0 0 0/90%));}
-  .mc-profile .has-frame.mc-profile__hero{gap:0 32px;padding-left:36px;}
-  /* The hero's face stands in the upper third, above the text. */
-  .mc-profile .mc-profile__art{height:131%;object-position:79% 0;}
-  .mc-profile .is-wide-art .mc-profile__art{height:100%;}
-  .mc-profile :is(.mc-profile__face,.has-frame .mc-profile__face){grid-row:1/4;align-self:start;width:84px;height:84px;font-size:24px;}
-  .mc-profile .mc-profile__avatar{font-size:26px;}
+  /* The art stands above, in its own height; the text goes below it on the header colour. */
+  .mc-profile .mc-profile__hero{display:grid;grid-template:1fr auto 1fr/96px minmax(0,1fr);gap:0 20px;align-items:start;min-height:0;margin-top:-16px;padding-block:152px 20px;--mc-p-veil:linear-gradient(180deg,transparent 88px,rgb(0 0 0/80%) 164px,rgb(0 0 0/90%) 236px,#000 296px);}
+  .mc-profile .has-frame.mc-profile__hero{gap:0 40px;padding-left:calc(var(--mc-p-side) + 27px);}
+  .mc-profile .mc-profile__art{top:0;bottom:auto;height:300px;object-position:77% 0;}
+  .mc-profile :is(.mc-profile__face,.has-frame .mc-profile__face){grid-row:1/4;align-self:center;width:96px;height:96px;margin-block:27px;}
+  .mc-profile .mc-profile__avatar{font-size:28px;}
   .mc-profile .mc-profile__copy{display:contents;}
-  .mc-profile .mc-profile__name{grid-column:2;align-self:end;font-size:1.625rem;}
-  .mc-profile .mc-profile__title{grid-column:2;margin:2px 0 0;font-size:15px;line-height:20px;}
-  .mc-profile .mc-profile__hero>.mc-profile__copy>.mc-profile__say{position:absolute;top:122px;left:16px;max-width:calc(100% - 32px);}
-  .mc-profile .mc-profile__hero>.mc-profile__copy>.mc-profile__say::after{bottom:-9px;left:40px;border-width:0 3px 3px 0;}
+  .mc-profile .mc-profile__copy>*{grid-column:2;}
+  .mc-profile .mc-profile__name{grid-row:2;font-size:1.625rem;}
+  .mc-profile .mc-profile__title{grid-row:3;align-self:start;margin:2px 0 0;font-size:15px;line-height:20px;}
+  .mc-profile .mc-profile__say{grid-row:1;align-self:end;margin:0 0 8px;padding:4px 12px;font-size:15px;line-height:20px;}
+  .mc-profile .mc-profile__hero :is(.mc-profile__meta,.mc-profile__bio,.mc-profile__actions,.mc-reader__draft-note){grid-column:1/-1;}
+  .mc-profile .has-frame.mc-profile__hero :is(.mc-profile__meta,.mc-profile__bio,.mc-profile__actions,.mc-reader__draft-note){margin-left:-27px;}
+  .mc-profile .mc-profile__meta{min-height:24px;margin-top:4px;}
+  .mc-profile .mc-profile__hero .mc-profile__bio{margin-top:10px;}
+  .mc-profile .mc-profile__hero :is(.mc-profile__actions,.mc-reader__draft-note){margin-top:16px;}
   .mc-profile .mc-profile__cards{flex-direction:column;align-items:stretch;gap:12px;}
   .mc-profile .mc-profile__cards-title{width:auto;}
   .mc-profile .mc-profile__cards ul{gap:8px;}
   .mc-profile .mc-profile__cards li{flex:0 1 calc((100% - 16px)/3);}
-  .mc-profile .mc-profile__meta{grid-column:2;align-self:start;min-height:24px;margin-top:4px;}
-  .mc-profile .mc-profile__hero :is(.mc-profile__bio,.mc-profile__actions,.mc-reader__draft-note){grid-column:1/-1;margin-top:14px;}
-  .mc-profile .has-frame.mc-profile__hero :is(.mc-profile__bio,.mc-profile__actions,.mc-reader__draft-note){margin-left:-20px;}
-  .mc-profile .has-frame.mc-profile__hero .mc-profile__bio{margin-top:26px;}
   .mc-profile .mc-profile__button{flex:1;}
   .mc-profile .mc-profile__tablist{flex-wrap:wrap;gap:0 clamp(12px,4vw,22px);}
   .mc-profile .mc-profile__tab{font-size:clamp(14px,4vw,16px);}
 }
 @media (max-width:374px){
-  .mc-profile .has-frame.mc-profile__hero{grid-template-columns:72px minmax(0,1fr);gap:0 24px;padding-left:24px;}
-  .mc-profile .has-frame .mc-profile__face{width:72px;height:72px;}
-  .mc-profile .has-frame.mc-profile__hero :is(.mc-profile__bio,.mc-profile__actions,.mc-reader__draft-note){margin-left:-8px;}
-  .mc-profile .mc-profile__role{font-size:14px;white-space:nowrap;}
+  .mc-profile .mc-profile__hero{grid-template-columns:80px minmax(0,1fr);}
+  .mc-profile .has-frame.mc-profile__hero{gap:0 32px;}
+  .mc-profile :is(.mc-profile__face,.has-frame .mc-profile__face){width:80px;height:80px;}
   .mc-profile .mc-profile__name{font-size:1.375rem;}
   .mc-profile .mc-profile__button{padding:0 10px;}
   .mc-profile .mc-profile__button svg{display:none;}

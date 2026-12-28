@@ -31,7 +31,7 @@
   "direction": {
     "name": "Manacost reader profile v12",
     "thesis": "The navy cover of the site sections with a Hearthstone hero skin instead of a separate dark dashboard",
-    "signature": "Cover art across the whole header under a navy #072035 veil, framed avatar, white Roboto name, flat gold button and gold tab underline",
+    "signature": "Header from edge to edge of the page right under the site menu, cover art under a navy #072035 veil, framed avatar, white Roboto name, flat gold button and gold tab underline",
     "rationale": "The owner chose variant A on 2026-12-28 and asked for hero-skin covers, avatar frames and Settings as the third tab. The address is the profile, so there is no public-profile link.",
     "avoid": [
       "Generic dashboard grids",

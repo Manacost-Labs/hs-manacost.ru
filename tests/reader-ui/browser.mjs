@@ -642,7 +642,7 @@ try {
     const style = getComputedStyle(element);
     return { background: style.backgroundColor, radius: style.borderRadius, shadow: style.boxShadow };
   });
-  assert.deepEqual(hero, { background: 'rgb(7, 32, 53)', radius: '4px', shadow: 'none' }, 'the profile header is the flat navy header of the site sections');
+  assert.deepEqual(hero, { background: 'rgb(7, 32, 53)', radius: '0px', shadow: 'none' }, 'the profile header is flat navy with square corners, from edge to edge');
   assert.equal(await status.textContent(), '', 'authentication must not leave a redundant visual status row');
   assert.equal(await page.getByRole('button', { name: 'Выйти', exact: true }).count(), 1);
   const settingsTab = page.getByRole('tab', { name: 'Настройки' }), favoritesTab = page.getByRole('tab', { name: /Закладки/ });
