@@ -621,7 +621,7 @@
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 450
+        "line": 423
       },
       {
         "name": "@dynamic:$key",
@@ -2395,6 +2395,13 @@
         "line": 233
       },
       {
+        "name": "_hs_show_on_homepage",
+        "resolved": true,
+        "api": "get_post_meta",
+        "file": "wordpress/mu-plugins/hs-new-home/posts.php",
+        "line": 150
+      },
+      {
         "name": "_hs_tooltips_enabled",
         "resolved": true,
         "api": "get_post_meta",
@@ -2938,7 +2945,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-manacost-site-feed/render.php",
-        "line": 421
+        "line": 394
       },
       {
         "name": "post_views_count_7_day_total",
@@ -8072,6 +8079,13 @@
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-roles/table.php",
         "line": 138
+      },
+      {
+        "name": "widget_block",
+        "resolved": true,
+        "api": "get_option",
+        "file": "wordpress/mu-plugins/manacost-boosty-promo.php",
+        "line": 178
       },
       {
         "name": "wp_attachment_pages_enabled",

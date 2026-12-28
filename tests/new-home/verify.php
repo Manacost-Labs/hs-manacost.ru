@@ -335,4 +335,6 @@ check( array( HS_New_Home_Page::CRON ) === $GLOBALS['cleared'] && 1 === $GLOBALS
 HS_New_Home_Page::purge();
 check( array( '/glavnaya/' ) === $GLOBALS['purged'], 'The refresh drops only this page' );
 check( array( 'x', 'hs-home-choice' ) === HS_New_Home_Switch::keep( array( 'x' ) ) && array( 'x', '/hs-new-home/' ) === HS_New_Home_Page::exclude( array( 'x' ) ), 'The optimizers leave the scripts alone' );
+
+require __DIR__ . '/sidebar.php';
 echo "PASS\n";
