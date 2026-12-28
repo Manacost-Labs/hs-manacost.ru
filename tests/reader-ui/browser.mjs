@@ -782,6 +782,19 @@ try {
   const classField = page.locator('[data-reader-favorite-class]');
   const editorStatus = page.locator('[data-reader-editor-status]');
   const fortyUnicodeCharacters = '😀'.repeat(40);
+  const pause = page.getByLabel('Не сохранять историю на этом устройстве');
+  await pause.check();
+  assert.match(await page.evaluate(() => document.cookie), /hs_reading_paused=1/);
+  await pause.uncheck();
+  let cleared = false;
+  await page.route('**/reader-api/v1/reading-history', route => {
+    cleared = route.request().method() === 'DELETE' && route.request().headers()['x-reader-csrf'] === profile.csrfToken;
+    return route.fulfill({ status: 204 });
+  });
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Очистить историю чтения' }).click();
+  await page.getByText('История чтения очищена.').waitFor();
+  assert.ok(cleared);
   const writesBeforeValidation = profileWrites.length;
   await nameField.fill(fortyUnicodeCharacters);
   assert.equal(await page.locator('[data-reader-name-count]').textContent(), '40 / 40');

@@ -499,6 +499,25 @@
 			} );
 		}
 
+		const pause = form.querySelector( '[data-reading-paused]' );
+		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
+		const notice = form.querySelector( '[data-reading-status]' );
+		pause?.addEventListener( 'change', () => {
+			document.cookie = 'hs_reading_paused=1; Path=/; Secure; SameSite=Lax; Max-Age=' + ( pause.checked ? 31536000 : 0 );
+			notice.textContent = paused() === pause.checked ? '' : 'Не удалось сохранить настройку.';
+			pause.checked = paused();
+		} );
+		form.querySelector( '[data-reading-clear]' )?.addEventListener( 'click', async ( { currentTarget: button } ) => {
+			const token = csrfToken;
+			if ( ! token || ! confirm( 'Очистить историю чтения на всех устройствах?' ) ) return;
+			button.disabled = true;
+			const result = await fetch( '/reader-api/v1/reading-history', {
+				method: 'DELETE', headers: { 'X-Reader-CSRF': token }, signal: AbortSignal.timeout( 5000 ),
+			} ).catch( () => null );
+			button.disabled = false;
+			if ( token === csrfToken ) notice.textContent = result?.ok ? 'История чтения очищена.' : 'Не удалось очистить историю.';
+		} );
+
 		form.addEventListener( 'submit', ( event ) => { event.preventDefault(); saveProfile(); } );
 		function showOverview( focus = false ) {
 			if ( mutationController || ! serverProfile ) return;
@@ -507,6 +526,10 @@
 			if ( focus ) openEditor.focus();
 		}
 		openEditor.addEventListener( 'click', () => {
+			if ( pause ) {
+				pause.checked = paused();
+				notice.textContent = '';
+			}
 			form.hidden = false;
 			overview.hidden = true;
 			form.querySelector( '#mc-reader-display-name' )?.focus();

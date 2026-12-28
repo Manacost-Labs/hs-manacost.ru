@@ -11,7 +11,11 @@
 	var signed = /(?:^|;\s*)mc_reader_signed_in=1(?:;|$)/.test( d.cookie );
 	// Bookmarks of this browser: { id, url, title } newest first. The account keeps its own list.
 	var local = bookmarks();
-	var opened = read( 'hs-home-opened' ).map( Number );
+	var opened = signed ? [] : read( 'hs-home-opened' ).map( Number );
+	var readingVersion = 0;
+	var favoriteClass = '';
+	var missed = all( '[data-hsh-missed] [data-id]' );
+	var relatedHidden = false;
 	// Bookmarks of the account: article id → when it was added.
 	var account = {};
 	var toastTimer;
@@ -99,6 +103,7 @@
 	function signedOut() {
 		signed = false;
 		account = {};
+		refreshReading();
 		know( null );
 	}
 
@@ -264,11 +269,32 @@
 
 	function markOpened() {
 		all( '[data-id]' ).forEach( function ( card ) {
-			if ( isOpened( card ) && ! card.classList.contains( 'is-opened' ) ) {
+			if ( ! isOpened( card ) ) {
+				card.classList.remove( 'is-opened' );
+				var mark = card.querySelector( '.hsh-read' );
+				if ( mark ) {
+					mark.remove();
+				}
+			} else if ( ! card.classList.contains( 'is-opened' ) ) {
 				card.classList.add( 'is-opened' );
 				card.querySelector( '.hsh-card__meta, .hsh-lead__meta' ).insertAdjacentHTML( 'beforeend', '<span class="hsh-read" role="img" aria-label="Прочитано">' + icon( 'check' ) + '</span>' );
 			}
 		} );
+	}
+
+	// Match recent reads against public card tags. Never store account history in the browser.
+	function interests() {
+		if ( ! signed ) {
+			return read( 'hs-home-tastes' );
+		}
+		var tags = {};
+		var pool = root.querySelector( '[data-hsh-pool]' );
+		all( '[data-tags]' ).concat( pool ? all( '[data-tags]', pool.content ) : [] ).forEach( function ( card ) {
+			tags[ idOf( card ) ] = card.dataset.tags.split( ' ' );
+		} );
+		return opened.reduce( function ( list, id ) {
+			return list.concat( tags[ id ] || [] );
+		}, favoriteClass ? [ favoriteClass ] : [] ).slice( 0, 24 );
 	}
 
 	function fresh() {
@@ -276,22 +302,101 @@
 		if ( ! box ) {
 			return;
 		}
-		// Unread ones first in their own order; the opened fill what is left of the four places.
-		var cards = all( '[data-id]', box );
-		cards.filter( function ( card ) {
-			return ! isOpened( card );
-		} ).concat( cards.filter( isOpened ) ).forEach( function ( card, index ) {
-			card.hidden = index > 3;
-			box.appendChild( card );
+		var tastes = interests();
+		var period = Math.floor( Date.now() / 21600000 );
+		var groups = {};
+		var candidates = [];
+		missed.forEach( function ( card ) {
+			card.hidden = true;
+			if ( isOpened( card ) ) {
+				return;
+			}
+			var tags = card.dataset.tags.split( ' ' );
+			var tier = ( card.hasAttribute( 'data-previous-patch' ) ? 2 : 0 ) + ( card.querySelector( '.hsh-vip' ) ? 1 : 0 );
+			var key = tier + '-' + tags[ 0 ];
+			var group = groups[ key ] || ( groups[ key ] = [] );
+			var matches = tastes.filter( function ( tag ) {
+				return tags.indexOf( tag ) !== -1;
+			} ).length;
+			group.push( { card: card, tier: tier, matches: matches, index: group.length } );
 		} );
+		// Rotate equally relevant guides within a mode, starting in weekly popularity order.
+		Object.keys( groups ).forEach( function ( key ) {
+			var group = groups[ key ];
+			group.forEach( function ( item ) {
+				item.order = ( item.index + group.length - period % group.length ) % group.length;
+			} );
+			group.sort( function ( a, b ) {
+				return b.matches - a.matches || a.order - b.order;
+			} ).forEach( function ( item, round ) {
+				item.round = round;
+				candidates.push( item );
+			} );
+		} );
+		candidates.sort( function ( a, b ) {
+			return a.tier - b.tier || a.round - b.round || b.matches - a.matches;
+		} );
+		box.closest( 'section' ).hidden = ! candidates.length;
+		candidates.slice( 0, 4 ).reverse().forEach( function ( item ) {
+			item.card.hidden = false;
+			box.prepend( item.card );
+		} );
+	}
+
+	function refreshReading() {
+		var version = ++readingVersion;
+		favoriteClass = '';
+		opened = signed ? [] : read( 'hs-home-opened' ).map( Number );
+		fresh();
+		related();
+		markOpened();
+		if ( ! signed ) {
+			return;
+		}
+		var controller = new AbortController();
+		var timer = w.setTimeout( function () { controller.abort(); }, 5000 );
+		w.fetch( '/reader-api/v1/reading-history', {
+			credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
+		} ).then( function ( response ) {
+			return response.ok ? response.json() : null;
+		} ).then( function ( data ) {
+			if ( version !== readingVersion || ! data || ! Array.isArray( data.postIds ) ) {
+				return;
+			}
+			if ( typeof data.favoriteClass === 'string' ) {
+				// Most class rubrics use the Reader key followed by -hearthstone.
+				var aliases = {
+					'death-knight': 'deathknight-hearthstone',
+					'demon-hunter': 'oxotnik-na-demonov',
+					priest: 'zhrec',
+					warlock: 'lock-hearthstone',
+				};
+				favoriteClass = aliases[ data.favoriteClass ] || data.favoriteClass + '-hearthstone';
+			}
+			opened = data.postIds.slice( 0, 100 ).filter( function ( id ) {
+				return Number.isSafeInteger( id ) && id > 0;
+			} );
+			fresh();
+			related();
+			markOpened();
+			paint();
+		} ).catch( function () {
+			// A temporary failure leaves the public selection available.
+		} ).finally( function () { w.clearTimeout( timer ); } );
 	}
 
 	// Articles on the subjects this reader opens here most often.
 	function related() {
 		var box = root.querySelector( '[data-hsh-related]' );
 		var pool = root.querySelector( '[data-hsh-pool]' );
-		var tastes = read( 'hs-home-tastes' );
-		if ( ! box || ! pool || ! tastes.length ) {
+		if ( ! box || ! pool ) {
+			return;
+		}
+		var tastes = interests();
+		var grid = box.querySelector( '.hsh-grid' );
+		grid.replaceChildren();
+		box.hidden = true;
+		if ( relatedHidden || ! tastes.length ) {
 			return;
 		}
 		var cards = all( '[data-id]', pool.content ).filter( function ( card ) {
@@ -309,7 +414,6 @@
 		if ( cards.length < 4 ) {
 			return;
 		}
-		var grid = box.querySelector( '.hsh-grid' );
 		cards.forEach( function ( item ) {
 			grid.appendChild( d.importNode( item.card, true ) );
 		} );
@@ -408,7 +512,10 @@
 		} else if ( node.hasAttribute( 'data-hsh-next' ) ) {
 			another( node );
 		} else if ( node.hasAttribute( 'data-hsh-forget' ) ) {
-			write( 'hs-home-tastes', [] );
+			relatedHidden = true;
+			if ( ! signed ) {
+				write( 'hs-home-tastes', [] );
+			}
 			node.closest( '[data-hsh-related]' ).hidden = true;
 		} else if ( node.hasAttribute( 'data-hsh-random' ) ) {
 			var paths = JSON.parse( node.getAttribute( 'data-hsh-random' ) );
@@ -425,7 +532,7 @@
 	// Runs for the middle button as well, before the browser leaves the page.
 	function remember( event ) {
 		var link = event.target.closest( '[data-id] > a' );
-		if ( ! link || event.button > 1 ) {
+		if ( signed || ! link || event.button > 1 ) {
 			return;
 		}
 		var id = idOf( link );
@@ -452,9 +559,9 @@
 	// Back from an article: the page may come from memory with the old marks.
 	w.addEventListener( 'pageshow', function ( event ) {
 		if ( event.persisted ) {
-			opened = read( 'hs-home-opened' ).map( Number );
 			local = bookmarks();
-			markOpened();
+			signed = /(?:^|;\s*)mc_reader_signed_in=1(?:;|$)/.test( d.cookie );
+			refreshReading();
 			paint();
 		}
 	} );
@@ -481,9 +588,7 @@
 		} );
 	}
 
-	fresh();
-	related();
-	markOpened();
+	refreshReading();
 	paint();
 	if ( signed ) {
 		load( '', 49 ).then( move ).catch( function () {} );

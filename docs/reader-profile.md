@@ -9,6 +9,33 @@ its user profile, WordPress users, Cackle and the disabled comments policy are
 unchanged. This extends the [reader boundary](architecture/manacost-reader.md).
 Code delivery and staging activation are recorded separately in task MC148.
 
+## Private reading history (current Reader service)
+
+The signed-in reader can exclude recently read articles from «Вы могли пропустить».
+All three methods use `/reader-api/v1/reading-history` without query parameters.
+Reader verifies the local and upstream session and returns `Cache-Control: private, no-store`.
+Writes require the exact site Origin and `X-Reader-CSRF` from the same session's
+history GET or favorite status response.
+
+| Method | Input | HTTP 200 response |
+| --- | --- | --- |
+| GET | Session cookie | `{postIds: number[], favoriteClass: string or null, csrfToken: string}`, newest first |
+| PUT | `application/json` body `{"postId":17}` | `{"ok":true}` |
+| DELETE | Empty body | `{"ok":true}` even when already empty |
+
+PUT accepts one positive safe integer and checks the signed editorial decision
+before recording it. A reread moves the ID to the front and refreshes its age.
+Invalid input returns 400, an inactive session 401, a failed write check 403,
+and an unavailable article 404. After an uncertain write, check GET before retrying.
+
+Reader SQLite stores only the profile UUID, article ID and last read time.
+The list holds up to 100 distinct articles per profile. Entries disappear from
+GET at 45 days and the service timer removes expired rows in bounded batches.
+DELETE clears only the current account across sessions. Profile deletion cascades.
+History stays out of public profiles, request URLs, logs and analytics.
+The browser opt-out is a one-year Secure SameSite=Lax cookie (hs_reading_paused=1) with no account identifier.
+The additive table can remain unused if the service code is rolled back.
+
 ## User experience
 
 The existing navy cabinet stays inside Newspaper's `td-container-wrap`, with

@@ -95,7 +95,7 @@ class HS_New_Home_Parts {
 	 */
 	protected static function card( array $item, string $caption, string $sizes, array $options = array() ): string {
 		$name = 'mode' === $caption ? HS_New_Home_Labels::mode_name( $item['mode'] ) : $item['topic'];
-		return '<article class="hsh-card" data-id="' . (int) $item['id'] . '" data-tags="' . esc_attr( self::tags( $item ) ) . '"' . ( empty( $options['hidden'] ) ? '' : ' hidden' ) . '>'
+		return '<article class="hsh-card" data-id="' . (int) $item['id'] . '" data-tags="' . esc_attr( self::tags( $item ) ) . '"' . ( empty( $item['previous_patch'] ) ? '' : ' data-previous-patch' ) . ( empty( $options['hidden'] ) ? '' : ' hidden' ) . '>'
 			. '<a class="hsh-card__link" href="' . esc_url( $item['url'] ) . '">' . self::cover( $item, $sizes )
 			. '<span class="hsh-card__text"><span class="hsh-card__meta"><b>' . esc_html( $name ) . '</b>' . self::vip( $item )
 			. ( empty( $options['date'] ) ? '' : self::day( $item ) ) . '</span>'
