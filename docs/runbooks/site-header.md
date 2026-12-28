@@ -52,6 +52,9 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   Telegram strip is right below it and the top strip has the icon.
 - On phones the theme still pins the bar; `hs-manacost-nav-menu/header.js` tucks it away on scroll down and
   shows it on scroll up, never while the panel is open or a control has keyboard focus.
+- At every width `header.js` pins the bar exactly at the edge of the screen (under the admin bar for staff). The theme's own
+  threshold counts on a one-row bar and let the two rows slide 24px (56px for staff) off the screen before they jumped
+  back. A scroll step that overshoots the edge ends in a 0.38s glide, without motion under `prefers-reduced-motion`.
 - The phone panel's shade is an element of the header (`.hs-hdr__shade`), so a tap on it only closes the panel and
   reaches nothing underneath (ad frames, page buttons). On tablets (768–1018px) the theme's `#td-outer-wrap` is its own
   stacking layer, so body-level sticky ads stay visible above the shade there, as they did over the old theme menu.
