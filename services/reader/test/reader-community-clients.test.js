@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
-import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient, createSiteAuthorsClient } from '../community-clients.js';
+import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient, createRoleMarks, createSiteAuthorsClient } from '../community-clients.js';
 import paths from './article-paths.json' with { type: 'json' };
 
 const editorial = { key: 'x'.repeat(43), username: 'synthetic-editorial', password: 'y'.repeat(43),
@@ -168,4 +168,28 @@ test('the first read of site authors never holds comments longer than the caller
   const client = createSiteAuthorsClient(editorial, (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
   const abort = new AbortController(); const list = client.get(abort.signal); abort.abort();
   assert.equal((await list).size, 0);
+});
+
+test('a slow identity service shows roles from the next view on, and a changed role within five minutes', async () => {
+  let time = 0, role = true; const asked = [], waiting = [];
+  const marks = createRoleMarks({ get: subjects => { asked.push(subjects); return new Promise((resolve, reject) => waiting.push({ subjects, resolve, reject })); } }, () => time);
+  const answer = async () => { const { subjects, resolve } = waiting.shift(); resolve(new Map(subjects.map(subject => [subject, role]))); await new Promise(setImmediate); };
+  const view = subjects => { const limit = new AbortController(); const result = marks.get(subjects, limit.signal); limit.abort(); return result; };
+  assert.deepEqual([...await view(['admin'])], [], 'comments do not wait past their limit');
+  await view(['admin']); assert.equal(asked.length, 1, 'one read at a time for a reader');
+  await answer();
+  assert.deepEqual([...await view(['admin', 'other'])], [['admin', true]]);
+  assert.deepEqual(asked, [['admin'], ['other']], 'only an unknown reader is asked for');
+  await answer(); role = false; time = 300001;
+  assert.equal((await view(['admin'])).get('admin'), true); await answer();
+  assert.equal((await view(['admin'])).get('admin'), false);
+  // An outage keeps the last answer for six hours and never throws.
+  time += 300001; assert.equal((await view(['admin'])).get('admin'), false);
+  waiting.shift().reject(new Error('down')); await new Promise(setImmediate);
+  time += 21600001; assert.equal((await view(['admin'])).has('admin'), false);
+});
+
+test('a fast identity service shows roles at once', async () => {
+  const marks = createRoleMarks({ get: async subjects => new Map(subjects.map(subject => [subject, true])) });
+  assert.equal((await marks.get(['admin'], AbortSignal.timeout(350))).get('admin'), true);
 });

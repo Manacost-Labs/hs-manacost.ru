@@ -51,12 +51,13 @@ test('production community requires the exact production bridge and a separate e
 test('production community reads the site authors from WordPress', async t => {
   const store = new ReaderStore({ encryptionKey: randomBytes(32) }); t.after(() => store.close());
   new ReaderProfiles({ db: store.db, issuer: options.issuer });
-  const { siteAuthors } = createCommunity({ options: productionOptions, db: store.db, env: { ...config, READER_ALLOW_PRODUCTION_COMMUNITY: '1' },
+  const { siteAuthors, paidMarks, administratorMarks } = createCommunity({ options: productionOptions, db: store.db, env: { ...config, READER_ALLOW_PRODUCTION_COMMUNITY: '1' },
     transport: async (url, { body }) => {
       assert.deepEqual([url, body], ['http://127.0.0.1:18184/wp-json/manacost-reader/v1/threads', '{"authors":true}']);
       return Response.json({ site: 'hs-manacost.ru', authors: [12] });
     } });
   assert.deepEqual([...await siteAuthors.get()], [12]);
+  assert.equal(typeof paidMarks.get, 'function'); assert.equal(typeof administratorMarks.get, 'function');
 });
 
 test('community passes only the configured matching loopback editorial endpoint', t => {

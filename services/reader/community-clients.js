@@ -154,7 +154,7 @@ export function createReaderPermissionsClient({ clientId, clientSecret }, transp
   };
 }
 
-/** The title is optional decoration, never access control or a cached claim of payment. */
+/** The title is optional decoration, never access control; an answer past its own validity counts as unknown. */
 export function createPaidTitleClient({ clientId, clientSecret }, transport = fetch) {
   if (!['manacost-reader-staging', 'manacost-reader-production'].includes(clientId)
     || typeof clientSecret !== 'string' || clientSecret.length < 43) throw new Error('Paid title configuration invalid');
@@ -181,6 +181,38 @@ export function createPaidTitleClient({ clientId, clientSecret }, transport = fe
         }
         return result;
       } catch { return new Map(); }
+    },
+  };
+}
+
+/**
+ * Roles for display only: the crown, the administrator mark and the name styles of other readers.
+ *
+ * The identity service is on another host and may answer slower than comments can wait. An answer is kept, and one
+ * older than five minutes is shown once more while a new one is read. Rights never use it: moderation, profile saves
+ * and advertising ask the client itself every time.
+ */
+export function createRoleMarks(client, now = Date.now) {
+  const known = new Map(), reading = new Map();
+  const age = subject => known.has(subject) ? now() - known.get(subject).at : Infinity;
+  async function read(subjects) {
+    try {
+      for (const [subject, value] of await client.get(subjects, AbortSignal.timeout(2000))) {
+        known.delete(subject); known.set(subject, { value, at: now() });
+      }
+      while (known.size > 5000) known.delete(known.keys().next().value);
+    } catch { /* The next view asks again. */ } finally { for (const subject of subjects) reading.delete(subject); }
+  }
+  return {
+    async get(subjects, signal = AbortSignal.timeout(2000)) {
+      const due = subjects.filter(subject => age(subject) > 300000 && !reading.has(subject));
+      if (due.length) { const task = read(due); for (const subject of due) reading.set(subject, task); }
+      const shown = subject => age(subject) <= 21600000;
+      const missing = new Set(subjects.filter(subject => !shown(subject)).map(subject => reading.get(subject)).filter(Boolean));
+      if (missing.size && !signal.aborted) {
+        await Promise.race([Promise.all(missing), new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))]);
+      }
+      return new Map(subjects.filter(shown).map(subject => [subject, known.get(subject).value]));
     },
   };
 }
