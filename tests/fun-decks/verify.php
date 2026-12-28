@@ -412,6 +412,42 @@ $payload['fetched_at'] = gmdate( 'c', $t0 + 60 );
 HS_Fun_Decks_Data::sync();
 verify( count( HS_Fun_Decks_Data::rows( 'standard', '' ) ) === 3, 'Empty replacement blocked' );
 
+// 4a. The archetype read from the code replaces the provider's title; another class is a wrong answer.
+$name_by_code = new ReflectionMethod( HS_Fun_Decks_Data::class, 'name_by_code' );
+$asked_codes  = array();
+add_filter(
+	'hs_morph_deck_names',
+	static function ( $names, $codes ) use ( &$asked_codes ) {
+		$asked_codes = $codes;
+		return array(
+			'A' => array(
+				'name'  => 'Imbue Mage',
+				'label' => 'Маг на силе героя',
+				'class' => 'mage',
+			),
+			'B' => array(
+				'name'  => 'Pure Paladin',
+				'label' => 'Чистый Паладин',
+				'class' => 'paladin',
+			),
+		);
+	},
+	10,
+	2
+);
+$named_rows = array();
+foreach ( array( 'A', 'B', 'C' ) as $row_code ) {
+	$named_rows[ $row_code ] = array(
+		'code'  => $row_code,
+		'title' => 'Provider title',
+		'class' => 'mage',
+	);
+}
+$named_rows = $name_by_code->invoke( null, $named_rows );
+verify( array( 'A', 'B', 'C' ) === $asked_codes && 'Imbue Mage' === $named_rows['A']['title'] && 'Маг на силе героя' === $named_rows['A']['label'], 'A build is named after its code' );
+verify( 'Provider title' === $named_rows['B']['title'] && ! isset( $named_rows['B']['label'], $named_rows['C']['label'] ), 'Other builds keep the provider title' );
+unset( $GLOBALS['filters']['hs_morph_deck_names'] );
+
 // 5. Rendering checks: Russian titles, archetype links, sideboards, partial card resilience, soft-nav, native lazy, fallback, empty state.
 HS_Archetypes_Data::$dict = array(
 	6  => array( 'CARD_6', 'Карта шесть', 2, 'common' ),
@@ -477,6 +513,18 @@ foreach ( $GLOBALS['actions']['wp_enqueue_scripts'] ?? array() as $cb ) {
 }
 verify( isset( $GLOBALS['styles']['hs-fun-decks'] ) && '1.0.0' !== $GLOBALS['styles']['hs-fun-decks']['ver'], 'page.css uses filemtime version' );
 verify( isset( $GLOBALS['scripts']['hs-fun-decks'] ) && in_array( HS_Soft_Nav::HANDLE, $GLOBALS['scripts']['hs-fun-decks']['deps'], true ), 'page.js depends on hs-soft-nav when rows exist' );
+
+// A label found by the deck code fills in for a title without a Russian name.
+$stored_opts = $GLOBALS['opts'];
+foreach ( $GLOBALS['opts'][ HS_Fun_Decks_Data::OPTION ]['rows'] as &$stored_row ) {
+	$stored_row['title'] = 'Summoner Mage' === $stored_row['title'] ? 'Summoner Mage' : 'No Such Archetype';
+	$stored_row['label'] = 'Найдено по коду';
+}
+unset( $stored_row );
+HS_Fun_Decks_Page::prepare();
+$label_titles = array_column( $captured_rows, 'title' );
+verify( str_contains( implode( '|', $label_titles ), 'Найдено по коду' ) && in_array( 'Маг-призыватель', $label_titles, true ), 'Label by code: ' . implode( '|', $label_titles ) );
+$GLOBALS['opts'] = $stored_opts;
 
 // Wild Whizbang disambiguation.
 $_SERVER['QUERY_STRING'] = 'format=wild';

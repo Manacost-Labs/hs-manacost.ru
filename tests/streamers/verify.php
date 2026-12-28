@@ -420,4 +420,13 @@ foreach ( array( 'https://hs-manacost.ru', 'https://hs-manacost.com' ) as $host 
 		check( in_array( $host . $path, $purged, true ), 'Switch left a stale page on ' . $host . $path );
 	}
 }
+
+// Names by deck code: a wrong class is ignored, a name found earlier stays when the service gives none.
+$by_code = new ReflectionMethod( HS_Streamers_Sync::class, 'name_by_code' );
+$played  = static fn( string $code ): array => array( 'code' => $code, 'class' => 'deathknight', 'name' => 'Provider DK' );
+$known   = static fn( string $class ): array => array( 'name' => 'Blood DK', 'label' => 'Рыцарь смерти Крови', 'class' => $class );
+add_filter( 'hs_morph_deck_names', static fn(): array => array( 'A' => $known( 'deathknight' ), 'B' => $known( 'mage' ) ) );
+$named = $by_code->invoke( null, array_map( $played, array( 'A', 'B', 'C', 'D' ) ), array( $played( 'D' ), array( 'code' => 'C' ) + $known( 'deathknight' ) ) );
+check( array( 'Blood DK', 'Provider DK', 'Blood DK', 'Provider DK' ) === array_column( $named, 'name' ), 'Decks must be named after their codes' );
+check( 'Рыцарь смерти Крови' === HS_Streamers_Parts::label( $named[0] ) && 'Provider DK' === HS_Streamers_Parts::label( $named[1] ), 'The stored label goes first' );
 echo "PASS\n";

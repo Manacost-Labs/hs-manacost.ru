@@ -847,6 +847,12 @@ check(null === $deck_page(['names' => ["C'Thun Druid"], 'class' => 'mage']), 'A 
 check(null === $deck_page(['terms' => [77], 'class' => 'mage']), 'A stale term cannot link a mage to a druid guide');
 check(null === $deck_page(['names' => ["C'Thun Druid"], 'format' => 'wild']) && null === $deck_page(['names' => ['Нет такого']]), 'Without a page in the format there is no link');
 check(['url' => 'x'] === HS_Archetypes_Links::deck_page(['url' => 'x'], ['format' => 'standard']), 'An earlier answer is kept');
+// The archetype read from the deck code goes before the term and the names, within the class of the deck.
+$by_code = static fn($slug, $name) => "C'Thun Druid" === $name ? 'c-thun-druid' : $slug;
+add_filter('hs_morph_catalogue_slug', $by_code, 10, 4);
+check('https://hs-manacost.ru/archetypes/c-thun-druid/' === ($deck_page(['identity' => "C'Thun Druid", 'names' => ['Нет такого']])['url'] ?? '')
+    && null === $deck_page(['identity' => "C'Thun Druid", 'class' => 'mage']) && null === $deck_page(['identity' => 'No Such Deck']), 'The code names the page');
+$hooks['hs_morph_catalogue_slug'] = [];
 check('/archetypes/c-thun-druid/' === HS_Archetypes_Links::archive_path(77, ''), 'Mapped archive redirects to the current detail page');
 require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-seo-audit/class-sections-sitemap.php';
 $sitemap_terms = [(object)['term_id'=>77,'slug'=>'mapped','count'=>1], (object)['term_id'=>78,'slug'=>'legacy','count'=>1]];
@@ -948,6 +954,17 @@ unset(Manacost_Koloda_API::$files['fallback-standard-black_empire_ban']);
 check('unchanged' === $reload() && 'black_empire_ban' === $row['decks_period'] && $first['decks'] === $row['decks'], 'An unavailable newer window keeps its cached builds ahead of an older patch');
 Manacost_Koloda_API::$files['catalog-standard']['data'][0]['decks'] = $catalog['data'][0]['decks'];
 check('updated' === $reload() && 'arcane_seal_nerf' === $row['decks_period'], 'Prefer current builds as soon as available');
+// A build that is another archetype by its cards is left out, but an archetype never loses all of them.
+$codes = array_column($row['decks'], 'code');
+check(count($codes) > 1, 'The fixture has several builds');
+$reject = new ReflectionMethod(HS_Archetypes_Sync::class, 'reject_builds');
+foreach ([[[$codes[0]], array_slice($codes, 1)], [$codes, $codes]] as [$wrong, $left]) {
+    $hooks['hs_archetypes_rejected_builds'] = [static fn() => ['c-thun-druid' => array_fill_keys($wrong, true)]];
+    $items = ['c-thun-druid' => $row];
+    $rejected = $reject->invokeArgs(null, [&$items, 'standard', []]);
+    check($left === array_column($items['c-thun-druid']['decks'], 'code') && ($left === $codes ? [] : ['c-thun-druid' => [$codes[0] => true]]) === $rejected, 'Wrong builds are left out carefully');
+}
+$hooks['hs_archetypes_rejected_builds'] = [];
 HS_Archetypes_Data::save($snapshot);
 
 $known = [2 => ['OLD', 'B', 7, '']];

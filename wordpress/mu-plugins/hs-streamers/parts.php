@@ -144,12 +144,15 @@ final class HS_Streamers_Parts extends HS_Archetypes_Render_Parts {
 	}
 
 	/**
-	 * Russian archetype name, or the class when the deck has none.
+	 * Russian archetype name: the one found by the deck code, else a translation of the provider's name, else the class.
 	 *
 	 * @param array<string,mixed> $deck Deck.
 	 */
 	public static function label( array $deck ): string {
 		$name = $deck['name'];
+		if ( '' !== ( $deck['label'] ?? '' ) ) {
+			return $deck['label'];
+		}
 		return '' !== $name ? (string) apply_filters( 'hs_archetypes_russian_name', $name, $name ) : HS_Archetypes_Data::CLASSES[ $deck['class'] ];
 	}
 }

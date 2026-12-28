@@ -13,6 +13,7 @@ final class HS_Streamers_Sync {
 	private const PATH           = '/v1/hsguru/streamers';
 	private const BATCH_SIZE     = 12;
 	private const DIR_MAX_OFFSET = 2000;
+	private const NAMED_CODES    = 300;
 
 	/** Register cron callbacks. */
 	public static function register(): void {
@@ -141,7 +142,7 @@ final class HS_Streamers_Sync {
 			$key = $deck['format'] . ':' . $deck['class'];
 			if ( ! isset( $groups[ $key ] ) || $deck['played'] > (int) ( $groups[ $key ]['played'] ?? 0 ) ) {
 				$best           = $groups[ $key ]['peak'] ?? null;
-				$groups[ $key ] = array_intersect_key( $deck, array_flip( array( 'format', 'class', 'name', 'peak', 'played' ) ) );
+				$groups[ $key ] = array_intersect_key( $deck, array_flip( array( 'format', 'class', 'name', 'label', 'peak', 'played' ) ) );
 				if ( $best && ( ! $groups[ $key ]['peak'] || $best < $groups[ $key ]['peak'] ) ) {
 					$groups[ $key ]['peak'] = $best;
 				}
@@ -232,6 +233,32 @@ final class HS_Streamers_Sync {
 	}
 
 	/**
+	 * Name decks after the archetype of their code (hs-morph). Only the newest codes are asked again;
+	 * older decks keep the name found by an earlier pass, others the provider's one.
+	 *
+	 * @param list<array<string,mixed>> $decks Deck history sorted newest first.
+	 * @param array<mixed>              $old   Decks stored by the previous pass.
+	 * @return list<array<string,mixed>>
+	 */
+	private static function name_by_code( array $decks, array $old ): array {
+		$codes = array_slice( array_values( array_unique( array_column( $decks, 'code' ) ) ), 0, self::NAMED_CODES );
+		$names = (array) apply_filters( 'hs_morph_deck_names', array(), $codes );
+		foreach ( $old as $deck ) {
+			if ( isset( $deck['label'] ) ) {
+				$names[ $deck['code'] ] ??= $deck;
+			}
+		}
+		foreach ( $decks as $index => $deck ) {
+			$known = $names[ $deck['code'] ] ?? null;
+			if ( is_array( $known ) && in_array( $known['class'], array( '', $deck['class'] ), true ) ) {
+				$decks[ $index ]['name']  = $known['name'];
+				$decks[ $index ]['label'] = $known['label'];
+			}
+		}
+		return $decks;
+	}
+
+	/**
 	 * Store the latest deck history separately from the directory.
 	 *
 	 * @param array<string,mixed> $player   Channel.
@@ -289,6 +316,7 @@ final class HS_Streamers_Sync {
 			);
 		}
 		usort( $decks, static fn( array $a, array $b ): int => (int) $b['played'] <=> (int) $a['played'] );
+		$decks           = self::name_by_code( $decks, (array) ( $old['decks'] ?? array() ) );
 		$facets[ $slug ] = self::facets( $decks, $fetched );
 		$profile         = array_diff_key( $player, array( 'decks' => true ) );
 		$saved           = update_option( $key, compact( 'decks', 'fetched', 'total', 'complete', 'profile' ), false );
