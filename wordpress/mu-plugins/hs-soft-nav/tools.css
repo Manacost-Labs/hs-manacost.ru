@@ -948,6 +948,11 @@ html[data-hs-theme="dark"] #hs-card-library :is(.hscl-related, .hscl-section:not
 #hs-bg-timewarp .hs-bgt-switch:has(~ .hs-bgt-tools:not([hidden])) { margin-bottom: 0; border-bottom: 0; border-radius: 8px 8px 0 0; }
 #hs-bg-heroes .hs-bgh-switch ~ .hs-bgh-tools,
 #hs-bg-timewarp .hs-bgt-switch ~ .hs-bgt-tools { border-radius: 0 0 8px 8px; }
+/* Without JavaScript the fields stay invisible: the links keep a whole frame. */
+@media (scripting: none) {
+	#hs-bg-heroes .hs-bgh-switch.hs-bgh-switch.hs-bgh-switch,
+	#hs-bg-timewarp .hs-bgt-switch.hs-bgt-switch.hs-bgt-switch { border-bottom: 1px solid var(--hs-filter-border); border-radius: 8px; }
+}
 #hs-bg-heroes .hs-bgh-seg,
 #hs-bg-timewarp .hs-bgt-seg { padding: 0; border: 0; background: none; }
 #hs-arena-card-tiers .hs-ctl-seg label input:not(:checked) + span { border-color: transparent; }

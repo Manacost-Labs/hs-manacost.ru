@@ -549,7 +549,7 @@ $modified['formats']['standard']['items']['chef-druid']['weekly'] = $fall;
 $modified['slices']['standard:all:patch']['rows']['chef-druid']['games'] = 999;
 $modified['slices']['standard:all:patch']['rows']['zee-shaman']['wr'] = null;
 HS_Archetypes_Data::save($modified);
-check(1 === preg_match('#</a><small class="hs-arch-more">[\d\x{A0}]+\x{A0}игр[аы]?(?: · [\d,]+\x{A0}хода)?(?: · [\d,]+\x{A0}мин)?</small></th>#u', page('/archetypes/')), 'A phone reads games, turns and minutes under the name');
+check(1 === preg_match('#</a><small class="hs-arch-phone">[\d\x{A0}]+\x{A0}игр[аы]?(?: · [\d,]+\x{A0}хода)?(?: · [\d,]+\x{A0}мин)?</small></th>#u', page('/archetypes/')), 'A phone reads games, turns and minutes under the name');
 check(!str_contains(page('/archetypes/'), 'hs-arch-overview') && !str_contains(page('/archetypes/'), 'Лидеры по винрейту'), 'The list stays free of SEO overview prose');
 check('zee-c-thun-shaman' === HS_Archetypes_Data::leaders()['top'][0]['slug'], 'Small samples and unknown winrates cannot lead');
 HS_Archetypes_Data::save($snapshot);

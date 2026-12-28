@@ -154,6 +154,23 @@ await page.locator('#hs-arch-q').fill('жрец');
 await afterSwap(page, swaps);
 await page.unroute(/rank=top/);
 check(await page.locator('#hs-arch-q').inputValue() === 'жрец' && page.url().includes(`q=${encodeURIComponent('жрец')}`) && (await rows(page).filter({ visible: true }).evaluateAll(list => list.map(row => row.getAttribute('data-search') || ''))).every(text => text.includes('жрец')), 'Typing during a swap is kept: ' + page.url());
+// A phone reads the hidden columns in a line of its own: under the name, over nothing else, inside the table.
+await page.goto(`${base}/archetypes/`);
+for (const width of [320, 390]) {
+	await page.setViewportSize({ width, height: 900 });
+	const lines = await rows(page).evaluateAll(list => list.filter(row => row.getBoundingClientRect().height).map(row => {
+		const line = row.querySelector('.hs-arch-phone').getBoundingClientRect();
+		const above = [row.querySelector('.hs-arch-name'), ...row.querySelectorAll('.hs-arch-table__num')].map(node => {
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			return range.getBoundingClientRect().bottom;
+		});
+		return { text: row.querySelector('.hs-arch-phone').textContent, free: line.top - Math.max(...above), right: row.getBoundingClientRect().right - line.right, height: line.height };
+	}));
+	check(lines.length > 5 && lines.every(line => /игр/.test(line.text) && line.height > 0 && line.free >= 0 && line.right >= 0), `The line under the name fits at ${width}px: ${JSON.stringify(lines.filter(line => line.free < 0 || line.right < 0).slice(0, 3))}`);
+}
+await page.setViewportSize({ width: 768, height: 900 });
+check(await page.locator('#hs-archetypes .hs-arch-phone').filter({ visible: true }).count() === 0, 'Wider screens keep the columns and hide the line');
 await page.setViewportSize({ width: 390, height: 900 });
 
 await finish();

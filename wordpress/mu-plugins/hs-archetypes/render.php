@@ -241,7 +241,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		if ( null !== ( $row['mins'] ?? null ) ) {
 			$parts[] = self::decimal( $row['mins'] ) . ' мин';
 		}
-		return '<small class="hs-arch-more">' . esc_html( implode( ' · ', str_replace( ' ', "\u{A0}", $parts ) ) ) . '</small>';
+		return '<small class="hs-arch-phone">' . esc_html( implode( ' · ', str_replace( ' ', "\u{A0}", $parts ) ) ) . '</small>';
 	}
 
 	/**
