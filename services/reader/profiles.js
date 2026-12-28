@@ -13,6 +13,8 @@ export class ProfileConflictError extends Error {
 const CLASSES = new Set(['death-knight', 'demon-hunter', 'druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior']);
 const CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u;
 const FALLBACK_CONTROL = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
+// Spaces, control characters and everything drawn as nothing: Hangul fillers, zero-width marks, the empty Braille cell.
+const UNSEEN = /[\p{DI}\p{Z}\p{Cc}\p{Cf}\p{M}\u2800]/gu;
 const MAX_SUBJECT_LENGTH = 512;
 const LEGACY_PROFILE_FIELDS = [ 'version', 'displayName', 'bio', 'favoriteClass' ];
 const PROFILE_FIELDS = [ ...LEGACY_PROFILE_FIELDS, 'twitchUrl', 'youtubeUrl' ];
@@ -36,39 +38,47 @@ function text(value, { minimum, maximum, allowNewline = false, field }) {
   return trimmed;
 }
 
+const hasVisibleText = value => value.replace(UNSEEN, '') !== '';
+
+/** Text pasted from Windows or a table, with no more than one empty line in a row. */
+const bioText = value => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replaceAll('\t', ' ').replace(/\n(?:[^\S\n]*\n){2,}/g, '\n\n') : value);
+
 function defaultName(value) {
   if (typeof value !== 'string') return 'Читатель';
   const cleaned = codepoints(value.replace(FALLBACK_CONTROL, '').trim()).slice(0, 40).join('');
-  return codepoints(cleaned).length >= 2 ? cleaned : 'Читатель';
+  return codepoints(cleaned).length >= 2 && hasVisibleText(cleaned) ? cleaned : 'Читатель';
 }
 
 function avatarVersion() { return randomBytes(24).toString('base64url'); }
 
 /**
- * Social accounts are public profile links, not integrations. Keep the accepted
- * shapes deliberately small so rendering never needs to trust arbitrary URLs.
+ * Social accounts are public profile links, not integrations. Readers paste what
+ * an app shares: without https, with a tracking query or with a tab of the channel.
+ * Only the channel itself is stored, so rendering never needs to trust arbitrary URLs.
+ * `socialUrl` in profile-look.js of the mu-plugin accepts the same links.
  */
 function socialUrl(value, service) {
   if (value === null) return null;
-  if (typeof value !== 'string' || value.length > 200 || CONTROL.test(value)) throw new ProfileValidationError(`${service}Url invalid`);
+  const invalid = new ProfileValidationError(`${service}Url invalid`);
+  if (typeof value !== 'string' || value.length > 500 || CONTROL.test(value)) throw invalid;
   const raw = value.trim();
-  if (!raw) throw new ProfileValidationError(`${service}Url invalid`);
-  let url;
-  try { url = new URL(raw); } catch { throw new ProfileValidationError(`${service}Url invalid`); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) throw new ProfileValidationError(`${service}Url invalid`);
-  const host = url.hostname.toLowerCase();
+  let url; let path;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+    path = decodeURIComponent(url.pathname).normalize('NFC');
+  } catch { throw invalid; }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) throw invalid;
   if (service === 'twitch') {
-    if (!/^(?:www\.)?twitch\.tv$/i.test(host)) throw new ProfileValidationError('twitchUrl invalid');
-    const match = url.pathname.match(/^\/([a-z0-9_]{4,25})\/?$/i);
-    if (!match) throw new ProfileValidationError('twitchUrl invalid');
-    return `https://www.twitch.tv/${match[1].toLowerCase()}`;
+    const name = /^(?:www\.|m\.)?twitch\.tv$/.test(url.hostname) && path.match(/^\/([a-z0-9_]{3,25})(?:\/(?:about|clips|home|schedule|videos)?)?\/?$/i);
+    if (!name) throw invalid;
+    return `https://www.twitch.tv/${name[1].toLowerCase()}`;
   }
-  if (!/^(?:www\.|m\.)?youtube\.com$/i.test(host)) throw new ProfileValidationError('youtubeUrl invalid');
-  const handle = url.pathname.match(/^\/@([a-z0-9_.-]{3,30})$/i);
-  if (handle) return `https://www.youtube.com/@${handle[1]}`;
-  const channel = url.pathname.match(/^\/channel\/(UC[a-z0-9_-]{22})$/i);
+  if (!/^(?:www\.|m\.)?youtube\.com$/.test(url.hostname)) throw invalid;
+  const handle = path.match(/^\/@([\p{L}\p{M}\p{N}_.·-]{3,30})(?:\/|$)/u);
+  if (handle) return `https://www.youtube.com/@${encodeURIComponent(handle[1])}`;
+  const channel = path.match(/^\/channel\/(UC[a-z0-9_-]{22})(?:\/|$)/i);
   if (channel) return `https://www.youtube.com/channel/${channel[1]}`;
-  throw new ProfileValidationError('youtubeUrl invalid');
+  throw invalid;
 }
 
 function hasExactFields(input, fields) {
@@ -163,7 +173,8 @@ export class ReaderProfiles {
     if (!includesSocials && !hasExactFields(input, LEGACY_PROFILE_FIELDS)) throw new ProfileValidationError('complete profile fields required');
     if (!Number.isSafeInteger(input.version) || input.version < 1) throw new ProfileValidationError('profile version invalid');
     const displayName = text(input.displayName, { minimum: 2, maximum: 40, field: 'displayName' });
-    const bio = text(input.bio, { minimum: 0, maximum: 280, allowNewline: true, field: 'bio' });
+    if (!hasVisibleText(displayName)) throw new ProfileValidationError('displayName has no visible characters');
+    const bio = text(bioText(input.bio), { minimum: 0, maximum: 280, allowNewline: true, field: 'bio' });
     if (input.favoriteClass !== null && !CLASSES.has(input.favoriteClass)) throw new ProfileValidationError('favoriteClass invalid');
     const current = this.row(subject);
     if (!current) throw new ProfileConflictError();

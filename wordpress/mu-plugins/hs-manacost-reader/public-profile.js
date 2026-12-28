@@ -65,23 +65,6 @@
     const words = value.trim().split(/\s+/u).filter(Boolean);
     return words.slice(0, 2).map(word => Array.from(word)[0] || '').join('').toLocaleUpperCase('ru-RU') || 'М';
   };
-  function safeSocialUrl(value, service) {
-    if (value === null || value === undefined) return null;
-    if (typeof value !== 'string' || value.length > 200 || /[\u0000-\u001f\u007f]/.test(value)) return null;
-    let url; try { url = new URL(value); } catch { return null; }
-    if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) return null;
-    const host = url.hostname.toLowerCase();
-    if (service === 'twitch') {
-      if (!/^(?:www\.)?twitch\.tv$/i.test(host)) return null;
-      const match = url.pathname.match(/^\/([a-z0-9_]{4,25})\/?$/i);
-      return match ? `https://www.twitch.tv/${match[1].toLowerCase()}` : null;
-    }
-    if (!/^(?:www\.|m\.)?youtube\.com$/i.test(host)) return null;
-    const handle = url.pathname.match(/^\/@([a-z0-9_.-]{3,30})$/i);
-    if (handle) return `https://www.youtube.com/@${handle[1]}`;
-    const channel = url.pathname.match(/^\/channel\/(UC[a-z0-9_-]{22})$/i);
-    return channel ? `https://www.youtube.com/channel/${channel[1]}` : null;
-  }
   const siteAuthor = $('[data-public-profile-site-author]');
   function clear() {
     root.toggleAttribute('data-loading', true); content.hidden = false; look.clear(hero);
@@ -93,15 +76,22 @@
     recentList.replaceChildren();
     for (const social of socialLinks) { social.node.hidden = true; social.node.removeAttribute('href'); }
   }
+  // Made here, not in the shell: the cached page may be older than this script.
+  const retry = document.createElement('button');
+  retry.type = 'button'; retry.hidden = true; retry.textContent = 'Повторить'; retry.dataset.publicProfileRetry = '';
+  retry.className = 'mc-reader__button mc-reader__button--secondary mc-ui-button mc-ui-button--secondary';
+  retry.addEventListener('click', () => { void load(); });
+  status.after(retry);
   async function load() {
     controller?.abort(); const ticket = ++generation;
     const request = new AbortController(); controller = request;
     const deadline = setTimeout(() => request.abort(), 7000);
-    clear(); status.textContent = 'Загружаем профиль…';
+    clear(); retry.hidden = true; status.textContent = 'Загружаем профиль…';
     try {
       const response = await fetch(`/reader-api/v1/readers/${id}`, { credentials: 'same-origin', cache: 'no-store', signal: request.signal });
-      const data = await response.json(); if (ticket !== generation) return;
-      if (response.status === 503) throw new Error('unavailable');
+      const missing = response.status === 404 || response.status === 400;
+      if (!response.ok && !missing) throw new Error('unavailable');
+      const data = missing ? null : await response.json(); if (ticket !== generation) return;
       const profile = data?.profile;
       const ownNumber = /^\/user\/([1-9][0-9]{0,9})\/$/.exec(profile?.profileUrl || '')?.[1];
       if (!number && response.ok && profile?.id === id && ownNumber) { location.replace(`/account/id${ownNumber}/`); return; }
@@ -134,7 +124,7 @@
       }
       look.apply(hero, { ...look.read(profile), favoriteClass: className ? profile.favoriteClass : null });
       for (const social of socialLinks) {
-        const href = safeSocialUrl(profile[`${social.service}Url`], social.service);
+        const href = look.socialUrl(profile[`${social.service}Url`], social.service);
         social.node.hidden = !href;
         if (href) social.node.href = href;
         else social.node.removeAttribute('href');
@@ -149,7 +139,11 @@
     } catch (error) {
       if (ticket !== generation) return;
       clear(); root.removeAttribute('data-loading'); content.hidden = true;
-      status.textContent = error.message === 'unavailable' ? 'Сервис профилей временно недоступен. Повторите попытку позже.' : 'Такого профиля нет: возможно, ссылка устарела или профиль скрыт.';
+      // Only the service itself can say that there is no such profile.
+      retry.hidden = error.message === 'not_found';
+      status.textContent = retry.hidden ? 'Такого профиля нет: возможно, ссылка устарела или профиль скрыт.'
+        : error.message === 'unavailable' ? 'Сервис профилей временно недоступен. Повторите попытку позже.'
+          : 'Профиль не загрузился. Проверьте соединение и повторите попытку.';
     } finally { clearTimeout(deadline); if (ticket === generation) controller = null; }
   }
   image.addEventListener('error', () => { image.hidden = true; image.removeAttribute('src'); placeholder.hidden = false; });

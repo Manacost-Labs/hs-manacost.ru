@@ -22,7 +22,7 @@ const server = createServer((request, response) => {
     meCalls += 1;
     response.writeHead(meStatus, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify(meStatus === 200
-      ? { user: { displayName: 'Читатель <b>Манакоста</b>' }, profile: { avatarUrl: '/reader-api/v1/profile/avatar?v=3' } }
+      ? { user: { displayName: 'Читатель <b>Манакоста</b>' }, profile: { number: 12, avatarUrl: '/reader-api/v1/profile/avatar?v=3' } }
       : { error: 'not_authenticated' }));
     return;
   }
@@ -43,6 +43,7 @@ try {
   const context = await browser.newContext();
   const tab = await context.newPage();
   const entry = tab.locator('.sf-menu a[data-mc-reader-entry]');
+  const number = () => tab.evaluate(() => sessionStorage.getItem('mc_reader_number'));
   const hint = async () => (await context.cookies()).find(cookie => cookie.name === 'mc_reader_signed_in')?.value;
 
   // 1. A guest without the hint never calls the Reader API from an ordinary page.
@@ -54,6 +55,7 @@ try {
   await tab.goto(`${origin}/article`);
   await tab.locator('.sf-menu .mc-reader-entry__label').waitFor();
   assert.equal(await hint(), '1');
+  assert.equal(await number(), '12', 'a profile page of this tab then knows at once that it is somebody else\'s');
   assert.equal(meCalls, 1, 'the header must reuse the page bootstrap instead of a second request');
 
   // 3. Every other page now shows the reader, escaped, in both menus.
@@ -82,7 +84,7 @@ try {
   meStatus = 401;
   await tab.goto(`${origin}/`); await tab.waitForLoadState('load');
   await tab.waitForFunction(() => !document.cookie.includes('mc_reader_signed_in=1'));
-  assert.equal(await entry.textContent(), 'Кабинет');
+  assert.equal(await entry.textContent(), 'Кабинет'); assert.equal(await number(), null, 'the number leaves with the session');
   const before = meCalls;
   await tab.goto(`${origin}/`); await tab.waitForLoadState('load');
   assert.equal(meCalls, before, 'after sign-out ordinary pages stop asking the Reader API');

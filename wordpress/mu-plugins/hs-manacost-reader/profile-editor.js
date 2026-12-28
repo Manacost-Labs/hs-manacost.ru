@@ -19,6 +19,8 @@
 	const progress = { profile: 'Сохраняем профиль…', avatar: 'Сохраняем аватар…', look: 'Сохраняем оформление…' };
 	const successes = { profile: 'Изменения сохранены.', avatar: 'Аватар обновлён.', look: 'Оформление сохранено.' };
 	const failures = { profile: 'Проверьте имя, описание, выбранный класс и ссылки.', avatar: 'Не удалось обработать изображение. Выберите другой файл.', look: 'Не удалось сохранить оформление. Выберите другой вариант.' };
+	const tooLarge = 'Файл больше 4 МБ. Выберите изображение меньшего размера.';
+	const socialHints = { twitch: 'Вставьте ссылку на канал Twitch, например twitch.tv/your_channel.', youtube: 'Вставьте ссылку на канал YouTube, например youtube.com/@your_channel.' };
 	const codepointLength = ( value ) => Array.from( value ).length;
 	const look = window.hsManacostProfileLook;
 	const hasOwn = ( value, key ) => Object.prototype.hasOwnProperty.call( value, key );
@@ -35,25 +37,28 @@
 		return url.pathname + url.search;
 	}
 
-	function safeSocialUrl( value, service ) {
-		if ( value === null || value === '' ) return null;
-		if ( typeof value !== 'string' || value.length > 200 || /[\u0000-\u001f\u007f]/.test( value ) ) throw new Error( 'invalid_profile' );
-		let url;
-		try { url = new URL( value.trim() ); } catch ( error ) { throw new Error( 'invalid_profile' ); }
-		if ( url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash ) throw new Error( 'invalid_profile' );
-		const host = url.hostname.toLowerCase();
-		if ( 'twitch' === service ) {
-			if ( ! /^(?:www\.)?twitch\.tv$/i.test( host ) ) throw new Error( 'invalid_profile' );
-			const match = url.pathname.match( /^\/([a-z0-9_]{4,25})\/?$/i );
-			if ( ! match ) throw new Error( 'invalid_profile' );
-			return `https://www.twitch.tv/${ match[ 1 ].toLowerCase() }`;
-		}
-		if ( ! /^(?:www\.|m\.)?youtube\.com$/i.test( host ) ) throw new Error( 'invalid_profile' );
-		const handle = url.pathname.match( /^\/@([a-z0-9_.-]{3,30})$/i );
-		if ( handle ) return `https://www.youtube.com/@${ handle[ 1 ] }`;
-		const channel = url.pathname.match( /^\/channel\/(UC[a-z0-9_-]{22})$/i );
-		if ( channel ) return `https://www.youtube.com/channel/${ channel[ 1 ] }`;
-		throw new Error( 'invalid_profile' );
+	/**
+	 * The avatar is stored at 256 px, so a phone photo of ten megabytes is made small here:
+	 * the service refuses it, and a slow connection does not carry it in time.
+	 * Null means a file that only the service could try, but over its limit.
+	 */
+	async function fitAvatar( file, source ) {
+		try {
+			const image = new Image();
+			await new Promise( ( resolve, reject ) => { image.onload = resolve; image.onerror = reject; image.src = source; } );
+			const { naturalWidth: width, naturalHeight: height } = image;
+			if ( file.size > 512 * 1024 || Math.max( width, height ) > 1024 ) {
+				const canvas = document.createElement( 'canvas' ), side = Math.min( width, height );
+				canvas.width = canvas.height = Math.min( 512, side );
+				const context = canvas.getContext( '2d' );
+				context.imageSmoothingQuality = 'high';
+				context.drawImage( image, ( width - side ) / 2, ( height - side ) / 2, side, side, 0, 0, canvas.width, canvas.height );
+				// Safari gives PNG here; the type of the result is the one that is sent.
+				const small = await new Promise( resolve => canvas.toBlob( resolve, 'image/webp', 0.9 ) );
+				if ( small && avatarTypes.has( small.type ) ) return small;
+			}
+		} catch ( error ) { /* The service gives its own answer about a file that this browser cannot read. */ }
+		return file.size > maxAvatarBytes ? null : file;
 	}
 
 	function validProfile( value, avatarEndpoint ) {
@@ -71,8 +76,8 @@
 			displayName: value.displayName,
 			bio: value.bio,
 			favoriteClass: value.favoriteClass,
-			twitchUrl: socialFieldsAvailable ? safeSocialUrl( value.twitchUrl, 'twitch' ) : null,
-			youtubeUrl: socialFieldsAvailable ? safeSocialUrl( value.youtubeUrl, 'youtube' ) : null,
+			twitchUrl: look.socialUrl( value.twitchUrl, 'twitch' ),
+			youtubeUrl: look.socialUrl( value.youtubeUrl, 'youtube' ),
 			socialFieldsAvailable,
 			version: value.version,
 			avatarUrl: safeAvatarPath( value.avatarUrl, avatarEndpoint ),
@@ -140,6 +145,12 @@
 		let retryAction = null;
 		let socialFieldsAvailable = false;
 
+		const askBeforeLeaving = event => { event.preventDefault(); event.returnValue = ''; };
+		function setDirty( next ) {
+			dirty = next;
+			window[ next ? 'addEventListener' : 'removeEventListener' ]( 'beforeunload', askBeforeLeaving );
+		}
+
 		const draft = () => ( {
 			displayName: name.value,
 			bio: bio.value,
@@ -195,8 +206,8 @@
 			const current = draft();
 			identity.textContent = current.displayName || 'Читатель';
 			for ( const mark of authorMarks ) {
-				let url = null;
-				try { url = current[ `${ mark.service }Url` ] ? safeSocialUrl( current[ `${ mark.service }Url` ], mark.service ) : null; } catch ( error ) { /* A malformed draft remains unmarked until fixed. */ }
+				// A malformed draft remains unmarked until fixed.
+				const url = look.socialUrl( current[ `${ mark.service }Url` ], mark.service );
 				if ( ! mark.node ) continue;
 				mark.node.hidden = ! url;
 				if ( url ) mark.node.href = url;
@@ -234,7 +245,7 @@
 		}
 
 		function updateDirtyState() {
-			dirty = Boolean( serverProfile ) && ! sameDraft( draft(), serverProfile );
+			setDirty( Boolean( serverProfile ) && ! sameDraft( draft(), serverProfile ) );
 			renderPreview();
 			if ( dirty ) {
 				showEditorStatus( 'Есть несохранённые изменения.' );
@@ -269,7 +280,7 @@
 					serverProfile = profile;
 					knownVersion = profile.version;
 					revokeLocalAvatar();
-					dirty = ! sameDraft( draft(), serverProfile );
+					setDirty( ! sameDraft( draft(), serverProfile ) );
 					setRetry( null );
 					reloadVersion.hidden = true;
 					showEditorStatus( dirty ? 'Версия обновлена. Введённый текст сохранён — проверьте его и сохраните снова.' : 'Профиль уже актуален.', 'success' );
@@ -286,7 +297,7 @@
 			knownVersion = profile.version;
 			socialFieldsAvailable = profile.socialFieldsAvailable;
 			fill( profile );
-			dirty = false;
+			setDirty( false );
 			setRetry( null );
 			reloadVersion.hidden = true;
 			showEditorStatus( '' );
@@ -305,7 +316,7 @@
 			csrfToken = '';
 			if ( notice ) notice.textContent = '';
 			knownVersion = 0;
-			dirty = false;
+			setDirty( false );
 			fill( { displayName: '', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null } );
 			identity.replaceChildren();
 			for ( const mark of authorMarks ) mark.node.hidden = true;
@@ -344,7 +355,7 @@
 				reloadVersion.hidden = false;
 				return;
 			}
-			if ( response.status === 413 ) showEditorStatus( 'Файл больше 4 МБ. Выберите изображение меньшего размера.', 'error' );
+			if ( response.status === 413 ) showEditorStatus( tooLarge, 'error' );
 			else if ( response.status === 400 ) showEditorStatus( failures[ operation ], 'error' );
 			else if ( response.status === 429 || response.status === 503 ) showEditorStatus( 'Сервис занят. Повторите попытку чуть позже.', 'error' );
 			else if ( response.status >= 500 ) {
@@ -364,8 +375,19 @@
 			setRetry( null );
 			reloadVersion.hidden = true;
 			setBusy( true, progress[ operation ] );
-			const deadline = window.setTimeout( () => requestController.abort(), 7000 );
+			let deadline = 0;
 			try {
+				if ( typeof body === 'function' ) {
+					body = await body();
+					if ( mutationGeneration !== requestGeneration ) return;
+					if ( ! body ) {
+						showEditorStatus( tooLarge, 'error' );
+						return;
+					}
+					headers = { ...headers, 'Content-Type': body.type };
+				}
+				// A picture may go through a slow connection longer than a line of text.
+				deadline = window.setTimeout( () => requestController.abort(), operation === 'avatar' ? 20000 : 7000 );
 				const response = await fetch( endpoint, { method, credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers, body } );
 				const data = await response.json().catch( ( error ) => {
 					if ( requestController.signal.aborted ) throw error;
@@ -385,7 +407,7 @@
 				if ( sentLook && localLook === sentLook ) localLook = null;
 				syncSocialFields();
 				if ( operation === 'profile' && sentDraft && sameDraft( draft(), sentDraft ) ) fill( profile );
-				dirty = ! sameDraft( draft(), serverProfile );
+				setDirty( ! sameDraft( draft(), serverProfile ) );
 				revokeLocalAvatar();
 				setRetry( null );
 				reloadVersion.hidden = true;
@@ -426,10 +448,15 @@
 			youtube.setCustomValidity( '' );
 			const displayLength = codepointLength( value.displayName.trim() );
 			if ( displayLength < 2 || displayLength > 40 ) name.setCustomValidity( 'Введите имя длиной от 2 до 40 символов.' );
+			else if ( ! /[^\p{DI}\p{Z}\p{Cc}\p{Cf}\p{M}\u2800]/u.test( value.displayName ) ) name.setCustomValidity( 'В имени должна быть хотя бы одна видимая буква, цифра или эмодзи.' );
 			if ( codepointLength( value.bio.trim() ) > 280 ) bio.setCustomValidity( 'Описание должно быть не длиннее 280 символов.' );
 			if ( socialFieldsAvailable ) {
-				try { value.twitchUrl = safeSocialUrl( value.twitchUrl, 'twitch' ); } catch ( error ) { twitch.setCustomValidity( 'Укажите ссылку вида https://twitch.tv/your_channel.' ); }
-				try { value.youtubeUrl = safeSocialUrl( value.youtubeUrl, 'youtube' ); } catch ( error ) { youtube.setCustomValidity( 'Укажите канал YouTube вида https://youtube.com/@your_channel.' ); }
+				for ( const [ service, field ] of [ [ 'twitch', twitch ], [ 'youtube', youtube ] ] ) {
+					const typed = field.value.trim(), url = look.socialUrl( typed, service );
+					if ( typed && ! url ) field.setCustomValidity( socialHints[ service ] );
+					// The reader sees the address that will be saved, before the browser checks the field.
+					else field.value = value[ `${ service }Url` ] = url;
+				}
 			} else {
 				value.twitchUrl = null;
 				value.youtubeUrl = null;
@@ -438,10 +465,9 @@
 				showEditorStatus( 'Исправьте отмеченные поля.', 'error' );
 				return false;
 			}
-			if ( socialFieldsAvailable ) {
-				twitch.value = value.twitchUrl || '';
-				youtube.value = value.youtubeUrl || '';
-			}
+			// Without the outer spaces the form equals the saved profile and has nothing left to save.
+			name.value = value.displayName;
+			bio.value = value.bio;
 			return true;
 		}
 
@@ -461,17 +487,17 @@
 		}
 
 		function uploadAvatar( file ) {
-			if ( ! file || ! avatarTypes.has( file.type ) || file.size < 1 || file.size > maxAvatarBytes ) {
-				showEditorStatus( file?.size > maxAvatarBytes ? 'Файл больше 4 МБ. Выберите изображение меньшего размера.' : 'Выберите JPEG, PNG или WebP.', 'error' );
+			if ( ! file || ! avatarTypes.has( file.type ) || file.size < 1 ) {
+				showEditorStatus( 'Выберите JPEG, PNG или WebP.', 'error' );
 				avatarInput.value = '';
 				return;
 			}
 			revokeLocalAvatar();
-			localAvatarUrl = URL.createObjectURL( file );
+			const source = localAvatarUrl = URL.createObjectURL( file );
 			renderPreview();
 			request( {
-				method: 'PUT', endpoint: options.avatarEndpoint, body: file, operation: 'avatar',
-				headers: { Accept: 'application/json', 'Content-Type': file.type, 'X-Reader-CSRF': csrfToken, 'X-Reader-Profile-Version': String( knownVersion ) },
+				method: 'PUT', endpoint: options.avatarEndpoint, body: () => fitAvatar( file, source ), operation: 'avatar',
+				headers: { Accept: 'application/json', 'X-Reader-CSRF': csrfToken, 'X-Reader-Profile-Version': String( knownVersion ) },
 				repeat: () => uploadAvatar( file ),
 			} );
 			avatarInput.value = '';

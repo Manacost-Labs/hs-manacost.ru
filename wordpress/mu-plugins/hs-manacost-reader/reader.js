@@ -520,13 +520,16 @@
 			}
 		}
 
+		// The marks of the same reader stay until the new answer: neither a focus check nor a save may blink them away.
 		async function refreshAdministrator() {
-			clearAdministrator();
+			permissionsController?.abort();
+			permissionsController = null;
 			if ( ! administrator || ! paid || ! sessionActive ) return;
-			const ticket = generation, token = currentCsrfToken;
+			const token = currentCsrfToken;
 			const permissionRequest = new AbortController();
-			const isCurrent = () => permissionsController === permissionRequest && ticket === generation && token === currentCsrfToken && sessionActive;
+			const isCurrent = () => permissionsController === permissionRequest && token === currentCsrfToken && sessionActive;
 			permissionsController = permissionRequest;
+			let answered = false;
 			const deadline = window.setTimeout( () => permissionRequest.abort(), requestTimeoutMs );
 			try {
 				const result = await readAccount( '/reader-api/v1/community/me', {
@@ -536,12 +539,16 @@
 				const { data } = result;
 				if ( ( data?.canModerateComments !== true && data?.canModerateComments !== false )
 					|| ( data?.paidSubscriber !== true && data?.paidSubscriber !== false ) ) return;
+				answered = true;
 				administrator.hidden = data.canModerateComments !== true;
 				if ( siteAuthor ) siteAuthor.hidden = data.canModerateComments || data.siteAuthor !== true;
 				paid.hidden = data.paidSubscriber !== true;
 				profileEditor.setSubscriber( data.paidSubscriber || data.canModerateComments );
 			} catch ( error ) { /* An unavailable role lookup never confers administrator UI. */ }
-			finally { window.clearTimeout( deadline ); }
+			finally {
+				window.clearTimeout( deadline );
+				if ( ! answered && isCurrent() ) clearAdministrator();
+			}
 		}
 
 		function clearPrivate() {
@@ -633,7 +640,11 @@
 			const wasActive = sessionActive;
 			const nextFavoritesOwnerId = typeof data.profile.id === 'string' ? data.profile.id : '';
 			if ( ! wasActive ) clearPrivate();
-			else if ( favoritesOwnerId !== nextFavoritesOwnerId ) clearFavorites();
+			else if ( favoritesOwnerId !== nextFavoritesOwnerId ) {
+				clearFavorites();
+				clearAdministrator();
+				profileEditor.setSubscriber( null );
+			}
 			profileEditor.applySession( data.profile, data.csrfToken, {
 				preserveDraft: wasActive && refreshOptions.preserveDraft,
 				acceptVersion: refreshOptions.acceptVersion,
@@ -697,6 +708,7 @@
 				// Keep the draft and outstanding removals for the same owner, but
 				// discard the private lists and counts until identity is confirmed.
 				clearAccountLists();
+				clearAdministrator();
 				showPreservedRetry( 'Не удалось обновить вход. Изменения в форме сохранены.' );
 			} else {
 				showRetry( timeout ? 'Проверка входа заняла слишком много времени. Повторите попытку.' : 'Не удалось проверить вход. Повторите попытку.' );
@@ -710,7 +722,6 @@
 			favoritesConfirmed = false;
 			// A pending read belongs to the old generation. Keep completed activity for the same owner.
 			cancelActivityLoad();
-			clearAdministrator();
 			if ( controller ) controller.abort();
 			const requestController = new AbortController();
 			const requestGeneration = ++generation;
@@ -753,7 +764,6 @@
 			onMutationStart: () => {
 				window.hsManacostReaderBootstrap?.invalidate?.( 'profile_mutation' );
 				cancelActivityLoad();
-				permissionsController?.abort();
 				generation += 1;
 				if ( controller ) controller.abort();
 				controller = null;
@@ -765,7 +775,9 @@
 				guest( 'Сессия завершена. Войдите через HearthPulse снова.' );
 			},
 		} );
-		logoutButton.addEventListener( 'click', () => logoutRequest( currentCsrfToken ) );
+		logoutButton.addEventListener( 'click', () => {
+			if ( ! profileEditor.isDirty() || confirm( 'Изменения профиля не сохранены. Выйти без них?' ) ) logoutRequest( currentCsrfToken );
+		} );
 		root.querySelector( '[data-reader-open-editor]' ).addEventListener( 'click', () => openTab( 'settings', true ) );
 		favoritesMore?.addEventListener( 'click', () => { void loadFavorites(); } );
 		search?.addEventListener( 'input', renderFavorites );

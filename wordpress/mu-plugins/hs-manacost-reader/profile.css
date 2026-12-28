@@ -81,7 +81,9 @@
 .mc-profile .mc-profile__role--vip::before{background-image:url(roles/vip.svg?v=8ad3d0ed);}
 .mc-profile .mc-profile__hero .mc-profile__meta .mc-profile__role--vip{color:#f0c462;}
 .mc-profile .mc-profile__hero .mc-profile__meta .mc-profile__id{color:#c3d0dc;font-variant-numeric:tabular-nums;}
-.mc-profile .mc-profile__hero .mc-profile__bio{margin:0;color:#dce6ef;font:400 16px/24px var(--mc-ui-body);white-space:pre-wrap;}
+.mc-public-profile [data-public-profile-retry]{margin-top:12px;}
+/* Fifteen lines hold any 280 characters; a column of line breaks must not push the page away. */
+.mc-profile .mc-profile__hero .mc-profile__bio{margin:0;max-height:360px;overflow:hidden;color:#dce6ef;font:400 16px/24px var(--mc-ui-body);white-space:pre-wrap;}
 .mc-profile .mc-profile__actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
 .mc-profile :is(.mc-profile__button,.mc-profile__plain){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:0;padding:0 18px;border:0;border-radius:4px;background:var(--mc-p-gold);color:#1d1606;font:700 14px/20px var(--mc-ui-body);text-shadow:none;cursor:pointer;}
 .mc-profile .mc-profile__button:hover:not(:disabled){background:#edbd5a;}

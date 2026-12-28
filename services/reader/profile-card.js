@@ -41,13 +41,30 @@ export function commentsWord(count) {
   return n > 10 && n < 20 ? 'комментариев' : last === 1 ? 'комментарий' : last >= 2 && last <= 4 ? 'комментария' : 'комментариев';
 }
 
+// Advances of DejaVu Sans Bold in hundredths of the font size, rounded up. This is the font the server draws with.
+const ADVANCES = new Map([
+  [38, " '\\/|,.IJІЇijlії·"], [48, ':;-f!()[]t'], [60, '_`r–"*гґт?zзcsсэє'], [66, 'LвьГҐxхя«»vyу'], [70, 'kaeаекEFToочЕТ$0123456789бнп'],
+  [75, 'иbdghnpqu{}рЗSYZCPлРСЭЄц'], [81, 'ъBБВЬAKRVXАУХЯдЧ'], [86, 'UмКG#+<=>DHN^~ИЛНПOQО'], [94, '&ДыwЦЪ'], [101, 'ю@MжфМФ—…%'], [111, 'ЫmшWщ'], [121, 'Ю№'], [133, 'ЖШЩ'],
+].flatMap(([advance, chars]) => [...chars].map(char => [char, advance / 100])));
+// Hieroglyphs and emoji come from other fonts; none of them is wider than this.
+const WIDEST = 1.35;
+
+function advance(char) {
+  if (/[\p{M}\p{Cf}]/u.test(char)) return 0;
+  return ADVANCES.get([...char.normalize('NFD')][0]) ?? WIDEST;
+}
+
+/** Width of a bold line in font sizes. */
+export const lineWidth = value => [...value].reduce((sum, char) => sum + advance(char), 0);
+
 /** Fit the name on one line: shrink the font, then cut with an ellipsis. */
 export function fitName(name, width = TEXT_WIDTH) {
   const chars = [...String(name).replace(/\s+/g, ' ').trim()];
-  const em = 0.66; // generous average advance of a bold Cyrillic glyph
-  for (const size of [88, 76, 64, 56]) if (chars.length * size * em <= width) return { text: chars.join(''), size };
-  const size = 56; const fit = Math.max(1, Math.floor(width / (size * em)) - 1);
-  return { text: `${chars.slice(0, fit).join('').trimEnd()}…`, size };
+  const text = chars.join('');
+  for (const size of [88, 76, 64, 56]) if (lineWidth(text) * size <= width) return { text, size };
+  const size = 56;
+  while (chars.length > 1 && lineWidth(`${chars.join('')}…`) * size > width) chars.pop();
+  return { text: `${chars.join('').trimEnd()}…`, size };
 }
 
 function initial(name) {
@@ -218,7 +235,7 @@ export function createChildRenderer({ idleMs = 3000, maxRenders = 8, timeoutMs =
 }
 
 // Bump when the card design changes so stored cards are drawn again.
-const CARD_DESIGN = 3;
+const CARD_DESIGN = 4;
 
 /**
  * Cards are drawn once per profile state and stored (in SQLite when a database

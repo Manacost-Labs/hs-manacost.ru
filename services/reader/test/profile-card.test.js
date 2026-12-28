@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
-import { childOptions, commentsWord, createChildRenderer, createProfileCards, fitName, ProfileCardBusyError, renderProfileCard } from '../profile-card.js';
+import { childOptions, commentsWord, createChildRenderer, createProfileCards, fitName, lineWidth, ProfileCardBusyError, renderProfileCard } from '../profile-card.js';
 import { avatarPresetBytes } from '../avatar-presets.js';
 
 test('comment counts are declined in Russian', () => {
@@ -14,6 +14,21 @@ test('long names shrink and then end with an ellipsis', () => {
   assert.deepEqual(fitName('Zulut'), { text: 'Zulut', size: 88 });
   const long = fitName('Очень длинное имя читателя Манакоста ab');
   assert.equal(long.size, 56); assert.ok(long.text.endsWith('…')); assert.ok(long.text.length < 40);
+});
+
+test('a name of wide letters stays inside its 704 px and a narrow one is not cut without need', async () => {
+  for (const name of ['ЩЩЩЩЩЩЩЩЩЩЩЩ', 'ШИРОКОЕ ИМЯ ЖУЖЖАЩЕЕ', 'WWWWWWWWWWWWWWWWWW', '漢字漢字漢字漢字漢字漢字', '😀'.repeat(40)]) {
+    const { text, size } = fitName(name);
+    assert.ok(lineWidth(text) * size <= 704, `${name}: ${lineWidth(text) * size}`);
+    // The card says the same: nothing white is drawn in the right margin.
+    const card = await renderProfileCard({ number: 7, name, favoriteClass: null, comments: 0, avatar: null });
+    const margin = await sharp(card).extract({ left: 432 + 704 + 2, top: 250, width: 60, height: 90 }).png().toBuffer();
+    const { channels } = await sharp(margin).stats();
+    assert.ok(channels[0].max < 120, `${name} reaches the edge: ${channels[0].max}`);
+  }
+  assert.deepEqual(fitName('Иллидан Ярость').text, 'Иллидан Ярость');
+  assert.deepEqual(fitName('i'.repeat(20)), { text: 'i'.repeat(20), size: 88 });
+  assert.equal(lineWidth('é'), lineWidth('e'), 'an accent adds no width');
 });
 
 test('the card is a 1200×630 JPEG with or without an avatar, and markup in a name is only text', async () => {

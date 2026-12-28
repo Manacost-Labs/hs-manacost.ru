@@ -289,7 +289,9 @@ echo json_encode($out);'''
         # Two negative kinds and the one-line empty comment field (same day) took about 2.5 KB, 1.6 KB of it pictures.
         # The strip with the look over the pinned settings tabs (same day) took about 5 KB, all in the account.
         # The header from edge to edge and its own phone layout (same day) took about 0.5 KB, all on profile pages.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 254_000)
+        # The repair of profile faults (same day) took about 2.5 KB: photos made small before the upload, pasted
+        # channel links, a repeat button, the question about unsaved text and marks that stay during a check.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 256_500)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
@@ -300,7 +302,8 @@ echo json_encode($out);'''
         self.assertLessEqual((PHP.parent / 'bootstrap.js').stat().st_size, 2_500)
         # Loaded on every public page, so it keeps its own small guard.
         # +0.2 KB: the cabinet's session check starts on hover/tap (owner request, 2026-12-14).
-        self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_900)
+        # +0.3 KB: the reader's own number, so that other profiles open at once (owner request, 2026-12-28).
+        self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 3_250)
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
         # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).
         self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 43_800)
