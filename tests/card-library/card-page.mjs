@@ -110,14 +110,10 @@ await page.route(metadata, route => route.fulfill({
 	headers: { 'Access-Control-Allow-Origin': '*' },
 	json: { data: { id: fixture.card.id, token_ids: [child, 'JAIL_EVENT_100t', child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
-// Deck pictures asked for since the page was opened.
-let renders = 0;
-page.on('request', request => { if (request.isNavigationRequest()) renders = 0; });
 const stylesRequested = new Set();
 let extraDeckRequests = 0;
 let uploadedDeckRequests = 0;
 await page.route('https://api.decks.hs-manacost.ru/render**', route => {
-	renders++;
 	stylesRequested.add(new URL(route.request().url()).searchParams.get('image_style'));
 	if (route.request().url().includes('AAECAwQFBgcJ')) extraDeckRequests++;
 	if (route.request().url().includes('AAECAwQFBgcK')) uploadedDeckRequests++;
@@ -466,6 +462,8 @@ check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only requ
 await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
 check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
 	card.querySelector('.deck-header').getBoundingClientRect().bottom >= 12), 'Gap between chips and parchment');
+// Counted by the open page itself: the one being left can still ask for a picture while a reload is on its way.
+const renders = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => entry.name.startsWith('https://api.decks.hs-manacost.ru/render')).length);
 check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view-v3')) === 'deckview', 'A picture is requested once for all views and the choice is remembered');
 await page.locator('.hscl-builds [data-view="list"]').click();
 // Simulate two decoders that never finish and shorten only their watchdogs.
