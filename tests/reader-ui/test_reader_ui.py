@@ -203,7 +203,7 @@ echo json_encode($GLOBALS['assets']);'''
         php = subprocess.run(['php', '-r', "define('ABSPATH', '/'); require $argv[1]; echo json_encode(hs_reader_reaction_kinds());", str(plugin / 'article-reactions.php')], check=True, capture_output=True, text=True)
         kinds = json.loads(php.stdout)
         script = (plugin / 'reactions.js').read_text()
-        listed = re.search(r'const kinds = Object\.freeze\(\[(.+)\]\);', script).group(1)
+        listed = re.search(r'const kinds = Object\.freeze\(\[(.+?)\]\);', script, re.S).group(1)
         self.assertEqual(re.findall(r"\['(\w+)', '([^']+)'\]", listed), list(kinds.items()))
         service = (ROOT / 'services/reader/comment-reactions.js').read_text()
         self.assertEqual(re.findall(r"'(\w+)'", re.search(r'export const KINDS = \[(.+)\];', service).group(1)), list(kinds))
@@ -231,7 +231,7 @@ echo json_encode($out);'''
         answer = json.loads(subprocess.run(['php', '-r', code, str(PHP.parent / 'article-reactions.php')], check=True, capture_output=True, text=True).stdout)
         article = answer.pop('article')
         self.assertTrue(article.startswith('<p>Текст</p><aside class="mc-reader-ui mc-article-reactions" data-article-reactions data-post-id="7"'))
-        self.assertEqual(article.count('<button type="button"'), 6)
+        self.assertEqual(article.count('<button type="button"'), 8)
         self.assertNotIn('<img', article, 'the optimizers of pictures have nothing to rewrite here')
         self.assertEqual(set(answer.values()), {'<p>Текст</p>'})
 
@@ -283,9 +283,10 @@ echo json_encode($out);'''
         # Name styles, titles, phrases, effects, colours and favourite cards of a
         # profile (owner request, 2026-12-28) took about 36 KB, 5 KB of it on articles.
         # The marks of an administrator and a site author (same day) took about 1.5 KB.
-        # Six kinds of reactions and the row at the end of an article (same day) took about 9 KB, all on articles.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 245_000)
-        self.assertLessEqual((PHP.parent / 'emoji.webp').stat().st_size, 12_000)
+        # The kinds of reactions and the row at the end of an article (same day) took about 9 KB, all on articles.
+        # Two negative kinds and the one-line empty comment field (same day) took about 2.5 KB, 1.6 KB of it pictures.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 247_500)
+        self.assertLessEqual((PHP.parent / 'emoji.webp').stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)
@@ -299,7 +300,7 @@ echo json_encode($out);'''
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
         # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).
         self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 43_800)
-        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 18_800)
+        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 19_400)
 
     @classmethod
     def setUpClass(cls):

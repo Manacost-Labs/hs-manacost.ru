@@ -140,6 +140,10 @@ try {
         `${key} remains inside author header at ${width}px`);
     }
     assert.ok(layout.targets.every(height => height >= 44 && height <= 48), 'comment actions retain compact touch targets');
+    const idle = await page.locator('[data-comments-form]').evaluate(node => ({ field: node.querySelector('textarea').getBoundingClientRect().height,
+      buttons: node.querySelectorAll('[data-comments-submit],[data-comments-attachment-picker]').values().some(button => button.checkVisibility()) }));
+    assert.deepEqual(idle, { field: 44, buttons: false }, `an empty field is one line at ${width}px`);
+    await page.getByLabel('Комментарий', { exact: true }).focus();
     const composerHeight = await page.locator('[data-comments-form]').evaluate(node => node.getBoundingClientRect().height);
     const composerActions = await page.locator('[data-comments-form]').evaluate(node => {
       const rect = selector => {
@@ -237,6 +241,7 @@ try {
   await zoomPage.locator('.mc-comments__body').waitFor();
   assert.equal(await zoomPage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, '200% zoom-equivalent reflow must not overflow');
   assert.equal(await zoomPage.locator('[data-comments-consent]').count(), 0, 'there is no extra publication checkbox');
+  await zoomPage.getByLabel('Комментарий', { exact: true }).focus();
   assert.equal(await zoomPage.getByRole('button', { name: 'Прикрепить изображение' }).isVisible(), true);
   assert.equal(await zoomPage.getByRole('button', { name: 'Опубликовать', exact: true }).isVisible(), true);
   assert.equal(await zoomPage.getByRole('link', { name: author.name }).isVisible(), true);
@@ -278,6 +283,7 @@ try {
   assert.equal(articleFavoriteWrites.at(-1).method, 'DELETE');
   const uploadsBeforeFilePicker = attachmentUploads;
   const attachmentPicker = page.locator('[data-comments-attachment-picker]');
+  await page.getByLabel('Комментарий', { exact: true }).focus();
   await attachmentPicker.hover();
   assert.equal(await attachmentPicker.evaluate(element => getComputedStyle(element).transform), 'none', 'hover keeps the attachment action geometrically stable');
   await page.mouse.down();

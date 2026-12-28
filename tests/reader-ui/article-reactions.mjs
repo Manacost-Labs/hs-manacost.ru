@@ -18,10 +18,10 @@ const assets = new Map([
   ...['ui.css', 'reactions.css', 'bootstrap.js', 'reactions.js', 'emoji.webp'].map(name => [`/${name}`,
     [{ css: 'text/css', js: 'text/javascript', webp: 'image/webp' }[name.split('.')[1]], readFileSync(`${plugin}/${name}`)]]),
 ]);
-const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'];
+const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad', 'angry', 'dislike'];
 const row = (counts, selected = null) => ({ reactions: kinds.map((kind, index) => ({ kind, count: counts[index], selected: kind === selected })) });
 let state, status, session, held, hold, reads, writes, bootstraps;
-const reset = () => { state = row([128, 41, 17, 1240, 3, 0]); status = 200; session = null; held = []; hold = false; reads = 0; writes = []; bootstraps = 0; };
+const reset = () => { state = row([128, 41, 17, 1240, 3, 0, 9, 12400]); status = 200; session = null; held = []; hold = false; reads = 0; writes = []; bootstraps = 0; };
 reset();
 const json = (response, code, value) => { response.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); response.end(JSON.stringify(value)); };
 function vote(kind) {
@@ -69,16 +69,17 @@ try {
     const before = await place();
     hold = false; json(held.pop(), 200, state); await button('Нравится: 128').waitFor();
     assert.equal(await place(), before, `the counts move nothing at ${width}px`);
-    assert.deepEqual(await group.locator('.mc-article-reactions__count').allInnerTexts(), ['128', '41', '17', '1,2К', '3', '']);
+    assert.deepEqual(await group.locator('.mc-article-reactions__count').allInnerTexts(), ['128', '41', '17', '1,2К', '3', '', '9', '12К']);
     await button('Огонь: 17').click(); await button('Огонь: 18').waitFor();
     await until(() => writes.length, 'the choice was not sent');
     // The picture that has just been pressed jumps over the edge of its button for a moment.
     await group.evaluate(node => Promise.all(node.getAnimations({ subtree: true }).map(animation => animation.finished)));
     const boxes = await group.getByRole('button').evaluateAll(nodes => nodes.map(node => {
       const box = node.getBoundingClientRect(), style = getComputedStyle(node);
-      return { top: box.top, width: Math.round(box.width), height: box.height, fits: node.scrollWidth <= node.clientWidth, color: style.color, background: style.backgroundColor };
+      return { top: box.top, width: Math.round(box.width), height: box.height, fits: node.scrollWidth <= node.clientWidth && node.lastElementChild.getBoundingClientRect().height < 20 && node.lastElementChild.getBoundingClientRect().right <= box.right, color: style.color, background: style.backgroundColor };
     }));
-    assert.ok(boxes.every(box => box.top === boxes[0].top && Math.abs(box.width - boxes[0].width) <= 1 && box.width >= 44 && box.height >= 52 && box.fits), `six equal buttons in one row at ${width}px: ${JSON.stringify(boxes)}`);
+    const columns = width === 1280 || width === 768 ? 8 : 4;
+    assert.ok(boxes.every((box, index) => box.top === boxes[index - index % columns].top && Math.abs(box.width - boxes[0].width) <= 1 && box.width >= 44 && box.height >= 52 && box.fits), `equal buttons, ${columns} in a row at ${width}px: ${JSON.stringify(boxes)}`);
     const light = color => color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
       .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
     await page.waitForTimeout(200);
@@ -92,13 +93,13 @@ try {
   }
 
   // One vote: another kind replaces it, the same kind takes it back.
-  await open(); assert.deepEqual(await names(), ['Нравится: 128', 'Обожаю: 41', 'Огонь: 17', 'Смешно: 1240', 'Ого: 3', 'Грустно: 0']);
+  await open(); assert.deepEqual(await names(), ['Нравится: 128', 'Обожаю: 41', 'Огонь: 17', 'Смешно: 1240', 'Ого: 3', 'Грустно: 0', 'Злит: 9', 'Не нравится: 12400']);
   await button(/^Грустно/).press('Enter'); await until(() => writes.length === 1, 'the first vote');
   await button(/^Ого:/).click(); await until(() => writes.length === 2, 'the second vote');
-  assert.deepEqual(await names(), ['Нравится: 128', 'Обожаю: 41', 'Огонь: 17', 'Смешно: 1240', 'Ого: 4 *', 'Грустно: 0']);
+  assert.deepEqual(await names(), ['Нравится: 128', 'Обожаю: 41', 'Огонь: 17', 'Смешно: 1240', 'Ого: 4 *', 'Грустно: 0', 'Злит: 9', 'Не нравится: 12400']);
   await button(/^Ого:/).click(); await until(() => writes.length === 3, 'the vote is taken back');
   assert.deepEqual(writes, [['sad', '', '1'], ['wow', '', '1'], [null, '', '1']], 'a guest sends no CSRF value');
-  assert.deepEqual(await names(), ['Нравится: 128', 'Обожаю: 41', 'Огонь: 17', 'Смешно: 1240', 'Ого: 3', 'Грустно: 0']);
+  assert.deepEqual(await names(), ['Нравится: 128', 'Обожаю: 41', 'Огонь: 17', 'Смешно: 1240', 'Ого: 3', 'Грустно: 0', 'Злит: 9', 'Не нравится: 12400']);
 
   // While one press travels, only the last of the next ones follows it.
   reset(); await open(); hold = true;
@@ -124,6 +125,12 @@ try {
   status = 200; await button(/^Огонь/).click(); await until(async () => (await names())[2] === 'Огонь: 18 *', 'works again');
   assert.equal(await group.getByRole('alert').count(), 0);
 
+  // A service older than the page: a kind it does not know is refused and does not stay pressed.
+  reset(); const six = value => ({ reactions: value.reactions.slice(0, 6) }); state = six(state); hold = true; await page.goto(origin); await until(() => held.length, 'counts are held');
+  await button(/^Злит/).click(); assert.equal((await names())[6], 'Злит: 1 *'); status = 400; hold = false; json(held.pop(), 200, state);
+  await group.getByRole('alert').filter({ hasText: 'Не удалось сохранить' }).waitFor();
+  assert.deepEqual((await names()).slice(5), ['Грустно: 0', 'Злит: 0', 'Не нравится: 0']);
+
   // The session of another tab: the CSRF value is asked again once, never in a circle.
   reset(); await open(); await button(/^Ого:/).click(); await until(() => writes.length === 1, 'guest vote');
   session = 'new-session'; status = request => request.headers['x-reader-csrf'] === session ? 200 : 403;
@@ -135,7 +142,7 @@ try {
   reset(); await open('?far'); await page.waitForTimeout(300); assert.equal(reads, 0);
   await page.evaluate(() => scrollTo(0, 1e6)); await until(() => reads === 1, 'asked near the end');
   reset(); status = 503; await page.goto(origin); await until(() => reads === 1, 'asked');
-  assert.deepEqual(await names(), ['Нравится', 'Обожаю', 'Огонь', 'Смешно', 'Ого', 'Грустно']);
+  assert.deepEqual(await names(), ['Нравится', 'Обожаю', 'Огонь', 'Смешно', 'Ого', 'Грустно', 'Злит', 'Не нравится']);
   assert.equal(await group.getByRole('alert').count(), 0);
   assert.deepEqual(errors, []);
   console.log('article-reactions: pass');

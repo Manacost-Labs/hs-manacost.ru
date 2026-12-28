@@ -14,12 +14,14 @@ defined( 'ABSPATH' ) || exit;
  */
 function hs_reader_reaction_kinds(): array {
 	return array(
-		'like'   => 'Нравится',
-		'thanks' => 'Обожаю',
-		'fire'   => 'Огонь',
-		'laugh'  => 'Смешно',
-		'wow'    => 'Ого',
-		'sad'    => 'Грустно',
+		'like'    => 'Нравится',
+		'thanks'  => 'Обожаю',
+		'fire'    => 'Огонь',
+		'laugh'   => 'Смешно',
+		'wow'     => 'Ого',
+		'sad'     => 'Грустно',
+		'angry'   => 'Злит',
+		'dislike' => 'Не нравится',
 	);
 }
 

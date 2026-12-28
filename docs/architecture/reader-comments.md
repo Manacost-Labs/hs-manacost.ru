@@ -48,7 +48,7 @@ ten-minute public cache policy.
 | Method and path | Contract |
 | --- | --- |
 | GET `/threads/{postId}/comments` | Oldest first, 20 per page, public reaction counts |
-| GET `/threads/{postId}/reactions` | Reactions to the article: six `{kind,count,selected}`. No session is needed; a session that cannot be verified hides only the own choice. |
+| GET `/threads/{postId}/reactions` | Reactions to the article: one per kind, `{kind,count,selected}`. No session is needed; a session that cannot be verified hides only the own choice. |
 | PUT `/threads/{postId}/reactions` | Exact `{reaction}`, a kind or null. Readers send CSRF as usual. Guests need the same origin and `X-Reader-Reaction: 1`. |
 | POST `/threads/{postId}/comments` | Exact `{body,parentId,operationId,profileVersion,attachmentId}`. Use null for absent parent and attachment. The server publishes immediately. |
 | DELETE `/comments/{UUID}` | Owner only, exact `{version}` |
@@ -68,7 +68,7 @@ profile, bookmarks and login session are separate.
 
 ## Reactions to an article
 
-The row of six buttons follows the article text (`article-reactions.php`, `reactions.js`)
+The row of buttons, one per kind, follows the article text (`article-reactions.php`, `reactions.js`)
 wherever comments are allowed. One visitor has one reaction per article and may
 change it or take it back. The kinds are those of the comments.
 

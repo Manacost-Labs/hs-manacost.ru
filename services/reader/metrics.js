@@ -10,7 +10,7 @@ export class ReaderMetrics {
   start() { return this.now(); }
 
   record(route, status, startedAt) {
-    const key = String(route).replace(/[0-9a-f-]{8,}/gi, ':id');
+    const key = String(route).replace(/[0-9a-f-]{8,}/gi, ':id').replace(/\/\d+(?=\/|$)/g, '/:id');
     const metric = this.routes.get(key) ?? { requests: 0, errors: 0, throttled: 0, samples: [] };
     const elapsed = Math.max(0, this.now() - startedAt);
     metric.requests += 1;

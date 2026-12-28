@@ -32,10 +32,10 @@ const assets = new Map([
   ['/comments.css', ['text/css', readFileSync(`${plugin}/comments.css`)]],
   ['/ui.css', ['text/css', readFileSync(`${plugin}/ui.css`)]],
 ]);
-// The first three kinds alone are the answer of a service older than 2026-12-28. Flows with `kinds.length` 6 follow at the end.
-const allKinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'];
+// The first three kinds alone are the answer of a service older than 2026-12-28. Flows with all kinds follow at the end.
+const allKinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad', 'angry', 'dislike'];
 let kinds = allKinds.slice(0, 3);
-const reactions = (selected = null, counts = [5, 2, 1, 0, 0, 0]) => kinds.map((kind, index) => ({ kind, count: counts[index], selected: kind === selected }));
+const reactions = (selected = null, counts = [5, 2, 1, 0, 0, 0, 0, 0]) => kinds.map((kind, index) => ({ kind, count: counts[index], selected: kind === selected }));
 const author = () => ({
   id: authorId, name: 'Автор', bio: 'Колоды', favoriteClass: 'mage', profileUrl: `/account/?reader=${authorId}`,
   avatarVersion: 'A'.repeat(32), avatarUrl: `/reader-api/v1/readers/${authorId}/avatar?v=${'A'.repeat(32)}`,
@@ -336,40 +336,40 @@ try {
   assert.equal(await page.locator('[data-community-admin]').count(), 0, 'stale permission cannot restore admin UI after pagehide');
   assert.equal(await reaction('like').count(), 0, 'stale reaction cannot restore cleared pagehide rows');
 
-  // All six kinds: only those somebody chose stand under a comment, the last button shows the rest.
+  // All kinds: only those somebody chose stand under a comment, the last button shows the rest.
   kinds = allKinds;
   const visible = () => page.locator(`[data-comment-id="${commentId}"] [data-reaction]:visible`).evaluateAll(nodes => nodes.map(node => node.dataset.reaction + (node.getAttribute('aria-label').match(/: \d+$/)?.[0] ?? '')));
   const more = page.locator(`[data-comment-id="${commentId}"]`).getByRole('button', { name: 'Другая реакция' });
   const less = page.locator(`[data-comment-id="${commentId}"]`).getByRole('button', { name: 'Свернуть реакции' });
   const focused = () => page.evaluate(() => document.activeElement?.dataset.reaction ?? null);
   for (const width of [320, 390, 1280]) {
-    reset(); rows = [comment({ reactions: reactions(null, [0, 2, 0, 0, 0, 0]) }), comment({ id: secondId, parentId: commentId, reactions: reactions(null, [1200, 1, 1, 1, 1, 1]) })];
+    reset(); rows = [comment({ reactions: reactions(null, [0, 2, 0, 0, 0, 0, 0, 0]) }), comment({ id: secondId, parentId: commentId, reactions: reactions(null, [1200, 1, 1, 1, 1, 1, 1, 1]) })];
     await page.setViewportSize({ width, height: 760 }); await load();
     assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'more']);
     assert.match(await page.locator(`[data-comment-id="${secondId}"] [data-reaction="like"]`).innerText(), /^1,2К$/);
     await more.click();
-    assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'fire: 0', 'laugh: 0', 'wow: 0', 'sad: 0', 'more']);
+    assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'fire: 0', 'laugh: 0', 'wow: 0', 'sad: 0', 'angry: 0', 'dislike: 0', 'more']);
     const boxes = await page.locator('.mc-comments__reactions').evaluateAll(groups => groups.map(group => {
       const limit = group.closest('.mc-comments__comment').getBoundingClientRect().right;
       return [...group.children].map(node => { const box = node.getBoundingClientRect(); return { width: box.width, height: box.height, over: box.right - limit }; });
     }));
     assert.ok(boxes.flat().every(box => box.width >= 44 && box.height >= 44 && box.over <= .5), `reactions fit and are easy to press at ${width}px: ${JSON.stringify(boxes)}`);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `six reactions fit ${width}px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `all reactions fit ${width}px`);
   }
   assert.equal(await page.locator('.mc-emoji--sad').first().evaluate(async node => {
     const image = new Image(); image.src = getComputedStyle(node).backgroundImage.slice(5, -2); await image.decode(); return image.naturalWidth / image.naturalHeight;
-  }), 6, 'the pictures are one strip of six');
+  }), 8, 'the pictures are one strip of eight');
   // Keyboard: Escape closes and returns to the button, a choice closes and keeps the focus on what was chosen.
   await less.focus(); await page.keyboard.press('Escape'); await more.waitFor();
   assert.equal(await focused(), 'more'); assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'more']);
   await page.keyboard.press('Enter'); await less.waitFor();
-  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Enter'); await saved('sad', true);
-  await page.waitForFunction(() => document.activeElement?.dataset.reaction === 'sad');
-  assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'sad: 1', 'more']);
-  await page.keyboard.press('Enter'); await saved('sad', false);
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Enter'); await saved('dislike', true);
+  await page.waitForFunction(() => document.activeElement?.dataset.reaction === 'dislike');
+  assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'dislike: 1', 'more']);
+  await page.keyboard.press('Enter'); await saved('dislike', false);
   await page.waitForFunction(() => document.activeElement?.dataset.reaction === 'more');
   assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'more'], 'a kind nobody has chosen leaves, the focus stays in the row');
-  assert.deepEqual(reactionWrites.map(write => write.reaction), ['sad', null]);
+  assert.deepEqual(reactionWrites.map(write => write.reaction), ['dislike', null]);
   await more.click(); await draft().click(); await more.waitFor();
   assert.deepEqual(await visible(), ['like: 0', 'thanks: 2', 'more'], 'a press elsewhere closes the row');
   console.log('community-browser: pass');

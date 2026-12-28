@@ -193,7 +193,7 @@ try {
     await field.waitFor();
     await guest.getByText('Пока нет комментариев.', { exact: true }).waitFor();
     const box = await guest.locator('[data-mc-comments]').boundingBox();
-    assert.ok(box.height <= 200, 'Guest composer fits 200px at ' + width + ': ' + box.height);
+    assert.ok(box.height <= 120, 'An empty guest form fits 120px at ' + width + ': ' + box.height);
     const initial = await field.boundingBox();
     await field.focus();
     assert.ok((await field.boundingBox()).height > initial.height && await login.isHidden());
@@ -619,6 +619,8 @@ try {
   await deletionStarted;
   await page.mouse.click(1, 1);
   assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+  assert.deepEqual(await page.locator('[data-comments-form]').evaluate(node => [node.querySelector('textarea').offsetHeight, node.querySelector('[data-comments-submit]').disabled, node.querySelector('[data-comments-submit]').offsetHeight]),
+    [44, true, 0], 'work elsewhere does not open the empty form: the list under it would jump');
   const beforeDeleteRefresh = held.comments.length;
   finishDelete();
   await page.locator(`[data-comment-id="${commentId}"]`).waitFor({ state: 'detached' });
