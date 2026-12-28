@@ -35,6 +35,10 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
 - «Лента колод» with a gold trophy (`lead` in `tree.php`) is the first button of the bar and the first row of the
   phone panel, as in the old menu. The desktop second row ends with «Библиотека карт» and «Патчи»
   (`/patches/`); phones have no second row and reach «Патчи» from «Новости».
+- «Новая главная» / «Старая главная» (gold outline) stands before Telegram in the second row and above «Кабинет» in the
+  phone panel while [hs-new-home](new-home.md) is on. Both links are in the markup; its script marks `<html>` and the
+  stylesheet shows the one that leads to the other page. Up to 1199px the row's Telegram link gives way to it: the
+  Telegram strip is right below.
 - On phones the theme still pins the bar; `hs-manacost-nav-menu/header.js` tucks it away on scroll down and
   shows it on scroll up, never while the panel is open or a control has keyboard focus.
 - The phone panel's shade is an element of the header (`.hs-hdr__shade`), so a tap on it only closes the panel and

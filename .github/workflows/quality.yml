@@ -726,6 +726,9 @@ jobs:
       - name: Check the leaderboards catalogue
         if: matrix.suite == 'leaderboards'
         run: bash ops/integration/leaderboards.sh
+      - name: Check the new home page and the menu switch between home pages
+        if: matrix.suite == 'new-home'
+        run: bash ops/integration/new-home.sh
       - name: Check Assemble and its expansion banner
         if: matrix.suite == 'assemble' || contains(fromJSON(needs.plan.outputs.groups)[matrix.suite], 'assemble')
         run: ops/ci/lanes.sh run bash ops/integration/assemble.sh
