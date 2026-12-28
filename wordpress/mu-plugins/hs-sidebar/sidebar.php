@@ -143,7 +143,8 @@ final class HS_Sidebar {
 		if ( is_singular( 'hs_deck' ) ) {
 			return '';
 		}
-		$mode = HS_New_Home_Labels::mode( self::categories() );
+		// News of a mode keep the numbers of that mode.
+		$mode = HS_New_Home_Labels::mode( array_values( array_diff( self::categories(), HS_New_Home_Labels::NEWS ) ) );
 		if ( in_array( $mode, self::NO_NUMBERS, true ) ) {
 			return '';
 		}

@@ -50,6 +50,7 @@ final class WP_Post {
 final class WP_Query {
 	public array $posts = array();
 	public function __construct( array $args ) {
+		$GLOBALS['last_query'] = $args;
 		$found = array_filter(
 			$GLOBALS['posts'],
 			static function ( WP_Post $post ) use ( $args ): bool {

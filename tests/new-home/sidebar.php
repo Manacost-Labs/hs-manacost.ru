@@ -1,6 +1,6 @@
 <?php
 // Right column of articles and archives, on the stubs of verify.php: which widget gives way to which part.
-function did_action( $hook ) { return 1; }
+function did_action( $hook ) { return 'wp' === $hook && ! ( $GLOBALS['early'] ?? false ) ? 1 : 0; }
 function is_admin() { return $GLOBALS['admin'] ?? false; }
 function is_singular( $type = '' ) { $object = $GLOBALS['object']; return $object instanceof WP_Post && ( '' === $type || $type === ( $object->post_type ?? 'post' ) ); }
 function get_queried_object() { return $GLOBALS['object']; }
@@ -52,12 +52,30 @@ check( str_contains( $html[ $vip ], 'href="https://hs-manacost.ru/viprazdel/"' )
 $day = HS_New_Home_Today::deck();
 check( str_contains( $html[ $latest ], esc_html( $day['title'] ) ) && str_contains( $html[ $latest ], 'art/class-' . $day['class'] . '.webp' ), 'The deck of the day over the art of its class' );
 
+// Titles of the rows and of the VIP block are plain text too.
+$titles = array();
+foreach ( array( 198, $chosen[0] ) as $id ) {
+	$titles[ $id ]                       = $GLOBALS['posts'][ $id ]->post_title;
+	$GLOBALS['posts'][ $id ]->post_title = 'Ряд & "разбор"';
+}
+$escaped = implode( '', $column( $GLOBALS['posts'][199] )[0] );
+check( 2 === substr_count( $escaped, 'Ряд &amp; &quot;разбор&quot;' ) && ! str_contains( $escaped, 'Ряд & ' ), 'Escaped titles below the cover' );
+foreach ( $titles as $id => $title ) {
+	$GLOBALS['posts'][ $id ]->post_title = $title;
+}
+
 // Other pages choose their own numbers.
 $numbers = static fn( $object ): array => array_slice( $parts( $column( $object )[0][ $latest ] ), 1 );
 check( array( 'heroes' ) === $numbers( $GLOBALS['posts'][198 - 6 * 3] ), 'Battlegrounds heroes beside a Battlegrounds article' );
 check( array() === $numbers( $GLOBALS['posts'][178] ), 'Nothing from Standard beside a Wild article' );
 check( array( 'heroes' ) === $numbers( new WP_Term( 7, 'gajdy-po-strategijam-polej-srazhenij' ) ), 'A category inside Battlegrounds' );
 check( array( 'deck' ) === $numbers( null ), 'Search and other lists' );
+foreach ( array( 'novosti,polya-srazhenij' => array( 'heroes' ), 'bluepost,volnyj-rezhim' => array(), 'arena-hearthstone' => array(), 'novosti' => array( 'deck' ) ) as $slugs => $expected ) {
+	$terms = $GLOBALS['posts'][198]->terms;
+	$GLOBALS['posts'][198]->terms = explode( ',', $slugs );
+	check( $expected === $numbers( $GLOBALS['posts'][198] ), "Numbers beside an article in $slugs" );
+	$GLOBALS['posts'][198]->terms = $terms;
+}
 $GLOBALS['no_heroes'] = true;
 check( array() === $numbers( $GLOBALS['posts'][180] ), 'No heroes: no block' );
 $GLOBALS['no_heroes'] = false;
@@ -80,10 +98,11 @@ check( 3 === count( $links( $feed ) ) && ! array_intersect( $pinned, $links( $fe
 // An article kept off the home page is not offered here either.
 $GLOBALS['decks'][200] = array( '_hs_show_on_homepage' => '0' );
 check( 199 === HS_New_Home_Posts::newest( 1 )[0]['id'], 'An article kept off the home page stays off the column' );
+check( ! isset( $GLOBALS['last_query']['meta_query'] ) && array() === $GLOBALS['last_query']['post__not_in'], 'One cheap query, the same on every page' );
 unset( $GLOBALS['decks'][200] );
 
-// The old widgets stay when there is nothing to put in their place, on the present home page and in the admin area.
-foreach ( array( 'front', 'admin' ) as $place ) {
+// The old widgets stay when there is nothing to put in their place, on the present home page, in the admin area and before the page is known.
+foreach ( array( 'front', 'admin', 'early' ) as $place ) {
 	$GLOBALS[ $place ] = true;
 	list( $html, $kept ) = $column( null );
 	check( 6 === count( $kept ) && '' === implode( '', $html ), "Untouched: $place" );
