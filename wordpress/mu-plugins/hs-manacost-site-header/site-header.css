@@ -1,16 +1,18 @@
 /*
- * New site header (hs-manacost-site-header.php). It sits inside the theme's navy bar (.td-header-menu-wrap) in place
+ * New site header (hs-manacost-site-header.php). It sits inside the theme's bar (.td-header-menu-wrap) in place
  * of the old «Шапка» menu; body.hs-hdr2 rules below put away the theme's own bar furniture (phone toggle and logo,
- * search buttons) and let the bar take the header's height. Colours are the old header's: navy #002844, gold
- * #f0b548, light blue #58ade2 / #8fcbf4. Desktop from 1019px (the theme's own breakpoint), phone layout below.
+ * search buttons) and let the bar take the header's height. The ground is dark grey #222 at every width (the
+ * owner's choice; the theme's option still says navy), with gold #f0b548 and light blue #58ade2 / #8fcbf4.
+ * Desktop from 1019px (the theme's own breakpoint), phone layout below.
  *
  * Icons are masks painted with the text colour (.hs-hdr__i, generated block at the end). Motion: only opacity and
  * transform, 0.12-0.2s; a dropdown, the phone panel and a panel level slide in when they appear (@starting-style;
  * older browsers just show them), close at once, and reduced motion turns it all off.
  */
 .hs-hdr {
-	--hh-navy: #002844;
-	--hh-deep: #001d33;
+	/* The bar, dropdowns, quick links and phone panel share one ground; deep is the empty place of a picture. */
+	--hh-ground: #222;
+	--hh-deep: #151515;
 	--hh-line: rgba(255, 255, 255, 0.1);
 	--hh-text: #f2f6fa;
 	--hh-muted: #a3b7ca;
@@ -18,8 +20,6 @@
 	--hh-ico: #8fcbf4;
 	--hh-gold: #f0b548;
 	--hh-mint: #75efb4;
-	/* Phone and tablet header surface: bar, quick links and panel share it (phones override it below). */
-	--hh-phone: var(--hh-navy);
 	--hh-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--hh-row: 56px;
 	position: relative;
@@ -95,7 +95,7 @@
 	padding: 0 10px 0 6px;
 	border-radius: 3px 0 0 3px;
 	background: #ffca5f;
-	color: #002844;
+	color: #222;
 	font-size: 11px;
 	font-weight: 800;
 	line-height: 1;
@@ -112,7 +112,7 @@
 	height: 8px;
 	border-radius: 50%;
 	background: #ff8a3d;
-	box-shadow: 0 0 0 2px #002844;
+	box-shadow: 0 0 0 2px var(--hh-ground);
 	pointer-events: none;
 }
 
@@ -127,6 +127,12 @@
 
 .hs-hdr [hidden] {
 	display: none !important;
+}
+
+/* The theme paints the bar and its pinned copy with the navy of its option, one class weaker than this. */
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap-full,
+body.hs-hdr2 .td-header-wrap .td-header-menu-wrap.td-affix {
+	background-color: #222;
 }
 
 /* The theme's bar takes the header's height and loses its own controls (the search ones stay usable, unseen). */
@@ -440,9 +446,9 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		inset-inline: 0;
 		z-index: 30;
 		padding: 22px 24px 0;
-		background: var(--hh-navy);
+		background: var(--hh-ground);
 		border-block-start: 1px solid var(--hh-line);
-		box-shadow: 0 18px 32px rgba(0, 12, 24, 0.45);
+		box-shadow: 0 18px 32px rgba(0, 0, 0, 0.45);
 		contain: layout;
 		transition: opacity 0.16s ease-out, transform 0.16s var(--hh-ease);
 		transition: opacity 0.16s ease-out, transform 0.16s var(--hh-ease), display 0.12s allow-discrete;
@@ -784,7 +790,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(180deg, rgba(0, 20, 36, 0.05) 30%, rgba(0, 20, 36, 0.85) 100%);
+	background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 30%, rgba(0, 0, 0, 0.85) 100%);
 }
 
 .hs-hdr .hs-hdr__tile .hs-hdr__text {
@@ -859,7 +865,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	content: "";
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(180deg, rgba(0, 20, 36, 0) 20%, rgba(0, 20, 36, 0.92) 100%);
+	background: linear-gradient(180deg, rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0.92) 100%);
 }
 
 .hs-hdr .hs-hdr__hero .hs-hdr__text {
@@ -1052,7 +1058,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		block-size: 45px;
 		overflow-x: auto;
 		scrollbar-width: none;
-		background: var(--hh-phone);
+		background: var(--hh-ground);
 		border-block-start: 1px solid var(--hh-line);
 	}
 
@@ -1107,7 +1113,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 4px 16px 8px;
-		background: var(--hh-phone);
+		background: var(--hh-ground);
 		border-block-start: 1px solid var(--hh-line);
 		border-end-start-radius: 12px;
 		border-end-end-radius: 12px;
@@ -1134,7 +1140,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		inset-block: -100vmax;
 		inset-inline: calc(50% - 50vw);
 		z-index: 39;
-		background: rgba(0, 12, 24, 0.62);
+		background: rgba(0, 0, 0, 0.62);
 		/* iOS Safari sends a tap on a plain element to document listeners only when it looks clickable. */
 		cursor: pointer;
 		-webkit-tap-highlight-color: transparent;
@@ -1318,7 +1324,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	.hs-hdr .hs-hdr__bar {
 		position: relative;
 		z-index: 41;
-		background: var(--hh-phone);
+		background: var(--hh-ground);
 	}
 
 
@@ -1341,11 +1347,6 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 /* Phones: manacost-mobile-layout reserves 62px for the pinned bar (!important, so pinning never shifts the page);
    the new bar is the first row and the quick links: 56 + 45 = 101px. */
 @media (max-width: 767px) {
-	/* Phones: the dark of the theme's own phone header (#222), as readers know it, for all three parts alike. */
-	.hs-hdr {
-		--hh-phone: #222;
-	}
-
 	body.hs-hdr2 .td-header-wrap .td-header-menu-wrap-full {
 		block-size: 101px !important;
 	}
