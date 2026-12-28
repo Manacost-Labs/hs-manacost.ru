@@ -40,7 +40,7 @@ function get_the_category( $id ) { return array_map( static fn( $slug ) => (obje
 function update_post_thumbnail_cache( $query ) {}
 function update_object_term_cache( $ids, $type ) {}
 function get_posts( $query ) { $GLOBALS['deck_query'] = $query; return $query['post__in'] ? array_values( array_intersect( $query['post__in'], array_keys( $GLOBALS['decks'] ) ) ) : array_keys( $GLOBALS['decks'] ); }
-function get_post_meta( $id, $key, $single ) { return $GLOBALS['decks'][ $id ][ $key ] ?? ''; }
+function get_post_meta( $id, $key, $single ) { return $GLOBALS['posts'][ $id ]->meta[ $key ] ?? $GLOBALS['decks'][ $id ][ $key ] ?? ''; }
 function get_the_terms( $id, $taxonomy ) { return 'deck_class' !== $taxonomy ? false : array( (object) array( 'name' => $GLOBALS['decks'][ $id ]['class'] ?? 'Маг' ) ); }
 #[AllowDynamicProperties]
 final class WP_Post {
@@ -67,6 +67,12 @@ final class WP_Query {
 				return true;
 			}
 		);
+		if ( isset( $args['meta_query']['views'] ) ) {
+			$key = $args['meta_query']['views']['key'];
+			$views = static fn( $post ) => (int) get_post_meta( $post->ID, $key, true );
+			$found = array_filter( $found, $views );
+			usort( $found, static fn( $a, $b ) => $views( $b ) <=> $views( $a ) );
+		}
 		if ( isset( $args['post_name__in'] ) ) {
 			usort( $found, static fn( $a, $b ) => array_search( $a->post_name, $args['post_name__in'], true ) <=> array_search( $b->post_name, $args['post_name__in'], true ) );
 		}
@@ -126,7 +132,7 @@ $GLOBALS['decks'] = array(
 );
 $kinds = array( array( 'polya-srazhenij' ), array( 'gajdy-hearthstone', 'mage-hearthstone' ), array( 'novosti' ), array( 'volnyj-rezhim' ), array( 'vip', 'gajdy-hearthstone' ), array( 'new-player-hearthstone' ) );
 for ( $id = 200; $id > 80; $id-- ) {
-	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'post_name' => "p$id", 'post_date' => date( 'Y-m-d', strtotime( '2026-12-26' ) - ( 200 - $id ) * 86400 ), 'post_title' => "Статья $id <i>&amp; \"разбор\"</i>", 'terms' => $kinds[ $id % 6 ] ) );
+	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'meta' => array( 'post_views_count_7_day_total' => $id ), 'post_name' => "p$id", 'post_date' => date( 'Y-m-d', strtotime( '2026-12-26' ) - ( 200 - $id ) * 86400 ), 'post_title' => "Статья $id <i>&amp; \"разбор\"</i>", 'terms' => $kinds[ $id % 6 ] ) );
 }
 $GLOBALS['posts'][178]->terms[]   = 'volnyj-rezhim';
 $GLOBALS['posts'][90]->post_name  = 'gajd-kak-nachat-igrat-hearthstone';
@@ -254,11 +260,43 @@ $GLOBALS['today'] = '2026-12-27';
 $all              = $GLOBALS['posts'];
 $GLOBALS['posts'] = array();
 for ( $id = 360; $id > 300; $id-- ) {
-	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'post_name' => "p$id", 'post_date' => date( 'Y-m-d', strtotime( '2026-12-26' ) - intdiv( 360 - $id, 3 ) * 86400 ), 'post_title' => "Статья $id", 'terms' => array( $id % 2 ? 'pot' : 'arena-hearthstone' ) ) );
+	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'meta' => array( 'post_views_count_7_day_total' => $id ), 'post_name' => "p$id", 'post_date' => date( 'Y-m-d', strtotime( '2026-12-26' ) - intdiv( 360 - $id, 3 ) * 86400 ), 'post_title' => "Статья $id", 'terms' => array( $id % 2 ? 'pot' : 'arena-hearthstone' ) ) );
 }
 $sections = HS_New_Home_Posts::sections();
 $modes    = static fn( string $key ): array => array_values( array_unique( array_column( $sections[ $key ], 'mode' ) ) );
 check( array( 'brawl' ) === $modes( 'news' ) && array( 'arena' ) === $modes( 'picks' ) && array( 'arena' ) === $modes( 'missed' ), 'A finished Tavern Brawl is not recommended' );
+$GLOBALS['posts'] = $all;
+
+// The first six, mode shelves and eight weekly picks precede the recommendations.
+$GLOBALS['posts'] = array();
+foreach ( array(
+	'arena-hearthstone' => 14,
+	'novosti'           => 7,
+	'bluepost'          => 1,
+	'polya-srazhenij'   => 6,
+	'vip'               => 5,
+	'mage-hearthstone'  => 2,
+) as $slug => $count ) {
+	for ( $n = 0; $n < $count; $n++ ) {
+		$id = 500 - count( $GLOBALS['posts'] );
+		$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'post_name' => "p$id", 'post_date' => '2026-12-20', 'post_title' => "Статья $id", 'terms' => array( $slug ) ) );
+		if ( 'arena-hearthstone' === $slug ) {
+			$GLOBALS['posts'][ $id ]->meta['post_views_count_7_day_total'] = $id;
+		}
+	}
+}
+$GLOBALS['posts'][473]->meta['post_views_count_7_day_total'] = 250;
+$GLOBALS['posts'][475]->meta['post_views_count_7_day_total'] = 5;
+$sections = HS_New_Home_Posts::sections();
+$visible  = array_slice( $sections['missed'], 0, 4 );
+check( ! in_array( 'news', array_column( $sections['missed'], 'mode' ), true ), 'Old announcements never replace unread guides' );
+check( 473 === $visible[0]['id'], 'Weekly reader demand brings the more popular BG guide first' );
+check( 'std' === $visible[1]['mode'], 'A different mode before another BG guide' );
+check( ! in_array( true, array_column( $visible, 'vip' ), true ), 'Four open guides available even without view counters' );
+check( 8 === count( $sections['picks'] ), 'Weekly picks still have a second page' );
+unset( $GLOBALS['posts'][487]->meta, $GLOBALS['posts'][488]->meta, $GLOBALS['posts'][489]->meta );
+$sections = HS_New_Home_Posts::sections();
+check( in_array( 490, array_column( $sections['missed'], 'id' ), true ), 'A popular article in an incomplete weekly batch remains available' );
 $GLOBALS['posts'] = $all;
 
 // A deck whose class the site does not know still becomes the deck of the day, without art.
