@@ -164,6 +164,8 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			$raw                           = (string) ( $row['title'] ?? '' );
 			$hero                          = (string) ( $row['class'] ?? '' );
 			list( $name, $url )            = self::localize_title( $raw, $mode, $hero );
+			$label                         = (string) ( $row['label'] ?? '' );
+			$name                          = '' !== $label && ! self::has_cyrillic( $name ) ? $label : $name;
 			$resolved[]                    = array( $row, $name, $url, $hero, $cards );
 			$title_class[ $name ][ $hero ] = true;
 		}

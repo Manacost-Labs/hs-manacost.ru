@@ -1394,8 +1394,7 @@ class Unified_HS_Archetype_Translations {
         foreach ($terms as $term) {
             $object_ids = get_objects_in_term($term->term_id, self::TAXONOMY);
             foreach (is_wp_error($object_ids) ? array() : $object_ids as $object_id) {
-                wp_set_object_terms((int) $object_id, array((int) $canonical->term_id), self::TAXONOMY, true);
-                wp_remove_object_terms((int) $object_id, array((int) $term->term_id), self::TAXONOMY);
+                Unified_HS_Archetype_Detector::move_deck((int) $object_id, (int) $term->term_id, (int) $canonical->term_id);
                 $summary['moved']++;
             }
 

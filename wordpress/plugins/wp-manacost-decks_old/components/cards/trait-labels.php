@@ -247,7 +247,11 @@ trait HS_Decks_Card_Labels {
 
         $terms = get_the_terms($post_id, 'deck_archetype');
         $terms = $terms && !is_wp_error($terms) ? $terms : array();
-        $page = $this->original_archetype_page($post_id, $format, $terms, $class_key)
+        // Архетип, определённый по коду колоды, точнее догадки по названию или термину. Если термин выбрал
+        // редактор, фильтр ничего не отвечает, и блок ведёт по этому термину.
+        $identity = (string) apply_filters('hs_morph_deck_identity', '', $post_id, $format);
+        $page = ($identity !== '' ? $this->get_site_archetype_page($format, array(), array(), $class_key, $identity) : null)
+            ?? $this->original_archetype_page($post_id, $format, $terms, $class_key)
             ?? $this->get_site_archetype_page($format, $terms, $this->get_archetype_lookup_names($post_id, $title, $terms), $class_key);
         if ($page === null) {
             return '';

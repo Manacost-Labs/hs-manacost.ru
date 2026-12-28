@@ -105,7 +105,7 @@ final class HS_Streamers_Charts extends HS_Archetypes_Render_Parts {
 			$key              = $by_class ? $hero : ( '' !== $name ? $name : $hero );
 			$label            = $by_class
 				? ( HS_Archetypes_Data::CLASSES[ $hero ] ?? $hero )
-				: ( '' !== $name ? (string) apply_filters( 'hs_archetypes_russian_name', $name, $name ) : ( HS_Archetypes_Data::CLASSES[ $hero ] ?? $hero ) );
+				: ( isset( HS_Archetypes_Data::CLASSES[ $hero ] ) ? HS_Streamers_Parts::label( $deck ) : ( '' !== $name ? $name : $hero ) );
 			$groups[ $key ] ??= array(
 				'class'  => $hero,
 				'label'  => $label,

@@ -312,14 +312,16 @@ trait HS_Decks_Archetypes {
      * @param WP_Term[] $terms     Archetype terms.
      * @param string[]  $names     Names to match.
      * @param string    $class_key Class key such as 'druid'; '' when unknown.
+     * @param string    $identity  English archetype known from the deck code; it goes before terms and names.
      * @return array|null
      */
-    private function get_site_archetype_page($format, array $terms, array $names, $class_key = '') {
+    private function get_site_archetype_page($format, array $terms, array $names, $class_key = '', $identity = '') {
         $page = apply_filters('hs_decks_archetype_page', null, array(
             'format' => $format,
             'terms' => array_map(static function ($term) { return (int) $term->term_id; }, $terms),
             'names' => $names,
             'class' => (string) $class_key,
+            'identity' => (string) $identity,
         ));
 
         return is_array($page) && !empty($page['url']) && !empty($page['name']) ? $page : null;

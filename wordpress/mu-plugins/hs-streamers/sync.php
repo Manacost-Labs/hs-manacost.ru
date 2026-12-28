@@ -13,6 +13,8 @@ final class HS_Streamers_Sync {
 	private const PATH           = '/v1/hsguru/streamers';
 	private const BATCH_SIZE     = 12;
 	private const DIR_MAX_OFFSET = 2000;
+	private const NEWEST_CODES   = 200;
+	private const OLDER_CODES    = 200;
 
 	/** Register cron callbacks. */
 	public static function register(): void {
@@ -141,7 +143,7 @@ final class HS_Streamers_Sync {
 			$key = $deck['format'] . ':' . $deck['class'];
 			if ( ! isset( $groups[ $key ] ) || $deck['played'] > (int) ( $groups[ $key ]['played'] ?? 0 ) ) {
 				$best           = $groups[ $key ]['peak'] ?? null;
-				$groups[ $key ] = array_intersect_key( $deck, array_flip( array( 'format', 'class', 'name', 'peak', 'played' ) ) );
+				$groups[ $key ] = array_intersect_key( $deck, array_flip( array( 'format', 'class', 'name', 'label', 'peak', 'played' ) ) );
 				if ( $best && ( ! $groups[ $key ]['peak'] || $best < $groups[ $key ]['peak'] ) ) {
 					$groups[ $key ]['peak'] = $best;
 				}
@@ -232,6 +234,38 @@ final class HS_Streamers_Sync {
 	}
 
 	/**
+	 * Name decks after the archetype of their code (hs-morph). The newest codes are asked about every time and
+	 * the older ones by turns, another portion each day; until its turn comes a deck keeps the name found
+	 * earlier. With hs-morph switched off or gone nothing is carried over and the provider's names return.
+	 *
+	 * @param list<array<string,mixed>> $decks Deck history sorted newest first.
+	 * @param array<mixed>              $old   Decks stored by the previous pass.
+	 * @param int                       $turn  Which portion of the older codes to ask about.
+	 * @return list<array<string,mixed>>
+	 */
+	private static function name_by_code( array $decks, array $old, int $turn ): array {
+		$codes    = array_values( array_unique( array_column( $decks, 'code' ) ) );
+		$portions = array_chunk( array_slice( $codes, self::NEWEST_CODES ), self::OLDER_CODES );
+		$asked    = array_merge( array_slice( $codes, 0, self::NEWEST_CODES ), $portions ? $portions[ $turn % count( $portions ) ] : array() );
+		$names    = (array) apply_filters( 'hs_morph_deck_names', array(), $asked );
+		$carry    = class_exists( 'HS_Morph_Client' ) && ! HS_Morph_Client::disabled();
+		foreach ( $carry ? $old : array() as $deck ) {
+			// Null is an answer too: the service gives this code no name any more.
+			if ( isset( $deck['label'] ) && ! array_key_exists( $deck['code'], $names ) ) {
+				$names[ $deck['code'] ] = $deck;
+			}
+		}
+		foreach ( $decks as $index => $deck ) {
+			$known = $names[ $deck['code'] ] ?? null;
+			if ( is_array( $known ) && in_array( $known['class'], array( '', $deck['class'] ), true ) ) {
+				$decks[ $index ]['name']  = $known['name'];
+				$decks[ $index ]['label'] = $known['label'];
+			}
+		}
+		return $decks;
+	}
+
+	/**
 	 * Store the latest deck history separately from the directory.
 	 *
 	 * @param array<string,mixed> $player   Channel.
@@ -289,6 +323,7 @@ final class HS_Streamers_Sync {
 			);
 		}
 		usort( $decks, static fn( array $a, array $b ): int => (int) $b['played'] <=> (int) $a['played'] );
+		$decks           = self::name_by_code( $decks, (array) ( $old['decks'] ?? array() ), intdiv( time(), DAY_IN_SECONDS ) );
 		$facets[ $slug ] = self::facets( $decks, $fetched );
 		$profile         = array_diff_key( $player, array( 'decks' => true ) );
 		$saved           = update_option( $key, compact( 'decks', 'fetched', 'total', 'complete', 'profile' ), false );

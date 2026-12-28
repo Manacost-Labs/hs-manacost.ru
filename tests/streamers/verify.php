@@ -25,11 +25,11 @@ function do_action( $key, ...$args ) {
 function wp_clear_scheduled_hook( $hook ) {}
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function sanitize_text_field( $value ) { return trim( preg_replace( '/\s+/u', ' ', strip_tags( (string) $value ) ) ); }
-function apply_filters( $key, $value ) {
+function apply_filters( $key, $value, ...$arguments ) {
 	$groups = $GLOBALS['hooks'][ $key ] ?? array();
 	ksort( $groups );
 	foreach ( $groups as $callbacks ) {
-		foreach ( $callbacks as $callback ) { $value = $callback( $value ); }
+		foreach ( $callbacks as $callback ) { $value = $callback( $value, ...$arguments ); }
 	}
 	return $value;
 }
@@ -420,4 +420,45 @@ foreach ( array( 'https://hs-manacost.ru', 'https://hs-manacost.com' ) as $host 
 		check( in_array( $host . $path, $purged, true ), 'Switch left a stale page on ' . $host . $path );
 	}
 }
+
+// Names by deck code: a wrong class is ignored, a name found earlier stays when the service gives none.
+final class HS_Morph_Client {
+	public static bool $off = false;
+	public static function disabled(): bool {
+		return self::$off;
+	}
+}
+$by_code = new ReflectionMethod( HS_Streamers_Sync::class, 'name_by_code' );
+$played  = static fn( string $code ): array => array( 'code' => $code, 'class' => 'deathknight', 'name' => 'Provider DK' );
+$known   = static fn( string $class ): array => array( 'name' => 'Blood DK', 'label' => 'Рыцарь смерти Крови', 'class' => $class );
+$asked   = array();
+$answers = array( 'A' => $known( 'deathknight' ), 'B' => $known( 'mage' ), 'E' => null );
+add_filter(
+	'hs_morph_deck_names',
+	static function ( $names, $codes = array() ) use ( &$asked, &$answers ): array {
+		$asked = $codes;
+		return $answers;
+	},
+	10,
+	2
+);
+$history = array_map( $played, array( 'A', 'B', 'C', 'D', 'E' ) );
+$stored  = array( $played( 'D' ), array( 'code' => 'C' ) + $known( 'deathknight' ), array( 'code' => 'E' ) + $known( 'deathknight' ) );
+$named   = $by_code->invoke( null, $history, $stored, 0 );
+check( array( 'Blood DK', 'Provider DK', 'Blood DK', 'Provider DK', 'Provider DK' ) === array_column( $named, 'name' ), 'Decks must be named after their codes, and lose a name the service took back' );
+check( 'Рыцарь смерти Крови' === HS_Streamers_Parts::label( $named[0] ) && 'Provider DK' === HS_Streamers_Parts::label( $named[1] ), 'The stored label goes first' );
+// Switched off, the module leaves no names behind.
+$answers              = array();
+HS_Morph_Client::$off = true;
+check( array( 'Provider DK' ) === array_values( array_unique( array_column( $by_code->invoke( null, $history, $stored, 0 ), 'name' ) ) ), 'The off switch must bring back the names of the provider' );
+HS_Morph_Client::$off = false;
+// Every code of a long history gets its turn, the newest ones each time.
+$long  = array_map( static fn( int $n ): array => $played( 'code' . $n ), range( 1, 950 ) );
+$turns = array();
+foreach ( range( 0, 3 ) as $turn ) {
+	$by_code->invoke( null, $long, array(), $turn );
+	check( count( $asked ) <= 400 && 'code1' === $asked[0] && in_array( 'code200', $asked, true ), 'A request must stay bounded and start with the newest decks' );
+	$turns = array_merge( $turns, $asked );
+}
+check( 950 === count( array_unique( $turns ) ), 'A corrected name must reach the oldest deck' );
 echo "PASS\n";
