@@ -112,18 +112,19 @@ trait HS_Decks_Embeds {
 
     /**
      * The browser asks for the address of the first picture while it still reads the page, before styles and scripts.
-     * On a wide screen the first row has more decks. hs-deck-picture.js makes the same request and gets this answer.
+     * hs-deck-picture.js makes the same request and gets this answer. Only one deck: the limit is per reader.
      *
      * @param mixed $rows Embedded decks (see embed_markup).
      * @return string
      */
     private function picture_preload($rows) {
-        $html = '';
-        foreach (array_slice(array_values(array_filter((array) $rows, static fn($row) => !empty($row['code']))), 0, 3) as $index => $row) {
-            $html .= '<link rel="preload" as="fetch" crossorigin="anonymous" referrerpolicy="no-referrer"' . ($index ? ' media="(min-width: 1020px)"' : '')
-                . ' href="' . esc_url('https://api.decks.hs-manacost.ru/render?deck_code=' . rawurlencode(trim((string) $row['code'])) . '&image_style=parchment') . '">';
+        foreach ((array) $rows as $row) {
+            if (!empty($row['code'])) {
+                return '<link rel="preload" as="fetch" crossorigin="anonymous" referrerpolicy="no-referrer" href="'
+                    . esc_url('https://api.decks.hs-manacost.ru/render?deck_code=' . rawurlencode(trim((string) $row['code'])) . '&image_style=parchment') . '">';
+            }
         }
-        return $html;
+        return '';
     }
 
     /**
@@ -181,8 +182,6 @@ trait HS_Decks_Embeds {
             . $this->render_deck_chip('deck-mode', $this->get_deck_mode_icon_url(array($mode[0])), $mode[1])
             . '</div>' . ($list['added']['html'] !== '' ? '<div class="deck-meta-secondary"><span class="deck-date"><span>' . $list['added']['html'] . '</span></span></div>' : '') . '</div>'
             . $this->render_picture_place($cards)
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the caller's escaped card list.
-            . $this->render_tile_image($tiles)
             . '<div class="deck-code-field">'
             . $copy_button . '<noscript><input aria-label="Код колоды" class="deck-code-input" readonly value="' . esc_attr($code) . '"></noscript>'
             . '</div>';
@@ -192,7 +191,9 @@ trait HS_Decks_Embeds {
                 . '<div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-' . esc_attr($list['winrate_class']) . '">' . esc_html($list['winrate_label']) . '%</span><span class="deck-stat-label">Винрейт</span></div>'
                 . '</div></div>';
         }
-        return $html . $this->render_deck_list_row($list, $cards) . '</div>';
+        // The cards come last: the copy button stands above them, for the keyboard too.
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the caller's escaped card list.
+        return $html . $this->render_tile_image($tiles) . $this->render_deck_list_row($list, $cards) . '</div>';
     }
 
     public function deck_group_shortcode($atts) {

@@ -67,7 +67,7 @@ window.hsDeckPicture = window.hsDeckPicture || (() => {
         image.referrerPolicy = 'no-referrer';
         image.decoding = 'async';
         // Otherwise a picture waits behind the banners and the scripts of the page.
-        if (urgent) image.fetchPriority = 'high';
+        if (urgent && card.getBoundingClientRect().top < innerHeight * 1.5) image.fetchPriority = 'high';
         try {
             await loadPicture(image, preview);
         } catch (error) {
@@ -85,7 +85,7 @@ window.hsDeckPicture = window.hsDeckPicture || (() => {
             place.style.aspectRatio = image.naturalWidth + ' / ' + image.naturalHeight;
             return;
         }
-        const anchor = card.querySelector(':scope > .deck-image') || card.querySelector(':scope > .deck-header');
+        const anchor = card.querySelector(':scope > .deck-image:not(.deck-image--cards)') || card.querySelector(':scope > .deck-header');
         if (anchor?.classList.contains('deck-feed-preview')) {
             // Reuse the frame so a shorter, title-free image won't move the copy button.
             const original = anchor.querySelector('img');

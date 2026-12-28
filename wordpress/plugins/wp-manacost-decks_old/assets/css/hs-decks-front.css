@@ -2635,17 +2635,18 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 }
 
 /* In the feed the stored image is Deckview. Keep either view usable on its own. */
-.deck-feed-preview + .deck-image--cards,
-.hs-view-cards .deck-feed-preview:has(+ .deck-image--cards) {
+.deck-feed-preview ~ .deck-image--cards,
+.hs-view-cards .deck-feed-preview:has(~ .deck-image--cards) {
     display: none;
 }
-.hs-view-cards .deck-feed-preview + .deck-image--cards {
+.hs-view-cards .deck-feed-preview ~ .deck-image--cards {
     display: block;
 }
 
 /* Only the inner lists have a predictable height. Keep focus rings outside paint containment. */
 @media screen and (max-width: 767px) and (pointer: coarse) {
-    @supports (contain-intrinsic-block-size: auto calc(round(up, attr(data-cells type(<integer>)) / 2, 1) * 1px)) {
+    /* attr() passes any check, so the division of lengths has one of its own. */
+    @supports (contain-intrinsic-block-size: auto calc(attr(data-cells type(<integer>)) * 1px)) and (width: calc(1px * (10px / 1px))) {
         .hs-decks-feed .hs-view-list > [data-server-feed] > .deck-card > .deck-list-row > .deck-list-cards[data-cells]:not(:focus-within) {
             content-visibility: auto;
             /* Cells of 36px with 6px between them, 33px of padding around; rows are 8px apart. */
@@ -2690,7 +2691,8 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 /* The tiles and rows do the same only after a click on the switch. The decks near it are enough. */
 .is-switching .deck-card:nth-child(-n+6) > :is(.deck-image--cards, .deck-list-row) { animation: hs-deck-appear 0.24s cubic-bezier(.2, .7, .2, 1); }
 @keyframes hs-deck-appear {
-    from { opacity: 0; transform: translateY(8px); }
+    /* Not from zero: a picture counts as shown (LCP) only when it is not fully transparent. */
+    from { opacity: 0.2; transform: translateY(8px); }
 }
 /* The empty parchment has three rows of cards, as the picture that is coming. */
 :is(.hs-decks-container-server, .hs-single-deck-container).hs-view-deckview .deck-card > .hs-deckview.is-waiting {
@@ -2721,7 +2723,7 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 @media (prefers-reduced-motion: reduce) {
     :is(.hs-deckview, .hs-view-deckview .deck-feed-preview) img,
     .hs-deckview.is-waiting::before,
-    .is-switching .deck-card > :is(.deck-image--cards, .deck-list-row) { animation: none; }
+    .is-switching .deck-card:nth-child(-n+6) > :is(.deck-image--cards, .deck-list-row) { animation: none; }
 }
 
 /* Embedded decks of one row end together: the copy buttons and results line up. */
@@ -2729,57 +2731,59 @@ html[data-hs-theme="dark"] .deck-card .deck-list-sideboard-label {
 
 /* Tiles follow the order of the list rows: name, results with the copy button, then the cards. So decks of any
    length start level, nothing hangs below a short one, and the code is at hand without scrolling past the cards. */
-.hs-decks-container-server.hs-view-cards > .hs-decks-grid > .deck-card:not(.deck-shortcode, .hs-decks-ad-card, #hs-none) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: none;
-    max-height: none;
-    align-content: start;
-    column-gap: 12px;
-    & > * { grid-column: 1 / -1; }
-    & > .deck-header { order: -4; }
-    & > .deck-stats {
-        order: -3;
-        grid-column: 1;
-        align-self: center;
-        margin: 8px 0 0;
-        padding: 0;
-        border: 0;
-        .deck-stats-row {
-            display: flex;
-            gap: 0 clamp(10px, 4vw, 18px);
-        }
-        .deck-stat-item {
-            align-items: flex-start;
+@supports selector(& > *) {
+    .hs-decks-container-server.hs-view-cards > .hs-decks-grid > .deck-card:not(.deck-shortcode, .hs-decks-ad-card, #hs-none) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: none;
+        max-height: none;
+        align-content: start;
+        column-gap: 12px;
+        & > * { grid-column: 1 / -1; }
+        & > .deck-header { order: -4; }
+        & > .deck-stats {
+            order: -3;
+            grid-column: 1;
+            align-self: center;
+            margin: 8px 0 0;
             padding: 0;
             border: 0;
-            white-space: nowrap;
-            overflow-wrap: normal;
+            .deck-stats-row {
+                display: flex;
+                gap: 0 clamp(10px, 4vw, 18px);
+            }
+            .deck-stat-item {
+                align-items: flex-start;
+                padding: 0;
+                border: 0;
+                white-space: nowrap;
+                overflow-wrap: normal;
+            }
+            /* The same order and look as in the list rows. */
+            .deck-stat-games { order: 1; }
+            .deck-stat-games .deck-stat-value { color: var(--mc-card-ink); }
+            .deck-stat-value { font-size: 18px; }
+            .deck-stat-label {
+                order: -1;
+                margin: 0;
+                font: 600 11px/1.2 var(--mc-card-body-font);
+                letter-spacing: 0.03em;
+                text-transform: uppercase;
+            }
         }
-        /* The same order and look as in the list rows. */
-        .deck-stat-games { order: 1; }
-        .deck-stat-games .deck-stat-value { color: var(--mc-card-ink); }
-        .deck-stat-value { font-size: 18px; }
-        .deck-stat-label {
-            order: -1;
-            margin: 0;
-            font: 600 11px/1.2 var(--mc-card-body-font);
-            letter-spacing: 0.03em;
-            text-transform: uppercase;
+        & > :is(.deck-code-field, .deck-actions) {
+            order: -2;
+            grid-column: 1 / -1;
+            margin-top: 8px;
+            padding: 0;
         }
-    }
-    & > :is(.deck-code-field, .deck-actions) {
-        order: -2;
-        grid-column: 1 / -1;
-        margin-top: 8px;
-        padding: 0;
-    }
-    &:has(> .deck-stats) > :is(.deck-code-field, .deck-actions) { grid-column: 2; }
-    & > .deck-archetype-link { order: -1; }
-    & > .deck-image {
-        margin-top: 10px;
-        padding-block: 0;
-        border: 0;
+        &:has(> .deck-stats) > :is(.deck-code-field, .deck-actions) { grid-column: 2; }
+        & > .deck-archetype-link { order: -1; }
+        & > .deck-image {
+            margin-top: 10px;
+            padding-block: 0;
+            border: 0;
+        }
     }
 }
 /* A narrow card of an embedded grid has no place for the button beside the results. */

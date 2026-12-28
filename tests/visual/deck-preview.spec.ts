@@ -10,15 +10,15 @@ const preview = (value: string, translated = true) => `<div class="deck-card">
   <div class="deck-image deck-feed-preview">
     <img tabindex="0" alt="Оригинал" src="${stored}" ${translated ? 'data-deckview-ru="1"' : ''}>
   </div>
-  <div class="deck-image deck-image--cards">Плитки карт</div>
   <button class="copy-code-btn" data-code="${value}">Код</button>
+  <div class="deck-image deck-image--cards">Плитки карт</div>
 </div>`;
 
 const embedded = (value: string) => `<div class="deck-card deck-card--embed">
   <div class="deck-header"><h3 class="deck-title">Воин с пушками</h3></div>
   <a class="hs-deckview is-waiting" style="aspect-ratio:360/340"></a>
-  <div class="deck-image deck-image--cards">Плитки карт</div>
   <button class="copy-code-btn" data-code="${value}">Код</button>
+  <div class="deck-image deck-image--cards">Плитки карт</div>
 </div>`;
 
 async function feed(page: Page, html: string, grid = 'data-server-feed="1"') {
@@ -216,7 +216,9 @@ const container = (value: string) => {
 };
 
 test('the first picture does not wait for the other scripts and is asked for once', async ({ page }) => {
-  const queries: string[] = [], priorities: string[] = [];
+  const queries: string[] = [];
+  let release: () => void;
+  const styles = new Promise<void>(resolve => { release = resolve; });
   await page.route(origin + '/render**', route => {
     queries.push(route.request().url());
     return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=60' }, json: {
@@ -225,15 +227,21 @@ test('the first picture does not wait for the other scripts and is asked for onc
   });
   await page.route(origin + '/static/generated/**', route =>
     route.fulfill({ contentType: 'image/svg+xml', body: picture }));
+  // Scripts of the page wait for its styles, the loader after the decks too.
+  await page.route('https://decks.test/slow.css', async route => {
+    await styles;
+    await route.fulfill({ contentType: 'text/css', body: '' });
+  });
   // jQuery never comes: the deck script of the page cannot start.
   await page.route('https://decks.test/late.js', () => {});
   await page.route('https://decks.test/', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
-    <script defer src="/late.js"></script>${container('AAECAQcAAA+A')}` }));
+    <link rel="stylesheet" href="/slow.css"><script defer src="/late.js"></script>${container('AAECAQcAAA+A')}` }));
   await page.goto('https://decks.test/', { waitUntil: 'commit' });
+  await expect.poll(() => queries.length).toBe(1);
+  release!();
   const image = page.locator('.hs-deckview:not(.is-waiting) img');
   await expect(image).toBeVisible();
-  priorities.push(await image.evaluate((img: HTMLImageElement) => img.fetchPriority));
-  expect(priorities).toEqual(['high']);
+  await expect(image).toHaveAttribute('fetchpriority', 'high');
   expect(queries).toEqual([origin + '/render?deck_code=AAECAQcAAA%2BA&image_style=parchment']);
 });
 
@@ -274,10 +282,10 @@ test('tiles start with the results and the copy button, and a narrow card puts t
   await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
     <div class="hs-decks-container-server hs-view-cards" data-hs-decks-embed><div class="hs-decks-grid" style="display:block">
       <div class="deck-card deck-card--embed"><div class="deck-header"><h3 class="deck-title">Воин с пушками</h3></div>
-        <div class="deck-image deck-image--cards">Плитки карт</div>
         <div class="deck-code-field"><button class="copy-code-btn" data-code="${code}">Скопировать код</button></div>
         <div class="deck-stats"><div class="deck-stats-row"><div class="deck-stat-item deck-stat-games"><span class="deck-stat-value">27 554</span><span class="deck-stat-label">Игр</span></div>
           <div class="deck-stat-item deck-stat-winrate-main"><span class="deck-stat-value deck-stat-winrate-value winrate-good">100,0%</span><span class="deck-stat-label">Винрейт</span></div></div></div>
+        <div class="deck-image deck-image--cards"><a href="#card">Карта</a></div>
       </div></div></div>`);
   await page.addStyleTag({ path: 'wordpress/plugins/wp-manacost-decks_old/assets/css/hs-decks-front.css' });
   const box = async (name: string) => (await page.locator(name).boundingBox())!;

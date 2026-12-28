@@ -876,6 +876,10 @@ hs_integration_assert(
         && !str_contains($list_card, 'deck-image--cards'),
     'Only the feed needs a separate Pictures view with one tile per main deck card'
 );
+hs_integration_assert(
+    strpos($feed_with_tiles, 'class="deck-actions"') < strpos($feed_with_tiles, 'deck-image--cards'),
+    'The copy button must come before the card links, as the reader sees them'
+);
 $list_row_start = strpos($list_card, '<div class="deck-list-row">');
 hs_integration_assert($list_row_start !== false, 'feed card has no list view row');
 $list_row = substr($list_card, $list_row_start);

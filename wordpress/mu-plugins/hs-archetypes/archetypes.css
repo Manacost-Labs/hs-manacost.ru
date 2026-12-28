@@ -929,8 +929,12 @@ html[data-hs-theme="dark"] #hs-archetypes {
 }
 
 @media (max-width: 768px) {
+	#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card {
+		contain-intrinsic-size: auto 310px;
+	}
+
 	#hs-archetypes .hs-decks-container-server.hs-view-list[data-hs-decks-embed] .deck-card.is-staged {
-		contain-intrinsic-size: none 260px;
+		contain-intrinsic-size: none 310px;
 	}
 }
 
