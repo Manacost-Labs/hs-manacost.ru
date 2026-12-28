@@ -146,10 +146,7 @@ final class HS_Streamers_Parts extends HS_Archetypes_Render_Parts {
 	 * @param int                 $size   Width and height in px.
 	 */
 	public static function avatar( array $player, int $size ): string {
-		if ( ! empty( $player['avatar'] ) ) {
-			return '<img class="hs-stream-avatar" width="' . $size . '" height="' . $size . '" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' . esc_url( (string) $player['avatar'] ) . '">';
-		}
-		return '<span class="hs-stream-avatar" style="width:' . $size . 'px;height:' . $size . 'px" aria-hidden="true">' . esc_html( mb_strtoupper( mb_substr( (string) ( $player['name'] ?? '' ), 0, 1 ) ) ) . '</span>';
+		return HS_Card_Image::avatar( (string) ( $player['avatar'] ?? '' ), (string) ( $player['name'] ?? '' ), $size );
 	}
 
 	/**
