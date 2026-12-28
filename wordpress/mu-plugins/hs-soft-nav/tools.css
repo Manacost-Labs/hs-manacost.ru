@@ -689,6 +689,7 @@ html[data-hs-theme="dark"] #hs-arena-card-tiers .hs-ctl-class > a {
 
 /* A focus ring drawn on navy is gold: the blue one of the light theme is lost there. */
 :is(#hs-bg-heroes, #hs-bg-timewarp) table thead th button:focus-visible,
+#hs-card-library .hscl-table thead th a:focus-visible,
 #hs-arena-class-tiers .hs-act-table thead th button:focus-visible {
 	outline-color: #ffce68;
 }

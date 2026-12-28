@@ -135,14 +135,20 @@ for (const theme of ['light', 'dark']) {
           <nav class="hs-arch-switch"><ul><li><a href="#" aria-current="page">Легенда</a></li></ul></nav>
           ${head('hs-arch-table', '<a href="#">Игр</a>')}
         </main>
-        <main id="hs-card-library"><nav class="hscl-icons"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav></main>
+        <main id="hs-card-library"><nav class="hscl-icons"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav>
+          ${head('hscl-table hscl-table--cards', '<a class="hscl-order" href="#">Винрейт</a>')}</main>
         <main id="hs-meta"><div class="hm-controls">${nav}</div>${head('hm-table', '<a href="#">Игр</a>')}</main>
         <main id="hs-matchups">${nav}<nav class="mu-pages"><a href="#" aria-current="page">1–20 из 46</a></nav></main>
       </div></html>`);
     const controls = await page.locator('main :is(a, button)').all();
-    expect(controls).toHaveLength(12);
+    expect(controls).toHaveLength(13);
     await page.keyboard.press('Tab');
     for (const control of controls) {
+      if (!(await control.isVisible())) {
+        // Phones sort the meta table from its own menu instead of the header.
+        expect(await control.evaluate(element => element.closest('main')!.id)).toBe('hs-meta');
+        continue;
+      }
       await control.focus();
       const ring = await control.evaluate(element => {
         const rgb = (color: string) => (color.match(/[\d.]+/g) || []).map(Number);
