@@ -137,6 +137,10 @@
 		});
 	}
 	attach(document);
+	// Another search starts from its first rows.
+	document.addEventListener('input', ({ target: field }) => {
+		if (field.matches('#hs-matchups .hs-bar [name="q"]') && field.form.elements.row_group) field.form.elements.row_group.value = '';
+	});
 	document.addEventListener('hs:swap', e => {
 		if (e.detail.key === 'matchups') attach(e.detail.element);
 	});

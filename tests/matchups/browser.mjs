@@ -307,10 +307,12 @@ async function checkHeader() {
 async function checkOwnDeck() {
     const opponents = await page.locator('thead a').allTextContents();
     const search = page.locator('#hs-matchups .hs-bar input[type="search"]');
+    await choose('row_group', '2');
     await search.fill('жрец');
     const answered = page.waitForURL(target => target.searchParams.get('q') === 'жрец');
     await search.press('Enter');
     await answered;
+    assert.equal(new URL(page.url()).searchParams.get('row_group'), null, 'A search starts from its first rows');
     await page.waitForFunction(() => [...document.querySelectorAll('#hs-matchups tbody th a')].every(a => a.textContent.includes('Жрец')));
     assert(await rows.count() > 0);
     assert.deepEqual(await page.locator('thead a').allTextContents(), opponents);

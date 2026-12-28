@@ -101,7 +101,9 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	 */
 	private static function fields( array $args, array $view ): string {
 		$wide = static fn( string $field, string $row = '' ): string => str_replace( 'class="', 'class="hs-bar__wide ' . $row, $field );
-		$html = $wide( HS_Card_Library_Render::search_field( $args['q'], 'Найти свой архетип' ) );
+		// A search from the address narrows the phone list too, so the phone shows it and can clear it.
+		$field = HS_Card_Library_Render::search_field( $args['q'], 'Найти свой архетип' );
+		$html  = '' === $args['q'] ? $wide( $field ) : $field;
 		foreach ( array(
 			'row_group' => array( 'Ваш архетип', count( $view['own'] ), HS_Matchups_Data::ROWS ),
 			'group'     => array( 'Соперники', count( $view['items'] ), HS_Matchups_Data::COLUMNS ),

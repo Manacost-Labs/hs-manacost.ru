@@ -145,8 +145,8 @@ for (const theme of ['light', 'dark']) {
     await page.keyboard.press('Tab');
     for (const control of controls) {
       if (!(await control.isVisible())) {
-        // Phones sort the meta table from its own menu instead of the header.
-        expect(await control.evaluate(element => element.closest('main')!.id)).toBe('hs-meta');
+        // Phones get the opponents of one archetype as a list instead of the matrix.
+        expect(await control.evaluate(element => element.closest('main')!.id + ' ' + element.closest('.mu-wide')?.tagName)).toBe('hs-matchups DIV');
         continue;
       }
       await control.focus();

@@ -139,6 +139,15 @@ check(strpos($tiers, 'Огненный маг') < strpos($tiers, 'Рамп') && 
 check(str_contains($tiers, '/meta/wild/?view=table&amp;rank=legend&amp;period=week'), 'The table is the neighbouring button');
 check(array_keys(HS_Meta_Data::tiers([['wr' => 57.0], ['wr' => 56.9], ['wr' => 52.0], ['wr' => 50.0], ['wr' => 49.9], ['wr' => null]])) === ['S', 'A', 'B', 'C', 'D'], 'Tier borders');
 check(HS_Meta_Page::url('standard', HS_Meta_Data::selection(['view' => 'tiers', 'sort' => 'games'])) === '/meta/', 'A tier list keeps no order');
+// Another column of the phone list starts with its own direction: names from A, numbers from the largest.
+check(HS_Meta_Data::selection(['sort' => 'name'])['order'] === 'asc' && HS_Meta_Data::selection(['sort' => 'name', 'order' => 'desc'])['order'] === 'desc', 'Names run from A unless asked otherwise');
+check(array_intersect_key(HS_Meta_Data::selection(['sort' => 'games-asc']), ['sort' => 1, 'order' => 1]) === ['sort' => 'games', 'order' => 'asc'], 'The list sends a direction with its column');
+foreach (['asc', 'desc'] as $order) {
+    parse_str((string) parse_url(HS_Meta_Page::url('standard', HS_Meta_Data::selection(['sort' => 'name', 'order' => $order])), PHP_URL_QUERY), $query);
+    check(HS_Meta_Data::selection($query)['order'] === $order, "The address of names keeps its direction ($order)");
+}
+$rising = (new ReflectionMethod(HS_Meta_Render::class, 'controls'))->invoke(null, 'standard', HS_Meta_Data::selection(['sort' => 'winrate', 'order' => 'asc']));
+check((bool) preg_match('/<option value="winrate-asc"[^>]*selected/', $rising) && str_contains($rising, '<option value="games"') && !str_contains($rising, 'name="order"'), 'Another column does not inherit the direction');
 $options[HS_Archetypes_Assets::ART_OPTION]['files']['EX1_001']['tile'] = true;
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 check(str_contains(HS_Meta_Render::page($tierList), 'EX1_001-128.webp?ver=42 1x') && str_contains(HS_Meta_Render::page($tierList), 'EX1_001-256.webp?ver=42 2x'), 'Large portraits are sharp on dense screens');

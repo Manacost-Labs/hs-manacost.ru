@@ -39,7 +39,7 @@ final class HS_Archetypes_Assets {
 	/**
 	 * Stored art index, read once per request.
 	 *
-	 * @var array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, gone?: int}>, miss: array<string, int>}|null
+	 * @var array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}|null
 	 */
 	private static $art = null;
 
@@ -117,14 +117,21 @@ final class HS_Archetypes_Assets {
 			$touched = array_merge( $touched, array_keys( $sig, $id, true ) );
 			++$stored;
 		}
-		$index['files'] = self::add_tiles( $index['files'], $deadline );
-		$index['sig']   = $sig;
-		$left           = array() !== array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) );
+		$index['sig'] = $sig;
+		$tiled        = array_filter( array_column( $index['files'], 'tile' ) );
+		$index        = self::add_tiles( $index, $deadline );
+		$tiles_left   = null !== self::dir() && array() !== self::without_tile( $index['files'] );
+		$tiles_done   = ! $tiles_left && count( array_filter( array_column( $index['files'], 'tile' ) ) ) > count( $tiled );
+		$left         = $tiles_left || array() !== array_diff( $wanted, array_keys( $index['files'] ), array_keys( array_filter( $index['miss'], static fn( int $at ): bool => time() - $at < self::MISS_TTL ) ) );
 		if ( get_option( self::ART_OPTION ) !== $index ) {
 			update_option( self::ART_OPTION, $index, false );
 		}
 		self::$art = null;
-		if ( array() !== $touched ) {
+		if ( $tiles_done ) {
+			// The lists printed so far know the small width only. Once for the whole batch, not on every run.
+			$paths = array_merge( $paths, array_map( array( HS_Archetypes_Page::class, 'list_path' ), array_keys( HS_Archetypes_Data::FORMATS ) ) );
+		}
+		if ( array() !== $touched || $tiles_done ) {
 			// Feed deck cards show the archetype art in their «Об архетипе» box: their cached HTML is rebuilt.
 			do_action( 'hs_archetypes_lookup_updated' );
 		}
@@ -155,9 +162,9 @@ final class HS_Archetypes_Assets {
 	 * Drop misses of cards no archetype uses any more, and their files a day after they went out of use:
 	 * cached feed cards and pages (up to 12 hours) may still point at them. A card used again keeps its file.
 	 *
-	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, gone?: int}>, miss: array<string, int>} $index Art index.
-	 * @param array<string, string>                                                                                                                  $sig   Current signatures.
-	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, gone?: int}>, miss: array<string, int>}
+	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>} $index Art index.
+	 * @param array<string, string>                                                                                                                               $sig   Current signatures.
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}
 	 */
 	private static function forget_unused( array $index, array $sig ): array {
 		$used = array_flip( array_values( $sig ) );
@@ -424,38 +431,65 @@ final class HS_Archetypes_Assets {
 	// --- Art files --------------------------------------------------------------------
 
 	/**
-	 * Give older files the tile width without downloading them again. A file that cannot be resized is not retried.
+	 * Ids of files in use that still lack the tile width. A failed attempt counts again after a day.
 	 *
-	 * @param array<string, array{at: int, avif: bool, tile?: bool, gone?: int}> $files    Stored files.
-	 * @param int                                                                $deadline Unix time to stop at.
-	 * @return array<string, array{at: int, avif: bool, tile?: bool, gone?: int}>
+	 * @param array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}> $files Stored files.
+	 * @return list<string>
 	 */
-	private static function add_tiles( array $files, int $deadline ): array {
-		$dir  = self::dir();
-		$left = self::TILE_BATCH;
-		foreach ( $files as $id => $file ) {
-			if ( null === $dir || $left <= 0 || time() >= $deadline ) {
-				break;
-			}
-			if ( isset( $file['tile'] ) || isset( $file['gone'] ) ) {
+	private static function without_tile( array $files ): array {
+		return array_map( 'strval', array_keys( array_filter( $files, static fn( array $file ): bool => empty( $file['tile'] ) && ! isset( $file['gone'] ) && time() - ( $file['tried'] ?? 0 ) >= self::MISS_TTL ) ) );
+	}
+
+	/**
+	 * Give older files the tile width from their own large copy, without downloading them again.
+	 *
+	 * @param array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>} $index    Art index.
+	 * @param int                                                                                                                                                 $deadline Unix time to stop at.
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}
+	 */
+	private static function add_tiles( array $index, int $deadline ): array {
+		$dir   = self::dir();
+		$batch = null === $dir || time() >= $deadline ? array() : array_slice( self::without_tile( $index['files'] ), 0, self::TILE_BATCH );
+		if ( array() === $batch ) {
+			return $index;
+		}
+		// The batch is recorded before the first file is decoded: one that kills the run does not stop every later run.
+		$files = $index['files'];
+		foreach ( $batch as $id ) {
+			$index['files'][ $id ]['tried'] = time();
+		}
+		update_option( self::ART_OPTION, $index, false );
+		foreach ( $batch as $id ) {
+			if ( time() >= $deadline ) {
+				$index['files'][ $id ] = $files[ $id ];
 				continue;
 			}
-			$files[ $id ]['tile'] = true;
-			foreach ( $file['avif'] ? array( 'webp', 'avif' ) : array( 'webp' ) as $type ) {
-				$editor = wp_get_image_editor( $dir . '/' . $id . '-512.webp' );
-				if ( is_wp_error( $editor ) ) {
-					$files[ $id ]['tile'] = false;
-					break;
-				}
-				$editor->set_quality( self::QUALITY );
-				if ( is_wp_error( $editor->resize( self::TILE, self::TILE, true ) ) || is_wp_error( $editor->save( $dir . '/' . $id . '-' . self::TILE . '.' . $type, 'image/' . $type ) ) ) {
-					$files[ $id ]['tile'] = false;
-					break;
-				}
+			if ( self::make_tile( $dir . '/' . $id, $files[ $id ]['avif'] ) ) {
+				$index['files'][ $id ]['tile'] = true;
+				unset( $index['files'][ $id ]['tried'] );
 			}
-			--$left;
 		}
-		return $files;
+		return $index;
+	}
+
+	/**
+	 * The tile width of one stored file in the formats it has.
+	 *
+	 * @param string $base File without its width.
+	 * @param bool   $avif Whether the file has AVIF copies.
+	 */
+	private static function make_tile( string $base, bool $avif ): bool {
+		foreach ( $avif ? array( 'webp', 'avif' ) : array( 'webp' ) as $type ) {
+			$editor = wp_get_image_editor( $base . '-512.webp' );
+			if ( is_wp_error( $editor ) ) {
+				return false;
+			}
+			$editor->set_quality( self::QUALITY );
+			if ( is_wp_error( $editor->resize( self::TILE, self::TILE, true ) ) || is_wp_error( $editor->save( $base . '-' . self::TILE . '.' . $type, 'image/' . $type ) ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -528,7 +562,7 @@ final class HS_Archetypes_Assets {
 	/**
 	 * Stored art: signature per archetype, files per card, failed downloads.
 	 *
-	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, gone?: int}>, miss: array<string, int>}
+	 * @return array{sig: array<string, string>, files: array<string, array{at: int, avif: bool, tile?: bool, tried?: int, gone?: int}>, miss: array<string, int>}
 	 */
 	private static function art_index(): array {
 		if ( null === self::$art ) {

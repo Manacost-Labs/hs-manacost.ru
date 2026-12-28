@@ -68,8 +68,17 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 		$shown  = array( 'rank', 'period', 'min' );
 		if ( 'table' === $filters['view'] ) {
 			// Phones print two columns of numbers, so the other orders are in this list.
-			$fields .= $place( 'hs-bar__phone', self::select( 'sort', 'Сортировка', array_map( static fn( array $column ): string => $column[1], HS_Meta_Data::COLUMNS ), $filters ) );
-			$shown[] = 'sort';
+			$columns = array();
+			$sorted  = $filters;
+			foreach ( HS_Meta_Data::COLUMNS as $key => list( , $name ) ) {
+				if ( $key === $filters['sort'] && HS_Meta_Data::selection( array( 'sort' => $key ) )['order'] !== $filters['order'] ) {
+					$key           .= '-' . $filters['order'];
+					$sorted['sort'] = $key;
+				}
+				$columns[ $key ] = $name;
+			}
+			$fields .= $place( 'hs-bar__phone', self::select( 'sort', 'Сортировка', $columns, $sorted ) );
+			array_push( $shown, 'sort', 'order' );
 		}
 		$hidden = array_diff_key( array_diff_assoc( $filters, HS_Meta_Data::DEFAULTS ), array_flip( $shown ) );
 		return HS_Tool_Controls::bar(

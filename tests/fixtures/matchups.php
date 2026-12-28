@@ -112,6 +112,8 @@ check(2 === substr_count($last, 'selected>Ваш архетип 41–43') + subs
 $narrow = HS_Matchups_Data::view('standard', ['q' => 'ФРОСТ'] + $defaults);
 check(array_keys($narrow['own']) === ['frost-mage'] && $narrow['selected'] === 'frost-mage', 'Search keeps matching archetypes only');
 check(count($narrow['items']) === 2, 'Search leaves the opponents alone');
+$found = HS_Matchups_Render::page('standard', ['q' => 'фрост'] + $defaults, $narrow);
+check((bool) preg_match('/<label class="(?![^"]*hs-bar__wide)[^"]*">(?:(?!<\/label>).)*name="q"/s', $found) && (bool) preg_match('/<label class="[^"]*hs-bar__wide[^"]*">(?:(?!<\/label>).)*name="q"/s', $html), 'A phone shows the search only while it narrows the list');
 check(array_keys(HS_Matchups_Data::view('standard', ['class' => 'mage'] + $defaults)['own']) === ['frost-mage'], 'Class of the player');
 $nobody = HS_Matchups_Render::page('standard', ['q' => 'нет такого'] + $defaults, ['own' => []] + $view);
 check(str_contains($nobody, 'Архетип не найден') && str_contains($nobody, 'Показать все') && !str_contains($nobody, '<table'), 'Empty search offers the full list');

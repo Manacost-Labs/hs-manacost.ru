@@ -73,6 +73,13 @@ final class HS_Meta_Data {
 			),
 		);
 		$filters = self::DEFAULTS;
+		// The sorting list sends the direction with its column («games-asc»), so another column starts with its own.
+		if ( is_string( $query['sort'] ?? null ) && preg_match( '/^(.+)-(asc|desc)$/D', $query['sort'], $sort ) ) {
+			list( , $query['sort'], $query['order'] ) = $sort;
+		}
+		if ( 'name' === ( $query['sort'] ?? '' ) ) {
+			$filters['order'] = 'asc';
+		}
 		foreach ( $allowed as $key => $choices ) {
 			$value = $query[ $key ] ?? null;
 			if ( is_string( $value ) && isset( $choices[ $value ] ) ) {

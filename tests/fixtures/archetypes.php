@@ -155,6 +155,7 @@ final class Fixture_Image_Editor {
     public function save($file, $mime) { $GLOBALS['resized'][] = [basename($file), $this->width, $mime]; return ['path' => $file]; }
 }
 function wp_get_image_editor($path) {
+    $GLOBALS['tried_on_disk'] = ($GLOBALS['tried_on_disk'] ?? true) && isset($GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][explode('-', basename($path))[0]]['tried']);
     return basename($path) === ($GLOBALS['broken_art'] ?? '') ? new WP_Error('invalid_image') : new Fixture_Image_Editor();
 }
 function wp_safe_remote_get($url, $args = []) { $GLOBALS['downloads'][] = $url; return new WP_Error('http_request_blocked'); }
@@ -638,14 +639,21 @@ foreach ($others as $id) $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['
 $GLOBALS['broken_art'] = $others[1] . '-512.webp';
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 $asked = count($GLOBALS['downloads']);
-HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
+$tile_run = HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
 $tiles = $options[HS_Archetypes_Assets::ART_OPTION]['files'];
-check([true, true, false] === [$tiles[$signature]['tile'], $tiles[$others[0]]['tile'], $tiles[$others[1]]['tile']], 'Every stored file is tried once');
+check($tiles[$signature]['tile'] && !isset($tiles[$signature]['tried']) && $tiles[$others[0]]['tile'] && !isset($tiles[$others[1]]['tile']) && time() - $tiles[$others[1]]['tried'] < 60, 'Every stored file is tried once');
+check($GLOBALS['tried_on_disk'] === true, 'An attempt is stored before the file is decoded');
+check([] === array_diff(['/archetypes/', '/archetypes/wild/'], $tile_run['paths']), 'The lists are cleared once no file is left without a tile');
 check([[$signature . '-256.webp', 256, 'image/webp'], [$signature . '-256.avif', 256, 'image/avif'], [$others[0] . '-256.webp', 256, 'image/webp']] === $GLOBALS['resized'], 'Only the formats the file has');
 check(!in_array('https://art.hearthstonejson.com/v1/512x/' . $signature . '.jpg', array_slice($GLOBALS['downloads'], $asked), true), 'No second download');
 check(str_contains(HS_Archetypes_Assets::art('standard', 'c-thun-druid')['webp'][256], $signature . '-256.webp?ver=1765700000'), 'Tiles are addressed once they exist');
 HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
 check(3 === count($GLOBALS['resized']), 'Neither made nor broken tiles are made again');
+$GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION]['files'][$others[1]]['tried'] = time() - DAY_IN_SECONDS - 1;
+unset($GLOBALS['broken_art']);
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
+HS_Archetypes_Assets::sync(HS_Archetypes_Data::snapshot(), time() + 5);
+check($options[HS_Archetypes_Assets::ART_OPTION]['files'][$others[1]]['tile'] === true, 'A failed file is tried again after a day');
 $GLOBALS['options'][HS_Archetypes_Assets::ART_OPTION] = $tile_before;
 (new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
 $page = page('/archetypes/c-thun-druid/');
