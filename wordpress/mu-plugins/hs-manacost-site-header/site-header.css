@@ -155,6 +155,8 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap #td-header-menu {
 	inline-size: 100%;
 }
 
+body.hs-hdr2 .td-header-sp-top-widget .td-social-icon-wrap,
+body.hs-hdr2 .td-header-sp-top-widget .hs-scheme-toggle--top,
 body.hs-hdr2 .td-header-wrap #td-top-mobile-toggle,
 body.hs-hdr2 .td-header-wrap .td-main-menu-logo,
 body.hs-hdr2 .td-header-wrap .td-header-menu-social,
