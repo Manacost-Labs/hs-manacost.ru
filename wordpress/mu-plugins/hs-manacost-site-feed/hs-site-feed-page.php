@@ -46,7 +46,9 @@ if ( defined( HS_Site_Feed_Render::class . '::PAGE_TITLE' ) ) {
 				<div class="td-pb-span4 td-main-sidebar" role="complementary">
 					<div class="td-ss-main-sidebar">
 						<?php
-						echo HS_Site_Feed_Render::vip( HS_Site_Feed_Query::vip( 3, $hs_site_feed_pinned ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped while building.
+						if ( class_exists( 'HS_Sidebar' ) ) {
+							echo HS_Sidebar::vip( $hs_site_feed_pinned ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by HS_Sidebar_Render.
+						}
 						echo HS_Site_Feed::sidebar(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- widget output from core.
 						?>
 					</div>

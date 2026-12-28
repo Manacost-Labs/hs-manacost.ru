@@ -10,7 +10,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/manacost-boosty-promo.php"
-BANNER = ROOT / "wordpress/mu-plugins/manacost-boosty-promo/banner.webp"
 HOMEPAGE_BANNER = ROOT / "wordpress/mu-plugins/manacost-boosty-promo/homepage-banner.webp"
 PROMO_CSS = ROOT / "wordpress/mu-plugins/manacost-boosty-promo.css"
 NAVIGATION_CSS = ROOT / "wordpress/mu-plugins/manacost-site-navigation.css"
@@ -48,14 +47,7 @@ class BoostyPromoTest(unittest.TestCase):
                 else:
                     self.assertEqual(scripts, [])
 
-    def test_banner_assets_are_versioned_webp_files(self) -> None:
-        self.assertTrue(BANNER.is_file())
-        self.assertEqual(b"RIFF", BANNER.read_bytes()[:4])
-        data = BANNER.read_bytes()
-        self.assertEqual(b"VP8 ", data[12:16])
-        width, height = struct.unpack("<HH", data[26:30])
-        self.assertEqual((1173, 1341), (width & 0x3FFF, height & 0x3FFF))
-
+    def test_banner_asset_is_a_webp_file(self) -> None:
         self.assertTrue(HOMEPAGE_BANNER.is_file())
         self.assertEqual(b"RIFF", HOMEPAGE_BANNER.read_bytes()[:4])
         homepage_data = HOMEPAGE_BANNER.read_bytes()
@@ -115,11 +107,6 @@ class BoostyPromoTest(unittest.TestCase):
         function esc_attr($value) {{ return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }}
         function esc_html($value) {{ return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }}
         function plugin_dir_url($file) {{ return '/wp-content/mu-plugins/'; }}
-        class WP_Widget {{}}
-        class WP_Widget_Block extends WP_Widget {{
-            public $id;
-            public function __construct($id) {{ $this->id = $id; }}
-        }}
         require {json.dumps(str(PLUGIN))};
 
         foreach ($actions['wp_enqueue_scripts'] ?? [] as $entry) {{
@@ -181,22 +168,14 @@ class BoostyPromoTest(unittest.TestCase):
 
         $legacy_sidebar = '<figure><a href="https://web.tribute.tg/s/xz9"><img src="/wp-content/uploads/2026/01/64b4112a-4bbb-4093-a12a-1f92b1b1defc.jpg"></a></figure>';
         $other_sidebar = '<figure><a href="/editorial/"><img src="/editorial.jpg"></a></figure>';
+        function did_action($hook) {{ return 1; }}
+        function get_option($name) {{ return $GLOBALS['option']; }}
         function display_block($id, $content) {{
-            global $filters;
-            $widget = new WP_Widget_Block($id);
-            $instance = ['content' => $content];
-            foreach ($filters['widget_display_callback'] ?? [] as [$callback, , $accepted]) {{
-                $instance = call_user_func_array($callback, array_slice([$instance, $widget, []], 0, $accepted));
+            [$GLOBALS['option'], $sidebars] = [[(int) substr($id, 6) => ['content' => $content]], ['td-default' => ['text-1', $id], 'array_version' => 3]];
+            foreach ($GLOBALS['filters']['sidebars_widgets'] as $entry) {{
+                $sidebars = call_user_func($entry[0], $sidebars);
             }}
-            // WordPress writes the wrapper before filtering widget_block_content.
-            if (false === $instance) {{
-                return null;
-            }}
-            $content = $instance['content'];
-            foreach ($filters['widget_block_content'] ?? [] as $entry) {{
-                $content = call_user_func($entry[0], $content, $instance, $widget);
-            }}
-            return $content;
+            return in_array($id, $sidebars['td-default'], true) ? $content : null;
         }}
 
         echo json_encode([
@@ -272,31 +251,24 @@ class BoostyPromoTest(unittest.TestCase):
                 self.assertIn(asset.name, markup)
                 self.assertLess(asset.stat().st_size, 80_000)
 
-    def test_promo_images_use_native_lazy_loading_with_responsive_sources(self) -> None:
-        for homepage in (True, False):
-            result = self.run_plugin(is_front_page=homepage)
-            markup = result["shortcode" if homepage else "sidebar"]
-            basename = "homepage-banner" if homepage else "banner"
-            self.assertIn('loading="lazy"', markup)
-            self.assertIn('data-no-lazy="1"', markup)
-            self.assertNotIn('fetchpriority="high"', markup)
-            if homepage:
-                self.assertIn('<source type="image/avif"', markup)
-                self.assertIn('homepage-banner-400.avif', markup)
-                self.assertIn('homepage-banner-800.avif', markup)
-            else:
-                self.assertNotIn('homepage-banner-', markup)
-            self.assertIn('sizes="(max-width: 767px) calc(100vw - 40px), 350px"', markup)
-            self.assertIn('srcset="', markup)
-            for width in (400, 800):
-                self.assertIn(f"{basename}-{width}.webp", markup)
-                asset = BANNER.parent / f"{basename}-{width}.webp"
-                data = asset.read_bytes()
-                self.assertEqual(b"RIFF", data[:4])
-                self.assertEqual(b"VP8 ", data[12:16])
-                self.assertEqual(width, struct.unpack("<H", data[26:28])[0] & 0x3FFF)
-                original = HOMEPAGE_BANNER if homepage else BANNER
-                self.assertLess(len(data), original.stat().st_size)
+    def test_promo_image_uses_native_lazy_loading_with_responsive_sources(self) -> None:
+        markup = self.run_plugin(is_front_page=True)["shortcode"]
+        self.assertIn('loading="lazy"', markup)
+        self.assertIn('data-no-lazy="1"', markup)
+        self.assertNotIn('fetchpriority="high"', markup)
+        self.assertIn('<source type="image/avif"', markup)
+        self.assertIn('homepage-banner-400.avif', markup)
+        self.assertIn('homepage-banner-800.avif', markup)
+        self.assertIn('sizes="(max-width: 767px) calc(100vw - 40px), 350px"', markup)
+        self.assertIn('srcset="', markup)
+        for width in (400, 800):
+            asset = HOMEPAGE_BANNER.with_name(f"homepage-banner-{width}.webp")
+            self.assertIn(asset.name, markup)
+            data = asset.read_bytes()
+            self.assertEqual(b"RIFF", data[:4])
+            self.assertEqual(b"VP8 ", data[12:16])
+            self.assertEqual(width, struct.unpack("<H", data[26:28])[0] & 0x3FFF)
+            self.assertLess(len(data), HOMEPAGE_BANNER.stat().st_size)
 
     def test_rocket_leaves_responsive_images_available_without_script(self) -> None:
         rocket_image = ROOT / "wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php"
@@ -314,36 +286,26 @@ class BoostyPromoTest(unittest.TestCase):
         $markup = $image->lazyloadPictures($markup, $markup);
         echo $image->lazyloadImages($markup, $markup, false);
         """
-        for homepage in (True, False):
-            markup = self.run_plugin(is_front_page=homepage)["shortcode" if homepage else "sidebar"]
-            result = subprocess.run([PHP_BINARY, "-r", script], input=markup,
-                                    text=True, capture_output=True, check=True)
-            # Rocket removes loading on excluded images. The shared listing pass restores it.
-            self.assertIn('class="manacost-native-thumbnail skip-lazy"', result.stdout)
-            self.assertEqual(markup.replace('loading="lazy"', ''), result.stdout)
+        markup = self.run_plugin(is_front_page=True)["shortcode"]
+        result = subprocess.run([PHP_BINARY, "-r", script], input=markup,
+                                text=True, capture_output=True, check=True)
+        # Rocket removes loading on excluded images. The shared listing pass restores it.
+        self.assertIn('class="manacost-native-thumbnail skip-lazy"', result.stdout)
+        self.assertEqual(markup.replace('loading="lazy"', ''), result.stdout)
 
         paged = self.run_plugin(True, paged=2)["shortcode"]
         processed = subprocess.run([PHP_BINARY, "-r", script], input=paged, text=True, capture_output=True, check=True)
         self.assertEqual(paged, processed.stdout)
 
-    def test_replaces_only_the_legacy_article_sidebar_banner(self) -> None:
-        result = self.run_plugin(is_front_page=False)
-
-        self.assertIn('class="manacost-boosty-promo"', result["sidebar"])
-        self.assertIn('href="https://boosty.to/kolodahearthstone"', result["sidebar"])
-        self.assertIn('src="/wp-content/mu-plugins/manacost-boosty-promo/banner.webp?ver=5247cc0c54b8"', result["sidebar"])
-        self.assertNotIn("web.tribute.tg", result["sidebar"])
-        self.assertNotIn("64b4112a-4bbb-4093-a12a-1f92b1b1defc.jpg", result["sidebar"])
-        self.assertEqual(result["legacy_sidebar"], result["untargeted_sidebar"])
-        self.assertEqual(result["other_sidebar"], result["updated_target_sidebar"])
-
-    def test_deck_skips_only_the_support_widget_before_the_wrapper(self) -> None:
-        deck = self.run_plugin(is_front_page=False, deck=True)
-        self.assertIsNone(deck["sidebar"])
-        self.assertIsNone(deck["direct_promo"])
-        self.assertEqual(deck["legacy_sidebar"], deck["untargeted_sidebar"])
-        self.assertEqual(deck["other_sidebar"], deck["updated_target_sidebar"])
-        self.assertEqual(self.run_plugin(is_front_page=False)["footer"], deck["footer"])
+    def test_sidebar_leaves_out_the_stored_promotion(self) -> None:
+        # The VIP block of hs-sidebar stands in its place; an editor's own block stays, a deck keeps no Boosty link.
+        for deck in (False, True):
+            with self.subTest(deck=deck):
+                result = self.run_plugin(is_front_page=False, deck=deck)
+                self.assertIsNone(result["sidebar"])
+                self.assertEqual(None if deck else '<a href="https://boosty.to/kolodahearthstone">Boosty</a>', result["direct_promo"])
+                self.assertEqual(result["legacy_sidebar"], result["untargeted_sidebar"])
+                self.assertEqual(result["other_sidebar"], result["updated_target_sidebar"])
 
     def test_keeps_pricing_shortcode_outside_the_homepage(self) -> None:
         result = self.run_plugin(is_front_page=False)

@@ -21,7 +21,7 @@ final class Manacost_Smart_Sidebar {
 			'manacost-smart-sidebar',
 			plugin_dir_url( __FILE__ ) . 'manacost-smart-sidebar.css',
 			array(),
-			'1.3.1'
+			'1.3.2'
 		);
 
 		wp_enqueue_script(
