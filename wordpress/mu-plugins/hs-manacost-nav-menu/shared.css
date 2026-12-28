@@ -68,7 +68,8 @@
  * back at once. It glides in with a long soft ease-out (starts at once, settles gently) and tucks away a little
  * quicker. `translate` composes with the inline transform the theme writes on the bar. The transition sits on
  * the bar itself, not only while it is pinned: the theme briefly unpins it to measure it (on resize, e.g. when
- * the phone's browser toolbar collapses), which must not replay the slide.
+ * the phone's browser toolbar collapses), which must not replay the slide. On every width it also softens the
+ * moment the bar gets pinned (settle() in header.js).
  */
 .td-header-wrap .td-header-menu-wrap {
 	transition: translate 0.38s cubic-bezier(0.16, 1, 0.3, 1);

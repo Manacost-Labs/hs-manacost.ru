@@ -469,6 +469,55 @@ await searchPhone.keyboard.press('Escape');
 check(await searchPhone.evaluate(() => !document.body.classList.contains('td-search-opened')), 'Escape closes mobile search immediately');
 await searchPhone.close();
 
+// Scrolling down, the bar stops at the edge of the screen instead of leaving it and jumping back. Real theme script and
+// styles: the integration theme does not load them.
+for (const { width, admin, motion } of [{ width: 1440, admin: 0 }, { width: 1440, admin: 32 }, { width: 1440, admin: 32, motion: 'reduce' }, { width: 390, admin: 0 }]) {
+	const name = `${width}px${admin ? ', admin bar' : ''}${motion ? ', reduced motion' : ''}`;
+	const pinning = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: motion || 'no-preference' });
+	pinning.on('pageerror', e => report.errors.push(`pinning ${name}: ${e.message}`));
+	const read = path => readFileSync(path, 'utf8');
+	const menu = 'wordpress/mu-plugins/hs-manacost-nav-menu/';
+	const above = 390 === width ? 0 : 174;
+	await pinning.goto(`${base}/wp-includes/js/jquery/jquery.min.js`);
+	await pinning.setContent(`<!DOCTYPE html><html><head><style>${read('wordpress/plugins/td-standard-pack/Newspaper/assets/css/td_standard_pack_main.css')}</style><style>${read(menu + 'shared.css')}</style>
+		<style>body{margin:0}#wpadminbar{position:fixed;top:0;width:100%;height:${admin}px;z-index:99999}</style><script>${read(menu + 'header.js')}</script></head>
+		<body class="${admin ? 'admin-bar' : ''}" style="padding-top:${admin}px">${admin ? '<div id="wpadminbar"></div>' : ''}
+		<div class="td-header-wrap"><div style="height:${above}px"></div><div class="td-header-menu-wrap-full" style="position:relative"><div class="td-header-menu-wrap"><div style="height:96px"></div></div></div></div>
+		<div style="height:4000px"></div>
+		<script src="${base}/wp-includes/js/jquery/jquery.min.js"></script><script>window.tds_snap_menu='snap';window.hsSmartSnap=1;window.tds_more_articles_on_post_pages_distance_from_top=0;</script>
+		<script>${read('wordpress/plugins/td-composer/legacy/Newspaper/js/tagdiv_theme.min.js')}</script></body></html>`);
+	const steps = await pinning.evaluate(async ({ from, phone }) => {
+		const bar = document.querySelector('.td-header-menu-wrap'), frame = bar.parentNode, seen = [];
+		const move = async y => {
+			scrollTo({ top: y, behavior: 'instant' });
+			await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+			seen.push({ y, top: bar.getBoundingClientRect().top, natural: frame.getBoundingClientRect().top, pinned: bar.classList.contains('td-affix') });
+		};
+		for (let y = Math.max(from - 20, 0); y <= from + 60; y += 4) await move(y);
+		const down = seen.splice(0);
+		if (phone) return { down };
+		await Promise.all(bar.getAnimations().map(move => move.finished));
+		const rest = bar.getBoundingClientRect().top;
+		for (let y = from + 60; y >= from - 20; y -= 4) await move(y);
+		const up = seen.splice(0);
+		// One wheel turn far past the edge: the bar comes down from above, not at once.
+		scrollTo({ top: from + 900, behavior: 'instant' });
+		await new Promise(done => requestAnimationFrame(done));
+		const glide = bar.getAnimations().length;
+		await Promise.all(bar.getAnimations().map(move => move.finished));
+		return { down, rest, up, glide, landed: bar.getBoundingClientRect().top };
+	}, { from: above, phone: 390 === width });
+	const sofar = JSON.stringify(steps.down.map(s => [s.y, Math.round(s.top)]));
+	check(steps.down.every(s => s.natural >= admin || s.pinned), `Pinned as soon as it reaches the edge (${name}) ${sofar}`);
+	check(steps.down.slice(1).every((s, i) => s.top - steps.down[i].top <= 5), `No jump back down while scrolling down (${name}) ${sofar}`);
+	if (390 !== width) {
+		check(steps.down.every(s => s.top >= admin - 5) && steps.rest === admin, `Never leaves the screen (${name}) ${sofar}`);
+		check(steps.up.every(s => Math.abs(s.top - Math.max(s.natural, admin)) < 1), `Lets go at the same place on the way up (${name})`);
+		check(steps.landed === admin && (motion ? 0 === steps.glide : steps.glide > 0), `A long scroll step ends in a glide (${name})`);
+	}
+	await pinning.close();
+}
+
 // Cold stylesheet request from a cached page that still has the single pre-split URL.
 const cached = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 await cached.setContent(`<link rel="stylesheet" href="${base}/wp-content/mu-plugins/hs-manacost-nav-menu/nav-menu.css?ver=1.0.0-912298ef">

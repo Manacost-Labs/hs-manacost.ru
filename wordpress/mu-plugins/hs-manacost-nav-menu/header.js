@@ -9,6 +9,10 @@
  * revealed it over a second) and on iOS hid it with display:none from a stale animation frame. An inline script
  * right before the theme's (HS_Manacost_Nav_Menu::theme_snap) makes the theme only pin the bar and sets
  * hsSmartSnap; any scroll up then shows the whole bar at once, scrolling down tucks it away (`hs-hdr-away`).
+ *
+ * Pinning (every width): the theme pinned the bar late, by half of what its own one-row bar loses when pinned, and
+ * left the admin bar out, so the bar went 24px (56px for staff) off the screen and jumped back. pinOnTime() pins it at
+ * the very edge, and a scroll step that overshoots the edge ends in a short glide instead of a jump.
  */
 (function (w, d) {
 	// Keyboard mode for the desktop dropdowns (legacy.css: .hs-nav-kbd … li:focus-within keeps a panel open while
@@ -122,6 +126,38 @@
 		// Only the theme's "smart snap on phones" mode hid the bar; other sticky modes stay as configured.
 		if (!w.hsSmartSnap || !bar) {
 			return;
+		}
+
+		// The bar moves from where the reader last saw it to its place, with the transition of shared.css.
+		function settle(from) {
+			bar.style.transition = 'none';
+			bar.style.translate = '0 ' + from + 'px';
+			w.getComputedStyle(bar).translate;
+			bar.style.transition = '';
+			bar.style.translate = '';
+		}
+
+		function pinOnTime(theme) {
+			var pin = theme.td_events_scroll, frame = bar.parentNode, admin = d.getElementById('wpadminbar'), seen = w.pageYOffset;
+			// The theme adds half the difference of these two heights to its threshold.
+			theme._get_menu_affix_height = function () {
+				return theme.main_menu_height;
+			};
+			theme.td_events_scroll = function () {
+				var y = w.pageYOffset, pinned = theme.is_menu_affix, edge = admin && 'fixed' === w.getComputedStyle(admin).position ? admin.offsetHeight : 0,
+					gap = frame.getBoundingClientRect().top - edge;
+				// Measured now, not once after load: a banner above the bar may change its height later.
+				theme.top_offset = y + gap;
+				pin.call(theme, y);
+				if (gap < 0 && y !== seen && !pinned && theme.is_menu_affix) {
+					settle(Math.max(gap, -bar.offsetHeight));
+				}
+				seen = y;
+			};
+		}
+
+		if (w.tdAffix && w.tdAffix.td_events_scroll) {
+			pinOnTime(w.tdAffix);
 		}
 
 		// The theme's own phone test (tdDetect.runIsPhoneScreen).
