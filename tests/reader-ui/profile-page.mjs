@@ -215,6 +215,16 @@ try {
   await expect(publicView.locator('[data-public-profile-name]')).toHaveText('Алиса');
   assert.equal(await page.title(), 'Личный кабинет', 'nor by an answer that came after the logout');
 
+  // Another reader signs in after the logout: the tab does not take the title from the number opened before.
+  reset(); readerHold = Promise.withResolvers(); await remember(); await page.goto(`${origin}/account/id12/`);
+  await page.getByRole('button', { name: 'Выйти', exact: true }).click(); await path('/account/');
+  signedIn = true; own = { ...own, id: '223e4567-e89b-42d3-a456-426614174000', number: 9, displayName: 'Вера' };
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await path('/account/id9/'); await expect(ownHeading).toHaveText('Вера');
+  const former = page.waitForResponse(/readers\/12$/); readerHold.resolve(); await (await former).finished();
+  await expect(publicView.locator('[data-public-profile-name]')).not.toHaveText('');
+  assert.equal(await page.title(), 'Личный кабинет', 'the answer about number 12 does not title the account number 9');
+
   // An expired session clears the account; another account in the same tab sees this address as a visitor.
   reset(); await remember();
   await page.goto(`${origin}/account/id12/`); await expect(ownHeading).toHaveText('Алиса');

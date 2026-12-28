@@ -53,11 +53,12 @@ function hs_reader_user_route_path(): string {
 
 /**
  * Profile number in an /account/id<number>/ or former /user/<number>/ path, or 0.
+ * Any letter case: the page itself writes "ID 12"; the redirect below keeps one address.
  *
  * @param string $path Request path.
  */
 function hs_reader_user_route_number_from_path( string $path ): int {
-	return 1 === preg_match( '#\A/(?:account/id|user/)([1-9][0-9]{0,9})/?\z#', $path, $match ) ? (int) $match[1] : 0;
+	return 1 === preg_match( '#\A/(?:account/id|user/)([1-9][0-9]{0,9})/?\z#i', $path, $match ) ? (int) $match[1] : 0;
 }
 
 /**
