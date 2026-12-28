@@ -129,7 +129,6 @@ for ( $id = 200; $id > 80; $id-- ) {
 	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'post_name' => "p$id", 'post_date' => date( 'Y-m-d', strtotime( '2026-12-26' ) - ( 200 - $id ) * 86400 ), 'post_title' => "Статья $id <i>&amp; \"разбор\"</i>", 'terms' => $kinds[ $id % 6 ] ) );
 }
 $GLOBALS['posts'][178]->terms[]   = 'volnyj-rezhim';
-$GLOBALS['posts'][184]->terms     = array( 'pot' );
 $GLOBALS['posts'][90]->post_name  = 'gajd-kak-nachat-igrat-hearthstone';
 $GLOBALS['posts'][198]->post_title = '(Обновлено) Патч 37.2';
 
@@ -206,7 +205,6 @@ check( in_array( 178, $shelf( 'wild' ), true ), 'A new Wild guide for subscriber
 foreach ( array( 'wild' => 75, 'bg' => 45, 'std' => 45, 'news' => 45, 'picks' => 30, 'missed' => 45 ) as $key => $days ) {
 	check( $shelf( $key ) && 201 - min( $shelf( $key ) ) <= $days, "Section $key has no article older than $days days" );
 }
-check( ! in_array( 184, array_merge( $shelf( 'picks' ), $shelf( 'missed' ) ), true ), 'A finished Tavern Brawl is not recommended' );
 check( ! str_contains( $html, '<i>' ) && str_contains( $html, 'Статья 200 &amp; &quot;разбор&quot;' ) && ! str_contains( $html, '<script' ), 'Titles are plain escaped text' );
 check( str_contains( $html, '>Патч 37.2<' ), 'The «(Обновлено)» mark is dropped' );
 check( 1 === $xp->query( '//h1' )->length && 'main' === $dom->getElementById( 'hs-home' )->nodeName, 'One main heading inside the main region' );
@@ -251,6 +249,17 @@ foreach ( array( 28 => array( 'picks', 'missed' ), 60 => array( 'picks', 'bg', '
 	check( $empty === $gone, "Empty sections $days days after the last article: " . implode( ',', $gone ) );
 }
 $GLOBALS['today'] = '2026-12-27';
+
+// A Tavern Brawl is over in a week: only the news keep it.
+$all              = $GLOBALS['posts'];
+$GLOBALS['posts'] = array();
+for ( $id = 360; $id > 300; $id-- ) {
+	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'post_name' => "p$id", 'post_date' => date( 'Y-m-d', strtotime( '2026-12-26' ) - intdiv( 360 - $id, 3 ) * 86400 ), 'post_title' => "Статья $id", 'terms' => array( $id % 2 ? 'pot' : 'arena-hearthstone' ) ) );
+}
+$sections = HS_New_Home_Posts::sections();
+$modes    = static fn( string $key ): array => array_values( array_unique( array_column( $sections[ $key ], 'mode' ) ) );
+check( array( 'brawl' ) === $modes( 'news' ) && array( 'arena' ) === $modes( 'picks' ) && array( 'arena' ) === $modes( 'missed' ), 'A finished Tavern Brawl is not recommended' );
+$GLOBALS['posts'] = $all;
 
 // A deck whose class the site does not know still becomes the deck of the day, without art.
 $known            = $GLOBALS['decks'];

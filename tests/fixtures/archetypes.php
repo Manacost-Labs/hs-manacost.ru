@@ -357,7 +357,7 @@ check(HS_Archetypes_Assets::signatures($quest) === ['standard:quest-dk' => 'TLC_
 // Neither builds nor mulligan data: the art of the other format, then of the legendary the archetype is called after.
 HS_Archetypes_Data::save_cards([
     1 => ['EX_001', 'Дракон', 10, 'legendary'], 2 => ['BE_004', 'Радж', 5, 'legendary'],
-    3 => ['BE_784', "И'Шарадж, Гроза Титанов", 9, 'legendary'], 4 => ['EX_005', 'Охотник', 1, 'common'],
+    3 => ['BE_784', "И'Шарадж, Гроза Титанов", 9, 'legendary'], 4 => ['AA_005', 'Охотник', 1, 'common'],
 ]);
 $bare = ['formats' => [
     'standard' => ['items' => ['dragon' => ['name' => 'Без сборок'], 'y-shaarj' => ['name' => "И'Шарадж Охотник"], 'control' => ['name' => 'Контроль Воин']]],

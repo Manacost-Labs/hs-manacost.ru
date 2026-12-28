@@ -4473,7 +4473,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/assets.php",
-        "line": 445
+        "line": 457
       },
       {
         "name": "hs_archetypes_disabled",

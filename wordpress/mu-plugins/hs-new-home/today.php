@@ -69,7 +69,7 @@ final class HS_New_Home_Today {
 		arsort( $counts );
 		$taken = null === $day ? array() : array( $day['title'] => true );
 		$best  = array();
-		foreach ( $counts ? self::decks( 30, array_slice( array_keys( $counts ), 0, 60 ) ) : array() as $deck ) {
+		foreach ( $counts ? self::decks( 30, array_keys( $counts ) ) : array() as $deck ) {
 			if ( ! isset( $taken[ $deck['title'] ] ) && count( $best ) < 3 ) {
 				$taken[ $deck['title'] ] = true;
 				$best[]                  = $deck;
@@ -192,7 +192,7 @@ final class HS_New_Home_Today {
 				'fields'         => 'ids',
 				'post__in'       => $only,
 				'orderby'        => $only ? 'post__in' : 'date',
-				'posts_per_page' => 300, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- ids only, a week of decks.
+				'posts_per_page' => 300, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- ids only, a month of decks at most.
 				'no_found_rows'  => true,
 				'date_query'     => array( array( 'after' => $days . ' days ago' ) ),
 				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- the page is cached.
