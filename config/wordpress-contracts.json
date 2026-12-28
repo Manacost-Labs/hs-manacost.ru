@@ -5082,7 +5082,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 237
+        "line": 230
       },
       {
         "name": "hs_cosmetics_names",
@@ -5453,7 +5453,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 142
+        "line": 135
       },
       {
         "name": "hs_fun_decks_snapshot",
@@ -5642,7 +5642,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 198
+        "line": 191
       },
       {
         "name": "hs_leaderboards_snapshot",
@@ -5922,7 +5922,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 149
+        "line": 142
       },
       {
         "name": "hs_streamers_disabled",
@@ -7840,7 +7840,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 490
+        "line": 492
       },
       {
         "name": "td_011",

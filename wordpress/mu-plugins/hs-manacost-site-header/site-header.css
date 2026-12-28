@@ -287,12 +287,41 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		transform: rotate(180deg);
 	}
 
-	/* The gold trophy before «Колоды», which opens the deck feed. */
-	.hs-hdr .hs-hdr__label .hs-hdr__i {
+	/* «Лента колод» before the sections: a plain link with a gold trophy, no dropdown. Its page belongs to «Колоды»,
+	   which carries the underline there. */
+	.hs-hdr .hs-hdr__lead {
+		display: flex;
+		padding-inline-end: 8px;
+	}
+
+	.hs-hdr .hs-hdr__lead .hs-hdr__label {
+		gap: 7px;
+	}
+
+	.hs-hdr .hs-hdr__lead .hs-hdr__label::after {
+		content: none;
+	}
+
+	.hs-hdr .hs-hdr__lead .hs-hdr__i {
 		inline-size: 22px;
 		block-size: 22px;
-		margin-inline-end: 7px;
 		color: var(--hh-gold);
+	}
+
+	/* Below 1141px the theme boxes the bar at 980px: the trophy alone, the name stays for screen readers. */
+	@media (max-width: 1140px) {
+		.hs-hdr .hs-hdr__label {
+			padding-inline-start: 12px;
+		}
+
+		.hs-hdr .hs-hdr__lead .hs-hdr__text {
+			position: absolute;
+			inline-size: 1px;
+			block-size: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 	}
 
 	/* A section without a dropdown: no arrow, the same room on both sides of the name. */
@@ -700,8 +729,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	color: var(--hh-ico);
 }
 
-.hs-hdr .hs-hdr__link--vip .hs-hdr__i,
-.hs-hdr .hs-hdr__link .hs-hdr__i--trophy {
+.hs-hdr .hs-hdr__link--vip .hs-hdr__i {
 	color: var(--hh-gold);
 }
 
@@ -1177,7 +1205,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		color: var(--hh-muted);
 	}
 
-	/* «Колоды»: the trophy is gold, like the VIP crown. */
+	/* «Лента колод»: the trophy is gold, like the VIP crown. */
 	.hs-hdr .hs-hdr__prow > .hs-hdr__i--trophy {
 		color: var(--hh-gold);
 	}
