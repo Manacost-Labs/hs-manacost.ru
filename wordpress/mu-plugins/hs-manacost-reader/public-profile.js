@@ -1,26 +1,27 @@
 (() => {
   'use strict';
   const root = document.querySelector('[data-mc-public-profile]');
-  // /user/<number>/ is the public address; ?reader=<uuid> links from older pages move there.
+  // /account/id<number>/ is the public address; ?reader=<uuid> links from older pages move there.
   const number = /^[1-9][0-9]{0,9}$/.test(root?.dataset.readerNumber || '') ? root.dataset.readerNumber : '';
   const id = number || root?.dataset.readerId;
   if (!root || (!number && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) return;
   const defaultAvatar = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/default-avatar\.webp\?ver=[a-f0-9]{12}$/i.test(root.dataset.defaultAvatarUrl || '') ? root.dataset.defaultAvatarUrl : null;
   const $ = selector => root.querySelector(selector);
   const status = $('[data-public-profile-status]'), content = $('[data-public-profile-content]');
+  const hero = $('[data-profile-hero]'), look = window.hsManacostProfileLook;
   const image = $('[data-public-profile-avatar]');
   const placeholder = $('[data-public-profile-placeholder]');
   const classRow = $('[data-public-profile-class-row]');
   const classCrest = $('[data-public-profile-class-crest]');
   const classIconBase = root.dataset.classIconBase || '';
-  const socials = $('[data-public-profile-socials]');
   const socialLinks = [
     { node: $('[data-public-profile-twitch]'), service: 'twitch' },
     { node: $('[data-public-profile-youtube]'), service: 'youtube' },
   ];
   const classes = { 'death-knight': 'Рыцарь смерти', 'demon-hunter': 'Охотник на демонов', druid: 'Друид', hunter: 'Охотник', mage: 'Маг', paladin: 'Паладин', priest: 'Жрец', rogue: 'Разбойник', shaman: 'Шаман', warlock: 'Чернокнижник', warrior: 'Воин' };
   const feed = $('[data-public-profile-feed]'), recentList = $('[data-public-profile-recent]');
-  const feedEmpty = $('[data-public-profile-feed-empty]'), countLabel = $('[data-public-profile-comments-label]');
+  const feedEmpty = $('[data-public-profile-feed-empty]'), comments = $('[data-public-profile-comments]');
+  const numberNode = $('[data-public-profile-number]'), bio = $('[data-public-profile-bio]');
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   // Russian plural: 1 комментарий, 2 комментария, 5 комментариев.
   const plural = (n, forms) => forms[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2];
@@ -50,14 +51,13 @@
     && Number.isSafeInteger(item.replies) && item.replies >= 0;
   function recentItem(item) {
     const node = (tag, className, text) => { const element = document.createElement(tag); if (className) element.className = className; if (text !== undefined) element.textContent = text; return element; };
-    const row = node('li', 'mc-public-profile__post');
-    const meta = node('p', 'mc-public-profile__post-meta');
+    const row = node('li');
+    const meta = node('p', 'mc-profile__post-meta');
     const link = node('a', '', item.title); link.href = `${item.path}#reader-comments`;
     const time = node('time', '', shortDate(item.createdAt)); time.dateTime = new Date(item.createdAt).toISOString();
-    meta.append(item.reply ? 'Ответ в статье ' : 'В статье ', link, ' · ', time);
-    row.append(meta, node('p', 'mc-public-profile__post-body', item.body));
     const facts = [item.reactions ? counted(item.reactions, ['реакция', 'реакции', 'реакций']) : '', item.replies ? counted(item.replies, ['ответ', 'ответа', 'ответов']) : ''].filter(Boolean);
-    if (facts.length) row.append(node('p', 'mc-public-profile__post-facts', facts.join(' · ')));
+    meta.append(item.reply ? 'ответ в статье ' : '', link, ' · ', time, facts.map(fact => ` · ${fact}`).join(''));
+    row.append(node('p', 'mc-profile__post-body', item.body), meta);
     return row;
   }
   let controller = null, generation = 0;
@@ -83,19 +83,13 @@
     return channel ? `https://www.youtube.com/channel/${channel[1]}` : null;
   }
   function clear() {
-    content.hidden = true; image.hidden = true; image.removeAttribute('src');
+    root.toggleAttribute('data-loading', true); content.hidden = false; look.clear(hero);
+    image.hidden = true; image.removeAttribute('src');
     placeholder.textContent = 'М'; placeholder.hidden = false;
-    classRow.hidden = true; classCrest.hidden = true; classCrest.removeAttribute('src'); classCrest.alt = '';
-    content.dataset.class = ''; content.style.removeProperty('--mc-reader-crest');
-    for (const selector of ['[data-public-profile-name]', '[data-public-profile-bio]', '[data-public-profile-class]']) $(selector).textContent = '';
-    $('[data-public-profile-paid]').hidden = true;
-    $('[data-public-profile-administrator]').hidden = true;
-    const numberNode = $('[data-public-profile-number]'), comments = $('[data-public-profile-comments]');
-    if (numberNode) numberNode.textContent = '';
-    if (comments) comments.textContent = '0';
-    socials.hidden = true;
-    if (feed) { feed.hidden = true; recentList.replaceChildren(); feedEmpty.hidden = true; }
-    if (countLabel) countLabel.textContent = 'комментариев';
+    classRow.hidden = true; classCrest.hidden = true; classCrest.removeAttribute('src');
+    for (const node of [$('[data-public-profile-name]'), $('[data-public-profile-class]'), numberNode, bio, comments]) node.textContent = '';
+    for (const node of [numberNode, bio, $('[data-public-profile-paid]'), $('[data-public-profile-administrator]'), feed, feedEmpty]) node.hidden = true;
+    recentList.replaceChildren();
     for (const social of socialLinks) { social.node.hidden = true; social.node.removeAttribute('href'); }
   }
   async function load() {
@@ -108,10 +102,9 @@
       const data = await response.json(); if (ticket !== generation) return;
       if (response.status === 503) throw new Error('unavailable');
       const profile = data?.profile;
-      if (!number && response.ok && profile?.id === id && /^\/user\/[1-9][0-9]{0,9}\/$/.test(profile.profileUrl || '')) {
-        location.replace(profile.profileUrl); return;
-      }
-      if (!response.ok || (number ? String(profile?.number) !== number || profile.profileUrl !== `/user/${number}/`
+      const ownNumber = /^\/user\/([1-9][0-9]{0,9})\/$/.exec(profile?.profileUrl || '')?.[1];
+      if (!number && response.ok && profile?.id === id && ownNumber) { location.replace(`/account/id${ownNumber}/`); return; }
+      if (!response.ok || (number ? String(profile?.number) !== number || ownNumber !== number
         : profile?.id !== id || profile.profileUrl !== `/account/?reader=${id}`)
         || typeof profile.name !== 'string' || profile.name.length > 160 || typeof profile.bio !== 'string'
         || Array.from(profile.bio).length > 280 || typeof profile.paidSubscriber !== 'boolean'
@@ -119,12 +112,8 @@
       $('[data-public-profile-name]').textContent = profile.name;
       if (number) {
         document.title = `${profile.name} — профиль читателя`;
-        const numberNode = $('[data-public-profile-number]'), comments = $('[data-public-profile-comments]');
-        if (numberNode) numberNode.textContent = `· ID ${number}`;
-        if (comments && Number.isSafeInteger(profile.comments) && profile.comments >= 0) {
-          comments.textContent = String(profile.comments);
-          if (countLabel) countLabel.textContent = plural(profile.comments, ['комментарий', 'комментария', 'комментариев']);
-        }
+        numberNode.textContent = `ID ${number}`; numberNode.hidden = false;
+        if (Number.isSafeInteger(profile.comments) && profile.comments > 0) comments.textContent = String(profile.comments);
         // The feed is optional: without it (an editorial outage) the profile still shows.
         if (feed && Array.isArray(data.recent) && data.recent.length <= 20) {
           const items = data.recent.filter(validRecent).slice(0, 10);
@@ -133,35 +122,31 @@
         }
       }
       placeholder.textContent = initials(profile.name);
-      $('[data-public-profile-bio]').textContent = profile.bio;
+      bio.textContent = profile.bio; bio.hidden = !profile.bio.trim();
       const className = classes[profile.favoriteClass] || '';
-      content.dataset.class = className ? profile.favoriteClass : '';
       $('[data-public-profile-class]').textContent = className;
       classRow.hidden = !className;
       if (className && /^\/wp-content\/mu-plugins\/hs-manacost-reader\/class-icons\/$/.test(classIconBase)) {
         classCrest.src = `${classIconBase}${profile.favoriteClass.replace(/-/g, '')}.png`;
-        classCrest.alt = `Эмблема класса ${className}`;
         classCrest.hidden = false;
-        content.style.setProperty('--mc-reader-crest', `url("${classCrest.src}")`);
       }
-
-      let socialCount = 0;
+      look.apply(hero, { cover: look.safe(profile.cover), frame: look.safe(profile.frame), favoriteClass: className ? profile.favoriteClass : null });
       for (const social of socialLinks) {
         const href = safeSocialUrl(profile[`${social.service}Url`], social.service);
         social.node.hidden = !href;
-        if (href) { social.node.href = href; socialCount += 1; }
+        if (href) social.node.href = href;
         else social.node.removeAttribute('href');
       }
-      socials.hidden = socialCount === 0;
       const avatar = typeof profile.avatarVersion === 'string' && /^[A-Za-z0-9_-]{32}$/.test(profile.avatarVersion)
         && profile.avatarUrl === `/reader-api/v1/readers/${id}/avatar?v=${profile.avatarVersion}` ? profile.avatarUrl : defaultAvatar;
       if (avatar) { image.src = avatar; image.hidden = false; placeholder.hidden = true; }
       $('[data-public-profile-paid]').hidden = profile.paidSubscriber !== true;
       $('[data-public-profile-administrator]').hidden = profile.administrator !== true;
-      status.textContent = ''; content.hidden = false;
+      status.textContent = ''; root.removeAttribute('data-loading');
     } catch (error) {
       if (ticket !== generation) return;
-      clear(); status.textContent = error.message === 'unavailable' ? 'Сервис профилей временно недоступен. Повторите попытку позже.' : 'Такого профиля нет: возможно, ссылка устарела или профиль скрыт.';
+      clear(); root.removeAttribute('data-loading'); content.hidden = true;
+      status.textContent = error.message === 'unavailable' ? 'Сервис профилей временно недоступен. Повторите попытку позже.' : 'Такого профиля нет: возможно, ссылка устарела или профиль скрыт.';
     } finally { clearTimeout(deadline); if (ticket === generation) controller = null; }
   }
   image.addEventListener('error', () => { image.hidden = true; image.removeAttribute('src'); placeholder.hidden = false; });

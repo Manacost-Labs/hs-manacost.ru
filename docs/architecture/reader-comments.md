@@ -8,10 +8,12 @@ of WordPress users and cookies.
 
 ## Public identity and discussion
 
-- A numbered profile at `/user/<number>/` shows the reader's current public
+- A numbered profile at `/account/id<number>/` shows the reader's current public
   fields from the account editor. A comment ban hides this profile. Its optional
   recent feed shows up to ten published comments on eligible articles. A failed
-  editorial lookup hides the feed and leaves the profile available.
+  editorial lookup hides the feed and leaves the profile available. The same
+  address opens the whole account for its owner; the shared HTML names nobody and
+  the page script picks the view. `/user/<number>/` answers 301.
 - Old `/account/?reader=<UUID>` links still resolve through the legacy snapshot
   API. It requires a published comment in an eligible article. Where the API
   supplies a matching numbered address, the browser goes to that profile.

@@ -1,6 +1,7 @@
 import hashlib
 import json
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -34,6 +35,7 @@ foreach ($cases as $path) {
     $_SERVER['REQUEST_URI'] = $path;
     $vars = hs_reader_user_route_request(['pagename' => 'x']);
     $out['paths'][$path] = $vars;
+    $out['urls'][$path] = hs_reader_user_route_url(hs_reader_user_route_number_from_path(strtok($path, '?')));
 }
 global $wp_query;
 $wp_query = new WP_Query();
@@ -44,7 +46,7 @@ $out['robots']['profile'] = hs_reader_user_route_robots(['index' => true, 'max-i
 $out['title'] = hs_reader_user_route_title(['title' => 'Главная', 'site' => 'Манакост']);
 $out['seo']['profile'] = [hs_reader_user_route_canonical('https://hs-manacost.ru/'), hs_reader_user_route_seo_title('Главная'), hs_reader_user_route_seo_description('D')];
 $out['handled'] = hs_reader_user_route_pre_404(false, $wp_query);
-$plugin_head = "<title>Манакост</title>\n<meta name=\"description\" content=\"Главная\">\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:title\" content=\"Манакост\">\n<meta property=\"og:url\" content=\"https://hs-manacost.ru/user/12/\">\n<meta property=\"og:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<meta content='1' property='og:image:width'>\n<meta name=\"twitter:card\" content=\"summary\">\n<meta name=\"twitter:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<link rel=\"stylesheet\" href=\"/x.css\">\n<meta data-name=\"og:image\" content=\"keep\">\n";
+$plugin_head = "<title>Манакост</title>\n<meta name=\"description\" content=\"Главная\">\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:title\" content=\"Манакост\">\n<meta property=\"og:url\" content=\"https://hs-manacost.ru/account/id12/\">\n<meta property=\"og:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<meta content='1' property='og:image:width'>\n<meta name=\"twitter:card\" content=\"summary\">\n<meta name=\"twitter:image\" content=\"https://hs-manacost.ru/home.jpg\">\n<link rel=\"stylesheet\" href=\"/x.css\">\n<meta data-name=\"og:image\" content=\"keep\">\n";
 ob_start();
 hs_reader_user_route_head_open();
 echo $plugin_head;
@@ -85,15 +87,43 @@ class ReaderUserRouteTests(unittest.TestCase):
             pathlib.Path(handle.name).unlink()
         return json.loads(result.stdout)
 
-    def test_only_numbered_user_paths_become_profile_pages(self):
-        paths = ['/user/1/', '/user/12', '/user/1234567890/?x=1', '/user/0/', '/user/01/', '/user/12345678901/',
+    def test_only_numbered_paths_become_profile_pages(self):
+        paths = ['/account/id1/', '/account/id12', '/user/1/', '/user/12', '/user/1234567890/?x=1',
+                 '/account/', '/account/id/', '/account/id0/', '/account/id01/', '/account/1/', '/account/id12/extra/', '/account/ID1/', '/user/0/', '/user/01/', '/user/12345678901/',
                  '/user/abc/', '/user/12/extra/', '/users/12/', '/news/user/12/', '/user/']
-        result = self.run_fixture(paths)['paths']
+        fixture = self.run_fixture(paths)
+        result = fixture['paths']
+        self.assertEqual(result['/account/id1/'], {'hs_reader_user': 1})
+        self.assertEqual(result['/account/id12'], {'hs_reader_user': 12})
         self.assertEqual(result['/user/1/'], {'hs_reader_user': 1})
         self.assertEqual(result['/user/12'], {'hs_reader_user': 12})
         self.assertEqual(result['/user/1234567890/?x=1'], {'hs_reader_user': 1234567890})
-        for path in paths[3:]:
+        # The former address and the one without a slash are redirected to a single page.
+        for path in ('/account/id12', '/user/12'):
+            self.assertEqual(fixture['urls'][path], '/account/id12/')
+        for path in paths[5:]:
             self.assertEqual(result[path], {'pagename': 'x'}, path)
+
+    def test_former_addresses_answer_one_short_lived_301(self):
+        code = r"""define('ABSPATH','/'); class WP_Query{function is_main_query(){return true;} function get($n){return 12;}} $wp_query=new WP_Query(); function wp_unslash($v){return $v;} function sanitize_url($v){return $v;} function esc_url_raw($v){return $v;}
+            function wp_parse_url($u,$c=-1){return parse_url($u,$c);} function add_filter(...$a){} function status_header($c){echo $c;}
+            function wp_safe_redirect($u,$c){echo $c.' '.$u;} $_SERVER['REQUEST_URI']=$argv[2]; require $argv[1]; hs_reader_user_route_prepare();"""
+        for path, answer in (('/user/12/', '301 /account/id12/'), ('/account/id12', '301 /account/id12/'), ('/account/id12/?from=x', '200')):
+            result = subprocess.run(['php', '-r', code, str(ROUTE), path], check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout, answer, path)
+        self.assertIn("header( 'Cache-Control: max-age=3600' );", ROUTE.read_text(encoding='utf-8'))
+
+    def test_a_half_copied_release_prints_an_empty_page_not_an_error(self):
+        code = r"""define('ABSPATH','/'); function esc_attr($v){return $v;} function get_header(){} function get_footer(){} function hs_reader_user_route_number(){return 12;}
+            foreach (array_slice($argv, 1) as $file) { require $file; } echo 'done';"""
+        page = ROUTE.with_name('reader-user-page.php')
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ('public-profile.php', 'platform-icons.php'):
+                shutil.copy(ROUTE.with_name(name), folder)
+            for files in ([page], [pathlib.Path(folder) / 'public-profile.php', page], [ROUTE.with_name('public-profile.php'), page]):
+                result = subprocess.run(['php', '-r', code, *map(str, files)], check=True, capture_output=True, text=True)
+                self.assertTrue(result.stdout.endswith('done'))
+                self.assertNotIn('data-profile-page', result.stdout)
 
     def test_profile_pages_beat_the_theme_404_and_stay_out_of_search(self):
         result = self.run_fixture([])
@@ -113,7 +143,7 @@ class ReaderUserRouteTests(unittest.TestCase):
         self.assertLess(result['hooks']['aioseo_canonical_url'], 1000)
         self.assertEqual(result['seo']['other'], ['https://hs-manacost.ru/a/', 'A', 'D'])
         canonical, title, description = result['seo']['profile']
-        self.assertEqual(canonical, 'https://hs-manacost.ru/user/12/')
+        self.assertEqual(canonical, 'https://hs-manacost.ru/account/id12/')
         self.assertEqual(title, 'Профиль читателя ID 12 — Манакост Hearthstone')
         self.assertNotEqual(description, 'D')
 
@@ -125,7 +155,7 @@ class ReaderUserRouteTests(unittest.TestCase):
         self.assertNotIn('content="website"', head)
         self.assertNotIn("content='1' property='og:image:width'", head)
         for tag in ('<title>Манакост</title>', '<meta name="description" content="Главная">',
-                    '<meta property="og:url" content="https://hs-manacost.ru/user/12/">', '<link rel="stylesheet" href="/x.css">',
+                    '<meta property="og:url" content="https://hs-manacost.ru/account/id12/">', '<link rel="stylesheet" href="/x.css">',
                     '<meta property="og:type" content="profile">', '<meta data-name="og:image" content="keep">', '<meta property="og:title" content="Профиль читателя ID 12">',
                     '<meta property="og:image" content="https://hs-manacost.ru/reader-api/v1/readers/12/card.jpg">',
                     '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
@@ -157,6 +187,28 @@ class ReaderUserRouteTests(unittest.TestCase):
         account = (PLUGIN / 'account.php').read_text()
         for name in names:
             self.assertIn(f"'{name[:-5]}'", account, name)
+
+
+    def test_covers_and_frames_match_the_service_and_ship_as_files(self):
+        lists = subprocess.run(
+            ['php', '-r', "define('ABSPATH', '/'); require $argv[1]; echo json_encode([array_keys(hs_reader_profile_covers()), array_keys(hs_reader_profile_frames())]);", str(PLUGIN / 'profile-look.php')],
+            check=True, capture_output=True, text=True)
+        covers, frames = json.loads(lists.stdout)
+        service = subprocess.run(
+            ['node', '--input-type=module', '-e', "const look = await import(process.argv[1]); console.log(JSON.stringify([[...look.PROFILE_COVERS], [...look.PROFILE_FRAMES]]));", (ROOT / 'services/reader/profile-look.js').as_uri()],
+            check=True, capture_output=True, text=True)
+        self.assertEqual([covers, frames], json.loads(service.stdout))
+        self.assertEqual(sorted(path.name for path in (PLUGIN / 'covers').iterdir()),
+                         sorted(name for key in covers for name in (f'{key}.webp', f'{key}-thumb.webp')))
+        self.assertEqual(sorted(path.name for path in (PLUGIN / 'frames').iterdir()), sorted(f'{key}.svg' for key in frames))
+        for path in (PLUGIN / 'covers').iterdir():
+            self.assertEqual(path.read_bytes()[8:12], b'WEBP', path.name)
+            self.assertLessEqual(path.stat().st_size, 16_000 if '-thumb' in path.name else 48_000, path.name)
+        for path in (PLUGIN / 'frames').iterdir():
+            drawing = path.read_text()
+            self.assertIn('viewBox="-10 -10 220 220"', drawing, path.name)
+            self.assertNotRegex(drawing, r'<script|<image|<foreignObject|\son\w+=|https?://(?!www\.w3\.org/2000/svg)', path.name)
+            self.assertLessEqual(path.stat().st_size, 24_000, path.name)
 
 
 if __name__ == '__main__':

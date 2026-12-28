@@ -14,7 +14,8 @@ function do_action($name) { foreach ($GLOBALS['actions'] as $key => $callback) {
 function is_admin() { return $GLOBALS['route'] === 'admin'; }
 function is_preview() { return $GLOBALS['route'] === 'preview'; }
 function hs_manacost_reader_page() { return $GLOBALS['route'] === 'missing' ? null : (object) array('ID' => 42); }
-function is_page($id) { return $id === 42 && !in_array($GLOBALS['route'], array('article', 'other'), true); }
+function hs_reader_user_route_number() { return $GLOBALS['route'] === 'profile' ? 12 : 0; }
+function is_page($id) { return $id === 42 && !in_array($GLOBALS['route'], array('article', 'other', 'profile'), true); }
 function add_filter($name, $callback, $priority = 10, $args = 1) { $GLOBALS['filters'][$name] = $callback; }
 function remove_action($name, $callback, $priority = 10) { $key = $name . ':' . (is_array($callback) ? implode('::', $callback) : $callback) . ':' . $priority; $GLOBALS['removed_actions'][] = $key; unset($GLOBALS['actions'][$key]); }
 function wp_dequeue_script($name) { $GLOBALS['scripts'] = array_values(array_diff($GLOBALS['scripts'], array($name))); }

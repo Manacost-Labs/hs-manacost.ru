@@ -103,12 +103,13 @@ for one surface; they do not construct URLs or duplicate cache versions:
 
 | Surface | CSS composition | JavaScript composition |
 | --- | --- | --- |
-| Private account | `ui.css`, `reader.css`, `tailwind.css` | profile editor, account runtime |
-| Public profile | `ui.css`, `public-profile.css`, `tailwind.css` | public profile runtime |
+| Login at `/account/` | `ui.css`, `profile.css`, `reader.css`, `tailwind.css` | profile look, profile editor, account runtime |
+| Profile at `/account/id<number>/` | the same | the same and public profile runtime |
+| Old `?reader=<UUID>` link | `ui.css`, `profile.css`, `tailwind.css` | profile look, public profile runtime |
 | Eligible article | `ui.css`, `comments.css`, optional favorite CSS, `tailwind.css` | comments/community and optional favorite runtime |
 
 `ui.css` owns tokens, controls and the account page frame. `reader.css`,
-`comments.css`, `public-profile.css` and `article-favorite.css` each own one
+`comments.css`, `profile.css` and `article-favorite.css` each own one
 composition boundary. Tailwind remains a build-time, zero-runtime refinement;
 it cannot reintroduce shadows, oversized radii or a tile around favorite class.
 All files retain content-hash versions and the existing scoped optimizer

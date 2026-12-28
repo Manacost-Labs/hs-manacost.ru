@@ -16,17 +16,20 @@ class AccountAssetsTest(unittest.TestCase):
         ], text=True))
 
     def test_account_has_no_ads_trackers_or_unused_article_scripts(self):
-        actual = self.check_route("account")
-        self.assertEqual(actual["code"], "")
-        self.assertFalse(actual["insert"])
-        self.assertEqual(actual["footer"], "Theme footer")
-        self.assertEqual(actual["removed_actions"], [
-            "wp_footer:ai_wp_footer_hook:9999999",
-            "wp_head:td_header_analytics_code:40",
-            "wp_footer:td_footer_script_code:40",
-            "wp_head:Manacost_Plausible_Analytics::render_tracker:20",
-        ])
-        self.assertEqual(actual["scripts"], ["tdMenu", "tdAjaxSearch", "jquery-core", "hs-manacost-reader"])
+        # /account/id12/ is the same private account for its owner.
+        for route in ("account", "profile"):
+            with self.subTest(route=route):
+                actual = self.check_route(route)
+                self.assertEqual(actual["code"], "")
+                self.assertFalse(actual["insert"])
+                self.assertEqual(actual["footer"], "Theme footer")
+                self.assertEqual(actual["removed_actions"], [
+                    "wp_footer:ai_wp_footer_hook:9999999",
+                    "wp_head:td_header_analytics_code:40",
+                    "wp_footer:td_footer_script_code:40",
+                    "wp_head:Manacost_Plausible_Analytics::render_tracker:20",
+                ])
+                self.assertEqual(actual["scripts"], ["tdMenu", "tdAjaxSearch", "jquery-core", "hs-manacost-reader"])
 
     def test_account_preloads_only_existing_configured_navigation_fonts(self):
         actual = self.check_route("account")["preloads"]

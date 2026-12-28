@@ -46,7 +46,7 @@
     '.td-adspot-title',
     '.adsbygoogle',
     '.mc-comments__avatar',
-    '.mc-reader__avatar',
+    '.mc-profile',
     '.avatar',
     '[data-ad]',
     '[data-comments-attachment-preview]',

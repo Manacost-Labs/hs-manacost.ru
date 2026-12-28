@@ -3,10 +3,9 @@
 @font-face{font-family:"Reader Golos";font-weight:400 900;font-display:swap;src:url(art/golos-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;}
 .mc-reader:has(.mc-reader__guest:not([hidden])){--mc-reader-muted:#b1c2d7;--mc-reader-ink:white;}
 .td-main-content-wrap.mc-reader-page:has(.mc-reader__guest:not([hidden])){background:linear-gradient(#09182b26,#09182bc9 160px,#09182b 340px),#09182b url("/wp-content/mu-plugins/hs-expansions/art/the-witchwood.webp") center top/max(100%,560px) auto no-repeat;}
-.mc-reader .mc-reader__shell:has(.mc-reader__account-menu[hidden]){min-height:min(100svh,608px);}
-.mc-reader__shell:has(.mc-reader__account-menu[hidden]) .mc-reader__footer{padding-top:0;text-align:center;}
+.mc-reader .mc-reader__shell:has(>[data-reader-profile-overview][hidden]){min-height:min(100svh,608px);}
 .mc-reader .mc-reader__gate:has(.mc-reader__guest:not([hidden])){display:flex;flex-direction:column;align-items:center;margin-bottom:16px;--entry-height:clamp(52px,10vw,56px);--entry-size:clamp(16px,4.5vw,18px);--entry-font:"Reader Golos",var(--mc-ui-body);padding:0;overflow:visible;border:0;background:none;color:#dae4ef;text-align:center;font:400 clamp(15px,4vw,16px)/1.5 var(--entry-font);}
-.mc-reader__gate:has(.mc-reader__guest:not([hidden]))>*{width:min(464px,100vw - 40px);}
+.mc-reader__gate:has(.mc-reader__guest:not([hidden]))>:not(.mc-profile__sr){width:min(464px,100vw - 40px);}
 .mc-reader .mc-reader__guest-title,.mc-reader .mc-reader__or{display:flex;align-items:center;gap:12px;}
 .mc-reader .mc-reader__guest-title{margin:0;color:#ffdc95;text-shadow:0 2px 6px #000;font:700 clamp(32px,8vw,40px)/1.25 var(--mc-ui-heading);}
 .mc-reader__guest-title::before,.mc-reader__guest-title::after,.mc-reader__or::before,.mc-reader__or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.5;}

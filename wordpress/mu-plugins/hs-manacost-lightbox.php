@@ -58,7 +58,7 @@ function hs_manacost_lightbox_asset_version( string $asset ): string {
 	$versions = array(
 		'carousel.css' => 'f17ee116c70a',
 		'lightbox.css' => '2250ce8c7e7f',
-		'lightbox.js'  => 'be5c0e80e915',
+		'lightbox.js'  => '9d022edf2d5b',
 	);
 
 	return $versions[ $asset ] ?? 'missing';

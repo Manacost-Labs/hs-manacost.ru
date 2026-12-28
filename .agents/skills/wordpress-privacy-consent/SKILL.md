@@ -19,7 +19,7 @@ description: "Личные данные на hs-manacost.ru: формы, отк�
 | PostHog | `manacost-posthog.php` | только после «Разрешить», ключ `hs_analytics_consent` |
 | Реклама Яндекса | `manacost-rsya-inline.php`, [rsya-verification.md](../../../docs/rsya-verification.md) | условия показа в коде |
 
-Публичные профили `/user/N/` открыты по умолчанию: так решил владелец 14 декабря 2026 года.
+Публичные профили `/account/idN/` открыты по умолчанию: так решил владелец 14 декабря 2026 года.
 
 ## Порядок
 

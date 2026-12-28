@@ -92,7 +92,7 @@ function hs_reader_comments_assets(): void {
 	}
 	hs_manacost_reader_enqueue_style( 'ui' );
 	if ( $public ) {
-		hs_manacost_reader_enqueue_style( 'public-profile' );
+		hs_manacost_reader_enqueue_style( 'profile' );
 	} elseif ( $thread ) {
 		hs_manacost_reader_enqueue_style( 'comments' );
 	}
