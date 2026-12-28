@@ -210,11 +210,11 @@
 	}
 	function peek(event) {
 		const link = event.target.closest('.ah-groups a[data-hs-lightbox], .ah-browser a[data-hs-lightbox]');
-		if (!link || link === anchor || !/^https:\/\/art\.hearthstonejson\.com\/v1\/render\/latest\/ruRU\/512x\/\w+\.png$/.test(link.href)) return;
+		if (!link || link === anchor || !/^https:\/\/(?:art\.hearthstonejson\.com\/v1\/render\/latest\/ruRU\/512x\/\w+\.png$|api\.hs-manacost\.ru\/v1\/renders\/\w+\/normal_512\.webp\?)/.test(link.href)) return;
 		anchor = link;
 		(link.closest('dialog') || root).append(preview);
 		preview.hidden = true;
-		preview.src = link.href.replace('/512x/', '/256x/');
+		preview.src = link.href.replace('/512x/', '/256x/').replace('_512.webp', '_256.webp');
 		place();
 	}
 	preview.onload = () => { if (anchor) preview.hidden = false; };

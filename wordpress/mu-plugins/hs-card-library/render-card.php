@@ -419,8 +419,9 @@ final class HS_Card_Library_Render_Card {
 			if ( 'art' === $key && '' === $url && preg_match( '/^[A-Za-z0-9_]{2,40}$/D', $id ) ) {
 				$url = 'https://art.hearthstonejson.com/v1/512x/' . $id . '.jpg';
 			}
-			if ( '' !== $url ) {
-				$html .= self::picture( $url, $label, $key );
+			$own = 'art' !== $key && class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512, $key ) : '';
+			if ( '' !== $own || '' !== $url ) {
+				$html .= self::picture( '' !== $own ? $own : $url, $label, $key, '' !== $own ? $url : '' );
 			}
 		}
 		if ( ! empty( $data['special'] ) ) {
@@ -435,11 +436,12 @@ final class HS_Card_Library_Render_Card {
 	 * @param string $url   Source.
 	 * @param string $label Accessible caption.
 	 * @param string $kind  Unframed art or a finish shared with the version selector.
+	 * @param string $spare Provider's picture behind ours.
 	 */
-	private static function picture( string $url, string $label, string $kind ): string {
+	private static function picture( string $url, string $label, string $kind, string $spare = '' ): string {
 		$art   = 'art' === $kind;
 		$attrs = $art ? ' class="hscl-illustration"' : ' data-hscl-variant="' . esc_attr( $kind ) . '"';
-		$image = HS_Card_Library_Render::image( $url, $label, 256, $art ? 256 : 388 );
+		$image = HS_Card_Library_Render::image( $url, $label, 256, $art ? 256 : 388, false, '', '' === $spare ? null : array( $url, $spare ) );
 		return '<figure' . $attrs . ' data-hs-lightbox>' . $image . '<figcaption>' . esc_html( $label ) . '</figcaption></figure>';
 	}
 

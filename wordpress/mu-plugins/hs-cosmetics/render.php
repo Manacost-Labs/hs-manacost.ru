@@ -336,7 +336,8 @@ final class HS_Cosmetics_Render {
 					continue;
 				}
 				$name  = HS_Cosmetics_Data::text( $card['name_ru'] ?? $card['name_en'] ?? $id );
-				$url   = 'https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/' . $id . '.png';
+				$url   = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
+				$url   = '' !== $url ? $url : 'https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/' . $id . '.png';
 				$html .= '<a class="hsc-card hs-card-tooltip" data-image="' . esc_url( $url ) . '" data-hs-lightbox href="' . esc_url( $url ) . '"><span class="hsc-art">' . self::picture( $url, $name, 5 ) . '</span><strong class="hsc-title">' . esc_html( $name ) . '</strong></a>';
 			}
 			$html .= '</div></details>';

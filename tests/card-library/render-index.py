@@ -22,6 +22,7 @@ def record_height(variant, digest):
 
 index = {}
 bg = {}
+finishes = {"golden": {}, "signature": {}, "diamond": {}}
 page = 1
 while True:
     url = f"{base}/cards?has_render=normal&per_page=100&include=renders&page={page}"
@@ -65,6 +66,17 @@ while True:
             raise ValueError(key)
         record_height(normal, version)
         index[key] = version + fragment
+        for kind, known in finishes.items():
+            variant = card["renders"].get(kind)
+            if not variant:
+                continue
+            digest = variant["512"]["url"].split("?v=")[-1]
+            if not re.fullmatch("[a-f0-9]{12}", digest):
+                raise ValueError(key)
+            for size, suffix in (("256", "_256"), ("512", "_512"), ("full", "")):
+                if variant[size]["url"] != f"{base}/renders/{key}/{kind}{suffix}.webp?v={digest}":
+                    raise ValueError(key)
+            known[key] = digest
     if not payload["pagination"]["has_next"]:
         break
     page += 1
@@ -74,6 +86,9 @@ if "CS2_029" not in index or "VAC_446" not in index:
     raise ValueError("Incomplete index")
 if "BG21_025_G" not in bg:
     raise ValueError("Incomplete BG index")
+if "EDR_856" in index and not all("EDR_856" in finishes[kind] for kind in ("golden", "signature")):
+    raise ValueError("Incomplete finishes")
 target.with_name("bg-renders.json").write_text(json.dumps(bg, sort_keys=True, indent=2) + "\n")
+target.with_name("finish-renders.json").write_text(json.dumps(finishes, sort_keys=True, indent=1) + "\n")
 target.write_text(json.dumps(index, indent=2, sort_keys=True) + "\n")
 target.with_name("render-heights.json").write_text(json.dumps(heights, sort_keys=True, indent=2) + "\n")

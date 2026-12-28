@@ -16,7 +16,7 @@ let passed = 0;
 const check = (ok, name) => { assert.ok(ok, name); passed++; };
 const same = (actual, expected, name) => { assert.deepEqual(actual, expected, name); passed++; };
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const stubArt = context => context.route(/^https:\/\/art\.hearthstonejson\.com\//, route => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }));
+const stubArt = context => context.route(/^https:\/\/(?:art\.hearthstonejson\.com|api\.hs-manacost\.ru\/v1\/renders)\//, route => route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }));
 const errors = [];
 const names = page => page.locator('.hs-alg-grid .hs-alg-group__name').allTextContents();
 const next = page => page.locator('.hs-alg-more__btn');

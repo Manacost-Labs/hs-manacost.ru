@@ -20,6 +20,20 @@ class ApiGalleryPolicy(unittest.TestCase):
     def test_only_known_libraries(self):
         self.assertEqual(self.evaluate("count(Manacost\\ApiGallery\\Catalog::libraries())"), 14)
 
+    def test_whole_cards_come_from_our_server(self):
+        images = {name: f'https://api.kolodahearthstone.com/uploads/{name}.png' for name in ('card', 'golden', 'signature', 'art')}
+        setup = "require 'wordpress/mu-plugins/common-card-data/renders.php'; "
+        def row(card, pictures):
+            data = json.dumps({'card_id': card, 'name_ru': 'Карта', 'images': pictures}, ensure_ascii=False)
+            return self.evaluate(f"Manacost\\ApiGallery\\Catalog::normalize(json_decode('{data}', true))['images']", setup)
+        ours = row('EDR_856', images)
+        for name, kind in (('card', 'normal'), ('golden', 'golden'), ('signature', 'signature')):
+            self.assertRegex(ours[name], rf'^https://api\.hs-manacost\.ru/v1/renders/EDR_856/{kind}_512\.webp\?v=[a-f0-9]{{12}}')
+        self.assertEqual(ours['art'], images['art'])
+        self.assertEqual(row('ZZZ_404', images), images)
+        # The golden picture of a Battlegrounds card is stored under its triple.
+        self.assertIn('/BG21_025_G/golden_512.webp?v=', row('BG21_025', {'card': images['card'], 'golden': None})['golden'])
+
     def test_picker_is_loaded_only_with_an_authorized_classic_editor(self):
         setup = r'''
         require 'wordpress/mu-plugins/hs-api-gallery/class-admin.php';

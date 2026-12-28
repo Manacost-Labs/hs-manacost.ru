@@ -139,7 +139,8 @@ trait HS_Decks_Archetype_SEO_Data {
 
         foreach ($preview_cards as $card) {
             if (!empty($card['raw_image'])) {
-                return (string) $card['raw_image'];
+                $render = (string) apply_filters('hs_tooltip_card_render', '', (string) $card['raw_image']);
+                return $render !== '' ? str_replace('_256.', '_512.', strtok($render, '#')) : (string) $card['raw_image'];
             }
             if (!empty($card['art_image'])) {
                 return (string) $card['art_image'];

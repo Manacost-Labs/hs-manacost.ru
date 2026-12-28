@@ -100,7 +100,7 @@ class CardLibraryTest(unittest.TestCase):
         self.assertEqual(source.count("self::fetch("), 1)
         self.assertEqual(re.findall(r"self::run\(", source), ["self::run("])
         self.assertIn("add_action( self::HOOK, array( self::class, 'cron' ) )", source)
-        self.assertIn("private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com' );", source)
+        self.assertIn("private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com', 'api.hs-manacost.ru' );", source)
         self.assertIn("'follow_redirects' => false", files)
         self.assertIn("in_array( wp_parse_url( $url, PHP_URL_HOST ), $hosts, true )", files)
         self.assertIn("update_option( self::QUEUE_OPTION, $queue, false )", source)

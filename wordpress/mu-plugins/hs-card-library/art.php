@@ -59,7 +59,7 @@ final class HS_Card_Library_Art {
 	private const KEY = '/^[ctu][0-9a-f]{32}$/D';
 
 	/** Hosts the job downloads from. */
-	private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com' );
+	private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com', 'api.hs-manacost.ru' );
 
 	/**
 	 * Pictures this request showed from their source, by key.

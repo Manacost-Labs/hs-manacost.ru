@@ -14,8 +14,12 @@ final class HS_Card_Renders {
 	 *
 	 * @param string $id   Card ID.
 	 * @param int    $size WebP width, zero for full size.
+	 * @param string $kind normal, golden, signature or diamond.
 	 */
-	public static function url( string $id, int $size = 256 ): string {
+	public static function url( string $id, int $size = 256, string $kind = 'normal' ): string {
+		if ( 'normal' !== $kind ) {
+			return self::finish( $id, $size, $kind );
+		}
 		static $index = null;
 		if ( null === $index ) {
 			$file = __DIR__ . '/../hs-card-library/renders.json';
@@ -50,6 +54,25 @@ final class HS_Card_Renders {
 			return '';
 		}
 		return 'https://api.hs-manacost.ru/v1/renders/' . $id . '/' . $kind . ( 0 === $size ? '' : '_' . $size ) . '.webp?v=' . $hash . $fragment;
+	}
+
+	/**
+	 * Golden, signature or diamond version of a constructed card.
+	 *
+	 * @param string $id   Card ID.
+	 * @param int    $size WebP width, zero for full size.
+	 * @param string $kind Finish.
+	 */
+	private static function finish( string $id, int $size, string $kind ): string {
+		static $index = null;
+		if ( null === $index ) {
+			$file = __DIR__ . '/../hs-card-library/finish-renders.json';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local JSON only.
+			$index = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : array();
+		}
+		$hash = $index[ $kind ][ $id ] ?? '';
+		return is_string( $hash ) && 1 === preg_match( '/^[a-f0-9]{12}$/D', $hash )
+			? 'https://api.hs-manacost.ru/v1/renders/' . $id . '/' . $kind . ( 0 === $size ? '' : '_' . $size ) . '.webp?v=' . $hash : '';
 	}
 
 	/**

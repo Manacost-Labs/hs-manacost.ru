@@ -38,7 +38,7 @@
 		const TIERS = ['S', 'A', 'B', 'C', 'D', 'E', 'F'];
 		const ASCENDING = new Set(['cost', 'name']);
 		const FIELDS = ['q', 'tier', 'rarity', 'cost', 'type', 'cards'];
-		const ID = /\/([A-Za-z0-9_]{1,64})\.png$/;
+		const ID = /\/([A-Za-z0-9_]{1,64})(?:\.png|\/normal_512\.webp\?v=\w+(?:#\w+)?)$/;
 
 		const fold = (text) => text.toLowerCase().replace(/ё/g, 'е');
 		const number = (text) => {
@@ -365,10 +365,6 @@
 
 		/* ---------- Card preview ---------- */
 
-		const cardBase = root.dataset.cardBase || '';
-		if (!/^https:\/\/art\.hearthstonejson\.com\//.test(cardBase)) {
-			return;
-		}
 		const WIDTH = 200;
 		const RATIO = 388 / 256;
 		const GAP = 10;
@@ -421,7 +417,7 @@
 			if (!match) {
 				return;
 			}
-			const source = `${cardBase}${encodeURIComponent(match[1])}.png`;
+			const source = target.getAttribute('href').replace('/512x/', '/256x/').replace('_512.webp', '_256.webp');
 			anchor = target;
 			if (image.getAttribute('src') !== source) {
 				preview.classList.remove('is-ready');

@@ -15,7 +15,32 @@ final class HS_Assemble_Render {
 	/** Original Blizzard announcement illustration already shipped with the expansion gallery. */
 	public const BANNER = 'hs-expansions/band/reign-of-the-black-empire-';
 
+	/** Picture of a card our server does not have, and the spare one when ours does not load. */
 	private const ART = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
+
+	/**
+	 * Add our picture to every card of a selection, on the way out: stored selections do not keep addresses.
+	 *
+	 * @param array<string, mixed> $tree Selection.
+	 * @return array<string, mixed>
+	 */
+	public static function pictures( array $tree ): array {
+		foreach ( array( 'bases', 'donors' ) as $list ) {
+			foreach ( $tree[ $list ] ?? array() as $at => $card ) {
+				$tree[ $list ][ $at ]['img'] = self::image( (string) $card['id'] );
+			}
+		}
+		return $tree;
+	}
+
+	/**
+	 * Our picture of a card or ''.
+	 *
+	 * @param string $id Card id.
+	 */
+	private static function image( string $id ): string {
+		return class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
+	}
 
 	/** Whether the default selection is populated on the primary host. */
 	public static function indexable(): bool {
@@ -152,10 +177,12 @@ final class HS_Assemble_Render {
 			foreach ( $cards as $ref => $item ) {
 				// Only the first mobile row loads immediately. Other rows keep their space until near the viewport.
 				$first = $active && '' === $date && $index < 3;
-				$image = '<img src="' . esc_url( self::ART . $ref . '.png' ) . '" alt="" width="404" height="558" referrerpolicy="no-referrer" loading="' . ( $first ? 'eager' : 'lazy' ) . '">';
+				$own   = self::image( (string) $ref );
+				$spare = self::ART . $ref . '.png';
+				$image = '<img src="' . esc_url( '' !== $own ? $own : $spare ) . '"' . ( '' !== $own ? ' data-spare="' . esc_url( $spare ) . '"' : '' ) . ' alt="" width="256" height="388" referrerpolicy="no-referrer" loading="' . ( $first ? 'eager' : 'lazy' ) . '">';
 				++$index;
 				$lists .= '<a data-card="' . esc_attr( $ref ) . '" href="' . esc_url( add_query_arg( 'card', $ref, $url ) ) . '">'
-					. ( $first ? $image : '<span class="hsa-cover"><noscript>' . $image . '</noscript></span>' )
+					. ( $first ? $image : '<span class="hsa-cover" data-img="' . esc_url( $own ) . '"><noscript>' . $image . '</noscript></span>' )
 					. '<span class="hsa-name">' . esc_html( self::carried( $item['name'] ) ) . '</span><small>' . esc_html( self::count_label( (int) $item['count'] ) ) . '</small></a>';
 			}
 			$lists .= '</div>';
@@ -208,7 +235,7 @@ final class HS_Assemble_Render {
 			if ( null !== $tree ) {
 				$archive = $tree['stale'] || self::outdated( $tree['time'] );
 				$date    = $archive ? 'Архив за ' . wp_date( 'd.m.Y', $tree['time'] ) : 'Данные на ' . wp_date( 'j F', $tree['time'] );
-				$initial = '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '"><noscript>' . self::initial( $tree ) . '</noscript></div>';
+				$initial = '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( self::pictures( $tree ), JSON_UNESCAPED_UNICODE ) ) . '"><noscript>' . self::initial( $tree ) . '</noscript></div>';
 			}
 			$html .= '<div role="status" id="hsa-status"></div>' . self::navigation( $format, $date ) . $initial . self::controls();
 		}

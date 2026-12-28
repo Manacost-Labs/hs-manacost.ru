@@ -21,7 +21,7 @@ const overflow = page => page.evaluate(() => document.documentElement.scrollWidt
 // depends on the art host and no box changes shape when its image arrives.
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAA7CAYAAACUuFS8AAAAo0lEQVR42u3UMQEAMAjEwFI1798guGDhTkKGVJJ+wElfAjAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMAAwAMADAAAADAAwAMADAAAADAAwAMADAAAADAAwAMADAAAADAAwAMADAAAADAAwAWDV61AHtHtAldAAAAABJRU5ErkJggg==', 'base64');
 const stubArt = async context => {
-	await context.route(/^https:\/\/art\.hearthstonejson\.com\//, route => {
+	await context.route(/^https:\/\/(?:art\.hearthstonejson\.com|api\.hs-manacost\.ru\/v1\/renders)\//, route => {
 		report.art += 1;
 		return route.fulfill({ status: 200, contentType: 'image/png', body: TILE });
 	});
@@ -162,7 +162,7 @@ check(await barAligned(), 'The bar slid to the chosen class');
 check((await page.locator('h1').textContent()).trim() === 'Тир-лист карт Мага на Арене', 'Class page heading');
 check((await page.title()).startsWith('Тир-лист карт Мага на Арене'), 'Class page title');
 check(await rows.count() === MAGE && (await count()).trim() === `Показано: ${MAGE} из ${MAGE}`, 'Class and neutral cards of the class');
-const dual = page.locator('[data-rows] tr', { has: page.locator('a[href$="/END_022.png"]') });
+const dual = page.locator('[data-rows] tr', { has: page.locator('a[href*="/END_022/normal_512.webp"]') });
 check(await dual.count() === 1 && await dual.locator('.hs-ctl-crest').count() === 2 && await dual.getAttribute('data-k') === 'c', 'Dual-class card: on its class page with both crests, as a class card');
 check(await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}mage/`, 'Switcher marks the class');
 check(await page.locator('.hs-cat-head__crumbs [aria-current="page"]').textContent() === 'Маг', 'Crumbs end with the class');
@@ -518,7 +518,7 @@ const tile = page.locator('[data-rows] tr:not([hidden]) .hs-alg-tile').first();
 await tile.hover();
 const preview = page.locator('.hs-ctl-preview');
 await preview.waitFor({ state: 'visible' });
-check(/^https:\/\/art\.hearthstonejson\.com\/v1\/render\/latest\/ruRU\/256x\/[A-Za-z0-9_]+\.png$/.test(await preview.locator('img').getAttribute('src')), 'Hover shows the rendered card');
+check(/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/[A-Za-z0-9_]+\/normal_256\.webp\?v=\w+(?:#\w+)?$/.test(await preview.locator('img').getAttribute('src')), 'Hover shows the rendered card');
 await page.keyboard.press('Escape');
 check(!(await preview.isVisible()), 'Escape hides the preview');
 await tile.click();

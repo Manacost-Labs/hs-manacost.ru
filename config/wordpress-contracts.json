@@ -4270,7 +4270,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-assemble/render.php",
-        "line": 23
+        "line": 48
       },
       {
         "name": "blog_public",
@@ -5215,21 +5215,21 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-card-library/art-frames.php",
-        "line": 102
+        "line": 120
       },
       {
         "name": "hs_card_library_art_frames",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/art-frames.php",
-        "line": 111
+        "line": 129
       },
       {
         "name": "hs_card_library_art_frames",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-card-library/art-frames.php",
-        "line": 165
+        "line": 184
       },
       {
         "name": "hs_card_library_art_miss",

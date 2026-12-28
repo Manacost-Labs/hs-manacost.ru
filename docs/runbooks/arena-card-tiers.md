@@ -52,6 +52,7 @@ the Arena hub section links and from every class profile on `/arena/` (to that c
 ## Performance
 
 - The page never calls the Data API: it reads the stored option only.
+- The card on hover and in the lightbox comes from `api.hs-manacost.ru`.
 - Tiles are 256×59 WebP from `art.hearthstonejson.com` (preconnected); the first eight rows load
   at once, the rest with native `loading="lazy"` (`rocket_use_native_lazyload_images`, so WP
   Rocket keeps real addresses). WP Rocket's above-the-fold pass is off and its stored image

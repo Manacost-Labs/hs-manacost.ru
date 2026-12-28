@@ -50,7 +50,7 @@ final class HS_Card_Tile {
 	 * @param int|null             $cost   Mana cost, null when unknown.
 	 * @param string               $rarity Rarity (any case).
 	 * @param int                  $count  Copies; shown from two.
-	 * @param array<string, mixed> $args   href (default: the 512 px render), lightbox (default true),
+	 * @param array<string, mixed> $args   href (default: the 512 px picture), lightbox (default true),
 	 *                                     art and fallback (optional image URLs),
 	 *                                     nofollow (default true for lightboxes), eager (default false),
 	 *                                     attrs (extra attributes of the link, name => value).
@@ -58,7 +58,7 @@ final class HS_Card_Tile {
 	public static function html( string $id, string $name, ?int $cost, string $rarity, int $count = 1, array $args = array() ): string {
 		$name     = '' !== $name ? $name : $id;
 		$rarity   = strtolower( $rarity );
-		$href     = (string) ( $args['href'] ?? self::RENDER . rawurlencode( $id ) . '.png' );
+		$href     = (string) ( $args['href'] ?? self::picture( $id ) );
 		$lightbox = (bool) ( $args['lightbox'] ?? true );
 		$attrs    = '';
 		foreach ( (array) ( $args['attrs'] ?? array() ) as $attr => $value ) {
@@ -76,6 +76,16 @@ final class HS_Card_Tile {
 			. ( '' === $art ? '' : '<img class="hs-alg-tile__art" src="' . esc_url( $art ) . '" alt="" width="256" height="59" decoding="async"'
 				. ( empty( $args['eager'] ) ? ' loading="lazy"' : ' loading="eager" data-no-lazy="1"' ) . self::fallback( $fallback ) . '>' )
 			. '</a>';
+	}
+
+	/**
+	 * Whole card for the lightbox: ours, or the public render of a card our server does not have.
+	 *
+	 * @param string $id Card id.
+	 */
+	private static function picture( string $id ): string {
+		$url = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, 512 ) : '';
+		return '' !== $url ? $url : self::RENDER . rawurlencode( $id ) . '.png';
 	}
 
 	/**

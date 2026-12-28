@@ -60,7 +60,7 @@ try {
 	const played = gallery.locator('[data-card="BE_044"]:visible');
 	assert.match(await played.innerText(), /РЕ-3-ВЕР/);
 	assert.match(await played.innerText(), /2 существа/);
-	assert.match(await played.locator('img').getAttribute('src'), /constructed-related\/BE_044\.png$/);
+	assert.match(await played.locator('img').getAttribute('src'), /renders\/BE_044\/normal_512\.webp|constructed-related\/BE_044\.png$/);
 	await page.evaluate(() => { window.keep = true; });
 	await page.route('**/cards/standard/BE_044/69621*', async route => {
 		const response = await route.fetch();
@@ -189,8 +189,8 @@ try {
 	assert.match(await plain.locator('#hs-assemble').innerText(), /призывает Бейна/);
 	const touch = await browser.newPage({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true });
 	await touch.route('**/*', localOnly);
-	await touch.route('https://api.kolodahearthstone.com/uploads/constructed-related/*', route =>
-		route.fulfill({ contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"></svg>' }));
+	await touch.route(/renders\/|constructed-related\//, route =>
+		route.fulfill({ contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"></svg>' }));
 	await touch.goto(url);
 	assert.equal(await touch.locator('.hs-cat-head__stats li').count(), 3);
 	assert.equal(await touch.title(), await page.title());

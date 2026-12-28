@@ -21,7 +21,7 @@ await frameBudget(async index => {
 	// depends on the art host and no box changes shape when its image arrives.
 	const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAQAAAAA7CAYAAACUuFS8AAAAo0lEQVR42u3UMQEAMAjEwFI1798guGDhTkKGVJJ+wElfAjAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMADAAwAAAAwAMAAwAMADAAAADAAwAMADAAAADAAwAMADAAAADAAwAMADAAAADAAwAMADAAAADAAwAWDV61AHtHtAldAAAAABJRU5ErkJggg==', 'base64');
 	const stubArt = async context => {
-		await context.route(/^https:\/\/art\.hearthstonejson\.com\//, route => {
+		await context.route(/^https:\/\/(?:art\.hearthstonejson\.com|api\.hs-manacost\.ru\/v1\/renders)\//, route => {
 			report.art += 1;
 			return route.fulfill({ status: 200, contentType: 'image/png', body: TILE });
 		});

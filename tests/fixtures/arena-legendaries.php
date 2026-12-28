@@ -75,6 +75,7 @@ function wp_safe_redirect($location, $status = 302) { throw new Redirected($stat
 function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
+require_once dirname(__DIR__, 2) . '/wordpress/mu-plugins/common-card-data/renders.php';
 require_once dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-card-tile/tile.php';
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-legendaries/';
 foreach (['data', 'sync', 'render', 'page', 'seo'] as $part) {
@@ -200,9 +201,11 @@ check(!str_contains($html, 'каждый час'), 'No promise of hourly updates
 check(str_contains($html, '<li>7 групп</li>') && str_contains($html, 'обновлено <time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time>'), 'Group count and collection time in the band');
 check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="hs-alg-group__name"') === 7, 'Seven groups, each with its name as a visible heading');
 check(strpos($html, 'id="hs-alg-BE_287"') < strpos($html, 'id="hs-alg-' . $groups[1]['id'] . '"'), 'Most picked first in the markup');
-check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/BE_287.png" alt="Г&#039;уун, Рыцарь смерти"'), 'Russian card render with its name and class');
-check(str_contains($html, 'href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_287.png" data-hs-lightbox'), 'The card opens full size in the lightbox');
-check(str_contains($html, 'class="hs-alg-tile hs-alg-tile--epic" href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/BE_283.png" rel="nofollow" data-hs-lightbox data-card="BE_283"') && !str_contains($html, 'hs_tooltip_img') && !str_contains($html, 'data-fallback'), 'Included card tile with rarity, preview and lightbox; no proxy fallback');
+$own = static fn(string $id, int $width): string => HS_Card_Renders::url($id, $width);
+check(str_starts_with($own('BE_287', 256), 'https://api.hs-manacost.ru/v1/renders/BE_287/normal_256.webp?v=') && str_contains($html, 'src="' . $own('BE_287', 256) . '" alt="Г&#039;уун, Рыцарь смерти"'), 'Russian card render with its name and class');
+check(str_contains($html, 'href="' . $own('BE_287', 512) . '" data-hs-lightbox'), 'The card opens full size in the lightbox');
+check(str_contains($html, 'class="hs-alg-tile hs-alg-tile--epic" href="' . $own('BE_283', 512) . '" rel="nofollow" data-hs-lightbox data-card="BE_283"') && !str_contains($html, 'hs_tooltip_img') && !str_contains($html, 'data-fallback'), 'Included card tile with rarity, preview and lightbox; no proxy fallback');
+check(str_contains(HS_Card_Tile::html('ZZZ_404', 'Карта', 1, 'common'), 'href="https://art.hearthstonejson.com/v1/render/latest/ruRU/512x/ZZZ_404.png"') && HS_Arena_Legendaries_Render::render('ZZZ_404', 256) === 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/ZZZ_404.png', 'A card our server does not have keeps the public render');
 check(in_array('BE_283', HS_Arena_Legendaries_Sync::tile_ids(['X_1']), true) && 'X_1' === HS_Arena_Legendaries_Sync::tile_ids(['X_1'])[0], 'The tiles of the groups are listed for the art job');
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/tiles/BE_283.webp"'), 'Tile art');
 check(str_contains($html, '<span class="hs-alg-tile__cost">4</span><span class="hs-alg-tile__name">Кровавое отродье</span>'), 'Cost and name on the tile');

@@ -21,7 +21,7 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 // With a delay the art arrives after the first paint, so a box that changes shape with its image
 // shows up as a layout shift every time, not only on a slow runner.
 const stubArt = async (context, delay = 0) => {
-	await context.route(/^https:\/\/art\.hearthstonejson\.com\//, async route => {
+	await context.route(/^https:\/\/(?:art\.hearthstonejson\.com|api\.hs-manacost\.ru\/v1\/renders)\//, async route => {
 		report.art += 1;
 		if (delay) {
 			await new Promise(resolve => setTimeout(resolve, delay));
@@ -192,7 +192,7 @@ const tile = page.locator('.hs-alg-tile[data-card="BE_283"]');
 await tile.hover();
 const preview = page.locator('.hs-alg-preview');
 await preview.waitFor({ state: 'visible' });
-check((await preview.locator('img').getAttribute('src')) === 'https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/BE_283.png', 'Hover shows the rendered card');
+check(/^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/BE_283\/normal_256\.webp\?v=\w+(?:#\w+)?$/.test(await preview.locator('img').getAttribute('src')), 'Hover shows the rendered card');
 await page.keyboard.press('Escape');
 check(!(await preview.isVisible()), 'Escape hides the preview');
 await tile.click();
