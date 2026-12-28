@@ -77,4 +77,4 @@ HS_New_Home_Page::schedule();
 if ( ! wp_next_scheduled( HS_New_Home_Page::CRON ) ) {
 	throw new RuntimeException( 'The hourly refresh is not scheduled' );
 }
-echo wp_json_encode( array( 'ids' => $ids, 'hidden' => $hidden, 'code' => $code, 'days' => HS_New_Home_Today::meta() ) );
+echo wp_json_encode( array( 'ids' => $ids, 'hidden' => $hidden, 'code' => $code, 'daily' => HS_New_Home_Today::deck()['id'], 'days' => HS_New_Home_Today::meta() ) );

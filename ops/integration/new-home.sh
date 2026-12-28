@@ -60,6 +60,9 @@ integration_browsers 2 1
     -v "$ROOT_DIR:/work" -w /work \
     'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
     node tests/new-home/browser.mjs
+# The browser copied the deck of the day once: the feed counter went from 40 to 41.
+daily=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["daily"])' "$out/fixture.json")
+[[ $(cli post meta get "$daily" _deck_copies) == 41 ]] || { echo 'The copy of the deck of the day was not counted.' >&2; exit 1; }
 # Kill switch: the page, the links and the script leave, the present home page stays.
 cli option update hs_new_home_disabled 1 --quiet
 status=$(curl -sS -o /dev/null -w '%{http_code}' "$url")

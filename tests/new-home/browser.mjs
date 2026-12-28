@@ -112,9 +112,12 @@ try {
 			assert.equal(await page.locator('[data-hsh-open="events"]').evaluate(node => node === document.activeElement), true, 'Focus returns to the button');
 		}
 
+		const counted = page.waitForResponse(response => response.url().endsWith('/wp-admin/admin-ajax.php') && response.request().postData()?.includes('copy_deck_code'));
 		await page.locator('.hsh-daily [data-hsh-copy]').click();
 		await page.locator('[data-hsh-toast]', { hasText: 'Код колоды скопирован' }).waitFor();
 		assert.equal(await page.evaluate(() => navigator.clipboard.readText()), fixture.code);
+		// The request outlives the page, so its body cannot be read here; new-home.sh looks at the counter itself.
+		assert.equal((await counted).status(), 200, 'The copy is sent to the counter of the deck feed');
 
 		const picks = page.locator('.hsh-shelf--picks .hsh-grid');
 		const first = await picks.locator('visible=true').first().innerText();
@@ -126,6 +129,30 @@ try {
 		await page.goto(base + '/glavnaya/');
 		assert.equal(await card.evaluate(node => node.classList.contains('is-opened')), true, 'An opened article is marked');
 		await page.context().close();
+	}
+
+	// A signed-in reader: a bookmark far down the account's list is shown, and an ended sign-in is told.
+	{
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		await context.addCookies([{ name: 'mc_reader_signed_in', value: '1', url: base }]);
+		const page = await context.newPage();
+		page.on('pageerror', error => errors.push(`account: ${error.message}`));
+		let saved = 0;
+		await context.route('**/reader-api/v1/favorites**', route => {
+			const url = new URL(route.request().url());
+			if (url.pathname !== '/reader-api/v1/favorites') return route.fulfill({ status: 401, json: { error: 'not_authenticated' } });
+			const number = Number(url.searchParams.get('cursor') || 1);
+			return route.fulfill({ json: number < 8 ? { items: [{ postId: 9000000 + number }], nextCursor: String(number + 1) } : { items: [{ postId: saved }], nextCursor: null } });
+		});
+		await page.goto(base + '/glavnaya/');
+		const card = page.locator('.hsh-front [data-id]').first();
+		saved = Number(await card.getAttribute('data-id'));
+		await page.reload();
+		await card.locator('[data-hsh-save][aria-pressed="true"]').click();
+		await page.locator('[data-hsh-toast]', { hasText: 'Вход закончился' }).waitFor();
+		assert.equal(await card.locator('[data-hsh-save]').getAttribute('aria-pressed'), 'false');
+		assert.equal(await stored(page, 'hs-bookmarks'), null, 'Removing does not leave a bookmark in the browser');
+		await context.close();
 	}
 
 	// The switch: a choice is kept, the site's own home links follow it, and there is a way back.

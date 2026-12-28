@@ -85,7 +85,7 @@
 		return w.fetch( API + path, Object.assign( { credentials: 'same-origin', cache: 'no-store' }, options ) );
 	}
 
-	// One article in the account: the state with its key first, then the change.
+	// One article in the account: the state with its key first, then the change. True: it was so already.
 	function change( id, save ) {
 		return request( '/' + id ).then( function ( answer ) {
 			if ( ! answer.ok ) {
@@ -94,7 +94,7 @@
 			return answer.json();
 		} ).then( function ( state ) {
 			if ( state.saved === save ) {
-				return;
+				return true;
 			}
 			return request( '/' + id, { method: save ? 'PUT' : 'DELETE', headers: { 'X-Reader-CSRF': state.csrfToken } } ).then( function ( answer ) {
 				if ( ! answer.ok ) {
@@ -140,14 +140,20 @@
 			return;
 		}
 		button.setAttribute( 'aria-busy', 'true' );
-		change( id, save ).then( function () {
+		change( id, save ).then( function ( already ) {
 			account[ id ] = save;
 			drop( id );
-			toast( save ? 'Добавлено в закладки' : 'Убрано из закладок' );
+			toast( save ? ( already ? 'Уже в закладках' : 'Добавлено в закладки' ) : 'Убрано из закладок' );
 		} ).catch( function ( status ) {
 			if ( status === 401 ) {
+				// The sign-in has ended: only the bookmarks of this browser are left to change.
 				signed = false;
-				toggle( button );
+				account = {};
+				if ( save || has( id ) ) {
+					toggle( button );
+				} else {
+					toast( 'Вход закончился. Войдите снова, чтобы убрать закладку' );
+				}
 				return;
 			}
 			toast( 'Не получилось. Попробуйте ещё раз' );
@@ -157,7 +163,8 @@
 		} );
 	}
 
-	// The account's list, page by page; five pages are more than this page can show.
+	// The account's list, page by page: an old bookmark may be anywhere in it. The limit leaves the reader's
+	// other requests room under the 120 a minute the service allows.
 	function load( cursor, left ) {
 		return request( cursor ? '?cursor=' + encodeURIComponent( cursor ) : '', { headers: { 'X-Reader-Favorites-Cursor': 'v1' } } ).then( function ( answer ) {
 			if ( answer.status === 401 ) {
@@ -284,10 +291,21 @@
 		}
 	}
 
+	// The deck feed's own counter; it takes one copy a minute from a reader.
+	function counted( deck ) {
+		w.fetch( '/wp-admin/admin-ajax.php', {
+			method: 'POST',
+			credentials: 'same-origin',
+			keepalive: true,
+			body: new w.URLSearchParams( { action: 'copy_deck_code', post_id: deck, nonce: root.getAttribute( 'data-copies' ) } )
+		} ).catch( function () {} );
+	}
+
 	function copy( button ) {
 		var code = button.getAttribute( 'data-hsh-copy' );
 		var done = function () {
 			toast( 'Код колоды скопирован' );
+			counted( button.getAttribute( 'data-deck' ) );
 		};
 		var fail = function () {
 			var area = d.createElement( 'textarea' );
@@ -298,7 +316,11 @@
 			var ok = d.execCommand( 'copy' );
 			area.remove();
 			button.focus();
-			toast( ok ? 'Код колоды скопирован' : 'Браузер не разрешил копирование' );
+			if ( ok ) {
+				done();
+			} else {
+				toast( 'Браузер не разрешил копирование' );
+			}
 		};
 		if ( w.navigator.clipboard ) {
 			w.navigator.clipboard.writeText( code ).then( done, fail );
@@ -410,6 +432,6 @@
 	markOpened();
 	paint();
 	if ( signed ) {
-		load( '', 4 ).then( move ).catch( function () {} );
+		load( '', 49 ).then( move ).catch( function () {} );
 	}
 }( window, document ) );

@@ -23,6 +23,7 @@ function number_format_i18n( $v ) { return number_format( $v, 0, ',', ' ' ); }
 function wp_list_pluck( $rows, $key ) { return array_map( static fn( $row ) => $row->$key, $rows ); }
 function wp_clear_scheduled_hook( $hook ) { $GLOBALS['cleared'][] = $hook; }
 function rocket_clean_domain() { $GLOBALS['cleaned'] = ( $GLOBALS['cleaned'] ?? 0 ) + 1; }
+function wp_create_nonce( $action ) { return 'nonce-' . $action; }
 function is_preview() { return false; }
 function is_customize_preview() { return false; }
 function is_front_page() { return $GLOBALS['front'] ?? false; }
@@ -159,6 +160,7 @@ foreach ( $xp->query( '//*[local-name()="use"]' ) as $use ) {
 	check( isset( $seen[ substr( $use->getAttribute( 'href' ), 1 ) ] ), 'Icon exists: ' . $use->getAttribute( 'href' ) );
 }
 check( 3 === $xp->query( '//button[@data-hsh-copy="' . $code . '"]' )->length, 'Deck of the day and two popular decks can be copied' );
+check( '901' === $xp->query( '//*[contains(@class,"hsh-daily")]//button[@data-hsh-copy]' )->item( 0 )->getAttribute( 'data-deck' ) && 'nonce-hs_decks_nonce' === $xp->query( '//main' )->item( 0 )->getAttribute( 'data-copies' ), 'A copy is counted for its deck by the feed counter' );
 check( '90' === $xp->query( '//section[contains(@class,"hsh-shelf--starter")]//article' )->item( 0 )->getAttribute( 'data-id' ), 'First steps start with the chosen article' );
 check( 2 === $xp->query( '//dialog' )->length, 'Events and bookmarks open in dialogs' );
 $events = $xp->query( '//dialog[@data-hsh-dialog="events"]' )->item( 0 );

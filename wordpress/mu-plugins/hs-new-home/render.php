@@ -22,7 +22,7 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 	public static function page(): string {
 		$posts = HS_New_Home_Posts::sections();
 		$deck  = HS_New_Home_Today::deck();
-		return '<main class="hs-home td-container-wrap" id="hs-home" style="--hsh-sprite:url(' . esc_url( HS_New_Home_Page::asset( 'img/icons.webp' ) ) . ')">' . self::symbols()
+		return '<main class="hs-home td-container-wrap" id="hs-home" data-copies="' . esc_attr( wp_create_nonce( 'hs_decks_nonce' ) ) . '" style="--hsh-sprite:url(' . esc_url( HS_New_Home_Page::asset( 'img/icons.webp' ) ) . ')">' . self::symbols()
 			. self::intro()
 			. self::front( $posts['front'] )
 			. self::now()
@@ -208,7 +208,7 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 	 * @param string               $text Visible text or ''.
 	 */
 	private static function copy( array $deck, string $text ): string {
-		return '<button type="button" class="hsh-copy" data-hsh-copy="' . esc_attr( $deck['code'] ) . '" aria-label="' . esc_attr( 'Копировать код: ' . $deck['title'] ) . '">' . self::icon( 'copy' ) . ( '' === $text ? '' : '<span>' . esc_html( $text ) . '</span>' ) . '</button>';
+		return '<button type="button" class="hsh-copy" data-hsh-copy="' . esc_attr( $deck['code'] ) . '" data-deck="' . (int) $deck['id'] . '" aria-label="' . esc_attr( 'Копировать код: ' . $deck['title'] ) . '">' . self::icon( 'copy' ) . ( '' === $text ? '' : '<span>' . esc_html( $text ) . '</span>' ) . '</button>';
 	}
 
 	/** Expansion and Battlegrounds season; tabs on phones. */
