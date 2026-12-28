@@ -40,6 +40,7 @@ final class HS_Fun_Decks_Data {
 				$rows[ $code ] = $row;
 			}
 		}
+		$rows = self::name_by_code( $rows );
 		if ( $rows && update_option(
 			self::OPTION,
 			array(
@@ -50,6 +51,24 @@ final class HS_Fun_Decks_Data {
 		) ) {
 			HS_Archetypes_Page::purge( array( '/fun-decks/' ) );
 		}
+	}
+
+	/**
+	 * Name builds after the archetype of their code (hs-morph). Others keep the provider's title.
+	 *
+	 * @param array<string,array<string,mixed>> $rows Builds by code.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function name_by_code( array $rows ): array {
+		$names = (array) apply_filters( 'hs_morph_deck_names', array(), array_column( $rows, 'code' ) );
+		foreach ( $rows as $code => $row ) {
+			$known = $names[ $row['code'] ] ?? null;
+			if ( is_array( $known ) && in_array( $known['class'], array( '', $row['class'] ), true ) ) {
+				$rows[ $code ]['title'] = $known['name'];
+				$rows[ $code ]['label'] = $known['label'];
+			}
+		}
+		return $rows;
 	}
 
 	/**

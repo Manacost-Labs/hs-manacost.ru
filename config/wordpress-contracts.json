@@ -3598,14 +3598,14 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 245
+        "line": 272
       },
       {
         "name": "@dynamic:$key",
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 294
+        "line": 322
       },
       {
         "name": "@dynamic:$key",
@@ -3962,14 +3962,14 @@
         "resolved": false,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 742
+        "line": 762
       },
       {
         "name": "@dynamic:6c1520cd72ab",
         "resolved": false,
         "api": "delete_option",
         "file": "wordpress/mu-plugins/hs-archetypes/sync.php",
-        "line": 802
+        "line": 822
       },
       {
         "name": "@dynamic:705d9adde4be",
@@ -4683,7 +4683,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 311
+        "line": 326
       },
       {
         "name": "hs_archetypes_m_@dynamic:$format",
@@ -4725,7 +4725,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-archetypes/links.php",
-        "line": 289
+        "line": 304
       },
       {
         "name": "hs_arena_card_tiers",
@@ -5642,14 +5642,14 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 43
+        "line": 44
       },
       {
         "name": "hs_fun_decks_snapshot",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-fun-decks/data.php",
-        "line": 125
+        "line": 144
       },
       {
         "name": "hs_indexpilot_analytics_v1",
@@ -6104,14 +6104,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 349
+        "line": 377
       },
       {
         "name": "hs_streamers_cursor",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 359
+        "line": 387
       },
       {
         "name": "hs_streamers_decks_@dynamic:$slug",
@@ -6146,14 +6146,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 350
+        "line": 378
       },
       {
         "name": "hs_streamers_facets",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 356
+        "line": 384
       },
       {
         "name": "hs_streamers_index",
@@ -6167,7 +6167,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 345
+        "line": 373
       },
       {
         "name": "hs_streamers_live",
@@ -6181,14 +6181,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 107
+        "line": 108
       },
       {
         "name": "hs_streamers_live",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 124
+        "line": 125
       },
       {
         "name": "hs_tooltip_logs",
@@ -9829,7 +9829,7 @@
         "resolved": true,
         "api": "wp_schedule_event",
         "file": "wordpress/mu-plugins/hs-streamers/sync.php",
-        "line": 41
+        "line": 42
       },
       {
         "name": "indexpilot_bridge_batch",

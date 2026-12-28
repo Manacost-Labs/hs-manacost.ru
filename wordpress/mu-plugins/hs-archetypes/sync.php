@@ -494,6 +494,25 @@ final class HS_Archetypes_Sync {
 	}
 
 	/**
+	 * Drop builds whose cards are another archetype for certain (hs-morph), but never all builds of an archetype.
+	 *
+	 * @param array<mixed> $items Current rows.
+	 * @param string       $format Expected game format.
+	 * @param array<mixed> $rejected Codes excluded by slug.
+	 * @return array<mixed> Excluded codes with the new ones.
+	 */
+	private static function reject_builds( array &$items, string $format, array $rejected ): array {
+		foreach ( (array) apply_filters( 'hs_archetypes_rejected_builds', array(), $items, $format ) as $slug => $codes ) {
+			$left = array_values( array_filter( $items[ $slug ]['decks'] ?? array(), static fn( array $deck ): bool => ! isset( $codes[ $deck['code'] ] ) ) );
+			if ( $left ) {
+				$items[ $slug ]['decks'] = $left;
+				$rejected[ $slug ]       = ( $rejected[ $slug ] ?? array() ) + $codes;
+			}
+		}
+		return $rejected;
+	}
+
+	/**
 	 * Import every page of a format's catalogue; replace the stored format only when all pages are valid.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot, updated in place.
@@ -514,6 +533,7 @@ final class HS_Archetypes_Sync {
 		}
 		$stored   = $snapshot['formats'][ $format ] ?? null;
 		$rejected = self::fill_builds( $items, $format, $current, $stored ?? array() );
+		$rejected = self::reject_builds( $items, $format, $rejected );
 		if ( is_array( $stored ) && ( $stored['fetched'] ?? 0 ) === $fetched && ( $stored['patch'] ?? '' ) === $patch ) {
 			return self::extend_builds( $snapshot['formats'][ $format ], $items, $format, $rejected );
 		}

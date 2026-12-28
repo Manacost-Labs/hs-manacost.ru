@@ -145,10 +145,10 @@ final class HS_Archetypes_Links {
 	}
 
 	/**
-	 * Archetype page of a feed deck: by its archetype term, else by its names within its class.
+	 * Archetype page of a feed deck: by the archetype of its code, else by its term, else by its names within its class.
 	 *
 	 * @param mixed $page Answer of an earlier filter.
-	 * @param mixed $deck {format, terms, names, class} of the deck.
+	 * @param mixed $deck {format, terms, names, class, identity} of the deck.
 	 * @return mixed {url, name, art} or the earlier answer.
 	 */
 	public static function deck_page( $page, $deck ) {
@@ -169,7 +169,8 @@ final class HS_Archetypes_Links {
 		if ( ! is_array( $set ) ) {
 			return $page;
 		}
-		$slug = self::match( $set, $deck );
+		$slug = self::match_code( $set, $deck );
+		$slug = '' !== $slug ? $slug : self::match( $set, $deck );
 		if ( '' === $slug || ! isset( $set['items'][ $slug ] ) ) {
 			return $page;
 		}
@@ -179,6 +180,20 @@ final class HS_Archetypes_Links {
 			'name' => HS_Archetypes_Data::display_name( $slug, $set['items'][ $slug ][0] ),
 			'art'  => (string) ( $art['webp'][128] ?? '' ),
 		);
+	}
+
+	/**
+	 * Slug of the archetype hs-morph read from the deck code, within the class of the deck, or ''.
+	 *
+	 * @param array{terms: array<int, string>, names: array<string, list<string>>, items: array<string, array{0: string, 1: string}>} $set  Lookup of a format.
+	 * @param array<string, mixed>                                                                                                    $deck Deck.
+	 */
+	private static function match_code( array $set, array $deck ): string {
+		$class = (string) ( $deck['class'] ?? '' );
+		$class = self::DECK_CLASSES[ $class ] ?? $class;
+		$slug  = (string) apply_filters( 'hs_morph_catalogue_slug', '', (string) ( $deck['identity'] ?? '' ), (string) ( $deck['format'] ?? '' ), array_keys( $set['items'] ) );
+		$own   = $set['items'][ $slug ][1] ?? null;
+		return null !== $own && ( '' === $class || '' === $own || $own === $class ) ? $slug : '';
 	}
 
 	/**
