@@ -127,18 +127,31 @@ try_release() {
     return "$status"
 }
 
-unpack() {
-    local release="$app/releases/$sha" clone="$source_dir"
-    if [[ -z "$clone" ]]; then
-        clone="$work/clone"
-        git init --quiet -- "$clone"
-        git -C "$clone" fetch --quiet --depth 1 --no-tags "$repository" "$sha"
+# The pinned commit goes into a clone of our own, and only that one is unpacked: settings of the source clone
+# (filters, attributes) are programs of its owner and must not run with the rights of this script.
+fetch_pinned() {
+    local clone=$1 from=$repository owner
+    local -a reader=()
+    git init --quiet --template= -- "$clone"
+    if [[ -n "$source_dir" ]]; then
+        from=$(cd -- "$source_dir" && pwd -P)
+        owner=$(stat -c '%u:%g' -- "$from")
+        # A local fetch starts git-upload-pack inside the source. Root starts it as the owner of the source, which
+        # also passes git's check of ownership without trusting any foreign folder.
+        if ((EUID == 0)) && [[ "$owner" != 0:* ]]; then
+            reader=(--upload-pack "setpriv --reuid=${owner%:*} --regid=${owner#*:} --clear-groups --no-new-privs env -i PATH=/usr/bin:/bin HOME=/ GIT_PROTOCOL=version=2 git-upload-pack")
+        fi
     fi
-    export GIT_NO_REPLACE_OBJECTS=1
-    [[ "$(git -c safe.directory='*' -C "$clone" rev-parse --verify --quiet "$sha^{commit}")" == "$sha" ]] || fail "the source has no commit $sha"
+    git -C "$clone" fetch --quiet --depth 1 --no-tags --no-recurse-submodules "${reader[@]}" -- "$from" "$sha"
+}
+
+unpack() {
+    local release="$app/releases/$sha" clone="$work/clone"
+    fetch_pinned "$clone" || fail "the source has no commit $sha"
+    [[ "$(git -C "$clone" rev-parse --verify --quiet "$sha^{commit}")" == "$sha" ]] || fail "the source has no commit $sha"
     mkdir -- "$work/release"
     # Only what the service runs: no tests, tools or pictures.
-    git -c safe.directory='*' -C "$clone" archive "$sha" -- archetype_engine data | tar -x --no-same-owner -C "$work/release"
+    git -C "$clone" archive "$sha" -- archetype_engine data | tar -x --no-same-owner -C "$work/release"
     [[ -z "$(find "$work/release" ! -type f ! -type d -print -quit)" ]] || fail 'the release has something besides files and folders'
     find "$work/release" -type d -exec chmod 0555 {} +
     find "$work/release" -type f -exec chmod 0444 {} +
@@ -155,7 +168,10 @@ restart() {
         say 'test prefix: systemd is not touched'
         return 0
     fi
-    systemctl daemon-reload && systemctl enable --quiet "$name.service" && systemctl restart "$name.service" && answers "$live_port"
+    systemctl daemon-reload && systemctl enable --quiet "$name.service" || return 1
+    # Failed starts count against the limit of the unit; going back must not be refused because of them.
+    systemctl reset-failed "$name.service" 2>/dev/null || true
+    systemctl restart "$name.service" && answers "$live_port"
 }
 
 current=$(pointer current)

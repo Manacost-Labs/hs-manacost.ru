@@ -162,6 +162,32 @@ class MorphInstallTest(unittest.TestCase):
         self.assertEqual((self.link("current"), self.link("previous")), (f"releases/{self.first}", f"releases/{self.second}"))
         self.assertEqual([path.name for path in self.app.iterdir() if path.name.startswith(".")], [])
 
+    def test_a_foreign_clone_runs_nothing(self):
+        # The installer works as root, the clone belongs to somebody else: its settings must stay settings.
+        marker = self.base / "ran"
+        self.git("config", "filter.trap.smudge", f"touch {marker}; cat")
+        self.git("config", "uploadpack.packObjectsHook", f"touch {marker}; exec \"$@\"")
+        (self.source / ".git/info").mkdir(exist_ok=True)
+        (self.source / ".git/info/attributes").write_text("* filter=trap\n")
+        hook = self.source / ".git/hooks/post-checkout"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f"#!/bin/sh\ntouch {marker}\n")
+        hook.chmod(0o755)
+        result = self.install("--apply", sha=self.first)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.link("current"), f"releases/{self.first}")
+        self.assertFalse(marker.exists(), "a program from the settings of the source clone was run")
+
+    def test_a_clone_is_never_trusted_for_everybody(self):
+        script = (OPS / "install.sh").read_text(encoding="utf-8")
+        self.assertNotIn("safe.directory", script)
+
+    def test_every_restart_forgets_earlier_failures(self):
+        # Five starts in five minutes are the limit of the unit, and going back is one more of them.
+        script = (OPS / "install.sh").read_text(encoding="utf-8")
+        self.assertEqual(script.count("systemctl restart"), 1)
+        self.assertRegex(script, r'systemctl reset-failed "\$name\.service" [^\n]*\n\s*systemctl restart')
+
     def test_a_broken_release_is_never_switched_on(self):
         self.install("--apply", sha=self.first)
         result = self.install("--apply", sha=self.broken)
