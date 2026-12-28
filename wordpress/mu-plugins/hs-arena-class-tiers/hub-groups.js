@@ -160,7 +160,15 @@
 	});
 
 	function enhance() {
-		for (const find of root.querySelectorAll('[data-current] [data-search][hidden]')) {
+		for (const link of root.querySelectorAll('[data-current] .ah-groups .ah-bar a')) {
+			let find = link.parentElement.querySelector('[data-search]');
+			if (find && !find.hidden) continue;
+			if (!find) {
+				find = el('button', 'Найти карту');
+				find.type = 'button';
+				find.dataset.search = '';
+				link.before(find);
+			}
 			find.title = 'Поиск по названию любой карты (клавиша /)';
 			find.addEventListener('click', () => browse('all'));
 			find.hidden = false;

@@ -174,11 +174,12 @@
 			return el;
 		}
 
-		function button(label, action, name) {
-			const el = element('button', label);
+		function button(label, action, name, existing) {
+			const el = existing || element('button', label);
 			el.type = 'button';
 			if (name) el.setAttribute('aria-label', label + ' ' + name);
 			el.addEventListener('click', action);
+			el.hidden = false;
 			return el;
 		}
 
@@ -304,9 +305,7 @@
 			const bar = section.querySelector('.ah-bar');
 			const heading = bar.querySelector('h2');
 			const grid = section.querySelector('.ah-grid');
-			const toggle = bar.querySelector('[data-draft]');
-			toggle.hidden = false;
-			toggle.addEventListener('click', () => {
+			const toggle = button('Мой драфт', () => {
 				if (key === 'all') selectFor();
 				else if (draft.isConnected) {
 					draft.remove();
@@ -314,7 +313,12 @@
 					heading.textContent = 'Легендарные группы';
 					toggle.textContent = 'Мой драфт';
 				} else render();
-			});
+			}, '', bar.querySelector('[data-draft]'));
+			// A cached panel from before server-rendered buttons can still load this script.
+			if (!toggle.parentNode) {
+				toggle.dataset.draft = '';
+				bar.querySelector('a').before(toggle);
+			}
 			const picks = [];
 			const draft = element('div');
 			draft.className = 'ah-draft';
@@ -376,10 +380,9 @@
 			for (const group of grid.querySelectorAll('[data-group]')) {
 				const item = pool.find(entry => entry.node.dataset.entry === group.dataset.group);
 				if (!item) continue;
-				const action = group.querySelector('footer button');
-				action.setAttribute('aria-label', action.textContent + ' ' + item.name);
-				action.addEventListener('click', () => key === 'all' ? selectFor(item) : enter(item));
-				action.hidden = false;
+				const footer = group.querySelector('footer') || group;
+				const action = button('Сравнить', () => key === 'all' ? selectFor(item) : enter(item), item.name, group.querySelector('footer button'));
+				if (!action.parentNode) footer.append(action);
 			}
 			return enter;
 		}

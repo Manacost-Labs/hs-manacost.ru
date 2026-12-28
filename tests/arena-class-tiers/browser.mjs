@@ -471,6 +471,25 @@ await hubPhone.getByRole('button', {name:'Сравнить в драфте'}).ta
 await mobileDialog.getByRole('button', { name: 'Рыцарь смерти' }).tap();
 await hubPhone.getByRole('heading', {name:'Рыцарь смерти'}).waitFor({timeout:5000});
 check(await hubPhone.locator('.ah-draft article').count() === 1, 'Transfer from group detail into the eligible class draft');
+
+// A cached page can request a freshly deployed script before the edge has refreshed its HTML.
+const cached = await hubTouch.newPage();
+cached.on('pageerror', error => report.errors.push(error.message));
+await cached.route(`${base}/arena/`, async route => {
+	const response = await route.fetch();
+	const html = await response.text();
+	const body = html.replace(/<button type="button" (?:data-draft |data-search )?hidden>(?:Мой драфт|Найти карту|Сравнить)<\/button>/g, '');
+	assert.ok(!body.includes('data-draft hidden') && body !== html, 'Use HTML before group controls were rendered on the server');
+	await route.fulfill({ response, body });
+});
+await cached.goto(`${base}/arena/`);
+const cachedGroups = cached.locator('[data-current] .ah-groups');
+check(await cachedGroups.getByRole('button', { name: /Сравнить/ }).count() > 0, 'Cached groups still support comparison');
+await cachedGroups.getByRole('button', { name: 'Найти карту' }).tap();
+check(await cached.getByRole('dialog').isVisible(), 'Search works on cached HTML');
+await cached.keyboard.press('Escape');
+await cachedGroups.getByRole('button', { name: 'Мой драфт' }).tap();
+check(await cachedGroups.locator('.ah-draft').isVisible(), 'Draft opens on cached HTML');
 await hubTouch.close();
 
 const plain = await browser.newContext({ javaScriptEnabled: false });
