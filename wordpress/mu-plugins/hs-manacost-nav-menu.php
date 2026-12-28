@@ -112,7 +112,8 @@ final class HS_Manacost_Nav_Menu {
 	public static function assets(): void {
 		$base = plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/';
 		wp_enqueue_style( self::HANDLE, $base . 'shared.css', array(), self::asset_version( 'shared.css' ) );
-		if ( ! class_exists( HS_Manacost_Site_Header::class ) || ! HS_Manacost_Site_Header::enabled() ) {
+		/** A replacement header can opt out of the original dropdowns while keeping the shared icons. */
+		if ( apply_filters( 'hs_manacost_nav_legacy_styles', true ) ) {
 			wp_enqueue_style( self::LEGACY, $base . 'nav-menu.css', array( self::HANDLE ), self::asset_version( 'nav-menu.css' ) );
 		}
 	}

@@ -215,7 +215,8 @@ final class HS_Manacost_Archive_Media {
 	private static function hide_lost_decoration( WP_HTML_Tag_Processor $tags ): void {
 		$source = $tags->get_attribute( 'src' );
 		if ( ! is_string( $source ) || ! preg_match( self::UPLOAD, $source, $parts ) || ! isset( self::DECORATIONS[ $parts[2] ] )
-			|| null !== $tags->get_attribute( 'data-lazy-src' ) || null !== $tags->get_attribute( 'data-src' ) ) {
+			|| null !== $tags->get_attribute( 'data-lazy-src' ) || null !== $tags->get_attribute( 'data-src' )
+			|| null !== $tags->get_attribute( 'data-lazy-srcset' ) || null !== $tags->get_attribute( 'data-srcset' ) ) {
 			return;
 		}
 		list( $id, $sizes ) = self::DECORATIONS[ $parts[2] ];
@@ -242,12 +243,22 @@ final class HS_Manacost_Archive_Media {
 	 * @param array<string,int>          $links   Linked proxy images and their attachment IDs.
 	 */
 	private static function repair_files( string $html, array $missing, array $links ): string {
-		$tags   = new WP_HTML_Tag_Processor( $html );
-		$linked = array();
-		while ( $tags->next_tag() ) {
+		$tags    = new WP_HTML_Tag_Processor( $html );
+		$linked  = array();
+		$picture = false;
+		while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
 			$tag = $tags->get_tag();
+			if ( 'PICTURE' === $tag ) {
+				$picture = ! $tags->is_tag_closer();
+				continue;
+			}
+			if ( $tags->is_tag_closer() ) {
+				continue;
+			}
 			if ( 'IMG' === $tag ) {
-				self::hide_lost_decoration( $tags );
+				if ( ! $picture ) {
+					self::hide_lost_decoration( $tags );
+				}
 				$sizes = $missing + $linked;
 				self::filter_sizes( $tags, $sizes, '' );
 				self::filter_sizes( $tags, $sizes, 'data-lazy-' );

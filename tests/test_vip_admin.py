@@ -245,11 +245,12 @@ class VipBotLockersTest(unittest.TestCase):
             with self.subTest(seeded=seeded):
                 result = self.run_bot("""
                     $seed = %s;
-                    if ($seed) set_transient(SVL_BOT_LOCKERS_CACHE_KEY, $seed, 900);
+                    $cache_key = SVL_BOT_LOCKERS_CACHE_KEY . '_' . svl_bot_locker_generation();
+                    if ($seed) set_transient($cache_key, $seed, 900);
                     $result = [
                         'first' => svl_bot_collect_lockers()[0]['url'],
                         'second' => svl_bot_collect_lockers()[0]['image'],
-                        'unchanged' => $seed === get_transient(SVL_BOT_LOCKERS_CACHE_KEY),
+                        'unchanged' => $seed === get_transient($cache_key),
                     ];
                 """ % ("[['url' => 'https://hs-manacost.ru/cached/']]" if seeded else "false"), "hs-manacost.com")
                 self.assertEqual(result["first"], "https://hs-manacost.com/vip-10/")
@@ -283,6 +284,21 @@ class VipBotLockersTest(unittest.TestCase):
         self.assertEqual(result["trashed"], 10)
         self.assertEqual(result["restored"], 91)
         self.assertEqual(result["deleted"], 10)
+
+    def test_concurrent_publication_cannot_be_undone_by_an_older_query(self) -> None:
+        result = self.run_bot("""
+            $wpdb->after_read = static function () use ($db) {
+                $db->exec("UPDATE wp_posts SET post_content = '[vip_locker]' WHERE ID = 93");
+                do_action('save_post', 93, (object) $db->querySingle('SELECT * FROM wp_posts WHERE ID = 93', true));
+            };
+            $result = ['initial' => array_column(svl_bot_collect_lockers(), 'post_id')];
+            foreach ([1, 900, 85500] as $now) {
+                $result['visible'][] = in_array(93, array_column(svl_bot_collect_lockers(), 'post_id'), true);
+            }
+        """)
+        self.assertNotIn(93, result["initial"])
+        self.assertEqual(result["visible"], [True] * 3)
+        self.assertEqual(sum(plan.startswith("SCAN") for plan in result["plans"]), 2)
 
     def test_database_failure_does_not_cache_an_empty_list(self) -> None:
         result = self.run_bot("""
@@ -349,7 +365,7 @@ class VipBotLockersTest(unittest.TestCase):
 
     def test_invalid_cached_ids_trigger_rediscovery(self) -> None:
         result = self.run_bot("""
-            set_transient(SVL_BOT_LOCKER_IDS, [-1, 0], DAY_IN_SECONDS);
+            set_transient(SVL_BOT_LOCKER_IDS . '_' . svl_bot_locker_generation(), [-1, 0], DAY_IN_SECONDS);
             $result = ['recovered' => count(svl_bot_collect_lockers())];
         """)
         self.assertEqual(result["recovered"], 81)

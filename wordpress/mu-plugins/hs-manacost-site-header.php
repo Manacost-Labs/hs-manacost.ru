@@ -33,6 +33,7 @@ final class HS_Manacost_Site_Header {
 			return;
 		}
 		add_filter( 'pre_wp_nav_menu', array( self::class, 'replace_menu' ), 10, 2 );
+		add_filter( 'hs_manacost_nav_legacy_styles', '__return_false' );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'wp_head', array( self::class, 'head_script' ), 2 );

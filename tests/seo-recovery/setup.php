@@ -43,9 +43,19 @@ foreach ([['2016/07/karazhan1', 'jpg', '696x247', 38494], ['2015/08/nav-swirl-sm
         || HS_Manacost_Archive_Media::repair($clean, 39357) !== $clean) {
         throw new RuntimeException('Lost decoration was requested again.');
     }
-    foreach ([str_replace('hs-manacost.com', 'other.invalid', $decor), str_replace('-' . $size, '-new', $decor), str_replace('wp-image-', 'other-', $decor)] as $replacement) {
+    foreach ([
+        str_replace('hs-manacost.com', 'other.invalid', $decor),
+        str_replace('-' . $size, '-new', $decor),
+        str_replace('wp-image-', 'other-', $decor),
+        '<picture><source srcset="/new.webp">' . $decor . '</picture>',
+        str_replace('<img ', '<img data-srcset="/new.jpg 696w" ', $decor),
+        str_replace('<img ', '<img data-lazy-srcset="/new.jpg 696w" ', $decor),
+    ] as $replacement) {
         if (HS_Manacost_Archive_Media::repair($replacement, 39357) !== $replacement) {
             throw new RuntimeException('Changed replacement or external image.');
+        }
+        if (HS_Manacost_Archive_Media::repair($replacement . $decor, 39357) !== $replacement . $clean) {
+            throw new RuntimeException('Adjacent standalone image must still be suppressed.');
         }
     }
 }

@@ -33,6 +33,10 @@ function delete_transient( $key ) {
 	unset( $GLOBALS['transients'][ $key ] );
 	return true;
 }
+function wp_generate_uuid4() {
+	static $generation = 0;
+	return 'generation-' . ++$generation;
+}
 function home_url( $path ) { return WP_HOME . $path; }
 function get_permalink( $id ) { return home_url( "/vip-$id/" ); }
 function get_the_title( $id ) { return $GLOBALS['title'] . ' ' . $id; }
@@ -68,6 +72,7 @@ $wpdb = new class() {
 	public $plans      = array();
 	public $last_error = '';
 	public $fail       = false;
+	public $after_read = null;
 
 	public function prepare( $sql, $ids ) {
 		return vsprintf( $sql, $ids );
@@ -85,6 +90,11 @@ $wpdb = new class() {
 		$rows          = array();
 		while ( $row = $result->fetchArray( SQLITE3_ASSOC ) ) {
 			$rows[] = (object) $row;
+		}
+		if ( $this->after_read ) {
+			$callback         = $this->after_read;
+			$this->after_read = null;
+			$callback();
 		}
 		return $rows;
 	}

@@ -2,6 +2,7 @@
 // Header menu decoration: icons, descriptions, headings and the mobile search field; only WordPress boundaries are stubbed.
 define( 'ABSPATH', '/' );
 function is_admin() { return false; }
+function apply_filters( $hook, $value ) { return $value; }
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = array( $callback, $priority ); }
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ] = $callback; }
 function esc_html( $v ) { return htmlspecialchars( (string) $v, ENT_QUOTES ); }

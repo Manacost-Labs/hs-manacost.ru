@@ -740,7 +740,7 @@
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 221
+        "line": 242
       },
       {
         "name": "@dynamic:$meta_key",
@@ -3206,7 +3206,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 321
+        "line": 342
       },
       {
         "name": "@constant:SVL_BOT_OPT_TTL",
@@ -5719,7 +5719,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header.php",
-        "line": 63
+        "line": 64
       },
       {
         "name": "hs_matchups_@dynamic:$format_@dynamic:a68983b57332",
@@ -7714,14 +7714,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 401
+        "line": 422
       },
       {
         "name": "svl_locker_stats",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 404
+        "line": 425
       },
       {
         "name": "svl_locker_stats",
@@ -7756,7 +7756,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 479
+        "line": 500
       },
       {
         "name": "svl_magic_tokens",

@@ -36,7 +36,13 @@ function plugin_dir_url( $file ) { return 'https://fixture.invalid/wp-content/mu
 function is_singular( $type = '' ) { return false; }
 function hs_manacost_reader_page() { return 9; }
 function wp_json_encode( $v ) { return json_encode( $v ); }
-function apply_filters( $hook, $value ) { return 'hs_manacost_site_header_panel_end' === $hook ? $value . '<div class="hs-test-panel-end"></div>' : $value; }
+function __return_false() { return false; }
+function apply_filters( $hook, $value ) {
+	if ( isset( $GLOBALS['filters'][ $hook ] ) ) {
+		return $GLOBALS['filters'][ $hook ]( $value );
+	}
+	return 'hs_manacost_site_header_panel_end' === $hook ? $value . '<div class="hs-test-panel-end"></div>' : $value;
+}
 #[AllowDynamicProperties]
 final class WP_Post {
 	public function __construct( array $data ) {
@@ -86,6 +92,9 @@ $sheet = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/' .
 $css = file_get_contents( $sheet );
 check( str_contains( $css, 'class-crests.webp' ) && str_contains( $css, '.hs-hdr-away' ) && str_contains( $css, 'prefers-reduced-motion' ), 'Class icons, sticky bar and reduced motion stay available' );
 check( !str_contains( $css, '.sf-menu' ) && !str_contains( $css, '.td-mobile-main-menu' ), 'Replaced navigation should not download styles for either old menu' );
+foreach ( $GLOBALS['styles'] as $style ) {
+	check( !str_ends_with( $style[0], '/hs-manacost-nav-menu/nav-menu.css' ), 'Legacy CSS must not also be queued under another handle' );
+}
 check( str_ends_with( $menu[2], hash_file( 'crc32b', $sheet ) ), 'Shared stylesheet URL follows its own content' );
 
 check( isset( $GLOBALS['filters']['pre_wp_nav_menu'] ), 'The header replaces the menu while the option is on' );

@@ -79,6 +79,17 @@ function svl_bot_rest_lockers($request) {
 // Only the primary host caches the rendered response. Both hosts can reuse post IDs.
 if (!defined('SVL_BOT_LOCKERS_CACHE_KEY')) define('SVL_BOT_LOCKERS_CACHE_KEY', 'svl_bot_lockers_cache_v1');
 const SVL_BOT_LOCKER_IDS = 'svl_bot_locker_ids_v1';
+const SVL_BOT_LOCKER_GENERATION = 'svl_bot_locker_generation';
+
+/** Pin both cache writes to the generation active before the query started. */
+function svl_bot_locker_generation(): string {
+    $generation = get_transient(SVL_BOT_LOCKER_GENERATION);
+    if (!is_string($generation) || $generation === '') {
+        $generation = wp_generate_uuid4();
+        set_transient(SVL_BOT_LOCKER_GENERATION, $generation, 2 * DAY_IN_SECONDS);
+    }
+    return $generation;
+}
 
 function svl_bot_flush_lockers_cache($post_id = 0, $post = null) {
     if ($post_id) {
@@ -86,16 +97,24 @@ function svl_bot_flush_lockers_cache($post_id = 0, $post = null) {
         if ($type && !in_array($type, array('post', 'page'), true)) {
             return;
         }
+    }
+    $generation = get_transient(SVL_BOT_LOCKER_GENERATION);
+    if (!is_string($generation) || $generation === '') {
+        return;
+    }
+    if ($post_id) {
+        $ids = get_transient(SVL_BOT_LOCKER_IDS . '_' . $generation);
         // A post can gain its first locker or lose its last one. Keep the ID list on unrelated saves.
-        if (!isset($post->post_content)
+        if (!is_array($ids) || !isset($post->post_content)
             || stripos($post->post_content, '[vip_locker') !== false
             || stripos($post->post_content, 'wp:svl/locker') !== false
-            || in_array((int) $post_id, (array) get_transient(SVL_BOT_LOCKER_IDS), true)
+            || in_array((int) $post_id, $ids, true)
         ) {
-            delete_transient(SVL_BOT_LOCKER_IDS);
+            delete_transient(SVL_BOT_LOCKER_GENERATION);
+            delete_transient(SVL_BOT_LOCKER_IDS . '_' . $generation);
         }
     }
-    delete_transient(SVL_BOT_LOCKERS_CACHE_KEY);
+    delete_transient(SVL_BOT_LOCKERS_CACHE_KEY . '_' . $generation);
 }
 add_action('save_post', 'svl_bot_flush_lockers_cache', 20, 2);
 add_action('deleted_post', 'svl_bot_flush_lockers_cache', 20, 2);
@@ -106,10 +125,10 @@ add_action('update_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 
 add_action('delete_option_svl_default_code', 'svl_bot_flush_lockers_cache', 20, 0);
 
 /** Only discover candidates on a cold index. Always recheck publication and read current content. */
-function svl_bot_locker_posts(): ?array {
+function svl_bot_locker_posts(string $generation): ?array {
     global $wpdb;
 
-    $ids = get_transient(SVL_BOT_LOCKER_IDS);
+    $ids = get_transient(SVL_BOT_LOCKER_IDS . '_' . $generation);
     if ($ids === array()) {
         return array();
     }
@@ -138,7 +157,7 @@ function svl_bot_locker_posts(): ?array {
         return null;
     }
     if ($filter === '') {
-        set_transient(SVL_BOT_LOCKER_IDS, array_map('intval', array_column($rows, 'ID')), DAY_IN_SECONDS);
+        set_transient(SVL_BOT_LOCKER_IDS . '_' . $generation, array_map('intval', array_column($rows, 'ID')), DAY_IN_SECONDS);
     }
     return $rows;
 }
@@ -162,14 +181,16 @@ function svl_bot_collect_lockers() {
     $is_mirror_host = ($mirror_host !== '' && ($request_host === $mirror_host || $request_host === 'www.' . $mirror_host));
     $use_cache      = !$is_mirror_host && ($request_host === '' || $canonical_host === '' || $request_host === $canonical_host);
 
+    $generation = svl_bot_locker_generation();
+    $cache_key = SVL_BOT_LOCKERS_CACHE_KEY . '_' . $generation;
     if ($use_cache) {
-        $cached = get_transient(SVL_BOT_LOCKERS_CACHE_KEY);
+        $cached = get_transient($cache_key);
         if (is_array($cached)) {
             return $cached;
         }
     }
 
-    $rows = svl_bot_locker_posts();
+    $rows = svl_bot_locker_posts($generation);
     if ($rows === null) {
         return array();
     }
@@ -202,7 +223,7 @@ function svl_bot_collect_lockers() {
         }
     }
     if ($use_cache) {
-        set_transient(SVL_BOT_LOCKERS_CACHE_KEY, $out, 15 * MINUTE_IN_SECONDS);
+        set_transient($cache_key, $out, 15 * MINUTE_IN_SECONDS);
     }
     return $out;
 }
