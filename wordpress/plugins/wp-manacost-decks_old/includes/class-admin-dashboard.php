@@ -1744,6 +1744,8 @@ class Unified_HS_Admin_Dashboard {
     }
 
     private function render_stats_rank_panel($title, array $items, $empty_text, $link_items = false, array $period = array()) {
+        $show_trends = $link_items && !empty($period['from']) && !empty($period['to']);
+        $trends = $show_trends ? $this->archetype_trends(array_column($items, 'term_id'), $period) : array();
         $max = 0;
         foreach ($items as $item) {
             $max = max($max, (float) $item['score']);
@@ -1760,8 +1762,8 @@ class Unified_HS_Admin_Dashboard {
                         $winrate = $item['games'] > 0 ? round(($item['wins'] / $item['games']) * 100, 1) : 0;
                         $width = $max > 0 ? max(4, min(100, round(((float) $item['score'] / $max) * 100))) : 4;
                         $label_html = esc_html($item['label']);
-                        if ($link_items && !empty($item['term_id']) && !empty($period['from']) && !empty($period['to'])) {
-                            $trend_payload = $this->get_archetype_trend_payload(absint($item['term_id']), $period);
+                        if ($show_trends && !empty($item['term_id'])) {
+                            $trend_payload = $trends[absint($item['term_id'])] ?? array();
                             $label_html = '<button type="button" class="unified-hs-rank-link unified-hs-trend-trigger" data-trend="' . esc_attr(wp_json_encode($trend_payload)) . '">' . esc_html($item['label']) . '</button>';
                         }
                         ?>
@@ -1812,42 +1814,43 @@ class Unified_HS_Admin_Dashboard {
         <?php
     }
 
-    private function get_archetype_trend_payload($term_id, array $period) {
-        $term_id = absint($term_id);
-        if (!$term_id || !taxonomy_exists('deck_archetype')) {
+    private function archetype_trends(array $term_ids, array $period): array {
+        if (!$term_ids || !taxonomy_exists('deck_archetype')) {
             return array();
         }
-
-        $term = get_term($term_id, 'deck_archetype');
-        if (!$term || is_wp_error($term)) {
+        $terms = array();
+        foreach (array_unique(array_filter(array_map('absint', $term_ids))) as $id) {
+            $term = get_term($id, 'deck_archetype');
+            if ($term && !is_wp_error($term)) {
+                $terms[$id] = $term->name;
+            }
+        }
+        if (!$terms) {
             return array();
         }
-
-        $rows = class_exists('Unified_HS_Deck_Events')
-            ? Unified_HS_Deck_Events::daily_counts_for_archetype($term_id, $period['from'], $period['to'], Unified_HS_Deck_Events::EVENT_DECK_COPY)
-            : (class_exists('Unified_HS_Deck_Copy_Events')
-            ? Unified_HS_Deck_Copy_Events::daily_counts_for_archetype($term_id, $period['from'], $period['to'])
-            : array());
-        $indexed = array();
-        foreach ($rows as $row) {
-            $indexed[$row['event_day']] = isset($row['events']) ? absint($row['events']) : absint($row['copies']);
+        $ids = array_keys($terms);
+        $totals = $this->current_archetype_copy_totals($ids);
+        $from = $period['from'];
+        $to = $period['to'];
+        // A request may have loaded the previous event reader before this file was deployed.
+        $reader = class_exists('Unified_HS_Deck_Events') ? 'Unified_HS_Deck_Events' : 'Unified_HS_Deck_Copy_Events';
+        $batch = method_exists($reader, 'daily_counts_for_archetypes');
+        $counts = $batch ? Unified_HS_Deck_Events::daily_counts_for_archetypes($ids, $from, $to) : array();
+        $trends = array();
+        foreach ($terms as $id => $title) {
+            if (!$batch && class_exists($reader)) {
+                $rows = $reader::daily_counts_for_archetype($id, $from, $to);
+                $counts[$id] = array_column($rows, $reader === 'Unified_HS_Deck_Events' ? 'events' : 'copies', 'event_day');
+            }
+            $days = $this->date_counts_for_period($from, $to, $counts[$id] ?? array());
+            $trends[$id] = array(
+                'termId' => $id, 'title' => $title, 'from' => $from, 'to' => $to,
+                'total' => array_sum(array_column($days, 'copies')),
+                'currentTotal' => absint($totals[$id] ?? 0),
+                'days' => $days,
+            );
         }
-
-        $days = $this->date_counts_for_period($period['from'], $period['to'], $indexed);
-        $total = 0;
-        foreach ($days as $day) {
-            $total += absint($day['copies']);
-        }
-
-        return array(
-            'termId' => $term_id,
-            'title' => $term->name,
-            'from' => isset($period['from']) ? $period['from'] : '',
-            'to' => isset($period['to']) ? $period['to'] : '',
-            'total' => $total,
-            'currentTotal' => $this->current_archetype_copy_total($term_id),
-            'days' => $days,
-        );
+        return $trends;
     }
 
     private function date_counts_for_period($from, $to, array $counts) {
@@ -1872,16 +1875,11 @@ class Unified_HS_Admin_Dashboard {
         return $days;
     }
 
-    private function current_archetype_copy_total($term_id) {
+    private function current_archetype_copy_totals(array $term_ids): array {
         global $wpdb;
 
-        $term_id = absint($term_id);
-        if (!$term_id) {
-            return 0;
-        }
-
         $sql = $wpdb->prepare(
-            "SELECT COALESCE(SUM(CAST(pm.meta_value AS UNSIGNED)), 0)
+            "SELECT tt.term_id, COALESCE(SUM(CAST(pm.meta_value AS UNSIGNED)), 0) AS copies
              FROM {$wpdb->posts} p
              INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
              INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
@@ -1889,14 +1887,12 @@ class Unified_HS_Admin_Dashboard {
              WHERE p.post_type = %s
                AND p.post_status NOT IN ('trash', 'auto-draft')
                AND tt.taxonomy = %s
-               AND tt.term_id = %d",
-            '_deck_copies',
-            'hs_deck',
-            'deck_archetype',
-            $term_id
+               AND tt.term_id IN (" . implode(',', array_fill(0, count($term_ids), '%d')) . ")
+             GROUP BY tt.term_id",
+            array_merge(array('_deck_copies', 'hs_deck', 'deck_archetype'), $term_ids)
         );
-
-        return absint($wpdb->get_var($sql));
+        $rows = $wpdb->get_results($sql, ARRAY_A);
+        return array_column((array) $rows, 'copies', 'term_id');
     }
 
     private function render_popular_decks_table(array $items) {

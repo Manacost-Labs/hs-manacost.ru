@@ -442,7 +442,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Header icon (a mask in site-header.css) or a class crest (cls-*, hs-manacost-nav-menu/nav-menu.css); an unknown
+	 * Header icon (a mask in site-header.css) or a class crest (cls-*, hs-manacost-nav-menu/shared.css); an unknown
 	 * name draws nothing.
 	 *
 	 * @param string $name    Icon name.

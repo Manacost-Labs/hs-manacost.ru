@@ -24,6 +24,7 @@ final class HS_Manacost_Nav_Menu {
 
 	public const VERSION      = '1.0.0';
 	private const HANDLE      = 'hs-manacost-nav-menu';
+	private const LEGACY      = 'hs-manacost-nav-legacy';
 	private const LOCATION    = 'header-menu';
 	private const DESKTOP     = 'sf-menu';
 	private const MOBILE      = 'td-mobile-main-menu';
@@ -51,7 +52,7 @@ final class HS_Manacost_Nav_Menu {
 		'seasons'  => array( 480, 210 ),
 	);
 
-	/** Icons drawn by nav-menu.css; an unknown name renders no icon rather than an empty square. */
+	/** Icons drawn by the menu stylesheets; an unknown name renders no icon rather than an empty square. */
 	public const ICONS = array(
 		'home',
 		'news',
@@ -109,7 +110,12 @@ final class HS_Manacost_Nav_Menu {
 
 	/** Header stylesheet; dropdown rules must survive unused-CSS removal, so it stays a separate file. */
 	public static function assets(): void {
-		wp_enqueue_style( self::HANDLE, plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/nav-menu.css', array(), self::asset_version() );
+		$base = plugin_dir_url( __FILE__ ) . 'hs-manacost-nav-menu/';
+		wp_enqueue_style( self::HANDLE, $base . 'shared.css', array(), self::asset_version( 'shared.css' ) );
+		/** A replacement header can opt out of the original dropdowns while keeping the shared icons. */
+		if ( apply_filters( 'hs_manacost_nav_legacy_styles', true ) ) {
+			wp_enqueue_style( self::LEGACY, $base . 'legacy.css', array( self::HANDLE ), self::asset_version( 'legacy.css' ) );
+		}
 	}
 
 	/**
@@ -134,9 +140,11 @@ final class HS_Manacost_Nav_Menu {
 	/**
 	 * Static files are served immutable for a year, so the version follows the file content: every CSS edit gets
 	 * a new URL without anyone having to remember a version bump.
+	 *
+	 * @param string $file Bundled stylesheet name.
 	 */
-	public static function asset_version(): string {
-		$hash = hash_file( 'crc32b', __DIR__ . '/hs-manacost-nav-menu/nav-menu.css' );
+	private static function asset_version( string $file ): string {
+		$hash = hash_file( 'crc32b', __DIR__ . '/hs-manacost-nav-menu/' . $file );
 		return self::VERSION . ( false === $hash ? '' : '-' . $hash );
 	}
 
@@ -147,7 +155,7 @@ final class HS_Manacost_Nav_Menu {
 	 * @param string $handle Stylesheet handle.
 	 */
 	public static function skip_minify( string $html, string $handle ): string {
-		return self::HANDLE === $handle ? str_replace( '<link ', '<link data-no-minify="1" ', $html ) : $html;
+		return in_array( $handle, array( self::HANDLE, self::LEGACY ), true ) ? str_replace( '<link ', '<link data-no-minify="1" ', $html ) : $html;
 	}
 
 	/**
@@ -157,7 +165,8 @@ final class HS_Manacost_Nav_Menu {
 	 * @return array<int, string>
 	 */
 	public static function perfmatters_exclusions( array $exclusions ): array {
-		$exclusions[] = 'hs-manacost-nav-menu/nav-menu.css';
+		$exclusions[] = 'hs-manacost-nav-menu/legacy.css';
+		$exclusions[] = 'hs-manacost-nav-menu/shared.css';
 		return array_values( array_unique( $exclusions ) );
 	}
 

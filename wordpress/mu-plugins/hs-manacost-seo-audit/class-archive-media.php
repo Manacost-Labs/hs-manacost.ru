@@ -15,6 +15,14 @@ final class HS_Manacost_Archive_Media {
 	/** Match site uploads only, retaining the current host and relative URL form. */
 	private const UPLOAD = '~^((?:https?://(?:hs-manacost\.(?:ru|com)|test\.hs-manacost\.ru))?/wp-content/uploads/)(201[5-9]/[0-9]{2}/[^/?#\s]+)$~D';
 
+	/** Missing decorations, indexed by exact upload and attachment. Remove on restoration. */
+	private const DECORATIONS = array(
+		'2015/08/nav-swirl-small.png'        => array( 15367, '198x6|300x9|696x20' ),
+		'2015/08/card-background-top.png'    => array( 15418, '198x9|300x14|696x31|1068x48' ),
+		'2015/08/card-background-bottom.png' => array( 15445, '198x9|300x14|696x31|1068x48' ),
+		'2016/07/karazhan1.jpg'              => array( 38494, '198x70|300x107|696x247' ),
+	);
+
 	/** Match the original slide IDs, so a reordered section or a new editorial gallery is safe. */
 	private const KARAZHAN = array(
 		'39403,39375,39395' => 'WARLOCK',
@@ -190,7 +198,41 @@ final class HS_Manacost_Archive_Media {
 			$missing['2016/04/UP-1.png']        = '2016/04/UP-1-198x66.png';
 			$missing['2016/04/UP-1-300x99.png'] = '2016/04/UP-1-198x66.png';
 		}
+		foreach ( array_keys( self::DECORATIONS ) as $path ) {
+			if ( str_contains( $html, $path ) ) {
+				return self::repair_files( $html, $missing, $links );
+			}
+		}
 		return $missing || $links ? self::repair_files( $html, $missing, $links ) : $html;
+	}
+
+	/**
+	 * Only suppress a known original when every responsive choice is also gone.
+	 * Keep the node for the same caption and empty-wrapper handling as a live 404.
+	 *
+	 * @param WP_HTML_Tag_Processor $tags Active image before Rocket LazyLoad.
+	 */
+	private static function hide_lost_decoration( WP_HTML_Tag_Processor $tags ): void {
+		$source = $tags->get_attribute( 'src' );
+		if ( ! is_string( $source ) || ! preg_match( self::UPLOAD, $source, $parts ) || ! isset( self::DECORATIONS[ $parts[2] ] )
+			|| null !== $tags->get_attribute( 'data-lazy-src' ) || null !== $tags->get_attribute( 'data-src' )
+			|| null !== $tags->get_attribute( 'data-lazy-srcset' ) || null !== $tags->get_attribute( 'data-srcset' ) ) {
+			return;
+		}
+		list( $id, $sizes ) = self::DECORATIONS[ $parts[2] ];
+		if ( ! $tags->has_class( 'wp-image-' . $id ) ) {
+			return;
+		}
+		$pattern = '~^' . preg_quote( substr( $source, 0, -4 ), '~' ) . '(?:-(?:' . $sizes . '))?' . preg_quote( substr( $source, -4 ), '~' ) . '\s+\d+w$~D';
+		foreach ( explode( ',', (string) $tags->get_attribute( 'srcset' ) ) as $candidate ) {
+			if ( '' !== $candidate && ! preg_match( $pattern, trim( $candidate ) ) ) {
+				return;
+			}
+		}
+		$tags->remove_attribute( 'src' );
+		$tags->remove_attribute( 'srcset' );
+		$tags->remove_attribute( 'sizes' );
+		$tags->add_class( 'hs-lost' );
 	}
 
 	/**
@@ -201,11 +243,22 @@ final class HS_Manacost_Archive_Media {
 	 * @param array<string,int>          $links   Linked proxy images and their attachment IDs.
 	 */
 	private static function repair_files( string $html, array $missing, array $links ): string {
-		$tags   = new WP_HTML_Tag_Processor( $html );
-		$linked = array();
-		while ( $tags->next_tag() ) {
+		$tags    = new WP_HTML_Tag_Processor( $html );
+		$linked  = array();
+		$picture = false;
+		while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
 			$tag = $tags->get_tag();
+			if ( 'PICTURE' === $tag ) {
+				$picture = ! $tags->is_tag_closer();
+				continue;
+			}
+			if ( $tags->is_tag_closer() ) {
+				continue;
+			}
 			if ( 'IMG' === $tag ) {
+				if ( ! $picture ) {
+					self::hide_lost_decoration( $tags );
+				}
 				$sizes = $missing + $linked;
 				self::filter_sizes( $tags, $sizes, '' );
 				self::filter_sizes( $tags, $sizes, 'data-lazy-' );

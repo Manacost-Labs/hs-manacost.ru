@@ -33,6 +33,7 @@ const cover = (id, name, width, height) => `<div class="td-post-template-3"><div
 const article = foreign => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Старая статья</title>${head}</head><body class="single-post">
 ${cover('cover', 'lost-cover', 1200, 600)}${cover('tall', 'lost-tall', 878, 1171)}${cover('stranger', 'stranger', 1200, 600)}
 <div class="td-post-content">
+<p data-case="known"><br><a><img class="hs-lost" width="300" height="200"></a></p>
 <p data-case="alone">${lost('lost-alone')}</p>
 <p data-case="linked"><strong><a href="/wp-content/uploads/lost-linked.jpg">${lost('lost-linked')}</a></strong><br>&nbsp;</p>
 <p data-case="beside">Текст рядом ${lost('lost-beside')} остаётся.</p>
@@ -149,7 +150,7 @@ try {
       const { boxes, images } = seen;
       const say = value => `${where}: ${JSON.stringify(value)}`;
 
-      for (const id of ['alone', 'linked', 'figure', 'caption', 'picture', 'picture-same', 'note', 'row-empty', 'lazy', 'slider-note', 'carousel-lost', 'grid', 'late']) assert.equal(boxes[id].height, 0, `${id} leaves with its picture, ${say(boxes[id])}`);
+      for (const id of ['known', 'alone', 'linked', 'figure', 'caption', 'picture', 'picture-same', 'note', 'row-empty', 'lazy', 'slider-note', 'carousel-lost', 'grid', 'late']) assert.equal(boxes[id].height, 0, `${id} leaves with its picture, ${say(boxes[id])}`);
       for (const id of ['beside', 'anchor-box', 'target', 'figure-text', 'figure-pair', 'row-tall', 'cell', 'tab']) assert.equal(images[id].height, 0, `the picture in ${id} is hidden, ${say(images[id])}`);
       for (const id of ['beside', 'column', 'figure-text', 'row-kept', 'cell', 'tab']) assert.ok(boxes[id].height > 0 && boxes[id].width > 0, `${id} stays: it holds text or keeps the table straight, ${say(boxes[id])}`);
       assert.ok(seen.pair > 30, `the second picture of a figure stays, ${say(seen.pair)}`);

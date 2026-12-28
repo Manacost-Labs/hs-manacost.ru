@@ -376,6 +376,19 @@ await searchPhone.keyboard.press('Escape');
 check(await searchPhone.evaluate(() => !document.body.classList.contains('td-search-opened')), 'Escape closes mobile search immediately');
 await searchPhone.close();
 
+// Cold stylesheet request from a cached page that still has the single pre-split URL.
+const cached = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+await cached.setContent(`<link rel="stylesheet" href="${base}/wp-content/mu-plugins/hs-manacost-nav-menu/nav-menu.css?ver=1.0.0-912298ef">
+	<div class="td-header-wrap"><div class="td-header-menu-wrap td-affix hs-hdr-away">
+	<span class="hs-nav-ico hs-nav-ico--cls-mage"></span><span class="hs-nav-ico hs-nav-ico--home"></span>
+	</div></div>`);
+check(await cached.evaluate(() => {
+	const icon = name => getComputedStyle(document.querySelector('.hs-nav-ico--' + name), '::before');
+	return icon('cls-mage').backgroundImage.includes('class-crests.webp') && icon('home').maskImage.includes('data:image/svg+xml')
+		&& document.querySelector('.hs-hdr-away').getBoundingClientRect().bottom <= 0;
+}), 'The previous stylesheet URL keeps the crests, legacy icons and sticky bar together');
+await cached.close();
+
 check(report.errors.length === 0, 'No page errors: ' + report.errors.join(' | '));
 await browser.close();
 writeFileSync('.artifacts/site-header/report.json', JSON.stringify(report, null, 2));

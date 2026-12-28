@@ -201,6 +201,14 @@ await page.goto(`${base}${path}page/2/`);
 check(await page.locator('#hs-arena-class-tiers').count() === 0, 'Deeper paths are not the page');
 
 const hub = page.locator('#mc-arena');
+const cardArt = route => route.fulfill({
+	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"></svg>',
+});
+await page.route('https://art.hearthstonejson.com/**', cardArt);
+await page.route('https://api.hs-manacost.ru/v1/renders/**', cardArt);
+const unavailable = '**/renders/BE_013/normal_256.webp*';
+await page.route(unavailable, route => route.abort());
+const failedThumbnail = page.waitForRequest(unavailable);
 const hubResponse = await page.goto(`${base}/arena/`);
 const hubHead = page.locator('.hs-cat-head');
 check(hubResponse.status() === 200 && await page.getByRole('heading', { level: 1, name: 'Арена Hearthstone' }).count() === 1, 'Arena hub');
@@ -208,15 +216,23 @@ check(await hubHead.getByRole('heading', { level: 1, name: 'Арена Hearthsto
 	&& await hubHead.locator('nav [aria-current="page"]').innerText() === 'Арена'
 	&& await hubHead.locator('img').evaluate(img => img.naturalWidth > 0), 'Arena heading, breadcrumbs and loaded artwork');
 check(await hub.locator('[data-rank]').count() === 11 && await hub.getByText("Г'уун", { exact: true }).isVisible(), 'Top class and its legendary group');
+const legend = hub.locator('[data-group="BE_287"] .ah-cards > a');
+check(await legend.evaluate(async link => {
+	const img = link.querySelector('img');
+	await img.decode();
+	return /\/BE_287\/normal_256\.webp\?v=[0-9a-f]{12}/.test(img.currentSrc)
+		&& img.alt === "Г'уун" && img.loading === 'lazy' && link.href.endsWith('/ruRU/512x/BE_287.png');
+}), 'The versioned WebP keeps the Russian name and full-size card link');
+await failedThumbnail;
+const recovered = hub.locator('[data-group="BE_013"] .ah-cards > a img[src$="/256x/BE_013.png"]');
+await recovered.evaluate(img => img.decode());
+check(await recovered.isVisible(), 'The original Russian thumbnail replaces an unavailable WebP');
 const decks = hub.locator('[data-deck]');
 check(await decks.count() === 3 && (await decks.first().innerText()).includes('Игрок 1 <проба>'), 'Three newest decks for the selected class with escaped names');
 check((await decks.first().getAttribute('href')).endsWith('/deck1.jpg'), 'Full deck image');
 // Serve a sheet at the original resolution without contacting the external host.
 await page.route('https://api.kolodahs.ru/output/**', route => route.fulfill({
 	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="3200" height="2000"></svg>',
-}));
-await page.route('https://art.hearthstonejson.com/**', route => route.fulfill({
-	contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="388"></svg>',
 }));
 check(await hub.locator('.ah-advice').isVisible() && !await hub.getByText('Как читать статистику Арены').count() && !await hub.locator('a[href="#arena-help"]').count(), 'Class advice without the reading guide');
 // A deck opens only its original sheet, in the site's image viewer.
@@ -393,10 +409,32 @@ await hub.getByRole('button', {name: /Сравнить Малыш/}).click();
 await dialog.getByRole('button', {name: /Оплот/}).click();
 check(await draft.locator('article').count() === 3 && (await draft.innerText()).includes('нет данных о победах'), 'Explicit replacement, missing win rate prevents ranking');
 
-const hubTouch = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
+const hubTouch = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 await hubTouch.route(url => !url.href.startsWith(base), route => route.abort());
 const hubPhone = await hubTouch.newPage();
-await hubPhone.goto(`${base}/arena/`);
+// Hold the deferred controls until the visitor can already read the server-rendered profile.
+let releaseHub;
+const pendingHub = new Promise(resolve => { releaseHub = resolve; });
+await hubPhone.route('**/hs-arena-class-tiers/hub.js*', async route => {
+	await pendingHub;
+	await route.continue();
+});
+const loadedHub = hubPhone.goto(`${base}/arena/`);
+await hubPhone.locator('.ah-profile').waitFor();
+const positions = () => hubPhone.locator('#mc-arena').evaluate(async root => {
+	await document.fonts.ready;
+	const top = root.getBoundingClientRect().top;
+	return Array.from(root.querySelectorAll('.ah-profile, .ah-ranking ol, .ah-groups .ah-bar a, .ah-groups .ah-cards'), el => {
+		const rect = el.getBoundingClientRect();
+		return [rect.left, rect.top - top];
+	});
+});
+const initialPositions = await positions();
+check(!await hubPhone.locator('[data-compare]').isVisible(), 'Comparison is unavailable until initialized');
+releaseHub();
+await loadedHub;
+await hubPhone.getByRole('button', { name: 'Найти карту' }).waitFor();
+assert.deepEqual(await positions(), initialPositions, 'Class controls and group actions leave the profile, ranks and cards in place');
 for (const width of [320, 390]) {
 	await hubPhone.setViewportSize({ width, height: 720 });
 	await hubPhone.locator('.ah-classes').waitFor();
@@ -433,15 +471,38 @@ await hubPhone.getByRole('button', {name:'Сравнить в драфте'}).ta
 await mobileDialog.getByRole('button', { name: 'Рыцарь смерти' }).tap();
 await hubPhone.getByRole('heading', {name:'Рыцарь смерти'}).waitFor({timeout:5000});
 check(await hubPhone.locator('.ah-draft article').count() === 1, 'Transfer from group detail into the eligible class draft');
+
+// A cached page can request a freshly deployed script before the edge has refreshed its HTML.
+const cached = await hubTouch.newPage();
+cached.on('pageerror', error => report.errors.push(error.message));
+await cached.route(`${base}/arena/`, async route => {
+	const response = await route.fetch();
+	const html = await response.text();
+	const body = html.replace(/<button type="button" (?:data-draft |data-search )?hidden>(?:Мой драфт|Найти карту|Сравнить)<\/button>/g, '');
+	assert.ok(!body.includes('data-draft hidden') && body !== html, 'Use HTML before group controls were rendered on the server');
+	await route.fulfill({ response, body });
+});
+await cached.goto(`${base}/arena/`);
+const cachedGroups = cached.locator('[data-current] .ah-groups');
+check(await cachedGroups.getByRole('button', { name: /Сравнить/ }).count() > 0, 'Cached groups still support comparison');
+await cachedGroups.getByRole('button', { name: 'Найти карту' }).tap();
+check(await cached.getByRole('dialog').isVisible(), 'Search works on cached HTML');
+await cached.keyboard.press('Escape');
+await cachedGroups.getByRole('button', { name: 'Мой драфт' }).tap();
+check(await cachedGroups.locator('.ah-draft').isVisible(), 'Draft opens on cached HTML');
 await hubTouch.close();
 
 const plain = await browser.newContext({ javaScriptEnabled: false });
 await plain.route(url => !url.href.startsWith(base), route => route.abort());
 const fallback = await plain.newPage();
 await fallback.goto(`${base}/arena/`);
-check(await fallback.locator('#mc-arena select:visible').count() === 0 && !await fallback.locator('#mc-arena .ah-controls').isVisible(), 'No inert selectors, portraits or comparison without scripts');
+for (const width of [390, 1280]) {
+	await fallback.setViewportSize({ width, height: 844 });
+	check(await fallback.locator('#mc-arena select:visible, .ah-classes:visible, [data-compare]:visible, .ah-groups button:visible').count() === 0,
+		`No inert selectors, portraits or group actions without scripts at ${width}px`);
+	check((await fallback.locator('.ah-title').boundingBox()).height === 0, `No empty space for controls without scripts at ${width}px`);
+}
 check((await fallback.locator('[data-rank="mage"]').getAttribute('href')).endsWith('?arena_class=mage'), 'Ranks open decks without scripts');
-check(!await fallback.getByText('Мой драфт').count(), 'No inert draft buttons');
 await plain.close();
 
 await hub.locator('[data-rank="deathknight"]').click();

@@ -49,6 +49,14 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 /* Class switcher and comparison. */
 #mc-arena .ah-title { gap: 8px 18px; margin-block: 12px 18px; }
 #mc-arena .ah-controls:not([hidden]) { display: contents; }
+#mc-arena .ah-groups button[hidden] { display: none; }
+/* Let the actual controls wrap before the deferred scripts make them interactive. */
+@media (scripting: enabled) {
+	#mc-arena .ah-controls[hidden] { display: contents; visibility: hidden; }
+	#mc-arena .ah-ranking select[hidden] { display: inline-block; visibility: hidden; }
+	#mc-arena .ah-groups :is(.ah-bar, footer) button[hidden] { display: inline-flex; visibility: hidden; }
+	#mc-arena .ah-grid h3 { min-height: 32px; }
+}
 #mc-arena .ah-classes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-right: auto; }
 #mc-arena .ah-classes a {
 	display: grid;

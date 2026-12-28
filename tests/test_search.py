@@ -51,7 +51,7 @@ class SearchTest(unittest.TestCase):
     def test_phone_search_sheet_hides_the_page_like_the_menu_does(self):
         # The theme paints this layer with see-through site colours, so the field lay on top of the page text.
         rule = r"body \.td-%s-background::before \{\s*background: (linear-gradient\(.+\))(?: !important)?;\s*opacity: 1(?: !important)?;"
-        menu = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu/nav-menu.css").read_text(encoding="utf-8")
+        menu = (ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu/legacy.css").read_text(encoding="utf-8")
         sheets = [re.search(rule % name, css) for name, css in (("menu", menu), ("search", CSS))]
         self.assertTrue(all(sheets), "Both phone sheets need an opaque backdrop")
         self.assertEqual(sheets[0].group(1), sheets[1].group(1), "One backdrop for the menu and the search")

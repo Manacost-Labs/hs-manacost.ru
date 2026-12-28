@@ -150,6 +150,7 @@ final class Manacost_Article_Cover {
 			return $html;
 		}
 		$source_url = $attributes['src'];
+		$attributes = self::archive_cover( $cover, $attributes );
 		$attributes = self::bound_mobile_candidates( $attributes );
 
 		foreach ( $attributes as $name => $value ) {
@@ -177,6 +178,40 @@ final class Manacost_Article_Cover {
 		}
 		$html = self::align_preload( $html, $attributes, $source_url );
 		return self::defer_mobile_module_thumbnails( $html );
+	}
+
+	/**
+	 * Skip confirmed 404s before the browser selects a preload. Remove these
+	 * exceptions if the legacy uploads return. Never discard new editorial sizes.
+	 *
+	 * @param WP_HTML_Tag_Processor $cover      Active featured image.
+	 * @param array<string,string>  $attributes Original image sources.
+	 * @return array<string,string>
+	 */
+	private static function archive_cover( WP_HTML_Tag_Processor $cover, array $attributes ): array {
+		if ( ! preg_match( '~^' . self::SITE_MEDIA_PREFIX . '(2016/08/vse-karti-karazan|2018/08/prohogdenie-golovolomky-doktora-buma)\.jpg$~D', $attributes['src'], $parts ) ) {
+			return $attributes;
+		}
+		$lost = '2016/08/vse-karti-karazan' === $parts[1];
+		$stem = preg_quote( substr( $attributes['src'], 0, -4 ), '~' );
+		foreach ( explode( ',', $attributes['srcset'] ) as $candidate ) {
+			if ( '' !== $candidate && ! preg_match( '~^' . $stem . '(?:-198x101|-300x152|-696x353|-1068x542|-827x420' . ( $lost ? '' : '|-768x390' ) . ')?\.jpg\s+\d+w$~D', trim( $candidate ) ) ) {
+				return $attributes;
+			}
+		}
+		if ( $lost ) {
+			// The same transparent spacer and section artwork as the normal Lost Images fallback.
+			if ( ! class_exists( HS_Lost_Images::class ) || '1176' !== $cover->get_attribute( 'width' ) || '597' !== $cover->get_attribute( 'height' ) ) {
+				return $attributes;
+			}
+			$cover->add_class( 'hs-lost-cover' );
+			$attributes['src'] = '/wp-content/mu-plugins/hs-lost-images/cover.svg';
+		}
+		foreach ( array( 'srcset', 'sizes' ) as $name ) {
+			$cover->remove_attribute( $name );
+			$attributes[ $name ] = '';
+		}
+		return $attributes;
 	}
 
 	/**

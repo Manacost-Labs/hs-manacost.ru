@@ -174,11 +174,12 @@
 			return el;
 		}
 
-		function button(label, action, name) {
-			const el = element('button', label);
+		function button(label, action, name, existing) {
+			const el = existing || element('button', label);
 			el.type = 'button';
 			if (name) el.setAttribute('aria-label', label + ' ' + name);
 			el.addEventListener('click', action);
+			el.hidden = false;
 			return el;
 		}
 
@@ -312,9 +313,12 @@
 					heading.textContent = 'Легендарные группы';
 					toggle.textContent = 'Мой драфт';
 				} else render();
-			});
-			toggle.dataset.draft = '';
-			bar.querySelector('a').before(toggle);
+			}, '', bar.querySelector('[data-draft]'));
+			// A cached panel from before server-rendered buttons can still load this script.
+			if (!toggle.parentNode) {
+				toggle.dataset.draft = '';
+				bar.querySelector('a').before(toggle);
+			}
 			const picks = [];
 			const draft = element('div');
 			draft.className = 'ah-draft';
@@ -375,7 +379,10 @@
 			}
 			for (const group of grid.querySelectorAll('[data-group]')) {
 				const item = pool.find(entry => entry.node.dataset.entry === group.dataset.group);
-				if (item) (group.querySelector('footer') || group).append(button('Сравнить', () => key === 'all' ? selectFor(item) : enter(item), item.name));
+				if (!item) continue;
+				const footer = group.querySelector('footer') || group;
+				const action = button('Сравнить', () => key === 'all' ? selectFor(item) : enter(item), item.name, group.querySelector('footer button'));
+				if (!action.parentNode) footer.append(action);
 			}
 			return enter;
 		}

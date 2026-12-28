@@ -125,6 +125,15 @@
 		}
 	}
 
+	doc.addEventListener( 'DOMContentLoaded', () => {
+		doc.querySelectorAll( 'img.hs-lost:not([src])' ).forEach( ( img ) => {
+			const root = img.closest( texts );
+			if ( root && ! img.closest( ads ) ) {
+				hide( img, root );
+			}
+		} );
+	} );
+
 	doc.addEventListener( 'error', ( event ) => {
 		const img = event.target;
 		const url = img && 'IMG' === img.tagName ? img.currentSrc || img.src : '';

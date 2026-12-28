@@ -269,6 +269,82 @@ echo json_encode($reader->load($argv[2]), JSON_THROW_ON_ERROR);
 """
 
 
+PAGED_FEED = REQUEST + r"""
+define('MINUTE_IN_SECONDS', 60);
+require 'wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php';
+$wpdb = (object) ['last_error' => ''];
+$version = 1;
+$logged = false;
+$reads = $meta = $terms = $games = 0;
+$posts = [];
+function is_user_logged_in() { return $GLOBALS['logged']; }
+function get_option($key) { return $GLOBALS['version']; }
+function home_url() { return 'https://example.test/'; }
+function sanitize_key($value) { return $value; }
+function sanitize_text_field($value) { return $value; }
+function sanitize_title($value) { return $value; }
+function sanitize_title_for_query($value) { return $value; }
+function wp_unslash($value) { return $value; }
+function is_wp_error($item) { return false; }
+function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
+function get_post_meta($id, $key) {
+    if ($key === '_deck_games') {
+        ++$GLOBALS['games'];
+        return $id === 3 ? '9' : '10';
+    }
+    if ($key === '_hide_from_feed' && $id === 4) return '1';
+    if ($key === '_hs_deck_archived' && $id === 5) return '1';
+    return '';
+}
+function get_the_terms($id, $type) {
+    $name = $id >= 6 && $id <= 8 ? 'mage' : "term$id";
+    if ($GLOBALS['argv'][2] === 'seam' && $id >= 59 && $id <= 61) $name = 'warrior';
+    return [(object) ['slug' => $name, 'name' => $name]];
+}
+function update_meta_cache($type, $ids) { $GLOBALS['meta'] += count($ids); }
+function update_object_term_cache($ids, $type) { $GLOBALS['terms'] += count($ids); }
+function update_post_caches(&$rows, $type, $terms, $meta) {
+    foreach ($rows as $post) $GLOBALS['posts'][$post->ID] = $post;
+    if ($terms) update_object_term_cache(array_keys($rows), $type);
+    if ($meta) update_meta_cache($type, array_keys($rows));
+}
+class WP_Query {
+    public $posts = [], $found_posts;
+    public function __construct($args) {
+        global $reads, $version, $logged, $argv;
+        if (($args['cache_results'] ?? true) || $args['post_status'] !== 'publish' || $args['has_password'] !== false
+            || $args['orderby'] !== ['date' => 'DESC', 'ID' => 'DESC']) throw new RuntimeException('query contract');
+        ++$reads;
+        $total = $argv[2] === 'small' ? 150 : 1000;
+        $this->found_posts = empty($args['no_found_rows']) ? $total : 0;
+        $start = $args['offset'] ?? ($args['paged'] - 1) * $args['posts_per_page'];
+        $base = $version > 1 || $logged || isset($args['tax_query']) ? 1000 : 0;
+        for ($i = $start + 1; $i <= min($total, $start + $args['posts_per_page']); ++$i) {
+            $id = $base + $i;
+            $title = $id === 2 ? ' deck  1 ' : "Deck $id";
+            if ($argv[2] === 'sparse' && $id <= 80) $title = 'Deck 1';
+            if ($argv[2] === 'seam' && $id === 62) $title = 'Deck 60';
+            $this->posts[] = (object) ['ID' => $id, 'post_title' => $title, 'post_type' => 'hs_deck',
+                'post_status' => 'publish', 'post_password' => ''];
+        }
+    }
+}
+$manager = (new ReflectionClass(HS_Decks_Manager::class))->newInstanceWithoutConstructor();
+$count = new ReflectionMethod($manager, 'public_feed_pages');
+$build = new ReflectionMethod($manager, 'build_deck_feed_query_args');
+$page = new ReflectionMethod($manager, 'get_filtered_feed_page_data');
+$scenario = $argv[2];
+$pages = in_array($scenario, ['direct', 'deep'], true) ? null : $count->invoke($manager, '', 16);
+if ($scenario === 'version') ++$version;
+if ($scenario === 'login') $logged = true;
+$number = ['deep' => 40, 'seam' => 4][$scenario] ?? 2;
+$filters = HS_Decks_Feed_Filters::read([], ['hs_page' => $number, 'hs_class' => $scenario === 'class' ? 'mage' : '']);
+$args = $build->invoke($manager, $filters, 16);
+$result = $page->invoke($manager, $args, 16, $scenario === 'single');
+echo json_encode(compact('result', 'pages', 'reads', 'meta', 'terms', 'games'), JSON_THROW_ON_ERROR);
+"""
+
+
 class DeckCatalogTest(unittest.TestCase):
     def request(self, directory, source, script=FORMATS):
         result = subprocess.run(
@@ -282,6 +358,41 @@ class DeckCatalogTest(unittest.TestCase):
     def test_unsplit_scan_uses_the_posts_and_terms_it_already_fetched(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(self.request(directory, 'full-rows', FEED), [['Deck 1', True], ['Deck 3', True]])
+
+    def test_second_page_reuses_the_route_selection_and_stops_after_enough_decks(self):
+        for scenario in ('large', 'direct', 'small'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                data = self.request(directory, scenario, PAGED_FEED)
+                total, pages = (145, 10) if scenario == 'small' else (1000, 63)
+                self.assertEqual(data['result'], {'post_ids': list(range(22, 38)), 'total': total, 'pages': pages})
+                if scenario != 'direct':
+                    self.assertEqual(data['pages'], pages)
+                self.assertLessEqual(data['reads'], 2 if scenario == 'small' else 1)
+                for key in ('meta', 'terms', 'games'):
+                    self.assertLessEqual(data[key], 150 if scenario == 'small' else 64, key)
+
+    def test_page_reuse_respects_version_user_query_and_archetype_and_can_extend_sparse_results(self):
+        for scenario in ('version', 'login', 'class', 'single', 'sparse'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                data = self.request(directory, scenario, PAGED_FEED)
+                first = {'single': 19, 'sparse': 96}.get(scenario, 1017)
+                self.assertEqual(data['result']['post_ids'], list(range(first, first + 16)))
+                if scenario == 'single':
+                    self.assertEqual(data['result']['first'], 1)
+                if scenario == 'sparse':
+                    self.assertLessEqual(data['reads'], 2)
+
+    def test_title_and_archetype_window_survive_the_second_batch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = self.request(directory, 'seam', PAGED_FEED)
+            self.assertEqual(data['result']['post_ids'], list(range(54, 61)) + list(range(63, 72)))
+
+    def test_page_beyond_the_scan_cap_does_not_hydrate_the_entire_prefix(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = self.request(directory, 'deep', PAGED_FEED)
+            self.assertEqual(data['result'], {'post_ids': list(range(625, 641)), 'total': 1000, 'pages': 63})
+            self.assertLessEqual(data['terms'], 17)
+            self.assertLessEqual(data['meta'], 17)
 
     def test_feed_cache_rejects_partially_loaded_decks(self):
         for stage in ('missing-post', 'unrelated-post', 'protected', 'terms-error'):

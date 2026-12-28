@@ -722,7 +722,7 @@ foreach (['/library/', '/library/?q=dragon&view=table', '/library/battlegrounds/
 check(48 === substr_count($html, 'class="hscl-card"'), 'One page holds 48 cards');
 preg_match_all('/<span class="hscl-card__art"><img [^>]+>/', $html, $grid_images);
 check(4 === substr_count(implode('', $grid_images[0]), 'loading="eager"'), 'First grid row stays eager');
-check(!str_contains(implode('', $grid_images[0]), 'fetchpriority="high"'), 'Keep the grid out of the masthead priority queue');
+check([0, 1] === array_keys(preg_grep('/fetchpriority="high"/', $grid_images[0])), 'Only the two leading cards share high priority with the masthead');
 check(preg_match('/<img class="hs-cat-head__art"[^>]+fetchpriority="high"/', $html) === 1, 'Masthead still has high priority');
 foreach (['standard', 'wild'] as $format) {
     $source = HS_Card_Library_Snapshot::cards($format);
