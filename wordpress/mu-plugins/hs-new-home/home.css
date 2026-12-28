@@ -12,9 +12,13 @@
 	--hsh-down: #c53b48;
 	--hsh-gap: 24px;
 	padding: 0 var(--hsh-gap) 34px;
-	background: var(--hsh-surface);
 	color: var(--hsh-text);
 	font: 400 16px/1.4 Roboto, Arial, sans-serif;
+}
+
+/* Two classes: tagDiv loads later and paints .td-container-wrap white in both themes. */
+.hs-home.td-container-wrap {
+	background: var(--hsh-surface);
 }
 
 html[data-hs-theme="dark"] .hs-home {
