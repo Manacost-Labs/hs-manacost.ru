@@ -9,6 +9,7 @@ const fixture = JSON.parse(readFileSync('.artifacts/new-home/fixture.json', 'utf
 assert.equal(fixture.days.length, 2, 'Two archetypes moved since the patch');
 const browser = await launchFixtureBrowser();
 const errors = [];
+const tagdiv = ['td-composer/legacy/Newspaper/assets/css/td_legacy_main.css', 'td-standard-pack/Newspaper/assets/css/td_standard_pack_main.css'].map(file => 'wordpress/plugins/' + file);
 
 async function open(width, { path = '/glavnaya/', dark = false, storage = {} } = {}) {
 	const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 1019, isMobile: width < 1019, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -32,6 +33,8 @@ try {
 	for (const width of [320, 390, 768, 1024, 1440]) {
 		const page = await open(width, { dark: width === 390 || width === 1024 });
 		const home = page.locator('#hs-home');
+		// On the live site tagDiv, switched off here, loads its own styles after ours.
+		for (const path of tagdiv) await page.addStyleTag({ path });
 		await fits(page, `new home page at ${width}`);
 		assert.equal(await page.locator('h1').count(), 1, 'One main heading');
 		assert.equal(await home.locator('.hsh-front [data-id]').count(), 6, 'Six covers on top');
@@ -46,6 +49,13 @@ try {
 		// Card and hero art has white side margins of up to an eighth: the circle must crop past them.
 		assert.deepEqual([...new Set(await home.locator(':is(.hsh-stat__img, .hsh-build__img) img').evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => getComputedStyle(node).transform)))], ['matrix(1.5, 0, 0, 1.5, 0, 0)'], 'Portraits fill their circles');
 		assert.equal(await home.locator('img[src*="/crests/"]').count(), 0, 'Art, never a class crest');
+		// tagDiv paints every content frame white: the page must keep the background its text is made for.
+		const contrast = await home.locator('.hsh-intro h1').evaluate((title, root) => {
+			const light = color => color.match(/[\d.]+/g).slice(0, 3).map(part => (part / 255) ** 2.2).reduce((sum, part, index) => sum + part * [.2126, .7152, .0722][index], .05);
+			const pair = [light(getComputedStyle(title).color), light(getComputedStyle(root).backgroundColor)];
+			return Math.max(...pair) / Math.min(...pair);
+		}, await home.elementHandle());
+		assert.ok(contrast >= 7, `Headings are readable on the page at ${width}: ${contrast.toFixed(2)}`);
 		// Colour that a page-wide recolouring would spoil: dark text on the gold button.
 		assert.equal(await home.locator('.hsh-club__join').evaluate(node => node.style.color), '', 'The dark theme leaves the page to its own palette');
 		const small = await home.locator('button:visible, .hsh-more:visible').evaluateAll(nodes => nodes.filter(node => {
