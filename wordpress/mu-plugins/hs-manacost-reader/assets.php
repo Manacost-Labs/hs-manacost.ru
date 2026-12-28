@@ -15,32 +15,37 @@ defined( 'ABSPATH' ) || exit;
 function hs_manacost_reader_asset_manifest(): array {
 	static $assets = array(
 		'styles'  => array(
-			'ui'       => array(
+			'ui'        => array(
 				'handle'       => 'hs-manacost-reader-ui',
 				'file'         => 'ui.css',
 				'dependencies' => array(),
 			),
-			'email'    => array(
+			'email'     => array(
 				'handle'       => 'hs-manacost-reader-email',
 				'file'         => 'reader-email.css',
 				'dependencies' => array(),
 			),
-			'reader'   => array(
+			'reader'    => array(
 				'handle'       => 'hs-manacost-reader',
 				'file'         => 'reader.css',
 				'dependencies' => array( 'hs-manacost-reader-profile' ),
 			),
-			'comments' => array(
+			'comments'  => array(
 				'handle'       => 'hs-manacost-reader-comments',
 				'file'         => 'comments.css',
 				'dependencies' => array( 'hs-manacost-reader-ui' ),
 			),
-			'profile'  => array(
+			'reactions' => array(
+				'handle'       => 'hs-manacost-reader-reactions',
+				'file'         => 'reactions.css',
+				'dependencies' => array( 'hs-manacost-reader-comments' ),
+			),
+			'profile'   => array(
 				'handle'       => 'hs-manacost-reader-profile',
 				'file'         => 'profile.css',
 				'dependencies' => array( 'hs-manacost-reader-ui' ),
 			),
-			'favorite' => array(
+			'favorite'  => array(
 				'handle'       => 'hs-manacost-reader-favorite',
 				'file'         => 'article-favorite.css',
 				'dependencies' => array( 'hs-manacost-reader-ui' ),
@@ -90,7 +95,12 @@ function hs_manacost_reader_asset_manifest(): array {
 			'community'      => array(
 				'handle'       => 'hs-manacost-reader-community-ui',
 				'file'         => 'community-ui.js',
-				'dependencies' => array(),
+				'dependencies' => array( 'hs-manacost-reader-reactions' ),
+			),
+			'reactions'      => array(
+				'handle'       => 'hs-manacost-reader-reactions',
+				'file'         => 'reactions.js',
+				'dependencies' => array( 'hs-manacost-reader-bootstrap' ),
 			),
 			'comments'       => array(
 				'handle'       => 'hs-manacost-reader-comments',

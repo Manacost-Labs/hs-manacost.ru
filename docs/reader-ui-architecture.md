@@ -10,7 +10,9 @@ the Reader API, or cached article HTML.
   embed a Reader session or private profile data.
 - `comments.js` owns activation, request lifecycle, DTO validation and the
   public/private visibility boundary.
-- `community-ui.js` owns reactions and moderation controls after it receives
+- `reactions.js` and `reactions.css` own the kinds, pictures (`emoji.webp`) and
+  motion of reactions, and the row at the end of an article.
+- `community-ui.js` owns reactions to comments and moderation controls after it receives
   already validated visible rows from the controller.
 - `ui.css` owns shared primitives. `reader.css` and `comments.css` own page and
   component layout; Newspaper and generated optimizer CSS are not source.

@@ -3,6 +3,7 @@ import { ReaderAuthorizationDenied, ReaderValidationError } from './core.js';
 import { createProfileRoutes, verifiedReader, verifiedWriter } from './profile-http.js';
 import { createCommentRoutes } from './comments-http.js';
 import { createCommunityControlRoutes } from './community-controls-http.js';
+import { createArticleReactionRoutes } from './article-reactions-http.js';
 import { createCommentAttachmentRoutes } from './comment-attachments-http.js';
 import { createFavoriteRoutes } from './favorites-http.js';
 import { ReaderSessionEnded, SESSION_TTL } from './session-tokens.js';
@@ -50,6 +51,7 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
   const communityControls = createCommunityControlRoutes({ community, store, identity, validWrite, json });
   const attachmentRoutes = createCommentAttachmentRoutes({ community, store, profiles, identity, validWrite, json, securityHeaders });
   const favoriteRoutes = createFavoriteRoutes({ community, store, profiles, identity, validWrite, json, csrf });
+  const articleReactionRoutes = createArticleReactionRoutes({ community, store, profiles, identity, origin, validWrite, json, readCookie });
   let windowStart = Date.now();
   const buckets = new Map();
   /** A stored profile already has its name, so only the active subject is verified upstream. */
@@ -216,6 +218,7 @@ export function createReaderHandler({ origin, store, identity, csrfKey, profiles
       ?? await attachmentRoutes(request, url, id, signal)
       ?? await communityControls(request, url, id, signal)
       ?? await favoriteRoutes(request, url, id, signal)
+      ?? await articleReactionRoutes(request, url, id, signal)
       ?? await commentRoutes(request, url, id, signal) ?? json(404, { error: 'not_found' });
     // Older servers ignore the request header. A tab needs positive confirmation
     // on every private result, including a rejected cursor before restarting.

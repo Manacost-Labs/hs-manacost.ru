@@ -3,9 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { ReaderComments, ReaderCommentError } from '../comments-store.js';
+import { guestMark, readerMark } from '../article-reactions.js';
 import { ReaderProfiles } from '../profiles.js';
 
 const issuer = 'https://hearthpulse.net/identity';
+const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'];
+const row = (counts, selected = null) => kinds.map(kind => ({ kind, count: counts[kind] ?? 0, selected: kind === selected }));
 const denied = (fn, code) => assert.throws(fn, error => error instanceof ReaderCommentError && error.code === code);
 function fixture(t) {
   const db = new DatabaseSync(':memory:'); t.after(() => db.close());
@@ -23,20 +26,69 @@ function fixture(t) {
 
 test('one persistent reaction per reader/comment: explicit repeat, switch and withdrawal', t => {
   const f = fixture(t); const item = f.submit(); const reactions = f.comments.reactions;
-  assert.deepEqual(reactions.set('alice', item.id, 'like'), [
-    { kind: 'like', count: 1, selected: true }, { kind: 'thanks', count: 0, selected: false }, { kind: 'fire', count: 0, selected: false },
-  ]);
+  assert.deepEqual(reactions.set('alice', item.id, 'like'), row({ like: 1 }, 'like'));
   reactions.set('alice', item.id, 'like');
   assert.equal(f.db.prepare('SELECT count(*) n FROM reader_reaction_events').get().n, 1);
   reactions.set('bob', item.id, 'like'); reactions.set('alice', item.id, 'thanks');
   const restarted = new ReaderComments({ db: f.db, issuer });
-  assert.deepEqual(restarted.reactions.summaries([item.id], 'alice').get(item.id), [
-    { kind: 'like', count: 1, selected: false }, { kind: 'thanks', count: 1, selected: true }, { kind: 'fire', count: 0, selected: false },
-  ]);
+  assert.deepEqual(restarted.reactions.summaries([item.id], 'alice').get(item.id), row({ like: 1, thanks: 1 }, 'thanks'));
   reactions.set('alice', item.id, null); reactions.set('alice', item.id, null);
   assert.equal(reactions.summaries([item.id]).get(item.id)[0].selected, false);
   denied(() => reactions.set('alice', item.id, 'arbitrary'), 'invalid_input');
   assert.deepEqual(reactions.ownExport('bob').items.map(row => row.kind), ['like']);
+});
+
+test('the kinds of 2026-12-28 share the one vote with the first three and leave an earlier release its table', t => {
+  const f = fixture(t); const item = f.submit(); const { reactions } = f.comments;
+  const stored = () => ['', '_more', '_all'].map(name => f.db.prepare(`SELECT count(*) n FROM reader_comment_reactions${name}`).get().n);
+  reactions.set('bob', item.id, 'fire');
+  assert.deepEqual(reactions.set('bob', item.id, 'laugh'), row({ laugh: 1 }, 'laugh'));
+  assert.deepEqual(stored(), [0, 1, 1]);
+  assert.deepEqual(reactions.set('bob', item.id, 'like'), row({ like: 1 }, 'like'));
+  assert.deepEqual(stored(), [1, 0, 1]);
+  reactions.set('bob', item.id, 'wow');
+  assert.deepEqual(reactions.ownExport('bob').items.map(own => own.kind), ['wow']);
+  assert.equal(f.comments.publicRecent(f.alice.id)[0].reactions, 1);
+  // An earlier release knows only its own table. What it writes wins and is still one vote.
+  const old = kind => f.db.prepare('INSERT INTO reader_comment_reactions VALUES (?,?,?,?,?)').run(issuer, item.id, f.bob.id, kind, 1);
+  assert.throws(() => old('wow'), /CHECK/, 'the first table takes no new kinds');
+  old('thanks');
+  assert.deepEqual(reactions.summaries([item.id], 'bob').get(item.id), row({ thanks: 1 }, 'thanks'));
+  assert.deepEqual(reactions.set('bob', item.id, null), row({}));
+  assert.deepEqual(stored(), [0, 0, 0]);
+  reactions.set('bob', item.id, 'sad');
+  f.comments.remove('alice', item.id, { version: 1 });
+  assert.deepEqual(stored(), [0, 0, 0]);
+});
+
+test('an article keeps one vote per visitor; a reader and their browser are the same visitor', t => {
+  const f = fixture(t); const votes = f.comments.articleReactions;
+  const browser = guestMark('a'), alice = readerMark(f.alice.id);
+  assert.deepEqual(votes.summary(17), row({}));
+  assert.deepEqual(votes.set(17, 'fire', [browser]), row({ fire: 1 }, 'fire'));
+  assert.deepEqual(votes.set(17, 'like', [guestMark('b')]), row({ fire: 1, like: 1 }, 'like'));
+  assert.deepEqual(votes.summary(18, [browser]), row({}), 'another article is separate');
+  assert.deepEqual(votes.summary(17, [alice, browser]), row({ fire: 1, like: 1 }, 'fire'), 'after sign-in the browser choice stays');
+  assert.deepEqual(votes.set(17, 'sad', [alice, browser], () => assert.fail('not a new vote')), row({ sad: 1, like: 1 }, 'sad'));
+  assert.deepEqual(f.db.prepare('SELECT who FROM reader_article_reactions ORDER BY who').all().map(own => own.who), [guestMark('b'), alice].sort());
+  assert.deepEqual(votes.set(17, null, [alice, browser]), row({ like: 1 }));
+  denied(() => votes.set(17, 'love', [alice]), 'invalid_input');
+  denied(() => votes.set(17, 'like', []), 'invalid_input');
+  assert.throws(() => votes.set(17, 'like', [alice], () => { throw new Error('refused'); }), /refused/);
+  assert.deepEqual(votes.summary(17), row({ like: 1 }), 'a refused vote leaves nothing');
+});
+
+test('article votes of a reader are exported and erased, those of guests stay without a person', t => {
+  const f = fixture(t); const votes = f.comments.articleReactions;
+  votes.set(17, 'wow', [readerMark(f.alice.id)]); votes.set(18, 'like', [readerMark(f.alice.id)]);
+  votes.set(17, 'like', [readerMark(f.bob.id)]); votes.set(17, 'like', [guestMark('a')]);
+  const other = new ReaderComments({ db: f.db, issuer: 'https://other.example' }).articleReactions;
+  other.set(17, 'fire', [readerMark(f.alice.id)]);
+  assert.deepEqual(votes.ownExport(f.alice.id).map(({ postId, kind }) => [postId, kind]), [[18, 'like'], [17, 'wow']]);
+  f.comments.erase('alice');
+  assert.deepEqual(votes.ownExport(f.alice.id), []);
+  assert.deepEqual(votes.summary(17), row({ like: 2 }));
+  assert.deepEqual(other.summary(17), row({ fire: 1 }));
 });
 
 test('reactions cannot cross issuers, target pending/deleted comments or expose voters', t => {
@@ -118,10 +170,10 @@ test('admin deletion covers all states, is idempotent and atomically cleans reac
 test('erasure removes owned and received reactions but retains bans and foreign issuer rows', t => {
   const f = fixture(t); const aliceComment = f.submit(); const bobComment = f.submit('bob');
   f.comments.reactions.set('alice', bobComment.id, 'like');
-  f.comments.reactions.set('bob', aliceComment.id, 'thanks');
+  f.comments.reactions.set('bob', aliceComment.id, 'sad');
   f.comments.bans.block(f.alice.id, { version: 0, actor: 'moderator' });
   f.comments.erase('alice');
-  assert.equal(f.db.prepare('SELECT count(*) n FROM reader_comment_reactions').get().n, 0);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM reader_comment_reactions_all').get().n, 0);
   assert.equal(f.comments.bans.isBlocked('alice'), true);
   assert.equal(f.comments.list(17).items.find(row => row.id === bobComment.id).body, 'Полезный разбор');
 });

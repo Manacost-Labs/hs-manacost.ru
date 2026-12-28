@@ -57,11 +57,7 @@ test('new posts are immediately public with server-derived author links and paid
   assert.equal((await (await f.call('/reader-api/v1/threads/17/comments', { headers: user.headers })).json()).items[0].status, 'published');
   assert.equal((await f.call(`/reader-api/v1/readers/${user.me.profile.id}`)).status, 200);
   assert.equal(comment.author.paidSubscriber, false, 'POST does not fetch decoration; the subsequent GET verifies it');
-  assert.deepEqual(comment.reactions, [
-    { kind: 'like', count: 0, selected: false },
-    { kind: 'thanks', count: 0, selected: false },
-    { kind: 'fire', count: 0, selected: false },
-  ], 'POST includes zero-count reaction controls without waiting for decoration');
+  assert.deepEqual(comment.reactions, ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'].map(kind => ({ kind, count: 0, selected: false })), 'POST includes zero-count reaction controls without waiting for decoration');
   assert.equal(comment.author.hasTwitch, true);
   assert.equal(comment.author.hasYoutube, true);
   assert.equal(Object.hasOwn(comment.author, 'twitchUrl'), false);

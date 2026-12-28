@@ -20,7 +20,7 @@ function stagingEnvironment(env) {
 }
 
 function requiredSchema(db) {
-  const names = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('reader_profiles','reader_comments','reader_comment_public_profiles','reader_comment_audit','reader_comment_reactions')").all().map(row => row.name);
+  const names = db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name IN ('reader_profiles','reader_comments','reader_comment_public_profiles','reader_comment_audit','reader_comment_reactions_all')").all().map(row => row.name);
   if (names.length !== 5) fail('schema_unavailable', 'database has not been initialized by the reader service');
 }
 

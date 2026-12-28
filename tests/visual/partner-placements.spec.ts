@@ -75,7 +75,8 @@ test('Neverest scene keeps both subjects whole beside the column and fills the w
     if (width < 1440) {
       // The large pair in the masthead comes first; the gutter pair replaces it when the masthead is gone.
       const gutterPair = () => page.evaluate(() => getComputedStyle(document.body, '::after').opacity);
-      expect(await gutterPair(), `both pairs show at ${width}px`).toBe('0');
+      // It fades out for a quarter of a second.
+      await expect.poll(gutterPair, { message: `both pairs show at ${width}px` }).toBe('0');
       await page.addStyleTag({ content: 'body { min-height: 3000px }' });
       await page.evaluate(() => {
         scrollTo(0, 900);

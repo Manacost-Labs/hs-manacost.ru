@@ -2,6 +2,7 @@ import pathlib
 import gzip
 import hashlib
 import json
+import re
 import subprocess
 import unittest
 from urllib.parse import urlparse
@@ -171,7 +172,7 @@ echo json_encode($GLOBALS['assets']);'''
             for file in (PHP.parent / name for name in (
                 'ui.css', 'reader.css', 'tailwind.css', 'comments.css', 'profile.css', 'bootstrap.js', 'profile-look.js', 'profile-picker.js', 'profile-editor.js',
                 'reader.js', 'reader-email.js', 'reader-email.css', 'community-ui.js', 'comments.js', 'public-profile.js',
-                'article-favorite.css', 'article-favorite.js',
+                'reactions.css', 'reactions.js', 'article-favorite.css', 'article-favorite.js',
             ))
         }
         self.assertEqual(len(assets), len(expected))
@@ -193,9 +194,46 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertIn("'X-Reader-CSRF'", (PHP.parent / 'comments.js').read_text())
         self.assertNotIn('actor:', community)
         self.assertNotIn('role:', community)
-        for label in ('Нравится', 'Спасибо', 'Огонь', 'Удалить комментарий', 'Запретить комментировать'):
+        for label in ('Другая реакция', 'Удалить комментарий', 'Запретить комментировать'):
             self.assertIn(label, community)
         self.assertIn('Администратор', (PHP.parent / 'comments.js').read_text())
+
+    def test_reactions_have_the_same_keys_and_names_everywhere(self):
+        plugin = PHP.parent
+        php = subprocess.run(['php', '-r', "define('ABSPATH', '/'); require $argv[1]; echo json_encode(hs_reader_reaction_kinds());", str(plugin / 'article-reactions.php')], check=True, capture_output=True, text=True)
+        kinds = json.loads(php.stdout)
+        script = (plugin / 'reactions.js').read_text()
+        listed = re.search(r'const kinds = Object\.freeze\(\[(.+)\]\);', script).group(1)
+        self.assertEqual(re.findall(r"\['(\w+)', '([^']+)'\]", listed), list(kinds.items()))
+        service = (ROOT / 'services/reader/comment-reactions.js').read_text()
+        self.assertEqual(re.findall(r"'(\w+)'", re.search(r'export const KINDS = \[(.+)\];', service).group(1)), list(kinds))
+        styles = (plugin / 'reactions.css').read_text()
+        self.assertEqual(re.findall(r'\.mc-emoji--(\w+)\{--n:(\d);\}', styles), [(kind, str(index)) for index, kind in enumerate(kinds) if index])
+        version = hashlib.sha256((plugin / 'emoji.webp').read_bytes()).hexdigest()[:8]
+        self.assertEqual(styles.count(f'url(emoji.webp?v={version})'), 1, 'a new picture needs a new address')
+
+    def test_reactions_follow_the_text_of_open_articles_only(self):
+        code = '''define('ABSPATH', '/');
+function esc_attr($v) { return htmlspecialchars($v, ENT_QUOTES); }
+function is_admin() { return $GLOBALS['at'] === 'admin'; }
+function is_feed() { return $GLOBALS['at'] === 'feed'; }
+function is_singular($type) { return $type === 'post' && $GLOBALS['at'] !== 'list'; }
+function in_the_loop() { return $GLOBALS['at'] !== 'head'; }
+function is_main_query() { return $GLOBALS['at'] !== 'block'; }
+function get_the_ID() { return $GLOBALS['at'] === 'closed' ? 8 : 7; }
+function hs_reader_comment_article($id) { return array('allowed' => $id === 7); }
+require $argv[1];
+foreach (array('article', 'admin', 'feed', 'list', 'head', 'block', 'closed', 'pdf') as $at) {
+	if ($at === 'pdf') { define('MANACOST_GUIDE_PDF_RENDERING', true); }
+	$out[$at] = hs_reader_article_reactions_content('<p>Текст</p>');
+}
+echo json_encode($out);'''
+        answer = json.loads(subprocess.run(['php', '-r', code, str(PHP.parent / 'article-reactions.php')], check=True, capture_output=True, text=True).stdout)
+        article = answer.pop('article')
+        self.assertTrue(article.startswith('<p>Текст</p><aside class="mc-reader-ui mc-article-reactions" data-article-reactions data-post-id="7"'))
+        self.assertEqual(article.count('<button type="button"'), 6)
+        self.assertNotIn('<img', article, 'the optimizers of pictures have nothing to rewrite here')
+        self.assertEqual(set(answer.values()), {'<p>Текст</p>'})
 
     def test_deleted_comments_are_not_rendered_in_a_thread(self):
         comments = (PHP.parent / 'comments.js').read_text()
@@ -226,7 +264,7 @@ echo json_encode($GLOBALS['assets']);'''
             for name in (
                 'ui.css', 'reader.css', 'tailwind.css', 'reader.js', 'profile-editor.js',
                 'comments.css', 'profile.css', 'profile-look.js', 'profile-picker.js', 'comments.js', 'community-ui.js', 'public-profile.js',
-                'article-favorite.css', 'article-favorite.js',
+                'reactions.css', 'reactions.js', 'article-favorite.css', 'article-favorite.js',
             )
         )
         # Privacy controls now live only in the account bundle instead of every
@@ -245,7 +283,9 @@ echo json_encode($GLOBALS['assets']);'''
         # Name styles, titles, phrases, effects, colours and favourite cards of a
         # profile (owner request, 2026-12-28) took about 36 KB, 5 KB of it on articles.
         # The marks of an administrator and a site author (same day) took about 1.5 KB.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 236_000)
+        # Six kinds of reactions and the row at the end of an article (same day) took about 9 KB, all on articles.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 245_000)
+        self.assertLessEqual((PHP.parent / 'emoji.webp').stat().st_size, 12_000)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)
@@ -258,8 +298,8 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_900)
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
         # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).
-        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 44_200)
-        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 20_400)
+        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 43_800)
+        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 18_800)
 
     @classmethod
     def setUpClass(cls):

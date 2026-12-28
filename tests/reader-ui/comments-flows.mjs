@@ -34,6 +34,8 @@ const profileShell = shell(`${plugin}/public-profile.php`, `hs_reader_public_pro
 const assets = new Map([
   ['/bootstrap.js', ['text/javascript', readFileSync(`${plugin}/bootstrap.js`)]],
   ['/community-ui.js', ['text/javascript', readFileSync(`${plugin}/community-ui.js`)]],
+  ['/reactions.js', ['text/javascript', readFileSync(`${plugin}/reactions.js`)]],
+  ['/reactions.css', ['text/css', readFileSync(`${plugin}/reactions.css`)]],
   ['/comments.js', ['text/javascript', readFileSync(`${plugin}/comments.js`)]],
   ['/public-profile.js', ['text/javascript', readFileSync(`${plugin}/public-profile.js`)]],
   ['/profile.css', ['text/css', readFileSync(`${plugin}/profile.css`)]],
@@ -82,11 +84,12 @@ const server = createServer(async (request, response) => {
   if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
   const frame = /^(?:\/wp-content\/mu-plugins\/hs-manacost-reader)?\/((?:frames|roles)\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/.exec(request.url || '');
   if (frame) { response.writeHead(200, { 'Content-Type': 'image/svg+xml' }); response.end(readFileSync(`${plugin}/${frame[1]}`)); return; }
+  if (/^\/emoji\.webp\?v=[a-f0-9]{8}$/.test(request.url || '')) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/emoji.webp`)); return; }
   const asset = assets.get(request.url);
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
   if (request.url === '/') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><body>${commentShell}<script src=/bootstrap.js></script><script src=/community-ui.js></script><script src=/comments.js></script>`); return;
+    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><body>${commentShell}<script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/comments.js></script>`); return;
   }
   if (request.url === '/account/id12/' || request.url === '/profile') {
     const profile = request.url === '/profile' ? profileShell : numberedShell;
@@ -331,7 +334,7 @@ try {
   assert.equal(await page.getByLabel('Комментарий').inputValue(), 'Сохранённый после конфликта');
   postStatus = 201; await submit('После новой версии');
   await page.getByText('Комментарий опубликован.').waitFor();
-  assert.equal(await page.locator(`[data-comment-id="${commentId}"] [data-reaction]`).count(), 3,
+  assert.equal(await page.locator(`[data-comment-id="${commentId}"] [data-reaction]`).count(), 4,
     'the canonical publish response renders reaction controls without waiting for reconciliation');
   assert.equal(writes.at(-1).profileVersion, 2);
   assert.notEqual(writes.at(-1).operationId, writes.at(-2).operationId);
@@ -376,7 +379,7 @@ try {
   assert.equal(await page.locator('[data-public-profile-youtube]').getAttribute('href'), 'https://www.youtube.com/@Manacost');
   assert.equal(await page.locator('[data-public-profile-twitch] svg').isVisible(), true);
   assert.equal(await page.locator('[data-public-profile-youtube] svg').isVisible(), true);
-  assert.equal(await page.locator('[data-public-profile-paid]').innerText(), 'Подписчик Boosty');
+  assert.equal(await page.locator('[data-public-profile-paid]').innerText(), 'VIP');
   await page.setViewportSize({ width: 320, height: 900 });
   const publicMobileGeometry = await page.locator('[data-mc-public-profile]').evaluate(element => {
     const rect = node => { const { left, right } = node.getBoundingClientRect(); return { left, right }; };
@@ -466,9 +469,9 @@ try {
   await expect(dressed.locator('.mc-comments__frame')).toHaveCSS('animation-name', 'none');
   await expect(odd.locator('.mc-comments__title, .mc-comments__frame, [data-nick]')).toHaveCount(0);
   // An administrator who also writes keeps one mark, and only the server's true gives a mark.
-  await expect(dressed.locator('.mc-comments__role')).toHaveText('Автор');
-  await expect(page.locator('.mc-comments__reply .mc-comments__role')).toHaveText('Администратор');
-  await expect(page.locator('.mc-comments__role')).toHaveCount(2);
+  await expect(dressed.locator('.mc-comments__role').first()).toHaveText('Автор');
+  await expect(page.locator('.mc-comments__reply .mc-comments__role').first()).toHaveText('Администратор');
+  await expect(page.locator('.mc-comments__role:not(.mc-comments__role--vip)')).toHaveCount(2);
   const mine = page.locator('[data-comments-me]');
   await expect(mine.locator('.mc-comments__title')).toHaveText('Коллекционер'); await expect(mine.locator('.mc-comments__frame')).toHaveCount(1);
   await expect(mine.locator('.mc-comments__name')).not.toHaveAttribute('data-nick');
@@ -493,7 +496,7 @@ try {
         node.querySelector(selector).prepend(probe); const { bottom } = probe.getBoundingClientRect(); probe.remove(); return bottom;
       };
       const middle = selector => { const box = node.querySelector(selector)?.getBoundingClientRect(); return box ? box.top + box.height / 2 : null; };
-      return { crown: middle('.mc-comments__author-badge--paid'), middle: middle('.mc-comments__role'), name: baseline('.mc-comments__name'), role: baseline('.mc-comments__role'), time: baseline('time'), row: node.querySelector('.mc-comments__identity-text').getBoundingClientRect().height };
+      return { crown: middle('.mc-comments__role--vip'), middle: middle('.mc-comments__role'), name: baseline('.mc-comments__name'), role: baseline('.mc-comments__role'), time: baseline('time'), row: node.querySelector('.mc-comments__identity-text').getBoundingClientRect().height };
     }));
     for (const line of lines) {
       if (width > 390) assert.ok(line.row < 26, `the drawing does not make the row higher at ${width}px: ${JSON.stringify(line)}`);
@@ -546,7 +549,7 @@ try {
   comments = keyed;
   await loadComments();
   await page.getByText('Соседний комментарий 3').waitFor();
-  await page.waitForFunction(count => document.querySelectorAll('[data-comments-list] [data-reaction]').length === count, keyed.length * 3);
+  await page.waitForFunction(count => document.querySelectorAll('[data-comments-list] [data-reaction]').length === count, keyed.length * 4);
   await page.evaluate(() => { window.__keyedRows = new Map([...document.querySelectorAll('[data-comments-list] [data-comment-id]')].map(node => [node.dataset.commentId, node])); });
   await submit('Новый ответ в ключевом списке');
   await page.getByText('Комментарий опубликован.').waitFor();
@@ -564,7 +567,7 @@ try {
   await page.locator(`[data-comment-id="${keyed[2].id}"] [data-reaction="like"]`).focus();
   await page.getByText('Соседний комментарий 1 исправлен').waitFor();
   assert.deepEqual((await rowNodes())[2], true, 'an untouched row survives a second reconciliation');
-  assert.deepEqual(await focusedControl(), { row: keyed[2].id, text: 'Нравится2', reaction: 'like' }, 'a focused reaction remains the active control');
+  assert.deepEqual(await focusedControl(), { row: keyed[2].id, text: '2', reaction: 'like' }, 'a focused reaction remains the active control');
 
   await page.evaluate(() => { window.__keyedRows = new Map([...document.querySelectorAll('[data-comments-list] [data-comment-id]')].map(node => [node.dataset.commentId, node])); });
   hold.comments = true; // Focus the row before its replacement arrives, so the rebuild has to move focus.

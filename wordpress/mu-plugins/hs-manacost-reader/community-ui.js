@@ -1,26 +1,20 @@
 (() => {
   'use strict';
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  const kinds = Object.freeze([
-    ['like', 'Нравится', 'M5 12.5h3v7H5zM10 19.5h6.5a2 2 0 0 0 2-1.6l1-5A2 2 0 0 0 17.5 10H14l.5-3.1A2.4 2.4 0 0 0 12.2 4L9.5 10v9.5Z'],
-    ['thanks', 'Спасибо', 'M12 20S4 15 4 9.5a4.5 4.5 0 0 1 8-2.8 4.5 4.5 0 0 1 8 2.8C20 15 12 20 12 20Z'],
-    ['fire', 'Огонь', 'M12 21c4 0 6.5-2.5 6.5-6.3 0-3-2-4.8-4.3-7.7-.1 2.4-1.1 3.9-2.7 4.9C12 8.5 9.5 7 8.3 5c-1.1 3-2.8 5.3-2.8 9.7C5.5 18.5 8 21 12 21Z'],
-  ]);
+  const { kinds, valid: validReactions, change: optimisticReactions, paint, pop } = window.hsManacostReaderReactions;
+  // Material Symbols «add_reaction» (Google, Apache 2.0; the text is in hs-manacost-site-header/icons-LICENSE.txt).
+  const addIcon = 'M12 22Q9.9 22 8.1 21.2Q6.3 20.4 4.9 19.1Q3.6 17.7 2.8 15.9Q2 14.1 2 12Q2 9.9 2.8 8.1Q3.6 6.3 4.9 4.9Q6.3 3.6 8.1 2.8Q9.9 2 12 2Q13.1 2 14.1 2.2Q15.1 2.4 16 2.8V5.1Q15.1 4.6 14.1 4.3Q13.1 4 12 4Q8.7 4 6.3 6.3Q4 8.7 4 12Q4 15.3 6.3 17.7Q8.7 20 12 20Q15.3 20 17.7 17.7Q20 15.3 20 12Q20 11.2 19.8 10.4Q19.7 9.7 19.4 9H21.6Q21.8 9.7 21.9 10.5Q22 11.2 22 12Q22 14.1 21.2 15.9Q20.4 17.7 19.1 19.1Q17.7 20.4 15.9 21.2Q14.1 22 12 22ZM20 7V5H18V3H20V1H22V3H24V5H22V7ZM15.5 11Q16.1 11 16.6 10.6Q17 10.1 17 9.5Q17 8.9 16.6 8.4Q16.1 8 15.5 8Q14.9 8 14.4 8.4Q14 8.9 14 9.5Q14 10.1 14.4 10.6Q14.9 11 15.5 11ZM8.5 11Q9.1 11 9.6 10.6Q10 10.1 10 9.5Q10 8.9 9.6 8.4Q9.1 8 8.5 8Q7.9 8 7.4 8.4Q7 8.9 7 9.5Q7 10.1 7.4 10.6Q7.9 11 8.5 11ZM17.1 14H6.9Q7.5 15.6 8.9 16.5Q10.3 17.5 12 17.5Q13.7 17.5 15.1 16.5Q16.5 15.6 17.1 14Z';
   const element = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const validReactions = reactions => Array.isArray(reactions) && reactions.length === 3
-    && kinds.every(([kind]) => reactions.some(value => value?.kind === kind && Number.isSafeInteger(value.count)
-      && value.count >= 0 && typeof value.selected === 'boolean'))
-    && reactions.filter(value => value.selected).length <= 1;
   const validBan = ban => ban && (ban.id === null || uuid.test(ban.id)) && typeof ban.blocked === 'boolean'
     && Number.isSafeInteger(ban.version) && ban.version >= 0;
   const icon = path => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.classList.add('mc-comments__reaction-icon'); svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
     const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path'); shape.setAttribute('d', path);
     svg.append(shape); return svg;
@@ -42,6 +36,11 @@
     // request handles 401; reject stale replies.
     const current = ticket => { if (ticket !== binding.sessionKey()) throw new Error('stale'); };
 
+    document.addEventListener('pointerdown', event => {
+      for (const add of binding.root.querySelectorAll('[data-reaction="more"][aria-expanded="true"]')) {
+        if (!add.parentNode.contains(event.target)) setOpen(add.parentNode, false);
+      }
+    });
     function clearAdmin() {
       moderator = false;
       binding.root.querySelectorAll('[data-community-admin]').forEach(node => node.remove());
@@ -79,44 +78,59 @@
       if (response.status === 403) { clearAdmin(); binding.say('Права администратора больше недоступны.'); return true; }
       return false;
     }
-    // Patch in place: transitions and keyboard focus survive count updates.
-    function paintReaction(button, item, label) {
-      const value = item.reactions.find(reaction => reaction.kind === button.dataset.reaction);
-      button.disabled = reacting.has(item.id);
-      button.setAttribute('aria-pressed', String(value.selected)); button.setAttribute('aria-label', label + ': ' + value.count);
-      button.lastChild.textContent = value.count ? String(value.count) : '';
+    const more = group => group.querySelector('[data-reaction="more"]');
+    /** The thumb is always here, another kind once somebody has chosen it. The last button shows them all. */
+    function paintReactions(group, item, open = more(group).getAttribute('aria-expanded') === 'true') {
+      const pending = reacting.has(item.id);
+      group.setAttribute('aria-busy', String(pending));
+      let seen = 0;
+      for (const value of item.reactions) {
+        const button = group.querySelector(`[data-reaction="${value.kind}"]`);
+        button.disabled = pending;
+        button.hidden = !open && !value.count && !value.selected && value.kind !== 'like';
+        seen += Number(!button.hidden);
+        paint(button, value);
+      }
+      group.classList.toggle('mc-comments__reactions--wide', seen > 2);
+      const button = more(group), label = open ? 'Свернуть реакции' : 'Другая реакция';
+      button.setAttribute('aria-expanded', String(open)); button.setAttribute('aria-label', label); button.title = label;
+      return group;
     }
-    function reactionButton(item, kind, label, path) {
+    function setOpen(group, open) {
+      const item = latest(group.parentNode.dataset.commentId);
+      if (item) paintReactions(group, item, open);
+    }
+    function reactionButton(kind, label, picture) {
       const button = element('button', 'mc-comments__reaction');
-      button.type = 'button'; button.dataset.reaction = kind; button.title = label;
-      button.append(icon(path), element('span', 'mc-comments__reaction-label', label), element('span', 'mc-comments__reaction-count'));
-      paintReaction(button, item, label);
-      button.addEventListener('click', () => { void react(item.id, kind); });
+      button.type = 'button'; button.dataset.reaction = kind; button.title = label; button.append(picture);
       return button;
     }
     function reactionGroup(item) {
-      if (!validReactions(item.reactions)) return null;
       const group = element('div', 'mc-comments__reactions'); group.setAttribute('role', 'group');
       group.setAttribute('aria-label', 'Реакции на комментарий');
-      group.setAttribute('aria-busy', String(reacting.has(item.id)));
-      group.append(...kinds.map(args => reactionButton(item, ...args)));
-      return group;
+      for (const [kind, label] of kinds.filter(([key]) => item.reactions.some(value => value.kind === key))) {
+        const button = reactionButton(kind, label, element('span', `mc-emoji mc-emoji--${kind}`));
+        button.append(element('span', 'mc-comments__reaction-count'));
+        button.addEventListener('click', () => { void react(item.id, kind); });
+        group.append(button);
+      }
+      const add = reactionButton('more', '', icon(addIcon));
+      add.addEventListener('click', () => { setOpen(group, add.getAttribute('aria-expanded') !== 'true'); });
+      group.append(add);
+      group.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || add.getAttribute('aria-expanded') !== 'true') return;
+        event.stopPropagation(); setOpen(group, false); add.focus({ preventScroll: true });
+      });
+      return paintReactions(group, item, false);
     }
-    // Toggling the selected kind sends null.
-    const optimisticReactions = (reactions, next) => reactions.map(value => value.kind === next
-      ? { ...value, selected: true, count: value.count + 1 }
-      : value.selected ? { ...value, selected: false, count: Math.max(0, value.count - 1) } : { ...value });
     function syncReactions(node, item) {
       const prior = node.querySelector(':scope > .mc-comments__reactions');
       if (item?.status !== 'published' || !validReactions(item.reactions)) { prior?.remove(); return; }
-      const fields = [binding.sessionKey(), reacting.has(item.id), ...item.reactions.flatMap(value => [value.kind, value.count, value.selected])];
+      const shape = item.reactions.map(value => value.kind).join(), fields = [binding.sessionKey(), reacting.has(item.id), ...item.reactions.flatMap(value => [value.kind, value.count, value.selected])];
       if (unchanged(prior, fields)) return;
-      if (prior) {
-        prior.setAttribute('aria-busy', String(reacting.has(item.id)));
-        for (const [kind, label] of kinds) paintReaction(prior.querySelector(`[data-reaction="${kind}"]`), item, label);
-        built.set(prior, fields); return;
-      }
-      const next = reactionGroup(item); built.set(next, fields);
+      if (prior?.dataset.kinds === shape) { built.set(paintReactions(prior, item), fields); return; }
+      prior?.remove();
+      const next = reactionGroup(item); next.dataset.kinds = shape; built.set(next, fields);
       // Reactions lead the footer row, so DOM and visual order agree.
       node.insertBefore(next, node.querySelector(':scope > .mc-comments__actions, :scope > [data-community-admin]'));
     }
@@ -177,9 +191,9 @@
       generations.set(id, (generations.get(id) ?? 0) + 1);
       let saved = false;
       reacting.add(id); binding.updateReactions(id, optimisticReactions(previous, reaction));
-      // Composite-only pop for the chosen icon.
-      if (reaction && !matchMedia('(prefers-reduced-motion: reduce)').matches) rowNode(id)?.querySelector(`[data-reaction="${kind}"] svg`)
-        ?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+      const group = rowNode(id)?.querySelector('.mc-comments__reactions');
+      if (group) setOpen(group, false);
+      if (reaction) pop(group?.querySelector(`[data-reaction="${kind}"]`));
       try {
         const { response, data } = await sendJson(commentPath(id) + '/reaction', 'PUT', { reaction });
         if (ticket !== binding.sessionKey()) return;
@@ -198,7 +212,8 @@
         if (ticket === binding.sessionKey()) {
           reacting.delete(id); patchReactions(id);
           if (!saved) { loaded = ''; void hydrateReactions(); }
-          rowNode(id)?.querySelector('[data-reaction="' + kind + '"]')?.focus({ preventScroll: true });
+          const now = rowNode(id)?.querySelector('.mc-comments__reactions');
+          if (now) (now.querySelector(`[data-reaction="${kind}"]:not([hidden])`) ?? more(now)).focus({ preventScroll: true });
         }
       }
     }

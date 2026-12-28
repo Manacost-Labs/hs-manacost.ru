@@ -269,7 +269,8 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
       if (exportRoute) {
         if ([...url.searchParams.keys()].some(key => key !== 'cursor') || url.searchParams.getAll('cursor').length > 1) fail(400, 'invalid_input');
         const session = await reader(id, signal);
-        return json(200, { ...comments.ownExport(session.userId, { cursor: url.searchParams.get('cursor'), limit: 100 }), reactions: comments.reactions.ownExport(session.userId).items });
+        return json(200, { ...comments.ownExport(session.userId, { cursor: url.searchParams.get('cursor'), limit: 100 }), reactions: comments.reactions.ownExport(session.userId).items,
+          articleReactions: comments.articleReactions.ownExport(profiles.getOrCreate(session.userId).id) });
       }
       const body = await input(request, eraseRoute ? ['profileId', 'confirm'] : ['version']);
       const session = await reader(id, signal);

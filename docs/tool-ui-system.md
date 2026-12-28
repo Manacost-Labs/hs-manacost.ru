@@ -68,7 +68,8 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Золотая кнопка с припиской в шапке | `hs-cat-head__btn` и `hs-cat-head__note` в шапке раздела | Шапка VIP-раздела |
 | Знаки Twitch, YouTube, Boosty | `hs_reader_platform_icon()` | Профиль читателя |
 | Оформление профиля: рамка, ник, звание, фраза, эффект, любимые карты | Списки в [profile-look.php](../wordpress/mu-plugins/hs-manacost-reader/profile-look.php), вид имени по `data-nick` в [ui.css](../wordpress/mu-plugins/hs-manacost-reader/ui.css) | Вкладка «Настройки» в `/account/` |
-| Значок администратора или автора | Класс `mc-comments__role` в [comments.css](../wordpress/mu-plugins/hs-manacost-reader/comments.css) и `mc-profile__role` в [profile.css](../wordpress/mu-plugins/hs-manacost-reader/profile.css), рисунки в `roles/` | Комментарии и шапка профиля |
+| Реакции на статью или комментарий | Класс `mc-emoji` и ряды в [reactions.css](../wordpress/mu-plugins/hs-manacost-reader/reactions.css), поведение в [reactions.js](../wordpress/mu-plugins/hs-manacost-reader/reactions.js), картинки одной лентой в `emoji.webp` | Конец статьи и комментарии |
+| Значок администратора, автора или VIP | Класс `mc-comments__role` в [comments.css](../wordpress/mu-plugins/hs-manacost-reader/comments.css) и `mc-profile__role` в [profile.css](../wordpress/mu-plugins/hs-manacost-reader/profile.css), рисунки в `roles/` | Комментарии и шапка профиля |
 | Кабинет, профиль, комментарии | [DESIGN.md](../DESIGN.md) и `.mc-reader-ui` | `/account/` |
 | Экран админки | [Шаблоны админки](admin-ui-pattern-library.md) | «Настройки → Сервисы сайта» |
 

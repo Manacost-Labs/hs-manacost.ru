@@ -337,16 +337,9 @@
   function authorBadge(service, label) {
     const badge = element('span', `mc-comments__author-badge mc-comments__author-badge--${service}`);
     badge.setAttribute('role', 'img'); badge.setAttribute('aria-label', label); badge.title = label;
-    if (service === 'twitch' || service === 'youtube') {
-      const template = $('[data-comments-' + service + '-icon]');
-      if (template?.content.firstElementChild) badge.append(template.content.firstElementChild.cloneNode(true));
-      return badge;
-    }
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'm4 8 4.25 3.25L12 5l3.75 6.25L20 8l-1.7 10H5.7L4 8Z M6.25 20h11.5');
-    svg.append(path); badge.append(svg); return badge;
+    const icon = $('[data-comments-' + service + '-icon]')?.content.firstElementChild;
+    if (icon) badge.append(icon.cloneNode(true));
+    return badge;
   }
   function commentNode(item) {
     const node = element('article', `mc-comments__comment${item.parentId ? ' mc-comments__reply' : ''}`);
@@ -371,7 +364,10 @@
       if (item.author.hasYoutube) identityText.append(authorBadge('youtube', 'Автор ведёт YouTube'));
       const role = item.author.administrator === true ? 'Администратор' : item.author.siteAuthor === true && 'Автор';
       if (role) identityText.append(element('span', `mc-comments__role${role === 'Автор' ? ' mc-comments__role--author' : ''}`, role));
-      if (item.author.paidSubscriber === true) identityText.append(authorBadge('paid', 'Платный подписчик'));
+      if (item.author.paidSubscriber === true) {
+        const vip = element('span', 'mc-comments__role mc-comments__role--vip', 'VIP');
+        vip.title = 'Подписчик Boosty'; identityText.append(vip);
+      }
       author.append(withTitle(identityText, item.author)); header.append(author, time); node.append(header);
     }
     node.append(element('p', 'mc-comments__body', item.body));
@@ -412,7 +408,7 @@
     : node.dataset.commentAction ? `[data-comment-action="${node.dataset.commentAction}"]`
     : ['.mc-comments__author', '.mc-comments__image-link', '[data-community-admin]>summary'].find(key => node.matches(key));
   const focusTarget = (row, key) => row && [key, '[data-comment-action]', '[data-reaction]', 'a[href]']
-    .map(selector => selector && row.querySelector(selector + ':not(:disabled)')).find(Boolean);
+    .map(selector => selector && row.querySelector(selector + ':not(:disabled,[hidden])')).find(Boolean);
   // Preserve unchanged rows; evict hidden rows.
   function render() {
     const next = rows.filter(visibleRow), ids = new Set(next.map(item => item.id));

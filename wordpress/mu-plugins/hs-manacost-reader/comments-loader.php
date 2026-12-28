@@ -19,6 +19,9 @@ if ( is_readable( __DIR__ . '/favorite-cards.php' ) ) {
 if ( is_readable( __DIR__ . '/site-authors.php' ) ) {
 	require_once __DIR__ . '/site-authors.php';
 }
+if ( is_readable( __DIR__ . '/article-reactions.php' ) ) {
+	require_once __DIR__ . '/article-reactions.php';
+}
 require_once __DIR__ . '/user-route.php';
 
 /** Register opt-in public shells, never a WordPress authentication adapter. */
@@ -39,6 +42,10 @@ function hs_reader_comments_bootstrap(): void {
 	}
 	add_filter( 'comments_template', 'hs_reader_comments_template', 100 );
 	add_filter( 'the_content', 'hs_reader_article_favorite_content', 20 );
+	if ( function_exists( 'hs_reader_article_reactions_content' ) ) {
+		// Right after the text: the author card (25), the advert (30) and the links (40, 45) follow.
+		add_filter( 'the_content', 'hs_reader_article_reactions_content', 24 );
+	}
 	add_action( 'wp_enqueue_scripts', 'hs_reader_comments_assets', 20 );
 	// These small dynamic bundles must survive minify cache cleanup and RUCSS.
 	add_filter( 'rocket_exclude_js', 'hs_reader_comments_asset_exclusions' );
@@ -108,6 +115,7 @@ function hs_reader_comments_assets(): void {
 		hs_manacost_reader_enqueue_style( 'profile' );
 	} elseif ( $thread ) {
 		hs_manacost_reader_enqueue_style( 'comments' );
+		hs_manacost_reader_enqueue_style( 'reactions' );
 	}
 	if ( $favorite ) {
 		hs_manacost_reader_enqueue_style( 'favorite' );
