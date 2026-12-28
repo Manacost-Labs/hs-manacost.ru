@@ -58,6 +58,20 @@ class HS_New_Home_Parts {
 		return $html . '</svg>';
 	}
 
+	/** Crown of the VIP section. */
+	public static function crest(): string {
+		return '<svg class="hsh-crest" aria-hidden="true" focusable="false" viewBox="0 0 56 54" fill="none"><defs><linearGradient id="hsh-metal" x1="0" x2=".28" y1="0" y2="1"><stop stop-color="#fff5be"/><stop offset=".37" stop-color="#ffdc72"/><stop offset=".76" stop-color="#ee952d"/><stop offset="1" stop-color="#fff0a2"/></linearGradient></defs><path d="M28 4 38 21 51 12 45 39Q28 35 11 39L5 12 18 21Z" fill="url(#hsh-metal)" stroke="#ffe8a0" stroke-width="1.5" stroke-linejoin="round"/><path d="m6 14 12 9-6 13zm44 0-12 9 6 13z" fill="#ce731a"/><path d="M28 5v30l-9-13z" fill="#fff3a7"/><path d="m28 15 7 11-7 9-7-9z" fill="#a15623"/><path d="m28 18 4.7 8-4.7 6.5-4.7-6.5z" fill="#2c88cf"/><path d="m28 18 1 7-5.7 1Z" fill="#b4fbff"/><path d="M11 43q17-4 34 0l-1 5q-16-3.5-32 0z" fill="url(#hsh-metal)"/><g fill="#fff0a1"><circle cx="5" cy="12" r="3"/><circle cx="51" cy="12" r="3"/><circle cx="28" cy="5" r="3.5"/></g></svg>';
+	}
+
+	/**
+	 * Line icon for a page without symbols().
+	 *
+	 * @param string $name Icon.
+	 */
+	public static function glyph( string $name ): string {
+		return '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">' . ( self::GLYPHS[ $name ] ?? '' ) . '</svg>';
+	}
+
 	/**
 	 * Decorative icon; the text beside it is the name.
 	 *

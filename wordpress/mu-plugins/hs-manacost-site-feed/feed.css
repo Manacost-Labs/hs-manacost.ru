@@ -129,24 +129,6 @@
 	#hs-site-feed [data-feed-list], #hs-site-feed .hs-sf-filters--ready .hs-sf-filters__bar { transition: none; }
 }
 
-/* VIP box */
-#hs-site-feed .hs-sf-vip { margin: 0 0 36px; color: #fff; background: #002844; }
-#hs-site-feed .hs-sf-vip__art { position: relative; display: block; height: 230px; overflow: hidden; color: #fff; text-align: center; text-decoration: none; background: linear-gradient(160deg, #3b2f6e, #002844); }
-#hs-site-feed .hs-sf-vip__art img { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; object-fit: cover; object-position: center 22%; transition: transform .4s; }
-#hs-site-feed .hs-sf-vip__art:hover img { transform: scale(1.04); }
-#hs-site-feed .hs-sf-vip__art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #002844 0%, rgba(0, 40, 68, .5) 32%, rgba(0, 0, 0, 0) 60%), linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, 0) 40%); }
-#hs-site-feed .hs-sf-vip__art b { position: absolute; z-index: 1; top: 16px; left: 16px; right: 16px; font: 700 25px/30px Roboto, sans-serif; }
-#hs-site-feed .hs-sf-vip__art span { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 10px; font: 400 14px/20px Roboto, sans-serif; color: #e6eef5; }
-#hs-site-feed .hs-sf-vip__in { padding: 6px 20px 20px; }
-#hs-site-feed .hs-sf-vip ul { margin: 0; padding: 0; list-style: none; }
-#hs-site-feed .hs-sf-vip li { margin: 0; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .12); }
-#hs-site-feed .hs-sf-vip li a { display: block; font: 400 14px/19px Roboto, sans-serif; color: #fff; text-decoration: none; }
-#hs-site-feed .hs-sf-vip li a:hover { color: #8fb8e0; }
-#hs-site-feed .hs-sf-vip small { display: block; margin-top: 3px; font: 400 11px/14px "Open Sans", sans-serif; color: #9fb3c4; }
-#hs-site-feed .hs-sf-vip__cta { display: block; margin-top: 16px; padding: 12px; font: 600 14px/20px Roboto, sans-serif; color: #fff; text-align: center; text-decoration: none; background: linear-gradient(-60deg, #5666a0, #578fbf); }
-#hs-site-feed .hs-sf-vip__cta:hover { color: #fff; background: linear-gradient(-60deg, #4b5a91, #4c80ad); }
-#hs-site-feed .hs-sf-vip__note { margin: 8px 0 0; font: 400 11px/15px "Open Sans", sans-serif; color: #9fb3c4; text-align: center; }
-
 /* Keyboard focus */
 #hs-site-feed a:focus-visible, #hs-site-feed button:focus-visible { outline: 2px solid var(--hs-sf-accent); outline-offset: 2px; }
 

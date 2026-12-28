@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Escaped HTML for the top block, feed rows, filters, pager and VIP box.
+ * Escaped HTML for the top block, feed rows, filters and pager.
  */
 final class HS_Site_Feed_Render {
 
@@ -27,14 +27,8 @@ final class HS_Site_Feed_Render {
 		);
 	}
 
-	/** Boosty page where VIP is sold. */
-	public const BOOSTY_URL = 'https://boosty.to/kolodahearthstone';
-
 	/** Lowest Boosty level price in roubles (Любитель Арены). */
 	public const VIP_PRICE_FROM = 99;
-
-	/** Art of the former «Уникальный контент» banner. */
-	public const VIP_IMAGE_ID = 316730;
 
 	/** Genitive month names. */
 	private const MONTHS = array( '', 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря' );
@@ -144,27 +138,6 @@ final class HS_Site_Feed_Render {
 			}
 		}
 		return $html;
-	}
-
-	/**
-	 * Sidebar VIP box: art, what is inside, the newest VIP titles and the Boosty button.
-	 *
-	 * @param WP_Post[] $posts Newest VIP posts.
-	 */
-	public static function vip( array $posts ): string {
-		$image = function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( self::VIP_IMAGE_ID, 'large' ) : false;
-		$art   = is_string( $image ) && '' !== $image ? '<img src="' . esc_url( $image ) . '" alt="" loading="lazy" decoding="async">' : '';
-		$list  = '';
-		foreach ( $posts as $post ) {
-			$item  = self::item( $post );
-			$list .= '<li><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['title'] ) . '</a><small>' . esc_html( $item['label'] . ' · ' . $item['date'] ) . '</small></li>';
-		}
-		return '<section class="hs-sf-vip" aria-label="VIP-раздел">'
-			. '<a class="hs-sf-vip__art" href="' . esc_url( self::BOOSTY_URL ) . '" target="_blank" rel="noopener">' . $art
-			. '<b>Уникальный контент</b><span>Мета-отчёты, большие гайды по колодам и статистика hearthpulse.net</span></a>'
-			. '<div class="hs-sf-vip__in">' . ( $list ? '<ul>' . $list . '</ul>' : '' )
-			. '<a class="hs-sf-vip__cta" href="' . esc_url( self::BOOSTY_URL ) . '" target="_blank" rel="noopener">Подписаться — от ' . esc_html( (string) self::VIP_PRICE_FROM ) . ' ₽ в месяц</a>'
-			. '<p class="hs-sf-vip__note">через Boosty</p></div></section>';
 	}
 
 	/**

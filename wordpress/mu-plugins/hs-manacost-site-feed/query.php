@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Builds the WP_Query calls behind the top block, the feed and the VIP box.
+ * Builds the WP_Query calls behind the top block and the feed.
  */
 final class HS_Site_Feed_Query {
 
@@ -45,30 +45,6 @@ final class HS_Site_Feed_Query {
 				array(
 					'posts_per_page' => HS_Site_Feed_Model::TOP,
 					'no_found_rows'  => true,
-				)
-			)->posts
-		);
-	}
-
-	/**
-	 * Newest VIP posts for the sidebar box.
-	 *
-	 * @param int   $count  Posts to return.
-	 * @param int[] $pinned Posts already shown in the top block.
-	 * @return WP_Post[]
-	 */
-	public static function vip( int $count, array $pinned = array() ): array {
-		$ids = self::ids( HS_Site_Feed_Model::GROUPS['vip'] );
-		if ( ! $ids ) {
-			return array();
-		}
-		return self::only_posts(
-			self::posts(
-				array(
-					'posts_per_page' => $count,
-					'post__not_in'   => $pinned,
-					'no_found_rows'  => true,
-					'tax_query'      => array( self::tax( $ids ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- three indexed rows for the sidebar.
 				)
 			)->posts
 		);

@@ -30,10 +30,6 @@
 	content: none;
 }
 
-:where(body:not(.home)) .td-main-sidebar .manacost-boosty-promo {
-	box-shadow: none !important;
-}
-
 /* Free movement preserves the document position on reversal. At either viewport
  * edge, fixed positioning stays smooth even while JavaScript is busy. */
 body .td-main-sidebar > .manacost-smart-sidebar,
