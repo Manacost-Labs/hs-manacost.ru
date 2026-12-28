@@ -75,7 +75,7 @@ class FrameTest(unittest.TestCase):
             script = root / 'tests/card-library/render-index.py'
             script.parent.mkdir(parents=True)
             shutil.copy(ROOT / 'tests/card-library/render-index.py', script)
-            for name in ['renders', 'art', 'render', 'render-controls', 'seo-meta']:
+            for name in ['renders', 'art', 'art-frames', 'render', 'render-controls', 'seo-meta']:
                 shutil.copy(ROOT / lib.relative_to(root) / (name+'.php'), lib)
             def refresh(cards):
                 data = dict(data=cards, pagination=dict(has_next=False))
