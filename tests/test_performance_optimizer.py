@@ -102,6 +102,7 @@ class PerformanceOptimizerTest(unittest.TestCase):
             '/other/mca/script.js',
             '/wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js?ver=1',
             '/wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js?ver=1',
+            '/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js?ver=1',
             '/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js?ver=1',
             '/wp-content/mu-plugins/hs-card-library/library.js?ver=abcdef0123456789',
             '/wp-content/mu-plugins/hs-card-library/versions.js?ver=abcdef0123456789',
@@ -110,7 +111,7 @@ class PerformanceOptimizerTest(unittest.TestCase):
         ]));
         '''
         result = subprocess.run(["php", "-r", script, str(OPTIMIZER)], capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(result.stdout), [1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0])
+        self.assertEqual(json.loads(result.stdout), [1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0])
 
     def test_perfmatters_preserves_the_cover_script_after_rocket_excludes_it(self) -> None:
         script = r'''
@@ -129,6 +130,7 @@ class PerformanceOptimizerTest(unittest.TestCase):
             "/existing.js", "/wp-content/mu-plugins/manacost-site-navigation.js",
             "/wp-content/plugins/td-composer/legacy/Newspaper/js/tdPostImages.js",
             "/wp-content/plugins/td-composer/legacy/Newspaper/js/tdLogin.js",
+            "/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-deck-picture.js",
             "/wp-content/plugins/wp-manacost-decks_old/assets/js/hs-decks-front.js",
             "/wp-content/mu-plugins/hs-card-library/library.js",
             "/wp-content/mu-plugins/hs-card-library/versions.js",

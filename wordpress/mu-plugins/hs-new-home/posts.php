@@ -43,7 +43,7 @@ final class HS_New_Home_Posts {
 			'picks'   => self::take(
 				12,
 				array(),
-				array(),
+				array( 'pot' ), // A Tavern Brawl is over in a week.
 				self::newer( 30 ) + array(
 					'orderby'    => array( 'views' => 'DESC' ),
 					'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the page is cached; the date range keeps the set small.
@@ -58,7 +58,7 @@ final class HS_New_Home_Posts {
 			),
 		);
 		// What is left of the last weeks; the script swaps out the ones this reader has opened.
-		$sections['missed'] = self::take( 12, array(), array(), self::newer( 45 ) );
+		$sections['missed'] = self::take( 12, array(), array( 'pot' ), self::newer( 45 ) );
 		$sections['pool']   = self::take( 24 );
 		return $sections;
 	}

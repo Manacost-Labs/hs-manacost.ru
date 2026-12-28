@@ -43,8 +43,9 @@ try {
 		assert.equal(await home.locator('.hsh-stats--heroes').count(), 1, 'Battlegrounds leaders');
 		assert.equal(await home.locator('.hsh-stats--meta a.hsh-stat').count(), fixture.days.length, 'Meta changes');
 		assert.match(await home.locator('.hsh-daily').evaluate(node => getComputedStyle(node).backgroundImage), /\/art\/class-druid\.webp/, 'The deck of the day shows its class');
-		// Card and hero art has white side margins of up to an eighth: the circle must crop past them, but not a crest.
-		assert.deepEqual([...new Set(await home.locator('.hsh-stat__img img').evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => node.src.includes('/crests/') === (getComputedStyle(node).transform === 'none'))))], [true], 'Portraits fill their circles');
+		// Card and hero art has white side margins of up to an eighth: the circle must crop past them.
+		assert.deepEqual([...new Set(await home.locator(':is(.hsh-stat__img, .hsh-build__img) img').evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => getComputedStyle(node).transform)))], ['matrix(1.5, 0, 0, 1.5, 0, 0)'], 'Portraits fill their circles');
+		assert.equal(await home.locator('img[src*="/crests/"]').count(), 0, 'Art, never a class crest');
 		// Colour that a page-wide recolouring would spoil: dark text on the gold button.
 		assert.equal(await home.locator('.hsh-club__join').evaluate(node => node.style.color), '', 'The dark theme leaves the page to its own palette');
 		const small = await home.locator('button:visible, .hsh-more:visible').evaluateAll(nodes => nodes.filter(node => {
@@ -82,6 +83,17 @@ try {
 		assert.equal(await page.locator('.hs-hdr__panel .hs-hdr__switch .hs-hdr__i').isVisible(), true, 'The phone panel keeps the house beside the switch');
 		await page.screenshot({ path: '.artifacts/new-home/screenshots/panel-390.png' });
 		await fits(page, 'phone panel');
+		await page.context().close();
+	}
+
+	// The narrowest phone: both halves of the switch fit into its frame.
+	{
+		const page = await open(320);
+		await page.locator('.hs-hdr__menu, [aria-controls="hs-hdr-panel"]').first().tap();
+		const pair = page.locator('.hs-hdr__panel .hs-hdr__switch-pair');
+		await pair.waitFor({ state: 'visible' });
+		assert.deepEqual(await pair.evaluate(node => [node, ...node.querySelectorAll('a')].filter(part => part.scrollWidth > part.clientWidth + 1 || part.getBoundingClientRect().right > node.getBoundingClientRect().right + 1).map(part => part.className + part.textContent)), [], 'The switch is not cut off');
+		await page.screenshot({ path: '.artifacts/new-home/screenshots/panel-320.png' });
 		await page.context().close();
 	}
 

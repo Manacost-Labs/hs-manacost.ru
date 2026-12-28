@@ -103,8 +103,8 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 - the masthead shows the archetype's signature card art (below);
 - up to 40 validated, distinct builds by games played, six per page, in the deck
   feed's three views (filter `hs_decks_embed` of the decks plugin, `rows` + `wrap`). «Картинки», the
-  first one, is the deck rendered by Deckview. «Плитки» is the feed card: name, class and format, the card list as card tiles in place of the deck image, the code
-  field with «Скопировать код», games and winrate. «Список» is the feed row: class crest, card
+  first one, is the deck rendered by Deckview. «Плитки» is the feed card: name, class and format, winrate and games beside
+  «Скопировать код», then the card list as card tiles. «Список» is the feed row: class crest, card
   portraits, mana curve, games, winrate, copy button. The switch is the feed's («Картинки»/«Плитки»/«Список»),
   one choice for every deck list of the site (`localStorage['hs-decks-view-v3']`,
   applied by an inline script before paint). The code field also serves visitors without the script.
@@ -239,8 +239,9 @@ Terms are matched by the `_hs_archetype_key` term meta, which equals the detecto
    **Signature art** (`HS_Archetypes_Assets`): one shared assignment for Standard and Wild. Prefer defining cards
    from the actual builds, recurring cards and cards uncommon in other archetypes. Opening-hand
    statistics supplement incomplete dictionaries. Core and Vanilla reprints share an art key.
-   A constrained archetype can move another to a free alternative. Without any distinct option,
-   the class crest remains. The masthead clips padded edges inside the shared category fade.
+   A constrained archetype can move another to a free alternative. An archetype left without
+   a card, usually for lack of builds and statistics, repeats the art of its other format, or of the legendary card its name carries
+   («И'Шарадж Охотник»). Without any of these the class crest remains. The masthead clips padded edges inside the shared category fade.
    Each card's 512 px art is downloaded once from `art.hearthstonejson.com/v1/512x/<id>.jpg`
    (12 a run; the attempt is recorded before the download, a failure is retried after a day; JPEG only,
    64–1024 px a side), cropped square and stored in

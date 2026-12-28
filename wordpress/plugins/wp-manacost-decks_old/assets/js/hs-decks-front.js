@@ -3,7 +3,8 @@ jQuery(document).ready(function($) {
     const feedAdSelector = '.hs-decks-ad-card';
     // Карточки, встроенные в чужие страницы (архетипы): без пагинации, рекламы и счётчика просмотров ленты.
     const embedSelector = '[data-hs-decks-embed]';
-    const deckviewOrigin = 'https://api.decks.hs-manacost.ru';
+    // hs-deck-picture.js. Without it (a page kept from an earlier release) the tiles stay.
+    const picture = window.hsDeckPicture;
     // One choice of the view for the whole site; an inline script applies it before the first paint.
     const viewKey = 'hs-decks-view-v3';
     const views = ['deckview', 'cards', 'list'];
@@ -17,11 +18,10 @@ jQuery(document).ready(function($) {
     // Pictures load a screen ahead of the reader. When another view is open, those near the screen are
     // made ready too, once the page has loaded, so that the switch shows them at once. The narrow margin
     // keeps a long list within the render limit.
-    const pending = new Map();
     const waiting = [];
     let running = 0;
-    let resumeAt = 0;
     let ahead = false;
+    const switching = new WeakMap();
     const visible = new Set();
     const watch = margin => window.IntersectionObserver && new IntersectionObserver(entries => {
         for (const { target, isIntersecting } of entries) {
@@ -38,11 +38,6 @@ jQuery(document).ready(function($) {
         return card.isConnected && card.closest(ahead ? '.hs-view-deckview, ' + viewBoxes : '.hs-view-deckview');
     }
 
-    // The deck list takes the place of a picture that will not come.
-    function dropPlace(card) {
-        card.querySelector(':scope > .hs-deckview.is-waiting')?.remove();
-    }
-
     function drain() {
         while (running < 4 && waiting.length) {
             const card = waiting.shift();
@@ -57,126 +52,30 @@ jQuery(document).ready(function($) {
                 saved.loading = 'eager';
                 continue;
             }
-            const code = card.querySelector('.copy-code-btn[data-code]')?.dataset.code.trim() || card.querySelector('.deck-code-input')?.value.trim();
-            if (!code || !/^AA[A-Za-z0-9+/=]{8,2046}$/.test(code) || Date.now() < resumeAt) {
-                dropPlace(card);
-                continue;
-            }
-            card.dataset.deckviewBusy = '1';
             running++;
-            showDeck(card, code).catch(() => {
-                pending.delete(code);
-                dropPlace(card);
-            }).finally(() => {
-                delete card.dataset.deckviewBusy;
+            picture.load(card, needsPicture).finally(() => {
                 running--;
                 drain();
             });
         }
     }
 
-    async function requestDeck(code) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 8000);
-        try {
-            // Deckview defaults to Russian. Keep its existing cache key and the localized title in WordPress.
-            const response = await fetch(deckviewOrigin + '/render?deck_code=' + encodeURIComponent(code) + '&image_style=parchment', {
-                credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: controller.signal
-            });
-            if (response.status === 429) resumeAt = Date.now() + 60000;
-            if (!response.ok) throw new Error('Deckview unavailable');
-            const data = await response.json();
-            const imageUrl = value => {
-                if (!value) return '';
-                const url = new URL(value, deckviewOrigin);
-                return url.origin === deckviewOrigin && url.pathname.startsWith('/static/generated/') ? url.href : '';
-            };
-            const full = imageUrl(data.image_path) || imageUrl(data.image_url);
-            if (!data.success || !full || (data.image_style && data.image_style !== 'parchment')
-                || (data.lang && data.lang !== 'ru') || (data.deck_code && data.deck_code !== code)) {
-                throw new Error('Missing deck image');
-            }
-            return { full, preview: imageUrl(data.preview_image_path) || imageUrl(data.preview_image_url) || full };
-        } finally {
-            clearTimeout(timer);
-        }
-    }
-
-    async function loadPicture(image, url) {
-        let timer;
-        try {
-            image.src = url;
-            await Promise.race([
-                image.decode(),
-                new Promise((_, reject) => {
-                    timer = setTimeout(() => {
-                        image.removeAttribute('src');
-                        reject(new Error('Deck picture timed out'));
-                    }, 10000);
-                })
-            ]);
-        } finally {
-            clearTimeout(timer);
-        }
-    }
-
-    async function showDeck(card, code) {
-        if (!pending.has(code)) {
-            if (pending.size >= 64) pending.delete(pending.keys().next().value);
-            pending.set(code, requestDeck(code));
-        }
-        const { full, preview } = await pending.get(code);
-        if (!needsPicture(card)) return;
-        const image = new Image();
-        image.alt = 'Состав колоды ' + (card.querySelector('.deck-title')?.textContent.trim() || '');
-        image.referrerPolicy = 'no-referrer';
-        image.decoding = 'async';
-        try {
-            await loadPicture(image, preview);
-        } catch (error) {
-            if (preview === full) throw error;
-            await loadPicture(image, full);
-        }
-        if (!needsPicture(card)) return;
-        const place = card.querySelector(':scope > .hs-deckview');
-        const link = place || document.createElement('a');
-        link.className = 'hs-deckview';
-        link.href = full;
-        link.dataset.hsLightbox = '';
-        link.append(image);
-        if (place) {
-            place.style.aspectRatio = image.naturalWidth + ' / ' + image.naturalHeight;
+    function watchDecks(scope) {
+        if (!picture) {
+            scope.querySelectorAll('.hs-deckview.is-waiting').forEach(place => place.remove());
             return;
         }
-        const anchor = card.querySelector(':scope > .deck-image') || card.querySelector(':scope > .deck-header');
-        if (anchor?.classList.contains('deck-feed-preview')) {
-            // Reuse the frame so a shorter, title-free image won't move the copy button.
-            const original = anchor.querySelector('img');
-            const width = original?.naturalWidth || original?.width;
-            const height = original?.naturalHeight || original?.height;
-            if (width && height) image.style.aspectRatio = width + ' / ' + height;
-            link.classList.add('deck-image-link');
-            link.dataset.caption = image.alt;
-            link.referrerPolicy = 'no-referrer';
-            const focused = anchor.contains(document.activeElement);
-            anchor.replaceChildren(link);
-            if (focused) link.focus({ preventScroll: true });
-        } else if (anchor) anchor.after(link);
-        else card.prepend(link);
-    }
-
-    function watchDecks(scope) {
         const cards = scope.querySelectorAll('.hs-view-deckview .deck-card' + (ahead ? ', ' + viewBoxes + ' .deck-card' : ''));
         // Start the first deck at once, the others when the reader comes near.
         const first = [...cards].find(card => !card.matches(feedAdSelector));
         cards.forEach(card => {
-            if (card.matches(feedAdSelector) || card.dataset.deckviewBusy || card.querySelector('.hs-deckview:not(.is-waiting)')) return;
+            if (card.matches(feedAdSelector) || card.dataset.deckviewBusy || picture.loaded(card)) return;
             const saved = card.querySelector('.deck-feed-preview');
             const open = card.closest('.hs-view-deckview');
             // The browser loads the saved pictures of the open view by itself.
             if (open && saved && !saved.querySelector('[data-deckview-ru]')) return;
             if (card !== first || saved || !open) {
-                if (!openObserver) return dropPlace(card);
+                if (!openObserver) return picture.dropPlace(card);
                 (open ? closedObserver : openObserver).unobserve(card);
                 (open ? openObserver : closedObserver).observe(card);
                 return;
@@ -187,15 +86,27 @@ jQuery(document).ready(function($) {
         drain();
     }
 
+    // The mark of the open view slides to the pressed button.
+    function markPath(from, to) {
+        if (!from || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+        const shift = from.offsetTop === to.offsetTop ? from.offsetLeft - to.offsetLeft : 0;
+        return shift ? [{ transform: 'translateX(' + shift + 'px) scaleX(' + from.offsetWidth / to.offsetWidth + ')' }, { transform: 'none' }] : null;
+    }
+
     function prepareDecks() {
         if (ahead) return;
         ahead = true;
         watchDecks(document);
     }
 
-    function applyView() {
+    function applyView(animate) {
         document.querySelectorAll(viewBoxes).forEach(box => {
             if (box.classList.contains('hs-view-' + view)) return;
+            if (animate === true) {
+                box.classList.add('is-switching');
+                clearTimeout(switching.get(box));
+                switching.set(box, setTimeout(() => box.classList.remove('is-switching'), 400));
+            }
             box.dispatchEvent(new CustomEvent('hs:view', { bubbles: true, detail: view }));
             views.forEach(name => box.classList.toggle('hs-view-' + name, name === view));
             // A page cached before the short view was removed.
@@ -211,11 +122,14 @@ jQuery(document).ready(function($) {
         const button = event.target.closest?.('.hs-view-btn[data-view]');
         if (!button || !views.includes(button.dataset.view)) return;
         view = button.dataset.view;
-        applyView();
+        const path = markPath(button.parentElement.querySelector('.hs-view-btn[aria-pressed="true"]'), button);
+        applyView(true);
+        // The mark exists only on the pressed button, so it starts to move after the switch.
+        if (path) button.animate?.(path, { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)', pseudoElement: '::before' });
         try { localStorage.setItem(viewKey, view); } catch { /* Optional. */ }
     });
     // Pages that change in place bring a new switch and new decks.
-    ['hs:swap', 'hscl:navigated'].forEach(type => document.addEventListener(type, applyView));
+    ['hs:swap', 'hscl:navigated'].forEach(type => document.addEventListener(type, () => applyView()));
     // The pointer reaches the switch before the click does.
     ['pointerover', 'focusin'].forEach(type => document.addEventListener(type, event => {
         if (event.target.closest?.('.hs-view-btn')) prepareDecks();

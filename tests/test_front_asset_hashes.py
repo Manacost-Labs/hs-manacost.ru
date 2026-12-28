@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DECK = ROOT / "wordpress/plugins/wp-manacost-decks_old/hs-deck-manager/hs-decks-manager.php"
 PAGE = ROOT / "wordpress/mu-plugins/hs-card-library/page.php"
-FILES = ["assets/css/hs-decks-front.css", "assets/js/hs-decks-front.js", "library.css", "library.js", "versions.js"]
+FILES = ["assets/css/hs-decks-front.css", "assets/js/hs-deck-picture.js", "assets/js/hs-decks-front.js", "library.css", "library.js", "versions.js"]
 PROBE = """
 define('ABSPATH', __DIR__);
 define('UNIFIED_HS_PLUGINS_DIR', getcwd().'/');
@@ -21,6 +21,7 @@ function wp_register_script($id,$url,$deps,$ver){$GLOBALS['versions'][]=$ver;}
 function wp_localize_script(...$args){}
 function wp_create_nonce($key){return '';}
 function admin_url($path){return $path;}
+function plugins_url($path,$file){return '/decks/'.$path;}
 require $argv[1];
 require 'page.php';
 (new ReflectionClass('HS_Decks_Manager'))->newInstanceWithoutConstructor()->enqueue_scripts();
