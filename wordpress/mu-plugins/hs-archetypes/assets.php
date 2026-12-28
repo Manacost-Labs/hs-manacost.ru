@@ -181,6 +181,7 @@ final class HS_Archetypes_Assets {
 
 	/**
 	 * Allocate once across both formats. A shared card should lose to a card specific to one build family.
+	 * An archetype left without a card repeats the art of its other format or of the card it is called after.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot.
 	 * @return array<string, string> «format:slug» => card id.
@@ -227,8 +228,47 @@ final class HS_Archetypes_Assets {
 		foreach ( $owners as $art => $key ) {
 			$sig[ $key ] = $choices[ $key ][ $art ];
 		}
+		$sig += self::borrowed( array_diff_key( $ranked, $sig ), $sig, $snapshot, $cards );
 		ksort( $sig );
 		return $sig;
+	}
+
+	/**
+	 * Art of archetypes the assignment left without a card of their own.
+	 *
+	 * @param array<string, mixed>         $left     Their «format:slug» keys.
+	 * @param array<string, string>        $sig      Assigned cards.
+	 * @param array<string, mixed>         $snapshot Snapshot.
+	 * @param array<int, array<int,mixed>> $cards    Card dictionary.
+	 * @return array<string, string> «format:slug» => card id.
+	 */
+	private static function borrowed( array $left, array $sig, array $snapshot, array $cards ): array {
+		$found = array();
+		foreach ( array_keys( $left ) as $key ) {
+			list( $format, $slug ) = explode( ':', $key, 2 );
+			$found[ $key ]         = $sig[ ( 'wild' === $format ? 'standard:' : 'wild:' ) . $slug ]
+				?? self::named_card( (string) ( $snapshot['formats'][ $format ]['items'][ $slug ]['name'] ?? '' ), $cards );
+		}
+		return array_filter( $found );
+	}
+
+	/**
+	 * Legendary card an archetype is called after: the clue left when no card of its own is free.
+	 *
+	 * @param string                       $title Localized archetype name.
+	 * @param array<int, array<int,mixed>> $cards Card dictionary.
+	 */
+	private static function named_card( string $title, array $cards ): string {
+		$found = array();
+		foreach ( $cards as $card ) {
+			$name = explode( ',', (string) $card[1] )[0];
+			// Whole words: «И'Шарадж Охотник» is not about the card «Радж».
+			if ( 'legendary' === ( $card[3] ?? '' ) && mb_strlen( $name ) >= 4 && 1 === preg_match( "~(?<![\\p{L}'’])" . preg_quote( $name, '~' ) . '(?!\p{L})~iu', $title ) ) {
+				$found[] = (string) $card[0];
+			}
+		}
+		sort( $found );
+		return $found[0] ?? '';
 	}
 
 	/**

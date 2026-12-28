@@ -63,7 +63,16 @@ foreach ( $decks as $title => list( $winrate, $games, $copies ) ) {
 	foreach ( array( '_deck_code' => $code, '_dust_cost' => 12340, '_hs_deck_sort_winrate' => $winrate, '_hs_deck_sort_games' => $games, '_deck_copies' => $copies, '_hide_from_feed' => '0' ) as $key => $value ) {
 		update_post_meta( $deck, $key, $value );
 	}
+	for ( $copy = 0; $copy < $copies / 10; $copy++ ) {
+		Unified_HS_Deck_Copy_Events::record( $deck );
+	}
 }
+// The sample answers are weeks old.
+$heroes = HS_BG_Heroes_Data::snapshot();
+foreach ( array_keys( $heroes['slices'] ) as $key ) {
+	$heroes['slices'][ $key ]['fetched'] = time();
+}
+update_option( HS_BG_Heroes_Data::OPTION, $heroes, false );
 // The sample answers give one table for every period: move two archetypes of the last day.
 $name  = HS_Archetypes_Data::slice_option( 'standard', 'diamond', 'day' );
 $slice = get_option( $name );
@@ -71,10 +80,11 @@ foreach ( array_slice( array_column( HS_Archetypes_Data::rows( 'standard', 'diam
 	$slice['rows'][ $slug ]['pop'] += 0 === $place ? 2.4 : -1.3;
 	$slice['rows'][ $slug ]['games'] = 900;
 }
+$slice['fetched'] = time();
 update_option( $name, $slice, false );
 
 HS_New_Home_Page::schedule();
 if ( ! wp_next_scheduled( HS_New_Home_Page::CRON ) ) {
 	throw new RuntimeException( 'The hourly refresh is not scheduled' );
 }
-echo wp_json_encode( array( 'ids' => $ids, 'hidden' => $hidden, 'code' => $code, 'daily' => HS_New_Home_Today::deck()['id'], 'days' => HS_New_Home_Today::meta() ) );
+echo wp_json_encode( array( 'ids' => $ids, 'hidden' => $hidden, 'code' => $code, 'daily' => HS_New_Home_Today::deck()['id'], 'days' => HS_New_Home_Today::meta()['rows'] ) );

@@ -28,7 +28,7 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 			. self::now()
 			. self::today( $deck )
 			. self::club( $posts['vip'] )
-			. self::popular( $deck['id'] ?? 0 )
+			. self::popular( $deck )
 			. self::shelf( 'missed', array( 'history', 'Вы могли пропустить' ), array( 'Вся лента', self::FEED_PATH ), self::missed( $posts['missed'] ) )
 			. self::seasons()
 			. '<section class="hsh-shelf hsh-related" data-hsh-related aria-label="Ещё по теме" hidden>' . self::heading( array( 'std', 'Ещё по теме' ), '<button type="button" class="hsh-more" data-hsh-forget>Скрыть</button>' ) . '<p class="hsh-note" data-hsh-related-note></p><div class="hsh-grid hsh-grid--four"></div></section>'
@@ -85,6 +85,8 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 	 * @param array<string, mixed>|null $deck Deck of the day.
 	 */
 	private static function today( ?array $deck ): string {
+		$moved  = HS_New_Home_Today::meta();
+		$best   = HS_New_Home_Today::heroes();
 		$meta   = array_map(
 			static fn( array $row ): array => array(
 				'url'   => home_url( $row['url'] ),
@@ -93,7 +95,7 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 				'value' => ( $row['change'] > 0 ? '+' : '−' ) . number_format( abs( $row['change'] ), 1, ',', '' ) . ' п.п.',
 				'tone'  => $row['change'] > 0 ? 'up' : 'down',
 			),
-			HS_New_Home_Today::meta()
+			$moved['rows']
 		);
 		$heroes = array_map(
 			static fn( array $row ): array => array(
@@ -103,7 +105,7 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 				'value' => $row['place'],
 				'tone'  => 'place',
 			),
-			HS_New_Home_Today::heroes()
+			$best['rows']
 		);
 		if ( null === $deck && ! $meta && ! $heroes ) {
 			return '';
@@ -111,9 +113,18 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 		return '<section class="hsh-today" aria-labelledby="hsh-today">'
 			. self::heading( array( 'spark', 'Сегодня в Hearthstone' ), '<time datetime="' . esc_attr( current_datetime()->format( 'Y-m-d' ) ) . '">' . self::icon( 'calendar' ) . esc_html( date_i18n( 'j F' ) ) . '</time>', 'hsh-today' )
 			. '<div class="hsh-today__in">' . ( null === $deck ? '' : self::daily( $deck ) )
-			. self::stats( 'meta', array( 'trend', 'Что изменилось в мете', 'В мете' ), array( 'Доля игр за сутки и за патч', '/meta/' ), $meta )
-			. self::stats( 'heroes', array( 'bg-teal', 'Лидеры Полей сражений', 'Топ БГ' ), array( 'Среднее место за 7 дней · топ-50%', '/battleground/heroes/' ), $heroes )
+			. self::stats( 'meta', array( 'trend', 'Что изменилось в мете', 'В мете' ), array( 'Доля игр за сутки и за патч' . self::dated( $moved['at'] ), '/meta/' ), $meta )
+			. self::stats( 'heroes', array( 'bg-teal', 'Лидеры Полей сражений', 'Топ БГ' ), array( 'Среднее место за 7 дней · топ-50%' . self::dated( $best['at'] ), '/battleground/heroes/' ), $heroes )
 			. '</div></section>';
+	}
+
+	/**
+	 * Date of numbers that are not fresh.
+	 *
+	 * @param int $at Unix time, 0 for fresh ones.
+	 */
+	private static function dated( int $at ): string {
+		return $at > 0 ? ' · данные на ' . wp_date( 'j F', $at ) : '';
 	}
 
 	/**
@@ -122,7 +133,7 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 	 * @param array<string, mixed> $deck Deck.
 	 */
 	private static function daily( array $deck ): string {
-		$art = '' === $deck['class'] ? '' : ' style="--hsh-art:url(' . esc_url( HS_Archetypes_Render_Parts::category_base() . 'art/class-' . $deck['class'] . '.webp' ) . ')"';
+		$art = '' === $deck['class'] ? '' : ' style="--hsh-art:url(' . esc_url( HS_New_Home_Today::class_art( $deck['class'] ) ) . ')"';
 		return '<article class="hsh-daily"' . $art . '>'
 			. '<h3>' . self::icon( 'std' ) . 'Колода дня</h3>'
 			. '<a class="hsh-daily__deck" href="' . esc_url( $deck['url'] ) . '"><strong>' . esc_html( $deck['title'] ) . '</strong>'
@@ -180,13 +191,14 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 	/**
 	 * Most copied decks.
 	 *
-	 * @param int $skip Deck of the day.
+	 * @param array<string, mixed>|null $day Deck of the day.
 	 */
-	private static function popular( int $skip ): string {
+	private static function popular( ?array $day ): string {
 		$html = '';
-		foreach ( HS_New_Home_Today::popular( $skip ) as $deck ) {
+		foreach ( HS_New_Home_Today::popular( $day ) as $deck ) {
+			$art   = HS_New_Home_Today::deck_art( $deck );
 			$html .= '<div class="hsh-build"><a href="' . esc_url( $deck['url'] ) . '">'
-				. ( '' === $deck['class'] ? '' : '<img src="' . esc_url( HS_Archetypes_Render_Parts::crest_url( $deck['class'] ) ) . '" alt="" width="43" height="43" loading="lazy" decoding="async">' )
+				. ( '' === $art ? '' : '<span class="hsh-build__img"><img src="' . esc_url( $art ) . '" alt="" width="43" height="43" loading="lazy" decoding="async"></span>' )
 				. '<span class="hsh-build__text"><span class="hsh-build__name" role="heading" aria-level="3">' . esc_html( $deck['title'] ) . '</span>' . ( $deck['dust'] > 0 ? self::dust( $deck['dust'] ) : '' ) . '</span></a>'
 				. self::copy( $deck, '' ) . '</div>';
 		}

@@ -437,7 +437,7 @@ final class HS_Card_Library_Page {
 		if ( wp_style_is( 'hs-decks-front' ) ) {
 			$files['styles'][] = self::file( wp_styles(), 'hs-decks-front', 'css' );
 		}
-		foreach ( array( 'hs-decks-front', 'hs-card-versions' ) as $handle ) {
+		foreach ( array( 'hs-deck-picture', 'hs-decks-front', 'hs-card-versions' ) as $handle ) {
 			if ( wp_script_is( $handle ) ) {
 				$files['scripts'][] = self::file( wp_scripts(), $handle, 'js' );
 			}

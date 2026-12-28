@@ -18,7 +18,13 @@ final class HS_New_Home_Promo {
 	/** Slugs of the articles in «С чего начать», in order. */
 	public const STARTER = array( 'gajd-kak-nachat-igrat-hearthstone', 'gajd-po-kraftu-epikov-i-legendarok-temnoj-imperii', 'tir-odin-sushestva-polya-srazhenii' );
 
-	/** `bar` is the short name in «Прямо сейчас»; without it the event shows only in the list, where `text` is a few words. */
+	private const PATCH = '/obnovlenie-37-2-15-j-sezone-polej-srazhenij-5-novyh-kart-standarta/';
+
+	/**
+	 * `bar` is the short name in «Прямо сейчас»; without it the event shows only in the list, where `text` is a few words.
+	 * The link opens the article at `part`, the id of an anchor in it, and at `find`, words of the heading below that
+	 * anchor. For a browser that cannot look for words home.js leaves the anchor alone.
+	 */
 	private const EVENTS = array(
 		array(
 			'icon'  => 'winter',
@@ -27,7 +33,9 @@ final class HS_New_Home_Promo {
 			'short' => 'до 29 дек',
 			'title' => 'Зимний покров',
 			'text'  => 'Награды за задания',
-			'path'  => '/obnovlenie-37-2-15-j-sezone-polej-srazhenij-5-novyh-kart-standarta/',
+			'path'  => self::PATCH,
+			'part'  => 'events',
+			'find'  => 'Событие «Зимний покров»',
 			'from'  => '2026-12-01',
 			'until' => '2026-12-29',
 		),
@@ -38,7 +46,9 @@ final class HS_New_Home_Promo {
 			'short' => 'до 12 янв',
 			'title' => 'Новый год',
 			'text'  => 'Новые задания',
-			'path'  => '/obnovlenie-37-2-15-j-sezone-polej-srazhenij-5-novyh-kart-standarta/',
+			'path'  => self::PATCH,
+			'part'  => 'events',
+			'find'  => 'Событие «Новый год!»',
 			'from'  => '2026-12-29',
 			'until' => '2027-01-12',
 		),
@@ -49,7 +59,9 @@ final class HS_New_Home_Promo {
 			'short' => '',
 			'title' => 'Рубашка «Карнавал»',
 			'text'  => 'Бесплатно в магазине игры',
-			'path'  => '/obnovlenie-37-2-15-j-sezone-polej-srazhenij-5-novyh-kart-standarta/',
+			'path'  => self::PATCH,
+			'part'  => 'gift',
+			'find'  => 'Забирайте бесплатную рубашку карт «Карнавал»',
 			'from'  => '2026-12-01',
 			'until' => '2027-01-12',
 		),
@@ -60,7 +72,9 @@ final class HS_New_Home_Promo {
 			'short' => '',
 			'title' => 'Искажённая Империя',
 			'text'  => '15-й сезон Полей сражений',
-			'path'  => '/category/polya-srazhenij/',
+			'path'  => self::PATCH,
+			'part'  => 'bg',
+			'find'  => '',
 			'from'  => '2026-12-01',
 			'until' => '2027-04-01',
 		),
@@ -72,6 +86,8 @@ final class HS_New_Home_Promo {
 			'title' => 'Патч 37.2.2',
 			'text'  => 'Нерфы Стандарта и баны Арены',
 			'path'  => '/obnovlenie-37-2-2-balans-standarta-polej-srazhenij-i-areny/',
+			'part'  => 'standart',
+			'find'  => 'Комментарий разработчиков: Приветствуем',
 			'from'  => '2026-12-11',
 			'until' => '2027-01-20',
 		),
@@ -110,7 +126,7 @@ final class HS_New_Home_Promo {
 	);
 
 	/**
-	 * Events of a day, ending soonest first.
+	 * Events of a day, ending soonest first; `path` leads to the right part of the article.
 	 *
 	 * @param string $today Moscow date, Y-m-d.
 	 * @return list<array<string, string>>
@@ -118,6 +134,12 @@ final class HS_New_Home_Promo {
 	public static function events( string $today ): array {
 		$events = array_filter( self::EVENTS, static fn( array $event ): bool => $event['from'] <= $today && $today <= $event['until'] );
 		usort( $events, static fn( array $a, array $b ): int => $a['until'] <=> $b['until'] );
-		return $events;
+		return array_map(
+			static function ( array $event ): array {
+				$event['path'] .= '#' . $event['part'] . ( '' === $event['find'] ? '' : ':~:text=' . rawurlencode( $event['find'] ) );
+				return $event;
+			},
+			$events
+		);
 	}
 }

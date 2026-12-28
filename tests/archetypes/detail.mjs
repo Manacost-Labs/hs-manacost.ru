@@ -83,10 +83,12 @@ check(await viewSwitch.evaluate(group => {
 		copy.className = classes;
 		copy.style.setProperty('--hs-filter-current', 'initial');
 		group.after(copy);
-		const selected = getComputedStyle(copy.querySelector('[aria-pressed="true"]'));
-		const other = getComputedStyle(copy.querySelector('[aria-pressed="false"]'));
-		const readable = selected.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-			selected.backgroundColor !== selected.color && selected.backgroundColor !== other.backgroundColor;
+		// The mark under the label of the pressed button gives the colour (hs-decks-front.css).
+		const pressed = copy.querySelector('[aria-pressed="true"]'), other = copy.querySelector('[aria-pressed="false"]');
+		const mark = getComputedStyle(pressed, '::before'), label = getComputedStyle(pressed).color;
+		const readable = mark.content !== 'none' && mark.position === 'absolute' && mark.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+			mark.backgroundColor !== label && label !== getComputedStyle(other).color &&
+			getComputedStyle(other, '::before').content === 'none';
 		copy.remove();
 		return readable;
 	});

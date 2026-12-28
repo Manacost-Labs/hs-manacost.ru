@@ -7,6 +7,7 @@
 	--hsh-soft: #f1f6fb;
 	--hsh-link: #146caa;
 	--hsh-bg-tone: #087d83;
+	--hsh-gold: #8a5a00;
 	--hsh-up: #09805a;
 	--hsh-down: #c53b48;
 	--hsh-gap: 24px;
@@ -24,6 +25,7 @@ html[data-hs-theme="dark"] .hs-home {
 	--hsh-soft: #132b43;
 	--hsh-link: #77c7ff;
 	--hsh-bg-tone: #5be3db;
+	--hsh-gold: #ffcd62;
 	--hsh-up: #5ee1a7;
 	--hsh-down: #ff929d;
 }
@@ -178,20 +180,22 @@ html[data-hs-theme="dark"] .hs-home :is(.hsh-lead--compact .hsh-i--bg, .hsh-i--b
 .hs-home .hsh-vip {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px 5px;
-	gap: 3px;
-	border-radius: 4px;
-	background: linear-gradient(#ffcd62, #ffcd62);
-	color: #422906;
-	font-size: 10.5px;
+	gap: 4px;
+	color: var(--hsh-gold);
+	font-size: 12px;
 	font-weight: 700;
-	line-height: 12px;
-	letter-spacing: .2px;
+	line-height: 16px;
+	letter-spacing: .3px;
 }
 
 .hs-home .hsh-vip .hsh-i {
-	width: 12px;
-	height: 12px;
+	width: 14px;
+	height: 14px;
+}
+
+/* These are dark in both themes. */
+.hs-home :is(.hsh-lead--hero, .hsh-shelf--bg) .hsh-vip {
+	color: #ffcd62;
 }
 
 /* Bookmark: round on a cover, plain in a row; the tap area is at least 44px. */
@@ -377,35 +381,6 @@ html[data-hs-theme="dark"] .hs-home :is(.hsh-lead--compact .hsh-i--bg, .hsh-i--b
 	line-height: 29px;
 	letter-spacing: -.5px;
 	text-wrap: balance;
-}
-
-.hs-home .hsh-new {
-	display: flex;
-	position: absolute;
-	top: 12px;
-	left: 13px;
-	align-items: center;
-	padding: 2px 9px;
-	gap: 6px;
-	border: 1px solid rgb(135 217 255 / 42%);
-	border-radius: 5px;
-	background: rgb(6 49 80 / 88%);
-	color: #d4fcff;
-	font-size: 13px;
-	font-weight: 700;
-	line-height: 18px;
-}
-
-.hs-home .hsh-new::before {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: #79edff;
-	content: "";
-}
-
-.hs-home .is-opened .hsh-new {
-	display: none;
 }
 
 .hs-home .hsh-lead--compact {
@@ -631,9 +606,9 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	border-radius: 12px;
 	/* The hero of the deck's class stands on the right and fades into the card before the title. */
 	background:
-		linear-gradient(90deg, #00182c 36%, rgb(0 24 44 / 66%) 56%, rgb(0 24 44 / 12%) 86%),
+		linear-gradient(90deg, #00182c 36%, rgb(0 24 44 / 78%) var(--hsh-dim, 66%), rgb(0 24 44 / 18%) 94%),
 		linear-gradient(0deg, rgb(0 20 39 / 88%), transparent 60%),
-		var(--hsh-art, none) 100% 12% / 66% auto no-repeat #00182c;
+		var(--hsh-art, none) 100% 12% / max(72%, 280px) auto no-repeat #00182c;
 	color: #fff;
 }
 
@@ -655,6 +630,7 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 
 .hs-home .hsh-daily__deck strong {
 	display: block;
+	max-width: 300px;
 	font-size: 23px;
 	font-weight: 700;
 	line-height: 26px;
@@ -765,15 +741,12 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	background: #0b3a52;
 }
 
-.hs-home .hsh-stat__img img {
+.hs-home :is(.hsh-stat__img, .hsh-build__img) img {
 	display: block;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-}
-
-/* Card and hero art may carry white side margins: the circle crops past them. Class crests fill theirs. */
-.hs-home .hsh-stat__img img:not([src*="/crests/"]) {
+	/* Card and hero art may carry white side margins: the circle crops past them. */
 	transform: scale(1.5);
 	transform-origin: 50% 30%;
 }
@@ -1160,10 +1133,13 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	gap: 12px;
 }
 
-.hs-home .hsh-build img {
+.hs-home .hsh-build__img {
 	flex: none;
 	width: 43px;
 	height: 43px;
+	overflow: hidden;
+	border-radius: 50%;
+	background: #0b3a52;
 }
 
 .hs-home .hsh-build__text {
@@ -1540,6 +1516,17 @@ html:has(.hsh-dialog[open]) {
 	}
 }
 
+/* Three narrow columns: the title takes most of the deck card, so the dark part goes under all of it. */
+@media (min-width: 1019px) and (max-width: 1199px) {
+	.hs-home .hsh-daily {
+		--hsh-dim: 84%;
+	}
+
+	.hs-home .hsh-daily__deck strong {
+		max-width: 236px;
+	}
+}
+
 /* Tablets. */
 @media (min-width: 768px) and (max-width: 1018px) {
 	.hs-home {
@@ -1589,7 +1576,7 @@ html:has(.hsh-dialog[open]) {
 		gap: 8px;
 	}
 
-	.hs-home .hsh-build img {
+	.hs-home .hsh-build__img {
 		width: 34px;
 		height: 34px;
 	}
@@ -1747,12 +1734,6 @@ html:has(.hsh-dialog[open]) {
 		line-height: 23px;
 		letter-spacing: -.3px;
 		-webkit-line-clamp: 3;
-	}
-
-	.hs-home .hsh-new {
-		top: 10px;
-		left: 10px;
-		font-size: 12px;
 	}
 
 	.hs-home .hsh-lead--hero:nth-child(2) {
@@ -2145,7 +2126,7 @@ html:has(.hsh-dialog[open]) {
 		gap: 10px;
 	}
 
-	.hs-home .hsh-build img {
+	.hs-home .hsh-build__img {
 		width: 36px;
 		height: 36px;
 	}

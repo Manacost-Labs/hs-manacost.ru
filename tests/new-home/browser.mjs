@@ -36,14 +36,16 @@ try {
 		assert.equal(await page.locator('h1').count(), 1, 'One main heading');
 		assert.equal(await home.locator('.hsh-front [data-id]').count(), 6, 'Six covers on top');
 		assert.equal(await home.locator(`[data-id="${fixture.hidden}"]`).count(), 0, 'An article kept off the home page stays off');
+		assert.deepEqual(await home.locator('.hsh-vip').evaluateAll(nodes => [...new Set(nodes.map(node => getComputedStyle(node).backgroundImage + getComputedStyle(node).backgroundColor))]), ['nonergba(0, 0, 0, 0)'], 'The VIP mark has no plate');
 		assert.ok(await home.locator('.hsh-daily').isVisible(), 'Deck of the day');
 		assert.match(await home.locator('.hsh-daily').innerText(), /Колода дня для проверки[\s\S]*63,5%/);
 		assert.equal(await home.locator('.hsh-build').count(), 3, 'Three popular decks');
 		assert.equal(await home.locator('.hsh-stats--heroes').count(), 1, 'Battlegrounds leaders');
 		assert.equal(await home.locator('.hsh-stats--meta a.hsh-stat').count(), fixture.days.length, 'Meta changes');
 		assert.match(await home.locator('.hsh-daily').evaluate(node => getComputedStyle(node).backgroundImage), /\/art\/class-druid\.webp/, 'The deck of the day shows its class');
-		// Card and hero art has white side margins of up to an eighth: the circle must crop past them, but not a crest.
-		assert.deepEqual([...new Set(await home.locator('.hsh-stat__img img').evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => node.src.includes('/crests/') === (getComputedStyle(node).transform === 'none'))))], [true], 'Portraits fill their circles');
+		// Card and hero art has white side margins of up to an eighth: the circle must crop past them.
+		assert.deepEqual([...new Set(await home.locator(':is(.hsh-stat__img, .hsh-build__img) img').evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => getComputedStyle(node).transform)))], ['matrix(1.5, 0, 0, 1.5, 0, 0)'], 'Portraits fill their circles');
+		assert.equal(await home.locator('img[src*="/crests/"]').count(), 0, 'Art, never a class crest');
 		// Colour that a page-wide recolouring would spoil: dark text on the gold button.
 		assert.equal(await home.locator('.hsh-club__join').evaluate(node => node.style.color), '', 'The dark theme leaves the page to its own palette');
 		const small = await home.locator('button:visible, .hsh-more:visible').evaluateAll(nodes => nodes.filter(node => {
@@ -71,11 +73,26 @@ try {
 		assert.equal(await page.locator('#hsh-season-addon').isVisible(), true);
 		// The switch in the phone panel.
 		await page.locator('.hs-hdr__menu, [aria-controls="hs-hdr-panel"]').first().tap();
-		const link = page.locator('.hs-hdr__panel [data-hs-home="old"]');
-		await link.waitFor({ state: 'visible' });
-		assert.equal(await page.locator('.hs-hdr__panel [data-hs-home="new"]').isVisible(), false);
-		assert.ok((await link.boundingBox()).height >= 44, 'The switch is easy to tap');
+		for (const [choice, current] of [['new', 'true'], ['old', null]]) {
+			const link = page.locator(`.hs-hdr__panel [data-hs-home="${choice}"]`);
+			await link.waitFor({ state: 'visible' });
+			assert.equal(await link.getAttribute('aria-current'), current);
+			const box = await link.boundingBox();
+			assert.ok(box.height >= 44 && box.width >= 44, 'The switch is easy to tap');
+		}
+		await page.screenshot({ path: '.artifacts/new-home/screenshots/panel-390.png' });
 		await fits(page, 'phone panel');
+		await page.context().close();
+	}
+
+	// The narrowest phone: both halves of the switch fit into its frame.
+	{
+		const page = await open(320);
+		await page.locator('.hs-hdr__menu, [aria-controls="hs-hdr-panel"]').first().tap();
+		const pair = page.locator('.hs-hdr__panel .hs-hdr__switch-pair');
+		await pair.waitFor({ state: 'visible' });
+		assert.deepEqual(await pair.evaluate(node => [node, ...node.querySelectorAll('a')].filter(part => part.scrollWidth > part.clientWidth + 1 || part.getBoundingClientRect().right > node.getBoundingClientRect().right + 1).map(part => part.className + part.textContent)), [], 'The switch is not cut off');
+		await page.screenshot({ path: '.artifacts/new-home/screenshots/panel-320.png' });
 		await page.context().close();
 	}
 
@@ -110,6 +127,7 @@ try {
 		if (await events.count()) {
 			await page.locator('[data-hsh-open="events"]').click();
 			assert.equal(await events.isVisible(), true);
+			assert.ok((await events.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')))).every(href => /\/#[a-z-]+(:~:text=%D0[%A-Z0-9a-z._~-]+)?$/.test(href)), 'Every event opens its part of the article');
 			await events.locator('[data-hsh-close]').click();
 			assert.equal(await events.isVisible(), false);
 			assert.equal(await page.locator('[data-hsh-open="events"]').evaluate(node => node === document.activeElement), true, 'Focus returns to the button');
@@ -140,21 +158,58 @@ try {
 		await context.addCookies([{ name: 'mc_reader_signed_in', value: '1', url: base }]);
 		const page = await context.newPage();
 		page.on('pageerror', error => errors.push(`account: ${error.message}`));
-		let saved = 0;
+		let saved = 0, reads = 0, ended = 99, broken = 99;
 		await context.route('**/reader-api/v1/favorites**', route => {
 			const url = new URL(route.request().url());
+			if (url.pathname !== '/reader-api/v1/favorites' && broken < 99) return route.fulfill({ json: { saved: false, csrfToken: 'fixture' } });
 			if (url.pathname !== '/reader-api/v1/favorites') return route.fulfill({ status: 401, json: { error: 'not_authenticated' } });
 			const number = Number(url.searchParams.get('cursor') || 1);
-			return route.fulfill({ json: number < 8 ? { items: [{ postId: 9000000 + number }], nextCursor: String(number + 1) } : { items: [{ postId: saved }], nextCursor: null } });
+			reads++;
+			if (number >= broken) return route.fulfill({ status: 503, json: { error: 'unavailable' } });
+			if (number >= ended) return route.fulfill({ status: 401, json: { error: 'not_authenticated' } });
+			return route.fulfill({ json: number < 8 ? { items: [{ postId: number === 1 && ended < 99 ? saved : 9000000 + number, createdAt: 1000 - number }], nextCursor: String(number + 1) } : { items: [{ postId: saved, createdAt: 1 }], nextCursor: null } });
 		});
 		await page.goto(base + '/glavnaya/');
 		const card = page.locator('.hsh-front [data-id]').first();
 		saved = Number(await card.getAttribute('data-id'));
+		const pressed = card.locator('[data-hsh-save][aria-pressed="true"]');
+		await page.waitForFunction(() => sessionStorage.getItem('hs-home-account'));
+		// The bookmark is far down the list and this tab does not know it yet: read whole, then only the newest page.
+		await page.evaluate(() => sessionStorage.removeItem('hs-home-account'));
+		reads = 0;
 		await page.reload();
-		await card.locator('[data-hsh-save][aria-pressed="true"]').click();
+		await pressed.waitFor();
+		await page.waitForFunction(() => sessionStorage.getItem('hs-home-account'));
+		assert.equal(reads, 8, 'The whole list once');
+		reads = 0;
+		await page.reload();
+		await pressed.waitFor();
+		await page.waitForLoadState('networkidle');
+		assert.equal(reads, 1, 'Then the newest page alone');
+		// Twenty newer bookmarks pushed the known ones off the first page and the next page fails: the part read so far
+		// must not pass for the whole list.
+		broken = 2;
+		await page.evaluate(() => sessionStorage.setItem('hs-home-account', '{"1":5}'));
+		await page.reload();
+		await page.waitForLoadState('networkidle');
+		await page.locator('.hsh-front [data-hsh-save]').nth(1).click();
+		await page.locator('[data-hsh-toast]', { hasText: 'Добавлено в закладки' }).waitFor();
+		assert.equal(await page.evaluate(() => sessionStorage.getItem('hs-home-account')), 'null', 'A half-read list is not kept');
+		broken = 99;
+		await page.reload();
+		await pressed.click();
 		await page.locator('[data-hsh-toast]', { hasText: 'Вход закончился' }).waitFor();
 		assert.equal(await card.locator('[data-hsh-save]').getAttribute('aria-pressed'), 'false');
-		assert.equal(await stored(page, 'hs-bookmarks'), null, 'Removing does not leave a bookmark in the browser');
+		assert.equal(await stored(page, 'hs-bookmarks'), '[]', 'Removing does not leave a bookmark in the browser');
+		// The sign-in ends in the middle of the list: nothing of the account stays marked, the window of this browser opens.
+		ended = 2;
+		reads = 0;
+		await page.reload();
+		await page.waitForLoadState('networkidle');
+		assert.equal(reads, 2);
+		assert.equal(await page.locator('[data-hsh-save][aria-pressed="true"]').count(), 0, 'Marks of the ended account are gone');
+		await page.locator('[data-hsh-saved]').click();
+		assert.equal(await page.locator('[data-hsh-dialog="saved"] [data-hsh-account]').isVisible(), true, 'The window offers to sign in again');
 		await context.close();
 	}
 
@@ -162,16 +217,28 @@ try {
 	{
 		const page = await open(1440, { path: '/' });
 		const link = choice => page.locator(`.hs-hdr__row2 [data-hs-home="${choice}"]`);
-		assert.equal(await link('new').isVisible(), true);
-		assert.equal(await link('old').isVisible(), false);
+		const chosen = async (choice, where) => {
+			for (const name of ['new', 'old']) {
+				assert.equal(await link(name).isVisible(), true, `Both halves are in view ${where}`);
+				assert.equal(await link(name).getAttribute('aria-current'), name === choice ? 'true' : null, `${choice} is chosen ${where}`);
+			}
+			// The plate stands under the chosen half once it has slid there.
+			await page.waitForFunction(right => {
+				const pair = document.querySelector('.hs-hdr__row2 .hs-hdr__switch-pair');
+				const shift = new DOMMatrix(getComputedStyle(pair, '::before').transform).m41;
+				return right ? shift > pair.clientWidth / 2 - 1 : shift === 0;
+			}, choice === 'old');
+		};
+		await chosen('old', 'on the present home page');
+		await page.locator('.hs-hdr__row2').screenshot({ path: '.artifacts/new-home/screenshots/switch-old.png' });
 		await link('new').click();
 		await page.waitForURL(base + '/glavnaya/');
-		assert.equal(await link('new').isVisible(), false);
-		assert.equal(await link('old').isVisible(), true);
+		await chosen('new', 'on the new home page');
+		await page.locator('.hs-hdr__row2').screenshot({ path: '.artifacts/new-home/screenshots/switch-new.png' });
 		await page.goto(base + '/');
 		await page.waitForURL(base + '/glavnaya/');
 		await page.goto(base + `/?p=${fixture.ids[0]}`);
-		assert.equal(await link('old').isVisible(), true, 'An article offers the way back too');
+		await chosen('new', 'on an article');
 		await page.evaluate(() => {
 			const home = Object.assign(document.createElement('a'), { href: '/', id: 'fixture-home', textContent: 'Главная' });
 			document.body.prepend(home);
@@ -190,8 +257,9 @@ try {
 			document.querySelector('.hs-hdr__row2 [data-hs-home="new"]').dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
 		});
 		assert.equal(await stored(page, 'hs-home-choice'), 'new', 'The middle button stores the choice');
+		await chosen('old', 'on the page that stays open');
 		// Chrome prerenders «Старая главная» while the pointer is over it: the choice made by the click must win.
-		for (const [chosen, expected] of [['old', '/'], ['new', '/glavnaya/']]) {
+		for (const [kept, expected] of [['old', '/'], ['new', '/glavnaya/']]) {
 			const early = await page.context().newPage();
 			await early.addInitScript(() => {
 				let prerendering = location.pathname === '/';
@@ -204,14 +272,14 @@ try {
 			await page.evaluate(() => localStorage.setItem('hs-home-choice', 'new'));
 			await early.goto(base + '/');
 			assert.equal(new URL(early.url()).pathname, '/', 'A prerendered page does not move by itself');
-			await page.evaluate(value => localStorage.setItem('hs-home-choice', value), chosen);
+			await page.evaluate(value => localStorage.setItem('hs-home-choice', value), kept);
 			await early.evaluate(() => window.fixtureActivate());
 			await early.waitForURL(base + expected);
-			assert.equal(await early.locator(`.hs-hdr__row2 [data-hs-home="${chosen === 'old' ? 'new' : 'old'}"]`).evaluate(node => getComputedStyle(node).display !== 'none'), true);
+			await early.locator(`.hs-hdr__row2 [data-hs-home="${kept}"][aria-current="true"]`).waitFor();
 			await early.close();
 		}
 		await page.evaluate(() => localStorage.setItem('hs-home-choice', 'old'));
-		for (const width of [1019, 1199]) {
+		for (const width of [1019, 1199, 1200, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			await fits(page, `header with the switch at ${width}`);
 			const row = await page.locator('.hs-hdr__row2').evaluate(node => [node.getBoundingClientRect().height, node.scrollWidth - node.clientWidth]);
