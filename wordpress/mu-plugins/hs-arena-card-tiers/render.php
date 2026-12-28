@@ -368,13 +368,14 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * Rendered Russian card image.
+	 * Russian card image: ours, or the public render of a card our server does not have.
 	 *
 	 * @param string $id    Card id.
 	 * @param int    $width 256 or 512.
 	 */
 	public static function render( string $id, int $width ): string {
-		return self::RENDER . $width . 'x/' . rawurlencode( $id ) . '.png';
+		$url = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, $width ) : '';
+		return '' !== $url ? $url : self::RENDER . $width . 'x/' . rawurlencode( $id ) . '.png';
 	}
 
 	/**
@@ -395,7 +396,7 @@ final class HS_Arena_Card_Tiers_Render {
 	 */
 	private static function frame( string $body, string $head, string $page ): string {
 		return $head . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-arena-card-tiers" class="hs-ctl" data-page="' . esc_attr( $page ) . '" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '">'
+			. '<main id="hs-arena-card-tiers" class="hs-ctl" data-page="' . esc_attr( $page ) . '">'
 			. $body . '</main></div></div></div></div>';
 	}
 }

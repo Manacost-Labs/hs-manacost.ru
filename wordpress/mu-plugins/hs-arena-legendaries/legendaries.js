@@ -425,10 +425,6 @@
 
 	/* ---------- Card preview ---------- */
 
-	const base = root.dataset.cardBase || '';
-	if (!/^https:\/\/art\.hearthstonejson\.com\//.test(base)) {
-		return;
-	}
 	const WIDTH = 200;
 	const RATIO = 388 / 256;
 	const GAP = 8;
@@ -478,11 +474,11 @@
 	}
 
 	function show(target) {
-		const id = target.dataset.card || '';
-		if (!/^[A-Za-z0-9_]{1,64}$/.test(id)) {
+		const full = target.getAttribute('href') || '';
+		if (!/\/512x\/\w+\.png$|\/normal_512\.webp\?/.test(full)) {
 			return;
 		}
-		const source = `${base}${encodeURIComponent(id)}.png`;
+		const source = full.replace('/512x/', '/256x/').replace('_512.webp', '_256.webp');
 		anchor = target;
 		if (image.getAttribute('src') !== source) {
 			preview.classList.remove('is-ready');

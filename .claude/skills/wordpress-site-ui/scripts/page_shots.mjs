@@ -5,7 +5,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const HOSTS = [ 'hs-manacost.ru', 'hs-manacost.com' ];
-const ART = [ 'art.hearthstonejson.com', 'api.kolodahearthstone.com' ];
+const ART = [ 'api.hs-manacost.ru', 'art.hearthstonejson.com', 'api.kolodahearthstone.com' ];
 const VIEWS = [
 	{ tag: 'desktop', viewport: { width: 1440, height: 900 } },
 	{ tag: 'mobile', viewport: { width: 390, height: 844 } },

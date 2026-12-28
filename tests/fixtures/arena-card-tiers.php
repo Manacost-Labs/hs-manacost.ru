@@ -81,6 +81,7 @@ function wp_safe_redirect($location, $status = 302) { throw new Redirected($stat
 function status_header($code) { $GLOBALS['status'] = $code; }
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
+require_once dirname(__DIR__, 2) . '/wordpress/mu-plugins/common-card-data/renders.php';
 require dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-card-tile/tile.php';
 $base = dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-card-tiers/';
 foreach (['data', 'sync', 'render', 'blocks', 'page', 'seo', 'sitemap'] as $part) {
@@ -288,9 +289,9 @@ $html = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Re
 $shown = preg_match_all('/<tr data-t="[A-F]" data-r="common" data-c="[0-9]*" data-y="[a-z]*" data-k="c"[^>]*?(?<! hidden)>/', $html);
 check(substr_count($html, '<tr data-t=') === count($mage) && $shown === substr_count($html, '<tr ') - substr_count($html, ' hidden><td') && str_contains($html, 'Показано: <b>' . $shown . '</b> из ' . count($mage)), 'Filtered rows are hidden on the server: ' . $shown);
 $plain = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Render::state([], 'mage'));
-preg_match('#<tr [^>]*>(?:(?!</tr>).)*?/END_022\.png"(?:(?!</tr>).)*</tr>#s', $plain, $dual);
+preg_match('#<tr [^>]*>(?:(?!</tr>).)*?/END_022/normal_512\.webp(?:(?!</tr>).)*</tr>#s', $plain, $dual);
 check(isset($dual[0]) && str_contains($dual[0], 'data-k="c"') && substr_count($dual[0], 'class="hs-ctl-crest"') === 2 && str_contains($dual[0], ', Маг и Воин'), 'Dual-class row: class card with both crests and both class names');
-check(!str_contains(HS_Arena_Card_Tiers_Render::page('neutral', $stored, HS_Arena_Card_Tiers_Render::state([], 'neutral')), '/END_022.png'), 'Dual-class card not on the neutral page');
+check(!str_contains(HS_Arena_Card_Tiers_Render::page('neutral', $stored, HS_Arena_Card_Tiers_Render::state([], 'neutral')), '/END_022/'), 'Dual-class card not on the neutral page');
 // Local pictures carry a content version: the edge proxies keep a bare static address for hours.
 preg_match_all('#src="(https://fixture\.invalid/wp-content/mu-plugins/[^"]+)"#', $plain . HS_Arena_Card_Tiers_Render::page('all', $stored, HS_Arena_Card_Tiers_Render::state([], 'all')), $local);
 $neutral_crest = HS_Arena_Card_Tiers_Render::crest('neutral', 20, false);
@@ -299,7 +300,7 @@ check(count($local[1]) > 0 && array_reduce($local[1], static fn($ok, $url) => $o
 check(1 === preg_match('#/hs-arena-card-tiers/neutral\.webp\?ver=' . hash_file('crc32b', dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-card-tiers/neutral.webp') . '"#', $neutral_crest), 'The neutral crest is versioned by its content');
 check(1 === preg_match('#/hs-arena-legendaries/classes/mage\.webp\?ver=[0-9a-f]{8}"#', $class_crest), 'Class crests are versioned');
 $classonly = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Render::state(['cards' => 'class'], 'mage'));
-check(1 === preg_match('#<tr [^>]*data-k="c"(?! [^>]*hidden)[^>]*>(?:(?!</tr>).)*?/END_022\.png#s', $classonly), 'The class-card filter keeps dual-class cards');
+check(1 === preg_match('#<tr [^>]*data-k="c"(?! [^>]*hidden)[^>]*>(?:(?!</tr>).)*?/END_022/normal_512\.webp#s', $classonly), 'The class-card filter keeps dual-class cards');
 check(str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист карт Мага на Арене</h1>') && str_contains($html, '<span aria-current="page">Маг</span>'), 'Class heading and crumbs');
 check(str_contains($html, 'name="cards" value="class" checked=\'checked\''), 'Scope control reflects the state');
 $sortedPick = HS_Arena_Card_Tiers_Render::sorted($mage, 'pick', 'desc');

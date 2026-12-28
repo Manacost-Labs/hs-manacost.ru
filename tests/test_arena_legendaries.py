@@ -53,9 +53,8 @@ class ArenaLegendariesTest(unittest.TestCase):
         self.assertNotIn("fetch(", source)
         self.assertNotIn("innerHTML", source)
         self.assertNotIn("XMLHttpRequest", source)
-        # The preview image is built only from a checked id on the fixed art host.
-        self.assertIn("/^[A-Za-z0-9_]{1,64}$/", source)
-        self.assertIn("/^https:\\/\\/art\\.hearthstonejson\\.com\\//", source)
+        # The preview is the smaller size of the picture the tile itself opens.
+        self.assertIn("replace('_512.webp', '_256.webp')", source)
         self.assertIn("history.replaceState", source)
 
     def test_page_never_calls_the_data_api(self):

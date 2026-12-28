@@ -240,11 +240,10 @@ final class HS_Arena_Hub {
 	private static function cards( array $group ): string {
 		$id     = $group['id'];
 		$name   = '' === $group['name'] ? $id : $group['name'];
-		$legacy = HS_Arena_Legendaries_Render::render( $id, 256 );
-		$webp   = class_exists( HS_Card_Renders::class ) ? HS_Card_Renders::url( $id ) : '';
+		$legacy = str_replace( '/512x/', '/256x/', HS_Card_Tile::RENDER ) . rawurlencode( $id ) . '.png';
 		return '<h3>' . esc_html( $name ) . '</h3><div class="ah-cards"><a href="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 512 ) ) . '" data-hs-lightbox>'
-			. '<img width="256" height="388" loading="lazy" src="' . esc_url( $webp ? $webp : $legacy ) . '" alt="' . esc_attr( $name ) . '"'
-			. ( $webp ? HS_Card_Image::attributes( $legacy ) : '' ) . '></a>'
+			. '<img width="256" height="388" loading="lazy" src="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 256 ) ) . '" alt="' . esc_attr( $name ) . '"'
+			. HS_Card_Image::attributes( $legacy ) . '></a>'
 			. HS_Arena_Legendaries_Render::panel( $group['cards'], false ) . '</div>';
 	}
 

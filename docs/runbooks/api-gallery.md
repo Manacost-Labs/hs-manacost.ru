@@ -80,7 +80,9 @@ Article save, autosave, revisions and frontend rendering perform no provider cal
 
 Imports require `upload_files`, `edit_post` for the destination and an action
 nonce. The server resolves library/object/variant to an image; arbitrary browser
-URLs are never accepted. Allowed HTTPS hosts: `api.kolodahearthstone.com`,
+URLs are never accepted. Whole cards (plain, golden, signature, diamond) come from
+`api.hs-manacost.ru` at 512 px when it has them, everything else from the provider.
+Allowed HTTPS hosts: `api.hs-manacost.ru`, `api.kolodahearthstone.com`,
 `hearthstone.wiki.gg`, `art.hearthstonejson.com`, `d15f34w2p8l1cc.cloudfront.net`.
 Safe streaming downloads allow at most two redirects within that host set,
 eight seconds per request, 8 MiB and 24 megapixels. Actual image bytes determine

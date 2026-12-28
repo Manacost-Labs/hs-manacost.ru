@@ -354,13 +354,14 @@ final class HS_Arena_Legendaries_Render {
 	}
 
 	/**
-	 * Rendered Russian card image.
+	 * Russian card image: ours, or the public render of a card our server does not have.
 	 *
 	 * @param string $id    Card id.
 	 * @param int    $width 256 or 512.
 	 */
 	public static function render( string $id, int $width ): string {
-		return self::RENDER . $width . 'x/' . rawurlencode( $id ) . '.png';
+		$url = class_exists( 'HS_Card_Renders' ) ? HS_Card_Renders::url( $id, $width ) : '';
+		return '' !== $url ? $url : self::RENDER . $width . 'x/' . rawurlencode( $id ) . '.png';
 	}
 
 	/**
@@ -381,7 +382,7 @@ final class HS_Arena_Legendaries_Render {
 	private static function frame( string $body, string $head ): string {
 		$marks = array( 'winrate' => array( self::WINRATE_GOOD, self::WINRATE_WEAK ) );
 		return $head . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-arena-legendaries" class="hs-alg" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '" data-marks="' . esc_attr( (string) wp_json_encode( $marks ) ) . '" data-portion="' . self::PORTION . '">'
+			. '<main id="hs-arena-legendaries" class="hs-alg" data-marks="' . esc_attr( (string) wp_json_encode( $marks ) ) . '" data-portion="' . self::PORTION . '">'
 			. $body . '</main></div></div></div></div>';
 	}
 }

@@ -60,8 +60,8 @@ address prints one portion: `/arena/legendary-groups/`, `?page=2`, `?page=3`…
 
 ## Performance
 
-- Card images load from `art.hearthstonejson.com` in the reader's browser (preconnected), like
-  the Battlegrounds pages. The first row (three groups) and the class icons load at once
+- Whole cards load from `api.hs-manacost.ru` (WebP, see [card-library.md](card-library.md#card-art)), tiles and
+  backdrops from `art.hearthstonejson.com` (preconnected). The first row (three groups) and the class icons load at once
   (`loading="eager" data-no-lazy="1"`); everything else is native `loading="lazy"`. The page
   asks WP Rocket for native lazy loading (`rocket_use_native_lazyload_images`), so images keep
   real addresses: no `data-lazy-src` placeholders or `<noscript>` copies (about 185 KB less HTML
@@ -90,8 +90,6 @@ address prints one portion: `/arena/legendary-groups/`, `?page=2`, `?page=3`…
   the server (5015 → 50,2%).
 - Only the shown groups are in the document; the script leaves the ones already in place alone and
   rewrites a figure only when its text changes.
-- The 256px card renders are PNG only on the art host (~170 KB each); lazy loading keeps them
-  to what the reader scrolls to.
 
 The art host letterboxes art crops and starts tiles with a white strip: the CSS crops the
 background art (`scale(1.5)`) and fades tiles in with a mask.

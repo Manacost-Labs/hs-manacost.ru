@@ -50,7 +50,7 @@ html[data-hs-theme="dark"] #hs-assemble {
 #hs-assemble :is(button, a):hover { border-color: var(--accent); text-decoration: none; }
 #hs-assemble .hsa-tabs a[aria-current] { cursor: default; }
 #hs-assemble { scroll-margin-top: 85px; --card: 172px; --stat: 114px; }
-#hs-assemble img { display: block; width: 100%; aspect-ratio: 404 / 558; object-fit: contain; height: auto; }
+#hs-assemble img { display: block; width: 100%; aspect-ratio: 256 / 388; object-fit: contain; height: auto; }
 #hs-assemble .hsa-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 #hs-assemble #hsa-date { margin-inline-start: auto; }
 #hs-assemble #hsa-date:empty { display: none; }
@@ -96,7 +96,7 @@ html[data-hs-theme="dark"] #hs-assemble {
 }
 #hs-assemble .hsa-gallery :is(button, a):hover { background: var(--quiet); border-color: var(--line); }
 #hs-assemble .hsa-gallery img { flex: none; }
-#hs-assemble .hsa-cover { display: block; flex: none; width: 100%; aspect-ratio: 404 / 558; }
+#hs-assemble .hsa-cover { display: block; flex: none; width: 100%; aspect-ratio: 256 / 388; }
 #hs-assemble .hsa-gallery :has(> img[hidden]) { padding: 14px 6px; border-color: var(--line); }
 /* Names start and numbers end on one line across a row, however many lines a name takes. */
 #hs-assemble .hsa-gallery small { margin-top: auto; font-size: 14px; }

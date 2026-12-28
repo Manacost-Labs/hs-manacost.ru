@@ -255,7 +255,7 @@ check(await legend.evaluate(async link => {
 	const img = link.querySelector('img');
 	await img.decode();
 	return /\/BE_287\/normal_256\.webp\?v=[0-9a-f]{12}/.test(img.currentSrc)
-		&& img.alt === "Г'уун" && img.loading === 'lazy' && link.href.endsWith('/ruRU/512x/BE_287.png');
+		&& img.alt === "Г'уун" && img.loading === 'lazy' && /\/BE_287\/normal_512\.webp\?v=[0-9a-f]{12}/.test(link.href);
 }), 'The versioned WebP keeps the Russian name and full-size card link');
 await failedThumbnail;
 const recovered = hub.locator('[data-group="BE_013"] .ah-cards > a img[src$="/256x/BE_013.png"]');
@@ -294,7 +294,7 @@ await hub.locator('[data-current]').waitFor({ timeout: 5000 });
 const hoverCard = hub.locator('.hs-alg-tile').first();
 await hoverCard.hover();
 await hub.locator('.ah-peek').waitFor({timeout:5000});
-check((await hub.locator('.ah-peek').getAttribute('src')).endsWith('/256x/RLK_066.png'), 'Hover shows the actual Russian card');
+check(/\/RLK_066\/normal_256\.webp\?v=[0-9a-f]{12}/.test(await hub.locator('.ah-peek').getAttribute('src')), 'Hover shows the actual Russian card');
 await page.keyboard.press('Escape');
 check(!await hub.locator('.ah-peek').isVisible(), 'Escape hides preview');
 await page.keyboard.press('/');

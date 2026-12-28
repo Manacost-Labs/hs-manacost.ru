@@ -4,7 +4,7 @@
  *
  * The HearthstoneJSON renders of about 30 cards («Повелитель кошмаров Ксавий», EDR_856) are drawn on solid
  * black. The job looks at the two upper corners of every card it downloads, where no card has a frame, and
- * takes the provider's picture of the same card instead. The pictures stored before that check are looked
+ * takes our picture of the same card instead, or the provider's one. The pictures stored before that check are looked
  * through once, a part on every run of the job.
  *
  * @package HSManacost
@@ -22,6 +22,9 @@ final class HS_Card_Library_Art_Frames {
 
 	/** Where the pass over the stored pictures stopped: after which card id, and whether it is over. */
 	private const STATE_OPTION = 'hs_card_library_art_frames';
+
+	/** Kind of sources the pass asked. Another one starts the pass again. */
+	private const SOURCES = 'own';
 
 	/** GD alpha (0 opaque … 127 clear) up to which a corner counts as painted over. */
 	private const PAINTED = 32;
@@ -71,21 +74,36 @@ final class HS_Card_Library_Art_Frames {
 	}
 
 	/**
-	 * Sources of a card with the provider's picture added, for a render that came without transparency.
+	 * Sources of a card with ours and the provider's picture added, for a render that came without transparency.
 	 *
 	 * @param string[] $sources Addresses in order.
+	 * @param int      $at      Position of the one just read: ours goes right after it.
 	 * @return string[]
 	 */
-	public static function with_provider( array $sources ): array {
+	public static function with_provider( array $sources, int $at = 0 ): array {
+		if ( 1 !== preg_match( self::RENDER, (string) reset( $sources ), $parts ) ) {
+			return $sources;
+		}
+		$better = self::better( $parts[1] );
 		foreach ( $sources as $source ) {
 			if ( str_contains( $source, self::PROVIDER ) ) {
-				return $sources;
+				array_pop( $better );
+				break;
 			}
 		}
-		if ( 1 === preg_match( self::RENDER, (string) reset( $sources ), $parts ) ) {
-			$sources[] = self::PROVIDER . $parts[1] . '.png';
-		}
+		array_splice( $sources, $at + 1, 0, array_diff( $better, $sources ) );
 		return $sources;
+	}
+
+	/**
+	 * Addresses of a transparent picture of a card: our server first, then the provider.
+	 *
+	 * @param string $id Card id.
+	 * @return string[]
+	 */
+	private static function better( string $id ): array {
+		$own = class_exists( 'HS_Card_Renders' ) ? strtok( HS_Card_Renders::url( $id, 512 ), '#' ) : '';
+		return array_values( array_filter( array( (string) $own, self::PROVIDER . $id . '.png' ) ) );
 	}
 
 	/**
@@ -105,12 +123,13 @@ final class HS_Card_Library_Art_Frames {
 	/**
 	 * Progress of the pass.
 	 *
-	 * @return array{after: string, over: bool, replaced: int, tries: int, later: string[]}
+	 * @return array{sources: string, after: string, over: bool, replaced: int, tries: int, later: string[]}
 	 */
 	private static function state(): array {
 		$state = get_option( self::STATE_OPTION, array() );
-		$state = is_array( $state ) ? $state : array();
+		$state = is_array( $state ) && self::SOURCES === ( $state['sources'] ?? '' ) ? $state : array();
 		return array(
+			'sources'  => self::SOURCES,
 			'after'    => (string) ( $state['after'] ?? '' ),
 			'over'     => (bool) ( $state['over'] ?? false ),
 			'replaced' => (int) ( $state['replaced'] ?? 0 ),
@@ -172,9 +191,9 @@ final class HS_Card_Library_Art_Frames {
 	/**
 	 * Ask the provider about the first waiting card; without an answer the card goes to the end of the line.
 	 *
-	 * @param array{after: string, over: bool, replaced: int, tries: int, later: string[]} $state Progress.
-	 * @param array<string, array<string, mixed>>                                          $wild  Cards by id.
-	 * @return array{after: string, over: bool, replaced: int, tries: int, later: string[]}
+	 * @param array{sources: string, after: string, over: bool, replaced: int, tries: int, later: string[]} $state Progress.
+	 * @param array<string, array<string, mixed>>                                                           $wild  Cards by id.
+	 * @return array{sources: string, after: string, over: bool, replaced: int, tries: int, later: string[]}
 	 */
 	private static function retry( array $state, array $wild ): array {
 		$state['later'] = array_slice( array_values( array_unique( $state['later'] ) ), 0, self::LATER_MAX );
@@ -209,7 +228,7 @@ final class HS_Card_Library_Art_Frames {
 	 *
 	 * @param string               $id   Card id.
 	 * @param array<string, mixed> $card Card row.
-	 * @return int|null Pictures replaced, or null when the provider did not answer.
+	 * @return int|null Pictures replaced, or null when none fits and a server did not answer.
 	 */
 	private static function replace( string $id, array $card ): ?int {
 		$opaque = array();
@@ -226,14 +245,19 @@ final class HS_Card_Library_Art_Frames {
 		if ( array() === $opaque ) {
 			return 0;
 		}
-		$body = HS_Card_Library_Art_Files::download( array( $id => self::PROVIDER . $id . '.png' ), array( (string) wp_parse_url( self::PROVIDER, PHP_URL_HOST ) ) )[ $id ];
-		if ( '' === $body ) {
-			return null;
+		$silent = false;
+		foreach ( self::better( $id ) as $url ) {
+			$body = HS_Card_Library_Art_Files::download( array( $id => $url ), array( (string) wp_parse_url( $url, PHP_URL_HOST ) ) )[ $id ];
+			if ( '' === $body || self::opaque( $body ) ) {
+				$silent = $silent || '' === $body;
+				continue;
+			}
+			$replaced = 0;
+			foreach ( $opaque as $key ) {
+				$replaced += (int) HS_Card_Library_Art_Files::store( HS_Card_Library_Art::path( $key, true ), $body, null );
+			}
+			return $replaced;
 		}
-		$replaced = 0;
-		foreach ( self::opaque( $body ) ? array() : $opaque as $key ) {
-			$replaced += (int) HS_Card_Library_Art_Files::store( HS_Card_Library_Art::path( $key, true ), $body, null );
-		}
-		return $replaced;
+		return $silent ? null : 0;
 	}
 }

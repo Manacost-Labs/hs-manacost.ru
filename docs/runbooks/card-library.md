@@ -278,8 +278,17 @@ luminance .45 and `#e2ac40` sits just above it.
 
 ## Card art
 
+Every whole card on the site comes from our picture server, `https://api.hs-manacost.ru/v1/renders/`
+(owner, 28 December 2026). `HS_Card_Renders::url( $id, $size, $kind )` gives the address from the bundled
+index or `''`; a caller then shows its previous source. The server has whole cards only: normal ones of
+every mode, golden, signature and diamond. Deck strips, portraits and illustrations keep their sources, and so do
+cards it does not know (boss tokens and other cards outside the collection). It is used by the library
+with its versions, tooltips, card tiles and their lightbox, Arena, «Сборка», cosmetics and the picture
+picker of the editor.
+
 Refresh the bundled ID → normal render hash index after new sets or art changes with
-`python3 tests/card-library/render-index.py`. Review the diff in renders.json and run
+`python3 tests/card-library/render-index.py`. Review the diff in renders.json,
+finish-renders.json (golden, signature and diamond versions) and run
 `python3 -m unittest tests.test_card_library`. The generator validates both 256 and 512 URLs.
 The library, tooltip and editor share this local index. No per-card requests on listing pages.
 Cards outside the index retain the previous source until refresh. Unframed illustrations,
@@ -304,12 +313,13 @@ serves legacy pictures from `wp-content/uploads/hs-card-library/art/` (`art.php`
   flat colour on the left, which reads as a gap.
 - **Cards on solid black** (`art-frames.php`). HearthstoneJSON draws about 30 cards without
   transparency («Повелитель кошмаров Ксавий», `EDR_856`). The job reads the two upper corners of every
-  downloaded card: when both are painted over, it takes the next source and at last the provider's
-  picture of the same id. The black picture is kept only when no source has a better one. Art, board
+  downloaded card: when both are painted over, it takes our picture of the same id, then the next source
+  and at last the provider's one. The black picture is kept only when no source has a better one. Art, board
   portraits and cosmetics are not judged. Readers see these files only when `api.hs-manacost.ru` does
   not answer.
 - **Old black pictures** are looked through once, at most 10 seconds of a run, with the place kept in
-  the option `hs_card_library_art_frames` (`after`, `over`, `replaced`). On 28 December 2026 there were
+  the option `hs_card_library_art_frames` (`after`, `over`, `replaced`; a new `sources` mark in the code
+  starts the pass again). On 28 December 2026 there were
   82 of them: 25 card tiles and 57 larger renders. 75 have a transparent picture at the provider, seven
   do not or belong to addresses no page uses any more. The replacement is a file of its own,
   `<key>-clear.webp`: browsers and edges keep the old address for a year. The old file stays for pages

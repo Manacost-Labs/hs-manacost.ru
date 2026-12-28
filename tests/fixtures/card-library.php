@@ -1273,6 +1273,24 @@ check(['https://example.com/x.png', ''] === HS_Card_Library_Art::url('https://ex
 
 // Enable the shipped HQ index after exercising the legacy path in isolation.
 require WPMU_PLUGIN_DIR . '/hs-card-library/renders.php';
+$zoom = HS_Card_Library_Art::big('EDR_856');
+$art_body = ['/render/latest/ruRU/512x/EDR_856.png' => $black, '/v1/renders/EDR_856/' => $clear, '/constructed-related/EDR_856.png' => $black];
+unset($options['hs_card_library_art_miss']); // Earlier checks failed this very card.
+HS_Card_Library_Art::url($zoom);
+HS_Card_Library_Art::enqueue();
+HS_Card_Library_Art::run(60);
+check($clear === file_get_contents(HS_Card_Library_Art::path('u' . md5($zoom))), 'A render on black gives way to our picture before the provider');
+$own = HS_Card_Renders::url('EDR_856', 512);
+$queued = $options['hs_card_library_art_queue'] ?? [];
+check([$own, ''] === HS_Card_Library_Art::url($own), 'Our own picture is used as it is');
+HS_Card_Library_Art::enqueue();
+check($queued === ($options['hs_card_library_art_queue'] ?? []), 'and is never copied into uploads');
+$chain = [HS_Card_Library_Art::big('EDR_856'), 'https://api.kolodahearthstone.com/uploads/constructed-related/EDR_856.png'];
+check([$chain[0], $chain[1], strtok($own, '#')] === HS_Card_Library_Art_Frames::with_provider($chain, 1) && [$chain[0], strtok($own, '#'), $chain[1]] === HS_Card_Library_Art_Frames::with_provider($chain, 0), 'Our picture follows the one just read');
+$options['hs_card_library_art_frames'] = ['after' => 'ZZZ', 'over' => true, 'replaced' => 2, 'tries' => 0, 'later' => []];
+HS_Card_Library_Art::run(60);
+check('own' === $options['hs_card_library_art_frames']['sources'] && 0 === $options['hs_card_library_art_frames']['replaced'], 'A pass finished with the old sources starts again: ' . json_encode($options['hs_card_library_art_frames']));
+$art_body = [];
 $withPanel = (string) request('/library/battlegrounds/minions/');
 check(preg_match('/data-minion="([^"]+)"/', $withPanel, $encodedPanel) === 1, 'Minion grid embeds comparison data');
 $comparison = json_decode(html_entity_decode($encodedPanel[1], ENT_QUOTES), true);
@@ -1318,6 +1336,10 @@ check( str_contains( $panel['golden']['url'], 'TB_BaconUps_093/golden_512' ) && 
 $options[ HS_Card_Library_Snapshot::BG_STATS_OPTION ] = $savedBg;
 HS_Card_Library_Snapshot::forget();
 check(str_contains(HS_Card_Renders::url('BG21_025'), '/BG21_025/normal_256.webp?v=') && str_contains(HS_Card_Renders::url('BG21_025_G', 512), '/BG21_025_G/golden_512.webp?v=') && '' === HS_Card_Renders::url('../VAC_446'), 'BG normal, golden and invalid ID');
+foreach (['golden' => 'VAC_446', 'signature' => 'EDR_856', 'diamond' => 'VAC_446'] as $finish => $card) {
+    check(1 === preg_match('~^https://api.hs-manacost.ru/v1/renders/' . $card . '/' . $finish . '_512.webp[?]v=[a-f0-9]{12}$~D', HS_Card_Renders::url($card, 512, $finish)), 'Finish ' . $finish);
+}
+check('' === HS_Card_Renders::url('EDR_856', 512, 'diamond') && '' === HS_Card_Renders::url('../VAC_446', 512, 'golden') && '' === HS_Card_Renders::url('VAC_446', 512, 'other'), 'Missing finish, invalid id and unknown kind');
 check(HS_Card_Library_Art::card(['id'=>'ZZZ_NOT_RENDERED','img'=>$hq['img']])[0] === $hq['img'], 'Unknown card keeps provider');
 check(HS_Card_Renders::from_image(HS_Card_Library_Art::RENDER . 'VAC_446.png') === $src, 'Tooltip lookup');
 check(HS_Card_Renders::from_image('https://api.kolodahearthstone.com/uploads/constructed-related/VAC_446.png?v=2026-10-11%2016%3A26%3A40') === $src, 'Synced tooltip lookup');

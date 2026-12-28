@@ -43,7 +43,7 @@
 	function loadCover(cover) {
 		observer?.unobserve(cover);
 		const id = cover.dataset.id || cover.parentElement.dataset.card;
-		cover.replaceWith(artwork({ id }));
+		cover.replaceWith(artwork({ id, img: cover.dataset.img }));
 	}
 
 	function observeCovers(list) {
@@ -58,15 +58,18 @@
 		if (lazy) {
 			const cover = node('span', '', 'hsa-cover');
 			cover.dataset.id = card.id;
+			cover.dataset.img = card.img || '';
 			return cover;
 		}
 		const image = node('img');
 		image.alt = '';
-		image.width = 404;
-		image.height = 558;
+		image.width = 256;
+		image.height = 388;
 		image.decoding = 'async';
 		image.referrerPolicy = 'no-referrer';
-		image.src = root.dataset.art + encodeURIComponent(card.id) + '.png';
+		const spare = root.dataset.art + encodeURIComponent(card.id) + '.png';
+		if (card.img) image.dataset.spare = spare;
+		image.src = card.img || spare;
 		return image;
 	}
 
@@ -169,7 +172,7 @@
 		const path = el('path');
 		const text = node('div');
 		const heading = node('h2', withBase ? current().name : name);
-		path.replaceChildren(picture({ id: tree.id, name }));
+		path.replaceChildren(picture({ id: tree.id, name, img: tree.img }));
 		if (withBase) {
 			path.append(node('span', '→', 'hsa-arrow'), picture(current()));
 			const source = node('small', name);
@@ -369,6 +372,11 @@
 
 	function missingArt(image) {
 		if (image.tagName !== 'IMG') return;
+		if (image.dataset.spare) {
+			image.src = image.dataset.spare;
+			delete image.dataset.spare;
+			return;
+		}
 		const button = image.closest('.hsa-zoom');
 		if (button) button.hidden = true;
 		else if (image.parentElement === el('full')) image.replaceWith(node('p', 'Изображение недоступно.'));

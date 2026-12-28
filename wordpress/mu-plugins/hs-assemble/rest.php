@@ -42,6 +42,6 @@ final class HS_Assemble_Rest {
 		if ( null === $data ) {
 			return new WP_Error( 'hs_assemble_unavailable', 'Не удалось получить варианты.', array( 'status' => 503 ) );
 		}
-		return new WP_REST_Response( $data );
+		return new WP_REST_Response( HS_Assemble_Render::pictures( $data ) );
 	}
 }

@@ -61,7 +61,7 @@ final class Catalog {
 			$url = 'https://api.kolodahearthstone.com' . $url;
 		}
 		$parts = wp_parse_url( $url );
-		$hosts = array( 'api.kolodahearthstone.com', 'hearthstone.wiki.gg', 'art.hearthstonejson.com', 'd15f34w2p8l1cc.cloudfront.net' );
+		$hosts = array( 'api.hs-manacost.ru', 'api.kolodahearthstone.com', 'hearthstone.wiki.gg', 'art.hearthstonejson.com', 'd15f34w2p8l1cc.cloudfront.net' );
 		if ( ! is_array( $parts ) || 'https' !== ( $parts['scheme'] ?? '' ) || ! in_array( $parts['host'] ?? '', $hosts, true ) ) {
 			return '';
 		}
@@ -95,8 +95,9 @@ final class Catalog {
 		$source = is_array( $row['images'] ?? null ) ? $row['images'] : array();
 		foreach ( array_keys( array_intersect_key( self::IMAGE_VARIANTS, $source ) ) as $variant ) {
 			$url = is_string( $source[ $variant ] ?? null ) ? self::image_url( $source[ $variant ] ) : '';
-			if ( $url ) {
-				$images[ $variant ] = $url;
+			$own = self::own( $id, $variant );
+			if ( '' !== $own || $url ) {
+				$images[ $variant ] = '' !== $own ? $own : $url;
 			}
 		}
 		return array(
@@ -104,6 +105,30 @@ final class Catalog {
 			'name'   => strlen( $name ) > 400 ? $id : $name,
 			'images' => $images,
 		);
+	}
+
+	/**
+	 * Our Russian picture of a whole card, or ''. Art, skins and pets stay with their sources.
+	 *
+	 * @param string $id      Card ID.
+	 * @param string $variant Static image variant.
+	 */
+	private static function own( string $id, string $variant ): string {
+		$kinds = array(
+			'card'      => 'normal',
+			'golden'    => 'golden',
+			'signature' => 'signature',
+			'diamond'   => 'diamond',
+		);
+		if ( ! isset( $kinds[ $variant ] ) || ! class_exists( '\HS_Card_Renders' ) ) {
+			return '';
+		}
+		$url = \HS_Card_Renders::url( $id, 512, $kinds[ $variant ] );
+		if ( '' === $url && 'golden' === $variant ) {
+			// The golden picture of a Battlegrounds card belongs to its triple.
+			$url = \HS_Card_Renders::url( $id . '_G', 512 );
+		}
+		return $url;
 	}
 
 	/**
