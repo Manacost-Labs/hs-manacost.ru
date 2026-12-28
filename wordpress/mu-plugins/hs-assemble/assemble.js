@@ -19,6 +19,8 @@
 	const lists = [...catalog.querySelectorAll('[data-list]')];
 	const sources = key => lists.find(list => list.dataset.list === key);
 	const sourceLink = (key, id) => [...sources(key).children].find(link => link.dataset.card === id);
+	// Places to carry a long word over with a hyphen, as in HS_Assemble_Render::carried().
+	const carried = name => name.replace(/[а-яё]{11,}/gi, word => word.replace(/([а-яё]{2}[аеёиоуыэюя][бвгджзйклмнпрстфхцчшщ]?[ьъ]?)(?=[бвгджзйклмнпрстфхцчшщ][аеёиоуыэюя][а-яё])/gi, '$1\u00ad'));
 	const normalize = name => name.trim().toLowerCase().replaceAll('ё', 'е');
 	const percent = value => value == null ? '—' : value.toFixed(1).replace('.', ',') + '%';
 	const captions = { offer: 'Выпадает', pick: 'Выбор карты', win: 'Винрейт карты' };
@@ -91,7 +93,7 @@
 			const button = node('button');
 			button.type = 'button';
 			button.dataset.id = card.dbf;
-			button.append(artwork(card, true), node('span', card.name, 'hsa-name'), node('small', 'Выпадает ' + percent(card.offer)));
+			button.append(artwork(card, true), node('span', carried(card.name), 'hsa-name'), node('small', 'Выпадает ' + percent(card.offer)));
 			button.onclick = () => navigate(format, tree.id, card.dbf);
 			baseButtons.set(card, button);
 			return button;
@@ -163,7 +165,7 @@
 
 	function showPath(withBase) {
 		const link = sourceLink(format, tree.id);
-		const name = link.querySelector('.hsa-name').textContent;
+		const name = link.querySelector('.hsa-name').textContent.replaceAll('\u00ad', '');
 		const path = el('path');
 		const text = node('div');
 		const heading = node('h2', withBase ? current().name : name);

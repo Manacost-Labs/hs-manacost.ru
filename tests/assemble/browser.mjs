@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { unevenRows } from '../support/even-rows.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
 
 const port = readFileSync('.artifacts/integration/runtime.env', 'utf8').match(/^WP_TEST_PORT=(\d+)$/m)[1];
@@ -23,7 +24,9 @@ try {
 	const donors = results.locator('.hsa-donor');
 	assert.equal(await page.locator('h1').innerText(), 'Сборка в Hearthstone');
 	const heading = page.locator('.hs-cat-head');
-	assert.equal(await heading.locator('.hs-cat-head__stats').count(), 0, 'Omit the entire statistics row');
+	const facts = (await heading.locator('.hs-cat-head__stats li').allTextContents()).map(text => text.trim());
+	assert.deepEqual(facts.slice(0, 2), ['3 карты в Стандарте', '3 карты в Вольном'], 'The masthead counts the cards of both formats, so switching keeps it true');
+	assert.match(facts[2], /^обновлено \d{1,2} \S+, \d\d:\d\d$/, 'and says when the data were collected: ' + facts[2]);
 	assert.doesNotMatch(await heading.textContent(), /Статистика за 7 дней|HSReplay/);
 	assert.deepEqual(await heading.locator('nav :is(a, [aria-current])').allTextContents(), ['Главная', 'Колоды', 'Сборка']);
 	assert.equal(await page.title(), 'Сборка в Hearthstone — какую способность выбрать | Манакост');
@@ -189,7 +192,7 @@ try {
 	await touch.route('https://api.kolodahearthstone.com/uploads/constructed-related/*', route =>
 		route.fulfill({ contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"></svg>' }));
 	await touch.goto(url);
-	assert.equal(await touch.locator('.hs-cat-head__stats').count(), 0);
+	assert.equal(await touch.locator('.hs-cat-head__stats li').count(), 3);
 	assert.equal(await touch.title(), await page.title());
 	await touch.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; });
 	// Light text on the dark page itself: a surface of its own stood out as a second dark rectangle.
@@ -243,6 +246,36 @@ try {
 	}
 	await touch.locator('#hsa-back').tap();
 	await touch.locator('#hsa-bases').waitFor();
+	// Whatever the number of cards, none stands alone in the last row; names start and numbers end level.
+	const layout = await browser.newPage({ viewport:{ width:1440, height:900 } });
+	await layout.route('**/*', localOnly);
+	await layout.goto(url);
+	for (const width of [320, 390, 640, 768, 960, 1024, 1440]) {
+		await layout.setViewportSize({ width, height:900 });
+		for (const count of [...Array(30).keys()].map(index => index + 2).concat(37, 41, 43, 49, 61, 85, 121, 127, 151)) {
+			const rows = await layout.evaluate(count => {
+				const list = document.querySelector('#hsa-catalog .hsa-gallery:not([hidden])');
+				window.sample ??= list.firstElementChild.cloneNode(true);
+				const names = ['Радж', 'Непроглядные глубины', 'Последний хранитель древних стихий'];
+				list.replaceChildren(...Array.from({ length:count }, (_, index) => {
+					const card = window.sample.cloneNode(true);
+					card.querySelector('.hsa-name').textContent = names[index % names.length];
+					return card;
+				}));
+				const tops = new Map();
+				for (const card of list.children) tops.set(Math.round(card.getBoundingClientRect().top), (tops.get(Math.round(card.getBoundingClientRect().top)) ?? 0) + 1);
+				return [...tops.values()];
+			}, count);
+			assert.ok(rows.every(size => size > 1), `No card stands alone: ${count} cards at ${width}px give rows of ${rows}`);
+			assert.ok(rows.every(size => size <= 7) && (width > 700 ? rows[0] >= Math.min(count, 4) : rows[0] <= 3), `Sensible rows at ${width}px: ${rows}`);
+			if (count === 13 || count === 7) {
+				const level = await unevenRows(layout, '#hsa-catalog .hsa-gallery:not([hidden]) > a', { picture:'img, .hsa-cover', name:'.hsa-name', number:'small' });
+				assert.ok(level.compared > 0 && !level.uneven.length, `Rows are level at ${width}px: ${level.uneven.slice(0, 3).join('; ')}`);
+			}
+		}
+		assert.ok(await layout.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `No horizontal scroll at ${width}px`);
+	}
+	await layout.close();
 	assert.deepEqual(errors, []);
 	console.log('Assemble gallery, direct pools, statistics, history, keyboard, touch, archive, retry and no-JS checks passed');
 } finally {

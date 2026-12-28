@@ -60,8 +60,60 @@ final class HS_Assemble_Render {
 				700  => $art . '700.webp',
 				1400 => $art . '1400.webp',
 			),
-			array(),
+			self::facts(),
 			233
+		);
+	}
+
+	/**
+	 * Line under the title: how many cards there are and when the statistics were collected. The format
+	 * is switched in place, so both facts hold for either format.
+	 *
+	 * @return array<int, string|array{text: string, before?: string, url?: string, time?: int}>
+	 */
+	private static function facts(): array {
+		$cards = array_filter(
+			array(
+				'в Стандарте' => self::cards( 'standard' ),
+				'в Вольном'   => self::cards( 'wild' ),
+			)
+		);
+		$facts = array();
+		$times = array();
+		foreach ( $cards as $where => $list ) {
+			$count           = count( $list );
+			$facts[ $where ] = $count . ' ' . HS_Category_Archive_View::plural( $count, 'карта', 'карты', 'карт' ) . ' ' . $where;
+			$times[]         = max( array_map( static fn( array $card ): int => (int) ( $card['time'] ?? 0 ), $list ) );
+		}
+		// The formats are collected minutes apart: the older time is true for both.
+		$time = array() === $times ? 0 : min( $times );
+		if ( $time > 0 ) {
+			$facts[] = HS_Section_Masthead::updated( $time, self::outdated( $time ) );
+		}
+		return array_values( $facts );
+	}
+
+	/**
+	 * Statistics older than two days are called an archive, on the page of a card and under the title.
+	 *
+	 * @param int $time When they were collected.
+	 */
+	private static function outdated( int $time ): bool {
+		return $time < time() - 2 * DAY_IN_SECONDS;
+	}
+
+	/**
+	 * A long word gets places where it may be carried over with a hyphen: three cards in a row on a phone
+	 * leave no room for «Размораживание», and not every browser hyphenates Russian. The script does the
+	 * same (`carried`).
+	 *
+	 * @param string $name Card name.
+	 */
+	private static function carried( string $name ): string {
+		return (string) preg_replace_callback(
+			'/[а-яё]{11,}/iu',
+			static fn( array $word ): string => (string) preg_replace( '/([а-яё]{2}[аеёиоуыэюя][бвгджзйклмнпрстфхцчшщ]?[ьъ]?)(?=[бвгджзйклмнпрстфхцчшщ][аеёиоуыэюя][а-яё])/iu', "$1\u{AD}", $word[0] ),
+			$name
 		);
 	}
 
@@ -99,12 +151,12 @@ final class HS_Assemble_Render {
 			$index         = 0;
 			foreach ( $cards as $ref => $item ) {
 				// Only the first mobile row loads immediately. Other rows keep their space until near the viewport.
-				$first = $active && '' === $date && $index < 2;
+				$first = $active && '' === $date && $index < 3;
 				$image = '<img src="' . esc_url( self::ART . $ref . '.png' ) . '" alt="" width="404" height="558" referrerpolicy="no-referrer" loading="' . ( $first ? 'eager' : 'lazy' ) . '">';
 				++$index;
 				$lists .= '<a data-card="' . esc_attr( $ref ) . '" href="' . esc_url( add_query_arg( 'card', $ref, $url ) ) . '">'
 					. ( $first ? $image : '<span class="hsa-cover"><noscript>' . $image . '</noscript></span>' )
-					. '<span class="hsa-name">' . esc_html( $item['name'] ) . '</span><small>' . esc_html( self::count_label( (int) $item['count'] ) ) . '</small></a>';
+					. '<span class="hsa-name">' . esc_html( self::carried( $item['name'] ) ) . '</span><small>' . esc_html( self::count_label( (int) $item['count'] ) ) . '</small></a>';
 			}
 			$lists .= '</div>';
 		}
@@ -154,7 +206,7 @@ final class HS_Assemble_Render {
 			$date    = '';
 			$initial = '';
 			if ( null !== $tree ) {
-				$archive = $tree['stale'] || $tree['time'] < time() - 2 * DAY_IN_SECONDS;
+				$archive = $tree['stale'] || self::outdated( $tree['time'] );
 				$date    = $archive ? 'Архив за ' . wp_date( 'd.m.Y', $tree['time'] ) : 'Данные на ' . wp_date( 'j F', $tree['time'] );
 				$initial = '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '"><noscript>' . self::initial( $tree ) . '</noscript></div>';
 			}
