@@ -51,7 +51,7 @@ function wp_date( $format, $timestamp = null ) { return gmdate( $format, null ==
 function wp_json_encode( $data, $flags = 0 ) { return json_encode( $data, $flags ); }
 function plugin_dir_url( $file ) { return 'https://hs-manacost.ru/wp-content/mu-plugins/' . basename( dirname( $file ) ) . '/'; }
 function hs_deck_tiles( $cards, $name ) { return ''; }
-function hs_deck_view_switch( $flag = false, $brief = false ) { return $brief ? '<nav>Кратко</nav>' : ''; }
+function hs_deck_view_switch() { return ''; }
 class HS_Soft_Nav {
 	public static function region( string $key, string $html ): string { return $html; }
 	public static function dependency(): array { return array(); }
@@ -232,9 +232,10 @@ check( str_contains( $chart, 'data-chart="classes"' ) && str_contains( $chart, '
 check( str_contains( HS_Streamers_Charts::render( $points, false ), 'data-chart="archetypes"' ), 'A selected class must list its archetypes' );
 check( '' === HS_Streamers_Charts::render( array(), true ), 'No decks, no side sections' );
 
-// Rows of the short view: result only from real games, recording as a link.
-$row = HS_Streamers_Parts::deck_row( array( 'vod' => 'https://www.twitch.tv/videos/1', 'vod_title' => 'Топ-25 Легенды на ДК' ) + $points[0], 'Blood DK', '' );
-check( str_contains( $row, '>Запись</a>' ) && str_contains( $row, 'Топ-25 Легенды на ДК' ), 'VOD link missing' );
+// A deck tells when it was played, the place and the recording.
+$played = HS_Streamers_Parts::played( array( 'vod' => 'https://www.twitch.tv/videos/1', 'vod_title' => 'Топ-25 Легенды на ДК' ) + $points[0] );
+check( str_contains( $played, '#1' ) && str_contains( $played, '>Запись</a>' ) && str_contains( $played, 'Топ-25 Легенды на ДК' ), 'Date, place or VOD link missing' );
+check( ! str_contains( HS_Streamers_Parts::played( array( 'played' => 1704067200 ) ), '·' ), 'Unknown place and recording must not be shown' );
 check( '' === HS_Streamers_Parts::result( array( 'wins' => 1, 'losses' => 0 ), HS_Streamers_Charts::MIN_GAMES ), 'A tiny sample must not show a win rate' );
 check( 'mage' === HS_Streamers_Parts::favourite( array( array( 'class' => 'druid' ), array( 'class' => 'mage' ), array( 'class' => 'mage' ) ) ), 'Favourite class is the most played one' );
 

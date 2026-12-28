@@ -227,7 +227,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 				'wrap' => 'hscl-decks',
 			)
 		);
-		return '' === $html ? '' : hs_deck_view_switch( true ) . $html;
+		return '' === $html ? '' : hs_deck_view_switch() . $html;
 	}
 
 	/**
@@ -268,7 +268,7 @@ abstract class HS_Archetypes_Render_Sections extends HS_Archetypes_Render_Parts 
 		$note    = ! $example && '' !== $period && HS_Archetypes_Data::format_meta( $format )['patch'] !== $period
 			? '<p class="hs-arch-sample">' . esc_html( self::patch( $period ) ) . '</p>' : '';
 		if ( '' !== $html ) {
-			return $head . hs_deck_view_switch( true ) . '</div>' . $note . $html . $pager . '</section>';
+			return $head . hs_deck_view_switch() . '</div>' . $note . $html . $pager . '</section>';
 		}
 		// Without the decks plugin: each build's name, code and cards.
 		foreach ( $rows as $index => $row ) {

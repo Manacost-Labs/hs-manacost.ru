@@ -52,8 +52,8 @@ check( array( 'hs-shortcode-tool' ) === $GLOBALS['deps'], 'A shortcode can enque
 require_once dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-card-tile.php';
 
 $feed = hs_deck_view_switch();
-check( str_contains( $feed, 'data-view="deckview" aria-pressed="true"' ) && ! str_contains( $feed, 'data-hs-arch-view' ), 'Feed starts in Deckview' );
-check( str_contains( hs_deck_view_switch( true ), 'data-hs-arch-view="cards" aria-pressed="false"' ), 'Embedded view uses the host controls' );
+preg_match_all( '/data-view="([^"]+)" aria-pressed="([^"]+)".*?<span>([^<]+)</s', $feed, $views );
+check( array( array( 'deckview', 'cards', 'list' ), array( 'true', 'false', 'false' ), array( 'Картинки', 'Плитки', 'Список' ) ) === array_slice( $views, 1 ), 'Every deck list offers the same three views and starts with pictures' );
 check( '' === hs_deck_tiles( array(), 'Empty' ), 'No empty deck list' );
 $cards = array(
 	array( 'asset_id' => 'A', 'dbf_id' => 42, 'count' => 2, 'name' => 'A <1>', 'cost' => 0, 'rarity' => 'rare', 'raw_image' => '/a.png' ),

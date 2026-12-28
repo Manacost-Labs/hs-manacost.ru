@@ -99,9 +99,8 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			'hs_decks_embed',
 			'',
 			array(
-				'rows'  => $prepared,
-				'wrap'  => 'hs-fun-builds',
-				'brief' => true,
+				'rows' => $prepared,
+				'wrap' => 'hs-fun-builds',
 			)
 		);
 
@@ -160,12 +159,8 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 	private static function prepare_rows( array $rows, string $mode, string $selected ): array {
 		$resolved    = array();
 		$title_class = array();
-		$played      = array();
 		foreach ( $rows as $row ) {
-			$cards = self::main_cards( (string) $row['code'] );
-			foreach ( array_unique( array_column( $cards, 'id' ) ) as $id ) {
-				$played[ $id ] = ( $played[ $id ] ?? 0 ) + 1;
-			}
+			$cards                         = self::main_cards( (string) $row['code'] );
 			$raw                           = (string) ( $row['title'] ?? '' );
 			$hero                          = (string) ( $row['class'] ?? '' );
 			list( $name, $url )            = self::localize_title( $raw, $mode, $hero );
@@ -186,7 +181,6 @@ final class HS_Fun_Decks_Render extends HS_Archetypes_Render_Parts {
 			$row['title']      = $display;
 			$row['permalink']  = $url;
 			$row['cards_html'] = self::deck_cards_html( (string) $row['code'], $cards, $name );
-			$row['brief_html'] = HS_Fun_Decks_Parts::card( $row, $cards, $played );
 			$out[]             = $row;
 		}
 		return $out;

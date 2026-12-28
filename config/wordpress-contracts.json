@@ -1006,7 +1006,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 206
+        "line": 219
       },
       {
         "name": "_deck_code",
@@ -1818,14 +1818,14 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 166
+        "line": 179
       },
       {
         "name": "_hs_deck_archived",
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 203
+        "line": 216
       },
       {
         "name": "_hs_deck_archived",
@@ -10874,14 +10874,14 @@
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 166
+        "line": 179
       },
       {
         "name": "edit_post",
         "resolved": true,
         "api": "current_user_can",
         "file": "wordpress/plugins/wp-manacost-decks_old/components/cards/trait-embeds.php",
-        "line": 203
+        "line": 216
       },
       {
         "name": "edit_post",

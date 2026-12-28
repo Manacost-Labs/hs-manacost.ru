@@ -28,7 +28,7 @@ for (const [name, path] of [['standard', '/archetypes/'], ['wild', '/archetypes/
 	const html = await answer.text();
 	writeFileSync(`${out}/html/${name}.html`, html);
 	if (name === 'detail') {
-		check(html.includes('hs-view-deckview hs-arch-builds') && html.includes('data-hs-arch-view="deckview" aria-pressed="true"'),
+		check(html.includes('hs-view-deckview hs-arch-builds') && html.includes('data-view="deckview" aria-pressed="true"'),
 			'Deckview is selected in the server markup, before scripts run');
 	}
 	const main = html.slice(html.indexOf('<main id="hs-archetypes"'), html.indexOf('</main>', html.indexOf('<main id="hs-archetypes"')));

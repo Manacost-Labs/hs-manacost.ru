@@ -6,31 +6,6 @@
 (function () {
 	'use strict';
 	var root = document.getElementById('hscl-root');
-	// Keep the card library's view independent of the main feed, including on Back.
-	function deckView(view) {
-		var feed = root.querySelector('.hscl-decks[data-hs-decks-embed]');
-		if (!feed) {
-			return;
-		}
-		var selected = view || 'deckview';
-		try {
-			if (view) {
-				localStorage.setItem('hscl-decks-view-v2', view);
-			} else {
-				var saved = localStorage.getItem('hscl-decks-view-v2');
-				if (saved === 'cards' || saved === 'list') selected = saved;
-			}
-		} catch (error) {
-			// Private browsing can disable persistence.
-		}
-		feed.classList.toggle('hs-view-list', selected === 'list');
-		feed.classList.toggle('hs-view-deckview', selected === 'deckview');
-		if (selected === 'deckview') feed.dispatchEvent(new CustomEvent('hs:deckview', { bubbles: true }));
-		root.querySelectorAll('.hscl-builds [data-hs-arch-view]').forEach(function (button) {
-			button.setAttribute('aria-pressed', String(button.dataset.hsArchView === selected));
-		});
-	}
-
 	// Keep native controls until the keyboard-accessible player is ready.
 	function soundPlayer(audio) {
 		const label = audio.getAttribute('aria-label');
@@ -90,15 +65,7 @@
 	if (root) {
 		prepareSounds();
 		document.addEventListener('hscl:navigated', prepareSounds);
-		root.addEventListener('click', function (event) {
-			var button = event.target.closest('.hscl-builds [data-hs-arch-view]');
-			if (button) {
-				deckView(button.dataset.hsArchView);
-			}
-		});
 		document.documentElement.classList.add('hscl-decks-ready');
-		deckView();
-		document.addEventListener('hscl:navigated', function () { deckView(); });
 	}
 
 	if (!root || !window.hsSoftNav || !window.fetch || !window.DOMParser || !window.history.pushState || !window.AbortController) {
@@ -343,8 +310,6 @@
 			script.id = file.id;
 			script.src = file.url;
 			script.async = false;
-			// The deck script takes its cue from the event the view choice sends.
-			script.onload = function () { deckView(); };
 			document.body.appendChild(script);
 		});
 	}

@@ -62,91 +62,12 @@ html[data-hs-theme="dark"] #hs-fun-decks {
 }
 
 #hs-fun-decks .hs-fun-builds .hs-decks-grid {
-	align-items: stretch;
 	gap: 20px;
 }
 
-#hs-fun-decks .hs-fun-builds:not(.hs-view-brief) .deck-card {
-	display: flex;
-	flex-direction: column;
+#hs-fun-decks .hs-fun-builds .deck-card {
 	border-color: var(--fun-line);
 	box-shadow: none;
-}
-
-/* Short cards: key card art, the deck's telling cards, results and the code. */
-#hs-fun-decks .hs-view-brief .hs-decks-grid {
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-	gap: 18px;
-}
-
-#hs-fun-decks .hs-view-brief .deck-card > .deck-brief {
-	display: grid;
-	grid-template: auto auto 1fr / minmax(0, 1fr) auto;
-	align-items: end;
-	height: 100%;
-	box-sizing: border-box;
-	overflow: hidden;
-	border: 1px solid var(--hs-line);
-	border-radius: 6px;
-}
-
-#hs-fun-decks .deck-brief :is(.hs-cover, .hs-alg-tiles) {
-	grid-column: 1 / -1;
-}
-
-#hs-fun-decks .deck-brief .hs-cover {
-	height: 190px;
-	text-decoration: none;
-}
-
-/* Square card art keeps its subject in the middle, away from the dark frame. */
-#hs-fun-decks .deck-brief .hs-cover > img {
-	transform: scale(1.5);
-	transform-origin: 50% 34%;
-}
-
-#hs-fun-decks .deck-brief h3 {
-	margin: 0 0 5px;
-	color: #fff;
-	font: 700 19px/1.2 Roboto, Arial, sans-serif;
-}
-
-#hs-fun-decks .deck-brief .hs-alg-tiles {
-	margin: 12px 12px 0;
-}
-
-#hs-fun-decks .deck-brief .hs-fun-facts {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	align-self: center;
-	gap: 0 14px;
-	margin: 0;
-	padding: 12px;
-	color: var(--hs-muted);
-	font: 400 14px/1.3 Roboto, Arial, sans-serif;
-}
-
-#hs-fun-decks .hs-fun-facts b {
-	font-size: 20px;
-}
-
-#hs-fun-decks .hs-fun-facts .is-up {
-	color: var(--hs-tool-good);
-}
-
-#hs-fun-decks .hs-fun-facts .is-down {
-	color: var(--hs-bad);
-}
-
-#hs-fun-decks .hs-view-brief .deck-brief .copy-code-btn {
-	align-self: center;
-	margin: 12px;
-}
-
-#hs-fun-decks .hs-fun-builds .deck-card .deck-code-field {
-	margin-top: auto;
-	padding-top: 8px;
 }
 
 @media (min-width: 860px) {

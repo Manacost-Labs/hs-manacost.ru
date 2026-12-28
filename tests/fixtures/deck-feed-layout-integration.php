@@ -919,12 +919,11 @@ hs_integration_assert(
 );
 preg_match_all('/class="hs-view-btn" data-view="([^"]+)" aria-pressed="([^"]+)"/', $feed_html, $view_buttons);
 hs_integration_assert(
-    str_contains($feed_html, 'class="hs-view-toggle hs-decks-view-switch" role="group" aria-label="Вид ленты"')
+    str_contains($feed_html, 'class="hs-view-toggle hs-decks-view-switch" role="group" aria-label="Вид колод"')
         && str_contains($feed_html, 'hs-decks-container-server hs-view-deckview')
         && $view_buttons[1] === ['deckview', 'cards', 'list']
         && $view_buttons[2] === ['true', 'false', 'false']
-        && !str_contains($feed_html, 'data-hs-arch-view')
-        && str_contains($feed_html, 'hs-decks-feed-view-v2'),
+        && str_contains($feed_html, 'hs-decks-view-v3'),
     'feed has no view toggle or early view script'
 );
 delete_transient('hs_decks_card_mana_v1');

@@ -657,7 +657,7 @@ class HS_Decks_Manager {
         ob_start();
         ?>
         <div class="hs-decks-container hs-decks-container-server hs-view-deckview">
-            <script>try{const v=localStorage.getItem('hs-decks-feed-view-v2');if(v==='list'||v==='cards')document.currentScript.parentNode.classList.replace('hs-view-deckview','hs-view-'+v);}catch(e){}</script>
+            <?php echo self::VIEW_SCRIPT; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Constant. ?>
             <?php do_action('hs_decks_feed_before', $filters + array('updated' => $feed['updated'] ?? 0), $atts); ?>
             <form class="hs-decks-filters hs-decks-filters-server" id="hs-decks-filter-form" method="get" action="<?php echo esc_url($filter_action); ?>" role="search" aria-label="Фильтры колод">
                 <input type="hidden" id="hs-page" value="<?php echo esc_attr($filters['page']); ?>">

@@ -741,7 +741,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 }
 
 /* The feed supplies the shared view switch styles once builds are embedded. */
-#hs-archetypes:not(.is-enhanced) :is(.hs-arch-view-toggle, .hs-arch-unfold) {
+#hs-archetypes:not(.is-enhanced) :is(.hs-decks-view-switch, .hs-arch-unfold) {
 	visibility: hidden;
 }
 
@@ -882,7 +882,7 @@ html[data-hs-theme="dark"] #hs-archetypes {
 #hs-archetypes .hs-arch-section__head {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0 16px;
+	gap: 8px 16px;
 	align-items: flex-end;
 	justify-content: space-between;
 	margin: 0 0 14px;
@@ -900,10 +900,9 @@ html[data-hs-theme="dark"] #hs-archetypes {
 	margin: 0;
 }
 
-/* «Картинки»: feed cards side by side, as in the feed; «Список»: one row each. */
+/* «Плитки»: feed cards side by side, as in the feed; «Список»: one row each. */
 #hs-archetypes .hs-decks-container-server:not(.hs-view-list, .hs-view-deckview) .hs-decks-grid {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-	align-items: start;
 	gap: 16px;
 }
 

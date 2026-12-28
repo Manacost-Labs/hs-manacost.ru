@@ -197,7 +197,6 @@ final class HS_Streamers_Page {
 		HS_Card_Tile::enqueue();
 		wp_enqueue_style( 'hs-streamers', plugin_dir_url( __FILE__ ) . 'streamers.css', array(), (string) filemtime( __DIR__ . '/streamers.css' ) );
 		HS_Soft_Nav::enqueue_controls( 'hs-streamers' );
-		wp_enqueue_script( 'hs-embedded-deck-view', plugins_url( '../common-virtual-page/deck-view.js', __FILE__ ), array(), (string) filemtime( __DIR__ . '/../common-virtual-page/deck-view.js' ), true );
 		// A direct visit to an empty detail filter has no deck assets. Use normal links to load them.
 		$dependencies = self::$slug && ! self::$view['rows'] ? array() : HS_Soft_Nav::dependency();
 		wp_enqueue_script( 'hs-streamers', plugin_dir_url( __FILE__ ) . 'streamers.js', $dependencies, (string) filemtime( __DIR__ . '/streamers.js' ), true );

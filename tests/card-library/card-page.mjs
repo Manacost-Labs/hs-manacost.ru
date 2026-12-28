@@ -61,7 +61,7 @@ for (const kinds of [['normal', 'golden'], ['normal', 'golden', 'diamond', 'sign
 			return new Promise((resolve, reject) => { window.rejectGold = reject; });
 		};
 	}, golden);
-	await cold.addInitScript(() => localStorage.setItem('hscl-decks-view', 'cards'));
+	await cold.addInitScript(() => localStorage.setItem('hscl-decks-view-v2', 'cards'));
 	await cold.goto(base + fixture.card.path, { waitUntil: 'domcontentloaded' });
 	check(await cold.locator('.hscl-decks.hs-view-deckview').count() === 1, 'Default card feed is Deckview');
 	const figure = cold.locator('[data-render-id]');
@@ -110,12 +110,10 @@ await page.route(metadata, route => route.fulfill({
 	headers: { 'Access-Control-Allow-Origin': '*' },
 	json: { data: { id: fixture.card.id, token_ids: [child, 'JAIL_EVENT_100t', child, '../bad'], renders: { normal: variant('normal'), signature: variant('signature'), golden: null } } },
 }));
-let renders = 0;
 const stylesRequested = new Set();
 let extraDeckRequests = 0;
 let uploadedDeckRequests = 0;
 await page.route('https://api.decks.hs-manacost.ru/render**', route => {
-	renders++;
 	stylesRequested.add(new URL(route.request().url()).searchParams.get('image_style'));
 	if (route.request().url().includes('AAECAwQFBgcJ')) extraDeckRequests++;
 	if (route.request().url().includes('AAECAwQFBgcK')) uploadedDeckRequests++;
@@ -209,10 +207,10 @@ check(await single.evaluate(card => card.offsetHeight < innerHeight - 200 &&
 	'A landscape Deckview does not stretch to fill the screen');
 // A deck without its own picture shows Deckview: the feed view saved by the reader does not apply in articles.
 for (const saved of ['list', 'cards']) {
-	await page.evaluate(view => localStorage.setItem('hs-decks-view', view), saved);
+	await page.evaluate(view => localStorage.setItem('hs-decks-view-v3', view), saved);
 	await page.reload();
 	await single.locator('.hs-deckview img').waitFor();
-	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view')) === saved,
+	check(!await single.locator('.deck-list-row').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view-v3')) === saved,
 		'Article keeps Deckview with the saved ' + saved + ' feed view');
 }
 // The main feed already has a saved parchment. Pictures shows individual cards instead.
@@ -222,8 +220,8 @@ await page.route(feedPath, async route => {
 	const source = await route.fetch({ url: base + fixture.card.path });
 	const html = (await source.text()).replace(/<body[^>]*>/i, match => match +
 		'<div class="hs-decks-container hs-decks-container-server hs-view-deckview">' +
-		'<div class="hs-view-toggle"><button class="hs-view-btn" data-view="deckview">Deckview</button>' +
-		'<button class="hs-view-btn" data-view="cards">Картинки</button><button class="hs-view-btn" data-view="list">Список</button></div>' +
+		'<div class="hs-view-toggle"><button class="hs-view-btn" data-view="deckview">Картинки</button>' +
+		'<button class="hs-view-btn" data-view="cards">Плитки</button><button class="hs-view-btn" data-view="list">Список</button></div>' +
 		'<div class="hs-decks-grid" id="decks-grid" data-server-feed="1"><div class="deck-card">' +
 		'<div class="deck-header">Колода</div><div class="deck-image deck-feed-preview"><img src="https://api.decks.hs-manacost.ru/static/generated/test.jpg" alt="Колода"></div>' +
 		'<div class="deck-image deck-image--cards"><a class="hs-alg-tile" href="/library/">Озарение</a></div>' +
@@ -232,9 +230,13 @@ await page.route(feedPath, async route => {
 		'<img class="deck-img-clickable" src="data:image/png,invalid" srcset="data:image/png,invalid 1x" data-fallback="https://api.decks.hs-manacost.ru/static/generated/test.jpg" alt="Колода"') : html;
 	await route.fulfill({ response: source, body });
 });
-await page.evaluate(() => localStorage.setItem('hs-decks-feed-view', 'cards'));
+// Choices of the old separate switches do not hide the new default.
+await page.evaluate(() => {
+	localStorage.removeItem('hs-decks-view-v3');
+	['hs-decks-feed-view-v2', 'hs-decks-view-v2', 'hs-decks-brief-view'].forEach(key => localStorage.setItem(key, 'cards'));
+});
 await page.goto(feedPath);
-const feedButton = view => page.locator('.hs-view-toggle [data-view="' + view + '"]');
+const feedButton = view => page.locator('.hs-decks-container > .hs-view-toggle [data-view="' + view + '"]');
 const storedImage = page.locator('#decks-grid .deck-feed-preview');
 const cardTiles = page.locator('#decks-grid .deck-image--cards');
 await expect(feedButton('deckview')).toHaveAttribute('aria-pressed', 'true');
@@ -255,14 +257,11 @@ brokenFeedPreview = true;
 await page.reload();
 await expect.poll(() => storedImage.locator('img').evaluate(image => image.naturalWidth)).toBe(600);
 check(extraDeckRequests === 0, 'Saved feed previews require no duplicate Deckview request');
-// A saved feed choice should not switch the card library away from its default.
+// One choice serves the feed and the card pages.
 await page.goto(base + fixture.card.path);
 await expect(page.locator('.hscl-builds [data-view="deckview"]')).toHaveAttribute('aria-pressed', 'true');
 await expect(page.locator('.hscl-decks .hs-deckview img')).toBeVisible();
 await page.locator('.hscl-builds [data-view="cards"]').press('Enter');
-// The card page below counts its own Deckview requests.
-renders = 0;
-await page.evaluate(() => localStorage.setItem('hs-decks-view-v2', 'list'));
 let response = await page.goto(`${base}${fixture.card.path}`);
 const versions = page.locator('.hscl-versions [data-kind]');
 await versions.first().waitFor();
@@ -404,7 +403,6 @@ await page.keyboard.press('Escape');
 await page.locator('dialog.hs-lightbox[open]').waitFor({ state: 'hidden' });
 const tags = await head(page);
 check(local(tags.canonical[0]) === fixture.card.path && !tags.robots.includes('noindex') && tags.description.length >= 70, 'Card page is indexable with its own canonical');
-check(renders === 0, 'Saved pictures view skips Deckview');
 const deck = page.locator('.hscl-decks[data-hs-decks-embed]');
 check(await deck.locator('.deck-image--cards .hs-alg-tile').first().isVisible(), 'The card page embeds feed cards with tiles');
 const deckArt = deck.locator('.hs-arch-tiles .hs-alg-tile__art').first();
@@ -464,7 +462,9 @@ check(stylesRequested.size === 1 && stylesRequested.has('parchment'), 'Only requ
 await deck.locator('.deck-header').evaluate(header => Promise.all(header.getAnimations().map(a => a.finished)));
 check(await deck.evaluate(card => card.querySelector('.hs-deckview').getBoundingClientRect().top -
 	card.querySelector('.deck-header').getBoundingClientRect().bottom >= 12), 'Gap between chips and parchment');
-check(renders === 1 && await page.evaluate(() => localStorage.getItem('hscl-decks-view-v2') === 'deckview' && localStorage.getItem('hs-decks-view-v2') === 'list'), 'Deckview loads on demand and persists independently');
+// Counted by the open page itself: the one being left can still ask for a picture while a reload is on its way.
+const renders = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => entry.name.startsWith('https://api.decks.hs-manacost.ru/render')).length);
+check(renders === 1 && await page.evaluate(() => localStorage.getItem('hs-decks-view-v3')) === 'deckview', 'A picture is requested once for all views and the choice is remembered');
 await page.locator('.hscl-builds [data-view="list"]').click();
 // Simulate two decoders that never finish and shorten only their watchdogs.
 await page.evaluate(() => {
@@ -543,7 +543,7 @@ check(await rankLink.count() === 1, 'The card page offers another rank');
 	check(page.url() === `${base}${fixture.card.path}` && await marked(), 'Back returns to the default rank');
 	check(await deck.locator('.deck-list-row').isVisible() && await page.locator('.hscl-builds [data-view="list"]').getAttribute('aria-pressed') === 'true', 'Back restores the chosen deck view');
 	await page.locator('.hscl-builds [data-view="cards"]').click();
-	check(await deck.locator('.deck-image--cards').isVisible() && await page.evaluate(() => localStorage.getItem('hscl-decks-view-v2') === 'cards' && localStorage.getItem('hs-decks-view-v2') === 'list'), 'The card page remembers its own view');
+	check(await deck.locator('.deck-image--cards').isVisible() && await page.evaluate(() => localStorage.getItem('hs-decks-view-v3')) === 'cards', 'The card page remembers the view');
 }
 check((await page.locator('.hs-cat-head__crumbs').textContent()).includes('Библиотека карт'), 'Breadcrumbs lead to the library');
 await page.screenshot({ path: `${shots}/card-desktop.png`, animations: 'disabled' });

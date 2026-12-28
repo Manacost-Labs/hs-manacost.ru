@@ -136,14 +136,6 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 				$css_ver = is_file( __DIR__ . '/page.css' ) ? (string) filemtime( __DIR__ . '/page.css' ) : '2';
 				wp_enqueue_style( 'hs-fun-decks', plugin_dir_url( __FILE__ ) . 'page.css', array(), $css_ver );
 				HS_Soft_Nav::enqueue_controls( 'hs-fun-decks' );
-				$view_js = __DIR__ . '/../common-virtual-page/deck-view.js';
-				wp_enqueue_script(
-					'hs-embedded-deck-view',
-					plugins_url( '../common-virtual-page/deck-view.js', __FILE__ ),
-					array(),
-					is_file( $view_js ) ? (string) filemtime( $view_js ) : '1',
-					true
-				);
 				// A direct visit to an empty filter has no deck feed assets; keep normal links so they load on exit.
 				$deps   = $has_rows && class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::dependency() : array();
 				$js_ver = is_file( __DIR__ . '/page.js' ) ? (string) filemtime( __DIR__ . '/page.js' ) : '1';
@@ -204,7 +196,6 @@ final class HS_Fun_Decks_Page extends HS_Archetypes_Render_Parts {
 	public static function exclude_script( $rules ) {
 		if ( is_array( $rules ) ) {
 			$rules[] = self::SCRIPT_PATH;
-			$rules[] = '/common-virtual-page/deck-view.js';
 		}
 		return $rules;
 	}

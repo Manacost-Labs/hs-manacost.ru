@@ -774,9 +774,9 @@ add_filter('hs_decks_embed', $feed);
 $embed = HS_Archetypes_Render::card_builds($first_build['cards'][0][0]);
 $transients[$shard][$dbf] = $containing;
 check(str_contains($embed, 'data-hs-decks-embed'), 'Library uses the shared feed');
-preg_match_all('/data-view="([^"]+)" data-hs-arch-view="\1" aria-pressed="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/s', $embed, $buttons);
+preg_match_all('/data-view="([^"]+)" aria-pressed="([^"]+)"[^>]*>.*?<span>([^<]+)<\/span>/s', $embed, $buttons);
 check(['deckview', 'cards', 'list'] === $buttons[1] && ['true', 'false', 'false'] === $buttons[2]
-    && ['Deckview', 'Картинки', 'Список'] === $buttons[3], 'Embedded choices match the feed order and select only Deckview');
+    && ['Картинки', 'Плитки', 'Список'] === $buttons[3], 'Embedded choices match the feed order and select only pictures');
 unset($GLOBALS['hooks']['hs_decks_embed'], $GLOBALS['hooks']['hs_deck_card_path']);
 check([] === HS_Archetypes_Links::for_card(99999999), 'Unplayed cards have no suggested decks');
 check(isset($GLOBALS['actions']['hs_archetypes_lookup_updated'][0]) && false === $autoload[HS_Archetypes_Links::LOOKUP], 'The deck card lookup is stored apart and tells the feed to rebuild');
