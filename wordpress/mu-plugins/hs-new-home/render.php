@@ -117,12 +117,13 @@ final class HS_New_Home_Render extends HS_New_Home_Parts {
 	}
 
 	/**
-	 * Deck of the day.
+	 * Deck of the day over the hero of its class.
 	 *
 	 * @param array<string, mixed> $deck Deck.
 	 */
 	private static function daily( array $deck ): string {
-		return '<article class="hsh-daily" style="--hsh-art:url(' . esc_url( HS_New_Home_Page::asset( 'img/deck-of-day.webp' ) ) . ')">'
+		$art = '' === $deck['class'] ? '' : ' style="--hsh-art:url(' . esc_url( HS_Archetypes_Render_Parts::category_base() . 'art/class-' . $deck['class'] . '.webp' ) . ')"';
+		return '<article class="hsh-daily"' . $art . '>'
 			. '<h3>' . self::icon( 'std' ) . 'Колода дня</h3>'
 			. '<a class="hsh-daily__deck" href="' . esc_url( $deck['url'] ) . '"><strong>' . esc_html( $deck['title'] ) . '</strong>'
 			. '<span><b>' . esc_html( number_format( $deck['winrate'], 1, ',', '' ) ) . '%</b> побед · ' . esc_html( number_format_i18n( $deck['games'] ) ) . ' ' . esc_html( HS_Archetypes_Render_Parts::plural( $deck['games'], 'игра', 'игры', 'игр' ) )
