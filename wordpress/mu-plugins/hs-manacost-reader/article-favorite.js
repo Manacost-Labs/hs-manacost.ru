@@ -59,6 +59,36 @@
   function validStatus(data) {
     return data?.favorite?.postId === postId && typeof data.favorite.saved === 'boolean' && typeof data.csrfToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(data.csrfToken);
   }
+  function observeReading() {
+    const article = document.querySelector('.td-post-content');
+    if (!article) return;
+    let timer;
+    function stop() {
+      clearTimeout(timer);
+      removeEventListener('scroll', check);
+      document.removeEventListener('visibilitychange', start);
+    }
+    function check() {
+      const { top, height } = article.getBoundingClientRect();
+      if (document.hidden || !height || top + height / 2 > innerHeight || top + height <= 0) return;
+      stop();
+      if (/(?:^|; *)hs_reading_paused=1(?:;|$)/.test(document.cookie)) return;
+      void request('/reader-api/v1/reading-history', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Reader-CSRF': csrf },
+        body: JSON.stringify({ postId }), keepalive: true,
+      }).catch(() => {});
+    }
+    function start() {
+      clearTimeout(timer);
+      removeEventListener('scroll', check);
+      if (!document.hidden) timer = setTimeout(() => {
+        addEventListener('scroll', check, { passive: true });
+        check();
+      }, 10000);
+    }
+    document.addEventListener('visibilitychange', start);
+    start();
+  }
   async function load(showFailure = false) {
     if (stopped) return false;
     if (statusRequest) return statusRequest;
@@ -70,6 +100,7 @@
         if (response.status === 401) { unavailable(showFailure); return false; }
         if (!response.ok || !validStatus(data)) throw new Error('favorite_status');
         saved = data.favorite.saved; csrf = data.csrfToken; known = true; guest = false; hydrating = false; login.hidden = true; say(''); render();
+        observeReading();
         if (takePending() && !saved) setTimeout(() => { void change(); }, 0);
         return true;
       } catch {

@@ -1,3 +1,4 @@
+import { ReaderReadingHistory } from './reading-history.js';
 import { ReaderComments } from './comments-store.js';
 import { ReaderCommentAttachments } from './comment-attachments.js';
 import { ReaderArticleFavorites } from './article-favorites.js';
@@ -23,6 +24,7 @@ export function createCommunity({ options, db, cursorKey, env = process.env, tra
   const attachments = new ReaderCommentAttachments({ db, issuer: options.issuer });
   const comments = new ReaderComments({ db, issuer: options.issuer, origin: options.origin, attachments });
   const favorites = new ReaderArticleFavorites({ db, issuer: options.issuer, cursorKey });
+  const history = new ReaderReadingHistory({ db });
   const boundary = Object.freeze({ origin: options.origin, deployment: options.deployment });
-  return { comments, attachments, favorites, editorial, favoriteEditorial, entitlements, permissions, boundary };
+  return { comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, boundary };
 }

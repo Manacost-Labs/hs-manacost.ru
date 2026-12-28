@@ -2399,7 +2399,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-new-home/posts.php",
-        "line": 150
+        "line": 172
       },
       {
         "name": "_hs_tooltips_enabled",
@@ -2952,7 +2952,7 @@
         "resolved": true,
         "api": "get_post_meta",
         "file": "wordpress/mu-plugins/hs-new-home/posts.php",
-        "line": 87
+        "line": 109
       },
       {
         "name": "su_slide_link",

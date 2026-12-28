@@ -251,6 +251,11 @@ function hs_manacost_reader_account_shell( array $config = array() ): string {
 		. '<div class="mc-reader__form-actions"><button class="mc-reader__button mc-ui-button" data-reader-save-profile type="submit">' . hs_manacost_reader_account_icon( 'check' ) . '<span>Сохранить изменения</span></button>'
 		. '<button class="mc-reader__button mc-ui-button mc-ui-button--secondary" data-reader-retry-profile type="button" hidden>' . hs_manacost_reader_account_icon( 'retry' ) . '<span>Повторить</span></button>'
 		. '<button class="mc-reader__button mc-ui-button mc-ui-button--secondary" data-reader-reload-version type="button" hidden>' . hs_manacost_reader_account_icon( 'retry' ) . '<span>Обновить версию</span></button></div>'
+		. '<fieldset class="mc-reader__social-fields"><legend class="mc-ui-label">История чтения</legend>'
+		. '<p class="mc-reader__social-help mc-ui-help">Для рекомендаций на главной сохраняем до 100 прочитанных статей за 45 дней. История видна только вам.</p>'
+		. '<label><input type="checkbox" data-reading-paused> Не сохранять историю на этом устройстве</label>'
+		. '<button type="button" class="mc-reader__text-button mc-ui-button mc-ui-button--text" data-reading-clear>Очистить историю чтения</button>'
+		. '<p class="mc-ui-help" data-reading-status role="status"></p></fieldset>'
 		. '</div></div></form><footer class="mc-reader__footer"><a class="mc-reader__back" href="/">'
 		. hs_manacost_reader_account_icon( 'back' ) . '<span>' . esc_html__( 'Вернуться к материалам', 'hs-manacost-reader' ) . '</span></a></footer></div></section>';
 }
