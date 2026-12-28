@@ -539,6 +539,7 @@ try {
       const expire = async how => { signedIn = false; await (how === 'save' ? save.click() : page.evaluate(() => dispatchEvent(new Event('focus')))); await expect(waiting).toBeVisible(); };
       for (const how of ['focus', 'save']) {
         await type(); await expire(how);
+        await page.evaluate(() => dispatchEvent(new Event('focus'))); await page.waitForLoadState('networkidle'); await expect(waiting).toBeVisible(); // The next check does not hide the reason.
         await expect(bio).toBeHidden(); await expect(bio).toHaveValue(''); assert.equal(await asksBeforeLeaving(), false, 'the way to the sign-in is free');
         // The sign-in leads through other pages; the failed first try changes nothing.
         await page.goto(`${origin}/account/?login=failed`); await expect(account.getByText('Не получилось завершить вход')).toBeVisible();
@@ -556,11 +557,22 @@ try {
         await page.evaluate(value => sessionStorage.setItem('hs-reader-profile-draft', JSON.stringify(value)), record);
         await page.reload(); await expect(ownHeading).toHaveText('Борис'); await expect(bio).toHaveValue(''); assert.equal(await stored(), null);
       }
+      // A page that nobody has touched yet leaves without a question, so the returned text waits again.
+      await type(); await expire('focus'); signedIn = true;
+      const fresh = await context.newPage(), cdp = await context.newCDPSession(fresh);
+      const quiet = async expression => (await cdp.send('Runtime.evaluate', { expression, userGesture: false, returnByValue: true })).result.value;
+      const record = await stored(); await fresh.addInitScript(value => { if (!sessionStorage.getItem('seen')) { sessionStorage.setItem('seen', '1'); sessionStorage.setItem('hs-reader-profile-draft', value); } }, record);
+      let questions = 0; fresh.on('dialog', dialog => { questions++; void dialog.accept(); });
+      const back = () => expect.poll(() => quiet("document.querySelector('[data-reader-bio]')?.value")).toBe('Длинный рассказ');
+      await fresh.goto(`${origin}/account/`); await back(); assert.equal(await quiet('navigator.userActivation.hasBeenActive'), false);
+      await fresh.reload(); await back(); assert.equal(questions, 0); await fresh.close(); await page.evaluate(() => sessionStorage.removeItem('hs-reader-profile-draft'));
       // Whoever was asked and left has lost the text by choice. Safari on a phone never asks, so there it waits. The logout keeps nothing.
       await type(); assert.equal(await asksBeforeLeaving(), true); await page.evaluate(() => dispatchEvent(new Event('pagehide'))); assert.equal(await stored(), null);
       await type(); await page.evaluate(() => dispatchEvent(new Event('pagehide'))); assert.ok(await stored());
       await page.goto(`${origin}/account/`); await expect(bio).toHaveValue('Длинный рассказ');
+      await page.evaluate(() => sessionStorage.setItem('hs-reader-comment-draft', '{"postId":7,"body":"Комментарий"}'));
       page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: 'Выйти', exact: true }).click(); await expect.poll(() => signedIn).toBe(false); assert.equal(await stored(), null);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('hs-reader-comment-draft')), null, 'the text of a comment goes with the logout too');
     },
     async 'a signed-in reader sees somebody else at once'() {
       reset(); await remember(); await page.goto(`${origin}/account/`); await expect(ownHeading).toHaveText('Алиса');

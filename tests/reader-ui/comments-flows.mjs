@@ -531,6 +531,12 @@ try {
   assert.equal(await page.locator('[data-comments-body]').inputValue(), 'Не потерять текст');
   // The text returns after the sign-in, once and only to its author; an edit made while signed out counts.
   const keptDraft = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('hs-reader-comment-draft')));
+  const keptOwner = await keptDraft(); assert.ok(keptOwner.owner && keptOwner.owner !== otherId);
+  // Somebody who clears the field and writes anew writes their own text.
+  await page.locator('[data-comments-body]').fill(''); assert.equal(await keptDraft(), null);
+  await page.evaluate(draft => sessionStorage.setItem('hs-reader-comment-draft', JSON.stringify(draft)), keptOwner);
+  await page.route('**/reader-api/v1/bootstrap*', route => route.fulfill({ status: 401, json: {} }));
+  await page.reload(); await expect(page.locator('[data-comments-body]')).toHaveValue('Не потерять текст'); await page.unroute('**/reader-api/v1/bootstrap*');
   await page.locator('[data-comments-body]').fill('Не потерять текст, дописано');
   meFields.avatarUrl = 'https://evil.test/photo.png';
   await loadComments();

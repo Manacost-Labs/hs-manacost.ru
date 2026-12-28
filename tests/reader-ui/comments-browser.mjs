@@ -392,10 +392,13 @@ try {
     assert.deepEqual(seen.size, size); assert.ok(seen.edge[0] > 120 && seen.edge[1] < 60, `nothing is cut off at the side: ${seen.edge}`);
     await page.reload(); await page.getByRole('textbox', { name: 'Комментарий' }).waitFor();
   }
+  await page.locator('[data-comments-attachment-input]').setInputFiles({ name: 'small.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]) }); await ready.waitFor();
   const uploadsBeforeBroken = attachmentUploads;
   await page.locator('[data-comments-attachment-input]').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024, 1) });
   await page.getByText('Изображение больше 4 МБ. Выберите файл меньшего размера.').waitFor(); assert.equal(attachmentUploads, uploadsBeforeBroken);
-  await page.waitForFunction(() => !document.querySelector('[data-comments-attachment-picker]').disabled && document.querySelector('[data-comments-attachment-preview]').hidden);
+  await page.waitForFunction(() => !document.querySelector('[data-comments-attachment-picker]').disabled);
+  assert.equal(await ready.isVisible(), true, 'a refused file leaves the picture chosen before'); await page.locator('[data-comments-attachment-remove]').click();
+  await page.waitForFunction(() => document.querySelector('[data-comments-attachment-preview]').hidden && !document.querySelector('[data-comments-attachment-picker]').disabled);
 
   attachmentResponse = { status: 503, body: { error: 'attachment_busy' } };
   await page.locator('[data-comments-attachment-input]').setInputFiles({

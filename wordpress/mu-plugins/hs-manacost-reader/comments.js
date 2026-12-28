@@ -212,13 +212,13 @@
     requests.clear();
   }
   function expired() {
-    const text = body.value, parent = parentId, answer = reply.textContent, owner = me?.id || null;
+    const text = body.value, parent = parentId, answer = reply.textContent, owner = me?.id || null, picture = stagedAttachment || attachmentUploading;
     invalidate(); resetPrivate();
     if (text) {
       body.value = text; parentId = parent; draftOwner = owner;
       reply.textContent = answer; reply.hidden = cancel.hidden = !parent; controls(); saveDraft();
     }
-    const message = `Сессия завершена. Войдите снова${text ? ': текст комментария сохранён' : ''}.`;
+    const message = `Сессия завершена. Войдите снова${text ? `: текст комментария сохранён${picture ? ', картинку прикрепите снова' : ''}` : ''}.`;
     login.hidden = false; say(message);
     // The loaded thread clears the status line; the reader still has to see why the form changed.
     if (visible) void loadComments().then(loaded => { if (loaded) say(message); });
@@ -538,18 +538,23 @@
     const previous = stagedAttachment;
     const ticket = generation;
     attachmentUploading = true;
-    clearAttachment();
-    previewAttachment(file, 'Подготавливаем изображение…');
+    // The picture chosen before stays until the new one is known to fit.
+    if (!previous) previewAttachment(file, 'Подготавливаем изображение…');
     controls();
     try {
-      if (previous) {
-        if (!(await discardAttachment(previous.id)).response.ok) throw new Error('attachment_discard_failed');
-      }
+      const source = URL.createObjectURL(file);
       // The service stores at most 1600 px on the longer side.
-      const image = await (window.hsManacostReaderFitImage?.(file, attachmentPreviewUrl, { edge: 1600, weight: 512 * 1024 }) ?? file);
+      const image = await (window.hsManacostReaderFitImage?.(file, source, { edge: 1600, weight: 512 * 1024 }) ?? file);
+      URL.revokeObjectURL(source);
       if (!current(ticket)) throw stale;
-      if (!image) { say(tooLargeText); clearAttachment(); return; }
-      if (image !== file) previewAttachment(image, 'Загружаем изображение…');
+      if (!image) {
+        say(tooLargeText);
+        if (!previous) clearAttachment(); else if (attachmentInput) attachmentInput.value = '';
+        return;
+      }
+      clearAttachment();
+      previewAttachment(image, 'Загружаем изображение…');
+      if (previous && !(await discardAttachment(previous.id)).response.ok) throw new Error('attachment_discard_failed');
       // The service itself gives a picture ten seconds and then says so; wait for that answer.
       const { response, data } = await request('/reader-api/v1/comment-attachments', {
         method: 'PUT', body: image,
@@ -667,7 +672,11 @@
   document.addEventListener('keyup', event => {
     if (event.key === 'Tab') finishWriting(event);
   });
-  body.addEventListener('input', updateCount);
+  body.addEventListener('input', () => {
+    // An emptied field belongs to whoever writes next.
+    if (draftOwner && !body.value) { draftOwner = null; saveDraft(); }
+    updateCount();
+  });
   login.querySelector('a').addEventListener('click', saveDraft);
   body.addEventListener('paste', event => {
     const item = [...(event.clipboardData?.items || [])].find(candidate => attachmentTypes.has(candidate.type));

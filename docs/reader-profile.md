@@ -107,8 +107,9 @@ When the session ends under unsaved text, the page is cleared all the same, and 
 text waits in sessionStorage of the tab (`hs-reader-profile-draft`) for an hour. It
 returns once, after a sign-in to the same profile; another account removes it.
 Safari on a phone never asks before leaving, so there the text waits as well. The
-logout keeps nothing. The comment form does the same (`hs-reader-comment-draft`),
-but its text stays in the open form, because a guest may write there too.
+logout button removes both texts. The comment form does the same (`hs-reader-comment-draft`),
+but its text stays in the open form, because a guest may write there too, and its hour
+counts from the last time that article was open.
 sessionStorage of the tab keeps the public number of the signed-in reader
 (`mc_reader_number`) until the logout, so somebody else's profile opens without waiting for the identity check.
 The current five-minute session limit remains unchanged: a fresh login can be

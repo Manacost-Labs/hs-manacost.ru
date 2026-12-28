@@ -292,9 +292,9 @@ echo json_encode($out);'''
         # The header from edge to edge and its own phone layout (same day) took about 0.5 KB, all on profile pages.
         # The repair of profile faults (same day) took about 3 KB: photos made small before the upload, pasted
         # channel links, a repeat button, the question about unsaved text and marks that stay during a check.
-        # Text that survives an expired session and small pictures in comments (same day) took about 4 KB,
+        # Text that survives an expired session and small pictures in comments (same day) took about 5 KB,
         # 2.7 KB of it the shared image-fit.js.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 261_200)
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 262_200)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
@@ -309,8 +309,8 @@ echo json_encode($out);'''
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 3_250)
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
         # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).
-        # +1.4 KB: the text of an expired session and small pictures (owner request, 2026-12-28).
-        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 45_200)
+        # +1.8 KB: the text of an expired session and small pictures (owner request, 2026-12-28).
+        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 45_600)
         self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 19_400)
 
     @classmethod

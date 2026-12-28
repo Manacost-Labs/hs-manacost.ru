@@ -122,7 +122,8 @@
 		let socialFieldsAvailable = false;
 
 		let asked = false;
-		const askBeforeLeaving = event => { asked = true; event.preventDefault(); event.returnValue = ''; };
+		// Chrome sends the event but shows no question until the reader has touched the page.
+		const askBeforeLeaving = event => { asked = navigator.userActivation?.hasBeenActive ?? true; event.preventDefault(); event.returnValue = ''; };
 		function setDirty( next ) {
 			dirty = next;
 			window[ next ? 'addEventListener' : 'removeEventListener' ]( 'beforeunload', askBeforeLeaving );
@@ -142,8 +143,10 @@
 		 * the text is kept there too; whoever was asked and left has chosen to lose it.
 		 */
 		function keepDraft( leaving = false ) {
-			if ( ! dirty || ! serverProfile || ( leaving && asked ) ) return false;
+			if ( leaving && asked ) return false;
 			try {
+				// Nothing new to keep: tell whether an earlier text still waits.
+				if ( ! dirty || ! serverProfile ) return Date.now() - JSON.parse( sessionStorage.getItem( draftKey ) )?.at < 36e5;
 				sessionStorage.setItem( draftKey, JSON.stringify( { ...draft(), id: serverProfile.id, at: Date.now() } ) );
 				return true;
 			} catch ( error ) {
