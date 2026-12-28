@@ -23,6 +23,13 @@ final class HS_Manacost_Site_Header_Render {
 	/** A «НОВОЕ» mark stays this long after the release date of its feature (tree.php: `new`). */
 	public const NEW_DAYS = 7;
 
+	/** Group layouts that take a dropdown's whole width, above its columns; value: the layout in the phone panel. */
+	private const WIDE = array(
+		'heroes' => 'heroes',
+		'crests' => 'classes',
+		'line'   => 'list',
+	);
+
 	/** Release dates in tree.php are Moscow dates. */
 	private const NEW_ZONE = '+03:00';
 
@@ -49,14 +56,12 @@ final class HS_Manacost_Site_Header_Render {
 		$current   = self::current_section( $sections, $paths );
 		$here      = $paths[0] ?? '';
 		$vip       = (array) ( $tree['vip'] ?? array() );
-		$lead      = (array) ( $tree['lead'] ?? array() );
 		$html      = '<nav class="hs-hdr" id="hs-hdr" aria-label="Основное меню">'
 			. '<div class="hs-hdr__bar">'
 			. '<button type="button" class="hs-hdr__menu" aria-expanded="false" aria-controls="hs-hdr-panel">' . self::BURGER . '<span>Меню</span></button>'
 			. '<a class="hs-hdr__home" href="' . esc_url( home_url( '/' ) ) . '" aria-label="Главная">' . self::icon( 'home' ) . '</a>'
 			. self::logo()
-			. '<ul class="hs-hdr__sections">'
-			. ( $lead ? '<li class="hs-hdr__lead">' . self::link( 'hs-hdr__label', (string) $lead['url'], self::icon( 'trophy' ) . '<span class="hs-hdr__text">' . esc_html( (string) $lead['label'] ) . '</span>', $here ) . '</li>' : '' );
+			. '<ul class="hs-hdr__sections">';
 		foreach ( $sections as $section ) {
 			$html .= self::section( $section, ( $section['id'] ?? null ) === $current, $here );
 		}
@@ -98,50 +103,52 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Site paths of a section's own link and every link in its dropdown.
+	 * Site paths of a section: its own link, every link in its dropdown and the pages it owns without a link (`also`).
 	 *
 	 * @param array<string, mixed> $section Section.
 	 * @return array<int, string>
 	 */
 	private static function section_paths( array $section ): array {
-		$paths = array( (string) ( $section['url'] ?? '' ) );
-		foreach ( (array) ( $section['groups'] ?? array() ) as $group ) {
-			foreach ( (array) ( $group['items'] ?? array() ) as $item ) {
-				if ( empty( $item['dynamic'] ) ) {
-					$paths[] = (string) ( $item['url'] ?? '' );
-				}
+		$paths = array( (string) ( $section['url'] ?? '' ), ...array_map( 'strval', (array) ( $section['also'] ?? array() ) ) );
+		foreach ( self::section_items( $section ) as $item ) {
+			if ( empty( $item['dynamic'] ) ) {
+				$paths[] = (string) ( $item['url'] ?? '' );
 			}
 		}
 		return array_values( array_filter( $paths, static fn( $path ) => str_starts_with( $path, '/' ) ) );
 	}
 
 	/**
-	 * One desktop section: the label link, a separate button for the dropdown and the dropdown itself.
+	 * One desktop section: the label link, a separate button for the dropdown and the dropdown itself. A section
+	 * without groups is the link alone.
 	 *
 	 * @param array<string, mixed> $section Section.
 	 * @param bool                 $current Whether the page belongs to it.
 	 * @param string               $here    Request path.
 	 */
 	private static function section( array $section, bool $current, string $here ): string {
-		$id    = sanitize_key( (string) ( $section['id'] ?? '' ) );
-		$label = (string) ( $section['label'] ?? '' );
-		$html  = '<li class="hs-hdr__section' . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
-			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here )
-			. '<button type="button" class="hs-hdr__caret" aria-expanded="false" aria-controls="hs-hdr-dd-' . esc_attr( $id ) . '">'
+		$id     = sanitize_key( (string) ( $section['id'] ?? '' ) );
+		$label  = (string) ( $section['label'] ?? '' );
+		$groups = self::groups( $section, 'desktop' );
+		$html   = '<li class="hs-hdr__section' . ( $groups ? '' : ' hs-hdr__section--link' ) . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
+			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), self::icon( (string) ( $section['mark'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here );
+		if ( ! $groups ) {
+			return $html . '</li>';
+		}
+		$html .= '<button type="button" class="hs-hdr__caret" aria-expanded="false" aria-controls="hs-hdr-dd-' . esc_attr( $id ) . '">'
 			. '<span class="screen-reader-text">Подменю «' . esc_html( $label ) . '»</span>' . self::icon( 'chevron' ) . '</button>'
 			. '<div class="hs-hdr__dd" id="hs-hdr-dd-' . esc_attr( $id ) . '" hidden>';
 		$cols  = '';
-		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
-			$group = (array) $group;
-			$block = self::group( $group, $id . '-' . (int) $index, $here, 'dd' );
-			// Class pictures take the dropdown's whole width above the columns.
-			if ( 'heroes' === ( $group['layout'] ?? '' ) ) {
+		foreach ( $groups as $index => $group ) {
+			$block = self::group( $group, $id . '-' . $index, $here, 'dd' );
+			if ( isset( self::WIDE[ $group['layout'] ?? '' ] ) ) {
 				$html .= $block;
 			} else {
 				$cols .= $block;
 			}
 		}
-		$html .= '<div class="hs-hdr__cols">' . $cols . self::card( (array) ( $section['card'] ?? array() ) ) . '</div>';
+		$cols .= self::card( (array) ( $section['card'] ?? array() ) );
+		$html .= '' !== $cols ? '<div class="hs-hdr__cols">' . $cols . '</div>' : '';
 		$more  = self::more( $section );
 		if ( $more ) {
 			$html .= '<a class="hs-hdr__more" href="' . esc_url( self::url( (string) $more['url'] ) ) . '"><span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'arrow' ) . '</a>';
@@ -150,7 +157,26 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * A titled group of links: list rows, picture tiles, class crests or class pictures.
+	 * Groups of a section that this menu shows, with their items: `only` keeps a group or an item out of the other one.
+	 *
+	 * @param array<string, mixed> $section Section.
+	 * @param string               $where   `desktop` or `phone`.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function groups( array $section, string $where ): array {
+		$shown  = static fn( $entry ): bool => is_array( $entry ) && ( $entry['only'] ?? $where ) === $where;
+		$groups = array();
+		foreach ( array_filter( (array) ( $section['groups'] ?? array() ), $shown ) as $group ) {
+			$group['items'] = array_values( array_filter( (array) ( $group['items'] ?? array() ), $shown ) );
+			if ( $group['items'] ) {
+				$groups[] = $group;
+			}
+		}
+		return $groups;
+	}
+
+	/**
+	 * A group of links, titled or not: list rows, picture tiles, class crests or class pictures.
 	 *
 	 * @param array<string, mixed> $group Group.
 	 * @param string               $key   Unique id part.
@@ -158,7 +184,7 @@ final class HS_Manacost_Site_Header_Render {
 	 * @param string               $where `dd` (desktop dropdown) or `pn` (phone panel).
 	 */
 	private static function group( array $group, string $key, string $here, string $where ): string {
-		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes', 'heroes' ), true ) ? (string) $group['layout'] : 'list';
+		$layout = in_array( $group['layout'] ?? '', array( 'list', 'tiles', 'classes', 'heroes', 'crests', 'line' ), true ) ? (string) $group['layout'] : 'list';
 		$title  = (string) ( $group['title'] ?? '' );
 		$id     = 'hs-hdr-' . $where . '-' . sanitize_key( $key );
 		$html   = '<div class="hs-hdr__group hs-hdr__group--' . $layout . '">';
@@ -188,6 +214,9 @@ final class HS_Manacost_Site_Header_Render {
 		}
 		if ( 'heroes' === $layout ) {
 			return self::link( 'hs-hdr__hero', $url, self::hero_art( (string) ( $item['art'] ?? '' ) ) . $text, $here );
+		}
+		if ( 'crests' === $layout ) {
+			$class = 'hs-hdr__crest';
 		}
 		return self::link( $class, $url, self::icon( (string) ( $item['icon'] ?? '' ) ) . $text, $here );
 	}
@@ -360,9 +389,14 @@ final class HS_Manacost_Site_Header_Render {
 			if ( ! $section ) {
 				continue;
 			}
-			$id      = sanitize_key( (string) $section['id'] );
-			$label   = (string) ( $section['mobile'] ?? $section['label'] );
-			$root   .= '<li><button type="button" class="hs-hdr__prow hs-hdr__next' . ( $current === $section['id'] ? ' is-current' : '' ) . '" data-hs-open="' . esc_attr( $id ) . '" aria-controls="hs-hdr-lv-' . esc_attr( $id ) . '" aria-expanded="false">'
+			$id    = sanitize_key( (string) $section['id'] );
+			$label = (string) ( $section['mobile'] ?? $section['label'] );
+			$mark  = $current === $section['id'] ? ' is-current' : '';
+			if ( ! self::groups( $section, 'phone' ) ) {
+				$root .= '<li>' . self::link( 'hs-hdr__prow' . $mark, (string) $section['url'], self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here ) . '</li>';
+				continue;
+			}
+			$root   .= '<li><button type="button" class="hs-hdr__prow hs-hdr__next' . $mark . '" data-hs-open="' . esc_attr( $id ) . '" aria-controls="hs-hdr-lv-' . esc_attr( $id ) . '" aria-expanded="false">'
 				. self::icon( (string) ( $section['icon'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>' . self::icon( 'next' ) . '</button></li>';
 			$levels .= self::level( $section, $id, $label, $here );
 		}
@@ -385,13 +419,9 @@ final class HS_Manacost_Site_Header_Render {
 		$html = '<div class="hs-hdr__level" id="hs-hdr-lv-' . esc_attr( $id ) . '" data-hs-level="' . esc_attr( $id ) . '" hidden>'
 			. '<div class="hs-hdr__lhead"><button type="button" class="hs-hdr__back" aria-label="Назад к разделам">' . self::icon( 'back' ) . '</button>'
 			. '<p class="hs-hdr__ltitle" tabindex="-1">' . esc_html( $label ) . '</p></div>';
-		foreach ( (array) ( $section['groups'] ?? array() ) as $index => $group ) {
-			$group = (array) $group;
-			// The level title already says it («Колоды по классам» over «Колоды по классам»).
-			if ( (string) ( $group['title'] ?? '' ) === $label ) {
-				$group['title'] = '';
-			}
-			$html .= self::group( $group, $id . '-' . (int) $index, $here, 'pn' );
+		foreach ( self::groups( $section, 'phone' ) as $index => $group ) {
+			$group['layout'] = self::WIDE[ $group['layout'] ?? '' ] ?? ( $group['layout'] ?? '' );
+			$html           .= self::group( $group, $id . '-' . $index, $here, 'pn' );
 		}
 		$more  = self::more( $section );
 		$html .= $more ? '<a class="hs-hdr__prow hs-hdr__pmore" href="' . esc_url( self::url( (string) $more['url'] ) ) . '">' . self::icon( 'grid' ) . '<span class="hs-hdr__text">' . esc_html( (string) $more['label'] ) . '</span>' . self::icon( 'next' ) . '</a>' : '';
@@ -409,11 +439,9 @@ final class HS_Manacost_Site_Header_Render {
 		if ( ! $more ) {
 			return array();
 		}
-		foreach ( (array) ( $section['groups'] ?? array() ) as $group ) {
-			foreach ( (array) ( ( (array) $group )['items'] ?? array() ) as $item ) {
-				if ( (string) ( ( (array) $item )['url'] ?? '' ) === (string) $more['url'] ) {
-					return array();
-				}
+		foreach ( self::section_items( $section ) as $item ) {
+			if ( (string) ( $item['url'] ?? '' ) === (string) $more['url'] ) {
+				return array();
 			}
 		}
 		return $more;

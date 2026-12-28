@@ -3,13 +3,18 @@
  * Navigation tree of the site header: one source for the desktop bar and the phone panel.
  *
  * Paths are site-relative; the renderer passes them through home_url(), so the mirror and staging link to themselves.
- * Every address of the old «Шапка» menu stays reachable from here (tests/test_site_header.py checks the list).
+ * Every address of the old «Шапка» menu stays reachable from here or from the footer (tests/fixtures/site_header.php
+ * checks the list).
  *
- * A section: label, url (the label link opens the catalogue), icon, groups shown in its dropdown, an optional
- * `card` (the newest article of the given category slugs; `tool` is shown when nothing is fresh) and `more` (the
- * link under the dropdown). A group: title, layout (`list`, `tiles` with pictures, `classes` with crests) and items.
- * Layout `heroes` is a full-width row of class pictures (hs-manacost-site-header/classes/, built by
- * ops/site-header/build-class-art.py) over the other groups.
+ * A section: label, `mobile` (its name in the phone panel), url (the label link opens the catalogue), icon (phone
+ * panel), `mark` (an icon before the name in the bar), groups shown in its dropdown, an optional `card` (the newest
+ * article of the given category slugs; `tool` is shown when nothing is fresh), `more` (the link under the dropdown)
+ * and `also` (pages that belong to the section without a link in it). A section without groups is a plain link.
+ * A group: title, layout and items. Layouts `list`, `tiles` (pictures) and `classes` (crests in columns) stand side by
+ * side; `heroes` (class pictures of hs-manacost-site-header/classes/, built by ops/site-header/build-class-art.py),
+ * `crests` (one row of class crests) and `line` (links in a row) take the dropdown's whole width above them. The phone
+ * panel shows `crests` as `classes` and `line` as `list`.
+ * `only` on a group or an item (`phone` or `desktop`) keeps it out of the other menu.
  * An item: label, url, optional icon (a name from HS_Manacost_Site_Header_Render::ICONS, or `cls-<class>` for a crest),
  * art (tile picture of hs-manacost-nav-menu/tiles/, or a class picture in a `heroes` group), dynamic (`bg-meta`: the newest Battlegrounds meta report, `url`
  * when none) and new: a new feature gets array( 'id', 'version', 'since' => release date, Y-m-d in Moscow ). It then
@@ -74,35 +79,36 @@ $hs_header_heroes = static function () use ( $hs_header_classes ): array {
 	return $items;
 };
 
-// The patch archive: the second row on desktop and «Новости», the only one of the two that phones have.
-$hs_header_patches = class_exists( 'HS_Expansions_Page' ) && HS_Expansions_Page::disabled()
-	? array()
-	: array(
-		array(
-			'label' => 'Патчи',
-			'url'   => '/patches/',
-			'icon'  => 'patch',
-		),
-	);
+// A page module that is switched off leaves the menu; the class is missing only in tests.
+$hs_header_off = static fn( string $page ): bool => class_exists( $page ) && $page::disabled();
+
+$hs_header_meta       = class_exists( 'HS_Meta_Page' ) && ! HS_Meta_Page::disabled();
+$hs_header_archetypes = class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled();
 
 return array(
-	// The deck feed with its trophy: the first button of the desktop bar, as in the old menu (the phone panel lists it
-	// first too, see `panel`).
-	'lead'      => array(
-		'label' => 'Лента колод',
-		'url'   => '/hearthstone-top-decks/',
-	),
 	'sections'  => array(
 		array(
 			'id'     => 'decks',
 			'label'  => 'Колоды',
-			'mobile' => 'Колоды по классам',
 			'url'    => '/hearthstone-top-decks/',
-			'icon'   => 'cards',
+			'icon'   => 'trophy',
+			'mark'   => 'trophy',
+			'also'   => array( '/category/gajdy-hearthstone/fun-kolodi/' ),
 			'groups' => array(
 				array(
+					'layout' => 'list',
+					'only'   => 'phone',
+					'items'  => array(
+						array(
+							'label' => 'Лента колод',
+							'url'   => '/hearthstone-top-decks/',
+							'icon'  => 'trophy',
+						),
+					),
+				),
+				array(
 					'title'  => 'Колоды по классам',
-					'layout' => 'classes',
+					'layout' => 'crests',
 					'items'  => $hs_header_classes(
 						'/hearthstone-top-decks/',
 						array(
@@ -121,14 +127,8 @@ return array(
 					),
 				),
 				array(
-					'title'  => 'Подборки',
-					'layout' => 'list',
+					'layout' => 'line',
 					'items'  => array(
-						array(
-							'label' => 'Все колоды',
-							'url'   => '/hearthstone-top-decks/',
-							'icon'  => 'cards',
-						),
 						array(
 							'label' => 'Вольный формат',
 							'url'   => '/volnyj/',
@@ -148,33 +148,48 @@ return array(
 						) ),
 						...( get_option( 'hs_streamers_disabled' ) ? array() : array(
 							array(
-								'label' => 'Стримеры',
+								'label' => 'Колоды стримеров',
 								'url'   => '/streamers/',
 								'icon'  => 'video',
 							),
 						) ),
-						array(
-							'label' => 'Статьи о фан-колодах',
-							'url'   => '/category/gajdy-hearthstone/fun-kolodi/',
-							'icon'  => 'pen',
-						),
-						...(
-							class_exists( 'HS_Card_Library_Page' ) && HS_Card_Library_Page::disabled()
-							? array()
-							: array(
-								array(
-									'label' => 'Библиотека карт',
-									'url'   => '/library/',
-									'icon'  => 'book',
-								),
-							)
-						),
 					),
 				),
+			),
+		),
+		array(
+			'id'     => 'meta',
+			'label'  => 'Мета',
+			'mobile' => 'Мета и карты',
+			'url'    => $hs_header_meta ? '/meta/' : '/category/meta-game/',
+			'icon'   => 'trend',
+			'also'   => array( '/vs-radar/' ),
+			'groups' => array(
 				array(
-					'title'  => 'Мета',
+					'title'  => 'Статистика',
 					'layout' => 'list',
 					'items'  => array(
+						...( ! $hs_header_meta ? array() : array(
+							array(
+								'label' => 'Мета Hearthstone',
+								'url'   => '/meta/',
+								'icon'  => 'trend',
+							),
+						) ),
+						...( ! $hs_header_archetypes ? array() : array(
+							array(
+								'label' => 'Архетипы',
+								'url'   => '/archetypes/',
+								'icon'  => 'category',
+							),
+						) ),
+						...( ! $hs_header_archetypes || ! class_exists( 'HS_Matchups_Page' ) || HS_Matchups_Page::disabled() ? array() : array(
+							array(
+								'label' => 'Матчапы',
+								'url'   => '/matchups/',
+								'icon'  => 'compare',
+							),
+						) ),
 						array(
 							'label' => 'Мета-отчёт недели',
 							'url'   => '/category/meta-game/',
@@ -187,68 +202,51 @@ return array(
 								'icon'  => 'medal',
 							),
 						) ),
+						...( $hs_header_off( 'HS_Assemble_Page' ) ? array() : array(
+							array(
+								'label' => 'Механика «Сборка»',
+								'url'   => '/standard/assemble/',
+								'icon'  => 'build',
+							),
+						) ),
+					),
+				),
+				array(
+					'title'  => 'Карты и обновления',
+					'layout' => 'list',
+					'items'  => array(
+						...( $hs_header_off( 'HS_Card_Library_Page' ) ? array() : array(
+							array(
+								'label' => 'Библиотека карт',
+								'url'   => '/library/',
+								'icon'  => 'library',
+							),
+						) ),
+						array(
+							'label' => 'Дополнения',
+							'url'   => '/expansions/',
+							'icon'  => 'star',
+						),
+						...( $hs_header_off( 'HS_Expansions_Page' ) ? array() : array(
+							array(
+								'label' => 'Патчи',
+								'url'   => '/patches/',
+								'icon'  => 'patch',
+							),
+						) ),
 						...( get_option( 'hs_cosmetics_disabled' ) ? array() : array(
 							array(
 								'label' => 'Косметика',
 								'url'   => '/cosmetics/',
-								'icon'  => 'star',
+								'icon'  => 'hero',
 							),
 						) ),
-						array(
-							'label' => 'VS Радар',
-							'url'   => '/vs-radar/',
-							'icon'  => 'radar',
-						),
-						...(
-							class_exists( 'HS_Meta_Page' ) && ! HS_Meta_Page::disabled()
-							? array(
-								array(
-									'label' => 'Мета Hearthstone',
-									'url'   => '/meta/',
-									'icon'  => 'trend',
-								),
-							)
-							: array()
-						),
-						...(
-							class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled()
-							? array(
-								array(
-									'label' => 'Архетипы',
-									'url'   => '/archetypes/',
-									'icon'  => 'category',
-								),
-							)
-							: array()
-						),
-						...(
-							class_exists( 'HS_Matchups_Page' ) && ! HS_Matchups_Page::disabled() && ! HS_Archetypes_Page::disabled()
-							? array(
-								array(
-									'label' => 'Матчапы',
-									'url'   => '/matchups/',
-									'icon'  => 'compare',
-								),
-							)
-							: array()
-						),
-						...(
-							class_exists( 'HS_Assemble_Page' ) && HS_Assemble_Page::disabled()
-							? array()
-							: array(
-								array(
-									'label' => 'Сборка',
-									'url'   => '/standard/assemble/',
-									'icon'  => 'build',
-								),
-							)
-						),
 					),
 				),
 			),
-			'more'   => array(
-				'label' => 'Все колоды',
-				'url'   => '/hearthstone-top-decks/',
+			'card'   => array(
+				'title'      => 'Свежий мета-отчёт',
+				'categories' => array( 'meta-game' ),
 			),
 		),
 		array(
@@ -256,68 +254,38 @@ return array(
 			'label'  => 'Поля сражений',
 			'url'    => '/category/polya-srazhenij/',
 			'icon'   => 'shield',
+			'also'   => array( '/battleground/video/' ),
 			'groups' => array(
 				array(
 					'title'  => 'Инструменты',
 					'layout' => 'tiles',
 					'items'  => array(
 						array(
+							'label' => 'Тир-лист стратегий',
+							'url'   => '/battleground/strategies/',
+							'art'   => 'strategies',
+						),
+						array(
 							'label' => 'Сборки БГ',
 							'url'   => '/battleground/games/',
-							'icon'  => 'layers',
 							'art'   => 'games',
 						),
 						array(
 							'label' => 'Тир-лист героев',
 							'url'   => '/battleground/heroes/',
-							'icon'  => 'chart',
 							'art'   => 'heroes',
 						),
 						array(
 							'label' => 'Хрономалии',
 							'url'   => '/battleground/timewarp/',
-							'icon'  => 'hourglass',
 							'art'   => 'timewarp',
-						),
-						array(
-							'label' => 'История сезонов',
-							'url'   => '/battleground/seasons/',
-							'icon'  => 'calendar',
-							'art'   => 'seasons',
-							// Release date of the mark: set it to the day the header goes live.
-							'new'   => array(
-								'id'      => 'bg-seasons',
-								'version' => 1,
-								'since'   => '2026-12-13',
-							),
 						),
 					),
 				),
 				array(
-					'title'  => 'Гайды',
+					'title'  => 'Гайды и карты',
 					'layout' => 'list',
 					'items'  => array(
-						array(
-							'label' => 'Тир-лист стратегий',
-							'url'   => '/battleground/strategies/',
-							'icon'  => 'strategy',
-							'new'   => array(
-								'id'      => 'bg-strategies',
-								'version' => 1,
-								'since'   => '2026-12-14',
-							),
-						),
-						...(
-							class_exists( 'HS_Card_Library_Page' ) && HS_Card_Library_Page::disabled()
-							? array()
-							: array(
-								array(
-									'label' => 'Библиотека карт',
-									'url'   => '/library/battlegrounds/',
-									'icon'  => 'library',
-								),
-							)
-						),
 						array(
 							'label' => 'Гайды по стратегиям',
 							'url'   => '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/',
@@ -328,15 +296,17 @@ return array(
 							'url'   => '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/',
 							'icon'  => 'hero',
 						),
+						...( $hs_header_off( 'HS_Card_Library_Page' ) ? array() : array(
+							array(
+								'label' => 'Библиотека карт',
+								'url'   => '/library/battlegrounds/',
+								'icon'  => 'library',
+							),
+						) ),
 						array(
-							'label' => 'Видеоразборы',
-							'url'   => '/battleground/video/',
-							'icon'  => 'video',
-						),
-						array(
-							'label' => 'Другие гайды',
-							'url'   => '/category/polya-srazhenij/gajdy-polja-srazhenij/',
-							'icon'  => 'school',
+							'label' => 'История сезонов',
+							'url'   => '/battleground/seasons/',
+							'icon'  => 'calendar',
 						),
 						array(
 							'label'   => 'Мета БГ · VIP',
@@ -368,53 +338,39 @@ return array(
 			'url'    => '/arena/',
 			'icon'   => 'sword',
 			'groups' => array(
-				...(
-					class_exists( 'HS_Arena_Card_Tiers_Page' ) && HS_Arena_Card_Tiers_Page::disabled()
-					? array()
-					: array(
-						array(
-							'title'  => 'Тир-лист карт по классам',
-							'layout' => 'heroes',
-							'items'  => $hs_header_heroes(),
-						),
-					)
-				),
+				...( $hs_header_off( 'HS_Arena_Card_Tiers_Page' ) ? array() : array(
+					array(
+						'title'  => 'Тир-лист карт по классам',
+						'layout' => 'heroes',
+						'items'  => $hs_header_heroes(),
+					),
+				) ),
 				array(
-					'title'  => 'Инструменты',
-					'layout' => 'list',
+					'layout' => 'line',
 					'items'  => array(
 						array(
 							'label' => 'Обзор Арены',
 							'url'   => '/arena/',
 							'icon'  => 'sword',
+							'only'  => 'phone',
 						),
 						array(
 							'label' => 'Тир-лист классов',
 							'url'   => '/arena/class-tier-list/',
 							'icon'  => 'medal',
 						),
-						...(
-							class_exists( 'HS_Arena_Card_Tiers_Page' ) && HS_Arena_Card_Tiers_Page::disabled()
-							? array()
-							: array(
-								array(
-									'label' => 'Тир-лист карт',
-									'url'   => '/arena/card-tier-list/',
-									'icon'  => 'rated',
-								),
-							)
-						),
+						...( $hs_header_off( 'HS_Arena_Card_Tiers_Page' ) ? array() : array(
+							array(
+								'label' => 'Тир-лист карт',
+								'url'   => '/arena/card-tier-list/',
+								'icon'  => 'rated',
+							),
+						) ),
 						array(
 							'label' => 'Легендарные группы',
 							'url'   => '/arena/legendary-groups/',
 							'icon'  => 'groups',
 						),
-					),
-				),
-				array(
-					'title'  => 'Колоды и гайды',
-					'layout' => 'list',
-					'items'  => array(
 						array(
 							'label' => 'Колоды для Арены',
 							'url'   => '/arena-decks/',
@@ -428,66 +384,17 @@ return array(
 					),
 				),
 			),
-			'card'   => array(
-				'title'      => 'Свежая статья',
-				'categories' => array( 'arena-hearthstone' ),
-			),
-			'more'   => array(
-				'label' => 'Все материалы по Арене',
-				'url'   => '/category/gajdy-hearthstone/arena-hearthstone/',
-			),
 		),
 		array(
 			'id'     => 'guides',
 			'label'  => 'Гайды',
 			'url'    => '/category/gajdy-hearthstone/',
 			'icon'   => 'book',
+			'also'   => array( '/category/naemniki/' ),
 			'groups' => array(
 				array(
-					'title'  => 'С чего начать',
-					'layout' => 'list',
-					'items'  => array(
-						array(
-							'label' => 'Раздел новичков',
-							'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
-							'icon'  => 'sprout',
-						),
-						array(
-							'label' => 'Потасовки',
-							'url'   => '/category/pot/',
-							'icon'  => 'mug',
-						),
-						array(
-							'label' => 'Дополнения',
-							'url'   => '/expansions/',
-							'icon'  => 'star',
-						),
-					),
-				),
-				array(
-					'title'  => 'Режимы',
-					'layout' => 'list',
-					'items'  => array(
-						array(
-							'label' => 'Классический режим',
-							'url'   => '/category/gajdy-hearthstone/klassicheskij-rezhim/',
-							'icon'  => 'history',
-						),
-						array(
-							'label' => 'Наёмники',
-							'url'   => '/category/naemniki/',
-							'icon'  => 'team',
-						),
-						array(
-							'label' => 'Анти-гайды',
-							'url'   => '/category/gajdy-hearthstone/anti-guides/',
-							'icon'  => 'ban',
-						),
-					),
-				),
-				array(
 					'title'  => 'Гайды по классам',
-					'layout' => 'classes',
+					'layout' => 'crests',
 					'items'  => $hs_header_classes(
 						'/category/gajdy-hearthstone/',
 						array(
@@ -505,60 +412,35 @@ return array(
 						)
 					),
 				),
-			),
-			'more'   => array(
-				'label' => 'Все гайды',
-				'url'   => '/category/gajdy-hearthstone/',
+				array(
+					'layout' => 'line',
+					'items'  => array(
+						array(
+							'label' => 'Раздел новичков',
+							'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
+							'icon'  => 'sprout',
+						),
+						array(
+							'label' => 'Потасовки',
+							'url'   => '/category/pot/',
+							'icon'  => 'mug',
+							'only'  => 'desktop',
+						),
+						array(
+							'label' => 'Все гайды',
+							'url'   => '/category/gajdy-hearthstone/',
+							'icon'  => 'book',
+						),
+					),
+				),
 			),
 		),
 		array(
-			'id'     => 'news',
-			'label'  => 'Новости',
-			'url'    => '/category/novosti/',
-			'icon'   => 'news',
-			'groups' => array(
-				array(
-					'title'  => 'Лента',
-					'layout' => 'list',
-					'items'  => array(
-						array(
-							'label' => 'Новости',
-							'url'   => '/category/novosti/',
-							'icon'  => 'news',
-						),
-						array(
-							'label' => 'Все публикации',
-							'url'   => '/lenta-sajta-hearthstone/',
-							'icon'  => 'feed',
-						),
-					),
-				),
-				array(
-					'title'  => 'Разделы',
-					'layout' => 'list',
-					'items'  => array(
-						array(
-							'label' => 'Дополнения',
-							'url'   => '/expansions/',
-							'icon'  => 'star',
-						),
-						...$hs_header_patches,
-						array(
-							'label' => 'Блог',
-							'url'   => '/category/blog/',
-							'icon'  => 'pen',
-						),
-					),
-				),
-			),
-			'card'   => array(
-				'title'      => 'Свежая новость',
-				'categories' => array( 'novosti' ),
-			),
-			'more'   => array(
-				'label' => 'Все новости',
-				'url'   => '/category/novosti/',
-			),
+			'id'    => 'news',
+			'label' => 'Новости',
+			'url'   => '/category/novosti/',
+			'icon'  => 'news',
+			'also'  => array( '/category/blog/', '/lenta-sajta-hearthstone/' ),
 		),
 	),
 	// Desktop second row: plain words, the pictures belong to the first row and the dropdowns.
@@ -575,27 +457,12 @@ return array(
 			'label' => 'Как начать играть',
 			'url'   => '/category/gajdy-hearthstone/new-player-hearthstone/',
 		),
-		...(
-			class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled()
-			? array(
-				array(
-					'label' => 'Архетипы',
-					'url'   => '/archetypes/',
-				),
-			)
-			: array()
-		),
-		...(
-			class_exists( 'HS_Card_Library_Page' ) && HS_Card_Library_Page::disabled()
-			? array()
-			: array(
-				array(
-					'label' => 'Библиотека карт',
-					'url'   => '/library/',
-				),
-			)
-		),
-		...$hs_header_patches,
+		...( $hs_header_off( 'HS_Card_Library_Page' ) ? array() : array(
+			array(
+				'label' => 'Библиотека карт',
+				'url'   => '/library/',
+			),
+		) ),
 	),
 	// Phone panel; desktop has the strip right under the header.
 	'telegram'  => array(
@@ -617,35 +484,31 @@ return array(
 			'url'   => '/battleground/games/',
 		),
 		array(
-			'label' => 'Герои БГ',
-			'url'   => '/battleground/heroes/',
+			'label' => 'Стратегии БГ',
+			'url'   => '/battleground/strategies/',
 		),
 		array(
 			'label' => 'Новости',
 			'url'   => '/category/novosti/',
 		),
 	),
-	// Phone panel, first level: links, sections by id (they open their second level) and «Другие разделы».
+	// Phone panel, first level: sections by id (one with groups opens its second level) and links.
 	'panel'     => array(
+		'decks',
+		'meta',
+		'bg',
+		'arena',
+		'guides',
+		'news',
 		array(
-			'label' => 'Лента колод',
-			'url'   => '/hearthstone-top-decks/',
-			'icon'  => 'trophy',
+			'label' => 'Потасовки',
+			'url'   => '/category/pot/',
+			'icon'  => 'mug',
 		),
 		array(
 			'label' => 'Все публикации',
 			'url'   => '/lenta-sajta-hearthstone/',
 			'icon'  => 'feed',
 		),
-		'decks',
-		'bg',
-		'arena',
-		'guides',
-		array(
-			'label' => 'Потасовки',
-			'url'   => '/category/pot/',
-			'icon'  => 'mug',
-		),
-		'news',
 	),
 );

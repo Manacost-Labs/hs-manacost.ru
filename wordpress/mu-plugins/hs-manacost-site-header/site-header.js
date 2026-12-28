@@ -22,6 +22,9 @@
  *
  * A dropdown card may come with a stand-in, the next fresh article. On first opening the dropdown shows the first
  * article the page does not already link to, so the home page, which lists the newest posts, gets no duplicate.
+ *
+ * Every link of the menu that is followed is counted in the site's Plausible (`menu_click`): which part of the menu and
+ * which page, nothing about the reader. Without the tracker nothing is sent.
  */
 (function (w, d) {
 	var OPEN_DELAY = 120, SWITCH_DELAY = 90, CLOSE_DELAY = 220, HOVER_GRACE = 600, SEEN = 'hs-hdr-new-seen', timer = 0, rootScroll = 0, hoverOpened = 0,
@@ -371,6 +374,28 @@
 			setPanel(false);
 		}
 	});
+
+	// Which parts of the menu readers use (the partner card in the phone panel is an ad with its own count). The part: `panel-<section>` or `dropdown-<section>` inside one, else its row.
+	function countLink(e) {
+		var a = e.target.closest && e.target.closest('#hs-hdr a[href]'), box, place;
+		if (!a || a.closest('.hs-ad-menu') || 'function' !== typeof w.plausible || ('auxclick' === e.type && 1 !== e.button)) {
+			return;
+		}
+		if ((box = a.closest('[data-hs-level]'))) {
+			place = 'root' === box.getAttribute('data-hs-level') ? 'panel' : 'panel-' + box.getAttribute('data-hs-level');
+		} else if (a.closest('.hs-hdr__dd')) {
+			place = 'dropdown-' + a.closest('.hs-hdr__section').getAttribute('data-hs-section');
+		} else {
+			place = a.closest('.hs-hdr__row2') ? 'second-row' : a.closest('.hs-hdr__quick') ? 'quick' : 'bar';
+		}
+		try {
+			w.plausible('menu_click', { interactive: false, props: { place: place, to: a.host === w.location.host ? a.pathname : a.host } });
+		} catch (err) {
+			// The tracker must never get in the way of a link.
+		}
+	}
+	d.addEventListener('click', countLink);
+	d.addEventListener('auxclick', countLink);
 
 	d.addEventListener('keydown', function (e) {
 		var button;

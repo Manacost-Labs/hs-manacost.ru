@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: HS Manacost Site Header
- * Description: The new header bar (five sections, second row, phone panel) drawn from one navigation tree; off until the option is set.
+ * Description: The new header bar (sections with dropdowns, second row, phone panel) drawn from one navigation tree; off until the option is set.
  *
  * @package HSManacost
  */
