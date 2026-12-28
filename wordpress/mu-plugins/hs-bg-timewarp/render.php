@@ -7,7 +7,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
 require_once __DIR__ . '/../common-virtual-page/masthead.php';
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /**
  * Every value is escaped while the markup is built. The tier list works without the script:
@@ -91,7 +93,7 @@ final class HS_BG_Timewarp_Render {
 			$facts[] = self::count( (int) array_sum( array_column( $cards, 'games' ) ) ) . ' выборов';
 		}
 		if ( null !== $slice && $slice['fetched'] > 0 ) {
-			$facts[] = 'обновлено ' . self::date( (int) $slice['fetched'] );
+			$facts[] = HS_Section_Masthead::updated( (int) $slice['fetched'] );
 		}
 		$images = array(
 			820  => HS_BG_Timewarp_Page::asset( 'banner-820.webp' ),
@@ -102,18 +104,13 @@ final class HS_BG_Timewarp_Render {
 
 	/** Compact internal links to the neighbouring Battlegrounds sections. */
 	private static function related(): string {
-		$links    = array(
-			'<a href="' . esc_url( home_url( '/battleground/games/' ) ) . '">Финальные столы</a>',
-			'<a href="' . esc_url( home_url( '/battleground/video/' ) ) . '">Видео по Полям сражений</a>',
+		$links = array(
+			array( '/battleground/heroes/', 'Тир-лист героев' ),
+			array( '/battleground/strategies/', 'Стратегии' ),
+			array( '/battleground/games/', 'Финальные столы' ),
+			array( '/battleground/video/', 'Видео по Полям сражений' ),
 		);
-		$category = function_exists( 'get_category_by_slug' ) ? get_category_by_slug( 'polya-srazhenij' ) : false;
-		if ( $category instanceof WP_Term ) {
-			$links[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">Гайды и статьи</a>';
-		}
-		return '<nav class="hs-bgt-related" aria-label="Другие разделы Полей сражений">'
-			. '<span class="hs-bgt-related__label">Поля сражений:</span> '
-			. implode( '<span class="hs-bgt-related__sep" aria-hidden="true">·</span>', $links )
-			. '</nav>';
+		return HS_Section_Links::html( 'Ещё по Полям сражений', array_merge( $links, HS_Section_Links::category( 'polya-srazhenij', 'Гайды и статьи' ) ) );
 	}
 
 	/**
@@ -175,7 +172,7 @@ final class HS_BG_Timewarp_Render {
 		$id    = 'hs-bgt-' . $warp;
 		$ranks = array_flip( array_column( HS_BG_Timewarp_Data::sort( $cards ), 'dbf' ) );
 		$html  = '<section class="hs-bgt-group" data-hs-bgt-group="' . esc_attr( $warp ) . '" aria-labelledby="' . esc_attr( $id ) . '">'
-			. '<h2 class="hs-bgt-group__title" id="' . esc_attr( $id ) . '">' . esc_html( $labels[0] ) . ' <small>' . (int) $labels[2] . '-й уровень таверны · ' . count( $cards ) . ' ' . esc_html( self::plural( count( $cards ), 'карта', 'карты', 'карт' ) ) . '</small></h2>'
+			. HS_Tool_Controls::section( $labels[0], (int) $labels[2] . '-й уровень таверны · ' . count( $cards ) . ' ' . self::plural( count( $cards ), 'карта', 'карты', 'карт' ), $id )
 			. '<div class="hs-bgt-tiers gallery" data-hs-bgt-tiers data-total="' . count( $cards ) . '">';
 		foreach ( HS_BG_Timewarp_Data::by_tier( $cards ) as $tier => $members ) {
 			$html .= self::tier( (string) $tier, $members, $ranks, $index );

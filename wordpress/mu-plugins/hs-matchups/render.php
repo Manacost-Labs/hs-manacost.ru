@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /** A bounded window of opponent columns on desktop, one ranked list on mobile. */
@@ -19,17 +20,18 @@ final class HS_Matchups_Render extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed>  $view Projection.
 	 */
 	public static function page( string $format, array $args, array $view ): string {
-		$title    = 'wild' === $format ? 'Матчапы Вольного формата' : 'Матчапы Стандарта';
-		$subtitle = 'Винрейт против архетипов' . ( $view ? ' · ' . wp_date( 'd.m.Y, H:i', $view['fetched'] ) : '' );
-		$head     = self::masthead( $title, HS_Matchups_Seo::trail( $format ), self::list_art( $format ), '', $subtitle, array() );
-		$html     = self::controls( $format, $args );
+		$title = 'wild' === $format ? 'Матчапы Вольного формата' : 'Матчапы Стандарта';
+		$facts = $view ? array( HS_Section_Masthead::updated( (int) $view['fetched'] ) ) : array();
+		$head  = self::masthead( $title, HS_Matchups_Seo::trail( $format ), self::list_art( $format ), '', '', $facts );
+		$html  = self::controls( $format, $args );
 		if ( $view ) {
 			$html .= self::matrix( $format, $args, $view ) . self::mobile( $format, $args, $view );
 		} else {
 			$html .= '<div class="mu-empty">Нет данных для этой выборки</div>';
 		}
 		$frame = '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-matchups">' . $html . '</main></div></div></div></div>';
+			. '<main id="hs-matchups">' . $html . '</main>'
+			. HS_Section_Links::html( 'Ещё по мете', array( array( '/meta/', 'Мета' ), array( '/archetypes/', 'Архетипы' ), array( '/hearthstone-top-decks/', 'Лента колод' ), array( '/library/', 'Библиотека карт' ) ) ) . '</div></div></div></div>';
 		return HS_Soft_Nav::region( 'matchups', $head . $frame );
 	}
 

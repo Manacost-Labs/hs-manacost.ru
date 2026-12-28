@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /**
@@ -25,13 +26,14 @@ final class HS_Meta_Render extends HS_Archetypes_Render_Parts {
 	public static function page( array $view ): string {
 		$format = $view['format'];
 		$title  = 'wild' === $format ? 'Мета Вольного формата' : 'Мета Hearthstone';
-		$desc   = HS_Archetypes_Data::FORMATS[ $format ][1] . ' · ' . HS_Archetypes_Data::RANKS[ $view['filters']['rank'] ][1];
+		$facts  = array( HS_Archetypes_Data::FORMATS[ $format ][1], HS_Archetypes_Data::RANKS[ $view['filters']['rank'] ][1] );
 		if ( $view['rows'] ) {
-			$desc .= ' · ' . wp_date( 'd.m.Y', $view['fetched'] );
+			$facts[] = HS_Section_Masthead::updated( (int) $view['fetched'] );
 		}
-		$html  = self::masthead( $title, HS_Meta_Seo::trail( $format ), self::list_art( $format ), '', $desc, array() );
+		$html  = self::masthead( $title, HS_Meta_Seo::trail( $format ), self::list_art( $format ), '', '', $facts );
 		$html .= '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
-			. '<main id="hs-meta">' . self::controls( $format, $view['filters'] ) . self::table( $view ) . '</main></div></div></div></div>';
+			. '<main id="hs-meta">' . self::controls( $format, $view['filters'] ) . self::table( $view ) . '</main>'
+			. HS_Section_Links::html( 'Ещё по мете', array( array( '/matchups/', 'Матчапы' ), array( '/archetypes/', 'Архетипы' ), array( '/hearthstone-top-decks/', 'Лента колод' ), array( '/library/', 'Библиотека карт' ) ) ) . '</div></div></div></div>';
 		return class_exists( 'HS_Soft_Nav' ) ? HS_Soft_Nav::region( 'meta', $html ) : $html;
 	}
 

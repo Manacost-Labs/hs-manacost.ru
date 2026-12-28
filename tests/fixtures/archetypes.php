@@ -646,7 +646,7 @@ check(count($versus[1]) === 13 && !in_array('c-thun-druid', $versus[1], true), '
 check(str_contains($page, '>Все матчапы (13)</button>'), 'Matchups beyond the first twelve fold');
 // Related: other archetypes of the class as rows, by popularity.
 check(str_contains($page, 'id="hs-arch-siblings"') && str_contains($page, 'class="hs-arch-rows"') && str_contains($page, 'Другие архетипы: Друид'), 'Other archetypes of the class are rows');
-check(!str_contains($page, 'hs-arch-links'), 'No bare link lists on archetype pages');
+check(!str_contains($page, 'hs-links'), 'No bare link lists on archetype pages');
 check(str_contains($page, '<input id="hs-arch-code-0" class="hs-arch-code" type="text" value="') && str_contains($page, ' readonly '), 'Every build shows its deck code without a script');
 check(2 >= substr_count($page, 'data-hs-decks-embed') && !preg_match('#class="hs-decks-container-server(?:(?!data-hs-decks-embed)[^>])*>#', $page), 'Embedded deck feeds carry the embed marker');
 check(1 === preg_match('#<section class="hs-arch-section" id="hs-arch-(?:site|siblings)"(?:(?!</section>).)*<p class="hs-arch-also">(.*?)</p></section>#s', $page, $also)

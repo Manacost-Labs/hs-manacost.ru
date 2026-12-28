@@ -114,21 +114,21 @@ final class HS_Arena_Legendaries_Seo {
 		$stored = HS_Arena_Legendaries_Sync::stored();
 		$crumbs = self::breadcrumbs( $url . '#breadcrumb' );
 		$list   = self::item_list( $url . '#groups', $stored['groups'] );
-		$image  = HS_Arena_Legendaries_Render::band_sources();
+		$image  = explode( '?', HS_Section_Masthead::arena_art()[1319] ?? '' )[0];
 		$graph->add( $crumbs );
 		if ( null !== $list ) {
 			$graph->add( $list );
 		}
-		if ( null !== $image ) {
+		if ( '' !== $image ) {
 			// A node of this page: the home page's #primaryimage keeps meaning the logo.
 			$graph->add(
 				array(
 					'@type'      => 'ImageObject',
 					'@id'        => $url . '#primaryimage',
-					'url'        => $image['large'],
-					'contentUrl' => $image['large'],
-					'width'      => $image['width'],
-					'height'     => $image['height'],
+					'url'        => $image,
+					'contentUrl' => $image,
+					'width'      => 1319,
+					'height'     => 439,
 				)
 			);
 		}
@@ -138,7 +138,7 @@ final class HS_Arena_Legendaries_Seo {
 				$node['@type']      = 'CollectionPage';
 				$node['url']        = $url;
 				$node['breadcrumb'] = array( '@id' => $crumbs['@id'] );
-				if ( null !== $image ) {
+				if ( '' !== $image ) {
 					$node['primaryImageOfPage'] = array( '@id' => $url . '#primaryimage' );
 				}
 				if ( $stored['fetched_at'] > 0 ) {
@@ -159,14 +159,8 @@ final class HS_Arena_Legendaries_Seo {
 	 * @return array<string, mixed>
 	 */
 	public static function breadcrumbs( string $id ): array {
-		$trail    = array( array( 'Главная', home_url( '/' ) ) );
-		$category = get_category_by_slug( 'arena-hearthstone' );
-		if ( $category instanceof WP_Term ) {
-			$trail[] = array( $category->name, (string) get_category_link( $category ) );
-		}
-		$trail[] = array( 'Легендарные группы', HS_Arena_Legendaries_Page::url() );
-		$items   = array();
-		foreach ( $trail as $index => list( $name, $item ) ) {
+		$items = array();
+		foreach ( HS_Arena_Legendaries_Render::trail() as $index => list( $name, $item ) ) {
 			$items[] = array(
 				'@type'    => 'ListItem',
 				'position' => $index + 1,

@@ -234,6 +234,7 @@ final class HS_Arena_Card_Tiers_Page {
 			return;
 		}
 		HS_Card_Tile::enqueue();
+		HS_Section_Masthead::enqueue_style();
 		wp_enqueue_style( 'hs-arena-card-tiers', plugin_dir_url( __FILE__ ) . 'card-tiers.css', array(), self::version( 'card-tiers.css' ) );
 		wp_enqueue_script(
 			'hs-arena-card-tiers',
@@ -305,10 +306,7 @@ final class HS_Arena_Card_Tiers_Page {
 	/** Heading art preload (the largest image of the first screen); without JavaScript, the plain form button. */
 	public static function head(): void {
 		if ( self::current() ) {
-			$art = HS_Arena_Card_Tiers_Render::band_sources();
-			if ( null !== $art ) {
-				echo '<link rel="preload" as="image" href="' . esc_url( $art['small'] ) . '" imagesrcset="' . esc_attr( HS_Arena_Card_Tiers_Render::band_srcset( $art ) ) . '" imagesizes="' . esc_attr( HS_Arena_Card_Tiers_Render::BAND_SIZES ) . '" fetchpriority="high">' . "\n";
-			}
+			echo HS_Section_Masthead::preload( HS_Section_Masthead::arena_art() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
 			echo '<noscript><style>#hs-arena-card-tiers [data-js]{display:none!important}#hs-arena-card-tiers [data-nojs]{display:inline-flex!important}</style></noscript>' . "\n";
 		}
 	}

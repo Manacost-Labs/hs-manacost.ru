@@ -9,9 +9,10 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hub-content.php';
 require_once __DIR__ . '/../common-card-data/image.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
 
 /** Render the leader on the server and keep alternate selections inert until needed. */
-final class HS_Arena_Hub extends HS_Archetypes_Render_Parts {
+final class HS_Arena_Hub {
 	private const ADVICE = array(
 		'deathknight' => 'Проверяйте руны перед выбором карты. Для способностей, которые расходуют трупы, пригодятся дешёвые существа.',
 		'demonhunter' => 'Планируйте порядок карт в руке. Оставляйте дешёвые карты по краям, чтобы вовремя активировать «Изгой».',
@@ -59,39 +60,11 @@ final class HS_Arena_Hub extends HS_Archetypes_Render_Parts {
 				. self::draft( $groups ?? array() )
 				. ( $library ? '<template data-library>' . esc_html( (string) wp_json_encode( $library, JSON_UNESCAPED_UNICODE ) ) . '</template>' : '' );
 		}
-		$banner = self::masthead(
-			'Арена Hearthstone',
-			array( array( 'Главная', home_url( '/' ) ), array( 'Арена', '' ) ),
-			class_exists( 'HS_Category_Archive' ) ? HS_Category_Archive::art( 'gurubashi', self::category_base() ) : self::no_art(),
-			'',
-			'Рейтинг классов, легендарные группы и колоды на 12 побед.',
-			array()
-		);
-		return $banner . '<div class="td-main-content-wrap td-main-page-wrap td-container-wrap"><main class="td-container" id="mc-arena">'
-			. self::metadata( $stored ) . $body
-			. '</main></div>';
-	}
-
-	/**
-	 * Patch link, number of runs and date of collection.
-	 *
-	 * @param array{history: array<string, array<string, list<float>>>, classes: array<string, list<float>>, fetched_at: int, patches: list<array{version: string, at: int, url: string}>} $stored Snapshot.
-	 */
-	private static function metadata( array $stored ): string {
-		$patch = $stored['patches'][0] ?? null;
-		$meta  = '';
-		if ( null !== $patch ) {
-			$label = 'Патч ' . esc_html( $patch['version'] );
-			$meta  = '' === $patch['url'] ? $label : '<a href="' . esc_url( $patch['url'] ) . '">' . $label . '</a>';
-		}
-		$runs = (int) array_sum( array_column( $stored['classes'], 3 ) );
-		$time = $stored['fetched_at'];
-		if ( $runs && $time > 0 ) {
-			$count = HS_Arena_Class_Tiers_Format::number( $runs ) . ' ' . HS_Arena_Class_Tiers_Format::plural( $runs, 'забег', 'забега', 'забегов' );
-			$meta .= '<span>' . esc_html( $count ) . ' за сутки · <time datetime="' . esc_attr( gmdate( 'c', $time ) ) . '">'
-				. esc_html( HS_Arena_Class_Tiers_Format::moment( $time ) ) . ( '+03:00' === wp_date( 'P', $time ) ? ' МСК' : '' ) . '</time></span>';
-		}
-		return '' === $meta ? '' : '<div class="ah-meta">' . $meta . '</div>';
+		$patch = HS_Arena_Class_Tiers_Render::released( $stored['patches'] )[0] ?? null;
+		$facts = HS_Arena_Class_Tiers_Render::facts( $stored['classes'], $stored['fetched_at'], $patch );
+		$trail = array( array( 'Главная', home_url( '/' ) ), array( 'Арена', home_url( '/arena/' ) ) );
+		return HS_Section_Masthead::tier_list_head( 'Арена Hearthstone', $trail, HS_Section_Masthead::arena_art(), $facts, 233 )
+			. '<div class="td-main-content-wrap td-container-wrap"><main class="td-container" id="mc-arena">' . $body . '</main></div>';
 	}
 
 	/**

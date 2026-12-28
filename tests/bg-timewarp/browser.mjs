@@ -111,18 +111,16 @@ const head = () => page.evaluate(() => ({
 	ogImageHeight: document.querySelector('meta[property="og:image:height"]')?.content || '',
 	ogImageAlt: document.querySelector('meta[property="og:image:alt"]')?.content || '',
 	twitterImage: document.querySelector('meta[name="twitter:image"]')?.content || '',
-	belwePreload: Boolean(document.querySelector('link[rel="preload"][as="font"][href*="belwe-subset.woff2"][crossorigin]')),
 	robots: document.querySelector('meta[name="robots"]')?.content || '',
 }));
 const pageHead = await head();
 check(pageHead.marker && pageHead.canonical.length === 1 && pageHead.canonical[0] === url, 'Canonical of the page');
 check(pageHead.description.startsWith('Тир-лист хрономальных карт') && pageHead.description.length <= 155 && !pageHead.description.endsWith('…') && pageHead.ogTitle.startsWith('Хрономальные карты') && pageHead.ogDescription.startsWith('Тир-лист'), 'Description stays untruncated and social tags describe the page');
 check(pageHead.ogImage.endsWith('/assets/banner-1640.webp') && pageHead.ogImageWidth === '1640' && pageHead.ogImageHeight === '630' && pageHead.ogImageAlt.includes('Хрономальные карты') && pageHead.twitterImage === pageHead.ogImage, 'Open Graph and Twitter share image uses banner-1640.webp');
-check(pageHead.belwePreload, 'Belwe group heading subset is preloaded in head');
 check(!pageHead.robots.includes('noindex'), 'Default slice is indexable');
 check(await page.locator('h1').count() === 1 && (await page.locator('h1').textContent()).trim() === 'Хрономальные карты', 'One page heading');
 check((await page.locator('.hs-cat-head__crumbs').textContent()).includes('Главная') && (await page.locator('.hs-cat-head__crumbs [aria-current="page"]').textContent()).trim() === 'Хрономальные карты', 'Visible hero breadcrumbs');
-check(await page.locator('.hs-bgt-related a[href$="/battleground/games/"]').count() === 1 && await page.locator('.hs-bgt-related a[href$="/battleground/video/"]').count() === 1, 'Related Battlegrounds links are present');
+check(await page.locator('.hs-links a[href$="/battleground/games/"]').count() === 1 && await page.locator('.hs-links a[href$="/battleground/video/"]').count() === 1, 'Related Battlegrounds links are present');
 check(!(await page.locator('body').getAttribute('class')).includes('error404'), 'No 404 body class');
 const majorArtLoaded = await page.evaluate(urls => {
 	const majorIds = new Set([...document.querySelectorAll('[data-hs-bgt-group="major"] .hs-bgt-card')].map(el => el.dataset.card));
@@ -131,7 +129,7 @@ const majorArtLoaded = await page.evaluate(urls => {
 check(majorArtLoaded === 0, 'Hidden major group downloads zero card arts on initial load: ' + majorArtLoaded);
 check((await page.locator('.hs-cat-head__stats').textContent()).includes(`${fixture.cards} карт`), 'Banner counts the cards');
 check(await page.locator('.hs-cat-head__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the Battlegrounds art');
-check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--wide').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight >= 216), 'Full category header sits above the content frame');
+check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--wide').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight >= 132 && el.offsetHeight < 180), 'The low header of the tools sits above the content frame');
 check(await page.locator('script[src*="category-archive.js"]').count() === 0, 'No archive listing script on a tier list');
 const crumbs = page.locator('.hs-cat-head__crumbs a');
 await crumbs.first().focus();
@@ -142,8 +140,6 @@ const bannerArt = await page.locator('.hs-cat-head__art').boundingBox();
 check(Math.abs(bannerArt.x + bannerArt.width - banner.x - banner.width) <= 1 && Math.abs(bannerArt.width - banner.width * 0.78) <= 1, 'Banner art is aligned like the category header');
 check(await page.locator('.hs-cat-head__art').evaluate(image => image.loading === 'eager' && image.dataset.noLazy === '1' && getComputedStyle(image).animationName === 'none'), 'Banner art loads at once and stays still');
 check(await page.locator('.hs-bgt-about').count() === 0 && !(await page.locator('#hs-bg-timewarp').textContent()).includes('Как читать'), 'No reading guide block');
-await page.evaluate(() => document.fonts.ready);
-check(await page.evaluate(() => document.fonts.check('700 30px "HS Timewarp Belwe"', 'Малые хрономалии')), 'Belwe subset loads for group headings');
 
 // Enhanced tools: minor timewarps first, tiers from S to F, every card revealed.
 check(await page.locator('[data-hs-bgt-tools]').isVisible(), 'Filters appear with the script');
@@ -445,9 +441,9 @@ await page.waitForFunction(() => document.documentElement.dataset.hsTheme === 'd
 await page.waitForTimeout(350);
 check(await reaches(page, () => {
 	const nodes = [...document.querySelectorAll('.hs-bgt-seg button[aria-pressed="true"], .hs-bgt-seg button[aria-pressed="true"] span')];
-	return nodes.length >= 3 && nodes.every(node => getComputedStyle(node).color === 'rgb(8, 42, 66)' &&
-		(!node.matches('button') || getComputedStyle(node).backgroundColor === 'rgb(255, 202, 95)'));
-}), 'The selected anomaly, count and view keep navy text on gold in the dark theme');
+	return nodes.length >= 3 && nodes.every(node => getComputedStyle(node).color === 'rgb(255, 255, 255)' &&
+		(!node.matches('button') || getComputedStyle(node).backgroundColor === 'rgb(14, 74, 102)'));
+}), 'The selected anomaly, count and view are white on navy in the dark theme');
 await themeToggle.evaluate(button => button.click());
 
 // Widths: no horizontal page scroll, touch-size controls.
@@ -459,7 +455,7 @@ for (const width of [320, 390, 640, 767, 768, 900, 1024, 1440]) {
 	const spilled = await spilledNames(page);
 	check(spilled.length === 0, `Names stay inside their cards at ${width}px: ${spilled.join(', ')}`);
 	const title = await page.locator('.hs-cat-head__title').evaluate(el => getComputedStyle(el).fontSize);
-	check(title === (width < 768 ? '26px' : '34px'), 'Category title size at ' + width);
+	check(title === (width < 768 ? '22px' : '34px'), 'Category title size at ' + width);
 	const art = await page.locator('.hs-cat-head__art').evaluate(el => el.offsetWidth / el.parentElement.offsetWidth);
 	check(Math.abs(art - (width < 768 ? 1 : 0.78)) < 0.005, 'Responsive category art at ' + width);
 	await page.screenshot({ path: `${shots}/page-${width}.png` });

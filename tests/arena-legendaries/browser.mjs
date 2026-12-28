@@ -64,7 +64,7 @@ if (canonical) {
 }
 check(await page.locator('link[rel="preconnect"][href="https://art.hearthstonejson.com"]').count() >= 1, 'Early connection to the card art host');
 const preload = page.locator('link[rel="preload"][as="image"][fetchpriority="high"]');
-check(await preload.count() === 1 && (await preload.getAttribute('imagesrcset')).includes('gurubashi-1400.webp 1319w'), 'The heading art is preloaded');
+check(await preload.count() === 1 && (await preload.getAttribute('imagesrcset')).match(/gurubashi-1400\.webp\?ver=[0-9a-f]+ 1319w/) && await preload.getAttribute('imagesrcset') === await page.locator('.hs-cat-head__art').getAttribute('srcset'), 'The heading art is preloaded');
 const ogImage = await headValue(page, 'meta[property="og:image"]');
 if (ogImage) {
 	check(ogImage.endsWith('/hs-arena-legendaries/share.jpg'), 'Page picture for social networks is the heading art as JPEG: ' + ogImage);
@@ -75,11 +75,11 @@ if (ogImage) {
 }
 
 // Heading band like the category pages: Arena art, crumbs, white title, counters, across the content width.
-const band = page.locator('.hs-alg-band');
-check(await band.locator('.hs-alg-band__crumbs a').first().textContent() === 'Главная' && await band.locator('[aria-current="page"]').textContent() === 'Легендарные группы', 'Crumbs in the band');
-check(await band.locator('.hs-alg-band__art').evaluate(img => img.complete && img.naturalWidth >= 700 && new URL(img.currentSrc).pathname.startsWith('/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-')), 'The Arena art of the category pages loads');
+const band = page.locator('.hs-cat-head');
+check(await band.locator('.hs-cat-head__crumbs a').first().textContent() === 'Главная' && await band.locator('[aria-current="page"]').textContent() === 'Легендарные группы', 'Crumbs in the band');
+check(await band.locator('.hs-cat-head__art').evaluate(img => img.complete && img.naturalWidth >= 700 && new URL(img.currentSrc).pathname.startsWith('/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-')), 'The Arena art of the category pages loads');
 check(await band.locator('h1').evaluate(h1 => getComputedStyle(h1).color) === 'rgb(255, 255, 255)', 'White title on the dark band');
-check((await band.locator('.hs-alg-band__stats').textContent()).includes('7 групп'), 'Group count in the band');
+check((await band.locator('.hs-cat-head__stats').textContent()).includes('7 групп'), 'Group count in the band');
 const bandBox = await band.boundingBox();
 const gridBox = await page.locator('.hs-alg-grid').boundingBox();
 check(bandBox.width >= gridBox.width && bandBox.y + bandBox.height <= gridBox.y, 'Band above the list, at least as wide');
@@ -97,7 +97,7 @@ check(shifts.sum < 0.002, `No layout shift in the page block while it loads: ${s
 check(await page.locator('.hs-alg-group').nth(4).evaluate(item => getComputedStyle(item).contentVisibility) === 'auto' && await page.locator('.hs-alg-group').nth(3).evaluate(item => getComputedStyle(item).contentVisibility) === 'visible', 'The first two rows render with the page, groups further down only when needed');
 await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => !image.complete || !image.classList.contains('is-loading')));
 check(await page.locator('.hs-alg-group').first().locator('img.is-loading').count() === 0, 'Arrived images are shown');
-check(await page.locator('.hs-alg-more a[href$="/arena-decks/"]').count() === 1, 'A way on to the Arena decks after the list');
+check(await page.locator('.hs-links a[href$="/arena-decks/"]').count() === 1, 'A way on to the Arena decks after the list');
 await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 await page.waitForFunction(() => [...document.querySelectorAll('.hs-alg-grid img')].every(image => image.complete && !image.classList.contains('is-loading')));
 check(true, 'Every image down the list arrives and is shown');

@@ -218,8 +218,10 @@
 			tree = selection;
 			if (base && !matching(current())) el('class').value = '';
 			const age = Date.now() / 1000 - tree.time;
-			const date = new Date(tree.time * 1000).toLocaleDateString('ru-RU', {timeZone: 'Europe/Moscow'});
-			el('date').textContent = (tree.stale || age > 172800 ? 'Архив за ' : 'Данные на ') + date;
+			const archive = tree.stale || age > 172800;
+			const day = archive ? {} : {day: 'numeric', month: 'long'};
+			const date = new Date(tree.time * 1000).toLocaleDateString('ru-RU', {...day, timeZone: 'Europe/Moscow'});
+			el('date').textContent = (archive ? 'Архив за ' : 'Данные на ') + date;
 			showPath(!!base);
 		} else {
 			observeCovers(sources(key));

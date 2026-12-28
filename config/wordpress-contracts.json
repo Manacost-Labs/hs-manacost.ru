@@ -3024,7 +3024,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-strategies/template.php",
-        "line": 52
+        "line": 54
       },
       {
         "name": "@constant:Destinations::OPTION",
@@ -4032,14 +4032,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 250
+        "line": 244
       },
       {
         "name": "blog_public",
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-assemble/render.php",
-        "line": 22
+        "line": 23
       },
       {
         "name": "blog_public",
@@ -4641,14 +4641,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 229
+        "line": 223
       },
       {
         "name": "hs_arena_legendaries_indexnow",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 244
+        "line": 238
       },
       {
         "name": "hs_assemble_disabled",
@@ -4935,7 +4935,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-bg-timewarp/page.php",
-        "line": 75
+        "line": 73
       },
       {
         "name": "hs_bg_timewarp_snapshot",
@@ -9654,7 +9654,7 @@
         "resolved": true,
         "api": "wp_schedule_single_event",
         "file": "wordpress/mu-plugins/hs-arena-legendaries/seo.php",
-        "line": 242
+        "line": 236
       },
       {
         "name": "indexpilot_indexnow_send",

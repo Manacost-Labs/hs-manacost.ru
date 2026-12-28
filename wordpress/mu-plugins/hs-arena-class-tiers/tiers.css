@@ -98,151 +98,23 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	border-radius: 50%;
 }
 
-/* ---------- Heading band, as on the site's category pages ---------- */
-
-/* The band is dark in both themes, like the category pages: its colours are fixed, not theme tokens. */
-#hs-arena-class-tiers .hs-act-band {
-	--act-fade: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .12) 12%, rgba(0, 0, 0, .4) 24%, rgba(0, 0, 0, .71) 36%, rgba(0, 0, 0, .93) 48%, #000 58%);
-	position: relative;
-	isolation: isolate;
-	display: flex;
-	align-items: flex-end;
-	min-height: 216px;
-	overflow: hidden;
-	color: #fff;
-	background: radial-gradient(120% 140% at 0% 100%, #0d3c5b 0%, #002844 45%, #001424 100%);
-}
-
-#hs-arena-class-tiers .hs-act-band::before {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background: linear-gradient(90deg, rgba(0, 20, 36, .9) 0%, rgba(0, 20, 36, .84) 22%, rgba(0, 20, 36, .44) 40%, rgba(0, 20, 36, .08) 54%, rgba(0, 20, 36, 0) 61%);
-	pointer-events: none;
-}
-
-#hs-arena-class-tiers .hs-act-band__art {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	z-index: -2;
-	width: 78%;
-	max-width: none;
-	height: 100%;
-	margin: 0;
-	object-fit: cover;
-	object-position: 45% 50%;
-	-webkit-mask-image: var(--act-fade);
-	mask-image: var(--act-fade);
-}
-
-#hs-arena-class-tiers .hs-act-band__in {
-	position: relative;
-	display: flex;
-	align-items: flex-end;
-	padding-top: 28px;
-	padding-bottom: 24px;
-}
-
-#hs-arena-class-tiers .hs-act-band__text {
-	min-width: 0;
-	max-width: 640px;
-	text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
-}
-
-#hs-arena-class-tiers .hs-act-band__crumbs {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 2px 6px;
-	margin: 0 0 6px;
-	color: #9fb3c4;
-	font: 400 12px/16px "Open Sans", Arial, sans-serif;
-}
-
-#hs-arena-class-tiers .hs-act-band__crumbs a {
-	color: #9fb3c4;
-	text-decoration: none;
-}
-
-#hs-arena-class-tiers .hs-act-band__crumbs a:hover {
-	color: #fff;
-}
-
-#hs-arena-class-tiers .hs-act-band__sep {
-	opacity: .6;
-}
-
-#hs-arena-class-tiers .hs-act-band__title {
-	margin: 0;
-	padding: 0;
-	color: #fff;
-	font: 700 34px/40px Roboto, Arial, sans-serif;
-	letter-spacing: .2px;
-	text-shadow: 0 1px 8px rgba(0, 0, 0, .4);
-	overflow-wrap: anywhere;
-}
-
-#hs-arena-class-tiers .hs-act-band__desc {
-	max-width: 540px;
-	margin: 6px 0 0;
-	color: #dce6ef;
-	font: 400 14px/20px Roboto, Arial, sans-serif;
-}
-
-#hs-arena-class-tiers .hs-act-band__stats {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 18px;
-	margin: 12px 0 0;
-	padding: 0;
-	color: #c9d8e6;
-	font: 400 12px/16px "Open Sans", Arial, sans-serif;
-	list-style: none;
-}
-
-#hs-arena-class-tiers .hs-act-band__stats li {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	margin: 0;
-}
-
-#hs-arena-class-tiers .hs-act-band__stats svg {
-	width: 14px;
-	height: 14px;
-	fill: #e2ac40;
-}
-
-#hs-arena-class-tiers .hs-act-band__stats b {
-	color: #fff;
-	font-weight: 700;
-}
-
-#hs-arena-class-tiers .hs-act-band__stats a {
-	color: #c9d8e6;
-	text-decoration: underline;
-	text-decoration-color: rgba(201, 216, 230, .4);
-	text-underline-offset: 3px;
-}
-
-#hs-arena-class-tiers .hs-act-band__stats a:hover {
-	color: #fff;
-}
-
 /* ---------- Body ---------- */
 
-#hs-arena-class-tiers .hs-act-body {
+#hs-arena-class-tiers {
 	padding: 20px 0 40px;
 }
 
 #hs-arena-class-tiers .hs-act-toc ul {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px 4px;
-	margin: 0 0 8px;
-	padding: 0;
+	gap: 2px;
+	width: fit-content;
+	max-width: 100%;
+	margin: 0 0 12px;
+	padding: 3px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 8px;
+	background: var(--hs-filter-panel);
 	list-style: none;
 }
 
@@ -251,37 +123,25 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 }
 
 #hs-arena-class-tiers .hs-act-toc a {
-	display: inline-block;
-	padding: 6px 12px;
-	border: 1px solid var(--act-line);
-	border-radius: 4px;
-	color: var(--act-ink);
-	font: 500 13px/18px Roboto, Arial, sans-serif;
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 14px;
+	border-radius: var(--hs-tool-radius);
+	color: var(--hs-filter-text);
+	font: 700 15px/1.2 Roboto, Arial, sans-serif;
 	text-decoration: none;
 }
 
 #hs-arena-class-tiers .hs-act-toc a:hover {
-	border-color: var(--act-accent);
-	color: var(--act-accent);
+	background: var(--hs-filter-border);
 }
 
 #hs-arena-class-tiers .hs-act-section {
-	margin: 28px 0 0;
+	margin: 0;
 	scroll-margin-top: 72px;
 }
 
-#hs-arena-class-tiers .hs-act-h2 {
-	margin: 0 0 6px;
-	padding: 0;
-	font: 700 24px/30px Roboto, Arial, sans-serif;
-}
-
-#hs-arena-class-tiers .hs-act-h3 {
-	margin: 20px 0 8px;
-	font: 700 16px/22px Roboto, Arial, sans-serif;
-}
-
-#hs-arena-class-tiers .hs-act-lead,
 #hs-arena-class-tiers .hs-act-note,
 #hs-arena-class-tiers .hs-act-empty {
 	max-width: 760px;
@@ -298,8 +158,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	color: var(--act-ink);
 }
 
-#hs-arena-class-tiers .hs-act-empty a,
-#hs-arena-class-tiers .hs-act-links a {
+#hs-arena-class-tiers .hs-act-empty a {
 	color: var(--act-focus);
 }
 
@@ -313,10 +172,6 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	list-style: none;
 }
 
-#hs-arena-class-tiers .hs-act-h2 + .hs-act-tiers {
-	margin-top: 14px;
-}
-
 /* Tier colours and emblems of the site's Battlegrounds tier lists (/battleground/timewarp/). */
 #hs-arena-class-tiers .hs-act-tier {
 	--act-tier: #3a86d8;
@@ -324,7 +179,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	grid-template-columns: 96px minmax(0, 1fr);
 	margin: 0;
 	border: 1px solid var(--act-line);
-	border-radius: 14px;
+	border-radius: 8px;
 	background:
 		linear-gradient(90deg, color-mix(in srgb, var(--act-tier) 8%, transparent), transparent 40%),
 		var(--act-surface);
@@ -347,7 +202,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	padding: 12px 6px;
 	overflow: hidden;
 	border-right: 1px solid color-mix(in srgb, var(--act-tier) 35%, var(--act-line));
-	border-radius: 13px 0 0 13px;
+	border-radius: 7px 0 0 7px;
 	color: var(--act-muted);
 	text-align: center;
 	background:
@@ -389,18 +244,6 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	overflow: hidden;
 	background: var(--act-surface);
 	box-shadow: var(--act-shadow);
-}
-
-/* The deck-card top bar of the site: gold, then navy. */
-#hs-arena-class-tiers .hs-act-class::before {
-	content: "";
-	position: absolute;
-	top: 0;
-	right: 0;
-	left: 0;
-	z-index: 1;
-	height: 4px;
-	background: linear-gradient(90deg, #e2ac40 0 56px, #0b3a52 56px);
 }
 
 #hs-arena-class-tiers .hs-act-class__head {
@@ -923,12 +766,12 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 #hs-arena-class-tiers .hs-act-pick {
 	display: grid;
 	place-items: center;
-	width: 40px;
-	height: 40px;
+	width: 44px;
+	height: 44px;
 	margin: 0;
 	padding: 0;
-	border: 2px solid transparent;
-	border-radius: 50%;
+	border: 0;
+	border-radius: var(--hs-tool-radius);
 	background: transparent;
 	cursor: pointer;
 	opacity: .55;
@@ -1156,9 +999,8 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 }
 
 #hs-arena-class-tiers .hs-act-table thead th {
-	color: var(--act-muted);
-	font: 600 12px/16px "Open Sans", Arial, sans-serif;
-	vertical-align: bottom;
+	font: 700 13px/16px Roboto, Arial, sans-serif;
+	vertical-align: middle;
 }
 
 #hs-arena-class-tiers .hs-act-table thead button {
@@ -1172,11 +1014,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 }
 
 #hs-arena-class-tiers .hs-act-table thead button:hover {
-	color: var(--act-ink);
-}
-
-#hs-arena-class-tiers .hs-act-table thead [aria-sort] button {
-	color: var(--act-ink);
+	text-decoration: underline;
 }
 
 #hs-arena-class-tiers .hs-act-table thead [aria-sort="descending"] button::after {
@@ -1207,43 +1045,23 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 	vertical-align: middle;
 }
 
-/* ---------- More about the Arena ---------- */
-
-#hs-arena-class-tiers .hs-act-links {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 20px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	font: 500 14px/20px Roboto, Arial, sans-serif;
-}
-
-#hs-arena-class-tiers .hs-act-links li {
-	margin: 0;
-}
-
 /* ---------- Narrow screens ---------- */
 
 @media (max-width: 767px) {
-	#hs-arena-class-tiers .hs-act-band {
-		min-height: 200px;
-	}
-
-	#hs-arena-class-tiers .hs-act-band__art {
+	#hs-arena-class-tiers .hs-act-toc ul {
 		width: 100%;
-		opacity: .5;
 	}
 
-	#hs-arena-class-tiers .hs-act-band__title {
-		font-size: 26px;
-		line-height: 32px;
+	#hs-arena-class-tiers .hs-act-toc li {
+		flex: 1 1 auto;
 	}
 
-	#hs-arena-class-tiers .hs-act-h2 {
-		font-size: 20px;
-		line-height: 26px;
+	#hs-arena-class-tiers .hs-act-toc a {
+		justify-content: center;
+		padding: 0 6px;
+		font-size: 14px;
 	}
+
 
 	#hs-arena-class-tiers .hs-act-tier {
 		grid-template-columns: minmax(0, 1fr);
@@ -1256,7 +1074,7 @@ html[data-hs-theme="dark"] #hs-arena-class-tiers {
 		padding: 6px 12px;
 		border-right: 0;
 		border-bottom: 1px solid color-mix(in srgb, var(--act-tier) 35%, var(--act-line));
-		border-radius: 13px 13px 0 0;
+		border-radius: 7px 7px 0 0;
 	}
 
 	#hs-arena-class-tiers .hs-act-tier__label img.hs-act-letter {

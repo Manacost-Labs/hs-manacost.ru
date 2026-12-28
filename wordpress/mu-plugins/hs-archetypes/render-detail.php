@@ -39,7 +39,7 @@ abstract class HS_Archetypes_Render_Detail extends HS_Archetypes_Render_Sections
 			$facts[] = self::patch( $meta['patch'] );
 		}
 		if ( $meta['fetched'] > 0 ) {
-			$facts[] = 'обновлено ' . self::date( $meta['fetched'] );
+			$facts[] = HS_Section_Masthead::updated( (int) $meta['fetched'] );
 		}
 		$head = self::masthead( $name, HS_Archetypes_Seo::trail( $format, $item ), self::archetype_art( $format, (string) $item['slug'], $class ), $class, self::detail_desc( $format, $item ), $facts );
 

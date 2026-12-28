@@ -102,7 +102,7 @@ const robots = await headValue(page, 'meta[name="robots"]');
 check(!String(robots).includes('noindex'), 'Overview with cards is indexable');
 check(await page.locator('link[rel="preconnect"][href="https://art.hearthstonejson.com"]').count() >= 1, 'Early connection to the card art host');
 check(await page.locator('link[rel="preload"][as="image"][fetchpriority="high"]').count() === 1, 'The heading art is preloaded');
-check(await page.locator('header.td-header-wrap, .td-header-template-wrap, #td-outer-wrap header, .td-header-desktop-wrap').count() + await page.locator('footer, .td-footer-wrap, .td-footer-template-wrap').count() > 0, 'Theme header and footer around the page');
+check(await page.locator('.td-header-wrap').count() === 1 && await page.locator('.td-sub-footer-container').count() === 1, 'Theme header and footer around the page');
 check(await rows.count() === fixture.counts.all, 'Overview lists the best tiers');
 check(await page.locator('[data-rows] tr').evaluateAll(items => items.every(item => ['S', 'A'].includes(item.dataset.t))), 'Only tiers S and A on the overview');
 check(await page.locator('.hs-ctl-class').count() === 12, 'Class overview: eleven classes and neutral cards');
@@ -135,12 +135,12 @@ const barAligned = () => reaches(page, () => {
 	}
 	const a = bar.getBoundingClientRect();
 	const b = item.getBoundingClientRect();
-	return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5 && Math.abs(a.bottom - b.bottom) < 1.5 && getComputedStyle(bar).borderBottomWidth === '0px' && getComputedStyle(bar).backgroundColor === 'rgb(255, 202, 95)' && Math.abs(a.height - b.height) < 1.5;
+	return Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5 && Math.abs(a.bottom - b.bottom) < 1.5 && getComputedStyle(bar).borderBottomWidth === '0px' && getComputedStyle(item).backgroundColor === 'rgb(9, 56, 79)' && Math.abs(a.height - b.height) < 1.5;
 });
-check(await page.locator('.hs-swap[data-hs-swap="arena-card-tiers"] > #hs-arena-card-tiers').count() === 1 && await page.locator('template[data-hs-swap-end="arena-card-tiers"]').count() === 1, 'The page marks its changing part');
+check(await page.locator('.hs-swap[data-hs-swap="arena-card-tiers"] #hs-arena-card-tiers').count() === 1 && await page.locator('template[data-hs-swap-end="arena-card-tiers"]').count() === 1, 'The page marks its changing part');
 check(await page.locator('script[src*="/hs-soft-nav/soft-nav.js"][defer]').count() === 1, 'The switch helper loads deferred');
 await page.waitForFunction(() => document.querySelector('.hs-ctl-switch .hs-swap-bar'));
-check(await barAligned(), 'One gold bar sits under the current class');
+check(await barAligned(), 'One bar sits under the current class, filled navy like every choice');
 await page.evaluate(() => { window.__softMarker = 'kept'; });
 const mageLink = page.locator('.hs-ctl-switch a[href="/arena/card-tier-list/mage/"]');
 const ahead = page.waitForRequest(request => request.url() === `${base}${path}mage/` && request.resourceType() === 'fetch');
@@ -165,7 +165,7 @@ check(await rows.count() === MAGE && (await count()).trim() === `Показан�
 const dual = page.locator('[data-rows] tr', { has: page.locator('a[href$="/END_022.png"]') });
 check(await dual.count() === 1 && await dual.locator('.hs-ctl-crest').count() === 2 && await dual.getAttribute('data-k') === 'c', 'Dual-class card: on its class page with both crests, as a class card');
 check(await page.locator('.hs-ctl-switch a[aria-current="page"]').getAttribute('href') === `${path}mage/`, 'Switcher marks the class');
-check(await page.locator('.hs-ctl-band__crumbs [aria-current="page"]').textContent() === 'Маг', 'Crumbs end with the class');
+check(await page.locator('.hs-cat-head__crumbs [aria-current="page"]').textContent() === 'Маг', 'Crumbs end with the class');
 writeFileSync(`${out}/mage.html`, await page.content());
 await page.screenshot({ path: `${shots}/mage-1440.png`, fullPage: false });
 

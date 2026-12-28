@@ -7,6 +7,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
+
 /**
  * Sections below the tier list. Pure HTML builders; every value is escaped where it is printed.
  */
@@ -22,7 +25,7 @@ final class HS_Arena_Class_Tiers_Sections {
 	 */
 	public static function charts( array $classes ): string {
 		return '<section class="hs-act-section" id="hs-act-charts" aria-labelledby="hs-act-charts-title">'
-			. '<h2 class="hs-act-h2" id="hs-act-charts-title">Графики по классам</h2>'
+			. HS_Tool_Controls::section( 'Графики по классам', '', 'hs-act-charts-title' )
 			. HS_Arena_Class_Tiers_Charts::winrate_bars( $classes )
 			. '<div class="hs-act-charts">'
 			. HS_Arena_Class_Tiers_Charts::bars( $classes, 'seven' )
@@ -47,8 +50,7 @@ final class HS_Arena_Class_Tiers_Sections {
 		}
 		$span = 'с ' . HS_Arena_Class_Tiers_Format::long_day( $days[0] ) . ' по ' . HS_Arena_Class_Tiers_Format::long_day( (string) end( $days ) );
 		return '<section class="hs-act-section" id="hs-act-trend" aria-labelledby="hs-act-trend-title">'
-			. '<h2 class="hs-act-h2" id="hs-act-trend-title">Кто растёт, а кто падает</h2>'
-			. '<p class="hs-act-lead">' . esc_html( 'Изменение процента побед и популярности классов ' . $span . ', ниже — по дням.' ) . '</p>'
+			. HS_Tool_Controls::section( 'Кто растёт, а кто падает', $span, 'hs-act-trend-title' )
 			. '<div class="hs-act-charts hs-act-moves">' . HS_Arena_Class_Tiers_Charts::change_bars( $history, 'winrate' ) . HS_Arena_Class_Tiers_Charts::change_bars( $history, 'pick' ) . '</div>'
 			. '<div class="hs-act-trend" data-active="' . esc_attr( $active ) . '" data-history="' . esc_attr( (string) wp_json_encode( self::history_data( $history ) ) ) . '">'
 			. '<div class="hs-act-trend__controls">' . self::metric_switch() . self::class_switch( $active ) . '</div>'
@@ -89,7 +91,7 @@ final class HS_Arena_Class_Tiers_Sections {
 				. $cells . '<td data-delta="' . esc_attr( null === $delta ? '' : (string) $delta ) . '">' . ( null === $delta ? '—' : HS_Arena_Class_Tiers_Render::delta_text( $delta ) ) . '</td></tr>';
 		}
 		return '<section class="hs-act-section" id="hs-act-table" aria-labelledby="hs-act-table-title">'
-			. '<h2 class="hs-act-h2" id="hs-act-table-title">Все цифры</h2>'
+			. HS_Tool_Controls::section( 'Все цифры', '', 'hs-act-table-title' )
 			. '<div class="hs-act-scroll"><table class="hs-act-table" data-sortable>'
 			. '<caption class="screen-reader-text">Классы Арены: тир, процент побед, доля забегов на 7+ побед, частота выбора, число забегов и изменение процента побед за сутки</caption>'
 			. '<thead><tr>' . $head . '</tr></thead><tbody>' . $rows . '</tbody></table></div></section>';
@@ -98,20 +100,12 @@ final class HS_Arena_Class_Tiers_Sections {
 	/** Links to the other Arena pages. */
 	public static function links(): string {
 		$links = array(
-			'/arena/'                  => 'Обзор Арены',
-			'/arena/legendary-groups/' => 'Легендарные группы на Арене',
-			'/arena/card-tier-list/'   => 'Тир-лист карт Арены',
-			'/arena-decks/'            => 'Колоды для Арены на 12 побед',
+			array( '/arena/', 'Обзор Арены' ),
+			array( '/arena/legendary-groups/', 'Легендарные группы на Арене' ),
+			array( '/arena/card-tier-list/', 'Тир-лист карт Арены' ),
+			array( '/arena-decks/', 'Колоды для Арены на 12 побед' ),
 		);
-		$items = '';
-		foreach ( $links as $path => $label ) {
-			$items .= '<li><a href="' . esc_url( home_url( $path ) ) . '">' . esc_html( $label ) . '</a></li>';
-		}
-		$category = get_category_by_slug( 'arena-hearthstone' );
-		if ( $category instanceof WP_Term ) {
-			$items .= '<li><a href="' . esc_url( (string) get_category_link( $category ) ) . '">Гайды по Арене</a></li>';
-		}
-		return '<nav class="hs-act-section hs-act-more" aria-labelledby="hs-act-more-title"><h2 class="hs-act-h3" id="hs-act-more-title">Ещё про Арену</h2><ul class="hs-act-links">' . $items . '</ul></nav>';
+		return HS_Section_Links::html( 'Ещё по Арене', array_merge( $links, HS_Section_Links::category( 'arena-hearthstone', 'Гайды по Арене' ) ) );
 	}
 
 	/** Metric buttons of the trend chart. */

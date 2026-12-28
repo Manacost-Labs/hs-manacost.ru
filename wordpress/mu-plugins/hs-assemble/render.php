@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
 require_once __DIR__ . '/../hs-soft-nav/controls.php';
 
 /** No network reads during page rendering. */
@@ -109,7 +110,7 @@ final class HS_Assemble_Render {
 		}
 		return '<div class="hsa-bar"><nav class="hsa-tabs" data-hs-modes aria-label="Формат">' . HS_Tool_Controls::modes( $links, $format, true ) . '</nav>'
 			. '<button type="button" id="hsa-back" hidden></button><small id="hsa-date">' . esc_html( $date ) . '</small></div>'
-			. '<section id="hsa-catalog"><h2>Выберите карту с механикой «Собирает»</h2>' . $lists . '</section>';
+			. '<section id="hsa-catalog">' . HS_Tool_Controls::section( 'Выберите карту с механикой «Собирает»' ) . $lists . '</section>';
 	}
 
 	/**
@@ -154,11 +155,12 @@ final class HS_Assemble_Render {
 			$initial = '';
 			if ( null !== $tree ) {
 				$archive = $tree['stale'] || $tree['time'] < time() - 2 * DAY_IN_SECONDS;
-				$date    = ( $archive ? 'Архив за ' : 'Данные на ' ) . wp_date( 'd.m.Y', $tree['time'] );
+				$date    = $archive ? 'Архив за ' . wp_date( 'd.m.Y', $tree['time'] ) : 'Данные на ' . wp_date( 'j F', $tree['time'] );
 				$initial = '<div id="hsa-initial" data-tree="' . esc_attr( (string) wp_json_encode( $tree, JSON_UNESCAPED_UNICODE ) ) . '"><noscript>' . self::initial( $tree ) . '</noscript></div>';
 			}
 			$html .= '<div role="status" id="hsa-status"></div>' . self::navigation( $format, $date ) . $initial . self::controls();
 		}
+		$html .= HS_Section_Links::html( 'Ещё по мете', array( array( '/meta/', 'Мета' ), array( '/archetypes/', 'Архетипы' ), array( '/matchups/', 'Матчапы' ), array( '/library/', 'Библиотека карт' ) ) );
 		return $html . '</main></div></div></div></div>';
 	}
 

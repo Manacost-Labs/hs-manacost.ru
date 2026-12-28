@@ -383,7 +383,7 @@ HS_BG_Timewarp_Page::prepare();
 $html = HS_BG_Timewarp_Page::body();
 check(200 === $status, 'The page answers 200');
 check(str_contains($html, '<h1 class="hs-cat-head__title">Хрономальные карты</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
-check(str_starts_with($html, '<div class="hs-cat td-container-wrap"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
+check(str_starts_with($html, '<div class="hs-cat td-container-wrap hs-tool-head"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
 check(str_contains($html, '<span class="hs-bgt-card__name">Злой &quot;карта&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-caption="Злой &quot;карта&quot; &amp; &#039;знак&#039; · тир S'), 'Names are escaped in captions');
 check(!str_contains($html, 'onerror'), 'Markup in names is dropped');
@@ -431,7 +431,7 @@ check(str_contains($html, 'https://art.hearthstonejson.com/v1/bgs/latest/ruRU/51
 check(str_contains($html, '<img src="https://art.hearthstonejson.com/v1/256x/BG37_Giant_526.webp" alt="" width="256" height="256"') && !str_contains($html, '/256x/BG37_Giant_526.png'), 'Tiles show light WebP art, not the rendered card');
 check(str_contains($html, '<img class="hs-cat-head__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-bg-timewarp/assets/banner-820.webp"') && str_contains($html, 'banner-1640.webp 1640w') && str_contains($html, 'sizes="(max-width: 767px) 100vw, 78vw"'), 'Banner shows the Battlegrounds art with category image sizes');
 check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь">') && str_contains($html, 'https://hs-manacost.ru/category/polya-srazhenij/') && str_contains($html, '<span aria-current="page">Хрономальные карты</span>'), 'Visible breadcrumbs match the schema trail');
-check(str_contains($html, '<nav class="hs-bgt-related"') && str_contains($html, 'https://hs-manacost.ru/battleground/games/') && str_contains($html, 'https://hs-manacost.ru/battleground/video/'), 'Related Battlegrounds sections are linked');
+check(str_contains($html, '<nav class="hs-links"') && str_contains($html, 'https://hs-manacost.ru/battleground/games/') && str_contains($html, 'https://hs-manacost.ru/battleground/video/'), 'Related Battlegrounds sections are linked');
 check(1 === preg_match('/<img class="hs-cat-head__art"[^>]* loading="eager" fetchpriority="high"[^>]* data-no-lazy="1">/', $html), 'Banner art is the first image to load');
 check(str_contains($html, '<ul class="hs-cat-head__stats"><li>Топ-50%, 7 дней</li><li>203 карты</li><li>' . "1,5\u{00A0}млн" . ' выборов</li><li>обновлено '), 'Banner states the sample and its size in one line');
 check(str_contains($html, '<span class="hs-bgt-card__cost hs-bgt-cost-2" aria-hidden="true"></span>'), 'Chronum price is the in-game gem');
@@ -457,12 +457,7 @@ check(['noindex' => true, 'follow' => true] === HS_BG_Timewarp_Seo::robots(['ind
 $responses = ['*' => $envelope($payload)];
 HS_BG_Timewarp_Sync::run();
 
-// --- Performance: font preload, unused asset dequeue, snapshot memoization ----
-ob_start();
-HS_BG_Timewarp_Page::preload();
-$preload = (string) ob_get_clean();
-check(str_contains($preload, 'rel="preload" as="font" type="font/woff2"') && str_contains($preload, 'assets/belwe-subset.woff2') && str_contains($preload, 'crossorigin'), 'Belwe font subset is preloaded on the timewarp page');
-
+// --- Performance: unused asset dequeue, snapshot memoization ----
 $dequeuedStyles = [];
 $dequeuedScripts = [];
 HS_BG_Timewarp_Page::dequeue_unused();
@@ -564,9 +559,6 @@ $options[HS_BG_Timewarp_Data::OPTION] = $savedSnapshot;
 HS_BG_Timewarp_Data::forget();
 
 request('/');
-ob_start();
-HS_BG_Timewarp_Page::preload();
-check('' === (string) ob_get_clean(), 'Other pages do not preload Belwe');
 $dequeuedStyles = [];
 $dequeuedScripts = [];
 HS_BG_Timewarp_Page::dequeue_unused();

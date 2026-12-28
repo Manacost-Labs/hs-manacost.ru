@@ -1270,6 +1270,11 @@ html[data-hs-theme="dark"] #hs-archetypes {
 		gap: 4px;
 		padding: 4px;
 	}
+	/* The four periods are short words: one row. */
+	#hs-archetypes .hs-arch-switch__group + .hs-arch-switch__group ul:has(li:nth-child(4):last-child) {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 2px;
+	}
 	#hs-archetypes .hs-arch-switch li > :is(a, span) { border-radius: 4px; }
 	#hs-archetypes .hs-arch-switch a:focus-visible { outline-offset: -3px; }
 }

@@ -65,16 +65,12 @@
 #hs-bg-catalog .topline,
 #hs-bg-catalog .controls,
 #hs-bg-catalog .find,
-#hs-bg-catalog h2,
-#hs-bg-catalog .below {
+#hs-bg-catalog h2 {
 	display: flex;
 	align-items: center;
 }
 #hs-bg-catalog .topline {
 	justify-content: space-between;
-}
-#hs-bg-catalog .below {
-	justify-content: flex-end;
 }
 #hs-bg-catalog h2 {
 	color: var(--ink);
@@ -322,13 +318,6 @@
 	color: #b1d6ed;
 	font-size: 12px;
 }
-#hs-bg-catalog .below {
-	color: var(--muted);
-	font-size: 13px;
-	margin: 16px 0 32px;
-	gap: 6px;
-	flex-wrap: wrap;
-}
 #hs-bg-catalog .guides {
 	margin: 0 0 16px;
 }
@@ -391,14 +380,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 }
 
 @media (max-width:767px) {
-	#hs-bg-strategies .hs-cat .hs-cat-head .hs-cat-head__title {
-		font-size: 25px;
-		line-height: 1.1;
-	}
-	#hs-bg-strategies .hs-cat .hs-cat-head__desc {
-		font-size: 14px;
-		line-height: 1.36;
-	}
 	#hs-bg-catalog {
 		padding: 20px 0 0;
 	}
@@ -475,9 +456,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 		font-size: 14px;
 		line-height: 1.4;
 		padding-right: 0;
-	}
-	#hs-bg-catalog .below {
-		margin-bottom: 24px;
 	}
 }
 
@@ -1094,16 +1072,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 	width: 15px;
 	height: 15px;
 }
-#hs-bg-catalog .below {
-	border-top: 1px solid var(--line);
-	padding-top: 16px;
-}
-#hs-bg-catalog .below a {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	color: var(--accent);
-}
 #hs-bg-strategies .topic .rank {
 	width: 32px;
 	height: 32px;
@@ -1459,10 +1427,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 	width: 72%;
 	max-width: none;
 }
-#hs-bg-strategies .hs-cat .hs-cat-head__title {
-	font-size: 32px;
-	line-height: 1.12;
-}
 #hs-bg-catalog {
 	padding-top: 22px;
 }
@@ -1669,10 +1633,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 #hs-bg-catalog .metrics small {
 	display: none;
 }
-#hs-bg-catalog .below {
-	margin-top: 0;
-	font-size: 14px;
-}
 #hs-bg-strategies #view .cardGroup {
 	display: block;
 }
@@ -1725,9 +1685,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 @media (max-width:767px) {
 	#hs-bg-strategies .hs-cat .hs-cat-head__text {
 		width: 100%;
-	}
-	#hs-bg-strategies .hs-cat .hs-cat-head__title {
-		font-size: 23px;
 	}
 	#hs-bg-catalog {
 		padding-top: 14px;
@@ -1816,9 +1773,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 		padding-block: 13px;
 		gap: 7px;
 	}
-	#hs-bg-catalog .below {
-		font-size: 12px;
-	}
 	#hs-bg-catalog #options {
 		padding: 14px;
 	}
@@ -1888,10 +1842,6 @@ html[data-hs-theme="dark"] #hs-bg-catalog .find input {
 }
 
 @media (max-width:767px) {
-	#hs-bg-strategies .hs-cat .hs-cat-head .hs-cat-head__title {
-		font-size: 23px;
-		text-wrap: balance;
-	}
 	#hs-bg-strategies .hs-cat .hs-cat-head::before {
 		background: linear-gradient(90deg,#001527cc,#00152733);
 	}

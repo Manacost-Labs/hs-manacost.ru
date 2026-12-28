@@ -191,12 +191,13 @@ $GLOBALS['options'][HS_Arena_Legendaries_Sync::OPTION]['groups'] = $groups;
 // ---------- Markup ----------
 $GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
 $html = HS_Arena_Legendaries_Render::page($groups, $read['fetched_at']);
-check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-alg-band__title">Легендарные группы на Арене</h1>'), 'One page heading, in the band');
-check(str_contains($html, '<main id="hs-arena-legendaries" class="hs-alg"') && strpos($html, 'hs-alg-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame, like the category pages');
-check(str_contains($html, '<nav class="hs-alg-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span></nav>'), 'Crumbs through the Arena rubric');
-check(str_contains($html, 'class="hs-alg-band__art" src="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" srcset="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w"'), 'The Arena art of the category pages');
+check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-cat-head__title">Легендарные группы на Арене</h1>'), 'One page heading, in the band');
+check(str_contains($html, '<main id="hs-arena-legendaries" class="hs-alg"') && strpos($html, 'hs-tool-head') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame, like the category pages');
+check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/arena/">Арена</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span></nav>'), 'Crumbs through the Arena overview');
+$band = HS_Section_Masthead::arena_art();
+check(str_contains($html, 'class="hs-cat-head__art" src="' . $band[700] . '" srcset="' . $band[700] . ' 700w, ' . $band[1319] . ' 1319w"'), 'The Arena art of the category pages');
 check(!str_contains($html, 'каждый час'), 'No promise of hourly updates: the Data API refreshes the dataset twice a day');
-check(str_contains($html, '<b>7</b> групп</li>') && str_contains($html, 'обновлено <b><time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time></b>'), 'Group count and collection time in the band');
+check(str_contains($html, '<li>7 групп</li>') && str_contains($html, 'обновлено <time datetime="2026-12-05T17:00:05+00:00">5 December, 17:00</time>'), 'Group count and collection time in the band');
 check(substr_count($html, '<li class="hs-alg-group"') === 7 && substr_count($html, '<h2 class="screen-reader-text"') === 7, 'Seven groups, each with a heading');
 check(strpos($html, 'id="hs-alg-BE_287"') < strpos($html, 'id="hs-alg-' . $groups[1]['id'] . '"'), 'Most picked first in the markup');
 check(str_contains($html, 'src="https://art.hearthstonejson.com/v1/render/latest/ruRU/256x/BE_287.png" alt="Г&#039;уун, Рыцарь смерти"'), 'Russian card render with its name and class');
@@ -219,7 +220,7 @@ $items = array_slice(explode('<li class="hs-alg-group"', $html), 1);
 check(count($items) === 7 && implode('', array_map(static fn(string $item): string => str_contains($item, 'loading="lazy"') ? 'L' : 'E', $items)) === 'EELLLLL', 'The first row (two groups) loads its images right away, the rest lazily');
 check(substr_count($items[0], 'loading="eager" data-no-lazy="1"') === 5 && !str_contains($items[0], 'loading="lazy"') && substr_count($items[2], 'loading="lazy"') === 5 && !str_contains($items[2], 'data-no-lazy'), 'Immediate images are marked for WP Rocket, lazy ones never carry data-no-lazy');
 check(str_contains($html, 'class="hs-alg-group__art" src="https://art.hearthstonejson.com/v1/256x/BE_287.webp" alt="" width="256" height="256" decoding="async" fetchpriority="low"'), 'The faded backdrop is a light WebP that never competes with the main images');
-check(str_contains($html, 'fetchpriority="high" decoding="async" loading="eager" data-no-lazy="1">') && substr_count($html, 'fetchpriority="high"') === 1, 'Only the heading art has high priority');
+check(str_contains($html, 'loading="eager" fetchpriority="high" decoding="async" data-no-lazy="1">') && substr_count($html, 'fetchpriority="high"') === 1, 'Only the heading art has high priority');
 preg_match_all('/<img [^>]*>/', $html, $images);
 check([] === array_filter($images[0], static fn(string $image): bool => !str_contains($image, ' data-no-lazy="1"') && !str_contains($image, 'loading="lazy"')), 'Every image is either immediate or natively lazy');
 check(preg_match('/data-stats="([^"]+)"/', $html, $match) === 1 && json_decode(html_entity_decode($match[1]), true) === ['all' => [6075, 9470], 'death-knight' => [6075, 9470]], 'Only the shown figures go to the script, as whole hundredths, for the whole Arena and the class');
@@ -233,7 +234,7 @@ check(substr_count($html, 'class="hs-alg-class"') === 11 && preg_match('~data-cl
 check(substr_count($html, 'data-controls>') === 2 && !str_contains($html, 'data-controls hidden'), 'Controls keep their place from the first paint, so the list never jumps');
 check(str_contains($html, '<div class="hs-alg-search"><label>') && str_contains($html, 'aria-keyshortcuts="/"></label><button type="button" class="hs-alg-search__clear" data-clear hidden title="Очистить поиск">'), 'Search with a shortcut and its own clear button, outside the label so the field keeps its name');
 check(str_contains($html, '<button type="button" class="hs-alg-reset" data-reset>Сбросить фильтры</button>'), 'Nothing found offers a reset');
-check(str_contains($html, '<nav class="hs-alg-more" aria-labelledby="hs-alg-more-title"><h2 class="hs-alg-more__title" id="hs-alg-more-title">Ещё по Арене</h2><ul><li><a href="https://hs-manacost.ru/arena-decks/">Колоды для Арены</a>') && str_contains($html, '<a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Гайды по Арене</a>'), 'Links to the Arena decks and guides after the list');
+check(str_contains($html, '<nav class="hs-links"') && str_contains($html, '>Ещё по Арене</h2>') && str_contains($html, '<a href="https://hs-manacost.ru/arena-decks/">Колоды для Арены</a>') && str_contains($html, '<a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Гайды по Арене</a>'), 'Links to the Arena decks and guides after the list');
 check(str_contains($html, "<select data-sort><option value=\"pick\" selected='selected'>Частота выбора</option><option value=\"winrate\">Процент побед</option></select>"), 'Sorting by pick rate (default) or win rate');
 check(str_contains($html, 'Всего групп: <b>7</b>'), 'Group count');
 check(!str_contains($html, 'hs-alg-legend') && !str_contains($html, 'Что значат цифры'), 'No collapsed legend details block');
@@ -245,9 +246,10 @@ $escaped = HS_Arena_Legendaries_Render::page($evil, 0);
 check(!str_contains($escaped, '<script>alert') && !str_contains($escaped, '"><img src=x>') && str_contains($escaped, '&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;x&quot;'), 'Names escaped');
 check(!str_contains($escaped, 'обновлено'), 'No collection time when unknown');
 $empty = HS_Arena_Legendaries_Render::page([], 0);
-check(str_contains($empty, 'Статистика загружается') && str_contains($empty, 'href="https://hs-manacost.ru/arena-decks/"') && str_contains($empty, 'hs-alg-band__title') && !str_contains($empty, 'hs-alg-band__stats') && !str_contains($empty, 'hs-alg-grid') && !str_contains($empty, 'data-controls'), 'Empty state: band without counters, a way to the Arena decks, no controls');
+check(str_contains($empty, 'Статистика загружается') && str_contains($empty, 'href="https://hs-manacost.ru/arena-decks/"') && str_contains($empty, 'hs-cat-head__title') && !str_contains($empty, 'hs-cat-head__stats') && !str_contains($empty, 'hs-alg-grid') && !str_contains($empty, 'data-controls'), 'Empty state: band without counters, a way to the Arena decks, no controls');
 $GLOBALS['categories'] = [];
-check(str_contains(HS_Arena_Legendaries_Render::page($groups, 0), '<a href="https://hs-manacost.ru/">Главная</a><span class="hs-alg-band__sep" aria-hidden="true">›</span><span aria-current="page">Легендарные группы</span>'), 'Crumbs without a missing rubric');
+$bare = HS_Arena_Legendaries_Render::page($groups, 0);
+check(str_contains($bare, '<a href="https://hs-manacost.ru/arena/">Арена</a>') && !str_contains($bare, 'Гайды по Арене'), 'Without the rubric: the same crumbs and no link to its guides');
 check(HS_Arena_Legendaries_Render::figure(50.15) === '50,2%' && HS_Arena_Legendaries_Render::figure(66.55) === '66,6%', 'Half up like the script (50.15 is 50.1499… as a float)');
 check(HS_Arena_Legendaries_Render::figure(52.049) === '52,0%' && HS_Arena_Legendaries_Render::figure(null) === '—', 'Figure format');
 foreach ([[1, 'группа'], [3, 'группы'], [7, 'групп'], [11, 'групп'], [21, 'группа'], [133, 'группы']] as [$number, $word]) {
@@ -309,7 +311,7 @@ check(!str_contains($rocket, 'data-lazy-src') && !str_contains($rocket, '<noscri
 ob_start();
 HS_Arena_Legendaries_Page::head();
 $head = (string) ob_get_clean();
-check(str_contains($head, '<link rel="preload" as="image" href="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp" imagesrcset="https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-700.webp 700w, https://fixture.invalid/wp-content/mu-plugins/hs-manacost-category-archive/art/gurubashi-1400.webp 1319w" imagesizes="(max-width: 767px) 100vw, 900px" fetchpriority="high">'), 'Heading art preloaded with the same set and sizes as the image');
+check(str_contains($head, '<link rel="preload" as="image" href="' . $band[700] . '" imagesrcset="' . $band[700] . ' 700w, ' . $band[1319] . ' 1319w" imagesizes="' . HS_Section_Masthead::SIZES . '" fetchpriority="high">'), 'Heading art preloaded with the same set and sizes as the image');
 check(str_contains($head, '<noscript><style>#hs-arena-legendaries [data-controls]{display:none!important}</style></noscript>'), 'Without JavaScript the controls are hidden');
 
 // ---------- SEO ----------

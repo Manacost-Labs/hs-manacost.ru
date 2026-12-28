@@ -357,7 +357,7 @@ $examples = HS_BG_Heroes_Page::body();
 check(!str_contains($examples, 'Финальные столы по героям') && !str_contains($examples, '?hero=BG36_HERO_000'), 'No SEO details link dump at bottom of hero tier list');
 HS_BG_Games_Sync::$tables = [];
 check(str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист героев</h1>') && 1 === substr_count($html, '<h1'), 'One page heading');
-check(str_starts_with($html, '<div class="hs-cat td-container-wrap"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
+check(str_starts_with($html, '<div class="hs-cat td-container-wrap hs-tool-head"><section class="hs-cat-head hs-cat-head--wide">') && strpos($html, '</section>') < strpos($html, '<main '), 'Wide category header precedes the tier list');
 check(str_contains($html, '<span class="hs-bgh-card__name">Злой &quot;герой&quot; &amp; &#039;знак&#039;</span>'), 'Names are escaped in text');
 check(str_contains($html, 'data-name="Злой &quot;герой&quot; &amp; &#039;знак&#039;"'), 'Names are escaped in attributes');
 check(!str_contains($html, 'onerror') && !str_contains($html, '</script>') && str_contains($html, '&quot;n&quot;:&quot;\&quot;мин\&quot;&quot;'), 'Markup in names is dropped and key minions travel as escaped JSON');

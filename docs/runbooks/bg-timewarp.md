@@ -49,7 +49,7 @@ used last: Safari's `:focus-visible` does not tell. A tap opens the lightbox wit
 screen only keyboard focus shows them.
 
 Speed: the banner art is the LCP image (`loading="eager"`, `fetchpriority="high"`, `sizes` matching
-the category header at 78vw on desktop and 100vw on mobile). For group headings, `belwe-subset.woff2` (3 KB) is preloaded in `<head>`. Unused third-party
+the category header at 78vw on desktop and 100vw on mobile). Group headings use the common section title, no extra font. Unused third-party
 assets (Download Monitor, polls, smart sidebar) are dequeued on this full-width page. Before
 `timewarp.js` takes over, `content-visibility: auto` skips layout, paint and off-screen lazy image
 requests for the initially hidden major group and lower minor tiers (removed once `.is-enhanced` is
@@ -78,8 +78,6 @@ stale is flagged with its date.
   small WebP; never hotlinked.
 - `tier-{s,a,b,c,d}.webp` — tier letters supplied for the site (HearthPulse style);
   `tier-f.webp` is drawn in the same style from Belwe.
-- `belwe-subset.woff2` — the Belwe Bold Cyrillic face HearthPulse ships, subset to the
-  glyphs of the group headings and digits (3 KB).
 - `banner-{820,1640}.webp` — copies of the games feed masthead art.
 
 - Slice links and «Показать основную выборку» change the page in place (`docs/runbooks/soft-nav.md`);

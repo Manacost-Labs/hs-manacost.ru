@@ -26,9 +26,7 @@ class BattlegroundsTimewarpTest(unittest.TestCase):
         keyframes = re.findall(r"@keyframes\s+([\w-]+)", css)
         self.assertTrue(all(name.startswith("hs-bgt-") for name in keyframes), keyframes)
         css = re.sub(r"@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", css)
-        faces = re.findall(r"@font-face\s*\{[^}]*\}", css)
-        self.assertTrue(all('font-family: "HS Timewarp Belwe"' in face for face in faces), faces)
-        css = re.sub(r"@font-face\s*\{[^}]*\}", "", css)
+        self.assertNotIn("@font-face", css)
         for block in re.findall(r"([^{}]+)\{", css):
             selector = block.strip()
             if selector.startswith(("@media", "@container")):

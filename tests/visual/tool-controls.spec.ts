@@ -114,3 +114,59 @@ for (const theme of ['light', 'dark']) {
     expect((await appearance(page.getByText('Все', { exact: true }))).fill).not.toBe(selected.fill);
   });
 }
+
+const navyStyles = ['hs-archetypes/archetypes', 'hs-bg-heroes/heroes', 'hs-bg-timewarp/timewarp', 'hs-meta/meta']
+  .map(sheet => readFileSync(mu + sheet + '.css', 'utf8')).join('\n');
+
+for (const theme of ['light', 'dark']) {
+  test(`The focus ring stands out on navy in ${theme} mode`, async ({ page }) => {
+    const nav = '<nav data-hs-swap-nav="class"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav>';
+    const head = (name: string, tag: string) => `<table class="${name}"><thead><tr><th scope="col" aria-sort="descending">${tag}</th></tr></thead></table>`;
+    await page.setContent(`<!doctype html><html data-hs-theme="${theme}" lang="ru">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>${navyStyles}${styles}</style>
+      <div class="td-theme-wrap">
+        <main id="hs-bg-heroes" class="hs-tools">${head('hs-bgh-table', '<button>Топ-4</button>')}</main>
+        <main id="hs-bg-timewarp" class="hs-tools">${head('hs-bgt-table', '<button>Игр</button>')}</main>
+        <main id="hs-arena-class-tiers" class="hs-tools">${head('hs-act-table', '<button>7+</button>')}</main>
+        <main id="hs-arena-card-tiers" class="hs-tools">${head('hs-ctl-table', '<a href="#">Винрейт</a>')}</main>
+        <main id="hs-archetypes" class="hs-arch--list">
+          <nav class="hs-arch-classes"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav>
+          <nav class="hs-arch-switch"><ul><li><a href="#" aria-current="page">Легенда</a></li></ul></nav>
+          ${head('hs-arch-table', '<a href="#">Игр</a>')}
+        </main>
+        <main id="hs-card-library"><nav class="hscl-icons"><ul><li><a href="#" aria-current="page">Маг</a></li></ul></nav>
+          ${head('hscl-table hscl-table--cards', '<a class="hscl-order" href="#">Винрейт</a>')}</main>
+        <main id="hs-meta"><div class="hm-controls">${nav}</div>${head('hm-table', '<a href="#">Игр</a>')}</main>
+        <main id="hs-matchups">${nav}<nav class="mu-pages"><a href="#" aria-current="page">1–20 из 46</a></nav></main>
+      </div></html>`);
+    const controls = await page.locator('main :is(a, button)').all();
+    expect(controls).toHaveLength(13);
+    await page.keyboard.press('Tab');
+    for (const control of controls) {
+      if (!(await control.isVisible())) {
+        // Phones sort the meta table from its own menu instead of the header.
+        expect(await control.evaluate(element => element.closest('main')!.id)).toBe('hs-meta');
+        continue;
+      }
+      await control.focus();
+      const ring = await control.evaluate(element => {
+        const rgb = (color: string) => (color.match(/[\d.]+/g) || []).map(Number);
+        const light = (color: string) => rgb(color).slice(0, 3).reduce((sum, value, index) => {
+          const part = value / 255;
+          return sum + [.2126, .7152, .0722][index] * (part <= .04045 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4);
+        }, 0);
+        const s = getComputedStyle(element);
+        // Outside the control the ring lies on what is behind it: a header cell or the page.
+        const inset = parseFloat(s.outlineOffset) < 0;
+        let back: Element | null = inset ? element : element.parentElement;
+        while (back && (rgb(getComputedStyle(back).backgroundColor)[3] ?? 1) === 0) back = back.parentElement;
+        const page = document.documentElement.dataset.hsTheme === 'dark' ? 'rgb(21, 32, 40)' : 'rgb(255, 255, 255)';
+        const [a, b] = [light(s.outlineColor), light(back ? getComputedStyle(back).backgroundColor : page)].sort((x, y) => y - x);
+        return { place: element.closest('main')!.id + ' ' + element.textContent, style: s.outlineStyle, contrast: (a + .05) / (b + .05) };
+      });
+      expect.soft(ring.style, ring.place).not.toBe('none');
+      expect.soft(ring.contrast, ring.place).toBeGreaterThanOrEqual(3);
+    }
+  });
+}

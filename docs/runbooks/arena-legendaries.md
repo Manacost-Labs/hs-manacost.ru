@@ -16,7 +16,7 @@ and a score; they are stored but deliberately not shown (owner decision,
   a search over the legendary and its included cards («ё» = «е», any case), sorting by pick
   rate or win rate in either direction and the group count. The choice lives in the
   address hash (`#class=mage&sort=winrate&order=asc&q=…`), so a link opens the same view.
-- A group: the Russian card render on its faded art, «Карты в группе» as deck-list tiles
+- A group: the Russian card render on its faded art, its cards as deck-list tiles (a list named «Карты в группе»)
   (cost in a rarity gem, name, copies), and the two figures. A win rate from 50% is green,
   below 45% red (`HS_Arena_Legendaries_Render` constants, shared with the script through
   `data-marks`). Both sides round half up to one decimal (50.15 → 50,2%).

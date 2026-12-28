@@ -38,11 +38,10 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$facts[] = self::patch( $meta['patch'] );
 		}
 		if ( $fetched > 0 ) {
-			$facts[] = 'обновлено ' . self::date( $fetched );
+			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
 		$title = 'wild' === $format ? 'Архетипы Вольного формата' : 'Архетипы Hearthstone';
-		$desc  = 'wild' === $format ? 'Вольный формат: винрейт и популярность по рангам и периодам' : 'Стандарт: винрейт и популярность по рангам и периодам';
-		$head  = self::masthead( $title, HS_Archetypes_Seo::trail( $format ), self::list_art( $format ), '', $desc, $facts );
+		$head  = self::masthead( $title, HS_Archetypes_Seo::trail( $format ), self::list_art( $format ), '', '', $facts );
 
 		// Filter links keep a search; only the «show all» of an empty search drops it.
 		$query = self::query();

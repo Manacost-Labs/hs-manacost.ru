@@ -7,15 +7,6 @@
 	background: var(--alg-panel, transparent);
 }
 
-:is(#hs-arena-legendaries, #mc-arena) .hs-alg-group__label {
-	margin: 0 0 8px;
-	color: var(--alg-ink, var(--ink));
-	font-size: 15px;
-	font-weight: 800;
-	line-height: 1.3;
-	text-align: center;
-}
-
 :is(#hs-arena-legendaries, #mc-arena) .hs-alg-group__none {
 	margin: 0;
 	color: var(--alg-muted, var(--ink));

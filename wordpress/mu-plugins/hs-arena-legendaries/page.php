@@ -22,7 +22,7 @@ final class HS_Arena_Legendaries_Page {
 	public const PATH           = '/arena/legendary-groups/';
 	public const DISABLE_OPTION = 'hs_arena_legendaries_disabled';
 
-	private const QUERY_VAR = 'hs_arena_legendaries';
+	public const QUERY_VAR = 'hs_arena_legendaries';
 
 	/**
 	 * Markup of the page, built in prepare() and printed by template.php.
@@ -122,6 +122,7 @@ final class HS_Arena_Legendaries_Page {
 		if ( ! $current ) {
 			return;
 		}
+		HS_Section_Masthead::enqueue_style();
 		wp_enqueue_style( 'hs-arena-legendaries', plugin_dir_url( __FILE__ ) . 'legendaries.css', array(), self::version( 'legendaries.css' ) );
 		wp_enqueue_script(
 			'hs-arena-legendaries',
@@ -199,10 +200,7 @@ final class HS_Arena_Legendaries_Page {
 		if ( ! self::current() ) {
 			return;
 		}
-		$art = HS_Arena_Legendaries_Render::band_sources();
-		if ( null !== $art ) {
-			echo '<link rel="preload" as="image" href="' . esc_url( $art['small'] ) . '" imagesrcset="' . esc_attr( HS_Arena_Legendaries_Render::band_srcset( $art ) ) . '" imagesizes="' . esc_attr( HS_Arena_Legendaries_Render::BAND_SIZES ) . '" fetchpriority="high">' . "\n";
-		}
+		echo HS_Section_Masthead::preload( HS_Section_Masthead::arena_art() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
 		echo '<noscript><style>#hs-arena-legendaries [data-controls]{display:none!important}</style></noscript>' . "\n";
 	}
 

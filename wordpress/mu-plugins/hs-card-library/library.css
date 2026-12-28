@@ -157,7 +157,6 @@ html[data-hs-theme="dark"] #hs-card-library {
 	height: 26px;
 	pointer-events: none;
 }
-#hs-card-library .hscl-icons li a[aria-current] { border-bottom-color: #ffca5f; }
 @media (max-width: 767px), (pointer: coarse) {
 	.hscl-js #hs-card-library .hscl-modes,
 	#hs-card-library .hscl-modes { width: 100%; }
@@ -380,12 +379,6 @@ html[data-hs-theme="dark"] #hs-card-library .hscl-field select option {
 	background: var(--hscl-field);
 	color: var(--hscl-ink);
 	border: 1px solid var(--hscl-line);
-}
-#hs-card-library .hscl-icons li > a { border-bottom: 3px solid transparent; }
-/* Nothing chosen is not a choice: a plain word over the gold line, while a chosen value is filled. */
-#hs-card-library .hscl-icons a.hscl-icons__all[aria-current] {
-	background: transparent;
-	color: var(--hscl-ink);
 }
 #hs-card-library .hscl-icons li { scroll-snap-align: start; }
 #hs-card-library .hscl-icons ul { scroll-snap-type: x proximity; }
