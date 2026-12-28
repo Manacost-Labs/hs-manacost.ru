@@ -12,6 +12,7 @@ class HS_Card_Library_Page { public static $off = false; public static function 
 class HS_Expansions_Page { public static $off = false; public static function disabled() { return self::$off; } }
 function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = $callback; }
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['actions'][ $hook ] = $callback; }
+function wp_enqueue_style( $handle, $src, $deps, $ver ) { $GLOBALS['styles'][ $handle ] = array( $src, $deps, $ver ); }
 function get_option( $name, $default = false ) {
 	if ( 'td_011' === $name ) {
 		return array( 'tds_logo_upload' => 'https://hs-manacost.ru/wp-content/uploads/logo-main.png', 'tds_logo_menu_upload' => 'https://hs-manacost.ru/wp-content/uploads/logo-menu.png' );
@@ -76,6 +77,16 @@ if ( 'render' === ltrim( $argv[1] ?? '', '-' ) ) {
 	echo str_replace( 'https://hs-manacost.ru/', 'https://fixture.invalid/', $render( $argv[2] ?? '/' ) );
 	exit( 0 );
 }
+
+HS_Manacost_Nav_Menu::assets();
+HS_Manacost_Site_Header::assets();
+$menu = $GLOBALS['styles']['hs-manacost-nav-menu'];
+check( in_array( 'hs-manacost-nav-menu', $GLOBALS['styles']['hs-manacost-site-header'][1], true ), 'Header keeps the shared menu dependency' );
+$sheet = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/' . basename( $menu[0] );
+$css = file_get_contents( $sheet );
+check( str_contains( $css, 'class-crests.webp' ) && str_contains( $css, '.hs-hdr-away' ) && str_contains( $css, 'prefers-reduced-motion' ), 'Class icons, sticky bar and reduced motion stay available' );
+check( !str_contains( $css, '.sf-menu' ) && !str_contains( $css, '.td-mobile-main-menu' ), 'Replaced navigation should not download styles for either old menu' );
+check( str_ends_with( $menu[2], hash_file( 'crc32b', $sheet ) ), 'Shared stylesheet URL follows its own content' );
 
 check( isset( $GLOBALS['filters']['pre_wp_nav_menu'] ), 'The header replaces the menu while the option is on' );
 $html = $render( '/battleground/heroes/' );

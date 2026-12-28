@@ -72,37 +72,6 @@ final class Manacost_Cache_Purge {
 	}
 
 	/**
-	 * Determines whether the current request is the uncached decks listing.
-	 *
-	 * @return bool Whether the request targets the decks listing.
-	 */
-	private static function current_request_is_top_decks_page(): bool {
-		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
-		$path        = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
-		$path        = '/' . trim( $path, '/' ) . '/';
-
-		return '/hearthstone-top-decks/' === $path;
-	}
-
-	/**
-	 * Sends no-store response headers for the decks listing.
-	 *
-	 * @return void
-	 */
-	public static function send_top_decks_no_cache_headers(): void {
-		if ( is_admin() || ! self::current_request_is_top_decks_page() || headers_sent() ) {
-			return;
-		}
-
-		nocache_headers();
-		header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private', true );
-		header( 'Pragma: no-cache', true );
-		header( 'Expires: Wed, 11 Jan 1984 05:00:00 GMT', true );
-		header( 'Surrogate-Control: no-store', true );
-		header( 'cf-edge-cache: no-cache', true );
-	}
-
-	/**
 	 * Purges the decks listing after a deck is saved.
 	 *
 	 * @param int      $post_id Deck post ID.

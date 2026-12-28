@@ -95,6 +95,34 @@ foreach (['skip-lazy', 'no-lazy', 'nolazyload'] as $cover_exclusion) {
     hs_integration_assert(str_contains(Manacost_Article_Cover::optimize_html($cover_excluded_page), $cover_excluded_image), 'explicit content image exclusion changed');
 }
 
+// Verified archive losses must not send readers through a chain of failed cover requests.
+foreach (['hs-manacost.ru', 'hs-manacost.com'] as $archive_host) {
+    $archive_base = 'https://' . $archive_host . '/wp-content/uploads/';
+    foreach (['2018/08/prohogdenie-golovolomky-doktora-buma', '2016/08/vse-karti-karazan'] as $archive_stem) {
+        $archive_src = $archive_base . $archive_stem . '.jpg';
+        $archive_candidate = $archive_base . $archive_stem . '-696x353.jpg';
+        $archive_page = str_replace([$cover_url, 'https://hs-manacost.ru/wp-content/uploads/2026/09/cover-768x390.jpg 768w'],
+            [$archive_src, $archive_candidate . ' 696w'], $cover_page);
+        $archive_result = Manacost_Article_Cover::optimize_html($archive_page);
+        $archive_tags = new WP_HTML_Tag_Processor($archive_result);
+        $archive_tags->next_tag('LINK');
+        $archive_hint = $archive_tags->get_attribute('href');
+        hs_integration_assert(null === $archive_tags->get_attribute('imagesrcset'), 'missing archive preload sizes are still requested');
+        $archive_tags->next_tag('IMG');
+        hs_integration_assert(null === $archive_tags->get_attribute('srcset') && $archive_tags->get_attribute('src') === $archive_hint, 'archive cover and preload disagree');
+        if (str_starts_with($archive_stem, '2016/')) {
+            hs_integration_assert($archive_tags->has_class('hs-lost-cover') && $archive_hint === '/wp-content/mu-plugins/hs-lost-images/cover.svg' && is_readable(WPMU_PLUGIN_DIR . '/hs-lost-images/cover.svg'), 'lost cover must use the existing section art');
+        } else {
+            hs_integration_assert($archive_hint === $archive_src, 'preserve the surviving article image');
+        }
+        hs_integration_assert(Manacost_Article_Cover::optimize_html($archive_result) === $archive_result, 'archive repair is not idempotent');
+        $archive_other = str_replace($archive_host, 'other.invalid', $archive_page);
+        hs_integration_assert(str_contains(Manacost_Article_Cover::optimize_html($archive_other), '696w'), 'external image was rewritten');
+        $archive_repaired = str_replace($archive_candidate, $archive_base . '2026/09/new-image.jpg', $archive_page);
+        hs_integration_assert(str_contains(Manacost_Article_Cover::optimize_html($archive_repaired), 'new-image.jpg'), 'new editorial image must win');
+    }
+}
+
 $cover_previous_user_agent = $_SERVER['HTTP_USER_AGENT'] ?? null;
 $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
 $cover_mobile_result = Manacost_Article_Cover::optimize_html($cover_page);

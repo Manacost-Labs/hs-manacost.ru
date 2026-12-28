@@ -1,0 +1,101 @@
+@charset "UTF-8";
+/* Both headers use the same class crests, boxed bar and sticky behaviour. */
+.hs-nav-ico {
+	position: relative;
+	display: inline-block;
+	flex: 0 0 auto;
+	inline-size: 20px;
+	block-size: 20px;
+	vertical-align: middle;
+}
+
+.hs-nav-ico::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-color: currentColor;
+	-webkit-mask: var(--hsn-i) center / var(--hsn-isz, 20px) no-repeat;
+	mask: var(--hsn-i) center / var(--hsn-isz, 20px) no-repeat;
+}
+
+.hs-nav-ico[class*="hs-nav-ico--cls-"]::before {
+	-webkit-mask: none;
+	mask: none;
+	background-color: transparent;
+	background-image: url("class-crests.webp");
+	background-size: 1100% 100%;
+	background-repeat: no-repeat;
+}
+
+.hs-nav-ico--cls-deathknight::before { background-position: 0% 0; }
+.hs-nav-ico--cls-demonhunter::before { background-position: 10% 0; }
+.hs-nav-ico--cls-druid::before { background-position: 20% 0; }
+.hs-nav-ico--cls-hunter::before { background-position: 30% 0; }
+.hs-nav-ico--cls-mage::before { background-position: 40% 0; }
+.hs-nav-ico--cls-paladin::before { background-position: 50% 0; }
+.hs-nav-ico--cls-priest::before { background-position: 60% 0; }
+.hs-nav-ico--cls-rogue::before { background-position: 70% 0; }
+.hs-nav-ico--cls-shaman::before { background-position: 80% 0; }
+.hs-nav-ico--cls-warlock::before { background-position: 90% 0; }
+.hs-nav-ico--cls-warrior::before { background-position: 100% 0; }
+
+@media (min-width: 1019px) {
+	.td-header-wrap .td-header-menu-wrap .td-header-main-menu {
+		display: flex;
+		align-items: stretch;
+		inline-size: 100% !important;
+		max-inline-size: none !important;
+		padding-inline: 6px 0;
+		box-sizing: border-box;
+	}
+
+	.td-header-wrap .td-header-menu-wrap #td-header-menu {
+		flex: 1 1 auto;
+		min-inline-size: 0;
+		float: none;
+	}
+
+	.td-header-wrap .td-header-menu-wrap .header-search-wrap {
+		position: static;
+		flex: 0 0 auto;
+		float: none;
+		margin-inline-start: auto;
+	}
+}
+
+/*
+ * Sticky logo bar on phones (header.js): scrolling down tucks the whole bar away, any scroll up brings all of it
+ * back at once. It glides in with a long soft ease-out (starts at once, settles gently) and tucks away a little
+ * quicker. `translate` composes with the inline transform the theme writes on the bar. The transition sits on
+ * the bar itself, not only while it is pinned: the theme briefly unpins it to measure it (on resize, e.g. when
+ * the phone's browser toolbar collapses), which must not replay the slide.
+ */
+.td-header-wrap .td-header-menu-wrap {
+	transition: translate 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {
+	translate: 0 calc(-100% - 8px);
+	transition: translate 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away:has(:focus-visible) {
+	translate: none;
+}
+
+/* Newspaper makes the sticky boxed bar 1164px wide and pins it to the left edge, so on 1141–1175px windows (a 1440px
+   screen at 125%) the search button hung off-screen. Centre the bar and never let it outgrow the window. */
+@media (min-width: 1141px) {
+	.td-header-wrap .td-header-menu-wrap.td-affix {
+		max-width: 100%;
+		left: 0;
+		right: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.td-header-wrap .td-header-menu-wrap,
+	.td-header-wrap .td-header-menu-wrap.td-affix.hs-hdr-away {
+		transition: none;
+	}
+}

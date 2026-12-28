@@ -166,8 +166,10 @@ $mageids = array_column($mage, 'id');
 check(in_array('END_022', $mageids, true) && in_array('DEEP_031', $mageids, true) && in_array('DEEP_004', $mageids, true) && !in_array('END_028', $mageids, true), 'Class page: dual-class cards of the class included, others not');
 check(in_array('END_022', array_column(HS_Arena_Card_Tiers_Data::for_page($cards, 'warrior'), 'id'), true), 'A dual-class card is on both of its class pages');
 check(count($mage) === count(array_filter($cards, static fn(array $card): bool => 'neutral' === $card['class'] || in_array('mage', $card['classes'], true))), 'Class page count');
-$floors = HS_Arena_Card_Tiers_Data::tier_floors($cards);
-check(array_keys($floors) === ['S', 'A', 'B', 'C', 'D', 'E', 'F'] && $floors['S'] > $floors['A'], 'Tier floors follow the tiers');
+$counts = HS_Arena_Card_Tiers_Data::tier_counts($cards);
+check(array_keys($counts) === ['S', 'A', 'B', 'C', 'D', 'E', 'F'] && array_sum($counts) === count($cards), 'All cards appear once in the ordered tier counts');
+$rates = static fn($tier) => array_column(array_filter($cards, static fn($card) => $card['tier'] === $tier && $card['wr'] !== null), 'wr');
+check(min($rates('S')) > min($rates('A')), 'Normalized win rates preserve tier boundaries');
 
 // ---------- Hourly job ----------
 reset_state();

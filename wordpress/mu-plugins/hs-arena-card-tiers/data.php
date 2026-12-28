@@ -191,28 +191,6 @@ final class HS_Arena_Card_Tiers_Data {
 	}
 
 	/**
-	 * Lowest deck win rate in each tier, best tier first: the bounds the tiers follow now.
-	 *
-	 * @param list<array<string, mixed>> $cards Cards.
-	 * @return array<string, float>
-	 */
-	public static function tier_floors( array $cards ): array {
-		$floors = array();
-		foreach ( $cards as $card ) {
-			if ( null !== $card['wr'] && ( ! isset( $floors[ $card['tier'] ] ) || $card['wr'] < $floors[ $card['tier'] ] ) ) {
-				$floors[ $card['tier'] ] = (float) $card['wr'];
-			}
-		}
-		$ordered = array();
-		foreach ( self::TIERS as $tier ) {
-			if ( isset( $floors[ $tier ] ) ) {
-				$ordered[ $tier ] = $floors[ $tier ];
-			}
-		}
-		return $ordered;
-	}
-
-	/**
 	 * Whether a card has too few plays for its figures to be reliable.
 	 *
 	 * @param array<string, mixed> $card Card.

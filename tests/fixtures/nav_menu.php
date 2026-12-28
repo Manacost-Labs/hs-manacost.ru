@@ -11,7 +11,7 @@ function home_url( $path = '' ) { return 'https://hs-manacost.ru' . $path; }
 function wp_strip_all_tags( $v ) { return trim( strip_tags( (string) $v ) ); }
 function wp_html_excerpt( $v, $len, $more = '' ) { return mb_strlen( $v ) > $len ? mb_substr( $v, 0, $len ) . $more : $v; }
 function plugin_dir_url( $file ) { return 'https://fixture.invalid/wp-content/mu-plugins/'; }
-function wp_enqueue_style( $handle, $src, $deps, $ver ) { $GLOBALS['styles'][ $handle ] = array( $src, $ver ); }
+function wp_enqueue_style( $handle, $src, $deps, $ver ) { $GLOBALS['styles'][ $handle ] = array( $src, $ver, $deps ); }
 function check( $ok, $message ) { if ( ! $ok ) { throw new RuntimeException( $message ); } }
 
 // Articles for the «Свежая статья» card: id => [title, timestamp, thumbnail id]; images: id => [size => src].
@@ -132,14 +132,15 @@ check( 0 === strpos( $rendered, '<div class="hs-nav-search"><form role="search" 
 check( false !== strpos( $rendered, 'name="s"' ) && false !== strpos( $rendered, '<label class="screen-reader-text" for="hs-nav-search-field">' ), 'Search field is labelled and submits the site query' );
 check( $desktop_args === HS_Manacost_Nav_Menu::mobile_search( $desktop_args ) && $footer_args === HS_Manacost_Nav_Menu::mobile_search( $footer_args ), 'Desktop and footer menus get no search field' );
 
-// Assets: one versioned stylesheet, excluded from minification and Perfmatters.
+// When the new header is disabled, both the common and legacy rules are required.
 HS_Manacost_Nav_Menu::assets();
-check( isset( $GLOBALS['styles']['hs-manacost-nav-menu'] ) && str_ends_with( $GLOBALS['styles']['hs-manacost-nav-menu'][0], 'hs-manacost-nav-menu/nav-menu.css' ), 'Stylesheet is enqueued' );
+check( str_ends_with( $GLOBALS['styles']['hs-manacost-nav-menu'][0], '/shared.css' ) && in_array( 'hs-manacost-nav-menu', $GLOBALS['styles']['hs-manacost-nav-legacy'][2], true ), 'Legacy bar keeps its icons and sticky styles' );
+check( isset( $GLOBALS['styles']['hs-manacost-nav-legacy'] ) && str_ends_with( $GLOBALS['styles']['hs-manacost-nav-legacy'][0], 'hs-manacost-nav-menu/nav-menu.css' ), 'Stylesheet is enqueued' );
 $css_hash = hash_file( 'crc32b', dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/nav-menu.css' );
-check( HS_Manacost_Nav_Menu::VERSION . '-' . $css_hash === $GLOBALS['styles']['hs-manacost-nav-menu'][1], 'Stylesheet version follows its content (immutable cache): ' . $GLOBALS['styles']['hs-manacost-nav-menu'][1] );
+check( HS_Manacost_Nav_Menu::VERSION . '-' . $css_hash === $GLOBALS['styles']['hs-manacost-nav-legacy'][1], 'Stylesheet version follows its content (immutable cache): ' . $GLOBALS['styles']['hs-manacost-nav-legacy'][1] );
 check( '<link data-no-minify="1" rel="stylesheet">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="stylesheet">', 'hs-manacost-nav-menu' ), 'Own stylesheet skips minification' );
 check( '<link rel="x">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="x">', 'other' ), 'Other stylesheets untouched' );
-check( array( 'a.css', 'hs-manacost-nav-menu/nav-menu.css' ) === HS_Manacost_Nav_Menu::perfmatters_exclusions( array( 'a.css' ) ), 'Perfmatters exclusion added once' );
+check( array( 'a.css', 'hs-manacost-nav-menu/nav-menu.css', 'hs-manacost-nav-menu/shared.css' ) === HS_Manacost_Nav_Menu::perfmatters_exclusions( array( 'a.css' ) ), 'Perfmatters exclusion added once' );
 
 // «Свежая статья»: items marked hs-nav-latest get one more dropdown entry, the newest article of their categories.
 $menu_item = static function ( int $id, int $parent, string $type, string $object, int $object_id, array $classes = array() ) {

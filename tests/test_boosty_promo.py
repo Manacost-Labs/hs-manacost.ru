@@ -5,7 +5,6 @@ import struct
 import shutil
 import subprocess
 import unittest
-from html.parser import HTMLParser
 from pathlib import Path
 
 
@@ -273,13 +272,20 @@ class BoostyPromoTest(unittest.TestCase):
                 self.assertIn(asset.name, markup)
                 self.assertLess(asset.stat().st_size, 80_000)
 
-    def test_promo_images_offer_small_renditions_and_allow_the_site_lazy_loader(self) -> None:
+    def test_promo_images_use_native_lazy_loading_with_responsive_sources(self) -> None:
         for homepage in (True, False):
             result = self.run_plugin(is_front_page=homepage)
             markup = result["shortcode" if homepage else "sidebar"]
             basename = "homepage-banner" if homepage else "banner"
             self.assertIn('loading="lazy"', markup)
-            self.assertNotIn('data-no-lazy=', markup)
+            self.assertIn('data-no-lazy="1"', markup)
+            self.assertNotIn('fetchpriority="high"', markup)
+            if homepage:
+                self.assertIn('<source type="image/avif"', markup)
+                self.assertIn('homepage-banner-400.avif', markup)
+                self.assertIn('homepage-banner-800.avif', markup)
+            else:
+                self.assertNotIn('homepage-banner-', markup)
             self.assertIn('sizes="(max-width: 767px) calc(100vw - 40px), 350px"', markup)
             self.assertIn('srcset="', markup)
             for width in (400, 800):
@@ -292,7 +298,7 @@ class BoostyPromoTest(unittest.TestCase):
                 original = HOMEPAGE_BANNER if homepage else BANNER
                 self.assertLess(len(data), original.stat().st_size)
 
-    def test_rocket_defers_promo_sources_and_preserves_the_no_script_fallback(self) -> None:
+    def test_rocket_leaves_responsive_images_available_without_script(self) -> None:
         rocket_image = ROOT / "wordpress/plugins/wp-rocket/inc/Dependencies/RocketLazyload/Image.php"
         script = f"""
         require {json.dumps(str(rocket_image))};
@@ -312,21 +318,9 @@ class BoostyPromoTest(unittest.TestCase):
             markup = self.run_plugin(is_front_page=homepage)["shortcode" if homepage else "sidebar"]
             result = subprocess.run([PHP_BINARY, "-r", script], input=markup,
                                     text=True, capture_output=True, check=True)
-            active, fallback = result.stdout.split("<noscript>", 1)
-            images = []
-            class ImageAttributes(HTMLParser):
-                def handle_starttag(self, tag, attrs):
-                    if tag == "img":
-                        images.append(dict(attrs))
-            ImageAttributes().feed(active)
-            self.assertEqual(1, len(images))
-            self.assertTrue(images[0]["src"].startswith("data:image/"))
-            self.assertNotIn("srcset", images[0])
-            self.assertIn("400w", images[0]["data-lazy-srcset"])
-            self.assertIn("800w", images[0]["data-lazy-srcset"])
-            self.assertEqual("350px", images[0]["data-lazy-sizes"].split(", ")[-1])
-            self.assertIn('width="117', active)
-            self.assertIn(markup.split("<img", 1)[1].split("</a>", 1)[0], fallback)
+            # Rocket removes loading on excluded images. The shared listing pass restores it.
+            self.assertIn('class="manacost-native-thumbnail skip-lazy"', result.stdout)
+            self.assertEqual(markup.replace('loading="lazy"', ''), result.stdout)
 
         paged = self.run_plugin(True, paged=2)["shortcode"]
         processed = subprocess.run([PHP_BINARY, "-r", script], input=paged, text=True, capture_output=True, check=True)

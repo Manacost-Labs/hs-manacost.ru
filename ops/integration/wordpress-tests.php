@@ -281,6 +281,17 @@ hs_reader_editorial_routes();
 hs_integration_assert(!isset(rest_get_server()->get_routes()['/manacost-reader/v1/threads']), 'disabled editorial route was registered');
 hs_integration_assert(!comments_open($postId), 'reader bridge enabled native comments');
 
+// Category artwork keeps its original crop and changes resolution on standard-density desktops only.
+$bg_art = 'https://hs-manacost.ru/wp-content/uploads/2026/09/polya-srazhenij-v2.png';
+$bg_page = '<html><head><style>body { background-image:url("' . $bg_art . '"); background-position:center top; }</style></head><body></body></html>';
+$bg_result = hs_manacost_apply_partner_wallpaper($bg_page);
+hs_integration_assert(str_contains($bg_result, 'polya-srazhenij-v2-1536x960.png') && str_contains($bg_result, 'polya-srazhenij-v2-1920x1200.png'), 'category wallpaper always loads full size');
+hs_integration_assert(str_contains($bg_result, '2400px 1500px') && str_contains($bg_result, $bg_art) && !str_contains($bg_result, 'mc-wallpaper-link'), 'category artwork lost its crop or became a campaign');
+hs_integration_assert(hs_manacost_apply_partner_wallpaper($bg_result) === $bg_result, 'category artwork should be prepared once');
+foreach ([str_replace('body {', '.entry-thumb {', $bg_page), str_replace('hs-manacost.ru', 'other.invalid', $bg_page), str_replace('.png', '-new.png', $bg_page)] as $bg_other) {
+    hs_integration_assert(hs_manacost_apply_partner_wallpaper($bg_other) === $bg_other, 'unrelated artwork changed');
+}
+
 // Only the active boxed wallpaper gets responsive artwork. Keep other campaigns and page content intact.
 $wallpaper = '/wp-content/uploads/2026/11/neverest_manacost_wallpaper_2400x1500.png.webp?rev=4';
 $body_rule = '<style>/* custom css */ body {background-color:#010101;background-image:url("' . $wallpaper . '");}</style>';
