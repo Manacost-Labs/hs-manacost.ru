@@ -36,7 +36,7 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   «Настройки → Общие → Полоска Telegram» hides the strip everywhere (option `manacost_telegram_strip_hidden`, `1`
   hides it); saving a change purges the page caches. The Boosty strip above the footer stays.
 - «Лента колод» with a gold trophy (`lead` in `tree.php`) is the first button of the bar and the first row of the
-  phone panel, as in the old menu. The desktop second row ends with «Библиотека карт» and «Патчи»
+  phone panel, as in the old menu. The links of the desktop second row end with «Библиотека карт» and «Патчи»
   (`/patches/`); phones have no second row and reach «Патчи» from «Новости».
 - The two-half switch «Главная: Новая | Старая» ends the second row and stands above «Кабинет» in the phone panel
   while [hs-new-home](new-home.md) is on; its script marks `<html>` and the stylesheet puts the gold mark under the

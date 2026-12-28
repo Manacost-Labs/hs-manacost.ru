@@ -79,6 +79,7 @@ try {
 			const box = await link.boundingBox();
 			assert.ok(box.height >= 44 && box.width >= 44, 'The switch is easy to tap');
 		}
+		assert.equal(await page.locator('.hs-hdr__panel .hs-hdr__switch .hs-hdr__i').isVisible(), true, 'The phone panel keeps the house beside the switch');
 		await page.screenshot({ path: '.artifacts/new-home/screenshots/panel-390.png' });
 		await fits(page, 'phone panel');
 		await page.context().close();
@@ -218,6 +219,8 @@ try {
 			}, choice === 'old');
 		};
 		await chosen('old', 'on the present home page');
+		assert.equal(await page.locator('.hs-hdr__row2 .hs-hdr__switch-name').innerText(), 'Главная', 'The second row names the switch in a word');
+		assert.equal(await page.locator('.hs-hdr__row2 .hs-hdr__i:visible').count(), 0, 'The second row shows no pictures');
 		await page.locator('.hs-hdr__row2').screenshot({ path: '.artifacts/new-home/screenshots/switch-old.png' });
 		await link('new').click();
 		await page.waitForURL(base + '/glavnaya/');

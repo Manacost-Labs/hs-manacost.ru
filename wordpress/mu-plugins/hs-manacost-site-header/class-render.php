@@ -304,7 +304,7 @@ final class HS_Manacost_Site_Header_Render {
 	}
 
 	/**
-	 * Desktop second row: a few direct links, the choice of the home page and Telegram.
+	 * Desktop second row: a few direct links in plain words and the choice of the home page.
 	 *
 	 * @param array<string, mixed> $tree Navigation tree.
 	 * @param string               $here Request path.
