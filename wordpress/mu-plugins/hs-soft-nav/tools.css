@@ -717,6 +717,7 @@ html[data-hs-theme="dark"] { --hs-line: rgba(255, 255, 255, .14); --hs-muted: #a
 	white-space: nowrap;
 }
 :is(#hs-bar, .hs-bar) :is(nav, label) { position: relative; min-width: 0; max-width: 100%; margin: 0; }
+:is(#hs-bar, .hs-bar) nav { display: block; }
 :is(#hs-bar, .hs-bar) nav ul {
 	display: flex;
 	flex-wrap: nowrap;
@@ -750,7 +751,7 @@ html[data-hs-theme="dark"] { --hs-line: rgba(255, 255, 255, .14); --hs-muted: #a
 	text-decoration: none;
 }
 :is(#hs-bar, .hs-bar) nav li > a:not([aria-current]):hover { background: var(--hs-filter-border); color: var(--hs-filter-text); }
-:is(#hs-bar, .hs-bar) nav li > a[aria-current] { background: var(--hs-filter-current); color: #fff; scroll-initial-target: nearest; }
+:is(#hs-bar, .hs-bar) nav li > a[aria-current] { background: var(--hs-filter-current); box-shadow: inset 0 -3px 0 var(--hs-filter-accent); color: #fff; scroll-initial-target: nearest; }
 :is(#hs-bar, .hs-bar) nav li > a:focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: -3px; }
 :is(#hs-bar, .hs-bar) nav li > a[aria-current]:focus-visible { outline-color: #ffce68; }
 :is(#hs-bar, .hs-bar) nav .hs-swap-bar { border-radius: var(--hs-tool-radius); background: var(--hs-filter-border); }
@@ -772,7 +773,9 @@ html[data-hs-theme="dark"] { --hs-line: rgba(255, 255, 255, .14); --hs-muted: #a
 }
 :is(#hs-bar, .hs-bar) form .hs-bar__send { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; clip-path: inset(50%); }
 html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #0e2735; }
-:is(#hs-bar, .hs-bar) select:has(option:checked:not([value=""])) { border-color: var(--hs-filter-text); font-weight: 700; }
+/* A list away from its default: the empty value, or the first line where every line has a value. */
+:is(#hs-bar, .hs-bar) select:has(option[value=""]):has(option:checked:not([value=""])),
+:is(#hs-bar, .hs-bar) select:not(:has(option[value=""])):has(option:checked:not(:first-child)) { border-color: var(--hs-filter-text); font-weight: 700; }
 :is(#hs-bar, .hs-bar) :is(input, select, form button):focus-visible { outline: 3px solid var(--hs-filter-focus); outline-offset: 1px; }
 :is(#hs-bar, .hs-bar) label[hidden] { display: none; }
 :is(#hs-bar, .hs-bar) :is(.hs-decks-view-switch, [data-hs-swap-nav="view"]) { margin: 0 0 0 auto; }
@@ -790,6 +793,7 @@ html[data-hs-theme="dark"] :is(#hs-bar, .hs-bar) { --hs-field: #0e2735; }
 	:is(#hs-bar, .hs-bar) label:has(input) { flex-basis: 100%; max-width: none; }
 	:is(#hs-bar, .hs-bar) label:has(select):nth-child(n) { order: 0; flex: 1 1 120px; margin: 0; }
 	:is(#hs-bar, .hs-bar) label:has(select[name="rank"]):nth-child(n) { flex: 1 1 172px; }
+	:is(#hs-bar, .hs-bar) nav li > a { padding-inline: 9px; }
 	:is(#hs-bar, .hs-bar) form select { padding-inline: 8px; }
 	:is(#hs-bar, .hs-bar) .hs-decks-view-switch { display: flex; width: 100%; }
 }
