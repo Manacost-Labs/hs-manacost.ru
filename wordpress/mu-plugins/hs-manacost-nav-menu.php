@@ -114,7 +114,7 @@ final class HS_Manacost_Nav_Menu {
 		wp_enqueue_style( self::HANDLE, $base . 'shared.css', array(), self::asset_version( 'shared.css' ) );
 		/** A replacement header can opt out of the original dropdowns while keeping the shared icons. */
 		if ( apply_filters( 'hs_manacost_nav_legacy_styles', true ) ) {
-			wp_enqueue_style( self::LEGACY, $base . 'nav-menu.css', array( self::HANDLE ), self::asset_version( 'nav-menu.css' ) );
+			wp_enqueue_style( self::LEGACY, $base . 'legacy.css', array( self::HANDLE ), self::asset_version( 'legacy.css' ) );
 		}
 	}
 
@@ -165,7 +165,7 @@ final class HS_Manacost_Nav_Menu {
 	 * @return array<int, string>
 	 */
 	public static function perfmatters_exclusions( array $exclusions ): array {
-		$exclusions[] = 'hs-manacost-nav-menu/nav-menu.css';
+		$exclusions[] = 'hs-manacost-nav-menu/legacy.css';
 		$exclusions[] = 'hs-manacost-nav-menu/shared.css';
 		return array_values( array_unique( $exclusions ) );
 	}

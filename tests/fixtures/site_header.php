@@ -93,7 +93,7 @@ $css = file_get_contents( $sheet );
 check( str_contains( $css, 'class-crests.webp' ) && str_contains( $css, '.hs-hdr-away' ) && str_contains( $css, 'prefers-reduced-motion' ), 'Class icons, sticky bar and reduced motion stay available' );
 check( !str_contains( $css, '.sf-menu' ) && !str_contains( $css, '.td-mobile-main-menu' ), 'Replaced navigation should not download styles for either old menu' );
 foreach ( $GLOBALS['styles'] as $style ) {
-	check( !str_ends_with( $style[0], '/hs-manacost-nav-menu/nav-menu.css' ), 'Legacy CSS must not also be queued under another handle' );
+	check( !str_ends_with( $style[0], '/hs-manacost-nav-menu/nav-menu.css' ) && !str_ends_with( $style[0], '/hs-manacost-nav-menu/legacy.css' ), 'Legacy CSS must not also be queued under another handle' );
 }
 check( str_ends_with( $menu[2], hash_file( 'crc32b', $sheet ) ), 'Shared stylesheet URL follows its own content' );
 

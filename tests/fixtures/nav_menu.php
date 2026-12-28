@@ -136,12 +136,12 @@ check( $desktop_args === HS_Manacost_Nav_Menu::mobile_search( $desktop_args ) &&
 // When the new header is disabled, both the common and legacy rules are required.
 HS_Manacost_Nav_Menu::assets();
 check( str_ends_with( $GLOBALS['styles']['hs-manacost-nav-menu'][0], '/shared.css' ) && in_array( 'hs-manacost-nav-menu', $GLOBALS['styles']['hs-manacost-nav-legacy'][2], true ), 'Legacy bar keeps its icons and sticky styles' );
-check( isset( $GLOBALS['styles']['hs-manacost-nav-legacy'] ) && str_ends_with( $GLOBALS['styles']['hs-manacost-nav-legacy'][0], 'hs-manacost-nav-menu/nav-menu.css' ), 'Stylesheet is enqueued' );
-$css_hash = hash_file( 'crc32b', dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/nav-menu.css' );
+check( isset( $GLOBALS['styles']['hs-manacost-nav-legacy'] ) && str_ends_with( $GLOBALS['styles']['hs-manacost-nav-legacy'][0], 'hs-manacost-nav-menu/legacy.css' ), 'Stylesheet is enqueued' );
+$css_hash = hash_file( 'crc32b', dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-nav-menu/legacy.css' );
 check( HS_Manacost_Nav_Menu::VERSION . '-' . $css_hash === $GLOBALS['styles']['hs-manacost-nav-legacy'][1], 'Stylesheet version follows its content (immutable cache): ' . $GLOBALS['styles']['hs-manacost-nav-legacy'][1] );
 check( '<link data-no-minify="1" rel="stylesheet">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="stylesheet">', 'hs-manacost-nav-menu' ), 'Own stylesheet skips minification' );
 check( '<link rel="x">' === HS_Manacost_Nav_Menu::skip_minify( '<link rel="x">', 'other' ), 'Other stylesheets untouched' );
-check( array( 'a.css', 'hs-manacost-nav-menu/nav-menu.css', 'hs-manacost-nav-menu/shared.css' ) === HS_Manacost_Nav_Menu::perfmatters_exclusions( array( 'a.css' ) ), 'Perfmatters exclusion added once' );
+check( array( 'a.css', 'hs-manacost-nav-menu/legacy.css', 'hs-manacost-nav-menu/shared.css' ) === HS_Manacost_Nav_Menu::perfmatters_exclusions( array( 'a.css' ) ), 'Perfmatters exclusion added once' );
 
 // «Свежая статья»: items marked hs-nav-latest get one more dropdown entry, the newest article of their categories.
 $menu_item = static function ( int $id, int $parent, string $type, string $object, int $object_id, array $classes = array() ) {

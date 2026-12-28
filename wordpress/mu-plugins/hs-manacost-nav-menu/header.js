@@ -11,7 +11,7 @@
  * hsSmartSnap; any scroll up then shows the whole bar at once, scrolling down tucks it away (`hs-hdr-away`).
  */
 (function (w, d) {
-	// Keyboard mode for the desktop dropdowns (nav-menu.css: .hs-nav-kbd … li:focus-within keeps a panel open while
+	// Keyboard mode for the desktop dropdowns (legacy.css: .hs-nav-kbd … li:focus-within keeps a panel open while
 	// focus moves through it). Tab turns it on, any pointer press turns it off. Capture phase, so a theme handler that
 	// stops the event cannot skip it.
 	d.addEventListener('keydown', function (e) {
