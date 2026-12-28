@@ -336,7 +336,6 @@
   }
   function authorBadge(service, label) {
     const badge = element('span', `mc-comments__author-badge mc-comments__author-badge--${service}`);
-    if (service === 'administrator') { badge.textContent = label; return badge; }
     badge.setAttribute('role', 'img'); badge.setAttribute('aria-label', label); badge.title = label;
     if (service === 'twitch' || service === 'youtube') {
       const template = $('[data-comments-' + service + '-icon]');
@@ -370,7 +369,8 @@
       identityText.append(nameNode(item.author, item.author.name));
       if (item.author.hasTwitch) identityText.append(authorBadge('twitch', 'Автор ведёт Twitch'));
       if (item.author.hasYoutube) identityText.append(authorBadge('youtube', 'Автор ведёт YouTube'));
-      if (item.author.administrator === true) identityText.append(authorBadge('administrator', 'Администратор'));
+      const role = item.author.administrator === true ? 'Администратор' : item.author.siteAuthor === true && 'Автор';
+      if (role) identityText.append(element('span', `mc-comments__role${role === 'Автор' ? ' mc-comments__role--author' : ''}`, role));
       if (item.author.paidSubscriber === true) identityText.append(authorBadge('paid', 'Платный подписчик'));
       author.append(withTitle(identityText, item.author)); header.append(author, time); node.append(header);
     }
@@ -405,7 +405,7 @@
   function rowFields(item) {
     const a = item.author || {}, f = item.attachment || {};
     return [item.status, item.version, item.parentId, item.createdAt, item.body, a.id, a.name, a.profileUrl, a.avatarUrl, a.avatarVersion, a.favoriteClass,
-      a.hasTwitch, a.hasYoutube, a.administrator, a.paidSubscriber, a.nick, a.title, a.frame, f.id, f.width, f.height, f.url, Boolean(me && a.id === me.id)];
+      a.hasTwitch, a.hasYoutube, a.administrator, a.siteAuthor, a.paidSubscriber, a.nick, a.title, a.frame, f.id, f.width, f.height, f.url, Boolean(me && a.id === me.id)];
   }
   // Restore the same control, then the first action.
   const controlKey = node => node.dataset.reaction ? `[data-reaction="${node.dataset.reaction}"]`

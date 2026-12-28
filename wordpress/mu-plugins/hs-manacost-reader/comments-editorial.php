@@ -237,10 +237,20 @@ function hs_reader_editorial_response( WP_REST_Request $request, callable $artic
 	if ( is_wp_error( $ids ) ) {
 		return $ids;
 	}
+	return hs_reader_editorial_answer( 'threads', array_map( $article, $ids ) );
+}
+
+/**
+ * One private answer bound to this site.
+ *
+ * @param string            $field Name of the list.
+ * @param array<int, mixed> $items Its items.
+ */
+function hs_reader_editorial_answer( string $field, array $items ): WP_REST_Response {
 	return new WP_REST_Response(
 		array(
-			'site'    => wp_parse_url( home_url(), PHP_URL_HOST ),
-			'threads' => array_map( $article, $ids ),
+			'site' => wp_parse_url( home_url(), PHP_URL_HOST ),
+			$field => $items,
 		),
 		200,
 		array(
@@ -251,12 +261,17 @@ function hs_reader_editorial_response( WP_REST_Request $request, callable $artic
 }
 
 /**
- * Signed discussion metadata.
+ * Signed discussion metadata, or the profile numbers of site authors for the body {"authors":true}.
+ *
+ * Both use one route: the loopback listener of nginx lets only the reviewed paths through.
  *
  * @param WP_REST_Request $request Signed discussion batch.
  * @return WP_REST_Response|WP_Error
  */
 function hs_reader_editorial_threads( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+	if ( '{"authors":true}' === $request->get_body() && function_exists( 'hs_reader_site_author_numbers' ) ) {
+		return hs_reader_editorial_answer( 'authors', hs_reader_site_author_numbers() );
+	}
 	return hs_reader_editorial_response( $request, 'hs_reader_comment_article' );
 }
 

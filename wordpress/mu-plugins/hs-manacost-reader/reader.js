@@ -52,6 +52,7 @@
 		const hearthpulse = root.querySelector( '[data-reader-hearthpulse]' );
 		const sections = root.querySelector( '[data-reader-sections]' );
 		const administrator = root.querySelector( '[data-reader-administrator]' );
+		const siteAuthor = root.querySelector( '[data-reader-site-author]' );
 		const paid = root.querySelector( '[data-reader-paid]' );
 		const profileOverview = root.querySelector( '[data-reader-profile-overview]' );
 		const favoritesPanel = root.querySelector( '[data-reader-favorites]' );
@@ -122,6 +123,7 @@
 			permissionsController?.abort();
 			permissionsController = null;
 			if ( administrator ) administrator.hidden = true;
+			if ( siteAuthor ) siteAuthor.hidden = true;
 			if ( paid ) paid.hidden = true;
 		}
 
@@ -535,6 +537,7 @@
 				if ( ( data?.canModerateComments !== true && data?.canModerateComments !== false )
 					|| ( data?.paidSubscriber !== true && data?.paidSubscriber !== false ) ) return;
 				administrator.hidden = data.canModerateComments !== true;
+				if ( siteAuthor ) siteAuthor.hidden = data.canModerateComments || data.siteAuthor !== true;
 				paid.hidden = data.paidSubscriber !== true;
 				profileEditor.setSubscriber( data.paidSubscriber || data.canModerateComments );
 			} catch ( error ) { /* An unavailable role lookup never confers administrator UI. */ }

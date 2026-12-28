@@ -22,19 +22,26 @@ html[data-hs-theme="dark"] .mc-reader-ui.mc-comments{--mc-comments-divider:var(-
 .mc-comments .mc-comments__comment--fresh{position:relative;isolation:isolate;content-visibility:visible;}
 .mc-comments .mc-comments__comment--fresh::before{content:"";position:absolute;inset:2px -10px;z-index:-1;border-radius:10px;background:var(--mc-comments-tint);opacity:0;animation:mc-comments-glow 1.6s ease-out 280ms both;}
 .mc-comments .mc-comments__reply{margin-inline-start:20px;padding-inline-start:16px;border-inline-start:2px solid var(--mc-comments-thread);}
-.mc-comments .mc-comments__identity{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start;align-items:center;gap:4px 12px;}
-.mc-comments .mc-comments__author{display:flex;align-items:center;gap:12px;min-width:0;color:var(--mc-ui-text);text-decoration:none;}
+.mc-comments .mc-comments__identity{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start;align-items:baseline;gap:4px 12px;}
+/* The picture is out of the flow, so the row takes its baseline from the name. */
+.mc-comments .mc-comments__author{position:relative;display:flex;align-items:center;min-height:40px;padding-inline-start:52px;min-width:0;color:var(--mc-ui-text);text-decoration:none;}
 .mc-comments .mc-comments__avatar{display:block;width:40px;height:40px;flex:0 0 40px;border:1px solid rgb(138 92 24/45%);border-radius:50%;object-fit:cover;}
 .mc-comments .mc-comments__avatar--placeholder{display:grid;place-items:center;background:var(--mc-ui-raised);color:var(--mc-ui-accent);font:700 20px/1 var(--mc-ui-display);}
-.mc-comments .mc-comments__identity-text{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;}
+.mc-comments .mc-comments__identity-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-width:0;}
 .mc-comments .mc-comments__name{font:700 1rem/1.4 var(--mc-ui-heading);overflow-wrap:anywhere;}
-.mc-comments .mc-comments__author-badge{display:inline-grid;place-items:center;width:20px;height:20px;color:var(--mc-ui-muted);}
+.mc-comments .mc-comments__author-badge{display:inline-grid;align-self:center;place-items:center;width:20px;height:20px;color:var(--mc-ui-muted);}
 .mc-comments .mc-comments__author-badge svg,.mc-comments .mc-comments__profile-link svg,.mc-comments .mc-comments__attachment-picker svg,.mc-comments .mc-comments__reaction-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;}
 .mc-comments .mc-comments__author-badge svg{width:17px;height:17px;}
 .mc-comments .mc-comments__author-badge--twitch{color:#7650a9;}
 .mc-comments .mc-comments__author-badge--youtube{color:#a33a34;}
-.mc-comments .mc-comments__author-badge--paid{flex:0 0 26px;width:26px;height:26px;border:1px solid #ead6aa;border-radius:8px;background:#fbf3e2;color:#966b1d;}
-.mc-comments .mc-comments__author-badge--administrator{width:auto;min-height:24px;padding:4px 8px;border:1px solid #8aa7b7;border-radius:999px;background:#edf5f8;color:#245970;font:700 11px/1.2 var(--mc-ui-body);}
+.mc-comments .mc-comments__author-badge--paid{flex:0 0 26px;width:26px;height:26px;margin-block:-2px;border:1px solid #ead6aa;border-radius:8px;background:#fbf3e2;color:#966b1d;}
+/* Name, role and date stand on one line; the drawing never makes the row higher. */
+.mc-comments .mc-comments__role{display:inline-flex;align-items:baseline;gap:5px;color:#7a431d;font:600 13px/22px var(--mc-ui-body);}
+.mc-comments .mc-comments__role::before{content:"";flex:none;align-self:center;width:26px;height:26px;margin-block:-3px -1px;background:url(roles/administrator.svg?v=1585f6e5) center/contain no-repeat;}
+.mc-comments .mc-comments__role--author{color:#15589b;}
+.mc-comments .mc-comments__role--author::before{width:23px;background-image:url(roles/author.svg?v=1585f6e5);}
+html[data-hs-theme="dark"] .mc-comments .mc-comments__role{color:#eebb77;}
+html[data-hs-theme="dark"] .mc-comments .mc-comments__role--author{color:#86caf8;}
 .mc-comments .mc-comments__author-badge .mc-platform-icon{fill:currentColor;stroke:none;}
 .mc-comments .mc-comments__author-badge--paid svg{width:16px;height:16px;fill:currentColor;stroke-width:1.2;}
 .mc-comments .mc-comments__meta{color:var(--mc-ui-muted);font:400 13px/1.5 var(--mc-ui-body);}
@@ -68,7 +75,8 @@ html[data-hs-theme="dark"] .mc-reader-ui.mc-comments{--mc-comments-divider:var(-
 .mc-comments .mc-comments__moderation-actions summary{width:fit-content;min-height:44px;padding:12px 0;cursor:pointer;}
 .mc-comments .mc-comments__moderation-menu{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 12px;border:1px solid var(--mc-comments-divider);border-radius:8px;}
 .mc-comments .mc-comments__moderation-actions button{min-height:44px;}
-@media (min-width:561px){.mc-comments .mc-comments__reply .mc-comments__avatar{width:32px;height:32px;flex-basis:32px;font-size:16px;}
+@media (min-width:561px){.mc-comments .mc-comments__reply .mc-comments__author{min-height:32px;padding-inline-start:44px;}
+.mc-comments .mc-comments__reply .mc-comments__avatar{width:32px;height:32px;flex-basis:32px;font-size:16px;}
 .mc-comments .mc-comments__reply .mc-comments__face.has-frame{width:25px;height:25px;margin-inline:7.5px -.5px;}
 .mc-comments .mc-comments__reply>:is(.mc-comments__body,.mc-comments__image-link,.mc-comments__reactions,.mc-comments__actions,.mc-comments__moderation-actions){margin-inline-start:44px;}
 }
@@ -145,6 +153,7 @@ html[data-hs-theme="dark"] .mc-reader-ui.mc-comments{--mc-comments-divider:var(-
 .mc-comments .mc-comments__login-more{grid-area:1/2;display:inline-flex;align-items:center;justify-self:start;min-height:44px;min-width:44px;color:var(--text,var(--mc-b-link));text-decoration:underline;font-size:13px}
 .mc-comments .mc-comments__name{font-family:Roboto,var(--mc-ui-body)}
 .mc-comments .mc-comments__face{position:relative;flex:none}
+.mc-comments .mc-comments__author>.mc-comments__face{position:absolute;top:50%;left:0;translate:0 -50%;}
 /* The ring stays inside the picture: comments cut everything outside their box. */
 .mc-comments .mc-comments__avatar{padding:2px;border:2px solid var(--mc-b-navy)}
 /* The drawing is 220 units around a 140-unit avatar. The avatar gets smaller and the margins keep the text at its place. */
@@ -153,10 +162,8 @@ html[data-hs-theme="dark"] .mc-reader-ui.mc-comments{--mc-comments-divider:var(-
 .mc-comments .mc-comments__frame{position:absolute;inset:-28.57%;display:block;width:157.14%;max-width:none;height:157.14%;pointer-events:none;}
 .mc-comments .mc-comments__face.has-frame .mc-comments__crest{right:-10px;bottom:-8px;width:18px;height:18px;}
 .mc-comments .mc-comments__who{min-width:0;}
-.mc-comments .mc-comments__identity:has(.mc-comments__title) time{align-self:start;margin-top:4px;}
 .mc-comments .mc-comments__title{display:block;color:var(--mc-ui-muted);font:500 13px/18px var(--mc-ui-body);}
 .mc-comments .mc-comments__crest{position:absolute;right:-6px;bottom:-5px;width:22px;height:22px;filter:drop-shadow(0 1px 2px rgb(0 0 0/45%))}
 .mc-comments .mc-comments__reply .mc-comments__crest{width:18px;height:18px}
-.mc-comments .mc-comments__author-badge--administrator{border-color:var(--mc-b-navy);border-radius:3px;background:var(--mc-b-navy);color:#fff}
 .mc-comments .mc-comments__actions .mc-ui-button{color:var(--mc-b-teal)}
 .mc-comments .mc-comments__more{width:100%}

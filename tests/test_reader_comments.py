@@ -272,6 +272,49 @@ echo json_encode(array(hs_reader_editorial_permission($request), hs_reader_edito
         self.assertEqual(response['data']['site'], 'hs-manacost.ru')
         self.assertEqual(response['data']['threads'][0]['path'], '/test-article/')
 
+    def test_site_authors_are_set_by_user_managers_and_answer_only_the_signed_route(self):
+        code = r'''
+$meta = array(5 => array('hs_reader_author_number' => 12), 6 => array('hs_reader_author_number' => 7), 8 => array('hs_reader_author_number' => 12));
+$writers = array(5, 8); $manager = true; $checked = array();
+class WP_User { public function __construct(public $ID) {} }
+function get_users($query) { global $meta; return array_map(fn($id) => new WP_User($id), array_keys($meta)); }
+function get_user_meta($id, $key, $single) { global $meta; return $meta[$id][$key] ?? ''; }
+function update_user_meta($id, $key, $value) { global $meta; $meta[$id][$key] = $value; }
+function delete_user_meta($id, $key) { global $meta; unset($meta[$id]); }
+function user_can($user, $right) { global $writers; return 'edit_posts' === $right && in_array($user->ID, $writers, true); }
+function current_user_can($right) { global $manager; return $manager; }
+function check_admin_referer($action) { global $checked; $checked[] = $action; }
+function wp_unslash($value) { return $value; }
+function sanitize_text_field($value) { return trim($value); }
+function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES); }
+class Errors extends WP_Error { public $list = array(); public function __construct() {} function add($key, $text) { $this->list[] = $key; } }
+require SITE_AUTHORS;
+$request = new WP_REST_Request(); $request->body = '{"authors":true}';
+$out = array('list' => hs_reader_editorial_threads($request)->data);
+$request->body = '{"authors":true,"ids":[17]}';
+$out['mixed'] = is_wp_error(hs_reader_editorial_threads($request));
+$request->body = '{"authors":true}';
+$out['favorites'] = is_wp_error(hs_reader_editorial_favorites($request));
+$out['read'] = array_map('hs_reader_author_number', array('', ' 12 ', 'ID 12', 'id12', '/account/id12/', 'https://hs-manacost.ru/account/id12/', '0', '012', '12 13', 'https://evil.test/account/id12/', '-1', '12345678901'));
+$save = function ($value) { global $meta; $_POST = array('hs_reader_author_number' => $value); hs_reader_author_save(9); $errors = new Errors(); hs_reader_author_errors($errors); return array($meta[9]['hs_reader_author_number'] ?? null, count($errors->list)); };
+$out['saved'] = array($save('ID 31'), $save('мой профиль'), $save(''));
+$manager = false; $out['stranger'] = $save('44');
+ob_start(); hs_reader_author_field(new WP_User(5)); $out['hidden'] = ob_get_clean();
+$manager = true; ob_start(); hs_reader_author_field(new WP_User(5)); $out['field'] = ob_get_clean();
+$out['checked'] = array_unique($checked);
+echo json_encode($out);'''.replace('SITE_AUTHORS', json.dumps(str(ADAPTER.with_name('site-authors.php'))))
+        out = self.evaluate(code)
+        # A reader who may no longer write loses the mark; one profile named twice counts once.
+        self.assertEqual(out['list'], {'site': 'test.hs-manacost.ru', 'authors': [12]})
+        self.assertTrue(out['mixed'])
+        self.assertTrue(out['favorites'])
+        self.assertEqual(out['read'], [0, 12, 12, 12, 12, 12, None, None, None, None, None, None])
+        self.assertEqual(out['saved'], [[31, 0], [31, 1], [None, 0]])
+        self.assertEqual(out['stranger'], [None, 0])
+        self.assertEqual(out['hidden'], '')
+        self.assertIn('value="12"', out['field'])
+        self.assertEqual(out['checked'], ['update-user_9'])
+
     def test_favorites_use_the_same_signed_editorial_boundary(self):
         code = '''class FavoriteRequest extends WP_REST_Request { function get_route() { return '/manacost-reader/v1/favorites'; } }
 $request = new FavoriteRequest();

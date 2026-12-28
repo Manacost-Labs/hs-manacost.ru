@@ -30,7 +30,7 @@ export async function readControlInput(request, key) {
 
 export function createCommunityControlRoutes({ community, store, identity, validWrite, json }) {
   if (!community) return async () => null;
-  const { comments, editorial, entitlements, permissions } = community;
+  const { comments, editorial, entitlements, permissions, siteAuthors } = community;
   return async (request, url, id, signal) => {
     const me = url.pathname === '/reader-api/v1/community/me';
     const reactionSelections = url.pathname === '/reader-api/v1/community/reactions';
@@ -96,10 +96,12 @@ export function createCommunityControlRoutes({ community, store, identity, valid
       if (!permissions) fail(503, 'comments_unavailable');
       const paid = me && entitlements ? entitlements.get([session.userId], AbortSignal.any([signal, AbortSignal.timeout(350)]))
         .catch(() => new Map()) : Promise.resolve(new Map());
-      const [result, paidResult] = await Promise.all([permissions.get([session.userId], signal), paid]);
+      const authors = me && siteAuthors ? siteAuthors.get(AbortSignal.any([signal, AbortSignal.timeout(350)])) : null;
+      const [result, paidResult, authorNumbers] = await Promise.all([permissions.get([session.userId], signal), paid, authors]);
       requireSameSession(store, id, session, signal);
       const admin = result.get(session.userId) === true;
       if (me) return json(200, { canModerateComments: admin, paidSubscriber: paidResult.get(session.userId) === true,
+        siteAuthor: authorNumbers?.has(comments.numberForSubject(session.userId)) === true,
         commentingBlocked: comments.bans.isBlocked(session.userId) });
       if (!admin) fail(403, 'moderation_forbidden');
       if (list) return json(200, comments.bans.list({ cursor: url.searchParams.get('cursor') }));

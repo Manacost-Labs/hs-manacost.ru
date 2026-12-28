@@ -35,14 +35,15 @@ function attachmentDTO(item) {
 }
 
 /** Public DTO decoration never changes authorization and never exposes upstream subjects. */
-function authorDTO(author, paid, pending = false, includeSocials = false, administrator = false) {
+function authorDTO(author, paid, pending = false, includeSocials = false, administrator = false, authors = new Set()) {
   if (!author) return null;
   const dto = { id: author.id, number: publicNumber(author.number), name: author.name, bio: author.bio, favoriteClass: author.favoriteClass,
     avatarVersion: pending ? null : author.avatarVersion,
     avatarUrl: !pending && author.avatarVersion ? `/reader-api/v1/readers/${author.id}/avatar?v=${author.avatarVersion}` : null,
     profileUrl: pending ? null : profileUrl(author), paidSubscriber: !pending && paid === true,
     hasTwitch: !pending && typeof author.twitchUrl === 'string',
-    hasYoutube: !pending && typeof author.youtubeUrl === 'string', administrator: !pending && administrator === true };
+    hasYoutube: !pending && typeof author.youtubeUrl === 'string', administrator: !pending && administrator === true,
+    siteAuthor: !pending && authors.has(author.number) };
   if (!pending && author.look) {
     const { nick, title, frame } = profileLook(author.look);
     Object.assign(dto, { nick: visibleNick(nick, paid === true || administrator === true), title, frame });
@@ -56,15 +57,15 @@ function authorDTO(author, paid, pending = false, includeSocials = false, admini
   return dto;
 }
 
-function commentDTO(item, paid = false, administrator = false) {
+function commentDTO(item, paid = false, administrator = false, authors = undefined) {
   return { ...item, attachment: attachmentDTO(item),
-    author: authorDTO(item.author, paid, item.status === 'pending', false, administrator) };
+    author: authorDTO(item.author, paid, item.status === 'pending', false, administrator, authors) };
 }
 
 export function createCommentRoutes({ community, store, profiles, identity, validWrite, json, securityHeaders, profileCards = createProfileCards({ db: profiles?.db }) }) {
   const cards = profileCards;
   if (!community) return async () => null;
-  const { comments, editorial, entitlements, permissions } = community;
+  const { comments, editorial, entitlements, permissions, siteAuthors } = community;
 
   async function allowed(postId, signal) {
     const result = await editorial.get([postId], signal);
@@ -90,6 +91,8 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     } catch { return new Map(); }
   }
 
+  const authorsNow = async signal => siteAuthors ? siteAuthors.get(AbortSignal.any([signal, AbortSignal.timeout(DECORATION_TIMEOUT_MS)])) : undefined;
+
   async function reader(id, signal) {
     const verified = await verifiedReader(store, identity, id, signal);
     if (!verified) fail(401, 'not_authenticated');
@@ -106,17 +109,18 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     if (!profile) fail(404, 'not_found');
     const ids = comments.postIdsForProfile(profileId);
     if (!ids.length) fail(404, 'not_found');
-    const [paid, articles, admins] = await Promise.all([
+    const [paid, articles, admins, authors] = await Promise.all([
       avatar ? new Map() : paidFor([profileId], signal),
       editorial.get(ids, signal),
       avatar ? new Map() : adminsFor([profileId], signal),
+      avatar ? undefined : authorsNow(signal),
     ]);
     signal.throwIfAborted();
     if (!ids.some(id => articles.get(id)?.allowed === true)) fail(404, 'not_found');
     // Re-read after awaits: erasure/takedown must win over an in-flight public response.
     const current = comments.publicProfile(profileId);
     if (!current || !comments.postIdsForProfile(profileId).some(id => articles.get(id)?.allowed === true)) fail(404, 'not_found');
-    if (!avatar) return json(200, { profile: authorDTO(current, paid.get(profileId), false, true, admins.get(profileId)) });
+    if (!avatar) return json(200, { profile: authorDTO(current, paid.get(profileId), false, true, admins.get(profileId), authors) });
     const version = url.searchParams.get('v');
     if (typeof version !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(version)) fail(404, 'not_found');
     const bytes = comments.publicAvatar(profileId, version);
@@ -158,7 +162,7 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     const postIds = [...new Set(recent.map(item => item.postId))];
     // The feed is optional: an editorial outage leaves the profile itself up.
     const articles = postIds.length ? editorial.get(postIds, signal).catch(() => null) : Promise.resolve(new Map());
-    const [paid, admins, located] = await Promise.all([paidFor([row.id], signal), adminsFor([row.id], signal), articles]);
+    const [paid, admins, authors, located] = await Promise.all([paidFor([row.id], signal), adminsFor([row.id], signal), authorsNow(signal), articles]);
     signal.throwIfAborted();
     // Re-read after awaits so a ban or edit made meanwhile wins.
     const current = visible();
@@ -170,7 +174,7 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     });
     const author = { id: current.id, number: current.public_number, name: current.display_name, bio: current.bio,
       favoriteClass: current.favorite_class, avatarVersion: current.avatar_version, twitchUrl: current.twitch_url, youtubeUrl: current.youtube_url };
-    const dto = authorDTO(author, paid.get(current.id), false, true, admins.get(current.id));
+    const dto = authorDTO(author, paid.get(current.id), false, true, admins.get(current.id), authors);
     dto.avatarUrl = current.avatar_version ? `/reader-api/v1/readers/${number}/avatar?v=${current.avatar_version}` : null;
     const look = profileLook(current);
     look.nick = visibleNick(look.nick, dto.paidSubscriber || dto.administrator);
@@ -199,8 +203,8 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     const options = { cursor: url.searchParams.get('cursor'), viewerSubject: null };
     const initial = comments.list(postId, options);
     const authorIds = initial.items.filter(item => item.status === 'published').map(item => item.author?.id).filter(Boolean);
-    const [paid, admins] = await Promise.all([
-      paidFor(authorIds, signal), adminsFor(authorIds, signal),
+    const [paid, admins, authors] = await Promise.all([
+      paidFor(authorIds, signal), adminsFor(authorIds, signal), authorsNow(signal),
       allowed(postId, signal),
     ]);
     const result = comments.list(postId, options);
@@ -208,7 +212,7 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     // separately only after the Reader session has been verified.
     const reactions = comments.reactions.summaries(result.items.map(item => item.id));
     return json(200, { ...result, items: result.items.map(item => commentDTO({ ...item,
-      reactions: reactions.get(item.id) }, paid.get(item.author?.id), admins.get(item.author?.id))) });
+      reactions: reactions.get(item.id) }, paid.get(item.author?.id), admins.get(item.author?.id), authors)) });
   }
 
   // Private account summary: only articles that are still public are listed.

@@ -80,7 +80,7 @@ test('HearthPulse subscription and role control own and public identity badges, 
   const f = fixture(t); const admin = await f.reader('admin'); const alice = await f.reader('alice');
   const { comment } = await (await f.submit(admin)).json();
   const own = await (await f.call('/reader-api/v1/community/me', { headers: admin.headers })).json();
-  assert.deepEqual(own, { canModerateComments: true, paidSubscriber: true, commentingBlocked: false });
+  assert.deepEqual(own, { canModerateComments: true, paidSubscriber: true, siteAuthor: false, commentingBlocked: false });
   const publicProfile = await (await f.call(`/reader-api/v1/readers/${admin.me.profile.id}`)).json();
   assert.equal(publicProfile.profile.administrator, true);
   const list = await (await f.call('/reader-api/v1/threads/17/comments')).json();
@@ -125,7 +125,7 @@ test('subscription decoration fails closed without withholding the canonical adm
   f.entitlements.get = async () => { throw new Error('private subscription error'); };
   const response = await f.call('/reader-api/v1/community/me', { headers: admin.headers });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { canModerateComments: true, paidSubscriber: false, commentingBlocked: false });
+  assert.deepEqual(await response.json(), { canModerateComments: true, paidSubscriber: false, siteAuthor: false, commentingBlocked: false });
 });
 
 test('logout or session token replacement while permission work awaits cancels administrator writes', async t => {

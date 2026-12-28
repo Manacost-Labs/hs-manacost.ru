@@ -16,6 +16,9 @@ require_once __DIR__ . '/article-cards.php';
 if ( is_readable( __DIR__ . '/favorite-cards.php' ) ) {
 	require_once __DIR__ . '/favorite-cards.php';
 }
+if ( is_readable( __DIR__ . '/site-authors.php' ) ) {
+	require_once __DIR__ . '/site-authors.php';
+}
 require_once __DIR__ . '/user-route.php';
 
 /** Register opt-in public shells, never a WordPress authentication adapter. */
@@ -24,6 +27,9 @@ function hs_reader_comments_bootstrap(): void {
 		return;
 	}
 	HS_Reader_Comments_Editorial_Control::boot();
+	if ( function_exists( 'hs_reader_site_authors_boot' ) ) {
+		hs_reader_site_authors_boot();
+	}
 	require_once __DIR__ . '/comments.php';
 	require_once __DIR__ . '/public-profile.php';
 	add_action( 'rest_api_init', 'hs_reader_editorial_routes' );

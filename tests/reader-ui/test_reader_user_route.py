@@ -190,6 +190,19 @@ class ReaderUserRouteTests(unittest.TestCase):
             self.assertIn(f"'{name[:-5]}'", account, name)
 
 
+    def test_role_marks_ship_as_files_and_change_their_address_with_the_drawing(self):
+        files = sorted((PLUGIN / 'roles').iterdir())
+        self.assertEqual([path.name for path in files], ['administrator.svg', 'author.svg'])
+        version = hashlib.sha256(b''.join(path.read_bytes() for path in files)).hexdigest()[:8]
+        for name in ('comments.css', 'profile.css'):
+            styles = (PLUGIN / name).read_text()
+            for path in files:
+                self.assertEqual(styles.count(f'url(roles/{path.name}?v={version})'), 1, name)
+        for path in files:
+            drawing = path.read_text()
+            self.assertLessEqual(len(drawing), 8_000)
+            self.assertNotRegex(drawing, r'(?i)<script|<foreignObject|\bon[a-z]+=|https?://(?!www\.w3\.org/2000/svg")')
+
     def test_covers_and_frames_match_the_service_and_ship_as_files(self):
         lists = subprocess.run(
             ['php', '-r', "define('ABSPATH', '/'); require $argv[1]; echo json_encode([...array_map(static fn($list) => array_keys($list()), ['hs_reader_profile_covers', 'hs_reader_profile_frames', 'hs_reader_profile_nicks', 'hs_reader_profile_titles', 'hs_reader_profile_phrases', 'hs_reader_profile_tones', 'hs_reader_profile_effects']), hs_reader_profile_subscriber_nicks()]);", str(PLUGIN / 'profile-look.php')],

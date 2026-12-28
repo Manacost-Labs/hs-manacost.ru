@@ -9169,14 +9169,14 @@
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-manacost-reader/comments-editorial.php",
-        "line": 287
+        "line": 302
       },
       {
         "name": "manacost-reader/v1/threads",
         "resolved": true,
         "api": "register_rest_route",
         "file": "wordpress/mu-plugins/hs-manacost-reader/comments-editorial.php",
-        "line": 278
+        "line": 293
       },
       {
         "name": "manacost/v1/deck-meta/(?P<id>\\d+)",
@@ -11181,6 +11181,13 @@
         "name": "edit_user",
         "resolved": true,
         "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-reader/site-authors.php",
+        "line": 81
+      },
+      {
+        "name": "edit_user",
+        "resolved": true,
+        "api": "current_user_can",
         "file": "wordpress/plugins/indexpilot/src/Admin/AuthorPanel.php",
         "line": 126
       },
@@ -11232,6 +11239,20 @@
         "api": "current_user_can",
         "file": "wordpress/mu-plugins/hs-editor-activity/class-hs-editor-activity-stats-admin.php",
         "line": 145
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-reader/site-authors.php",
+        "line": 42
+      },
+      {
+        "name": "edit_users",
+        "resolved": true,
+        "api": "current_user_can",
+        "file": "wordpress/mu-plugins/hs-manacost-reader/site-authors.php",
+        "line": 51
       },
       {
         "name": "list_users",

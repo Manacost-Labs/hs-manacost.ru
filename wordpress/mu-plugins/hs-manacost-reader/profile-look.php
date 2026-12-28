@@ -317,10 +317,10 @@ function hs_reader_profile_cards(): string {
  */
 function hs_reader_profile_hero( string $surface, string $title_id, string $extra = '' ): string {
 	$hooks = 'reader' === $surface
-		? array( 'avatar-image', 'avatar-placeholder', 'identity', 'class-mark', 'class-crest', 'preview-class', 'administrator', 'paid', 'public-number', 'preview-bio' )
-		: array( 'avatar', 'placeholder', 'name', 'class-row', 'class-crest', 'class', 'administrator', 'paid', 'number', 'bio' );
+		? array( 'avatar-image', 'avatar-placeholder', 'identity', 'class-mark', 'class-crest', 'preview-class', 'administrator', 'site-author', 'paid', 'public-number', 'preview-bio' )
+		: array( 'avatar', 'placeholder', 'name', 'class-row', 'class-crest', 'class', 'administrator', 'site-author', 'paid', 'number', 'bio' );
 	$name  = 'reader' === $surface ? 'data-reader-' : 'data-public-profile-';
-	list( $avatar, $initials, $title, $class_row, $crest, $class_name, $admin, $paid, $number, $bio ) = array_map( static fn( string $hook ): string => $name . $hook, $hooks );
+	list( $avatar, $initials, $title, $class_row, $crest, $class_name, $admin, $author, $paid, $number, $bio ) = array_map( static fn( string $hook ): string => $name . $hook, $hooks );
 	$socials = '';
 	foreach (
 		array(
@@ -336,7 +336,7 @@ function hs_reader_profile_hero( string $surface, string $title_id, string $extr
 		. '<div class="mc-profile__copy"><div class="mc-profile__say" data-profile-phrase hidden></div><h1 class="mc-profile__name" id="' . esc_attr( $title_id ) . '" ' . $title . '></h1>'
 		. '<div class="mc-profile__title" data-profile-title hidden></div>'
 		. '<div class="mc-profile__meta"><span ' . $class_row . ' hidden><span class="mc-profile__sr">Любимый класс: </span><img ' . $crest . ' alt="" width="22" height="22" hidden><span ' . $class_name . '></span></span>' . $socials
-		. '<span ' . $admin . ' hidden>Администратор</span><span class="mc-profile__paid" ' . $paid . ' hidden><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="m4 8 4.25 3.25L12 5l3.75 6.25L20 8l-1.7 10H5.7L4 8Z"></path></svg>Подписчик Boosty</span>'
+		. '<span class="mc-profile__role" ' . $admin . ' hidden>Администратор</span><span class="mc-profile__role mc-profile__role--author" ' . $author . ' hidden>Автор</span><span class="mc-profile__paid" ' . $paid . ' hidden><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="m4 8 4.25 3.25L12 5l3.75 6.25L20 8l-1.7 10H5.7L4 8Z"></path></svg>Подписчик Boosty</span>'
 		. '<span class="mc-profile__id" ' . $number . ' hidden></span></div>'
 		. '<p class="mc-profile__bio" ' . $bio . ' hidden></p>' . $extra . '</div></div>' . hs_reader_profile_cards();
 }

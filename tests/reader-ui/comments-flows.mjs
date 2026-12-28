@@ -80,7 +80,7 @@ const server = createServer(async (request, response) => {
   // Decorative reader art and small class crests are static plugin files.
   const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|covers|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
   if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
-  const frame = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/(frames\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/.exec(request.url || '');
+  const frame = /^(?:\/wp-content\/mu-plugins\/hs-manacost-reader)?\/((?:frames|roles)\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/.exec(request.url || '');
   if (frame) { response.writeHead(200, { 'Content-Type': 'image/svg+xml' }); response.end(readFileSync(`${plugin}/${frame[1]}`)); return; }
   const asset = assets.get(request.url);
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
@@ -453,9 +453,9 @@ try {
   const replyId = '723e4567-e89b-42d3-a456-426614174000';
   comments = [
     row({ author: author({ name: 'Простой', paidSubscriber: false }) }),
-    row({ id: '623e4567-e89b-42d3-a456-426614174000', createdAt: 1700000001000, author: other({ name: 'Нарядный', nick: 'arcane', title: 'murloc-lord', frame: 'dragon' }) }),
-    row({ id: replyId, parentId: commentId, createdAt: 1700000002000, author: other({ name: 'Ответчик', nick: 'ruby', title: null, frame: 'legend' }) }),
-    row({ id: '823e4567-e89b-42d3-a456-426614174000', createdAt: 1700000003000, author: other({ name: 'Странный', nick: '"><b>', title: 'unknown-title', frame: '../x' }) }),
+    row({ id: '623e4567-e89b-42d3-a456-426614174000', createdAt: 1700000001000, author: other({ name: 'Нарядный', nick: 'arcane', title: 'murloc-lord', frame: 'dragon', siteAuthor: true, hasTwitch: true }) }),
+    row({ id: replyId, parentId: commentId, createdAt: 1700000002000, author: other({ name: 'Ответчик', nick: 'ruby', title: null, frame: 'legend', administrator: true, siteAuthor: true }) }),
+    row({ id: '823e4567-e89b-42d3-a456-426614174000', createdAt: 1700000003000, author: other({ name: 'Странный', nick: '"><b>', title: 'unknown-title', frame: '../x', administrator: false, siteAuthor: 'yes' }) }),
   ];
   Object.assign(meFields, { nick: 'void', title: 'collector', frame: 'frost' });
   await loadComments();
@@ -465,6 +465,10 @@ try {
   await expect(dressed.locator('.mc-comments__title')).toHaveText('Повелитель мурлоков');
   await expect(dressed.locator('.mc-comments__frame')).toHaveCSS('animation-name', 'none');
   await expect(odd.locator('.mc-comments__title, .mc-comments__frame, [data-nick]')).toHaveCount(0);
+  // An administrator who also writes keeps one mark, and only the server's true gives a mark.
+  await expect(dressed.locator('.mc-comments__role')).toHaveText('Автор');
+  await expect(page.locator('.mc-comments__reply .mc-comments__role')).toHaveText('Администратор');
+  await expect(page.locator('.mc-comments__role')).toHaveCount(2);
   const mine = page.locator('[data-comments-me]');
   await expect(mine.locator('.mc-comments__title')).toHaveText('Коллекционер'); await expect(mine.locator('.mc-comments__frame')).toHaveCount(1);
   await expect(mine.locator('.mc-comments__name')).not.toHaveAttribute('data-nick');
@@ -482,6 +486,21 @@ try {
       if (place.frame !== null) assert.ok(place.frame >= place.box - .6, `the frame is not cut at ${width}px: ${JSON.stringify(place)}`);
     }
     if (process.env.READER_UI_SCREENSHOTS) await page.screenshot({ path: `${process.env.READER_UI_SCREENSHOTS}/comments-look-${width}.png`, fullPage: true });
+    // Name, role and date share one text line, and the drawing sits on its middle.
+    const lines = await page.locator('.mc-comments__comment:has(.mc-comments__role)').evaluateAll(nodes => nodes.map(node => {
+      const baseline = selector => {
+        const probe = document.createElement('span'); probe.style.cssText = 'display:inline-block;width:0;height:0';
+        node.querySelector(selector).prepend(probe); const { bottom } = probe.getBoundingClientRect(); probe.remove(); return bottom;
+      };
+      const middle = selector => { const box = node.querySelector(selector)?.getBoundingClientRect(); return box ? box.top + box.height / 2 : null; };
+      return { crown: middle('.mc-comments__author-badge--paid'), middle: middle('.mc-comments__role'), name: baseline('.mc-comments__name'), role: baseline('.mc-comments__role'), time: baseline('time'), row: node.querySelector('.mc-comments__identity-text').getBoundingClientRect().height };
+    }));
+    for (const line of lines) {
+      if (width > 390) assert.ok(line.row < 26, `the drawing does not make the row higher at ${width}px: ${JSON.stringify(line)}`);
+      if (line.crown !== null) assert.ok(Math.abs(line.crown - line.middle) < 1.1, `the crown stands level with the role at ${width}px: ${JSON.stringify(line)}`);
+      if (line.row < 26) assert.ok(Math.abs(line.name - line.role) < .6, `the role stands on the line of the name at ${width}px: ${JSON.stringify(line)}`);
+      if (width > 560) assert.ok(Math.abs(line.name - line.time) < .6, `the date stands on the line of the name at ${width}px: ${JSON.stringify(line)}`);
+    }
   }
   subscriber = true; await loadComments();
   await expect(mine.locator('.mc-comments__name')).toHaveAttribute('data-nick', 'void');

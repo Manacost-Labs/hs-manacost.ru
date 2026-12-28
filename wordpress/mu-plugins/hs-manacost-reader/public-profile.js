@@ -88,7 +88,7 @@
     placeholder.textContent = 'М'; placeholder.hidden = false;
     classRow.hidden = true; classCrest.hidden = true; classCrest.removeAttribute('src');
     for (const node of [$('[data-public-profile-name]'), $('[data-public-profile-class]'), numberNode, bio, comments]) node.textContent = '';
-    for (const node of [numberNode, bio, $('[data-public-profile-paid]'), $('[data-public-profile-administrator]'), feed, feedEmpty]) node.hidden = true;
+    for (const node of [numberNode, bio, $('[data-public-profile-paid]'), $('[data-public-profile-administrator]'), $('[data-public-profile-site-author]'), feed, feedEmpty]) node.hidden = true;
     recentList.replaceChildren();
     for (const social of socialLinks) { social.node.hidden = true; social.node.removeAttribute('href'); }
   }
@@ -143,6 +143,7 @@
       if (avatar) { image.src = avatar; image.hidden = false; placeholder.hidden = true; }
       $('[data-public-profile-paid]').hidden = profile.paidSubscriber !== true;
       $('[data-public-profile-administrator]').hidden = profile.administrator !== true;
+      $('[data-public-profile-site-author]').hidden = profile.administrator === true || profile.siteAuthor !== true;
       status.textContent = ''; root.removeAttribute('data-loading');
     } catch (error) {
       if (ticket !== generation) return;
