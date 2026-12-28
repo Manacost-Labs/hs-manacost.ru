@@ -195,98 +195,180 @@ class VipBotSecretTest(unittest.TestCase):
             "15 минут|1 час 30 минут|1 минута 1 секунда|0 секунд",
         )
 
-    def test_lockers_cache_hits_invalidates_and_isolates_mirror_host(self) -> None:
-        bootstrap = ROOT / "wordpress/mu-plugins/manacost-domain-bootstrap.php"
-        svl_bot = LOCKER / "svl-bot.php"
 
-        def run_for_host(host: str, preseed_transient: bool = False) -> dict[str, object]:
-            script = f"""
-            $_SERVER['HTTP_HOST'] = {json.dumps(host)};
-            define('ABSPATH', '/');
-            define('MINUTE_IN_SECONDS', 60);
-            require {json.dumps(str(bootstrap))};
-            $GLOBALS['transients'] = [];
-            $GLOBALS['actions'] = [];
-            $GLOBALS['query_count'] = 0;
-            if ({'true' if preseed_transient else 'false'}) {{
-                $GLOBALS['transients']['svl_bot_lockers_cache_v1'] = [['post_id' => 999, 'code' => 'CACHED', 'url' => 'https://hs-manacost.ru/cached/']];
-            }}
-            function add_action($hook, $cb, $prio = 10, $args = 1) {{ $GLOBALS['actions'][$hook][] = $cb; }}
-            function home_url($path = '') {{ return (defined('WP_HOME') ? WP_HOME : 'https://hs-manacost.ru') . $path; }}
-            function wp_parse_url($url, $comp = -1) {{ return parse_url($url, $comp); }}
-            function wp_unslash($v) {{ return $v; }}
-            function sanitize_text_field($v) {{ return trim((string)$v); }}
-            function get_transient($k) {{ return $GLOBALS['transients'][$k] ?? false; }}
-            function set_transient($k, $v, $ttl = 0) {{ $GLOBALS['transients'][$k] = $v; return true; }}
-            function delete_transient($k) {{ unset($GLOBALS['transients'][$k]); return true; }}
-            function get_the_title($id) {{ return 'VIP Post ' . $id; }}
-            function get_permalink($id) {{ return home_url('/vip-' . $id . '/'); }}
-            function get_the_post_thumbnail_url($id, $size = 'large') {{ return home_url('/wp-content/uploads/vip-' . $id . '.jpg'); }}
-            function wp_strip_all_tags($s) {{ return strip_tags((string)$s); }}
-            function strip_shortcodes($s) {{ return (string)$s; }}
-            function get_post_type($id) {{ return $id === 10 ? 'post' : ($id === 20 ? 'revision' : false); }}
-            function wp_is_post_revision($id) {{ return $id === 20; }}
-            function wp_is_post_autosave($id) {{ return false; }}
-            $GLOBALS['wpdb'] = new class {{
-                public $posts = 'wp_posts';
-                public function get_results($sql) {{
-                    ++$GLOBALS['query_count'];
-                    return [(object)[
-                        'ID' => 10,
-                        'post_title' => 'VIP Post 10',
-                        'post_content' => '[vip_locker code="ALPHA"]Secret[/vip_locker]',
-                        'post_date' => '2026-12-06 12:00:00',
-                        'post_type' => 'post',
-                    ]];
-                }}
-            }};
-            require {json.dumps(str(svl_bot))};
+class VipBotLockersTest(unittest.TestCase):
+    def run_bot(self, body: str, host: str = "hs-manacost.ru") -> dict:
+        script = f"""
+        $_SERVER['HTTP_HOST'] = {json.dumps(host)};
+        require 'tests/fixtures/vip-bot-lockers.php';
+        {body}
+        $result['plans'] = $wpdb->plans;
+        echo json_encode($result, JSON_THROW_ON_ERROR);
+        """
+        done = subprocess.run([PHP_BINARY, "-r", script], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stderr, "")
+        return json.loads(done.stdout)
+
+    def test_expiring_payload_refreshes_fields_without_rescanning_unchanged_posts(self) -> None:
+        result = self.run_bot("""
             $first = svl_bot_collect_lockers();
-            $after_first_queries = $GLOBALS['query_count'];
-            $second = svl_bot_collect_lockers();
-            $after_second_queries = $GLOBALS['query_count'];
-            $transient_after_reads = array_key_exists('svl_bot_lockers_cache_v1', $GLOBALS['transients']) ? $GLOBALS['transients']['svl_bot_lockers_cache_v1'] : null;
-            svl_bot_flush_lockers_cache(20);
-            $kept_on_revision = array_key_exists('svl_bot_lockers_cache_v1', $GLOBALS['transients']);
-            svl_bot_flush_lockers_cache(10);
-            $cleared_on_post = !array_key_exists('svl_bot_lockers_cache_v1', $GLOBALS['transients']);
-            echo json_encode([
-                'first_url' => $first[0]['url'] ?? null,
-                'second_url' => $second[0]['url'] ?? null,
-                'after_first_queries' => $after_first_queries,
-                'after_second_queries' => $after_second_queries,
-                'transient_after_reads' => $transient_after_reads,
-                'kept_on_revision' => $kept_on_revision,
-                'cleared_on_post' => $cleared_on_post,
-                'hooks' => array_keys($GLOBALS['actions']),
-            ]);
-            """
-            done = subprocess.run([PHP_BINARY, "-r", script], capture_output=True, text=True, check=False)
-            self.assertEqual(done.returncode, 0, done.stderr)
-            return json.loads(done.stdout)
+            $result = ['first' => $first[0], 'count' => count($first), 'block' => $first[1]['code']];
+            $title = 'Updated';
+            $now = 899;
+            $result['hit'] = svl_bot_collect_lockers() === $first;
+            do_action('save_post', 1);
+            $result['revision'] = svl_bot_collect_lockers() === $first;
+            for ($i = 1; $i <= 5; ++$i) {
+                $now = $i * 900;
+                $title = 'Version ' . $i;
+                $rows = svl_bot_collect_lockers();
+                $result['titles'][] = $rows[0]['title'];
+                $result['codes'][] = array_column($rows, 'code') === array_column($first, 'code');
+            }
+        """)
+        self.assertEqual(result["count"], 81)
+        self.assertEqual(result["first"], {
+            "post_id": 10, "code": "ALPHA", "title": "VIP Post 10", "date": "2026-12-06 12:00:00",
+            "url": "https://hs-manacost.ru/vip-10/", "type": "post", "excerpt": "Intro",
+            "image": "https://hs-manacost.ru/wp-content/uploads/vip-10.jpg",
+        })
+        self.assertEqual(result["block"], "BLOCK")
+        self.assertTrue(result["hit"] and result["revision"])
+        self.assertEqual(result["titles"], [f"Version {i} 10" for i in range(1, 6)])
+        self.assertEqual(result["codes"], [True] * 5)
+        self.assertEqual(len(result["plans"]), 6)
+        self.assertEqual(sum(plan.startswith("SCAN") for plan in result["plans"]), 1, result["plans"])
 
-        # Primary .ru host caches on first read, hits transient on second read, ignores revisions, flushes on post change.
-        primary = run_for_host("hs-manacost.ru")
-        self.assertEqual(primary["first_url"], "https://hs-manacost.ru/vip-10/")
-        self.assertEqual(primary["after_first_queries"], 1)
-        self.assertEqual(primary["after_second_queries"], 1)
-        self.assertIsNotNone(primary["transient_after_reads"])
-        self.assertTrue(primary["kept_on_revision"])
-        self.assertTrue(primary["cleared_on_post"])
-        for hook in ("save_post", "deleted_post", "trashed_post", "untrashed_post", "add_option_svl_default_code", "update_option_svl_default_code", "delete_option_svl_default_code"):
-            self.assertIn(hook, primary["hooks"])
+    def test_mirror_reuses_ids_without_reading_or_replacing_the_primary_response(self) -> None:
+        for seeded in (False, True):
+            with self.subTest(seeded=seeded):
+                result = self.run_bot("""
+                    $seed = %s;
+                    $cache_key = SVL_BOT_LOCKERS_CACHE_KEY . '_' . svl_bot_locker_generation();
+                    if ($seed) set_transient($cache_key, $seed, 900);
+                    $result = [
+                        'first' => svl_bot_collect_lockers()[0]['url'],
+                        'second' => svl_bot_collect_lockers()[0]['image'],
+                        'unchanged' => $seed === get_transient($cache_key),
+                    ];
+                """ % ("[['url' => 'https://hs-manacost.ru/cached/']]" if seeded else "false"), "hs-manacost.com")
+                self.assertEqual(result["first"], "https://hs-manacost.com/vip-10/")
+                self.assertEqual(result["second"], "https://hs-manacost.com/wp-content/uploads/vip-10.jpg")
+                self.assertTrue(result["unchanged"])
+                self.assertEqual(len(result["plans"]), 2)
+                self.assertTrue(result["plans"][1].startswith("SEARCH"), result["plans"])
 
-        # Mirror .com host NEVER populates the shared transient on cold cache...
-        mirror_cold = run_for_host("hs-manacost.com", preseed_transient=False)
-        self.assertEqual(mirror_cold["first_url"], "https://hs-manacost.com/vip-10/")
-        self.assertEqual(mirror_cold["after_first_queries"], 1)
-        self.assertEqual(mirror_cold["after_second_queries"], 2)
-        self.assertIsNone(mirror_cold["transient_after_reads"])
+    def test_article_and_default_code_hooks_refresh_immediately(self) -> None:
+        result = self.run_bot("""
+            svl_bot_collect_lockers();
+            $db->exec("UPDATE wp_posts SET post_content = '[vip_locker]', post_date = '2026-12-12' WHERE ID = 91");
+            do_action('save_post', 91);
+            $result = ['added' => svl_bot_collect_lockers()[0]['post_id']];
+            foreach (['add', 'update', 'delete'] as $default) {
+                do_action($default . '_option_svl_default_code', 'svl_default_code');
+                $result['defaults'][] = svl_bot_collect_lockers()[0]['code'];
+            }
+            $db->exec("UPDATE wp_posts SET post_status = 'trash' WHERE ID = 91");
+            do_action('trashed_post', 91);
+            $result['trashed'] = svl_bot_collect_lockers()[0]['post_id'];
+            $db->exec("UPDATE wp_posts SET post_status = 'publish' WHERE ID = 91");
+            do_action('untrashed_post', 91);
+            $result['restored'] = svl_bot_collect_lockers()[0]['post_id'];
+            $db->exec('DELETE FROM wp_posts WHERE ID = 91');
+            do_action('deleted_post', 91);
+            $result['deleted'] = svl_bot_collect_lockers()[0]['post_id'];
+        """)
+        self.assertEqual(result["added"], 91)
+        self.assertEqual(result["defaults"], ["add", "update", "delete"])
+        self.assertEqual(result["trashed"], 10)
+        self.assertEqual(result["restored"], 91)
+        self.assertEqual(result["deleted"], 10)
 
-        # ...and NEVER returns a primary .ru cached payload when warm cache exists.
-        mirror_warm = run_for_host("hs-manacost.com", preseed_transient=True)
-        self.assertEqual(mirror_warm["first_url"], "https://hs-manacost.com/vip-10/")
-        self.assertEqual(mirror_warm["after_first_queries"], 1)
+    def test_concurrent_publication_cannot_be_undone_by_an_older_query(self) -> None:
+        result = self.run_bot("""
+            $wpdb->after_read = static function () use ($db) {
+                $db->exec("UPDATE wp_posts SET post_content = '[vip_locker]' WHERE ID = 93");
+                do_action('save_post', 93, (object) $db->querySingle('SELECT * FROM wp_posts WHERE ID = 93', true));
+            };
+            $result = ['initial' => array_column(svl_bot_collect_lockers(), 'post_id')];
+            foreach ([1, 900, 85500] as $now) {
+                $result['visible'][] = in_array(93, array_column(svl_bot_collect_lockers(), 'post_id'), true);
+            }
+        """)
+        self.assertNotIn(93, result["initial"])
+        self.assertEqual(result["visible"], [True] * 3)
+        self.assertEqual(sum(plan.startswith("SCAN") for plan in result["plans"]), 2)
+
+    def test_database_failure_does_not_cache_an_empty_list(self) -> None:
+        result = self.run_bot("""
+            $wpdb->fail = true;
+            $result = ['failed' => svl_bot_collect_lockers()];
+            $wpdb->fail = false;
+            $result['recovered'] = count(svl_bot_collect_lockers());
+        """)
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(result["recovered"], 81)
+
+    def test_empty_index_expires_and_new_lockers_are_discovered(self) -> None:
+        result = self.run_bot("""
+            $db->exec("UPDATE wp_posts SET post_content = ''");
+            $result = ['empty' => svl_bot_collect_lockers()];
+            $now = 900;
+            $result['still_empty'] = svl_bot_collect_lockers();
+            $db->exec("UPDATE wp_posts SET post_content = '[vip_locker]' WHERE ID = 11");
+            $now = DAY_IN_SECONDS;
+            $result['after_expiry'] = array_column(svl_bot_collect_lockers(), 'post_id');
+        """)
+        self.assertEqual(result["empty"], [])
+        self.assertEqual(result["still_empty"], [])
+        self.assertEqual(result["after_expiry"], [11])
+        self.assertEqual(len(result["plans"]), 2)
+
+    def test_ordinary_save_does_not_force_scan_but_a_new_block_does(self) -> None:
+        result = self.run_bot("""
+            svl_bot_collect_lockers();
+            $post = (object) $db->querySingle('SELECT * FROM wp_posts WHERE ID = 92', true);
+            do_action('save_post', 92, $post);
+            $result = ['ordinary' => count(svl_bot_collect_lockers())];
+            $db->exec("UPDATE wp_posts SET post_content = '<!-- wp:svl/locker -->' WHERE ID = 92");
+            $post = (object) $db->querySingle('SELECT * FROM wp_posts WHERE ID = 92', true);
+            do_action('save_post', 92, $post);
+            $result['added'] = in_array(92, array_column(svl_bot_collect_lockers(), 'post_id'), true);
+        """)
+        self.assertEqual(result["ordinary"], 81)
+        self.assertTrue(result["added"])
+        self.assertEqual(sum(plan.startswith("SCAN") for plan in result["plans"]), 2)
+
+    def test_removing_a_locker_refills_the_500_post_window(self) -> None:
+        result = self.run_bot("""
+            $db->exec("UPDATE wp_posts SET post_content = '[vip_locker]' WHERE ID BETWEEN 91 AND 510");
+            $result = ['before' => array_column(svl_bot_collect_lockers(), 'post_id')];
+            $db->exec("UPDATE wp_posts SET post_content = 'Open article' WHERE ID = 10");
+            $post = (object) $db->querySingle('SELECT * FROM wp_posts WHERE ID = 10', true);
+            do_action('save_post', 10, $post);
+            $result['after'] = array_column(svl_bot_collect_lockers(), 'post_id');
+        """)
+        self.assertEqual(result["before"], list(range(10, 510)))
+        self.assertEqual(result["after"], list(range(11, 511)))
+
+    def test_cached_ids_never_override_publication_status_or_current_content(self) -> None:
+        result = self.run_bot("""
+            svl_bot_collect_lockers();
+            $db->exec("UPDATE wp_posts SET post_status = 'draft' WHERE ID = 10");
+            $db->exec("UPDATE wp_posts SET post_content = '' WHERE ID = 11");
+            $db->exec("UPDATE wp_posts SET post_type = 'attachment' WHERE ID = 12");
+            $now = 900;
+            $result = ['ids' => array_column(svl_bot_collect_lockers(), 'post_id')];
+        """)
+        self.assertEqual(result["ids"], list(range(13, 91)))
+
+    def test_invalid_cached_ids_trigger_rediscovery(self) -> None:
+        result = self.run_bot("""
+            set_transient(SVL_BOT_LOCKER_IDS . '_' . svl_bot_locker_generation(), [-1, 0], DAY_IN_SECONDS);
+            $result = ['recovered' => count(svl_bot_collect_lockers())];
+        """)
+        self.assertEqual(result["recovered"], 81)
 
 
 class VipAdminIntegrationSuiteTest(unittest.TestCase):

@@ -98,11 +98,6 @@ final class HS_Admin_Ajax_Guard {
 		exit;
 	}
 
-	/** Send an empty response for older integrations. */
-	public static function empty_json(): void {
-		wp_send_json( array() );
-	}
-
 	/** Classify the request for auditing and return totals without counting another view. */
 	public static function lightweight_newspaper_view_json(): void {
 		$post_ids = self::request_post_ids();

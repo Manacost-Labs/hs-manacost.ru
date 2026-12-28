@@ -233,7 +233,7 @@ final class Manacost_Boosty_Promo {
 	 * @return string
 	 */
 	private static function render_homepage_banner(): string {
-		return self::render_banner( 'manacost-boosty-promo/homepage-banner.webp?ver=44d5f1f12b09', 1172, 1342, max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) ) > 1 );
+		return self::render_banner( 'manacost-boosty-promo/homepage-banner.webp?ver=44d5f1f12b09', 1172, 1342, true );
 	}
 
 	/**
@@ -251,10 +251,11 @@ final class Manacost_Boosty_Promo {
 	 * @param string $asset_path Banner path relative to the MU-plugin directory.
 	 * @param int    $width      Intrinsic image width.
 	 * @param int    $height     Intrinsic image height.
-	 * @param bool   $paged_home Whether the homepage creative is visible on the paginated listing.
+	 * @param bool   $homepage   Whether this creative also has AVIF renditions.
 	 * @return string
 	 */
-	private static function render_banner( string $asset_path, int $width, int $height, bool $paged_home = false ): string {
+	private static function render_banner( string $asset_path, int $width, int $height, bool $homepage = false ): string {
+		$paged_home = $homepage && max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) ) > 1;
 		$banner_url = plugin_dir_url( __FILE__ ) . $asset_path;
 		$srcset     = sprintf(
 			'%1$s 400w, %2$s 800w, %3$s %4$dw',
@@ -264,6 +265,7 @@ final class Manacost_Boosty_Promo {
 			$width
 		);
 
+		// Native lazy loading keeps srcset available when the browser chooses the first request.
 		$sizes = '(max-width: 767px) calc(100vw - 40px), 350px';
 		$image = sprintf(
 			'<img src="%1$s" width="%2$d" height="%3$d" srcset="%4$s" sizes="%5$s" alt="" decoding="async" %6$s>',
@@ -272,9 +274,9 @@ final class Manacost_Boosty_Promo {
 			$height,
 			esc_attr( $srcset ),
 			esc_attr( $sizes ),
-			$paged_home ? 'loading="eager" data-no-lazy="1" fetchpriority="high"' : 'loading="lazy"'
+			$paged_home ? 'loading="eager" data-no-lazy="1" fetchpriority="high"' : 'class="manacost-native-thumbnail skip-lazy" loading="lazy" data-no-lazy="1"'
 		);
-		if ( $paged_home ) {
+		if ( $homepage ) {
 			$base  = plugin_dir_url( __FILE__ ) . 'manacost-boosty-promo/homepage-banner-';
 			$image = sprintf(
 				'<picture><source type="image/avif" srcset="%1$s 400w, %2$s 800w" sizes="%3$s">%4$s</picture>',

@@ -238,6 +238,40 @@ function hs_manacost_partner_wallpaper(): ?array {
 }
 
 /**
+ * Keep the original framing of the Battlegrounds category artwork (attachment 317129).
+ * Only these two uncropped derivatives were verified on all delivery nodes.
+ *
+ * @param string $html Rendered document without an active partner wallpaper.
+ */
+function hs_manacost_category_wallpaper( string $html ): string {
+	$asset = '/wp-content/uploads/2026/09/polya-srazhenij-v2';
+	if ( ! str_contains( $html, $asset . '.png' ) || str_contains( $html, $asset . '-1536x960.png' ) ) {
+		return $html;
+	}
+	$end = stripos( $html, '</head>' );
+	if ( false === $end ) {
+		return $html;
+	}
+	$head = new WP_HTML_Tag_Processor( substr( $html, 0, $end ) );
+	while ( $head->next_tag( array( 'tag_name' => 'STYLE' ) ) ) {
+		$css = $head->get_modifiable_text();
+		if ( ! str_contains( $css, $asset ) || ! preg_match(
+			'~(?:^|\}|\*/)\s*body\s*\{[^{}]*?\bbackground-image\s*:\s*url\(\s*(["\']?)(?:https://hs-manacost\.(?:ru|com))?'
+			. preg_quote( $asset, '~' ) . '\.png(?:\.webp)?\1\s*\)~i',
+			$css
+		) ) {
+			continue;
+		}
+		// The theme uses background-size:auto. Preserve the crop and let nginx negotiate the format.
+		$css .= '@media screen and (min-width:768px) and (max-width:1920px) and (max-resolution:1dppx){body{background-image:url("' . $asset . '-1920x1200.png");background-size:2400px 1500px}}'
+			. '@media screen and (min-width:768px) and (max-width:1536px) and (max-resolution:1dppx){body{background-image:url("' . $asset . '-1536x960.png")}}';
+		$head->set_modifiable_text( $css );
+		return $head->get_updated_html() . substr( $html, $end );
+	}
+	return $html;
+}
+
+/**
  * Attach one native sponsored link to the active Newspaper wallpaper.
  *
  * @param string $html Rendered document.
@@ -245,7 +279,7 @@ function hs_manacost_partner_wallpaper(): ?array {
 function hs_manacost_apply_partner_wallpaper( string $html ): string {
 	$css = hs_manacost_partner_wallpaper_css( $html );
 	if ( '' === $css ) {
-		return $html;
+		return hs_manacost_category_wallpaper( $html );
 	}
 	// Administrators see the artwork without the sponsored link. WP Rocket does not cache signed-in pages.
 	$wallpaper = hs_manacost_partner_wallpaper();

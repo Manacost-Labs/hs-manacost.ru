@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/hs-manacost-nav-menu"
-CSS = (PLUGIN / "nav-menu.css").read_text(encoding="utf-8")
+CSS = "\n".join((PLUGIN / file).read_text(encoding="utf-8") for file in ("legacy.css", "shared.css"))
 SCOPES = (".td-header-wrap", "#td-mobile-nav", "body.td-", "body .td-menu-background", "body #td-mobile-nav", ".hs-nav-")
 
 

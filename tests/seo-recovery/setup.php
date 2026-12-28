@@ -32,6 +32,34 @@ if (HS_Manacost_Archive_Media::repair($markup, 1449) !== $expected
     || HS_Manacost_Archive_Media::repair('<img src="' . $prefix . rawurlencode('Колода-мага.jpg') . '">', 1449) !== '<img src="' . $good . '">') {
     throw new RuntimeException('Unexpected archive media replacement.');
 }
+// Known missing separators and intro art must not issue even the initial request.
+foreach ([['2016/07/karazhan1', 'jpg', '696x247', 38494], ['2015/08/nav-swirl-small', 'png', '696x20', 15367],
+          ['2015/08/card-background-top', 'png', '696x31', 15418], ['2015/08/card-background-bottom', 'png', '696x31', 15445]] as [$file, $ext, $size, $attachment]) {
+    $base = 'https://hs-manacost.com/wp-content/uploads/' . $file;
+    $decor = '<img class="wp-image-' . $attachment . '" src="' . $base . '.' . $ext . '" srcset="' . $base . '-' . $size . '.' . $ext . ' 696w">';
+    $clean = HS_Manacost_Archive_Media::repair($decor, 39357);
+    $img = new WP_HTML_Tag_Processor($clean);
+    if (!$img->next_tag('IMG') || !$img->has_class('hs-lost') || $img->get_attribute('src') !== null || $img->get_attribute('srcset') !== null
+        || HS_Manacost_Archive_Media::repair($clean, 39357) !== $clean) {
+        throw new RuntimeException('Lost decoration was requested again.');
+    }
+    foreach ([
+        str_replace('hs-manacost.com', 'other.invalid', $decor),
+        str_replace('-' . $size, '-new', $decor),
+        str_replace('wp-image-', 'other-', $decor),
+        '<picture><source srcset="/new.webp">' . $decor . '</picture>',
+        str_replace('<img ', '<img data-srcset="/new.jpg 696w" ', $decor),
+        str_replace('<img ', '<img data-lazy-srcset="/new.jpg 696w" ', $decor),
+    ] as $replacement) {
+        if (HS_Manacost_Archive_Media::repair($replacement, 39357) !== $replacement) {
+            throw new RuntimeException('Changed replacement or external image.');
+        }
+        if (HS_Manacost_Archive_Media::repair($replacement . $decor, 39357) !== $replacement . $clean) {
+            throw new RuntimeException('Adjacent standalone image must still be suppressed.');
+        }
+    }
+}
+
 $up = '/wp-content/uploads/2016/04/UP-1';
 $button = '<a href="#top"><img class="alignright wp-image-32996" alt="Наверх" src="' . $up . '.png" srcset="' . $up . '.png 320w, ' . $up . '-198x66.png 198w, ' . $up . '-300x99.png 300w" width="100" height="33"></a>';
 $stable = '<a href="#top"><img class="alignright wp-image-32996" alt="Наверх" src="' . $up . '-198x66.png" srcset="' . $up . '-198x66.png 198w" width="100" height="33"></a>';
