@@ -104,8 +104,8 @@ libxml_use_internal_errors( true );
 $dom->loadHTML( '<?xml encoding="utf-8"?>' . $html );
 $xp = new DOMXPath( $dom );
 
-// Every address of production's old «Шапка» menu (2026-12-12) is still reachable, except «Реклама»:
-// the owner moved it to the footer only (2026-12-14).
+// Every address of production's old «Шапка» menu (2026-12-12) is still reachable, except «Реклама» (the owner moved it
+// to the footer only, 2026-12-14). Eight rarely opened ones live in the footer since 2026-12-28.
 $old = array( '/', '/hearthstone-top-decks/', '/viprazdel/', '/category/novosti/', '/lenta-sajta-hearthstone/', '/category/polya-srazhenij/', '/category/polya-srazhenij/gajdy-geroi-polej-srazhenij/', '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/', '/category/polya-srazhenij/gajdy-polja-srazhenij/', '/battleground/video/', '/battleground/heroes/', '/battleground/timewarp/', '/battleground/games/', '/battleground/seasons/', '/arena-decks/', '/arena/legendary-groups/', '/arena/class-tier-list/', '/category/gajdy-hearthstone/arena-hearthstone/', '/volnyj/', '/category/gajdy-hearthstone/', '/category/meta-game/', '/vs-radar/', '/expansions/', '/category/top-decks-article/', '/category/pot/', '/category/gajdy-hearthstone/new-player-hearthstone/', '/category/gajdy-hearthstone/deathknight-hearthstone/', '/category/gajdy-hearthstone/oxotnik-na-demonov/', '/category/gajdy-hearthstone/warrior-hearthstone/', '/category/gajdy-hearthstone/druid-hearthstone/', '/category/gajdy-hearthstone/zhrec/', '/category/gajdy-hearthstone/mage-hearthstone/', '/category/gajdy-hearthstone/hunter-hearthstone/', '/category/gajdy-hearthstone/paladin-hearthstone/', '/category/gajdy-hearthstone/rogue-hearthstone/', '/category/gajdy-hearthstone/shaman-hearthstone/', '/category/gajdy-hearthstone/lock-hearthstone/', '/category/gajdy-hearthstone/klassicheskij-rezhim/', '/category/gajdy-hearthstone/fun-kolodi/', '/category/gajdy-hearthstone/anti-guides/', '/category/naemniki/', '/category/blog/' );
 $hrefs = array();
 foreach ( $xp->query( '//a[@href]' ) as $a ) {
@@ -114,25 +114,36 @@ foreach ( $xp->query( '//a[@href]' ) as $a ) {
 foreach ( array( '/fun-decks/', '/cosmetics/', '/leaderboards/', '/streamers/' ) as $path ) {
 	check( isset( $hrefs[ $path ] ), 'Catalogue accessible from menu: ' . $path );
 }
-$missing = array_values( array_filter( $old, static fn( $path ) => ! isset( $hrefs[ $path ] ) ) );
+require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-manacost-footer.php';
+$footer = HS_Manacost_Footer::html();
+$rare   = array( '/category/gajdy-hearthstone/fun-kolodi/', '/vs-radar/', '/category/gajdy-hearthstone/klassicheskij-rezhim/', '/category/naemniki/', '/category/gajdy-hearthstone/anti-guides/', '/battleground/video/', '/category/polya-srazhenij/gajdy-polja-srazhenij/', '/category/blog/' );
+foreach ( $rare as $path ) {
+	check( ! isset( $hrefs[ $path ] ) && str_contains( $footer, 'href="https://hs-manacost.ru' . $path . '"' ), 'A rare link lives in the footer, not in the menu: ' . $path );
+}
+$missing = array_values( array_diff( array_filter( $old, static fn( $path ) => ! isset( $hrefs[ $path ] ) ), $rare ) );
 check( ! $missing, 'Old menu addresses missing: ' . implode( ' ', $missing ) );
 check( 42 === count( $old ), 'The list is the 44 addresses minus the duplicate «Колоды для Арены» and «Реклама»' );
 foreach ( array( 'death-knight', 'oxotnik-na-demonov', 'druid', 'oxotnik', 'mag', 'paladin', 'zhrec', 'razbojnik', 'shaman', 'chernoknizhnik', 'voin' ) as $slug ) {
 	check( isset( $hrefs[ '/hearthstone-top-decks/' . $slug . '/' ] ), 'Class deck list linked: ' . $slug );
 }
 
-// Desktop: «Лента колод» with its trophy comes first, as in the old menu, then five sections, each a link plus a
-// separate button controlling a hidden dropdown.
-$lead = $xp->query( '//ul[@class="hs-hdr__sections"]/li[1][@class="hs-hdr__lead"]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
-check( 1 === $lead->length && 'Лента колод' === trim( $lead->item( 0 )->textContent ) && 1 === $xp->query( './/*[contains(@class,"hs-hdr__i--trophy")]', $lead->item( 0 ) )->length, '«Лента колод» with a trophy is the first button of the bar' );
-$first_row = $xp->query( '//div[@data-hs-level="root"]/ul/li[1]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
-check( 1 === $first_row->length && 'Лента колод' === trim( $first_row->item( 0 )->textContent ) && 1 === $xp->query( './/*[contains(@class,"hs-hdr__i--trophy")]', $first_row->item( 0 ) )->length, '«Лента колод» with a trophy is the first row of the phone panel' );
+// Desktop: «Колоды» with the gold trophy opens the deck feed and comes first; a section with a dropdown is a link plus a
+// separate button that controls it. Phones reach the feed from the first line of their «Колоды» level.
+$lead = $xp->query( '//ul[@class="hs-hdr__sections"]/li[1]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
+check( 1 === $lead->length && 'Колоды' === trim( $lead->item( 0 )->textContent ) && 1 === $xp->query( './*[contains(@class,"hs-hdr__i--trophy")]', $lead->item( 0 ) )->length, '«Колоды» with a trophy is the first name of the bar' );
+check( 1 === $xp->query( '//ul[@class="hs-hdr__sections"]/li/a/*[contains(@class,"hs-hdr__i")]' )->length, 'Only the trophy stands in front of a section name' );
+$feed = $xp->query( '//*[@id="hs-hdr-lv-decks"]/div[contains(@class,"hs-hdr__group")][1]//a' );
+check( 1 === $feed->length && 'Лента колод' === trim( $feed->item( 0 )->textContent ) && 'https://hs-manacost.ru/hearthstone-top-decks/' === $feed->item( 0 )->getAttribute( 'href' ), 'The phone «Колоды» level starts with «Лента колод»' );
 $second = array();
 foreach ( $xp->query( '//ul[@class="hs-hdr__secondary"]/li/a' ) as $a ) {
 	$second[] = trim( $a->textContent ) . ' ' . wp_parse_url( $a->getAttribute( 'href' ), PHP_URL_PATH );
 }
-check( array_slice( $second, -3 ) === array( 'Архетипы /archetypes/', 'Библиотека карт /library/', 'Патчи /patches/' ), 'The second row ends with «Архетипы», «Библиотека карт» and «Патчи» (Вакансии and Реклама live in the footer): ' . implode( ', ', $second ) );
-check( 1 === $xp->query( '//div[@data-hs-level="news"]//a[@href="https://hs-manacost.ru/patches/"]' )->length, 'Phones, which have no second row, reach «Патчи» from «Новости»' );
+check( array( 'Все публикации /lenta-sajta-hearthstone/', 'Потасовки /category/pot/', 'Как начать играть /category/gajdy-hearthstone/new-player-hearthstone/', 'Библиотека карт /library/' ) === $second, 'The second row: ' . implode( ', ', $second ) );
+foreach ( array( 'hs-hdr-dd-meta', 'hs-hdr-lv-meta' ) as $menu ) {
+	foreach ( array( '/meta/', '/archetypes/', '/matchups/', '/category/meta-game/', '/leaderboards/', '/standard/assemble/', '/library/', '/expansions/', '/patches/', '/cosmetics/' ) as $path ) {
+		check( 1 === $xp->query( '//*[@id="' . $menu . '"]//a[@href="https://hs-manacost.ru' . $path . '"]' )->length, $path . ' once in ' . $menu );
+	}
+}
 HS_Card_Library_Page::$off = true;
 HS_Expansions_Page::$off   = true;
 $off_tree = require __DIR__ . '/../../wordpress/mu-plugins/hs-manacost-site-header/tree.php';
@@ -141,7 +152,7 @@ HS_Expansions_Page::$off   = false;
 check( ! str_contains( (string) json_encode( $off_tree['secondary'], JSON_UNESCAPED_SLASHES ), '/library/' ), 'A disabled library leaves the second row' );
 check( ! str_contains( (string) json_encode( $off_tree, JSON_UNESCAPED_SLASHES ), '/patches/' ), 'Switched-off patches leave the whole menu' );
 $sections = $xp->query( '//ul[@class="hs-hdr__sections"]/li[contains(@class,"hs-hdr__section")]' );
-check( 5 === $sections->length, 'Five sections' );
+check( 6 === $sections->length, 'Six sections' );
 $labels = array();
 foreach ( $sections as $li ) {
 	$label  = $xp->query( './a[contains(@class,"hs-hdr__label")]', $li )->item( 0 );
@@ -149,11 +160,15 @@ foreach ( $sections as $li ) {
 	$dd     = $caret ? $dom->getElementById( $caret->getAttribute( 'aria-controls' ) ) : null;
 	$labels[] = $label ? trim( $label->textContent ) : '';
 	check( $label && '' !== $label->getAttribute( 'href' ), 'Section name is a link' );
+	if ( 'news' === $li->getAttribute( 'data-hs-section' ) ) {
+		check( ! $caret && 1 === $li->childNodes->length, '«Новости» is a plain link without an empty dropdown' );
+		continue;
+	}
 	check( $caret && 'false' === $caret->getAttribute( 'aria-expanded' ) && 'button' === $caret->getAttribute( 'type' ), 'Arrow is a collapsed button' );
 	check( $dd && $dd->hasAttribute( 'hidden' ) && 1 === $xp->query( './/*[@id="' . $dd->getAttribute( 'id' ) . '"]', $li )->length, 'Arrow controls the hidden dropdown of its section' );
 	check( str_contains( $caret->textContent, trim( $label->textContent ) ), 'Arrow has an accessible name with the section' );
 }
-check( array( 'Колоды', 'Поля сражений', 'Арена', 'Гайды', 'Новости' ) === $labels, 'Sections in the brief order: ' . implode( ', ', $labels ) );
+check( array( 'Колоды', 'Мета', 'Поля сражений', 'Арена', 'Гайды', 'Новости' ) === $labels, 'Sections in order: ' . implode( ', ', $labels ) );
 $ids = array();
 foreach ( $xp->query( '//*[@id]' ) as $el ) {
 	check( ! isset( $ids[ $el->getAttribute( 'id' ) ] ), 'Duplicate id ' . $el->getAttribute( 'id' ) );
@@ -164,9 +179,13 @@ foreach ( $xp->query( '//*[@aria-labelledby]' ) as $el ) {
 }
 
 // Current section and page.
-foreach ( array( 'hs-hdr-dd-decks', 'hs-hdr-lv-decks' ) as $box ) {
-	$all = $xp->query( '//*[@id="' . $box . '"]//a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
-	check( 1 === $all->length, 'One «Все колоды» link per decks menu, no repeated footer: ' . $box );
+foreach ( $xp->query( '//div[@class="hs-hdr__dd" or @data-hs-level]' ) as $menu ) {
+	$seen = array();
+	foreach ( $xp->query( './/a[not(contains(@class,"hs-hdr__card"))]', $menu ) as $a ) {
+		$href = $a->getAttribute( 'href' );
+		check( ! isset( $seen[ $href ] ), 'One menu lists a page once: ' . $href . ' in ' . $menu->getAttribute( 'id' ) );
+		$seen[ $href ] = true;
+	}
 }
 check( 1 === $xp->query( '//*[@id="hs-hdr-dd-bg"]/a[contains(@class,"hs-hdr__more")]' )->length, 'A footer link to a page not listed above stays' );
 check( 1 === $xp->query( '//a[@class="hs-hdr__logo"]/img[@src="https://hs-manacost.ru/wp-content/uploads/logo-menu.png"]' )->length, 'Phone logo comes from the Newspaper menu logo setting' );
@@ -184,15 +203,38 @@ foreach ( array( 'hs-hdr-dd-bg', 'hs-hdr-lv-bg' ) as $menu ) {
 }
 check( str_contains( $render( '/battleground/strategies/?source=fs' ), 'hs-hdr__section is-current" data-hs-section="bg"' ), 'The filtered strategies page belongs to Battlegrounds' );
 check( ! str_contains( $render( '/' ), 'is-current' ), 'Nothing is current on the home page' );
+// Pages the menu no longer lists still belong to their section, on desktop and in the phone panel.
+foreach ( array( '/category/gajdy-hearthstone/fun-kolodi/' => 'decks', '/vs-radar/' => 'meta', '/library/' => 'meta', '/library/battlegrounds/' => 'bg', '/battleground/video/' => 'bg', '/category/naemniki/' => 'guides', '/category/pot/' => 'guides' ) as $path => $id ) {
+	$page = $render( $path );
+	check( str_contains( $page, 'is-current" data-hs-section="' . $id . '"' ) && str_contains( $page, 'hs-hdr__next is-current" data-hs-open="' . $id . '"' ), $path . ' belongs to ' . $id );
+}
+foreach ( array( '/category/novosti/', '/category/blog/', '/lenta-sajta-hearthstone/' ) as $path ) {
+	$page = $render( $path );
+	check( str_contains( $page, 'is-current" data-hs-section="news"' ) && str_contains( $page, 'class="hs-hdr__prow is-current" href="https://hs-manacost.ru/category/novosti/"' ), $path . ' belongs to «Новости»' );
+}
 check( str_contains( $render( '/category/gajdy-hearthstone/mage-hearthstone/' ), 'hs-hdr__section is-current" data-hs-section="guides"' ), 'A class guide belongs to «Гайды»' );
 
-foreach ( array( 'hs-hdr-dd-arena', 'hs-hdr-lv-arena' ) as $menu ) {
-	check( 1 === $xp->query( '//*[@id="' . $menu . '"]//a[@href="https://hs-manacost.ru/arena/"][contains(., "Обзор Арены")]' )->length, 'Arena hub in ' . $menu );
+// The section names of the desktop bar open the hubs; phones, whose names open a level, get them inside it.
+check( 1 === $xp->query( '//li[@data-hs-section="arena"]/a[@href="https://hs-manacost.ru/arena/"]' )->length && 0 === $xp->query( '//*[@id="hs-hdr-dd-arena"]//a[@href="https://hs-manacost.ru/arena/"]' )->length, 'Desktop: the Arena hub is the section name, not repeated in the dropdown' );
+check( 1 === $xp->query( '//*[@id="hs-hdr-lv-arena"]//a[@href="https://hs-manacost.ru/arena/"][contains(., "Обзор Арены")]' )->length, 'Phones: the Arena hub in its level' );
+foreach ( $xp->query( '//button[contains(@class,"hs-hdr__next")]' ) as $next ) {
+	$id  = $next->getAttribute( 'data-hs-open' );
+	$hub = $xp->query( '//li[@data-hs-section="' . $id . '"]/a' )->item( 0 )->getAttribute( 'href' );
+	check( 1 === $xp->query( '//*[@id="hs-hdr-lv-' . $id . '"]//a[@href="' . $hub . '"]' )->length, 'Phones reach the hub of ' . $id );
+}
+check( 1 === $xp->query( '//*[@id="hs-hdr-dd-guides"]//a[contains(., "Потасовки")]' )->length && 0 === $xp->query( '//*[@id="hs-hdr-lv-guides"]//a[contains(., "Потасовки")]' )->length && 1 === $xp->query( '//div[@data-hs-level="root"]//a[contains(., "Потасовки")]' )->length, '«Потасовки»: in «Гайды» on desktop, one line of the first level on phones' );
+
+// Class crests: one row across the dropdown, two columns in the phone level.
+foreach ( array( 'decks' => '/hearthstone-top-decks/mag/', 'guides' => '/category/gajdy-hearthstone/mage-hearthstone/' ) as $id => $mage ) {
+	$crests = $xp->query( '//*[@id="hs-hdr-dd-' . $id . '"]/div[contains(@class,"hs-hdr__group--crests")]/ul[@class="hs-hdr__crests"]/li/a[@class="hs-hdr__crest"][./*[contains(@class,"hs-nav-ico--cls-")]][normalize-space(.) != ""]' );
+	check( 11 === $crests->length && 'https://hs-manacost.ru' . $mage === $crests->item( 4 )->getAttribute( 'href' ), 'Eleven crests with names in a row: ' . $id );
+	check( 11 === $xp->query( '//*[@id="hs-hdr-lv-' . $id . '"]//ul[@class="hs-hdr__classes"]/li/a' )->length, 'Eleven classes in the phone level: ' . $id );
+	check( 0 === $xp->query( '//*[@id="hs-hdr-dd-' . $id . '"]/div[@class="hs-hdr__cols"]' )->length, 'No empty columns under the crests: ' . $id );
 }
 check( str_contains( $render( '/arena/' ), 'hs-hdr__section is-current" data-hs-section="arena"' ), 'Arena hub belongs to Arena' );
 
-// Arena: twelve class pictures (eleven classes and neutral cards) to the card tier list of each, above the columns of
-// the dropdown and first in the phone level; lazy, sized, empty alt, the class name as the link text.
+// Arena: twelve class pictures (eleven classes and neutral cards) to the card tier list of each, above the line of
+// links of the dropdown and first in the phone level; lazy, sized, empty alt, the class name as the link text.
 $hero_slugs = array( 'death-knight', 'demon-hunter', 'druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior', 'neutral' );
 foreach ( array( 'hs-hdr-dd-arena', 'hs-hdr-lv-arena' ) as $menu ) {
 	$heroes = $xp->query( '//*[@id="' . $menu . '"]//ul[@class="hs-hdr__heroes"]/li/a[@class="hs-hdr__hero"]' );
@@ -206,10 +248,10 @@ foreach ( array( 'hs-hdr-dd-arena', 'hs-hdr-lv-arena' ) as $menu ) {
 	}
 }
 $arena_dd = $dom->getElementById( 'hs-hdr-dd-arena' );
-check( 'hs-hdr__group hs-hdr__group--heroes' === $arena_dd->firstChild->getAttribute( 'class' ) && 1 === $xp->query( './div[@class="hs-hdr__cols"]', $arena_dd )->length, 'Class pictures sit above the dropdown columns' );
+check( 'hs-hdr__group hs-hdr__group--heroes' === $arena_dd->firstChild->getAttribute( 'class' ) && 'hs-hdr__group hs-hdr__group--line' === $arena_dd->lastChild->getAttribute( 'class' ) && 2 === $arena_dd->childNodes->length, 'Arena is the class pictures and one line of links' );
 check( 2 === substr_count( $render( '/arena/card-tier-list/mage/' ), 'class="hs-hdr__hero" href="https://hs-manacost.ru/arena/card-tier-list/mage/" aria-current="page"' ), 'The current class page is marked in the dropdown and the phone level' );
-foreach ( array( 'Обзор Арены', 'Тир-лист классов', 'Тир-лист карт', 'Легендарные группы', 'Колоды для Арены', 'Гайды по Арене' ) as $kept ) {
-	check( 1 === $xp->query( '//*[@id="hs-hdr-dd-arena"]//div[@class="hs-hdr__cols"]//a[contains(., "' . $kept . '")]' )->length, 'Arena keeps «' . $kept . '»' );
+foreach ( array( 'Тир-лист классов', 'Тир-лист карт', 'Легендарные группы', 'Колоды для Арены', 'Гайды по Арене' ) as $kept ) {
+	check( 1 === $xp->query( '//*[@id="hs-hdr-dd-arena"]//ul[@class="hs-hdr__line"]//a[contains(., "' . $kept . '")]' )->length, 'Arena keeps «' . $kept . '»' );
 }
 
 // Cards: BG has its newest article, «Арена» none (no fresh article and no tool), escaped title, lazy picture.
@@ -227,14 +269,9 @@ foreach ( $GLOBALS['queries'] as $q ) {
 }
 $GLOBALS['latest'] = array( 'polya-srazhenij' => 501 );
 check( 1 === substr_count( $render( '/' ), 'class="hs-hdr__card"' ), 'One fresh article: one card, no stand-in' );
-// «Арена» with a fresh article: the «Свежая статья» card stays next to the columns, under the class pictures.
-$GLOBALS['latest'] = array( 'arena-hearthstone' => 601 );
-$arena_dom         = new DOMDocument();
-@$arena_dom->loadHTML( '<?xml encoding="utf-8"?>' . $render( '/' ) );
-$arena_xp   = new DOMXPath( $arena_dom );
-$arena_card = $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]//*[contains(@class,"hs-hdr__group--card")]' );
-check( 1 === $arena_card->length && str_contains( $arena_dom->saveHTML( $arena_card->item( 0 ) ), 'Свежая статья' ) && str_contains( $arena_dom->saveHTML( $arena_card->item( 0 ) ), 'https://hs-manacost.ru/p601/' ), 'Arena dropdown shows its «Свежая статья» card with a fresh article' );
-check( 12 === $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]/div[contains(@class,"hs-hdr__group--heroes")]//a[@class="hs-hdr__hero"]' )->length && 1 === $arena_xp->query( '//*[@id="hs-hdr-dd-arena"]/div[contains(@class,"hs-hdr__group--heroes")]/following-sibling::div[contains(@class,"hs-hdr__cols")]//*[contains(@class,"hs-hdr__group--card")]' )->length, 'The card sits in the columns below the class pictures' );
+$GLOBALS['latest'] = array( 'meta-game' => 601 );
+$meta_card         = $render( '/' );
+check( str_contains( $meta_card, 'Свежий мета-отчёт' ) && 1 === substr_count( $meta_card, 'class="hs-hdr__card" href="https://hs-manacost.ru/p601/"' ), '«Мета» shows the newest report' );
 $GLOBALS['latest'] = array();
 $fallback          = $render( '/' );
 check( str_contains( $fallback, 'hs-hdr__tiles--one' ) && str_contains( $fallback, 'href="https://hs-manacost.ru/category/meta-game/"' ), 'Without fresh articles BG shows its tool and the meta link falls back' );
@@ -253,14 +290,19 @@ foreach ( $xp->query( '//button[contains(@class,"hs-hdr__next")]' ) as $next ) {
 	check( $level && $level->hasAttribute( 'hidden' ) && 1 === $xp->query( './/button[@class="hs-hdr__back"]', $level )->length, 'Each section level is hidden and has «Назад»' );
 }
 check( 5 === $xp->query( '//button[contains(@class,"hs-hdr__next")]' )->length, 'Five section levels' );
+$rows = array();
+foreach ( $xp->query( '//div[@data-hs-level="root"]/ul/li/*' ) as $row ) {
+	$rows[] = trim( $row->textContent );
+}
+check( array( 'Колоды', 'Мета и карты', 'Поля сражений', 'Арена', 'Гайды', 'Новости', 'Потасовки', 'Все публикации' ) === $rows, 'First level of the phone panel: ' . implode( ', ', $rows ) );
 $quick = array();
 foreach ( $xp->query( '//ul[@class="hs-hdr__quick"]/li/a' ) as $a ) {
 	$quick[] = trim( $a->textContent );
 }
-check( array( 'Колоды', 'Сборки БГ', 'Герои БГ', 'Новости' ) === $quick, 'Phone second row: ' . implode( ', ', $quick ) );
+check( array( 'Колоды', 'Сборки БГ', 'Стратегии БГ', 'Новости' ) === $quick, 'Phone second row: ' . implode( ', ', $quick ) );
 check( 2 === $xp->query( '//a[contains(@href,"/account/") or contains(@href,"/p9/")]' )->length, 'Cabinet on the desktop bar and in the phone panel' );
 check( 1 === $xp->query( '//a[@href="https://t.me/manacost_ru"]' )->length && 1 === $xp->query( '//div[@data-hs-level="root"]//a[@href="https://t.me/manacost_ru"][@rel="noopener"]' )->length, 'Telegram only in the phone panel: desktop has the strip under the header' );
-check( 6 === $xp->query( '//ul[@class="hs-hdr__secondary"]/li/a' )->length && 0 === $xp->query( '//ul[@class="hs-hdr__secondary"]//*[contains(@class,"hs-hdr__i")]' )->length, 'The second row is six plain words' );
+check( 0 === $xp->query( '//ul[@class="hs-hdr__secondary"]//*[contains(@class,"hs-hdr__i")]' )->length, 'The second row is plain words' );
 check( ! str_contains( $html, 'Трекер' ), 'No tracker button before its release' );
 
 // Icons: one mask class per name, each with a rule in the stylesheet; no inline SVG in the page.
@@ -279,7 +321,7 @@ preg_match_all( '/\.hs-hdr__i--([a-z]+) \{ --hh-i: url\("([^"]+)"\)/', $css, $ru
 $masks = array_combine( $rules[1], $rules[2] );
 foreach ( $xp->query( '//div[@class="hs-hdr__dd" or @data-hs-level]' ) as $menu ) {
 	$seen = array();
-	foreach ( $xp->query( './/ul[@class="hs-hdr__list" or @class="hs-hdr__plist"]/li/*', $menu ) as $link ) {
+	foreach ( $xp->query( './/ul[@class="hs-hdr__list" or @class="hs-hdr__line" or @class="hs-hdr__plist"]/li/*', $menu ) as $link ) {
 		$label = trim( $link->textContent );
 		$icon  = $link->firstElementChild;
 		check( $icon && preg_match( '/\bhs-hdr__i--([a-z]+)\b/', $icon->getAttribute( 'class' ), $match ), 'Missing icon for ' . $label );
@@ -304,10 +346,10 @@ check( 'tool:1' === HS_Manacost_Site_Header_Render::new_mark( array( 'new' => ar
 $tree = HS_Manacost_Site_Header::tree();
 $due  = null;
 foreach ( $tree['sections'] as $s_i => $section ) {
-	foreach ( $section['groups'] as $g_i => $group ) {
+	foreach ( $section['groups'] ?? array() as $g_i => $group ) {
 		foreach ( $group['items'] as $i_i => $entry ) {
 			unset( $tree['sections'][ $s_i ]['groups'][ $g_i ]['items'][ $i_i ]['new'] );
-			if ( ! $due && 'list' === ( $group['layout'] ?? '' ) ) {
+			if ( ! $due && 'list' === ( $group['layout'] ?? '' ) && ! isset( $group['only'] ) ) {
 				$entry['new'] = array( 'id' => 'fixture', 'version' => 3, 'since' => '2026-11-02' );
 				$entry['url'] = '/feature/?a="b"&c=<d>';
 				$tree['sections'][ $s_i ]['groups'][ $g_i ]['items'][ $i_i ] = $entry;

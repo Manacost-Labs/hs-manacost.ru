@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: HS Manacost Footer
- * Description: Подвал сайта: вместо сплошной строки из меню шапки — разделы по колонкам (колоды, гайды, новости, о сайте, помощь) и копирайт с текущим годом.
- * Version: 1.0.0
+ * Description: Подвал сайта: вместо сплошной строки из меню шапки — разделы по колонкам (колоды, гайды, Поля сражений, новости, о сайте, помощь) и копирайт с текущим годом.
+ * Version: 1.1.0
  *
  * @package HSManacost
  */
@@ -14,32 +14,40 @@ defined( 'ABSPATH' ) || exit;
  */
 final class HS_Manacost_Footer {
 
-	public const VERSION = '1.0.0';
+	public const VERSION = '1.1.0';
 
 	/** Column title => list of [label, site-relative path]. */
 	private const COLUMNS = array(
-		'Колоды'   => array(
+		'Колоды'        => array(
 			array( 'Лента колод', '/hearthstone-top-decks/' ),
 			array( 'Подборки колод', '/category/top-decks-article/' ),
 			array( 'Колоды для Арены', '/arena-decks/' ),
 			array( 'Вольный формат', '/volnyj/' ),
+			array( 'Статьи о фан-колодах', '/category/gajdy-hearthstone/fun-kolodi/' ),
 			array( 'VIP-раздел', '/viprazdel/' ),
 		),
-		'Гайды'    => array(
+		'Гайды'         => array(
 			array( 'Все гайды', '/category/gajdy-hearthstone/' ),
 			array( 'Мета-отчёт недели', '/category/meta-game/' ),
 			array( 'VS Радар', '/vs-radar/' ),
-			array( 'Поля сражений', '/category/polya-srazhenij/' ),
 			array( 'Гайды по Арене', '/category/gajdy-hearthstone/arena-hearthstone/' ),
 			array( 'Новичкам', '/category/gajdy-hearthstone/new-player-hearthstone/' ),
+			array( 'Анти-гайды', '/category/gajdy-hearthstone/anti-guides/' ),
+			array( 'Классический режим', '/category/gajdy-hearthstone/klassicheskij-rezhim/' ),
+			array( 'Наёмники', '/category/naemniki/' ),
 		),
-		'Новости'  => array(
+		'Поля сражений' => array(
+			array( 'Все материалы', '/category/polya-srazhenij/' ),
+			array( 'Видеоразборы', '/battleground/video/' ),
+			array( 'Другие гайды', '/category/polya-srazhenij/gajdy-polja-srazhenij/' ),
+		),
+		'Новости'       => array(
 			array( 'Новости', '/category/novosti/' ),
 			array( 'Лента сайта', '/lenta-sajta-hearthstone/' ),
 			array( 'Потасовка недели', '/category/pot/' ),
 			array( 'Блог', '/category/blog/' ),
 		),
-		'Манакост' => array(
+		'Манакост'      => array(
 			array( 'О нас', '/o-nas/' ),
 			array( 'Ассеты', '/assets/' ),
 			array( 'API для разработчиков', 'https://api.hs-manacost.ru/docs' ),
@@ -47,7 +55,7 @@ final class HS_Manacost_Footer {
 			array( 'Реклама на сайте', '/reklama-na-sajte/' ),
 			array( 'Конфиденциальность', '/politika-konfidencialnosti/' ),
 		),
-		'Помощь'   => array(
+		'Помощь'        => array(
 			array( 'Сообщить об ошибке', '/feedback/?type=bug' ),
 			array( 'Предложить идею', '/feedback/?type=idea' ),
 		),

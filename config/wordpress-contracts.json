@@ -5075,7 +5075,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 190
+        "line": 237
       },
       {
         "name": "hs_cosmetics_names",
@@ -5635,7 +5635,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/tree.php",
-        "line": 183
+        "line": 198
       },
       {
         "name": "hs_leaderboards_snapshot",
@@ -7833,7 +7833,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-manacost-site-header/class-render.php",
-        "line": 462
+        "line": 490
       },
       {
         "name": "td_011",
