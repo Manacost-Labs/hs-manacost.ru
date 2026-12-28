@@ -21,9 +21,10 @@ async function localPage(options = {}) {
 
 const page = await localPage({ viewport: { width: 1440, height: 900 } });
 const nav = (group, value) => page.locator('#hs-meta [data-hs-swap-nav="' + group + '"] a[href*="' + value + '"]');
+const otherView = page.locator('#hs-meta [data-hs-swap-nav="view"] a:not([aria-current])');
 const sort = field => page.locator('#hs-meta thead a[href*="sort=' + field + '"]');
 const rows = page.locator('#hs-meta tbody tr');
-const toggle = page.locator('#hs-meta .hm-controls details > summary');
+const field = name => page.locator('#hs-meta .hs-bar select[name="' + name + '"]');
 const marks = () => performance.getEntriesByName('hs-soft-nav:end').length;
 async function swap(link, input = 'pointer') {
 	const url = await link.evaluate(a => a.href);
@@ -39,6 +40,25 @@ async function swap(link, input = 'pointer') {
 	assert(await page.evaluate(() => window.sameDocument));
 }
 
+// A list of the panel leads where a link with the same choice would.
+async function choose(name, value) {
+	const before = await page.evaluate(marks);
+	await field(name).selectOption(value);
+	await page.waitForFunction(n => performance.getEntriesByName('hs-soft-nav:end').length > n, before);
+	assert.equal(new URL(page.url()).searchParams.get(name) ?? '', value);
+	assert(await page.evaluate(() => window.sameDocument));
+}
+// Portraits, names and numbers of one row of tiles start on common lines, however long the names are.
+const unevenTiles = () => {
+	const tops = new Map();
+	for (const tile of document.querySelectorAll('#hs-meta .hm-tier li')) {
+		const parts = ['.hs-arch-thumb', '.hm-tile__name', '.hm-tile__rate'].map(part => Math.round(tile.querySelector(part).getBoundingClientRect().top));
+		const row = Math.round(tile.getBoundingClientRect().top) + ':' + tile.closest('section').id;
+		tops.set(row, [...tops.get(row) ?? [], parts.join()]);
+	}
+	return [...tops.values()].filter(row => new Set(row).size > 1);
+};
+
 for (const [from, to] of [
 	['/standard/meta', '/meta/'], ['/standard/meta/wild/?rank=top', '/meta/wild/?rank=top'],
 	['/meta/?format=wild', '/meta/wild/'], ['/standard/meta/standard/chef-druid', '/archetypes/chef-druid/'],
@@ -50,14 +70,31 @@ for (const [from, to] of [
 	assert.equal(new URL(response.headers().location, base).href, base + to);
 }
 assert.equal((await page.request.get('/meta/unknown/', { maxRedirects: 0 })).status(), 404);
+// The tier list opens first.
 await page.goto('/meta/');
 assert.equal(await page.locator('h1').count(), 1);
-assert.equal(await rows.count(), fixture.standard);
 assert(await page.locator('a[href="' + base + '/meta/"]').count() >= 2, 'menu on desktop and phone');
+assert.equal(await page.locator('#hs-meta .hm-tier li a[href^="/archetypes/"]').count(), fixture.standard);
+assert.equal(await page.locator('#hs-meta .hm-tier li .hs-arch-thumb picture img').count(), fixture.standard, 'every archetype has a picture');
+assert.equal(await page.locator('#hs-meta .hs-arch-thumb--crest').count(), 0, 'no bare class crest');
+assert.equal(await page.locator('#hs-meta table').count(), 0);
+assert.equal(await page.locator('#hs-meta nav [aria-current]').count(), 4);
+assert.equal(await page.locator('#hs-meta .hs-bar').count(), 1);
+for (const width of [1440, 1100, 1024, 880, 768, 540, 390, 320]) {
+	await page.setViewportSize({ width, height: 900 });
+	assert(await reaches(page, () => [...document.querySelectorAll('#hs-meta .hm-tier img')].slice(0, 4).every(img => img.naturalWidth)), 'tier pictures at ' + width);
+	assert.deepEqual(await page.evaluate(unevenTiles), [], 'tiles stay even at ' + width);
+	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+		[...document.querySelectorAll('#hs-meta .hm-tier :is(a, .hm-tile__name, .hm-tile__rate)')].every(el => el.scrollWidth <= el.clientWidth + 1)), 'tier list overflow at ' + width);
+	if ([1440, 390].includes(width)) await page.screenshot({ path: out + '/tiers-' + width + '.png' });
+}
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.goto('/meta/?view=table');
+assert.equal(await rows.count(), fixture.standard);
 assert.equal(await page.locator('#hs-meta thead a').count(), 7);
-assert.equal(await page.locator('#hs-meta [aria-current]').count(), 5);
-assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] [aria-current]').textContent(), 'Доля от 0,5%');
-assert.equal(await page.locator('#hs-meta [data-hs-swap-nav="min"] a').count(), 7);
+assert.equal(await page.locator('#hs-meta nav [aria-current]').count(), 4);
+assert.equal(await field('min').locator('option:checked').textContent(), 'Доля от 0,5%');
+assert.equal(await field('min').locator('option').count(), 7);
 assert.equal(await page.locator('#hs-meta tbody a[href^="/archetypes/"]').count(), fixture.standard);
 assert.equal(await page.locator('#hs-meta .hm-rate i').count(), fixture.standard * 2);
 const art = '#hs-meta tbody .hs-arch-thumb picture img[src*="/hs-archetypes/art/"]';
@@ -74,8 +111,6 @@ assert(await page.locator(art).first().evaluate(img => {
 		Math.abs(crop.top + crop.bottom - frame.top - frame.bottom) < 1;
 }), 'Padded artwork fills the circular frame on both axes');
 await page.waitForFunction(() => [...document.querySelectorAll('#hs-meta nav img, #hs-meta tbody tr:first-child img')].every(i => i.naturalWidth));
-await nav('period', 'period=week').focus();
-assert(await nav('period', 'period=week').evaluate(link => document.activeElement === link), 'desktop period is focusable');
 for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.evaluate(async () => {
@@ -84,24 +119,29 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	});
 	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
 		[...document.querySelectorAll('#hs-meta nav a, #hs-meta td, #hs-meta th')].every(el => el.scrollWidth <= el.clientWidth + 1)), 'overflow at ' + width);
-	assert.equal(await toggle.isVisible(), width < 768);
-	assert.equal(await nav('period', 'period=week').isVisible(), width >= 768);
-	assert.equal(await page.locator('#hs-meta a[href="/meta/?min=100"]').isVisible(), width >= 768);
+	// Ranks are links where they fit and a list on phones; both never show together.
+	assert.equal(await field('rank').isVisible(), width < 768);
+	assert.equal(await nav('rank', 'rank=top').isVisible(), width >= 768);
+	assert.equal(await field('sort').isVisible(), width < 768);
+	assert(await field('period').isVisible() && await field('min').isVisible());
+	if (width < 768) {
+		assert.equal(await rows.first().locator('td:visible').count(), 2, 'winrate and one more number beside the name');
+	}
 	if (width <= 390) {
-		assert((await page.locator('#hs-meta .hm-controls').boundingBox()).height < 300, 'compact mobile controls');
+		assert((await page.locator('#hs-meta .hs-bar').boundingBox()).height < (width < 390 ? 400 : 360), 'compact mobile controls');
 		assert((await rows.first().boundingBox()).y < 900, 'first archetype on screen');
 	}
 	if (width === 390) {
 		const selected = page.locator('#hs-meta [data-hs-swap-nav="class"] a[aria-current]');
 		for (const theme of ['light', 'dark']) {
 			await page.evaluate(value => { document.documentElement.dataset.hsTheme = value; }, theme);
-			await toggle.focus();
+			await field('sort').focus();
 			for (const key of ['Tab', 'Shift+Tab']) {
 				await page.keyboard.press(key);
 				assert(await selected.evaluate(link => {
 					const css = getComputedStyle(link);
 					return link.matches(':focus-visible') && css.outlineStyle === 'solid' &&
-						css.outlineColor === css.color && css.outlineColor !== css.backgroundColor;
+						css.outlineColor === 'rgb(255, 206, 104)' && css.outlineOffset === '-3px';
 				}), theme + ' current class has a contrasting inset focus ring with ' + key);
 				if (key === 'Tab') await page.keyboard.press('Tab');
 			}
@@ -111,19 +151,16 @@ for (const width of [1440, 1100, 1024, 880, 768, 720, 540, 390, 320]) {
 	if ([1440, 390, 320].includes(width)) await page.screenshot({ path: out + '/' + width + '.png' });
 }
 await page.evaluate(() => { window.sameDocument = true; document.documentElement.dataset.hsTheme = 'dark'; });
-await swap(nav('rank', 'rank=top'), 'keyboard');
+await choose('rank', 'top');
 assert.equal(await rows.count(), 5);
-await toggle.press('Space');
-assert(await nav('period', 'period=week').isVisible());
 assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 await page.screenshot({ path: out + '/mobile-filters.png' });
-await swap(nav('period', 'period=week'), 'keyboard');
-assert(await page.locator('#hs-meta .hm-controls details[open]').isVisible(), 'filters stay open after the swap');
-assert(await nav('period', 'period=week').evaluate(link => document.activeElement === link), 'focus stays on the selected period');
-assert.match(await toggle.textContent(), /Неделя/);
+await choose('period', 'week');
+assert.equal(new URL(page.url()).searchParams.get('rank'), 'top', 'the form keeps the other choices');
+assert.equal(new URL(page.url()).searchParams.get('view'), 'table');
 await swap(nav('class', 'class=druid'));
-assert(await rows.count() && (await rows.locator('small').allTextContents()).every(name => name === 'Друид'));
-assert(await reaches(page, () => [...document.querySelectorAll('#hs-meta nav')].every(group => {
+assert(await rows.count() && (await rows.locator('th small').allTextContents()).every(name => name.startsWith('Друид')));
+assert(await reaches(page, () => [...document.querySelectorAll('#hs-meta nav')].filter(group => group.offsetParent).every(group => {
 	const bar = group.querySelector('.hs-swap-bar').getBoundingClientRect();
 	const active = group.querySelector('[aria-current]').getBoundingClientRect();
 	return Math.abs(bar.left - active.left) < 2 && Math.abs(bar.bottom - active.bottom) < 2 && Math.abs(bar.width - active.width) < 2;
@@ -131,23 +168,22 @@ assert(await reaches(page, () => [...document.querySelectorAll('#hs-meta nav')].
 await page.locator('#hs-meta table').scrollIntoViewIfNeeded();
 await page.screenshot({ path: out + '/dark.png' });
 await swap(page.locator('#hs-meta [data-hs-swap-nav="class"] a').first());
-await toggle.click();
-await swap(nav('min', 'min=100&'));
-assert.match(await toggle.textContent(), /Игр от 100/);
-assert(await page.locator('#hs-meta .hm-controls details[open]').isVisible());
-await swap(nav('min', 'min=250&'));
-await page.locator('#hs-meta .hm-sort > summary').click();
-await swap(page.locator('#hs-meta .hm-sort a[href*="sort=games"]'), 'keyboard');
+await choose('min', '100');
+await choose('min', '250');
+await choose('sort', 'games');
 assert.equal(await page.locator('#hs-meta th[aria-sort="descending"]').textContent(), 'Игры');
-await page.locator('#hs-meta .hm-sort > summary').click();
-await swap(page.locator('#hs-meta .hm-sort a[href*="sort=games"]'));
+assert(await page.locator('#hs-meta td:nth-child(4)').first().isVisible(), 'phones show the number the table is sorted by');
+await swap(sort('games'));
 assert.equal(await page.locator('#hs-meta th[aria-sort="ascending"]').textContent(), 'Игры');
+await swap(otherView);
+assert(await page.locator('#hs-meta .hm-tier').count() > 0, 'back to the tier list');
+assert(!new URL(page.url()).searchParams.has('sort'), 'a tier list has no order');
+await swap(otherView);
 await swap(nav('format', '/meta/wild/'));
 assert.match(await page.locator('h1').textContent(), /Вольного/);
 assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://hs-manacost.ru/meta/wild/');
 assert.match(await page.locator('meta[name=robots]').first().getAttribute('content'), /noindex/);
-await toggle.click();
-await swap(nav('period', 'period=day'));
+await choose('period', 'day');
 assert(await page.locator('#hs-meta .hm-empty').isVisible());
 await page.goBack();
 await page.waitForSelector('#hs-meta tbody a[href^="/archetypes/wild/"]');
@@ -155,17 +191,17 @@ assert(await page.evaluate(() => window.sameDocument));
 
 const plain = await localPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
 await plain.goto('/meta/');
-const currentPanels = await plain.locator('#hs-meta .hm-controls nav [aria-current]').evaluateAll(links =>
+const currentPanels = await plain.locator('#hs-meta .hs-bar nav [aria-current]').evaluateAll(links =>
 	links.map(link => getComputedStyle(link).backgroundColor)
 );
 assert(currentPanels.length >= 3 && currentPanels.every(color => color === 'rgb(9, 56, 79)'),
 	'The same selection colour applies before any navigation script runs');
-await plain.setViewportSize({ width: 390, height: 844 });
-await plain.locator('#hs-meta .hm-controls details > summary').click();
-await plain.locator('#hs-meta a[href="/meta/?min=100"]').click();
-await plain.waitForURL(base + '/meta/?min=100');
-await plain.setViewportSize({ width: 1280, height: 900 });
-for (const selector of ['nav a[href*="/meta/wild/"]', 'nav a[href*="rank=legend"]', 'nav a[href*="period=week"]', 'thead a[href*="sort=duration"]', 'nav a[href*="class=mage"]']) {
+// Without scripts the lists are sent with a button.
+await plain.locator('#hs-meta select[name="min"]').selectOption('100');
+await plain.locator('#hs-meta .hs-bar noscript button').click();
+await plain.waitForURL(target => target.searchParams.get('min') === '100');
+await plain.goto('/meta/?view=table');
+for (const selector of ['nav a[href*="/meta/wild/"]', 'nav a[href*="rank=legend"]', 'thead a[href*="sort=duration"]', 'nav a[href*="class=mage"]']) {
 	const link = plain.locator('#hs-meta ' + selector);
 	const href = await link.getAttribute('href');
 	await link.click();
@@ -173,7 +209,7 @@ for (const selector of ['nav a[href*="/meta/wild/"]', 'nav a[href*="rank=legend"
 	assert(await plain.locator('#hs-meta').isVisible());
 }
 // The Standard fixture shares one signature card. Wild has different cards even within Warrior.
-await plain.goto('/meta/wild/');
+await plain.goto('/meta/wild/?view=table');
 const warriors = plain.locator('#hs-meta tbody a[href$="-warrior/"] picture img');
 assert(await warriors.evaluateAll(images => new Set(images.map(image => image.src)).size >= 2), 'distinct Warrior art');
 await plain.context().close();
@@ -181,7 +217,7 @@ await plain.context().close();
 // A saved dark choice runs the colour pass. It once took the bar fills for light boxes and hid them.
 const dark = await localPage({ viewport: { width: 1440, height: 900 } });
 await dark.addInitScript(() => localStorage.setItem('hs-color-scheme', 'dark'));
-await dark.goto('/meta/');
+await dark.goto('/meta/?view=table');
 // Boxes the pass must still repaint: a white one, a vivid one with text and an empty grey one.
 await dark.evaluate(() => {
 	for (const [text, style] of [['Светлый блок', 'background:#fff'], ['Яркий блок', 'background:#ffe599'], ['', 'background:#eee;height:9px']]) {
@@ -192,11 +228,11 @@ await dark.waitForFunction(() => document.querySelectorAll('.pass-control[data-h
 const colours = await dark.evaluate(() => {
 	const paint = (selector) => [...new Set([...document.querySelectorAll('#hs-meta ' + selector)]
 		.map(node => getComputedStyle(node).backgroundColor))];
-	return { rate: paint('.hm-rate:nth-child(2) i'), share: paint('.hm-rate:nth-child(3) i'),
-		track: paint('.hm-rate span'), cells: paint('tbody :is(th, td)') };
+	return { rate: paint('.hm-winrate:not(.is-low) i'), share: paint('.hm-popularity i'),
+		track: paint('.hm-rate > span'), cells: paint('tbody :is(th, td)') };
 });
-assert.deepEqual(colours, { rate: ['rgb(83, 205, 182)'], share: ['rgb(226, 172, 64)'],
-	track: ['rgb(69, 85, 102)'], cells: ['rgba(0, 0, 0, 0)'] }, 'dark bars keep their fill and rows stay even');
+assert.deepEqual(colours, { rate: ['rgb(95, 211, 166)'], share: ['rgb(226, 172, 64)'],
+	track: ['rgb(59, 74, 87)'], cells: ['rgba(0, 0, 0, 0)'] }, 'dark bars keep their fill and rows stay even');
 await dark.locator('#hs-meta table').scrollIntoViewIfNeeded();
 await dark.screenshot({ path: out + '/dark-saved.png' });
 await dark.context().close();
@@ -246,13 +282,13 @@ for (const [metric, limit] of Object.entries(limits)) {
 // A single noisy frame is reported. Repeated budget violations block release.
 const samples = [];
 await frameBudget(async () => {
-	await page.goto('/meta/');
+	await page.goto('/meta/?view=table');
 	await painted();
 	await page.evaluate(observe);
 	await swap(nav('rank', 'rank=all'), 'measure');
 	await painted();
 	const swaps = [];
-	for (const link of [nav('rank', 'rank=legend'), nav('period', 'period=week'), sort('games'), nav('class', 'class=druid'), nav('format', '/meta/wild/')]) {
+	for (const link of [nav('rank', 'rank=legend'), nav('rank', 'rank=top'), sort('games'), otherView, otherView, nav('class', 'class=druid'), nav('format', '/meta/wild/')]) {
 		await swap(link, 'measure');
 		await painted();
 		const result = await page.evaluate(() => {

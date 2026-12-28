@@ -18,6 +18,7 @@ function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, '
 function esc_attr($text) { return esc_html($text); }
 function esc_url($text) { return esc_html($text); }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args); }
+function apply_filters($hook, $value) { return $value; }
 function sanitize_key($value) { return preg_replace('/[^a-z0-9-]/', '', $value); }
 function wp_date($pattern, $timestamp) { return gmdate($pattern, $timestamp); }
 function wp_strip_all_tags($text) { return strip_tags($text); }
@@ -48,6 +49,7 @@ function meta_sitemap() {
 $plugins = __DIR__ . '/../../wordpress/mu-plugins/';
 require $plugins . 'hs-archetypes.php';
 require $plugins . 'hs-soft-nav.php';
+require $plugins . 'hs-card-library/render.php';
 check(is_file($plugins . 'hs-meta.php'), 'meta module present');
 require $plugins . 'hs-meta.php';
 require $plugins . 'hs-manacost-seo-audit/class-sections-sitemap.php';
@@ -120,12 +122,35 @@ $options[HS_Archetypes_Assets::ART_OPTION] = [
 ];
 $html = HS_Meta_Render::page($view);
 check(!str_contains($html, '<ul class="hs-cat-head__stats"></ul>'), 'No empty stats in banner');
-check(str_contains($html, '<details>') && str_contains($html, '<summary>Фильтры'), 'native filters disclosure');
+check(!str_contains($html, '<details') && substr_count($html, 'class="hs-bar"') === 1, 'One open filter panel');
+check(str_contains($html, '<select name="rank"') && str_contains($html, '<select name="period"') && str_contains($html, '<select name="min"') && str_contains($html, 'name="sort" value="popularity"') === false, 'Lists of the panel form');
 check(str_contains($html, '/archetypes/wild/ramp-druid/') && str_contains($html, 'Рамп &lt;Друид&gt;'), 'link and escaping');
 check(str_contains($html, 'data-hs-swap="meta"') && str_contains($html, 'data-hs-swap-nav'), 'soft navigation');
 check(!preg_match('/hs_tooltip_img|hearthpulse|hsguru|[?&]format=|https:\/\/hs-manacost\.ru\/wp-content/i', $html), 'clean render');
 check(str_contains($html, '/uploads/hs-archetypes/art/EX1_001-128.webp?ver=42') && str_contains($html, 'crests/mage.webp'), 'signature art and class crest');
-check(str_contains($html, 'hs-arch-thumb--crest') && str_contains($html, 'crests/druid.webp'), 'crest fallback without art');
+check(str_contains($html, '/hs-manacost-category-archive/art/card-druid.webp') && str_contains($html, 'crests/druid.webp') && !str_contains($html, 'hs-arch-thumb--crest'), 'An archetype without its own art shows the hero of its class');
+check($view['filters']['view'] === 'table' && str_contains($html, 'hm-table--popularity') && str_contains($html, 'hm-place'), 'An address that sorts opens the table');
+// The tier list opens first: one letter per band of winrate, the same rows, no sorting left in its addresses.
+$tierList = HS_Meta_Data::view('wild', HS_Meta_Data::selection(['rank' => 'legend', 'period' => 'week']));
+$tiers = HS_Meta_Render::page($tierList);
+check($tierList['filters']['view'] === 'tiers' && !str_contains($tiers, '<table'), 'Tier list by default');
+check(preg_match_all('/hm-tier hm-tier--([a-z])/', $tiers, $letters) === 2 && $letters[1] === ['a', 'c'], 'Only tiers with archetypes, the best first');
+check(strpos($tiers, 'Огненный маг') < strpos($tiers, 'Рамп') && str_contains($tiers, 'alt="Тир A"') && str_contains($tiers, '55–57%'), 'Archetypes under their letter');
+check(str_contains($tiers, '/meta/wild/?view=table&amp;rank=legend&amp;period=week'), 'The table is the neighbouring button');
+check(array_keys(HS_Meta_Data::tiers([['wr' => 57.0], ['wr' => 56.9], ['wr' => 52.0], ['wr' => 50.0], ['wr' => 49.9], ['wr' => null]])) === ['S', 'A', 'B', 'C', 'D'], 'Tier borders');
+check(HS_Meta_Page::url('standard', HS_Meta_Data::selection(['view' => 'tiers', 'sort' => 'games'])) === '/meta/', 'A tier list keeps no order');
+// Another column of the phone list starts with its own direction: names from A, numbers from the largest.
+check(HS_Meta_Data::selection(['sort' => 'name'])['order'] === 'asc' && HS_Meta_Data::selection(['sort' => 'name', 'order' => 'desc'])['order'] === 'desc', 'Names run from A unless asked otherwise');
+check(array_intersect_key(HS_Meta_Data::selection(['sort' => 'games-asc']), ['sort' => 1, 'order' => 1]) === ['sort' => 'games', 'order' => 'asc'], 'The list sends a direction with its column');
+foreach (['asc', 'desc'] as $order) {
+    parse_str((string) parse_url(HS_Meta_Page::url('standard', HS_Meta_Data::selection(['sort' => 'name', 'order' => $order])), PHP_URL_QUERY), $query);
+    check(HS_Meta_Data::selection($query)['order'] === $order, "The address of names keeps its direction ($order)");
+}
+$rising = (new ReflectionMethod(HS_Meta_Render::class, 'controls'))->invoke(null, 'standard', HS_Meta_Data::selection(['sort' => 'winrate', 'order' => 'asc']));
+check((bool) preg_match('/<option value="winrate-asc"[^>]*selected/', $rising) && str_contains($rising, '<option value="games"') && !str_contains($rising, 'name="order"'), 'Another column does not inherit the direction');
+$options[HS_Archetypes_Assets::ART_OPTION]['files']['EX1_001']['tile'] = true;
+(new ReflectionProperty(HS_Archetypes_Assets::class, 'art'))->setValue(null, null);
+check(str_contains(HS_Meta_Render::page($tierList), 'EX1_001-128.webp?ver=42 1x') && str_contains(HS_Meta_Render::page($tierList), 'EX1_001-256.webp?ver=42 2x'), 'Large portraits are sharp on dense screens');
 foreach (['class' => 'mage', 'min' => '1000'] as $key => $value) {
     $filtered = HS_Meta_Data::view('wild', HS_Meta_Data::selection([$key => $value] + $args));
     check(array_column($filtered['rows'], 'class') === [$key === 'class' ? 'mage' : 'druid'], "filter $key");
@@ -158,7 +183,7 @@ $options[$key]['rows']['ramp-druid']['pop'] = 0.5;
 HS_Archetypes_Data::forget();
 $default = HS_Meta_Data::view('standard', HS_Meta_Data::selection([]));
 check(array_column($default['rows'], 'class') === ['druid'], 'only 0.5% and above by default');
-check(str_contains(HS_Meta_Render::page($default), 'min=100"'), '100 games is an explicit choice');
+check(str_contains(HS_Meta_Render::page($default), '<option value="100">Игр от 100'), '100 games is an explicit choice');
 $manual = HS_Meta_Data::selection(['min' => '100']);
 check(HS_Meta_Page::url('standard', $manual) === '/meta/?min=100', 'explicit minimum stays in URL');
 check(array_column(HS_Meta_Data::view('standard', $manual)['rows'], 'class') === ['mage', 'druid'], 'manual minimum overrides popularity');

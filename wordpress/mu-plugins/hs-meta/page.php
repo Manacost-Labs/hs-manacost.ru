@@ -72,6 +72,9 @@ final class HS_Meta_Page {
 	 */
 	public static function url( string $format, array $filters = array() ): string {
 		$args = array_diff_assoc( $filters, HS_Meta_Data::DEFAULTS );
+		if ( 'name' === ( $args['sort'] ?? '' ) ) {
+			$args['order'] = $filters['order']; // Names run from A by default, the other columns from the largest.
+		}
 		return $args ? add_query_arg( $args, self::PATHS[ $format ] ) : self::PATHS[ $format ];
 	}
 

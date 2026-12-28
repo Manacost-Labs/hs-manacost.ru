@@ -21,6 +21,8 @@ final class HS_Matchups_Page {
 	private const QUERY_VAR     = 'hs_matchups';
 	private const DEFAULTS      = array(
 		'rank'      => 'legend',
+		'class'     => '',
+		'q'         => '',
 		'deck'      => '',
 		'group'     => '1',
 		'row_group' => '1',
@@ -105,7 +107,7 @@ final class HS_Matchups_Page {
 	 * @param array<string,string> $args Selection.
 	 */
 	public static function url( string $format, array $args = array() ): string {
-		return add_query_arg( array_diff_assoc( $args, self::DEFAULTS ), home_url( self::path( $format ) ) );
+		return add_query_arg( array_map( 'rawurlencode', array_diff_assoc( $args, self::DEFAULTS ) ), home_url( self::path( $format ) ) );
 	}
 
 	/**
@@ -139,7 +141,7 @@ final class HS_Matchups_Page {
 	}
 
 	/**
-	 * Filter allowlists. Wild has no diamond dataset.
+	 * Filter allowlists and a short search text. Wild has no diamond dataset.
 	 *
 	 * @param string              $format Format.
 	 * @param array<string,mixed> $input Query.
@@ -149,6 +151,12 @@ final class HS_Matchups_Page {
 		$args = self::DEFAULTS;
 		if ( 'wild' !== $format && is_string( $input['rank'] ?? null ) && isset( HS_Matchups_Data::RANKS[ $input['rank'] ] ) ) {
 			$args['rank'] = $input['rank'];
+		}
+		if ( is_string( $input['class'] ?? null ) && isset( HS_Archetypes_Data::CLASSES[ $input['class'] ] ) ) {
+			$args['class'] = $input['class'];
+		}
+		if ( is_string( $input['q'] ?? null ) ) {
+			$args['q'] = mb_substr( trim( sanitize_text_field( $input['q'] ) ), 0, 60 );
 		}
 		if ( is_string( $input['deck'] ?? null ) && HS_Archetypes_Data::valid_slug( $input['deck'] ) ) {
 			$args['deck'] = $input['deck'];

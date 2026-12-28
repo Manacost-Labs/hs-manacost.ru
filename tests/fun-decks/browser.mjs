@@ -109,8 +109,12 @@ try {
         await search.fill('маг');
 
         // Sort switches in-place via soft-nav without full page reload.
-        await main.getByRole('combobox', { name: 'Сортировка' }).selectOption('games');
+        const sorting = main.getByRole('combobox', { name: 'Сортировка' });
+        const weight = () => sorting.evaluate(node => getComputedStyle(node).fontWeight);
+        assert.equal(await weight(), '400', 'The default order is not marked as a choice');
+        await sorting.selectOption('games');
         await page.waitForURL(link => link.searchParams.get('sort') === 'games');
+        assert.equal(await weight(), '700', 'A chosen order is marked');
         assert.equal(await main.locator('.deck-list-title').first().textContent(), 'Маг на силе героя');
         assert.equal(await page.evaluate(() => window.__hsFunSoftNavAlive), true, 'Expected soft-nav on sort');
 

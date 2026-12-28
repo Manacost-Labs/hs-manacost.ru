@@ -35,7 +35,7 @@ await page.setViewportSize({ width: 390, height: 900 });
 await page.goto(`${base}/archetypes/`);
 const taps = await page.locator('#hs-archetypes .hs-arch-classes a').evaluateAll(items => items.map(item => item.getBoundingClientRect().height));
 check(taps.every(height => height >= 44), 'Class crests are large enough to tap');
-// Phone class strip: compact crests, no share line; rank and period options wrap instead of scrolling.
+// Phone panel: compact crests, every rank and period in view instead of a scrolling row.
 for (const width of [320, 390]) {
 	await page.setViewportSize({ width, height: 900 });
 	await page.waitForTimeout(150);
@@ -48,38 +48,24 @@ for (const width of [320, 390]) {
 	check(await page.locator('#hs-archetypes .hs-arch-switch li > :is(a, span)').evaluateAll(items =>
 		items.length > 0 && items.every(item => item.offsetHeight >= 44)
 	), `Rank and period controls retain phone touch targets at ${width}px`);
-	// A cached page can load new styles before its HTML gets the shared mode attributes.
-	check(await page.locator('#hs-archetypes .hs-arch-tools').evaluate(panel => {
-		// A soft navigation refreshes the list items but keeps the cached panel.
-		return [false, true].every(refreshed => {
-			const cached = panel.cloneNode(true);
-			cached.removeAttribute('data-hs-modes');
-			if (!refreshed) cached.querySelectorAll('[data-hs-mode]').forEach(item => item.removeAttribute('data-hs-mode'));
-			panel.after(cached);
-			const links = [...cached.querySelectorAll('.hs-arch-formats li > :is(a, span)')];
-			const selected = cached.querySelector('.hs-arch-formats [aria-current]');
-			const usable = links.length > 0 && links.every(link => link.offsetHeight >= 44) &&
-				getComputedStyle(selected).backgroundColor === getComputedStyle(panel.querySelector('.hs-arch-formats [aria-current]')).backgroundColor;
-			cached.remove();
-			return usable;
-		});
-	}), `Cached format controls retain phone touch targets at ${width}px`);
 	const strip = await page.locator('#hs-archetypes .hs-arch-classes ul').evaluate(list => list.getBoundingClientRect().height);
 	check(strip <= (width < 360 ? 340 : 290), `Class strip is compact at ${width}px: ${Math.round(strip)}px`);
 	const crests = await page.locator('#hs-archetypes .hs-arch-classes a').evaluateAll(links => links.map(link => [link.querySelector('img, .hs-arch-classes__all')?.getBoundingClientRect().width || 0, link.getAttribute('title') || link.textContent.trim()]));
 	check(crests.every(([size, name]) => size >= 30 && name !== ''), `Every class is a named crest at ${width}px`);
-	check(await page.locator('#hs-archetypes .hs-arch-classes__share').evaluateAll(items => items.every(item => getComputedStyle(item).display === 'none')), `No share line on phones at ${width}px`);
 	const hidden = await page.locator('#hs-archetypes .hs-arch-switch ul').evaluateAll(lists => lists.filter(list => list.scrollWidth > list.clientWidth + 1 || [...list.querySelectorAll('li')].some(item => item.getBoundingClientRect().right > document.documentElement.clientWidth)).length);
 	check(hidden === 0, `Every rank and period option is in view at ${width}px`);
 }
 await page.setViewportSize({ width: 390, height: 900 });
-const mobileRow = rows(page).first();
-const metrics = mobileRow.locator('.hs-arch-metrics');
-check(await mobileRow.locator('th').isVisible() && await mobileRow.locator('td.hs-arch-table__num:visible').count() === 1, 'Show the name and active metric together');
-await metrics.click();
-check(await metrics.getAttribute('aria-expanded') === 'true' && await mobileRow.locator('td.hs-arch-table__num:visible').count() > 1, 'Expand additional metrics');
-check(await mobileRow.evaluate(row => row.getBoundingClientRect().right <= document.documentElement.clientWidth), 'Expanded row fits the viewport');
-await metrics.click();
+// The phone table shows the name, the win rate and one more number without any extra tap.
+const shown = () => rows(page).evaluateAll(list => list.map(row => [...row.children].map((cell, i) => cell.checkVisibility() ? i : '').join('')).join());
+const everyRow = columns => Array(fixture.standard).fill(columns).join();
+check(await shown() === everyRow('123'), 'Name, win rate and popularity stand in every row: ' + await shown());
+check(await rows(page).evaluateAll(list => list.every(row => {
+	const lines = [...row.children].filter(cell => cell.checkVisibility()).map(cell => cell.getBoundingClientRect());
+	return new Set(lines.map(box => Math.round(box.top))).size === 1 && lines.at(-1).right <= document.documentElement.clientWidth;
+})), 'The numbers of a row share its line and fit the viewport');
+await page.goto(`${base}/archetypes/?sort=games`);
+check(await shown() === everyRow('124'), 'Sorting by games shows the games: ' + await shown());
 
 // Search filters the rows in place: no request, no reload; the address keeps the query for sharing.
 await page.setViewportSize({ width: 1440, height: 1000 });

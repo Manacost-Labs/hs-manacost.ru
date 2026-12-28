@@ -186,14 +186,12 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 		$html  = '<nav class="hs-arch-classes" aria-label="Класс"><ul>';
 		$all   = '' === $selection['class'];
 		$html .= '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'class' => '' ) ) ) ) . '" title="Все классы"' . ( $all ? ' aria-current="true"' : '' ) . '>'
-			. '<span class="hs-arch-classes__all" aria-hidden="true">Все</span><span class="hs-arch-classes__name screen-reader-text">Все классы</span><span class="hs-arch-classes__share">' . esc_html( (string) count( $rows ) ) . '</span></a></li>';
+			. '<span class="hs-arch-classes__all" aria-hidden="true">Все</span><span class="hs-arch-classes__name screen-reader-text">Все классы</span></a></li>';
 		foreach ( $totals as $class => $total ) {
 			$current = $class === $selection['class'];
-			$count   = count( array_filter( $rows, static fn( array $row ): bool => $row['class'] === $class ) );
 			$html   .= '<li><a href="' . esc_url( HS_Archetypes_Page::list_url( $format, array_merge( $selection, array( 'class' => $class ) ) ) ) . '" rel="nofollow" title="' . esc_attr( HS_Archetypes_Data::CLASSES[ $class ] . ': ' . self::pct( $total['share'] ) . ' игр' ) . '"' . ( $current ? ' aria-current="true"' : '' ) . '>'
 				. self::crest( $class, 40 )
-				. '<span class="hs-arch-classes__name screen-reader-text">' . esc_html( HS_Archetypes_Data::CLASSES[ $class ] ) . '</span>'
-				. '<span class="hs-arch-classes__share"><span class="screen-reader-text">, архетипов: </span>' . esc_html( (string) $count ) . '</span></a></li>';
+				. '<span class="hs-arch-classes__name screen-reader-text">' . esc_html( HS_Archetypes_Data::CLASSES[ $class ] ) . '</span></a></li>';
 		}
 		return $html . '</ul></nav>';
 	}
@@ -220,8 +218,7 @@ final class HS_Archetypes_Render extends HS_Archetypes_Render_Detail {
 			$matched = '' === $query || str_contains( $text, $query );
 			$html   .= '<tr data-class="' . esc_attr( (string) $row['class'] ) . '" data-search="' . esc_attr( $text ) . '"' . ( $matched ? '' : ' class="is-unmatched"' ) . '><td class="hs-arch-table__n">' . ( $matched ? ++$position : $position ) . '</td>'
 				. '<th scope="row" class="hs-arch-table__text" data-value="' . esc_attr( mb_strtolower( (string) $row['name'] ) ) . '"><a class="hs-arch-name" href="' . esc_url( HS_Archetypes_Page::detail_url( $format, (string) $row['slug'] ) ) . '">'
-				. self::thumb( $format, (string) $row['slug'], (string) $row['class'], $index < 8 ) . '<span>' . esc_html( (string) $row['name'] ) . '</span></a>'
-				. '<button type="button" class="hs-arch-metrics" aria-expanded="false" aria-label="' . esc_attr( 'Показатели · ' . $row['name'] ) . '">Показатели</button></th>'
+				. self::thumb( $format, (string) $row['slug'], (string) $row['class'], $index < 8 ) . '<span>' . esc_html( (string) $row['name'] ) . '</span></a></th>'
 				. '<td class="hs-arch-table__num ' . self::tone( $row['wr'] ) . '" data-value="' . esc_attr( (string) ( $row['wr'] ?? -1 ) ) . '">' . esc_html( self::pct( $row['wr'] ) ) . '</td>'
 				. '<td class="hs-arch-table__num" data-value="' . esc_attr( (string) ( $row['pop'] ?? -1 ) ) . '"><span class="hs-arch-pop">' . esc_html( self::pct( $row['pop'] ) ) . '<span class="hs-arch-pop__bar" style="width:' . $share . '%" aria-hidden="true"></span></span></td>'
 				. '<td class="hs-arch-table__num" data-value="' . (int) $row['games'] . '">' . esc_html( self::number( (int) $row['games'] ) ) . '</td>'
