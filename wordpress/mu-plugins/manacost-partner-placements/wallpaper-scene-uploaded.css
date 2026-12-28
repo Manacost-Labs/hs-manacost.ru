@@ -1,0 +1,61 @@
+/* Artwork uploaded in «Реклама → Рекламные места»: 720px side fields and a 168px sky, as that screen asks for. */
+@media screen and (min-width: 1165px) {
+    body.td-boxed-layout { isolation: isolate; }
+    body.td-boxed-layout::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        inset-inline: 0;
+        z-index: -1;
+        pointer-events: none;
+    }
+}
+@media screen and (min-width: 1165px) and (max-width: 1599.98px) {
+    /* Continue the masthead landscape behind narrow article gutters. */
+    body.td-boxed-layout::before {
+        bottom: 0;
+        background-image: linear-gradient(to bottom, #00120c66, #01070580), var(--mc-compact-art);
+        background-size: cover, 275% auto;
+        background-position: center, center 42%;
+        background-repeat: no-repeat;
+    }
+}
+@media screen and (min-width: 1600px) {
+    body.td-boxed-layout::before {
+        /* Scale the 720px wings uniformly. Only the empty sky and center can stretch. */
+        --wallpaper-gutter: min(720px, calc(50vw - 582px));
+        --wallpaper-sky: max(112px, calc(var(--wallpaper-gutter) * 168 / 720));
+        max-width: 2604px;
+        height: calc(var(--wallpaper-sky) + var(--wallpaper-gutter) * 1332 / 720);
+        margin-inline: auto;
+        border-image: var(--mc-full-art) 168 720 0 fill / var(--wallpaper-sky) var(--wallpaper-gutter) 0 stretch;
+    }
+}
+@media screen and (min-width: 1320px) and (max-width: 1599.98px) {
+    /* Frame each subject, instead of shrinking the empty margins of the full poster. */
+    .mc-wallpaper-link > .mc-wallpaper-wing {
+        display: block;
+        position: fixed;
+        z-index: 2;
+        top: calc(var(--wp-admin--admin-bar--height, 0px) + clamp(150px, 22vh, 222px));
+        width: min(180px, calc((100% - var(--mc-column)) / 2 - 6px));
+        pointer-events: auto;
+    }
+    .mc-wallpaper-wing-left {
+        left: calc((100% - var(--mc-column)) / 4);
+        transform: translateX(-50%);
+        aspect-ratio: 440 / 650;
+    }
+    .mc-wallpaper-wing-left::before { background-position: 8.9% 34%; }
+    .mc-wallpaper-wing-right {
+        right: calc((100% - var(--mc-column)) / 4);
+        transform: translateX(50%);
+        aspect-ratio: 640 / 864;
+    }
+    .mc-wallpaper-wing-right::before { background-position: 96.2% 23%; }
+}
+@media screen and (min-width: 2605px) {
+    body.td-boxed-layout::before {
+        mask-image: linear-gradient(to right, transparent, black 100px, black calc(100% - 100px), transparent);
+    }
+}

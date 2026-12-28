@@ -171,7 +171,7 @@ function hs_manacost_partner_wallpaper_css( string $html ): string {
 			$hints  = '<link data-mc-wallpaper-preload rel="preload" as="image" fetchpriority="low" media="screen and (min-width: 1600px)" href="' . esc_url( $image ) . '">';
 			$hints .= '<link data-mc-wallpaper-preload rel="preload" as="image" fetchpriority="low" media="screen and (min-width: 1165px) and (max-width: 1599.98px) and (resolution: 1dppx)" href="' . esc_url( $compact ) . '">';
 		}
-		return $hints . hs_manacost_partner_wallpaper_style( $image, $compact );
+		return $hints . hs_manacost_partner_wallpaper_style( $image, $compact, 'neverest' );
 	}
 	return '';
 }
@@ -181,11 +181,16 @@ function hs_manacost_partner_wallpaper_css( string $html ): string {
  *
  * @param string $image   Full 2400×1500 artwork URL.
  * @param string $compact 768px derivative URL.
+ * @param string $scene   Composition of the artwork: the built-in 'neverest' poster or any 'uploaded' one.
  */
-function hs_manacost_partner_wallpaper_style( string $image, string $compact ): string {
-	$layout = file_get_contents( __DIR__ . '/manacost-partner-placements/neverest-wallpaper.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local stylesheet.
-	if ( false === $layout ) {
-		return '';
+function hs_manacost_partner_wallpaper_style( string $image, string $compact, string $scene = 'uploaded' ): string {
+	$layout = '';
+	foreach ( array( 'neverest-wallpaper', 'wallpaper-scene-' . $scene ) as $name ) {
+		$file = __DIR__ . '/manacost-partner-placements/' . $name . '.css';
+		if ( ! is_readable( $file ) ) {
+			return '';
+		}
+		$layout .= file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Bundled local stylesheet.
 	}
 	$css_url = static fn( string $url ): string => str_replace( array( '"', '\\', '<', '>', "\n", "\r" ), '', esc_url_raw( $url ) );
 	return '<style id="manacost-partner-wallpaper">body.td-boxed-layout{--mc-full-art:url("' . $css_url( $image )

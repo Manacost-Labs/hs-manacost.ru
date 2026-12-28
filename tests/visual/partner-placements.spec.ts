@@ -22,33 +22,23 @@ const rootSelector = '.site-partnership';
 // The longest file: its anonymous pages may share the workers.
 test.describe.configure({ mode: 'parallel' });
 
-test('Neverest artwork and its registration link fit both notebook layouts', async ({ page, context }) => {
+test('Neverest artwork and its registration link fit the masthead of narrow windows', async ({ page, context }) => {
   test.skip(test.info().project.name !== 'desktop-1440', 'This case resizes the same desktop window.');
   await isolate(context);
   await page.route('**/neverest_manacost_wallpaper_*', route => route.fulfill({ contentType: 'image/svg+xml', body: creative }));
   await page.goto('/?integration-neverest=1', { waitUntil: 'load' });
   const link = page.locator('.mc-wallpaper-link');
   await expect(link).toHaveAttribute('href', '/ad-go/1000000004/');
-  for (const width of [768, 900, 1024, 1280, 1320, 1366, 1440, 1536]) {
+  for (const width of [768, 900, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    const left = link.locator('.mc-wallpaper-wing-left');
-    const right = link.locator('.mc-wallpaper-wing-right');
-    await expect(left).toBeVisible();
-    await expect(right).toBeVisible();
     const menu = await page.locator('.td-header-menu-wrap').first().boundingBox();
-    const l = await left.boundingBox();
-    const r = await right.boundingBox();
-    if (!l || !r || !menu) throw new Error(`Missing campaign or menu at ${width}px`);
-    if (width < 1320) {
-      expect(l.y + l.height).toBeLessThanOrEqual(menu.y + 1);
-      expect(r.y + r.height).toBeLessThanOrEqual(menu.y + 1);
-    } else {
-      const column = await page.locator('.td-header-menu-wrap .td-container').first().boundingBox();
-      if (!column) throw new Error('Missing menu column');
-      expect(l.x + l.width).toBeLessThanOrEqual(column.x);
-      expect(r.x).toBeGreaterThanOrEqual(column.x + column.width);
-    }
-    for (const wing of [left, right]) {
+    if (!menu) throw new Error(`Missing menu at ${width}px`);
+    for (const side of ['left', 'right']) {
+      const wing = link.locator(`.mc-wallpaper-wing-${side}`);
+      await expect(wing).toBeVisible();
+      const box = await wing.boundingBox();
+      if (!box) throw new Error(`Missing campaign at ${width}px`);
+      expect(box.y + box.height).toBeLessThanOrEqual(menu.y + 1);
       await expect(wing).toHaveCSS('pointer-events', 'auto');
       expect(await wing.evaluate(node => getComputedStyle(node, '::before').backgroundImage)).toContain('neverest_manacost_wallpaper');
       await wing.click({ trial: true });
@@ -58,6 +48,71 @@ test('Neverest artwork and its registration link fit both notebook layouts', asy
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(link).toBeHidden();
+});
+
+// The poster in flat colours: a grey sky, the campaign block, the dragon with its logo and the mountains at the bottom.
+const poster = '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500"><rect width="2400" height="1500" fill="#5a5a5a"/>'
+  + '<rect y="1000" width="2400" height="300" fill="#0f0"/><rect x="205" y="330" width="375" height="585" fill="#f00"/>'
+  + '<rect x="1745" y="205" width="560" height="765" fill="#00f"/></svg>';
+
+test('Neverest scene keeps both subjects whole beside the column and fills the window below them', async ({ page, context }) => {
+  test.skip(test.info().project.name !== 'desktop-1440', 'This case resizes the same desktop window.');
+  await isolate(context);
+  await page.route('**/neverest_manacost_wallpaper_*', route => route.fulfill({ contentType: 'image/svg+xml', body: poster }));
+  for (const [width, height] of [[1320, 800], [1366, 650], [1440, 900], [1536, 730], [1600, 900], [1680, 1050], [1920, 950], [1920, 480], [2560, 1300], [3440, 1300], [5120, 1400]]) {
+    await page.setViewportSize({ width, height });
+    // Wide windows use another file. Load the page at this size, so that its background is ready.
+    await page.goto('/?integration-neverest=1', { waitUntil: 'load' });
+    const column = await page.locator('.td-header-menu-wrap-full').first().boundingBox();
+    if (!column) throw new Error('Missing menu column');
+    const shot = (await page.screenshot({ scale: 'css' })).toString('base64');
+    const seen = await page.evaluate(async ([data, from, to]) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      const find = (channel: number, start: number, end: number) => {
+        const box = { left: Infinity, top: Infinity, right: -1, bottom: -1 };
+        for (let y = 0; y < image.height; y++) for (let x = Math.ceil(start); x < Math.floor(end); x++) {
+          const at = (y * image.width + x) * 4;
+          if (pixels[at + channel] < 200 || [0, 1, 2].some(other => other !== channel && pixels[at + other] > 60)) continue;
+          box.left = Math.min(box.left, x); box.right = Math.max(box.right, x + 1);
+          box.top = Math.min(box.top, y); box.bottom = Math.max(box.bottom, y + 1);
+        }
+        return box;
+      };
+      const left = find(0, 0, from as number);
+      const right = find(2, to as number, image.width);
+      let ground = 0;
+      for (let y = Math.floor(image.height / 2); y < image.height; y++) {
+        const at = (y * image.width + 4) * 4;
+        if (pixels[at + 1] > 40 && pixels[at] < 25) ground = y;
+      }
+      // The largest jump between neighbouring rows of the sky above each subject. A straight poster edge is a jump.
+      const step = Math.max(...([[left, 3], [right, image.width - 4]] as const).map(([box, x]) => {
+        let jump = 0;
+        for (let y = 1; y < box.top - 1; y++) jump = Math.max(jump, Math.abs(pixels[(y * image.width + x) * 4] - pixels[((y - 1) * image.width + x) * 4]));
+        return jump;
+      }));
+      return { left, right, ground, step };
+    }, [shot, column.x, column.x + column.width]);
+    const size = `${width}x${height}`;
+    for (const [side, ratio] of [['left', 375 / 585], ['right', 560 / 765]] as const) {
+      const box = seen[side];
+      expect(box.right, `${side} subject is missing at ${size}`).toBeGreaterThan(0);
+      // Anything cropped by the column, the window or a fade changes the proportions of the flat rectangle.
+      expect(Math.abs((box.right - box.left) / (box.bottom - box.top) / ratio - 1), `${side} subject is cropped at ${size}`).toBeLessThan(0.05);
+      for (const x of [box.left + 2, (box.left + box.right) / 2, box.right - 3]) {
+        const target = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('.mc-wallpaper-link')?.getAttribute('href'),
+          [x, (box.top + box.bottom) / 2]);
+        expect(target, `${side} subject is not clickable at ${size}`).toBe('/ad-go/1000000004/');
+      }
+    }
+    expect(seen.step, `a straight edge of the poster shows in the sky at ${size}`).toBeLessThan(12);
+    expect(seen.ground, `the scenery ends above an empty field at ${size}`).toBeGreaterThan(height * 0.85);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
 });
 
 test('loaded creatives crossfade automatically without buttons and pause on focus/hover', async ({ page, context }) => {
