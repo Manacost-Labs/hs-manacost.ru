@@ -101,7 +101,6 @@ class HS_New_Home_Parts {
 		$sizes = $hero ? '(max-width: 767px) ' . ( 0 === $index ? '100vw' : '125px' ) . ', 526px' : '(max-width: 767px) 110px, 170px';
 		return '<article class="' . $class . '" data-id="' . (int) $item['id'] . '" data-tags="' . esc_attr( self::tags( $item ) ) . '">'
 			. '<a class="hsh-lead__link" href="' . esc_url( $item['url'] ) . '">' . self::cover( $item, $sizes, 0 === $index ? 'first' : ( $hero ? 'eager' : '' ) )
-			. ( 0 === $index ? '<strong class="hsh-new">Новое</strong>' : '' )
 			. '<span class="hsh-lead__text"><span class="hsh-lead__meta">' . self::vip( $item )
 			. '<b>' . ( isset( self::MODE_ICONS[ $item['mode'] ] ) ? self::icon( self::MODE_ICONS[ $item['mode'] ] ) : '' ) . esc_html( HS_New_Home_Labels::mode_name( $item['mode'] ) ) . '</b>'
 			. ( $hero && '' !== $item['kind'] ? '<span class="hsh-kind">' . esc_html( $item['kind'] ) . '</span>' : '' )

@@ -322,13 +322,13 @@ check( 'x' === HS_Manacost_Site_Header::replace_menu( 'x', $desktop ), 'Markup f
 check( ! str_contains( $html, 'data-hs-home' ), 'No switch without the new home page' );
 // Inside a condition: PHP would declare a plain class before the first line runs.
 if ( ! class_exists( 'HS_New_Home_Switch' ) ) {
-	final class HS_New_Home_Switch { public static function links( callable $icon ): string { return '<a data-hs-home="new">' . $icon( 'grid' ) . '</a>'; } }
+	final class HS_New_Home_Switch { public static function links( callable $icon ): string { return '<div class="hs-hdr__switch">' . $icon( 'home' ) . '</div>'; } }
 }
 $both = new DOMDocument();
 $both->loadHTML( '<?xml encoding="utf-8"?>' . $render( '/' ) );
 $bx   = new DOMXPath( $both );
-foreach ( array( '//div[contains(@class,"hs-hdr__row2")]/a[@data-hs-home][following-sibling::a[contains(@class,"hs-hdr__tg")]]', '//div[@data-hs-level="root"]/a[@data-hs-home][following-sibling::div[@class="hs-hdr__pfoot"]]' ) as $place ) {
-	check( 1 === $bx->query( $place . '//*[contains(@class,"hs-hdr__i--grid")]' )->length, 'The home page switch stands in ' . $place );
+foreach ( array( '//div[contains(@class,"hs-hdr__row2")]/div[@class="hs-hdr__switch"][following-sibling::a[contains(@class,"hs-hdr__tg")]]', '//div[@data-hs-level="root"]/div[@class="hs-hdr__switch"][following-sibling::div[@class="hs-hdr__pfoot"]]' ) as $place ) {
+	check( 1 === $bx->query( $place . '//*[contains(@class,"hs-hdr__i--home")]' )->length, 'The home page switch stands in ' . $place );
 }
 
 echo "PASS\n";

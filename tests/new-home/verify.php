@@ -1,6 +1,7 @@
 <?php
 // New home page without WordPress: only its boundaries are stubbed. Browser tests run on a disposable WordPress.
 define( 'ABSPATH', '/' );
+define( 'DAY_IN_SECONDS', 86400 );
 $posts = array();
 $GLOBALS['options'] = array();
 $GLOBALS['today']   = '2026-12-27';
@@ -38,7 +39,7 @@ function update_post_thumbnail_cache( $query ) {}
 function update_object_term_cache( $ids, $type ) {}
 function get_posts( $query ) { $GLOBALS['deck_query'] = $query; return array_keys( $GLOBALS['decks'] ); }
 function get_post_meta( $id, $key, $single ) { return $GLOBALS['decks'][ $id ][ $key ] ?? ''; }
-function get_the_terms( $id, $taxonomy ) { return array( (object) array( 'name' => 'Маг' ) ); }
+function get_the_terms( $id, $taxonomy ) { return array( (object) array( 'name' => $GLOBALS['decks'][ $id ]['class'] ?? 'Маг' ) ); }
 #[AllowDynamicProperties]
 final class WP_Post {
 	public function __construct( array $data ) { foreach ( $data as $key => $value ) { $this->$key = $value; } }
@@ -51,6 +52,9 @@ final class WP_Query {
 			$GLOBALS['posts'],
 			static function ( WP_Post $post ) use ( $args ): bool {
 				if ( in_array( $post->ID, $args['post__not_in'], true ) || ( isset( $args['post_name__in'] ) && ! in_array( $post->post_name, $args['post_name__in'], true ) ) ) {
+					return false;
+				}
+				if ( isset( $args['date_query'] ) && strtotime( $post->post_date ) < strtotime( $GLOBALS['today'] . ' -' . str_replace( ' ago', '', $args['date_query'][0]['after'] ) ) ) {
 					return false;
 				}
 				foreach ( $args['tax_query'] as $rule ) {
@@ -84,7 +88,7 @@ final class HS_Archetypes_Data {
 	}
 }
 final class HS_Archetypes_Assets { public static function art( $mode, $slug ) { return array( 'webp' => array( 128 => "https://hs-manacost.ru/$slug.webp" ) ); } }
-final class HS_Archetypes_Values { public const CLASSES = array( 'mage' => 'Маг' ); }
+final class HS_Archetypes_Values { public const CLASSES = array( 'mage' => 'Маг', 'priest' => 'Жрец', 'hunter' => 'Охотник' ); }
 class HS_Archetypes_Render_Parts { public static function category_base() { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/'; }
 	public static function crest_url( $class ) { return "https://hs-manacost.ru/crest-$class.webp"; }
 	public static function plural( $n, $one, $few, $many ) { return $many; }
@@ -99,12 +103,15 @@ $GLOBALS['decks'] = array(
 	903 => $deck( 'Самая копируемая', 55.0, 300, 90 ),
 	904 => $deck( 'Скрытая из ленты', 99.0, 900, 999 ),
 	905 => $deck( 'Без копирований', 52.0, 300, 0 ),
+	907 => array( 'class' => 'Жрец' ) + $deck( 'Другой класс', 64.0, 45, 0 ),
+	908 => array( 'class' => 'Охотник' ) + $deck( 'Слабая', 48.0, 900, 0 ),
 	906 => array( '_deck_code' => '"><script>' ) + $deck( 'Сломанный код', 99.0, 900, 999 ),
 );
 $kinds = array( array( 'polya-srazhenij' ), array( 'gajdy-hearthstone', 'mage-hearthstone' ), array( 'novosti' ), array( 'volnyj-rezhim' ), array( 'vip', 'gajdy-hearthstone' ), array( 'new-player-hearthstone' ) );
 for ( $id = 200; $id > 80; $id-- ) {
-	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'post_name' => "p$id", 'post_date' => '2026-12-20', 'post_title' => "Статья $id <i>&amp; \"разбор\"</i>", 'terms' => $kinds[ $id % 6 ] ) );
+	$GLOBALS['posts'][ $id ] = new WP_Post( array( 'ID' => $id, 'post_name' => "p$id", 'post_date' => date( 'Y-m-d', strtotime( '2026-12-26' ) - ( 200 - $id ) * 86400 ), 'post_title' => "Статья $id <i>&amp; \"разбор\"</i>", 'terms' => $kinds[ $id % 6 ] ) );
 }
+$GLOBALS['posts'][178]->terms[]   = 'volnyj-rezhim';
 $GLOBALS['posts'][90]->post_name  = 'gajd-kak-nachat-igrat-hearthstone';
 $GLOBALS['posts'][198]->post_title = '(Обновлено) Патч 37.2';
 
@@ -120,10 +127,22 @@ check( '' === HS_New_Home_Labels::kind( array( 'novosti' ), 'Патч' ) && 'А�
 $titles = static fn( string $day ): array => array_column( HS_New_Home_Promo::events( $day ), 'title' );
 check( in_array( 'Зимний покров', $titles( '2026-12-29' ), true ) && ! in_array( 'Зимний покров', $titles( '2026-12-30' ), true ), 'An event shows through its last day' );
 check( array() === $titles( '2030-01-01' ), 'No event outlives its dates' );
+foreach ( array( '2026-12-20', '2026-12-30' ) as $day ) {
+	foreach ( HS_New_Home_Promo::events( $day ) as $event ) {
+		check( 1 === preg_match( '~^/[a-z0-9-]+/#[a-z-]+(:\~:text=[A-Za-z0-9%._\~-]+)?$~', $event['path'] ), 'An event opens its own part of the article: ' . $event['path'] );
+	}
+}
 
 // Numbers.
 $day = HS_New_Home_Today::deck();
-check( 901 === $day['id'] && 'mage' === $day['class'] && 'Лучшая колода' === $day['title'], 'Deck of the day: best win rate with enough games, visible in the feed, valid code' );
+check( 901 === $day['id'] && 'mage' === $day['class'] && 'Лучшая колода' === $day['title'], 'Deck of the day: most reliable of its class, visible in the feed, valid code' );
+$turns = array();
+foreach ( array( '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01' ) as $date ) {
+	$GLOBALS['today'] = $date;
+	$turns[]          = HS_New_Home_Today::deck()['id'];
+}
+$GLOBALS['today'] = '2026-12-27';
+check( array( 907, 901, 907, 901, 907 ) === $turns, 'Decks of other classes take turns by day, over the New Year too, without weak ones: ' . implode( ',', $turns ) );
 check( array( 903, 902 ) === array_column( HS_New_Home_Today::popular( 901 ), 'id' ), 'Popular decks: by copies, without the deck of the day, hidden, broken and never copied ones' );
 check( false === $GLOBALS['deck_query']['has_password'] && 'publish' === $GLOBALS['deck_query']['post_status'], 'Only public decks' );
 check( array( 'Архетип up', 'Архетип down', 'Архетип slight' ) === array_column( HS_New_Home_Today::meta(), 'name' ), 'Meta: largest changes first, unchanged and rare ones left out' );
@@ -143,6 +162,11 @@ foreach ( $xp->query( '//article[@data-id]' ) as $card ) {
 }
 check( count( $ids ) > 40 && count( $ids ) === count( array_unique( $ids ) ), 'Every article shows once' );
 check( array_slice( $ids, 0, 6 ) === array( '200', '199', '198', '197', '196', '195' ), 'The newest articles come first' );
+$shelf = static fn( string $key ): array => array_map( static fn( $card ) => (int) $card->getAttribute( 'data-id' ), iterator_to_array( $xp->query( '//section[contains(@class,"hsh-shelf--' . $key . '")]//article' ), false ) );
+check( in_array( 178, $shelf( 'wild' ), true ), 'A new Wild guide for subscribers stands in the Wild section' );
+foreach ( array( 'wild' => 75, 'bg' => 45, 'std' => 45, 'news' => 45, 'picks' => 30, 'missed' => 45 ) as $key => $days ) {
+	check( $shelf( $key ) && 201 - min( $shelf( $key ) ) <= $days, "Section $key has no article older than $days days" );
+}
 check( ! str_contains( $html, '<i>' ) && str_contains( $html, 'Статья 200 &amp; &quot;разбор&quot;' ) && ! str_contains( $html, '<script' ), 'Titles are plain escaped text' );
 check( str_contains( $html, '>Патч 37.2<' ), 'The «(Обновлено)» mark is dropped' );
 check( 1 === $xp->query( '//h1' )->length && 'main' === $dom->getElementById( 'hs-home' )->nodeName, 'One main heading inside the main region' );
@@ -159,6 +183,7 @@ foreach ( array( 'aria-labelledby', 'aria-controls' ) as $name ) {
 foreach ( $xp->query( '//*[local-name()="use"]' ) as $use ) {
 	check( isset( $seen[ substr( $use->getAttribute( 'href' ), 1 ) ] ), 'Icon exists: ' . $use->getAttribute( 'href' ) );
 }
+check( ! str_contains( $html, '"hsh-new"' ), 'No «Новое» plate on the first cover' );
 check( 3 === $xp->query( '//button[@data-hsh-copy="' . $code . '"]' )->length, 'Deck of the day and two popular decks can be copied' );
 check( '901' === $xp->query( '//*[contains(@class,"hsh-daily")]//button[@data-hsh-copy]' )->item( 0 )->getAttribute( 'data-deck' ) && 'nonce-hs_decks_nonce' === $xp->query( '//main' )->item( 0 )->getAttribute( 'data-copies' ), 'A copy is counted for its deck by the feed counter' );
 check( str_contains( $xp->query( '//*[contains(@class,"hsh-daily")]' )->item( 0 )->getAttribute( 'style' ), '/hs-manacost-category-archive/art/class-mage.webp' ), 'The deck of the day stands over the hero of its class' );
@@ -175,6 +200,24 @@ check( 4 === $xp->query( './a[@class="hsh-event"]', $events )->length && 0 === $
 $paths = json_decode( $xp->query( '//button[@data-hsh-random]' )->item( 0 )->getAttribute( 'data-hsh-random' ), true );
 check( $paths && array_filter( $paths, static fn( $path ) => str_starts_with( $path, '/p' ) ) === $paths, 'Random articles are paths of this site' );
 
+// A quiet time: old articles leave their sections instead of standing there as new.
+foreach ( array( 28 => array( 'picks', 'missed' ), 60 => array( 'picks', 'bg', 'vip', 'std', 'news', 'missed' ), 80 => array( 'picks', 'bg', 'vip', 'std', 'news', 'missed', 'wild' ) ) as $days => $empty ) {
+	$GLOBALS['today'] = gmdate( 'Y-m-d', strtotime( '2026-12-26' ) + $days * DAY_IN_SECONDS );
+	$sections         = HS_New_Home_Posts::sections();
+	$gone             = array_keys( array_filter( array_diff_key( $sections, array( 'pool' => 1 ) ), static fn( $items ) => ! $items ) );
+	sort( $empty );
+	sort( $gone );
+	check( $empty === $gone, "Empty sections $days days after the last article: " . implode( ',', $gone ) );
+}
+$GLOBALS['today'] = '2026-12-27';
+
+// A deck whose class the site does not know still becomes the deck of the day, without art.
+$known            = $GLOBALS['decks'];
+$GLOBALS['decks'] = array( 909 => array( 'class' => 'Неизвестный' ) + $deck( 'Без класса', 60.0, 200, 0 ) );
+$plain            = HS_New_Home_Render::page();
+check( '' === HS_New_Home_Today::deck()['class'] && str_contains( $plain, '<article class="hsh-daily"><h3>' ) && ! str_contains( $plain, 'art/class-' ), 'A deck without a class stands without art' );
+$GLOBALS['decks'] = $known;
+
 // An empty site still gives a page.
 $all              = $GLOBALS['posts'];
 $GLOBALS['posts'] = array();
@@ -187,7 +230,8 @@ $GLOBALS['posts'] = $all;
 // Switch: both links, one script that knows where it is.
 $icon  = static fn( string $name ): string => "<i>$name</i>";
 $links = HS_New_Home_Switch::links( $icon );
-check( str_contains( $links, 'data-hs-home="new" href="https://hs-manacost.ru/glavnaya/"' ) && str_contains( $links, 'data-hs-home="old" href="https://hs-manacost.ru/"' ), 'Links to both home pages' );
+check( str_contains( $links, 'data-hs-home="new" href="https://hs-manacost.ru/glavnaya/" title="Новая главная" aria-label="Новая главная">Новая<' ) && str_contains( $links, 'data-hs-home="old" href="https://hs-manacost.ru/" title="Старая главная" aria-label="Старая главная">Старая<' ), 'Links to both home pages' );
+check( str_contains( $links, '<i>home</i>' ) && str_contains( $links, 'role="group"' ), 'The switch is one named group' );
 $script = static function (): string { ob_start(); HS_New_Home_Switch::script(); return (string) ob_get_clean(); };
 check( str_contains( $script(), "here = 'other'" ) && ! str_contains( $script(), '__' ), 'The script is complete on an inner page' );
 $GLOBALS['front'] = true;

@@ -31,21 +31,21 @@ final class HS_New_Home_Posts {
 	public static function sections(): array {
 		self::$used = array();
 		$guides     = array( 'gajdy-hearthstone', 'meta-game', 'top-decks-article' );
-		$sections   = array(
+		// The rarest subject picks first: subscribers' articles alone would take the newest Wild guides away.
+		$sections = array(
 			'front'   => self::take( 6 ),
-			'vip'     => self::take( 3, array( 'vip' ) ),
+			'wild'    => self::take( 4, array( 'volnyj-rezhim' ), HS_New_Home_Labels::NEWS, self::newer( 75 ) ),
+			'bg'      => self::take( 3, array( 'polya-srazhenij' ), HS_New_Home_Labels::NEWS, self::newer( 45 ) ),
+			'vip'     => self::take( 3, array( 'vip' ), array(), self::newer( 45 ) ),
 			'starter' => self::starter(),
-			'bg'      => self::take( 3, array( 'polya-srazhenij' ), HS_New_Home_Labels::NEWS ),
-			'std'     => self::take( 4, $guides, self::NOT_STANDARD ),
-			'news'    => self::take( 4, array_merge( HS_New_Home_Labels::NEWS, array( 'pot' ) ), array( 'top-decks-article' ) ),
-			'wild'    => self::take( 4, array( 'volnyj-rezhim' ), HS_New_Home_Labels::NEWS ),
+			'std'     => self::take( 4, $guides, self::NOT_STANDARD, self::newer( 45 ) ),
+			'news'    => self::take( 4, array_merge( HS_New_Home_Labels::NEWS, array( 'pot' ) ), array( 'top-decks-article' ), self::newer( 45 ) ),
 			'picks'   => self::take(
 				12,
 				array(),
 				array(),
-				array(
+				self::newer( 30 ) + array(
 					'orderby'    => array( 'views' => 'DESC' ),
-					'date_query' => array( array( 'after' => '45 days ago' ) ),
 					'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- the page is cached; the date range keeps the set small.
 						'views' => array(
 							'key'     => 'post_views_count_7_day_total',
@@ -58,9 +58,19 @@ final class HS_New_Home_Posts {
 			),
 		);
 		// What is left of the last weeks; the script swaps out the ones this reader has opened.
-		$sections['missed'] = self::take( 12 );
+		$sections['missed'] = self::take( 12, array(), array(), self::newer( 45 ) );
 		$sections['pool']   = self::take( 24 );
 		return $sections;
+	}
+
+	/**
+	 * Age limit of a section: it gets shorter rather than old.
+	 *
+	 * @param int $days Oldest article.
+	 * @return array<string, mixed>
+	 */
+	private static function newer( int $days ): array {
+		return array( 'date_query' => array( array( 'after' => $days . ' days ago' ) ) );
 	}
 
 	/**
@@ -71,8 +81,7 @@ final class HS_New_Home_Posts {
 	public static function random_paths(): array {
 		$query = new WP_Query(
 			self::query( 40, array( 'gajdy-hearthstone', 'polya-srazhenij' ), array( 'vip', 'novosti', 'bluepost' ) )
-			+ array(
-				'date_query'             => array( array( 'after' => '180 days ago' ) ),
+			+ self::newer( 180 ) + array(
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
 			)
