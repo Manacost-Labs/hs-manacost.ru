@@ -319,6 +319,32 @@ class VipBotLockersTest(unittest.TestCase):
             for code in ("ADDED", "UPDATED", "12345"):
                 self.assertNotIn(code, " ".join(keys))
 
+    def test_late_writer_cannot_revive_a_stale_response_after_a_fresh_cache_fill(self) -> None:
+        result = self.run_bot("""
+            $on_title = static function () use (&$result) {
+                fixture_change_default_code('CURRENT');
+                $result['newer'] = svl_bot_collect_lockers()[2]['code'];
+            };
+            $result['older'] = svl_bot_collect_lockers()[2]['code'];
+            $result['next'] = svl_bot_collect_lockers()[2]['code'];
+            $result['warm'] = svl_bot_collect_lockers()[2]['code'];
+        """)
+        self.assertEqual(result["older"], "DEFAULT")
+        self.assertEqual([result["newer"], result["next"], result["warm"]], ["CURRENT"] * 3)
+        self.assertEqual(sum(plan.startswith("SCAN") for plan in result["plans"]), 1)
+
+    def test_previous_release_payload_is_ignored_but_its_id_index_is_reused(self) -> None:
+        result = self.run_bot("""
+            $generation = svl_bot_locker_generation();
+            set_transient('svl_bot_locker_ids_v1_' . $generation, range(10, 90), DAY_IN_SECONDS);
+            set_transient('svl_bot_lockers_cache_v1_' . $generation, [['code' => 'OLD']], 900);
+            $rows = svl_bot_collect_lockers();
+            $result = ['first' => $rows[0]['code'], 'count' => count($rows), 'warm' => svl_bot_collect_lockers() === $rows];
+        """)
+        self.assertEqual((result["first"], result["count"], result["warm"]), ("ALPHA", 81, True))
+        self.assertEqual(len(result["plans"]), 1)
+        self.assertTrue(result["plans"][0].startswith("SEARCH"), result["plans"])
+
     def test_concurrent_publication_cannot_be_undone_by_an_older_query(self) -> None:
         result = self.run_bot("""
             $wpdb->after_read = static function () use ($db) {

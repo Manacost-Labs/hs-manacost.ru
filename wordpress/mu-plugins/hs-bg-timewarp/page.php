@@ -21,8 +21,7 @@ final class HS_BG_Timewarp_Page {
 	public const VERSION        = '1.0.0';
 	public const PATH           = '/battleground/timewarp/';
 	public const DISABLE_OPTION = 'hs_bg_timewarp_disabled';
-
-	private const QUERY_VAR = 'hs_bg_timewarp';
+	public const QUERY_VAR      = 'hs_bg_timewarp';
 
 	/**
 	 * Markup built in prepare() and printed by template.php.
