@@ -127,13 +127,14 @@ foreach ( array( 'death-knight', 'oxotnik-na-demonov', 'druid', 'oxotnik', 'mag'
 	check( isset( $hrefs[ '/hearthstone-top-decks/' . $slug . '/' ] ), 'Class deck list linked: ' . $slug );
 }
 
-// Desktop: «Колоды» with the gold trophy opens the deck feed and comes first; a section with a dropdown is a link plus a
-// separate button that controls it. Phones reach the feed from the first line of their «Колоды» level.
-$lead = $xp->query( '//ul[@class="hs-hdr__sections"]/li[1]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
-check( 1 === $lead->length && 'Колоды' === trim( $lead->item( 0 )->textContent ) && 1 === $xp->query( './*[contains(@class,"hs-hdr__i--trophy")]', $lead->item( 0 ) )->length, '«Колоды» with a trophy is the first name of the bar' );
+// Desktop: «Лента колод» with its gold trophy comes first, then the sections; a section with a dropdown is a link plus a
+// separate button that controls it. The phone panel starts with the same button.
+$lead = $xp->query( '//ul[@class="hs-hdr__sections"]/li[1][@class="hs-hdr__lead"]/a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' );
+check( 1 === $lead->length && 'Лента колод' === trim( $lead->item( 0 )->textContent ) && 1 === $xp->query( './*[contains(@class,"hs-hdr__i--trophy")]', $lead->item( 0 ) )->length, '«Лента колод» with a trophy is the first button of the bar' );
 check( 1 === $xp->query( '//ul[@class="hs-hdr__sections"]/li/a/*[contains(@class,"hs-hdr__i")]' )->length, 'Only the trophy stands in front of a section name' );
-$feed = $xp->query( '//*[@id="hs-hdr-lv-decks"]/div[contains(@class,"hs-hdr__group")][1]//a' );
-check( 1 === $feed->length && 'Лента колод' === trim( $feed->item( 0 )->textContent ) && 'https://hs-manacost.ru/hearthstone-top-decks/' === $feed->item( 0 )->getAttribute( 'href' ), 'The phone «Колоды» level starts with «Лента колод»' );
+$feed = $xp->query( '//*[@id="hs-hdr-panel"]/*[@data-hs-level="root"]/ul/li[1]/a' );
+check( 1 === $feed->length && 'Лента колод' === trim( $feed->item( 0 )->textContent ) && 'https://hs-manacost.ru/hearthstone-top-decks/' === $feed->item( 0 )->getAttribute( 'href' ), 'The phone panel starts with «Лента колод»' );
+check( 1 === $xp->query( '//*[@id="hs-hdr-panel"]//a[@href="https://hs-manacost.ru/hearthstone-top-decks/"]' )->length, 'The phone panel names the feed once' );
 $second = array();
 foreach ( $xp->query( '//ul[@class="hs-hdr__secondary"]/li/a' ) as $a ) {
 	$second[] = trim( $a->textContent ) . ' ' . wp_parse_url( $a->getAttribute( 'href' ), PHP_URL_PATH );
@@ -220,7 +221,9 @@ check( 1 === $xp->query( '//*[@id="hs-hdr-lv-arena"]//a[@href="https://hs-manaco
 foreach ( $xp->query( '//button[contains(@class,"hs-hdr__next")]' ) as $next ) {
 	$id  = $next->getAttribute( 'data-hs-open' );
 	$hub = $xp->query( '//li[@data-hs-section="' . $id . '"]/a' )->item( 0 )->getAttribute( 'href' );
-	check( 1 === $xp->query( '//*[@id="hs-hdr-lv-' . $id . '"]//a[@href="' . $hub . '"]' )->length, 'Phones reach the hub of ' . $id );
+	// The deck feed is a line of the first level, the other hubs open their section's level.
+	$where = 'decks' === $id ? '//*[@id="hs-hdr-panel"]/*[@data-hs-level="root"]' : '//*[@id="hs-hdr-lv-' . $id . '"]';
+	check( 1 === $xp->query( $where . '//a[@href="' . $hub . '"]' )->length, 'Phones reach the hub of ' . $id );
 }
 check( 1 === $xp->query( '//*[@id="hs-hdr-dd-guides"]//a[contains(., "Потасовки")]' )->length && 0 === $xp->query( '//*[@id="hs-hdr-lv-guides"]//a[contains(., "Потасовки")]' )->length && 1 === $xp->query( '//div[@data-hs-level="root"]//a[contains(., "Потасовки")]' )->length, '«Потасовки»: in «Гайды» on desktop, one line of the first level on phones' );
 
@@ -294,7 +297,7 @@ $rows = array();
 foreach ( $xp->query( '//div[@data-hs-level="root"]/ul/li/*' ) as $row ) {
 	$rows[] = trim( $row->textContent );
 }
-check( array( 'Колоды', 'Мета и карты', 'Поля сражений', 'Арена', 'Гайды', 'Новости', 'Потасовки', 'Все публикации' ) === $rows, 'First level of the phone panel: ' . implode( ', ', $rows ) );
+check( array( 'Лента колод', 'Колоды', 'Мета и карты', 'Поля сражений', 'Арена', 'Гайды', 'Новости', 'Потасовки', 'Все публикации' ) === $rows, 'First level of the phone panel: ' . implode( ', ', $rows ) );
 $quick = array();
 foreach ( $xp->query( '//ul[@class="hs-hdr__quick"]/li/a' ) as $a ) {
 	$quick[] = trim( $a->textContent );
