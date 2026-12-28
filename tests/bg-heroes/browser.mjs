@@ -1,6 +1,7 @@
 // Battlegrounds heroes tier list in a real browser: route, SEO tags, build and armor filters, search, table,
 // details, the hero window, keyboard, white-margin crops, slices, widths, phone, dark theme and reduced motion.
 import { aside } from '../../ops/performance/side-by-side.mjs';
+import { columns, mixNames, unevenRows } from '../support/even-rows.mjs';
 import { reaches } from '../support/interaction.mjs';
 import { openWhole, recordShifts, seenShifts } from '../support/first-paint.mjs';
 import { launchFixtureBrowser } from '../support/fixture-browser.cjs';
@@ -614,6 +615,24 @@ await page.setViewportSize({ width: 390, height: 900 });
 const controls = await page.locator('[data-hs-bgh-tools] :is(button, select, input)').evaluateAll(items => items.filter(item => !item.hidden).map(item => item.getBoundingClientRect().height));
 check(controls.every(height => height >= 36), 'Filter controls are large enough to tap');
 await page.locator('[data-hs-bgh-tier="S"]').first().screenshot({ path: `${shots}/tier-390.png` });
+// Phones: the tier letter is a strip above its tiles, three to a row from 360 px, and a row stays level whatever the names.
+for (const [width, count] of [[320, 2], [360, 3], [390, 3], [430, 3]]) {
+	await page.setViewportSize({ width, height: 900 });
+	check(await columns(page, '.hs-bgh-cards') === count, `${count} tiles to a row at ${width}px`);
+	const strip = await page.locator('.hs-bgh-tier').evaluateAll(tiers => tiers.filter(tier => tier.offsetParent).every(tier => {
+		const box = tier.getBoundingClientRect();
+		const label = tier.querySelector('.hs-bgh-tier__label').getBoundingClientRect();
+		const letter = tier.querySelector('.hs-bgh-tier__letter').getBoundingClientRect();
+		return label.width > box.width - 4 && label.height < 60 && letter.top >= label.top && letter.bottom <= label.bottom && label.bottom <= tier.querySelector('.hs-bgh-cards').getBoundingClientRect().top + 1;
+	}));
+	check(strip, `The tier letter stands above its tiles at ${width}px`);
+}
+await mixNames(page, '.hs-bgh-card__name');
+for (const width of [320, 390, 768, 1440]) {
+	await page.setViewportSize({ width, height: 900 });
+	const rows = await unevenRows(page, '.hs-bgh-card', { art: '.hs-bgh-card__art', name: '.hs-bgh-card__name', numbers: '.hs-bgh-card__stats' });
+	check(rows.compared > 20 && rows.uneven.length === 0, `Rows are level at ${width}px (${rows.compared} compared): ${rows.uneven.slice(0, 3).join('; ')}`);
+}
 await page.setViewportSize({ width: 1440, height: 1000 });
 
 // Other slices: swapped in place (no page load; the head follows), noindex, canonical on the default slice; Back

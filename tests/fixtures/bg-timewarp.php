@@ -442,7 +442,8 @@ $options[HS_BG_Timewarp_Data::OPTION]['slices']['top50:week']['fetched'] = time(
 HS_BG_Timewarp_Page::forget();
 HS_BG_Timewarp_Page::prepare();
 $html = HS_BG_Timewarp_Page::body();
-check(str_contains($html, 'Статистика давно не обновлялась') && str_contains($html, 'тиры рассчитаны по частоте выбора'), 'Outdated and free data are explained');
+check(1 === substr_count($html, 'устаревшие данные от <time ') && !str_contains($html, 'обновлено ') && !str_contains($html, 'давно не обновлялась'), 'Outdated data is marked once, next to its date in the masthead');
+check(1 === substr_count($html, 'class="hs-bgt-notice"') && str_contains($html, 'тиры рассчитаны по частоте выбора'), 'Free data is still explained');
 
 unset($options[HS_BG_Timewarp_Data::OPTION]['slices']['all:patch']);
 request('/battleground/timewarp/?mmr=all&period=patch');
