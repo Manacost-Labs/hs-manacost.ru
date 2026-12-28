@@ -89,7 +89,7 @@ final class HS_Archetypes_Data {
 }
 final class HS_Archetypes_Assets { public static function art( $mode, $slug ) { return array( 'webp' => array( 128 => "https://hs-manacost.ru/$slug.webp" ) ); } }
 final class HS_Archetypes_Values { public const CLASSES = array( 'mage' => 'Маг', 'priest' => 'Жрец', 'hunter' => 'Охотник' ); }
-class HS_Archetypes_Render_Parts {
+class HS_Archetypes_Render_Parts { public static function category_base() { return 'https://hs-manacost.ru/wp-content/mu-plugins/hs-manacost-category-archive/'; }
 	public static function crest_url( $class ) { return "https://hs-manacost.ru/crest-$class.webp"; }
 	public static function plural( $n, $one, $few, $many ) { return $many; }
 }
@@ -186,12 +186,26 @@ foreach ( $xp->query( '//*[local-name()="use"]' ) as $use ) {
 check( ! str_contains( $html, '"hsh-new"' ), 'No «Новое» plate on the first cover' );
 check( 3 === $xp->query( '//button[@data-hsh-copy="' . $code . '"]' )->length, 'Deck of the day and two popular decks can be copied' );
 check( '901' === $xp->query( '//*[contains(@class,"hsh-daily")]//button[@data-hsh-copy]' )->item( 0 )->getAttribute( 'data-deck' ) && 'nonce-hs_decks_nonce' === $xp->query( '//main' )->item( 0 )->getAttribute( 'data-copies' ), 'A copy is counted for its deck by the feed counter' );
+check( str_contains( $xp->query( '//*[contains(@class,"hsh-daily")]' )->item( 0 )->getAttribute( 'style' ), '/hs-manacost-category-archive/art/class-mage.webp' ), 'The deck of the day stands over the hero of its class' );
+preg_match( '~const CLASSES = array\((.+?)\);~s', file_get_contents( dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-archetypes/values.php' ), $classes );
+preg_match_all( "~'([a-z]+)'~", $classes[1], $classes );
+check( 11 === count( $classes[1] ), 'All classes are read' );
+foreach ( $classes[1] as $class ) {
+	check( is_readable( dirname( __DIR__, 2 ) . "/wordpress/mu-plugins/hs-manacost-category-archive/art/class-$class.webp" ), 'Class art exists: ' . $class );
+}
 check( '90' === $xp->query( '//section[contains(@class,"hsh-shelf--starter")]//article' )->item( 0 )->getAttribute( 'data-id' ), 'First steps start with the chosen article' );
 check( 2 === $xp->query( '//dialog' )->length, 'Events and bookmarks open in dialogs' );
 $events = $xp->query( '//dialog[@data-hsh-dialog="events"]' )->item( 0 );
 check( 4 === $xp->query( './a[@class="hsh-event"]', $events )->length && 0 === $xp->query( './/img', $events )->length, 'The events window is a plain list' );
 $paths = json_decode( $xp->query( '//button[@data-hsh-random]' )->item( 0 )->getAttribute( 'data-hsh-random' ), true );
 check( $paths && array_filter( $paths, static fn( $path ) => str_starts_with( $path, '/p' ) ) === $paths, 'Random articles are paths of this site' );
+
+// A deck whose class the site does not know still becomes the deck of the day, without art.
+$known            = $GLOBALS['decks'];
+$GLOBALS['decks'] = array( 909 => array( 'class' => 'Неизвестный' ) + $deck( 'Без класса', 60.0, 200, 0 ) );
+$plain            = HS_New_Home_Render::page();
+check( '' === HS_New_Home_Today::deck()['class'] && str_contains( $plain, '<article class="hsh-daily"><h3>' ) && ! str_contains( $plain, 'art/class-' ), 'A deck without a class stands without art' );
+$GLOBALS['decks'] = $known;
 
 // An empty site still gives a page.
 $all              = $GLOBALS['posts'];

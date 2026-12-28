@@ -604,10 +604,11 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	gap: 14px;
 	overflow: hidden;
 	border-radius: 12px;
+	/* The hero of the deck's class stands on the right and fades into the card before the title. */
 	background:
-		linear-gradient(90deg, rgb(0 24 44 / 96%), rgb(0 35 61 / 63%) 49%, rgb(5 37 65 / 8%) 91%),
-		linear-gradient(0deg, rgb(0 20 39 / 93%), transparent 71%),
-		var(--hsh-art) 60% 35% / cover #00182c;
+		linear-gradient(90deg, #00182c 36%, rgb(0 24 44 / 80%) 58%, rgb(0 24 44 / 14%) 88%),
+		linear-gradient(0deg, rgb(0 20 39 / 88%), transparent 60%),
+		var(--hsh-art, none) 100% 12% / 72% auto no-repeat #00182c;
 	color: #fff;
 }
 
@@ -744,6 +745,12 @@ html[data-hs-theme="dark"] .hs-home .hsh-i--news {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
+}
+
+/* Card and hero art may carry white side margins: the circle crops past them. Class crests fill theirs. */
+.hs-home .hsh-stat__img img:not([src*="/crests/"]) {
+	transform: scale(1.5);
+	transform-origin: 50% 30%;
 }
 
 .hs-home .hsh-stat__name {
