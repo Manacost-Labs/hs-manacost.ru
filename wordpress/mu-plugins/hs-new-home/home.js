@@ -1,0 +1,408 @@
+/* New home page: bookmarks, opened articles, dialogs, phone tabs. The page is complete without it. */
+( function ( w, d ) {
+	'use strict';
+
+	var root = d.getElementById( 'hs-home' );
+	if ( ! root ) {
+		return;
+	}
+
+	var API = '/reader-api/v1/favorites';
+	var signed = /(?:^|;\s*)mc_reader_signed_in=1(?:;|$)/.test( d.cookie );
+	// Bookmarks of this browser: { id, url, title } newest first. The account keeps its own list.
+	var local = read( 'hs-bookmarks' ).filter( function ( item ) {
+		return item && item.id && /^https?:\/\//.test( item.url );
+	} );
+	var opened = read( 'hs-home-opened' ).map( Number );
+	var account = {};
+	var toastTimer;
+
+	function all( selector, box ) {
+		return Array.prototype.slice.call( ( box || root ).querySelectorAll( selector ) );
+	}
+
+	function read( key ) {
+		try {
+			var value = JSON.parse( w.localStorage.getItem( key ) );
+			return Array.isArray( value ) ? value : [];
+		} catch ( err ) {
+			return [];
+		}
+	}
+
+	function write( key, value ) {
+		try {
+			w.localStorage.setItem( key, JSON.stringify( value ) );
+			return true;
+		} catch ( err ) {
+			return false;
+		}
+	}
+
+	function icon( name ) {
+		return '<svg class="hsh-i hsh-i--' + name + '" aria-hidden="true" focusable="false"><use href="#hsh-' + name + '"/></svg>';
+	}
+
+	function toast( text ) {
+		var box = root.querySelector( '[data-hsh-toast]' );
+		var dialog = root.querySelector( 'dialog[open]' );
+		// An open dialog is above the page, so the message goes inside it.
+		( dialog || root ).appendChild( box );
+		box.textContent = text;
+		w.clearTimeout( toastTimer );
+		toastTimer = w.setTimeout( function () {
+			box.textContent = '';
+		}, 3500 );
+	}
+
+	/* Bookmarks. */
+
+	function has( id ) {
+		return account[ id ] || local.some( function ( item ) {
+			return item.id === id;
+		} );
+	}
+
+	function paint() {
+		all( '[data-hsh-save]' ).forEach( function ( button ) {
+			button.setAttribute( 'aria-pressed', has( idOf( button ) ) ? 'true' : 'false' );
+		} );
+		var count = root.querySelector( '[data-hsh-count]' );
+		count.textContent = local.length;
+		count.hidden = signed || ! local.length;
+	}
+
+	function idOf( node ) {
+		return Number( node.closest( '[data-id]' ).getAttribute( 'data-id' ) );
+	}
+
+	function request( path, options ) {
+		return w.fetch( API + path, Object.assign( { credentials: 'same-origin', cache: 'no-store' }, options ) );
+	}
+
+	// One article in the account: the state with its key first, then the change.
+	function change( id, save ) {
+		return request( '/' + id ).then( function ( answer ) {
+			if ( ! answer.ok ) {
+				throw answer.status;
+			}
+			return answer.json();
+		} ).then( function ( state ) {
+			if ( state.saved === save ) {
+				return;
+			}
+			return request( '/' + id, { method: save ? 'PUT' : 'DELETE', headers: { 'X-Reader-CSRF': state.csrfToken } } ).then( function ( answer ) {
+				if ( ! answer.ok ) {
+					throw answer.status;
+				}
+			} );
+		} );
+	}
+
+	function keep( item ) {
+		local = [ item ].concat( local.filter( function ( other ) {
+			return other.id !== item.id;
+		} ) ).slice( 0, 200 );
+		return write( 'hs-bookmarks', local );
+	}
+
+	function drop( id ) {
+		local = local.filter( function ( item ) {
+			return item.id !== id;
+		} );
+		write( 'hs-bookmarks', local );
+	}
+
+	function toggle( button ) {
+		var id = idOf( button );
+		var card = button.closest( '[data-id]' );
+		var save = ! has( id );
+		var item = { id: id, url: card.querySelector( 'a' ).href, title: card.querySelector( '[role="heading"]' ).textContent };
+		if ( ! signed ) {
+			if ( save && ! keep( item ) ) {
+				drop( id );
+				toast( 'Браузер не разрешил сохранить закладку' );
+			} else if ( ! save ) {
+				drop( id );
+			}
+			if ( save && has( id ) ) {
+				toast( 'Добавлено в закладки' );
+			}
+			paint();
+			return;
+		}
+		if ( button.getAttribute( 'aria-busy' ) === 'true' ) {
+			return;
+		}
+		button.setAttribute( 'aria-busy', 'true' );
+		change( id, save ).then( function () {
+			account[ id ] = save;
+			drop( id );
+			toast( save ? 'Добавлено в закладки' : 'Убрано из закладок' );
+		} ).catch( function ( status ) {
+			if ( status === 401 ) {
+				signed = false;
+				toggle( button );
+				return;
+			}
+			toast( 'Не получилось. Попробуйте ещё раз' );
+		} ).then( function () {
+			button.removeAttribute( 'aria-busy' );
+			paint();
+		} );
+	}
+
+	// The account's list, page by page; five pages are more than this page can show.
+	function load( cursor, left ) {
+		return request( cursor ? '?cursor=' + encodeURIComponent( cursor ) : '', { headers: { 'X-Reader-Favorites-Cursor': 'v1' } } ).then( function ( answer ) {
+			if ( answer.status === 401 ) {
+				signed = false;
+			}
+			return answer.ok ? answer.json() : {};
+		} ).then( function ( page ) {
+			( page.items || [] ).forEach( function ( item ) {
+				account[ item.postId ] = true;
+			} );
+			paint();
+			return page.nextCursor && left ? load( page.nextCursor, left - 1 ) : null;
+		} );
+	}
+
+	// Bookmarks made before signing in move to the account one by one; a refused one stays here.
+	function move() {
+		return local.slice().reduce( function ( chain, item ) {
+			return chain.then( function () {
+				return signed ? change( item.id, true ).then( function () {
+					account[ item.id ] = true;
+					drop( item.id );
+				} ).catch( function () {} ) : null;
+			} );
+		}, Promise.resolve() ).then( paint );
+	}
+
+	function listSaved() {
+		var box = root.querySelector( '[data-hsh-list]' );
+		box.textContent = '';
+		local.forEach( function ( item ) {
+			var link = d.createElement( 'a' );
+			var title = d.createElement( 'strong' );
+			link.className = 'hsh-event';
+			link.href = item.url;
+			title.textContent = item.title;
+			link.appendChild( title );
+			box.appendChild( link );
+		} );
+		if ( ! local.length ) {
+			box.innerHTML = '<p class="hsh-note">Здесь появятся статьи, которые вы отметите закладкой.</p>';
+		}
+	}
+
+	/* Opened articles. */
+
+	function isOpened( card ) {
+		return opened.indexOf( Number( card.getAttribute( 'data-id' ) ) ) !== -1;
+	}
+
+	function markOpened() {
+		all( '[data-id]' ).forEach( function ( card ) {
+			if ( isOpened( card ) && ! card.classList.contains( 'is-opened' ) ) {
+				card.classList.add( 'is-opened' );
+				card.querySelector( '.hsh-card__meta, .hsh-lead__meta' ).insertAdjacentHTML( 'beforeend', '<span class="hsh-read" role="img" aria-label="Прочитано">' + icon( 'check' ) + '</span>' );
+			}
+		} );
+	}
+
+	function fresh() {
+		var box = root.querySelector( '[data-hsh-missed]' );
+		if ( ! box ) {
+			return;
+		}
+		// Unread ones first in their own order; the opened fill what is left of the four places.
+		var cards = all( '[data-id]', box );
+		cards.filter( function ( card ) {
+			return ! isOpened( card );
+		} ).concat( cards.filter( isOpened ) ).forEach( function ( card, index ) {
+			card.hidden = index > 3;
+			box.appendChild( card );
+		} );
+	}
+
+	// Articles on the subjects this reader opens here most often.
+	function related() {
+		var box = root.querySelector( '[data-hsh-related]' );
+		var pool = root.querySelector( '[data-hsh-pool]' );
+		var tastes = read( 'hs-home-tastes' );
+		if ( ! box || ! pool || ! tastes.length ) {
+			return;
+		}
+		var cards = all( '[data-id]', pool.content ).filter( function ( card ) {
+			return ! isOpened( card );
+		} ).map( function ( card, index ) {
+			var tags = card.getAttribute( 'data-tags' ).split( ' ' );
+			return { card: card, index: index, score: tastes.filter( function ( tag ) {
+				return tags.indexOf( tag ) !== -1;
+			} ).length };
+		} ).filter( function ( item ) {
+			return item.score > 0;
+		} ).sort( function ( a, b ) {
+			return b.score - a.score || a.index - b.index;
+		} ).slice( 0, 4 );
+		if ( cards.length < 4 ) {
+			return;
+		}
+		var grid = box.querySelector( '.hsh-grid' );
+		cards.forEach( function ( item ) {
+			grid.appendChild( d.importNode( item.card, true ) );
+		} );
+		box.querySelector( '[data-hsh-related-note]' ).textContent = 'По статьям, которые вы открывали';
+		box.hidden = false;
+	}
+
+	/* Dialogs and tabs. */
+
+	function open( name ) {
+		var dialog = root.querySelector( '[data-hsh-dialog="' + name + '"]' );
+		if ( dialog && dialog.showModal ) {
+			dialog.showModal();
+		}
+	}
+
+	function choose( tab, focus ) {
+		all( '[role="tab"]' ).forEach( function ( other ) {
+			var on = other === tab;
+			other.setAttribute( 'aria-selected', on ? 'true' : 'false' );
+			other.tabIndex = on ? 0 : -1;
+			d.getElementById( other.getAttribute( 'aria-controls' ) ).classList.toggle( 'is-current', on );
+		} );
+		if ( focus ) {
+			tab.focus();
+		}
+	}
+
+	function copy( button ) {
+		var code = button.getAttribute( 'data-hsh-copy' );
+		var done = function () {
+			toast( 'Код колоды скопирован' );
+		};
+		var fail = function () {
+			var area = d.createElement( 'textarea' );
+			area.value = code;
+			area.style.cssText = 'position:fixed;top:0;opacity:0';
+			d.body.appendChild( area );
+			area.select();
+			var ok = d.execCommand( 'copy' );
+			area.remove();
+			button.focus();
+			toast( ok ? 'Код колоды скопирован' : 'Браузер не разрешил копирование' );
+		};
+		if ( w.navigator.clipboard ) {
+			w.navigator.clipboard.writeText( code ).then( done, fail );
+		} else {
+			fail();
+		}
+	}
+
+	function another( button ) {
+		var batches = all( '.hsh-grid', button.closest( '.hsh-shelf' ) );
+		var now = batches.findIndex( function ( batch ) {
+			return ! batch.hidden;
+		} );
+		batches[ now ].hidden = true;
+		batches[ ( now + 1 ) % batches.length ].hidden = false;
+	}
+
+	root.addEventListener( 'click', function ( event ) {
+		var target = event.target;
+		if ( target.nodeName === 'DIALOG' ) {
+			target.close();
+			return;
+		}
+		var node = target.closest( 'a, button' );
+		if ( ! node ) {
+			return;
+		}
+		if ( node.hasAttribute( 'data-hsh-save' ) ) {
+			toggle( node );
+		} else if ( node.hasAttribute( 'data-hsh-copy' ) ) {
+			copy( node );
+		} else if ( node.hasAttribute( 'data-hsh-open' ) ) {
+			open( node.getAttribute( 'data-hsh-open' ) );
+		} else if ( node.hasAttribute( 'data-hsh-close' ) ) {
+			node.closest( 'dialog' ).close();
+		} else if ( node.hasAttribute( 'data-hsh-toggle' ) ) {
+			node.setAttribute( 'aria-expanded', node.getAttribute( 'aria-expanded' ) === 'true' ? 'false' : 'true' );
+		} else if ( node.hasAttribute( 'data-hsh-next' ) ) {
+			another( node );
+		} else if ( node.hasAttribute( 'data-hsh-forget' ) ) {
+			write( 'hs-home-tastes', [] );
+			node.closest( '[data-hsh-related]' ).hidden = true;
+		} else if ( node.hasAttribute( 'data-hsh-random' ) ) {
+			var paths = JSON.parse( node.getAttribute( 'data-hsh-random' ) );
+			w.location.href = paths[ Math.floor( Math.random() * paths.length ) ];
+		} else if ( node.getAttribute( 'role' ) === 'tab' ) {
+			choose( node );
+		} else if ( node.hasAttribute( 'data-hsh-saved' ) && ! signed && ! event.ctrlKey && ! event.metaKey ) {
+			event.preventDefault();
+			listSaved();
+			open( 'saved' );
+		}
+	} );
+
+	// Runs for the middle button as well, before the browser leaves the page.
+	function remember( event ) {
+		var link = event.target.closest( '[data-id] > a' );
+		if ( ! link || event.button > 1 ) {
+			return;
+		}
+		var id = idOf( link );
+		var tags = link.parentNode.getAttribute( 'data-tags' );
+		opened = [ id ].concat( opened.filter( function ( other ) {
+			return other !== id;
+		} ) ).slice( 0, 200 );
+		write( 'hs-home-opened', opened );
+		if ( tags ) {
+			write( 'hs-home-tastes', tags.split( ' ' ).concat( read( 'hs-home-tastes' ) ).slice( 0, 12 ) );
+		}
+	}
+	root.addEventListener( 'click', remember );
+	root.addEventListener( 'auxclick', remember );
+
+	root.addEventListener( 'keydown', function ( event ) {
+		var tab = event.target.closest( '[role="tab"]' );
+		if ( tab && ( event.key === 'ArrowLeft' || event.key === 'ArrowRight' ) ) {
+			event.preventDefault();
+			choose( tab.nextElementSibling || tab.previousElementSibling, true );
+		}
+	} );
+
+	// Back from an article: the page may come from memory with the old marks.
+	w.addEventListener( 'pageshow', function ( event ) {
+		if ( event.persisted ) {
+			opened = read( 'hs-home-opened' ).map( Number );
+			markOpened();
+		}
+	} );
+
+	// A picture that did not come leaves its coloured frame instead of a broken sign.
+	function gone( image ) {
+		if ( image.nodeName === 'IMG' ) {
+			image.style.visibility = 'hidden';
+		}
+	}
+	root.addEventListener( 'error', function ( event ) {
+		gone( event.target );
+	}, true );
+	all( 'img' ).forEach( function ( image ) {
+		if ( image.complete && image.currentSrc && ! image.naturalWidth ) {
+			gone( image );
+		}
+	} );
+
+	fresh();
+	related();
+	markOpened();
+	paint();
+	if ( signed ) {
+		load( '', 4 ).then( move ).catch( function () {} );
+	}
+}( window, document ) );

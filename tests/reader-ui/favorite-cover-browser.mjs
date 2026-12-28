@@ -80,13 +80,17 @@ try {
       const shell = document.querySelector('[data-mc-article-favorite]');
       const button = shell.querySelector('button').getBoundingClientRect();
       const views = document.querySelector('.td-post-views').getBoundingClientRect();
-      return { parent: shell.parentElement.className, centerDelta: Math.abs((button.top + button.height / 2) - (views.top + views.height / 2)),
+      const style = getComputedStyle(shell.querySelector('button'));
+      return { height: button.height, fontSize: parseFloat(style.fontSize), radius: style.borderTopLeftRadius, parent: shell.parentElement.className, centerDelta: Math.abs((button.top + button.height / 2) - (views.top + views.height / 2)),
         rowHeight: document.querySelector('.td-module-meta-info').getBoundingClientRect().height, overflow: document.documentElement.scrollWidth - innerWidth,
         statusText: shell.querySelector('[data-favorite-status]').textContent };
     });
     assert.equal(placement.parent, 'td-module-meta-info', 'the save action joins the cover meta row');
-    assert.ok(placement.centerDelta <= 2, `the save chip is centred on the view counter: ${JSON.stringify(placement)}`);
-    assert.ok(placement.rowHeight <= 18, `the chip must not grow the cover meta row: ${JSON.stringify(placement)}`);
+    assert.ok(placement.centerDelta <= 2, `the save button is centred on the view counter: ${JSON.stringify(placement)}`);
+    // Phones reserve 16px of padding around the row before the script moves the actions in.
+    assert.ok(placement.rowHeight <= (width < 768 ? 34 : 18), `the actions must not grow the cover meta row: ${JSON.stringify(placement)}`);
+    assert.ok(placement.height >= 40 && placement.fontSize >= 13, `the save button is a comfortable target: ${JSON.stringify(placement)}`);
+    assert.equal(placement.radius, '4px', 'the action is the flat site button, not a pill');
     assert.equal(placement.overflow, 0, `no horizontal overflow at ${width}px`);
     assert.equal(placement.statusText, '', 'guests are not nagged before they press the button');
     assert.equal(await page.getByRole('button', { name: 'Сохранить', exact: true }).isVisible(), true);
@@ -138,7 +142,8 @@ try {
       assert.ok(row.centerSpread <= 1 && row.leftOrder, `date, views, save and discuss share one centred row ${where}: ${JSON.stringify(row)}`);
       assert.ok(row.textHeights.every(height => height <= 18), `date and views never wrap ${where}: ${JSON.stringify(row)}`);
       assert.ok(row.rightOverflow <= 0 && row.overflow === 0, `the actions stay inside the cover ${where}: ${JSON.stringify(row)}`);
-      if (width >= 430) assert.deepEqual(row.labels, [true, true], `labels stay visible when they fit ${where}`);
+      if (width >= 480) assert.deepEqual(row.labels, [true, true], `labels stay visible when they fit ${where}`);
+      if (width >= 390) assert.equal(row.labels[0], true, `save keeps its label on an ordinary phone ${where}`);
       if (width % 40 === 0 || width === 767) {
         assert.equal(await page.getByRole('button', { name: 'Сохранить', exact: true }).isVisible(), true, `save keeps its name ${where}`);
         assert.equal(await page.getByRole('link', { name: 'Обсудить', exact: true }).isVisible(), true, `discuss keeps its name ${where}`);

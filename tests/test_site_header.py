@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "wordpress/mu-plugins/hs-manacost-site-header"
 CSS = (PLUGIN / "site-header.css").read_text(encoding="utf-8")
 JS = (PLUGIN / "site-header.js").read_text(encoding="utf-8")
-SCOPES = (".hs-hdr ", "body.hs-hdr2 ", "body.hs-hdr2:", "body.hs-hdr-open ", "html.hs-hdr-open", 'html[data-hs-theme="dark"] .hs-hdr ', ".hs-hdr[")
+SCOPES = (".hs-hdr ", "body.hs-hdr2 ", "body.hs-hdr2:", "body.hs-hdr-open ", "html.hs-hdr-open", 'html[data-hs-theme="dark"] .hs-hdr ', ".hs-hdr[",
+          "html:not(.hs-home-new) .hs-hdr ", "html.hs-home-new .hs-hdr ")
 
 
 class SiteHeaderTest(unittest.TestCase):
