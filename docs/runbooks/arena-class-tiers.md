@@ -19,8 +19,11 @@ the page ran (or the days seeded by the step below).
   (`HS_Arena_Class_Tiers_Data::TIERS`). Tier emblems and colours are those of the
   Battlegrounds tier lists (`/battleground/timewarp/`). Each class card: class art of the
   category pages, crest and name, win rate with its change since the previous day, 7+ share,
-  pick rate, runs, a «мало забегов» mark under 150 runs, and a win rate line of the stored
-  days (own scale per card, at least six points high).
+  pick rate, runs (the word «мало» after a number under 150), and a win rate line of the stored
+  days (own scale per card, at least six points high). The classes of a tier fill its width: up to
+  four in a row on a desktop, five, six and nine by three, and the last row shares what is left. A
+  class alone in its row (an odd tier on a phone) puts its art beside the figures. Names, win
+  rates and figures of a row are level: the browser test checks tiers of 1–11 classes.
 - Charts: win rate as bars left/right of 50% (validated blue/orange pair), 7+ share and pick
   rate as bars from zero, and «Сила и популярность» (pick rate across, win rate up, quadrant
   lines at 50% and the mean pick rate). Bars are HTML; fills are painted as images so the
@@ -36,7 +39,7 @@ the page ran (or the days seeded by the step below).
 - «Все цифры»: every figure in a sortable table, then «Ещё про Арену»: links to the legendary
   groups, Arena decks and Arena guides. There is deliberately no method/definitions section
   (owner decision, 2026-12-06): tier ranges sit on the tier labels, the chart captions say what
-  each figure is, and «мало забегов» explains itself in its tooltip.
+  each figure is, and «мало» after the runs explains itself in its tooltip.
 
 Without JavaScript the page is complete (tiers, charts, the win rate trend of the best class
 and both tables). Every image is served by the site; the page makes no third-party request.

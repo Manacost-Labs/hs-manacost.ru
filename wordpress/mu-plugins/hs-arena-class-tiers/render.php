@@ -213,18 +213,18 @@ final class HS_Arena_Class_Tiers_Render {
 	 * @param bool                                      $eager   Image loads at once.
 	 */
 	private static function card( string $key, array $row, array $history, bool $eager ): string {
-		$few  = $row[3] < HS_Arena_Class_Tiers_Data::FEW_DRAFTS ? '<span class="hs-act-few" title="Меньше ' . esc_attr( (string) HS_Arena_Class_Tiers_Data::FEW_DRAFTS ) . ' забегов за сутки: цифры могут сильно меняться">мало забегов</span>' : '';
+		$few  = $row[3] < HS_Arena_Class_Tiers_Data::FEW_DRAFTS ? ' <span class="hs-act-few" title="Меньше ' . esc_attr( (string) HS_Arena_Class_Tiers_Data::FEW_DRAFTS ) . ' забегов за сутки: цифры могут сильно меняться">мало<span class="screen-reader-text"> забегов</span></span>' : '';
 		$figs = '<div><dt>7+ побед</dt><dd>' . esc_html( HS_Arena_Class_Tiers_Format::percent( $row[2] ) ) . '</dd></div>'
 			. '<div><dt>Выбор</dt><dd>' . esc_html( HS_Arena_Class_Tiers_Format::percent( $row[1], 0 ) ) . '</dd></div>'
-			. '<div><dt>Забегов</dt><dd>' . esc_html( HS_Arena_Class_Tiers_Format::number( $row[3] ) ) . '</dd></div>';
-		return '<li class="hs-act-class" data-class="' . esc_attr( $key ) . '">'
+			. '<div><dt>Забегов</dt><dd>' . esc_html( HS_Arena_Class_Tiers_Format::number( $row[3] ) ) . $few . '</dd></div>';
+		return '<li class="hs-act-class" data-class="' . esc_attr( $key ) . '"><div class="hs-act-class__in">'
 			. '<div class="hs-act-class__head">' . self::class_art( $key, $eager )
 			. '<h3 class="hs-act-class__name">' . HS_Arena_Class_Tiers_Charts::crest( $key, 24 ) . esc_html( HS_Arena_Class_Tiers_Data::name( $key ) ) . '</h3></div>'
 			. '<div class="hs-act-class__body">'
-			. '<p class="hs-act-class__wr"><b>' . esc_html( HS_Arena_Class_Tiers_Format::percent( $row[0] ) ) . '</b> побед ' . self::delta_text( self::delta( $history, $key, 0 ) ) . $few . '</p>'
+			. '<p class="hs-act-class__wr"><b>' . esc_html( HS_Arena_Class_Tiers_Format::percent( $row[0] ) ) . '</b> побед ' . self::delta_text( self::delta( $history, $key, 0 ) ) . '</p>'
 			. '<dl class="hs-act-class__figs">' . $figs . '</dl>'
 			. HS_Arena_Class_Tiers_Charts::spark( $history, $key )
-			. '</div></li>';
+			. '</div></div></li>';
 	}
 
 	/**
