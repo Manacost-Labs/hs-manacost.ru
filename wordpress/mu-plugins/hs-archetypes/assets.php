@@ -181,6 +181,7 @@ final class HS_Archetypes_Assets {
 
 	/**
 	 * Allocate once across both formats. A shared card should lose to a card specific to one build family.
+	 * An archetype without cards of its own repeats the art of its other format or of the card it is called after.
 	 *
 	 * @param array<string, mixed> $snapshot Snapshot.
 	 * @return array<string, string> «format:slug» => card id.
@@ -227,8 +228,35 @@ final class HS_Archetypes_Assets {
 		foreach ( $owners as $art => $key ) {
 			$sig[ $key ] = $choices[ $key ][ $art ];
 		}
+		foreach ( array_keys( array_diff_key( $ranked, $sig ) ) as $key ) {
+			list( $format, $slug ) = explode( ':', $key, 2 );
+			$id                    = $sig[ ( 'wild' === $format ? 'standard:' : 'wild:' ) . $slug ]
+				?? self::named_card( (string) ( $snapshot['formats'][ $format ]['items'][ $slug ]['name'] ?? '' ), $cards );
+			if ( '' !== $id ) {
+				$sig[ $key ] = $id;
+			}
+		}
 		ksort( $sig );
 		return $sig;
+	}
+
+	/**
+	 * Legendary card an archetype is called after: the only clue while it has neither builds nor mulligan data.
+	 *
+	 * @param string                       $title Localized archetype name.
+	 * @param array<int, array<int,mixed>> $cards Card dictionary.
+	 */
+	private static function named_card( string $title, array $cards ): string {
+		$found = array();
+		foreach ( $cards as $card ) {
+			$name = explode( ',', (string) $card[1] )[0];
+			// Whole words: «И'Шарадж Охотник» is not about the card «Радж».
+			if ( 'legendary' === ( $card[3] ?? '' ) && mb_strlen( $name ) >= 4 && 1 === preg_match( "~(?<![\\p{L}'’])" . preg_quote( $name, '~' ) . '(?!\p{L})~iu', $title ) ) {
+				$found[] = (string) $card[0];
+			}
+		}
+		sort( $found );
+		return $found[0] ?? '';
 	}
 
 	/**
