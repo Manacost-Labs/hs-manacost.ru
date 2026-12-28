@@ -70,7 +70,12 @@ function hs_manacost_reader_asset_manifest(): array {
 			'profile-editor' => array(
 				'handle'       => 'hs-manacost-reader-profile-editor',
 				'file'         => 'profile-editor.js',
-				'dependencies' => array( 'hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-picker' ),
+				'dependencies' => array( 'hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-picker', 'hs-manacost-reader-image-fit' ),
+			),
+			'image-fit'      => array(
+				'handle'       => 'hs-manacost-reader-image-fit',
+				'file'         => 'image-fit.js',
+				'dependencies' => array(),
 			),
 			'profile-picker' => array(
 				'handle'       => 'hs-manacost-reader-profile-picker',
@@ -105,7 +110,7 @@ function hs_manacost_reader_asset_manifest(): array {
 			'comments'       => array(
 				'handle'       => 'hs-manacost-reader-comments',
 				'file'         => 'comments.js',
-				'dependencies' => array( 'hs-manacost-reader-community-ui', 'hs-manacost-reader-bootstrap' ),
+				'dependencies' => array( 'hs-manacost-reader-community-ui', 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-image-fit' ),
 			),
 			'public-profile' => array(
 				'handle'       => 'hs-manacost-reader-public-profile',
@@ -265,7 +270,7 @@ function hs_manacost_reader_assets(): void {
 	hs_manacost_reader_enqueue_script( 'profile-editor' );
 	hs_manacost_reader_enqueue_script( 'reader' );
 	// Account rendering must not wait for unrelated deferred theme/footer scripts.
-	foreach ( array( 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-picker', 'hs-manacost-reader-profile-editor', 'hs-manacost-reader-email', 'hs-manacost-reader' ) as $handle ) {
+	foreach ( array( 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-picker', 'hs-manacost-reader-image-fit', 'hs-manacost-reader-profile-editor', 'hs-manacost-reader-email', 'hs-manacost-reader' ) as $handle ) {
 		wp_script_add_data( $handle, 'group', 0 );
 	}
 	foreach ( array( 'rocket_delay_js_exclusions', 'rocket_exclude_defer_js', 'rocket_excluded_inline_js_content', 'perfmatters_delay_js_exclusions', 'perfmatters_defer_js_exclusions', 'perfmatters_minify_js_exclusions' ) as $hook ) {

@@ -17,7 +17,7 @@ require $argv[1].'public-profile.php'; require $argv[1].'account.php'; echo ${ca
 const shells = new Map([['/account/', render('hs_manacost_reader_account_shell()')]]);
 for (const number of [12, 7, 8, 9, 404]) shells.set(`/account/id${number}/`, render(`hs_reader_profile_page(${number})`));
 const styles = ['ui.css', 'profile.css', 'reader.css', 'reader-email.css'];
-const scripts = ['bootstrap.js', 'profile-look.js', 'profile-picker.js', 'reader-email.js', 'public-profile.js', 'profile-editor.js', 'reader.js'];
+const scripts = ['bootstrap.js', 'profile-look.js', 'profile-picker.js', 'reader-email.js', 'public-profile.js', 'image-fit.js', 'profile-editor.js', 'reader.js'];
 const types = { css: 'text/css', js: 'text/javascript', webp: 'image/webp', svg: 'image/svg+xml', png: 'image/png' };
 
 const uuid = '123e4567-e89b-42d3-a456-426614174000', csrf = 'synthetic-only';
@@ -78,6 +78,7 @@ const server = createServer(async (request, response) => {
   }
   if (pathname === '/reader-auth/logout') { signedIn = false; return json(204); }
   if (pathname === '/reader-api/v1/profile' && request.method === 'PATCH') {
+    if (!signedIn) return json(401, { error: 'not_authenticated' });
     const body = JSON.parse(text); writes.push(body);
     if (hold) await hold.promise;
     if (body.version !== own.version) return json(409, { error: 'version_conflict' });
@@ -529,6 +530,37 @@ try {
       await page.locator('[data-reader-bio]').fill('Новый текст'); page.once('dialog', dialog => dialog.accept());
       await page.getByRole('button', { name: 'Выйти', exact: true }).click(); await expect.poll(() => signedIn).toBe(false);
       assert.equal(await asksBeforeLeaving(), false);
+    },
+    async 'text typed before the session ended returns after the sign-in, only to the same profile'() {
+      const name = page.locator('[data-reader-display-name]'), bio = page.locator('[data-reader-bio]');
+      const stored = () => page.evaluate(() => sessionStorage.getItem('hs-reader-profile-draft'));
+      const waiting = account.getByText('несохранённый текст профиля вернётся в форму'), settingsTab = page.getByRole('tab', { name: 'Настройки' });
+      const type = async () => { await settings(); await name.fill('Новое имя'); await bio.fill('Длинный рассказ'); await page.locator('[data-reader-twitch]').fill('twitch.tv/mana'); };
+      const expire = async how => { signedIn = false; await (how === 'save' ? save.click() : page.evaluate(() => dispatchEvent(new Event('focus')))); await expect(waiting).toBeVisible(); };
+      for (const how of ['focus', 'save']) {
+        await type(); await expire(how);
+        await expect(bio).toBeHidden(); await expect(bio).toHaveValue(''); assert.equal(await asksBeforeLeaving(), false, 'the way to the sign-in is free');
+        // The sign-in leads through other pages; the failed first try changes nothing.
+        await page.goto(`${origin}/account/?login=failed`); await expect(account.getByText('Не получилось завершить вход')).toBeVisible();
+        signedIn = true; await page.goto(`${origin}/account/`);
+        await expect(settingsTab).toHaveAttribute('aria-selected', 'true'); await expect(name).toHaveValue('Новое имя'); await expect(bio).toHaveValue('Длинный рассказ');
+        await expect(editorStatus).toHaveText('Несохранённый текст на месте. Проверьте его и сохраните.'); assert.equal(await stored(), null);
+        await save.click(); await expect(editorStatus).toHaveText('Изменения сохранены.'); assert.equal(own.bio, 'Длинный рассказ'); assert.equal(own.twitchUrl, 'https://www.twitch.tv/mana');
+      }
+      // The sign-in in another tab is enough too.
+      await type(); await expire('focus'); signedIn = true; await page.evaluate(() => dispatchEvent(new Event('focus'))); await expect(bio).toHaveValue('Длинный рассказ');
+      // Another account, an old text and a damaged record return nothing and leave nothing behind.
+      await type(); await expire('focus'); signedIn = true; own = { ...own, id: '223e4567-e89b-42d3-a456-426614174001', displayName: 'Борис', bio: '' };
+      await page.goto(`${origin}/account/`); await expect(ownHeading).toHaveText('Борис'); await expect(bio).toHaveValue(''); assert.equal(await stored(), null);
+      for (const record of [{ id: own.id, at: Date.now() - 36e5 - 1000, displayName: 'Старое', bio: 'Старое' }, 'не запись', null]) {
+        await page.evaluate(value => sessionStorage.setItem('hs-reader-profile-draft', JSON.stringify(value)), record);
+        await page.reload(); await expect(ownHeading).toHaveText('Борис'); await expect(bio).toHaveValue(''); assert.equal(await stored(), null);
+      }
+      // Whoever was asked and left has lost the text by choice. Safari on a phone never asks, so there it waits. The logout keeps nothing.
+      await type(); assert.equal(await asksBeforeLeaving(), true); await page.evaluate(() => dispatchEvent(new Event('pagehide'))); assert.equal(await stored(), null);
+      await type(); await page.evaluate(() => dispatchEvent(new Event('pagehide'))); assert.ok(await stored());
+      await page.goto(`${origin}/account/`); await expect(bio).toHaveValue('Длинный рассказ');
+      page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: 'Выйти', exact: true }).click(); await expect.poll(() => signedIn).toBe(false); assert.equal(await stored(), null);
     },
     async 'a signed-in reader sees somebody else at once'() {
       reset(); await remember(); await page.goto(`${origin}/account/`); await expect(ownHeading).toHaveText('Алиса');

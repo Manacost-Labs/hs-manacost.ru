@@ -36,6 +36,7 @@ const assets = new Map([
   ['/community-ui.js', ['text/javascript', readFileSync(`${plugin}/community-ui.js`)]],
   ['/reactions.js', ['text/javascript', readFileSync(`${plugin}/reactions.js`)]],
   ['/reactions.css', ['text/css', readFileSync(`${plugin}/reactions.css`)]],
+  ['/image-fit.js', ['text/javascript', readFileSync(`${plugin}/image-fit.js`)]],
   ['/comments.js', ['text/javascript', readFileSync(`${plugin}/comments.js`)]],
   ['/public-profile.js', ['text/javascript', readFileSync(`${plugin}/public-profile.js`)]],
   ['/profile.css', ['text/css', readFileSync(`${plugin}/profile.css`)]],
@@ -89,7 +90,7 @@ const server = createServer(async (request, response) => {
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
   if (request.url === '/') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><body>${commentShell}<script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/comments.js></script>`); return;
+    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><body>${commentShell}<script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/image-fit.js></script><script src=/comments.js></script>`); return;
   }
   if (request.url === '/account/id12/' || request.url === '/profile') {
     const profile = request.url === '/profile' ? profileShell : numberedShell;
@@ -281,12 +282,13 @@ try {
   assert.equal(await page.locator('.mc-comments__pending').count(), 1);
   assert.equal(await page.locator('.mc-comments__pending').locator('..').getByRole('link').count(), 0);
 
-  // 2. Authentication loss wipes private draft/retry state and returns to the login affordance.
+  // 2. Authentication loss wipes the private state, keeps the typed text and returns to the login affordance.
   comments = [row()];
   postStatus = 401; await submit('Потерянный черновик');
   await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-comments-login] a').getAttribute('href'), '/account/#login=%2Farticle%2F%23reader-comments');
-  assert.equal(await page.locator('[data-comments-body]').evaluate(element => element.value), '');
+  await page.getByText('Сессия завершена. Войдите снова: текст комментария сохранён.').waitFor();
+  assert.equal(await page.locator('[data-comments-body]').inputValue(), 'Потерянный черновик');
   assert.equal(await page.locator('[data-comments-consent]').count(), 0, 'publication does not require a separate checkbox');
   assert.equal(await page.getByRole('button', { name: 'Повторить отправку' }).isHidden(), true);
   assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '', 'the composer falls back to the write-first guest form');
@@ -526,9 +528,18 @@ try {
   await refresh.click();
   await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-comments-me] img').count(), 0, 'expired identity removes private avatar URL from DOM');
-  assert.equal(await page.locator('[data-comments-body]').inputValue(), '');
+  assert.equal(await page.locator('[data-comments-body]').inputValue(), 'Не потерять текст');
+  // The text returns after the sign-in, once and only to its author; an edit made while signed out counts.
+  const keptDraft = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('hs-reader-comment-draft')));
+  await page.locator('[data-comments-body]').fill('Не потерять текст, дописано');
   meFields.avatarUrl = 'https://evil.test/photo.png';
   await loadComments();
+  await page.getByText('Вы вошли — текст на месте. Нажмите «Опубликовать».').waitFor();
+  assert.equal(await page.locator('[data-comments-body]').inputValue(), 'Не потерять текст, дописано'); assert.equal(await keptDraft(), null);
+  await page.evaluate(owner => sessionStorage.setItem('hs-reader-comment-draft', JSON.stringify({ postId: 7, body: 'Чужой текст', parentId: null, owner, at: Date.now() })), otherId);
+  await loadComments();
+  await expect(page.locator('[data-comments-me]')).toContainText('Зулут'); await expect.poll(keptDraft).toBe(null);
+  assert.equal(await page.locator('[data-comments-body]').inputValue(), '');
   await expect(page.locator('[data-comments-me]')).toContainText('Зулут');
   await expect(page.locator('[data-comments-me] img')).toHaveAttribute('src', avatarUrl);
 

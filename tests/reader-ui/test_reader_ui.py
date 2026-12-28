@@ -47,7 +47,8 @@ echo json_encode($GLOBALS['scripts']);'''
         self.assertEqual(scripts['hs-manacost-reader-email'].get('group'), 0)
         self.assertEqual(scripts['hs-manacost-reader-profile-look'].get('group'), 0)
         self.assertEqual(scripts['hs-manacost-reader-profile-picker'].get('group'), 0)
-        self.assertEqual(scripts['hs-manacost-reader-profile-editor']['deps'], ['hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-picker'])
+        self.assertEqual(scripts['hs-manacost-reader-profile-editor']['deps'], ['hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-picker', 'hs-manacost-reader-image-fit'])
+        self.assertEqual(scripts['hs-manacost-reader-image-fit'].get('group'), 0)
         profile = subprocess.run(['php', '-r', fixture, str(ASSETS_PHP), 'profile'],
                                  capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(profile.stdout), scripts, 'the owner opens the same account at /account/id12/')
@@ -171,7 +172,7 @@ echo json_encode($GLOBALS['assets']);'''
             file.name: hashlib.sha256(file.read_bytes()).hexdigest()[:12]
             for file in (PHP.parent / name for name in (
                 'ui.css', 'reader.css', 'tailwind.css', 'comments.css', 'profile.css', 'bootstrap.js', 'profile-look.js', 'profile-picker.js', 'profile-editor.js',
-                'reader.js', 'reader-email.js', 'reader-email.css', 'community-ui.js', 'comments.js', 'public-profile.js',
+                'reader.js', 'reader-email.js', 'reader-email.css', 'community-ui.js', 'comments.js', 'image-fit.js', 'public-profile.js',
                 'reactions.css', 'reactions.js', 'article-favorite.css', 'article-favorite.js',
             ))
         }
@@ -187,7 +188,7 @@ echo json_encode($GLOBALS['assets']);'''
         community = (PHP.parent / 'community-ui.js').read_text()
         self.assertIn("hs_manacost_reader_enqueue_script( 'community' )", loader)
         self.assertIn("hs_manacost_reader_enqueue_script( $public ? 'public-profile' : 'comments' )", loader)
-        self.assertIn("'dependencies' => array( 'hs-manacost-reader-community-ui', 'hs-manacost-reader-bootstrap' )", registry)
+        self.assertIn("'dependencies' => array( 'hs-manacost-reader-community-ui', 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-image-fit' )", registry)
         self.assertLess(loader.index("hs_manacost_reader_enqueue_script( 'community' )"), loader.index("hs_manacost_reader_enqueue_script( $public ? 'public-profile' : 'comments' )"))
         self.assertIn("'/reader-api/v1/community/me'", community)
         self.assertIn('/reaction', community)
@@ -266,7 +267,7 @@ echo json_encode($out);'''
             for name in (
                 'ui.css', 'reader.css', 'tailwind.css', 'reader.js', 'profile-editor.js',
                 'comments.css', 'profile.css', 'profile-look.js', 'profile-picker.js', 'comments.js', 'community-ui.js', 'public-profile.js',
-                'reactions.css', 'reactions.js', 'article-favorite.css', 'article-favorite.js',
+                'image-fit.js', 'reactions.css', 'reactions.js', 'article-favorite.css', 'article-favorite.js',
             )
         )
         # Privacy controls now live only in the account bundle instead of every
@@ -291,7 +292,9 @@ echo json_encode($out);'''
         # The header from edge to edge and its own phone layout (same day) took about 0.5 KB, all on profile pages.
         # The repair of profile faults (same day) took about 3 KB: photos made small before the upload, pasted
         # channel links, a repeat button, the question about unsaved text and marks that stay during a check.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 257_000)
+        # Text that survives an expired session and small pictures in comments (same day) took about 4 KB,
+        # 2.7 KB of it the shared image-fit.js.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 261_200)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
@@ -306,7 +309,8 @@ echo json_encode($out);'''
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 3_250)
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
         # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).
-        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 43_800)
+        # +1.4 KB: the text of an expired session and small pictures (owner request, 2026-12-28).
+        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 45_200)
         self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 19_400)
 
     @classmethod
@@ -415,7 +419,7 @@ echo json_encode($out);'''
         self.assertIn('aria-describedby="mc-reader-avatar-help"', self.php)
         for value in ('image/jpeg', 'image/png', 'image/webp', '4 * 1024 * 1024',
                       'URL.createObjectURL', 'URL.revokeObjectURL', 'overflow-wrap'):
-            self.assertIn(value, self.profile_js + self.css)
+            self.assertIn(value, self.profile_js + self.css + (PHP.parent / 'image-fit.js').read_text())
         self.assertNotIn('data:', self.profile_js)
         self.assertNotIn('http://', self.profile_js)
     def test_session_refresh_and_mutation_races_preserve_safe_state(self):

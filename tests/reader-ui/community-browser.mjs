@@ -28,6 +28,7 @@ const assets = new Map([
   ['/reactions.js', ['text/javascript', readFileSync(`${plugin}/reactions.js`)]],
   ['/reactions.css', ['text/css', readFileSync(`${plugin}/reactions.css`)]],
   ['/emoji-2de97932.webp', ['image/webp', readFileSync(`${plugin}/emoji-2de97932.webp`)]],
+  ['/image-fit.js', ['text/javascript', readFileSync(`${plugin}/image-fit.js`)]],
   ['/comments.js', ['text/javascript', readFileSync(`${plugin}/comments.js`)]],
   ['/comments.css', ['text/css', readFileSync(`${plugin}/comments.css`)]],
   ['/ui.css', ['text/css', readFileSync(`${plugin}/ui.css`)]],
@@ -92,7 +93,7 @@ const server = createServer(async (request, response) => {
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
   if (request.url === '/') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><body>${shell}<script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/comments.js></script>`);
+    response.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><link rel=stylesheet href=/ui.css><link rel=stylesheet href=/comments.css><link rel=stylesheet href=/reactions.css><body>${shell}<script src=/bootstrap.js></script><script src=/reactions.js></script><script src=/community-ui.js></script><script src=/image-fit.js></script><script src=/comments.js></script>`);
     return;
   }
   if (request.url === '/reader-api/v1/bootstrap') { json(response, 200, me()); return; }
@@ -224,7 +225,7 @@ try {
   assert.equal(await reaction('fire').getAttribute('aria-pressed'), 'false', '503 preserves reactions');
   reactionStatus = 401; await reaction('like').click(); await page.getByRole('button', { name: 'Telegram', exact: true }).waitFor();
   assert.equal(await page.locator('[data-mc-comments]').getAttribute('data-guest'), '', '401 returns to the guest composer');
-  assert.equal(await page.locator('[data-comments-body]').inputValue(), '', '401 clears private draft');
+  assert.equal(await page.locator('[data-comments-body]').inputValue(), 'Черновик переживает 503', '401 keeps the typed text');
 
   reset({ moderator: true }); await load(); await moderation().click(); await page.getByRole('button', { name: 'Удалить комментарий' }).waitFor();
   await draft().fill('Черновик при понижении роли'); community.canModerateComments = false;
