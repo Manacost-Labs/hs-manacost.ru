@@ -172,7 +172,7 @@
 		const path = el('path');
 		const text = node('div');
 		const heading = node('h2', withBase ? current().name : name);
-		path.replaceChildren(picture({ id: tree.id, name }));
+		path.replaceChildren(picture({ id: tree.id, name, img: tree.img }));
 		if (withBase) {
 			path.append(node('span', '→', 'hsa-arrow'), picture(current()));
 			const source = node('small', name);

@@ -77,13 +77,13 @@ final class HS_Card_Library_Art_Frames {
 	 * Sources of a card with ours and the provider's picture added, for a render that came without transparency.
 	 *
 	 * @param string[] $sources Addresses in order.
+	 * @param int      $at      Position of the one just read: ours goes right after it.
 	 * @return string[]
 	 */
-	public static function with_provider( array $sources ): array {
+	public static function with_provider( array $sources, int $at = 0 ): array {
 		if ( 1 !== preg_match( self::RENDER, (string) reset( $sources ), $parts ) ) {
 			return $sources;
 		}
-		$first  = array_shift( $sources );
 		$better = self::better( $parts[1] );
 		foreach ( $sources as $source ) {
 			if ( str_contains( $source, self::PROVIDER ) ) {
@@ -91,8 +91,8 @@ final class HS_Card_Library_Art_Frames {
 				break;
 			}
 		}
-		// The first address is the one being read: the rest follow it.
-		return array_values( array_unique( array_merge( array( $first ), $better, $sources ) ) );
+		array_splice( $sources, $at + 1, 0, array_diff( $better, $sources ) );
+		return $sources;
 	}
 
 	/**

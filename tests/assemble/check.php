@@ -194,8 +194,8 @@ check(HS_Assemble_Data::detail($zero,'standard','BE_044','top')!==null,'An offer
 $unpicked['options'][0]['win_rate']=101;
 check(HS_Assemble_Data::detail($zero,'standard','BE_044','top')===null,'Reject out-of-range values even with zero picks');
 require_once __DIR__ . '/../../wordpress/mu-plugins/common-card-data/renders.php';
-$shown = HS_Assemble_Render::pictures(array('bases' => array(array('id' => 'BE_044')), 'donors' => array(array('id' => 'ZZZ_404'))));
-check(str_starts_with($shown['bases'][0]['img'], 'https://api.hs-manacost.ru/v1/renders/BE_044/normal_512.webp?v=') && '' === $shown['donors'][0]['img'], 'Cards get our picture; the script takes the spare one for the rest');
+$shown = HS_Assemble_Render::pictures(array('id' => 'BE_087', 'bases' => array(array('id' => 'BE_044')), 'donors' => array(array('id' => 'ZZZ_404'))));
+check(str_starts_with($shown['bases'][0]['img'], 'https://api.hs-manacost.ru/v1/renders/BE_044/normal_512.webp?v=') && str_contains($shown['img'], '/BE_087/normal_512.webp?v=') && '' === $shown['donors'][0]['img'], 'Cards get our picture; the script takes the spare one for the rest');
 $n=count($calls);
 check(HS_Assemble_Sync::selection('standard','BE_044','123')===null && count($calls)===$n,'Do not proxy unknown bases');
 check(HS_Assemble_Sync::selection('standard','BE_044','69621')['base']===69621,'Get donors for the other base');

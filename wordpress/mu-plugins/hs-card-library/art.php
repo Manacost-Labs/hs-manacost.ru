@@ -59,7 +59,10 @@ final class HS_Card_Library_Art {
 	private const KEY = '/^[ctu][0-9a-f]{32}$/D';
 
 	/** Hosts the job downloads from. */
-	private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com', 'api.hs-manacost.ru' );
+	private const HOSTS = array( 'art.hearthstonejson.com', 'api.kolodahearthstone.com' );
+
+	/** Our picture server: only a replacement of a card on black is taken from it, pages use it directly. */
+	private const OWN_HOST = 'api.hs-manacost.ru';
 
 	/**
 	 * Pictures this request showed from their source, by key.
@@ -539,12 +542,12 @@ final class HS_Card_Library_Art {
 			foreach ( $round as $key => $at ) {
 				$urls[ $key ] = $jobs[ $key ][ $at ] ?? '';
 			}
-			foreach ( HS_Card_Library_Art_Files::download( $urls, self::HOSTS ) as $key => $body ) {
+			foreach ( HS_Card_Library_Art_Files::download( $urls, array_merge( self::HOSTS, array( self::OWN_HOST ) ) ) as $key => $body ) {
 				$at = $round[ $key ];
 				unset( $pending[ $key ] );
 				if ( '' !== $body && HS_Card_Library_Art_Frames::expected( $key, $urls[ $key ] ) && HS_Card_Library_Art_Frames::opaque( $body ) ) {
 					$opaque[ $key ] ??= $body;
-					$jobs[ $key ]     = HS_Card_Library_Art_Frames::with_provider( $jobs[ $key ] );
+					$jobs[ $key ]     = HS_Card_Library_Art_Frames::with_provider( $jobs[ $key ], $at );
 					$body             = '';
 				}
 				if ( '' !== $body && self::store( $key, $body ) ) {

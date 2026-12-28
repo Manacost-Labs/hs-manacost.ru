@@ -60,7 +60,6 @@ try {
 	const played = gallery.locator('[data-card="BE_044"]:visible');
 	assert.match(await played.innerText(), /РЕ-3-ВЕР/);
 	assert.match(await played.innerText(), /2 существа/);
-	assert.match(await played.locator('img').getAttribute('src'), /renders\/BE_044\/normal_512\.webp|constructed-related\/BE_044\.png$/);
 	await page.evaluate(() => { window.keep = true; });
 	await page.route('**/cards/standard/BE_044/69621*', async route => {
 		const response = await route.fetch();
@@ -197,9 +196,33 @@ try {
 	await touch.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; });
 	// Light text on the dark page itself: a surface of its own stood out as a second dark rectangle.
 	assert.deepEqual(await touch.locator('#hs-assemble').evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]), ['rgba(0, 0, 0, 0)', 'rgb(231, 234, 236)']);
+	const ours = /^https:\/\/api\.hs-manacost\.ru\/v1\/renders\/BE_044\/normal_512\.webp\?v=[a-f0-9]{12}/;
+	assert.match(await touch.locator('[data-card="BE_044"]:visible img').getAttribute('src'), ours);
 	await touch.locator('[data-card="BE_044"]:visible').tap();
 	await touch.locator('#hsa-bases button').first().tap();
 	await touch.locator('#hsa-results').waitFor();
+	assert.match(await touch.locator('#hsa-path img').first().getAttribute('src'), ours, 'The selected card is ours too');
+	// Our server fails: the spare picture loads once. Both fail: the card stays without a picture, and nothing loops.
+	for (const spare of [true, false]) {
+		const failing = await browser.newPage({ viewport:{ width:390, height:844 } });
+		const asked = [];
+		await failing.route('**/*', localOnly);
+		await failing.route(/renders\/BE_044\/|constructed-related\/BE_044\.png/, route => {
+			asked.push(route.request().url());
+			return spare && asked.at(-1).includes('constructed-related')
+				? route.fulfill({ contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="404" height="558"></svg>' }) : route.abort();
+		});
+		await failing.goto(url);
+		const art = failing.locator('#hsa-catalog [data-list=standard] [data-card="BE_044"] img');
+		await failing.waitForFunction(loaded => {
+			const img = document.querySelector('#hsa-catalog [data-list=standard] [data-card="BE_044"] img');
+			return img && (loaded ? img.src.includes('constructed-related') && img.naturalWidth > 0 : img.hidden);
+		}, spare);
+		await failing.waitForTimeout(300);
+		assert.equal(asked.filter(address => address.includes('constructed-related')).length, 1, 'One try of the spare: ' + asked);
+		assert.equal(await art.isVisible(), spare);
+		await failing.close();
+	}
 	await touch.locator('.hsa-donor button').first().tap();
 	await touch.locator('#hsa-preview img').waitFor();
 	const dialog = touch.getByRole('dialog', { name:/Кэрн|Тюремщик/ });

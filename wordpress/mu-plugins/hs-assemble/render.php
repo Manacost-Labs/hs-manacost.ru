@@ -19,7 +19,7 @@ final class HS_Assemble_Render {
 	private const ART = 'https://api.kolodahearthstone.com/uploads/constructed-related/';
 
 	/**
-	 * Add our picture to every card of a selection, on the way out: stored selections do not keep addresses.
+	 * Add our picture to a selection and to every card of it, on the way out: stored selections do not keep addresses.
 	 *
 	 * @param array<string, mixed> $tree Selection.
 	 * @return array<string, mixed>
@@ -29,6 +29,9 @@ final class HS_Assemble_Render {
 			foreach ( $tree[ $list ] ?? array() as $at => $card ) {
 				$tree[ $list ][ $at ]['img'] = self::image( (string) $card['id'] );
 			}
+		}
+		if ( isset( $tree['id'] ) ) {
+			$tree['img'] = self::image( (string) $tree['id'] );
 		}
 		return $tree;
 	}

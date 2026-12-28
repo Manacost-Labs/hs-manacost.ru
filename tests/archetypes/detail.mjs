@@ -167,7 +167,7 @@ await page.keyboard.press('Tab');
 check(await page.locator('#hs-arch-mulligan .hs-alg-tile:focus-visible').evaluate(sharedTile), 'Keyboard preview preserves the shared tile');
 await page.keyboard.press('Escape');
 await tile.click();
-await page.waitForFunction(() => /\/512x\/[A-Za-z0-9_]+\.png$/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
+await page.waitForFunction(() => /\/renders\/[A-Za-z0-9_]+\/normal_512\.webp\?v=/.test(document.querySelector('dialog[open] .hs-lightbox__image')?.getAttribute('src') || ''), null, { timeout: 15000 });
 check(await page.locator('#image-modal:visible').count() === 0 && new URL(page.url()).pathname === `/archetypes/${fixture.top.slug}/`, 'A tile opens the full card in the site lightbox, not a new page');
 await page.keyboard.press('Escape');
 await page.waitForFunction(() => !document.querySelector('dialog[open].hs-lightbox'));
