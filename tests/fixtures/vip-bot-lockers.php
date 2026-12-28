@@ -37,13 +37,34 @@ function wp_generate_uuid4() {
 	static $generation = 0;
 	return 'generation-' . ++$generation;
 }
+function wp_hash( $data, $scheme, $algo ) { return hash_hmac( $algo, $data, 'fixture-' . $scheme ); }
 function home_url( $path ) { return WP_HOME . $path; }
 function get_permalink( $id ) { return home_url( "/vip-$id/" ); }
-function get_the_title( $id ) { return $GLOBALS['title'] . ' ' . $id; }
+function get_the_title( $id ) {
+	if ( isset( $GLOBALS['on_title'] ) ) {
+		$callback = $GLOBALS['on_title'];
+		unset( $GLOBALS['on_title'] );
+		$callback();
+	}
+	return $GLOBALS['title'] . ' ' . $id;
+}
 function get_the_post_thumbnail_url( $id ) { return home_url( "/wp-content/uploads/vip-$id.jpg" ); }
 function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
 function strip_shortcodes( $text ) { return preg_replace( '/\[.*?\]/', '', $text ); }
-function svl_opt( $key ) { return $GLOBALS['default']; }
+function svl_opt( $key ) { return $GLOBALS['default'] ?? '12345'; }
+function fixture_change_default_code( ?string $value ): void {
+	global $default;
+	$old     = $default;
+	$default = $value;
+	// WordPress fires the option-specific actions after updating the option cache.
+	if ( null === $value ) {
+		do_action( 'delete_option_svl_default_code', 'svl_default_code' );
+	} elseif ( null === $old ) {
+		do_action( 'add_option_svl_default_code', 'svl_default_code', $value );
+	} else {
+		do_action( 'update_option_svl_default_code', $old, $value, 'svl_default_code' );
+	}
+}
 function esc_sql( $sql ) { return SQLite3::escapeString( $sql ); }
 function get_post_type( $id ) {
 	return $GLOBALS['db']->querySingle( 'SELECT post_type FROM wp_posts WHERE ID = ' . (int) $id );

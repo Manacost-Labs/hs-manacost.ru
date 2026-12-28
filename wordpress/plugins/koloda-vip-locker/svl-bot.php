@@ -77,7 +77,7 @@ function svl_bot_rest_lockers($request) {
 }
 
 // Only the primary host caches the rendered response. Both hosts can reuse post IDs.
-if (!defined('SVL_BOT_LOCKERS_CACHE_KEY')) define('SVL_BOT_LOCKERS_CACHE_KEY', 'svl_bot_lockers_cache_v1');
+if (!defined('SVL_BOT_LOCKERS_CACHE_KEY')) define('SVL_BOT_LOCKERS_CACHE_KEY', 'svl_bot_lockers_cache_v2');
 const SVL_BOT_LOCKER_IDS = 'svl_bot_locker_ids_v1';
 const SVL_BOT_LOCKER_GENERATION = 'svl_bot_locker_generation';
 
@@ -162,9 +162,8 @@ function svl_bot_locker_posts(string $generation): ?array {
     return $rows;
 }
 
-/** Return a deduplicated list of lockers from shortcodes and Gutenberg blocks. */
-function svl_bot_collect_lockers() {
-    // Only read/write the shared transient when serving the canonical primary host so mirror/alternate-host URLs never poison it.
+/** Keep mirror and alternate-host URLs out of the primary host's rendered response. */
+function svl_bot_can_cache_locker_response(): bool {
     $canonical_host = (defined('MANACOST_PRIMARY_HOST') && is_string(MANACOST_PRIMARY_HOST) && MANACOST_PRIMARY_HOST !== '')
         ? strtolower(rtrim(MANACOST_PRIMARY_HOST, '.'))
         : strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
@@ -179,14 +178,26 @@ function svl_bot_collect_lockers() {
         ? strtolower(rtrim(MANACOST_MIRROR_HOST, '.'))
         : '';
     $is_mirror_host = ($mirror_host !== '' && ($request_host === $mirror_host || $request_host === 'www.' . $mirror_host));
-    $use_cache      = !$is_mirror_host && ($request_host === '' || $canonical_host === '' || $request_host === $canonical_host);
+    return !$is_mirror_host && ($request_host === '' || $canonical_host === '' || $request_host === $canonical_host);
+}
 
+/** Return a deduplicated list of lockers from shortcodes and Gutenberg blocks. */
+function svl_bot_collect_lockers() {
+    $use_cache = svl_bot_can_cache_locker_response();
     $generation = svl_bot_locker_generation();
+    $default_code = function_exists('svl_opt') ? (string) svl_opt('svl_default_code') : '';
+    if ($default_code === '') $default_code = '12345';
+
     $cache_key = SVL_BOT_LOCKERS_CACHE_KEY . '_' . $generation;
     if ($use_cache) {
+        // An older render can finish after the option hook clears the response.
+        // Match the exact code used to render it without putting that code in the transient name.
+        $code_version = wp_hash('svl_bot_lockers|' . $default_code, 'auth', 'sha256');
         $cached = get_transient($cache_key);
-        if (is_array($cached)) {
-            return $cached;
+        if (is_array($cached) && ($cached['code_version'] ?? null) === $code_version
+            && is_array($cached['lockers'] ?? null)
+        ) {
+            return $cached['lockers'];
         }
     }
 
@@ -194,8 +205,6 @@ function svl_bot_collect_lockers() {
     if ($rows === null) {
         return array();
     }
-    $default_code = function_exists('svl_opt') ? (string) svl_opt('svl_default_code') : '';
-    if ($default_code === '') $default_code = '12345';
 
     $out = array();
     $seen = array();
@@ -223,7 +232,7 @@ function svl_bot_collect_lockers() {
         }
     }
     if ($use_cache) {
-        set_transient($cache_key, $out, 15 * MINUTE_IN_SECONDS);
+        set_transient($cache_key, array('code_version' => $code_version, 'lockers' => $out), 15 * MINUTE_IN_SECONDS);
     }
     return $out;
 }

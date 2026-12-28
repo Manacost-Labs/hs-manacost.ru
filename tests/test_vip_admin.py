@@ -197,15 +197,18 @@ class VipBotSecretTest(unittest.TestCase):
 
 
 class VipBotLockersTest(unittest.TestCase):
-    def run_bot(self, body: str, host: str = "hs-manacost.ru") -> dict:
+    def run_bot(self, body: str, host: str = "hs-manacost.ru", *, cache: dict | None = None) -> dict:
         script = f"""
         $_SERVER['HTTP_HOST'] = {json.dumps(host)};
         require 'tests/fixtures/vip-bot-lockers.php';
+        $transients = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
         {body}
         $result['plans'] = $wpdb->plans;
         echo json_encode($result, JSON_THROW_ON_ERROR);
         """
-        done = subprocess.run([PHP_BINARY, "-r", script], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        done = subprocess.run(
+            [PHP_BINARY, "-r", script], cwd=ROOT, input=json.dumps(cache or {}), capture_output=True, text=True, timeout=10,
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stderr, "")
         return json.loads(done.stdout)
@@ -241,32 +244,39 @@ class VipBotLockersTest(unittest.TestCase):
         self.assertEqual(sum(plan.startswith("SCAN") for plan in result["plans"]), 1, result["plans"])
 
     def test_mirror_reuses_ids_without_reading_or_replacing_the_primary_response(self) -> None:
+        primary = self.run_bot("""
+            svl_bot_collect_lockers();
+            $result = ['cache' => $transients];
+        """)
         for seeded in (False, True):
             with self.subTest(seeded=seeded):
                 result = self.run_bot("""
-                    $seed = %s;
                     $cache_key = SVL_BOT_LOCKERS_CACHE_KEY . '_' . svl_bot_locker_generation();
-                    if ($seed) set_transient($cache_key, $seed, 900);
+                    $seed = get_transient($cache_key);
                     $result = [
+                        'seeded' => $seed !== false,
                         'first' => svl_bot_collect_lockers()[0]['url'],
                         'second' => svl_bot_collect_lockers()[0]['image'],
                         'unchanged' => $seed === get_transient($cache_key),
                     ];
-                """ % ("[['url' => 'https://hs-manacost.ru/cached/']]" if seeded else "false"), "hs-manacost.com")
+                """, "hs-manacost.com", cache=primary["cache"] if seeded else None)
+                self.assertEqual(result["seeded"], seeded)
                 self.assertEqual(result["first"], "https://hs-manacost.com/vip-10/")
                 self.assertEqual(result["second"], "https://hs-manacost.com/wp-content/uploads/vip-10.jpg")
                 self.assertTrue(result["unchanged"])
                 self.assertEqual(len(result["plans"]), 2)
+                self.assertTrue(result["plans"][0].startswith("SEARCH" if seeded else "SCAN"), result["plans"])
                 self.assertTrue(result["plans"][1].startswith("SEARCH"), result["plans"])
 
     def test_article_and_default_code_hooks_refresh_immediately(self) -> None:
         result = self.run_bot("""
+            $default = null;
             svl_bot_collect_lockers();
             $db->exec("UPDATE wp_posts SET post_content = '[vip_locker]', post_date = '2026-12-12' WHERE ID = 91");
             do_action('save_post', 91);
             $result = ['added' => svl_bot_collect_lockers()[0]['post_id']];
-            foreach (['add', 'update', 'delete'] as $default) {
-                do_action($default . '_option_svl_default_code', 'svl_default_code');
+            foreach (['ADDED', 'UPDATED', null] as $value) {
+                fixture_change_default_code($value);
                 $result['defaults'][] = svl_bot_collect_lockers()[0]['code'];
             }
             $db->exec("UPDATE wp_posts SET post_status = 'trash' WHERE ID = 91");
@@ -280,10 +290,34 @@ class VipBotLockersTest(unittest.TestCase):
             $result['deleted'] = svl_bot_collect_lockers()[0]['post_id'];
         """)
         self.assertEqual(result["added"], 91)
-        self.assertEqual(result["defaults"], ["add", "update", "delete"])
+        self.assertEqual(result["defaults"], ["ADDED", "UPDATED", "12345"])
         self.assertEqual(result["trashed"], 10)
         self.assertEqual(result["restored"], 91)
         self.assertEqual(result["deleted"], 10)
+
+    def test_default_code_change_during_render_cannot_restore_an_old_response(self) -> None:
+        result = self.run_bot("""
+            $default = null;
+            foreach (['ADDED', 'UPDATED', null] as $value) {
+                $on_title = static function () use ($value) {
+                    fixture_change_default_code($value);
+                };
+                $result['during'][] = svl_bot_collect_lockers()[2]['code'];
+                $rows = svl_bot_collect_lockers();
+                $result['next'][] = $rows[2]['code'];
+                $result['warm'][] = svl_bot_collect_lockers() === $rows;
+                $result['keys'][] = array_keys($transients);
+                $now += 900;
+            }
+        """)
+        self.assertEqual(result["during"], ["12345", "ADDED", "UPDATED"])
+        self.assertEqual(result["next"], ["ADDED", "UPDATED", "12345"])
+        self.assertEqual(result["warm"], [True] * 3)
+        self.assertEqual(len(result["plans"]), 6)
+        self.assertEqual(sum(plan.startswith("SCAN") for plan in result["plans"]), 1, result["plans"])
+        for keys in result["keys"]:
+            for code in ("ADDED", "UPDATED", "12345"):
+                self.assertNotIn(code, " ".join(keys))
 
     def test_concurrent_publication_cannot_be_undone_by_an_older_query(self) -> None:
         result = self.run_bot("""
