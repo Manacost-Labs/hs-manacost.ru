@@ -222,6 +222,7 @@ integration:
 	@bash ops/integration/streamers.sh
 	@bash ops/integration/cosmetics.sh
 	@bash ops/integration/leaderboards.sh
+	@bash ops/integration/new-home.sh
 	@bash ops/integration/assemble.sh
 	@bash ops/integration/bg-heroes.sh
 	@bash ops/integration/card-library.sh

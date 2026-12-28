@@ -272,22 +272,25 @@ await page.locator('#hs-hdr-panel [data-hs-level="root"] .hs-hdr__pfoot a').last
 await page.keyboard.press('Tab');
 check(await page.locator('#hs-hdr-panel').isHidden(), 'Tab past the end of the panel closes it');
 // Things under the shade that the document cannot stop: an ad frame and a button with its own handler.
-await page.evaluate(() => {
+await page.click('.hs-hdr__menu');
+const under = await page.evaluate(() => {
+	const edge = Math.ceil(document.querySelector('#hs-hdr-panel').getBoundingClientRect().bottom);
 	window.hsUnderShade = 0;
 	const frame = document.createElement('iframe');
 	frame.srcdoc = '<body style="margin:0;background:#c00">ad</body>';
-	frame.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:120px;border:0;z-index:9995';
+	frame.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:60px;border:0;z-index:9995';
 	const button = document.createElement('button');
 	button.textContent = 'own handler';
-	button.style.cssText = 'position:fixed;left:0;bottom:130px;width:100%;height:60px;z-index:9995';
+	button.style.cssText = `position:fixed;left:0;top:${edge + 4}px;width:100%;height:30px;z-index:9995`;
 	button.addEventListener('click', () => { window.hsUnderShade++; });
 	document.body.append(frame, button);
+	return edge + 20;
 });
-await page.click('.hs-hdr__menu');
+check(under < 780, 'The open panel leaves a place to tap beside it');
 const before = page.url();
-check(await page.evaluate(() => [[200, 820], [200, 684]].every(([x, y]) => document.elementFromPoint(x, y).closest('.hs-hdr__shade'))), 'The shade covers the page: an ad frame and buttons under it get no tap');
+check(await page.evaluate(y => [820, y].every(top => document.elementFromPoint(200, top).closest('.hs-hdr__shade')), under), 'The shade covers the page: an ad frame and buttons under it get no tap');
 check(await page.locator('.hs-hdr__shade').evaluate(el => getComputedStyle(el).cursor) === 'pointer', 'The shade looks clickable, so iOS Safari delivers its tap');
-await page.mouse.click(200, 684);
+await page.mouse.click(200, under);
 check(await page.locator('#hs-hdr-panel').isHidden() && page.url() === before && await page.evaluate(() => window.hsUnderShade) === 0, 'A tap on the shade closes the panel and reaches nothing under it');
 await page.click('.hs-hdr__menu');
 await page.mouse.click(200, 820);

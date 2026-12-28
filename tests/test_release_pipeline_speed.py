@@ -423,6 +423,7 @@ class PipelineCapacityTests(unittest.TestCase):
             "bg-games": "ops/integration/bg-games.sh",
             "bg-video": "ops/integration/bg-video.sh",
             "leaderboards": "ops/integration/leaderboards.sh",
+            "new-home": "ops/integration/new-home.sh",
             "streamers": "ops/integration/streamers.sh",
             "cosmetics": "ops/integration/cosmetics.sh",
             "fun-decks": "ops/integration/fun-decks.sh",
