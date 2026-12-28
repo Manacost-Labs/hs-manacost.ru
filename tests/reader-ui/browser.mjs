@@ -466,7 +466,7 @@ try {
       youtubeUrl: 'https://youtube.com/@Manacost',
     }),
   });
-  communityIdentity = { canModerateComments: true, paidSubscriber: true, commentingBlocked: false };
+  communityIdentity = { canModerateComments: true, paidSubscriber: true, siteAuthor: true, commentingBlocked: false };
   for (const width of [1440, 1024, 768, 560, 390, 361, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await ready();
@@ -476,6 +476,7 @@ try {
     assert.equal(await page.locator('[data-mc-reader-root]').getAttribute('data-reader-checking'), null, 'the sign-in placeholder clears once signed in');
     await page.locator('[data-reader-paid]').waitFor({ state: 'visible' });
     await page.locator('[data-reader-administrator]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-reader-site-author]').isVisible(), false, 'an administrator who also writes keeps one mark');
     await page.locator('[data-reader-avatar-image]').waitFor({ state: 'visible' });
     assert.match(await page.locator('[data-reader-avatar-image]').getAttribute('src'), /default-avatar\.webp\?ver=a1b2c3d4e5f6$/);
     await assertFits();

@@ -73,6 +73,8 @@
 .mc-profile .mc-profile__meta a:hover{text-decoration:underline;text-underline-offset:3px;}
 .mc-profile .mc-profile__meta img{display:block;width:22px;height:22px;margin:0;object-fit:contain;}
 .mc-profile .mc-profile__meta svg{flex:none;width:18px;height:18px;fill:currentColor;}
+.mc-profile .mc-profile__role::before{content:"";flex:none;width:30px;height:30px;margin-block:-4px -2px;background:url(roles/administrator.svg?v=1585f6e5) center/contain no-repeat;}
+.mc-profile .mc-profile__role--author::before{width:26px;background-image:url(roles/author.svg?v=1585f6e5);}
 .mc-profile .mc-profile__hero .mc-profile__meta .mc-profile__paid{color:var(--mc-p-gold);}
 .mc-profile .mc-profile__hero .mc-profile__meta .mc-profile__id{color:#9fb3c4;font-variant-numeric:tabular-nums;}
 .mc-profile .mc-profile__hero .mc-profile__bio{margin:0;color:#dce6ef;font:400 16px/24px var(--mc-ui-body);white-space:pre-wrap;}

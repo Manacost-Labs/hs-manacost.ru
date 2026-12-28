@@ -354,3 +354,31 @@ test('a thread shows a subscriber name style only while the subscription is conf
     const author = await firstAuthor(f); assert.deepEqual([author.nick, author.frame], [null, 'dragon']);
   }
 });
+
+test('the author mark comes only from the site list and shows in the thread and on the profile', async t => {
+  const store = new ReaderStore({ encryptionKey: randomBytes(32) }); t.after(() => store.close());
+  const issuer = 'https://hearthpulse.net/identity';
+  const profiles = new ReaderProfiles({ db: store.db, issuer }), comments = new ReaderComments({ db: store.db, issuer });
+  const numbers = new Set();
+  const community = { comments, entitlements: { get: async () => new Map() }, siteAuthors: { get: async () => numbers },
+    permissions: { get: async ids => new Map(ids.map(id => [id, false])) },
+    editorial: { get: async ids => new Map(ids.map(postId => [postId, { postId, allowed: true, title: 'Пилот', path: '/pilot/' }])) } };
+  const handle = createReaderHandler({ origin, store, profiles, community, csrfKey: randomBytes(32),
+    identity: { verify: async () => true, profile: async () => ({ displayName: 'Читатель' }) } });
+  const own = {};
+  for (const subject of ['writer', 'visitor']) {
+    const { id } = store.createSession({ userId: subject, upstreamToken: 'synthetic-token', ttlMs: 300000 });
+    own[subject] = async path => (await handle(new Request(origin + path, { headers: { cookie: `__Host-manacost_reader=${id}` } }))).json();
+    const { profile } = await own[subject]('/reader-api/v1/me'); own[subject].number = profile.number; own[subject].id = profile.id;
+    comments.submit(subject, { postId: 17, body: 'Полезная статья', parentId: null, operationId: randomUUID(), profileVersion: profile.version, attachmentId: null });
+  }
+  numbers.add(own.writer.number);
+  const read = async path => (await handle(new Request(origin + path))).json();
+  const thread = await read('/reader-api/v1/threads/17/comments');
+  assert.deepEqual(new Map(thread.items.map(({ author }) => [author.number, author.siteAuthor])), new Map([[own.writer.number, true], [own.visitor.number, false]]));
+  for (const subject of ['writer', 'visitor']) {
+    assert.equal((await read(`/reader-api/v1/readers/${own[subject].number}`)).profile.siteAuthor, subject === 'writer');
+    assert.equal((await read(`/reader-api/v1/readers/${own[subject].id}`)).profile.siteAuthor, subject === 'writer', 'old profile links too');
+    assert.equal((await own[subject]('/reader-api/v1/community/me')).siteAuthor, subject === 'writer');
+  }
+});

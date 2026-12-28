@@ -2,7 +2,7 @@ import { ReaderReadingHistory } from './reading-history.js';
 import { ReaderComments } from './comments-store.js';
 import { ReaderCommentAttachments } from './comment-attachments.js';
 import { ReaderArticleFavorites } from './article-favorites.js';
-import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient } from './community-clients.js';
+import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient, createSiteAuthorsClient } from './community-clients.js';
 
 /** Validate the deployment and identity boundary before creating the community tables. */
 export function createCommunity({ options, db, cursorKey, env = process.env, transport = fetch }) {
@@ -13,12 +13,12 @@ export function createCommunity({ options, db, cursorKey, env = process.env, tra
     && options.deployment === 'production' && options.origin === 'https://hs-manacost.ru'
     && options.issuer === 'https://hearthpulse.net/identity' && options.clientId === 'manacost-reader-production';
   if (!staging && !production) throw new Error('Community requires an explicit Manacost identity boundary');
-  const editorial = createEditorialClient({ key: env.READER_EDITORIAL_KEY,
+  const signed = { key: env.READER_EDITORIAL_KEY,
     username: env.READER_EDITORIAL_USERNAME, password: env.READER_EDITORIAL_PASSWORD,
-    origin: options.origin, editorialOrigin: env.READER_EDITORIAL_ORIGIN }, transport);
-  const favoriteEditorial = createFavoriteEditorialClient({ key: env.READER_EDITORIAL_KEY,
-    username: env.READER_EDITORIAL_USERNAME, password: env.READER_EDITORIAL_PASSWORD,
-    origin: options.origin, editorialOrigin: env.READER_EDITORIAL_ORIGIN }, transport);
+    origin: options.origin, editorialOrigin: env.READER_EDITORIAL_ORIGIN };
+  const editorial = createEditorialClient(signed, transport);
+  const favoriteEditorial = createFavoriteEditorialClient(signed, transport);
+  const siteAuthors = createSiteAuthorsClient(signed, transport);
   const entitlements = createPaidTitleClient(options, transport);
   const permissions = createReaderPermissionsClient(options, transport);
   const attachments = new ReaderCommentAttachments({ db, issuer: options.issuer });
@@ -26,5 +26,5 @@ export function createCommunity({ options, db, cursorKey, env = process.env, tra
   const favorites = new ReaderArticleFavorites({ db, issuer: options.issuer, cursorKey });
   const history = new ReaderReadingHistory({ db });
   const boundary = Object.freeze({ origin: options.origin, deployment: options.deployment });
-  return { comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, boundary };
+  return { comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, siteAuthors, boundary };
 }

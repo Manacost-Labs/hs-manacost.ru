@@ -57,6 +57,20 @@ for the starter set. IDs the library does not know are skipped.
 
 A changed file in `frames/` needs a new `?v=` in `profile-look.php`,
 `profile-look.js` and `comments.js`. The test prints the value.
+A changed file in `roles/` needs the same in `comments.css` and `profile.css`.
+
+## Administrator and site author
+
+A mug stands beside an administrator, an inkwell beside a site author, both with
+the word. An administrator who also writes gets only the mug. The administrator
+comes from HearthPulse. The site author comes from WordPress: whoever manages
+users opens Users, the author's card, and enters «ID профиля», the number from
+the author's cabinet (`ID 12`, `12` and the profile address all work). An empty
+field, or a user who may no longer write articles, has no mark.
+
+The service reads the list from WordPress and keeps it for ten minutes, so a new
+mark can take that long to show. A failed read keeps the last list. The mark
+grants no rights and does not open subscriber name styles.
 
 ## User experience
 

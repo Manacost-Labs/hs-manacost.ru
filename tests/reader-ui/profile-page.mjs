@@ -70,7 +70,7 @@ const server = createServer(async (request, response) => {
     publicReads++; if (readerHold) await readerHold.promise;
     const profile = others[reader]?.();
     return json(profile ? 200 : 404, profile ? { profile: { id: uuid, number: Number(reader), profileUrl: `/user/${reader}/`, avatarVersion: null, avatarUrl: null,
-      paidSubscriber: false, administrator: false, twitchUrl: null, youtubeUrl: null, comments: 0, ...profile }, recent: [] } : { error: 'not_found' });
+      paidSubscriber: false, administrator: false, siteAuthor: true, twitchUrl: null, youtubeUrl: null, comments: 0, ...profile }, recent: [] } : { error: 'not_found' });
   }
   if (pathname === '/reader-auth/logout') { signedIn = false; return json(204); }
   if (pathname === '/reader-api/v1/profile' && request.method === 'PATCH') {
@@ -94,7 +94,7 @@ const server = createServer(async (request, response) => {
   }
   if (pathname === '/reader-api/v1/favorites') return json(200, { items: [], nextCursor: null });
   if (pathname === '/reader-api/v1/community/activity') return json(200, { totals: { comments: 0, reactions: 0 }, comments: [], replies: [] });
-  if (pathname === '/reader-api/v1/community/me') return json(200, { canModerateComments: false, paidSubscriber: subscriber, commentingBlocked: false });
+  if (pathname === '/reader-api/v1/community/me') return json(200, { canModerateComments: false, paidSubscriber: subscriber, siteAuthor: true, commentingBlocked: false });
   return json(404, { error: 'not_found' });
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -121,6 +121,7 @@ try {
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.dataset.readerTab)), ['favorites', 'comments', 'settings']);
 
+  await expect(page.locator('[data-reader-site-author]')).toBeVisible(); await expect(page.locator('[data-reader-administrator]')).toBeHidden();
   // Covers and frames show at once, save alone and never lose a click made during another save.
   await page.getByRole('tab', { name: 'Настройки' }).click();
   const art = account.locator('[data-profile-art]'), frame = account.locator('[data-profile-frame]');
@@ -291,6 +292,8 @@ try {
   await expect(page.getByRole('button', { name: /Изменить профиль|Выйти/ })).toHaveCount(0);
   await expect(publicView.locator('[data-profile-art]')).toHaveAttribute('src', /covers\/ragnaros\.webp$/);
   await expect(publicView.locator('[data-profile-frame]')).toHaveAttribute('src', /frames\/fire\.svg\?v=[a-f0-9]{8}$/);
+  await expect(publicView.locator('[data-public-profile-site-author]')).toHaveText('Автор'); await expect(publicView.locator('[data-public-profile-site-author]')).toBeVisible();
+  await expect(publicView.locator('[data-public-profile-administrator]')).toBeHidden();
   await expect(visitorHeading).toHaveAttribute('data-nick', 'golden');
   await expect(publicView.locator('[data-profile-title]')).toHaveText('Коллекционер');
   await expect(publicView.locator('[data-profile-phrase]')).toHaveText('Хорошо сыграно!');

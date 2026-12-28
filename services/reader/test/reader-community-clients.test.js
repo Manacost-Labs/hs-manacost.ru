@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHmac } from 'node:crypto';
-import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient } from '../community-clients.js';
+import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient, createSiteAuthorsClient } from '../community-clients.js';
 import paths from './article-paths.json' with { type: 'json' };
 
 const editorial = { key: 'x'.repeat(43), username: 'synthetic-editorial', password: 'y'.repeat(43),
@@ -141,4 +141,31 @@ test('permissions use the exact authenticated server bridge and reject stale-sha
   await assert.rejects(client.get(['admin', 'admin']));
   await assert.rejects(createReaderPermissionsClient(options, async () => new Response('down', { status: 503 })).get(['admin']));
   await assert.rejects(createReaderPermissionsClient(options, async () => Response.json({ enormous: 'x'.repeat(33000) })).get(['admin']));
+});
+
+test('the list of site authors is signed, cached and survives an outage of WordPress', async () => {
+  let time = 1000, answer = { site: 'test.hs-manacost.ru', authors: [12, 7] };
+  const calls = [];
+  const client = createSiteAuthorsClient(editorial, async (url, options) => { calls.push({ url, options });
+    return answer ? Response.json(answer) : new Response('{}', { status: 400 }); }, () => time);
+  assert.deepEqual([...await client.get()], [12, 7], 'the first comments wait for the list');
+  const read = async () => { await client.get(); await new Promise(setImmediate); return [...await client.get()]; };
+  assert.deepEqual(await read(), [12, 7]); assert.deepEqual(await read(), [12, 7]);
+  assert.equal(calls.length, 1, 'the list is kept for ten minutes');
+  assert.equal(calls[0].url, 'http://127.0.0.1:18185/wp-json/manacost-reader/v1/threads');
+  assert.equal(calls[0].options.body, '{"authors":true}');
+  assert.match(calls[0].options.headers['x-reader-signature'], /^[a-f0-9]{64}$/);
+  answer = { site: 'test.hs-manacost.ru', authors: [7] }; time += 600001;
+  assert.deepEqual(await read(), [7]);
+  for (const bad of [null, { site: 'hs-manacost.ru', authors: [1] }, { site: 'test.hs-manacost.ru', authors: ['1'] }, { site: 'test.hs-manacost.ru', authors: Array.from({ length: 201 }, (_, index) => index + 1) }, { site: 'test.hs-manacost.ru', authors: [1], extra: 1 }]) {
+    answer = bad; time += 600001;
+    assert.deepEqual(await read(), [7], 'a failed read keeps the last good list');
+  }
+  assert.equal(calls.length, 7, 'a failed read is not repeated at once');
+});
+
+test('the first read of site authors never holds comments longer than the caller allows', async () => {
+  const client = createSiteAuthorsClient(editorial, (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
+  const abort = new AbortController(); const list = client.get(abort.signal); abort.abort();
+  assert.equal((await list).size, 0);
 });

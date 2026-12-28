@@ -198,6 +198,9 @@ export class ReaderComments {
     if (!Array.isArray(ids) || ids.length > 20 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !UUID.test(id))) fail(400, 'invalid_input');
     return new Map(this.db.prepare(`SELECT id, subject FROM reader_profiles WHERE issuer=? AND id IN (${ids.map(() => '?').join(',') || "''"})`).all(this.issuer, ...ids).map(row => [row.id, row.subject]));
   }
+  numberForSubject(subject) {
+    return this.db.prepare('SELECT public_number FROM reader_profiles WHERE issuer=? AND subject=?').get(this.issuer, subject)?.public_number ?? null;
+  }
   review(id, { version, decision, actor } = {}) {
     if (typeof id !== 'string' || !UUID.test(id) || !Number.isSafeInteger(version) || version < 1 || !['publish', 'reject'].includes(decision) || typeof actor !== 'string' || !actor.trim() || actor.length > 256) fail(400, 'invalid_input');
     const now = this.now(); this.db.exec('BEGIN IMMEDIATE');

@@ -29,8 +29,9 @@ of WordPress users and cookies.
   change shows without editing comments. A subscriber's name style is sent only
   while the subscription or the administrator right is confirmed.
 - The thread shows social link indicators. The public profile displays the
-  links. The service verifies paid and administrator badges separately. A
-  failed entitlement check omits the badge. Privileged actions require a
+  links. The service verifies paid and administrator badges separately, and
+  `siteAuthor` comes from the list kept in WordPress. A failed entitlement
+  check omits the badge. Privileged actions require a
   current permission check regardless of any displayed badge.
 
 ## API contracts
@@ -69,6 +70,12 @@ HMAC-SHA256 of the method, REST route, Unix timestamp and raw body joined by
 newlines, with a 60-second tolerance. The [internal nginx location](../../ops/reader/internal-editorial.conf)
 keeps browser credentials and Basic authentication out of PHP. A denial
 contains only `postId` and `allowed:false`.
+
+The body `{"authors":true}` on the same `threads` route returns
+`{site, authors}`: up to 200 profile numbers of site authors from the
+`hs_reader_author_number` user meta. It shares the route because the nginx
+listener admits only the two reviewed paths. An older WordPress release refuses
+the body, and the author mark is then absent.
 
 Both features require a published, password-free post with a permalink on
 the configured WordPress origin. Editors can disable discussion per post.

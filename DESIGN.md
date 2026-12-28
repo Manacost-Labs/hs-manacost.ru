@@ -412,7 +412,9 @@ popover that visually leaves the document plane.
 
 Do not stack nested shadows or use a glow to imitate premium status (a name style is the reader's own choice). Subscriber
 and administrator roles are communicated by a compact badge, readable label,
-and server truth—not elevation.
+and server truth—not elevation. The administrator has a mug and a site author an
+inkwell (`roles/`), each a drawn object beside its word, without a plate. Name,
+role and date share one text baseline; the drawing never makes the row higher.
 
 Interaction transitions last 120–160ms and affect only color, opacity, and at
 most a 1px translation. Under `prefers-reduced-motion: reduce`, remove optional
@@ -652,7 +654,7 @@ write. Those flows require separate staging evidence before release.
 - Use white space and typography to organize the account.
 - Keep the favorite class as compact metadata beside the profile information.
 - Open saved articles first, as the tab right under the profile header.
-- Keep labels beside Twitch, YouTube, subscriber, and administrator marks where
+- Keep labels beside Twitch, YouTube, subscriber, administrator, and site author marks where
   space permits.
 - Preserve drafts and stable geometry through loading and errors.
 - Reuse semantic identity, button, field, badge, and status primitives.

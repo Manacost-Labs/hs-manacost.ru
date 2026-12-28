@@ -49,29 +49,38 @@ export function validPublicArticlePath(path) {
   } catch { return false; }
 }
 
-/** Only an authenticated, freshly checked editorial response can permit article data. */
-function createArticleClient({ key, username, password, origin, editorialOrigin }, route, transport = fetch) {
+/** One signed read of the loopback WordPress route; the answer always names its site. */
+function createEditorialRead({ key, username, password, origin, editorialOrigin }, route, transport) {
   const site = EDITORIAL_ORIGINS.get(origin);
   const localOrigin = LOCAL_EDITORIAL_ORIGINS.get(origin);
   if (typeof key !== 'string' || key.length < 43 || typeof username !== 'string' || !/^[a-z0-9-]{1,64}$/.test(username)
     || typeof password !== 'string' || password.length < 43 || !site || typeof route !== 'string'
     || (editorialOrigin !== undefined && editorialOrigin !== localOrigin)) throw new Error('Editorial configuration invalid');
   const url = `${localOrigin}/wp-json${route}`;
+  return async (input, field, parent = AbortSignal.timeout(2000)) => {
+    const signal = AbortSignal.any([parent, AbortSignal.timeout(2000)]);
+    const body = JSON.stringify(input); const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac('sha256', key).update(`POST\n${route}\n${timestamp}\n${body}`).digest('hex');
+    const response = await transport(url, { method: 'POST', redirect: 'error', signal, body,
+      headers: { authorization: basic(username, password), 'content-type': 'application/json',
+        'x-reader-time': timestamp, 'x-reader-signature': signature } });
+    const data = await boundedJSON(response, signal);
+    if (!exactKeys(data, ['site', field]) || data.site !== site || !Array.isArray(data[field])) throw new Error('Invalid editorial response');
+    return data[field];
+  };
+}
+
+/** Only an authenticated, freshly checked editorial response can permit article data. */
+function createArticleClient(config, route, transport = fetch) {
+  const read = createEditorialRead(config, route, transport);
   return {
-    async get(ids, parent = AbortSignal.timeout(2000)) {
+    async get(ids, parent) {
       batch(ids, id => Number.isSafeInteger(id) && id > 0);
-      const signal = AbortSignal.any([parent, AbortSignal.timeout(2000)]);
-      const body = JSON.stringify({ ids }); const timestamp = String(Math.floor(Date.now() / 1000));
-      const signature = createHmac('sha256', key).update(`POST\n${route}\n${timestamp}\n${body}`).digest('hex');
-      const response = await transport(url, { method: 'POST', redirect: 'error', signal, body,
-        headers: { authorization: basic(username, password), 'content-type': 'application/json',
-          'x-reader-time': timestamp, 'x-reader-signature': signature } });
-      const data = await boundedJSON(response, signal);
-      if (!exactKeys(data, ['site', 'threads']) || data.site !== site
-        || !Array.isArray(data.threads) || data.threads.length !== ids.length) throw new Error('Invalid editorial response');
+      const threads = await read({ ids }, 'threads', parent);
+      if (threads.length !== ids.length) throw new Error('Invalid editorial response');
       const result = new Map();
       for (let index = 0; index < ids.length; index++) {
-        const item = data.threads[index];
+        const item = threads[index];
         if (item?.postId !== ids[index] || typeof item.allowed !== 'boolean'
           || !exactKeys(item, item.allowed ? ['postId', 'allowed', 'title', 'path'] : ['postId', 'allowed'])) throw new Error('Invalid editorial record');
         if (item.allowed && (typeof item.title !== 'string' || item.title.length > 1000
@@ -91,6 +100,34 @@ export function createEditorialClient(config, transport = fetch) {
 /** Saving an article uses its own editorial predicate and never trusts a browser title/path. */
 export function createFavoriteEditorialClient(config, transport = fetch) {
   return createArticleClient(config, '/manacost-reader/v1/favorites', transport);
+}
+
+/**
+ * Profile numbers of the people who write for the site, set in their WordPress user cards.
+ *
+ * A mark beside a name and nothing more: it never grants a right. The list is read again in the background, and a
+ * failed read keeps the last good list, so comments wait for it only right after a start of the service.
+ */
+export function createSiteAuthorsClient(config, transport = fetch, now = Date.now) {
+  const read = createEditorialRead(config, '/manacost-reader/v1/threads', transport);
+  let numbers = new Set(), due = 0, ready = false, loading = null;
+  async function load() {
+    due = now() + 60000;
+    try {
+      const authors = await read({ authors: true }, 'authors');
+      if (authors.length > 200 || !authors.every(number => Number.isSafeInteger(number) && number > 0)) return;
+      numbers = new Set(authors); ready = true; due = now() + 600000;
+    } catch { /* The next read is in a minute. */ } finally { loading = null; }
+  }
+  return {
+    async get(signal = AbortSignal.timeout(2000)) {
+      if (!loading && now() >= due) loading = load();
+      if (loading && !ready && !signal.aborted) {
+        await Promise.race([loading, new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))]);
+      }
+      return numbers;
+    },
+  };
 }
 
 /** Current canonical roles, never a cached token/browser claim. Failure denies privileged operations. */

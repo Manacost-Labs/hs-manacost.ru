@@ -244,7 +244,8 @@ echo json_encode($GLOBALS['assets']);'''
         # The private reading history of the same day took about 2.5 KB.
         # Name styles, titles, phrases, effects, colours and favourite cards of a
         # profile (owner request, 2026-12-28) took about 36 KB, 5 KB of it on articles.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 234_500)
+        # The marks of an administrator and a site author (same day) took about 1.5 KB.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 236_000)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)
@@ -257,8 +258,8 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertLessEqual((PHP.parent / 'header-session.js').stat().st_size, 2_900)
         # +2.6 KB: one-click comment sign-in (owner request, 2026-12).
         # +1.5 KB: frame, name style and title of an author (owner request, 2026-12-28).
-        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 44_000)
-        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 20_000)
+        self.assertLessEqual((PHP.parent / 'comments.js').stat().st_size, 44_200)
+        self.assertLessEqual((PHP.parent / 'comments.css').stat().st_size, 20_400)
 
     @classmethod
     def setUpClass(cls):
