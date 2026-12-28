@@ -3,6 +3,8 @@
 @media screen and (min-width: 1165px) {
     body.td-boxed-layout {
         isolation: isolate;
+        /* The zoomed landscape needs the full poster on a laptop too. The impression counter reads the same variable. */
+        --mc-compact-src: var(--mc-full-art);
         /* 100vw includes a classic scrollbar. Leave its 17px out, so the art never slips under the column. */
         --mc-gutter: calc((100vw - 17px - var(--mc-column)) / 2);
         --mc-scene: 212vw;
@@ -58,9 +60,34 @@
 @media screen and (min-width: 1600px) {
     /* The subjects stand in the middle of a gutter, so the clickable field takes all of it. */
     .mc-wallpaper-gutter { width: calc((100% - var(--mc-column)) / 2); }
-    body.td-boxed-layout { --mc-compact-art: var(--mc-full-art); }
 }
-@media screen and (min-width: 768px) and (max-width: 1319.98px) {
+@media screen and (min-width: 768px) and (max-width: 1164.98px) {
     /* Dissolve the bright clouds around the dragon, which otherwise outline a square in the masthead. */
     .mc-wallpaper-link > .mc-wallpaper-wing-right::before { mask-image: radial-gradient(closest-side, black 78%, transparent); }
+}
+@media screen and (min-width: 1165px) and (max-width: 1439.98px) {
+    /* A laptop has room for the whole height of the masthead beside the logo and the banner. */
+    body.td-boxed-layout {
+        --mc-wing-height: 164px;
+        --mc-wing-center: 88px;
+        /* The art ends at 170px. Keep the menu at 174px, as on the front page (hs-manacost-site-header). */
+        --hh-partner-height: 270px;
+    }
+    /* The dragon together with its Sirus logo and age mark: 620x795px of the poster from 1715,190. */
+    .mc-wallpaper-link > .mc-wallpaper-wing-right { width: calc(var(--mc-wing-height) * 620 / 795); }
+    .mc-wallpaper-link > .mc-wallpaper-wing-right::before {
+        background-position: 96.35% 26.95%;
+        background-size: 387.1% auto;
+        mask-image: radial-gradient(closest-side, black 88%, transparent);
+    }
+    /* End the social links and the theme switch above the banner, not above the dragon. 1068px is the row they end. */
+    body.td-boxed-layout:has(> .site-partnership, #td-outer-wrap > .site-partnership) .td-header-style-1 .td-header-sp-top-widget {
+        right: calc((1068px - var(--mc-banner-width) - var(--mc-logo-width) - var(--mc-logo-gap)) / 2);
+    }
+}
+@media screen and (min-width: 1320px) and (max-width: 1439.98px) {
+    /* A 100px gutter makes the subjects tiny. They are large in the masthead, so bring the gutter pair in
+       when the masthead scrolls away: the theme then marks its menu with td-affix. */
+    body.td-boxed-layout:has(> .site-partnership, #td-outer-wrap > .site-partnership):has(.td-header-style-1):not(:has(.td-header-menu-wrap.td-affix))::after { opacity: 0; }
+    body.td-boxed-layout::after { transition: opacity .25s; }
 }
