@@ -51,10 +51,11 @@
 				const canvas = document.createElement( 'canvas' ), side = Math.min( width, height );
 				canvas.width = canvas.height = Math.min( 512, side );
 				const context = canvas.getContext( '2d' );
-				// A browser that hides its canvas gives noise back: such a photo goes as it is.
+				// A browser that hides its canvas gives noise back: such a photo goes as it is. A shift that nobody sees is fine.
 				context.fillStyle = '#123456';
 				context.fillRect( 0, 0, 1, 1 );
-				if ( context.getImageData( 0, 0, 1, 1 ).data.join() !== '18,52,86,255' ) throw new Error( 'canvas_hidden' );
+				const probe = context.getImageData( 0, 0, 1, 1 ).data;
+				if ( [ 18, 52, 86, 255 ].some( ( value, index ) => Math.abs( probe[ index ] - value ) > 8 ) ) throw new Error( 'canvas_hidden' );
 				context.clearRect( 0, 0, 1, 1 );
 				context.imageSmoothingQuality = 'high';
 				context.drawImage( image, ( width - side ) / 2, ( height - side ) / 2, side, side, 0, 0, canvas.width, canvas.height );
@@ -62,7 +63,8 @@
 				let small = await encode( 'image/webp' );
 				// Safari has no WebP and gives PNG, ten times heavier for a photo. PNG stays for pictures that may be transparent.
 				if ( small?.type !== 'image/webp' && file.type === 'image/jpeg' ) small = await encode( 'image/jpeg' );
-				if ( small && avatarTypes.has( small.type ) ) return small;
+				// Over 16 megapixels the service refuses the original whatever it weighs.
+				if ( small && avatarTypes.has( small.type ) && ( small.size < file.size || width * height > 16e6 ) ) return small;
 			}
 		} catch ( error ) { /* The service gives its own answer about a file that this browser cannot read. */ }
 		return file.size > maxAvatarBytes ? null : file;

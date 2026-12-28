@@ -515,6 +515,8 @@ try {
       own.bio = 'Щука '.repeat(56).trim(); await page.reload(); await page.setViewportSize({ width: 320, height: 900 });
       await expect(account.locator('[data-reader-preview-bio]')).toHaveText(own.bio);
       assert.ok(await account.locator('[data-reader-preview-bio]').evaluate(node => node.scrollHeight <= node.clientHeight), 'the whole text is visible');
+      own.bio = Array.from({ length: 17 }, (_, index) => `${index + 1}. Колода`).join('\n'); await page.reload(); await expect(account.locator('[data-reader-preview-bio]')).toContainText('17. Колода');
+      assert.ok(await account.locator('[data-reader-preview-bio]').evaluate(node => node.scrollHeight <= node.clientHeight), 'a list of short lines is visible too');
       await page.setViewportSize({ width: 1280, height: 900 });
     },
     async 'unsaved text asks before leaving and before the logout'() {
@@ -570,11 +572,12 @@ try {
         const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, 0.9));
         if (how === 'safari') HTMLCanvasElement.prototype.toBlob = function (done, kind, quality) { toBlob.call(this, done, kind === 'image/webp' ? 'image/png' : kind, quality); };
         if (how === 'noise') CanvasRenderingContext2D.prototype.getImageData = function (...area) { const data = getImageData.apply(this, area); data.data.fill(7); return data; };
+        if (how === 'tint') CanvasRenderingContext2D.prototype.getImageData = function (...area) { const data = getImageData.apply(this, area); data.data[1] += 2; return data; };
         const files = new DataTransfer(); files.items.add(new File([blob], 'photo', { type: mime }));
         const field = document.querySelector('[data-reader-avatar-input]'); field.files = files.files; field.dispatchEvent(new Event('change', { bubbles: true }));
         return blob.size;
       }, [change, type]);
-      for (const [index, [change, given, type]] of [['safari', 'image/jpeg', 'image/jpeg'], ['safari', 'image/png', 'image/png'], ['noise', 'image/jpeg', 'image/jpeg']].entries()) {
+      for (const [index, [change, given, type]] of [['safari', 'image/jpeg', 'image/jpeg'], ['safari', 'image/png', 'image/png'], ['noise', 'image/jpeg', 'image/jpeg'], ['tint', 'image/jpeg', 'image/webp']].entries()) {
         await page.reload(); await page.getByRole('tab', { name: 'Настройки' }).click(); await expect(page.locator('[data-reader-avatar-input]')).toBeEnabled();
         const size = await upload(change, given); await expect(editorStatus).toHaveText('Аватар обновлён.');
         assert.equal(avatars.length, index + 2); assert.equal(avatars.at(-1).type, type);
