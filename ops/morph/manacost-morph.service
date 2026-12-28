@@ -1,0 +1,64 @@
+[Unit]
+Description=Manacost Morph: Hearthstone archetype of a deck code
+Documentation=https://github.com/Manacost-Labs/Morph
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=true
+WorkingDirectory=/srv/manacost-morph/current
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+# learned.json and the queue of decks Morph is not sure about.
+Environment=MORPH_STATE=/var/lib/manacost-morph
+ExecStart=/usr/bin/python3 -m archetype_engine serve --host 127.0.0.1 --port 18096 --queue /var/lib/manacost-morph/queue.jsonl
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=15s
+UMask=0077
+StateDirectory=manacost-morph
+StateDirectoryMode=0700
+# Measured with revision f620c555: 240 MB in use, 386 MB at the peak of loading.
+MemoryMax=512M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=64
+LimitNOFILE=1024
+Nice=10
+# The service answers this machine only and never calls out.
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:18096
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_UNIX
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+PrivateDevices=true
+PrivateTmp=true
+PrivateUsers=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/var/www -/var/lib/docker -/srv/projects -/srv/backups -/srv/minecraft -/srv/minecraft-backups
+
+[Install]
+WantedBy=multi-user.target
