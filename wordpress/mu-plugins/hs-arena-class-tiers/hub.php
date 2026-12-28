@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/hub-content.php';
+require_once __DIR__ . '/../common-card-data/image.php';
 
 /** Render the leader on the server and keep alternate selections inert until needed. */
 final class HS_Arena_Hub extends HS_Archetypes_Render_Parts {
@@ -237,7 +238,10 @@ final class HS_Arena_Hub extends HS_Archetypes_Render_Parts {
 			$cards .= self::group( $group, $slug );
 		}
 		$url = HS_Arena_Legendaries_Page::url() . ( 'all' === $slug ? '' : '#class=' . $slug );
-		return '<section class="ah-groups"><div class="ah-bar"><h2>Легендарные группы</h2><a href="' . esc_url( $url ) . '">Все группы</a></div>'
+		return '<section class="ah-groups"><div class="ah-bar"><h2>Легендарные группы</h2>'
+			. ( $cards ? '<button type="button" data-draft hidden>Мой драфт</button>' : '' )
+			. ( $groups ? '<button type="button" data-search hidden>Найти карту</button>' : '' )
+			. '<a href="' . esc_url( $url ) . '">Все группы</a></div>'
 			. ( '' === $cards ? '<p>Для этого класса пока нет данных о группах.</p>' : '<div class="ah-grid">' . $cards . '</div>' ) . '</section>';
 	}
 
@@ -251,7 +255,8 @@ final class HS_Arena_Hub extends HS_Archetypes_Render_Parts {
 		$stat = $group['stats'][ $slug ];
 		return '<article data-group="' . esc_attr( $group['id'] ) . '">' . self::cards( $group )
 			. '<footer><span>Победы <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[0] ) )
-			. '</b></span> <span>Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></span></footer></article>';
+			. '</b></span> <span>Выбор <b>' . esc_html( HS_Arena_Legendaries_Render::figure( $stat[1] ) ) . '</b></span>'
+			. '<button type="button" hidden>Сравнить</button></footer></article>';
 	}
 
 	/**
@@ -260,10 +265,13 @@ final class HS_Arena_Hub extends HS_Archetypes_Render_Parts {
 	 * @param array<string,mixed> $group Validated group.
 	 */
 	private static function cards( array $group ): string {
-		$id   = $group['id'];
-		$name = '' === $group['name'] ? $id : $group['name'];
+		$id     = $group['id'];
+		$name   = '' === $group['name'] ? $id : $group['name'];
+		$legacy = HS_Arena_Legendaries_Render::render( $id, 256 );
+		$webp   = class_exists( HS_Card_Renders::class ) ? HS_Card_Renders::url( $id ) : '';
 		return '<h3>' . esc_html( $name ) . '</h3><div class="ah-cards"><a href="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 512 ) ) . '" data-hs-lightbox>'
-			. '<img width="256" height="388" loading="lazy" src="' . esc_url( HS_Arena_Legendaries_Render::render( $id, 256 ) ) . '" alt="' . esc_attr( $name ) . '"></a>'
+			. '<img width="256" height="388" loading="lazy" src="' . esc_url( $webp ? $webp : $legacy ) . '" alt="' . esc_attr( $name ) . '"'
+			. ( $webp ? HS_Card_Image::attributes( $legacy ) : '' ) . '></a>'
 			. HS_Arena_Legendaries_Render::panel( $group['cards'], false ) . '</div>';
 	}
 

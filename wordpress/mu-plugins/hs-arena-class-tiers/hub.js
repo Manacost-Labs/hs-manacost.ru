@@ -304,7 +304,9 @@
 			const bar = section.querySelector('.ah-bar');
 			const heading = bar.querySelector('h2');
 			const grid = section.querySelector('.ah-grid');
-			const toggle = button('Мой драфт', () => {
+			const toggle = bar.querySelector('[data-draft]');
+			toggle.hidden = false;
+			toggle.addEventListener('click', () => {
 				if (key === 'all') selectFor();
 				else if (draft.isConnected) {
 					draft.remove();
@@ -313,8 +315,6 @@
 					toggle.textContent = 'Мой драфт';
 				} else render();
 			});
-			toggle.dataset.draft = '';
-			bar.querySelector('a').before(toggle);
 			const picks = [];
 			const draft = element('div');
 			draft.className = 'ah-draft';
@@ -375,7 +375,11 @@
 			}
 			for (const group of grid.querySelectorAll('[data-group]')) {
 				const item = pool.find(entry => entry.node.dataset.entry === group.dataset.group);
-				if (item) (group.querySelector('footer') || group).append(button('Сравнить', () => key === 'all' ? selectFor(item) : enter(item), item.name));
+				if (!item) continue;
+				const action = group.querySelector('footer button');
+				action.setAttribute('aria-label', action.textContent + ' ' + item.name);
+				action.addEventListener('click', () => key === 'all' ? selectFor(item) : enter(item));
+				action.hidden = false;
 			}
 			return enter;
 		}
