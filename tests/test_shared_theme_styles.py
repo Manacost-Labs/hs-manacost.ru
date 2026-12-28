@@ -61,6 +61,9 @@ class SharedThemeStylesTest(unittest.TestCase):
         function is_customize_preview() { return false; }
         function wp_doing_ajax() { return false; }
         function is_user_logged_in() { return $GLOBALS['logged']; }
+        function wp_style_is($handle, $status) {
+            return $GLOBALS['library'] && $handle === 'hs-card-library' && $status === 'enqueued';
+        }
         function is_singular($type) {
             return $type === 'hs_deck' ? $GLOBALS['deck'] : ($type === 'post' && $GLOBALS['article']);
         }
@@ -80,13 +83,19 @@ class SharedThemeStylesTest(unittest.TestCase):
             $protected = false;
             $article = false;
             $embed = false;
+            $library = true;
             $permalink = '/deck/harold-warlock-19/';
             foreach (['/post/', '/?x=1', '/', '/battleground/games/', '/hearthstone-top-decks/',
+                      '/library/', '/library/?q=dragon', '/library/battlegrounds/', '/library/ebyssian-122871/',
                       $permalink, $permalink.'?x=1', $permalink.'embed/', '/deck/'] as $path) {
                 $_SERVER['REQUEST_URI'] = $path;
                 $deck = str_starts_with($path, '/deck/');
                 $out[$handle][$path] = $render();
             }
+            $_SERVER['REQUEST_URI'] = '/library/';
+            $library = false;
+            $out[$handle]['library-disabled'] = $render();
+            $library = true;
             $_SERVER['REQUEST_URI'] = $permalink;
             $deck = false;
             $out[$handle]['not-a-deck'] = $render();
@@ -108,7 +117,7 @@ class SharedThemeStylesTest(unittest.TestCase):
             $embed = true;
             $out[$handle]['embed-post'] = $render();
             $embed = false;
-            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/', $permalink, $story] as $path) {
+            foreach (['/', '/hearthstone-top-decks/', '/battleground/games/', '/library/', $permalink, $story] as $path) {
                 $_SERVER['REQUEST_URI'] = $path;
                 $deck = $path === $permalink;
                 $article = $path === $story;
@@ -127,10 +136,12 @@ class SharedThemeStylesTest(unittest.TestCase):
             for handle, renders in json.loads(result.stdout).items():
                 for path, html in renders.items():
                     with self.subTest(mode=mode, handle=handle, path=path):
-                        if mode == 'default' and handle != 'td-theme' and path in (
+                        landing = handle != 'td-theme' and path in (
                             '/', '/battleground/games/', '/hearthstone-top-decks/', '/deck/harold-warlock-19/',
                             '/kolody-dikogo-zverya-37-2-2/'
-                        ):
+                        )
+                        library = path == '/library/' and handle == 'td-legacy-framework-front-style'
+                        if mode == 'default' and (landing or library):
                             self.assertIn(f'<style id="{handle}-critical-css">', html)
                             if path.startswith('/deck/') and handle == 'td-standard-pack-framework-front-style':
                                 self.assertIn('media="print, (min-width: 768px)"', html)

@@ -174,14 +174,9 @@ final class HS_BG_Timewarp_Page {
 
 	/** Drop third-party styles and scripts that this full-width virtual page never renders. */
 	public static function dequeue_unused(): void {
-		if ( ! self::current() ) {
-			return;
-		}
-		foreach ( array( 'dlm-frontend', 'khs-poll-style', 'manacost-smart-sidebar' ) as $style ) {
-			wp_dequeue_style( $style );
-		}
-		foreach ( array( 'dlm-xhr', 'khs-poll-script', 'manacost-smart-sidebar', 'tdSmartSidebar' ) as $script ) {
-			wp_dequeue_script( $script );
+		if ( self::current() ) {
+			require_once __DIR__ . '/../common-virtual-page/full-width-assets.php';
+			HS_Full_Width_Assets::dequeue_unused();
 		}
 	}
 

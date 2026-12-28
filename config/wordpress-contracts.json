@@ -740,7 +740,7 @@
         "resolved": false,
         "api": "get_post_meta",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 242
+        "line": 251
       },
       {
         "name": "@dynamic:$meta_key",
@@ -3199,7 +3199,7 @@
         "resolved": false,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 342
+        "line": 351
       },
       {
         "name": "@constant:SVL_BOT_OPT_TTL",
@@ -5026,7 +5026,7 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/mu-plugins/hs-card-library/page.php",
-        "line": 134
+        "line": 145
       },
       {
         "name": "hs_category_hubs_disabled",
@@ -7707,14 +7707,14 @@
         "resolved": true,
         "api": "get_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 422
+        "line": 431
       },
       {
         "name": "svl_locker_stats",
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 425
+        "line": 434
       },
       {
         "name": "svl_locker_stats",
@@ -7749,7 +7749,7 @@
         "resolved": true,
         "api": "update_option",
         "file": "wordpress/plugins/koloda-vip-locker/svl-bot.php",
-        "line": 500
+        "line": 509
       },
       {
         "name": "svl_magic_tokens",
