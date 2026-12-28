@@ -86,6 +86,7 @@ cp "$ROOT_DIR/tests/fixtures/deck-card-archetype-integration.php" "$SITE_DIR/.in
 cp "$ROOT_DIR/tests/fixtures/deck-archive-integration.php" "$SITE_DIR/.integration/deck-archive.php"
 cp "$ROOT_DIR/tests/fixtures/deck-feed-index-integration.php" "$SITE_DIR/.integration/deck-feed-index.php"
 cp "$ROOT_DIR/tests/fixtures/deck-archetype-translation-integration.php" "$SITE_DIR/.integration/deck-archetype-translation.php"
+cp "$ROOT_DIR/tests/fixtures/morph-decks-integration.php" "$SITE_DIR/.integration/morph-decks.php"
 cp "$ROOT_DIR/tests/fixtures/listing-thumbnails-integration.php" "$SITE_DIR/.integration/listing-thumbnails.php"
 cp "$ROOT_DIR/tests/fixtures/optimizer-missed-integration.php" "$SITE_DIR/.integration/optimizer-missed.php"
 cp "$ROOT_DIR/tests/fixtures/image-edge-purge-integration.php" "$SITE_DIR/.integration/image-edge-purge.php"

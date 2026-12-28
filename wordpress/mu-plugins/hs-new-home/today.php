@@ -163,10 +163,11 @@ final class HS_New_Home_Today {
 			'hs_decks_archetype_page',
 			null,
 			array(
-				'format' => 'standard',
-				'terms'  => wp_list_pluck( $terms, 'term_id' ),
-				'names'  => array_merge( wp_list_pluck( $terms, 'name' ), array( $deck['title'] ) ),
-				'class'  => $deck['class'],
+				'format'   => 'standard',
+				'terms'    => wp_list_pluck( $terms, 'term_id' ),
+				'names'    => array_merge( wp_list_pluck( $terms, 'name' ), array( $deck['title'] ) ),
+				'class'    => $deck['class'],
+				'identity' => (string) apply_filters( 'hs_morph_deck_identity', '', $deck['id'], 'standard' ),
 			)
 		);
 		return is_array( $page ) && '' !== (string) ( $page['art'] ?? '' ) ? (string) $page['art'] : self::class_art( $deck['class'] );
