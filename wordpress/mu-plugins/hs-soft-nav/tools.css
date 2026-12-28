@@ -929,3 +929,54 @@ html[data-hs-theme="dark"] #hs-card-library :is(.hscl-related, .hscl-section:not
 	height: 100%;
 	object-fit: contain;
 }
+
+/* The frame of .hs-bar on pages that split it between links and fields of their own script. */
+#hs-bg-heroes :is(.hs-bgh-switch, .hs-bgh-tools),
+#hs-bg-timewarp :is(.hs-bgt-switch, .hs-bgt-tools),
+#hs-arena-card-tiers .hs-ctl-filters,
+#hs-arena-legendaries .hs-alg-bar {
+	margin-bottom: 16px;
+	padding: 8px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 8px;
+	background: var(--hs-filter-panel);
+}
+#hs-bg-heroes .hs-bgh-switch,
+#hs-bg-timewarp .hs-bgt-switch { margin-bottom: 0; border-bottom: 0; border-radius: 8px 8px 0 0; }
+#hs-bg-heroes .hs-bgh-switch ~ .hs-bgh-tools,
+#hs-bg-timewarp .hs-bgt-switch ~ .hs-bgt-tools { border-radius: 0 0 8px 8px; }
+#hs-bg-heroes .hs-bgh-seg,
+#hs-bg-timewarp .hs-bgt-seg { padding: 0; border: 0; background: none; }
+#hs-arena-card-tiers .hs-ctl-seg label input:not(:checked) + span { border-color: transparent; }
+/* The order buttons are as high as the list beside them. */
+#hs-arena-legendaries .hs-alg-tools .hs-alg-order { padding: 0; }
+#hs-arena-legendaries .hs-alg-tools .hs-alg-order button { height: 42px; min-height: 42px; }
+@media (max-width: 600px) {
+	#hs-arena-legendaries .hs-alg-bar .hs-alg-classes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-items: center; width: 100%; }
+	#hs-arena-legendaries .hs-alg-bar .hs-alg-classes > button { min-width: 0; max-width: 100%; }
+}
+@media (min-width: 1151px) and (min-height: 501px) {
+	/* The library form stays on the screen while the page scrolls, so its frame is drawn in parts. */
+	.hscl-js #hs-card-library .hscl-filters.hscl-constructed {
+		padding: 8px;
+		border: solid var(--hs-filter-border);
+		border-width: 1px 1px 0;
+		border-radius: 8px 8px 0 0;
+		background: var(--hs-filter-panel);
+	}
+	.hscl-js #hs-card-library .hscl-constructed ~ :is(.hscl-icons--class, .hscl-icons--cost, .hscl-filters__pair) {
+		box-sizing: border-box;
+		margin: 0;
+		border: 0 solid var(--hs-filter-border);
+		background: var(--hs-filter-panel);
+	}
+	.hscl-js #hs-card-library .hscl-constructed ~ :is(.hscl-icons--class, .hscl-icons--cost) { height: 52px; vertical-align: top; }
+	.hscl-js #hs-card-library .hscl-constructed ~ .hscl-icons--class { padding-left: 8px; border-left-width: 1px; }
+	.hscl-js #hs-card-library .hscl-constructed ~ .hscl-icons--cost { padding-right: 8px; border-right-width: 1px; }
+	.hscl-js #hs-card-library .hscl-constructed ~ .hscl-filters__pair {
+		grid-template-columns: calc(60% + 2px) 1fr;
+		padding: 4px 8px 8px;
+		border-width: 0 1px 1px;
+		border-radius: 0 0 8px 8px;
+	}
+}

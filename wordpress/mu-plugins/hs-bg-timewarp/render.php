@@ -68,7 +68,7 @@ final class HS_BG_Timewarp_Render {
 				: '<p class="hs-bgt-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Timewarp_Page::url() ) . '" data-hs-soft>Показать основную выборку</a></p>';
 			return $header . self::frame( $html );
 		}
-		$html .= self::notice( $slice ) . HS_BG_Timewarp_Tools::render( $cards );
+		$html .= HS_BG_Timewarp_Tools::render( $cards ) . self::notice( $slice );
 		$index = 0;
 		foreach ( self::WARPS as $warp => $labels ) {
 			$group = array_values( array_filter( $cards, static fn( array $card ): bool => $warp === $card['warp'] ) );

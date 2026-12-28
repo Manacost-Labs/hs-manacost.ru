@@ -66,8 +66,7 @@ final class HS_BG_Heroes_Render {
 				: '<p class="hs-bgh-empty">Для этой выборки статистики пока нет. <a href="' . esc_url( HS_BG_Heroes_Page::url() ) . '" data-hs-soft>Показать основную выборку</a></p>';
 			return $header . self::frame( $html . self::related() );
 		}
-		$html .= self::notice( $slice )
-			. HS_BG_Heroes_Tools::render( $heroes ) . self::group( $heroes );
+		$html .= HS_BG_Heroes_Tools::render( $heroes ) . self::notice( $slice ) . self::group( $heroes );
 		$html .= '<p class="hs-bgh-empty" data-hs-bgh-none hidden>Таких героев нет. <button type="button" class="hs-bgh-link" data-hs-bgh-reset>Сбросить фильтры</button></p>';
 		return $header . self::frame( $html . self::related() );
 	}
