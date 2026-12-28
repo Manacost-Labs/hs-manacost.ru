@@ -508,32 +508,75 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 }
 
-/* New or old home page: hs-new-home/switch.js marks <html>, one of the two links shows. */
-.hs-hdr .hs-hdr__switch {
-	display: inline-flex;
+/* New or old home page: two halves, hs-new-home/switch.js marks <html> with the choice and the plate slides under it. */
+.hs-hdr .hs-hdr__switch,
+.hs-hdr .hs-hdr__switch-name {
+	display: flex;
 	flex: none;
 	align-items: center;
-	justify-content: center;
-	gap: 7px;
-	block-size: 28px;
+	gap: 10px;
+}
+
+.hs-hdr .hs-hdr__switch {
 	margin-inline-start: auto;
-	padding-inline: 10px;
-	border: 1px solid var(--hh-gold);
-	border-radius: 4px;
-	color: var(--hh-gold);
-	font-size: 13px;
-	font-weight: 700;
+	color: var(--hh-muted);
 	white-space: nowrap;
 }
 
-.hs-hdr .hs-hdr__switch:hover {
-	background: linear-gradient(var(--hh-gold), var(--hh-gold));
-	color: #072035;
+.hs-hdr .hs-hdr__switch-name {
+	gap: 7px;
 }
 
-.hs-hdr .hs-hdr__switch .hs-hdr__i {
-	inline-size: 18px;
-	block-size: 18px;
+.hs-hdr .hs-hdr__switch-name .hs-hdr__i {
+	inline-size: 20px;
+	block-size: 20px;
+	color: var(--hh-ico);
+}
+
+.hs-hdr .hs-hdr__switch-pair {
+	display: grid;
+	position: relative;
+	grid-template-columns: repeat(2, 66px);
+	block-size: 28px;
+	border: 1px solid rgba(255, 255, 255, 0.24);
+	border-radius: 4px;
+	overflow: hidden;
+	font-size: 13px;
+}
+
+.hs-hdr .hs-hdr__switch-pair::before {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	inline-size: 50%;
+	background: rgba(255, 255, 255, 0.12);
+	box-shadow: inset 0 -2px 0 var(--hh-gold);
+	transform: translateX(100%);
+	transition: transform 0.2s var(--hh-ease);
+}
+
+html.hs-home-new .hs-hdr .hs-hdr__switch-pair::before {
+	transform: none;
+}
+
+.hs-hdr .hs-hdr__switch-pair a {
+	display: grid;
+	position: relative;
+	place-items: center;
+	color: var(--hh-muted);
+	font-weight: 500;
+	transition: color 0.2s;
+}
+
+.hs-hdr .hs-hdr__switch-pair a:focus-visible {
+	outline-offset: -3px;
+}
+
+.hs-hdr .hs-hdr__switch-pair a:hover,
+html:not(.hs-home-new) .hs-hdr .hs-hdr__switch-pair [data-hs-home="old"],
+html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
+	color: #fff;
 }
 
 .hs-hdr .hs-hdr__switch + .hs-hdr__tg {
@@ -542,7 +585,7 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 
 /* The row with the switch: links stay on one line down to the narrowest desktop. */
 .hs-hdr .hs-hdr__row2:has(.hs-hdr__switch) .hs-hdr__secondary {
-	gap: 20px;
+	gap: 18px;
 	white-space: nowrap;
 }
 
@@ -557,22 +600,32 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 	}
 }
 
-html:not(.hs-home-new) .hs-hdr .hs-hdr__switch--old,
-html.hs-home-new .hs-hdr .hs-hdr__switch--new {
+/* No room for the word beside Telegram: the house says it, the full name is in the hint of each half. */
+.hs-hdr .hs-hdr__row2 .hs-hdr__switch-name > span:last-child {
 	display: none;
 }
 
 .hs-hdr .hs-hdr__panel .hs-hdr__switch {
-	display: flex;
-	block-size: 46px;
+	justify-content: space-between;
 	margin-block: 14px 6px;
 	margin-inline: 0;
-	font-size: 15px;
+	color: var(--hh-text);
+	font-size: 16px;
 }
 
-.hs-hdr .hs-hdr__panel .hs-hdr__switch .hs-hdr__i {
-	inline-size: 20px;
-	block-size: 20px;
+.hs-hdr .hs-hdr__panel .hs-hdr__switch-name {
+	gap: 14px;
+}
+
+.hs-hdr .hs-hdr__panel .hs-hdr__switch-name .hs-hdr__i {
+	inline-size: 24px;
+	block-size: 24px;
+}
+
+.hs-hdr .hs-hdr__panel .hs-hdr__switch-pair {
+	grid-template-columns: repeat(2, 92px);
+	block-size: 46px;
+	font-size: 15px;
 }
 
 /* Wide screens: eleven classes in three columns, four rows, about as tall as the lists beside them. Narrower desktops

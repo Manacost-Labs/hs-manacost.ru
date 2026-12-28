@@ -317,7 +317,7 @@ final class HS_Manacost_Site_Header_Render {
 		return $html . '</ul>' . self::home_switch() . self::telegram( (array) ( $tree['telegram'] ?? array() ), 'hs-hdr__tg' ) . '</div>';
 	}
 
-	/** «Новая главная» / «Старая главная» while the hs-new-home module offers both. */
+	/** «Главная: Новая | Старая» while the hs-new-home module offers both. */
 	private static function home_switch(): string {
 		return class_exists( 'HS_New_Home_Switch' ) ? HS_New_Home_Switch::links( static fn( string $name ): string => self::icon( $name ) ) : '';
 	}

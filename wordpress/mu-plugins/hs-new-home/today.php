@@ -10,25 +10,47 @@ defined( 'ABSPATH' ) || exit;
 /** Reads the snapshots of the meta, heroes and deck feed modules; a missing module leaves its block out. */
 final class HS_New_Home_Today {
 
-	/** A deck of the day needs this many games to mean anything. */
-	private const MIN_GAMES = 40;
+	/** A deck of the day needs this many games and this win rate. */
+	private const MIN_GAMES   = 40;
+	private const MIN_WINRATE = 52.0;
+
+	/** So many decks take turns, each of its own class. */
+	private const TURNS = 5;
 
 	/** Archetypes with a smaller sample per day jump around. */
 	private const MIN_DAY_GAMES = 200;
 
 	/**
-	 * Best win rate among the decks added in the last days.
+	 * The most reliable decks of the week, one per class, take turns by day.
 	 *
 	 * @return array<string, mixed>|null
 	 */
 	public static function deck(): ?array {
-		$best = null;
-		foreach ( self::decks( 4 ) as $deck ) {
-			if ( $deck['games'] >= self::MIN_GAMES && ( null === $best || $deck['winrate'] > $best['winrate'] ) ) {
-				$best = $deck;
+		$best = array();
+		foreach ( self::decks() as $deck ) {
+			$key = '' === $deck['class'] ? $deck['title'] : $deck['class'];
+			if ( $deck['games'] >= self::MIN_GAMES && $deck['winrate'] >= self::MIN_WINRATE && ( ! isset( $best[ $key ] ) || self::proven( $deck ) > self::proven( $best[ $key ] ) ) ) {
+				$best[ $key ] = $deck;
 			}
 		}
-		return $best;
+		if ( ! $best ) {
+			return null;
+		}
+		usort( $best, static fn( array $a, array $b ): int => self::proven( $b ) <=> self::proven( $a ) );
+		$now = current_datetime();
+		return $best[ intdiv( $now->getTimestamp() + $now->getOffset(), DAY_IN_SECONDS ) % min( self::TURNS, count( $best ) ) ];
+	}
+
+	/**
+	 * Win rate the games prove: the lower end of the 95% Wilson interval. 63% over 47 games is worth less than 60% over 740.
+	 *
+	 * @param array<string, mixed> $deck Deck with games.
+	 */
+	private static function proven( array $deck ): float {
+		$rate  = $deck['winrate'] / 100;
+		$games = $deck['games'];
+		$z     = 1.96;
+		return ( $rate + $z * $z / ( 2 * $games ) - $z * sqrt( $rate * ( 1 - $rate ) / $games + $z * $z / ( 4 * $games * $games ) ) ) / ( 1 + $z * $z / $games );
 	}
 
 	/**
@@ -38,7 +60,7 @@ final class HS_New_Home_Today {
 	 * @return list<array<string, mixed>>
 	 */
 	public static function popular( int $skip ): array {
-		$decks = array_filter( self::decks( 7 ), static fn( array $deck ): bool => $deck['id'] !== $skip && $deck['copies'] > 0 );
+		$decks = array_filter( self::decks(), static fn( array $deck ): bool => $deck['id'] !== $skip && $deck['copies'] > 0 );
 		usort( $decks, static fn( array $a, array $b ): int => $b['copies'] <=> $a['copies'] );
 		return array_slice( $decks, 0, 3 );
 	}
@@ -98,12 +120,11 @@ final class HS_New_Home_Today {
 	}
 
 	/**
-	 * Standard decks of the last days that the public feed shows.
+	 * Standard decks of the week that the public feed shows.
 	 *
-	 * @param int $days Age limit.
 	 * @return list<array<string, mixed>>
 	 */
-	private static function decks( int $days ): array {
+	private static function decks(): array {
 		$visible = array( 'Unified_HS_Deck_Visibility', 'feed_ids' );
 		if ( ! is_callable( $visible ) || ! class_exists( 'HS_Archetypes_Render_Parts' ) ) {
 			return array();
@@ -116,7 +137,7 @@ final class HS_New_Home_Today {
 				'fields'         => 'ids',
 				'posts_per_page' => 300, // phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- ids only, a week of decks.
 				'no_found_rows'  => true,
-				'date_query'     => array( array( 'after' => $days . ' days ago' ) ),
+				'date_query'     => array( array( 'after' => '7 days ago' ) ),
 				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- the page is cached.
 					array(
 						'taxonomy' => 'deck_mode',

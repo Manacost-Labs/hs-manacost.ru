@@ -12,6 +12,7 @@
 	// Bookmarks of this browser: { id, url, title } newest first. The account keeps its own list.
 	var local = bookmarks();
 	var opened = read( 'hs-home-opened' ).map( Number );
+	// Bookmarks of the account: article id → when it was added.
 	var account = {};
 	var toastTimer;
 
@@ -75,6 +76,30 @@
 		var count = root.querySelector( '[data-hsh-count]' );
 		count.textContent = local.length;
 		count.hidden = signed || ! local.length;
+	}
+
+	// The account's list this tab has read to the end, or null.
+	function known() {
+		try {
+			return JSON.parse( w.sessionStorage.getItem( 'hs-home-account' ) );
+		} catch ( err ) {
+			return null;
+		}
+	}
+
+	function know( list ) {
+		try {
+			w.sessionStorage.setItem( 'hs-home-account', JSON.stringify( list ) );
+		} catch ( err ) {
+			// No room or not allowed: the next page reads the list again.
+		}
+	}
+
+	// The sign-in has ended: only the bookmarks of this browser are left.
+	function signedOut() {
+		signed = false;
+		account = {};
+		know( null );
 	}
 
 	function idOf( node ) {
@@ -141,14 +166,15 @@
 		}
 		button.setAttribute( 'aria-busy', 'true' );
 		change( id, save ).then( function ( already ) {
-			account[ id ] = save;
+			account[ id ] = save ? Date.now() : 0;
+			if ( known() ) {
+				know( account );
+			}
 			drop( id );
 			toast( save ? ( already ? 'Уже в закладках' : 'Добавлено в закладки' ) : 'Убрано из закладок' );
 		} ).catch( function ( status ) {
 			if ( status === 401 ) {
-				// The sign-in has ended: only the bookmarks of this browser are left to change.
-				signed = false;
-				account = {};
+				signedOut();
 				if ( save || has( id ) ) {
 					toggle( button );
 				} else {
@@ -163,20 +189,38 @@
 		} );
 	}
 
-	// The account's list, page by page: an old bookmark may be anywhere in it. The limit leaves the reader's
-	// other requests room under the 120 a minute the service allows.
+	// The account's list, newest first: an old bookmark may be anywhere in it. A tab reads it whole once; then the
+	// first page is enough while its last bookmark is the one this tab knows. The limit leaves the reader's other
+	// requests room under the 120 a minute the service allows.
 	function load( cursor, left ) {
 		return request( cursor ? '?cursor=' + encodeURIComponent( cursor ) : '', { headers: { 'X-Reader-Favorites-Cursor': 'v1' } } ).then( function ( answer ) {
 			if ( answer.status === 401 ) {
-				signed = false;
+				signedOut();
 			}
 			return answer.ok ? answer.json() : {};
 		} ).then( function ( page ) {
-			( page.items || [] ).forEach( function ( item ) {
-				account[ item.postId ] = true;
+			var items = page.items || [];
+			var last = items[ items.length - 1 ];
+			var old = cursor ? null : known();
+			var more = page.nextCursor;
+			items.forEach( function ( item ) {
+				account[ item.postId ] = item.createdAt || 1;
 			} );
+			if ( more && old && last && last.createdAt && old[ last.postId ] === last.createdAt ) {
+				Object.keys( old ).forEach( function ( id ) {
+					if ( old[ id ] < last.createdAt ) {
+						account[ id ] = old[ id ];
+					}
+				} );
+				more = null;
+			}
 			paint();
-			return page.nextCursor && left ? load( page.nextCursor, left - 1 ) : null;
+			if ( more && left ) {
+				return load( more, left - 1 );
+			}
+			if ( page.items ) {
+				know( account );
+			}
 		} );
 	}
 
@@ -185,7 +229,7 @@
 		return local.slice().reduce( function ( chain, item ) {
 			return chain.then( function () {
 				return signed ? change( item.id, true ).then( function () {
-					account[ item.id ] = true;
+					account[ item.id ] = Date.now();
 					drop( item.id );
 				} ).catch( function () {} ) : null;
 			} );

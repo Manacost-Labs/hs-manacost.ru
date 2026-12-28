@@ -22,7 +22,7 @@ final class HS_New_Home_Switch {
 	}
 
 	/**
-	 * Both links; site-header.css shows the one that leads to the other page.
+	 * Two halves, both links; site-header.css marks the chosen one by the class of <html>.
 	 *
 	 * @param callable $icon Header icon by name, escaped markup.
 	 */
@@ -33,18 +33,17 @@ final class HS_New_Home_Switch {
 		$html = '';
 		foreach (
 			array(
-				'new' => array( HS_New_Home_Page::PATH, 'grid', 'Новая главная' ),
-				'old' => array( '/', 'history', 'Старая главная' ),
-			) as $choice => list( $path, $name, $label )
+				'new' => array( HS_New_Home_Page::PATH, 'Новая' ),
+				'old' => array( '/', 'Старая' ),
+			) as $choice => list( $path, $label )
 		) {
-			$html .= '<a class="hs-hdr__switch hs-hdr__switch--' . $choice . '" data-hs-home="' . $choice . '" href="' . esc_url( home_url( $path ) ) . '">'
-				. $icon( $name ) . '<span>' . esc_html( $label ) . '</span></a>';
+			$html .= '<a data-hs-home="' . $choice . '" href="' . esc_url( home_url( $path ) ) . '" title="' . esc_attr( $label . ' главная' ) . '" aria-label="' . esc_attr( $label . ' главная' ) . '">' . esc_html( $label ) . '</a>';
 		}
-		return $html;
+		return '<div class="hs-hdr__switch" role="group" aria-label="Главная страница"><span class="hs-hdr__switch-name">' . $icon( 'home' ) . '<span>Главная</span></span><span class="hs-hdr__switch-pair">' . $html . '</span></div>';
 	}
 
 	/**
-	 * Inline script: remembers the choice, marks <html> for the link to show and keeps «Главная» on the chosen page.
+	 * Inline script: remembers the choice, marks the chosen half and keeps «Главная» on the chosen page.
 	 * Without storage nothing changes: both pages stay reachable by their links.
 	 */
 	public static function script(): void {

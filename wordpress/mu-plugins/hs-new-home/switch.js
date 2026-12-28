@@ -8,8 +8,19 @@
 			return '';
 		}
 	}
+	function show(value) {
+		choice = value;
+		root.classList.toggle('hs-home-new', 'new' === value);
+		d.querySelectorAll('[data-hs-home]').forEach(function (a) {
+			if (a.getAttribute('data-hs-home') === ('new' === value ? value : 'old')) {
+				a.setAttribute('aria-current', 'true');
+			} else {
+				a.removeAttribute('aria-current');
+			}
+		});
+	}
 	function mark() {
-		root.classList.toggle('hs-home-new', 'new' === (choice = 'other' === here ? read() : here));
+		show('other' === here ? read() : here);
 	}
 	function start() {
 		if ('old' === here && 'new' === read()) {
@@ -31,6 +42,12 @@
 			} catch (err) {
 				// Private mode: the link still opens the page.
 			}
+			// This page is left for the other one: the mark moves at once. A new tab leaves it as it is.
+			if (!e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+				show(next);
+			} else {
+				mark();
+			}
 		} else if ('new' === choice && a.origin === w.location.origin && '/' === a.pathname && !a.search && !a.hash) {
 			a.pathname = path;
 		}
@@ -41,6 +58,10 @@
 	} else {
 		start();
 	}
+	// The header comes after this script.
+	d.addEventListener('DOMContentLoaded', function () {
+		show(choice);
+	});
 	d.addEventListener('click', follow, true);
 	d.addEventListener('auxclick', follow, true);
 	// A page kept in the back-forward cache may be older than the choice.
