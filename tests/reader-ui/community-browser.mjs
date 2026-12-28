@@ -27,7 +27,7 @@ const assets = new Map([
   ['/community-ui.js', ['text/javascript', readFileSync(`${plugin}/community-ui.js`)]],
   ['/reactions.js', ['text/javascript', readFileSync(`${plugin}/reactions.js`)]],
   ['/reactions.css', ['text/css', readFileSync(`${plugin}/reactions.css`)]],
-  ['/emoji.webp', ['image/webp', readFileSync(`${plugin}/emoji.webp`)]],
+  ['/emoji-2de97932.webp', ['image/webp', readFileSync(`${plugin}/emoji-2de97932.webp`)]],
   ['/comments.js', ['text/javascript', readFileSync(`${plugin}/comments.js`)]],
   ['/comments.css', ['text/css', readFileSync(`${plugin}/comments.css`)]],
   ['/ui.css', ['text/css', readFileSync(`${plugin}/ui.css`)]],

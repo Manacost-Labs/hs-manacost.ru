@@ -84,7 +84,7 @@ const server = createServer(async (request, response) => {
   if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
   const frame = /^(?:\/wp-content\/mu-plugins\/hs-manacost-reader)?\/((?:frames|roles)\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/.exec(request.url || '');
   if (frame) { response.writeHead(200, { 'Content-Type': 'image/svg+xml' }); response.end(readFileSync(`${plugin}/${frame[1]}`)); return; }
-  if (/^\/emoji\.webp\?v=[a-f0-9]{8}$/.test(request.url || '')) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/emoji.webp`)); return; }
+  if (/^\/emoji-[a-f0-9]{8}\.webp$/.test(request.url || '')) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}${request.url}`)); return; }
   const asset = assets.get(request.url);
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
   if (request.url === '/') {

@@ -209,8 +209,10 @@ echo json_encode($GLOBALS['assets']);'''
         self.assertEqual(re.findall(r"'(\w+)'", re.search(r'export const KINDS = \[(.+)\];', service).group(1)), list(kinds))
         styles = (plugin / 'reactions.css').read_text()
         self.assertEqual(re.findall(r'\.mc-emoji--(\w+)\{--n:(\d);\}', styles), [(kind, str(index)) for index, kind in enumerate(kinds) if index])
-        version = hashlib.sha256((plugin / 'emoji.webp').read_bytes()).hexdigest()[:8]
-        self.assertEqual(styles.count(f'url(emoji.webp?v={version})'), 1, 'a new picture needs a new address')
+        # The edges keep a picture for a year under its path and ignore the query (2026-12-28).
+        picture, = plugin.glob('emoji*.webp')
+        self.assertEqual(picture.name, f'emoji-{hashlib.sha256(picture.read_bytes()).hexdigest()[:8]}.webp', 'a new picture needs a new name')
+        self.assertEqual(re.findall(r'url\((.+?)\)', styles), [picture.name])
 
     def test_reactions_follow_the_text_of_open_articles_only(self):
         code = '''define('ABSPATH', '/');
@@ -286,7 +288,7 @@ echo json_encode($out);'''
         # The kinds of reactions and the row at the end of an article (same day) took about 9 KB, all on articles.
         # Two negative kinds and the one-line empty comment field (same day) took about 2.5 KB, 1.6 KB of it pictures.
         self.assertLessEqual(sum(path.stat().st_size for path in assets), 247_500)
-        self.assertLessEqual((PHP.parent / 'emoji.webp').stat().st_size, 12_500)
+        self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]
         self.assertLessEqual(sum(map(len, entry)), 18_000)
