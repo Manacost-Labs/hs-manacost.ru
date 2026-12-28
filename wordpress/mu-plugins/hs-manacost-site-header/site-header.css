@@ -632,7 +632,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 
 .hs-hdr .hs-hdr__panel .hs-hdr__switch-pair {
 	grid-template-columns: repeat(2, 92px);
-	block-size: 46px;
+	block-size: 48px;
 	font-size: 15px;
 }
 
