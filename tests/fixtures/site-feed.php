@@ -47,7 +47,6 @@ function get_the_terms( $post, $tax ) { return array_map( static fn( $s ) => new
 function get_post_meta( $id, $key, $single ) { return $GLOBALS['meta'][ $id ][ $key ] ?? ''; }
 function get_post_thumbnail_id( $post ) { return $post->ID; }
 function wp_get_attachment_image( $id, $size, $icon, $attr ) { return '<img src="/i/' . (int) $id . '.jpg" loading="' . $attr['loading'] . '" alt="">'; }
-function wp_get_attachment_image_url( $id, $size ) { return '/i/vip.jpg'; }
 function get_terms( $args ) { if ( ! isset( $args['slug'] ) ) { return []; } $map = array( 'pot' => 5, 'meta-game' => 6, 'top-decks-article' => 7, 'novosti' => 8, 'bluepost' => 9, 'new-dopolnenie' => 10, 'vip' => 11 ); return array_values( array_intersect_key( $map, array_flip( $args['slug'] ) ) ); }
 class WP_Term { public $slug; public $count = 1; public function __construct( $slug ) { $this->slug = $slug; } }
 class WP_Post {
@@ -60,10 +59,6 @@ class WP_Query {
 	public $posts = array();
 	public function __construct( $vars = array() ) {
 		$this->vars = $vars;
-		if ( isset( $vars['tax_query'] ) ) {
-			$pool = array_filter( $GLOBALS['vip_pool'], static fn( $p ) => ! in_array( $p->ID, $vars['post__not_in'] ?? array(), true ) );
-			$this->posts = array_slice( $pool, 0, $vars['posts_per_page'] );
-		}
 	}
 	public function get( $key ) { return $this->vars[ $key ] ?? ''; }
 }
@@ -205,22 +200,17 @@ $leaders = array_merge( array_slice( $posts, 0, 2 ), array(
 	new WP_Post( 15, 'Охотник', array(), $day0 ),
 	$posts[2],
 ) );
-$vip_pool = array( $posts[2] );
 $tile_calls = 0;
 $pinned = array_map( static fn( $p ) => $p->ID, $leaders );
 $grid = HS_Site_Feed_Render::latest( $leaders, $pinned );
 check( 1 === $tile_calls && 1 === substr_count( $grid, 'data-slot="tile"' ), 'Resolve and render the partner tile once' );
-check( ! str_contains( $grid, 'data-id="13"' ) && array(11, 12, 14, 15) === $pinned && HS_Site_Feed_Query::vip( 3, $pinned ) === $vip_pool, 'The fifth VIP article displaced by the ad remains available in the feed and sidebar' );
+check( ! str_contains( $grid, 'data-id="13"' ) && array(11, 12, 14, 15) === $pinned, 'The fifth VIP article displaced by the ad remains available in the feed and sidebar' );
 unset( $GLOBALS['slot_html']['lenta_tile'] );
 $grid = HS_Site_Feed_Render::latest( $leaders, $pinned );
-check( str_contains( $grid, 'data-id="13"' ) && count( $pinned ) === 5 && ! HS_Site_Feed_Query::vip( 3, $pinned ), 'No duplicate of the visible fifth VIP article when the ad is absent' );
+check( str_contains( $grid, 'data-id="13"' ) && count( $pinned ) === 5 && in_array( 13, $pinned, true ), 'No duplicate of the visible fifth VIP article when the ad is absent' );
 $rowed = HS_Site_Feed_Render::rows( $posts );
 check( 1 === substr_count( $rowed, 'data-slot="row"' ), 'one partner row in the feed' );
 $GLOBALS['slot_html'] = array();
-$vip_pool = $posts;
-check( HS_Site_Feed_Query::vip( 2, array( $posts[0]->ID ) ) === array_slice( $posts, 1, 2 ), 'backfill VIP from outside the lead grid' );
-$vip = HS_Site_Feed_Render::vip( array( $posts[2] ) );
-check( str_contains( $vip, 'https://boosty.to/kolodahearthstone' ) && str_contains( $vip, 'rel="noopener"' ) && str_contains( $vip, 'от 99 ₽ в месяц' ), 'vip box' );
 
 $feed = HS_Site_Feed_Render::feed( array( 'tip' => '', 'klass' => '', 'rubrika' => '', 'page' => 1 ), array( 'posts' => $posts, 'pages' => 9 ), array(), $base );
 check( get_transient( 'hs_seo_news_lastmod' ) === $day1 + 60, 'Visible regular rows also supply the sitemap date' );

@@ -50,6 +50,7 @@ final class WP_Post {
 final class WP_Query {
 	public array $posts = array();
 	public function __construct( array $args ) {
+		$GLOBALS['last_query'] = $args;
 		$found = array_filter(
 			$GLOBALS['posts'],
 			static function ( WP_Post $post ) use ( $args ): bool {
@@ -335,4 +336,6 @@ check( array( HS_New_Home_Page::CRON ) === $GLOBALS['cleared'] && 1 === $GLOBALS
 HS_New_Home_Page::purge();
 check( array( '/glavnaya/' ) === $GLOBALS['purged'], 'The refresh drops only this page' );
 check( array( 'x', 'hs-home-choice' ) === HS_New_Home_Switch::keep( array( 'x' ) ) && array( 'x', '/hs-new-home/' ) === HS_New_Home_Page::exclude( array( 'x' ) ), 'The optimizers leave the scripts alone' );
+
+require __DIR__ . '/sidebar.php';
 echo "PASS\n";

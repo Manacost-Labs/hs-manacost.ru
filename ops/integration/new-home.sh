@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# New home page and the menu switch between home pages on disposable WordPress.
+# New home page, the menu switch between home pages and the right column of other pages on disposable WordPress.
 set -euo pipefail
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT_DIR"
@@ -33,11 +33,13 @@ echo "define( 'HS_MANACOST_SITE_HEADER', true );" >> "$head_fixture"
 if [[ "${1:-}" == --reuse ]]; then
     trap 'rm -f "$head_fixture"' EXIT
 fi
-rm -rf "$mu/hs-new-home"
-cp -a wordpress/mu-plugins/hs-new-home{,.php} wordpress/mu-plugins/hs-manacost-site-header{,.php} wordpress/mu-plugins/manacost-color-scheme "$mu/"
-chmod -R a+rX "$mu/hs-new-home" "$mu/hs-new-home.php" "$mu/hs-manacost-site-header" "$mu/hs-manacost-site-header.php" "$mu/manacost-color-scheme" "$head_fixture" "$site/.integration"
+rm -rf "$mu/hs-new-home" "$mu/hs-sidebar"
+cp -a wordpress/mu-plugins/hs-new-home{,.php} wordpress/mu-plugins/hs-sidebar{,.php} wordpress/mu-plugins/hs-manacost-site-header{,.php} wordpress/mu-plugins/manacost-color-scheme "$mu/"
+chmod -R a+rX "$mu/hs-new-home" "$mu/hs-new-home.php" "$mu/hs-sidebar" "$mu/hs-sidebar.php" "$mu/hs-manacost-site-header" "$mu/hs-manacost-site-header.php" "$mu/manacost-color-scheme" "$head_fixture" "$site/.integration"
 compose=("${docker_command[@]}" compose --project-name "$PROJECT_NAME" --env-file .artifacts/integration/runtime.env -f ops/integration/compose.yml)
 cli() { "${compose[@]}" run --rm -T cli "$@"; }
+# The last part of an earlier run leaves them on.
+if [[ "${1:-}" == --reuse ]]; then cli plugin deactivate td-composer td-standard-pack --quiet || true; fi
 cli eval-file /var/www/html/.integration/new-home-archetypes.php > /dev/null
 cli eval-file /var/www/html/.integration/new-home-heroes.php > /dev/null
 cli eval-file /var/www/html/.integration/new-home-setup.php > "$out/fixture.json"
@@ -73,4 +75,16 @@ if grep -q 'hs-home-choice\|data-hs-home=' "$out/off.html"; then
     echo 'The switched-off page left its link or script behind.' >&2
     exit 1
 fi
+# The right column stands in the place of real tagDiv widgets, so this part needs the plugins of the theme.
+for plugin in td-composer td-standard-pack; do
+    cp -a "wordpress/plugins/$plugin" "$site/wp-content/plugins/"
+    chmod -R a+rX "$site/wp-content/plugins/$plugin"
+done
+cp tests/new-home/sidebar-setup.php "$site/.integration/new-home-sidebar.php"
+cli plugin activate td-composer td-standard-pack --quiet
+cli eval-file /var/www/html/.integration/new-home-sidebar.php > "$out/sidebar.json"
+"${docker_command[@]}" run --rm --network host --ipc=host "${browser_limits[@]}" \
+    -v "$ROOT_DIR:/work" -w /work \
+    'mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e' \
+    node tests/new-home/sidebar.mjs
 echo 'New home page integration OK'

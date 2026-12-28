@@ -130,6 +130,31 @@ final class HS_New_Home_Posts {
 	}
 
 	/**
+	 * Newest articles for the column beside other pages, without the ones editors keep off the home page.
+	 *
+	 * The mark is checked on the found articles: as a query condition it reads the fields of every article and
+	 * takes a third of a second.
+	 *
+	 * @param int      $count How many.
+	 * @param string[] $in    Any of these categories.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function newest( int $count, array $in = array() ): array {
+		$args                 = self::query( $count + 4, $in, array() );
+		$args['post__not_in'] = array(); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- nothing is excluded.
+		unset( $args['meta_query'] );
+		$query = new WP_Query( $args );
+		update_post_thumbnail_cache( $query );
+		$items = array();
+		foreach ( $query->posts as $post ) {
+			if ( $post instanceof WP_Post && count( $items ) < $count && '0' !== get_post_meta( $post->ID, '_hs_show_on_homepage', true ) ) {
+				$items[] = self::article( $post );
+			}
+		}
+		return $items;
+	}
+
+	/**
 	 * First steps chosen by hand, topped up from the beginners' category.
 	 *
 	 * @return list<array<string, mixed>>

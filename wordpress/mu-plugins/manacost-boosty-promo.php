@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Manacost Boosty Promo
- * Description: Renders the managed Boosty banner on the homepage and article sidebar, plus footer support links.
+ * Description: Renders the managed Boosty banner on the homepage, plus footer support links.
  *
  * @package Manacost
  */
@@ -12,10 +12,10 @@ defined( 'ABSPATH' ) || exit;
  * Keeps the managed support promotion and footer help links update-safe.
  */
 final class Manacost_Boosty_Promo {
-	private const BOOSTY_URL               = 'https://boosty.to/kolodahearthstone';
-	private const LEGACY_SIDEBAR_WIDGET_ID = 'block-37';
-	private const LEGACY_SIDEBAR_IMAGE     = '/wp-content/uploads/2026/01/64b4112a-4bbb-4093-a12a-1f92b1b1defc.jpg';
-	private const LEGACY_SIDEBAR_URL       = 'https://web.tribute.tg/s/xz9';
+	private const BOOSTY_URL            = 'https://boosty.to/kolodahearthstone';
+	private const LEGACY_SIDEBAR_WIDGET = 37;
+	private const LEGACY_SIDEBAR_IMAGE  = '/wp-content/uploads/2026/01/64b4112a-4bbb-4093-a12a-1f92b1b1defc.jpg';
+	private const LEGACY_SIDEBAR_URL    = 'https://web.tribute.tg/s/xz9';
 
 	/**
 	 * Registers public WordPress extension points.
@@ -27,8 +27,7 @@ final class Manacost_Boosty_Promo {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_cover_intent' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'append_footer_links' ), 10, 2 );
 		add_filter( 'pre_do_shortcode_tag', array( __CLASS__, 'replace_homepage_pricing_card' ), 10, 3 );
-		add_filter( 'widget_display_callback', array( __CLASS__, 'skip_deck_support_widget' ), 10, 2 );
-		add_filter( 'widget_block_content', array( __CLASS__, 'replace_legacy_sidebar_banner' ), 10, 3 );
+		add_filter( 'sidebars_widgets', array( __CLASS__, 'skip_sidebar_promo' ) );
 		add_filter( 'style_loader_tag', array( __CLASS__, 'exclude_layout_styles_from_minification' ), 10, 4 );
 		add_filter( 'perfmatters_minify_css_exclusions', array( __CLASS__, 'exclude_layout_styles_from_perfmatters' ) );
 	}
@@ -163,55 +162,30 @@ final class Manacost_Boosty_Promo {
 	}
 
 	/**
-	 * Skip the entire promotion before WP_Widget_Block prints its wrapper.
+	 * Leave the stored sidebar promotion out: the VIP block of hs-sidebar took its place. An editor's own block in the
+	 * same widget stays; only decks also drop a direct link to Boosty.
 	 *
-	 * @param array<mixed>|false $instance Widget settings or an earlier veto.
-	 * @param WP_Widget          $widget   Current widget.
-	 * @return array<mixed>|false
+	 * The widget leaves the list, because tagDiv prints the wrapper of a core widget that `widget_display_callback` skips.
+	 *
+	 * @param mixed $sidebars Widgets by sidebar.
+	 * @return mixed
 	 */
-	public static function skip_deck_support_widget( $instance, WP_Widget $widget ) {
-		if ( ! ( $widget instanceof WP_Widget_Block ) || self::LEGACY_SIDEBAR_WIDGET_ID !== $widget->id || ! is_singular( 'hs_deck' ) ) {
-			return $instance;
+	public static function skip_sidebar_promo( $sidebars ) {
+		if ( ! is_array( $sidebars ) || is_admin() || ! did_action( 'wp' ) ) {
+			return $sidebars;
 		}
 
-		$content = (string) ( $instance['content'] ?? '' );
-		if ( self::is_legacy_banner( $content ) || false !== strpos( $content, self::BOOSTY_URL ) ) {
-			return false;
+		$blocks  = get_option( 'widget_block' );
+		$content = (string) ( is_array( $blocks ) ? $blocks[ self::LEGACY_SIDEBAR_WIDGET ]['content'] ?? '' : '' );
+		$legacy  = false !== strpos( $content, self::LEGACY_SIDEBAR_IMAGE ) || false !== strpos( $content, self::LEGACY_SIDEBAR_URL );
+		if ( ! $legacy && ( false === strpos( $content, self::BOOSTY_URL ) || ! is_singular( 'hs_deck' ) ) ) {
+			return $sidebars;
 		}
 
-		return $instance;
-	}
-
-	/**
-	 * Recognize the original promotion in stored and rendered block markup.
-	 *
-	 * @param string $content Block widget content.
-	 * @return bool
-	 */
-	private static function is_legacy_banner( string $content ): bool {
-		return false !== strpos( $content, self::LEGACY_SIDEBAR_IMAGE )
-			|| false !== strpos( $content, self::LEGACY_SIDEBAR_URL );
-	}
-
-	/**
-	 * Replaces only the known legacy Telegram image widget in article sidebars.
-	 *
-	 * Matching both the widget identity and its legacy content means an editor can
-	 * replace the block later without this compatibility layer taking it over.
-	 *
-	 * @param string          $content  Rendered block widget content.
-	 * @param array<mixed>    $instance Widget settings.
-	 * @param WP_Widget_Block $widget   Block widget instance.
-	 * @return string
-	 */
-	public static function replace_legacy_sidebar_banner( string $content, array $instance, WP_Widget_Block $widget ): string {
-		unset( $instance );
-
-		if ( self::LEGACY_SIDEBAR_WIDGET_ID !== $widget->id || ! self::is_legacy_banner( $content ) ) {
-			return $content;
-		}
-
-		return self::render_sidebar_banner();
+		return array_map(
+			static fn( $widgets ) => is_array( $widgets ) ? array_values( array_diff( $widgets, array( 'block-' . self::LEGACY_SIDEBAR_WIDGET ) ) ) : $widgets,
+			$sidebars
+		);
 	}
 
 	/**
@@ -228,70 +202,26 @@ final class Manacost_Boosty_Promo {
 	}
 
 	/**
-	 * Renders the previous Boosty creative selected for the homepage.
+	 * Renders the Boosty creative of the homepage as an accessible, dimensioned image link.
 	 *
 	 * @return string
 	 */
 	private static function render_homepage_banner(): string {
-		return self::render_banner( 'manacost-boosty-promo/homepage-banner.webp?ver=44d5f1f12b09', 1172, 1342, true );
-	}
-
-	/**
-	 * Renders the current Boosty creative selected for article sidebars.
-	 *
-	 * @return string
-	 */
-	private static function render_sidebar_banner(): string {
-		return self::render_banner( 'manacost-boosty-promo/banner.webp?ver=5247cc0c54b8', 1173, 1341 );
-	}
-
-	/**
-	 * Renders an accessible, dimensioned image link to the existing Boosty target.
-	 *
-	 * @param string $asset_path Banner path relative to the MU-plugin directory.
-	 * @param int    $width      Intrinsic image width.
-	 * @param int    $height     Intrinsic image height.
-	 * @param bool   $homepage   Whether this creative also has AVIF renditions.
-	 * @return string
-	 */
-	private static function render_banner( string $asset_path, int $width, int $height, bool $homepage = false ): string {
-		$paged_home = $homepage && max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) ) > 1;
-		$banner_url = plugin_dir_url( __FILE__ ) . $asset_path;
-		$srcset     = sprintf(
-			'%1$s 400w, %2$s 800w, %3$s %4$dw',
-			plugin_dir_url( __FILE__ ) . str_replace( '.webp', '-400.webp', $asset_path ),
-			plugin_dir_url( __FILE__ ) . str_replace( '.webp', '-800.webp', $asset_path ),
-			$banner_url,
-			$width
-		);
-
+		$paged = max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) ) > 1;
+		$base  = plugin_dir_url( __FILE__ ) . 'manacost-boosty-promo/homepage-banner';
+		$url   = $base . '.webp?ver=44d5f1f12b09';
 		// Native lazy loading keeps srcset available when the browser chooses the first request.
 		$sizes = '(max-width: 767px) calc(100vw - 40px), 350px';
-		$image = sprintf(
-			'<img src="%1$s" width="%2$d" height="%3$d" srcset="%4$s" sizes="%5$s" alt="" decoding="async" %6$s>',
-			esc_url( $banner_url ),
-			$width,
-			$height,
-			esc_attr( $srcset ),
-			esc_attr( $sizes ),
-			$paged_home ? 'loading="eager" data-no-lazy="1" fetchpriority="high"' : 'class="manacost-native-thumbnail skip-lazy" loading="lazy" data-no-lazy="1"'
-		);
-		if ( $homepage ) {
-			$base  = plugin_dir_url( __FILE__ ) . 'manacost-boosty-promo/homepage-banner-';
-			$image = sprintf(
-				'<picture><source type="image/avif" srcset="%1$s 400w, %2$s 800w" sizes="%3$s">%4$s</picture>',
-				esc_url( $base . '400.avif?ver=e5f5640da615' ),
-				esc_url( $base . '800.avif?ver=1dab4a6943a8' ),
-				esc_attr( $sizes ),
-				$image
-			);
-		}
 
 		return sprintf(
-			'<a class="manacost-boosty-promo" href="%1$s" aria-label="%2$s">%3$s</a>',
+			'<a class="manacost-boosty-promo" href="%1$s" aria-label="%2$s"><picture><source type="image/avif" srcset="%3$s" sizes="%4$s"><img src="%5$s" width="1172" height="1342" srcset="%6$s" sizes="%4$s" alt="" decoding="async" %7$s></picture></a>',
 			esc_url( self::BOOSTY_URL ),
 			esc_attr( 'Поддержать Manacost на Boosty' ),
-			$image
+			esc_url( $base . '-400.avif?ver=e5f5640da615' ) . ' 400w, ' . esc_url( $base . '-800.avif?ver=1dab4a6943a8' ) . ' 800w',
+			esc_attr( $sizes ),
+			esc_url( $url ),
+			esc_attr( $base . '-400.webp?ver=44d5f1f12b09 400w, ' . $base . '-800.webp?ver=44d5f1f12b09 800w, ' . $url . ' 1172w' ),
+			$paged ? 'loading="eager" data-no-lazy="1" fetchpriority="high"' : 'class="manacost-native-thumbnail skip-lazy" loading="lazy" data-no-lazy="1"'
 		);
 	}
 }

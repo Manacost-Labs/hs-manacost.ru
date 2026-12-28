@@ -1,0 +1,457 @@
+/* Right column of articles, archives and search. The dark theme defines the --hs-dark-* colours. */
+.hs-side {
+	--hs-side-ink: var(--hs-dark-ink, #13232d);
+	--hs-side-muted: var(--hs-dark-muted, #5a6f7d);
+	--hs-side-line: var(--hs-dark-line, #dce5ec);
+	--hs-side-link: var(--hs-dark-link, #146caa);
+	--hs-side-bg: var(--hs-dark-teal, #087d83);
+	--hs-side-gold: var(--hs-dark-gold, #8a5a00);
+
+	container-type: inline-size;
+	margin: 0 0 32px;
+	color: var(--hs-side-ink);
+	font: 400 14px/18px Roboto, Arial, sans-serif;
+	text-align: start;
+}
+
+.hs-side :is(h2, ul, li) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hs-side li::before {
+	content: none;
+}
+
+/* Its own colour: the dark theme paints list items for running text. */
+.hs-side a {
+	color: var(--hs-side-ink);
+	text-decoration: none;
+}
+
+.hs-side a:focus-visible {
+	outline: 2px solid #e2ac40;
+	outline-offset: 3px;
+}
+
+.hs-side img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+}
+
+.hs-side img.is-broken {
+	visibility: hidden;
+}
+
+.hs-side-title {
+	display: block;
+	font-weight: 700;
+	text-wrap: pretty;
+}
+
+.hs-side-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 10px;
+	margin-bottom: 14px;
+	padding-bottom: 8px;
+	background: linear-gradient(90deg, #e2ac40 56px, var(--hs-dark-line-strong, #0b3a52) 56px) left bottom / 100% 3px no-repeat;
+}
+
+.hs-side-head h2 {
+	color: inherit;
+	font: 700 20px/26px Roboto, Arial, sans-serif;
+	letter-spacing: normal;
+}
+
+.hs-side-head a {
+	/* The line stays 26px high while the finger gets more. */
+	margin: -6px 0;
+	padding: 6px 0;
+	color: var(--hs-side-link);
+	font-size: 13px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.hs-side-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 7px;
+	color: var(--hs-side-muted);
+	font-size: 12px;
+	line-height: 16px;
+}
+
+.hs-side-meta > span:first-child {
+	color: var(--hs-side-link);
+	font-weight: 700;
+}
+
+.hs-side-meta--bg > span:first-child {
+	color: var(--hs-side-bg);
+}
+
+.hs-side-meta .hs-side-meta__vip {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	color: var(--hs-side-gold);
+	font-weight: 700;
+}
+
+.hs-side-meta svg {
+	width: 12px;
+	height: 12px;
+}
+
+.hs-side-cover {
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 696 / 353;
+	background: #0b2c40;
+}
+
+/* The newest article: its title stands on the lower edge of the cover. */
+.hs-side .hs-side-lead {
+	display: block;
+	overflow: hidden;
+	border-radius: 8px;
+	background: #00182c;
+	color: #fff;
+}
+
+.hs-side-lead .hs-side-cover {
+	background: #0b2c40;
+	-webkit-mask-image: linear-gradient(#000 62%, transparent);
+	mask-image: linear-gradient(#000 62%, transparent);
+}
+
+.hs-side-lead__text {
+	position: relative;
+	display: block;
+	margin-top: -26px;
+	padding: 0 14px 14px;
+}
+
+.hs-side-lead .hs-side-title {
+	margin-top: 5px;
+	font-size: 18px;
+	line-height: 23px;
+}
+
+.hs-side-lead .hs-side-meta {
+	color: #d8e9f9;
+}
+
+.hs-side-lead .hs-side-meta > span:first-child {
+	color: #9fd4ff;
+}
+
+.hs-side-lead .hs-side-meta--bg > span:first-child {
+	color: #7fe9ff;
+}
+
+.hs-side-lead .hs-side-meta .hs-side-meta__vip {
+	color: #ffda87;
+}
+
+.hs-side .hs-side-row {
+	display: grid;
+	grid-template-columns: 104px minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+	padding: 12px 0;
+}
+
+.hs-side li + li {
+	border-top: 1px solid var(--hs-side-line);
+}
+
+.hs-side-row .hs-side-cover {
+	margin-top: 2px;
+	border-radius: 5px;
+}
+
+.hs-side-row .hs-side-title {
+	display: -webkit-box;
+	overflow: hidden;
+	margin-top: 3px;
+	font-size: 15px;
+	line-height: 19px;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+}
+
+.hs-side--latest ul {
+	margin-bottom: -12px;
+	padding-top: 4px;
+}
+
+.hs-side .hs-side-heroes {
+	display: block;
+}
+
+.hs-side-note {
+	display: block;
+	margin: -4px 0 4px;
+	color: var(--hs-side-muted);
+	font-size: 13px;
+}
+
+.hs-side-hero {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 52px;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 19px;
+}
+
+.hs-side-hero + .hs-side-hero {
+	border-top: 1px solid var(--hs-side-line);
+}
+
+.hs-side-hero__img {
+	flex: none;
+	overflow: hidden;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	background: #0b2c40;
+}
+
+/* Hero art has white side margins of up to an eighth. */
+.hs-side-hero__img img {
+	transform: scale(1.5);
+}
+
+.hs-side-hero__name {
+	flex: 1;
+	min-width: 0;
+}
+
+.hs-side-hero__place {
+	color: var(--hs-side-link);
+}
+
+.hs-side .hs-side-deck {
+	position: relative;
+	display: flex;
+	align-items: center;
+	overflow: hidden;
+	min-height: 128px;
+	border-radius: 8px;
+	background: #00182c;
+	color: #fff;
+}
+
+.hs-side-deck img {
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: 72%;
+	object-position: 50% 18%;
+	-webkit-mask-image: linear-gradient(90deg, transparent, #000 62%);
+	mask-image: linear-gradient(90deg, transparent, #000 62%);
+}
+
+.hs-side-deck__text {
+	position: relative;
+	max-width: 74%;
+	padding: 14px;
+	text-shadow: 0 1px 3px #00182c, 0 0 8px #00182c;
+}
+
+.hs-side-deck .hs-side-title {
+	margin-bottom: 8px;
+	font-size: 18px;
+	line-height: 23px;
+}
+
+.hs-side-deck__stats,
+.hs-side-deck__dust {
+	display: block;
+}
+
+.hs-side-deck__dust {
+	color: #d8e9f9;
+}
+
+/* Subscribers' block: dark in both themes. */
+.hs-side--vip {
+	position: relative;
+	overflow: hidden;
+	padding: 0 16px 6px;
+	border-radius: 8px;
+	background: #051e35;
+	color: #fff;
+}
+
+.hs-side--vip::after {
+	position: absolute;
+	inset: 0;
+	border: 1px solid #e3b15f;
+	border-radius: inherit;
+	content: "";
+	pointer-events: none;
+}
+
+.hs-side-vip__head {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	height: 172px;
+	margin: 0 -16px 4px;
+	padding: 0 16px 10px;
+}
+
+.hs-side-vip__head > img {
+	position: absolute;
+	inset: 0;
+	object-position: 50% 20%;
+}
+
+.hs-side-vip__head::after {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(0deg, #051e35 3%, rgb(5 30 53 / 78%) 36%, transparent 76%);
+	content: "";
+}
+
+.hs-side-vip__brand {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.hs-side-vip__brand svg {
+	flex: none;
+	width: 44px;
+	height: 43px;
+}
+
+.hs-side .hs-side-vip__name {
+	color: #fff;
+	font: 700 24px/28px Roboto, Arial, sans-serif;
+	letter-spacing: normal;
+}
+
+.hs-side-vip__name span {
+	color: #ffda87;
+}
+
+.hs-side-vip__about {
+	display: block;
+	margin-top: 2px;
+	color: #d8e9f9;
+	font-size: 13px;
+	line-height: 17px;
+	text-wrap: balance;
+}
+
+.hs-side--vip li + li {
+	border-color: rgb(255 255 255 / 14%);
+}
+
+.hs-side .hs-side-vip__row {
+	display: block;
+	color: #fff;
+	padding: 11px 0;
+}
+
+.hs-side-vip__row .hs-side-title {
+	margin-top: 2px;
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.hs-side-vip__row .hs-side-meta {
+	color: #a9c0d3;
+}
+
+.hs-side-vip__row .hs-side-meta > span:first-child {
+	color: #ffda87;
+}
+
+.hs-side .hs-side-vip__join {
+	display: block;
+	margin-top: 8px;
+	padding: 9px 12px;
+	border-radius: 4px;
+	background: #e2ac40;
+	color: #231603;
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 20px;
+	text-align: center;
+}
+
+.hs-side-vip__join span {
+	display: block;
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 17px;
+}
+
+.hs-side .hs-side-vip__all {
+	display: block;
+	padding: 13px 0;
+	color: #ffda87;
+	font-weight: 700;
+	text-align: center;
+}
+
+@media (hover: hover) {
+	.hs-side-row:hover .hs-side-title,
+	.hs-side-heroes:hover .hs-side-hero__name {
+		color: var(--hs-side-link);
+	}
+
+	.hs-side :is(.hs-side-head a, .hs-side-vip__all):hover,
+	:is(.hs-side-lead, .hs-side-deck, .hs-side-vip__row):hover .hs-side-title {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.hs-side .hs-side-vip__join:hover {
+		background: #f0bd55;
+	}
+}
+
+/* Tablets: the column is about 230px wide. */
+@container (max-width: 279px) {
+	.hs-side .hs-side-row {
+		grid-template-columns: 72px minmax(0, 1fr);
+		gap: 10px;
+	}
+
+	.hs-side-row .hs-side-title {
+		font-size: 14px;
+		line-height: 18px;
+		-webkit-line-clamp: 6;
+	}
+
+	.hs-side-deck__text {
+		max-width: 86%;
+	}
+
+	.hs-side-vip__brand svg {
+		width: 34px;
+		height: 33px;
+	}
+
+	.hs-side .hs-side-vip__name {
+		font-size: 20px;
+		line-height: 24px;
+	}
+}

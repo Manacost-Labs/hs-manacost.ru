@@ -35,11 +35,9 @@ try {
     /** WP Rocket removes native lazy loading even from excluded thumbnails. */
     $reader_posts = static fn() => 'posts';
     add_filter('pre_option_show_on_front', $reader_posts);
-    $promo_widget = new WP_Widget_Block();
-    $promo_widget->id = 'block-37';
-    $promo = Manacost_Boosty_Promo::replace_legacy_sidebar_banner(
-        '<img src="/wp-content/uploads/2026/01/64b4112a-4bbb-4093-a12a-1f92b1b1defc.jpg">', [], $promo_widget
-    );
+    $promo = (string) Manacost_Boosty_Promo::replace_homepage_pricing_card(false, 'tdm_block_pricing', [
+        'button_url' => 'https://boosty.to/kolodahearthstone', 'tds_pricing' => 'tds_pricing1',
+    ]);
     $native_promo = new WP_HTML_Tag_Processor(Manacost_Performance_Optimizer::restore_image_sizes(str_replace('loading="lazy"', '', $promo)));
     hs_integration_assert($native_promo->next_tag('IMG') && 'lazy' === $native_promo->get_attribute('loading')
         && str_contains($native_promo->get_attribute('srcset'), '400w'), 'Boosty fallback must stay responsive and lazy after Rocket');
