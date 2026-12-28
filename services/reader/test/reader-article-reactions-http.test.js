@@ -90,6 +90,38 @@ test('a browser vote follows the reader into the account and out of it', async t
   assert.equal((await f.call(path, { method: 'PUT', headers: user.headers, body: { reaction: 'like' } })).status, 401);
 });
 
+test('a slow account keeps the counts waiting a moment, not until the request dies', async t => {
+  const f = fixture(t); const user = await f.reader('one'); await f.put('wow');
+  f.identity.verify = (token, subject, signal) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  // A running server keeps the event loop busy; here nothing else does.
+  const alive = setInterval(() => {}, 100); t.after(() => clearInterval(alive));
+  const from = Date.now();
+  assert.deepEqual(await (await f.call(path, { headers: user.headers })).json(), row({ wow: 1 }));
+  assert.ok(Date.now() - from < 3000);
+});
+
+test('a logout while the article is being checked wins over the vote', async t => {
+  const f = fixture(t); const user = await f.reader('one');
+  const allowed = f.editorial.get; let release;
+  const reached = new Promise(resolve => { f.editorial.get = async ids => { resolve(); await new Promise(done => { release = done; }); return allowed(ids); }; });
+  const pending = f.call(path, { method: 'PUT', headers: user.headers, body: { reaction: 'like' } });
+  await reached; await new Promise(resolve => setImmediate(resolve));
+  f.store.revokeAndQueue(user.headers.cookie.split('=')[1]); release();
+  assert.equal((await pending).status, 401);
+  assert.equal(f.store.db.prepare('SELECT count(*) n FROM reader_article_reactions').get().n, 0);
+});
+
+test('the digest of a guest is forgotten when the cookie has expired, the count stays', async t => {
+  const f = fixture(t); const user = await f.reader('one');
+  const cookie = visitorOf(await f.put('fire')).split(';')[0];
+  await f.call(path, { method: 'PUT', headers: user.headers, body: { reaction: 'sad' } });
+  const marks = () => f.store.db.prepare('SELECT who FROM reader_article_reactions ORDER BY kind').all().map(({ who }) => who.split(':')[0]);
+  const age = days => f.store.db.prepare('UPDATE reader_article_reactions SET updated_at=?').run(Date.now() - days * 86_400_000);
+  age(365); f.comments.cleanup(); assert.deepEqual(marks(), ['guest', 'reader']);
+  age(367); f.comments.cleanup(); assert.deepEqual(marks(), ['past', 'reader']);
+  assert.deepEqual(await (await f.call(path, { headers: { cookie } })).json(), row({ fire: 1, sad: 1 }));
+});
+
 test('one address adds a bounded number of guest votes, changes of a vote are free', async t => {
   const f = fixture(t);
   const cookie = visitorOf(await f.put('like')).split(';')[0];
@@ -101,11 +133,33 @@ test('one address adds a bounded number of guest votes, changes of a vote are fr
   assert.deepEqual(await (await f.call(path)).json(), row({ like: 60, fire: 1 }));
 });
 
-test('the limiter forgets a window, keeps no address and refuses new names when full', () => {
+test('one address adds a bounded number of guest votes a day over all articles', async t => {
+  const f = fixture(t); f.editorial.get = async ids => new Map(ids.map(id => [id, { allowed: true }]));
+  const vote = post => f.put('like', {}, `/reader-api/v1/threads/${post}/reactions`);
+  for (let post = 1; post <= 300; post++) assert.equal((await vote(post)).status, 200, `article ${post}`);
+  assert.equal((await vote(301)).status, 429);
+  const user = await f.reader('one');
+  assert.equal((await f.call(path, { method: 'PUT', headers: { ...user.headers, 'x-real-ip': '192.0.2.1' }, body: { reaction: 'like' } })).status, 200, 'a reader behind the same address votes on');
+});
+
+test('writes in an hour are bounded for an address and for a session', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const f = fixture(t); const user = await f.reader('one');
+  // The general limit of the service counts by the minute and must stay out of the way.
+  const repeat = async (times, press) => {
+    for (let index = 1; index <= times; index++) { if (index % 100 === 0) t.mock.timers.tick(60_000); assert.equal((await press()).status, 200, `write ${index}`); }
+    assert.equal((await press()).status, 429);
+  };
+  await repeat(120, () => f.call(path, { method: 'PUT', headers: user.headers, body: { reaction: 'like' } }));
+  await repeat(600, () => f.put(null));
+  assert.equal((await f.put(null, { 'x-real-ip': '192.0.2.2' })).status, 200);
+});
+
+test('the limiter forgets a window and, when full, the oldest name instead of refusing everyone', () => {
   let time = 0; const take = createReactionLimits({ now: () => time, capacity: 2 });
   const refused = fn => assert.throws(fn, error => error.status === 429 && error.code === 'reaction_rate_limited');
   take('a', 2, 1000); take('a', 2, 1000); refused(() => take('a', 2, 1000));
   time = 1000; take('a', 2, 1000);
-  take('b', 1, 1000); refused(() => take('c', 1, 1000));
-  time = 3_700_000; take('c', 1, 1000);
+  take('b', 1, 1000); take('c', 1, 1000);
+  refused(() => take('b', 1, 1000)); refused(() => take('c', 1, 1000)); // «a» has made room
 });

@@ -5,6 +5,10 @@ export const KINDS = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad'];
 const TABLES = ['reader_comment_reactions', 'reader_comment_reactions_more'];
 const tableOf = kind => TABLES[Number(KINDS.indexOf(kind) > 2)];
 const MAX_ERASURE = 5000;
+/** Reactions to the comment `c` of the outer query: the sum of two index lookups, one vote per reader as in the view. */
+export const REACTIONS_OF_C = `((SELECT count(*) FROM reader_comment_reactions r WHERE r.issuer=c.issuer AND r.comment_id=c.id)
+  +(SELECT count(*) FROM reader_comment_reactions_more m WHERE m.issuer=c.issuer AND m.comment_id=c.id AND NOT EXISTS (
+    SELECT 1 FROM reader_comment_reactions r WHERE r.issuer=m.issuer AND r.comment_id=m.comment_id AND r.profile_id=m.profile_id)))`;
 
 export class ReaderReactions {
   constructor({ db, issuer, now, profile }) { Object.assign(this, { db, issuer, now, profile }); }

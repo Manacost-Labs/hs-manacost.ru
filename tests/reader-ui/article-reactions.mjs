@@ -72,6 +72,8 @@ try {
     assert.deepEqual(await group.locator('.mc-article-reactions__count').allInnerTexts(), ['128', '41', '17', '1,2К', '3', '']);
     await button('Огонь: 17').click(); await button('Огонь: 18').waitFor();
     await until(() => writes.length, 'the choice was not sent');
+    // The picture that has just been pressed jumps over the edge of its button for a moment.
+    await group.evaluate(node => Promise.all(node.getAnimations({ subtree: true }).map(animation => animation.finished)));
     const boxes = await group.getByRole('button').evaluateAll(nodes => nodes.map(node => {
       const box = node.getBoundingClientRect(), style = getComputedStyle(node);
       return { top: box.top, width: Math.round(box.width), height: box.height, fits: node.scrollWidth <= node.clientWidth, color: style.color, background: style.backgroundColor };

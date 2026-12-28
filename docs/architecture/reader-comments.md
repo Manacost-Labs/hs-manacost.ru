@@ -78,12 +78,14 @@ change it or take it back. The kinds are those of the comments.
   the reader's own at the next change and is counted once.
 - `reader_article_reactions` holds article, mark of the visitor, kind and time. The
   address is used in memory only, hashed with a salt that dies with the process:
-  60 new guest votes per article and address a day, 600 writes per address an hour,
-  120 per session. The limits are wide because a mobile network or an edge node is
+  60 new guest votes per article and address a day, 300 over all articles, 600 writes
+  per address an hour, 120 per session. Readers and guests are counted apart, and a
+  full memory forgets its oldest entry instead of refusing everyone. The limits are wide because a mobile network or an edge node is
   one address for many readers. An article keeps at most 50,000 votes.
 - Export lists the reader's own votes in `articleReactions`; community erasure
-  removes them. A guest takes a vote back with the same button. Without the cookie, at
-  the latest after a year, a guest vote is only a number: nothing leads to a person.
+  removes them. A guest takes a vote back with the same button. A year after the last
+  change the cookie is gone, and the cleanup replaces the stored digest with a random
+  mark: the vote stays as a number and nothing leads to a person.
 
 ## Editorial boundary and article links
 

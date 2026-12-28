@@ -50,7 +50,12 @@ before enabling a persistent Reader cookie.
    and an earlier release must keep working on the same file. Read both through the
    view `reader_comment_reactions_all`; it keeps one vote per Reader even after a
    rollback has written to the first table. The page accepts an answer with three
-   kinds as well as with six.
+   kinds as well as with six. The scripts from before 2026-12-28 accept only three:
+   a tab opened before that release hides the row under comments, or reports a saved
+   reaction as failed, until it is reloaded.
+   After a rollback the earlier code does not see the newer tables. A reader erased
+   by it keeps rows in `reader_comment_reactions_more` and `reader_article_reactions`:
+   repeat the erasure after the return.
 4. Admin deletion preserves the existing tombstone/version and audit contract.
    A Reader-local commenting ban prevents new comments/replies, not reading or
    private-profile editing. Ban/unban uses version checks and server-derived

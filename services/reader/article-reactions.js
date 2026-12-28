@@ -42,6 +42,12 @@ export class ReaderArticleReactions {
     });
   }
 
+  /** The cookie lives a year. After that nobody can prove the vote is theirs, so even its digest goes. */
+  cleanup() {
+    return this.db.prepare(`UPDATE reader_article_reactions SET who='past:'||lower(hex(randomblob(16)))
+      WHERE issuer=? AND who>='guest:' AND who<'guest;' AND updated_at<=?`).run(this.issuer, this.now() - 366 * 86_400_000).changes;
+  }
+
   /** Called inside the erasure transaction of the reader's discussion data. */
   erase(profileId) {
     this.db.prepare('DELETE FROM reader_article_reactions WHERE issuer=? AND who=?').run(this.issuer, readerMark(profileId));
