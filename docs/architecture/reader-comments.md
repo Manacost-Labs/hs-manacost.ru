@@ -25,6 +25,9 @@ of WordPress users and cookies.
 - Saving a profile or avatar also requests an update of the author's existing
   discussion snapshot. A missing eligible comment gives HTTP 404. The account
   save still succeeds. The editor has no manual publication control.
+- The author's name style, title and frame come from the current profile, so a
+  change shows without editing comments. A subscriber's name style is sent only
+  while the subscription or the administrator right is confirmed.
 - The thread shows social link indicators. The public profile displays the
   links. The service verifies paid and administrator badges separately. A
   failed entitlement check omits the badge. Privileged actions require a

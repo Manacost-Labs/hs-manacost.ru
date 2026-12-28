@@ -4,8 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { PROFILE_COVERS, PROFILE_FRAMES } from '../profile-look.js';
+import { LOOK_FIELDS, PROFILE_COVERS, PROFILE_FRAMES, PROFILE_NICKS, SUBSCRIBER_NICKS, visibleNick } from '../profile-look.js';
 import { ProfileConflictError, ProfileValidationError, ReaderProfiles } from '../profiles.js';
+
+const plainLook = { cover: null, frame: null, nick: null, title: null, phrase: null, tone: null, effect: null, cards: [] };
 
 function disk() {
   const dir = mkdtempSync(join(tmpdir(), 'reader-profiles-'));
@@ -23,7 +25,7 @@ test('profiles have stable public ids, a safe HP fallback, and persist without l
     let store = profiles(db);
     const first = store.getOrCreate('reader-1', '  Алиса\u202e  ');
     assert.match(first.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[4][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    assert.deepEqual(first, { id: first.id, displayName: 'Алиса', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null, version: 1, avatarUrl: null, avatarPreset: null, cover: null, frame: null, number: 1, profileUrl: '/user/1/' });
+    assert.deepEqual(first, { id: first.id, displayName: 'Алиса', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null, version: 1, avatarUrl: null, avatarPreset: null, ...plainLook, number: 1, profileUrl: '/user/1/' });
     db.close();
 
     db = new DatabaseSync(d.filename);
@@ -111,7 +113,8 @@ test('profiles add nullable social columns to a pre-existing Reader database wit
     assert.equal(profile.cover, null); assert.equal(profile.frame, null);
     const columns = db.prepare('PRAGMA table_info(reader_profiles)').all().map(row => row.name);
     assert.ok(columns.includes('twitch_url')); assert.ok(columns.includes('youtube_url'));
-    assert.ok(columns.includes('cover')); assert.ok(columns.includes('frame'));
+    for (const field of LOOK_FIELDS) assert.ok(columns.includes(field), field);
+    assert.deepEqual(profile.cards, []);
   } finally { db.close(); }
 });
 
@@ -183,7 +186,7 @@ test('a cover and a frame are saved apart from the text, kept by text edits and 
     const edited = store.update('reader', { version: dressed.version, ...text, bio: 'Играю дуэли', twitchUrl: null, youtubeUrl: null });
     assert.deepEqual([edited.cover, edited.frame, edited.bio], ['ragnaros', 'fire', 'Играю дуэли']);
     for (const look of [
-      { cover: 'murloc', frame: null }, { cover: null, frame: 'murloc' }, { cover: '../avatars/mage', frame: null },
+      { cover: 'murloc', frame: null }, { cover: null, frame: 'ragnaros' }, { cover: '../avatars/mage', frame: null },
       { cover: undefined, frame: null }, { cover: 'ragnaros', frame: ['fire'] }, { cover: 'ragnaros' }, { cover: 'ragnaros', frame: null, bio: '' },
     ]) assert.throws(() => store.update('reader', { version: edited.version, ...look }), ProfileValidationError);
     assert.throws(() => store.update('reader', { version: dressed.version, cover: null, frame: null }), ProfileConflictError);
@@ -192,6 +195,39 @@ test('a cover and a frame are saved apart from the text, kept by text edits and 
     // A key that is no longer shipped must not reach a page as an address.
     db.exec("UPDATE reader_profiles SET cover = 'retired', frame = 'retired'");
     assert.deepEqual([store.getOrCreate('reader').cover, store.getOrCreate('reader').frame], [null, null]);
-    assert.equal(new Set(PROFILE_COVERS).size, 24); assert.equal(new Set(PROFILE_FRAMES).size, 12);
+    assert.equal(new Set(PROFILE_COVERS).size, 24); assert.equal(new Set(PROFILE_FRAMES).size, 20);
+    // Readers already wear the frames of the first release: their keys stay.
+    for (const frame of ['legend', 'light', 'fire', 'fel', 'frost', 'storm', 'arcane', 'void', 'iron', 'gears', 'wreath', 'winter']) assert.ok(PROFILE_FRAMES.includes(frame), frame);
   } finally { db.close(); }
+});
+
+test('the whole look is saved at once, survives a page of the first release and never leaves its lists', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const store = profiles(db);
+    const first = store.getOrCreate('reader', 'Алиса');
+    const look = { cover: 'xuen', frame: 'dragon', nick: 'fire', title: 'murloc-lord', phrase: 'well-played', tone: 'forest', effect: 'snow', cards: ['EX1_298', 'LOE_011'] };
+    const dressed = store.update('reader', { version: first.version, ...look });
+    assert.deepEqual(dressed, { ...first, ...look, version: first.version + 1 });
+    // A tab opened before this release sends a cover and a frame only: the rest must survive.
+    const older = store.update('reader', { version: dressed.version, cover: null, frame: 'fire' });
+    assert.deepEqual(older, { ...dressed, cover: null, frame: 'fire', version: dressed.version + 1 });
+    for (const wrong of [
+      { nick: 'white' }, { nick: 'fire; color:red' }, { title: 'Администратор' }, { phrase: 'Привет' }, { tone: '#ff0000' }, { effect: 'confetti' },
+      { nick: undefined }, { cards: null }, { cards: 'EX1_298' }, { cards: ['EX1_298', 'EX1_298'] }, { cards: ['A1', 'B1', 'C1', 'D1'] },
+      { cards: ['../secret'] }, { cards: ['x'.repeat(41)] }, { cards: [17] }, { extra: 1 },
+    ]) assert.throws(() => store.update('reader', { version: older.version, ...look, ...wrong }), ProfileValidationError, JSON.stringify(wrong));
+    const cleared = store.update('reader', { version: older.version, ...plainLook });
+    assert.deepEqual(cleared, { ...first, version: older.version + 1 });
+    db.exec("UPDATE reader_profiles SET nick='x', title='x', phrase='x', tone='x', effect='x', cards='[\"<b>\"]'");
+    assert.deepEqual(store.getOrCreate('reader'), cleared);
+    db.exec("UPDATE reader_profiles SET cards='broken'");
+    assert.deepEqual(store.getOrCreate('reader').cards, []);
+  } finally { db.close(); }
+});
+
+test('a subscriber name style shows only with the right to it', () => {
+  assert.ok(SUBSCRIBER_NICKS.every(nick => PROFILE_NICKS.includes(nick)));
+  assert.deepEqual([visibleNick('golden', true), visibleNick('golden', false), visibleNick('golden', undefined)], ['golden', null, null]);
+  assert.deepEqual([visibleNick('fire', false), visibleNick('retired', true), visibleNick(undefined, true)], ['fire', null, null]);
 });

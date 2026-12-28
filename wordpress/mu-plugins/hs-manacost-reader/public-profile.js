@@ -130,7 +130,7 @@
         classCrest.src = `${classIconBase}${profile.favoriteClass.replace(/-/g, '')}.png`;
         classCrest.hidden = false;
       }
-      look.apply(hero, { cover: look.safe(profile.cover), frame: look.safe(profile.frame), favoriteClass: className ? profile.favoriteClass : null });
+      look.apply(hero, { ...look.read(profile), favoriteClass: className ? profile.favoriteClass : null });
       for (const social of socialLinks) {
         const href = safeSocialUrl(profile[`${social.service}Url`], social.service);
         social.node.hidden = !href;

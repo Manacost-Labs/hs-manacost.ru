@@ -9158,6 +9158,13 @@
         "line": 65
       },
       {
+        "name": "manacost-reader/v1/favorite-cards",
+        "resolved": true,
+        "api": "register_rest_route",
+        "file": "wordpress/mu-plugins/hs-manacost-reader/favorite-cards.php",
+        "line": 105
+      },
+      {
         "name": "manacost-reader/v1/favorites",
         "resolved": true,
         "api": "register_rest_route",

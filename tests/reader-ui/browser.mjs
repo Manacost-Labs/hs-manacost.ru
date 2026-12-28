@@ -14,7 +14,7 @@ import { aside } from '../../ops/performance/side-by-side.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const plugin = `${root}wordpress/mu-plugins/hs-manacost-reader/`;
 const renderShell = enabled => execFileSync('php', ['-r',
-  "define('ABSPATH','/fixture/'); function hs_reader_comments_enabled(){return $GLOBALS['argv'][2] === '1';} function hs_manacost_reader_is_account_request(){return true;} function hs_manacost_reader_default_avatar_url(){return '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6';} function esc_attr($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); } function esc_html($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); } function esc_html__($s,$domain='') { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); } require $argv[1]; echo hs_manacost_reader_account_shell();",
+  "define('ABSPATH','/fixture/'); function wp_json_encode($v,$f=0){return json_encode($v,$f);} function hs_reader_comments_enabled(){return $GLOBALS['argv'][2] === '1';} function hs_manacost_reader_is_account_request(){return true;} function hs_manacost_reader_default_avatar_url(){return '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6';} function esc_attr($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); } function esc_html($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); } function esc_html__($s,$domain='') { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); } require $argv[1]; echo hs_manacost_reader_account_shell();",
   `${plugin}account.php`, enabled ? '1' : '0'], { encoding: 'utf8' });
 let shell = renderShell(true);
 let sharedBootstrap = true;
@@ -35,6 +35,7 @@ const assets = new Map([
   ['/ui.css', ['text/css', readFileSync(`${plugin}ui.css`)]],
   ['/profile.css', ['text/css', readFileSync(`${plugin}profile.css`)]],
   ['/profile-look.js', ['text/javascript', readFileSync(`${plugin}profile-look.js`)]],
+  ['/profile-picker.js', ['text/javascript', readFileSync(`${plugin}profile-picker.js`)]],
   ['/reader.css', ['text/css', readFileSync(`${plugin}reader.css`)]],
   ['/tailwind.css', ['text/css', readFileSync(`${plugin}tailwind.css`)]],
   ['/profile-editor.js', ['text/javascript', readFileSync(`${plugin}profile-editor.js`)]],
@@ -99,7 +100,7 @@ const server = createServer((request, response) => {
     response.end(JSON.stringify(communityIdentity));
     return;
   }
-  const asset = assets.get(request.url);
+  const asset = assets.get(request.url.replace(/(\/frames\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/, '$1'));
   if (asset) {
     const send = () => { response.writeHead(200, { 'Content-Type': asset[0] }); response.end(asset[1]); };
     if (request.url === '/profile-editor.js' && profileEditorDelay) setTimeout(send, profileEditorDelay);
@@ -119,7 +120,7 @@ const server = createServer((request, response) => {
   if (!['/', '/account/', '/?login=failed', '/account/?login=failed'].includes(request.url)) { response.writeHead(404); response.end(); return; }
   response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   // The account shell owns the only page title, just as the dedicated template does.
-  response.end(`<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width">${sharedBootstrap ? earlyBootstrap : ''}<script src="/parser-block.js"></script><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-boxed.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/profile.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/reader-email.css"><link rel="stylesheet" href="/tailwind.css"><title>Local reader test</title>${sharedBootstrap ? '<script defer src="/bootstrap.js"></script>' : ''}<script defer src="/profile-look.js"></script><script defer src="/profile-editor.js"></script><script defer src="/account-ready.js"></script><script defer src="/reader-email.js"></script><script defer src="/reader.js"></script></head><body class="td-boxed-layout"><header class="td-container-wrap" data-theme-header-outer></header><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class="td-container"><div class="td-page-content">${shell}</div></div></main><footer class="td-container-wrap" data-theme-footer-outer></footer><script defer src="/footer-block.js"></script></body></html>`);
+  response.end(`<!doctype html><html lang="ru"><head><meta name="viewport" content="width=device-width">${sharedBootstrap ? earlyBootstrap : ''}<script src="/parser-block.js"></script><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-boxed.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/profile.css"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/reader-email.css"><link rel="stylesheet" href="/tailwind.css"><title>Local reader test</title>${sharedBootstrap ? '<script defer src="/bootstrap.js"></script>' : ''}<script defer src="/profile-look.js"></script><script defer src="/profile-picker.js"></script><script defer src="/profile-editor.js"></script><script defer src="/account-ready.js"></script><script defer src="/reader-email.js"></script><script defer src="/reader.js"></script></head><body class="td-boxed-layout"><header class="td-container-wrap" data-theme-header-outer></header><main class="td-main-content-wrap td-container-wrap mc-reader-page"><div class="td-container"><div class="td-page-content">${shell}</div></div></main><footer class="td-container-wrap" data-theme-footer-outer></footer><script defer src="/footer-block.js"></script></body></html>`);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
@@ -697,7 +698,7 @@ try {
     const editorGeometry = await page.locator('[data-reader-profile-editor]').evaluate(form => {
       const rect = node => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, height: r.height }; };
       return {
-        controls: [...form.querySelectorAll('input:not([type=file]):not([type=checkbox]), textarea, select')].map(element => ({ ...rect(element), social: Object.hasOwn(element.dataset, 'readerTwitch') || Object.hasOwn(element.dataset, 'readerYoutube') })),
+        controls: [...form.querySelectorAll('input:not([type=file], [type=checkbox], [type=search]), textarea, select')].map(element => ({ ...rect(element), social: Object.hasOwn(element.dataset, 'readerTwitch') || Object.hasOwn(element.dataset, 'readerYoutube') })),
         photo: rect(form.querySelector('.mc-reader__avatar-controls')),
         upload: rect(form.querySelector('[data-reader-avatar-input]')),
       };

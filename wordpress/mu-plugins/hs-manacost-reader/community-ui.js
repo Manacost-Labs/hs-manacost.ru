@@ -63,6 +63,7 @@
         clearAdmin(); throw new Error();
       }
       moderator = data.canModerateComments;
+      binding.setSubscriber?.(moderator || data.paidSubscriber === true);
       binding.setCommentingBlocked(data.commentingBlocked);
       if (!moderator) clearAdmin();
       return moderator;

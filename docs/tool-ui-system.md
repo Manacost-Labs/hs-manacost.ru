@@ -66,6 +66,7 @@ context-economy --project . design-context --config config/quality-guard.json '�
 | Колоды строками в статье | `[hs_deck_group ids="1,2" view="list"]` рисует вид «Список» ленты: карты, винрейт, копирование кода. Одна колода с картинкой ставится через `[hs_deck id="1"]` | Галерея шорткодов |
 | Золотая кнопка с припиской в шапке | `hs-cat-head__btn` и `hs-cat-head__note` в шапке раздела | Шапка VIP-раздела |
 | Знаки Twitch, YouTube, Boosty | `hs_reader_platform_icon()` | Профиль читателя |
+| Оформление профиля: рамка, ник, звание, фраза, эффект, любимые карты | Списки в [profile-look.php](../wordpress/mu-plugins/hs-manacost-reader/profile-look.php), вид имени по `data-nick` в [ui.css](../wordpress/mu-plugins/hs-manacost-reader/ui.css) | Вкладка «Настройки» в `/account/` |
 | Кабинет, профиль, комментарии | [DESIGN.md](../DESIGN.md) и `.mc-reader-ui` | `/account/` |
 | Экран админки | [Шаблоны админки](admin-ui-pattern-library.md) | «Настройки → Сервисы сайта» |
 

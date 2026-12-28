@@ -34,7 +34,7 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const requests = new Set();
   const stale = new Error('stale');
-  let generation = 0, visible = true, me = null, csrf = '', rows = [], cursor = null, threadLoaded = false, refreshBootstrap = false;
+  let generation = 0, visible = true, me = null, subscriber = false, csrf = '', rows = [], cursor = null, threadLoaded = false, refreshBootstrap = false;
   let activationObserver = null, activated = false;
   let parentId = null, retryPayload = null, busy = false, commentingBlocked = false;
   let stagedAttachment = null, attachmentPreviewUrl = null, attachmentUploading = false;
@@ -68,6 +68,7 @@
       commentingBlocked = blocked === true; controls();
       if (commentingBlocked) say(blockedText);
     },
+    setSubscriber(value) { if (subscriber !== value) { subscriber = value; renderComposer(); } },
     offerLogin: () => offerLogin('поставить реакцию'),
   });
   function offerLogin(goal) { login.hidden = false; say(`Войдите, чтобы ${goal}.`); login.querySelector('button, a')?.focus(); }
@@ -198,7 +199,7 @@
     clearTimeout(reconcileTimer); reconcileTimer = 0; reconcileIds.clear();
   }
   function resetPrivate() {
-    me = null; csrf = ''; busy = false; attachmentUploading = false; commentingBlocked = false; community?.reset(); clearDraft();
+    me = null; subscriber = false; csrf = ''; busy = false; attachmentUploading = false; commentingBlocked = false; community?.reset(); clearDraft();
     composerIdentity?.replaceChildren();
     form.hidden = false; guestMode(true);
     rows = rows.filter(item => item.status !== 'pending'); render();
@@ -298,14 +299,40 @@
     image.addEventListener('error', () => image.replaceWith(placeholder), { once: true });
     return image;
   }
+  // The look is keys from the site's own lists; anything else is not shown.
+  const lookKey = value => typeof value === 'string' && /^[a-z]+(?:-[a-z]+)*$/.test(value) && value.length < 32 ? value : null;
+  const subscriberNicks = ['golden', 'diamond', 'rainbow', 'arcane', 'void'];
+  let titles = {}; try { titles = JSON.parse(root.dataset.titles || '{}'); } catch { /* No titles then. */ }
+  function nameNode(person, name) {
+    const node = element('span', 'mc-comments__name', name), nick = lookKey(person.nick);
+    if (nick) node.dataset.nick = nick;
+    return node;
+  }
+  function withTitle(text, person) {
+    const title = lookKey(person.title);
+    if (!title || !Object.hasOwn(titles, title)) return text;
+    const both = element('div', 'mc-comments__who'); both.append(text, element('span', 'mc-comments__title', titles[title])); return both;
+  }
+  function faceNode(person, name, photo) {
+    const face = element('span', 'mc-comments__face'), frame = lookKey(person.frame);
+    face.append(avatarNode(name, photo));
+    if (!frame) return face;
+    const ring = element('img', 'mc-comments__frame'); ring.alt = ''; ring.width = ring.height = 220; ring.loading = 'lazy'; ring.decoding = 'async';
+    // The digest of the drawings, as in profile-look.php: a test keeps them equal.
+    ring.src = `/wp-content/mu-plugins/hs-manacost-reader/frames/${frame}.svg?v=9e7dc830`;
+    face.classList.add('has-frame');
+    ring.addEventListener('error', () => { ring.remove(); face.classList.remove('has-frame'); }, { once: true });
+    face.append(ring); return face;
+  }
   function renderComposer() {
     if (!composerIdentity || !me) return;
     const name = typeof me.displayName === 'string' ? me.displayName : 'Читатель';
     const text = element('div', 'mc-comments__identity-text');
-    text.append(element('span', 'mc-comments__name', name));
+    // Other readers see a subscriber's name style only while the subscription lasts; so does its owner here.
+    text.append(nameNode(subscriber || !subscriberNicks.includes(me.nick) ? me : {}, name));
     if (typeof me.twitchUrl === 'string') text.append(authorBadge('twitch', 'Ваш Twitch'));
     if (typeof me.youtubeUrl === 'string') text.append(authorBadge('youtube', 'Ваш YouTube'));
-    composerIdentity.replaceChildren(avatarNode(name, privateAvatar() || defaultAvatar), text);
+    composerIdentity.replaceChildren(faceNode(me, name, privateAvatar() || defaultAvatar), withTitle(text, me));
   }
   function authorBadge(service, label) {
     const badge = element('span', `mc-comments__author-badge mc-comments__author-badge--${service}`);
@@ -332,8 +359,7 @@
     else {
       const header = element('header', 'mc-comments__identity');
       const author = element('a', 'mc-comments__author'); author.href = item.author.profileUrl.replace(/^\/user\//, '/account/id');
-      const face = element('span', 'mc-comments__face'), favorite = item.author.favoriteClass;
-      face.append(avatarNode(item.author.name, avatar(item.author)));
+      const face = faceNode(item.author, item.author.name, avatar(item.author)), favorite = item.author.favoriteClass;
       if (classes.has(favorite)) {
         const crest = element('img', 'mc-comments__crest'); crest.alt = ''; crest.width = crest.height = 22; crest.loading = 'lazy';
         crest.src = `/wp-content/mu-plugins/hs-manacost-reader/class-icons/small/${favorite.replace('-', '')}.webp`;
@@ -341,12 +367,12 @@
       }
       author.append(face);
       const identityText = element('span', 'mc-comments__identity-text');
-      identityText.append(element('span', 'mc-comments__name', item.author.name));
+      identityText.append(nameNode(item.author, item.author.name));
       if (item.author.hasTwitch) identityText.append(authorBadge('twitch', 'Автор ведёт Twitch'));
       if (item.author.hasYoutube) identityText.append(authorBadge('youtube', 'Автор ведёт YouTube'));
       if (item.author.administrator === true) identityText.append(authorBadge('administrator', 'Администратор'));
       if (item.author.paidSubscriber === true) identityText.append(authorBadge('paid', 'Платный подписчик'));
-      author.append(identityText); header.append(author, time); node.append(header);
+      author.append(withTitle(identityText, item.author)); header.append(author, time); node.append(header);
     }
     node.append(element('p', 'mc-comments__body', item.body));
     if (item.attachment) {
@@ -379,7 +405,7 @@
   function rowFields(item) {
     const a = item.author || {}, f = item.attachment || {};
     return [item.status, item.version, item.parentId, item.createdAt, item.body, a.id, a.name, a.profileUrl, a.avatarUrl, a.avatarVersion, a.favoriteClass,
-      a.hasTwitch, a.hasYoutube, a.administrator, a.paidSubscriber, f.id, f.width, f.height, f.url, Boolean(me && a.id === me.id)];
+      a.hasTwitch, a.hasYoutube, a.administrator, a.paidSubscriber, a.nick, a.title, a.frame, f.id, f.width, f.height, f.url, Boolean(me && a.id === me.id)];
   }
   // Restore the same control, then the first action.
   const controlKey = node => node.dataset.reaction ? `[data-reaction="${node.dataset.reaction}"]`

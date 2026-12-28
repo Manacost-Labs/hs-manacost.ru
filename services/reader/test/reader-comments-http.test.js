@@ -291,3 +291,50 @@ test('every profile is public by number with live data, no comment needed, and a
   assert.equal((await f.call(`/reader-api/v1/readers/${number}`)).status, 404);
   assert.equal((await f.call(profile.avatarUrl)).status, 404);
 });
+
+const look = { cover: null, frame: null, nick: null, title: null, phrase: null, tone: null, effect: null, cards: [] };
+const firstAuthor = async f => (await (await f.call('/reader-api/v1/threads/17/comments')).json()).items[0].author;
+
+test('comments and the public profile show the current name style, title and frame', async t => {
+  const f = fixture(t); const user = await f.reader('one');
+  const { comment } = await (await f.submit(user)).json();
+  assert.deepEqual([comment.author.nick, comment.author.title, comment.author.frame], [null, null, null]);
+  f.profiles.update('one', { version: user.me.profile.version, ...look, nick: 'fire', title: 'collector', frame: 'dragon', phrase: 'wow', cards: ['EX1_298'] });
+  // The look applies to earlier comments at once and brings nothing else into a thread.
+  const author = await firstAuthor(f);
+  assert.deepEqual([author.nick, author.title, author.frame], ['fire', 'collector', 'dragon']);
+  for (const field of ['phrase', 'cards', 'cover', 'tone', 'effect', 'look']) assert.equal(field in author, false, field);
+  const { profile } = await (await f.call(`/reader-api/v1/readers/${user.me.profile.number}`)).json();
+  assert.deepEqual([profile.nick, profile.title, profile.phrase, profile.cards], ['fire', 'collector', 'wow', ['EX1_298']]);
+});
+
+test('subscriber name styles need a subscription or the administrator role, when saved and when shown', async t => {
+  const f = fixture(t);
+  f.permissions = { get: async ids => new Map(ids.map(id => [id, id === 'admin'])) };
+  const handle = createReaderHandler({ origin, store: f.store, profiles: f.profiles, identity: f.identity, csrfKey: randomBytes(32),
+    community: { comments: f.comments, editorial: f.editorial, entitlements: f.entitlements, permissions: f.permissions } });
+  const wear = async (subject, input) => {
+    const session = f.store.createSession({ userId: subject, upstreamToken: 'synthetic-token', ttlMs: 300000 });
+    const cookie = `__Host-manacost_reader=${session.id}`;
+    const me = await (await handle(new Request(`${origin}/reader-api/v1/me`, { headers: { cookie } }))).json();
+    const response = await handle(new Request(`${origin}/reader-api/v1/profile`, { method: 'PATCH', body: JSON.stringify({ version: me.profile.version, ...look, ...input }),
+      headers: { cookie, origin, 'x-reader-csrf': me.csrfToken, 'content-type': 'application/json' } }));
+    return { status: response.status, body: await response.json(), number: me.profile.number };
+  };
+  const shown = async number => (await (await handle(new Request(`${origin}/reader-api/v1/readers/${number}`))).json()).profile.nick;
+  const plain = await wear('one', { nick: 'golden' });
+  assert.deepEqual([plain.status, plain.body.error], [400, 'subscribers_only']);
+  assert.equal((await wear('one', { nick: 'fire' })).status, 200);
+  const paid = await wear('paid-reader', { nick: 'golden' });
+  assert.equal(paid.status, 200); assert.equal(await shown(paid.number), 'golden');
+  assert.equal((await wear('admin', { nick: 'void' })).status, 200);
+  // The subscription ended: the style is not shown, and the rest of the look can still be edited.
+  f.entitlements.get = async ids => new Map(ids.map(id => [id, false]));
+  assert.equal(await shown(paid.number), null);
+  assert.equal((await wear('paid-reader', { nick: 'golden', title: 'collector' })).status, 200);
+  assert.equal((await wear('paid-reader', { nick: 'diamond' })).status, 400);
+  // No answer from the subscription service is not a refusal.
+  f.entitlements.get = async () => new Map();
+  assert.equal((await wear('one', { nick: 'golden' })).status, 503);
+  assert.equal((await wear('one', { nick: 'frost' })).status, 200);
+});

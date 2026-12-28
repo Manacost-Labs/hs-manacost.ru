@@ -2,7 +2,7 @@ import { ReaderCommentError } from './comments-store.js';
 import { verifiedReader } from './profile-http.js';
 import { requireSameSession } from './community-session.js';
 import { createProfileCards, ProfileCardBusyError } from './profile-card.js';
-import { profileLook } from './profile-look.js';
+import { profileLook, visibleNick } from './profile-look.js';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const UUID_VALUE = new RegExp(`^${UUID}$`, 'i');
@@ -43,6 +43,10 @@ function authorDTO(author, paid, pending = false, includeSocials = false, admini
     profileUrl: pending ? null : profileUrl(author), paidSubscriber: !pending && paid === true,
     hasTwitch: !pending && typeof author.twitchUrl === 'string',
     hasYoutube: !pending && typeof author.youtubeUrl === 'string', administrator: !pending && administrator === true };
+  if (!pending && author.look) {
+    const { nick, title, frame } = profileLook(author.look);
+    Object.assign(dto, { nick: visibleNick(nick, paid === true || administrator === true), title, frame });
+  }
   // Social links are consented profile data. They belong on the public profile,
   // never on every thread response.
   if (includeSocials) {
@@ -168,7 +172,9 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
       favoriteClass: current.favorite_class, avatarVersion: current.avatar_version, twitchUrl: current.twitch_url, youtubeUrl: current.youtube_url };
     const dto = authorDTO(author, paid.get(current.id), false, true, admins.get(current.id));
     dto.avatarUrl = current.avatar_version ? `/reader-api/v1/readers/${number}/avatar?v=${current.avatar_version}` : null;
-    return json(200, { profile: { ...dto, ...profileLook(current), comments: comments.publishedCount(current.id) }, ...(feed ? { recent: feed } : {}) });
+    const look = profileLook(current);
+    look.nick = visibleNick(look.nick, dto.paidSubscriber || dto.administrator);
+    return json(200, { profile: { ...dto, ...look, comments: comments.publishedCount(current.id) }, ...(feed ? { recent: feed } : {}) });
   }
 
   async function thread(request, url, postId, id, signal) {

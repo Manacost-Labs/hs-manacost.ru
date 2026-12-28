@@ -23,7 +23,7 @@ const json = (response, status, value) => {
   response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   response.end(JSON.stringify(value));
 };
-const shell = (file, call, extra = '') => execFileSync('php', ['-r', `define('ABSPATH','/fixture/'); function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES,'UTF-8');} function esc_html__($v){return $v;} function esc_html($v){return htmlspecialchars($v,ENT_QUOTES,'UTF-8');} function get_the_ID(){return 7;} function get_permalink(){return 'https://example.test/article/';} function wp_parse_url($v,$p){return '/article/';} require $argv[1]; ${extra} echo ${call};`, file], { encoding: 'utf8' });
+const shell = (file, call, extra = '') => execFileSync('php', ['-r', `define('ABSPATH','/fixture/'); function wp_json_encode($v,$f=0){return json_encode($v,$f);} function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES,'UTF-8');} function esc_html__($v){return $v;} function esc_html($v){return htmlspecialchars($v,ENT_QUOTES,'UTF-8');} function get_the_ID(){return 7;} function get_permalink(){return 'https://example.test/article/';} function wp_parse_url($v,$p){return '/article/';} require $argv[1]; require_once dirname($argv[1]).'/profile-look.php'; ${extra} echo ${call};`, file], { encoding: 'utf8' });
 const defaultAvatarPath = '/wp-content/mu-plugins/hs-manacost-reader/default-avatar.webp?ver=a1b2c3d4e5f6';
 const avatarUrl = `${defaultAvatarPath}`;
 const commentShell = shell(`${plugin}/comments.php`, 'hs_reader_comments_shell()', `function hs_manacost_reader_default_avatar_url(){return '${defaultAvatarPath}';}`);
@@ -52,7 +52,7 @@ const author = (overrides = {}) => ({
   avatarVersion, avatarUrl: `/reader-api/v1/readers/${id}/avatar?v=${avatarVersion}`,
   profileUrl: `/account/?reader=${id}`, paidSubscriber: true, hasTwitch: false, hasYoutube: false, twitchUrl: null, youtubeUrl: null, ...overrides,
 });
-let meFields = {};
+let meFields = {}, subscriber = false;
 const me = (version = 1) => ({ profile: { id, displayName: 'Я', bio: '', favoriteClass: 'mage', version, avatarUrl: null, ...meFields }, csrfToken: `csrf-${version}` });
 const row = (overrides = {}) => ({ id: commentId, postId: 7, parentId: null, status: 'published', version: 1, createdAt: 1700000000000, body: 'Серверный текст', author: author(), ...overrides });
 
@@ -80,6 +80,8 @@ const server = createServer(async (request, response) => {
   // Decorative reader art and small class crests are static plugin files.
   const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|covers|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
   if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
+  const frame = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/(frames\/[a-z]+\.svg)\?v=[a-f0-9]{8}$/.exec(request.url || '');
+  if (frame) { response.writeHead(200, { 'Content-Type': 'image/svg+xml' }); response.end(readFileSync(`${plugin}/${frame[1]}`)); return; }
   const asset = assets.get(request.url);
   if (asset) { response.writeHead(200, { 'content-type': asset[0] }); response.end(asset[1]); return; }
   if (request.url === '/') {
@@ -98,7 +100,7 @@ const server = createServer(async (request, response) => {
   }
   if (request.url === '/reader-api/v1/readers/12') { json(response, numberedProfile ? 200 : 404, numberedProfile ? { profile: numberedProfile, ...(numberedRecent ? { recent: numberedRecent } : {}) } : { error: 'not_found' }); return; }
   if (request.url.startsWith('/reader-api/v1/readers/12/avatar')) { response.writeHead(200, { 'content-type': 'image/svg+xml' }); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>'); return; }
-  if (request.url === '/reader-api/v1/community/me') { json(response, 200, { canModerateComments: false, commentingBlocked: false }); return; }
+  if (request.url === '/reader-api/v1/community/me') { json(response, 200, { canModerateComments: false, commentingBlocked: false, paidSubscriber: subscriber }); return; }
   if (request.url.startsWith('/reader-api/v1/community/reactions?')) {
     const ids = new URL(request.url, 'http://fixture').searchParams.getAll('comment');
     json(response, 200, { items: ids.map(commentId => ({
@@ -445,6 +447,45 @@ try {
   assert.equal(comments.length, 1, 'refresh never creates an extra comment');
   assert.equal(await page.getByLabel('Комментарий', { exact: true }).inputValue(), 'Черновик останется здесь');
   await expect(refresh).toBeHidden();
+
+  // The look of an author: name style, title and frame, static and without moving the text of other comments.
+  const other = fields => author({ id: otherId, profileUrl: `/account/?reader=${otherId}`, avatarVersion: null, avatarUrl: null, ...fields });
+  const replyId = '723e4567-e89b-42d3-a456-426614174000';
+  comments = [
+    row({ author: author({ name: 'Простой', paidSubscriber: false }) }),
+    row({ id: '623e4567-e89b-42d3-a456-426614174000', createdAt: 1700000001000, author: other({ name: 'Нарядный', nick: 'arcane', title: 'murloc-lord', frame: 'dragon' }) }),
+    row({ id: replyId, parentId: commentId, createdAt: 1700000002000, author: other({ name: 'Ответчик', nick: 'ruby', title: null, frame: 'legend' }) }),
+    row({ id: '823e4567-e89b-42d3-a456-426614174000', createdAt: 1700000003000, author: other({ name: 'Странный', nick: '"><b>', title: 'unknown-title', frame: '../x' }) }),
+  ];
+  Object.assign(meFields, { nick: 'void', title: 'collector', frame: 'frost' });
+  await loadComments();
+  const dressed = page.locator('.mc-comments__comment', { hasText: 'Нарядный' }), odd = page.locator('.mc-comments__comment', { hasText: 'Странный' });
+  await expect(dressed.locator('.mc-comments__name')).toHaveAttribute('data-nick', 'arcane');
+  await expect(dressed.locator('.mc-comments__name')).toHaveCSS('animation-name', 'none');
+  await expect(dressed.locator('.mc-comments__title')).toHaveText('Повелитель мурлоков');
+  await expect(dressed.locator('.mc-comments__frame')).toHaveCSS('animation-name', 'none');
+  await expect(odd.locator('.mc-comments__title, .mc-comments__frame, [data-nick]')).toHaveCount(0);
+  const mine = page.locator('[data-comments-me]');
+  await expect(mine.locator('.mc-comments__title')).toHaveText('Коллекционер'); await expect(mine.locator('.mc-comments__frame')).toHaveCount(1);
+  await expect(mine.locator('.mc-comments__name')).not.toHaveAttribute('data-nick');
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const places = await page.locator('.mc-comments__comment').evaluateAll(nodes => nodes.map(node => {
+      const left = selector => node.querySelector(selector)?.getBoundingClientRect().left ?? null;
+      return { box: node.getBoundingClientRect().left, name: left('.mc-comments__identity-text'), body: left('.mc-comments__body'), frame: left('.mc-comments__frame'), reply: node.classList.contains('mc-comments__reply') };
+    }));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `comments fit ${width}px`);
+    for (const place of places) {
+      // On a phone the text starts under the avatar, so only the names line up.
+      if (width > 560) assert.ok(Math.abs(place.name - place.body) < 1.1, `a frame does not move the name off the text at ${width}px: ${JSON.stringify(place)}`);
+      else if (!place.reply) assert.ok(Math.abs(place.name - places[0].name) < 1.1, `a frame does not move the name at ${width}px: ${JSON.stringify(place)}`);
+      if (place.frame !== null) assert.ok(place.frame >= place.box - .6, `the frame is not cut at ${width}px: ${JSON.stringify(place)}`);
+    }
+    if (process.env.READER_UI_SCREENSHOTS) await page.screenshot({ path: `${process.env.READER_UI_SCREENSHOTS}/comments-look-${width}.png`, fullPage: true });
+  }
+  subscriber = true; await loadComments();
+  await expect(mine.locator('.mc-comments__name')).toHaveAttribute('data-nick', 'void');
+  subscriber = false; for (const key of ['nick', 'title', 'frame']) delete meFields[key];
 
   // A changed profile needs a fresh version; failures leave public identity and draft intact.
   comments = [oldRow]; refreshStatus = 409;

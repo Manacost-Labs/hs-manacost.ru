@@ -103,7 +103,7 @@ for one surface; they do not construct URLs or duplicate cache versions:
 
 | Surface | CSS composition | JavaScript composition |
 | --- | --- | --- |
-| Login at `/account/` | `ui.css`, `profile.css`, `reader.css`, `tailwind.css` | profile look, profile editor, account runtime |
+| Login at `/account/` | `ui.css`, `profile.css`, `reader.css`, `tailwind.css` | profile look, profile picker, profile editor, account runtime |
 | Profile at `/account/id<number>/` | the same | the same and public profile runtime |
 | Old `?reader=<UUID>` link | `ui.css`, `profile.css`, `tailwind.css` | profile look, public profile runtime |
 | Eligible article | `ui.css`, `comments.css`, optional favorite CSS, `tailwind.css` | comments/community and optional favorite runtime |

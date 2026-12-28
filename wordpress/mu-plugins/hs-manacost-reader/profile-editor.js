@@ -79,8 +79,9 @@
 			// Older services omit the field; an unknown value is simply not highlighted.
 			// Without both fields the service cannot store a look yet, so the pickers stay hidden.
 			lookAvailable: hasOwn( value, 'cover' ) && hasOwn( value, 'frame' ),
-			cover: look.safe( value.cover ),
-			frame: look.safe( value.frame ),
+			// A service of the first release stores only these two.
+			lookComplete: hasOwn( value, 'nick' ) && Array.isArray( value.cards ),
+			look: look.read( value ),
 			avatarPreset: typeof value.avatarPreset === 'string' && classNames.has( value.avatarPreset ) ? value.avatarPreset : null,
 		};
 	}
@@ -94,8 +95,8 @@
 		const pause = form.querySelector( '[data-reading-paused]' );
 		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
 		const notice = form.querySelector( '[data-reading-status]' );
-		const lookButtons = [ 'cover', 'frame' ].flatMap( kind => [ ...root.querySelectorAll( `[data-reader-${ kind }]` ) ].map( node => ( { node, kind, key: node.getAttribute( `data-reader-${ kind }` ) || null } ) ) );
-		const defaultCover = root.querySelector( '[data-reader-default-cover]' );
+		const picker = window.hsManacostProfilePicker.create( lookPanel, { choose: chooseLook } );
+		const subscriberNicks = new Set( [ ...root.querySelectorAll( '[data-reader-subscriber-nicks] [data-reader-nick]' ) ].map( node => node.dataset.readerNick ) );
 		const frameFaces = root.querySelectorAll( '[data-reader-frame-face]' );
 		const name = root.querySelector( '[data-reader-display-name]' );
 		const bio = root.querySelector( '[data-reader-bio]' );
@@ -132,6 +133,8 @@
 		let localAvatarUrl = null;
 		// The look on screen while it is not saved yet; clicks made during a request land here.
 		let localLook = null;
+		// Whether the reader may wear the subscribers' name styles; null until the service answered.
+		let subscriber = null;
 		let mutationController = null;
 		let mutationGeneration = 0;
 		let retryAction = null;
@@ -215,14 +218,12 @@
 				if ( ! source ) image.removeAttribute( 'src' );
 				image.hidden = ! source;
 			}
-			const shown = localLook || serverProfile || {};
-			look.apply( hero, { cover: shown.cover, frame: shown.frame, favoriteClass: current.favoriteClass } );
+			const shown = localLook || serverProfile?.look || look.read( null );
+			// Without the subscription other readers see a plain name, and so does the owner.
+			const nick = subscriber === false && subscriberNicks.has( shown.nick ) ? null : shown.nick;
+			look.apply( hero, { ...shown, nick, favoriteClass: current.favoriteClass } );
 			lookPanel.hidden = ! serverProfile?.lookAvailable;
-			if ( ! lookPanel.hidden ) {
-				defaultCover.src = look.coverUrl( null, current.favoriteClass );
-				defaultCover.hidden = false;
-				for ( const { node, kind, key } of lookButtons ) node.setAttribute( 'aria-pressed', String( ( shown[ kind ] || null ) === key ) );
-			}
+			if ( ! lookPanel.hidden ) picker.render( shown, { name: current.displayName || 'Читатель', favoriteClass: current.favoriteClass, complete: serverProfile.lookComplete } );
 			previewLabel.hidden = ! dirty;
 			removeAvatar.hidden = ! serverProfile?.avatarUrl && ! localAvatarUrl;
 			for ( const button of presetButtons ) {
@@ -314,6 +315,8 @@
 			avatarPlaceholder.replaceChildren();
 			avatarPlaceholder.hidden = false;
 			look.clear( hero );
+			subscriber = null;
+			picker.clear();
 			lookPanel.hidden = true;
 			avatarInput.value = '';
 			setRetry( null );
@@ -504,26 +507,27 @@
 		}
 
 		/** Show the choice at once; a click during another request is saved right after it. */
-		function chooseLook( kind, key ) {
+		function chooseLook( change ) {
 			if ( ! serverProfile?.lookAvailable ) return;
-			const { cover, frame } = localLook || serverProfile;
-			localLook = { cover, frame, [ kind ]: key };
+			localLook = { ...( localLook || serverProfile.look ), ...change };
 			renderPreview();
 			if ( ! mutationController ) saveLook();
 		}
 
 		function saveLook() {
 			if ( ! localLook ) return;
-			const { cover, frame } = localLook;
-			if ( cover === serverProfile.cover && frame === serverProfile.frame ) {
+			const sentLook = localLook;
+			if ( JSON.stringify( sentLook ) === JSON.stringify( serverProfile.look ) ) {
 				localLook = null;
 				return;
 			}
+			const { cover, frame } = sentLook;
 			request( {
-				sentLook: localLook,
-				method: 'PATCH', endpoint: options.profileEndpoint, body: JSON.stringify( { version: knownVersion, cover, frame } ), operation: 'look',
+				sentLook,
+				method: 'PATCH', endpoint: options.profileEndpoint, operation: 'look',
+				body: JSON.stringify( { version: knownVersion, ...( serverProfile.lookComplete ? sentLook : { cover, frame } ) } ),
 				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Reader-CSRF': csrfToken },
-				repeat: () => { localLook = { cover, frame }; renderPreview(); saveLook(); },
+				repeat: () => { localLook = sentLook; renderPreview(); saveLook(); },
 			} );
 		}
 
@@ -562,7 +566,6 @@
 		avatarInput.addEventListener( 'change', () => uploadAvatar( avatarInput.files?.[ 0 ] ) );
 		removeAvatar.addEventListener( 'click', deleteAvatar );
 		for ( const button of presetButtons ) button.addEventListener( 'click', () => choosePreset( button ) );
-		for ( const { node, kind, key } of lookButtons ) node.addEventListener( 'click', () => chooseLook( kind, key ) );
 		retry.addEventListener( 'click', () => retryAction?.() );
 		reloadVersion.addEventListener( 'click', () => options.onRefresh( { preserveDraft: true, acceptVersion: true } ) );
 		avatarImage.addEventListener( 'error', () => {
@@ -573,6 +576,11 @@
 		return {
 			applySession,
 			clear,
+			setSubscriber( value ) {
+				subscriber = value;
+				picker.setSubscriber( value );
+				if ( serverProfile ) renderPreview();
+			},
 			isBusy: () => Boolean( mutationController ),
 			isDirty: () => dirty,
 		};
