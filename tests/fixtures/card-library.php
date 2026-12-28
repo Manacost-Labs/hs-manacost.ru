@@ -131,6 +131,8 @@ function wp_styles() { return $GLOBALS['styles'] ??= new WP_Dependencies(); }
 function wp_scripts() { return $GLOBALS['scripts'] ??= new WP_Dependencies(); }
 function wp_style_is($handle) { return isset(wp_styles()->registered[$handle]); }
 function wp_script_is($handle) { return isset(wp_scripts()->registered[$handle]); }
+function wp_dequeue_style($handle) { unset($GLOBALS['queued_styles'][$handle]); }
+function wp_dequeue_script($handle) { unset($GLOBALS['queued_scripts'][$handle]); }
 function add_query_arg($key, $value, $url) { return $url . '?' . $key . '=' . rawurlencode($value); }
 function plugin_dir_url($file) { return 'https://fixture.invalid/wp-content/mu-plugins/hs-card-library/'; }
 function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
@@ -714,6 +716,26 @@ foreach ($pages as $path => $title) {
         check(str_contains($image, 'width="') && str_contains($image, 'height="') && str_contains($image, 'alt="'), $path . ' image has size and alt: ' . $image);
     }
 }
+// Run late enqueue hooks on a populated queue, after the theme and plugins have loaded.
+$styles_to_keep = ['hs-card-library', 'hs-tool-controls', 'td-theme'];
+$scripts_to_keep = ['hs-card-library', 'hs-soft-nav', 'hs-manacost-lightbox', 'td-site-min'];
+$all_styles = array_merge($styles_to_keep, ['dlm-frontend', 'khs-poll-style', 'manacost-smart-sidebar']);
+$all_scripts = array_merge($scripts_to_keep, ['dlm-xhr', 'khs-poll-script', 'manacost-smart-sidebar', 'tdSmartSidebar']);
+foreach ([['/library/', false], ['/library/?q=dragon', false], ['/library/wild/', false],
+          ['/library/ebyssian-122871/', false], ['/article/', false], ['/library/', true]] as [$uri, $logged_in]) {
+    request($uri);
+    $queued_styles = array_fill_keys($all_styles, true);
+    $queued_scripts = array_fill_keys($all_scripts, true);
+    foreach ($hooks['wp_enqueue_scripts'] as $i => $callback) {
+        if ($priorities['wp_enqueue_scripts'][$i] > 20) {
+            $callback();
+        }
+    }
+    $trim = '/library/' === $uri && !$logged_in;
+    check(array_keys($queued_styles) === ($trim ? $styles_to_keep : $all_styles), 'Widget styles on ' . $uri);
+    check(array_keys($queued_scripts) === ($trim ? $scripts_to_keep : $all_scripts), 'Widget scripts on ' . $uri);
+}
+$logged_in = false;
 $html = (string) request('/library/');
 check(str_contains($html, 'aria-current="page">Стандарт<'), 'Standard mode is current');
 foreach (['/library/', '/library/?q=dragon&view=table', '/library/battlegrounds/minions/'] as $plain) {

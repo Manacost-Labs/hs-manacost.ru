@@ -112,6 +112,7 @@ final class HS_Card_Library_Page {
 		add_action( 'template_redirect', array( self::class, 'prepare' ), 1 );
 		add_filter( 'template_include', array( self::class, 'template' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( self::class, 'enqueue' ) );
+		add_action( 'wp_enqueue_scripts', array( self::class, 'dequeue_unused' ), 999 );
 		add_action( 'wp_head', array( self::class, 'density' ), 2 );
 		add_filter( 'wp_resource_hints', array( self::class, 'resource_hints' ), 10, 2 );
 		add_filter( 'body_class', array( self::class, 'body_class' ) );
@@ -127,6 +128,16 @@ final class HS_Card_Library_Page {
 			add_action( $prefix . self::DISABLE_OPTION, array( self::class, 'purge' ) );
 		}
 		HS_Card_Library_Seo::register();
+	}
+
+	/** The guest landing page has no article widgets. Keep other routes and previews intact. */
+	public static function dequeue_unused(): void {
+		$route = self::route();
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Compare the original URI only.
+		if ( null !== $route && self::PATH === ( $_SERVER['REQUEST_URI'] ?? '' ) && self::public_list( $route ) ) {
+			require_once __DIR__ . '/../common-virtual-page/full-width-assets.php';
+			HS_Full_Width_Assets::dequeue_unused();
+		}
 	}
 
 	/** Whether the library and its import are switched off without a deploy. */

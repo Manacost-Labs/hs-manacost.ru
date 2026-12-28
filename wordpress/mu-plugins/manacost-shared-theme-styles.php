@@ -139,6 +139,11 @@ final class Manacost_Shared_Theme_Styles {
 			return false;
 		}
 
+		// Delaying Standard Pack here stalls the first two card images on mobile.
+		if ( '/library/' === $uri && wp_style_is( 'hs-card-library', 'enqueued' ) ) {
+			return 'td-legacy-framework-front-style' === $handle;
+		}
+
 		return in_array( $uri, array( '/', '/hearthstone-top-decks/', '/battleground/games/' ), true )
 			|| ( preg_match( '#^/deck/[^/?]+/$#D', $uri ) && is_singular( 'hs_deck' ) && ! post_password_required() )
 			|| ( preg_match( '#^/[^/?]+/$#D', $uri ) && is_singular( 'post' ) && ! is_embed() && ! post_password_required() );
