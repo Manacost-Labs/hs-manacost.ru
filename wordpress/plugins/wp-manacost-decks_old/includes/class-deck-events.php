@@ -927,87 +927,76 @@ class Unified_HS_Deck_Events {
     }
 
     public static function daily_counts_for_archetype($term_id, $from, $to, $event_type = self::EVENT_DECK_COPY) {
+        $term_id = absint($term_id);
+        $counts = self::daily_counts_for_archetypes(array($term_id), $from, $to, $event_type);
+        $rows = array();
+        foreach ($counts[$term_id] ?? array() as $day => $events) {
+            $rows[] = array('event_day' => $day, 'events' => $events);
+        }
+        return $rows;
+    }
+
+    /** @return array<int,array<string,int>> Event totals indexed by archetype and day. */
+    public static function daily_counts_for_archetypes(array $term_ids, $from, $to, $event_type = self::EVENT_DECK_COPY): array {
         global $wpdb;
 
-        $term_id = absint($term_id);
+        $term_ids = array_unique(array_filter(array_map('absint', $term_ids)));
         $event_type = sanitize_key($event_type);
         $from = self::normalize_date($from);
         $to = self::normalize_date($to);
         $has_raw = self::table_exists();
         $has_daily = self::daily_table_exists();
-        if (!$term_id || $from === '' || $to === '' || !taxonomy_exists('deck_archetype') || (!$has_raw && !$has_daily) || !in_array($event_type, self::allowed_events(), true)) {
+        if (!$term_ids || $from === '' || $to === '' || !taxonomy_exists('deck_archetype') || !in_array($event_type, self::allowed_events(), true)) {
             return array();
         }
 
-        $merged = array();
-
+        $queries = array();
+        $params = array_merge(array('deck_archetype'), $term_ids, array($event_type));
         if ($has_raw) {
-            $sql = $wpdb->prepare(
-                "SELECT DATE(e.event_time) AS event_day, COUNT(*) AS events
+            $queries[] = $wpdb->prepare(
+                "SELECT tt.term_id, DATE(e.event_time) AS event_day, COUNT(*) AS events
                  FROM " . self::table_name() . " e
                  INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = e.post_id
                  INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
                  WHERE tt.taxonomy = %s
-                   AND tt.term_id = %d
+                   AND tt.term_id IN (" . implode(',', array_fill(0, count($term_ids), '%d')) . ")
                    AND e.event_type = %s
                    AND e.event_time >= %s
                    AND e.event_time <= %s
-                 GROUP BY DATE(e.event_time)
-                 ORDER BY event_day ASC",
-                'deck_archetype',
-                $term_id,
-                $event_type,
-                $from . ' 00:00:00',
-                $to . ' 23:59:59'
+                 GROUP BY tt.term_id, DATE(e.event_time)",
+                array_merge($params, array($from . ' 00:00:00', $to . ' 23:59:59'))
             );
-
-            $rows = $wpdb->get_results($sql, ARRAY_A);
-            if (is_array($rows)) {
-                foreach ($rows as $row) {
-                    $day = (string) $row['event_day'];
-                    $merged[$day] = (isset($merged[$day]) ? $merged[$day] : 0) + absint($row['events']);
-                }
-            }
         }
 
         if ($has_daily) {
-            $sql = $wpdb->prepare(
-                "SELECT e.event_day AS event_day, SUM(e.events) AS events
+            $queries[] = $wpdb->prepare(
+                "SELECT tt.term_id, e.event_day, SUM(e.events) AS events
                  FROM " . self::daily_table_name() . " e
                  INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = e.post_id
                  INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
                  WHERE tt.taxonomy = %s
-                   AND tt.term_id = %d
+                   AND tt.term_id IN (" . implode(',', array_fill(0, count($term_ids), '%d')) . ")
                    AND e.event_type = %s
                    AND e.event_day >= %s
                    AND e.event_day <= %s
-                 GROUP BY e.event_day
-                 ORDER BY e.event_day ASC",
-                'deck_archetype',
-                $term_id,
-                $event_type,
-                $from,
-                $to
+                 GROUP BY tt.term_id, e.event_day",
+                array_merge($params, array($from, $to))
             );
+        }
 
+        $merged = array();
+        foreach ($queries as $sql) {
             $rows = $wpdb->get_results($sql, ARRAY_A);
-            if (is_array($rows)) {
-                foreach ($rows as $row) {
-                    $day = (string) $row['event_day'];
-                    $merged[$day] = (isset($merged[$day]) ? $merged[$day] : 0) + absint($row['events']);
-                }
+            foreach ((array) $rows as $row) {
+                $id = (int) $row['term_id'];
+                $day = (string) $row['event_day'];
+                $merged[$id][$day] = ($merged[$id][$day] ?? 0) + absint($row['events']);
             }
         }
-
-        ksort($merged);
-        $out = array();
-        foreach ($merged as $day => $events) {
-            $out[] = array(
-                'event_day' => $day,
-                'events' => $events,
-            );
+        foreach (array_keys($merged) as $id) {
+            ksort($merged[$id]);
         }
-        return $out;
+        return $merged;
     }
 
     public static function review_score(array $events, $games = 0, $published_ts = 0) {

@@ -160,12 +160,10 @@
 	});
 
 	function enhance() {
-		for (const link of root.querySelectorAll('[data-current] .ah-groups .ah-bar a')) {
-			if (link.parentElement.querySelector('[data-search]')) continue;
-			const find = button('Найти карту', () => browse('all'));
-			find.dataset.search = '';
+		for (const find of root.querySelectorAll('[data-current] [data-search][hidden]')) {
 			find.title = 'Поиск по названию любой карты (клавиша /)';
-			link.before(find);
+			find.addEventListener('click', () => browse('all'));
+			find.hidden = false;
 		}
 		for (const group of root.querySelectorAll('.ah-groups article')) {
 			const entry = entries.get(group.dataset.group || group.dataset.entry);
