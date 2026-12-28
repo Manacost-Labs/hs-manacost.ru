@@ -17,6 +17,8 @@ from .report import infrastructure, save
 
 # A wider block in the refused list means broken source data: the largest real one is a /14.
 WIDEST = {4: 12, 6: 20}
+# From here ChatGPT opens a page for a person who has just asked about it.
+CHATGPT = "https://openai.com/chatgpt-user.json"
 
 
 def routes(db):
@@ -50,7 +52,7 @@ def lists(db, feeds, own):
             if not all(published) or not (published or announced):
                 raise SystemExit(f"{robot['name']}: a list of addresses is missing, nothing is written")
             known += [net for nets in (*published, announced) for net in nets]
-    return {"refuse": text(refused), "known": text({1: known}),
+    return {"refuse": text(refused), "known": text({1: known}), "chatgpt": text({1: feeds[CHATGPT]["nets"]}),
             "remote": text({asn: nets for asn, nets in prefixes.items() if kinds[asn] in REMOTE})}
 
 

@@ -334,11 +334,11 @@ class ListsTest(unittest.TestCase):
         robots = [{"name": "Search", "group": "search", "token": "x", "ranges": ["feed"]},
                   {"name": "Previews", "group": "service", "token": "p", "asn": [47541]}, {"name": "Monitor", "group": "internal", "token": "m", "asn": [9123]},
                   {"name": "Yandex", "group": "search", "token": "y", "asn": [13238]}, {"name": "AI", "group": "ai", "token": "z", "ranges": ["other"]},
-                  {"name": "Answers", "group": "answers", "token": "w", "ranges": ["ask", "person"]}]
+                  {"name": "Answers", "group": "answers", "token": "w", "ranges": ["ask", guard.CHATGPT]}]
         patcher = patch.object(guard, "CURATED", {"refuse": {"1": "Cloud"}, "robots": robots})
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.feeds = {"feed": {"nets": ["10.1.5.0/28"]}, "other": {"nets": ["10.9.0.0/24"]}, "ask": {"nets": ["10.8.0.0/24"]}, "person": {"nets": ["10.7.0.0/24"]}}
+        self.feeds = {"feed": {"nets": ["10.1.5.0/28"]}, "other": {"nets": ["10.9.0.0/24"]}, "ask": {"nets": ["10.8.0.0/24"]}, guard.CHATGPT: {"nets": ["10.7.0.0/24"]}}
 
     def route(self, first, last, asn, category="hosting"):
         self.db.execute("INSERT INTO route VALUES(?,?,?)", (networks.key(first), networks.key(last), asn))
@@ -348,11 +348,12 @@ class ListsTest(unittest.TestCase):
         lists = guard.lists(self.db, self.feeds, {"192.0.2.10"})
         self.assertEqual(lists["refuse"], "10.1.0.0/16 1;\n2001:db8::/32 1;\n")
         self.assertEqual(lists["known"], "10.1.5.0/28 1;\n10.3.0.0/24 1;\n10.4.0.0/24 1;\n10.7.0.0/24 1;\n10.8.0.0/24 1;\n192.0.2.10/32 1;\n")
+        self.assertEqual(lists["chatgpt"], "10.7.0.0/24 1;\n")
         self.assertNotIn("10.2.0.0", lists["remote"])
         self.assertIn("10.3.0.0/24 13238;", lists["remote"])
 
     def test_broken_source_data_writes_nothing(self):
-        for feeds in ({}, {"feed": {"nets": []}}, {**self.feeds, "ask": {"nets": []}}, {k: v for k, v in self.feeds.items() if k != "person"}):
+        for feeds in ({}, {"feed": {"nets": []}}, {**self.feeds, "ask": {"nets": []}}, {k: v for k, v in self.feeds.items() if k != guard.CHATGPT}):
             with self.assertRaises(SystemExit):
                 guard.lists(self.db, feeds, set())
         self.route("16.0.0.0", "31.255.255.255", 1)
@@ -361,6 +362,10 @@ class ListsTest(unittest.TestCase):
         self.db.execute("DELETE FROM route WHERE asn=1")
         with self.assertRaises(SystemExit):
             guard.lists(self.db, self.feeds, set())
+
+    def test_the_list_of_chatgpt_is_downloaded_every_day(self):
+        self.assertIn(guard.CHATGPT, [url for robot in networks.CURATED["robots"] if robot["group"] == "answers" for url in robot["ranges"]])
+        self.assertIn("include /etc/nginx/hs-traffic/chatgpt.conf;", (ROOT / "traffic-http.conf").read_text())
 
     def test_nginx_and_the_report_count_the_same_filters_and_read_the_same_switches(self):
         conf = (ROOT / "traffic-networks-http.conf").read_text()
