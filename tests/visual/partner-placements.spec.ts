@@ -29,7 +29,11 @@ test('Neverest artwork and its registration link fit the masthead of narrow wind
   await page.goto('/?integration-neverest=1', { waitUntil: 'load' });
   const link = page.locator('.mc-wallpaper-link');
   await expect(link).toHaveAttribute('href', '/ad-go/1000000004/');
-  for (const width of [768, 900, 1024, 1280]) {
+  // The live header has a row of social links and the theme switch, 331px wide. The disposable site has it switched off.
+  await page.locator('.td-header-wrap').evaluate(header => header.insertAdjacentHTML('afterbegin',
+    '<div class="td-header-top-menu-full td-container-wrap"><div class="td-container td-header-row td-header-top-menu"><div class="top-bar-style-1">'
+    + '<div class="td-header-sp-top-widget" style="position:relative;float:right;width:331px;padding:0"><button id="top-switch" style="width:331px;height:24px"></button></div></div></div></div>'));
+  for (const width of [768, 900, 1024, 1165, 1280, 1366, 1439]) {
     await page.setViewportSize({ width, height: 800 });
     const menu = await page.locator('.td-header-menu-wrap').first().boundingBox();
     if (!menu) throw new Error(`Missing menu at ${width}px`);
@@ -45,6 +49,11 @@ test('Neverest artwork and its registration link fit the masthead of narrow wind
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.locator('.site-masthead-mark').click({ trial: true });
+    if (width >= 1165) {
+      const row = await page.locator('#top-switch').boundingBox();
+      const dragon = await link.locator('.mc-wallpaper-wing-right').boundingBox();
+      expect(row!.x + row!.width, `the dragon meets the theme switch at ${width}px`).toBeLessThanOrEqual(dragon!.x);
+    }
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(link).toBeHidden();
@@ -63,6 +72,18 @@ test('Neverest scene keeps both subjects whole beside the column and fills the w
     await page.setViewportSize({ width, height });
     // Wide windows use another file. Load the page at this size, so that its background is ready.
     await page.goto('/?integration-neverest=1', { waitUntil: 'load' });
+    if (width < 1440) {
+      // The large pair in the masthead comes first; the gutter pair replaces it when the masthead is gone.
+      const gutterPair = () => page.evaluate(() => getComputedStyle(document.body, '::after').opacity);
+      expect(await gutterPair(), `both pairs show at ${width}px`).toBe('0');
+      await page.addStyleTag({ content: 'body { min-height: 3000px }' });
+      await page.evaluate(() => {
+        scrollTo(0, 900);
+        // The theme pins its menu this way; the disposable site has the sticky menu switched off.
+        document.querySelector('.td-header-menu-wrap')?.classList.add('td-affix');
+      });
+      await expect.poll(gutterPair).toBe('1');
+    }
     const column = await page.locator('.td-header-menu-wrap-full').first().boundingBox();
     if (!column) throw new Error('Missing menu column');
     const shot = (await page.screenshot({ scale: 'css' })).toString('base64');

@@ -1,0 +1,59 @@
+/* The news column occupies almost the entire window. Use the existing masthead space.
+   The loader wraps this file in a width range: 768-1319px, or 768-1439px for the built-in poster. */
+body.td-boxed-layout {
+    --mc-banner-width: min(650px, calc(100vw - 495px));
+    --mc-logo-width: clamp(78px, 7.4vw, 96px);
+    --mc-logo-gap: 24px;
+    --mc-wing-space: calc((100% - var(--mc-banner-width) - var(--mc-logo-width) - var(--mc-logo-gap)) / 2);
+    --mc-wing-height: 128px;
+    --mc-masthead-center: 99px;
+}
+body.td-boxed-layout:has(> .site-partnership, #td-outer-wrap > .site-partnership):has(.td-header-style-1) {
+    --mc-masthead-art: block;
+}
+body.td-boxed-layout:has(.td-header-style-1) :is(#td-outer-wrap > .site-partnership, body > .site-partnership) {
+    width: var(--mc-banner-width);
+    inset-inline-end: var(--mc-wing-space);
+    inset-block-start: calc(var(--mc-masthead-center) - var(--mc-banner-width) * 45 / 729);
+}
+body.td-boxed-layout:has(.td-header-style-1) :is(#td-outer-wrap > .site-partnership, body > .site-partnership) .site-masthead-mark {
+    width: var(--mc-logo-width);
+    height: auto;
+    aspect-ratio: 321 / 234;
+    inset-inline-end: calc(100% + var(--mc-logo-gap));
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+}
+body.td-boxed-layout #td-outer-wrap .mc-wallpaper-link {
+    display: var(--mc-masthead-art, none);
+}
+.mc-wallpaper-link > .mc-wallpaper-wing {
+    display: var(--mc-masthead-art, none);
+    position: absolute;
+    z-index: 2;
+    top: calc(var(--mc-wing-center, var(--mc-masthead-center)) - var(--mc-wing-height) / 2);
+    height: var(--mc-wing-height);
+    pointer-events: auto;
+}
+.mc-wallpaper-wing-left {
+    left: calc(var(--mc-wing-space) / 2);
+    width: calc(var(--mc-wing-height) * 440 / 364);
+    transform: translateX(-50%);
+}
+.mc-wallpaper-wing-left::before { background-position: 8.9% 27%; }
+.mc-wallpaper-wing-right {
+    right: calc(var(--mc-wing-space) / 2);
+    width: calc(var(--mc-wing-height) * 640 / 510);
+    transform: translateX(50%);
+}
+.mc-wallpaper-wing-right::before { background-position: 96.2% 16.8%; }
+@media screen and (min-width: 768px) and (max-width: 1164.98px) {
+    /* The menu may wrap to two lines under the shorter masthead at this zoom level. */
+    body.td-boxed-layout {
+        --mc-banner-width: clamp(360px, 51vw, 585px);
+        --mc-logo-width: clamp(62px, 8vw, 88px);
+        --mc-logo-gap: 16px;
+        --mc-wing-height: clamp(76px, 7.8vw, 82px);
+        --mc-masthead-center: 74px;
+    }
+}
