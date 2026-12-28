@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
-import { createReactionLimits } from '../article-reactions-http.js';
+import { createArticleReactionRoutes, createReactionLimits } from '../article-reactions-http.js';
+import { ReaderCommentError } from '../community-errors.js';
 import { ReaderComments } from '../comments-store.js';
 import { ReaderStore } from '../core.js';
 import { createReaderHandler } from '../http.js';
@@ -92,7 +93,7 @@ test('a browser vote follows the reader into the account and out of it', async t
 
 test('a slow account keeps the counts waiting a moment, not until the request dies', async t => {
   const f = fixture(t); const user = await f.reader('one'); await f.put('wow');
-  f.identity.verify = (token, subject, signal) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  f.identity.verify = () => new Promise(() => {}); // does not even listen to the signal
   // A running server keeps the event loop busy; here nothing else does.
   const alive = setInterval(() => {}, 100); t.after(() => clearInterval(alive));
   const from = Date.now();
@@ -112,13 +113,14 @@ test('a logout while the article is being checked wins over the vote', async t =
 });
 
 test('the digest of a guest is forgotten when the cookie has expired, the count stays', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const f = fixture(t); const user = await f.reader('one');
   const cookie = visitorOf(await f.put('fire')).split(';')[0];
   await f.call(path, { method: 'PUT', headers: user.headers, body: { reaction: 'sad' } });
   const marks = () => f.store.db.prepare('SELECT who FROM reader_article_reactions ORDER BY kind').all().map(({ who }) => who.split(':')[0]);
-  const age = days => f.store.db.prepare('UPDATE reader_article_reactions SET updated_at=?').run(Date.now() - days * 86_400_000);
-  age(365); f.comments.cleanup(); assert.deepEqual(marks(), ['guest', 'reader']);
-  age(367); f.comments.cleanup(); assert.deepEqual(marks(), ['past', 'reader']);
+  const pass = days => { t.mock.timers.tick(days * 86_400_000); f.comments.cleanup(); };
+  pass(365); assert.deepEqual(marks(), ['guest', 'reader']);
+  pass(2); assert.deepEqual(marks(), ['past', 'reader']);
   assert.deepEqual(await (await f.call(path, { headers: { cookie } })).json(), row({ fire: 1, sad: 1 }));
 });
 
@@ -140,6 +142,18 @@ test('one address adds a bounded number of guest votes a day over all articles',
   assert.equal((await vote(301)).status, 429);
   const user = await f.reader('one');
   assert.equal((await f.call(path, { method: 'PUT', headers: { ...user.headers, 'x-real-ip': '192.0.2.1' }, body: { reaction: 'like' } })).status, 200, 'a reader behind the same address votes on');
+});
+
+test('an address over its daily limit leaves no new names in the memory', async t => {
+  const names = []; const guests = (key, most) => {
+    names.push(key); if (key.startsWith('day')) throw new ReaderCommentError(429, 'reaction_rate_limited');
+  };
+  const f = fixture(t); const session = { getSession: () => null };
+  const route = createArticleReactionRoutes({ community: { comments: f.comments, editorial: f.editorial }, store: session, profiles: {}, identity: f.identity, origin,
+    validWrite: () => false, json: (status, body) => Response.json(body, { status }), readCookie: () => null, guests });
+  const request = new Request(origin + path, { method: 'PUT', headers: { origin, 'x-reader-reaction': '1', 'content-type': 'application/json', 'x-real-ip': '192.0.2.1' }, body: '{"reaction":"like"}' });
+  assert.equal((await route(request, new URL(request.url), null, AbortSignal.timeout(5000))).status, 429);
+  assert.deepEqual(names, ['write 192.0.2.1', 'day 192.0.2.1']);
 });
 
 test('writes in an hour are bounded for an address and for a session', async t => {

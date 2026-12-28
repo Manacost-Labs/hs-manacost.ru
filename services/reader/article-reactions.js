@@ -44,6 +44,9 @@ export class ReaderArticleReactions {
 
   /** The cookie lives a year. After that nobody can prove the vote is theirs, so even its digest goes. */
   cleanup() {
+    // The service calls every few seconds; a look at all guest votes once an hour is enough.
+    if (this.now() - (this.cleaned ?? -Infinity) < 3_600_000) return 0;
+    this.cleaned = this.now();
     return this.db.prepare(`UPDATE reader_article_reactions SET who='past:'||lower(hex(randomblob(16)))
       WHERE issuer=? AND who>='guest:' AND who<'guest;' AND updated_at<=?`).run(this.issuer, this.now() - 366 * 86_400_000).changes;
   }

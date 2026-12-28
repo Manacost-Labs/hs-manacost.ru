@@ -44,7 +44,9 @@ export function createArticleReactionRoutes({ community, store, profiles, identi
     const who = visitor ? [guestMark(sha256(visitor))] : [];
     if (store.getSession(id)) {
       // The counts are public. Trouble or delay with the account hides only the reader's own choice.
-      const verified = await verifiedWriter(store, identity, id, AbortSignal.any([signal, AbortSignal.timeout(OWN_CHOICE_MS)])).catch(() => null);
+      const soon = AbortSignal.any([signal, AbortSignal.timeout(OWN_CHOICE_MS)]);
+      const late = new Promise((resolve, reject) => soon.addEventListener('abort', () => reject(soon.reason), { once: true }));
+      const verified = await Promise.race([verifiedWriter(store, identity, id, soon), late]).catch(() => null);
       signal.throwIfAborted();
       const profile = verified && profiles.row(verified.session.userId);
       if (profile) who.unshift(readerMark(profile.id));
@@ -77,8 +79,9 @@ export function createArticleReactionRoutes({ community, store, profiles, identi
     const response = json(200, { reactions: reactions.set(postId, reaction, who, () => {
       // Whoever drops the cookie each time is still one address.
       if (signedIn) return;
-      guests(`article ${postId} ${address}`, 60, 24 * HOUR);
+      // The day comes first: a refused address must not fill the memory and push its own count out of it.
       guests(`day ${address}`, 300, 24 * HOUR);
+      guests(`article ${postId} ${address}`, 60, 24 * HOUR);
     }) });
     if (fresh) response.headers.append('Set-Cookie', `${VISITOR_COOKIE}=${visitor}; Max-Age=31536000; Path=/; HttpOnly; Secure; SameSite=Lax`);
     return response;
