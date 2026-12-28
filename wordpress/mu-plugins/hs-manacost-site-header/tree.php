@@ -7,7 +7,7 @@
  * checks the list).
  *
  * A section: label, `mobile` (its name in the phone panel), url (the label link opens the catalogue), icon (phone
- * panel), `mark` (an icon before the name in the bar), groups shown in its dropdown, an optional `card` (the newest
+ * panel), groups shown in its dropdown, an optional `card` (the newest
  * article of the given category slugs; `tool` is shown when nothing is fresh), `more` (the link under the dropdown)
  * and `also` (pages that belong to the section without a link in it). A section without groups is a plain link.
  * A group: title, layout and items. Layouts `list`, `tiles` (pictures) and `classes` (crests in columns) stand side by
@@ -86,26 +86,19 @@ $hs_header_meta       = class_exists( 'HS_Meta_Page' ) && ! HS_Meta_Page::disabl
 $hs_header_archetypes = class_exists( 'HS_Archetypes_Page' ) && ! HS_Archetypes_Page::disabled();
 
 return array(
+	// The deck feed with its trophy: the first button of the desktop bar (the phone panel lists it first too, see `panel`).
+	'lead'      => array(
+		'label' => 'Лента колод',
+		'url'   => '/hearthstone-top-decks/',
+	),
 	'sections'  => array(
 		array(
 			'id'     => 'decks',
 			'label'  => 'Колоды',
 			'url'    => '/hearthstone-top-decks/',
-			'icon'   => 'trophy',
-			'mark'   => 'trophy',
+			'icon'   => 'cards',
 			'also'   => array( '/category/gajdy-hearthstone/fun-kolodi/' ),
 			'groups' => array(
-				array(
-					'layout' => 'list',
-					'only'   => 'phone',
-					'items'  => array(
-						array(
-							'label' => 'Лента колод',
-							'url'   => '/hearthstone-top-decks/',
-							'icon'  => 'trophy',
-						),
-					),
-				),
 				array(
 					'title'  => 'Колоды по классам',
 					'layout' => 'crests',
@@ -494,6 +487,11 @@ return array(
 	),
 	// Phone panel, first level: sections by id (one with groups opens its second level) and links.
 	'panel'     => array(
+		array(
+			'label' => 'Лента колод',
+			'url'   => '/hearthstone-top-decks/',
+			'icon'  => 'trophy',
+		),
 		'decks',
 		'meta',
 		'bg',

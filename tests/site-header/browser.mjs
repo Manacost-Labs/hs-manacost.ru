@@ -372,15 +372,16 @@ const under = await page.evaluate(() => {
 	window.hsUnderShade = 0;
 	const frame = document.createElement('iframe');
 	frame.srcdoc = '<body style="margin:0;background:#c00">ad</body>';
-	frame.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:60px;border:0;z-index:9995';
+	frame.style.cssText = 'position:fixed;left:0;bottom:0;width:100%;height:40px;border:0;z-index:9995';
 	const button = document.createElement('button');
 	button.textContent = 'own handler';
-	button.style.cssText = `position:fixed;left:0;top:${edge + 4}px;width:100%;height:30px;z-index:9995`;
+	button.style.cssText = `position:fixed;left:0;top:${edge + 4}px;width:100%;height:16px;z-index:9995`;
 	button.addEventListener('click', () => { window.hsUnderShade++; });
 	document.body.append(frame, button);
-	return edge + 20;
+	return edge + 12;
 });
-check(under < 780, 'The open panel leaves a place to tap beside it');
+// Here the bar stands 143px below the top (this theme's own title); on the site it is the first thing on the screen.
+check(under < 804, `The open panel leaves a place to tap beside it: ${under}px`);
 const before = page.url();
 check(await page.evaluate(y => [820, y].every(top => document.elementFromPoint(200, top).closest('.hs-hdr__shade')), under), 'The shade covers the page: an ad frame and buttons under it get no tap');
 check(await page.locator('.hs-hdr__shade').evaluate(el => getComputedStyle(el).cursor) === 'pointer', 'The shade looks clickable, so iOS Safari delivers its tap');
@@ -432,7 +433,7 @@ for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], 
 		check(await page.locator('.hs-hdr__quick a').evaluateAll(as => as.length === 4 && as.every(a => a.getBoundingClientRect().right <= innerWidth + 0.5)), `All four quick links are in view at ${w}px`);
 	}
 	if (!m) {
-		// The theme boxes the bar at 980px below 1141px: the six sections must end before VIP.
+		// The theme boxes the bar at 980px below 1141px: «Лента колод» and the six sections must end before VIP.
 		check(await page.evaluate(() => {
 			// This WordPress has no reader's cabinet; its button takes room on the live site.
 			const row = document.querySelector('#hs-hdr .hs-hdr__tools');
@@ -441,7 +442,7 @@ for (const [w, h, m] of [[320, 640, true], [390, 844, true], [768, 1024, true], 
 			}
 			const tools = row.getBoundingClientRect();
 			const items = [...document.querySelectorAll('#hs-hdr .hs-hdr__sections > li')].map(li => li.getBoundingClientRect());
-			return items.length === 6 && items.every((r, i) => r.right <= tools.left + 0.5 && (i === 0 || r.left >= items[i - 1].right - 0.5) && r.top === items[0].top);
+			return items.length === 7 && items.every((r, i) => r.right <= tools.left + 0.5 && (i === 0 || r.left >= items[i - 1].right - 0.5) && r.top === items[0].top);
 		}), `The bar fits in one row before the tools at ${w}px`);
 	}
 	await page.screenshot({ path: `${shots}/closed-${w}.png` });

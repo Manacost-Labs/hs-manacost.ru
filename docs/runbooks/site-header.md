@@ -40,8 +40,9 @@ one level per section. The brief is Trello card T0Xc6682; the tracker button is 
   on: the panel has its own Telegram link. Desktop keeps the strip; switching the header off brings it back.
   «Настройки → Общие → Полоска Telegram» hides the strip everywhere (option `manacost_telegram_strip_hidden`, `1`
   hides it); saving a change purges the page caches. The Boosty strip above the footer stays.
-- The gold trophy stands before «Колоды» (`mark` in `tree.php`), whose name opens the deck feed; there is no separate
-  «Лента колод» button. Statistics, cards, patches and cosmetics share the «Мета» section.
+- «Лента колод» with a gold trophy (`lead` in `tree.php`) is the first button of the bar and the first row of the phone
+  panel, by the owner's request (28 December 2026: it went away in PR #903 and came back the same day). Between 1019 and
+  1140px the bar shows the trophy alone. Statistics, cards, patches and cosmetics share the «Мета» section.
 - Eight pages few readers opened from the menu (9–56 visitors each in two weeks of December 2026) are linked from the
   footer instead (`hs-manacost-footer.php`): articles about fun decks, VS Радар, Classic, Mercenaries, anti-guides, BG
   videos, other BG guides and the blog. `also` in `tree.php` keeps their section marked as current.

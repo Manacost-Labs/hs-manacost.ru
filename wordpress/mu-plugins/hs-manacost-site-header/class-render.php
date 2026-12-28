@@ -56,12 +56,14 @@ final class HS_Manacost_Site_Header_Render {
 		$current   = self::current_section( $sections, $paths );
 		$here      = $paths[0] ?? '';
 		$vip       = (array) ( $tree['vip'] ?? array() );
+		$lead      = (array) ( $tree['lead'] ?? array() );
 		$html      = '<nav class="hs-hdr" id="hs-hdr" aria-label="Основное меню">'
 			. '<div class="hs-hdr__bar">'
 			. '<button type="button" class="hs-hdr__menu" aria-expanded="false" aria-controls="hs-hdr-panel">' . self::BURGER . '<span>Меню</span></button>'
 			. '<a class="hs-hdr__home" href="' . esc_url( home_url( '/' ) ) . '" aria-label="Главная">' . self::icon( 'home' ) . '</a>'
 			. self::logo()
-			. '<ul class="hs-hdr__sections">';
+			. '<ul class="hs-hdr__sections">'
+			. ( $lead ? '<li class="hs-hdr__lead">' . self::link( 'hs-hdr__label', (string) $lead['url'], self::icon( 'trophy' ) . '<span class="hs-hdr__text">' . esc_html( (string) $lead['label'] ) . '</span>', $here ) . '</li>' : '' );
 		foreach ( $sections as $section ) {
 			$html .= self::section( $section, ( $section['id'] ?? null ) === $current, $here );
 		}
@@ -131,7 +133,7 @@ final class HS_Manacost_Site_Header_Render {
 		$label  = (string) ( $section['label'] ?? '' );
 		$groups = self::groups( $section, 'desktop' );
 		$html   = '<li class="hs-hdr__section' . ( $groups ? '' : ' hs-hdr__section--link' ) . ( $current ? ' is-current' : '' ) . '" data-hs-section="' . esc_attr( $id ) . '">'
-			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), self::icon( (string) ( $section['mark'] ?? '' ) ) . '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here );
+			. self::link( 'hs-hdr__label', (string) ( $section['url'] ?? '' ), '<span class="hs-hdr__text">' . esc_html( $label ) . '</span>', $here );
 		if ( ! $groups ) {
 			return $html . '</li>';
 		}
