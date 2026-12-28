@@ -588,6 +588,7 @@
 		}
 
 		function guest( message ) {
+			const kept = profileEditor.keepDraft?.();
 			clearPrivate();
 			window.hsManacostReaderHint?.( false );
 			if ( viewedNumber && ! inAccount() ) {
@@ -599,12 +600,13 @@
 			checking( false );
 			status.textContent = loginFailed
 				? 'Не получилось завершить вход через HearthPulse. Попробуйте ещё раз.'
-				: message;
+				: kept ? 'Сессия завершена. Войдите снова: несохранённый текст профиля вернётся в форму.' : message;
 			loginFailed = false;
 			email.show();
 		}
 
 		function showRetry( message, retryAction = refresh, label = 'Повторить' ) {
+			profileEditor.keepDraft?.();
 			clearPrivate();
 			if ( ! inAccount() ) {
 				visitorUnknown = true;
@@ -667,6 +669,8 @@
 			sections.hidden = false;
 			sessionActive = true;
 			favoritesConfirmed = true;
+			// Text that waited for the sign-in is worth showing first.
+			if ( ! wasActive && profileEditor.isDirty() ) selectTab( 'settings' );
 			if ( profileOverview && ! profileOverview.hidden ) revealFavorites();
 			void refreshAdministrator();
 		}
@@ -683,6 +687,8 @@
 			if ( controller ) controller.abort();
 			controller = null;
 			clearPrivate();
+			// Texts that waited for a sign-in in this tab, of the profile and of a comment, are not for the next person here.
+			for ( const key of [ 'hs-reader-profile-draft', 'hs-reader-comment-draft' ] ) try { sessionStorage.removeItem( key ); } catch ( error ) { /* Nothing was stored. */ }
 			checking( false );
 			status.textContent = 'Выходим…';
 			logoutController = new AbortController();
@@ -802,6 +808,7 @@
 			if ( logoutController ) logoutController.abort();
 			logoutController = null;
 			logoutInFlight = false;
+			profileEditor.keepDraft?.( true );
 			clearPrivate();
 			checking( true );
 			status.textContent = 'Проверяем вход…';

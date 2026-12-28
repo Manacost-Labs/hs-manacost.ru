@@ -1,7 +1,6 @@
 ( function () {
 	'use strict';
 
-	const maxAvatarBytes = 4 * 1024 * 1024;
 	const avatarTypes = new Set( [ 'image/jpeg', 'image/png', 'image/webp' ] );
 	const classNames = new Map( [
 		[ 'death-knight', 'Рыцарь смерти' ],
@@ -21,6 +20,7 @@
 	const failures = { profile: 'Проверьте имя, описание, выбранный класс и ссылки.', avatar: 'Не удалось обработать изображение. Выберите другой файл.', look: 'Не удалось сохранить оформление. Выберите другой вариант.' };
 	const tooLarge = 'Файл больше 4 МБ. Выберите изображение меньшего размера.';
 	const socialHints = { twitch: 'Вставьте ссылку на канал Twitch, например twitch.tv/your_channel.', youtube: 'Вставьте ссылку на канал YouTube, например youtube.com/@your_channel.' };
+	const draftKey = 'hs-reader-profile-draft';
 	const codepointLength = ( value ) => Array.from( value ).length;
 	const look = window.hsManacostProfileLook;
 	const hasOwn = ( value, key ) => Object.prototype.hasOwnProperty.call( value, key );
@@ -35,39 +35,6 @@
 		if ( url.origin !== window.location.origin || url.pathname !== allowed.pathname || url.searchParams.size !== 1
 			|| ! /^[A-Za-z0-9_-]+$/.test( url.searchParams.get( 'v' ) || '' ) ) throw new Error( 'invalid_profile' );
 		return url.pathname + url.search;
-	}
-
-	/**
-	 * The avatar is stored at 256 px, so a phone photo of ten megabytes is made small here:
-	 * the service refuses it, and a slow connection does not carry it in time.
-	 * Null means a file that only the service could try, but over its limit.
-	 */
-	async function fitAvatar( file, source ) {
-		try {
-			const image = new Image();
-			await new Promise( ( resolve, reject ) => { image.onload = resolve; image.onerror = reject; image.src = source; } );
-			const { naturalWidth: width, naturalHeight: height } = image;
-			if ( file.size > 128 * 1024 || Math.max( width, height ) > 1024 ) {
-				const canvas = document.createElement( 'canvas' ), side = Math.min( width, height );
-				canvas.width = canvas.height = Math.min( 512, side );
-				const context = canvas.getContext( '2d' );
-				// A browser that hides its canvas gives noise back: such a photo goes as it is. A shift that nobody sees is fine.
-				context.fillStyle = '#123456';
-				context.fillRect( 0, 0, 1, 1 );
-				const probe = context.getImageData( 0, 0, 1, 1 ).data;
-				if ( [ 18, 52, 86, 255 ].some( ( value, index ) => Math.abs( probe[ index ] - value ) > 8 ) ) throw new Error( 'canvas_hidden' );
-				context.clearRect( 0, 0, 1, 1 );
-				context.imageSmoothingQuality = 'high';
-				context.drawImage( image, ( width - side ) / 2, ( height - side ) / 2, side, side, 0, 0, canvas.width, canvas.height );
-				const encode = type => new Promise( resolve => canvas.toBlob( resolve, type, 0.9 ) );
-				let small = await encode( 'image/webp' );
-				// Safari has no WebP and gives PNG, ten times heavier for a photo. PNG stays for pictures that may be transparent.
-				if ( small?.type !== 'image/webp' && file.type === 'image/jpeg' ) small = await encode( 'image/jpeg' );
-				// Over 16 megapixels the service refuses the original whatever it weighs.
-				if ( small && avatarTypes.has( small.type ) && ( small.size < file.size || width * height > 16e6 ) ) return small;
-			}
-		} catch ( error ) { /* The service gives its own answer about a file that this browser cannot read. */ }
-		return file.size > maxAvatarBytes ? null : file;
 	}
 
 	function validProfile( value, avatarEndpoint ) {
@@ -154,7 +121,9 @@
 		let retryAction = null;
 		let socialFieldsAvailable = false;
 
-		const askBeforeLeaving = event => { event.preventDefault(); event.returnValue = ''; };
+		let asked = false;
+		// Chrome sends the event but shows no question until the reader has touched the page.
+		const askBeforeLeaving = event => { asked = navigator.userActivation?.hasBeenActive ?? true; event.preventDefault(); event.returnValue = ''; };
 		function setDirty( next ) {
 			dirty = next;
 			window[ next ? 'addEventListener' : 'removeEventListener' ]( 'beforeunload', askBeforeLeaving );
@@ -167,6 +136,40 @@
 			twitchUrl: twitch.value || null,
 			youtubeUrl: youtube.value || null,
 		} );
+
+		/**
+		 * An expired session clears the page, and the sign-in leads away from it. The text waits in this tab
+		 * for an hour and returns only to the same profile. Safari on a phone never asks before leaving, so
+		 * the text is kept there too; whoever was asked and left has chosen to lose it.
+		 */
+		function keepDraft( leaving = false ) {
+			if ( leaving && asked ) return false;
+			try {
+				// Nothing new to keep: tell whether an earlier text still waits.
+				if ( ! dirty || ! serverProfile ) return Date.now() - JSON.parse( sessionStorage.getItem( draftKey ) )?.at < 36e5;
+				sessionStorage.setItem( draftKey, JSON.stringify( { ...draft(), id: serverProfile.id, at: Date.now() } ) );
+				return true;
+			} catch ( error ) {
+				return false;
+			}
+		}
+
+		function takeDraft( profile ) {
+			let kept = null;
+			try {
+				kept = JSON.parse( sessionStorage.getItem( draftKey ) );
+				sessionStorage.removeItem( draftKey );
+			} catch ( error ) { /* Without the storage there is nothing to return. */ }
+			if ( kept?.id !== profile.id || ! ( Date.now() - kept.at < 36e5 ) ) return null;
+			const typed = key => typeof kept[ key ] === 'string' ? kept[ key ] : '';
+			return {
+				displayName: typed( 'displayName' ),
+				bio: typed( 'bio' ),
+				favoriteClass: classNames.has( kept.favoriteClass ) ? kept.favoriteClass : null,
+				twitchUrl: profile.socialFieldsAvailable ? typed( 'twitchUrl' ) : profile.twitchUrl,
+				youtubeUrl: profile.socialFieldsAvailable ? typed( 'youtubeUrl' ) : profile.youtubeUrl,
+			};
+		}
 
 		function revokeLocalAvatar() {
 			if ( localAvatarUrl?.startsWith( 'blob:' ) ) URL.revokeObjectURL( localAvatarUrl );
@@ -305,11 +308,12 @@
 			serverProfile = profile;
 			knownVersion = profile.version;
 			socialFieldsAvailable = profile.socialFieldsAvailable;
-			fill( profile );
-			setDirty( false );
+			const kept = takeDraft( profile );
+			fill( kept || profile );
+			setDirty( Boolean( kept ) && ! sameDraft( draft(), profile ) );
 			setRetry( null );
 			reloadVersion.hidden = true;
-			showEditorStatus( '' );
+			showEditorStatus( dirty ? 'Несохранённый текст на месте. Проверьте его и сохраните.' : '', dirty ? 'success' : '' );
 			syncSocialFields();
 			renderPreview();
 		}
@@ -505,7 +509,7 @@
 			const source = localAvatarUrl = URL.createObjectURL( file );
 			renderPreview();
 			request( {
-				method: 'PUT', endpoint: options.avatarEndpoint, body: () => fitAvatar( file, source ), operation: 'avatar',
+				method: 'PUT', endpoint: options.avatarEndpoint, body: () => window.hsManacostReaderFitImage?.( file, source, { edge: 1024, weight: 128 * 1024, square: 512 } ) ?? file, operation: 'avatar',
 				headers: { Accept: 'application/json', 'X-Reader-CSRF': csrfToken, 'X-Reader-Profile-Version': String( knownVersion ) },
 				repeat: () => uploadAvatar( file ),
 			} );
@@ -611,6 +615,7 @@
 		return {
 			applySession,
 			clear,
+			keepDraft,
 			setSubscriber( value ) {
 				subscriber = value;
 				picker.setSubscriber( value );
