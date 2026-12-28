@@ -2,7 +2,7 @@ import { ReaderReadingHistory } from './reading-history.js';
 import { ReaderComments } from './comments-store.js';
 import { ReaderCommentAttachments } from './comment-attachments.js';
 import { ReaderArticleFavorites } from './article-favorites.js';
-import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient, createSiteAuthorsClient } from './community-clients.js';
+import { createEditorialClient, createFavoriteEditorialClient, createPaidTitleClient, createReaderPermissionsClient, createRoleMarks, createSiteAuthorsClient } from './community-clients.js';
 
 /** Validate the deployment and identity boundary before creating the community tables. */
 export function createCommunity({ options, db, cursorKey, env = process.env, transport = fetch }) {
@@ -26,5 +26,6 @@ export function createCommunity({ options, db, cursorKey, env = process.env, tra
   const favorites = new ReaderArticleFavorites({ db, issuer: options.issuer, cursorKey });
   const history = new ReaderReadingHistory({ db });
   const boundary = Object.freeze({ origin: options.origin, deployment: options.deployment });
-  return { comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, siteAuthors, boundary };
+  return { comments, attachments, favorites, history, editorial, favoriteEditorial, entitlements, permissions, siteAuthors,
+    paidMarks: createRoleMarks(entitlements.shown), administratorMarks: createRoleMarks(permissions.get), boundary };
 }

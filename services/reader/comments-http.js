@@ -65,7 +65,7 @@ function commentDTO(item, paid = false, administrator = false, authors = undefin
 export function createCommentRoutes({ community, store, profiles, identity, validWrite, json, securityHeaders, profileCards = createProfileCards({ db: profiles?.db }) }) {
   const cards = profileCards;
   if (!community) return async () => null;
-  const { comments, editorial, entitlements, permissions, siteAuthors } = community;
+  const { comments, editorial, siteAuthors, paidMarks = community.entitlements, administratorMarks = community.permissions } = community;
 
   async function allowed(postId, signal) {
     const result = await editorial.get([postId], signal);
@@ -77,16 +77,16 @@ export function createCommentRoutes({ community, store, profiles, identity, vali
     if (!ids.length) return new Map();
     const subjects = comments.subjectsForProfiles([...new Set(ids)]);
     try {
-      const result = await entitlements.get([...new Set(subjects.values())], AbortSignal.any([signal, AbortSignal.timeout(DECORATION_TIMEOUT_MS)]));
+      const result = await paidMarks.get([...new Set(subjects.values())], AbortSignal.any([signal, AbortSignal.timeout(DECORATION_TIMEOUT_MS)]));
       return new Map([...subjects].map(([id, subject]) => [id, result.get(subject) === true]));
     } catch { return new Map(); }
   }
 
   async function adminsFor(ids, signal) {
-    if (!ids.length || !permissions) return new Map();
+    if (!ids.length || !administratorMarks) return new Map();
     const subjects = comments.subjectsForProfiles([...new Set(ids)]);
     try {
-      const result = await permissions.get([...new Set(subjects.values())], AbortSignal.any([signal, AbortSignal.timeout(DECORATION_TIMEOUT_MS)]));
+      const result = await administratorMarks.get([...new Set(subjects.values())], AbortSignal.any([signal, AbortSignal.timeout(DECORATION_TIMEOUT_MS)]));
       return new Map([...subjects].map(([id, subject]) => [id, result.get(subject) === true]));
     } catch { return new Map(); }
   }
