@@ -89,8 +89,8 @@ class ReaderUserRouteTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_only_numbered_paths_become_profile_pages(self):
-        paths = ['/account/id1/', '/account/id12', '/user/1/', '/user/12', '/user/1234567890/?x=1',
-                 '/account/', '/account/id/', '/account/id0/', '/account/id01/', '/account/1/', '/account/id12/extra/', '/account/ID1/', '/user/0/', '/user/01/', '/user/12345678901/',
+        paths = ['/account/id1/', '/account/id12', '/user/1/', '/user/12', '/user/1234567890/?x=1', '/account/ID12/',
+                 '/account/', '/account/id/', '/account/id0/', '/account/id01/', '/account/1/', '/account/id12/extra/', '/user/0/', '/user/01/', '/user/12345678901/',
                  '/user/abc/', '/user/12/extra/', '/users/12/', '/news/user/12/', '/user/']
         fixture = self.run_fixture(paths)
         result = fixture['paths']
@@ -99,17 +99,17 @@ class ReaderUserRouteTests(unittest.TestCase):
         self.assertEqual(result['/user/1/'], {'hs_reader_user': 1})
         self.assertEqual(result['/user/12'], {'hs_reader_user': 12})
         self.assertEqual(result['/user/1234567890/?x=1'], {'hs_reader_user': 1234567890})
-        # The former address and the one without a slash are redirected to a single page.
-        for path in ('/account/id12', '/user/12'):
+        # The former address, the one without a slash and "ID 12" typed as the page shows it lead to a single page.
+        for path in ('/account/id12', '/user/12', '/account/ID12/'):
             self.assertEqual(fixture['urls'][path], '/account/id12/')
-        for path in paths[5:]:
+        for path in paths[6:]:
             self.assertEqual(result[path], {'pagename': 'x'}, path)
 
     def test_former_addresses_answer_one_short_lived_301(self):
         code = r"""define('ABSPATH','/'); class WP_Query{function is_main_query(){return true;} function get($n){return 12;}} $wp_query=new WP_Query(); function wp_unslash($v){return $v;} function sanitize_url($v){return $v;} function esc_url_raw($v){return $v;}
             function wp_parse_url($u,$c=-1){return parse_url($u,$c);} function add_filter(...$a){} function status_header($c){echo $c;}
             function wp_safe_redirect($u,$c){echo $c.' '.$u;} $_SERVER['REQUEST_URI']=$argv[2]; require $argv[1]; hs_reader_user_route_prepare();"""
-        for path, answer in (('/user/12/', '301 /account/id12/'), ('/account/id12', '301 /account/id12/'), ('/account/id12/?from=x', '200')):
+        for path, answer in (('/user/12/', '301 /account/id12/'), ('/account/id12', '301 /account/id12/'), ('/account/ID12/', '301 /account/id12/'), ('/account/id12/?from=x', '200')):
             result = subprocess.run(['php', '-r', code, str(ROUTE), path], check=True, capture_output=True, text=True)
             self.assertEqual(result.stdout, answer, path)
         self.assertIn("header( 'Cache-Control: max-age=3600' );", ROUTE.read_text(encoding='utf-8'))
