@@ -43,10 +43,10 @@ if (canonical) {
 }
 
 // Band and tiers.
-const band = page.locator('.hs-act-band');
+const band = page.locator('.hs-cat-head');
 check(await band.locator('[aria-current="page"]').textContent() === 'Тир-лист классов', 'Crumbs in the band');
-check(await band.locator('.hs-act-band__art').evaluate(img => img.complete && img.naturalWidth >= 700), 'The Arena art of the category pages loads');
-const stats = await band.locator('.hs-act-band__stats').textContent();
+check(await band.locator('.hs-cat-head__art').evaluate(img => img.complete && img.naturalWidth >= 700), 'The Arena art of the category pages loads');
+const stats = await band.locator('.hs-cat-head__stats').textContent();
 check(stats.includes('забегов за сутки') && stats.includes('патч 37.2.2 от 10 декабря'), 'Runs and the latest patch in the band: ' + stats);
 check(await page.locator('.hs-act-tier').count() === 5 && await page.locator('.hs-act-class').count() === 11, 'Five tiers, eleven classes');
 check(await page.locator('.hs-act-tier--s .hs-act-class').evaluateAll(cards => cards.map(card => card.dataset.class).join(',')) === 'deathknight,hunter', 'S tier: Death Knight and Hunter');
@@ -291,7 +291,7 @@ check(await dialog.locator(':checked').count() === 0 && await dialog.locator(':d
 await page.keyboard.press('Escape');
 check(await compare.evaluate(el => el === document.activeElement), 'Comparison returns keyboard focus');
 const panel = hub.locator('.hs-alg-group__panel').first();
-check(await panel.locator('.hs-alg-group__label').textContent() === 'Карты в группе', 'Shared legendary group panel');
+check(await panel.getByRole('list', { name: 'Карты в группе' }).count() === 1, 'Shared legendary group panel');
 const costs = await panel.locator('.hs-alg-tile__cost').evaluateAll(nodes => nodes.map(node =>
 	[node.textContent, getComputedStyle(node).backgroundColor, node.offsetWidth].join('/')
 ));
@@ -510,7 +510,7 @@ await hub.getByRole('heading', { name: 'Рыцарь смерти' }).waitFor({ 
 await page.evaluate(() => { document.documentElement.dataset.hsTheme = 'dark'; document.body.style.zoom = '2'; });
 check(await overflow(page) <= 0, 'Hub fits at 200% zoom');
 await draftButton('Мой драфт').click();
-check(await overflow(page) <= 0 && await draft.locator('article').count() === 2, 'Dark draft at 200% zoom');
+check(await overflow(page) <= 0 && await draft.locator('article').count() === 2, `Dark draft at 200% zoom: ${await overflow(page)}px over, ${await draft.locator('article').count()} groups`);
 await hub.screenshot({ path: `${shots}/hub-dark-zoom.png` });
 
 check(report.external.filter(url => url.includes('kolodahearthstone') || url.includes('hsreplay')).length === 0, 'The browser never calls the Data API or HSReplay');

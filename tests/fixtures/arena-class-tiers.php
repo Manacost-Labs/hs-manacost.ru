@@ -335,15 +335,15 @@ $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $kept;
 $GLOBALS['categories'] = ['arena-hearthstone' => new WP_Term('Арена', 'arena-hearthstone')];
 $sample = ['mage'=>[55.0,12,11,312], 'priest'=>[50.0,14,18,291], 'druid'=>[70,25,22,149]];
 $choice = HS_Arena_Class_Tiers_Render::page(['classes'=>$sample, 'fetched_at'=>time(), 'history'=>[], 'patches'=>[]]);
-check(str_contains($choice, '<h2 class="hs-act-h2" id="hs-act-tiers-title">Тир-лист классов</h2><ol class="hs-act-tiers">'), 'The tier list follows its heading without an intro');
+check(str_contains($choice, '<h2 class="screen-reader-text" id="hs-act-tiers-title">Тир-лист классов</h2><ol class="hs-act-tiers">'), 'The tier list follows its heading without an intro');
 check(!str_contains($choice, 'лидирует') && !str_contains($choice, 'Тир — по проценту побед') && !str_contains($choice, 'Сравниваем классы'), 'No tier explanation or leaders paragraph');
 $html = HS_Arena_Class_Tiers_Render::page($kept);
-check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-act-band__title">Тир-лист классов Арены</h1>'), 'One page heading, in the band');
-check(str_contains($html, '<main id="hs-arena-class-tiers" class="hs-act">') && strpos($html, 'hs-act-headwrap') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame');
-check(str_contains($html, '<nav class="hs-act-band__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-act-band__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/category/gajdy-hearthstone/arena-hearthstone/">Арена</a><span class="hs-act-band__sep" aria-hidden="true">›</span><span aria-current="page">Тир-лист классов</span></nav>'), 'Crumbs through the Arena rubric');
-check(str_contains($html, 'обновлено <b><time datetime="2026-12-05T21:30:00+00:00">6 декабря, 00:30</time></b>'), 'Collection time in Moscow time with a genitive month');
-check(str_contains($html, '<b>6' . "\u{00A0}" . '614</b> забегов за сутки'), 'Runs of the day with a no-break thousands space');
-check(str_contains($html, '<a href="https://hs-manacost.ru/post-10/">патч <b>37.2</b> от 28 ноября</a>'), 'Latest patch links to our article');
+check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист классов Арены</h1>'), 'One page heading, in the band');
+check(str_contains($html, '<main id="hs-arena-class-tiers" class="hs-act">') && strpos($html, 'hs-tool-head') < strpos($html, 'td-main-content-wrap'), 'Heading band above the content frame');
+check(str_contains($html, '<nav class="hs-cat-head__crumbs" aria-label="Вы здесь"><a href="https://hs-manacost.ru/">Главная</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><a href="https://hs-manacost.ru/arena/">Арена</a><span class="hs-cat-head__sep" aria-hidden="true">›</span><span aria-current="page">Тир-лист классов</span></nav>'), 'Crumbs through the Arena overview');
+check(str_contains($html, 'обновлено <time datetime="2026-12-05T21:30:00+00:00">'), 'Collection time in Moscow time with a genitive month');
+check(str_contains($html, '<li>6' . "\u{00A0}" . '614 забегов за сутки</li>'), 'Runs of the day with a no-break thousands space');
+check(str_contains($html, '<a href="https://hs-manacost.ru/post-10/">патч 37.2 от 28 ноября</a>'), 'Latest patch links to our article');
 check(substr_count($html, '<li class="hs-act-tier hs-act-tier--') === 5, 'Five tiers with classes');
 check(str_contains($html, 'src="https://fixture.invalid/wp-content/mu-plugins/hs-arena-class-tiers/tiers/tier-s.webp"'), 'Tier emblems of the Battlegrounds tier lists');
 check(substr_count($html, '<li class="hs-act-class"') === 11, 'Eleven class cards');
@@ -375,8 +375,8 @@ check(preg_match('/data-history="([^"]+)"/', $html, $match) === 1 && ($data = js
 check(!str_contains($html, 'class="hs-act-patch"'), 'A patch before the shown days gets no mark');
 check(str_contains($html, '<details class="hs-act-days">') && substr_count(substr($html, strpos($html, 'hs-act-table--days')), '<tr><th scope="row">') === 4, 'Trend as a table too');
 check(str_contains($html, '<table class="hs-act-table" data-sortable>') && substr_count($html, '<th scope="col" data-sort=') === 5 && str_contains($html, 'data-winrate="53.1">53,10%</td>'), 'Sortable table of every figure');
-check(str_contains($html, '<h2 class="hs-act-h2" id="hs-act-trend-title">Кто растёт, а кто падает</h2>') && str_contains($html, 'Изменение процента побед и популярности классов с 3 декабря по 6 декабря'), 'Rise and fall over the stored days');
-check(strpos($html, 'id="hs-act-table"') < strpos($html, 'id="hs-act-trend"') && strpos($html, 'id="hs-act-trend"') < strpos($html, 'hs-act-more'), 'Rise and fall at the bottom, after the table');
+check(str_contains($html, '<div class="hs-sec"><h2 id="hs-act-trend-title">Кто растёт, а кто падает</h2><p>с 3 декабря по 6 декабря</p></div>'), 'Rise and fall over the stored days');
+check(strpos($html, 'id="hs-act-table"') < strpos($html, 'id="hs-act-trend"') && strpos($html, 'id="hs-act-trend"') < strpos($html, 'class="hs-links"'), 'Rise and fall at the bottom, after the table');
 check(str_contains($html, '<li><a href="#hs-act-trend">Кто растёт</a></li>'), 'Contents link to the rise and fall');
 check(preg_match('/id="hs-act-bars-change-winrate".*?<ol class="hs-act-bars hs-act-bars--change-winrate hs-act-bars--diverging">(.*?)<\/ol>/s', $html, $moves) === 1, 'Win rate change chart');
 preg_match_all('/data-class="([a-z]+)".*?class="hs-act-bar__value">([^<]+)</s', $moves[1], $rows);
@@ -427,9 +427,10 @@ $one_day['history'] = array_slice($kept['history'], -1, null, true);
 $single = HS_Arena_Class_Tiers_Render::page($one_day);
 check(!str_contains($single, 'id="hs-act-trend"') && !str_contains($single, 'График появится') && !str_contains($single, '#hs-act-trend') && !str_contains($single, 'hs-act-spark') && !str_contains($single, 'hs-act-delta'), 'One day: no rise and fall section, lines or changes, and no placeholder');
 $empty = HS_Arena_Class_Tiers_Render::page(['classes' => [], 'fetched_at' => 0, 'history' => [], 'patches' => []]);
-check(str_contains($empty, 'Статистика классов загружается') && !str_contains($empty, 'hs-act-band__stats') && !str_contains($empty, 'hs-act-tiers'), 'Empty state: band without counters, a way to the Arena decks');
+check(str_contains($empty, 'Статистика классов загружается') && !str_contains($empty, 'hs-cat-head__stats') && !str_contains($empty, 'hs-act-tiers'), 'Empty state: band without counters, a way to the Arena decks');
 $GLOBALS['categories'] = [];
-check(str_contains(HS_Arena_Class_Tiers_Render::page($kept), '<a href="https://hs-manacost.ru/">Главная</a><span class="hs-act-band__sep" aria-hidden="true">›</span><span aria-current="page">Тир-лист классов</span>'), 'Crumbs without a missing rubric');
+$bare = HS_Arena_Class_Tiers_Render::page($kept);
+check(str_contains($bare, '<a href="https://hs-manacost.ru/arena/">Арена</a>') && !str_contains($bare, 'Гайды по Арене'), 'Without the rubric: the same crumbs and no link to its guides');
 
 // A late article keeps its link. Both dates on the page come from the patch archive.
 require_once $base . '../hs-expansions/patches.php';
@@ -437,11 +438,12 @@ $late = $kept;
 $late['history'] = array_combine(['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'], array_values($kept['history']));
 $late['patches'] = [['version' => '37.2.2', 'at' => strtotime('2026-12-10T22:03:35Z'), 'url' => 'https://hs-manacost.ru/report/']];
 $report = HS_Arena_Class_Tiers_Render::page($late);
-check(str_contains($report, '<a href="https://hs-manacost.ru/report/">патч <b>37.2.2</b> от 10 декабря</a>'), 'Use the release date even when the report came out after midnight');
+check(str_contains($report, '<a href="https://hs-manacost.ru/report/">патч 37.2.2 от 10 декабря</a>'), 'Use the release date even when the report came out after midnight');
 check(str_contains($report, 'style="left:33.33%">Патч 37.2.2</span>'), 'Chart and heading use the same release day');
 check($late['patches'][0]['at'] === strtotime('2026-12-10T22:03:35Z'), 'The original publication timestamp is unchanged');
+check(HS_Arena_Class_Tiers_Render::released($late['patches'])[0]['at'] === strtotime('2026-12-10 00:00:00 Europe/Moscow') && HS_Arena_Class_Tiers_Render::released([]) === [], 'The overview and the tier list share one release day');
 $late['patches'][0]['version'] = '99.9.9';
-check(str_contains(HS_Arena_Class_Tiers_Render::page($late), 'патч <b>99.9.9</b> от 11 декабря'), 'A new patch without a catalog entry uses the local article date');
+check(str_contains(HS_Arena_Class_Tiers_Render::page($late), 'патч 99.9.9 от 11 декабря'), 'A new patch without a catalog entry uses the local article date');
 
 // ---------- Formatting ----------
 check(HS_Arena_Class_Tiers_Format::percent(52.349) === '52,3%' && HS_Arena_Class_Tiers_Format::percent(52.35, 2) === '52,35%', 'Percent with a decimal comma');
@@ -504,7 +506,7 @@ check(str_contains(HS_Arena_Class_Tiers_Page::body(), 'aria-current="page">Ар�
 $GLOBALS['options'][HS_Arena_Class_Tiers_Sync::OPTION] = $kept;
 HS_Arena_Class_Tiers_Page::prepare();
 $hub = HS_Arena_Class_Tiers_Page::body();
-check(substr_count($hub, '<h1') === 1 && str_contains($hub, 'Арена Hearthstone'), 'One hub title');
+check(substr_count($hub, '<h1') === 1 && str_contains($hub, '<h1 class="hs-cat-head__title">Арена Hearthstone</h1>') && str_contains($hub, 'обновлено <time '), 'One hub title in the shared masthead');
 check(substr_count($hub, 'data-rank=') === 11 && str_contains($hub, '53,1%'), 'All ranks from the stored reading');
 check(str_contains($hub, 'arena_class=deathknight') && $GLOBALS['calls'] === [], 'Filtered decks and no calls on render');
 check(substr_count($hub, 'class="ah-advice"') === 11 && !str_contains($hub, 'Как читать статистику Арены') && !str_contains($hub, '#arena-help'), 'Every class has its own advice, without a separate reading guide');
@@ -547,11 +549,11 @@ $_SERVER['REQUEST_URI'] = '/arena/class-tier-list/';
 $wp_query->vars = ['hs_arena_class_tiers' => 1];
 HS_Arena_Class_Tiers_Page::enqueue();
 HS_Arena_Legendaries_Page::enqueue();
-check(array_keys($styles) === ['hs-arena-class-tiers'] && !HS_Arena_Class_Tiers_Page::lightbox(false), 'No groups or hub assets on the class ranking');
+check(array_keys($styles) === ['hs-category-archive', 'hs-arena-class-tiers'] && !HS_Arena_Class_Tiers_Page::lightbox(false), 'No groups or hub assets on the class ranking');
 $wp_query->vars = ['hs_arena_legendaries' => 1];
 $styles = [];
 HS_Arena_Legendaries_Page::enqueue();
-check(array_keys($styles) === ['hs-card-tile', 'hs-arena-tiles', 'hs-arena-legendaries'] && HS_Arena_Legendaries_Page::lightbox(false), 'The standalone groups page keeps its tiles and lightbox');
+check(array_keys($styles) === ['hs-card-tile', 'hs-arena-tiles', 'hs-category-archive', 'hs-arena-legendaries'] && HS_Arena_Legendaries_Page::lightbox(false), 'The standalone groups page keeps its tiles and lightbox');
 $wp_query->vars = ['hs_arena_class_tiers' => 1];
 
 // ---------- Switch ----------

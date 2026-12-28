@@ -8,6 +8,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
+require_once __DIR__ . '/../hs-soft-nav/controls.php';
+
 /**
  * Body blocks; HS_Arena_Card_Tiers_Render assembles the page.
  */
@@ -260,7 +263,7 @@ final class HS_Arena_Card_Tiers_Blocks {
 				. '<ul class="hs-ctl-spread" aria-label="Карт по тирам">' . $spread . '</ul>'
 				. '<ol class="hs-ctl-best" aria-label="Лучшие карты">' . $best . '</ol></a></li>';
 		}
-		return '' === $items ? '' : '<section class="hs-ctl-section" aria-labelledby="hs-ctl-classes-title"><h2 class="hs-ctl-h2" id="hs-ctl-classes-title">Тир-лист по классам</h2>'
+		return '' === $items ? '' : '<section class="hs-ctl-section" aria-labelledby="hs-ctl-classes-title">' . HS_Tool_Controls::section( 'Тир-лист по классам', '', 'hs-ctl-classes-title' )
 			. '<ul class="hs-ctl-classes">' . $items . '</ul></section>';
 	}
 
@@ -271,22 +274,14 @@ final class HS_Arena_Card_Tiers_Blocks {
 	 */
 	public static function more( string $page ): string {
 		$links = array(
-			array( home_url( '/arena/' ), 'Обзор Арены', 'рейтинг классов и свежие забеги' ),
-			array( home_url( '/arena/class-tier-list/' ), 'Тир-лист классов', 'какой класс выбрать на Арене' ),
-			array( home_url( '/arena/legendary-groups/' ), 'Легендарные группы', 'какую легендарку брать в начале драфта' ),
-			array( home_url( '/arena-decks/' ), 'Колоды для Арены', 'сборки, которые дошли до 12 побед' ),
+			array( '/arena/', 'Обзор Арены' ),
+			array( '/arena/class-tier-list/', 'Тир-лист классов' ),
+			array( '/arena/legendary-groups/', 'Легендарные группы' ),
+			array( '/arena-decks/', 'Колоды для Арены' ),
 		);
 		if ( 'all' !== $page ) {
-			array_unshift( $links, array( HS_Arena_Card_Tiers_Page::url(), 'Лучшие карты Арены', 'тиры S и A всех классов' ) );
+			array_unshift( $links, array( HS_Arena_Card_Tiers_Page::url(), 'Лучшие карты Арены' ) );
 		}
-		$category = get_category_by_slug( 'arena-hearthstone' );
-		if ( $category instanceof WP_Term ) {
-			$links[] = array( (string) get_category_link( $category ), 'Гайды по Арене', 'как драфтить и играть забеги' );
-		}
-		$items = '';
-		foreach ( $links as list( $url, $title, $note ) ) {
-			$items .= '<li><a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a><span>' . esc_html( $note ) . '</span></li>';
-		}
-		return '<nav class="hs-ctl-more" aria-labelledby="hs-ctl-more-title"><h2 class="hs-ctl-h2" id="hs-ctl-more-title">Ещё по Арене</h2><ul>' . $items . '</ul></nav>';
+		return HS_Section_Links::html( 'Ещё по Арене', array_merge( $links, HS_Section_Links::category( 'arena-hearthstone', 'Гайды по Арене' ) ) );
 	}
 }

@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+
 /**
  * Pure HTML builders; every value is escaped where it is printed. Without JavaScript the pages are
  * complete: the filter form submits as GET, column headers are sort links, every card opens full
@@ -20,12 +22,6 @@ final class HS_Arena_Card_Tiers_Render {
 
 	/** Rows whose tile art loads at once: the first screen. The rest is lazy. */
 	private const EAGER = 8;
-
-	/** Layout widths of the heading art, shared by the image and its preload. */
-	public const BAND_SIZES = '(max-width: 767px) 100vw, 1100px';
-
-	/** Arena rubric art of the category pages (hs-manacost-category-archive), without its -700/-1400 suffix. */
-	private const BAND_ART = 'hs-manacost-category-archive/art/gurubashi';
 
 	/**
 	 * Figure columns: key => [header, short header, help, digits]. Order of the table and of data-v.
@@ -235,7 +231,7 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * Heading band: Arena art, crumbs, title, one line and two counters.
+	 * Section masthead with the class crest, the number of cards, the period and the collection time.
 	 *
 	 * @param string $page    'all' or a class slug.
 	 * @param int    $count   Cards on the page.
@@ -243,91 +239,21 @@ final class HS_Arena_Card_Tiers_Render {
 	 * @param int    $days    Days the statistics cover.
 	 */
 	private static function masthead( string $page, int $count, int $fetched, int $days ): string {
-		$stats = '';
+		$facts = array();
 		if ( $count > 0 ) {
-			$stats .= '<li><b>' . $count . '</b> ' . esc_html( self::plural( $count, 'карта', 'карты', 'карт' ) ) . '</li>';
+			$facts[] = $count . ' ' . self::plural( $count, 'карта', 'карты', 'карт' );
 		}
 		if ( $days > 0 ) {
-			$stats .= '<li>статистика за <b>' . $days . '</b> ' . esc_html( self::plural( $days, 'день', 'дня', 'дней' ) ) . '</li>';
+			$facts[] = 'статистика за ' . $days . ' ' . self::plural( $days, 'день', 'дня', 'дней' );
 		}
 		if ( $fetched > 0 ) {
-			$stats .= '<li>обновлено <b><time datetime="' . esc_attr( gmdate( 'c', $fetched ) ) . '">' . esc_html( self::date( $fetched ) ) . '</time></b></li>';
+			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
-		$crest = 'all' === $page ? '' : self::crest( $page, 40, true );
-		return '<header class="hs-ctl-band">' . self::band_art()
-			. '<div class="td-container hs-ctl-band__in"><div class="hs-ctl-band__text">'
-			. self::crumbs( $page )
-			. '<h1 class="hs-ctl-band__title">' . $crest . '<span>' . esc_html( self::heading( $page ) ) . '</span></h1>'
-			. '<p class="hs-ctl-band__desc">' . esc_html( self::lead( $page ) ) . '</p>'
-			. ( '' !== $stats ? '<ul class="hs-ctl-band__stats">' . $stats . '</ul>' : '' )
-			. '</div></div></header>';
-	}
-
-	/**
-	 * One line under the title.
-	 *
-	 * @param string $page 'all' or a class slug.
-	 */
-	private static function lead( string $page ): string {
-		if ( 'all' === $page ) {
-			return 'Какие карты брать на драфте Арены: тиры от S до F, винрейт колоды и частота выбора каждой карты.';
+		$trail = array( array( 'Главная', home_url( '/' ) ), array( 'Арена', home_url( '/arena/' ) ), array( 'Тир-лист карт', HS_Arena_Card_Tiers_Page::url(), true ) );
+		if ( 'all' !== $page ) {
+			$trail[] = array( self::label( $page ), '' );
 		}
-		if ( 'neutral' === $page ) {
-			return 'Нейтральные карты, которые попадаются любому классу: тир, винрейт и как часто их берут на драфте.';
-		}
-		return 'Классовые и нейтральные карты, которые может предложить драфт за ' . HS_Arena_Card_Tiers_Data::GENITIVE[ $page ] . ': тир, винрейт и частота выбора.';
-	}
-
-	/**
-	 * Главная › Арена › Тир-лист карт [› Класс].
-	 *
-	 * @param string $page 'all' or a class slug.
-	 */
-	private static function crumbs( string $page ): string {
-		$crumbs = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>', '<a href="' . esc_url( home_url( '/arena/' ) ) . '">Арена</a>' );
-		if ( 'all' === $page ) {
-			$crumbs[] = '<span aria-current="page">Тир-лист карт</span>';
-		} else {
-			$crumbs[] = '<a href="' . esc_url( HS_Arena_Card_Tiers_Page::url() ) . '" data-hs-soft>Тир-лист карт</a>';
-			$crumbs[] = '<span aria-current="page">' . esc_html( self::label( $page ) ) . '</span>';
-		}
-		return '<nav class="hs-ctl-band__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-ctl-band__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
-	}
-
-	/** The Arena art of the category pages behind the band; the band keeps its gradient without it. */
-	private static function band_art(): string {
-		$art = self::band_sources();
-		if ( null === $art ) {
-			return '';
-		}
-		return '<img class="hs-ctl-band__art" src="' . esc_url( $art['small'] ) . '" srcset="' . esc_attr( self::band_srcset( $art ) ) . '" sizes="' . esc_attr( self::BAND_SIZES ) . '" alt="" width="1319" height="439" fetchpriority="high" decoding="async" loading="eager" data-no-lazy="1">';
-	}
-
-	/**
-	 * Files of the heading art: 700 px and 1319 px wide. Null when the category art is missing.
-	 *
-	 * @return array{small: string, large: string, width: int, height: int}|null
-	 */
-	public static function band_sources(): ?array {
-		$file = dirname( __DIR__ ) . '/' . self::BAND_ART;
-		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
-			return null;
-		}
-		return array(
-			'small'  => self::asset( $file . '-700.webp' ),
-			'large'  => self::asset( $file . '-1400.webp' ),
-			'width'  => 1319,
-			'height' => 439,
-		);
-	}
-
-	/**
-	 * Responsive set of the heading art, escaped as URLs (the caller escapes the attribute).
-	 *
-	 * @param array{small: string, large: string} $art Heading art files.
-	 */
-	public static function band_srcset( array $art ): string {
-		return esc_url( $art['small'] ) . ' 700w, ' . esc_url( $art['large'] ) . ' 1319w';
+		return HS_Section_Masthead::tier_list_head( self::heading( $page ), $trail, HS_Section_Masthead::arena_art(), $facts, 233, 'all' === $page ? '' : self::crest_url( $page ) );
 	}
 
 	/**
@@ -372,10 +298,20 @@ final class HS_Arena_Card_Tiers_Render {
 	 * @param bool   $eager Whether it is above the fold (no lazy loading).
 	 */
 	public static function crest( string $key, int $size, bool $eager ): string {
-		$file = 'neutral' === $key || ! isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $key ] )
-			? __DIR__ . '/neutral.webp'
-			: dirname( __DIR__ ) . '/hs-arena-legendaries/classes/' . str_replace( '-', '', $key ) . '.webp';
-		return '<img class="hs-ctl-crest" src="' . esc_url( self::asset( $file ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>';
+		return '<img class="hs-ctl-crest" src="' . esc_url( self::crest_url( $key ) ) . '" alt="" width="' . $size . '" height="' . $size . '" decoding="async"' . ( $eager ? ' data-no-lazy="1"' : ' loading="lazy"' ) . '>';
+	}
+
+	/**
+	 * Address of a class crest.
+	 *
+	 * @param string $key Class slug or neutral.
+	 */
+	private static function crest_url( string $key ): string {
+		return self::asset(
+			'neutral' === $key || ! isset( HS_Arena_Card_Tiers_Data::GENITIVE[ $key ] )
+				? __DIR__ . '/neutral.webp'
+				: dirname( __DIR__ ) . '/hs-arena-legendaries/classes/' . str_replace( '-', '', $key ) . '.webp'
+		);
 	}
 
 	/**
@@ -451,26 +387,15 @@ final class HS_Arena_Card_Tiers_Render {
 	}
 
 	/**
-	 * «5 декабря, 20:00» in the site time zone.
-	 *
-	 * @param int $timestamp Unix time.
-	 */
-	private static function date( int $timestamp ): string {
-		$text = wp_date( 'j F, H:i', $timestamp );
-		return false === $text ? '' : $text;
-	}
-
-	/**
-	 * The heading band across the site's content width, then the Newspaper content frame.
+	 * The masthead across the site's content width, then the Newspaper content frame.
 	 *
 	 * @param string $body Page markup.
-	 * @param string $head Heading band.
+	 * @param string $head Masthead.
 	 * @param string $page Page key.
 	 */
 	private static function frame( string $body, string $head, string $page ): string {
-		return '<main id="hs-arena-card-tiers" class="hs-ctl" data-page="' . esc_attr( $page ) . '" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '">'
-			. '<div class="td-container-wrap hs-ctl-headwrap">' . $head . '</div>'
-			. '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content"><div class="hs-ctl-body">'
-			. $body . '</div></div></div></div></div></main>';
+		return $head . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
+			. '<main id="hs-arena-card-tiers" class="hs-ctl" data-page="' . esc_attr( $page ) . '" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '">'
+			. $body . '</main></div></div></div></div>';
 	}
 }

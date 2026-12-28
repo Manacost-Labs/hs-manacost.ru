@@ -7,6 +7,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+
 /**
  * Base of HS_Archetypes_Render. Every value is escaped while the markup is built.
  */
@@ -56,14 +59,14 @@ abstract class HS_Archetypes_Render_Parts {
 	/**
 	 * Category masthead: art, breadcrumbs, title with an optional class crest, description and facts.
 	 *
-	 * @param string                            $title Page title.
-	 * @param list<array{0: string, 1: string}> $trail Breadcrumbs.
-	 * @param array<string, mixed>              $art   Art of HS_Category_Archive::art().
-	 * @param string                            $class_key Class key for the crest, or ''.
-	 * @param string                            $desc  Description.
-	 * @param string[]                          $facts Facts.
-	 * @param string                            $lead  Escaped picture before the title.
-	 * @param string                            $aside Escaped markup at the right edge.
+	 * @param string                                                                            $title Page title.
+	 * @param list<array{0: string, 1: string}>                                                 $trail Breadcrumbs.
+	 * @param array<string, mixed>                                                              $art   Art of HS_Category_Archive::art().
+	 * @param string                                                                            $class_key Class key for the crest, or ''.
+	 * @param string                                                                            $desc  Description.
+	 * @param array<int, string|array{text: string, before?: string, url?: string, time?: int}> $facts Facts.
+	 * @param string                                                                            $lead  Escaped picture before the title.
+	 * @param string                                                                            $aside Escaped markup at the right edge.
 	 */
 	protected static function masthead( string $title, array $trail, array $art, string $class_key, string $desc, array $facts, string $lead = '', string $aside = '' ): string {
 		$crumbs = array();
@@ -72,7 +75,9 @@ abstract class HS_Archetypes_Render_Parts {
 				? '<span aria-current="page">' . esc_html( $name ) . '</span>'
 				: '<a href="' . esc_url( $url ) . '">' . esc_html( $name ) . '</a>';
 		}
-		$html = '<div class="hs-cat td-container-wrap hs-arch-head"><section class="hs-cat-head hs-cat-head--' . esc_attr( (string) $art['kind'] ) . '">';
+		// A list opens with its controls: the compact head of the tools. A detail page keeps its picture and crest.
+		$list = '' === $class_key . $lead . $aside ? ' hs-tool-head' : '';
+		$html = '<div class="hs-cat td-container-wrap hs-arch-head' . $list . '"><section class="hs-cat-head hs-cat-head--' . esc_attr( (string) $art['kind'] ) . '">';
 		if ( '' !== (string) $art['src'] ) {
 			$signature = ! empty( $art['signature'] );
 			$img       = '<img' . ( $signature ? '' : ' class="hs-cat-head__art"' ) . ' src="' . esc_url( (string) $art['src'] ) . '"'
@@ -85,14 +90,7 @@ abstract class HS_Archetypes_Render_Parts {
 			. '<div class="hs-cat-head__titlerow">' . $lead . ( '' !== $class_key ? '<img class="hs-cat-head__crest" src="' . esc_url( self::crest_url( $class_key ) ) . '" width="56" height="56" alt="" data-no-lazy="1">' : '' )
 			. '<h1 class="hs-cat-head__title">' . esc_html( $title ) . '</h1></div>'
 			. ( '' !== $desc ? '<p class="hs-cat-head__desc">' . esc_html( $desc ) . '</p>' : '' );
-		if ( $facts ) {
-			$html .= '<ul class="hs-cat-head__stats">';
-			foreach ( $facts as $fact ) {
-				$html .= '<li>' . esc_html( $fact ) . '</li>';
-			}
-			$html .= '</ul>';
-		}
-		return $html . '</div>' . $aside . '</div></section></div>';
+		return $html . HS_Section_Masthead::facts( $facts ) . '</div>' . $aside . '</div></section></div>';
 	}
 
 	/**
@@ -113,12 +111,7 @@ abstract class HS_Archetypes_Render_Parts {
 	 * @param list<array{0: string, 1: string}> $links Paths and labels.
 	 */
 	protected static function links( string $title, array $links ): string {
-		$id   = 'hs-arch-links-' . substr( md5( $title ), 0, 6 );
-		$html = '<section class="hs-arch-section hs-arch-links" aria-labelledby="' . esc_attr( $id ) . '"><h2 class="hs-arch-h2" id="' . esc_attr( $id ) . '">' . esc_html( $title ) . '</h2><ul>';
-		foreach ( $links as list( $path, $label ) ) {
-			$html .= '<li><a href="' . esc_url( home_url( $path ) ) . '">' . esc_html( $label ) . '</a></li>';
-		}
-		return $html . '</ul></section>';
+		return HS_Section_Links::html( $title, $links );
 	}
 
 	/**

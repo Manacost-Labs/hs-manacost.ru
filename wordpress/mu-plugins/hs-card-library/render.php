@@ -74,11 +74,11 @@ final class HS_Card_Library_Render {
 	/**
 	 * Category header used by the site's tool pages.
 	 *
-	 * @param string                            $title  Visible H1.
-	 * @param list<array{0: string, 1: string}> $trail  Breadcrumbs.
-	 * @param non-empty-array<int, string>      $images Banner widths => URLs.
-	 * @param string[]                          $facts  Short facts under the title.
-	 * @param int                               $height Height of the smallest banner.
+	 * @param string                                                                            $title  Visible H1.
+	 * @param list<array{0: string, 1: string}>                                                 $trail  Breadcrumbs.
+	 * @param non-empty-array<int, string>                                                      $images Banner widths => URLs.
+	 * @param array<int, string|array{text: string, before?: string, url?: string, time?: int}> $facts Short facts under the title.
+	 * @param int                                                                               $height Height of the smallest banner.
 	 */
 	public static function banner( string $title, array $trail, array $images, array $facts, int $height = 233 ): string {
 		return HS_Section_Masthead::tier_list_head( $title, $trail, $images, array_values( array_filter( $facts ) ), $height );

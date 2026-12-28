@@ -7,6 +7,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+
 /**
  * Pure HTML builders; every value is escaped where it is printed. Without JavaScript the page is
  * the full list, most picked first, and every card opens full size as a plain link.
@@ -31,9 +34,6 @@ final class HS_Arena_Legendaries_Render {
 	/** Image the browser loads when the reader comes near it. */
 	private const LATER = ' loading="lazy"';
 
-	/** Layout widths of the heading art, shared by the image and its preload. */
-	public const BAND_SIZES = '(max-width: 767px) 100vw, 900px';
-
 	/** Win rate (percent) from which a figure is marked good, and below which it is marked weak. */
 	public const WINRATE_GOOD = 50.0;
 	public const WINRATE_WEAK = 45.0;
@@ -53,15 +53,10 @@ final class HS_Arena_Legendaries_Render {
 		'winrate' => 'Процент побед',
 	);
 
-	/** Arena rubric art of the category pages (hs-manacost-category-archive), without its -700/-1400 suffix. */
-	private const BAND_ART = 'hs-manacost-category-archive/art/gurubashi';
-
-	private const SEARCH      = '<svg class="hs-alg-search__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/></svg>';
-	private const DOWN        = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11 4h2v12l5.5-5.5 1.42 1.42L12 19.84l-7.92-7.92L5.5 10.5 11 16z"/></svg>';
-	private const UP          = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>';
-	private const ICON_GROUPS = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 2h12v12H2V2zm1.5 1.5v9h9v-9h-9zM5 5h6v1.5H5V5zm0 3h6v1.5H5V8zm0 3h4v1.5H5V11z"/></svg>';
-	private const ICON_TIME   = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM7.25 3.5h1.5v4.2l2.9 1.7-.75 1.3-3.65-2.1V3.5z"/></svg>';
-	private const CLOSE       = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+	private const SEARCH = '<svg class="hs-alg-search__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"/></svg>';
+	private const DOWN   = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11 4h2v12l5.5-5.5 1.42 1.42L12 19.84l-7.92-7.92L5.5 10.5 11 16z"/></svg>';
+	private const UP     = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>';
+	private const CLOSE  = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
 
 	/**
 	 * The page inside the Newspaper content frame.
@@ -88,75 +83,33 @@ final class HS_Arena_Legendaries_Render {
 	}
 
 	/**
-	 * Heading band in the style of the site's category pages: Arena art, crumbs, title, one line and two counters.
+	 * Section masthead with the number of groups and the collection time.
 	 *
 	 * @param int $count   Groups on the page.
 	 * @param int $fetched When the statistics were collected.
 	 */
 	private static function masthead( int $count, int $fetched ): string {
-		$stats = '';
+		$facts = array();
 		if ( $count > 0 ) {
-			$stats .= '<li>' . self::ICON_GROUPS . '<b>' . $count . '</b> ' . esc_html( self::plural( $count, 'группа', 'группы', 'групп' ) ) . '</li>';
+			$facts[] = $count . ' ' . self::plural( $count, 'группа', 'группы', 'групп' );
 		}
 		if ( $fetched > 0 ) {
-			$stats .= '<li>' . self::ICON_TIME . 'обновлено <b><time datetime="' . esc_attr( gmdate( 'c', $fetched ) ) . '">' . esc_html( self::date( $fetched ) ) . '</time></b></li>';
+			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
-		return '<header class="hs-alg-band">' . self::band_art()
-			. '<div class="td-container hs-alg-band__in"><div class="hs-alg-band__text">'
-			. self::crumbs()
-			. '<h1 class="hs-alg-band__title">Легендарные группы на Арене</h1>'
-			. '<p class="hs-alg-band__desc">Какую легендарку брать на Арене: процент побед, частота выбора и карты, которые приходят вместе с ней.</p>'
-			. ( '' !== $stats ? '<ul class="hs-alg-band__stats">' . $stats . '</ul>' : '' )
-			. '</div></div></header>';
-	}
-
-	/** Главная › Арена › Легендарные группы, the Arena rubric as on its category page. */
-	private static function crumbs(): string {
-		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
-		$category = get_category_by_slug( 'arena-hearthstone' );
-		if ( $category instanceof WP_Term ) {
-			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
-		}
-		$crumbs[] = '<span aria-current="page">Легендарные группы</span>';
-		return '<nav class="hs-alg-band__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-alg-band__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
-	}
-
-	/** The Arena art of the category pages behind the band; the band keeps its gradient without it. */
-	private static function band_art(): string {
-		$art = self::band_sources();
-		if ( null === $art ) {
-			return '';
-		}
-		return '<img class="hs-alg-band__art" src="' . esc_url( $art['small'] ) . '" srcset="' . esc_attr( self::band_srcset( $art ) ) . '" sizes="' . esc_attr( self::BAND_SIZES ) . '" alt="" width="1319" height="439" fetchpriority="high" decoding="async"' . self::NOW . '>';
+		return HS_Section_Masthead::tier_list_head( 'Легендарные группы на Арене', self::trail(), HS_Section_Masthead::arena_art(), $facts, 233 );
 	}
 
 	/**
-	 * Files of the heading art: 700 px wide and 1319 px wide (also the page picture for search
-	 * engines and social networks). Null when the category art is missing.
+	 * Breadcrumbs shared with the schema.
 	 *
-	 * @return array{small: string, large: string, width: int, height: int}|null
+	 * @return list<array{0: string, 1: string}>
 	 */
-	public static function band_sources(): ?array {
-		$file = dirname( __DIR__ ) . '/' . self::BAND_ART;
-		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
-			return null;
-		}
-		$base = plugin_dir_url( $file . '-700.webp' ) . basename( self::BAND_ART );
+	public static function trail(): array {
 		return array(
-			'small'  => $base . '-700.webp',
-			'large'  => $base . '-1400.webp',
-			'width'  => 1319,
-			'height' => 439,
+			array( 'Главная', home_url( '/' ) ),
+			array( 'Арена', home_url( '/arena/' ) ),
+			array( 'Легендарные группы', HS_Arena_Legendaries_Page::url() ),
 		);
-	}
-
-	/**
-	 * Responsive set of the heading art, escaped as URLs (the caller escapes the attribute).
-	 *
-	 * @param array{small: string, large: string} $art Heading art files.
-	 */
-	public static function band_srcset( array $art ): string {
-		return esc_url( $art['small'] ) . ' 700w, ' . esc_url( $art['large'] ) . ' 1319w';
 	}
 
 	/**
@@ -245,16 +198,13 @@ final class HS_Arena_Legendaries_Render {
 
 	/** Where to go next on the Arena: the decks and the guides of the rubric. */
 	private static function more(): string {
-		$links    = array( array( home_url( '/arena-decks/' ), 'Колоды для Арены', 'сборки, которые дошли до 12 побед' ) );
-		$category = get_category_by_slug( 'arena-hearthstone' );
-		if ( $category instanceof WP_Term ) {
-			$links[] = array( (string) get_category_link( $category ), 'Гайды по Арене', 'как драфтить и играть забеги' );
-		}
-		$items = '';
-		foreach ( $links as list( $url, $title, $note ) ) {
-			$items .= '<li><a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a><span>' . esc_html( $note ) . '</span></li>';
-		}
-		return '<nav class="hs-alg-more" aria-labelledby="hs-alg-more-title"><h2 class="hs-alg-more__title" id="hs-alg-more-title">Ещё по Арене</h2><ul>' . $items . '</ul></nav>';
+		$links = array(
+			array( '/arena/', 'Обзор Арены' ),
+			array( '/arena/class-tier-list/', 'Тир-лист классов' ),
+			array( '/arena/card-tier-list/', 'Тир-лист карт' ),
+			array( '/arena-decks/', 'Колоды для Арены' ),
+		);
+		return HS_Section_Links::html( 'Ещё по Арене', array_merge( $links, HS_Section_Links::category( 'arena-hearthstone', 'Гайды по Арене' ) ) );
 	}
 
 	/**
@@ -268,8 +218,8 @@ final class HS_Arena_Legendaries_Render {
 		foreach ( $cards as $card ) {
 			$tiles .= '<li>' . self::tile( $card, $eager ) . '</li>';
 		}
-		return '<div class="hs-alg-group__panel"><p class="hs-alg-group__label">Карты в группе</p>'
-			. ( '' === $tiles ? '<p class="hs-alg-group__none">Только сама легендарная карта.</p>' : '<ul class="hs-alg-tiles">' . $tiles . '</ul>' )
+		return '<div class="hs-alg-group__panel">'
+			. ( '' === $tiles ? '<p class="hs-alg-group__none">Только сама легендарная карта.</p>' : '<ul class="hs-alg-tiles" aria-label="Карты в группе">' . $tiles . '</ul>' )
 			. '</div>';
 	}
 
@@ -374,26 +324,15 @@ final class HS_Arena_Legendaries_Render {
 	}
 
 	/**
-	 * «5 декабря, 20:00» in the site time zone, as on the other heading bands.
-	 *
-	 * @param int $timestamp Unix time.
-	 */
-	private static function date( int $timestamp ): string {
-		$text = wp_date( 'j F, H:i', $timestamp );
-		return false === $text ? '' : $text;
-	}
-
-	/**
-	 * The heading band across the site's content width, then the Newspaper content frame.
+	 * The masthead across the site's content width, then the Newspaper content frame.
 	 *
 	 * @param string $body Page markup.
-	 * @param string $head Heading band.
+	 * @param string $head Masthead.
 	 */
 	private static function frame( string $body, string $head ): string {
 		$marks = array( 'winrate' => array( self::WINRATE_GOOD, self::WINRATE_WEAK ) );
-		return '<main id="hs-arena-legendaries" class="hs-alg" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '" data-marks="' . esc_attr( (string) wp_json_encode( $marks ) ) . '">'
-			. '<div class="td-container-wrap hs-alg-headwrap">' . $head . '</div>'
-			. '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content"><div class="hs-alg-body">'
-			. $body . '</div></div></div></div></div></main>';
+		return $head . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
+			. '<main id="hs-arena-legendaries" class="hs-alg" data-card-base="' . esc_url( self::RENDER . '256x/' ) . '" data-marks="' . esc_attr( (string) wp_json_encode( $marks ) ) . '">'
+			. $body . '</main></div></div></div></div>';
 	}
 }

@@ -267,15 +267,15 @@ $html = HS_Arena_Card_Tiers_Render::page('all', $stored, $state);
 // The card links carry no rel: rel="nofollow" on the hundreds of tiles of a class page made the swap
 // between pages force a long layout in Chrome far more often (arena-card-tiers perf gate, after #572).
 check(substr_count($html, 'class="hs-alg-tile') > 0 && 0 === preg_match('/<a class="hs-alg-tile[^>]*\srel=/', $html), 'Tier list card links carry no rel attribute');
-check(substr_count($html, '<h1') === 1 && str_contains($html, '<span>Тир-лист карт Арены Hearthstone</span></h1>'), 'One heading');
-check(str_contains($html, '<main id="hs-arena-card-tiers"') && strpos($html, 'hs-ctl-headwrap') < strpos($html, 'td-main-content-wrap'), 'Band above the Newspaper content frame');
+check(substr_count($html, '<h1') === 1 && str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист карт Арены Hearthstone</h1>'), 'One heading');
+check(str_contains($html, '<main id="hs-arena-card-tiers"') && strpos($html, 'hs-tool-head') < strpos($html, 'td-main-content-wrap'), 'Band above the Newspaper content frame');
 check(substr_count($html, '<tr data-t=') === count($all) && !str_contains($html, ' hidden><td'), 'Overview rows, all shown');
 check(substr_count($html, '<li class="hs-ctl-class">') === 12, 'Class overview: eleven classes and the neutral cards');
 check(substr_count($html, 'aria-current="page"') === 2 && str_contains($html, '<a href="/arena/card-tier-list/" aria-current="page"'), 'Switcher marks the overview');
 foreach (array_keys(HS_Arena_Card_Tiers_Data::CLASSES) as $key) {
     check(str_contains($html, 'href="/arena/card-tier-list/' . $key . '/"'), 'Switcher links ' . $key);
 }
-check(str_contains($html, 'статистика за <b>4</b> дня') && !str_contains($html, 'hs-ctl-legend') && !str_contains($html, 'Что значат цифры'), 'Period in the band without collapsed legend details');
+check(str_contains($html, 'статистика за 4 дня') && !str_contains($html, 'hs-ctl-legend') && !str_contains($html, 'Что значат цифры'), 'Period in the band without collapsed legend details');
 check(!preg_match('/hearthpulse|hsreplay|firestone|heartharena|источник|по данным/iu', $html), 'No data source on the page');
 check(substr_count($html, 'height="59" decoding="async" loading="eager" data-no-lazy="1"') === 8 && str_contains($html, 'height="59" decoding="async" loading="lazy"'), 'First rows load at once, the rest lazily');
 check(preg_match_all('/<img (?![^>]*\bwidth=)/', $html) === 0, 'Every image has its size');
@@ -295,12 +295,12 @@ check(!str_contains(HS_Arena_Card_Tiers_Render::page('neutral', $stored, HS_Aren
 preg_match_all('#src="(https://fixture\.invalid/wp-content/mu-plugins/[^"]+)"#', $plain . HS_Arena_Card_Tiers_Render::page('all', $stored, HS_Arena_Card_Tiers_Render::state([], 'all')), $local);
 $neutral_crest = HS_Arena_Card_Tiers_Render::crest('neutral', 20, false);
 $class_crest   = HS_Arena_Card_Tiers_Render::crest('mage', 20, false);
-check(count($local[1]) > 0 && array_reduce($local[1], static fn($ok, $url) => $ok && 1 === preg_match('/\?ver=[0-9a-f]{8}$/', $url), true), 'Every local picture of the page carries a version: ' . implode(' ', array_unique($local[1])));
+check(count($local[1]) > 0 && array_reduce($local[1], static fn($ok, $url) => $ok && 1 === preg_match('/\?ver=[0-9a-f]{8,16}$/', $url), true), 'Every local picture of the page carries a version: ' . implode(' ', array_unique($local[1])));
 check(1 === preg_match('#/hs-arena-card-tiers/neutral\.webp\?ver=' . hash_file('crc32b', dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-arena-card-tiers/neutral.webp') . '"#', $neutral_crest), 'The neutral crest is versioned by its content');
 check(1 === preg_match('#/hs-arena-legendaries/classes/mage\.webp\?ver=[0-9a-f]{8}"#', $class_crest), 'Class crests are versioned');
 $classonly = HS_Arena_Card_Tiers_Render::page('mage', $stored, HS_Arena_Card_Tiers_Render::state(['cards' => 'class'], 'mage'));
 check(1 === preg_match('#<tr [^>]*data-k="c"(?! [^>]*hidden)[^>]*>(?:(?!</tr>).)*?/END_022\.png#s', $classonly), 'The class-card filter keeps dual-class cards');
-check(str_contains($html, '<span>Тир-лист карт Мага на Арене</span></h1>') && str_contains($html, '<span aria-current="page">Маг</span>'), 'Class heading and crumbs');
+check(str_contains($html, '<h1 class="hs-cat-head__title">Тир-лист карт Мага на Арене</h1>') && str_contains($html, '<span aria-current="page">Маг</span>'), 'Class heading and crumbs');
 check(str_contains($html, 'name="cards" value="class" checked=\'checked\''), 'Scope control reflects the state');
 $sortedPick = HS_Arena_Card_Tiers_Render::sorted($mage, 'pick', 'desc');
 $picks = array_values(array_filter(array_column($sortedPick, 'pick'), static fn($v) => null !== $v));

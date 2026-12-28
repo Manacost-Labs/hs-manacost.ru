@@ -2,16 +2,8 @@
 /*
  * /battleground/timewarp/ — tier list of Battlegrounds timewarped cards.
  * Every rule is scoped to #hs-bg-timewarp. Tokens follow /battleground/games/ (light and dark theme);
- * tier emblems follow HearthPulse. In-game icons and the Belwe subset live in assets/.
+ * tier emblems follow HearthPulse. In-game icons live in assets/.
  */
-
-@font-face {
-	font-family: "HS Timewarp Belwe";
-	src: url("assets/belwe-subset.woff2") format("woff2");
-	font-weight: 700;
-	font-style: normal;
-	font-display: swap;
-}
 
 #hs-bg-timewarp {
 	--bgt-ink: #18303b;
@@ -26,11 +18,8 @@
 	--bgt-good: #0f6b48;
 	--bgt-bar: #9fb0b9;
 	--bgt-shadow: 0 14px 34px rgb(16 35 44 / 20%);
-	--bgt-belwe: "HS Timewarp Belwe", Georgia, "Times New Roman", serif;
 	--bgt-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-	max-width: 1040px;
-	margin: 0 auto;
-	padding: 20px 0 40px;
+	padding: 16px 0 40px;
 	color: var(--bgt-ink);
 }
 
@@ -98,7 +87,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	flex-wrap: wrap;
 	gap: 10px 28px;
 	align-items: center;
-	margin-bottom: 14px;
+	margin-bottom: 10px;
 }
 
 #hs-bg-timewarp .hs-bgt-switch__group {
@@ -120,9 +109,9 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	gap: 2px;
 	margin: 0;
 	padding: 3px;
-	border: 1px solid var(--bgt-line);
-	border-radius: 12px;
-	background: var(--bgt-subtle);
+	border: 1px solid var(--hs-filter-border);
+	border-radius: 8px;
+	background: var(--hs-filter-panel);
 	list-style: none;
 }
 
@@ -134,12 +123,12 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	display: inline-flex;
 	gap: 6px;
 	align-items: center;
-	min-height: 36px;
+	min-height: 38px;
 	padding: 6px 14px;
 	border: 0;
-	border-radius: 9px;
+	border-radius: var(--hs-tool-radius);
 	background: transparent;
-	color: var(--bgt-ink);
+	color: var(--hs-filter-text);
 	font-size: 14px;
 	font-weight: 700;
 	line-height: 1.2;
@@ -147,52 +136,25 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-#hs-bg-timewarp .hs-bgt-seg :is(a, button):hover {
-	background: var(--bgt-surface);
-	color: var(--bgt-ink);
+#hs-bg-timewarp .hs-bgt-seg a:not([aria-current]):hover,
+#hs-bg-timewarp .hs-bgt-seg button:not([aria-pressed="true"]):hover {
+	background: var(--hs-filter-border);
+	color: var(--hs-filter-text);
 }
 
 #hs-bg-timewarp .hs-bgt-seg a.is-empty {
 	opacity: 0.7;
 }
 
-#hs-bg-timewarp .hs-bgt-seg :is(span.is-active, button[aria-pressed="true"]),
-#hs-bg-timewarp .hs-bgt-seg button[aria-pressed="true"]:hover {
-	background: linear-gradient(180deg, #ecca7e, #c8973a);
-	box-shadow: 0 2px 8px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
-	color: #2a1d06;
-}
-
-/* With the switch script (hs-soft-nav) the gold fill of a slice switch is one piece that slides to the chosen
-   slice; the items sit above it. */
-#hs-bg-timewarp .hs-bgt-switch .hs-bgt-seg.has-swap-bar > li > :is(a, span) {
+/* The switch script (hs-soft-nav) slides a bar under the items; tools.css draws the selection. */
+#hs-bg-timewarp .hs-bgt-seg.has-swap-bar > li > :is(a, span) {
 	position: relative;
 	z-index: 1;
 }
 
-#hs-bg-timewarp .hs-bgt-switch .hs-bgt-seg.has-swap-bar span.is-active {
-	background: transparent;
-	box-shadow: none;
-}
-
-#hs-bg-timewarp .hs-bgt-switch .hs-bgt-seg.has-swap-bar a[aria-current] {
-	background: transparent;
-	color: #2a1d06;
-}
-
-#hs-bg-timewarp .hs-bgt-switch .hs-swap-bar {
-	border-radius: 9px;
-	background: linear-gradient(180deg, #ecca7e, #c8973a);
-	box-shadow: 0 2px 8px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
-}
-
 #hs-bg-timewarp .hs-bgt-seg__count {
-	min-width: 26px;
-	padding: 1px 7px;
-	border-radius: 999px;
-	background: rgb(0 0 0 / 9%);
-	font-size: 12px;
-	text-align: center;
+	font-size: 13px;
+	font-weight: 400;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -217,10 +179,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 #hs-bg-timewarp .hs-bgt-tools {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 12px;
-	margin-bottom: 22px;
-	padding: 4px 0 14px;
-	border-bottom: 1px solid var(--bgt-line);
+	gap: 10px;
+	margin-bottom: 18px;
 }
 
 #hs-bg-timewarp .hs-bgt-bar {
@@ -326,10 +286,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 
 #hs-bg-timewarp :is(.hs-bgt-select select, .hs-bgt-search input) {
 	width: 100%;
-	min-height: 42px;
+	min-height: 44px;
 	margin: 0;
-	border: 1px solid var(--bgt-line);
-	border-radius: 10px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: var(--hs-tool-radius);
 	background: var(--bgt-surface);
 	color: var(--bgt-ink);
 	font: inherit;
@@ -382,10 +342,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 }
 
 #hs-bg-timewarp .hs-bgt-reset {
-	min-height: 36px;
+	min-height: 44px;
 	padding: 4px 10px;
-	border: 1px solid var(--bgt-line);
-	border-radius: 9px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: var(--hs-tool-radius);
 	background: transparent;
 	color: var(--bgt-accent);
 	font-size: 13.5px;
@@ -401,7 +361,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 #hs-bg-timewarp :is(.hs-bgt-notice, .hs-bgt-empty) {
 	margin: 0 0 18px;
 	padding: 14px 18px;
-	border-radius: 12px;
+	border-radius: 8px;
 	background: var(--bgt-chrono-soft);
 	font-size: 15px;
 	line-height: 1.5;
@@ -421,61 +381,10 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	font-weight: 600;
 }
 
-#hs-bg-timewarp .hs-bgt-related {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 10px;
-	align-items: center;
-	margin-top: 24px;
-	padding-top: 14px;
-	border-top: 1px solid var(--bgt-line);
-	color: var(--bgt-muted);
-	font-size: 14px;
-}
-
-#hs-bg-timewarp .hs-bgt-related__label {
-	color: var(--bgt-ink);
-	font-weight: 700;
-}
-
-#hs-bg-timewarp .hs-bgt-related a {
-	color: var(--bgt-focus);
-	font-weight: 600;
-	text-decoration: none;
-}
-
-#hs-bg-timewarp .hs-bgt-related a:hover {
-	text-decoration: underline;
-}
-
-#hs-bg-timewarp .hs-bgt-related__sep {
-	color: var(--bgt-line);
-}
-
 /* ---------- Tier list ---------- */
 
 #hs-bg-timewarp .hs-bgt-group {
 	margin-bottom: 26px;
-}
-
-#hs-bg-timewarp .hs-bgt-group__title {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 12px;
-	align-items: baseline;
-	margin: 0 0 12px;
-	font-family: var(--bgt-belwe);
-	font-size: 26px;
-	font-weight: 700;
-	line-height: 1.2;
-}
-
-#hs-bg-timewarp .hs-bgt-group__title small {
-	color: var(--bgt-muted);
-	font-family: inherit;
-	font-family: system-ui, sans-serif;
-	font-size: 14px;
-	font-weight: 500;
 }
 
 #hs-bg-timewarp .hs-bgt-tiers {
@@ -489,19 +398,21 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	display: grid;
 	grid-template-columns: 96px minmax(0, 1fr);
 	border: 1px solid var(--bgt-line);
-	border-radius: 14px;
+	border-radius: 8px;
 	background:
 		linear-gradient(90deg, color-mix(in srgb, var(--bgt-tier) 8%, transparent), transparent 40%),
 		var(--bgt-surface);
 }
 
-/* Bright tone for rings and glows, deep tone under white numbers (4.5:1 or better). */
+/* Bright tone for rings and glows, deep tone for the numbers (4.5:1 or better). */
 #hs-bg-timewarp .hs-bgt-tier--s { --bgt-tier: #f0b429; --bgt-tier-ink: #8a5a00; }
 #hs-bg-timewarp .hs-bgt-tier--a { --bgt-tier: #e8692a; --bgt-tier-ink: #b0420f; }
 #hs-bg-timewarp .hs-bgt-tier--b { --bgt-tier: #8e5bd6; --bgt-tier-ink: #6a3cb0; }
 #hs-bg-timewarp .hs-bgt-tier--c { --bgt-tier: #2f9b63; --bgt-tier-ink: #1d7347; }
 #hs-bg-timewarp .hs-bgt-tier--d { --bgt-tier: #3a86d8; --bgt-tier-ink: #23619f; }
 #hs-bg-timewarp .hs-bgt-tier--f { --bgt-tier: #d0414a; --bgt-tier-ink: #a32a33; }
+
+html[data-hs-theme="dark"] #hs-bg-timewarp .hs-bgt-tier { --bgt-tier-ink: color-mix(in srgb, var(--bgt-tier) 55%, #fff); }
 
 /* Tier column: the tier letter on a soft glow of its colour. */
 #hs-bg-timewarp .hs-bgt-tier__label {
@@ -511,7 +422,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	padding: 12px 6px;
 	overflow: hidden;
 	border-right: 1px solid color-mix(in srgb, var(--bgt-tier) 35%, var(--bgt-line));
-	border-radius: 13px 0 0 13px;
+	border-radius: 7px 0 0 7px;
 	background:
 		radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bgt-tier) 32%, transparent), transparent 68%),
 		color-mix(in srgb, var(--bgt-tier) 10%, var(--bgt-surface));
@@ -681,6 +592,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 6px;
+	align-items: baseline;
 	justify-content: center;
 	margin: auto 0 0;
 	padding-top: 6px;
@@ -690,10 +602,8 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 }
 
 #hs-bg-timewarp .hs-bgt-card__avg {
-	padding: 1px 7px;
-	border-radius: 999px;
-	background: var(--bgt-tier-ink);
-	color: #fff;
+	color: var(--bgt-tier-ink);
+	font-size: 14px;
 	font-weight: 700;
 }
 
@@ -856,7 +766,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 #hs-bg-timewarp .hs-bgt-table {
 	overflow-x: auto;
 	border: 1px solid var(--bgt-line);
-	border-radius: 14px;
+	border-radius: 8px;
 	background: var(--bgt-surface);
 	-webkit-overflow-scrolling: touch;
 }
@@ -886,7 +796,6 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 	position: sticky;
 	top: 0;
 	z-index: 2;
-	background: var(--bgt-subtle);
 	font-size: 13px;
 	white-space: nowrap;
 }
@@ -972,7 +881,7 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 }
 
 #hs-bg-timewarp th[aria-sort] .hs-bgt-sort {
-	color: var(--bgt-accent);
+	color: var(--hs-filter-accent);
 }
 
 #hs-bg-timewarp th[aria-sort="ascending"] .hs-bgt-sort::after {
@@ -1027,6 +936,39 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 }
 
 @media (max-width: 600px) {
+	#hs-bg-timewarp .hs-bgt-switch__label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	#hs-bg-timewarp .hs-bgt-switch {
+		position: relative;
+		margin-bottom: 8px;
+	}
+
+	/* The warp and the prices share a row; types scroll below. */
+	#hs-bg-timewarp .hs-bgt-tools .hs-bgt-bar:first-child > .hs-bgt-seg {
+		flex: 1 1 180px;
+		width: auto;
+	}
+
+	#hs-bg-timewarp .hs-bgt-icons:not(.hs-bgt-icons--tribes) {
+		flex: none;
+	}
+
+	#hs-bg-timewarp .hs-bgt-tools {
+		gap: 8px;
+		margin-bottom: 14px;
+	}
+
+	#hs-bg-timewarp .hs-bgt-bar {
+		gap: 8px;
+	}
+
 	#hs-bg-timewarp .hs-bgt-switch,
 	#hs-bg-timewarp .hs-bgt-switch__group {
 		display: grid;
@@ -1071,7 +1013,9 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 		max-width: none;
 	}
 
-	#hs-bg-timewarp .hs-bgt-seg--view {
+	#hs-bg-timewarp .hs-bgt-tools .hs-bgt-seg--view {
+		flex: 1 1 200px;
+		width: auto;
 		margin-left: 0;
 	}
 
@@ -1083,7 +1027,6 @@ html[data-hs-theme="dark"] #hs-bg-timewarp {
 		width: 44px;
 		height: 44px;
 	}
-
 
 	#hs-bg-timewarp .hs-bgt-cards {
 		grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));

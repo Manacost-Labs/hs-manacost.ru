@@ -12,7 +12,6 @@
 	margin: 16px 0 40px;
 	contain: layout style;
 }
-[data-hs-swap="meta"] .hs-cat-head__stats:empty { display: none; }
 html[data-hs-theme="dark"] [data-hs-swap="meta"] .td-main-content-wrap {
 	background: var(--hs-dark-surface, #191e22);
 }
@@ -89,23 +88,8 @@ html[data-hs-theme="dark"] #hs-meta tbody td { background-color: transparent !im
 	font: inherit;
 	font-variant-numeric: tabular-nums;
 }
-#hs-meta caption {
-	text-align: left;
-	font-size: 20px;
-	font-weight: 700;
-	padding: 0 0 8px;
-	border-bottom: 3px solid var(--hm-rule);
-	position: relative;
-}
-#hs-meta caption::after {
-	content: "";
-	position: absolute;
-	left: 0;
-	bottom: -3px;
-	width: 56px;
-	height: 3px;
-	background: var(--hm-gold);
-}
+/* The page title already names the table; the caption stays for screen readers. */
+#hs-meta caption { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #hs-meta th, #hs-meta td {
 	border: 0;
 	border-bottom: 1px solid var(--hm-line);
@@ -188,7 +172,7 @@ html[data-hs-theme="dark"] #hs-meta tbody td { background-color: transparent !im
 	#hs-meta th, #hs-meta td { padding-inline: 4px; }
 }
 @media (max-width: 1018px) {
-	#hs-meta table, #hs-meta caption, #hs-meta thead, #hs-meta tbody { display: block; }
+	#hs-meta table, #hs-meta thead, #hs-meta tbody { display: block; }
 	#hs-meta thead tr { display: flex; flex-wrap: wrap; gap: 0 8px; }
 	#hs-meta thead th:nth-child(n), #hs-meta tbody th:first-child {
 		width: auto;

@@ -17,7 +17,7 @@
 	--panel: #f5f8fb;
 	color: var(--ink);
 	font: 14px/1.4 Roboto, Arial, sans-serif;
-	padding-block: 12px 36px;
+	padding-block: 16px 40px;
 }
 /* Dark mode follows the site's graphite tokens from manacost-color-scheme. */
 html[data-hs-theme="dark"] #mc-arena {
@@ -38,16 +38,14 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 #mc-arena :focus-visible { outline: 3px solid #e98300; outline-offset: 2px; position: relative; z-index: 2; }
 #mc-arena :is(h2,h3,ol,li,dl,dd) { font: inherit; margin: 0; padding: 0; color: inherit; }
 #mc-arena h2, #mc-arena h3 { font-weight: 700; font-size: 16px; }
-#mc-arena .ah-title, #mc-arena .ah-meta, #mc-arena .ah-controls, #mc-arena .ah-bar {
+#mc-arena .ah-title, #mc-arena .ah-controls, #mc-arena .ah-bar {
 	display: flex;
 	align-items: center;
 	gap: 6px 16px;
 	flex-wrap: wrap;
 }
-#mc-arena .ah-meta { font-size: 13px; }
-#mc-arena .ah-meta > span { margin-left: auto; }
 /* Class switcher and comparison. */
-#mc-arena .ah-title { gap: 8px 18px; margin-block: 12px 18px; }
+#mc-arena .ah-title { gap: 8px 18px; margin-block: 0 14px; }
 #mc-arena .ah-controls:not([hidden]) { display: contents; }
 #mc-arena .ah-groups button[hidden] { display: none; }
 /* Let the actual controls wrap before the deferred scripts make them interactive. */
@@ -57,36 +55,28 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 	#mc-arena .ah-groups :is(.ah-bar, footer) button[hidden] { display: inline-flex; visibility: hidden; }
 	#mc-arena .ah-grid h3 { min-height: 32px; }
 }
-#mc-arena .ah-classes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-right: auto; }
+#mc-arena .ah-classes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-right: auto; padding: 3px; border: 1px solid var(--hs-filter-border); border-radius: 8px; background: var(--hs-filter-panel); }
 #mc-arena .ah-classes a {
 	display: grid;
 	place-items: center;
 	flex: none;
-	width: 36px;
-	height: 36px;
-	border-radius: 50%;
-	box-shadow: 0 0 0 2px transparent;
+	width: 44px;
+	height: 44px;
+	border-radius: var(--hs-tool-radius);
+	color: var(--hs-filter-text);
 }
-#mc-arena .ah-classes a:hover { box-shadow: 0 0 0 2px var(--line); text-decoration: none; }
-#mc-arena .ah-classes a[aria-current] { box-shadow: 0 0 0 2px #e2ac40; }
-#mc-arena .ah-classes [data-all] {
-	width: auto;
-	padding: 0 10px;
-	border-radius: 4px;
-	background: var(--panel);
-	color: var(--ink);
-	font-size: 13px;
-}
-#mc-arena .ah-classes [data-all][aria-current] { box-shadow: inset 0 0 0 2px #e2ac40; }
+#mc-arena .ah-classes a:hover { background: var(--hs-filter-border); text-decoration: none; }
+#mc-arena .ah-classes [data-all] { width: auto; min-width: 44px; padding: 0 10px; font-size: 15px; font-weight: 700; }
+#mc-arena .ah-classes .ah-face { width: 36px; height: 36px; }
 #mc-arena .ah-face { display: block; width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 30%; border-radius: 50%; }
 #mc-arena [data-compare] {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
-	min-height: 40px;
+	min-height: 44px;
 	padding: 0 14px;
-	border: 1px solid var(--blue);
-	border-radius: 4px;
+	border: 1px solid var(--hs-filter-border);
+	border-radius: var(--hs-tool-radius);
 }
 #mc-arena [data-compare]:hover { background: var(--panel); text-decoration: none; }
 #mc-arena :is([data-compare], [data-search], [data-draft], article footer button)::before {
@@ -105,9 +95,9 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 	color: var(--ink);
 	background-color: var(--panel);
 	border: 1px solid var(--line);
-	border-radius: 0;
+	border-radius: var(--hs-tool-radius);
 	padding: 4px 6px;
-	height: 36px;
+	height: 44px;
 	font: inherit;
 	width: auto;
 }
@@ -157,7 +147,6 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 	background: linear-gradient(90deg, #e2ac40 0 56px, var(--rule) 56px) left bottom / 100% 3px no-repeat;
 }
 #mc-arena .ah-bar h2 { font-size: 20px; line-height: 1.2; color: var(--ink); margin-right: auto; }
-#mc-arena .ah-bar > a::after { content: "\00a0›"; }
 #mc-arena .ah-bar > button { min-height: 36px; padding: 4px 0; }
 #mc-arena .ah-bar select { border: 0; font-size: 13px; }
 #mc-arena .ah-bar a { display: inline-flex; align-items: center; min-height: 36px; }
@@ -203,8 +192,6 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 }
 #mc-arena .ah-cards { display: grid; grid-template-columns: minmax(88px, min(34%, 128px)) 1fr; align-items: center; gap: 12px; flex: 1; }
 #mc-arena .ah-cards .hs-alg-group__panel { background: none; border: 0; padding: 0; box-shadow: none; }
-/* The group's own heading already names it; an absolute visually-hidden copy escaped body clipping at 200% zoom. */
-#mc-arena .ah-cards .hs-alg-group__label { display: none; }
 #mc-arena .ah-cards > a img { display: block; width: 100%; height: auto; aspect-ratio: 256/388; }
 #mc-arena article footer { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; border-top: 1px solid var(--line); padding-top: 6px; }
 #mc-arena article footer b { font-size: 14px; }
@@ -222,12 +209,11 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 }
 @media (max-width: 767px) {
 	#mc-arena { width: 100%; padding-inline: 12px; }
-	#mc-arena .ah-title { margin-block: 10px 12px; column-gap: 8px; }
-	#mc-arena [data-compare] { min-height: 36px; padding: 0 10px; font-size: 13px; }
-	#mc-arena .ah-classes { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0; max-width: 336px; }
-	#mc-arena .ah-classes a { width: 44px; height: 44px; justify-self: center; }
-	#mc-arena .ah-classes [data-all] { width: 44px; padding: 0 4px; }
-	#mc-arena .ah-meta > span { margin: 0; }
+	#mc-arena .ah-title { margin-block: 0 10px; column-gap: 8px; }
+	#mc-arena [data-compare] { padding: 0 10px; }
+	#mc-arena .ah-classes { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; max-width: 336px; }
+	#mc-arena .ah-classes a { justify-self: center; }
+	#mc-arena .ah-classes [data-all] { padding: 0 4px; }
 	#mc-arena .ah-layout { grid-template-columns: 1fr; grid-template-rows: auto; }
 	#mc-arena .ah-ranking { grid-row: 4; }
 	#mc-arena .ah-groups { grid-row: 2; }
@@ -279,7 +265,7 @@ html[data-hs-theme="dark"] #mc-arena tbody td { background-color: transparent !i
 #mc-arena table { width: 100%; margin: 0; font: inherit; border: 0; font-variant-numeric: tabular-nums; }
 #mc-arena :is(th,td) { text-align: right; padding: 6px; border: none; border-bottom: 1px solid var(--line); }
 #mc-arena th:first-child { text-align: left; }
-#mc-arena thead, #mc-arena tr[aria-current] { background: var(--panel); }
+#mc-arena tr[aria-current] { background: var(--panel); }
 #mc-arena tr[aria-current] { box-shadow: inset 3px 0 #ffae21; }
 #mc-arena td.ah-up { color: #17803d; }
 #mc-arena td.ah-down { color: #c3362b; }
@@ -498,7 +484,7 @@ html[data-hs-theme="dark"] #mc-arena td.ah-down { color: var(--hs-dark-bad, #f08
 
 /* Class advice. */
 #mc-arena .ah-advice { margin: 5px 0 2px; color: #fff; font: 14px/1.35 Roboto, Arial, sans-serif; }
-#mc-arena .ah-browser p:not(.hs-alg-group__label) { font: inherit; margin: 6px 0 12px; }
+#mc-arena .ah-browser p { font: inherit; margin: 6px 0 12px; }
 #mc-arena [data-stat] button { padding: 0; min-height: 32px; text-align: left; }
 #mc-arena .ah-groups h3 button { color: var(--ink); text-align: left; font: inherit; padding: 0; min-height: 32px; }
 #mc-arena .ah-groups h3 button:hover { color: var(--link); }

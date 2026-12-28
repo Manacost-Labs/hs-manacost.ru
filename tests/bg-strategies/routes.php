@@ -145,7 +145,7 @@ require dirname(__DIR__, 2) . '/wordpress/mu-plugins/hs-bg-strategies/template.p
 $html = ob_get_clean();
 expect_strategy(str_contains($html, '15-й сезон'), 'Season confirmed for patch family 37.2');
 expect_strategy(str_contains($html, 'Патч 37.2.1'), 'Show the known patch');
-expect_strategy(str_contains($html, '13.12.2026'), 'Preserve the editorial snapshot date');
+expect_strategy(str_contains($html, 'данные на 13 декабря 2026'), 'Preserve the editorial snapshot date');
 expect_strategy(!str_contains($html, "build-notes") && !str_contains($html, "Топ-3 тир-листа"), "No duplicate notes under strategy rows");
 foreach (['hs', 'fs'] as $provider) {
     $ranked = array_merge(...array_values(Manacost\BGStrategies\tiers($rows, $provider)));

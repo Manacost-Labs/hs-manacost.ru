@@ -4,9 +4,11 @@ define( 'ABSPATH', '/' );
 function esc_attr( $value ) { return htmlspecialchars( $value, ENT_QUOTES ); }
 function esc_html( $value ) { return esc_attr( $value ); }
 function esc_url( $value ) { return str_starts_with( $value, '/' ) ? esc_attr( $value ) : ''; }
+function home_url( $path ) { return $path; }
 function check( $ok, $name ) { if ( ! $ok ) { throw new RuntimeException( $name ); } }
 
 require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/hs-soft-nav/controls.php';
+require dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/common-virtual-page/links.php';
 
 $modes = HS_Tool_Controls::modes( array( 'wild' => '/w/', 'bg' => '/b/', 'standard' => '/s/' ), 'bg' );
 check( 3 === substr_count( $modes, '<li>' ) && 1 === substr_count( $modes, 'aria-current=' ), 'One selection' );
@@ -32,6 +34,9 @@ $cover = HS_Tool_Controls::cover( '/art.webp', '<strong>Имя</strong>', '/x/',
 check( str_contains( $cover, '<a class="hs-cover" href="/x/">' ) && str_contains( $cover, 'loading="lazy"' ) && str_contains( $cover, '/spare.webp' ) && str_contains( $cover, 'is-broken' ), 'Cover link with a spare picture' );
 check( ! str_contains( HS_Tool_Controls::cover( '', 'Имя' ), '<img' ), 'No picture, plain navy' );
 check( str_contains( HS_Tool_Controls::section( 'Декабрь <2026>', '9 обликов' ), '<h2>Декабрь &lt;2026&gt;</h2><p>9 обликов</p>' ), 'Section title with its fact' );
+$links = HS_Section_Links::html( 'Ещё <по мете>', array( array( '/meta/?a=1&b=2', 'Мета <1>' ), array( 'javascript:alert(1)', 'Чужой адрес' ) ) );
+check( 1 === preg_match( '~^<nav class="hs-links" aria-labelledby="(hs-links-[0-9a-f]{6})"><div class="hs-sec"><h2 id="\\1">Ещё &lt;по мете&gt;</h2></div><ul><li><a href="/meta/\\?a=1&amp;b=2">Мета &lt;1&gt;</a></li>~u', $links ), 'Related links: a named list under the common title' );
+check( ! str_contains( $links, 'javascript:' ) && '' === HS_Section_Links::html( 'Пусто', array() ) && array() === HS_Section_Links::category( 'none', 'Нет' ), 'No unsafe address, no empty block' );
 if ( '--catalog' === ( $argv[1] ?? '' ) ) {
 	// No public route. Render the real controls and tile with local assets only.
 	$mu    = dirname( __DIR__, 2 ) . '/wordpress/mu-plugins/';
@@ -80,6 +85,7 @@ header button { font: inherit; background: var(--hs-filter-panel); color: var(--
 	$crest = static fn( string $key ): string => 'data:image/webp;base64,' . base64_encode( file_get_contents( $mu . 'hs-manacost-category-archive/crests/' . $key . '.webp' ) );
 	echo HS_Tool_Controls::bar( HS_Tool_Controls::filter( 'kind', 'Раздел', array( 'a' => array( 'Облики', '/a/' ), 'b' => array( 'Монеты', '/b/' ) ), 'a' ), '/a/', '<label><span>Поиск</span><input type="search" name="q" placeholder="Герой"></label><label><span>Редкость</span><select name="r"><option value="">Любая редкость</option><option value="1">Легендарная</option></select></label>', str_replace( array( 'src="/mage"', 'src="/druid"' ), array( 'src="' . $crest( 'mage' ) . '"', 'src="' . $crest( 'druid' ) . '"' ), HS_Tool_Controls::crests( array( '' => array( 'Все', '/a/', '' ), 'mage' => array( 'Маг', '/m/', '/mage' ), 'druid' => array( 'Друид', '/d/', '/druid', 'Друид — нет колод', true ) ), '' ) ) );
 	echo HS_Tool_Controls::section( 'Декабрь 2026', '9 обликов' );
+	echo HS_Section_Links::html( 'Ещё по мете', array( array( '/meta/', 'Мета' ), array( '/archetypes/', 'Архетипы' ), array( '/matchups/', 'Матчапы' ) ) );
 	echo '<div style="height:180px;max-width:240px;display:grid">' . HS_Tool_Controls::cover( '', '<strong>Арт не пришёл</strong><small>Маг</small>' ) . '</div>';
 ?>
 <h2>Плитки без иллюстрации</h2>

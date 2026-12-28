@@ -88,7 +88,7 @@ final class HS_Card_Library_Render_BG {
 		}
 		$fetched = HS_Card_Library_Snapshot::bg()['fetched'];
 		if ( $fetched > 0 ) {
-			$facts[] = 'обновлено ' . HS_Card_Library_Render::date( $fetched );
+			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
 		$header = HS_Card_Library_Render::banner( 'Библиотека Полей сражений', HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
 		$html   = HS_Card_Library_Render::modes( 'bg' );
@@ -173,7 +173,7 @@ final class HS_Card_Library_Render_BG {
 			$facts[] = HS_Card_Library_Render::count( $archive ) . ' в архиве';
 		}
 		if ( null !== $stats ) {
-			$facts[] = 'статистика обновлена ' . HS_Card_Library_Render::date( (int) $stats['fetched'] );
+			$facts[] = HS_Section_Masthead::updated( (int) $stats['fetched'] );
 		}
 		$header = HS_Card_Library_Render::banner( $info[3], HS_Card_Library_Meta::trail(), self::images(), $facts, self::height() );
 		$html   = HS_Card_Library_Render::modes( 'bg' ) . self::tabs( $slug );

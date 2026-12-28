@@ -9,6 +9,8 @@ namespace Manacost\BGStrategies;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
 require_once __DIR__ . '/components.php';
 
 get_header();
@@ -24,7 +26,7 @@ function render(): void {
 	$root = \HS_BG_Strategies::PATH;
 	?>
 	<main id="hs-bg-strategies" class="<?php echo $row ? 'is-detail' : 'is-list'; ?>">
-		<div class="hs-cat td-container-wrap">
+		<div class="hs-cat td-container-wrap<?php echo $row ? '' : ' hs-tool-head'; ?>">
 			<section class="hs-cat-head hs-cat-head--wide">
 				<img alt="" class="hs-cat-head__art" decoding="async" fetchpriority="high" height="540" src="<?php echo esc_url( asset( \HS_BG_Strategies::BANNER ) ); ?>" width="1520">
 				<div class="td-container hs-cat-head__in"><div class="hs-cat-head__text">
@@ -59,7 +61,7 @@ function render(): void {
 						<?php endif; ?>
 						<?php foreach ( array( 'hs', 'patch', 3, 7 ) as $period ) : ?>
 							<li data-stamp="<?php echo esc_attr( (string) $period ); ?>" <?php echo 'hs' === $period ? '' : 'hidden'; ?>>
-								<?php echo esc_html( 'hs' === $period ? 'HSReplay' : 'Firestone' ); ?> · <?php echo esc_html( isset( $data['dates'][ $period ] ) ? 'обновлено ' . wp_date( 'd.m.Y H:i', $data['dates'][ $period ] ) : 'данные на 13.12.2026' ); ?>
+								<?php echo \HS_Section_Masthead::fact( isset( $data['dates'][ $period ] ) ? \HS_Section_Masthead::updated( (int) $data['dates'][ $period ] ) : 'данные на 13 декабря 2026' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer. ?>
 							</li>
 						<?php endforeach; ?>
 					</ul>
@@ -83,6 +85,19 @@ function render(): void {
 				<div role="status" data-copy-status></div>
 				<div hidden id="tip" aria-hidden="true"></div>
 			</section>
+			<?php
+			if ( ! $row ) {
+				echo \HS_Section_Links::html( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the shared renderer.
+					'Ещё по Полям сражений',
+					array(
+						array( '/battleground/heroes/', 'Тир-лист героев' ),
+						array( '/battleground/timewarp/', 'Хрономальные карты' ),
+						array( '/battleground/games/', 'Финальные столы' ),
+						array( '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/', 'Гайды по стратегиям' ),
+					)
+				);
+			}
+			?>
 		</div></div>
 	</main>
 	<?php

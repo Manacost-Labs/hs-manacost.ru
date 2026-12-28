@@ -7,15 +7,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/masthead.php';
+
 /**
  * Pure HTML builders; every value is escaped where it is printed. Without JavaScript the page is
  * complete: tiers, charts, the trend of the best class and the full table. tiers.js adds the
  * metric and class switches of the trend chart, its day readout and table sorting.
  */
 final class HS_Arena_Class_Tiers_Render {
-
-	/** Arena rubric art of the category pages (hs-manacost-category-archive), without its -700/-1400 suffix. */
-	private const BAND_ART = 'hs-manacost-category-archive/art/gurubashi';
 
 	/** Class hero art of the category pages, 480×240. */
 	private const CLASS_ART = 'hs-manacost-category-archive/art/card-';
@@ -32,10 +31,6 @@ final class HS_Arena_Class_Tiers_Render {
 		'D' => 'ниже 45%',
 	);
 
-	private const ICON_TIME  = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM7.25 3.5h1.5v4.2l2.9 1.7-.75 1.3-3.65-2.1V3.5z"/></svg>';
-	private const ICON_RUNS  = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 13.5h12V15H2zM3 8h2v4.5H3zm4-4h2v8.5H7zm4 2h2v6.5h-2z"/></svg>';
-	private const ICON_PATCH = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1 15 5v6l-7 4-7-4V5zm0 1.7L2.5 5.85v4.3L8 13.3l5.5-3.15v-4.3z"/></svg>';
-
 	/**
 	 * The page inside the Newspaper content frame.
 	 *
@@ -44,22 +39,14 @@ final class HS_Arena_Class_Tiers_Render {
 	public static function page( array $stored ): string {
 		$classes = $stored['classes'];
 		$history = $stored['history'];
-		// Both the chart and the heading format local timestamps. Only this copy
-		// uses the release day, since the linked report can arrive after midnight.
-		if ( $stored['patches'] && class_exists( 'HS_Patch_Archive' ) ) {
-			$catalog = HS_Patch_Archive::catalog();
-			foreach ( $stored['patches'] as $index => $patch ) {
-				$day = $catalog[ $patch['version'] ]['date'] ?? '';
-				if ( '' !== $day ) {
-					$stored['patches'][ $index ]['at'] = ( new DateTimeImmutable( $day, wp_timezone() ) )->getTimestamp();
-				}
-			}
-		}
-		$head = self::masthead( $classes, $stored['fetched_at'], $stored['patches'][0] ?? null );
+		$patches = self::released( $stored['patches'] );
+		$trail   = array( array( 'Главная', home_url( '/' ) ), array( 'Арена', home_url( '/arena/' ) ), array( 'Тир-лист классов', '' ) );
+		$facts   = self::facts( $classes, $stored['fetched_at'], $patches[0] ?? null );
+		$head    = HS_Section_Masthead::tier_list_head( 'Тир-лист классов Арены', $trail, HS_Section_Masthead::arena_art(), $facts, 233 );
 		if ( array() === $classes ) {
 			return self::frame( '<p class="hs-act-empty">Статистика классов загружается и появится здесь в течение часа. Пока можно посмотреть <a href="' . esc_url( home_url( '/arena-decks/' ) ) . '">колоды для Арены на 12 побед</a>.</p>', $head );
 		}
-		$trend = HS_Arena_Class_Tiers_Sections::trend( $history, $stored['patches'], (string) array_key_first( $classes ) );
+		$trend = HS_Arena_Class_Tiers_Sections::trend( $history, $patches, (string) array_key_first( $classes ) );
 		return self::frame(
 			self::contents( '' !== $trend )
 			. self::tiers( $classes, $history )
@@ -69,6 +56,27 @@ final class HS_Arena_Class_Tiers_Render {
 			. HS_Arena_Class_Tiers_Sections::links(),
 			$head
 		);
+	}
+
+	/**
+	 * Patches dated by their release day: the linked report can arrive after midnight. The chart and the
+	 * line under the title format local timestamps.
+	 *
+	 * @param list<array{version: string, at: int, url: string}> $patches Stored patches, newest first.
+	 * @return list<array{version: string, at: int, url: string}>
+	 */
+	public static function released( array $patches ): array {
+		if ( array() === $patches || ! class_exists( 'HS_Patch_Archive' ) ) {
+			return $patches;
+		}
+		$catalog = HS_Patch_Archive::catalog();
+		foreach ( $patches as $index => $patch ) {
+			$day = $catalog[ $patch['version'] ]['date'] ?? '';
+			if ( '' !== $day ) {
+				$patches[ $index ]['at'] = ( new DateTimeImmutable( $day, wp_timezone() ) )->getTimestamp();
+			}
+		}
+		return $patches;
 	}
 
 	/**
@@ -109,53 +117,29 @@ final class HS_Arena_Class_Tiers_Render {
 	}
 
 	/**
-	 * Heading band in the style of the site's category pages.
+	 * Line under the title of the Arena pages: the runs, the patch and the collection time.
 	 *
 	 * @param array<string, list<float>>                        $classes Classes.
 	 * @param int                                               $fetched When the statistics were collected.
 	 * @param array{version: string, at: int, url: string}|null $patch Latest patch.
+	 * @return array<int, string|array{text: string, before?: string, url?: string, time?: int}>
 	 */
-	private static function masthead( array $classes, int $fetched, ?array $patch ): string {
-		$stats = '';
-		if ( $fetched > 0 ) {
-			$stats .= '<li>' . self::ICON_TIME . 'обновлено <b><time datetime="' . esc_attr( gmdate( 'c', $fetched ) ) . '">' . esc_html( HS_Arena_Class_Tiers_Format::moment( $fetched ) ) . '</time></b></li>';
-		}
-		$runs = (int) array_sum( array_column( $classes, 3 ) );
+	public static function facts( array $classes, int $fetched, ?array $patch ): array {
+		$facts = array();
+		$runs  = (int) array_sum( array_column( $classes, 3 ) );
 		if ( $runs > 0 ) {
-			$stats .= '<li>' . self::ICON_RUNS . '<b>' . esc_html( HS_Arena_Class_Tiers_Format::number( $runs ) ) . '</b> ' . esc_html( HS_Arena_Class_Tiers_Format::plural( $runs, 'забег', 'забега', 'забегов' ) ) . ' за сутки</li>';
+			$facts[] = HS_Arena_Class_Tiers_Format::number( $runs ) . ' ' . HS_Arena_Class_Tiers_Format::plural( $runs, 'забег', 'забега', 'забегов' ) . ' за сутки';
 		}
 		if ( null !== $patch ) {
-			$version = 'патч <b>' . esc_html( $patch['version'] ) . '</b> от ' . esc_html( HS_Arena_Class_Tiers_Format::day( $patch['at'] ) );
-			$stats  .= '<li>' . self::ICON_PATCH . ( '' !== $patch['url'] ? '<a href="' . esc_url( $patch['url'] ) . '">' . $version . '</a>' : $version ) . '</li>';
+			$facts[] = array(
+				'text' => 'патч ' . $patch['version'] . ' от ' . HS_Arena_Class_Tiers_Format::day( $patch['at'] ),
+				'url'  => $patch['url'],
+			);
 		}
-		return '<header class="hs-act-band">' . self::band_art()
-			. '<div class="td-container hs-act-band__in"><div class="hs-act-band__text">'
-			. self::crumbs()
-			. '<h1 class="hs-act-band__title">Тир-лист классов Арены</h1>'
-			. '<p class="hs-act-band__desc">Какой класс брать на Арене: процент побед, доля забегов на 7+ побед, частота выбора и как они меняются по дням патча.</p>'
-			. ( '' !== $stats ? '<ul class="hs-act-band__stats">' . $stats . '</ul>' : '' )
-			. '</div></div></header>';
-	}
-
-	/** Главная › Арена › Тир-лист классов, the Arena rubric as on its category page. */
-	private static function crumbs(): string {
-		$crumbs   = array( '<a href="' . esc_url( home_url( '/' ) ) . '">Главная</a>' );
-		$category = get_category_by_slug( 'arena-hearthstone' );
-		if ( $category instanceof WP_Term ) {
-			$crumbs[] = '<a href="' . esc_url( (string) get_category_link( $category ) ) . '">' . esc_html( $category->name ) . '</a>';
+		if ( $fetched > 0 ) {
+			$facts[] = HS_Section_Masthead::updated( $fetched );
 		}
-		$crumbs[] = '<span aria-current="page">Тир-лист классов</span>';
-		return '<nav class="hs-act-band__crumbs" aria-label="Вы здесь">' . implode( '<span class="hs-act-band__sep" aria-hidden="true">›</span>', $crumbs ) . '</nav>';
-	}
-
-	/** The Arena art of the category pages behind the band; the band keeps its gradient without it. */
-	private static function band_art(): string {
-		$file = dirname( __DIR__ ) . '/' . self::BAND_ART;
-		if ( ! is_file( $file . '-700.webp' ) || ! is_file( $file . '-1400.webp' ) ) {
-			return '';
-		}
-		$base = plugin_dir_url( $file . '-700.webp' ) . basename( self::BAND_ART );
-		return '<img class="hs-act-band__art" src="' . esc_url( $base . '-700.webp' ) . '" srcset="' . esc_attr( esc_url( $base . '-700.webp' ) . ' 700w, ' . esc_url( $base . '-1400.webp' ) . ' 1319w' ) . '" sizes="(max-width: 767px) 100vw, 900px" alt="" width="1319" height="439" fetchpriority="high" decoding="async" data-no-lazy="1">';
+		return $facts;
 	}
 
 	/**
@@ -206,7 +190,7 @@ final class HS_Arena_Class_Tiers_Render {
 				. '<ul class="hs-act-tier__classes">' . $cards . '</ul></li>';
 		}
 		return '<section class="hs-act-section" id="hs-act-tiers" aria-labelledby="hs-act-tiers-title">'
-			. '<h2 class="hs-act-h2" id="hs-act-tiers-title">Тир-лист классов</h2>'
+			. '<h2 class="screen-reader-text" id="hs-act-tiers-title">Тир-лист классов</h2>'
 			. '<ol class="hs-act-tiers">' . $rows . '</ol></section>';
 	}
 
@@ -259,15 +243,13 @@ final class HS_Arena_Class_Tiers_Render {
 	}
 
 	/**
-	 * The band across the site's content width, then the Newspaper content frame.
+	 * The masthead across the site's content width, then the Newspaper content frame.
 	 *
 	 * @param string $body Page markup.
-	 * @param string $head Heading band.
+	 * @param string $head Masthead.
 	 */
 	private static function frame( string $body, string $head ): string {
-		return '<main id="hs-arena-class-tiers" class="hs-act">'
-			. '<div class="td-container-wrap hs-act-headwrap">' . $head . '</div>'
-			. '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content"><div class="hs-act-body">'
-			. $body . '</div></div></div></div></div></main>';
+		return $head . '<div class="td-main-content-wrap td-container-wrap"><div class="td-container"><div class="td-pb-row"><div class="td-pb-span12 td-main-content">'
+			. '<main id="hs-arena-class-tiers" class="hs-act">' . $body . '</main></div></div></div></div>';
 	}
 }

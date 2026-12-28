@@ -157,8 +157,8 @@ const visitors = aside(async () => {
 	await night.waitForTimeout(350);
 	check(await reaches(night, () => {
 		const { color, backgroundColor } = getComputedStyle(document.querySelector('.hs-bgh-seg--view button[aria-pressed="true"]'));
-		return color === 'rgb(8, 42, 66)' && backgroundColor === 'rgb(255, 202, 95)';
-	}), 'The selected view keeps navy text on gold in the dark theme');
+		return color === 'rgb(255, 255, 255)' && backgroundColor === 'rgb(14, 74, 102)';
+	}), 'The selected view is white on navy in the dark theme');
 	await night.locator('.hs-bgh-card__link').first().click();
 	await night.locator('dialog.hs-bgh-window').waitFor({ state: 'visible' });
 	const surface = await night.locator('dialog.hs-bgh-window').evaluate(dialog => getComputedStyle(dialog).backgroundColor);
@@ -228,7 +228,7 @@ check(!(await page.locator('body').getAttribute('class')).includes('error404'), 
 check((await page.locator('.hs-cat-head__crumbs').textContent()).replace(/\s+/g, ' ').includes('Главная') && await page.locator('.hs-cat-head__crumbs [aria-current="page"]').textContent() === 'Герои', 'Breadcrumbs in the banner');
 check((await page.locator('.hs-cat-head__stats').textContent()).includes(`${fixture.heroes} героев`), 'Banner counts the heroes');
 check(await page.locator('.hs-cat-head__art').evaluate(image => image.complete && image.naturalWidth > 0 && image.currentSrc.includes('/assets/banner-')), 'Banner shows the hero art');
-check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--wide').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight >= 216), 'Full category header sits above the content frame');
+check(await page.locator('.hs-cat.td-container-wrap > .hs-cat-head--wide').evaluate(el => !el.closest('.td-main-content-wrap') && el.offsetHeight >= 132 && el.offsetHeight < 180), 'The low header of the tools sits above the content frame');
 check(await page.locator('script[src*="category-archive.js"]').count() === 0, 'No archive listing script on a tier list');
 const crumbs = page.locator('.hs-cat-head__crumbs a');
 await crumbs.first().focus();
@@ -595,7 +595,7 @@ for (const width of [320, 390, 640, 767, 768, 900, 1024, 1440]) {
 	const spilled = await spilledNames(page);
 	check(spilled.length === 0, `Names stay inside their tiles at ${width}px: ${spilled.join(', ')}`);
 	const title = await page.locator('.hs-cat-head__title').evaluate(el => getComputedStyle(el).fontSize);
-	check(title === (width < 768 ? '26px' : '34px'), 'Category title size at ' + width);
+	check(title === (width < 768 ? '22px' : '34px'), 'Category title size at ' + width);
 	const art = await page.locator('.hs-cat-head__art').evaluate(el => el.offsetWidth / el.parentElement.offsetWidth);
 	check(Math.abs(art - (width < 768 ? 1 : 0.78)) < 0.005, 'Responsive category art at ' + width);
 	await page.screenshot({ path: `${shots}/page-${width}.png` });
@@ -654,7 +654,7 @@ await plain.close();
 const missing = await page.goto(`${url}?mmr=all&period=patch`);
 check(missing.status() === 200 && (await page.locator('.hs-bgh-empty').first().textContent()).includes('Для этой выборки статистики пока нет') && await page.locator('.hs-bgh-card').count() === 0, 'Missing slice says so');
 check(await page.locator('.hs-bgh-switch .is-active').count() === 2, 'The switch remains available on an empty slice');
-const related = page.locator('.hs-bgh-related');
+const related = page.locator('.hs-links');
 assert.deepEqual(await related.locator('a').evaluateAll(links => links.map(link => link.pathname).sort()), [
 	'/battleground/games/',
 	'/battleground/strategies/',

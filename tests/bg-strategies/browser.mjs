@@ -49,7 +49,7 @@ try {
 	assert.match(await page.title(), /^Сборки Полей сражений Hearthstone.*декабрь 2026/);
 	assert.equal(await app.locator('#patch-leaders, #build-guide, a[href="#patch-leaders"]').count(), 0);
 	assert.equal(await app.locator('[data-stamp]:visible').getAttribute('data-stamp'), 'hs');
-	assert.equal(await app.locator('#browse .below a').getAttribute('href'), '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/');
+	assert.equal(await app.locator('.hs-links a').last().evaluate(link => link.pathname), '/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/');
 	assert.equal(await app.locator('#about, #method, .copyCode:visible').count(), 0);
 	for (const letter of ['S', 'A', 'B', 'C']) {
 		const badge = app.locator('[data-option=tier-' + letter + '] .rank');
@@ -62,7 +62,7 @@ try {
 	assert.equal(await app.locator('.gradeBar img.rank').count(), await app.locator('.gradeBar').count());
 	assert.equal(await visible.count(), 19);
 	await sizes();
-	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 216);
+	assert.equal(await app.locator('.hs-cat-head').evaluate(el => el.offsetHeight), 132);
 	for (const text of ['АПМ Мурлоки', 'APM мурлоки', 'Мурлоки в руке']) {
 		await app.locator('#query').fill(text);
 		assert.equal(await visible.getAttribute('data-key'), 'murloc-hand');

@@ -35,7 +35,6 @@ function listing(): void {
 				<?php endif; ?>
 			<?php endforeach; ?>
 		</ul></noscript>
-		<div class="below"><a href="/category/polya-srazhenij/gajdy-po-strategijam-polej-srazhenij/">Гайды по стратегиям <?php icon( 'out' ); ?></a></div>
 	</div>
 	<?php
 }

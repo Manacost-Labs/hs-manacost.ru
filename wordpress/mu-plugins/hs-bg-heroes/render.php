@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/../common-virtual-page/links.php';
 require_once __DIR__ . '/../common-virtual-page/masthead.php';
 
 /**
@@ -84,7 +85,7 @@ final class HS_BG_Heroes_Render {
 			$facts[] = count( $heroes ) . ' ' . self::plural( count( $heroes ), 'герой', 'героя', 'героев' );
 		}
 		if ( null !== $slice && $slice['fetched'] > 0 ) {
-			$facts[] = 'обновлено ' . self::date( (int) $slice['fetched'] );
+			$facts[] = HS_Section_Masthead::updated( (int) $slice['fetched'] );
 		}
 		$images = array(
 			820  => HS_BG_Heroes_Page::asset( 'banner-820.webp' ),
@@ -280,11 +281,7 @@ final class HS_BG_Heroes_Render {
 
 	/** Links to the other Battlegrounds pages. */
 	private static function related(): string {
-		$html = '';
-		foreach ( self::RELATED as list( $path, $label ) ) {
-			$html .= '<li><a href="' . esc_url( home_url( $path ) ) . '">' . esc_html( $label ) . '</a></li>';
-		}
-		return '<nav class="hs-bgh-related" aria-label="Ещё по Полям сражений"><span class="hs-bgh-related__label">Ещё по Полям сражений</span><ul>' . $html . '</ul></nav>';
+		return HS_Section_Links::html( 'Ещё по Полям сражений', self::RELATED );
 	}
 
 	/**
