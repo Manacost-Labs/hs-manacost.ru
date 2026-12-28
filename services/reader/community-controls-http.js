@@ -94,7 +94,7 @@ export function createCommunityControlRoutes({ community, store, identity, valid
         return json(200, { reactions: comments.reactions.set(session.userId, reaction[1], body.reaction) });
       }
       if (!permissions) fail(503, 'comments_unavailable');
-      const paid = me && entitlements ? entitlements.get([session.userId], AbortSignal.any([signal, AbortSignal.timeout(350)]))
+      const paid = me && entitlements ? entitlements.get([session.userId], AbortSignal.any([signal, AbortSignal.timeout(2000)]))
         .catch(() => new Map()) : Promise.resolve(new Map());
       const authors = me && siteAuthors ? siteAuthors.get(AbortSignal.any([signal, AbortSignal.timeout(350)])) : null;
       const [result, paidResult, authorNumbers] = await Promise.all([permissions.get([session.userId], signal), paid, authors]);

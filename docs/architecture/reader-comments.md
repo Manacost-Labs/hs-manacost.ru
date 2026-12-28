@@ -31,8 +31,11 @@ of WordPress users and cookies.
 - The thread shows social link indicators. The public profile displays the
   links. The service verifies paid and administrator badges separately, and
   `siteAuthor` comes from the list kept in WordPress. A failed entitlement
-  check omits the badge. Privileged actions require a
-  current permission check regardless of any displayed badge.
+  check omits the badge. Privileged actions require a current permission check
+  regardless of any displayed badge.
+- For display only, the service keeps a role for five minutes. An older one is
+  shown while a new one is read, at most six hours. Comments wait for an
+  unknown role no longer than 350 ms; a later answer serves the next view.
 
 ## API contracts
 
