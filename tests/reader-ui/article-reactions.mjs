@@ -15,7 +15,7 @@ const read = path => readFileSync(`${root}/${path}`);
 const assets = new Map([
   ['/theme.css', ['text/css', read('wordpress/themes/Newspaper_new/style.css')]],
   ['/dark.css', ['text/css', read('wordpress/mu-plugins/manacost-color-scheme/dark.css')]],
-  ...['ui.css', 'reactions.css', 'bootstrap.js', 'reactions.js', 'emoji.webp'].map(name => [`/${name}`,
+  ...['ui.css', 'reactions.css', 'bootstrap.js', 'reactions.js', 'emoji-2de97932.webp'].map(name => [`/${name}`,
     [{ css: 'text/css', js: 'text/javascript', webp: 'image/webp' }[name.split('.')[1]], readFileSync(`${plugin}/${name}`)]]),
 ]);
 const kinds = ['like', 'thanks', 'fire', 'laugh', 'wow', 'sad', 'angry', 'dislike'];

@@ -51,8 +51,9 @@ before enabling a persistent Reader cookie.
    view `reader_comment_reactions_all`; it keeps one vote per Reader even after a
    rollback has written to the first table. The other tables hold no list of kinds:
    `KINDS` in `comment-reactions.js`, the PHP names, the names in `reactions.js` and the
-   strip `emoji.webp` are the whole change for a new one. The page skips kinds it does
-   not know and does without missing ones. Scripts from before `angry` and `dislike`
+   strip `emoji-<hash>.webp` are the whole change for a new one. A new strip gets a new
+   file name, because the edges keep a picture for a year under its path and ignore the
+   query. The page skips kinds it does not know and does without missing ones. Scripts from before `angry` and `dislike`
    (2026-12-28) are strict: a page loaded before that release was complete hides the
    row under comments, or reports a saved reaction as failed, until it is reloaded.
    After a rollback the earlier code does not see the newer tables. A reader erased
