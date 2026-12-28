@@ -349,5 +349,6 @@ require __DIR__ . '/deck-feed-layout.php';
 require __DIR__ . '/deck-card-archetype.php';
 require __DIR__ . '/deck-feed-index.php';
 require __DIR__ . '/deck-archetype-translation.php';
+require __DIR__ . '/morph-decks.php';
 
 echo "WordPress PHP integration assertions: OK\n";

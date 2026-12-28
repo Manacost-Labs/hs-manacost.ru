@@ -222,6 +222,16 @@
       "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_fun_decks tests.test_koloda_api -v", "bash ops/integration/fun-decks.sh", "./ops/smoke-check.sh ci"]
     },
     {
+      "patterns": ["wordpress/mu-plugins/hs-morph.php", "wordpress/mu-plugins/hs-morph/**", "ops/morph/**", "tests/test_morph.py", "tests/morph/**", "tests/fixtures/morph-decks-integration.php", "config/integrations/morph.json", "docs/runbooks/morph.md"],
+      "owner": "deck-archetype-detection",
+      "classified": true,
+      "risk": "high",
+      "surfaces": ["frontend", "wp-admin", "wordpress-runtime", "external-api", "database", "cache"],
+      "domains": ["isolated-ci", "hs-manacost.ru", "hs-manacost.com"],
+      "skills": ["wordpress-external-integrations", "wordpress-database-migrations", "wordpress-clean-code", "wp-plugin-development", "wp-wpcli-and-ops", "wordpress-plugin-dev"],
+      "checks": ["make code-quality", "make contracts", "python3 -m unittest tests.test_morph tests.test_archetypes tests.test_fun_decks tests.test_streamers -v", "make integration", "./ops/smoke-check.sh ci"]
+    },
+    {
       "patterns": ["wordpress/mu-plugins/hs-new-home.php", "wordpress/mu-plugins/hs-new-home/**", "tests/test_new_home.py", "tests/new-home/**", "ops/integration/new-home.sh", "docs/runbooks/new-home.md"],
       "owner": "public-new-home",
       "classified": true,

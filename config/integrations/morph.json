@@ -1,0 +1,21 @@
+{
+  "name": "morph-deck-archetype",
+  "owner": "hs-morph first-party MU plugin; the service is installed from ops/morph",
+  "purpose": "Tell which archetype a Hearthstone deck is by its deck code: feed decks, the archetype box, the statistics catalogue, unusual decks and streamers' decks.",
+  "direction": "outbound",
+  "endpoints": {
+    "detect": "POST http://127.0.0.1:18096/detect with {\"codes\": [...]}, 1 to 100 codes, a body under 60 KB; the service runs on the same machine from the revision pinned in ops/morph/REVISION",
+    "health": "GET http://127.0.0.1:18096/health, read by ops/morph/install.sh only"
+  },
+  "authentication": {"provider": "none: the service listens on the loopback address only", "wordpress": "called from WP-Cron, WP-CLI, the deck REST intake and saving a deck in wp-admin by a logged-in user; the address comes from the constant HS_MORPH_URL and must be a loopback one"},
+  "data_classes": ["public Hearthstone deck codes", "public archetype names"],
+  "timeout_seconds": 5,
+  "retry": {"max_attempts": 1, "redirects": "none", "backoff": "after a failure nobody asks for 60 seconds; a deck saved meanwhile is asked about again one hour later, at most 3 times; the pass over old decks repeats the same batch a minute later"},
+  "idempotency": "An answer depends only on the code and the revision. A stored answer is kept with a hash of its code and is not asked for again; the pass over old decks writes nothing the second time.",
+  "rate_limit": "Saving a deck: one request, 2 seconds at most. An hourly import: up to 5000 codes for the catalogue and 300 per streamer in batches of 100, 8 seconds in all. The pass over old decks: 100 codes a minute.",
+  "observability": {"hooks": ["hs_morph_result"], "fields": "outcome of each request and the number of codes, never the codes themselves; the last failure in the transient hs_morph_down; `wp hs-morph status`; the journal of manacost-morph.service"},
+  "degradation": "No answer, a malformed answer, low confidence or rotated cards: the deck keeps its archetype or gets it from the title, imports keep the provider's names and builds. Pages read stored answers and never call the service.",
+  "disable_switch": {"option": "hs_morph_disabled", "disabled_value": 1, "owner": "site operator", "effect": "the service is not asked and stored answers are not used; terms already set stay"},
+  "privacy": "Nothing leaves the machine. The systemd unit denies the service every address except loopback. The review queue holds deck codes only.",
+  "rollback": "ops/morph/install.sh --rollback --apply for the service, `wp hs-morph undo` for corrected archetypes, a revert through the pipeline for the code. The metas _hs_morph_* are additive."
+}

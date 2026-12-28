@@ -12,6 +12,8 @@ class Unified_HS_Archetype_Detector {
     const TAXONOMY = 'deck_archetype';
     const META_KEY = '_hs_archetype_key';
     const META_SCORE = '_hs_archetype_score';
+    /** Термин, который назначила автоматика. Другой термин выбран редактором, и его код колоды не меняет. */
+    const META_AUTO = '_hs_archetype_auto';
 
     public static function init() {
         add_action('save_post', array(__CLASS__, 'assign_on_save'), 80, 3);
@@ -28,7 +30,8 @@ class Unified_HS_Archetype_Detector {
         self::assign_deck($post_id);
     }
 
-    public static function assign_deck($post_id) {
+    /** @param bool $ask_code Массовый проход по всем колодам не спрашивает службу о каждой. */
+    public static function assign_deck($post_id, $ask_code = true) {
         $post_id = absint($post_id);
         $post = get_post($post_id);
         if (!$post || $post->post_type !== 'hs_deck' || trim($post->post_title) === '') {
@@ -40,6 +43,10 @@ class Unified_HS_Archetype_Detector {
 
         $overwrite = (bool) apply_filters('unified_hs_archetype_overwrite_terms', false, $post_id, $post);
         $existing = wp_get_object_terms($post_id, self::TAXONOMY, array('fields' => 'ids'));
+        $match = $ask_code ? self::match_by_code($post_id, is_wp_error($existing) ? array() : $existing) : array();
+        if ($match) {
+            return self::set_archetype($post_id, $match, self::normalize_title(get_term_field('name', $match['term_id'], self::TAXONOMY, 'raw')));
+        }
         if (!$overwrite && !is_wp_error($existing) && !empty($existing)) {
             return array();
         }
@@ -68,11 +75,35 @@ class Unified_HS_Archetype_Detector {
             return array();
         }
 
+        return self::set_archetype($post_id, $match, $key);
+    }
+
+    private static function set_archetype($post_id, array $match, $key) {
         wp_set_object_terms($post_id, array(absint($match['term_id'])), self::TAXONOMY, false);
         update_post_meta($post_id, self::META_KEY, $key);
         update_post_meta($post_id, self::META_SCORE, round((float) $match['score'], 3));
+        update_post_meta($post_id, self::META_AUTO, absint($match['term_id']));
 
         return $match;
+    }
+
+    /**
+     * Архетип по коду колоды (модуль hs-morph). Термин редактора остаётся: заменить можно
+     * только пустой, назначенный автоматикой или «Черновик» от несохранённой записи.
+     *
+     * @param int[] $existing Нынешние термины колоды.
+     * @return array Найденный термин или пустой массив.
+     */
+    private static function match_by_code($post_id, array $existing) {
+        $existing = array_values(array_map('intval', $existing));
+        $replaceable = !$existing;
+        if (count($existing) === 1) {
+            $replaceable = $existing[0] === (int) get_post_meta($post_id, self::META_AUTO, true)
+                || get_term_field('name', $existing[0], self::TAXONOMY, 'raw') === 'Черновик';
+        }
+        $match = apply_filters('unified_hs_archetype_by_code', array(), $post_id, $replaceable);
+
+        return $replaceable && !empty($match['term_id']) ? $match : array();
     }
 
     public static function assign_all_existing($batch_size = 300) {
@@ -100,7 +131,7 @@ class Unified_HS_Archetype_Detector {
             }
 
             foreach ($post_ids as $post_id) {
-                $result = self::assign_deck($post_id);
+                $result = self::assign_deck($post_id, false);
                 if (!empty($result['term_id'])) {
                     $updated++;
                 }
