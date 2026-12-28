@@ -221,25 +221,24 @@ class ReaderUserRouteTests(unittest.TestCase):
             self.assertIn(f'[data-tone="{key}"]{{--mc-p-tone:', header)
         for key in effects:
             self.assertIn(f'.mc-profile [data-effect="{key}"] i{{', header)
-        self.assertEqual(sorted(path.name for path in (PLUGIN / 'covers').iterdir()),
-                         sorted(name for key in covers for name in (f'{key}.webp', f'{key}-thumb.webp')))
-        self.assertEqual(sorted(path.name for path in (PLUGIN / 'frames').iterdir()), sorted(f'{key}.svg' for key in frames))
-        # A drawing is cached for long: its address changes with the drawings, in all three places.
-        drawings = b''.join(path.read_bytes() for path in sorted((PLUGIN / 'frames').iterdir()))
-        version = hashlib.sha256(drawings).hexdigest()[:8]
-        self.assertIn(f"HS_READER_FRAMES_VERSION = '{version}'", (PLUGIN / 'profile-look.php').read_text())
-        self.assertIn(f"framesVersion = '{version}'", (PLUGIN / 'profile-look.js').read_text())
-        comments = (PLUGIN / 'comments.js').read_text()
-        self.assertIn(f'.svg?v={version}`', comments)
+        classes = [path.stem for path in (PLUGIN / 'avatars').glob('*.webp')]
+        self.assertEqual(len(classes), 11)
+        # Edges keep a picture for a year and ignore its query: the name changes with the pictures, wherever it is written.
+        comments, script, markup = ((PLUGIN / name).read_text() for name in ('comments.js', 'profile-look.js', 'profile-look.php'))
+        for folder, keys, limit in (
+            ('banners', [*(f'{key}{size}' for key in covers for size in ('', '-small')), *(f'class-{key}' for key in classes), 'heroes'], 112_000),
+            ('frames', [f'{key}{size}' for key in frames for size in ('', '-small')], 60_000),
+        ):
+            pictures = {key: next((PLUGIN / folder).glob(f'{key}-' + '[0-9a-f]' * 8 + '.webp')) for key in keys}
+            version = hashlib.sha256(b''.join(pictures[key].read_bytes() for key in sorted(keys))).hexdigest()[:8]
+            self.assertEqual({path.name for path in (PLUGIN / folder).iterdir()}, {f'{key}-{version}.webp' for key in keys})
+            self.assertRegex(markup, rf"HS_READER_{folder.upper()}_VERSION += '{version}'")
+            self.assertIn(f"{folder}Version = '{version}'", script)
+            for key, path in pictures.items():
+                self.assertEqual(path.read_bytes()[8:12], b'WEBP', path.name)
+                self.assertLessEqual(path.stat().st_size, 30_000 if key.endswith('-small') else limit, path.name)
+        self.assertIn(f'-small-{version}.webp`', comments)
         self.assertIn('subscriberNicks = [' + ', '.join(f"'{key}'" for key in words[-1]) + ']', comments)
-        for path in (PLUGIN / 'covers').iterdir():
-            self.assertEqual(path.read_bytes()[8:12], b'WEBP', path.name)
-            self.assertLessEqual(path.stat().st_size, 16_000 if '-thumb' in path.name else 48_000, path.name)
-        for path in (PLUGIN / 'frames').iterdir():
-            drawing = path.read_text()
-            self.assertIn('viewBox="-10 -10 220 220"', drawing, path.name)
-            self.assertNotRegex(drawing, r'<script|<image|<foreignObject|\son\w+=|https?://(?!www\.w3\.org/2000/svg)', path.name)
-            self.assertLessEqual(path.stat().st_size, 24_000, path.name)
 
     def test_every_name_style_is_readable_where_it_is_shown(self):
         def light(value):

@@ -55,9 +55,12 @@ rename or delete a released key: change its drawing or name instead. The lists i
 card library: `ids=A,B,C` for chosen cards, `q=text` for the search, no parameter
 for the starter set. IDs the library does not know are skipped.
 
-A changed file in `frames/` needs a new `?v=` in `profile-look.php`,
-`profile-look.js` and `comments.js`. The test prints the value.
-A changed file in `roles/` needs the same in `comments.css` and `profile.css`.
+File names in `frames/` and `banners/` end with the digest of the whole folder:
+edges keep a picture for a year and ignore its query. Changed pictures need new
+names and the new digest in `profile-look.php`, `profile-look.js` and, for
+frames, `comments.js`. The test prints the value. `-small` files are for the
+pickers and comments.
+A changed file in `roles/` needs a new `?v=` in `comments.css` and `profile.css`.
 
 ## Administrator and site author
 

@@ -287,7 +287,8 @@ echo json_encode($out);'''
         # The marks of an administrator and a site author (same day) took about 1.5 KB.
         # The kinds of reactions and the row at the end of an article (same day) took about 9 KB, all on articles.
         # Two negative kinds and the one-line empty comment field (same day) took about 2.5 KB, 1.6 KB of it pictures.
-        self.assertLessEqual(sum(path.stat().st_size for path in assets), 247_500)
+        # The strip with the look over the pinned settings tabs (same day) took about 4 KB, all in the account.
+        self.assertLessEqual(sum(path.stat().st_size for path in assets), 252_000)
         self.assertLessEqual(next(PHP.parent.glob('emoji-*.webp')).stat().st_size, 12_500)
         # Email forms, focus states, visibility control and motion are account-only.
         entry = [(PHP.parent / name).read_bytes() for name in ('reader-email.js', 'reader-email.css')]

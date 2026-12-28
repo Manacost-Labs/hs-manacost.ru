@@ -319,7 +319,7 @@
     if (!frame) return face;
     const ring = element('img', 'mc-comments__frame'); ring.alt = ''; ring.width = ring.height = 220; ring.loading = 'lazy'; ring.decoding = 'async';
     // The digest of the drawings, as in profile-look.php: a test keeps them equal.
-    ring.src = `/wp-content/mu-plugins/hs-manacost-reader/frames/${frame}.svg?v=9e7dc830`;
+    ring.src = `/wp-content/mu-plugins/hs-manacost-reader/frames/${frame}-small-e795b047.webp`;
     face.classList.add('has-frame');
     ring.addEventListener('error', () => { ring.remove(); face.classList.remove('has-frame'); }, { once: true });
     face.append(ring); return face;

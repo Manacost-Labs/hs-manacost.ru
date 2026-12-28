@@ -1,14 +1,13 @@
 (() => {
   'use strict';
-  const base = '/wp-content/mu-plugins/hs-manacost-reader/', classArt = '/wp-content/mu-plugins/hs-manacost-category-archive/art/';
-  // Digest of the frame drawings, the same as in profile-look.php: a test keeps them equal.
-  const framesVersion = '9e7dc830';
+  const base = '/wp-content/mu-plugins/hs-manacost-reader/';
+  // Digests in the picture names, the same as in profile-look.php: a test keeps them equal.
+  const framesVersion = 'e795b047', bannersVersion = 'c6e00852';
   const kinds = ['cover', 'frame', 'nick', 'title', 'phrase', 'tone', 'effect'];
   const safe = value => typeof value === 'string' && /^[a-z]+(?:-[a-z]+)*$/.test(value) && value.length < 32 ? value : null;
   const safeCards = value => Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string' && /^[A-Za-z0-9_]{2,40}$/.test(id)))].slice(0, 3) : [];
-  const coverUrl = (cover, favoriteClass) => cover ? `${base}covers/${cover}.webp`
-    : favoriteClass ? `${classArt}class-${favoriteClass.replace(/-/g, '')}.webp` : `${classArt}heroes-1676.webp`;
-  const frameUrl = frame => frame ? `${base}frames/${frame}.svg?v=${framesVersion}` : '';
+  const coverUrl = (cover, favoriteClass) => `${base}banners/${cover || (favoriteClass ? `class-${favoriteClass}` : 'heroes')}-${bannersVersion}.webp`;
+  const frameUrl = frame => frame ? `${base}frames/${frame}-${framesVersion}.webp` : '';
   function show(image, source) {
     if (!source) { image.hidden = true; image.removeAttribute('src'); return; }
     if (image.getAttribute('src') === source) return;
@@ -83,7 +82,7 @@
       mark(hero, 'data-tone', tone);
       show(hero.querySelector('[data-profile-art]'), coverUrl(cover, favoriteClass));
       const ring = hero.querySelector('[data-profile-frame]');
-      show(ring, frameUrl(frame)); mark(ring, 'data-frame', frame);
+      show(ring, frameUrl(frame));
       mark(hero.querySelector('.mc-profile__name'), 'data-nick', nick);
       say(hero.querySelector('[data-profile-title]'), label(hero, 'titles', title));
       say(hero.querySelector('[data-profile-phrase]'), label(hero, 'phrases', phrase));

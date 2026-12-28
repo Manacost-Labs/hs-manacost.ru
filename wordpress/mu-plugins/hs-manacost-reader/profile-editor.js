@@ -95,7 +95,7 @@
 		const pause = form.querySelector( '[data-reading-paused]' );
 		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
 		const notice = form.querySelector( '[data-reading-status]' );
-		const picker = window.hsManacostProfilePicker.create( lookPanel, { choose: chooseLook } );
+		const picker = window.hsManacostProfilePicker.create( lookPanel, { choose: chooseLook, hero } );
 		const subscriberNicks = new Set( [ ...root.querySelectorAll( '[data-reader-subscriber-nicks] [data-reader-nick]' ) ].map( node => node.dataset.readerNick ) );
 		const frameFaces = root.querySelectorAll( '[data-reader-frame-face]' );
 		const name = root.querySelector( '[data-reader-display-name]' );

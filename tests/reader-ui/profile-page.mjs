@@ -125,15 +125,15 @@ try {
   // Covers and frames show at once, save alone and never lose a click made during another save.
   await page.getByRole('tab', { name: 'Настройки' }).click();
   const art = account.locator('[data-profile-art]'), frame = account.locator('[data-profile-frame]');
-  await expect(art).toHaveAttribute('src', /class-mage\.webp$/); await expect(frame).toBeHidden();
+  await expect(art).toHaveAttribute('src', /banners\/class-mage-[a-f0-9]{8}\.webp$/); await expect(frame).toBeHidden();
   await page.locator('[data-reader-display-name]').fill('Черновик имени');
   hold = Promise.withResolvers();
   await page.getByRole('button', { name: 'Рагнарос', exact: true }).click();
-  await expect(art).toHaveAttribute('src', /covers\/ragnaros\.webp$/);
+  await expect(art).toHaveAttribute('src', /banners\/ragnaros-[a-f0-9]{8}\.webp$/);
   await expect.poll(() => writes.length).toBe(1);
   const choose = async (tab, name) => { await page.getByRole('tab', { name: tab, exact: true }).click(); await page.getByRole('tabpanel', { name: tab, exact: true }).getByRole('button', { name, exact: true }).click(); };
   await choose('Рамка', 'Пламя');
-  await expect(frame).toHaveAttribute('src', /frames\/fire\.svg\?v=[a-f0-9]{8}$/);
+  await expect(frame).toHaveAttribute('src', /frames\/fire-[a-f0-9]{8}\.webp$/);
   hold.resolve(); hold = null;
   await expect.poll(() => writes.length).toBe(2);
   assert.deepEqual(writes, [{ version: 1, ...plain, cover: 'ragnaros' }, { version: 2, ...plain, cover: 'ragnaros', frame: 'fire' }]);
@@ -143,7 +143,7 @@ try {
   await expect(page.locator('[data-reader-display-name]')).toHaveValue('Черновик имени');
   await page.getByRole('button', { name: 'По любимому классу', exact: true }).click();
   await expect.poll(() => own.cover).toBe(null);
-  await expect(art).toHaveAttribute('src', /class-mage\.webp$/);
+  await expect(art).toHaveAttribute('src', /banners\/class-mage-[a-f0-9]{8}\.webp$/);
 
   // Name, title, phrase, colour and effect: seen in the header at once, stored as keys only.
   const hero = account.locator('[data-profile-hero]');
@@ -290,8 +290,8 @@ try {
   await expect(account).toBeHidden(); await path('/account/id7/');
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Изменить профиль|Выйти/ })).toHaveCount(0);
-  await expect(publicView.locator('[data-profile-art]')).toHaveAttribute('src', /covers\/ragnaros\.webp$/);
-  await expect(publicView.locator('[data-profile-frame]')).toHaveAttribute('src', /frames\/fire\.svg\?v=[a-f0-9]{8}$/);
+  await expect(publicView.locator('[data-profile-art]')).toHaveAttribute('src', /banners\/ragnaros-[a-f0-9]{8}\.webp$/);
+  await expect(publicView.locator('[data-profile-frame]')).toHaveAttribute('src', /frames\/fire-[a-f0-9]{8}\.webp$/);
   await expect(publicView.locator('[data-public-profile-site-author]')).toHaveText('Автор'); await expect(publicView.locator('[data-public-profile-site-author]')).toBeVisible();
   await expect(publicView.locator('[data-public-profile-administrator]')).toBeHidden();
   await expect(visitorHeading).toHaveAttribute('data-nick', 'golden');
@@ -335,7 +335,7 @@ try {
   await page.evaluate(() => { const probe = document.createElement('p'); probe.dataset.readerProbe = ''; probe.style.color = '#2b1a0c'; probe.textContent = 'x'; document.querySelector('[data-public-profile-feed]').append(probe); });
   await expect(page.locator('[data-reader-probe]')).not.toHaveCSS('color', 'rgb(43, 26, 12)');
   await expect(publicView.locator('[data-profile-phrase]')).toHaveCSS('color', 'rgb(43, 26, 12)');
-  await expect(publicView.locator('[data-profile-title]')).toHaveCSS('color', 'rgb(226, 172, 64)');
+  await expect(publicView.locator('[data-profile-title]')).toHaveCSS('color', 'rgb(240, 196, 98)');
 
   // Without motion the marks stand still and nothing turns.
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto(`${origin}/account/id7/`);
@@ -360,6 +360,29 @@ try {
       assert.ok(box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top, `phrases do not overlap at ${width}px`);
     }
   }
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // The art fills the header behind the text too.
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [block, picture] = await Promise.all([hero, art].map(node => node.boundingBox()));
+    assert.ok(Math.abs(picture.x - block.x) < 1 && Math.abs(picture.width - block.width) < 1 && picture.y <= block.y && picture.y + picture.height >= block.y + block.height - 1, `the art fills the header at ${width}px`);
+  }
+  // Below the header the look stays in sight over the pinned tabs, and a choice made there is seen at once.
+  const strip = page.locator('[data-reader-live]');
+  await page.getByRole('tab', { name: 'Рамка', exact: true }).click(); await page.evaluate(() => scrollTo(0, 0)); await expect(strip).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.locator('[data-reader-frame="winter"]').scrollIntoViewIfNeeded(); await page.mouse.move(640, 300); await page.mouse.wheel(0, 120);
+  await expect(strip).toBeVisible(); await expect(page.getByRole('tab', { name: 'Рамка', exact: true })).toBeInViewport();
+  await page.locator('[data-reader-frame="winter"]').click();
+  await expect(strip.locator('.mc-profile__frame')).toHaveAttribute('src', /frames\/winter-[a-f0-9]{8}\.webp$/);
+  await expect(strip.locator('.mc-profile__name')).toHaveText('Самое длинное имя читателя без обрезки');
+  assert.equal(await strip.locator('a,button,h1,[id]').count(), 0, 'the strip repeats the look and adds nothing to press or read twice');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  // Another list opens from its first row, not from the place where the longer one was left.
+  await page.getByRole('tab', { name: 'Звание', exact: true }).click();
+  await expect(page.locator('[data-reader-title=""]')).toBeInViewport({ ratio: 1 });
+  assert.ok(await page.evaluate(() => document.querySelector('[data-reader-look-bar]').getBoundingClientRect().bottom <= document.querySelector('[data-reader-title]').getBoundingClientRect().top), 'the pinned tabs do not cover the first row');
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // The header keeps its navy cover and readable text in both themes, without a sideways scroll.
