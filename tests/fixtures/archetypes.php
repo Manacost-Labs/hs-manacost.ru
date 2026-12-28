@@ -354,6 +354,16 @@ check(HS_Archetypes_Assets::signatures($portraits) === $expected_art, 'Popularit
 HS_Archetypes_Data::save_cards([1 => ['CORE_RLK_086', 'Ледяная Скорбь', 6, 'legendary'], 2 => ['TLC_433', 'Возрождение кошмара', 1, 'legendary']]);
 $quest = ['formats' => ['standard' => ['items' => ['quest-dk' => ['name' => 'Квест ДК', 'decks' => [['cards' => [[1, 1], [2, 1]]], ['cards' => [[1, 1]]]]]]]]];
 check(HS_Archetypes_Assets::signatures($quest) === ['standard:quest-dk' => 'TLC_433'], 'The quest represents the deck even when another legendary appears more often');
+// Neither builds nor mulligan data: the art of the other format, then of the legendary the archetype is called after.
+HS_Archetypes_Data::save_cards([
+    1 => ['EX_001', 'Дракон', 10, 'legendary'], 2 => ['BE_004', 'Радж', 5, 'legendary'],
+    3 => ['BE_784', "И'Шарадж, Гроза Титанов", 9, 'legendary'], 4 => ['AA_005', 'Охотник', 1, 'common'],
+]);
+$bare = ['formats' => [
+    'standard' => ['items' => ['dragon' => ['name' => 'Без сборок'], 'y-shaarj' => ['name' => "И'Шарадж Охотник"], 'control' => ['name' => 'Контроль Воин']]],
+    'wild' => ['items' => ['dragon' => ['name' => 'Без сборок', 'decks' => [['cards' => [[1, 1]]]]]]],
+]];
+check(HS_Archetypes_Assets::signatures($bare) === ['standard:dragon' => 'EX_001', 'standard:y-shaarj' => 'BE_784', 'wild:dragon' => 'EX_001'], 'An archetype without cards borrows art only from its other format or its own name');
 HS_Archetypes_Data::save_cards($original_cards);
 $art = $options[HS_Archetypes_Assets::ART_OPTION];
 // Only C'Thun Druid has matching mulligan statistics. The rest depend on the card import.
