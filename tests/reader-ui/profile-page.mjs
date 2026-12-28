@@ -371,7 +371,7 @@ try {
   // Below the header the look stays in sight over the pinned tabs, and a choice made there is seen at once.
   const strip = page.locator('[data-reader-live]');
   await page.getByRole('tab', { name: 'Рамка', exact: true }).click(); await page.evaluate(() => scrollTo(0, 0)); await expect(strip).toBeHidden();
-  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.setViewportSize({ width: 1280, height: 600 });
   await page.locator('[data-reader-frame="winter"]').scrollIntoViewIfNeeded(); await page.mouse.move(640, 300); await page.mouse.wheel(0, 120);
   await expect(strip).toBeVisible(); await expect(page.getByRole('tab', { name: 'Рамка', exact: true })).toBeInViewport();
   await page.locator('[data-reader-frame="winter"]').click();

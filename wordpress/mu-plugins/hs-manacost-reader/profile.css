@@ -107,7 +107,8 @@
   .mc-profile .mc-profile__effect i{top:var(--y);bottom:auto;opacity:.7;}
 }
 @media (max-width:1000px){
-  .mc-profile .mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/76%),rgb(0 0 0/70%) 66%,rgb(0 0 0/40%) 86%,transparent);}
+  /* The text column ends at 624px whatever the width is. */
+  .mc-profile .mc-profile__hero{--mc-p-veil:linear-gradient(90deg,rgb(0 0 0/86%),rgb(0 0 0/84%) 624px,transparent 820px);}
   .mc-profile .mc-profile__copy{max-width:360px;}
 }
 @media (max-width:700px){

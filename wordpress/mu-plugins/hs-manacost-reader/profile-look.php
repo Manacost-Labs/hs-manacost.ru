@@ -301,8 +301,8 @@ function hs_reader_profile_look_pickers(): string {
 		$tabs .= '<button type="button" class="mc-reader__look-tab" role="tab" id="mc-reader-look-tab-' . esc_attr( $name ) . '" aria-controls="mc-reader-look-' . esc_attr( $name ) . '" aria-selected="' . ( $on ? 'true' : 'false' ) . '" data-reader-look-tab="' . esc_attr( $name ) . '"' . ( $on ? '' : ' tabindex="-1"' ) . $later . '>' . esc_html( $label ) . '</button>';
 		$html .= '<div class="mc-reader__look-panel" role="tabpanel" id="mc-reader-look-' . esc_attr( $name ) . '" aria-labelledby="mc-reader-look-tab-' . esc_attr( $name ) . '" data-reader-look-panel="' . esc_attr( $name ) . '"' . ( $on ? '' : ' hidden' ) . '>' . $panel . '</div>';
 	}
-	return '<section class="mc-reader__setting" data-reader-look aria-labelledby="mc-reader-look-title" hidden>'
-		. '<div class="mc-reader__look-head"><h2 class="mc-profile__heading" id="mc-reader-look-title">Оформление</h2>'
+	return '<section class="mc-reader__setting" data-reader-look aria-labelledby="mc-reader-look-heading" hidden>'
+		. '<div class="mc-reader__look-head"><h2 class="mc-profile__heading" id="mc-reader-look-heading">Оформление</h2>'
 		. '<button type="button" class="mc-ui-button mc-ui-button--text mc-reader__random" data-reader-random data-reader-look-later>' . ( function_exists( 'hs_manacost_reader_account_icon' ) ? hs_manacost_reader_account_icon( 'dice' ) : '' ) . '<span>Случайный образ</span></button></div>'
 		. '<div data-reader-look-top></div><div class="mc-reader__look-bar" data-reader-look-bar><div class="mc-reader__live" data-reader-live aria-hidden="true" hidden></div>'
 		. '<div class="mc-reader__look-tabs" role="tablist" aria-label="Оформление профиля">' . $tabs . '</div></div>' . $html . '</section>';

@@ -80,7 +80,7 @@ const release = (kind, status, value) => {
 };
 const server = createServer(async (request, response) => {
   // Decorative reader art and small class crests are static plugin files.
-  const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|covers|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
+  const readerArt = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/((?:art|class-icons\/small)\/[a-z0-9-]+\.webp)$/.exec(request.url || '');
   if (readerArt) { response.writeHead(200, { 'Content-Type': 'image/webp' }); response.end(readFileSync(`${plugin}/${readerArt[1]}`)); return; }
   const drawing = /^(?:\/wp-content\/mu-plugins\/hs-manacost-reader)?\/(frames\/[a-z]+-small-[a-f0-9]{8}\.webp|roles\/[a-z]+\.svg(?=\?v=[a-f0-9]{8}$))/.exec(request.url || '')?.[1];
   if (drawing) { response.writeHead(200, { 'Content-Type': drawing.endsWith('.webp') ? 'image/webp' : 'image/svg+xml' }); response.end(readFileSync(`${plugin}/${drawing}`)); return; }
