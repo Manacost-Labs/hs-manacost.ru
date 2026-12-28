@@ -1,9 +1,11 @@
 <?php
 /**
- * Public reader profiles at /user/<number>/.
+ * Reader profiles at /account/id<number>/.
  *
  * A virtual page: no WordPress post backs it and no reader data is read here.
- * The anonymous shell is cacheable; the profile arrives from the Reader API.
+ * Its former address /user/<number>/ is redirected.
+ * The shell is the same for everybody and names nobody; the profile arrives from the Reader API.
+ * WP Rocket skips every /account address, so PHP prints it on each request.
  *
  * @package Manacost
  */
@@ -35,7 +37,7 @@ function hs_reader_user_route_register(): void {
 	// Before the mirror filter (1000), which maps the mirror host back to the primary one.
 	add_filter( 'aioseo_canonical_url', 'hs_reader_user_route_canonical', 20 );
 	// SEO plugins describe a virtual page as the home page in their social tags.
-	// Buffer the whole head on /user/<id>/ and swap those tags for the profile card.
+	// Buffer the whole head of a profile page and swap those tags for the profile card.
 	// The close is registered when the buffer opens, so at PHP_INT_MAX it runs after
 	// plugins that wrap wp_head the same way (IndexPilot's HeadDedupe).
 	add_action( 'wp_head', 'hs_reader_user_route_head_open', PHP_INT_MIN );
@@ -50,12 +52,21 @@ function hs_reader_user_route_path(): string {
 }
 
 /**
- * Profile number in a /user/<number>/ path, or 0.
+ * Profile number in an /account/id<number>/ or former /user/<number>/ path, or 0.
  *
  * @param string $path Request path.
  */
 function hs_reader_user_route_number_from_path( string $path ): int {
-	return 1 === preg_match( '#\A/user/([1-9][0-9]{0,9})/?\z#', $path, $match ) ? (int) $match[1] : 0;
+	return 1 === preg_match( '#\A/(?:account/id|user/)([1-9][0-9]{0,9})/?\z#', $path, $match ) ? (int) $match[1] : 0;
+}
+
+/**
+ * Address of a profile page inside the site.
+ *
+ * @param int $number Public profile number.
+ */
+function hs_reader_user_route_url( int $number ): string {
+	return '/account/id' . $number . '/';
 }
 
 /** Number of the profile the main query shows, or 0. */
@@ -123,14 +134,16 @@ function hs_reader_user_route_pre_404( $handled, WP_Query $query ) {
 	return $query->is_main_query() && $query->get( HS_READER_USER_QUERY_VAR ) ? true : $handled;
 }
 
-/** Send /user/12 to /user/12/ and answer 200 for the shell. */
+/** Send /account/id12 and /user/12/ to /account/id12/ and answer 200 for the shell. */
 function hs_reader_user_route_prepare(): void {
 	$number = hs_reader_user_route_number();
 	if ( $number < 1 ) {
 		return;
 	}
-	$canonical = '/user/' . $number . '/';
+	$canonical = hs_reader_user_route_url( $number );
 	if ( hs_reader_user_route_path() !== $canonical ) {
+		// Browsers keep a bare 301 for good; an hour leaves room for a rollback.
+		header( 'Cache-Control: max-age=3600' );
 		wp_safe_redirect( $canonical, 301 );
 		exit;
 	}
@@ -205,7 +218,7 @@ function hs_reader_user_route_seo_description( $description ) {
  */
 function hs_reader_user_route_canonical( $canonical ) {
 	$number = hs_reader_user_route_number();
-	return $number > 0 ? home_url( '/user/' . $number . '/' ) : $canonical;
+	return $number > 0 ? home_url( hs_reader_user_route_url( $number ) ) : $canonical;
 }
 
 /**

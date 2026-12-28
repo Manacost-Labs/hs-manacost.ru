@@ -12,10 +12,6 @@
   .mc-reader-ui .mc-ui-control {
     @apply mc-tw-rounded-md mc-tw-transition-[border-color,background-color] mc-tw-duration-150;
   }
-  .mc-reader .mc-reader__profile,
-  .mc-reader .mc-reader__workspace {
-    @apply mc-tw-rounded-lg;
-  }
   .mc-comments .mc-comments__composer {
     @apply mc-tw-rounded-lg;
   }
@@ -24,8 +20,5 @@
   }
   .mc-comments .mc-comments__reaction {
     @apply mc-tw-rounded-lg mc-tw-transition-[background-color,border-color,color] mc-tw-duration-150;
-  }
-  .mc-public-profile.mc-reader-ui {
-    @apply mc-tw-rounded-lg;
   }
 }

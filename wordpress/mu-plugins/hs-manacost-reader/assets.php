@@ -15,32 +15,32 @@ defined( 'ABSPATH' ) || exit;
 function hs_manacost_reader_asset_manifest(): array {
 	static $assets = array(
 		'styles'  => array(
-			'ui'             => array(
+			'ui'       => array(
 				'handle'       => 'hs-manacost-reader-ui',
 				'file'         => 'ui.css',
 				'dependencies' => array(),
 			),
-			'email'          => array(
+			'email'    => array(
 				'handle'       => 'hs-manacost-reader-email',
 				'file'         => 'reader-email.css',
 				'dependencies' => array(),
 			),
-			'reader'         => array(
+			'reader'   => array(
 				'handle'       => 'hs-manacost-reader',
 				'file'         => 'reader.css',
-				'dependencies' => array( 'hs-manacost-reader-ui' ),
+				'dependencies' => array( 'hs-manacost-reader-profile' ),
 			),
-			'comments'       => array(
+			'comments' => array(
 				'handle'       => 'hs-manacost-reader-comments',
 				'file'         => 'comments.css',
 				'dependencies' => array( 'hs-manacost-reader-ui' ),
 			),
-			'public-profile' => array(
-				'handle'       => 'hs-manacost-reader-public-profile',
-				'file'         => 'public-profile.css',
+			'profile'  => array(
+				'handle'       => 'hs-manacost-reader-profile',
+				'file'         => 'profile.css',
 				'dependencies' => array( 'hs-manacost-reader-ui' ),
 			),
-			'favorite'       => array(
+			'favorite' => array(
 				'handle'       => 'hs-manacost-reader-favorite',
 				'file'         => 'article-favorite.css',
 				'dependencies' => array( 'hs-manacost-reader-ui' ),
@@ -57,10 +57,15 @@ function hs_manacost_reader_asset_manifest(): array {
 				'file'         => 'header-session.js',
 				'dependencies' => array(),
 			),
+			'profile-look'   => array(
+				'handle'       => 'hs-manacost-reader-profile-look',
+				'file'         => 'profile-look.js',
+				'dependencies' => array(),
+			),
 			'profile-editor' => array(
 				'handle'       => 'hs-manacost-reader-profile-editor',
 				'file'         => 'profile-editor.js',
-				'dependencies' => array(),
+				'dependencies' => array( 'hs-manacost-reader-profile-look' ),
 			),
 			'email'          => array(
 				'handle'       => 'hs-manacost-reader-email',
@@ -90,7 +95,7 @@ function hs_manacost_reader_asset_manifest(): array {
 			'public-profile' => array(
 				'handle'       => 'hs-manacost-reader-public-profile',
 				'file'         => 'public-profile.js',
-				'dependencies' => array(),
+				'dependencies' => array( 'hs-manacost-reader-profile-look' ),
 			),
 		),
 	);
@@ -183,7 +188,7 @@ function hs_manacost_reader_enqueue_script( string $name ): void {
 function hs_manacost_reader_tailwind_assets(): void {
 	$dependencies = array_values(
 		array_filter(
-			array( 'hs-manacost-reader', 'hs-manacost-reader-comments', 'hs-manacost-reader-public-profile', 'hs-manacost-reader-favorite' ),
+			array( 'hs-manacost-reader', 'hs-manacost-reader-comments', 'hs-manacost-reader-profile', 'hs-manacost-reader-favorite' ),
 			static fn( string $handle ): bool => wp_style_is( $handle, 'enqueued' )
 		)
 	);
@@ -224,19 +229,28 @@ function hs_manacost_reader_header_session_exclusions( array $exclusions ): arra
 	return array_values( array_unique( array_merge( $exclusions, array( 'hs-manacost-reader/header-session.js' ) ) ) );
 }
 
-/** Load the account bundle only on the private account surface. */
-function hs_manacost_reader_assets(): void {
+/** Whether this page carries the reader's own account: /account/ itself or a profile page. */
+function hs_manacost_reader_account_surface(): bool {
+	if ( hs_reader_user_route_number() > 0 ) {
+		return true;
+	}
 	$page = hs_manacost_reader_page();
-	if ( ! $page || ! is_page( $page->ID ) || hs_reader_public_profile_request() ) {
+	return $page && is_page( $page->ID ) && ! hs_reader_public_profile_request();
+}
+
+/** Load the account bundle only where the account can open. */
+function hs_manacost_reader_assets(): void {
+	if ( ! hs_manacost_reader_account_surface() ) {
 		return;
 	}
 	hs_manacost_reader_enqueue_style( 'ui' );
+	hs_manacost_reader_enqueue_style( 'profile' );
 	hs_manacost_reader_enqueue_style( 'reader' );
 	hs_manacost_reader_enqueue_style( 'email' );
 	hs_manacost_reader_enqueue_script( 'profile-editor' );
 	hs_manacost_reader_enqueue_script( 'reader' );
 	// Account rendering must not wait for unrelated deferred theme/footer scripts.
-	foreach ( array( 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-profile-editor', 'hs-manacost-reader-email', 'hs-manacost-reader' ) as $handle ) {
+	foreach ( array( 'hs-manacost-reader-bootstrap', 'hs-manacost-reader-profile-look', 'hs-manacost-reader-profile-editor', 'hs-manacost-reader-email', 'hs-manacost-reader' ) as $handle ) {
 		wp_script_add_data( $handle, 'group', 0 );
 	}
 	foreach ( array( 'rocket_delay_js_exclusions', 'rocket_exclude_defer_js', 'rocket_excluded_inline_js_content', 'perfmatters_delay_js_exclusions', 'perfmatters_defer_js_exclusions', 'perfmatters_minify_js_exclusions' ) as $hook ) {
@@ -256,8 +270,7 @@ function hs_manacost_reader_early_exclusions( array $exclusions ): array {
 
 /** Start the shared private request before styles, parser-blocking JS or body HTML. */
 function hs_manacost_reader_early_bootstrap(): void {
-	$page = hs_manacost_reader_page();
-	if ( ! $page || ! is_page( $page->ID ) || hs_reader_public_profile_request() ) {
+	if ( ! hs_manacost_reader_account_surface() ) {
 		return;
 	}
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Immutable local plugin asset; an HTTP request or WP_Filesystem bootstrap would delay the critical starter.

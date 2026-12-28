@@ -92,7 +92,7 @@
       "checks": ["make code-quality", "python3 -m unittest tests.test_site_header tests.test_nav_menu", "bash ops/integration/site-header.sh", "bash ops/integration/nav-menu.sh", "make visual", "./ops/smoke-check.sh ci"]
     },
     {
-      "patterns": ["wordpress/mu-plugins/hs-manacost-ad-slots/public.css", "wordpress/mu-plugins/hs-manacost-ad-slots/showcase.css", "wordpress/mu-plugins/hs-manacost-feedback/feedback.css", "wordpress/mu-plugins/hs-manacost-jobs/jobs.css", "wordpress/mu-plugins/hs-manacost-reader/article-favorite.css", "wordpress/mu-plugins/hs-manacost-reader/comments.css", "wordpress/mu-plugins/hs-manacost-reader/public-profile.css", "wordpress/mu-plugins/hs-manacost-search/search.css", "wordpress/mu-plugins/hs-manacost-seo-audit/feed-head.css", "wordpress/mu-plugins/manacost-partner-placements/*.css"],
+      "patterns": ["wordpress/mu-plugins/hs-manacost-ad-slots/public.css", "wordpress/mu-plugins/hs-manacost-ad-slots/showcase.css", "wordpress/mu-plugins/hs-manacost-feedback/feedback.css", "wordpress/mu-plugins/hs-manacost-jobs/jobs.css", "wordpress/mu-plugins/hs-manacost-reader/article-favorite.css", "wordpress/mu-plugins/hs-manacost-reader/comments.css", "wordpress/mu-plugins/hs-manacost-reader/profile.css", "wordpress/mu-plugins/hs-manacost-search/search.css", "wordpress/mu-plugins/hs-manacost-seo-audit/feed-head.css", "wordpress/mu-plugins/manacost-partner-placements/*.css"],
       "owner": "public-stylesheets",
       "classified": true,
       "risk": "medium",

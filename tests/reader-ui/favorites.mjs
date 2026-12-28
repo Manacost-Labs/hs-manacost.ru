@@ -71,7 +71,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
   };
   try {
     await open();
-    const removed = page.getByRole('button', { name: 'Убрать «Закладка 2» из избранного' });
+    const removed = page.getByRole('button', { name: 'Убрать «Закладка 2» из закладок' });
     await Promise.all([page.waitForResponse('**/reader-api/v1/favorites/2'), removed.click()]);
     failOnce = true;
     await more.press('Enter');
@@ -89,7 +89,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
     pendingRemoval = Promise.withResolvers();
     pendingRemoval.status = 503;
     await Promise.all([page.waitForRequest('**/reader-api/v1/favorites/21'),
-      page.getByRole('button', { name: 'Убрать «Закладка 21» из избранного' }).click()]);
+      page.getByRole('button', { name: 'Убрать «Закладка 21» из закладок' }).click()]);
     // Let the last page arrive first, the DELETE fail second, and its decorative cover arrive last.
     const cover = Promise.withResolvers();
     const artwork = '/wp-content/mu-plugins/hs-manacost-reader/art/hp-flame-72.webp';
@@ -109,7 +109,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
       assert.equal(await last.isVisible(), true);
       await last.focus();
       cover.resolve();
-      await last.getByText('Новости').waitFor({ state: 'attached', timeout: 3000 });
+      await last.locator(`img[src$="${artwork}"]`).waitFor({ state: 'attached', timeout: 3000 });
       assert.equal(new URL(await last.locator('img').getAttribute('src')).pathname, artwork);
       assert.match(await status.textContent(), /Не удалось убрать статью/, 'cover metadata must not clear a removal error');
       assert.ok(await last.evaluate(link => document.activeElement === link), 'the focused bookmark survives a late cover');
@@ -219,11 +219,11 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
       await page.route(bootstrap, outage);
       try {
         await Promise.all([page.waitForRequest(url),
-          page.getByRole('button', { name: 'Убрать «' + item.title + '» из избранного' }).click()]);
+          page.getByRole('button', { name: 'Убрать «' + item.title + '» из закладок' }).click()]);
         assert.equal(await row.count(), 0);
         await page.locator('[data-reader-open-editor]').click();
         await bio.fill(draft);
-        await page.locator('[data-reader-cancel-editor]').click();
+        await page.getByRole('tab', { name: /Закладки/ }).click();
         await Promise.all([page.waitForRequest(bootstrap), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
         const before = reads.length;
         const rejectRemoval = async () => {
@@ -238,7 +238,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
         await retrySession.waitFor();
         if (!deleteFirst) await rejectRemoval();
         assert.equal(await links.count(), 0, 'the unconfirmed session cannot keep private rows');
-        assert.equal(await page.locator('[data-reader-stat="favorites"]').textContent(), '0');
+        assert.equal(await page.locator('[data-reader-count="favorites"]').textContent(), '');
         assert.equal(reads.length, before);
         assert.equal(await bio.inputValue(), draft);
       } finally {
@@ -279,7 +279,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
       await page.route(pattern, intercept);
       try {
         await Promise.all([page.waitForRequest(url),
-          page.getByRole('button', { name: 'Убрать «' + item.title + '» из избранного' }).click()]);
+          page.getByRole('button', { name: 'Убрать «' + item.title + '» из закладок' }).click()]);
         const pending = overlap === 'pending focus';
         await Promise.all([pending ? page.waitForRequest(bootstrap) : page.waitForResponse(bootstrap),
           page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
@@ -333,7 +333,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
       try {
         await Promise.all([page.waitForRequest('**/reader-api/v1/favorites'), more.click()]);
         await Promise.all([page.waitForRequest(deleteUrl),
-          page.getByRole('button', { name: 'Убрать «' + title + '» из избранного' }).click()]);
+          page.getByRole('button', { name: 'Убрать «' + title + '» из закладок' }).click()]);
         const completeRemoval = async () => {
           const response = page.waitForResponse(deleteUrl);
           remove.resolve();
@@ -367,7 +367,7 @@ export async function testFavoritePages({ page, ready, profileId, assertFits, pa
       await Promise.all([page.waitForRequest(bootstrap, { timeout: 3000 }), more.click()]);
       assert.equal(await links.count(), 0);
       assert.equal(await page.locator('[data-reader-count="favorites"]').textContent(), '');
-      assert.equal(await page.locator('[data-reader-stat="favorites"]').textContent(), '0');
+      assert.equal(await page.locator('[data-reader-count="favorites"]').textContent(), '');
     } finally {
       resume.resolve();
       await page.unroute(bootstrap, holdBootstrap);
@@ -494,7 +494,7 @@ async function concurrentRemovals({ page, ready, profileId, pattern, links, more
   const title = id => page.getByRole('link', { name: row(id).title, exact: true });
   const endpoint = id => '**/reader-api/v1/favorites/' + id;
   const remove = id => Promise.all([page.waitForRequest(endpoint(id)),
-    page.getByRole('button', { name: 'Убрать «' + row(id).title + '» из избранного' }).click()]);
+    page.getByRole('button', { name: 'Убрать «' + row(id).title + '» из закладок' }).click()]);
   await page.route(pattern, respond);
   try {
     await ready();

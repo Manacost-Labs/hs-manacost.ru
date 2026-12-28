@@ -7,10 +7,13 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/** Match only the provisioned frontend account; leave Composer previews intact. */
+/** Match the provisioned frontend account and profile pages; leave Composer previews intact. */
 function hs_reader_account_request(): bool {
 	if ( is_admin() || is_preview() ) {
 		return false;
+	}
+	if ( hs_reader_user_route_number() > 0 ) {
+		return true;
 	}
 	$page = hs_manacost_reader_page();
 	return $page && is_page( $page->ID );

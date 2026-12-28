@@ -217,10 +217,12 @@ components:
 This document is the source of truth for exactly five connected surfaces on
 `hs-manacost.ru` and `test.hs-manacost.ru`:
 
-1. the authenticated reader cabinet at `/account/`;
-2. the public reader profile at `/account/?reader={opaque-id}`;
+1. the reader's own account at `/account/id{number}/`; `/account/` is the login
+   form and opens the numbered address after sign-in;
+2. the public reader profile at the same `/account/id{number}/`; `/user/{number}/`
+   and `/account/?reader={opaque-id}` lead there;
 3. the article action that adds or removes an article from favorites;
-4. the saved-article collection shown below the profile in the cabinet.
+4. the saved-article collection, the first tab under the profile header;
 5. the Reader comment list and composer attached to eligible articles.
 
 The homepage, article typography, article cards, main navigation, footer,
@@ -273,8 +275,8 @@ but surrounding UI must use the semantic tokens above rather than sampling
 colors from artwork.
 
 - **Ink (`ink`, `ink-shell`)** carries headlines, body text, and the existing
-  site relationship. The deep shell is allowed only for compact navigation or
-  identity accents—not as a full-page cabinet background.
+  site relationship. The profile header is the navy `#072035` cover of the site
+  sections; the rest of the page stays on the page background.
 - **Paper (`background`, `surface`, `surface-subtle`)** makes the cabinet and
   public profile feel lighter and calmer. The account background is a cool
   off-white; primary content is pure white.
@@ -291,7 +293,8 @@ all status text/background pairs must meet WCAG AA. Decorative borders may use
 `outline-subtle`; interactive boundaries use `outline` so they remain visible.
 The keyboard focus ring is always `focus`, 2px wide with a 2px offset.
 
-Never use gold gradients, glowing purple rails, neon outlines, glass blur, or a
+Outside the cover art and the avatar frame a reader has chosen, never use gold
+gradients, glowing purple rails, neon outlines, glass blur, or a
 different accent per Hearthstone class. The class crest is enough color.
 
 ## Typography
@@ -332,43 +335,26 @@ independent viewport-wide canvas.
 - Do not use negative margins, fixed page heights, or horizontal clipping.
 - Verify the WordPress admin bar, logged-out cached page, and logged-in page.
 
-### Cabinet composition
+### Profile page composition
 
-The cabinet uses a single vertical flow:
+The owner chose this layout on 2026-12-28. One header serves both views of the
+page (`hs_reader_profile_hero()`):
 
-1. compact page header: “Личный кабинет” and the account menu;
-2. profile identity section;
-3. owner actions: “Изменить профиль” and “Открыть публичный профиль”;
-4. one compact favorite-class row inside identity metadata;
-5. “Сохранённые статьи” directly below the profile, never in a tab;
-6. a quiet return link to site materials.
+1. navy header with a 4px radius: the cover art fades in from the right, or from
+   the top on phones; avatar with its frame, name, class, channels, role, `ID N`
+   and bio in one column. There is no back link, kicker or statistics strip;
+2. owner only: “Изменить профиль” (flat gold) and “Выйти” inside the header;
+3. owner only: tabs “Закладки”, “Комментарии”, “Настройки” with counts and a gold
+   underline. Bookmarks open first;
+4. for everybody else: “Последние комментарии” under the section heading.
 
-The profile overview is one surface, not a card inside a card. At 768px and
-above, the avatar occupies a 96px leading column and content fills the rest. At
-smaller widths it becomes a 72px avatar beside the name; metadata and actions
-continue below in document order. The favorite-class crest is 36–40px and sits
-in a simple inline row. It must not be isolated in a large bordered tile.
+Without a choice the cover shows the favorite class, and without a class the
+general hero art. Settings hold the text form, the avatar, the covers and the
+frames and the reading history as separate groups. A cover or a frame saves on click and shows in the
+header at once. Nothing links to a “public profile”: the address is the profile.
 
-The edit form replaces the overview in the same content region; it is not a
-modal. Use a one-column field flow. The avatar editor may sit beside the first
-fields only above 900px, and must return to document order on smaller screens.
-Primary and secondary form actions stay together below the fields. Destructive
-photo removal is visually separate from “Сохранить изменения”.
-
-### Public profile composition
-
-The public profile uses the same identity component at a calmer density:
-
-1. “К материалам” back link;
-2. 96px avatar or deterministic initials fallback;
-3. name, then verified role marks;
-4. bio;
-5. favorite-class row;
-6. Twitch and YouTube links when present.
-
-Do not show the cabinet masthead, account menu, edit controls, favorites, email,
-or private loading state. A missing profile uses a plain inline error and the
-same back link; it does not render an empty hero card.
+The HTML does not know who is looking, so until the service answers only the
+empty header is visible. A missing profile is one plain sentence.
 
 ### Saved articles
 
@@ -432,40 +418,28 @@ consistent 20px viewport, 1.75–2px stroke, round joins, and no icon font.
 
 ## Components
 
-### Cabinet header
-
-Use the exact title **“Личный кабинет”**. The small “Профиль Манакоста” kicker
-may remain only if it does not create a second competing headline. The account
-menu aligns to the title baseline on wide screens and drops below it on mobile.
-Its disclosure summary must expose expanded/collapsed state natively.
-
-Do not reproduce the main site footer links, social strip, or a second dark
-navigation bar inside the account surface.
-
 ### Identity block
 
-Avatar, name, role marks, bio, social links, favorite class, and owner actions
-form one component in that order. The avatar always reserves its final size.
+Avatar, name, favorite class, social links, role marks, `ID N`, bio, and owner
+actions form one component in that order. The avatar always reserves its final size.
 If the image cannot load, show up to two initials derived from the display name;
 never display a broken-image glyph.
 
 Marks after the name follow these rules:
 
 - Twitch and YouTube are links only when their server-normalized profile URL is
-  present. Use the official silhouette in the platform color inside a neutral
-  24px target. Include an accessible name and visible tooltip on hover/focus.
-- A paid Boosty or Patreon entitlement displays a small amber crown plus the
-  visible label “Платный подписчик” in roomy views. In a compact name line the
+  present. On the profile they carry the platform icon and its name.
+- A paid Boosty or Patreon entitlement displays a small gold crown plus the
+  visible label “Подписчик Boosty” on the profile. In a compact name line the
   crown may stand alone visually, but screen-reader text and tooltip remain.
-- Administrator displays a shield or staff mark and “Администратор”. Never infer
+- Administrator displays the word “Администратор”. Never infer
   this role from WordPress login, CSS class, or browser data.
 - Multiple marks stay on the same wrap context as the name and preserve 8px
   spacing. They never overlap the name or crest.
 
-The favorite class is secondary metadata: crest, label “Любимый класс”, and
-localized class name in a horizontal row. It uses no large border, hero copy,
-or separate column. If not selected, omit the row from the overview and show
-“Не выбран” only in the editor.
+The favorite class is secondary metadata: small crest and localized class name in
+the metadata row. If not selected, omit it from the header and show “Не выбран”
+only in the settings.
 
 ### Profile editor
 
@@ -476,7 +450,7 @@ The editor contains these fields in this order:
 3. “О себе”, optional, up to 280 code points;
 4. “Любимый класс”, optional;
 5. “Где меня найти”: validated Twitch and YouTube channel URLs;
-6. “Сохранить изменения” and “Отмена”.
+6. “Сохранить изменения”.
 
 Labels stay above fields. Counters align to the trailing edge under their field.
 Helper text appears before an error; the error is adjacent to the failing field
@@ -488,8 +462,7 @@ must mean the server returned the new version; failure restores the last saved
 avatar and keeps a retry action. The native file input remains operable even if
 the visible trigger is styled.
 
-The primary action is “Сохранить изменения”. “Отмена” is secondary text or
-outline. “Повторить” and “Обновить версию” appear only for their relevant error
+The primary action is “Сохранить изменения”. “Повторить” and “Обновить версию” appear only for their relevant error
 state. Do not show two equal primary buttons.
 
 ### Public-profile states
@@ -500,8 +473,8 @@ state. Do not show two equal primary buttons.
 | Ready | One identity block with only approved public fields |
 | No avatar | Initials fallback with the same dimensions |
 | Missing optional field | Omit its row; no placeholder copy |
-| Not found or withdrawn | “Профиль недоступен” and “К материалам” |
-| Temporary error | Keep page context, explain retry, provide one retry action |
+| Not found or withdrawn | One sentence that the profile does not exist or is hidden |
+| Temporary error | One sentence that the service is unavailable |
 
 The public page title is the person’s display name; “Читатель Манакоста” is
 metadata, not a giant eyebrow. Social links open safely in a new tab and include
@@ -566,10 +539,8 @@ issuer, cache, or endpoint in the interface.
 
 | Purpose | Preferred copy |
 | --- | --- |
-| Page title | “Личный кабинет” |
 | Edit action | “Изменить профиль” |
-| Public link | “Открыть публичный профиль” |
-| Saved heading | “Сохранённые статьи” |
+| Tabs | “Закладки”, “Комментарии”, “Настройки” |
 | Empty favorites | “Здесь появятся статьи, которые вы сохраните на сайте.” |
 | Login action | “Войти через HearthPulse” |
 | Generic retry | “Не получилось. Попробуйте ещё раз.” |
@@ -586,10 +557,10 @@ Newspaper utility classes to achieve these screens.
 
 - `ui.css` owns colors, type, spacing, buttons, fields, focus, badges, and shared
   identity primitives.
-- `reader.css` owns cabinet, editor, favorite collection, and responsive layout.
+- `profile.css` owns the profile header, tabs, section headings and comment lists
+  of both views of the profile page.
+- `reader.css` owns the login form, settings, pickers and the bookmark list.
 - `comments.css` owns only discussion layout and states.
-- `public-profile.css` owns the public-profile composition without importing
-  account or discussion layout rules; do not duplicate shared identity tokens.
 - `article-favorite.css` owns only article placement and favorite states.
 - PHP renders semantic, cache-safe shells. JavaScript hydrates private state and
   updates existing nodes; it does not replace the page with a framework app.
@@ -660,7 +631,7 @@ write. Those flows require separate staging evidence before release.
 - Let article covers and class crests provide the visual energy.
 - Use white space and typography to organize the account.
 - Keep the favorite class as compact metadata beside the profile information.
-- Put saved articles immediately below the profile, without tabs.
+- Open saved articles first, as the tab right under the profile header.
 - Keep labels beside Twitch, YouTube, subscriber, and administrator marks where
   space permits.
 - Preserve drafts and stable geometry through loading and errors.
@@ -670,10 +641,10 @@ write. Those flows require separate staging evidence before release.
 ### Don't
 
 - Do not return to a full dark-teal dashboard canvas.
-- Do not add decorative amber rails, glowing crowns, fantasy frames, or nested
-  cards.
+- Do not add decorative amber rails, glowing crowns or nested cards. Frames belong
+  only to the avatar, and only the ones listed in `profile-look.php`.
 - Do not make the favorite control a large end-of-article advertisement.
-- Do not put saved articles behind a tab or disclose them on a public profile.
+- Do not disclose saved articles on a public profile.
 - Do not use an icon without text or an accessible name for a primary action.
 - Do not trust WordPress login, browser data, or CSS to determine Reader roles.
 - Do not hide failures, silently retry uncertain writes, or leave an optimistic

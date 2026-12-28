@@ -1,8 +1,8 @@
 {
-  "project": "hs-manacost reader shared UI v11",
+  "project": "hs-manacost reader shared UI v12",
   "audience": "Russian-speaking Hearthstone readers with independent HearthPulse accounts",
   "goals": [
-    "Implement a gentle dark Manacost cabinet using real saved data",
+    "One profile page at /account/id<number>/ in the style of the site sections",
     "Publish new consented comments immediately",
     "Preserve article and site containers"
   ],
@@ -10,7 +10,7 @@
     {
       "name": "Edit profile",
       "entry": "/account/",
-      "success": "Open editor, save name/bio/class/avatar and optional Twitch or YouTube links through the versioned API, then return to overview"
+      "success": "Open the Settings tab, save the text form, avatar, cover or frame through the versioned API and see it in the header at once"
     },
     {
       "name": "Join discussion",
@@ -20,8 +20,8 @@
   ],
   "pages": [
     {
-      "template": "First-party account shortcode in Newspaper",
-      "job": "Personal overview and separate editor"
+      "template": "Virtual page /account/id<number>/ and the account shortcode at /account/",
+      "job": "The whole account for its owner, header and latest comments for everybody else"
     },
     {
       "template": "Reader comments inside article",
@@ -29,36 +29,29 @@
     }
   ],
   "direction": {
-    "name": "Manacost reader passport shared UI v11",
-    "thesis": "One maintained control system: a calm dark reader passport and an editorial-white discussion surface",
-    "signature": "A warm-gold editorial rule, readable Roboto hierarchy, a compact class token, and small linked Twitch, YouTube and server-verified crown marks beside reader names",
-    "rationale": "Owner asked for a cabinet that feels presentable rather than like a technical form. The overview now keeps the identity in one compact reading column: platform links are icons after the name, not duplicate buttons, and the favourite class is a quiet token within the profile instead of a disconnected right column.",
+    "name": "Manacost reader profile v12",
+    "thesis": "The navy cover of the site sections with a Hearthstone hero skin instead of a separate dark dashboard",
+    "signature": "Navy #072035 header, cover art fading into it, framed avatar, white Roboto name, flat gold button and gold tab underline",
+    "rationale": "The owner chose variant A on 2026-12-28 and asked for hero-skin covers, avatar frames and Settings as the third tab. The address is the profile, so there is no public-profile link.",
     "avoid": [
       "Generic dashboard grids",
-      "Bright page background in account",
-      "Decorative gradients",
-      "Hard card outlines and heavy shadows",
+      "Statistics strip that repeats tab counts",
+      "Public profile button",
+      "Pills, chips and filled badges",
+      "Gloss, strong gradients and heavy shadows outside the chosen art",
+      "Explanatory prose",
       "Icon-only actions",
-      "Condensed display type for long reader names",
-      "Fake profile data",
-      "Prototype JavaScript",
-      "Unimplemented navigation presented as working",
-      "Unavailable bookmarks or history tabs",
-      "A redundant visual sign-in row"
+      "Fake profile data"
     ]
   },
   "tokens": {
     "colors": {
-      "surface": "#152d3a",
-      "raised": "#223f4b",
-      "panel": "#1c3946",
-      "panel_quiet": "#183340",
-      "text": "#f2f4ef",
-      "muted": "#c2d0d2",
-      "accent": "#d6b887",
-      "border": "#5c7780",
-      "line": "#5f7a83",
-      "focus": "#9ccbd3"
+      "header": "#072035",
+      "on_header": "#ffffff",
+      "accent": "#e2ac40",
+      "heading_line": "#0b3a52",
+      "text": "#273843",
+      "muted": "#58636d"
     },
     "discussion_colors": {
       "surface": "#ffffff",
@@ -72,19 +65,19 @@
       "danger": "#b3261e"
     },
     "typography": {
-      "display": "Existing Roboto Condensed with Arial fallback",
-      "body": "Existing Roboto with Arial fallback",
-      "utility": "Existing Roboto Condensed with Arial fallback",
+      "display": "Roboto 700 with Arial fallback",
+      "body": "The --mc-ui-body family of ui.css",
       "scale": [
-        12,
+        13,
         14,
         16,
         18,
         20,
-        28,
-        32
+        22,
+        26,
+        34
       ],
-      "rationale": "Keep current site Cyrillic families; no new font download. Roboto carries all profile and form copy for more even Russian text, while Roboto Condensed is reserved for small editorial labels"
+      "rationale": "Same headings as the site sections; the name steps down on phones and wraps instead of shrinking"
     },
     "spacing": [
       4,
@@ -97,12 +90,12 @@
       64
     ],
     "radii": {
-      "control": 8,
-      "surface": 14,
+      "control": 4,
+      "surface": 4,
       "avatar": "50%"
     },
     "shadows": {
-      "policy": "Flat bordered account surfaces, one restrained menu shadow and no shadow-heavy comment cards"
+      "policy": "No shadows on surfaces; one text shadow keeps the name readable over the art"
     },
     "motion": {
       "duration_ms": 120,
@@ -111,32 +104,32 @@
   },
   "components": [
     {
-      "name": "Account overview",
+      "name": "Profile header",
       "states": [
+        "pending",
+        "owner",
+        "visitor",
         "guest",
-        "loading",
-        "authenticated",
         "missing avatar",
         "long name",
+        "chosen cover",
+        "chosen frame",
         "error",
-        "expired",
-        "account menu open",
-        "account menu closed"
+        "expired"
       ]
     },
     {
-      "name": "Profile editor",
+      "name": "Settings",
       "states": [
-        "closed",
         "editing",
         "saving",
         "conflict",
         "retry",
         "avatar upload",
         "avatar removal",
-        "optional Twitch link",
-        "optional YouTube link",
-        "cancel"
+        "cover saved on click",
+        "frame saved on click",
+        "service without the look fields"
       ]
     },
     {
@@ -181,9 +174,9 @@
       "mu-plugin"
     ],
     "vertical_slices": [
-      "Cabinet masthead and profile passport hierarchy",
-      "Dedicated profile editor with visible photo preview and optional social links",
-      "Compact transparent discussion and public profile with consented links only"
+      "Shared profile header and tabs",
+      "Settings with text form, avatar, covers and frames",
+      "Discussion inside articles"
     ],
     "dependencies": "Existing reader BFF and Newspaper; no native WP accounts/comments"
   },

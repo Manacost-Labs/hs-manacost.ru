@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { AVATAR_PRESETS, avatarPresetBytes } from './avatar-presets.js';
 
 /**
- * Social preview card (og:image) for a public reader profile at /user/<id>/.
+ * Social preview card (og:image) for a public reader profile at /account/id<number>/.
  * Built only from public profile fields: name, ID, favourite class, avatar and
  * the published comment count. Rendering is bounded: a small in-memory cache
  * keyed by those fields and at most two renders at a time.
@@ -83,7 +83,7 @@ ${hasAvatar ? '' : `<circle cx="${cx}" cy="${cy}" r="${AVATAR / 2}" fill="#12395
 <rect x="${TEXT_X}" y="${metaY + 36}" width="72" height="4" fill="${GOLD}"/>
 ${count ? `<text x="${TEXT_X}" y="${metaY + 104}" font-family="${FONT}" font-size="30" fill="#c8d6e3"><tspan font-size="44" font-weight="700" fill="#ffffff">${count}</tspan><tspan dx="12">${commentsWord(count)} в обсуждениях</tspan></text>`
     : `<text x="${TEXT_X}" y="${metaY + 96}" font-family="${FONT}" font-size="30" fill="#c8d6e3">Читает Манакост</text>`}
-<text x="${AVATAR_X}" y="578" font-family="${FONT}" font-size="24" fill="#9db4c8">hs-manacost.ru<tspan fill="${CRYSTAL}">/user/${card.number}/</tspan></text>
+<text x="${AVATAR_X}" y="578" font-family="${FONT}" font-size="24" fill="#9db4c8">hs-manacost.ru<tspan fill="${CRYSTAL}">/account/id${card.number}/</tspan></text>
 <rect x="0" y="${CARD_HEIGHT - 10}" width="${CARD_WIDTH}" height="10" fill="${GOLD}"/>
 </svg>`;
 }
@@ -218,7 +218,7 @@ export function createChildRenderer({ idleMs = 3000, maxRenders = 8, timeoutMs =
 }
 
 // Bump when the card design changes so stored cards are drawn again.
-const CARD_DESIGN = 2;
+const CARD_DESIGN = 3;
 
 /**
  * Cards are drawn once per profile state and stored (in SQLite when a database

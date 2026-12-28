@@ -180,7 +180,7 @@ export class ReaderComments {
   publishedCount(profileId) {
     return this.db.prepare("SELECT count(*) count FROM reader_comments WHERE issuer=? AND author_profile_id=? AND status='published'").get(this.issuer, profileId).count;
   }
-  /** Latest published comments of a public profile, newest first, for /user/<number>/. */
+  /** Latest published comments of a public profile, newest first, for /account/id<number>/. */
   publicRecent(profileId, { limit = 10 } = {}) {
     if (typeof profileId !== 'string' || !UUID.test(profileId) || !Number.isSafeInteger(limit) || limit < 1 || limit > 20) fail(400, 'invalid_input');
     return this.db.prepare(`SELECT c.id,c.post_id,c.parent_id,c.body,c.created_at,

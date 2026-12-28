@@ -16,7 +16,11 @@
 		[ 'warlock', 'Чернокнижник' ],
 		[ 'warrior', 'Воин' ],
 	] );
+	const progress = { profile: 'Сохраняем профиль…', avatar: 'Сохраняем аватар…', look: 'Сохраняем оформление…' };
+	const successes = { profile: 'Изменения сохранены.', avatar: 'Аватар обновлён.', look: 'Оформление сохранено.' };
+	const failures = { profile: 'Проверьте имя, описание, выбранный класс и ссылки.', avatar: 'Не удалось обработать изображение. Выберите другой файл.', look: 'Не удалось сохранить оформление. Выберите другой вариант.' };
 	const codepointLength = ( value ) => Array.from( value ).length;
+	const look = window.hsManacostProfileLook;
 	const hasOwn = ( value, key ) => Object.prototype.hasOwnProperty.call( value, key );
 	const sameDraft = ( left, right ) => left.displayName === right.displayName && left.bio === right.bio && left.favoriteClass === right.favoriteClass
 		&& left.twitchUrl === right.twitchUrl && left.youtubeUrl === right.youtubeUrl;
@@ -73,6 +77,10 @@
 			version: value.version,
 			avatarUrl: safeAvatarPath( value.avatarUrl, avatarEndpoint ),
 			// Older services omit the field; an unknown value is simply not highlighted.
+			// Without both fields the service cannot store a look yet, so the pickers stay hidden.
+			lookAvailable: hasOwn( value, 'cover' ) && hasOwn( value, 'frame' ),
+			cover: look.safe( value.cover ),
+			frame: look.safe( value.frame ),
 			avatarPreset: typeof value.avatarPreset === 'string' && classNames.has( value.avatarPreset ) ? value.avatarPreset : null,
 		};
 	}
@@ -81,8 +89,14 @@
 		const defaultAvatar = /^\/wp-content\/mu-plugins\/hs-manacost-reader\/default-avatar\.webp\?ver=[a-f0-9]{12}$/i.test( root.dataset.defaultAvatarUrl || '' ) ? root.dataset.defaultAvatarUrl : null;
 		const form = root.querySelector( '[data-reader-profile-editor]' );
 		const overview = root.querySelector( '[data-reader-profile-overview]' );
-		const openEditor = root.querySelector( '[data-reader-open-editor]' );
-		const cancelEditor = root.querySelector( '[data-reader-cancel-editor]' );
+		const hero = root.querySelector( '[data-profile-hero]' );
+		const lookPanel = root.querySelector( '[data-reader-look]' );
+		const pause = form.querySelector( '[data-reading-paused]' );
+		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
+		const notice = form.querySelector( '[data-reading-status]' );
+		const lookButtons = [ 'cover', 'frame' ].flatMap( kind => [ ...root.querySelectorAll( `[data-reader-${ kind }]` ) ].map( node => ( { node, kind, key: node.getAttribute( `data-reader-${ kind }` ) || null } ) ) );
+		const defaultCover = root.querySelector( '[data-reader-default-cover]' );
+		const frameFaces = root.querySelectorAll( '[data-reader-frame-face]' );
 		const name = root.querySelector( '[data-reader-display-name]' );
 		const bio = root.querySelector( '[data-reader-bio]' );
 		const twitch = root.querySelector( '[data-reader-twitch]' );
@@ -95,16 +109,13 @@
 			{ node: root.querySelector( '[data-reader-youtube-mark]' ), service: 'youtube' },
 		];
 		const previewClass = root.querySelector( '[data-reader-preview-class]' );
+		const classMark = root.querySelector( '[data-reader-class-mark]' );
 		const classCrest = root.querySelector( '[data-reader-class-crest]' );
 		const classIconBase = root.dataset.classIconBase || '';
 		const previewBio = root.querySelector( '[data-reader-preview-bio]' );
 		const previewLabel = root.querySelector( '[data-reader-preview-label]' );
 		const avatarImage = root.querySelector( '[data-reader-avatar-image]' );
 		const avatarPlaceholder = root.querySelector( '[data-reader-avatar-placeholder]' );
-		const avatarViews = [
-			{ image: avatarImage, placeholder: avatarPlaceholder },
-			{ image: root.querySelector( '[data-reader-editor-avatar-image]' ), placeholder: root.querySelector( '[data-reader-editor-avatar-placeholder]' ) },
-		];
 		const avatarInput = root.querySelector( '[data-reader-avatar-input]' );
 		const removeAvatar = root.querySelector( '[data-reader-remove-avatar]' );
 		const presetButtons = [ ...root.querySelectorAll( '[data-reader-avatar-preset]' ) ].filter( button => classNames.has( button.dataset.readerAvatarPreset ) );
@@ -119,6 +130,8 @@
 		let knownVersion = 0;
 		let dirty = false;
 		let localAvatarUrl = null;
+		// The look on screen while it is not saved yet; clicks made during a request land here.
+		let localLook = null;
 		let mutationController = null;
 		let mutationGeneration = 0;
 		let retryAction = null;
@@ -152,11 +165,7 @@
 			const unavailable = ! socialFieldsAvailable;
 			twitch.disabled = Boolean( mutationController ) || unavailable;
 			youtube.disabled = Boolean( mutationController ) || unavailable;
-			if ( socialHelp ) {
-				socialHelp.textContent = unavailable
-					? 'Ссылки временно недоступны. Остальные поля можно сохранить.'
-					: 'Необязательно.';
-			}
+			if ( socialHelp ) socialHelp.textContent = unavailable ? 'Ссылки временно недоступны. Остальные поля можно сохранить.' : '';
 		}
 
 		function setBusy( busy, label = '' ) {
@@ -190,35 +199,31 @@
 				if ( url ) mark.node.href = url;
 				else mark.node.removeAttribute( 'href' );
 			}
-			previewClass.textContent = current.favoriteClass ? classNames.get( current.favoriteClass ) : 'Не выбран';
-			const icon = current.favoriteClass && classIconBase ? `${ classIconBase }${ current.favoriteClass.replace( /-/g, '' ) }.png` : '';
-			if ( icon ) {
-				classCrest.src = icon;
-				classCrest.alt = `Эмблема класса ${ classNames.get( current.favoriteClass ) }`;
-				classCrest.hidden = false;
-			} else {
-				classCrest.removeAttribute( 'src' );
-				classCrest.alt = '';
-				classCrest.hidden = true;
-			}
-			if ( overview ) overview.dataset.class = current.favoriteClass || '';
-			overview?.style.setProperty( '--mc-reader-crest', icon ? `url("${ icon }")` : '' );
-			previewBio.textContent = current.bio || 'Описание пока не добавлено.';
+			const className = classNames.get( current.favoriteClass ) || '';
+			previewClass.textContent = className;
+			classMark.hidden = ! className;
+			classCrest.hidden = ! className || ! classIconBase;
+			if ( classCrest.hidden ) classCrest.removeAttribute( 'src' );
+			else classCrest.src = `${ classIconBase }${ current.favoriteClass.replace( /-/g, '' ) }.png`;
+			previewBio.textContent = current.bio;
+			previewBio.hidden = ! current.bio.trim();
 			const source = localAvatarUrl || serverProfile?.avatarUrl || defaultAvatar || '';
-			for ( const view of avatarViews ) {
-				view.placeholder.textContent = initials( current.displayName );
-				if ( source ) {
-					if ( view.image.getAttribute( 'src' ) !== source ) view.image.src = source;
-					view.image.hidden = false;
-					view.placeholder.hidden = true;
-				} else {
-					view.image.removeAttribute( 'src' );
-					view.image.hidden = true;
-					view.placeholder.hidden = false;
-				}
+			avatarPlaceholder.textContent = initials( current.displayName );
+			avatarPlaceholder.hidden = Boolean( source );
+			for ( const image of [ avatarImage, ...frameFaces ] ) {
+				if ( source && image.getAttribute( 'src' ) !== source ) image.src = source;
+				if ( ! source ) image.removeAttribute( 'src' );
+				image.hidden = ! source;
 			}
-			previewLabel.textContent = dirty || localAvatarUrl ? 'Есть несохранённые изменения.' : '';
-			previewLabel.hidden = ! dirty && ! localAvatarUrl;
+			const shown = localLook || serverProfile || {};
+			look.apply( hero, { cover: shown.cover, frame: shown.frame, favoriteClass: current.favoriteClass } );
+			lookPanel.hidden = ! serverProfile?.lookAvailable;
+			if ( ! lookPanel.hidden ) {
+				defaultCover.src = look.coverUrl( null, current.favoriteClass );
+				defaultCover.hidden = false;
+				for ( const { node, kind, key } of lookButtons ) node.setAttribute( 'aria-pressed', String( ( shown[ kind ] || null ) === key ) );
+			}
+			previewLabel.hidden = ! dirty;
 			removeAvatar.hidden = ! serverProfile?.avatarUrl && ! localAvatarUrl;
 			for ( const button of presetButtons ) {
 				const chosen = localAvatarUrl ? button.dataset.pending === 'true' : serverProfile?.avatarPreset === button.dataset.readerAvatarPreset;
@@ -249,8 +254,9 @@
 			const profile = validProfile( rawProfile, options.avatarEndpoint );
 			if ( typeof nextCsrfToken !== 'string' || ! nextCsrfToken ) throw new Error( 'invalid_profile' );
 			csrfToken = nextCsrfToken;
-			if ( ! serverProfile ) form.hidden = true;
-			overview.hidden = ! form.hidden;
+			if ( pause ) pause.checked = paused();
+			form.hidden = false;
+			overview.hidden = false;
 			if ( serverProfile?.id === profile.id && profile.version < knownVersion ) {
 				renderPreview();
 				return;
@@ -291,10 +297,12 @@
 			mutationGeneration += 1;
 			if ( mutationController ) mutationController.abort();
 			mutationController = null;
+			localLook = null;
 			revokeLocalAvatar();
 			serverProfile = null;
 			socialFieldsAvailable = false;
 			csrfToken = '';
+			if ( notice ) notice.textContent = '';
 			knownVersion = 0;
 			dirty = false;
 			fill( { displayName: '', bio: '', favoriteClass: null, twitchUrl: null, youtubeUrl: null } );
@@ -302,12 +310,11 @@
 			for ( const mark of authorMarks ) mark.node.hidden = true;
 			previewClass.replaceChildren();
 			previewBio.replaceChildren();
-			for ( const view of avatarViews ) {
-				view.placeholder.replaceChildren();
-				view.image.removeAttribute( 'src' );
-				view.image.hidden = true;
-				view.placeholder.hidden = false;
-			}
+			for ( const image of [ avatarImage, ...frameFaces ] ) { image.removeAttribute( 'src' ); image.hidden = true; }
+			avatarPlaceholder.replaceChildren();
+			avatarPlaceholder.hidden = false;
+			look.clear( hero );
+			lookPanel.hidden = true;
 			avatarInput.value = '';
 			setRetry( null );
 			reloadVersion.hidden = true;
@@ -335,7 +342,7 @@
 				return;
 			}
 			if ( response.status === 413 ) showEditorStatus( 'Файл больше 4 МБ. Выберите изображение меньшего размера.', 'error' );
-			else if ( response.status === 400 ) showEditorStatus( operation === 'profile' ? 'Проверьте имя, описание, выбранный класс и ссылки.' : 'Не удалось обработать изображение. Выберите другой файл.', 'error' );
+			else if ( response.status === 400 ) showEditorStatus( failures[ operation ], 'error' );
 			else if ( response.status === 429 || response.status === 503 ) showEditorStatus( 'Сервис занят. Повторите попытку чуть позже.', 'error' );
 			else if ( response.status >= 500 ) {
 				showEditorStatus( 'Ответ сервиса неизвестен. Сначала обновите версию профиля, затем при необходимости сохраните снова.', 'error' );
@@ -345,7 +352,7 @@
 			setRetry( repeat );
 		}
 
-		async function request( { method, endpoint, body, headers, operation, repeat, sentDraft = null } ) {
+		async function request( { method, endpoint, body, headers, operation, repeat, sentDraft = null, sentLook = null } ) {
 			if ( mutationController || ! serverProfile ) return;
 			options.onMutationStart();
 			const requestController = new AbortController();
@@ -353,7 +360,7 @@
 			mutationController = requestController;
 			setRetry( null );
 			reloadVersion.hidden = true;
-			setBusy( true, operation === 'profile' ? 'Сохраняем профиль…' : 'Сохраняем фотографию…' );
+			setBusy( true, progress[ operation ] );
 			const deadline = window.setTimeout( () => requestController.abort(), 7000 );
 			try {
 				const response = await fetch( endpoint, { method, credentials: 'same-origin', cache: 'no-store', signal: requestController.signal, headers, body } );
@@ -372,15 +379,17 @@
 				serverProfile = profile;
 				knownVersion = profile.version;
 				socialFieldsAvailable = profile.socialFieldsAvailable;
+				if ( sentLook && localLook === sentLook ) localLook = null;
 				syncSocialFields();
 				if ( operation === 'profile' && sentDraft && sameDraft( draft(), sentDraft ) ) fill( profile );
 				dirty = ! sameDraft( draft(), serverProfile );
 				revokeLocalAvatar();
 				setRetry( null );
 				reloadVersion.hidden = true;
-				showEditorStatus( operation === 'profile' ? ( dirty ? 'Сохранено. Новые правки остались в форме.' : 'Изменения сохранены.' ) : 'Фотография профиля обновлена.', 'success' );
+				showEditorStatus( operation === 'profile' && dirty ? 'Сохранено. Новые правки остались в форме.' : successes[ operation ], 'success' );
 				for ( const button of presetButtons ) delete button.dataset.pending;
 				renderPreview();
+				// A look saved right after the text raises the version and voids that sync, so every save repeats it.
 				void syncComments( profile.version );
 			} catch ( error ) {
 				if ( mutationGeneration === requestGeneration && error.name !== 'AbortError' ) {
@@ -395,11 +404,14 @@
 				if ( mutationGeneration === requestGeneration ) {
 					mutationController = null;
 					setBusy( false );
-					if ( operation !== 'profile' && editorStatus.dataset.state !== 'success' ) {
+					const saved = editorStatus.dataset.state === 'success';
+					if ( ! saved ) localLook = null;
+					if ( operation !== 'profile' && ! saved ) {
 						for ( const button of presetButtons ) delete button.dataset.pending;
 						revokeLocalAvatar();
-						renderPreview();
 					}
+					renderPreview();
+					saveLook();
 				}
 			}
 		}
@@ -491,6 +503,30 @@
 			} );
 		}
 
+		/** Show the choice at once; a click during another request is saved right after it. */
+		function chooseLook( kind, key ) {
+			if ( ! serverProfile?.lookAvailable ) return;
+			const { cover, frame } = localLook || serverProfile;
+			localLook = { cover, frame, [ kind ]: key };
+			renderPreview();
+			if ( ! mutationController ) saveLook();
+		}
+
+		function saveLook() {
+			if ( ! localLook ) return;
+			const { cover, frame } = localLook;
+			if ( cover === serverProfile.cover && frame === serverProfile.frame ) {
+				localLook = null;
+				return;
+			}
+			request( {
+				sentLook: localLook,
+				method: 'PATCH', endpoint: options.profileEndpoint, body: JSON.stringify( { version: knownVersion, cover, frame } ), operation: 'look',
+				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Reader-CSRF': csrfToken },
+				repeat: () => { localLook = { cover, frame }; renderPreview(); saveLook(); },
+			} );
+		}
+
 		function deleteAvatar() {
 			request( {
 				method: 'DELETE', endpoint: options.avatarEndpoint, body: undefined, operation: 'avatar',
@@ -499,9 +535,6 @@
 			} );
 		}
 
-		const pause = form.querySelector( '[data-reading-paused]' );
-		const paused = () => /(?:^|; *)hs_reading_paused=1(?:;|$)/.test( document.cookie );
-		const notice = form.querySelector( '[data-reading-status]' );
 		pause?.addEventListener( 'change', () => {
 			document.cookie = 'hs_reading_paused=1; Path=/; Secure; SameSite=Lax; Max-Age=' + ( pause.checked ? 31536000 : 0 );
 			notice.textContent = paused() === pause.checked ? '' : 'Не удалось сохранить настройку.';
@@ -519,25 +552,6 @@
 		} );
 
 		form.addEventListener( 'submit', ( event ) => { event.preventDefault(); saveProfile(); } );
-		function showOverview( focus = false ) {
-			if ( mutationController || ! serverProfile ) return;
-			form.hidden = true;
-			overview.hidden = false;
-			if ( focus ) openEditor.focus();
-		}
-		openEditor.addEventListener( 'click', () => {
-			if ( pause ) {
-				pause.checked = paused();
-				notice.textContent = '';
-			}
-			form.hidden = false;
-			overview.hidden = true;
-			form.querySelector( '#mc-reader-display-name' )?.focus();
-			form.scrollIntoView( { behavior: window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'auto' : 'smooth', block: 'start' } );
-		} );
-		cancelEditor.addEventListener( 'click', () => {
-			showOverview( true );
-		} );
 		form.addEventListener( 'input', ( event ) => {
 			if ( event.target === name ) name.setCustomValidity( '' );
 			if ( event.target === bio ) bio.setCustomValidity( '' );
@@ -548,19 +562,17 @@
 		avatarInput.addEventListener( 'change', () => uploadAvatar( avatarInput.files?.[ 0 ] ) );
 		removeAvatar.addEventListener( 'click', deleteAvatar );
 		for ( const button of presetButtons ) button.addEventListener( 'click', () => choosePreset( button ) );
+		for ( const { node, kind, key } of lookButtons ) node.addEventListener( 'click', () => chooseLook( kind, key ) );
 		retry.addEventListener( 'click', () => retryAction?.() );
 		reloadVersion.addEventListener( 'click', () => options.onRefresh( { preserveDraft: true, acceptVersion: true } ) );
-		for ( const view of avatarViews ) {
-			view.image.addEventListener( 'error', () => {
-				view.image.hidden = true;
-				view.placeholder.hidden = false;
-			} );
-		}
+		avatarImage.addEventListener( 'error', () => {
+			avatarImage.hidden = true;
+			avatarPlaceholder.hidden = false;
+		} );
 
 		return {
 			applySession,
 			clear,
-			showOverview,
 			isBusy: () => Boolean( mutationController ),
 			isDirty: () => dirty,
 		};
