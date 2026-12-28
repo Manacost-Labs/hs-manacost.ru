@@ -131,7 +131,9 @@ trait HS_Decks_Card_List {
         $html .= '</div>';
 
         if (!empty($list['cards'])) {
-            $html .= '<ul class="deck-list-cards" aria-label="' . esc_attr('Карты колоды ' . $deck['title']) . '">';
+            // On a phone every portrait, those of a sideboard too, takes one cell of the grid.
+            $cells = count($list['cards']) + array_sum(array_map('count', $list['sideboards']));
+            $html .= '<ul class="deck-list-cards" data-cells="' . $cells . '" aria-label="' . esc_attr('Карты колоды ' . $deck['title']) . '">';
             foreach ($list['cards'] as $card) {
                 $owner_id = isset($card['dbf_id']) ? (int) $card['dbf_id'] : 0;
                 if (!empty($list['sideboards'][$owner_id])) {

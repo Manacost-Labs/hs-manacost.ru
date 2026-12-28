@@ -1039,6 +1039,7 @@ check('' === HS_Card_Library_Meta::english_name(['name' => 'Same', 'en' => 'Same
 
 // ---------- Opening a card in place ----------
 wp_styles()->registered['hs-decks-front'] = (object) ['src' => 'https://fixture.invalid/decks.css', 'ver' => '1.2'];
+wp_scripts()->registered['hs-deck-picture'] = (object) ['src' => 'https://fixture.invalid/picture.js', 'ver' => '1.2'];
 wp_scripts()->registered['hs-decks-front'] = (object) ['src' => 'https://fixture.invalid/decks.js', 'ver' => '1.2', 'extra' => []];
 wp_scripts()->registered['hs-card-versions'] = (object) ['src' => 'https://fixture.invalid/versions.js', 'ver' => null];
 wp_scripts()->registered['hs-decks-front']->extra['data'] = 'var hsDecks = {"ajax":"https:\/\/fixture.invalid\/a?b=1&c=\"2\""};';
@@ -1047,10 +1048,10 @@ check(null === $files((string) request('/library/')) && null === $files((string)
 foreach (['/library/ebyssian-122871/', $bgpath] as $path) {
     $named = $files((string) request($path));
     check([['id' => 'hs-decks-front-css', 'url' => 'https://fixture.invalid/decks.css?ver=1.2']] === $named['styles'], 'A card page names its deck styles');
-    check(['hs-decks-front-js', 'hs-card-versions-js'] === array_column($named['scripts'], 'id') && ['hsDecks', ['ajax' => 'https://fixture.invalid/a?b=1&c="2"']] === $named['scripts'][0]['config'] && !isset($named['scripts'][1]['config']), 'Scripts keep their order and settings');
+    check(['hs-deck-picture-js', 'hs-decks-front-js', 'hs-card-versions-js'] === array_column($named['scripts'], 'id') && ['hsDecks', ['ajax' => 'https://fixture.invalid/a?b=1&c="2"']] === $named['scripts'][1]['config'] && !isset($named['scripts'][0]['config']) && !isset($named['scripts'][2]['config']), 'Scripts keep their order and settings');
 }
 wp_scripts()->registered['hs-decks-front']->extra['data'] = 'var hsDecks = {"a":1}; alert(1); var other = {"b":2};';
-check(!isset($files((string) request($bgpath))['scripts'][0]['config']), 'Only a plain settings object is passed on');
+check(!isset($files((string) request($bgpath))['scripts'][1]['config']), 'Only a plain settings object is passed on');
 $GLOBALS['styles'] = $GLOBALS['scripts'] = null;
 request('/library/');
 check(['/feed/*', '/library/*'] === HS_Card_Library_Page::speculation(['/feed/*']), 'Library links are not prerendered on library pages');

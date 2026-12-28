@@ -337,9 +337,16 @@ class HS_Decks_Manager {
         );
 
         wp_register_script(
+            'hs-deck-picture',
+            plugins_url('assets/js/hs-deck-picture.js', __DIR__),
+            array(),
+            $version('assets/js/hs-deck-picture.js'),
+            true
+        );
+        wp_register_script(
             'hs-decks-front',
             UNIFIED_HS_PLUGINS_URL . 'assets/js/hs-decks-front.js',
-            array('jquery'),
+            array('jquery', 'hs-deck-picture'),
             $front_js_ver,
             true // в футер
         );

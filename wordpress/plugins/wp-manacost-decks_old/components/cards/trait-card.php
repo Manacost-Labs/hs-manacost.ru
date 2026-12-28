@@ -210,9 +210,6 @@ trait HS_Decks_Card {
                 <?php echo $deck_image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
             </div>
             <?php endif; ?>
-            <?php if ($feed_card) {
-                echo $this->render_feed_tiles($list_cards, $title); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the tile renderer.
-            } ?>
 
             <?php if ($deck_page && $deck_code !== ''): ?>
             <div class="deck-code-field">
@@ -248,6 +245,9 @@ trait HS_Decks_Card {
             <?php endif; ?>
 
             <?php echo $show_all_class_modes ? '' : $this->render_deck_archetype_link($post_id, $title, $mode_slugs, $this->get_deck_class_key($class_slugs, $class_names)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+            <?php if ($feed_card) {
+                echo $this->render_feed_tiles($list_cards, $title); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the tile renderer.
+            } ?>
             <?php
             if (!$deck_page && !$article) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_deck_list_row() экранирует сам.

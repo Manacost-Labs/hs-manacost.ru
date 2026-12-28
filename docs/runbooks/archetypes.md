@@ -103,8 +103,8 @@ column headers, data and real empty-state messages. SEO text lives in the title,
 - the masthead shows the archetype's signature card art (below);
 - up to 40 validated, distinct builds by games played, six per page, in the deck
   feed's three views (filter `hs_decks_embed` of the decks plugin, `rows` + `wrap`). «Картинки», the
-  first one, is the deck rendered by Deckview. «Плитки» is the feed card: name, class and format, the card list as card tiles in place of the deck image, the code
-  field with «Скопировать код», games and winrate. «Список» is the feed row: class crest, card
+  first one, is the deck rendered by Deckview. «Плитки» is the feed card: name, class and format, winrate and games beside
+  «Скопировать код», then the card list as card tiles. «Список» is the feed row: class crest, card
   portraits, mana curve, games, winrate, copy button. The switch is the feed's («Картинки»/«Плитки»/«Список»),
   one choice for every deck list of the site (`localStorage['hs-decks-view-v3']`,
   applied by an inline script before paint). The code field also serves visitors without the script.
