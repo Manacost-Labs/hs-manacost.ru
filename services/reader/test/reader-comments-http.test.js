@@ -369,7 +369,7 @@ test('the author mark comes only from the site list and shows in the thread and 
   for (const subject of ['writer', 'visitor']) {
     const { id } = store.createSession({ userId: subject, upstreamToken: 'synthetic-token', ttlMs: 300000 });
     own[subject] = async path => (await handle(new Request(origin + path, { headers: { cookie: `__Host-manacost_reader=${id}` } }))).json();
-    const { profile } = await own[subject]('/reader-api/v1/me'); own[subject].number = profile.number;
+    const { profile } = await own[subject]('/reader-api/v1/me'); own[subject].number = profile.number; own[subject].id = profile.id;
     comments.submit(subject, { postId: 17, body: 'Полезная статья', parentId: null, operationId: randomUUID(), profileVersion: profile.version, attachmentId: null });
   }
   numbers.add(own.writer.number);
@@ -378,6 +378,7 @@ test('the author mark comes only from the site list and shows in the thread and 
   assert.deepEqual(new Map(thread.items.map(({ author }) => [author.number, author.siteAuthor])), new Map([[own.writer.number, true], [own.visitor.number, false]]));
   for (const subject of ['writer', 'visitor']) {
     assert.equal((await read(`/reader-api/v1/readers/${own[subject].number}`)).profile.siteAuthor, subject === 'writer');
+    assert.equal((await read(`/reader-api/v1/readers/${own[subject].id}`)).profile.siteAuthor, subject === 'writer', 'old profile links too');
     assert.equal((await own[subject]('/reader-api/v1/community/me')).siteAuthor, subject === 'writer');
   }
 });
