@@ -287,37 +287,25 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		transform: rotate(180deg);
 	}
 
-	/* «Лента колод» before the sections: a plain link with a gold trophy, no dropdown. Its page belongs to «Колоды»,
-	   which carries the underline there. */
-	.hs-hdr .hs-hdr__lead {
-		display: flex;
-		padding-inline-end: 8px;
-	}
-
-	.hs-hdr .hs-hdr__lead .hs-hdr__label {
-		gap: 7px;
-	}
-
-	.hs-hdr .hs-hdr__lead .hs-hdr__label::after {
-		content: none;
-	}
-
-	.hs-hdr .hs-hdr__lead .hs-hdr__i {
+	/* The gold trophy before «Колоды», which opens the deck feed. */
+	.hs-hdr .hs-hdr__label .hs-hdr__i {
 		inline-size: 22px;
 		block-size: 22px;
+		margin-inline-end: 7px;
 		color: var(--hh-gold);
 	}
 
-	/* Below 1141px the theme boxes the bar at 980px: the trophy alone, the name stays for screen readers. */
-	@media (max-width: 1140px) {
-		.hs-hdr .hs-hdr__lead .hs-hdr__text {
-			position: absolute;
-			inline-size: 1px;
-			block-size: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
+	/* A section without a dropdown: no arrow, the same room on both sides of the name. */
+	.hs-hdr .hs-hdr__section--link {
+		padding-inline-end: 0;
+	}
+
+	.hs-hdr .hs-hdr__section--link .hs-hdr__label {
+		padding-inline-end: 14px;
+	}
+
+	.hs-hdr .hs-hdr__section--link .hs-hdr__label::after {
+		inset-inline: 10px;
 	}
 
 	.hs-hdr .hs-hdr__tools {
@@ -483,16 +471,52 @@ body.hs-hdr2 .td-header-wrap .td-header-menu-wrap .header-search-wrap .td-drop-d
 		flex-grow: 2;
 	}
 
-	.hs-hdr .hs-hdr__group--classes {
-		flex-grow: 2;
+	/* Groups across the dropdown: class pictures, class crests, a line of links. */
+	.hs-hdr .hs-hdr__dd > .hs-hdr__group {
+		padding: 0 0 12px;
+		border: 0;
 	}
 
-	/* Arena: class pictures across the dropdown, the columns below them. */
-	.hs-hdr .hs-hdr__dd > .hs-hdr__group--heroes {
-		margin-block-end: 18px;
-		padding: 0 0 18px;
-		border: 0;
-		border-block-end: 1px solid var(--hh-line);
+	.hs-hdr .hs-hdr__dd > .hs-hdr__group--crests + .hs-hdr__group--line {
+		padding-block-start: 8px;
+		border-block-start: 1px solid var(--hh-line);
+	}
+
+	/* Eleven classes in one row: «Чернокнижник» takes the room its name needs, the rest share what is left. */
+	.hs-hdr .hs-hdr__crests {
+		display: grid;
+		grid-template-columns: repeat(11, minmax(min-content, 1fr));
+	}
+
+	.hs-hdr .hs-hdr__crest {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 2px;
+		font-size: 14px;
+		line-height: 1.2;
+		text-align: center;
+	}
+
+	.hs-hdr .hs-hdr__crest:hover,
+	.hs-hdr .hs-hdr__crest[aria-current] {
+		color: var(--hh-ico);
+	}
+
+	.hs-hdr .hs-hdr__crest .hs-nav-ico {
+		inline-size: 44px;
+		block-size: 44px;
+	}
+
+	.hs-hdr .hs-hdr__line {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: clamp(22px, 2.4vw, 34px);
+	}
+
+	.hs-hdr .hs-hdr__line .hs-hdr__link {
+		min-block-size: 44px;
 	}
 
 	.hs-hdr .hs-hdr__dd .hs-hdr__heroes {
@@ -607,18 +631,6 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	font-size: 15px;
 }
 
-/* Wide screens: eleven classes in three columns, four rows, about as tall as the lists beside them. Narrower desktops
-   keep two columns, where «Охотник на демонов» and the lists beside still fit on one line. */
-@media (min-width: 1200px) {
-	.hs-hdr .hs-hdr__group--classes {
-		flex-grow: 3;
-	}
-
-	.hs-hdr .hs-hdr__dd .hs-hdr__classes {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-}
-
 @media (min-width: 1019px) {
 
 	.hs-hdr .hs-hdr__group--card {
@@ -688,7 +700,8 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 	color: var(--hh-ico);
 }
 
-.hs-hdr .hs-hdr__link--vip .hs-hdr__i {
+.hs-hdr .hs-hdr__link--vip .hs-hdr__i,
+.hs-hdr .hs-hdr__link .hs-hdr__i--trophy {
 	color: var(--hh-gold);
 }
 
@@ -1050,7 +1063,8 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		align-items: center;
 		justify-content: center;
 		block-size: 44px;
-		padding-inline: clamp(5px, 2.6vw, 14px);
+		/* The least room; the links share what is left of the row. */
+		padding-inline: 4px;
 		font-size: 15px;
 		font-weight: 700;
 		white-space: nowrap;
@@ -1163,7 +1177,7 @@ html.hs-home-new .hs-hdr .hs-hdr__switch-pair [data-hs-home="new"] {
 		color: var(--hh-muted);
 	}
 
-	/* «Лента колод»: the trophy is gold, like the VIP crown. */
+	/* «Колоды»: the trophy is gold, like the VIP crown. */
 	.hs-hdr .hs-hdr__prow > .hs-hdr__i--trophy {
 		color: var(--hh-gold);
 	}
